@@ -356,7 +356,7 @@ class SetupPage(Page):
     def _build_gmail_account(self, layout):
         from core.windows.secure_url_launcher import LINK_OPENS_AFTER_SAVER, on_secure_desktop, open_url
         from core.gmail.gmail_backend import GmailBackend
-        from ui.tabs.shared_styles import STATUS_ATTENTION_COLOR, STATUS_LABEL_STYLE, STATUS_READY_COLOR
+        from ui.tabs.shared_styles import show_status
         backend = GmailBackend.instance()
         state_row = self._labelled_row("Gmail Account")
         connection = text_label("Checking…")
@@ -386,7 +386,7 @@ class SetupPage(Page):
                 return
             ready = bool(backend.is_authenticated)
             connection.setText("Connected" if ready else "Not connected")
-            connection.setStyleSheet(f"{STATUS_LABEL_STYLE} color: {STATUS_READY_COLOR if ready else STATUS_ATTENTION_COLOR};")
+            show_status(connection, "success" if ready else "warning")
             detail.setText(str(backend.status_text or ""))
             detail.setVisible(bool(detail.text()))
             if ready:

@@ -226,7 +226,7 @@ class _Item:
 
 
 def test_the_resources_are_the_voxel_mesh_and_the_placeholders_before_a_wallpaper():
-    from rendering.quick.visualizer.implementations.sphere_voxel_geometry import (
+    from widgets.spotify_visualizer.sphere_voxel_geometry import (
         build_voxel_cube_mesh, build_voxel_instances)
 
     key, send = sphere.resources(_snapshot())

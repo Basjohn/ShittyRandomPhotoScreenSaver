@@ -1,27 +1,31 @@
 """Settings combo boxes and spin boxes: one shared rule, no per-tab widths.
 
 Structure only. A combo is as wide as its longest item plus the style's padding, read from the model at run time
-(items that arrive after construction included), never stretched by its row, never pinned by a tab; a spin box's
+(items that arrive after construction included), or as its column where that is a little wider, never stretched by its
+row, never pinned by a tab; a spin box's
 value starts at the left like every other control's text; a colour row is labelled like every other row. No test here names a pixel width, a label, a preset or a
 default value.
 """
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt
 from PySide6.QtGui import QFont, QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QAbstractSpinBox, QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QSizePolicy, QSpinBox, QWidget,
+    QAbstractSpinBox, QCheckBox, QComboBox, QDoubleSpinBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QSizePolicy,
+    QSpinBox, QStyleOptionComboBox, QVBoxLayout, QWidget,
 )
 
 from tests._invisible_windows import keep_off_screen
 from ui.styled_popup import ColorSwatchButton
 from ui.tabs import shared_styles
+from ui.widgets.continuous_border import BucketToggle
+from ui.widgets.control_shadow import apply_shadows_to_inputs
 from ui.widgets.styled_combo_box import StyledComboBox
 from ui.widgets.styled_font_combo_box import StyledFontComboBox
 
 QWIDGETSIZE_MAX = 16777215
-VARIANTS = ("regular", "compact", "mini", "hero")
+VARIANTS = ("regular", "compact")
 
 
 def _pump(qt_app, count=4):
@@ -180,7 +184,7 @@ def test_combo_minimum_hint_does_not_keep_a_stale_floor(qt_app):
 
 
 def test_font_combo_width_is_the_shown_family_never_cut_and_never_the_longest_installed(qt_app):
-    host, layout, combo = _row_host(qt_app, lambda p: StyledFontComboBox(p, size_variant="hero"), stretch_item=True)
+    host, layout, combo = _row_host(qt_app, lambda p: StyledFontComboBox(p, size_variant="regular"), stretch_item=True)
     try:
         assert combo.count() > 1
         advances = sorted((_advance(combo, combo.itemText(i)), i) for i in range(combo.count()))
@@ -376,9 +380,10 @@ def _alignment_offenders(dialog) -> list[str]:
         if bounded:                      # user-fed box: a fixed character count by policy, never pinned, never longest-item
             broken = combo.sizeHint().width() <= _advance(combo, "X")
         elif isinstance(combo, StyledFontComboBox):
-            broken = combo.sizeHint().width() <= longest
+            broken = combo.sizeHint().width() <= longest and not combo.toolTip()       # shortened: the tooltip has it whole
         else:
-            broken = combo.sizeHint().width() <= longest or combo.sizeHint().width() != _qts_width(combo)
+            broken = combo.own_width() <= longest or combo.own_width() != _qts_width(combo)
+        broken = broken or combo.sizeHint().width() < combo.own_width()    # its column can only widen it
         if (broken or combo.minimumWidth() != 0 or combo.maximumWidth() != QWIDGETSIZE_MAX
                 or combo.sizePolicy().horizontalPolicy() != QSizePolicy.Policy.Fixed
                 or not _row_keeps_left(combo)):
@@ -389,6 +394,44 @@ def _alignment_offenders(dialog) -> list[str]:
         spin.ensurePolished()
         if spin.alignment() & Qt.AlignmentFlag.AlignHCenter:
             offenders.append(f"{type(spin).__name__} centred (page {_page_of(spin)})")
+    # What stands in the first half of a pair fits there: a wider one pushes its partner out of the page's column.
+    halves = [half for half in dialog.findChildren(QVBoxLayout) if half.property("settingsPairHalf")]
+    assert halves
+    for half in halves:
+        pair = half.parent()
+        most = shared_styles.PAIR_FIRST_WIDTH + shared_styles.PAIR_SPACING
+        if pair.itemAtPosition(0, 0).layout() is not half:
+            continue
+        page = _page_of(half.parentWidget())
+        if half.minimumSize().width() > most:
+            offenders.append(f"first half of a pair takes {half.minimumSize().width()} px (page {page})")
+        # ... with its shadow, which the edge of the half would cut.
+        for index in range(half.count()):
+            row = half.itemAt(index).widget()
+            for field in row.findChildren(QWidget) if row is not None else ():
+                if (isinstance(field, (QComboBox, QAbstractSpinBox))
+                        or type(field) is QLineEdit and not isinstance(field.parent(), QAbstractSpinBox)):
+                    if max(field.sizeHint().width(), field.minimumWidth()) > shared_styles.PAIR_FIELD_WIDTH and not (
+                            field.maximumWidth() <= shared_styles.PAIR_FIELD_WIDTH):
+                        offenders.append(f"{type(field).__name__} in a first half is {field.sizeHint().width()} px wide "
+                                         f"(page {page})")
+    # A text field that fills its row keeps free what its shadow takes: the row's edge would cut it.
+    for field in dialog.findChildren(QLineEdit):
+        label = None if isinstance(field.parent(), (QAbstractSpinBox, QComboBox)) else _row_label(field)
+        if label is None or field.maximumWidth() < QWIDGETSIZE_MAX:
+            continue
+        row = field.parentWidget()
+        row.resize(700, row.sizeHint().height())
+        row.layout().activate()
+        if row.width() - field.geometry().right() - 1 < shared_styles.FIELD_SHADOW_ROOM:
+            offenders.append(f"text field after {label.text()!r} cuts its shadow (page {_page_of(field)})")
+    # The headers of one level keep their distance, however deep the level lies.
+    for level in dialog.findChildren(QVBoxLayout):
+        rows = [level.itemAt(index).layout() for index in range(level.count())]
+        headers = [row.itemAt(0).widget().text() for row in rows
+                   if row is not None and row.count() and isinstance(row.itemAt(0).widget(), BucketToggle)]
+        if len(headers) > 1 and level.spacing() < shared_styles.BUCKET_HEADER_SPACING:
+            offenders.append(f"bucket headers {headers} stand {level.spacing()} px apart")
     # A colour row's label is the form row label every other row has: another style is another size and start.
     labels = [label for label in map(_row_label, dialog.findChildren(ColorSwatchButton)) if label is not None]
     assert labels
@@ -408,6 +451,48 @@ def _alignment_offenders(dialog) -> list[str]:
     return offenders
 
 
+def _read(layout):
+    """The controls of ``layout`` that Tab stops at, as they are read: line by line, each line from the left."""
+    from ui.widgets.bucket_tree import BucketTreeBody
+
+    items = [layout.itemAt(index) for index in range(layout.count())]
+    if isinstance(layout, QGridLayout):
+        places = [layout.getItemPosition(index)[:2] for index in range(layout.count())]
+        items = [item for _place, item in sorted(zip(places, items), key=lambda pair: pair[0])]
+    for item in items:
+        widget, inner = item.widget(), item.layout()
+        if inner is None and widget is not None and not isinstance(widget, BucketTreeBody):
+            if widget.focusPolicy() & Qt.FocusPolicy.TabFocus:
+                yield widget
+                continue
+            inner = widget.layout()
+        if inner is not None:
+            yield from _read(inner)
+
+
+def _tab_offenders(dialog) -> list[str]:
+    """Where Tab does not follow the reading order on a page with pairs: a control built before the one it stands
+    behind (Qt's order is the order of building; the place comes from the layout)."""
+    stops, widget = {}, dialog.nextInFocusChain()
+    while widget is not dialog:
+        stops[widget] = len(stops)
+        widget = widget.nextInFocusChain()
+    hosts = {half.parentWidget() for half in dialog.findChildren(QVBoxLayout) if half.property("settingsPairHalf")}
+    assert hosts
+    offenders = []
+    for host in hosts:
+        controls = list(_read(host.layout()))
+        for one, other in zip(controls, controls[1:]):
+            if stops[one] > stops[other]:
+                offenders.append(f"Tab reaches {_said(other)} before {_said(one)} (page {_page_of(host)})")
+    return offenders
+
+
+def _said(control) -> str:
+    label = _row_label(control)
+    return repr(label.text() if label is not None else getattr(control, "text", lambda: type(control).__name__)())
+
+
 def test_every_control_of_the_real_settings_dialog_follows_the_shared_rule(tmp_path):
     """Whole-dialog guard: a tab that pins a combo's width, centres a spin box or gives a colour row a label of its own
     again fails here. Every lazily built page is built first (Steam, System Stats and the other Widgets sections, every transition's page)."""
@@ -422,8 +507,9 @@ def test_every_control_of_the_real_settings_dialog_follows_the_shared_rule(tmp_p
     try:
         offenders = []
         _build_every_page(dialog, app, on_mode_body=lambda d: offenders.extend(
-            item for item in _alignment_offenders(d) if item not in offenders))
-        offenders.extend(item for item in _alignment_offenders(dialog) if item not in offenders)
+            item for item in (*_alignment_offenders(d), *_tab_offenders(d)) if item not in offenders))
+        offenders.extend(item for item in (*_alignment_offenders(dialog), *_tab_offenders(dialog))
+                         if item not in offenders)
         assert not offenders, offenders
     finally:
         dialog.close()
@@ -466,3 +552,265 @@ def test_the_whole_dialog_guard_reaches_a_lazily_built_page(tmp_path):
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         QCoreApplication.processEvents()
         assert manager.flush(timeout=5.0)
+
+
+def _left(widget, host) -> int:
+    return widget.mapTo(host, QPoint(0, 0)).x()
+
+
+def _pairs_host(qt_app, width=1100):
+    host = QWidget()
+    shared_styles.bind_shared_styles(host, "SPINBOX_STYLE", "COMBOBOX_STYLE", "CIRCLE_CHECKBOX_STYLE")
+    rows = QVBoxLayout(host)
+    host.resize(width, 420)
+    keep_off_screen(host)
+    return host, rows
+
+
+def _row(half, text, control):
+    row, label = shared_styles.add_aligned_row(half, text)
+    row.addWidget(control)
+    row.addStretch()
+    return label
+
+
+def test_the_second_halves_of_pairs_start_at_one_place_whatever_stands_before_them(qt_app):
+    """Boxes of any kind, a bare check box and a hidden partner in the first half: the second never moves, and in a
+    wider window the two do not drift apart."""
+    host, rows = _pairs_host(qt_app)
+    seconds, firsts = [], []
+    for control in (QSpinBox(), StyledComboBox(size_variant="regular"), QCheckBox("On")):
+        control.setProperty("circleIndicator", isinstance(control, QCheckBox))
+        first, second = shared_styles.add_pair_row(rows)
+        if isinstance(control, QCheckBox):
+            first.addWidget(control)
+            firsts.append(control)
+        else:
+            firsts.append(_row(first, "One:", control))
+        seconds.append(_row(second, "Other:", QSpinBox()))
+    checks = shared_styles.add_check_columns(rows, 2)
+    boxes = [QCheckBox(name) for name in "abc"]
+    for box in boxes:
+        box.setProperty("circleIndicator", True)
+        checks.addWidget(box)
+    host.show()
+    try:
+        _pump(qt_app)
+        starts = {_left(widget, host) for widget in (*seconds, boxes[1])}
+        assert len(starts) == 1 and len({_left(widget, host) for widget in (*firsts, boxes[0], boxes[2])}) == 1
+        firsts[0].parentWidget().hide()
+        _pump(qt_app)
+        assert {_left(widget, host) for widget in seconds} == starts
+        host.resize(1700, 420)
+        _pump(qt_app)
+        assert {_left(widget, host) for widget in (*seconds, boxes[1])} == starts
+    finally:
+        _close(host)
+
+
+def test_a_pair_with_both_halves_hidden_takes_no_height(qt_app):
+    host, rows = _pairs_host(qt_app)
+    first, second = shared_styles.add_pair_row(rows)
+    labels = [_row(first, "One:", QSpinBox()), _row(second, "Other:", QSpinBox())]
+    host.show()
+    try:
+        _pump(qt_app)
+        assert rows.itemAt(0).sizeHint().height() > 0
+        for label in labels:
+            label.parentWidget().hide()
+        _pump(qt_app)
+        assert rows.itemAt(0).sizeHint().height() == 0
+    finally:
+        _close(host)
+
+
+def test_a_rows_note_never_widens_the_page_and_takes_no_room_while_hidden(qt_app):
+    """"Conflicts with ..." grows with the number of widgets on one corner: beside its box it pushed the page wider than
+    its window."""
+    host, rows = _pairs_host(qt_app, width=600)
+    _row(rows, "Position:", StyledComboBox())
+    note = QLabel()
+    shared_styles.add_row_note(rows, note)
+    rows.addStretch()
+    host.show()
+    try:
+        _pump(qt_app)
+        bare = host.minimumSizeHint()
+        note.setText("Conflicts with " + ", ".join(["Another Widget"] * 20))
+        _pump(qt_app)
+        assert host.minimumSizeHint() == bare                   # hidden: neither wider nor higher
+        note.show()
+        _pump(qt_app)
+        assert host.minimumSizeHint().width() == bare.width()
+        assert note.height() > 2 * note.fontMetrics().height()  # it wrapped instead
+        assert _left(note, host) + note.width() <= host.width()
+    finally:
+        _close(host)
+
+
+def test_a_note_stands_near_its_own_row_and_the_next_row_keeps_its_place_without_it(qt_app):
+    host, rows = _pairs_host(qt_app)
+    first, second = shared_styles.add_pair_row(rows)
+    position, display, width = StyledComboBox(), StyledComboBox(), QSpinBox()
+    _row(first, "Position:", position)
+    _row(second, "Display:", display)
+    note = QLabel("Conflicts with Media!")
+    shared_styles.mark_label_annotation(note)
+    shared_styles.add_row_note(rows, note)
+    _row(rows, "Width:", width)
+    plain_first, plain_second = shared_styles.add_pair_row(rows)
+    reference = StyledComboBox()
+    _row(plain_first, "Position:", reference)
+    _row(rows, "Width:", after := QSpinBox())
+    rows.addStretch()
+    host.show()
+    try:
+        def top(widget):
+            return widget.mapTo(host, QPoint(0, 0)).y()
+
+        def bottom(widget):
+            return top(widget) + widget.height()
+        _pump(qt_app)
+        assert top(width) - bottom(position) == top(after) - bottom(reference)     # hidden: like any two rows
+        note.show()
+        _pump(qt_app)
+        above, below = top(note) - bottom(position), top(width) - bottom(note)
+        assert 0 < above < below / 2                            # it belongs to the row above it
+        # The row keeps the space its controls cast their shadows in.
+        assert position.parentWidget().height() - position.geometry().bottom() - 1 >= shared_styles.ROW_MARGIN
+    finally:
+        _close(host)
+
+
+def _columns_host(qt_app, rows_of, paired=()):
+    host, rows = _pairs_host(qt_app)
+    for half, (text, control) in zip(shared_styles.add_pair_row(rows) if paired else (), paired):
+        _row(half, text, control)
+    for text, control in rows_of:
+        _row(rows, text, control)
+    rows.addStretch()
+    host.show()
+    apply_shadows_to_inputs(host)
+    _pump(qt_app)
+    return host
+
+
+def _filled(*entries):
+    combo = StyledComboBox()
+    combo.addItems(entries)
+    return combo
+
+
+def test_fields_of_one_column_are_equally_high_and_end_at_one_edge(qt_app):
+    spin, near, short = QSpinBox(), _filled("Bottom Center"), _filled("1", "2")
+    spin.setRange(0, 1200)
+    spin.setSuffix(" px")
+    field, family = QLineEdit(), StyledFontComboBox()
+    shared_styles.end_with_column(field)
+    family.keep_within(shared_styles.PAIR_FIELD_WIDTH)
+    host = _columns_host(qt_app, (("A:", spin), ("B:", near), ("C:", field), ("D:", family), ("E:", short)))
+    try:
+        assert near.own_width() < spin.width()                  # it is widened, not wide by itself
+        assert {near.width(), field.width(), family.width()} == {spin.width()}
+        assert short.width() == short.own_width() < 0.7 * spin.width()     # short on purpose stays short
+        assert len({box.height() for box in (spin, near, field, family, short)}) == 1
+    finally:
+        _close(host)
+
+
+def test_a_page_built_later_has_each_of_its_columns_worked_out_once(qt_app, monkeypatch):
+    """Every widget of a page that is built into a styled window gets a style pass of its own; its columns are not worked
+    out again in each (Steam and Feeds opened 150 to 240 ms later that way)."""
+    from ui import settings_control_columns
+
+    host, rows = _pairs_host(qt_app)
+    host.show()
+    apply_shadows_to_inputs(host)
+    _pump(qt_app)
+    looked_at = []
+    box_column = settings_control_columns.box_column
+    monkeypatch.setattr(settings_control_columns, "box_column", lambda box: looked_at.append(box) or box_column(box))
+    page = QWidget()
+    form = QVBoxLayout(page)
+    boxes = [_filled("Bottom Center"), *(QSpinBox() for _ in range(9))]
+    for box in boxes:
+        _row(form, "A:", box)
+    rows.addWidget(page)
+    _pump(qt_app)
+    try:
+        assert len({box.width() for box in boxes}) == 1             # it is one column, and it was equalised
+        assert 1 <= len(looked_at) < len(boxes) / 2
+    finally:
+        _close(host)
+
+
+def test_what_is_too_wide_for_the_pairs_of_a_column_widens_nothing_else(qt_app):
+    spin, zones, near, number = QSpinBox(), _filled("America / Argentina / Buenos"), _filled("Bottom Center"), QSpinBox()
+    number.setRange(0, 2_147_483_647)
+    host = _columns_host(qt_app, (("A:", zones), ("B:", number)), paired=(("C:", spin), ("D:", near)))
+    try:
+        assert zones.own_width() > shared_styles.PAIR_FIELD_WIDTH < number.sizeHint().width()
+        assert zones.width() >= zones.own_width() and number.width() >= number.sizeHint().width()
+        assert spin.width() == near.width() <= shared_styles.PAIR_FIELD_WIDTH
+    finally:
+        _close(host)
+
+
+def test_a_font_is_a_pair_and_a_long_family_is_shortened_with_its_name_in_the_tooltip(qt_app):
+    host, rows = _pairs_host(qt_app)
+    family, size, below = StyledFontComboBox(), QSpinBox(), QSpinBox()
+    shared_styles.add_font_row(rows, family, size)
+    _first, second = shared_styles.add_pair_row(rows)
+    _row(second, "Other:", below)
+    rows.addStretch()
+    host.show()
+    apply_shadows_to_inputs(host)
+    try:
+        by_length = sorted(range(family.count()), key=lambda i: _advance(family, family.itemText(i)))
+        family.setCurrentIndex(by_length[0])
+        _pump(qt_app)
+        assert _left(size, host) == _left(below, host)          # the size stands in the page's second column
+        assert (family.accessibleName(), size.accessibleName()) == ("Font", "Font Size")
+        assert family.nextInFocusChain() is not None and not family.toolTip()
+        family.setCurrentIndex(by_length[-1])
+        _pump(qt_app)
+        name = family.currentText()
+        assert _advance(family, name) > shared_styles.PAIR_FIELD_WIDTH, "no installed family is long enough to test with"
+        assert family.width() == shared_styles.PAIR_FIELD_WIDTH and family.toolTip() == name
+        assert _left(size, host) == _left(below, host)          # and no family moves it
+        option = QStyleOptionComboBox()
+        family.initStyleOption(option)
+        shown = option.currentText
+        assert shown != name and name.startswith(shown[:-1]) and _advance(family, shown) < family.width()
+        family.setToolTip("What the page says.")                # the page's own words stay, with a long name and a short
+        assert family.toolTip().splitlines() == [name, "What the page says."]
+        family.setCurrentIndex(by_length[0])
+        _pump(qt_app)
+        assert family.toolTip() == "What the page says."
+    finally:
+        _close(host)
+
+
+def test_check_box_words_are_set_like_the_labels_beside_them(qt_app):
+    """One typeface on a page: the base sheet once gave check boxes Windows' own."""
+    from ui.settings_theme_runtime import get_active_settings_theme
+    from ui.settings_theme import _build_settings_root_stylesheet
+
+    host, rows = _pairs_host(qt_app)
+    label = _row(rows, "Font:", QSpinBox())
+    check = QCheckBox("Show Sender Name")
+    check.setProperty("circleIndicator", True)
+    rows.addWidget(check)
+    outer = QWidget()
+    outer.setStyleSheet(_build_settings_root_stylesheet(get_active_settings_theme()))
+    QVBoxLayout(outer).addWidget(host)
+    keep_off_screen(outer)
+    outer.show()
+    try:
+        _pump(qt_app)
+        words, beside = check.font(), label.font()
+        assert words.families()[:1] == beside.families()[:1]
+        assert (words.pixelSize(), words.weight()) == (beside.pixelSize(), beside.weight())
+        assert _left(check, host) == _left(label, host)
+    finally:
+        _close(outer)

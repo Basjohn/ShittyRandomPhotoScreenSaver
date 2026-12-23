@@ -1047,7 +1047,6 @@ def test_guided_setup_image_time_row_edits_the_draft_and_only_finish_saves(qapp,
 
 def test_guided_setup_image_time_row_is_settings_own_control(qapp, settings, settings_manager):
     """Same range, step and unit as Settings' Display tab "Change Image Every", compared on the live controls."""
-    from PySide6.QtWidgets import QLabel
     from ui.tabs.display_tab import DisplayTab
     from ui.widgets.image_interval_spin import IMAGE_INTERVAL_UNIT
     wizard, page = _transitions_wizard(settings)
@@ -1056,17 +1055,18 @@ def test_guided_setup_image_time_row_is_settings_own_control(qapp, settings, set
         ours, theirs = page.interval, tab.interval_spin
         assert (ours.minimum(), ours.maximum(), ours.singleStep(), ours.prefix(), ours.suffix(), ours.isAccelerated()) == \
                (theirs.minimum(), theirs.maximum(), theirs.singleStep(), theirs.prefix(), theirs.suffix(), theirs.isAccelerated())
-        for host in (page, tab):  # the unit is shown beside each control
-            assert any(label.text() == IMAGE_INTERVAL_UNIT for label in host.findChildren(QLabel)), host
-        # The row sits right under the page heading.
-        assert page.body.itemAt(1).layout() is not None and page.body.itemAt(1).layout().indexOf(ours) >= 0
+        for box in (ours, theirs):  # the unit is shown inside each control
+            assert box.text().endswith(IMAGE_INTERVAL_UNIT), box.text()
+        # It stands in the heading's own line, first on the page (a line of its own cut the pictures below).
+        assert page.body.itemAt(0).layout() is not None and page.body.itemAt(0).layout().indexOf(ours) >= 0
     finally:
         wizard.deleteLater(); tab.deleteLater()
 
 
-def test_interaction_and_ready_pages_fit_the_default_settings_viewport(qapp, settings_manager):
-    """The real default Settings shell shows both choices and previews without scrolling, and the last page whole: two
-    pixels too many gave it a scroll bar with nothing to scroll."""
+def test_interaction_transitions_and_ready_pages_fit_the_default_settings_viewport(qapp, settings_manager):
+    """The real default Settings shell shows both choices and previews without scrolling, the transitions' list with its
+    three moments whole under it (they were cut by the window's lower edge), and the last page whole: two pixels too
+    many gave it a scroll bar with nothing to scroll."""
     from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
     from ui.widgets.context_menu_preview import ContextMenuPreview
@@ -1091,6 +1091,19 @@ def test_interaction_and_ready_pages_fit_the_default_settings_viewport(qapp, set
         for still in page.stills.values():
             bottom = still.mapTo(scroll.viewport(), still.rect().bottomRight())
             assert bottom.y() < scroll.viewport().height()
+        panel.show_page('transitions')
+        for _ in range(10):
+            qapp.processEvents()
+        page, scroll = panel.pages['transitions']
+        assert scroll.verticalScrollBar().maximum() == 0
+        assert page.preview.height() >= page.preview.heightForWidth(page.preview.width())
+        rows = page.rows
+        whole = [i for i in range(rows.count()) if rows.viewport().rect().contains(rows.visualItemRect(rows.item(i)))]
+        first = rows.visualItemRect(rows.item(0))
+        assert len(whole) > rows.viewport().height() // first.height()     # more than one column of them could show
+        for index in range(rows.count()):                                  # and no name is cut in its narrower cell
+            check = rows.itemWidget(rows.item(index))
+            assert check.sizeHint().width() <= check.width(), rows.item(index).text()
         panel.show_page('ready')
         for _ in range(10):
             qapp.processEvents()

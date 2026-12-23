@@ -11,6 +11,7 @@ import weakref
 from concurrent.futures import ThreadPoolExecutor, Future, wait as wait_futures
 from dataclasses import dataclass
 from enum import Enum
+from functools import partial
 from typing import Any, Callable, Dict, List, Optional
 import shiboken6
 from PySide6.QtCore import QTimer, QObject, QThread, QCoreApplication, Signal, Qt
@@ -364,6 +365,8 @@ def _callable_debug_name(func: Callable | None) -> str:
     """Return a compact callable label for async diagnostics."""
     if func is None:
         return "None"
+    while isinstance(func, partial):
+        func = func.func        # its repr prints every argument: 33 MB of a frame took 250 ms of the GUI thread
     try:
         owner = getattr(func, "__self__", None)
         name = getattr(func, "__qualname__", None) or getattr(func, "__name__", None)

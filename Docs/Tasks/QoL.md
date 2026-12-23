@@ -78,19 +78,23 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [~] The General page's shadow amounts are ordinary form rows (22 Dec): no fixed 220 px, the column gets its width from
   the shared rule (`ui/settings_control_columns.py`), and `tests/test_spin_columns.py` now refuses a spin box whose
   width a tab fixes.
-- [ ] **Alignment and wasted space in Settings** (operator, 23 Dec: "should also check for alignment issues and wasted
+- [~] **Alignment and wasted space in Settings** (operator, 23 Dec: "should also check for alignment issues and wasted
   space (where two related settings could sit side by side instead of making the boxes even longer)"; together with the
-  Studio leftovers below). First a list with a crop each and the proposed pairs, then the building. Left over: a column
-  is not re-measured when a spin box's range or suffix changes without a style pass; popup list widths and the
-  onboarding pages were not judged; the Font combo follows the rule as written (as wide as its longest family name).
-  From the Visual Auditor (23 Dec):
-  - [ ] Widgets → Setup: the dots of Widget Modules are white, grey or empty and nothing says what grey means.
-  - [ ] The same page: Enable All starts 4 px left of the dots above it.
-  - [ ] The theme list ends in a sliver of a cut-off row at its bottom edge.
+  Studio leftovers below). **Built ([Settings_Alignment.md](Settings_Alignment.md): the list, what the lead decided and
+  how far it is; 23 Dec).** Left over: a column is not re-measured when a number box's range or unit changes without a
+  style pass. No page does that; the box itself always grows with its text, only the shared edge would be off. From the
+  Visual Auditor (23 Dec):
+  - [~] Widgets → Setup: a dot that was on turned grey under the pointer and nothing said what grey means. It stays
+    white now and its ring gets stronger, on every check box.
+  - [~] The same page: Enable All stands under the dots.
+  - [~] The theme list and Guided Setup's lists in columns end at a whole row at every height
+    (`OutlinedListWidget.whole_rows`).
 
-- [ ] Studio leftovers, unfixed or unchecked: in the light-theme capture the "Preparing the production scene" chip is
-  dark text on a dark chip (seen offscreen only); the colour hex input (76 px), brush panel and some chips keep fixed
-  widths; the visible-window path on a real exit was not checked (same shell code as the tested route).
+- [~] Studio leftovers (23 Dec). The "Preparing the production scene" chip takes the panel's colour, so a light theme's
+  dark text can be read. The fixed widths hold their words with room to spare in the widest interface font: the colour
+  picker's hex field 56 of 68 px, the brush panel's longest label 82 of 92, its values 32 of 44; chips take their width
+  from their text. The visible window on a real exit has its test since: `tests/test_studio_exit_vulkan.py` ends the
+  process with the Studio's own window open, with an unwired control.
 
 - [~] **Layout → Context Menu pill (operator, 4 Dec; QoL):** add a
   `Context Menu` pill to the existing Layout tab/pill registry, never a parallel navigation/state owner. It edits a
@@ -149,7 +153,7 @@ Guided Setup follow-ups and a theme catalogue release question.
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
     release notes needs one test. Nothing is uploaded without the operator's yes.
-- [ ] **A layout slot shows itself before it loads (operator, 23 Dec):** "duplicates occur by accident because I haven't
+- [~] **A layout slot shows itself before it loads (operator, 23 Dec):** "duplicates occur by accident because I haven't
       figured out a good preview layout load solution yet and lose track. ... could we take a screenshot (just one per
       slot!) when a slot is saved and loading is now a double tap. Pushing 1 slides in a nice styled preview with that
       screen shot at a modest size from the top. Pressing it again (it will have text saying this) loads?" Starts when
@@ -159,21 +163,45 @@ Guided Setup follow-ups and a theme catalogue release question.
     another digit changes the preview; it slides back out after 4 seconds (operator: "say a 4s grace period before
     sliding back away"; counted anew when another slot is shown) or on Esc, and the digit after that shows it again
     instead of loading. An empty slot says so and how to fill it. **Saving over a used slot takes two presses as well**
-    (operator: "Yes, both"): the first Shift+digit shows what would be replaced ("Press Shift+3 again to replace"), the
-    second saves; an empty slot saves at the first. A press of the other kind (digit after Shift+digit) starts its own
-    preview and never completes this one. The context menu's Select Layout Slot, which already names each slot's
-    widgets, still loads directly. Refusals (Fullscreen Edit) stay as they are.
-  - **Picture:** one a slot, about 640 px wide, a small file beside the settings, never inside them and never exported;
-    replaced when the slot is saved, removed with it. It is the scene's own frame, never the screen (other windows and
-    private content would be in it, and `QScreen.grabWindow` reads the real screen even from a hidden desktop).
-    `QQuickWindow.grabWindow` deadlocks against the render nodes: read back on the render thread as `tools/d1_run.py`
-    does, scaled and written off the GUI thread, once a key press, with no late frame at the save.
-  - **Slots saved before this:** a sketch from their saved rectangles, with the cards' names, until they are saved again
-    or loaded once; a load without a picture takes one when the new layout has settled.
+    (operator: "Yes, both"): the first Shift+digit shows what would be replaced ("Press Shift+3 again to replace") in
+    the theme's warning colour so that it cannot be taken for a load, and what becomes of it: "The saved layout will be
+    lost", or, when another slot holds the same one, "A copy stays in slot 5" in the ordinary colour. "This layout" is
+    only ever the one on screen; the slot's is "the saved layout". The second saves; an empty slot saves at the first. A
+    press of the other kind (digit after Shift+digit) starts its own preview and never completes this one. The context
+    menu's Select Layout Slot, which already names each slot's widgets, still loads directly. Refusals (Fullscreen Edit)
+    stay as they are. A held digit repeats: only its first press counts, or holding 3 would load it. Each display has
+    its own preview and its own digits; Esc closes every preview showing and does nothing else, and the next Esc is Esc
+    again.
+  - **Picture:** one a slot, a quarter of its display wide (640 px at 1440p, 960 at 4K; never under 640) and shown one
+    to one, a small JPEG beside the settings (`layout_slots/`), never inside them and never exported; replaced when the
+    slot is saved, removed with it. Its name carries a fingerprint of the slot's stored layout, so a slot changed any
+    other way (Settings' Arrange, Quick Start, an import, a reset) never shows an old picture: it shows the sketch. It
+    is the scene's own frame, never the screen (other windows and private content would be in it, and
+    `QScreen.grabWindow` reads the real screen even from a hidden desktop). `QQuickWindow.grabWindow` deadlocks against
+    the render nodes: read back on the render thread as `tools/d1_run.py` does, scaled and written off the GUI thread,
+    once a key press, with no late frame at the save. A whole 4K frame costs the render thread 5 to 18 ms when Qt hands
+    it over (measured 23 Dec), so it is read 272 rows a frame, 0.6 ms each, from the top down: the rows a preview slides
+    over are read before it reaches them, and it never waits for them. The display read is the one that shows the most
+    of the layout's cards, whichever display had the key: a slot of twelve cards on the TV must not show the other
+    display's bare wallpaper. A scene that does not show the layout as it loads (the display-wide Visualizer, Edit's
+    frames, an open menu, PAUSED) is not read: the slot keeps its sketch until its preview has gone or it is loaded
+    once.
+  - **Slots saved before this:** a sketch, until they are saved again or loaded once: their cards in miniature at their
+    saved places, in the theme's own card on a quiet ground, each with the logo and title of its header ("R/ALL",
+    "SPOTIFY"), the Clock, the Weather and the Visualizer drawn in the shapes the app gives them, and the words "No
+    picture yet, positions only". Built a few milliseconds a frame, so a press costs no frame; a load without a picture
+    takes one when the new layout has settled. A layout nobody edited has no rectangles: its cards' places follow from
+    their live sizes, so the preview names them and draws nothing (a guess from their corners put Gmail and Reddit in
+    the wrong ones, 23 Dec). Such a low card, and the empty slot's, has a wide soft shadow of its own, or it reads as
+    the header of the widget it covers. The scene behind a preview never changes: a first build darkened it, and a whole
+    picture going dark and light again at a key press is the last thing this operator's screen needs.
   - **Duplicates:** the note after a save, and the preview, say when another slot holds the same layout ("Same as slot
     5"), compared by what a load would apply. (Slots 1 and 5 of the operator's are alike.)
-  - **Look:** the theme's own card material, border and type; slide and fade as the other overlays do; reads on a dark
-    and a bright wallpaper.
+  - **Look:** the theme's own card material and border, the context menu's face (Jost); slide and fade as the other
+    overlays do; reads on a dark and a bright wallpaper. Top to bottom: the slot's number as a key beside "Slot 3", how
+    many widgets and which ("7 widgets: Clock, Weather, Spotify ... +2", named as their headers are; the volume display
+    is no card of the layout), the picture with an edge in the theme's accent, and what the next press does, always in
+    the same large line with its keys drawn as keys.
   - **Proof:** the first press changes no setting and rebuilds nothing; the second loads through the existing owner; a
     hidden run with a picture of the preview on two themes; frame times across a save; the README's key table and the
     Spec's slot section.

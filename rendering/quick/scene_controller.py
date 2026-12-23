@@ -291,6 +291,13 @@ class QuickSceneFactory(QObject):
     def media_artwork_provider(self) -> MediaArtworkImageProvider:
         return self._media_artwork_provider
 
+    def build_over_frames_with(self, window: QuickDisplayWindow) -> None:
+        """Let QML that asks for it (``Loader.asynchronous``) be built a few milliseconds a frame: without a window's
+        incubation controller Qt builds it all at once, on the GUI thread. The first live window's serves every
+        display; Qt clears it when that window goes, so nothing is retained here."""
+        if self._engine.incubationController() is None:
+            self._engine.setIncubationController(window.incubationController())
+
     def create_display_root(
         self,
         *,
@@ -609,6 +616,7 @@ class QuickSceneController(QObject):
             screen_index=window.screen_index,
             runtime_generation=window.runtime_generation,
         )
+        self._factory.build_over_frames_with(window)
         content = window.contentItem()
         root.setParent(content)
         root.setParentItem(content)
@@ -1288,6 +1296,25 @@ class QuickSceneController(QObject):
             return
         self._bind_surface_backdrop(None)
         owner.retire()
+
+    def bind_layout_slot_preview_model(self, model: QObject) -> bool:
+        """The display's layout slot preview (``layout_slot_preview.LayoutSlotPreviewModel``), hidden until it shows."""
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open:
+            return False
+        if not root.setProperty("layoutSlotPreviewModel", model):
+            raise RuntimeError("DisplayScene.qml rejected the layout slot preview model")
+        return True
+
+    def apply_layout_slot_look(self, look: Mapping[str, object]) -> bool:
+        """The preview's card as the widget cards are drawn (``layout_slot_preview.resolve_layout_slot_look``)."""
+        root = self._scene_root
+        if root is None or not self._readiness.admission_open:
+            return False
+        model = root.property("layoutSlotPreviewModel")
+        if model is not None:
+            model.set_look(look)
+        return True
 
     def bind_context_menu_model(self, model: QuickContextMenuModel) -> bool:
         if not isinstance(model, QuickContextMenuModel):

@@ -1,12 +1,18 @@
 # The audio core of the music player, _srpss_audio_core: one CPython extension module on the stable ABI, for Windows and
-# Linux from the same sources, with no Qt. Compiled only on GitHub (.github/workflows/audio-module.yml, build.py).
+# Linux from the same sources, with no Qt. Compiled only on GitHub (.github/workflows/audio-module.yml, build.py), together
+# with its tests, which run the very same object files.
 # Design: Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md.
 cmake_minimum_required(VERSION 3.26)
-project(srpss_audio_core VERSION 0.1.0 LANGUAGES C CXX)
+project(srpss_audio_core VERSION 0.5.0 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "The audio core is built for x86-64 only")
 endif()
+
+set(SRPSS_AUDIO_LIBRARIES "" CACHE PATH "The folder libraries.py has filled")
+option(SRPSS_AUDIO_MEMORY_CHECKED "Tests only, stopping at the first bad memory access (gcc)" OFF)
+option(SRPSS_AUDIO_NULL_SINK "The null-sink program as well. For the workflow on GitHub's own Linux machines only" OFF)
+option(SRPSS_AUDIO_LISTING "The listing program as well. For the workflow on GitHub's own Windows machines only" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -20,20 +26,178 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 # (rendering/native/runtime_check.py), and the audio core uses the standard library freely.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
 
-find_package(Python 3.10 REQUIRED COMPONENTS Interpreter Development.SABIModule)
-
-set(_sources
-    src/module.cpp)
-
-Python_add_library(_srpss_audio_core MODULE USE_SABI 3.10 WITH_SOABI ${_sources})
-target_compile_definitions(_srpss_audio_core PRIVATE SRPSS_AUDIO_CORE_VERSION="${PROJECT_VERSION}")
 # Samples must come out the same on both systems and in every build: no fast-math, and no multiply-add the source did not
 # ask for.
 if(MSVC)
-    target_compile_options(_srpss_audio_core PRIVATE /W4 /WX /permissive- /Zc:__cplusplus /utf-8 /fp:precise)
+    set(_options /W4 /WX /permissive- /Zc:__cplusplus /utf-8 /fp:precise)
 else()
-    target_compile_options(_srpss_audio_core PRIVATE -Wall -Wextra -Werror -ffp-contract=off)
-    # The symbols of the code compiled in stay inside: the process may hold other copies of the same libraries.
-    target_link_options(_srpss_audio_core PRIVATE -Wl,--exclude-libs,ALL)
-    target_link_libraries(_srpss_audio_core PRIVATE ${CMAKE_DL_LIBS})
+    set(_options -Wall -Wextra -Werror -ffp-contract=off)
+    if(SRPSS_AUDIO_MEMORY_CHECKED)
+        list(APPEND _options -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+        add_link_options(-fsanitize=address,undefined)
+    endif()
+endif()
+
+# A static library from libraries.py, with its headers as a system's, whose warnings are not ours.
+function(srpss_library name)
+    add_library(${name} STATIC IMPORTED)
+    find_library(_file_${name} NAMES ${ARGN} PATHS "${SRPSS_AUDIO_LIBRARIES}/lib" NO_DEFAULT_PATH REQUIRED)
+    set_target_properties(${name} PROPERTIES IMPORTED_LOCATION "${_file_${name}}")
+    target_include_directories(${name} SYSTEM INTERFACE "${SRPSS_AUDIO_LIBRARIES}/include")
+endfunction()
+
+srpss_library(flac FLAC)
+target_compile_definitions(flac INTERFACE FLAC__NO_DLL)
+srpss_library(ogg ogg)
+srpss_library(vorbis vorbis)
+target_link_libraries(vorbis INTERFACE ogg)
+srpss_library(wavpack wavpack libwavpack wavpackdll)
+srpss_library(opus opus)
+target_include_directories(opus SYSTEM INTERFACE "${SRPSS_AUDIO_LIBRARIES}/include/opus")
+add_library(minimp3 INTERFACE) # one header
+target_include_directories(minimp3 SYSTEM INTERFACE "${SRPSS_AUDIO_LIBRARIES}/src/minimp3")
+
+add_library(srpss_audio OBJECT
+    src/codecs/aac/aac_channel.cpp
+    src/codecs/aac/aac_codec.cpp
+    src/codecs/aac/filterbank.cpp
+    src/codecs/alac/alac_codec.cpp
+    src/codecs/flac/flac_codec.cpp
+    src/codecs/mp3/mp3_codec.cpp
+    src/codecs/opus/opus_codec.cpp
+    src/codecs/pcm/pcm_codec.cpp
+    src/codecs/vorbis/vorbis_codec.cpp
+    src/codecs/wavpack/wavpack_codec.cpp
+    src/containers/flac_file.cpp
+    src/containers/frame_file.cpp
+    src/containers/mp4_file.cpp
+    src/containers/ogg_file.cpp
+    src/containers/open.cpp
+    src/containers/pcm_file.cpp
+    src/containers/tags.cpp
+    src/containers/wavpack_file.cpp
+    src/device/choose.cpp
+    src/device/device_output.cpp
+    src/engine/deck.cpp
+    src/engine/engine.cpp
+    src/engine/memory_output.cpp
+    src/engine/mixer.cpp
+    src/engine/reel.cpp
+    src/engine/render.cpp
+    src/io/file_reader.cpp
+    src/sound/resampler.cpp
+    src/sound/speakers.cpp
+    src/track.cpp)
+target_compile_options(srpss_audio PRIVATE ${_options})
+target_link_libraries(srpss_audio PUBLIC flac minimp3 opus vorbis wavpack)
+if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
+    target_sources(srpss_audio PRIVATE src/base/memory_watch.cpp)
+endif()
+if(NOT MSVC)
+    find_package(Threads REQUIRED)
+    target_link_libraries(srpss_audio PUBLIC Threads::Threads)
+endif()
+
+if(NOT SRPSS_AUDIO_MEMORY_CHECKED)
+    find_package(Python 3.10 REQUIRED COMPONENTS Interpreter Development.SABIModule)
+    # What touches a device is in the module only: the tests have no way to one.
+    set(_devices src/device/pulse.cpp)
+    if(WIN32)
+        set(_devices src/device/wasapi.cpp)
+    endif()
+    Python_add_library(_srpss_audio_core MODULE USE_SABI 3.10 WITH_SOABI src/module.cpp src/python_engine.cpp ${_devices})
+    target_compile_definitions(_srpss_audio_core PRIVATE SRPSS_AUDIO_CORE_VERSION="${PROJECT_VERSION}")
+    target_compile_options(_srpss_audio_core PRIVATE ${_options})
+    target_link_libraries(_srpss_audio_core PRIVATE srpss_audio)
+    if(NOT MSVC)
+        # The symbols of the code compiled in stay inside: the process may hold other copies of the same libraries.
+        target_link_options(_srpss_audio_core PRIVATE -Wl,--exclude-libs,ALL)
+        target_link_libraries(_srpss_audio_core PRIVATE ${CMAKE_DL_LIBS})
+    else()
+        target_link_libraries(_srpss_audio_core PRIVATE advapi32 avrt ole32)
+    endif()
+endif()
+
+# The tests: they make their own files, play into memory and never ship. Nor do the encoders and the second decoders.
+file(GLOB _lame_sources CONFIGURE_DEPENDS "${SRPSS_AUDIO_LIBRARIES}/src/lame/libmp3lame/*.c")
+add_library(lame STATIC ${_lame_sources})
+target_include_directories(lame PRIVATE tests/lame "${SRPSS_AUDIO_LIBRARIES}/src/lame/libmp3lame")
+target_include_directories(lame SYSTEM PUBLIC "${SRPSS_AUDIO_LIBRARIES}/src/lame/include")
+target_compile_definitions(lame PRIVATE HAVE_CONFIG_H)
+target_compile_options(lame PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/w,-w>)
+set(_alac "${SRPSS_AUDIO_LIBRARIES}/src/alac/codec")
+add_library(alac STATIC ${_alac}/ALACBitUtilities.c ${_alac}/ALACEncoder.cpp ${_alac}/EndianPortable.c
+    ${_alac}/ag_dec.c ${_alac}/ag_enc.c ${_alac}/dp_dec.c ${_alac}/dp_enc.c ${_alac}/matrix_dec.c ${_alac}/matrix_enc.c)
+target_include_directories(alac SYSTEM PUBLIC "${_alac}")
+target_compile_definitions(alac PUBLIC TARGET_RT_LITTLE_ENDIAN=1)
+target_compile_options(alac PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/w,-w>)
+srpss_library(mpg123 mpg123 libmpg123)
+if(WIN32)
+    target_link_libraries(mpg123 INTERFACE shlwapi)
+endif()
+srpss_library(vorbisenc vorbisenc)
+srpss_library(vorbisfile vorbisfile)
+
+add_executable(srpss_audio_tests
+    tests/aac_test.cpp
+    tests/alac_test.cpp
+    tests/device_test.cpp
+    tests/engine_test.cpp
+    tests/file_test.cpp
+    tests/flac_test.cpp
+    tests/harness.cpp
+    tests/join_test.cpp
+    tests/listing/guard_test.cpp
+    tests/loudness_test.cpp
+    tests/main.cpp
+    tests/mp3_test.cpp
+    tests/null_sink/guard_test.cpp
+    tests/opus_test.cpp
+    tests/pcm_test.cpp
+    tests/pretended.cpp
+    tests/sound_test.cpp
+    tests/unpack.cpp
+    tests/vorbis_test.cpp
+    tests/wavpack_test.cpp)
+target_compile_options(srpss_audio_tests PRIVATE ${_options})
+target_link_libraries(srpss_audio_tests PRIVATE srpss_audio alac lame mpg123 vorbisenc vorbisfile vorbis)
+# A recorded sound of the program's own, next to all the computed ones.
+target_compile_definitions(srpss_audio_tests PRIVATE
+    SRPSS_AUDIO_RECORDED="${CMAKE_CURRENT_SOURCE_DIR}/../../resources/jedimodeyall.mp3")
+
+# The whole player on a sound server that leads nowhere. It refuses to run anywhere but on GitHub's own Linux machines
+# (tests/null_sink/guard.h), and here it is not even built anywhere else.
+if(SRPSS_AUDIO_NULL_SINK)
+    if(NOT "$ENV{GITHUB_ACTIONS}" STREQUAL "true" OR NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        message(FATAL_ERROR "The null-sink program is built by the workflow only")
+    endif()
+    add_executable(srpss_audio_null_sink
+        src/device/pulse.cpp
+        tests/harness.cpp
+        tests/null_sink/main.cpp
+        tests/unpack.cpp)
+    target_compile_options(srpss_audio_null_sink PRIVATE ${_options})
+    target_link_libraries(srpss_audio_null_sink PRIVATE srpss_audio pulse-simple pulse ${CMAKE_DL_LIBS})
+endif()
+
+# What the module says about Windows' sound devices, none of which it opens. It refuses to run anywhere but on GitHub's own
+# Windows machines (tests/listing/guard.h), and here it is not even built anywhere else.
+if(SRPSS_AUDIO_LISTING)
+    if(NOT "$ENV{GITHUB_ACTIONS}" STREQUAL "true" OR NOT WIN32)
+        message(FATAL_ERROR "The listing program is built by the workflow only")
+    endif()
+    add_executable(srpss_audio_listing
+        src/device/wasapi.cpp
+        tests/harness.cpp
+        tests/listing/main.cpp
+        tests/unpack.cpp)
+    target_compile_options(srpss_audio_listing PRIVATE ${_options})
+    target_link_libraries(srpss_audio_listing PRIVATE srpss_audio advapi32 avrt ole32)
+endif()
+
+# Opus' own conformance tool, for the second judge (judge.py).
+add_executable(opus_compare "${SRPSS_AUDIO_LIBRARIES}/src/opus/src/opus_compare.c")
+target_compile_options(opus_compare PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/w,-w>)
+if(NOT MSVC)
+    target_link_libraries(opus_compare PRIVATE m)
 endif()

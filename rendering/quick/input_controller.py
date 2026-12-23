@@ -313,7 +313,8 @@ class QuickInputController(RuntimeInputOwner):
             self.custom_layout_save_requested.emit()
             return True
         if custom_active and event.key() == Qt.Key.Key_Escape:
-            self.custom_layout_cancel_requested.emit()
+            if not self._takes_escape(event):
+                self.custom_layout_cancel_requested.emit()
             return True
         if custom_active and (self.is_expand_toggle_key(event) or self.is_pause_toggle_key(event)):
             # Edit never shows an expanded or paused state: V and P are consumed and do nothing there.

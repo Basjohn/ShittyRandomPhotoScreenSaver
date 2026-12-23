@@ -143,7 +143,7 @@ parity.
 | Risk | Likelihood | Impact | Mitigation |
 | --- | --- | --- | --- |
 | Native real-time playback underruns or blocks on Python, decoder, render or GUI | medium | high | event-driven WASAPI engine; preallocated bounded PCM buffers; decode ahead on separate native workers; callback no GIL, allocation, I/O or blocking locks; underrun/latency counters and §13 soaks |
-| Native codec/DLL, license or packaging drift | medium | high | pin audited FFmpeg native libraries and license configuration; decode fixture corpus; deterministic frozen-build dependency/payload checks; narrow replaceable decoder seam |
+| Native codec/DLL, license or packaging drift | medium | high | pin the decoders' sources with their hashes and read each licence on the build machine; decode fixture corpus; deterministic frozen-build dependency/payload checks; narrow replaceable decoder seam |
 | two writers on the shared DB (Dashboard + SMP) | medium | high | one write policy, WAL, lock tests before M7 |
 | playback dies with Settings teardown | certain without P2 | high | P2 before M2 |
 | SMP tab bloats Settings or copies the hidden-owner pattern | medium | medium | P1 registry; §14 pills; no hidden QWidgets |
@@ -158,8 +158,8 @@ parity.
       migrations/backups, real hardware codecs, GPU load and idle footprint; test isolated and shared Dashboard/SMP
       concurrent DB.
 - [ ] Source-proven build payload reachability report and explicit dependency pins. Use the then-authorised product
-      build and installer route for SMP, Dashboard and Standard; review actual Nuitka reports for added
-      Qt/FFmpeg/metadata payload.
+      build and installer route for SMP, Dashboard and Standard; review actual Nuitka reports for added Qt, codec and
+      metadata payload.
 - [ ] Update `Spec.md`, focused Docs/Reference and Docs/Contracts for actually accepted new owners, plus
       `Docs/TestSuite.md` and user-facing README. Do not keep stale parallel proposal assertions as destination
       authority.
@@ -170,7 +170,7 @@ parity.
   tests](Workspace.md) outside packaging. Recheck device timing, exclusive-mode evidence and the 30-minute matrix
   independently.
 - [ ] Record import and payload differences for Standard, Dashboard and standalone. Inspect the actual
-  installed executable, native module path and identity, FFmpeg dependencies and available decoder set.
+  installed executable, native module path and identity, its dependencies and the available decoder set.
   A sibling DLL, an import probe or a source-only run cannot prove inclusion or reachability.
 - [ ] Exercise the same library across real Dashboard and SMP processes under isolated roots. Interrupt one
   client during a transaction, reopen, verify committed state and reject stale actions. Exercise close and

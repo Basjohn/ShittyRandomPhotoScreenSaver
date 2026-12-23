@@ -21,8 +21,8 @@ def _active_widget_theme() -> Any:
 
 
 def apply_card_chrome(scene: Any, widgets: Mapping[str, Any], shadow_values: Mapping[str, Any]) -> list[bool]:
-    """The context menu's shadow, palette and surface material and the Visualizer's frame material. Returns each scene
-    entry's answer (False: its admission is closed)."""
+    """The context menu's shadow, palette and surface material, the Visualizer's frame material and the layout slot
+    preview's card. Returns each scene entry's answer (False: its admission is closed)."""
     # The retained context menu is a runtime-scene overlay, so its shadow follows the canonical widget Card shadow
     # contract for this generation. This is one owner-time projection, not a menu-open poll/settings read.
     from rendering.quick.context_menu import project_quick_context_menu_palette, project_quick_context_menu_shadow
@@ -47,6 +47,9 @@ def apply_card_chrome(scene: Any, widgets: Mapping[str, Any], shadow_values: Map
         theme_surface_mode(resolve_border_surface_mode(widgets), "card.border.material"),
         drawn_opacity_adjust(widgets, "border_surface"),
     ))
+    from rendering.quick.layout_slot_preview import resolve_layout_slot_look
+
+    answers.append(scene.apply_layout_slot_look(resolve_layout_slot_look(widgets, shadow_values)))
     return [bool(answer) if isinstance(answer, bool) else True for answer in answers]
 
 

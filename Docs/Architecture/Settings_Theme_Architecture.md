@@ -427,7 +427,14 @@ actual antialiasing; mode-state ink reserves 5.1 for its small geometric icon/te
 (`control.ghost_action.disabled_text`, a disabled button's label) holds a 3:1 floor (`DISABLED_TEXT_FLOOR`) over the
 button fill under the group, subsection and sidebar parents, polarity kept and well below the enabled 4.5:1: the
 authored role is a dim ink at low alpha, which read 1.3-1.75:1 in about 70 of the 100 shipped themes (7 Dec survey);
-like the other inks, an Off theme without an adjustment stays authoring identity. No extra panel density is invented
+like the other inks, an Off theme without an adjustment stays authoring identity. A switched-off field follows the
+same idea in every theme, Off themes included (`_switched_off_fields`): its text reaches 3:1 on the field without
+coming near the enabled text, and its frame and stepper are mixed opaquely into the field up to a small contrast
+(`SWITCHED_OFF_FRAMES`), because an authored gold or green frame around dim words was the loudest thing in its row;
+the authored colour still gives the hue. Status words ("Conflicts with ...", an account's state) take
+`SettingsThemeSpec.status_text(kind)`: the theme's own success, warning and error colours raised to 4.5:1 over every
+place they stand in, computed when first asked for; `shared_styles.show_status` is the only way a page shows one.
+No extra panel density is invented
 when a very transparent stack cannot meet a conservative desktop bound. Native pixel evidence remains necessary for
 actual ink, blur and layered-window composition; the analytic model cannot prove every painted glyph or native AA
 sample. `SettingsThemeSpec.material_tint()` exposes the cached material tint, and `window_surface()` composes the

@@ -24,6 +24,7 @@ from __future__ import annotations
 import math
 import struct
 import zlib
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
@@ -39,16 +40,19 @@ _REACTION_STATE = frozenset({"uReaction", "uReactionBands", "uReactionPhase", "u
 #: The members a program's frame state decides (the record's), by program: every other member is a setting.
 STATE_MEMBERS: dict[str, frozenset] = {
     "basin": _POSE | _CELESTIAL_TIME | _REACTION_STATE | {
-        "uIdle", "uBarCount", "uBars", "uScroll", "uGlintLight", "uWaterReact", "uTime",
-        "uTraceCount", "uTraceHeads", "uTraceDepths"},
-    "skyline": _POSE | _REACTION_STATE | {"uMidband"},
-    "sky": _POSE | _CELESTIAL_TIME | {"uMidband", "uBeatPulse", "uBeatStarCount", "uBeatStarCells",
-                                        "uShaftDrift"},
+        "uIdle", "uBarCount", "uBars", "uScroll", "uGlintLight", "uWaterReact", "uTime", "uWaterTime",
+        "uTraceCount", "uTraceHeads", "uTraceDepths", "uSwell", "uSwellRings", "uSwellFronts", "uRayLight", "uRayFan", "uRayColour"},
+    "skyline": _POSE | _REACTION_STATE | {"uMidband", "uRidgeLight"},
+    "sky": _POSE | _CELESTIAL_TIME | {"uMidband", "uBeatPulse", "uBeatStarCount", "uBeatStarCells"},
 }
 #: How fast Separate Beams come and go: a new set of them every 22 s, each easing into the next.
 SHAFT_DRIFT = 0.045
 #: How the rays fall off with their way from the light at full Separate Beams (``uThrow``; 1: the plain mean of the way).
 BEAM_THROW = 0.55
+#: Where an eclipse's rays run out from: this far from its middle toward its lit side, in radii.
+ECLIPSE_LIGHT = 0.42
+#: How much more the rays light at a full sea (Water Swell): what a high hill or a wave's far side takes from them, the music gives.
+RAY_LIFT = 0.36
 _NUMBERS = {"float": 1, "int": 1, "uint": 1, "bool": 1, "vec2": 2, "vec3": 3, "vec4": 4, "mat3": 9, "mat4": 16}
 _INTEGER = ("int", "uint", "bool")
 
@@ -161,6 +165,18 @@ def _terrain_place(terrain) -> dict:
 
 # ------------------------------------------------------------------------------------------------- the frame
 
+@lru_cache(maxsize=8)
+def _resting_midband(count: int) -> float:
+    """The midband of ``count`` bars while nothing plays."""
+    from rendering.quick.visualizer.implementations.spectrum import prepare_spectrum_shader_levels
+    from widgets.spotify_visualizer.spectrum_temporal_contract import idle_spectrum_baseline
+
+    bars = tuple(idle_spectrum_baseline(count))
+    levels, _peaks = prepare_spectrum_shader_levels(bars, bars, bar_count=count)
+    presence = levels[count // 4:max(count // 4 + 1, count * 3 // 5)]
+    return sum(presence) / len(presence) if presence else 0.0
+
+
 def frame_terms(logical: Any, geometry: dict) -> dict[str, Any]:
     """The frame's derived terms, as ``render`` computes them before its draws."""
     from rendering.gl_programs.neon_lake_basin_options import NEON_LAKE_MAX_BANDS
@@ -176,6 +192,8 @@ def frame_terms(logical: Any, geometry: dict) -> dict[str, Any]:
     low, high = count // 4, max(count // 4 + 1, count * 3 // 5)
     presence = levels[low:high]
     midband = max(0.0, min(1.0, sum(presence) / len(presence))) if presence else 0.0
+    if float(parameter(parameters, "shockwave_grid_water_swell")) > 0.0:
+        midband = max(midband, _resting_midband(count))         # music never gives this lake less light than rest does
     beat_pulse = max((min(1.0, strength) * math.exp(-age * 2.8)
                       for age, _x, _z, strength in state.events if age >= 0.0), default=0.0)
     water_amount = max(0.0, min(1.0, float(parameter(parameters, "shockwave_grid_water_reaction"))))
@@ -255,14 +273,15 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     sky["uBeatStarCount"] = len(bursts)
     sky["uBeatStarCells"] = _padded((v for item in bursts for v in item), _array_numbers("sky", "uBeatStarCells"))
     sky["uShaftSpread"] = float(parameter(parameters, "shockwave_grid_sun_rays_spread"))
-    sky["uShaftBeams"] = float(parameter(parameters, "shockwave_grid_sun_rays_beams"))
-    sky["uShaftDrift"] = SHAFT_DRIFT * float(state.animation_time) if sky["uShaftBeams"] > 0.0 else 0.0
 
     bind_view(basin)
     ng.bind_celestial(basin, parameters, half_width, state.animation_time, view, state.sky_drift_time)
     basin["uHalfWidth"] = half_width
     basin["uEventCount"] = len(terms["events"])
     ng.bind_wave(basin, parameters, state, half_width)
+    ng.bind_swell(basin, parameters, state, half_width)
+    basin["uSwellFronts"] = _padded(basin["uSwellFronts"], _array_numbers("basin", "uSwellFronts"))
+    basin["uSwellRings"] = _padded((v for ring in basin["uSwellRings"] for v in ring), _array_numbers("basin", "uSwellRings"))
     basin["uHorizon"] = SHOCKWAVE_MAX_RIDGE * float(parameter(parameters, "shockwave_grid_horizon"))
     basin["uBarCount"] = terms["count"]
     basin["uBars"] = _padded(terms["levels"], _array_numbers("basin", "uBars"))
@@ -306,6 +325,7 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     basin["uTerrainSize"] = int(terrain["size"])
     basin["uLand"] = sky["uLand"]
     basin["uTime"] = float(state.animation_time)
+    basin["uWaterTime"] = float(state.water_swell.clock) if basin["uSwell"][3] > 0.0 else basin["uTime"]
     basin["uWaterDetail"] = float(parameter(parameters, "shockwave_grid_water_detail"))
     basin["uReflection"] = float(parameter(parameters, "shockwave_grid_water_reflection"))
     # The marks' diameter in physical pixels (``_draw_scene``; the card's own scale, the marks' style).
@@ -330,6 +350,11 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
             if name not in members:
                 del values[name]
     terms["body"] = (tuple(body_position), float(body_size))
+    light = moonlight(parameters, terms, geometry, float(state.animation_time), float(state.water_swell.sea))
+    basin.update(light)
+    if light["uRayFan"][2] > 0.0:
+        basin["uSmoothGlass"] = 1                     # what an eclipse's rays fall on has no facets either
+    skyline["uRidgeLight"] = (*light["uRayLight"][:2], light["uRayFan"][2], float(geometry["field"][2] / geometry["field"][3]))
     return out
 
 
@@ -339,33 +364,102 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
 EVENT_FLOATS = 4
 
 
-def _shaft(parameters, terms: dict, geometry: dict) -> dict[str, Any]:
+def _shaft(parameters, terms: dict, geometry: dict, animation_time: float, sea: float = 0.0) -> dict[str, Any]:
     """The shaft light (``_shaft_light``): on while the rays are admitted and the body in front of the camera; its
     place in the scene's uv (``rays_u_light``: the item point through the frame's matrix into the content's pixels,
     over the scene target's bucketed allocation, as ``SceneTarget._apply_shafts``; the content at its bottom rows,
     the uv's rows top-down) and
-    its colour times strength (the composite's ``u_shaft_colour``; zero while off). While off the rays' passes draw
+    its colour times strength (the composite's ``u_shaft_colour``; zero while off), and the beams' part in the picture
+    (``rays_u_fan``, ``rays_u_beams``: ``neon_rays``). While off the rays' passes draw
     nothing, but each still opens its run, and a target's first run of every record clears it (``ModeContent::recordPasses``
     in ``native/core/src/mode_content.cpp``: the clear draw on Vulkan, the pass's clear on OpenGL; ``drawPass`` alone
     honours ``when``), so the composite
     reads a zeroed ``shafts_a``, never memory nothing wrote, even on a level made this record (checkpoint audit 13 F1,
     29 Nov: no NaN × 0)."""
+    from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
 
     light = ng._shaft_light(parameters, terms["view"], terms["body"][0]) if ng._rays_admitted(parameters) else None
     if light is None:
-        return {"shaft_on": 0, "rays_u_light": (0.0, 0.0), "u_shaft_colour": (0.0, 0.0, 0.0)}
+        return {"shaft_on": 0, "rays_u_light": (0.0, 0.0), "u_shaft_colour": (0.0, 0.0, 0.0), "rays_u_fan": (0.0,) * 4,
+                "rays_u_beams": (0.0,) * 3}
     m = geometry["matrix"]
-    ix, iy = light.item_point
-    clip = [m[row] * ix + m[4 + row] * iy + m[12 + row] for row in range(4)]
-    w = clip[3] if clip[3] else 1.0
     vx, vy, vw, vh = geometry["viewport"]
     x, y = geometry["origin"]
     width, height = geometry["allocation"]
-    px = vx - x + (clip[0] / w + 1.0) * 0.5 * vw
-    py = vy - y + (clip[1] / w + 1.0) * 0.5 * vh
+
+    def target_pixel(ix, iy):
+        clip = [m[row] * ix + m[4 + row] * iy + m[12 + row] for row in range(4)]
+        w = clip[3] if clip[3] else 1.0
+        return vx - x + (clip[0] / w + 1.0) * 0.5 * vw, vy - y + (clip[1] / w + 1.0) * 0.5 * vh
+
+    px, py = target_pixel(*light.item_point)
+    lean, way = _lit_way(parameters)
+    toward = target_pixel(light.item_point[0] + way[0], light.item_point[1] + way[1])
+    across = max(math.hypot(toward[0] - px, toward[1] - py), 1e-6)
+    lit = ((toward[0] - px) / across, (py - toward[1]) / across)
+    if lean > 0.0:
+        aside, below = _eclipse_light(lit, _body_radius(terms) * vh)
+        px, py = px + aside, py - below
+    beams = float(parameter(parameters, "shockwave_grid_sun_rays_beams"))
     return {"shaft_on": 1, "rays_u_light": (float(px / width), float(1.0 - py / height)),
-            "u_shaft_colour": tuple(float(v) for v in light.colour)}
+            "u_shaft_colour": _lifted(light.colour, sea),
+            "rays_u_fan": (*lit, lean, _body_radius(terms)),
+            "rays_u_beams": (beams, SHAFT_DRIFT * float(animation_time) if beams > 0.0 else 0.0, float(height / vh))}
+
+
+def _eclipse_light(lit: tuple[float, float], radius: float) -> tuple[float, float]:
+    """Where an eclipse's rays run out from, from its middle (right, down): its lit limb, not its dark face."""
+    return radius * ECLIPSE_LIGHT * lit[0], radius * ECLIPSE_LIGHT * lit[1]
+
+
+def _lifted(colour, sea: float) -> tuple[float, ...]:
+    """The rays' colour in a passage that raises the sea by ``sea``: the louder it is, the more they light."""
+    return tuple(float(v) * (1.0 + RAY_LIFT * sea) for v in colour)
+
+
+def moonlight(parameters, terms: dict, geometry: dict, animation_time: float, sea: float) -> dict[str, tuple[float, ...]]:
+    """An eclipse's rays for the ground that catches them (``basinMoonlight``): the light's place in the picture (right and
+    down from its upper left corner, in its heights), how far its beams have come and gone and the picture's height in
+    pixels; the fan (``rays_u_fan``'s); the rays' colour. All zero while there are none, and for any other body."""
+    from rendering.quick.visualizer.implementations import shockwave_grid as ng
+
+    lean, way = _lit_way(parameters)
+    light = ng._shaft_light(parameters, terms["view"], terms["body"][0]) if lean > 0.0 and ng._rays_admitted(parameters) else None
+    if light is None:
+        return {"uRayLight": (0.0,) * 4, "uRayFan": (0.0,) * 4, "uRayColour": (0.0,) * 3}
+    x, y, _width, height = geometry["field"]
+    radius = _body_radius(terms)
+    aside, below = _eclipse_light(way, radius)
+    return {"uRayLight": ((light.item_point[0] - x) / height + aside, (light.item_point[1] - y) / height + below,
+                          SHAFT_DRIFT * animation_time, float(geometry["size"][1])),
+            "uRayFan": (*way, lean, radius), "uRayColour": _lifted(light.colour, sea)}
+
+
+def eclipsed(parameters) -> bool:
+    """Whether the body is an eclipsed Moon."""
+    return _lit_way(parameters)[0] > 0.0
+
+
+def _lit_way(parameters) -> tuple[float, tuple[float, float]]:
+    """How far the rays keep to the body's lit side (an eclipsed Moon's alone do), and where that side lies in the picture
+    (right, down), as ``basinMoonLitWay`` turns it."""
+    from rendering.quick.visualizer.implementation_values import parameter
+
+    eclipse = (str(parameter(parameters, "shockwave_grid_sun_mode")) == "Moon"
+               and str(parameter(parameters, "shockwave_grid_moon_style")) == "Eclipse")
+    tilt = math.radians(float(parameter(parameters, "shockwave_grid_moon_tilt")))
+    side = 1.0 if float(parameter(parameters, "shockwave_grid_moon_phase")) <= 0.5 else -1.0
+    return float(eclipse), (side * math.cos(tilt), math.sin(tilt))
+
+
+def _body_radius(terms: dict) -> float:
+    """The Sun or Moon's radius in heights of the picture, as ``basinBodyRay`` draws it."""
+    (centre, size), view = terms["body"], terms["view"]
+    way = tuple(c - e for c, e in zip(centre, view.eye))
+    distance = math.sqrt(sum(v * v for v in way))
+    off = max(-sum(v * b for v, b in zip(way, view.back)) / max(distance, 1e-6), 0.05)
+    return 0.5 * size / max(distance, 1e-6) / (view.tan[1] * off * math.sqrt(off))
 
 
 def shaft_reach(parameters) -> float:
@@ -457,7 +551,7 @@ def sky_map(basin: dict) -> int:
     if not basin["uSkyEnabled"] or basin["uSkyStrength"] <= 0.0:
         return 0
     terms = [*basin["uSkyColor"], *basin["uHorizonColor"], *basin["uCloudColor"], basin["uLand"][0],
-             basin["uHalfWidth"], *basin["uTraceCentre"], *basin["uClouds"], basin["uNebula"][0]]
+             basin["uHalfWidth"], *basin["uTraceCentre"], *basin["uClouds"], basin["uCloudThreads"], basin["uNebula"][0]]
     if basin["uNebula"][0] > 0.0:
         terms += [*basin["uNebula"], *basin["uNebulaColorA"], *basin["uNebulaColorB"], basin["uNebulaTurn"],
                   basin["uNebulaDrift"] // SKY_MAP_STEPS[0]]
@@ -516,7 +610,7 @@ def state_values(logical: Any, presentation: Any, geometry: dict) -> tuple[dict[
     rows = SHOCKWAVE_EVENTS.pack(terms["events"] or [{"age": 0.0, "x": 0.0, "z": 0.0, "strength": 0.0}])
     field = geometry["field"]
     drawn = int(float(presentation.content_fade) > 0.0 and field[2] > 0.0 and field[3] > 0.0)
-    shaft = _shaft(parameters, terms, geometry)
+    shaft = _shaft(parameters, terms, geometry, logical.mode_state.animation_time, float(logical.mode_state.water_swell.sea))
     shaft["shaft_on"] = int(drawn and shaft["shaft_on"])
     fields: dict[str, Any] = {
         "events": bytes(rows), "events_floats": len(rows) // 4, "drawn": drawn,

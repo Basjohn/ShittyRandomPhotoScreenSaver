@@ -84,9 +84,9 @@ Admitted 23 Dec 2026, waits for its
 - [ ] SMP runtime imports no image-saver source workers, wallpaper transitions, screen capture, monitor stagger,
       screensaver screens or subreddit/mail/Steam families merely for shared registry/Settings UI. Package reachability
       audits confirm excluded code only where truly absent; keep the required Qt Quick/rendering substrate and
-      explicitly package the pinned native audio engine, FFmpeg decoder libraries and WASAPI integration without
-      importing Qt Multimedia for playback. (Qt Multimedia, and FFmpeg with it, is in every payload today for the app's
-      own small sounds.)
+      explicitly package the pinned native audio engine, its decoders compiled in, without importing Qt Multimedia for
+      playback. (Qt Multimedia, and FFmpeg with it, is in every payload today for the app's own small sounds, until
+      [step 2b](02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss).)
 - [ ] Build Foundry/Runner/installer definitions are updated **only after** runtime tests pass. Use the authorised
       release route in [Verification](Verification.md).
 

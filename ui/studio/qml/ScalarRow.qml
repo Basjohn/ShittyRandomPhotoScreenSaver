@@ -5,7 +5,8 @@ Row {
     property var row
     readonly property var rowActions: row.actions || []
     spacing: 8
-    height: shell.rowHeight(scalarLabel, 28)
+    readonly property real naturalHeight: shell.rowHeight(scalarLabel, 28)     // its label follows the height given
+    height: naturalHeight
     RowLabel { id: scalarLabel; text: row.label; icon: row.icon || ""; tip: row.tooltip; propId: row.id
                height: parent.height }
     ValueSlider {

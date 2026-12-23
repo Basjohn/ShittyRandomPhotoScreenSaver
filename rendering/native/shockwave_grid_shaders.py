@@ -44,6 +44,8 @@ PASSES: dict[str, dict[str, dict[str, int]]] = {
               "marks": {"uPass": 1, "uMarks": 1, "uDepthOnly": 0}},
     "skyline": {"skyline": {}},
 }
+#: The surface's builds: (rained on, still).
+SURFACES = ((False, False), (True, False), (False, True), (True, True))
 #: The basin passes that draw the land marks (instanced quads).
 MARKS = ("mirror_marks", "marks")
 #: The shafts' passes (``LightShafts.apply``): the half-size downsample, the gather over the reach and the gather
@@ -70,19 +72,22 @@ def pass_name(program: str, variant: str) -> str:
 PREPASS_BEHIND = "0.000004"
 
 
-def vertex_pack_name(program: str, variant: str, *, grown: bool) -> str:
+def vertex_pack_name(program: str, variant: str, *, grown: bool, still: bool = False) -> str:
     """The source name of a pass's vertex pack. The sky's vertex stage reads no terrain and no flip, so its passes
-    share one; the skyline's one pass has its grown and ungrown builds; each basin pass its own."""
+    share one; the skyline's one pass has its grown and ungrown builds; each basin pass its own, and each of those one
+    for a lake that is ``still`` (``still_source``)."""
     if program == "sky":
         return "neon_sky.vert"
-    return f"neon_{pass_name(program, variant)}{'' if grown else '_ungrown'}.vert"
+    return f"neon_{pass_name(program, variant)}{'_still' if still and program == 'basin' else ''}{'' if grown else '_ungrown'}.vert"
 
 
-def fragment_pack_name(program: str, variant: str, *, grown: bool, emission: bool, rained: bool = False) -> str:
+def fragment_pack_name(program: str, variant: str, *, grown: bool, emission: bool, rained: bool = False, still: bool = False) -> str:
     """The source name of a pass's fragment pack: per build and whether the target holds the emission (the shafts
     attachment is written by the shaft source alone, whose location it moves). ``rained``: the surface that reads the
-    struck water (``neon_struck_water``)."""
-    return f"neon_{pass_name(program, variant)}{'_rained' if rained else ''}{'_glow' if emission else ''}{'' if grown else '_ungrown'}.frag"
+    struck water (``neon_struck_water``). ``still``: the one for a lake without Water Swell under no eclipse
+    (``still_source``)."""
+    built = f"{'_rained' if rained else ''}{'_still' if still else ''}{'_glow' if emission else ''}{'' if grown else '_ungrown'}"
+    return f"neon_{pass_name(program, variant)}{built}.frag"
 
 
 def growth_pack_name(entry: str, *, grown: bool) -> str:
@@ -125,9 +130,9 @@ def _block_names(program: str) -> frozenset:
 
 def _layout(program: str):
     if program == RAYS_PROGRAM:
-        from rendering.gl_programs.scene3d_shafts import GATHER_BLOCK as _GATHER_BLOCK
+        from rendering.gl_programs.neon_rays import NEON_RAYS_BLOCK
 
-        return _GATHER_BLOCK
+        return NEON_RAYS_BLOCK          # the last gather's: the first's members are among them
     from rendering.native.shockwave_grid_values import block_layout
 
     return block_layout(program)
@@ -299,21 +304,17 @@ def _rays_files() -> dict[str, str]:
     from rendering.quick.scene3d.post import FULLSCREEN_VERTEX_SOURCE
     from rendering.gl_programs.scene3d_shafts import DOWNSAMPLE_FRAGMENT as _DOWNSAMPLE_FRAGMENT
     from rendering.gl_programs.scene3d_shafts import GATHER_FRAGMENT as _GATHER_FRAGMENT
-    from rendering.gl_programs.scene3d_shafts import SHAFT_TAPS
+    from rendering.gl_programs.neon_rays import NEON_RAYS_FRAGMENT
 
-    # The second gather goes over one step of the first (``fine_reach``).
-    fine = _replaced(_GATHER_FRAGMENT, f"1.0 / {SHAFT_TAPS}.0)", f"1.0 / {SHAFT_TAPS * SHAFT_TAPS}.0)")
-    fine = _replaced(fine, "void main() {", "layout(binding = 1) uniform sampler2D uStanding;\nvoid main() {")
-    fine = _replaced(fine, "vec4(sum / all,", "vec4(sum / all * clamp(1.0 + textureLod(uStanding, vUv, 0.0).r, 0.0, 1.0),")
     return {"neon_rays.vert": FULLSCREEN_VERTEX_SOURCE,
             # A dark body before the light is below -1 there, by the light behind it (``basinShaftSource``): its rays
             # start behind it, and none falls on its face.
             rays_pack_name("rays_down"): _replaced(_DOWNSAMPLE_FRAGMENT, "texture(uSource, vUv).r",
-                                                   "max(texture(uSource, vUv).r, -1.0 - texture(uSource, vUv).r)"),
+                                                   "max(max(texture(uSource, vUv).r, -1.0 - texture(uSource, vUv).r), 0.0)"),
             rays_pack_name("rays_wide"): _instanced(_renamed(_GATHER_FRAGMENT, RAYS_PROGRAM, "the shafts' gather"),
                                                     RAYS_PROGRAM),
-            rays_pack_name("rays_fine"): _instanced(_renamed(fine, RAYS_PROGRAM, "the shafts' fine gather (one "
-                                                             "step of the first)"), RAYS_PROGRAM)}
+            rays_pack_name("rays_fine"): _instanced(_renamed(NEON_RAYS_FRAGMENT, RAYS_PROGRAM, "the shafts' fine gather "
+                                                             "(one step of the first) and their beams"), RAYS_PROGRAM)}
 
 
 def _rain_files() -> dict[str, str]:
@@ -333,7 +334,7 @@ def _rain_files() -> dict[str, str]:
 def shader_files() -> dict[str, str]:
     """Every native pack's source name and text."""
     from rendering.gl_programs.neon_growth_sites import growth_sources
-    from rendering.gl_programs.neon_lake_basin_program import neon_program, rained_source
+    from rendering.gl_programs.neon_lake_basin_program import neon_program, rained_source, still_source
     from rendering.gl_programs.neon_shore import shore_sources
     from rendering.gl_programs.neon_sky_map import sky_map_source
 
@@ -352,13 +353,15 @@ def shader_files() -> dict[str, str]:
                 else:
                     text = basin_vertex(vertex, variant) if program == "basin" else skyline_vertex(vertex)
                     files[name] = _native(text, program, constants, comment)
+                    if program == "basin":
+                        files[vertex_pack_name(program, variant, grown=grown, still=True)] = _native(
+                            still_source(text), program, constants, f"{comment}, still")
                 for emission in (False, True):
-                    files[fragment_pack_name(program, variant, grown=grown, emission=emission)] = _native(
-                        scene_fragment(fragment, program, variant, emission=emission), program, constants, comment)
-                    if (program, variant) == ("basin", "surface"):
-                        files[fragment_pack_name(program, variant, grown=grown, emission=emission, rained=True)] = _native(
-                            scene_fragment(rained_source(fragment), program, variant, emission=emission), program, constants,
-                            f"{comment}, rained on")
+                    for rained, still in SURFACES if (program, variant) == ("basin", "surface") else SURFACES[:1]:
+                        text = rained_source(fragment) if rained else fragment
+                        files[fragment_pack_name(program, variant, grown=grown, emission=emission, rained=rained, still=still)] = _native(
+                            scene_fragment(still_source(text) if still else text, program, variant, emission=emission), program, constants,
+                            f"{comment}{', rained on' if rained else ''}{', still' if still else ''}")
         for entry, text in growth_sources(grown).items():
             files[growth_pack_name(entry, grown=grown)] = _native(text, "basin", {}, f"Growth's {entry} entry")
         for entry, text in shore_sources(grown).items():

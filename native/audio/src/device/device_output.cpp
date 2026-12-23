@@ -1,0 +1,366 @@
+#include "device_output.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+#include "choose.h"
+
+namespace srpss_audio {
+
+namespace {
+
+constexpr double kMostConsent = -40.0;          // dB
+constexpr uint32_t kLongestConsent = 30 * 60;   // seconds
+constexpr uint32_t kPatienceMs = 100;           // for one wait
+constexpr int64_t kStalled = 1000000000;        // nanoseconds without room for sound: the device does not play any more
+constexpr int64_t kSoon = 10000000000;          // a stream that ends by itself within this time has not really worked
+constexpr uint32_t kMostBreaks = 3;             // of those in a row
+constexpr int64_t kSilentReports = 500000000;   // a device that says nothing about its place for so long never will
+
+template <typename Sample>
+void hold(uint8_t *bytes, size_t samples, double level)
+{
+    const auto most = Sample(level), least = Sample(-most);
+    for (size_t i = 0; i < samples; ++i, bytes += sizeof(Sample)) {
+        Sample value;
+        std::memcpy(&value, bytes, sizeof value);
+        if (!(value <= most && value >= least)) {
+            value = value > most ? most : value < least ? least : Sample(0); // the last: it is no number
+            std::memcpy(bytes, &value, sizeof value);
+        }
+    }
+}
+
+} // namespace
+
+Reason refusal(const Consent &consent)
+{
+    if (consent.what.empty())
+        return { Fault::Device, "A consent says what is to be heard." };
+    if (!(consent.most <= kMostConsent))
+        return { Fault::Device, "A consent is for -40 dB of full scale at most." };
+    if (consent.seconds == 0 || consent.seconds > kLongestConsent)
+        return { Fault::Device, "A consent is for half an hour at most." };
+    return {};
+}
+
+DeviceOutput::DeviceOutput(std::unique_ptr<Devices> devices, std::optional<Consent> consent)
+    : devices_(std::move(devices)), consent_(std::move(consent)), loudest_(consent_ ? std::pow(10.0, consent_->most / 20.0) : 1.0),
+      left_(consent_ ? int64_t(consent_->seconds) * 1000000000 : 0)
+{
+}
+
+DeviceOutput::~DeviceOutput() = default;
+
+// Why nothing may be opened. Asked before a device is touched in any way.
+Reason DeviceOutput::barred() const
+{
+    if (!devices_->real())
+        return {};
+    if (!consent_)
+        return { Fault::Device, "No device is opened without somebody's consent to this run." };
+    if (route_.alone && !consent_->alone)
+        return { Fault::Device, "The consent does not say that the device may be used alone." };
+    return refusal(*consent_);
+}
+
+std::string DeviceOutput::wanted() { return route_.device.empty() ? devices_->standard() : route_.device; }
+
+// Why there is nothing to play on.
+Reason DeviceOutput::nowhere()
+{
+    std::vector<Endpoint> all;
+    const Answer answer = devices_->list(all);
+    return answer == Answer::Off ? told(answer, false) : Reason { Fault::Device, "There is no device to play on." };
+}
+
+// How a track goes to a device. What the device says about sound it would take alone is kept, because it says it reliably
+// only while nothing plays on it. `certain`: that is now.
+Answer DeviceOutput::choose(const std::string &device, const Format &track, bool certain, Setup &setup)
+{
+    Format shared;
+    if (const Answer answer = devices_->mix(device, shared); answer != Answer::Done)
+        return answer;
+    if (!route_.alone) {
+        setup = { device, shared, false, false };
+        return Answer::Done;
+    }
+    if (knownOf_ != device)
+        known_.clear();
+    knownOf_ = device;
+    for (const auto &[format, known] : known_)
+        if (format == track) {
+            setup = known;
+            return Answer::Done;
+        }
+    const std::vector<Setup> offered = offers(device, track, shared);
+    if (!certain) {
+        setup = offered.front(); // opened, it will say what it really takes
+        return Answer::Done;
+    }
+    const Answer answer = pick(offered, [this](const Setup &one) { return devices_->takes(one); }, setup);
+    if (answer == Answer::Done)
+        known_.emplace_back(track, setup);
+    return answer;
+}
+
+Format DeviceOutput::likely(const Format &track)
+{
+    Setup setup;
+    if (barred().failed())
+        return track; // open() will say so
+    const std::string device = wanted();
+    if (device.empty() || choose(device, track, !stream_, setup) != Answer::Done)
+        return track;
+    return setup.format;
+}
+
+Reason DeviceOutput::open(const Format &track, Format &given)
+{
+    stream_.reset();
+    const Answer before = trouble_.exchange(Answer::Done);
+    const bool asked = before == Answer::Changed && devices_->changes() != seen_; // somebody has changed the device
+    const bool broke = before != Answer::Done && before != Answer::Gone && !asked && devices_->now() - opened_ < kSoon;
+    breaks_ = broke ? breaks_ + 1 : 0;
+    looks_ = true;
+    seen_ = devices_->changes(); // before anything is asked: what changes from now on is looked at again
+    const auto failed = [this](Reason reason) {
+        std::lock_guard lock(mutex_);
+        state_.trouble = reason;
+        return reason;
+    };
+    if (Reason reason = barred(); reason.failed())
+        return failed(std::move(reason));
+    if (consent_ && left_ <= 0)
+        return failed(told(Answer::Over, route_.alone));
+    if (breaks_ >= kMostBreaks) {
+        breaks_ = 0;
+        return failed({ Fault::Device, "The device stops again and again." });
+    }
+    const std::string device = wanted();
+    if (device.empty())
+        return failed(nowhere());
+    if (!devices_->present(device))
+        return failed(told(Answer::Gone, route_.alone));
+
+    Setup setup;
+    Answer answer = choose(device, track, true, setup);
+    if (answer == Answer::Done)
+        answer = devices_->open(setup, stream_);
+    if (answer == Answer::Unfit || answer == Answer::Changed) { // it has changed, or had not meant what it said
+        known_.clear();
+        answer = choose(device, track, true, setup);
+        if (answer == Answer::Done)
+            answer = devices_->open(setup, stream_);
+    }
+    if (answer != Answer::Done || !stream_) {
+        stream_.reset();
+        return failed(told(answer == Answer::Done ? Answer::Failed : answer, route_.alone));
+    }
+    const uint32_t frame = setup.format.channels * (setup.packed ? 3 : sampleBytes(setup.format.type));
+    bytes_.assign(size_t(stream_->block()) * std::max(frame, setup.format.frameBytes()), 0);
+    setup_ = setup;
+    used_ = device;
+    worn_ = devices_->worn(device);
+    opened_ = fed_ = devices_->now();
+    given_ = begun_ = 0;
+    running_ = reports_ = false;
+    clock_.begin(setup.format.rate);
+    given = setup.format;
+    std::lock_guard lock(mutex_);
+    state_.trouble = {};
+    return {};
+}
+
+void DeviceOutput::stop()
+{
+    if (stream_)
+        stream_->stop();
+}
+
+void DeviceOutput::close()
+{
+    stream_.reset();
+    looks_ = true;
+}
+
+void DeviceOutput::wake()
+{
+    if (stream_)
+        stream_->wake();
+}
+
+uint32_t DeviceOutput::wait()
+{
+    Answer answer = trouble_.load();
+    while (answer == Answer::Done) {
+        uint32_t room = 0;
+        answer = stream_->room(room);
+        const int64_t now = devices_->now();
+        if (answer == Answer::Done && room > 0) {
+            // Everything it held has been played: the computer was too busy to bring more in time.
+            const int64_t lasts = int64_t(stream_->holds()) * 1000000000 / setup_.format.rate;
+            if (running_ && now - fed_ > lasts)
+                gaps_.fetch_add(1);
+            fed_ = now;
+            listenIn(room);
+            return std::min(room, stream_->block());
+        }
+        if (answer == Answer::Done && !running_) {
+            answer = stream_->start(); // it is full
+            running_ = answer == Answer::Done;
+            begun_ = fed_ = now;
+        }
+        if (answer == Answer::Done && now - fed_ > kStalled)
+            answer = Answer::Late;
+        if (answer == Answer::Done) {
+            answer = stream_->wait(kPatienceMs);
+            if (answer == Answer::Woken)
+                return 0;
+            if (answer == Answer::Late)
+                answer = Answer::Done; // once is nothing
+        }
+    }
+    trouble_.store(answer);
+    return kOver;
+}
+
+// What the device says about the place it plays. One that never says it is believed to play what has left its buffer.
+void DeviceOutput::listenIn(uint32_t room)
+{
+    if (!running_)
+        return;
+    const int64_t now = devices_->now();
+    Heard heard;
+    const bool says = stream_->heard(heard) == Answer::Done && heard.frame > 0;
+    reports_ = reports_ || says;
+    if (says)
+        clock_.report(heard, now);
+    else if (!reports_ && now - begun_ > kSilentReports)
+        clock_.report({ given_ - (int64_t(stream_->holds()) - room), now }, now);
+    if (const Moment moment = clock_.moment(); moment.pace > 0.0)
+        delay_.store(moment.time + std::llround(double(given_ - moment.frame) / moment.pace * 1e9) - now);
+}
+
+Moment DeviceOutput::heard(int64_t)
+{
+    Moment moment = clock_.moment();
+    if (trouble_.load() == Answer::Done || fed_ <= moment.time)
+        return moment;
+    // The stream is over. Its last sign of life was that it had room; what it said about its place may be older than that.
+    moment.frame += int64_t(double(fed_ - moment.time) * 1e-9 * moment.pace);
+    moment.time = fed_;
+    return moment;
+}
+
+void DeviceOutput::give(const void *frames, uint32_t count)
+{
+    const Format &format = setup_.format;
+    const size_t samples = size_t(count) * format.channels;
+    const void *bytes = frames;
+    if (consent_) {
+        std::memcpy(bytes_.data(), frames, size_t(count) * format.frameBytes());
+        quiet(bytes_.data(), count);
+        bytes = bytes_.data();
+    }
+    if (setup_.packed) {
+        const auto *from = static_cast<const uint8_t *>(bytes); // the upper three of four bytes
+        uint8_t *to = bytes_.data();
+        for (size_t i = 0; i < samples; ++i, from += 4, to += 3)
+            std::memmove(to, from + 1, 3);
+        bytes = bytes_.data();
+    }
+    Answer answer = stream_->write(bytes, count);
+    given_ += count;
+    if (consent_ && (left_ -= int64_t(count) * 1000000000 / format.rate) <= 0)
+        answer = Answer::Over;
+    if (answer != Answer::Done)
+        trouble_.store(answer);
+}
+
+// The last guard before a device that somebody hears: whatever may be wrong above, no sample is louder than was agreed.
+void DeviceOutput::quiet(uint8_t *bytes, uint32_t count) const
+{
+    const size_t samples = size_t(count) * setup_.format.channels;
+    switch (setup_.format.type) {
+    case SampleType::S16: hold<int16_t>(bytes, samples, 32767.0 * loudest_); break;
+    case SampleType::S32: hold<int32_t>(bytes, samples, std::floor(8388607.0 * loudest_) * 256.0); break; // also in 24 bits
+    case SampleType::F32: hold<float>(bytes, samples, loudest_); break;
+    case SampleType::F64: hold<double>(bytes, samples, loudest_); break;
+    }
+}
+
+Output::Step DeviceOutput::next(Reason &why)
+{
+    const Answer trouble = trouble_.load();
+    const uint32_t changes = devices_->changes();
+    const bool asWanted = route_.alone == setup_.alone && (route_.device.empty() || route_.device == used_);
+    if (used_.empty() || (trouble == Answer::Done && changes == seen_ && asWanted))
+        return Step::Stay;
+    Situation now { route_, used_, setup_.alone, devices_->present(used_), devices_->standard(), trouble, false, false };
+    if (now.present) {
+        Format shared;
+        const bool worn = devices_->worn(used_);
+        now.bared = worn_ && !worn;
+        now.remixed = !setup_.alone && trouble == Answer::Done && devices_->mix(used_, shared) == Answer::Done && shared != setup_.format;
+        worn_ = worn_ || worn;
+    }
+    const Step step = decide(now);
+    if (step == Step::Stay)
+        seen_ = changes;
+    if (step == Step::Pause) {
+        why = now.bared ? Reason { Fault::Device, "The headphones were unplugged." }
+                        : told(now.present || trouble == Answer::Off ? trouble : Answer::Gone, setup_.alone);
+        std::lock_guard lock(mutex_);
+        state_.trouble = why;
+    }
+    return step;
+}
+
+Reason DeviceOutput::route(const Route &route)
+{
+    if (route != route_)
+        known_.clear();
+    route_ = route;
+    looks_ = true;
+    return {};
+}
+
+void DeviceOutput::look()
+{
+    const uint32_t changes = devices_->changes();
+    if (!looks_ && changes == looked_)
+        return;
+    looks_ = false;
+    if (changes != looked_)
+        known_.clear();
+    looked_ = changes;
+    OutputState found;
+    found.device = stream_ ? used_ : wanted();
+    devices_->list(found.devices);
+    for (const Endpoint &one : found.devices)
+        if (one.id == found.device) {
+            found.name = one.name;
+            found.ready = true;
+        }
+    found.alone = stream_ ? setup_.alone : route_.alone;
+    const bool before = std::exchange(none_, found.devices.empty());
+    const Reason why = none_ ? nowhere() : Reason {};
+    std::lock_guard lock(mutex_);
+    if (found.name.empty() && found.device == state_.device)
+        found.name = state_.name; // one that is gone still has its name
+    found.trouble = none_ || before ? why : state_.trouble;
+    state_ = found;
+}
+
+OutputState DeviceOutput::state()
+{
+    std::lock_guard lock(mutex_);
+    OutputState state = state_;
+    state.gaps = gaps_.load();
+    state.delay = delay_.load();
+    return state;
+}
+
+} // namespace srpss_audio

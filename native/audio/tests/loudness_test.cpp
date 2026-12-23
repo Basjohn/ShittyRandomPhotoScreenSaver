@@ -1,0 +1,374 @@
+// Songs at one loudness: what files say of theirs, what is made of it, and what is then heard.
+#include <tuple>
+
+#include "../src/sound/gain.h"
+#include "numbers.h"
+#include "player.h"
+#include "tags.h"
+
+using namespace srpss_audio;
+using namespace test;
+
+namespace {
+
+using Source = Loudness::Source;
+using Limit = Gain::Limit;
+
+constexpr int64_t kSecond = 48000;
+
+const FileKind &kindOf(const std::string &name)
+{
+    for (const FileKind &kind : fileKinds())
+        if (kind.name == name)
+            return kind;
+    fail("kinds of files", 0, "there is none called " + name);
+}
+
+Loudness loudnessOf(const Bytes &file)
+{
+    Reason reason;
+    const auto track = openTrack(file, reason);
+    if (!track)
+        fail("open", 0, reason.text);
+    return track->loudness();
+}
+
+void checkLevel(const Loudness::Level &level, Source source, double gain, double peak = 0.0)
+{
+    const Case at("source " + std::to_string(int(level.source)) + ", " + std::to_string(level.gain) + " dB, highest " + std::to_string(level.peak));
+    CHECK_SAME(int(level.source), int(source));
+    CHECK(std::abs(level.gain - gain) < 1e-3);
+    CHECK(std::abs(level.peak - peak) < 1e-3);
+}
+
+double times(double decibels) { return std::pow(10.0, decibels / 20.0); }
+
+Sound loud(double seconds, uint64_t seed = 1) { return makeLoud(48000, 2, 16, int64_t(seconds * kSecond), seed); }
+
+Bytes wavWith(const Bytes &tag) { return Writer().bytes(makeWav(loud(0.05))).text("id3 ").le(tag.size(), 4).bytes(tag).data; }
+
+// A song that says how loud it is.
+Bytes song(const Sound &sound, double track, double album = 0.0)
+{
+    return kindOf("WAV").make(sound, { "REPLAYGAIN_TRACK_GAIN=" + std::to_string(track) + " dB", "REPLAYGAIN_TRACK_PEAK=0.75",
+                                       "REPLAYGAIN_ALBUM_GAIN=" + std::to_string(album) + " dB", "REPLAYGAIN_ALBUM_PEAK=0.75" });
+}
+
+Numbers samples(const Sound &sound)
+{
+    Numbers all;
+    for (const int32_t sample : sound.samples)
+        all.push_back(double(sample) / 32768.0);
+    return all;
+}
+
+} // namespace
+
+TEST(every_format_says_how_loud_it_is_and_sounds_the_same_with_and_without)
+{
+    const Sound sound = loud(0.1);
+    for (const FileKind &kind : fileKinds()) {
+        const Case at(kind.name);
+        const Bytes plain = kind.make(sound, {});
+        const Bytes told = kind.make(sound, { "REPLAYGAIN_TRACK_GAIN=-7.25 dB", "replaygain_track_peak=0.987654", "TITLE=no matter",
+                                              "Replaygain_Album_Gain=+1,50 dB", "REPLAYGAIN_ALBUM_PEAK=1.100000" });
+        const Loudness loudness = loudnessOf(told);
+        checkLevel(loudness.track, Source::ReplayGain, -7.25, 0.987654);
+        checkLevel(loudness.album, Source::ReplayGain, 1.5, 1.1);
+        CHECK(loudnessOf(plain).track.source == Source::None);
+        checkBytes(unpacked(told), unpacked(plain), 1, "with and without the notes");
+        for (const char *const wrong : { "REPLAYGAIN_TRACK_GAIN=loud", "REPLAYGAIN_TRACK_GAIN=-100 dB", "REPLAYGAIN_TRACK_GAIN=nan",
+                                         "REPLAYGAIN_TRACK_GAIN=1e999 dB", "REPLAYGAIN_TRACK_GAIN=" })
+            CHECK(loudnessOf(kind.make(sound, { wrong })).track.source == Source::None);
+    }
+}
+
+TEST(a_loudness_that_counts_from_elsewhere_is_brought_to_the_same_scale)
+{
+    const Sound sound = loud(0.05);
+    // Opus' own counts from -23 LUFS, and is better than any other.
+    const Loudness opus = loudnessOf(kindOf("Opus").make(sound, { "R128_TRACK_GAIN=-512", "REPLAYGAIN_TRACK_GAIN=-9 dB", "R128_ALBUM_GAIN=256" }));
+    checkLevel(opus.track, Source::R128, 3.0);
+    checkLevel(opus.album, Source::R128, 6.0);
+    // A file that says what it counts from.
+    const FileKind &flac = kindOf("FLAC");
+    checkLevel(loudnessOf(flac.make(sound, { "REPLAYGAIN_REFERENCE_LOUDNESS=83.0 dB", "REPLAYGAIN_TRACK_GAIN=-7 dB" })).track, Source::ReplayGain, -1.0);
+    checkLevel(loudnessOf(flac.make(sound, { "REPLAYGAIN_REFERENCE_LOUDNESS=-23.00 LUFS", "REPLAYGAIN_TRACK_GAIN=-7 dB" })).track, Source::ReplayGain, -2.0);
+    // Apple's: the louder of two channels, 1000 being the wanted loudness.
+    const std::string apple = "iTunNORM= 00000FA0 000007D0 00000000 00000000 00000000 00000000 00004000 00002000 00000000 00000000";
+    checkLevel(loudnessOf(kindOf("ALAC").make(sound, { apple })).track, Source::SoundCheck, -6.0206, 0.5);
+    const Bytes comment = Writer().le(0, 1).text("eng").text("iTunNORM").le(0, 1).text(halves(apple).second).data;
+    checkLevel(loudnessOf(wavWith(id3Tag(3, { { "COMM", comment } }))).track, Source::SoundCheck, -6.0206, 0.5);
+    // A broadcaster's header.
+    Bytes header = Writer().text("bext").le(602, 4).le(0, 602).data;
+    const auto put = [&header](size_t at, int value) { header[8 + at] = uint8_t(value), header[8 + at + 1] = uint8_t(value >> 8); };
+    put(346, 2), put(412, -1650), put(416, -120);
+    checkLevel(loudnessOf(joined(makeWav(sound), header)).track, Source::Broadcast, -1.5, 0.871);
+    put(346, 1); // its first version had no such numbers
+    CHECK(loudnessOf(joined(makeWav(sound), header)).track.source == Source::None);
+}
+
+TEST(the_mp3_header_of_lame_counts_when_nothing_better_is_there)
+{
+    Bytes file = kindOf("MP3").make(loud(0.5), {});
+    const std::string name = "LAME";
+    const auto lame = std::search(file.begin(), file.end(), name.begin(), name.end());
+    CHECK(file.end() - lame > 40);
+    const auto put = [&lame](size_t at, const Bytes &bytes) { std::copy(bytes.begin(), bytes.end(), lame + ptrdiff_t(at)); };
+    put(11, Writer().be(4194304, 4).be((1 << 13) | (3 << 10) | 0x200 | 64, 2).be((2 << 13) | (3 << 10) | 15, 2).data);
+    Loudness loudness = loudnessOf(file);
+    checkLevel(loudness.track, Source::Lame, -6.4, 0.5);
+    checkLevel(loudness.album, Source::Lame, 1.5);
+
+    // An APE tag before an ID3 tag, and that before the header: whoever changes an MP3's own gain corrects the APE tag.
+    const Bytes id3 = id3Tag(4, { textFrame("REPLAYGAIN_TRACK_GAIN=-3 dB") }), ape = apeTag({ "REPLAYGAIN_TRACK_GAIN=-5 dB" });
+    checkLevel(loudnessOf(joined(joined(id3, file), ape)).track, Source::ReplayGain, -5.0, 0.5);
+    checkLevel(loudnessOf(joined(joined(id3, file), joined(ape, Writer().text("TAG").le(0, 125).data))).track, Source::ReplayGain, -5.0, 0.5);
+    checkLevel(loudnessOf(joined(id3, file)).track, Source::ReplayGain, -3.0, 0.5);
+
+    put(4, Writer().text("3.93 ").data); // that one counted from 83 dB, and its highest samples were kept in another way
+    loudness = loudnessOf(file);
+    checkLevel(loudness.track, Source::Lame, -0.4);
+    checkLevel(loudness.album, Source::Lame, 7.5);
+}
+
+TEST(id3_tags_of_every_kind_are_understood)
+{
+    const std::string gain = "REPLAYGAIN_TRACK_GAIN=-7.25 dB", peak = "REPLAYGAIN_TRACK_PEAK=0.5";
+    const Id3Frame longer = textFrame("NOTES=" + std::string(300, 'x')); // so long that the two ways to write a size differ
+    const auto proves = [](const char *what, const Bytes &tag) {
+        const Case at(what);
+        checkLevel(loudnessOf(wavWith(tag)).track, Source::ReplayGain, -7.25, 0.5);
+        checkBytes(unpacked(wavWith(tag)), loud(0.05).stored(), 4, "the sound");
+    };
+    const auto wide = [](const std::string &note, bool big) { // in 16 bits, with a mark that says in which order
+        const auto [called, text] = halves(note);
+        Writer out;
+        out.le(1, 1);
+        for (const std::string &letters : { called + std::string(1, '\0'), text }) {
+            out.le(big ? 0xFFFE : 0xFEFF, 2);
+            for (const char c : letters)
+                out.le(big ? uint64_t(uint8_t(c)) << 8 : uint8_t(c), 2);
+        }
+        return Id3Frame { "TXXX", out.data };
+    };
+    const auto guarded = [](const Bytes &plain) {
+        Bytes out;
+        for (const uint8_t byte : plain) {
+            out.push_back(byte);
+            if (byte == 0xFF)
+                out.push_back(0);
+        }
+        return out;
+    };
+    proves("version 2", id3Tag(2, { textFrame("NOTES=" + std::string(300, 'x'), "TXX"), textFrame(gain, "TXX"), textFrame(peak, "TXX") }));
+    proves("version 3", id3Tag(3, { longer, textFrame(gain), textFrame(peak) }));
+    proves("version 4", id3Tag(4, { longer, textFrame(gain), textFrame(peak) }));
+    proves("version 4 with the sizes of version 3", id3Tag(4, { longer, textFrame(gain), textFrame(peak) }, 0, true));
+    proves("wide letters", id3Tag(3, { wide(gain, false), wide(peak, true) }));
+
+    const Bytes plain = id3Tag(3, { longer, wide(gain, false), wide(peak, true) });
+    const Bytes inside = guarded(Bytes(plain.begin() + 10, plain.end()));
+    proves("version 3 with guards", Writer().text("ID3").le(3, 1).le(0, 1).le(0x80, 1).bytes(safe32(inside.size())).bytes(inside).data);
+    Id3Frame one = wide(gain, false), two = wide(peak, true);
+    one.body = guarded(one.body), one.flags = 2;
+    two.body = joined(safe32(two.body.size()), guarded(two.body)), two.flags = 3; // and with its length once more
+    proves("version 4 with guards in its frames", id3Tag(4, { longer, one, two }));
+
+    const Bytes frames = id3Tag(3, { textFrame(gain), textFrame(peak) });
+    const Bytes second = joined(Writer().be(6, 4).be(0, 6).data, Bytes(frames.begin() + 10, frames.end()));
+    proves("a second head", Writer().text("ID3").le(3, 1).le(0, 1).le(0x40, 1).bytes(safe32(second.size())).bytes(second).data);
+
+    // The frame for a player's volume, one for the song and one for the album: a gain in 512ths of a dB, a highest sample.
+    const auto volume = [](const char *name, int gain512, int highest) {
+        return Id3Frame { "RVA2", Writer().text(name).le(0, 1).le(2, 1).be(1, 2).le(8, 1).le(9, 1).le(1, 1).be(uint64_t(uint16_t(gain512)), 2)
+                                      .le(16, 1).be(uint64_t(highest), 2).data }; // the first channel in it is not the whole
+    };
+    const Loudness loudness = loudnessOf(wavWith(id3Tag(4, { volume("track", -1536, 0x4000), volume("Album", 1024, 0x6000) })));
+    checkLevel(loudness.track, Source::Volume, -3.0, 0.5);
+    checkLevel(loudness.album, Source::Volume, 2.0, 0.75);
+}
+
+TEST(damaged_tags_never_keep_a_song_from_being_played_as_it_is)
+{
+    const Sound sound = loud(0.1);
+    const Notes notes { "REPLAYGAIN_TRACK_GAIN=-7.25 dB", "REPLAYGAIN_TRACK_PEAK=0.9", "NOTES=" + std::string(200, 'x'), "REPLAYGAIN_ALBUM_GAIN=-6 dB" };
+    for (const char *const name : { "WAV", "MP3", "WavPack" }) {
+        const FileKind &kind = kindOf(name);
+        const Bytes file = kind.make(sound, notes), whole = unpacked(file);
+        const size_t from = kind.name == "WAV" ? makeWav(sound).size() + 8 : kind.make(sound, {}).size();
+        Random random(from);
+        for (int i = 0; i < 4 * effort(); ++i) {
+            const Case at(kind.name + " round " + std::to_string(i));
+            Bytes broken = file;
+            for (int64_t k = 0; k <= random.below(4); ++k)
+                broken[from + size_t(random.below(int64_t(file.size() - from)))] = uint8_t(random.next());
+            if (random.below(4) == 0)
+                broken.resize(from + size_t(random.below(int64_t(file.size() - from))));
+            checkBytes(unpacked(broken), whole, 1, "the sound");
+            const Loudness loudness = loudnessOf(broken);
+            CHECK(std::abs(loudness.track.gain) <= 64.0 && std::abs(loudness.album.gain) <= 64.0);
+        }
+    }
+    for (const FileKind &kind : fileKinds()) {
+        const Case at(kind.name);
+        survive(kind.make(sound, notes), 6000);
+    }
+}
+
+TEST(a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did)
+{
+    const auto check = [](const Gain &gain, Source source, bool album, double asked, double given, Limit limit) {
+        const Case at("asked " + std::to_string(gain.asked) + ", given " + std::to_string(gain.given) + ", limit " + std::to_string(int(gain.limit)));
+        CHECK_SAME(int(gain.source), int(source));
+        CHECK_SAME(gain.album, album);
+        CHECK(std::abs(gain.asked - asked) < 1e-9);
+        CHECK(std::abs(gain.given - given) < 1e-3);
+        CHECK_SAME(int(gain.limit), int(limit));
+    };
+    const Loudness::Level quiet { Source::ReplayGain, -6.0, 0.5 }, raised { Source::ReplayGain, 3.0, 0.8 };
+    const Loudness both { quiet, raised }, one { quiet, {} }, none { {}, {} };
+    check(gainOf(both, Leveling::Off, 0.0, 1.0), Source::None, false, 0.0, 0.0, Limit::None);
+    CHECK_SAME(gainOf(both, Leveling::Off, 0.0, 1.0).level, 1.0);
+    check(gainOf(both, Leveling::Track, 0.0, 1.0), Source::ReplayGain, false, -6.0, -6.0, Limit::None);
+    check(gainOf(both, Leveling::Track, 2.0, 1.0), Source::ReplayGain, false, -4.0, -4.0, Limit::None);
+    check(gainOf(both, Leveling::Album, 0.0, 1.0), Source::ReplayGain, true, 3.0, 0.938, Limit::Peak); // to 1 dB below full scale
+    check(gainOf(one, Leveling::Album, 0.0, 1.0), Source::ReplayGain, false, -6.0, -6.0, Limit::None);
+    check(gainOf({ {}, quiet }, Leveling::Track, 0.0, 1.0), Source::ReplayGain, true, -6.0, -6.0, Limit::None);
+    check(gainOf(none, Leveling::Track, 5.0, 1.0), Source::None, false, 0.0, 0.0, Limit::None); // nothing is guessed
+
+    const Loudness::Level unknown { Source::Lame, 4.0, 0.0 }, above { Source::ReplayGain, 0.0, 1.25 };
+    check(gainOf({ unknown, {} }, Leveling::Track, 0.0, 1.0), Source::Lame, false, 4.0, 0.0, Limit::Unknown);
+    check(gainOf({ unknown, {} }, Leveling::Track, -6.0, 1.0), Source::Lame, false, -2.0, -2.0, Limit::None);
+    check(gainOf({ above, {} }, Leveling::Track, 0.0, 1.0), Source::ReplayGain, false, 0.0, -1.938, Limit::Peak);
+
+    // Six channels on two speakers cost 7.7 dB. A song that is to be quieter anyway loses only what it was to lose.
+    constexpr double quieter = 2.414213562373095;
+    check(gainOf(none, Leveling::Track, 0.0, quieter), Source::None, false, 0.0, -7.656, Limit::Speakers);
+    check(gainOf({ { Source::ReplayGain, -8.0, 0.9 }, {} }, Leveling::Track, 0.0, quieter), Source::ReplayGain, false, -8.0, -8.0, Limit::None);
+    check(gainOf({ { Source::ReplayGain, -2.0, 1.0 }, {} }, Leveling::Track, 0.0, quieter), Source::ReplayGain, false, -2.0, -7.656, Limit::Speakers);
+
+    // Whatever is asked for: the highest sample stays where it may be.
+    Random random(4);
+    for (int i = 0; i < 20000; ++i) {
+        const double peak = 0.01 + 2.0 * random.unit(), more = 48.0 * random.unit() - 24.0, cost = random.below(2) ? 1.0 : 1.0 + 3.0 * random.unit();
+        const Gain gain = gainOf({ { Source::ReplayGain, 40.0 * random.unit() - 20.0, peak }, {} }, Leveling::Track, more, cost);
+        CHECK(peak * gain.level <= 1.0 + 1e-12);
+        CHECK(gain.given <= gain.asked + 1e-9);
+        CHECK((gain.limit == Limit::None) == (gain.given > gain.asked - 1e-9));
+    }
+}
+
+TEST(a_song_is_played_at_the_loudness_that_is_wished_for)
+{
+    const Sound sound = loud(3);
+    const Numbers all = samples(sound);
+    Player player(stream(SampleType::F64));
+    player.sound({ Leveling::Track, 0.0 });
+    player.track(song(sound, -6.0, -2.0), 1);
+    player.send(Kind::Play);
+    const auto check = [&all](const Numbers &got, int64_t first, double level, int64_t from = 0) {
+        for (size_t i = size_t(from) * 2; i < got.size(); ++i)
+            if (std::abs(got[i] - all[size_t(first) * 2 + i] * level) > 1e-12)
+                fail("the song", 0, "frame " + std::to_string(first + int64_t(i / 2)) + " is " + std::to_string(got[i] / all[size_t(first) * 2 + i])
+                         + " of itself and not " + std::to_string(level));
+    };
+    check(numbers(player.run(kSecond / 2), SampleType::F64), 0, times(-6.0));
+    State state = player.state();
+    CHECK(state.gain.source == Source::ReplayGain && !state.gain.album && state.gain.limit == Limit::None);
+    CHECK(std::abs(state.gain.asked + 6.0) < 1e-9 && std::abs(state.gain.given + 6.0) < 1e-9);
+    CHECK(!state.pure);
+
+    // Another wish is heard within a tenth of a second, without a jump, and the song goes on where it is.
+    int64_t place = kSecond / 2;
+    double last = times(-6.0);
+    for (const auto &[wish, level] : { std::pair { Wishes { Leveling::Album, 0.0 }, times(-2.0) }, std::pair { Wishes { Leveling::Album, -10.0 }, times(-12.0) },
+                                       std::pair { Wishes {}, 1.0 }, std::pair { Wishes { Leveling::Track, 1.5 }, times(-4.5) } }) {
+        const Case at("from " + std::to_string(last) + " to " + std::to_string(level));
+        player.sound(wish);
+        const Numbers got = numbers(player.run(kSecond / 2), SampleType::F64);
+        double before = last;
+        for (size_t i = 0; i < size_t(kSecond / 10); ++i) {
+            const double was = all[(size_t(place) + i) * 2], is = was != 0.0 ? got[i * 2] / was : before;
+            CHECK(std::abs(is - before) <= std::abs(level - last) / 500.0 + 1e-9); // the fade lasts 30 ms
+            before = is;
+        }
+        check(got, place, level, kSecond / 10);
+        CHECK_SAME(player.state().pure, level == 1.0);
+        place += kSecond / 2;
+        last = level;
+        CHECK_SAME(player.state().where(place).frame, place);
+    }
+    CHECK_SAME(player.state().stalls, uint64_t(0));
+    player.clean();
+}
+
+TEST(the_level_of_one_song_goes_over_into_the_next_ones)
+{
+    const Sound first = loud(2), second = loud(1, 9);
+    for (const Leveling leveling : { Leveling::Track, Leveling::Album }) {
+        const Case at(leveling == Leveling::Track ? "per song" : "per album");
+        Player player(stream(SampleType::F64));
+        player.sound({ leveling, 0.0 });
+        player.track(song(first, -2.0, -5.0), 1);
+        player.next(song(second, -9.0, -5.0), 2, 1);
+        player.send(Kind::Play);
+        const Numbers got = numbers(player.run(3 * kSecond), SampleType::F64);
+        const double one = times(leveling == Leveling::Track ? -2.0 : -5.0), two = times(leveling == Leveling::Track ? -9.0 : -5.0);
+        Numbers wanted = samples(first);
+        for (int64_t i = 0; i < 2 * kSecond; ++i) {
+            const int64_t left = 2 * kSecond - i;
+            const double level = left >= 1440 ? one : two + (one - two) * double(left) / 1440.0;
+            wanted[size_t(i) * 2] *= level, wanted[size_t(i) * 2 + 1] *= level;
+        }
+        for (const double value : samples(second))
+            wanted.push_back(value * two);
+        CHECK_SAME(got.size(), wanted.size());
+        for (size_t i = 0; i < got.size(); ++i)
+            if (std::abs(got[i] - wanted[i]) > 1e-12)
+                fail("the songs", 0, "frame " + std::to_string(i / 2) + " is " + std::to_string(got[i]) + " instead of " + std::to_string(wanted[i]));
+        CHECK(std::abs(player.state().gain.given - (leveling == Leveling::Track ? -9.0 : -5.0)) < 1e-9);
+        player.clean();
+    }
+}
+
+TEST(a_song_in_six_channels_gets_its_level_back_on_two_speakers)
+{
+    // Only the front left speaker has something to say, so what is heard there is the song at its level.
+    Sound sound { 48000, 6, 16, std::vector<int32_t>(size_t(kSecond) * 6) };
+    const Sound left = makeLoud(48000, 1, 16, kSecond);
+    for (size_t i = 0; i < left.samples.size(); ++i)
+        sound.samples[i * 6] = left.samples[i];
+    for (const auto &[leveling, gain, level] : { std::tuple { Leveling::Off, -10.0, times(-7.6555) }, std::tuple { Leveling::Track, -10.0, times(-10.0) },
+                                                 std::tuple { Leveling::Track, -7.8, times(-7.8) }, std::tuple { Leveling::Track, 3.0, times(-7.6555 + 1.4988) } }) {
+        const Case at(std::to_string(gain) + " dB" + (leveling == Leveling::Off ? ", not wanted" : ""));
+        Player player(stream(SampleType::F64));
+        player.sound({ leveling, 0.0 });
+        player.track(song(sound, gain), 1); // its highest sample is at 0.75, and 1 dB below full scale is 1.4988 dB above that
+        player.send(Kind::Play);
+        const Numbers got = numbers(player.run(kSecond), SampleType::F64);
+        for (size_t i = 0; i < left.samples.size(); ++i) {
+            CHECK(std::abs(got[i * 2] - left.samples[i] / 32768.0 * level) < 1e-4);
+            CHECK_SAME(got[i * 2 + 1], 0.0);
+        }
+        const Gain told = player.state().gain;
+        CHECK(std::abs(told.given - 20.0 * std::log10(level)) < 1e-3);
+        CHECK((told.limit == Limit::Speakers) == (leveling == Leveling::Off || gain > 0.0));
+        player.clean();
+    }
+}
+
+TEST(a_song_that_says_nothing_keeps_its_level_and_its_numbers)
+{
+    const Sound sound = loud(1);
+    Player player;
+    player.sound({ Leveling::Track, 6.0 });
+    player.track(makeWav(sound), 1);
+    player.send(Kind::Play);
+    checkBytes(player.run(kSecond), sound.stored(), 4, "the song");
+    const State state = player.state();
+    CHECK(state.pure);
+    CHECK(state.gain.source == Source::None && state.gain.given == 0.0);
+    CHECK(state.wishes == (Wishes { Leveling::Track, 6.0 }));
+    player.clean();
+}

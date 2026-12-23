@@ -27,9 +27,14 @@ from core.logging.logger import get_logger
 from ui.tabs import shared_styles
 from ui.tabs.section_pills import SectionPills
 from ui.tabs.shared_styles import (
+    BUCKET_ROW_SPACING,
     create_inline_label,
     add_aligned_row,
     add_aligned_row_widget,
+    add_check_columns,
+    add_pair_row,
+    add_row_note,
+    fit_group_layout,
     style_group_box,
 )
 from ui.widgets import StyledComboBox
@@ -145,8 +150,7 @@ class DisplayTab(SectionPills, QWidget):
         group = QGroupBox(title)
         style_group_box(group)
         layout = QVBoxLayout(group)
-        layout.setContentsMargins(0, 12, 0, 0)
-        layout.setSpacing(12)
+        fit_group_layout(layout, spacing=BUCKET_ROW_SPACING)
         return group, layout
 
     def _build_monitor_section(self) -> QWidget:
@@ -169,17 +173,11 @@ class DisplayTab(SectionPills, QWidget):
         show_row.addWidget(choices)
         show_row.addStretch()
 
-        same_image_row, _ = add_aligned_row(
-            layout,
-            "",
-            wrap=False,
-        )
         self.same_image_check = QCheckBox("Show Same Image on All Monitors")
         self.same_image_check.setProperty("circleIndicator", True)
         self.same_image_check.setChecked(bool(self._canonical_default("display.same_image_all_monitors")))
         self.same_image_check.stateChanged.connect(self._save_settings)
-        same_image_row.addWidget(self.same_image_check)
-        same_image_row.addStretch()
+        layout.addWidget(self.same_image_check)
 
         return group
 
@@ -190,7 +188,7 @@ class DisplayTab(SectionPills, QWidget):
             layout,
             "Mode:",
         )
-        self.mode_combo = StyledComboBox(size_variant="hero")
+        self.mode_combo = StyledComboBox()
         self.mode_combo.addItems([
             "Fill — Crop to fill",
             "Fit — Show all (may letterbox)",
@@ -209,25 +207,18 @@ class DisplayTab(SectionPills, QWidget):
             layout,
             "Change Image Every:",
         )
-        from ui.widgets.image_interval_spin import IMAGE_INTERVAL_UNIT, make_image_interval_spin
+        from ui.widgets.image_interval_spin import make_image_interval_spin
         self.interval_spin = make_image_interval_spin()
         self.interval_spin.setValue(int(self._canonical_default("timing.interval")))
         self.interval_spin.valueChanged.connect(self._save_settings)
         interval_row.addWidget(self.interval_spin)
-        interval_row.addWidget(create_inline_label(IMAGE_INTERVAL_UNIT))
         interval_row.addStretch()
 
-        shuffle_row, _ = add_aligned_row(
-            layout,
-            "",
-            wrap=False,
-        )
         self.shuffle_check = QCheckBox("Shuffle Images (Random Order)")
         self.shuffle_check.setProperty("circleIndicator", True)
         self.shuffle_check.setChecked(bool(self._canonical_default("queue.shuffle")))
         self.shuffle_check.stateChanged.connect(self._save_settings)
-        shuffle_row.addWidget(self.shuffle_check)
-        shuffle_row.addStretch()
+        layout.addWidget(self.shuffle_check)
 
         return group
 
@@ -238,7 +229,7 @@ class DisplayTab(SectionPills, QWidget):
             layout,
             "Resampling:",
         )
-        self.resample_filter_combo = StyledComboBox(size_variant="hero")
+        self.resample_filter_combo = StyledComboBox()
         self.resample_filter_combo.addItem("Smooth (fast)", "smooth")
         self.resample_filter_combo.addItem("Hamming (balanced)", "hamming")
         self.resample_filter_combo.addItem("Lanczos (fine detail)", "lanczos")
@@ -259,19 +250,13 @@ class DisplayTab(SectionPills, QWidget):
         resample_row.addWidget(self.resample_filter_combo)
         resample_row.addStretch()
 
-        sharpen_row, _ = add_aligned_row(
-            layout,
-            "",
-            wrap=False,
-        )
         self.sharpen_check = QCheckBox(
             "Apply Sharpening Filter When Downscaling"
         )
         self.sharpen_check.setProperty("circleIndicator", True)
         self.sharpen_check.setChecked(bool(self._canonical_default("display.sharpen_downscale")))
         self.sharpen_check.stateChanged.connect(self._save_settings)
-        sharpen_row.addWidget(self.sharpen_check)
-        sharpen_row.addStretch()
+        layout.addWidget(self.sharpen_check)
 
         page = QWidget()
         page_layout = QVBoxLayout(page)
@@ -296,7 +281,7 @@ class DisplayTab(SectionPills, QWidget):
             layout,
             "Graphics Backend:",
         )
-        self.render_backend_combo = StyledComboBox(size_variant="hero")
+        self.render_backend_combo = StyledComboBox()
         for backend in RENDER_BACKENDS:
             self.render_backend_combo.addItem(self._RENDER_BACKEND_NAMES.get(backend, backend), backend)
         self.render_backend_combo.setToolTip(
@@ -312,16 +297,11 @@ class DisplayTab(SectionPills, QWidget):
         backend_row.addStretch()
 
         running = active_quick_backend()
-        fallback_row, _ = add_aligned_row(
-            layout,
-            "",
-        )
         self.render_backend_fallback_label = create_inline_label(
             f"This Start Runs On OpenGL: {running.reason}" if running.fell_back else ""
         )
-        self.render_backend_fallback_label.setWordWrap(True)
+        add_row_note(layout, self.render_backend_fallback_label)
         self.render_backend_fallback_label.setVisible(running.fell_back)
-        fallback_row.addWidget(self.render_backend_fallback_label, 1)
         return group
 
     def _save_render_backend(self, _index: int = -1) -> None:
@@ -341,11 +321,6 @@ class DisplayTab(SectionPills, QWidget):
     def _build_interaction_section(self) -> QWidget:
         group, layout = self._new_section_group("Interaction")
 
-        interaction_mode_row, _ = add_aligned_row(
-            layout,
-            "",
-            wrap=False,
-        )
         self.interaction_mode_check = QCheckBox("Interaction Mode (ESC Only)")
         self.interaction_mode_check.setProperty("circleIndicator", True)
         self.interaction_mode_check.setToolTip(
@@ -361,15 +336,13 @@ class DisplayTab(SectionPills, QWidget):
                 "Dashboard builds keep Interaction Mode always enabled."
             )
         self.interaction_mode_check.stateChanged.connect(self._save_settings)
-        interaction_mode_row.addWidget(self.interaction_mode_check)
-        interaction_mode_row.addStretch()
+        layout.addWidget(self.interaction_mode_check)
 
         halo_row, _ = add_aligned_row(
             layout,
             "Cursor Halo Shape:",
         )
         self.halo_shape_combo = StyledComboBox()
-        self.halo_shape_combo.setFixedHeight(42)
         self.halo_shape_combo.addItems(
             [
                 "Circle",
@@ -388,11 +361,7 @@ class DisplayTab(SectionPills, QWidget):
         halo_row.addWidget(self.halo_shape_combo)
         halo_row.addStretch()
 
-        widget_glow_hover_row, _ = add_aligned_row(
-            layout,
-            "",
-            wrap=False,
-        )
+        glow_triggers = add_check_columns(layout)
         self.widget_glow_on_hover_check = QCheckBox("Widget Glow on Hover")
         self.widget_glow_on_hover_check.setProperty("circleIndicator", True)
         self.widget_glow_on_hover_check.setToolTip(
@@ -402,14 +371,8 @@ class DisplayTab(SectionPills, QWidget):
             self._update_widget_glow_detail_visibility
         )
         self.widget_glow_on_hover_check.stateChanged.connect(self._save_settings)
-        widget_glow_hover_row.addWidget(self.widget_glow_on_hover_check)
-        widget_glow_hover_row.addStretch()
+        glow_triggers.addWidget(self.widget_glow_on_hover_check)
 
-        widget_glow_click_row, _ = add_aligned_row(
-            layout,
-            "",
-            wrap=False,
-        )
         self.widget_glow_on_click_check = QCheckBox("Widget Glow on Click")
         self.widget_glow_on_click_check.setProperty("circleIndicator", True)
         self.widget_glow_on_click_check.setToolTip(
@@ -419,8 +382,7 @@ class DisplayTab(SectionPills, QWidget):
             self._update_widget_glow_detail_visibility
         )
         self.widget_glow_on_click_check.stateChanged.connect(self._save_settings)
-        widget_glow_click_row.addWidget(self.widget_glow_on_click_check)
-        widget_glow_click_row.addStretch()
+        glow_triggers.addWidget(self.widget_glow_on_click_check)
 
         widget_glow_intensity_widget, widget_glow_intensity_row, _ = (
             add_aligned_row_widget(
@@ -517,11 +479,6 @@ class DisplayTab(SectionPills, QWidget):
         widget_glow_color_row.addWidget(self.widget_glow_use_theme_btn)
         widget_glow_color_row.addStretch()
 
-        widget_glow_jedi_widget, widget_glow_jedi_row, _ = add_aligned_row_widget(
-            layout,
-            "",
-            wrap=False,
-        )
         self.widget_glow_jedi_mode_check = QCheckBox(
             "Jedi Mode - Please Don't Do This"
         )
@@ -531,14 +488,13 @@ class DisplayTab(SectionPills, QWidget):
             "plays it once on pointer entry; Click Glow plays it once per admitted click."
         )
         self.widget_glow_jedi_mode_check.stateChanged.connect(self._save_settings)
-        widget_glow_jedi_row.addWidget(self.widget_glow_jedi_mode_check)
-        widget_glow_jedi_row.addStretch()
+        layout.addWidget(self.widget_glow_jedi_mode_check)
 
         self._widget_glow_detail_rows = (
             widget_glow_intensity_widget,
             widget_glow_distance_widget,
             widget_glow_color_widget,
-            widget_glow_jedi_widget,
+            self.widget_glow_jedi_mode_check,
         )
         self._update_widget_glow_detail_visibility()
 
@@ -558,7 +514,6 @@ class DisplayTab(SectionPills, QWidget):
         group, layout = self._new_section_group("Window Motion")
         group.setObjectName("windowMotionGroup")
 
-        fade_row, _ = add_aligned_row(layout, "", wrap=False)
         self.window_motion_fade_check = QCheckBox("Fade Settings And Studio Windows")
         self.window_motion_fade_check.setProperty("circleIndicator", True)
         self.window_motion_fade_check.setToolTip(
@@ -566,10 +521,9 @@ class DisplayTab(SectionPills, QWidget):
         )
         self.window_motion_fade_check.setChecked(bool(self._canonical_default(FADE_KEY)))
         self.window_motion_fade_check.stateChanged.connect(self._save_settings)
-        fade_row.addWidget(self.window_motion_fade_check)
-        fade_row.addStretch()
+        layout.addWidget(self.window_motion_fade_check)
 
-        slide_row_widget, slide_row, _ = add_aligned_row_widget(layout, "", wrap=False)
+        slide_half, edge_half = add_pair_row(layout)
         self.window_motion_slide_check = QCheckBox("Slide Settings Into Place")
         self.window_motion_slide_check.setProperty("circleIndicator", True)
         self.window_motion_slide_check.setToolTip(
@@ -578,12 +532,10 @@ class DisplayTab(SectionPills, QWidget):
         self.window_motion_slide_check.setChecked(bool(self._canonical_default(SLIDE_KEY)))
         self.window_motion_slide_check.stateChanged.connect(self._update_window_motion_edge_enabled)
         self.window_motion_slide_check.stateChanged.connect(self._save_settings)
-        slide_row.addWidget(self.window_motion_slide_check)
-        slide_row.addStretch()
+        slide_half.addWidget(self.window_motion_slide_check)
 
-        edge_row_widget, edge_row, _ = add_aligned_row_widget(layout, "Slide In From:")
+        edge_row_widget, edge_row, _ = add_aligned_row_widget(edge_half, "Slide In From:")
         self.window_motion_edge_combo = StyledComboBox()
-        self.window_motion_edge_combo.setFixedHeight(42)
         for value, label in SLIDE_EDGES:
             self.window_motion_edge_combo.addItem(label, value)
         self.window_motion_edge_combo.setToolTip("The screen edge Settings slides in from.")
@@ -597,7 +549,7 @@ class DisplayTab(SectionPills, QWidget):
         # animate a map themselves); elsewhere its rows are not offered and their stored values stay as they are.
         from core import platform_paths
         if not platform_paths.IS_WINDOWS:
-            slide_row_widget.hide()
+            self.window_motion_slide_check.hide()
             edge_row_widget.hide()
         return group
 

@@ -119,11 +119,10 @@ class EngineSession:
                  cadence: str = "input", pcm: Any = None, pcm_rate: int | None = None,
                  interval_s: float | None = None, activation: Any = None, publish_stamps: bool = False,
                  payload: str = "codec", geometry_arena: Any = None) -> None:
-        from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
         from core.visualizer_engine.packet_mailbox import PacketMailbox
         from widgets.spotify_visualizer import extruded_bubble_drift_log
         from widgets.spotify_visualizer.feature_replay import (
-            REPLAY_SEED, PcmReanalysis, ProductionLaneEngine, ReplayBeatEngine, deterministic_clock,
+            REPLAY_SEED, PcmReanalysis, ProductionLaneEngine, ReplayBeatEngine, deterministic_clock, hears_raw_bands,
         )
         from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
 
@@ -247,7 +246,7 @@ class EngineSession:
         controller.replace_logical_mailbox(self.mailbox)
         self._engine, self._controller = engine, controller
         self.mode = mode
-        self._configure(preset, settings, self._prepare_live_engine() if self._live else None)
+        values = self._configure(preset, settings, self._prepare_live_engine() if self._live else None)
         if self._live:
             self._wire_live_engine(mode)
         if self._paced:
@@ -258,11 +257,10 @@ class EngineSession:
         self.mailbox.write_identity(runtime_generation=int(runtime_generation),
                                     engine_generation=int(engine.get_generation_id()),
                                     activation_id=int(engine.get_activation_id()), mode=mode)
-        # A raw-musical mode replays production DSP on the input's PCM; ``ProductionLaneEngine`` does that itself.
-        raw = get_visualizer_mode_descriptor(mode).raw_musical_signals
-        self._reanalysis = PcmReanalysis() if raw and inputs == "feature" else None
+        # What hears raw bands replays production DSP on the input's PCM; ``ProductionLaneEngine`` does that itself.
+        self._reanalysis = PcmReanalysis() if inputs == "feature" and hears_raw_bands(mode, values) else None
 
-    def _configure(self, preset: int, settings: Any, thread_manager: Any) -> None:
+    def _configure(self, preset: int, settings: Any, thread_manager: Any) -> Any:
         """The host binding's configure and bind on the logical side (checkpoint audit 5, A5-M2): the owner's
         ``configure`` (``logical_edges.configure_logical_controller``: the activation's resolved inputs recorded, then
         the configuration with separate logical / presentation kwargs, the technical config, the mode's logical state
@@ -270,7 +268,7 @@ class EngineSession:
         owner's bind (render admission for the configured identity). The logical capture still reads presentation
         config (Spectrum's decoration fades and colours, the Oscilloscope/Bubble spec parameters, the 3D view), held
         Qt-free since work order 5 slice 5.4, so this loads QtCore only (A5-L2); the owner keeps it current with
-        ``VIS_SET_VIEW``'s presentation inputs."""
+        ``VIS_SET_VIEW``'s presentation inputs. Returns the logical settings it configured."""
         from widgets.spotify_visualizer.feature_replay import offline_activation_request
         from widgets.spotify_visualizer.logical_edges import configure_logical_controller
         from widgets.spotify_visualizer.technical_config import resolve_technical_config
@@ -287,6 +285,7 @@ class EngineSession:
         )
         controller.begin_render_activation(engine_generation=engine.get_generation_id(),
                                            activation_id=engine.get_activation_id())
+        return request["logical_kwargs"]
 
     def _prepare_live_engine(self) -> Any:
         """Before the configuration: the device refused and the session's own ``ThreadManager`` (the capture lane and

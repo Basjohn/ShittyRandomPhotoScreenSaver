@@ -1,0 +1,132 @@
+#pragma once
+
+#include <memory>
+#include <thread>
+#include <utility>
+
+#include "../src/engine/engine.h"
+#include "support.h"
+
+namespace test {
+
+using Kind = srpss_audio::Command::Kind;
+
+// An engine with its output and everything a test tells it.
+template <typename Out>
+struct PlayerOf {
+    template <typename... Arguments>
+    explicit PlayerOf(Arguments &&...arguments) : output(std::forward<Arguments>(arguments)...)
+    {
+    }
+    PlayerOf(const PlayerOf &) = delete;
+    PlayerOf &operator=(const PlayerOf &) = delete;
+
+    Out output;
+    srpss_audio::Engine engine { output };
+    uint64_t number = 0;
+    std::shared_ptr<Gate> gate;
+
+    ~PlayerOf()
+    {
+        if (gate)
+            gate->release(UINT64_MAX);
+    }
+
+    void send(Kind kind, int64_t frame = 0) { engine.command({ ++number, kind, 0, frame, nullptr, 1.0, false, {} }); }
+    void volume(double level) { engine.command({ ++number, Kind::Volume, 0, 0, nullptr, level, false, {} }); }
+    void mute(bool on) { engine.command({ ++number, Kind::Mute, 0, 0, nullptr, 1.0, on, {} }); }
+    void track(const Bytes &file, uint64_t id, int64_t frame = 0)
+    {
+        engine.command({ ++number, Kind::Track, id, frame, reading(file), 1.0, false, {} });
+    }
+    static srpss_audio::Opener reading(const Bytes &file)
+    {
+        return [file](srpss_audio::Reason &) { return std::make_unique<MemoryReader>(file); };
+    }
+    // Another track behind the one with the number `after`. No opener: nothing follows it.
+    void next(srpss_audio::Opener opener, uint64_t id, uint64_t after, bool together = false)
+    {
+        engine.command({ ++number, Kind::Next, id, 0, std::move(opener), 1.0, together, {}, after });
+    }
+    void next(const Bytes &file, uint64_t id, uint64_t after, bool together = false) { next(reading(file), id, after, together); }
+    void sound(const srpss_audio::Wishes &wishes) { engine.command({ ++number, Kind::Sound, 0, 0, nullptr, 1.0, false, {}, 0, wishes }); }
+    void jump(uint64_t id) { engine.command({ ++number, Kind::Track, id, 0, nullptr, 1.0, false, {} }); }
+    // One that waits for a disk; gate->release() lets it go on.
+    srpss_audio::Opener waiting(const Bytes &file, uint64_t open = 0)
+    {
+        gate = std::make_shared<Gate>();
+        gate->open = open;
+        return [file, held = gate](srpss_audio::Reason &) { return std::make_unique<GatedReader>(file, held); };
+    }
+    void gatedTrack(const Bytes &file, uint64_t id, uint64_t open)
+    {
+        engine.command({ ++number, Kind::Track, id, 0, waiting(file, open), 1.0, false, {} });
+    }
+
+    // Every thread has done what it can. One that waits for the gated disk cannot do more.
+    bool still() { return engine.settled() || (gate && gate->blocked() && engine.settled(false)); }
+    srpss_audio::State state() { return engine.state(); }
+};
+
+// An engine that plays into memory. With a format its output is like a shared device: the same for every track.
+struct Player : PlayerOf<srpss_audio::MemoryOutput> {
+    explicit Player(const srpss_audio::Format &fixed = {}) : PlayerOf(fixed) { }
+
+    void settle()
+    {
+        while (!still())
+            std::this_thread::yield();
+    }
+    // Moves the clock on and gives what was played meanwhile.
+    Bytes run(int64_t frames)
+    {
+        while (frames > 0) {
+            settle();
+            const int64_t step = output.running() ? std::min<int64_t>(frames, output.period()) : frames;
+            output.advance(uint32_t(step));
+            frames -= step;
+        }
+        settle();
+        return output.taken();
+    }
+    // The first one of this track.
+    srpss_audio::Segment begins(uint64_t track)
+    {
+        for (const srpss_audio::Segment &segment : state().segments)
+            if (segment.track == track && segment.rate > 0)
+                return segment;
+        fail("segments", 0, "none is of track " + std::to_string(track));
+    }
+    // The first segment that begins with this frame of this track.
+    srpss_audio::Segment begins(uint64_t track, int64_t frame)
+    {
+        for (const srpss_audio::Segment &segment : state().segments)
+            if (segment.track == track && segment.frame == frame && segment.rate > 0)
+                return segment;
+        fail("segments", 0, "none begins with frame " + std::to_string(frame) + " of track " + std::to_string(track));
+    }
+    void clean()
+    {
+        const srpss_audio::State now = state();
+        CHECK_SAME(now.breaches, uint64_t(0));
+        CHECK_SAME(now.late, uint64_t(0));
+    }
+};
+
+// The tracks that have ended, in their order.
+inline std::vector<uint64_t> ended(const srpss_audio::State &state)
+{
+    std::vector<uint64_t> all;
+    for (const srpss_audio::Result &result : state.results)
+        if (result.kind == srpss_audio::Result::Kind::TrackEnded)
+            all.push_back(result.of);
+    return all;
+}
+
+inline Bytes joined(Bytes first, const Bytes &second)
+{
+    first.insert(first.end(), second.begin(), second.end());
+    return first;
+}
+
+} // namespace test

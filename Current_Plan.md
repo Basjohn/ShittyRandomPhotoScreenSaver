@@ -222,10 +222,12 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   Nothing of it is in a Screensaver or Dashboard build until the operator calls it production ready. No sound leaves the
   operator's machine and no output device is opened without a yes for that one run
   ([rules](Docs/Future_Work/ShittyMusicPlayer/Verification.md#0a5a-the-operators-sound-and-drives)).
-  - [ ] Steps 0 and 1: the core's design page; the empty core built on GitHub for both systems; proof that ordinary
+  - [x] Steps 0 and 1: the core's design page; the empty core built on GitHub for both systems; proof that ordinary
     builds do not contain it.
-  - [ ] Step 2: the open decoders and the memory output, then the shared output, then AAC through FFmpeg.
-  - [ ] Step 3: gapless, exclusive, equalizer, ReplayGain, resampler, fades.
+  - [ ] Step 2: the decoders and the memory output are in main (23 Dec): WAV, AIFF, FLAC, MP3, Opus, Vorbis, ALAC,
+    WavPack and our own AAC-LC, judged by FFmpeg on both systems. Under way: volume, dither, resampler, then the Windows
+    and Linux outputs, proven in memory; no device is opened. HE-AAC comes last, WMA is refused by name.
+  - [ ] Step 3: gapless joins, exclusive mode on a real device, equalizer, ReplayGain, fades.
   - [ ] Step 4: the Visualizers hear it, with today's reaction.
   - [ ] Steps 5 to 11: after the steps above.
 

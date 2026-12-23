@@ -237,7 +237,7 @@ class SourcesTab(QWidget):
         shared_styles.bind_shared_styles(
             self.custom_feeds_label,
             "INFO_LABEL_STYLE",
-            base_style="padding: 5px;",
+            base_style="padding: 5px 0px;",
         )
         rss_layout.addWidget(self.custom_feeds_label)
 
@@ -260,6 +260,7 @@ class SourcesTab(QWidget):
         self.add_rss_btn.clicked.connect(self._add_rss)
         rss_input.addWidget(self.rss_input)
         rss_input.addWidget(self.add_rss_btn)
+        rss_input.setContentsMargins(0, 0, shared_styles.FIELD_SHADOW_ROOM, 0)
         rss_layout.addLayout(rss_input)
 
         # RSS buttons

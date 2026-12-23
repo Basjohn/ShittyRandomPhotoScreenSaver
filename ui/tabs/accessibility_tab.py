@@ -121,13 +121,10 @@ class AccessibilityTab(SectionPills, QWidget):
         shared_styles.bind_shared_styles(self, "CIRCLE_CHECKBOX_STYLE", "COMBOBOX_STYLE", "SPINBOX_STYLE")
     
     @staticmethod
-    def _section_layout(group: QGroupBox) -> QVBoxLayout:
+    def _section_layout(group: QGroupBox, *, spacing: int = shared_styles.BUCKET_ROW_SPACING) -> QVBoxLayout:
         """One layout for every Accessibility section so their rows line up."""
         style_group_box(group)
-        layout = QVBoxLayout(group)
-        layout.setContentsMargins(0, 12, 0, 0)
-        layout.setSpacing(12)
-        return layout
+        return shared_styles.fit_group_layout(QVBoxLayout(group), spacing=spacing)
 
     def _create_dimming_group(self) -> QGroupBox:
         """Create the Background Dimming settings group."""
@@ -247,7 +244,7 @@ class AccessibilityTab(SectionPills, QWidget):
     _INDICATOR_ROWS = (
         ("font_family", "font", "Paused Font:", {}, None),
         ("font_size", "slider", "Paused Font Size:", {"range": (24, 240), "suffix": " px"}, None),
-        ("text_color", "color", "Paused Text Colour:", {}, None),
+        ("text_color", "color", "Paused Text Colour:", {}, None),            # one row with its opacity
         ("text_opacity", "slider", "Paused Text Opacity:", {"range": (10, 100), "suffix": "%"}, None),
         ("border_enabled", "check", "Show Paused Border", {}, None),
         ("border_scale_with_resolution", "check", "Scale Border With Resolution", {}, "border_enabled"),
@@ -259,9 +256,9 @@ class AccessibilityTab(SectionPills, QWidget):
         ("resume_glow_enabled", "check", "Pause Glow", {}, None),
         ("resume_glow_strength", "slider", "Glow Strength:", {"range": (5, 100), "suffix": "%"}, "glow"),
         ("float_enabled", "check", "Float", {}, None),
+        ("move_enabled", "check", "Move Every 10 Minutes", {}, "no_float"),
         ("float_speed", "spin", "Float Speed:", {"range": (1, 10)}, "float"),
         ("float_trail", "spin", "Motion Trail:", {"range": (0, 10), "special": "Off"}, "float"),
-        ("move_enabled", "check", "Move Every 10 Minutes", {}, "no_float"),
     )
     _PAUSE_ROWS = AUTO_PAUSE_ROWS + AUTO_RESUME_ROWS + _INDICATOR_ROWS
 
@@ -314,7 +311,7 @@ class AccessibilityTab(SectionPills, QWidget):
         from ui.tabs.shared_styles import build_bucket_toggle
 
         group = QGroupBox("Pause")
-        layout = self._section_layout(group)
+        layout = self._section_layout(group, spacing=12)
         intro = QLabel("Choose when the saver pauses itself and how the PAUSED indicator looks.")
         intro.setWordWrap(True)
         shared_styles.apply_shared_label_style(intro, "ACCESSIBILITY_SECTION_DESC_STYLE")
@@ -334,53 +331,87 @@ class AccessibilityTab(SectionPills, QWidget):
         self._pause_buckets = {"auto": auto_toggle, "resume": resume_toggle, "indicator": look_toggle}
         return group
 
+    # What stands beside the row before it, and how: a colour's strength, a switch's amount, two check boxes, two boxes.
+    _BESIDE = {"text_opacity": "strength", "border_opacity": "strength", "resume_glow_strength": "switch",
+               "border_scale_with_resolution": "checks", "move_enabled": "checks", "float_trail": "pair"}
+
     def _add_pause_rows(self, layout: QVBoxLayout, rows) -> None:
-        for leaf, kind, label, options, _shown_when in rows:
-            key = self._pause_key(leaf)
-            if kind == "check":
-                row = QCheckBox(label)
-                row.setProperty("circleIndicator", True)
-                row.toggled.connect(lambda checked, k=key: self._on_pause_changed(k, bool(checked)))
-                layout.addWidget(row)
-                control = row
+        rows = tuple(rows)
+        for index, (leaf, kind, label, options, _shown_when) in enumerate(rows):
+            control = self._pause_control(leaf, kind, label, options)
+            following = self._BESIDE.get(rows[index + 1][0]) if index + 1 < len(rows) else None
+            beside = self._BESIDE.get(leaf)
+            if following == "checks":
+                checks = shared_styles.add_check_columns(layout)
+            elif following == "pair":
+                first_half, second_half = shared_styles.add_pair_row(layout)
+            if following == "strength":
+                row = control                                  # stands in its strength's row, which places it
+            elif beside == "strength":
+                colour = self._pause_controls[rows[index - 1][0]]
+                row = shared_styles.add_colour_strength_row(
+                    layout, label.removesuffix(" Opacity:"), colour, control, self._pause_value_labels[leaf])
+            elif following == "switch":
+                amount = shared_styles.add_switch_row(layout, control)
+                row = control
+            elif beside == "switch":
+                row = QWidget()                               # hidden with its switch off, which stays where it is
+                content = QHBoxLayout(row)
+                content.setContentsMargins(0, 0, 0, 0)
+                content.setSpacing(12)
+                content.addWidget(control, 1)
+                content.addWidget(self._pause_value_labels[leaf])
+                control.setAccessibleName(label.rstrip(":"))
+                amount.addWidget(row)
+            elif kind == "check":
+                (checks if "checks" in (following, beside) else layout).addWidget(control)
+                row = control
             else:
-                row, content = self._aligned_row_widget(layout, label)
+                target = first_half if following == "pair" else second_half if beside == "pair" else layout
+                row, content = self._aligned_row_widget(target, label)
+                content.addWidget(control, 1 if kind == "slider" else 0)
                 if kind == "slider":
-                    low, high = options["range"]
-                    suffix = options["suffix"]
-                    control = NoWheelSlider(Qt.Orientation.Horizontal)
-                    control.setRange(low, high)
-                    control.setValue(int(self._canonical_default(key)))
-                    control.valueChanged.connect(lambda v, k=leaf, sfx=suffix: self._pause_value_labels[k].setText(f"{v}{sfx}"))
-                    control.valueCommitted.connect(lambda v, k=key: self._on_pause_changed(k, int(v)))
-                    content.addWidget(control, 1)
-                    self._pause_value_labels[leaf] = self._add_value_label(content, f"{control.value()}{suffix}")
-                elif kind == "spin":
-                    low, high = options["range"]
-                    control = QSpinBox()
-                    control.setRange(low, high)
-                    if options.get("special"):
-                        control.setSpecialValueText(options["special"])     # shown at the minimum (0: Off)
-                    control.setValue(int(self._canonical_default(key)))
-                    control.valueChanged.connect(lambda v, k=key: self._on_pause_changed(k, int(v)))
-                    content.addWidget(control)
-                    content.addStretch()
-                elif kind == "color":
-                    control = ColorSwatchButton(QColor(*self._canonical_default(key)), title=label.rstrip(":"))
-                    control.color_changed.connect(lambda c, k=key: self._on_pause_changed(k, list(c.getRgb())))
-                    content.addWidget(control)
-                    content.addStretch()
+                    content.addWidget(self._pause_value_labels[leaf])
                 else:
-                    control = StyledFontComboBox(size_variant="hero")
-                    control.setCurrentFont(QFont(str(self._canonical_default(key))))
-                    control.currentFontChanged.connect(lambda f, k=key: self._on_pause_changed(k, f.family()))
-                    content.addWidget(control)
                     content.addStretch()
             tip = self.PAUSE_TIPS[leaf]
             row.setToolTip(tip)
             control.setToolTip(tip)
             self._pause_controls[leaf] = control
             self._pause_rows[leaf] = row
+
+    def _pause_control(self, leaf: str, kind: str, label: str, options) -> QWidget:
+        """One row's control, with its signal; a slider's value label goes to ``_pause_value_labels``."""
+        key = self._pause_key(leaf)
+        if kind == "check":
+            control = QCheckBox(label)
+            control.setProperty("circleIndicator", True)
+            control.toggled.connect(lambda checked, k=key: self._on_pause_changed(k, bool(checked)))
+        elif kind == "slider":
+            low, high = options["range"]
+            suffix = options["suffix"]
+            control = NoWheelSlider(Qt.Orientation.Horizontal)
+            control.setRange(low, high)
+            control.setValue(int(self._canonical_default(key)))
+            control.valueChanged.connect(lambda v, k=leaf, sfx=suffix: self._pause_value_labels[k].setText(f"{v}{sfx}"))
+            control.valueCommitted.connect(lambda v, k=key: self._on_pause_changed(k, int(v)))
+            self._pause_value_labels[leaf] = self._value_label(f"{control.value()}{suffix}")
+        elif kind == "spin":
+            low, high = options["range"]
+            control = QSpinBox()
+            control.setRange(low, high)
+            if options.get("special"):
+                control.setSpecialValueText(options["special"])     # shown at the minimum (0: Off)
+            control.setValue(int(self._canonical_default(key)))
+            control.valueChanged.connect(lambda v, k=key: self._on_pause_changed(k, int(v)))
+        elif kind == "color":
+            control = ColorSwatchButton(QColor(*self._canonical_default(key)), title=label.rstrip(":"))
+            control.color_changed.connect(lambda c, k=key: self._on_pause_changed(k, list(c.getRgb())))
+        else:
+            control = StyledFontComboBox()
+            control.setCurrentFont(QFont(str(self._canonical_default(key))))
+            control.currentFontChanged.connect(lambda f, k=key: self._on_pause_changed(k, f.family()))
+        return control
 
     def _pause_flag(self, leaf: str) -> bool:
         control = self._pause_controls.get(leaf)
@@ -573,10 +604,12 @@ class AccessibilityTab(SectionPills, QWidget):
         *,
         width: int | None = None,
     ) -> QLabel:
-        if width is None:
-            width = self._VALUE_LABEL_WIDTH
-        label = QLabel(text)
-        label.setMinimumWidth(width)
-        label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        label = self._value_label(text, width=width)
         row_layout.addWidget(label)
+        return label
+
+    def _value_label(self, text: str, *, width: int | None = None) -> QLabel:
+        label = QLabel(text)
+        label.setMinimumWidth(self._VALUE_LABEL_WIDTH if width is None else width)
+        label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         return label

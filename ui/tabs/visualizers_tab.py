@@ -261,9 +261,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
 
         behavior_group = QGroupBox("Setup")
         style_group_box(behavior_group)
-        behavior_layout = QVBoxLayout(behavior_group)
-        behavior_layout.setContentsMargins(18, 18, 18, 18)
-        behavior_layout.setSpacing(10)
+        behavior_layout = shared_styles.fit_group_layout(
+            QVBoxLayout(behavior_group), spacing=shared_styles.BUCKET_ROW_SPACING)
 
         self.vis_enabled_checkbox = QCheckBox("Enable Beat Visualizer")
         self.vis_enabled_checkbox.setProperty("circleIndicator", True)
@@ -295,6 +294,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             shared_styles.apply_shared_label_style(greyed, "INFO_LABEL_STYLE")
             behavior_layout.addWidget(greyed)
 
+        modes = shared_styles.add_check_columns(behavior_layout, columns=3)
         for descriptor in iter_all_visualizer_mode_descriptors():
             if not is_mode_active(descriptor.mode_id):
                 continue
@@ -308,7 +308,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
                 )
             )
             self._mode_admission_checkboxes[descriptor.mode_id] = checkbox
-            behavior_layout.addWidget(checkbox)
+            modes.addWidget(checkbox)
 
         layout.addWidget(behavior_group)
         layout.addStretch()

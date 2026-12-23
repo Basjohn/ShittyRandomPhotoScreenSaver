@@ -136,7 +136,7 @@ def settings_manager(qt_app, tmp_path):
     manager = SettingsManager(organization="SRPSSFocusedTests", application="StudioDragIOChurn",
                               storage_base_dir=tmp_path / "profile")
     yield manager
-    assert manager.flush(timeout=5.)
+    assert manager.flush(timeout=60.)
 
 
 @pytest.fixture
@@ -170,6 +170,9 @@ def opened(qt_app, settings_manager, monkeypatch):
         surface = surfaces[0]
         surface.pump(3)
         assert controller.state == "presented"
+        # The settings set above are saved on the writer's own thread: on a busy disk that save would count as the
+        # first drag's.
+        assert settings_manager.flush(timeout=60.)
         counter = _IO(monkeypatch, settings_manager, tab, jobs)
         made.append((dialog, controller, counter))
         return controller, surface, counter
@@ -276,8 +279,11 @@ def _drive(controller, surface, counter, begin, moves, release):
             surface.pump()
     moving = _per_move(counter.measure(during), len(moves))
     # The release's replay is logged once when it completes (one line per commit, a frame or two later).
-    # The settings writer persists on its own thread: the release's file write lands within its flush.
-    released = counter.measure(lambda: (release(), surface.pump(3), counter.manager.flush(timeout=5.)))
+    # The settings writer persists on its own thread: the release's file write lands within its flush, however busy the
+    # disk is (one that came later would count as the next drag's).
+    flushed = []
+    released = counter.measure(lambda: (release(), surface.pump(3), flushed.append(counter.manager.flush(timeout=60.))))
+    assert flushed == [True]
     commits = controller.session.commit_count - before[0]
     changed = controller.session.committed_values != before[1]
     return moving, released, commits, changed

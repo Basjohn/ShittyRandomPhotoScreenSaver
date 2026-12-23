@@ -82,7 +82,10 @@ class FakeUnit:
 def test_quick_runtime_callbacks_do_not_retain_retired_display_unit(monkeypatch):
     # The unit imports the real runtime and controllers (scene_controller needs the real registry's
     # VisualizerShellPolicy), so it is built before the registry stub below scopes only the connect call.
+    from engine.layout_slot_previews import LayoutSlotPreviews
+
     unit = FakeUnit()
+    unit.runtime.layout_slot_preview = SimpleNamespace(shownChanged=FakeSignal(), hidden=FakeSignal())
     registry = ModuleType('core.settings.visualizer_mode_registry')
     registry.get_visualizer_mode_descriptor = lambda _mode: SimpleNamespace(scene_transform_settings=())
     monkeypatch.setitem(sys.modules, registry.__name__, registry)
@@ -94,6 +97,7 @@ def test_quick_runtime_callbacks_do_not_retain_retired_display_unit(monkeypatch)
         def __init__(self):
             self._quick_readiness_by_screen = {}
             self._quick_custom_layout_owner = SimpleNamespace(undo_last_change=lambda: None)
+            self._layout_slot_previews = LayoutSlotPreviews(self)          # the real one: it must not keep the unit either
 
         def _quick_view_orbit_admitted(self):
             return False

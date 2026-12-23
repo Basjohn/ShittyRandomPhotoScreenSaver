@@ -61,13 +61,14 @@ def canonical_section():
 
 
 def variant_section(variant: str) -> dict:
-    """``normal``: canonical. ``reactive``: Terrain Reaction at full strength, Starscape Beat, Glass + Vertices, the
-    Moon and a turned view (every mode-owned path the music drives)."""
+    """``normal``: canonical. ``reactive``: Terrain Reaction and Water Swell at full strength, Starscape Beat, Glass +
+    Vertices, the Moon and a turned view (every mode-owned path the music drives)."""
     values = canonical_section()
     if variant == "reactive":
         control = spec().control
         values.update({PREFIX + "terrain_reaction_enabled": True, PREFIX + "sky_enabled": True,
                        PREFIX + "starscape_beat": True, PREFIX + "sun_enabled": True,
+                       PREFIX + "water_swell": control(PREFIX + "water_swell").high,
                        PREFIX + "wire_display": control(PREFIX + "wire_display").choices[-1],
                        PREFIX + "sun_mode": control(PREFIX + "sun_mode").choices[-1]})
         for part in ("reaction_strength", "pulses", "peaks", "swell"):
@@ -342,7 +343,7 @@ def test_reaction_reads_are_recorded_even_while_it_is_off_negative_control(qt_ap
     bare = engine_answers.EngineAnswerMode(MODE)
     lacking = engine_answers.extract(bare, clip, values, seconds=0.5)
     full = extract(clip, values, seconds=0.5)
-    for name in ("get_musical_level", "get_pre_agc_analysis_spectrum", "get_analysis_fft_bins"):
+    for name in ("get_musical_level", "get_pre_agc_analysis_spectrum", "get_analysis_fft_bins", "get_waveform_ribbon_body_bands"):
         assert all(name in s["answers"] for s in full["steps"]), name
         assert not any(name in s["answers"] for s in lacking["steps"]), name
 
@@ -406,6 +407,7 @@ def test_studio_frames_equal_the_production_replay_tick_for_tick(qt_app, source,
     assert frame.mode_state.events                                   # waves from the fixture's onsets
     reacting = any(v > 0.0 for v in frame.mode_state.terrain_bands)
     assert reacting == (variant == "reactive")                       # the land moves only with Terrain Reaction
+    assert (frame.mode_state.water_swell.sea > 0.0) == (variant == "reactive")       # and the lake with Water Swell
     evaluator.release()
 
 

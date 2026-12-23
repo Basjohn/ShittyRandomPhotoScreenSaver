@@ -16,7 +16,7 @@ from core.settings.layout_slots import get_layout_slot_payload
 from core.windows.monitor_resolution import screen_device_size
 from rendering.quick.widgets.preferred_size_measurement import OrdinaryPreferredSizeMeter
 from ui.onboarding.arrange_model import ArrangeDisplay, ArrangeModel
-from ui.onboarding.common import Page, action, checkbox, font_with_point_delta, text_label
+from ui.onboarding.common import SLOT_KEYS_HELP, Page, action, checkbox, font_with_point_delta, text_label
 from ui.styled_popup import StyledPopup
 from ui.settings_undo import store_step
 from ui.settings_theme_runtime import get_active_settings_theme, subscribe_settings_theme
@@ -446,7 +446,7 @@ class ArrangePage(Page):
         for control in (self.apply_button, self.discard_button): controls.addWidget(control)
         controls.addStretch(); self.body.addLayout(controls)
         slots = QHBoxLayout(); self.slot_combo = StyledComboBox(size_variant="compact"); self.slot_combo.addItems([str(value) for value in range(1, 10)] + ["0"]); self.load_slot_button = action("Load into editor", self._load_slot); self.save_slot_button = action("Save to slot", self._save_slot)
-        slot_hint = text_label("On the saver, 1–9 and 0 load a slot; Shift with the same key saves to it. A slot includes fonts, positions, monitors and Clock modes.")
+        slot_hint = text_label(f"{SLOT_KEYS_HELP} A slot includes fonts, positions, monitors and Clock modes.")
         slot_label = text_label("Layout slot:")
         slots.addWidget(slot_label); slots.addWidget(self.slot_combo); slots.addWidget(self.load_slot_button); slots.addWidget(self.save_slot_button); slots.addStretch(); self.body.addLayout(slots)
         self.body.addWidget(slot_hint)

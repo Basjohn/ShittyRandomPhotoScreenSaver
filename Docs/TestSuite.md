@@ -892,6 +892,11 @@ or full paint/geometry parity.
 Clock face state is independent from its digital/analogue geometry variants. `test_layout_slots.py`, the real
 DisplayManager slot path, and Clock Settings preservation coverage must keep those authorities separate.
 
+The number keys' previews: `test_layout_slot_previews.py` holds that a first press shows and changes nothing, the second
+loads or replaces, what cancels it, whose picture a slot shows and when one is taken, that a picture never leaves its
+folder, and what the sketch draws. Its scene reads and threads are doubles: that a read costs no frame, and how the card
+looks, is shown by hidden saver runs (`tools/d1_run.py --private-desktop`, `--step key:3`).
+
 ### 6.3 Settings, defaults and themes
 
 Protect:
@@ -1392,10 +1397,11 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   theme, the preset row, Settings round trip and every exit restoring it, and Save To <Preset> on a tmp copy of a
   curated Spline Curve preset through the real SettingsDialog.
 - `tests/test_kept_street.py` and `tests/test_concrete_rain_mode.py` — Concrete Rain: how far its street is asked for
-  (one step a record, still once whole, over again for another view or build), its weather, hits and voice waves (the
-  same at any frame rate and whatever the engine heard before, nothing while paused), the record against the program's
-  own members, what each setting moves, Vulkan only, a still that waits for a whole street and one drawn through the
-  core.
+  (one step a record, still once whole, over again for another view or build), its weather and drizzle, that no lamp
+  ever gives less while music plays and sparks at most three times a second, that every kick heard at the engine's
+  pace lands and goes down the road, the road as a record of what was heard, the record against the program's own
+  members, what each setting moves, the Studio's rows and traces, Vulkan only, a still that waits for a whole street,
+  and real frames: music darkens no part of the street and the road's waves end at the stone.
 - `tests/test_oscilloscope_studio.py` — Oscilloscope on the shared recorded engine answers with arrays recorded by
   identity: full logical frames byte-identical to the production replay at every tick (synthetic audio and a shipped
   clip, canonical and a Phase / full afterglow / full reactions variant; zero unrecorded reads), with afterglow
@@ -1974,8 +1980,14 @@ High-value permanent guards include:
   module other than QtCore (the 8 Nov build's `PySide6-postLoad` shape) or that has no such trigger.
   `tests/test_smp_gate.py` and `tests/test_audio_module_build.py` hold the music player's gate shut: only a source run
   with `--smp` opens it, no product source imports the player, the loader refuses a missing, foreign or other-ABI audio
-  core, and a product report or Dashboard folder with any planted part of the player is refused (the clean one passes).
-  `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
+  core, and a product report or Dashboard folder with any planted part of the player is refused (the clean one passes);
+  no outside library's header is included outside the folder of its codec. The audio core's own tests are a C++ program
+  (`native/audio/tests`) that the GitHub build compiles and runs on both systems, never this machine: it computes its
+  sounds, makes its files, plays into memory and opens no device. `native/audio/controls.json` names the code each
+  important test guards; the Linux build takes it out piece by piece, and the test must fail
+  ([guide](Guides/GitHub_Remote_Build.md#the-players-audio-core)). `native/audio/judge.py` compares the core with FFmpeg
+  on files of many encoders, on the runner only, and spoils one file of each kind in several ways: it must notice every
+  one. `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
   (R-179): with the collector off and `DEBUG_SAVEALL`, round trips and both refusal paths leave no codec closure for the
   collector (before the fix: 30 for 10 round trips). `tests/test_extruded_bubble_frame_drift_boundary.py` keeps
   CPU-reference arrays out of canonical captured frames, preserving renderer bytes/digests and descriptor reuse through

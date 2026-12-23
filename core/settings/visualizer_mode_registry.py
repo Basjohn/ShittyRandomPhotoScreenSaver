@@ -126,6 +126,8 @@ class VisualizerModeDescriptor:
     spectrum_ghost_controls: bool = False
     # One transient bus, with a mode-owned input policy. Existing modes keep their accepted post-floor path.
     raw_musical_signals: bool = False
+    # Another mode's settings that hear the fixed-scale body bands while above 0 (``feature_replay.hears_raw_bands``).
+    raw_band_settings: tuple[str, ...] = ()
     # One-time persisted-input bridge for a mode that formerly borrowed its
     # source profile. The source preset is read only while missing owned keys
     # are promoted; runtime resolution remains wholly mode-local afterwards.
@@ -419,6 +421,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         shared_bar_appearance=False,
         spectrum_shape_controls=True,
         profile_migration_source_mode="spectrum",
+        raw_band_settings=("shockwave_grid_water_swell",),
         view_orbit_settings=("shockwave_grid_turn", "shockwave_grid_tilt"),
         view_orbit_steps=(2.0 / 180.0, 2.0 / 90.0),
         # A landscape: no wrapping through its back/underside. The shared physical camera's eye bounds keep it

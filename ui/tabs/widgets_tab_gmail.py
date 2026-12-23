@@ -12,7 +12,7 @@ import threading
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel,
     QSpinBox, QGroupBox, QCheckBox, QLineEdit,
-    QSlider, QWidget, QGridLayout,
+    QSlider, QWidget,
 )
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont
@@ -32,16 +32,21 @@ from ui.settings_outside_effects import with_outside_effect_note
 from ui.styled_popup import ColorSwatchButton, StyledPopup
 from ui.tabs import shared_styles
 from ui.tabs.shared_styles import (
+    end_with_column,
     STATUS_LABEL_STYLE,
     style_group_box,
     add_aligned_row,
-    create_inline_label,
+    add_check_columns,
+    add_font_row,
+    add_pair_row,
+    add_row_note,
+    fit_group_layout,
     build_bucket_toggle,
     finalize_bucket_body as _finalize_bucket_body,
 )
 from ui.widgets import StyledComboBox
 from ui.widgets.outlined_button import OutlinedButton
-from ui.tabs.widget_surface_material_row import add_surface_material_row
+from ui.tabs.widget_card_rows import add_card_colour_rows, add_frame_row, page_around
 
 if TYPE_CHECKING:
     from ui.tabs.widgets_tab import WidgetsTab
@@ -695,8 +700,9 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     gmail_group = QGroupBox("Gmail Widget")
     style_group_box(gmail_group)
+    page = page_around(gmail_group)
     gmail_layout = QVBoxLayout(gmail_group)
-    gmail_layout.setSpacing(16)
+    fit_group_layout(gmail_layout)
 
     # Enable checkbox
     tab.gmail_enabled = QCheckBox("Enable Gmail Widget")
@@ -748,7 +754,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     imap_layout.setContentsMargins(0, 0, 0, 0)
     imap_layout.setSpacing(8)
 
-    imap_info = QLabel(
+    imap_info = shared_styles.LinkNote(
         "Enter your Gmail address and an <b>App Password</b>.<br>"
         "Create one at <a href='https://myaccount.google.com/apppasswords'>"
         "myaccount.google.com/apppasswords</a> (requires 2-Step Verification)."
@@ -832,33 +838,34 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         defer_initial_visibility=True,
     )
 
-    # Monitor
-    disp_row = _aligned_row(layout_inner, "Display:")
-    tab.gmail_monitor_combo = StyledComboBox(size_variant="compact")
-    tab.gmail_monitor_combo.addItems(["ALL", "1", "2", "3"])
-    tab.gmail_monitor_combo.currentTextChanged.connect(tab._save_settings)
-    tab.gmail_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
-    disp_row.addWidget(tab.gmail_monitor_combo)
-    gmail_monitor_default = _gmail_default(tab, 'monitor')
-    tab._set_combo_text(tab.gmail_monitor_combo, str(gmail_monitor_default))
-    disp_row.addStretch()
-
-    # Position
-    pos_row = _aligned_row(layout_inner, "Position:")
+    # Position, and on which display
+    position_half, display_half = add_pair_row(layout_inner)
+    pos_row = _aligned_row(position_half, "Position:")
     tab.gmail_position = StyledComboBox()
     tab.gmail_position.addItems(list(get_widget_position_option_labels("gmail")))
+    tab._set_combo_text(tab.gmail_position, tab._default_str('gmail', 'position'))
     tab.gmail_position.currentTextChanged.connect(tab._save_settings)
     tab.gmail_position.currentTextChanged.connect(tab._update_stack_status)
     pos_row.addWidget(tab.gmail_position)
-    tab._set_combo_text(tab.gmail_position, tab._default_str('gmail', 'position'))
-    tab.gmail_stack_status = QLabel("")
-    tab.gmail_stack_status.setMinimumWidth(100)
-    tab.gmail_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
-    pos_row.addWidget(tab.gmail_stack_status)
     pos_row.addStretch()
 
-    # Width
-    width_row = _aligned_row(layout_inner, "Width:")
+    disp_row = _aligned_row(display_half, "Display:")
+    tab.gmail_monitor_combo = StyledComboBox()
+    tab.gmail_monitor_combo.addItems(["ALL", "1", "2", "3"])
+    gmail_monitor_default = _gmail_default(tab, 'monitor')
+    tab._set_combo_text(tab.gmail_monitor_combo, str(gmail_monitor_default))
+    tab.gmail_monitor_combo.currentTextChanged.connect(tab._save_settings)
+    tab.gmail_monitor_combo.currentTextChanged.connect(tab._update_stack_status)
+    disp_row.addWidget(tab.gmail_monitor_combo)
+    disp_row.addStretch()
+
+    tab.gmail_stack_status = QLabel("")
+    tab.gmail_stack_status.setStyleSheet(STATUS_LABEL_STYLE)
+    add_row_note(layout_inner, tab.gmail_stack_status)
+
+    # How wide the card is, and how far from the screen's edge
+    width_half, margin_half = add_pair_row(layout_inner)
+    width_row = _aligned_row(width_half, "Width:")
     tab.gmail_width = QSpinBox()
     tab.gmail_width.setRange(200, 1200)
     tab.gmail_width.setSingleStep(10)
@@ -869,8 +876,19 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     width_row.addWidget(tab.gmail_width)
     width_row.addStretch()
 
-    # Limit
-    limit_row = _aligned_row(layout_inner, "Max Emails:")
+    margin_row = _aligned_row(margin_half, "Margin:")
+    tab.gmail_margin = QSpinBox()
+    tab.gmail_margin.setRange(0, 100)
+    tab.gmail_margin.setSuffix(" px")
+    tab.gmail_margin.setValue(tab._default_int('gmail', 'margin'))
+    tab.gmail_margin.setAccelerated(True)
+    tab.gmail_margin.valueChanged.connect(tab._save_settings)
+    margin_row.addWidget(tab.gmail_margin)
+    margin_row.addStretch()
+
+    # Limit, and how often it is fetched
+    limit_half, refresh_half = add_pair_row(layout_inner)
+    limit_row = _aligned_row(limit_half, "Max Emails:")
     tab.gmail_limit = QSpinBox()
     tab.gmail_limit.setRange(LIST_WIDGET_MIN_CAPACITY, LIST_WIDGET_MAX_CAPACITY)
     tab.gmail_limit.setValue(
@@ -884,8 +902,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     limit_row.addWidget(tab.gmail_limit)
     limit_row.addStretch()
 
-    # Refresh interval
-    refresh_row = _aligned_row(layout_inner, "Refresh:")
+    refresh_row = _aligned_row(refresh_half, "Refresh:")
     tab.gmail_refresh = QSpinBox()
     tab.gmail_refresh.setRange(1, 60)
     tab.gmail_refresh.setValue(tab._default_int('gmail', 'refresh_minutes'))
@@ -895,17 +912,18 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     refresh_row.addWidget(tab.gmail_refresh)
     refresh_row.addStretch()
 
-    # Filter label
-    filter_row = _aligned_row(layout_inner, "Label Filter:")
+    # Which mail, of which account
+    filter_half, slot_half = add_pair_row(layout_inner)
+    filter_row = _aligned_row(filter_half, "Label Filter:")
     tab.gmail_filter_label = QLineEdit()
     tab.gmail_filter_label.setText(tab._default_str('gmail', 'filter_label'))
     tab.gmail_filter_label.setPlaceholderText("e.g. INBOX, CATEGORY_PRIMARY")
-    tab.gmail_filter_label.setMinimumWidth(180)
+    end_with_column(tab.gmail_filter_label)
     tab.gmail_filter_label.textChanged.connect(tab._save_settings)
     filter_row.addWidget(tab.gmail_filter_label)
     filter_row.addStretch()
 
-    account_slot_row = _aligned_row(layout_inner, "Account Slot:")
+    account_slot_row = _aligned_row(slot_half, "Account Slot:")
     tab.gmail_account_slot = QSpinBox()
     tab.gmail_account_slot.setRange(0, 9)
     tab.gmail_account_slot.setValue(tab._default_int('gmail', 'account_slot'))
@@ -922,91 +940,80 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         defer_initial_visibility=True,
     )
 
-    # Font family
+    # Font: which, and how large
     from ui.widgets import StyledFontComboBox
-    font_row = _aligned_row(appearance_inner, "Font:")
-    tab.gmail_font_combo = StyledFontComboBox(size_variant="hero")
-    default_font = tab._default_str('gmail', 'font_family')
-    tab.gmail_font_combo.setCurrentFont(QFont(default_font))
-    tab.gmail_font_combo.currentFontChanged.connect(tab._save_settings)
-    font_row.addWidget(tab.gmail_font_combo)
-    font_row.addStretch()
-
-    # Font size
-    fsize_row = _aligned_row(appearance_inner, "Font Size:")
     tab.gmail_font_size = QSpinBox()
     tab.gmail_font_size.setRange(8, 48)
+    tab.gmail_font_size.setSuffix(" px")
     tab.gmail_font_size.setValue(tab._default_int('gmail', 'font_size'))
     tab.gmail_font_size.setAccelerated(True)
     tab.gmail_font_size.valueChanged.connect(tab._save_settings)
-    fsize_row.addWidget(tab.gmail_font_size)
-    fsize_row.addWidget(create_inline_label("px"))
-    fsize_row.addStretch()
+    tab.gmail_font_combo = StyledFontComboBox()
+    default_font = tab._default_str('gmail', 'font_family')
+    tab.gmail_font_combo.setCurrentFont(QFont(default_font))
+    tab.gmail_font_combo.currentFontChanged.connect(tab._save_settings)
+    add_font_row(appearance_inner, tab.gmail_font_combo, tab.gmail_font_size)
 
-    # Margin
-    margin_row = _aligned_row(appearance_inner, "Margin:")
-    tab.gmail_margin = QSpinBox()
-    tab.gmail_margin.setRange(0, 100)
-    tab.gmail_margin.setValue(tab._default_int('gmail', 'margin'))
-    tab.gmail_margin.setAccelerated(True)
-    tab.gmail_margin.valueChanged.connect(tab._save_settings)
-    margin_row.addWidget(tab.gmail_margin)
-    margin_row.addWidget(create_inline_label("px"))
-    margin_row.addStretch()
-
-    # Boolean toggles
-    appearance_inner.addSpacing(8)
+    # What a mail shows
+    shown = add_check_columns(appearance_inner)
 
     tab.gmail_show_sender = QCheckBox("Show Sender Name")
     tab.gmail_show_sender.setProperty("circleIndicator", True)
     tab.gmail_show_sender.setChecked(tab._default_bool('gmail', 'show_sender'))
     tab.gmail_show_sender.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_show_sender)
+    shown.addWidget(tab.gmail_show_sender)
 
     tab.gmail_show_subject = QCheckBox("Show Subject Line")
     tab.gmail_show_subject.setProperty("circleIndicator", True)
     tab.gmail_show_subject.setChecked(tab._default_bool('gmail', 'show_subject'))
     tab.gmail_show_subject.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_show_subject)
+    shown.addWidget(tab.gmail_show_subject)
 
     tab.gmail_show_envelope = QCheckBox("Show Envelope Icon")
     tab.gmail_show_envelope.setProperty("circleIndicator", True)
     tab.gmail_show_envelope.setChecked(tab._default_bool('gmail', 'show_envelope_icon'))
     tab.gmail_show_envelope.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_show_envelope)
+    shown.addWidget(tab.gmail_show_envelope)
 
     tab.gmail_show_three_dot = QCheckBox("Show Action Menu (Three-Dot)")
     tab.gmail_show_three_dot.setProperty("circleIndicator", True)
     tab.gmail_show_three_dot.setChecked(tab._default_bool('gmail', 'show_three_dot_menu'))
     tab.gmail_show_three_dot.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_show_three_dot)
+    shown.addWidget(tab.gmail_show_three_dot)
 
     tab.gmail_show_refresh_spiral = QCheckBox("Show Refresh Spiral")
     tab.gmail_show_refresh_spiral.setProperty("circleIndicator", True)
     tab.gmail_show_refresh_spiral.setChecked(tab._default_bool('gmail', 'show_refresh_spiral'))
     tab.gmail_show_refresh_spiral.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_show_refresh_spiral)
+    shown.addWidget(tab.gmail_show_refresh_spiral)
 
     tab.gmail_show_unread_count = QCheckBox("Show Unread Count in Header")
     tab.gmail_show_unread_count.setProperty("circleIndicator", True)
     tab.gmail_show_unread_count.setChecked(tab._default_bool('gmail', 'show_unread_count_in_header'))
     tab.gmail_show_unread_count.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_show_unread_count)
+    shown.addWidget(tab.gmail_show_unread_count)
 
     tab.gmail_show_header_border = QCheckBox("Show Header Border")
     tab.gmail_show_header_border.setProperty("circleIndicator", True)
     tab.gmail_show_header_border.setChecked(tab._default_bool('gmail', 'show_header_border'))
     tab.gmail_show_header_border.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_show_header_border)
+    shown.addWidget(tab.gmail_show_header_border)
+
+    tab.gmail_desaturate = QCheckBox("Desaturate Logo When No Unread")
+    tab.gmail_desaturate.setProperty("circleIndicator", True)
+    tab.gmail_desaturate.setChecked(tab._default_bool('gmail', 'desaturate_when_no_unread'))
+    tab.gmail_desaturate.stateChanged.connect(tab._save_settings)
+    shown.addWidget(tab.gmail_desaturate)
 
     tab.gmail_show_timestamp = QCheckBox("Show Time Received")
     tab.gmail_show_timestamp.setProperty("circleIndicator", True)
     tab.gmail_show_timestamp.setChecked(tab._default_bool('gmail', 'show_timestamp'))
     tab.gmail_show_timestamp.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_show_timestamp)
+    time_half, date_half = add_pair_row(appearance_inner)
+    time_half.addWidget(tab.gmail_show_timestamp)
 
-    date_mode_row = _aligned_row(appearance_inner, "Date Style:")
-    tab.gmail_date_display_mode = StyledComboBox(size_variant="compact")
+    date_mode_row = _aligned_row(date_half, "Date Style:")
+    tab.gmail_date_display_mode = StyledComboBox()
     tab.gmail_date_display_mode.addItems(["Relative", "Numerical", "Words"])
     tab.gmail_date_display_mode.currentTextChanged.connect(tab._save_settings)
     tab.gmail_date_display_mode.setEnabled(tab.gmail_show_timestamp.isChecked())
@@ -1026,45 +1033,39 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_group_threads.stateChanged.connect(tab._save_settings)
     appearance_inner.addWidget(tab.gmail_group_threads)
 
+    tidied = add_check_columns(appearance_inner)
     tab.gmail_auto_title_case = QCheckBox("Auto Title-Case Subjects")
     tab.gmail_auto_title_case.setProperty("circleIndicator", True)
     tab.gmail_auto_title_case.setChecked(tab._default_bool('gmail', 'auto_title_case'))
     tab.gmail_auto_title_case.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_auto_title_case)
+    tidied.addWidget(tab.gmail_auto_title_case)
 
     tab.gmail_clean_sender_names = QCheckBox("Clean Up Sender Names")
     tab.gmail_clean_sender_names.setProperty("circleIndicator", True)
     tab.gmail_clean_sender_names.setChecked(tab._default_bool('gmail', 'clean_sender_names'))
     tab.gmail_clean_sender_names.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_clean_sender_names)
+    tidied.addWidget(tab.gmail_clean_sender_names)
 
-    text_limit_row = _aligned_row(appearance_inner, "Text Limits:")
-    text_limit_grid = QGridLayout()
-    text_limit_grid.setContentsMargins(0, 0, 0, 0)
-    text_limit_grid.setHorizontalSpacing(20)
-    text_limit_grid.setVerticalSpacing(0)
-    text_limit_grid.setColumnMinimumWidth(0, 112)
-    text_limit_grid.setColumnMinimumWidth(2, 136)
+    sender_half, subject_half = add_pair_row(appearance_inner)
+    sender_words_row = _aligned_row(sender_half, "Max Sender Words:")
     tab.gmail_max_sender_words = QSpinBox()
     tab.gmail_max_sender_words.setRange(0, 20)
     tab.gmail_max_sender_words.setSpecialValueText("Off")
     tab.gmail_max_sender_words.setValue(tab._default_int('gmail', 'max_sender_words'))
     tab.gmail_max_sender_words.setAccelerated(True)
     tab.gmail_max_sender_words.valueChanged.connect(tab._save_settings)
-    text_limit_grid.addWidget(create_inline_label("Sender Words"), 0, 0)
-    text_limit_grid.addWidget(tab.gmail_max_sender_words, 0, 1)
+    sender_words_row.addWidget(tab.gmail_max_sender_words)
+    sender_words_row.addStretch()
 
+    subject_words_row = _aligned_row(subject_half, "Max Subject Words:")
     tab.gmail_max_subject_words = QSpinBox()
     tab.gmail_max_subject_words.setRange(0, 30)
     tab.gmail_max_subject_words.setSpecialValueText("Off")
     tab.gmail_max_subject_words.setValue(tab._default_int('gmail', 'max_subject_words'))
     tab.gmail_max_subject_words.setAccelerated(True)
     tab.gmail_max_subject_words.valueChanged.connect(tab._save_settings)
-    text_limit_grid.addWidget(create_inline_label("Subject Words"), 0, 2)
-    text_limit_grid.addWidget(tab.gmail_max_subject_words, 0, 3)
-    text_limit_grid.setColumnStretch(4, 1)
-    text_limit_row.addLayout(text_limit_grid)
-    text_limit_row.addStretch()
+    subject_words_row.addWidget(tab.gmail_max_subject_words)
+    subject_words_row.addStretch()
 
     balance_row = _aligned_row(appearance_inner, "Text Balance:")
     tab.gmail_sender_subject_ratio = NoWheelSlider(Qt.Orientation.Horizontal)
@@ -1090,42 +1091,6 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     balance_row.addWidget(tab.gmail_sender_subject_ratio_label)
     balance_row.addStretch()
 
-    tab.gmail_desaturate = QCheckBox("Desaturate Logo When No Unread")
-    tab.gmail_desaturate.setProperty("circleIndicator", True)
-    tab.gmail_desaturate.setChecked(tab._default_bool('gmail', 'desaturate_when_no_unread'))
-    tab.gmail_desaturate.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_desaturate)
-
-    appearance_inner.addSpacing(8)
-
-    # Background frame
-    tab.gmail_show_background = QCheckBox("Show Background Frame")
-    tab.gmail_show_background.setProperty("circleIndicator", True)
-    tab.gmail_show_background.setChecked(tab._default_bool('gmail', 'show_background'))
-    tab.gmail_show_background.stateChanged.connect(tab._save_settings)
-    appearance_inner.addWidget(tab.gmail_show_background)
-    add_surface_material_row(tab, _aligned_row(appearance_inner, "Surface Material:"), "gmail")
-
-    appearance_inner.addSpacing(8)
-
-    # Background opacity
-    opacity_row = _aligned_row(appearance_inner, "Background Opacity:")
-    tab.gmail_bg_opacity = NoWheelSlider(Qt.Orientation.Horizontal)
-    tab.gmail_bg_opacity.setMinimum(0)
-    tab.gmail_bg_opacity.setMaximum(100)
-    gmail_bg_opacity_pct = int(round(tab._default_float('gmail', 'bg_opacity') * 100))
-    tab.gmail_bg_opacity.setValue(gmail_bg_opacity_pct)
-    tab.gmail_bg_opacity.setTickPosition(QSlider.TickPosition.TicksBelow)
-    tab.gmail_bg_opacity.setTickInterval(10)
-    tab.gmail_bg_opacity.valueChanged.connect(tab._save_settings)
-    opacity_row.addWidget(tab.gmail_bg_opacity)
-    tab.gmail_bg_opacity_label = QLabel(f"{gmail_bg_opacity_pct}%")
-    tab.gmail_bg_opacity.valueChanged.connect(
-        lambda v: tab.gmail_bg_opacity_label.setText(f"{v}%")
-    )
-    tab.gmail_bg_opacity_label.setMinimumWidth(50)
-    opacity_row.addWidget(tab.gmail_bg_opacity_label)
-
     # Text color
     color_row = _aligned_row(appearance_inner, "Text Colour:")
     tab.gmail_color_btn = ColorSwatchButton(title="Choose Gmail Text Colour")
@@ -1140,43 +1105,14 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     # family swatches are intentionally absent; legacy persisted colours can be
     # normalized explicitly from Themes -> Style Overrides.
 
-    # Background color
-    bg_color_row = _aligned_row(appearance_inner, "Background Colour:")
-    tab.gmail_bg_color_btn = ColorSwatchButton(title="Choose Gmail Background Colour")
-    tab.gmail_bg_color_btn.set_color(tab._gmail_bg_color)
-    tab.gmail_bg_color_btn.color_changed.connect(
-        lambda c: (setattr(tab, '_gmail_bg_color', c), tab._save_settings())
-    )
-    bg_color_row.addWidget(tab.gmail_bg_color_btn)
-    bg_color_row.addStretch()
+    # Background frame
+    tab.gmail_show_background = QCheckBox("Show Background Frame")
+    tab.gmail_show_background.setProperty("circleIndicator", True)
+    tab.gmail_show_background.setChecked(tab._default_bool('gmail', 'show_background'))
+    tab.gmail_show_background.stateChanged.connect(tab._save_settings)
+    add_frame_row(tab, appearance_inner, tab.gmail_show_background, "gmail")
 
-    # Border color
-    border_color_row = _aligned_row(appearance_inner, "Border Colour:")
-    tab.gmail_border_color_btn = ColorSwatchButton(title="Choose Gmail Border Colour")
-    tab.gmail_border_color_btn.set_color(tab._gmail_border_color)
-    tab.gmail_border_color_btn.color_changed.connect(
-        lambda c: (setattr(tab, '_gmail_border_color', c), tab._save_settings())
-    )
-    border_color_row.addWidget(tab.gmail_border_color_btn)
-    border_color_row.addStretch()
-
-    # Border opacity
-    border_opacity_row = _aligned_row(appearance_inner, "Border Opacity:")
-    tab.gmail_border_opacity = NoWheelSlider(Qt.Orientation.Horizontal)
-    tab.gmail_border_opacity.setMinimum(0)
-    tab.gmail_border_opacity.setMaximum(100)
-    gmail_border_opacity_pct = int(round(tab._default_float('gmail', 'border_opacity') * 100))
-    tab.gmail_border_opacity.setValue(gmail_border_opacity_pct)
-    tab.gmail_border_opacity.setTickPosition(QSlider.TickPosition.TicksBelow)
-    tab.gmail_border_opacity.setTickInterval(10)
-    tab.gmail_border_opacity.valueChanged.connect(tab._save_settings)
-    border_opacity_row.addWidget(tab.gmail_border_opacity)
-    tab.gmail_border_opacity_label = QLabel(f"{gmail_border_opacity_pct}%")
-    tab.gmail_border_opacity.valueChanged.connect(
-        lambda v: tab.gmail_border_opacity_label.setText(f"{v}%")
-    )
-    tab.gmail_border_opacity_label.setMinimumWidth(50)
-    border_opacity_row.addWidget(tab.gmail_border_opacity_label)
+    add_card_colour_rows(tab, appearance_inner, "gmail", title="Gmail")
 
     # Separators bucket
     sep_toggle, sep_body, sep_inner = build_bucket_toggle(
@@ -1192,7 +1128,8 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_show_separators.stateChanged.connect(tab._save_settings)
     sep_inner.addWidget(tab.gmail_show_separators)
 
-    sep_color_row = _aligned_row(sep_inner, "Separator Colour:")
+    line_colour_half, line_size_half = add_pair_row(sep_inner)
+    sep_color_row = _aligned_row(line_colour_half, "Separator Colour:")
     tab.gmail_separator_color_btn = ColorSwatchButton(title="Choose Separator Colour")
     tab.gmail_separator_color_btn.set_color(tab._gmail_separator_color)
     tab.gmail_separator_color_btn.color_changed.connect(
@@ -1201,17 +1138,18 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     sep_color_row.addWidget(tab.gmail_separator_color_btn)
     sep_color_row.addStretch()
 
-    sep_thick_row = _aligned_row(sep_inner, "Separator Thickness:")
+    sep_thick_row = _aligned_row(line_size_half, "Separator Thickness:")
     tab.gmail_separator_thickness = QSpinBox()
     tab.gmail_separator_thickness.setRange(1, 4)
+    tab.gmail_separator_thickness.setSuffix(" px")
     tab.gmail_separator_thickness.setValue(tab._default_int('gmail', 'separator_thickness'))
     tab.gmail_separator_thickness.setAccelerated(True)
     tab.gmail_separator_thickness.valueChanged.connect(tab._save_settings)
     sep_thick_row.addWidget(tab.gmail_separator_thickness)
-    sep_thick_row.addWidget(create_inline_label("px"))
     sep_thick_row.addStretch()
 
-    bsep_color_row = _aligned_row(sep_inner, "Boundary Colour:")
+    boundary_colour_half, boundary_size_half = add_pair_row(sep_inner)
+    bsep_color_row = _aligned_row(boundary_colour_half, "Boundary Colour:")
     tab.gmail_boundary_separator_color_btn = ColorSwatchButton(title="Choose Boundary Separator Colour")
     tab.gmail_boundary_separator_color_btn.set_color(tab._gmail_boundary_separator_color)
     tab.gmail_boundary_separator_color_btn.color_changed.connect(
@@ -1220,14 +1158,14 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     bsep_color_row.addWidget(tab.gmail_boundary_separator_color_btn)
     bsep_color_row.addStretch()
 
-    bsep_thick_row = _aligned_row(sep_inner, "Boundary Thickness:")
+    bsep_thick_row = _aligned_row(boundary_size_half, "Boundary Thickness:")
     tab.gmail_boundary_separator_thickness = QSpinBox()
     tab.gmail_boundary_separator_thickness.setRange(1, 6)
+    tab.gmail_boundary_separator_thickness.setSuffix(" px")
     tab.gmail_boundary_separator_thickness.setValue(tab._default_int('gmail', 'boundary_separator_thickness'))
     tab.gmail_boundary_separator_thickness.setAccelerated(True)
     tab.gmail_boundary_separator_thickness.valueChanged.connect(tab._save_settings)
     bsep_thick_row.addWidget(tab.gmail_boundary_separator_thickness)
-    bsep_thick_row.addWidget(create_inline_label("px"))
     bsep_thick_row.addStretch()
 
     # Sound bucket
@@ -1292,11 +1230,7 @@ def build_gmail_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab.gmail_enabled.stateChanged.connect(lambda: _update_gmail_enabled_visibility(tab))
     _update_gmail_enabled_visibility(tab)
 
-    container = QWidget()
-    container_layout = QVBoxLayout(container)
-    container_layout.setContentsMargins(0, 20, 0, 0)
-    container_layout.addWidget(gmail_group)
-    return container
+    return page
 
 
 def load_gmail_settings(tab: WidgetsTab, widgets: dict) -> None:

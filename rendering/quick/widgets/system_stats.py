@@ -16,7 +16,6 @@ from PySide6.QtCore import QObject, Property, Signal
 from PySide6.QtGui import QColor
 
 from core.settings.default_contract import require_canonical_default
-from ui.resources.assets import resource_url
 from core.settings.shadow_direction import (
     resolve_directional_extensions,
     resolve_signed_offset,
@@ -39,6 +38,7 @@ from .host import (
     OverlayWidgetGeometry,
     RetainedOverlayWidget,
 )
+from .logos import SYSTEM_STATS_ICON
 from .steam_common import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .theme_projection import (
     drawn_card_corners,
@@ -51,7 +51,6 @@ from .theme_projection import (
 )
 
 
-_SYSTEM_STATS_ICON = resource_url("widgets/system/system_stats_tools.svg")
 _DEFAULTS = require_canonical_default("widgets.system_stats")
 if not isinstance(_DEFAULTS, Mapping):
     raise TypeError("Canonical System Stats defaults must be a mapping")
@@ -524,7 +523,7 @@ class SystemStatsPresentationModel(QObject):
 
     @Property(str, constant=True)
     def iconSource(self) -> str:
-        return _SYSTEM_STATS_ICON
+        return SYSTEM_STATS_ICON
 
     @Property(str, notify=sampleChanged)
     def cpuValue(self) -> str:

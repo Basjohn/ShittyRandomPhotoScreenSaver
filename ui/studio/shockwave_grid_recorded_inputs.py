@@ -17,10 +17,12 @@ from ui.studio import engine_answers
 from ui.studio.engine_answers import frame_digest, to_inputs  # noqa: F401  (re-exported)
 
 MODE = "shockwave_grid"
-# Terrain Reaction (a mode-owned switch and amounts) and the music drive (Vertex Trace, a drifting sky) read these only
-# while they run; recorded every tick so turning one on in the Studio replays from the record (``_capture_shockwave_grid``).
+# Terrain Reaction (a mode-owned switch and amounts), the music drive (Vertex Trace, a drifting sky) and Water Swell read
+# these only while they run; recorded every tick so turning one on in the Studio replays from the record
+# (``_capture_shockwave_grid``).
 NEON_LAKE = engine_answers.EngineAnswerMode(
-    MODE, conditional_reads=("get_musical_level", "get_pre_agc_analysis_spectrum", "get_analysis_fft_bins"),
+    MODE, conditional_reads=("get_musical_level", "get_pre_agc_analysis_spectrum", "get_analysis_fft_bins",
+                             "get_waveform_ribbon_body_bands"),
     production_lanes=True)
 
 

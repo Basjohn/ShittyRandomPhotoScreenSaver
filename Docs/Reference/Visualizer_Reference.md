@@ -1271,11 +1271,18 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
 - **The lit window.** `rendering/gl_programs/concrete_window.py` holds the shapes that may stand in it (`SILHOUETTES`),
   drawn every frame in the window's own plane over the kept street, so a change of In the Window or Slow Rock never
   marches anything anew. Each street says where a shape stands and how far it may lean (`FIGURE`, `ROCKS`).
-- **A lamp's own light is the least it gives; water answers on the frame.** Music only adds to a lamp, and little
-  (`test_music_only_ever_adds_to_a_lamps_light_and_only_a_little`): dimming one to sing it up again looked like blinking
-  eyes in the first live run. Rain, splashes, rings and waves answer on the frame. A strike is its place, its size (a
-  snare's below 0) and its age; the size before the Settings' own factor says how it breaks and how long its rings are
-  seen (`STRIKE_LIFE`).
+- **A lamp gives its whole light, always; music moves the water.** No lamp's level follows anything heard: dimming one
+  to sing it up again looked like blinking eyes in the first live run
+  (`test_a_lamp_gives_its_whole_light_whatever_plays_and_sparks_only_come_on_top`). The highest notes add sparks
+  (`u_flare`, Lamp Sparks), small, quick and at most three a second. A strike is its place, its size (a snare's below 0)
+  and its age; the size before the Settings' own factor says how it breaks and how long its rings are seen
+  (`STRIKE_LIFE`).
+- **The road is a record of the music.** The runtime keeps the last 64 samples of what was heard, 36 ms apart: how high
+  the bass and the beat stood (Beat Waves), how far the voice bent (Voice Bends) and the stir. The water reads it by
+  distance (`heardAge` in `concrete_water.py`), so a front runs from the lamps to the eye in some two seconds and keeps
+  the shape it was heard with. Its water ends at stone (`shoreAt`).
+- **Three clocks.** Real time for what a hit throws, the weather's and the falling drops' own, both slow while nothing
+  plays (`u_clock`, `u_water`); each is summed in the runtime, so none jumps when its pace changes.
 - **Raw signals.** It reads the fixed-scale body bands, the passage's intensity and the bus's onsets, so its Audio
   Analysis offers only the bands' count, the block size and the input gain.
 

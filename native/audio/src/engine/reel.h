@@ -1,0 +1,126 @@
+#pragma once
+
+#include <memory>
+#include <vector>
+
+#include "../sound/resampler.h"
+#include "../sound/speakers.h"
+#include "deck.h"
+#include "take.h"
+
+namespace srpss_audio {
+
+// How a track follows the one before it.
+struct Join {
+    enum class Kind : uint8_t {
+        Gapless,  // its first frame comes behind the last one
+        Fade,     // the one before fades out in its last seconds
+        Crossfade // both together, at equal power
+    };
+
+    Kind kind = Kind::Gapless;
+    double seconds = 0.0; // of a fade
+
+    bool operator==(const Join &) const = default;
+};
+
+// One track of a row.
+struct Cue {
+    std::shared_ptr<Deck> deck;               // it is open
+    std::shared_ptr<const RateFilter> filter; // from its rate to the stream's. Null: they are the same
+    SpeakerMap map;                           // from its speakers to the stream's
+    double level = 1.0;                       // what the map's numbers are multiplied by
+    Join join {};                             // to the track before it
+
+    // For one stream: filter and map follow from the deck.
+    bool operator==(const Cue &other) const { return deck == other.deck && level == other.level && join == other.join; }
+};
+
+// Tracks one behind the other as one signal at the stream's rate and for its speakers. Tracks of one rate that are joined
+// without a gap run through one filter, so two halves of a song are the uncut song; where the stream has their rate their
+// numbers pass untouched. Everything else is a strand of its own, and strands that overlap are added up. Its own frames
+// count from 0. Used by the mixer's thread alone.
+class Reel {
+public:
+    // The first track of the row from its frame `frame` on, then the others.
+    Reel(std::vector<Cue> row, int64_t frame, const Format &stream);
+
+    // What came out: frames of one track with one Take::depth(). No frames: nothing has come yet, or it is over.
+    struct Piece {
+        int64_t frames = 0;
+        uint8_t depth = kAltered;
+        int64_t place = 0;  // of the first one in the reel
+        uint64_t track = 0; // and what it is of the track whose name it has
+        int64_t frame = 0;
+        uint32_t rate = 0;
+    };
+    Piece mix(double *to, int64_t wanted);
+    bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read
+    bool over() const;           // everything has come out
+    int64_t left();              // frames until the last track of the row ends, -1: nobody knows
+    size_t holds() const;        // so many tracks have begun and may be gone back to
+
+    // Another row. It begins with a track of the old one that is heard now. True: it changes what has come out already, and
+    // back() has to follow. Otherwise it is simply gone on with.
+    bool change(std::vector<Cue> row);
+    // The next frame is this one again, at most a second back, and from there on it is as the newest row says.
+    void back(int64_t place);
+
+private:
+    struct Part {
+        Cue cue;
+        int64_t first = 0; // the strand's frame, at the track's rate, that the track's frame `from` falls on
+        int64_t from = 0;
+        int64_t named = 0; // from this frame of the reel on it is the one that is heard
+    };
+    struct Strand {
+        std::shared_ptr<const RateFilter> filter;
+        std::unique_ptr<Resampler> resampler; // null: its numbers pass as they are
+        std::vector<Part> parts;
+        int64_t begins = 0;       // the reel's frame that its frame 0 falls on
+        size_t part = 0;          // which is read
+        int64_t read = 0;         // the next frame that is read
+        int64_t ends = -1;        // where the last part has ended
+        int64_t rings = 0;        // frames of silence behind that which the filter still has something to say about
+        int64_t closes = kNever;  // the reel's frame from which on there is nothing more
+        int64_t riseAt = 0, rise = 0, fallAt = 0, fall = 0; // fades, in the reel's frames
+
+        int64_t up() const { return filter ? filter->up : 1; }
+        int64_t down() const { return filter ? filter->down : 1; }
+        int64_t lowest() const { return parts.front().first - parts.front().from; } // before it there is only silence
+        bool empty() const { return ends >= 0 && (!resampler || (resampler->finished() && resampler->ready() == 0)); }
+        double level(int64_t place) const;
+    };
+    // Where the next track comes in.
+    struct Meeting {
+        int64_t due = kNever; // from here on it matters
+        int64_t end = 0;      // the reel's first frame at or behind the last track's end
+        int64_t nearest = 0;  // and the one nearest to it
+    };
+
+    bool chains() const;
+    Meeting meeting();
+    void meet();
+    void start(const Meeting &now);
+    void settle(Strand &strand);
+    bool goOn(Strand &strand);
+    int64_t endOf(const Strand &strand) const;
+    int64_t placeOf(const Strand &strand, int64_t frame) const;
+    double levelBehind(const Strand &strand) const;
+    int64_t ramp(const Strand &strand) const;
+    int64_t ready(Strand &strand, int64_t wanted);
+    int64_t take(Strand &strand, double *to, int64_t wanted);
+    void give(Strand &strand, double *to, int64_t count);
+    size_t rowOf(const Part &part) const;
+    void prune();
+
+    const uint32_t channels_, rate_; // of the stream
+    std::vector<Cue> row_;           // the newest
+    std::vector<Cue> next_;          // those of it that have not begun
+    std::vector<Strand> strands_;    // in the order of their beginning. What is over stays for a second
+    int64_t place_ = 0;              // the next frame
+    int64_t until_ = kNever;         // the next one at which something begins
+    std::vector<double> taken_, fed_, other_;
+};
+
+} // namespace srpss_audio

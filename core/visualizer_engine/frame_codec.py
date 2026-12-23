@@ -45,6 +45,7 @@ _TYPES = tuple((_RENDER_STATE, name) for name in (
     # Waveform Ribbon's smoke: without them every frame of a preset with smoke was refused at the worker's publish.
     ("core.waveform_ribbon_scene", "SmokeLook"), ("core.smoke_sheets", "SmokeFrame"),
     ("core.smoke_sheets", "SmokeAir"),
+    (_RENDER_STATE, "WaterSwell"),                                          # Neon Lake's Water Swell, in its every frame
 )
 
 _U16, _U32, _I64, _F64 = struct.Struct("<H"), struct.Struct("<I"), struct.Struct("<q"), struct.Struct("<d")

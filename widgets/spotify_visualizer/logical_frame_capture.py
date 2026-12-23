@@ -351,6 +351,22 @@ def _capture_shockwave_grid(
     if events is None:
         return None
     parameters = config_applier.shockwave_grid_parameters(widget, context.now_ts)
+    swell_on = float(parameters["shockwave_grid_water_swell"]) > 0.0
+    heard = {}
+    if swell_on:
+        from widgets.spotify_visualizer.neon_swell_runtime import light_path
+        from widgets.spotify_visualizer.shockwave_frame_runtime import music_drive_target
+
+        loudness, voice, bands = 0.0, 0.0, (0.0, 0.0, 0.0)
+        if context.playing:
+            raw, loudness = engine.get_waveform_ribbon_body_bands(), float(engine.get_musical_level()[0])
+            bands = (float(raw.bass), float(raw.mid), float(raw.high))
+            voice = music_drive_target(engine.get_pre_agc_analysis_spectrum(), engine.get_analysis_fft_bins(), loudness)
+        heard = {"now_ts": context.now_ts, "playing": context.playing, "intensity": intensity, "loudness": loudness,
+                 "onsets": onsets, "voice": voice, "bands": bands, "path": light_path(parameters)}
+    swell = runtime.advance_water_swell(enabled=swell_on, **heard)
+    if swell is None:
+        return None
     reaction_on = (bool(parameters["shockwave_grid_terrain_reaction_enabled"])
                    and float(parameters["shockwave_grid_terrain_reaction_strength"]) > 0.0)
     lanes_enabled = reaction_on and any(float(parameters[f"shockwave_grid_terrain_{part}"]) > 0.0
@@ -376,7 +392,7 @@ def _capture_shockwave_grid(
         widget, engine, context, mode_id="shockwave_grid", frame_type=ShockwaveGridFrame,
         extra_parameters=parameters,
         # Waves move (and the grid may scroll, the swell drift) on Spectrum's animation clock.
-        animation_enabled=(bool(events) or float(parameters["shockwave_grid_scroll"]) > 0.0
+        animation_enabled=(bool(events) or swell.moving or float(parameters["shockwave_grid_scroll"]) > 0.0
                            or float(parameters["shockwave_grid_idle"]) > 0.0
                            or (parameters["shockwave_grid_sun_enabled"]
                                and parameters["shockwave_grid_sun_orbit_enabled"]
@@ -424,9 +440,10 @@ def _capture_shockwave_grid(
     )
     if reaction is None or controller.peek_logical_mode_state("shockwave_grid") is not runtime:
         return None
-    extra["_quick_mode_changed"] = bool(extra.get("_quick_mode_changed", False) or reaction.changed)
+    extra["_quick_mode_changed"] = bool(extra.get("_quick_mode_changed", False) or reaction.changed or swell.moving)
     return replace(frame, terrain_bands=reaction.bands, terrain_phase=reaction.phase,
-                   terrain_forms=reaction.forms, terrain_trace=reaction.trace, sky_drift_time=sky_time), extra
+                   terrain_forms=reaction.forms, terrain_trace=reaction.trace, sky_drift_time=sky_time,
+                   water_swell=swell), extra
 
 
 def _capture_extruded_bubble(

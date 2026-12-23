@@ -158,6 +158,7 @@ def test_number_key_slot_load_quiesces_and_reloads_exactly_once() -> None:
         save=Mock(),
     )
     manager.settings_manager = settings
+    manager._layout_slot_previews = Mock()
 
     assert DisplayManager._load_layout_slot(manager, "1") is True
 

@@ -563,7 +563,8 @@ def test_clip_job_cancel_does_not_block(qt_app):
 def test_dashboard_panels_tile_under_the_viewport_without_overlap(qt_app, dialog_tab, no_gl_checks, size):
     """Dashboard (mock): ribbon list | wide viewport on top, the workspace's panels side by side underneath, at
     the window's minimum size and at full size: panels never overlap each other or the viewport, stay inside
-    the window, and every shown group sits in exactly one panel."""
+    the window, stand on one line, and every shown group sits in exactly one panel. A panel is tall enough to work in;
+    one whose feature is off shows its switch alone, and all of it."""
     from PySide6.QtCore import QPointF, QRectF
     from ui.studio.settings_link import open_mode_studio
     _dialog, tab = dialog_tab()
@@ -582,22 +583,33 @@ def test_dashboard_panels_tile_under_the_viewport_without_overlap(qt_app, dialog
     assert controller.bridge.framingId == controller.adapter.default_framing()
     root = surface.host.root
     window = QRectF(0, 0, size[0], size[1])
+    controller.bridge.commitValue("waveform_ribbon_strands_enabled", 0, False)      # one feature is off
+    idle = []
     for workspace in [w.id for w in controller.session.schema.workspaces]:
         controller.bridge.setWorkspace(workspace)
         surface.pump(3)
-        panels = [rect(i) for i in walk(root) if i.isVisible()
-                  and i.objectName() in ("dashboardPanel", "responseDock")]
+        items = [i for i in walk(root) if i.isVisible() and i.objectName() in ("dashboardPanel", "responseDock")]
+        panels = [rect(i) for i in items]
         viewport = rect(next(i for i in walk(root) if i.objectName() == "viewportSlot"))
         assert panels, workspace
         for index, panel in enumerate(panels):
             assert window.adjusted(-0.5, -0.5, 0.5, 0.5).contains(panel), (workspace, panel)
             assert panel.top() >= viewport.bottom(), (workspace, panel, viewport)
-            assert panel.width() > 150 and panel.height() > 120, (workspace, panel)
+            assert panel.width() > 150 and panel.top() == panels[0].top(), (workspace, panel)
+            if items[index].property("idle"):
+                (scroll,) = [i for i in walk(items[index]) if i.objectName() == "inspectorScroll"]
+                (switch,) = [i for i in walk(scroll) if i.objectName() == "inspectorRow" and i.isVisible()]
+                assert 0 < scroll.property("contentHeight") <= scroll.height() + 0.5, (workspace, panel)
+                assert rect(scroll).contains(rect(switch)), (workspace, panel, rect(switch))
+                idle.append(workspace)
+            else:
+                assert panel.height() > 120, (workspace, panel)
             for other in panels[index + 1:]:
                 assert not panel.adjusted(0.5, 0.5, -0.5, -0.5).intersects(other), (workspace, panel, other)
         shown = [g["group"] for g in controller.bridge.inspector]
         placed = [g["group"] for c in controller.bridge.inspectorColumns for g in c["groups"]]
         assert sorted(placed) == sorted(shown), workspace
+    assert idle, "the panel of the feature that is off is a short one"
     controller.close()
 
 

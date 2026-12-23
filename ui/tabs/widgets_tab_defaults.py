@@ -39,10 +39,14 @@ from ui.tabs import shared_styles
 from ui.widgets.outlined_button import OutlinedButton
 from ui.tabs.shared_styles import (
     add_aligned_row,
+    add_check_columns,
+    add_pair_row,
     build_bucket_toggle,
+    fit_group_layout,
     finalize_bucket_body as _finalize_bucket_body,
     style_group_box,
 )
+from ui.tabs.widget_card_rows import page_around
 from ui.settings_theme_runtime import get_active_settings_theme
 
 if TYPE_CHECKING:
@@ -355,9 +359,8 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
 
     group = QGroupBox("General Widget Settings")
     style_group_box(group)
-    content_layout = QVBoxLayout(group)
-    content_layout.setContentsMargins(18, 16, 18, 16)
-    content_layout.setSpacing(12)
+    page = page_around(group)
+    content_layout = fit_group_layout(QVBoxLayout(group))
 
     appearance_toggle, appearance_body, appearance_layout = build_bucket_toggle(
         content_layout,
@@ -384,9 +387,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     tab._general_layout_toggle = layout_toggle
     tab._general_cache_toggle = cache_toggle
 
-    glyph_row = QHBoxLayout()
-    glyph_row.setContentsMargins(0, 8, 0, 8)
-    glyph_row.setSpacing(18)
+    glyph_row = add_check_columns(appearance_layout)
     tab.always_show_glyphs_check = QCheckBox("Show Glyphs")
     tab.always_show_glyphs_check.setToolTip(
         "In Interaction Mode or while Ctrl is held, gently reveal eligible widget action glyphs on hover. "
@@ -401,12 +402,6 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         control.setProperty("circleIndicator", True)
         control.stateChanged.connect(tab._save_settings)
         glyph_row.addWidget(control)
-    glyph_row.addStretch()
-    appearance_layout.addLayout(glyph_row)
-
-    row = QHBoxLayout()
-    row.setContentsMargins(0, 8, 0, 8)
-    row.setSpacing(12)
     tab.widget_shadows_enabled = QCheckBox("Enable Widget Drop Shadows")
     tab.widget_shadows_enabled.setProperty("circleIndicator", True)
     tab.widget_shadows_enabled.setToolTip(
@@ -414,13 +409,21 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     )
     tab.widget_shadows_enabled.setChecked(tab._default_bool("shadows", "enabled"))
     tab.widget_shadows_enabled.stateChanged.connect(tab._save_settings)
-    row.addWidget(tab.widget_shadows_enabled)
-    row.addStretch()
-    appearance_layout.addLayout(row)
+    drop_shadows = add_check_columns(appearance_layout)
+    drop_shadows.addWidget(tab.widget_shadows_enabled)
+    tab.widget_header_shadows_enabled = QCheckBox("Enable Widget Header Drop Shadows")
+    tab.widget_header_shadows_enabled.setProperty("circleIndicator", True)
+    tab.widget_header_shadows_enabled.setToolTip(
+        "Paints header-frame drop shadows without Qt graphics effects."
+    )
+    tab.widget_header_shadows_enabled.setChecked(tab._default_bool("shadows", "header_enabled"))
+    tab.widget_header_shadows_enabled.stateChanged.connect(tab._save_settings)
+    drop_shadows.addWidget(tab.widget_header_shadows_enabled)
 
+    darkness_half, blur_half = add_pair_row(appearance_layout)
     _add_shadow_spin_row(
         tab,
-        appearance_layout,
+        darkness_half,
         "Shadow Darkness:",
         "widget_shadow_darkness_spin",
         maximum=100,
@@ -430,7 +433,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     )
     _add_shadow_spin_row(
         tab,
-        appearance_layout,
+        blur_half,
         "Shadow Blur:",
         "widget_shadow_blur_spin",
         maximum=40,
@@ -453,9 +456,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         ),
     )
 
-    row = QHBoxLayout()
-    row.setContentsMargins(0, 8, 0, 8)
-    row.setSpacing(12)
+    text_shadows = add_check_columns(appearance_layout)
     tab.widget_text_shadows_enabled = QCheckBox("Enable Widget Text Shadows")
     tab.widget_text_shadows_enabled.setProperty("circleIndicator", True)
     tab.widget_text_shadows_enabled.setToolTip(
@@ -463,7 +464,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     )
     tab.widget_text_shadows_enabled.setChecked(tab._default_bool("shadows", "text_enabled"))
     tab.widget_text_shadows_enabled.stateChanged.connect(tab._save_settings)
-    row.addWidget(tab.widget_text_shadows_enabled)
+    text_shadows.addWidget(tab.widget_text_shadows_enabled)
     tab.widget_soft_text_shadows_on_light_themes = QCheckBox("Soft Text Shadows on Light Themes")
     tab.widget_soft_text_shadows_on_light_themes.setProperty("circleIndicator", True)
     tab.widget_soft_text_shadows_on_light_themes.setToolTip(
@@ -473,13 +474,12 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     )
     tab.widget_soft_text_shadows_on_light_themes.setChecked(tab._default_bool("shadows", "soft_text_on_light_themes"))
     tab.widget_soft_text_shadows_on_light_themes.stateChanged.connect(tab._save_settings)
-    row.addWidget(tab.widget_soft_text_shadows_on_light_themes)
-    row.addStretch()
-    appearance_layout.addLayout(row)
+    text_shadows.addWidget(tab.widget_soft_text_shadows_on_light_themes)
 
+    text_darkness_half, text_offset_half = add_pair_row(appearance_layout)
     _add_shadow_spin_row(
         tab,
-        appearance_layout,
+        text_darkness_half,
         "Text Shadow Darkness:",
         "widget_text_shadow_darkness_spin",
         maximum=100,
@@ -489,7 +489,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     )
     _add_shadow_spin_row(
         tab,
-        appearance_layout,
+        text_offset_half,
         "Text Shadow Extra Offset:",
         "widget_text_shadow_extra_offset_spin",
         maximum=40,
@@ -497,23 +497,9 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         suffix=" px",
         tooltip=(
             "Additional text-shadow glyph displacement in the selected global "
-            "direction. 0 keeps the authored distance."
+            "direction. 0 keeps the usual distance."
         ),
     )
-
-    row = QHBoxLayout()
-    row.setContentsMargins(0, 8, 0, 8)
-    row.setSpacing(12)
-    tab.widget_header_shadows_enabled = QCheckBox("Enable Widget Header Drop Shadows")
-    tab.widget_header_shadows_enabled.setProperty("circleIndicator", True)
-    tab.widget_header_shadows_enabled.setToolTip(
-        "Paints header-frame drop shadows without Qt graphics effects."
-    )
-    tab.widget_header_shadows_enabled.setChecked(tab._default_bool("shadows", "header_enabled"))
-    tab.widget_header_shadows_enabled.stateChanged.connect(tab._save_settings)
-    row.addWidget(tab.widget_header_shadows_enabled)
-    row.addStretch()
-    appearance_layout.addLayout(row)
 
     _build_shadow_direction_picker(
         tab,
@@ -521,25 +507,17 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         resolve_shadow_direction(tab._default_str("shadows", "direction")),
     )
 
-    row = QHBoxLayout()
-    row.setContentsMargins(0, 8, 0, 8)
-    row.setSpacing(12)
-    tab.widget_stacking_enabled = QCheckBox("Enable Authored Widget Stacking")
+    tab.widget_stacking_enabled = QCheckBox("Stack Widgets in the Same Position")
     tab.widget_stacking_enabled.setProperty("circleIndicator", True)
     tab.widget_stacking_enabled.setToolTip(
-        "Opt-in only. When enabled, non-Custom authored widgets may be packed to reduce overlap, "
-        "but this can shift them away from their exact authored spacing."
+        "Widgets that share a position are stacked so that they overlap less; this can shift them from their "
+        "usual spacing. Widgets you placed yourself in Edit Widget Layout stay where you put them."
     )
     tab.widget_stacking_enabled.setChecked(tab._default_bool("global", "stacking_enabled"))
     tab.widget_stacking_enabled.stateChanged.connect(tab._save_settings)
     tab.widget_stacking_enabled.stateChanged.connect(tab._update_stack_status)
-    row.addWidget(tab.widget_stacking_enabled)
-    row.addStretch()
-    layout_settings_layout.addLayout(row)
+    layout_settings_layout.addWidget(tab.widget_stacking_enabled)
 
-    row = QHBoxLayout()
-    row.setContentsMargins(0, 8, 0, 8)
-    row.setSpacing(12)
     tab.widget_child_collision_enabled = QCheckBox("Enable Child Widget Collisions")
     tab.widget_child_collision_enabled.setProperty("circleIndicator", True)
     tab.widget_child_collision_enabled.setToolTip(
@@ -552,14 +530,11 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
         tab._default_bool("global", "child_collision_enabled")
     )
     tab.widget_child_collision_enabled.stateChanged.connect(tab._save_settings)
-    row.addWidget(tab.widget_child_collision_enabled)
-    row.addStretch()
-    layout_settings_layout.addLayout(row)
+    layout_settings_layout.addWidget(tab.widget_child_collision_enabled)
 
     button_row = QHBoxLayout()
     button_row.setContentsMargins(0, 6, 0, 0)
     button_row.setSpacing(12)
-    button_row.addStretch()
 
     tab.reset_widget_positions_btn = OutlinedButton("Reset Widget Positions", role="secondary")
     tab.reset_widget_positions_btn.setToolTip(
@@ -567,6 +542,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     )
     tab.reset_widget_positions_btn.clicked.connect(tab._on_reset_widget_positions_to_defaults_clicked)
     button_row.addWidget(tab.reset_widget_positions_btn)
+    button_row.addStretch()
     layout_settings_layout.addLayout(button_row)
 
     cache_intro = QLabel(
@@ -579,19 +555,15 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     descriptors = get_cache_family_descriptors(app_data_dir=_cache_data_root(tab))
     tab._cache_family_descriptors = {descriptor.family_id: descriptor for descriptor in descriptors}
     tab.cache_family_checks = {}
-    cache_grid = QGridLayout()
-    cache_grid.setContentsMargins(0, 4, 0, 4)
-    cache_grid.setHorizontalSpacing(18)
-    cache_grid.setVerticalSpacing(10)
-    for index, descriptor in enumerate(descriptors):
+    cache_grid = add_check_columns(cache_layout)
+    for descriptor in descriptors:
         checkbox = QCheckBox(descriptor.label)
         checkbox.setProperty("circleIndicator", True)
         checkbox.setToolTip(descriptor.description + "\nDisk targets: "
                            + "; ".join(str(target.path) for target in descriptor.targets))
         checkbox.toggled.connect(lambda _checked, owner=tab: _update_cache_clear_button_state(owner))
         tab.cache_family_checks[descriptor.family_id] = checkbox
-        cache_grid.addWidget(checkbox, index // 2, index % 2)
-    cache_layout.addLayout(cache_grid)
+        cache_grid.addWidget(checkbox)
 
     cache_button_row = QHBoxLayout()
     cache_button_row.setContentsMargins(0, 6, 0, 0)
@@ -614,7 +586,7 @@ def build_defaults_ui(tab: WidgetsTab, layout: QVBoxLayout) -> QWidget:
     ):
         _finalize_bucket_body(toggle, body)
 
-    return group
+    return page
 
 
 def load_defaults_settings(tab: WidgetsTab, widgets_config: Mapping[str, object]) -> None:
