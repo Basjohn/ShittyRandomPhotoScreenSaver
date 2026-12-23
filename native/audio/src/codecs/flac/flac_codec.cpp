@@ -49,7 +49,7 @@ public:
         feed(packet.data.data(), packet.data.size());
         if (!FLAC__stream_decoder_flush(decoder_) || !FLAC__stream_decoder_process_single(decoder_) || broken_
             || block.frames == 0)
-            return starved_ ? cutShort() : damaged("The file is damaged here.");
+            return starved_ && !broken_ ? cutShort() : damagedHere();
         return {};
     }
 

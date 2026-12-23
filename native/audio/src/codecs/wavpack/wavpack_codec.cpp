@@ -24,12 +24,7 @@ public:
     Reason open(Contents &contents) override
     {
         const std::vector<uint8_t> &first = contents.setup;
-        static WavpackStreamReader64 reader = { onRead, nullptr, onPlace, onSeek, onStep, onPutBack, onLength, onCanSeek, nullptr, nullptr };
-        char problem[81] = {};
-        feed(first);
-        if (intact(first))
-            file_ = WavpackOpenFileInputEx64(&reader, this, nullptr, problem, OPEN_STREAMING | OPEN_NORMALIZE, 0);
-        if (!file_)
+        if (!begin(first))
             return damaged("The beginning of the file is damaged.");
         channels_ = uint32_t(WavpackGetNumChannels(file_));
         width_ = uint32_t(WavpackGetBytesPerSample(file_)) * 8;
@@ -54,11 +49,18 @@ public:
         block.frames = 0;
         block.hollow = false;
         const auto frames = uint32_t(packet.frames);
-        const int errors = WavpackGetNumErrors(file_);
-        feed(packet.data);
+        // After a damaged packet nobody knows where the library stands, so it begins anew with this one.
+        if (!intact(packet.data) || (stale_ && !begin(packet.data))) {
+            stale_ = true;
+            return damagedHere();
+        }
+        const int errors = stale_ ? 0 : WavpackGetNumErrors(file_);
+        if (!stale_)
+            feed(packet.data);
         samples_.resize(size_t(frames) * channels_);
-        if (!intact(packet.data) || WavpackUnpackSamples(file_, samples_.data(), frames) != frames || WavpackGetNumErrors(file_) != errors)
-            return damaged("The file is damaged here.");
+        stale_ = WavpackUnpackSamples(file_, samples_.data(), frames) != frames || WavpackGetNumErrors(file_) != errors;
+        if (stale_)
+            return damagedHere();
         if (type_ == SampleType::S16) {
             int16_t *to = block.room<int16_t>(frames, channels_);
             for (const int32_t sample : samples_)
@@ -82,6 +84,20 @@ private:
             if (!WavpackVerifySingleBlock(const_cast<uint8_t *>(packet.data() + at), 1)) // it only reads
                 return false;
         return packet.size() >= 32;
+    }
+
+    // Opens the library on this packet. False: it is damaged, or not of this sound.
+    bool begin(const std::vector<uint8_t> &packet)
+    {
+        static WavpackStreamReader64 reader = { onRead, nullptr, onPlace, onSeek, onStep, onPutBack, onLength, onCanSeek, nullptr, nullptr };
+        char problem[81] = {};
+        if (file_)
+            WavpackCloseFile(file_);
+        file_ = nullptr;
+        feed(packet);
+        if (intact(packet))
+            file_ = WavpackOpenFileInputEx64(&reader, this, nullptr, problem, OPEN_STREAMING | OPEN_NORMALIZE, 0);
+        return file_ && (!channels_ || uint32_t(WavpackGetNumChannels(file_)) == channels_);
     }
 
     void feed(const std::vector<uint8_t> &packet) { next_ = packet.data(), left_ = packet.size(), putBack_ = -1; }
@@ -115,6 +131,7 @@ private:
     int64_t place_ = 0;
     uint32_t channels_ = 0, width_ = 0; // of the numbers it gives, in bits
     SampleType type_ = SampleType::S16;
+    bool stale_ = false; // the last packet was damaged
     std::vector<int32_t> samples_;
 };
 

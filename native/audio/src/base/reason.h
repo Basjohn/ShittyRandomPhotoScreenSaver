@@ -19,6 +19,7 @@ struct Reason {
 inline Reason unknownFormat() { return { Fault::NotThisFormat, "This is not a sound file the player knows." }; }
 inline Reason unsupported(std::string text) { return { Fault::Unsupported, std::move(text) }; }
 inline Reason damaged(std::string text) { return { Fault::Damaged, std::move(text) }; }
+inline Reason damagedHere() { return damaged("The file is damaged here."); }
 inline Reason cutShort() { return { Fault::CutShort, "The file ends before the sound does." }; }
 inline Reason cannotRead() { return { Fault::CannotRead, "The file cannot be read." }; }
 

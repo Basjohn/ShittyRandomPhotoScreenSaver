@@ -167,6 +167,17 @@ Bytes makeMp4(const Packed &packed, const Sound &sound, const Shape &shape = {})
 
 void prove(const Sound &sound, const Bytes &file) { proveExact(file, formatOf(sound), sound.stored()); }
 
+// Where the packets are in a file that ends with them.
+std::vector<Mark> marksOf(const Packed &packed, const Bytes &file)
+{
+    std::vector<Mark> marks { { file.size(), 0 } };
+    for (const Bytes &packet : packed.packets)
+        marks[0].at -= packet.size();
+    for (size_t i = 0; i < packed.packets.size(); ++i)
+        marks.push_back({ marks.back().at + packed.packets[i].size(), marks.back().frame + packed.frames[i] });
+    return marks;
+}
+
 // The codec alone, on one packet.
 bool isDamaged(Codec &codec, const Bytes &packet)
 {
@@ -364,6 +375,36 @@ TEST(alac_damaged_packets_are_damaged_and_never_silent)
     const Packed stereo = encode(makeSound(44100, 2, 16, 4096)), mono = encode(makeSound(44100, 1, 16, 4096));
     CHECK(isDamaged(*codecFor(stereo), mono.packets[0]));
     CHECK(isDamaged(*codecFor(mono), stereo.packets[0]));
+}
+
+TEST(alac_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on)
+{
+    const Sound sound = makeLoud(44100, 2, 16, 50000), longer = makeLoud(8000, 1, 16, 8000 * 13);
+    const Packed packed = encode(sound), more = encode(longer, 1024);
+    const Bytes file = makeMp4(packed, sound, { .tablesFirst = true }), second = makeMp4(more, longer, { .tablesFirst = true });
+    const std::vector<Mark> marks = marksOf(packed, file);
+    proveGaps(file, sound.stored(), marks, { .gone = false });
+    proveLimit(second, longer.stored(), marksOf(more, second));
+
+    // The table is wrong about one packet's place: outside the file, and at another packet.
+    Bytes place(4);
+    for (size_t i = 0; i < 4; ++i)
+        place[i] = uint8_t(marks[6].at >> (24 - 8 * i)); // it begins the third piece of five packets and one in turn
+    const auto entry = std::search(file.begin(), file.end(), place.begin(), place.end());
+    CHECK(entry != file.end());
+    for (const uint8_t wrong : { uint8_t(0x7F), uint8_t(0) }) {
+        Bytes broken = file;
+        broken[size_t(entry - file.begin())] = wrong ? wrong : place[0];
+        broken[size_t(entry - file.begin()) + 3] ^= 0x10;
+        Reason reason;
+        const auto track = openTrack(broken, reason);
+        CHECK(track != nullptr);
+        const Bytes got = readOn(*track);
+        CHECK_SAME(got.size(), sound.stored().size());
+        checkBridged(*track, got, sound.stored());
+        CHECK_SAME(track->gaps().size(), size_t(1));
+        CHECK_SAME(track->gaps()[0].frame, marks[6].frame);
+    }
 }
 
 TEST(mp4_tables_of_every_shape)

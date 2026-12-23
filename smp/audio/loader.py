@@ -23,7 +23,7 @@ from core.smp import SMP_FLAG, is_smp_enabled
 
 MODULE_NAME = "_srpss_audio_core"
 #: The number Python and the module agree on: every change of what this package calls or reads raises both.
-EXPECTED_ABI = 2
+EXPECTED_ABI = 3
 
 _ROOT = Path(__file__).resolve().parents[2]
 #: Where an accepted build is placed (``tools/github_remote_build.py``), and the file's ending on this system.

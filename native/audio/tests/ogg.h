@@ -65,6 +65,51 @@ inline std::vector<size_t> pagesOf(const Bytes &file)
 
 inline int64_t granuleOf(const Bytes &file, size_t page) { return int64_t(srpss_audio::le64(file.data() + page + 6)); }
 
+// The pages with sound. `delay`: what is not part of it at its beginning.
+inline std::vector<Mark> marksOf(const Bytes &file, int64_t delay = 0)
+{
+    const std::vector<size_t> pages = pagesOf(file);
+    std::vector<Mark> marks;
+    size_t from = 0;
+    int64_t before = 0;
+    for (size_t i = 0; i + 1 < pages.size(); ++i) {
+        const int64_t granule = granuleOf(file, pages[i]);
+        if (granule < 0)
+            continue; // its packet ends on a later page
+        if (granule > 0) {
+            marks.push_back({ from, before - delay });
+            before = granule;
+        }
+        from = pages[i + 1];
+    }
+    marks.push_back({ file.size(), before - delay });
+    return marks;
+}
+
+// The most frames that one wrong place in the bytes can cost: two pages, and a little until the codec is back.
+inline int64_t mostLost(const std::vector<Mark> &marks)
+{
+    int64_t longest = 0;
+    for (size_t i = 0; i + 1 < marks.size(); ++i)
+        longest = std::max(longest, marks[i + 1].frame - marks[i].frame);
+    return 2 * longest + 3000;
+}
+
+// The last page may hold more than it counts. So once the page before it is gone, nobody knows where its sound begins.
+inline void proveGapBeforeTheLast(const Bytes &file, const Bytes &whole, const std::vector<Mark> &marks)
+{
+    const Mark &lost = marks[marks.size() - 3];
+    srpss_audio::Reason reason;
+    const auto track = openTrack(destroyed(file, lost.at, lost.at + 8), reason);
+    CHECK(track != nullptr);
+    const Bytes got = readOn(*track);
+    checkBridged(*track, got, whole);
+    CHECK(!track->ending().failed());
+    CHECK_SAME(got.size(), whole.size());
+    CHECK_SAME(track->gaps().size(), size_t(1));
+    CHECK(!track->gaps()[0].exact && track->gaps()[0].frame == lost.frame);
+}
+
 // Every page that is still one gets the right checksum.
 inline void mendPages(Bytes &file)
 {

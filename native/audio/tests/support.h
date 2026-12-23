@@ -102,6 +102,19 @@ inline Sound makeSound(uint32_t rate, uint32_t channels, uint32_t bits, int64_t 
     return sound;
 }
 
+// Loud all the time, so that silence and sound cannot be taken for each other.
+inline Sound makeLoud(uint32_t rate, uint32_t channels, uint32_t bits, int64_t frames, uint64_t seed = 1)
+{
+    Sound sound { rate, channels, bits, {} };
+    Random random(seed);
+    for (int64_t i = 0; i < frames; ++i)
+        for (uint32_t c = 0; c < channels; ++c) {
+            const double value = 20000 * std::sin(double(i) * (0.05 + 0.02 * c)) + double(random.below(4000)) + 100;
+            sound.samples.push_back(int32_t(std::ldexp(value, int(bits) - 16)));
+        }
+    return sound;
+}
+
 // Bytes in either order, for writing files.
 class Writer {
 public:
@@ -278,7 +291,105 @@ inline void proveExact(const Bytes &file, const srpss_audio::Format &format, con
     proveJumps(file, wanted);
 }
 
-// The file cut off at many places: what was there is played exactly, and the track says that something is missing.
+inline double valueAt(const Bytes &data, srpss_audio::SampleType type, size_t index)
+{
+    const auto as = [&](auto value) {
+        std::memcpy(&value, data.data() + index * sizeof value, sizeof value);
+        return double(value);
+    };
+    switch (type) {
+    case srpss_audio::SampleType::S16: return as(int16_t()) / 32768.0;
+    case srpss_audio::SampleType::S32: return as(int32_t()) / 2147483648.0;
+    case srpss_audio::SampleType::F32: return as(float());
+    case srpss_audio::SampleType::F64: break;
+    }
+    return as(double());
+}
+
+// What a lossy format may need: frames behind a gap until it has found back, and how far it may stay from the original.
+struct Leeway {
+    int64_t settle = 0;
+    double spare = 0;
+};
+
+// `got` is all of a track, `whole` the same without damage. Outside the gaps it is the original and inside them silence.
+// For 10 ms beside a gap, and where the sound breaks off, it is quieter than the original, and next to nothing at the gap.
+inline void checkBridged(const srpss_audio::Track &track, const Bytes &got, const Bytes &whole, const Leeway &leeway = {})
+{
+    const srpss_audio::Format &format = track.format();
+    const std::vector<srpss_audio::Gap> &gaps = track.gaps();
+    const auto edge = int64_t(format.rate / 100), frames = int64_t(got.size() / format.frameBytes());
+    const double step = 1.0 / 32768.0 + leeway.spare;
+    CHECK(got.size() <= whole.size());
+    size_t gap = 0;
+    int64_t begins = 0; // of this stretch of sound
+    for (int64_t i = 0; i < frames; ++i) {
+        for (; gap < gaps.size() && i >= gaps[gap].frame + gaps[gap].frames; ++gap) {
+            if (!gaps[gap].exact)
+                return; // nobody knows where what follows belongs
+            begins = gaps[gap].frame + gaps[gap].frames;
+        }
+        const int64_t ends = gap < gaps.size() ? gaps[gap].frame : track.ending().failed() ? frames : INT64_MAX;
+        const int64_t left = ends - i, since = gap > 0 ? i - begins : INT64_MAX;
+        for (uint32_t c = 0; c < format.channels; ++c) {
+            const size_t k = size_t(i) * format.channels + c;
+            const double is = valueAt(got, format.type, k), was = valueAt(whole, format.type, k);
+            bool good = false;
+            if (left <= 0)
+                good = is == 0;
+            else if (since == 0)
+                good = std::abs(is) <= 1.5 / double(edge) + step;
+            else if (since < leeway.settle)
+                good = std::abs(is) < 1.5;
+            else if (left == 1)
+                good = std::abs(is) <= std::abs(was) / double(std::min(edge, ends - begins) + 1) + step;
+            else if (left <= edge || since < edge)
+                good = std::abs(is) <= std::abs(was) + step && is * was >= -step;
+            else
+                good = leeway.spare > 0 ? std::abs(is - was) <= leeway.spare : is == was;
+            if (!good)
+                fail("a damaged file", 0, "frame " + std::to_string(i) + " of " + std::to_string(frames) + " is " + std::to_string(is)
+                         + ", undamaged " + std::to_string(was) + "; " + std::to_string(left) + " before a gap or the end, "
+                         + std::to_string(gap > 0 ? since : -1) + " behind one");
+        }
+    }
+}
+
+// Jumps before, into and behind the gaps of a damaged file give what was heard there, and find no gap twice.
+inline void proveGapsAgain(const Bytes &file, const Bytes &got, const Bytes &whole, const std::vector<srpss_audio::Gap> &gaps,
+                           const Leeway &leeway = {})
+{
+    srpss_audio::Reason reason;
+    const auto track = openTrack(file, reason);
+    CHECK(track != nullptr);
+    const size_t frame = track->format().frameBytes();
+    const auto edge = int64_t(track->format().rate / 100), frames = int64_t(got.size() / frame);
+    Random random(file.size() + 5);
+    std::vector<int64_t> places;
+    for (const srpss_audio::Gap &gap : gaps)
+        places.insert(places.end(), { gap.frame + gap.frames / 2, gap.frame, gap.frame + gap.frames, gap.frame + gap.frames + edge,
+                                      gap.frame - edge - 100, random.below(frames), 0 });
+    for (const int64_t place : places) {
+        const auto *beside = std::find_if(gaps.data(), gaps.data() + gaps.size(), [&](const srpss_audio::Gap &gap) {
+            return place > gap.frame - edge && place < gap.frame + gap.frames + edge;
+        });
+        const bool atItsEnd = beside != gaps.data() + gaps.size() && place == beside->frame + beside->frames;
+        const bool inAFade = beside != gaps.data() + gaps.size() && !atItsEnd && (place < beside->frame || place > beside->frame + beside->frames);
+        if (place < 0 || place >= frames || inAFade)
+            continue;
+        const Case at("jump to " + std::to_string(place));
+        track->seek(place);
+        const Bytes again = readOn(*track, uint64_t(place) + 1, 3000);
+        if (leeway.spare > 0 || (atItsEnd && leeway.settle))
+            continue; // not the same to the last bit
+        checkBytes(again, slice(atItsEnd ? whole : got, frame, place, 3000), frame, "after a jump"); // nothing to fade from there
+    }
+    track->seek(0);
+    readOn(*track);
+    CHECK(track->gaps() == gaps);
+}
+
+// The file cut off at many places: what was there is played, and the track says that something is missing.
 inline void proveCuts(const Bytes &file, const Bytes &whole, int cuts = 40)
 {
     Random random(file.size());
@@ -291,18 +402,17 @@ inline void proveCuts(const Bytes &file, const Bytes &whole, int cuts = 40)
             CHECK(reason.failed() && !reason.text.empty());
             continue;
         }
-        const size_t frame = track->format().frameBytes();
         const Bytes got = readOn(*track);
-        CHECK(got.size() <= whole.size());
-        checkBytes(got, slice(whole, frame, 0, int64_t(got.size() / frame)), frame, "the part that was there");
+        checkBridged(*track, got, whole);
+        CHECK(track->gaps().empty());
         if (got.size() < whole.size())
             CHECK(track->ending().fault == srpss_audio::Fault::CutShort || track->ending().fault == srpss_audio::Fault::Damaged);
     }
 }
 
-// The file with a few wrong bytes at many places behind `from`: never a wrong sample. Either the damage is nowhere near
-// the sound, or the sound up to it is exact and the track says why it ends.
-inline void proveDamage(const Bytes &file, const Bytes &whole, size_t from, int places = 60)
+// The file with a few wrong bytes at many places behind `from`: never a wrong sample. `most`: the frames that one such place
+// may cost; at the end of the file the song is over that much earlier and says why.
+inline void proveDamage(const Bytes &file, const Bytes &whole, size_t from, int64_t most, const Leeway &leeway = {}, int places = 60)
 {
     Random random(file.size() + 1);
     int noticed = 0;
@@ -313,21 +423,134 @@ inline void proveDamage(const Bytes &file, const Bytes &whole, size_t from, int 
             broken[k] = uint8_t(broken[k] ^ (1 + random.below(255)));
         const Case where("damage at byte " + std::to_string(at));
         srpss_audio::Reason reason;
-        const auto track = openTrack(std::move(broken), reason);
+        const auto track = openTrack(broken, reason);
         if (!track) {
             CHECK(reason.failed() && !reason.text.empty());
             ++noticed;
             continue;
         }
-        const size_t frame = track->format().frameBytes();
         const Bytes got = readOn(*track);
-        checkBytes(got, slice(whole, frame, 0, int64_t(got.size() / frame)), frame, "the part before the damage");
-        if (got.size() < whole.size()) {
-            CHECK(track->ending().failed());
-            ++noticed;
-        }
+        checkBridged(*track, got, whole, leeway);
+        const std::vector<srpss_audio::Gap> gaps = track->gaps();
+        const auto early = int64_t((whole.size() - got.size()) / track->format().frameBytes());
+        CHECK(gaps.size() <= 1);
+        CHECK(early == 0 || track->ending().failed());
+        CHECK(early + (gaps.empty() ? 0 : gaps[0].frames) <= most);
+        noticed += early > 0 || !gaps.empty();
+        if (!gaps.empty() && gaps[0].exact && early == 0)
+            proveGapsAgain(broken, got, whole, gaps, leeway);
     }
     CHECK(noticed > places / 2);
+}
+
+// Where a file's packets, blocks or pages begin, in its bytes and in its sound. The last one is the end of both.
+struct Mark {
+    size_t at = 0;
+    int64_t frame = 0;
+};
+
+// The bytes [from, to) replaced by noise.
+inline Bytes destroyed(Bytes file, size_t from, size_t to)
+{
+    Random random(from);
+    for (size_t i = from; i < to; ++i)
+        file[i] = uint8_t(random.next());
+    return file;
+}
+
+// What can be done to one of the marked pieces of a file.
+struct Ways {
+    bool head = true;  // its first bytes are noise
+    bool body = true;  // all but its first bytes
+    bool gone = true;  // it is cut out of the file
+    bool first = true; // all of this to the first one too: false when the file's description lies in it
+    bool goneFirst = true; // false when a file without its first piece looks like one that never had it
+    bool last = true;      // the last one too: false when nobody can know that there was one
+    bool goneLast = true;
+};
+
+// Single pieces of a file are damaged or missing: the gap is where they were and as long as they were, and everything behind
+// it is in its place. `more`: frames that a codec may need behind the gap before it gives sound again.
+inline void proveGaps(const Bytes &file, const Bytes &whole, const std::vector<Mark> &marks, const Ways &ways = {}, int64_t more = 0,
+                      const Leeway &leeway = {})
+{
+    CHECK(marks.size() > 9);
+    const char *const names[] = { "its head", "its body", "it is gone" };
+    const size_t last = marks.size() - 2;
+    for (int way = 0; way < 3; ++way) {
+        if (!(way == 0 ? ways.head : way == 1 ? ways.body : ways.gone))
+            continue;
+        for (const std::vector<size_t> &pieces : std::vector<std::vector<size_t>> { { 3 }, { 2, 6 }, { 0 }, { last } }) {
+            const Case at("piece " + std::to_string(pieces[0]) + (pieces.size() > 1 ? " and another" : "") + ", " + names[way]);
+            if ((pieces[0] == 0 && (!ways.first || (way == 2 && !ways.goneFirst)))
+                || (pieces[0] == last && (!ways.last || (way == 2 && !ways.goneLast))))
+                continue;
+            Bytes broken = file;
+            for (size_t i = pieces.size(); i-- > 0;) {
+                const size_t from = marks[pieces[i]].at, to = marks[pieces[i] + 1].at, some = std::min<size_t>(40, (to - from) / 2);
+                if (way == 2)
+                    broken.erase(broken.begin() + ptrdiff_t(from), broken.begin() + ptrdiff_t(to));
+                else
+                    broken = destroyed(broken, way == 0 ? from : from + some, way == 0 ? from + 8 : to);
+            }
+            srpss_audio::Reason reason;
+            const auto track = openTrack(broken, reason);
+            if (!track)
+                fail("open", 0, reason.text);
+            const Bytes got = readOn(*track);
+            checkBridged(*track, got, whole, leeway);
+            const std::vector<srpss_audio::Gap> gaps = track->gaps();
+            const size_t frame = track->format().frameBytes();
+            if (pieces[0] == last) {
+                CHECK_SAME(int64_t(got.size() / frame), marks[last].frame);
+                CHECK(track->ending().failed() && gaps.empty());
+                continue;
+            }
+            CHECK(!track->ending().failed());
+            CHECK_SAME(got.size(), whole.size());
+            CHECK_SAME(gaps.size(), pieces.size());
+            for (size_t i = 0; i < pieces.size(); ++i) {
+                const int64_t begins = std::max<int64_t>(marks[pieces[i]].frame, 0), ends = marks[pieces[i] + 1].frame;
+                const Case one("gap of " + std::to_string(gaps[i].frames) + " at " + std::to_string(gaps[i].frame) + ", lost was "
+                               + std::to_string(begins) + " to " + std::to_string(ends));
+                CHECK(gaps[i].exact);
+                CHECK_SAME(gaps[i].frame, begins);
+                CHECK(gaps[i].frames >= ends - begins && gaps[i].frames <= ends - begins + more);
+            }
+            proveGapsAgain(broken, got, whole, gaps, leeway);
+        }
+    }
+}
+
+// More than four seconds of the file are noise: it plays on behind them. More than eight, or all the rest: the song is over
+// where the noise begins, and nothing of it is played as silence.
+inline void proveLimit(const Bytes &file, const Bytes &whole, const std::vector<Mark> &marks, const Leeway &leeway = {})
+{
+    srpss_audio::Reason reason;
+    const int64_t rate = openTrack(file, reason)->format().rate;
+    const auto markBehind = [&marks](int64_t frame) {
+        return std::find_if(marks.begin(), marks.end() - 1, [frame](const Mark &mark) { return mark.frame >= frame; });
+    };
+    const auto from = markBehind(3 * rate), four = markBehind(from->frame + 4 * rate), eight = markBehind(from->frame + 8 * rate);
+    CHECK(four->frame - from->frame < rate * 19 / 4 && eight->frame < marks.back().frame);
+    for (const size_t to : { four->at, eight->at, marks.back().at }) {
+        const Case at(to == four->at ? "four seconds" : to == eight->at ? "eight seconds" : "all the rest");
+        const auto track = openTrack(destroyed(file, from->at, to), reason);
+        CHECK(track != nullptr);
+        const Bytes got = readOn(*track);
+        checkBridged(*track, got, whole, leeway);
+        if (to == four->at) {
+            CHECK(!track->ending().failed());
+            CHECK_SAME(got.size(), whole.size());
+            CHECK_SAME(track->gaps().size(), size_t(1));
+            CHECK_SAME(track->gaps()[0].frame, from->frame);
+            CHECK(track->gaps()[0].frames >= four->frame - from->frame);
+        } else {
+            CHECK_SAME(int64_t(got.size() / track->format().frameBytes()), from->frame);
+            CHECK(track->ending().fault == srpss_audio::Fault::Damaged);
+            CHECK(track->gaps().empty());
+        }
+    }
 }
 
 // Files damaged in every way at once. Nothing is expected of the sound; the track must come to an end, and the
@@ -374,5 +597,7 @@ inline void survive(const Bytes &file, int64_t mostFrames, void (*mend)(Bytes &)
 
 // Unpacked files; pcm_test.cpp has every kind of them.
 Bytes makeWav(const Sound &sound);
+// A FLAC file and where its frames are.
+Bytes makeFlac(const Sound &sound, std::vector<Mark> &marks);
 
 } // namespace test

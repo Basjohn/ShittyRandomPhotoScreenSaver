@@ -9,6 +9,9 @@ namespace srpss_audio {
 
 enum class Step : uint8_t { Packet, End, Failed };
 
+// Behind a damaged place a song goes on if good sound comes again within this many seconds of its own time.
+constexpr int64_t kMostLost = 5;
+
 // Reads the structure of a file and hands out its packets. All containers are ours: a stranger's file meets this code
 // first, so every number in it is checked against the file before it is used.
 class Container {
@@ -22,6 +25,19 @@ public:
         return {};
     }
     virtual Step next(Packet &packet, Reason &reason) = 0;
+    // After next() has failed, or after the codec could make nothing of what it gave: goes to the next packet that looks
+    // whole, at most `reach` bytes further on. False: there is none. Files with a table of their packets need nothing here.
+    virtual bool skip(uint64_t reach)
+    {
+        (void)reach;
+        return true;
+    }
+    // For containers that take the codec's setup from a packet: another one, when the codec found that one damaged.
+    virtual bool another(Contents &contents)
+    {
+        (void)contents;
+        return false;
+    }
     // The next packet will be the last one from which `frame` of the coded sound still comes out right.
     virtual Reason seek(int64_t frame) = 0;
 };

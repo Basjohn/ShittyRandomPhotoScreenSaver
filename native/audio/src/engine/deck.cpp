@@ -59,7 +59,7 @@ int64_t Deck::frames()
     return frames_;
 }
 
-uint32_t Deck::gaps()
+std::vector<Gap> Deck::gaps()
 {
     std::lock_guard lock(mutex_);
     return gaps_;
@@ -168,6 +168,7 @@ void Deck::unpack()
             size_t got = 0;
             bool ended = false;
             Reason ending;
+            std::vector<Gap> gaps;
             try {
                 if (place >= 0)
                     track_->seek(place);
@@ -180,6 +181,7 @@ void Deck::unpack()
                 got = track_->read(ring_.data() + to * format_.frameBytes(), kStep);
                 ended = track_->ended();
                 ending = track_->ending();
+                gaps = track_->gaps();
             } catch (const std::exception &) {
                 ended = true;
                 ending = noMemory();
@@ -192,7 +194,7 @@ void Deck::unpack()
                     ending_ = ending;
                 }
                 frames_ = track_->frames();
-                gaps_ = track_->gaps();
+                gaps_.swap(gaps);
             }
             mixer_.ring();
         }

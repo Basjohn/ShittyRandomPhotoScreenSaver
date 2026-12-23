@@ -20,7 +20,11 @@ struct OpusOptions {
 struct Packed {
     Bytes file;
     std::vector<float> wanted; // libopus's sound, in our channel order, without delay and padding
+    int64_t delay = 0;
 };
+
+// Behind a gap the decoder comes near the sound again, as after a jump.
+constexpr Leeway kLeeway { 24000, 0.01 };
 
 Packed encode(const Sound &sound, const OpusOptions &options = {})
 {
@@ -75,6 +79,7 @@ Packed encode(const Sound &sound, const OpusOptions &options = {})
     for (int64_t i = delay; i < delay + frames; ++i)
         for (size_t c = 0; c < sound.channels; ++c)
             packed.wanted.push_back(all[size_t(i) * sound.channels + theirs(sound.channels, c)]);
+    packed.delay = delay;
     return packed;
 }
 
@@ -206,7 +211,7 @@ TEST(opus_beside_a_stream_of_another_kind_and_before_another_recording)
         other.packet(Bytes(300, 'y'), int64_t(i));
         append(mixed, other.pages(true));
     }
-    prove(sound, { mixed, packed.wanted });
+    prove(sound, { mixed, packed.wanted, packed.delay });
 
     // Two recordings in one file, a short one and a long one behind: the first is played, the second is not passed over in
     // silence.
@@ -228,22 +233,32 @@ TEST(opus_beside_a_stream_of_another_kind_and_before_another_recording)
     }
 }
 
+TEST(opus_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on)
+{
+    const Sound sound = makeLoud(48000, 2, 16, 200000);
+    const Packed packed = encode(sound);
+    // Whether it began with the page that is missing or was cut out of a stream there, such a file does not say. A packet
+    // may go on from one page to the next.
+    proveGaps(packed.file, bytesOf(packed.wanted), marksOf(packed.file, packed.delay), { .goneFirst = false }, 960, kLeeway);
+    proveGapBeforeTheLast(packed.file, bytesOf(packed.wanted), marksOf(packed.file, packed.delay));
+    const Packed longer = encode(makeLoud(48000, 1, 16, 48000 * 13));
+    proveLimit(longer.file, bytesOf(longer.wanted), marksOf(longer.file, longer.delay), kLeeway);
+}
+
+TEST(opus_damage_in_the_comments_costs_nothing)
+{
+    const Sound sound = makeSound(48000, 2, 16, 20000);
+    const Packed packed = encode(sound);
+    const std::vector<size_t> pages = pagesOf(packed.file);
+    prove(sound, { destroyed(packed.file, pages[1], pages[2]), packed.wanted, packed.delay });
+}
+
 TEST(opus_cut_and_damaged_files_play_what_is_good_and_say_why_they_end)
 {
     const Sound sound = makeSound(48000, 2, 16, 90000);
     const Packed packed = encode(sound);
     proveCuts(packed.file, bytesOf(packed.wanted));
-    proveDamage(packed.file, bytesOf(packed.wanted), 0);
-    // A page that is missing without a trace in the bytes around it.
-    const std::vector<size_t> pages = pagesOf(packed.file);
-    Bytes gone = packed.file;
-    gone.erase(gone.begin() + ptrdiff_t(pages[4]), gone.begin() + ptrdiff_t(pages[5]));
-    Reason reason;
-    const auto track = openTrack(gone, reason);
-    CHECK(track != nullptr);
-    const Bytes got = readOn(*track);
-    checkBytes(got, slice(bytesOf(packed.wanted), 8, 0, int64_t(got.size() / 8)), 8, "up to the missing page");
-    CHECK(track->ending().fault == Fault::Damaged);
+    proveDamage(packed.file, bytesOf(packed.wanted), 0, mostLost(marksOf(packed.file)), kLeeway);
 }
 
 TEST(opus_broken_files_harm_nobody)

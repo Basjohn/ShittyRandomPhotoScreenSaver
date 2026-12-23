@@ -50,15 +50,17 @@ public:
     Reason measure(const Codec &codec, Contents &contents) override
     {
         runUp_ = codec.runUp();
-        size_t there = 0; // packets the file really has
-        while (there < packets_.size() && packets_[there].size <= reader_.size() && packets_[there].at <= reader_.size() - packets_[there].size)
-            ++there;
+        size_t there = packets_.size(); // packets the file has, but for single ones whose place is wrong
+        while (there > 0 && !isThere(packets_[there - 1]))
+            --there;
         if (there < packets_.size())
             contents.missing = cutShort();
         packets_.resize(there);
         if (there == 0)
             return cutShort();
-        const int64_t usual = spanOf(codec, 0);
+        int64_t usual = -1; // the first one may be damaged
+        for (size_t i = 0; usual < 0 && i < std::min<size_t>(there, 16); ++i)
+            usual = spanOf(codec, i);
         if (usual < 0)
             return reader_.failed() ? cannotRead() : damaged("The beginning of the sound is damaged.");
         const uint32_t rate = contents.format.rate;
@@ -78,14 +80,14 @@ public:
     {
         if (next_ >= packets_.size())
             return Step::End;
-        if (!load(packets_[next_], packet.data)) {
-            reason = cannotRead();
+        const Entry &entry = packets_[next_++];
+        if (!load(entry, packet.data)) {
+            reason = reader_.failed() ? cannotRead() : damagedHere();
             return Step::Failed;
         }
-        packet.frame = packets_[next_].frame;
+        packet.frame = entry.frame;
         packet.frames = 0;
-        packet.runUp = packet.gap = false;
-        ++next_;
+        packet.fresh = packet.guessed = false;
         return Step::Packet;
     }
 
@@ -271,8 +273,13 @@ private:
         return packets_.size() == count;
     }
 
+    bool isThere(const Entry &entry) const { return entry.size <= reader_.size() && entry.at <= reader_.size() - entry.size; }
+
     bool load(const Entry &entry, std::vector<uint8_t> &bytes)
     {
+        bytes.clear();
+        if (!isThere(entry))
+            return false;
         bytes.resize(entry.size);
         return reader_.read(entry.at, bytes.data(), bytes.size()) == bytes.size();
     }

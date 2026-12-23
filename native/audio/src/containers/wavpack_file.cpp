@@ -13,6 +13,7 @@ namespace {
 constexpr size_t kHeadBytes = 32;
 constexpr uint64_t kMostBlock = 1u << 20;
 constexpr uint32_t kInitial = 0x800, kFinal = 0x1000, kDsd = 0x80000000u;
+constexpr int64_t kFar = kMostLost * 192000; // frames that may be missing between two blocks
 
 class WavPackFile final : public Container {
 public:
@@ -25,42 +26,59 @@ public:
         bool good = readHead(first_, head);
         for (; good && !head.frames; good = readHead(first_, head))
             first_ += head.size; // it holds no sound
-        if (!good)
-            return damaged("The beginning of the file is damaged.");
-        if (head.flags & kDsd)
+        if (good && (head.flags & kDsd))
             return unsupported("This file holds one bit sound (DSD), which is not supported yet.");
-        origin_ = head.index;
-        length_ = head.total >= 0 ? std::max<int64_t>(head.total - origin_, 0) : countFrames();
+        contents.codec = CodecId::WavPack;
+        Reason reason = damaged("The beginning of the file is damaged.");
+        at_ = tried_ = first_;
+        if (good) {
+            origin_ = head.index;
+            contents.frames = length_ = head.total >= 0 ? std::max<int64_t>(head.total - origin_, 0) : countFrames();
+            contents.missing = missing_;
+            Packet packet;
+            good = next(packet, reason) == Step::Packet;
+            contents.setup = std::move(packet.data);
+            at_ = first_;
+        }
+        return good || another(contents) ? Reason {} : reason;
+    }
+
+    // The first packet is damaged, so what its head says of the whole file is not believed either.
+    bool another(Contents &contents) override
+    {
         Packet packet;
         Reason reason;
+        Head head;
+        origin_ = 0;
+        length_ = -1;
+        const bool found = tries_-- > 0 && skip(2 * kMostBlock) && readHead(at_, head) && next(packet, reason) == Step::Packet;
         at_ = first_;
-        const Step step = next(packet, reason);
-        at_ = first_;
-        if (step != Step::Packet)
-            return reason.failed() ? reason : cutShort();
-        contents.codec = CodecId::WavPack;
+        if (!found)
+            return false;
+        contents.frames = length_ = head.total >= 0 ? head.total : countFrames();
+        contents.missing = missing_;
         contents.setup = std::move(packet.data);
-        contents.frames = length_;
-        if (partial_)
-            contents.missing = cutShort();
-        return {};
+        return true;
     }
 
     Step next(Packet &packet, Reason &reason) override
     {
         packet.data.clear();
+        tried_ = at_;
         const auto broken = [&] {
-            reason = reader_.failed() ? cannotRead() : damaged("The file is damaged here.");
+            reason = reader_.failed() ? cannotRead() : damagedHere();
             return Step::Failed;
         };
         for (uint32_t blocks = 0; blocks < kMostChannels;) {
-            if (at_ >= end_ || end_ - at_ < kHeadBytes || (length_ < 0 && isForeign()))
+            if (at_ >= end_ || end_ - at_ < kHeadBytes || (length_ < 0 && isForeign(at_)))
                 return Step::End;
             Head head;
             if (!readHead(at_, head))
                 return broken();
-            if (head.size > end_ - at_)
-                return Step::End; // what is missing shows in the count
+            if (head.size > end_ - at_) { // the file is cut off here, or the size is wrong and more follows
+                reason = cutShort();
+                return Step::Failed;
+            }
             const uint64_t from = at_;
             at_ += head.size;
             if (!head.frames)
@@ -76,11 +94,19 @@ public:
                 return broken();
             ++blocks;
             if (head.flags & kFinal) {
-                packet.runUp = packet.gap = false;
+                packet.fresh = packet.guessed = false;
                 return Step::Packet;
             }
         }
         return broken();
+    }
+
+    // Every block says where it belongs. The search begins inside the last packet, because its size may be what is wrong.
+    bool skip(uint64_t reach) override
+    {
+        Head head;
+        at_ = tried_ + 1;
+        return findHead(at_, std::min(end_, at_ + reach), head);
     }
 
     Reason seek(int64_t frame) override
@@ -91,12 +117,16 @@ public:
         while (high - low > 65536) {
             const uint64_t middle = low + (high - low) / 2;
             uint64_t at = middle;
-            if (findHead(at, high, head) && head.index <= wanted)
+            bool there = false;
+            while (findHead(at, high, head) && !(there = isFollowed(at, head)))
+                at += head.size;
+            if (there && head.index <= wanted)
                 low = at;
             else
                 high = middle;
         }
-        for (at_ = low; readHead(at_, head) && (!head.frames || head.index + head.frames <= wanted);)
+        // A block after which nothing goes on is not passed: it is cut off, or its size is wrong.
+        for (at_ = low; readHead(at_, head) && (!head.frames || head.index + head.frames <= wanted) && isFollowed(at_, head);)
             at_ += head.size;
         return reader_.failed() ? cannotRead() : Reason {};
     }
@@ -123,6 +153,14 @@ private:
             && head.frames < (3u << 16);
     }
 
+    // Whether the block behind this one goes on where it ends: the head of a damaged one may say anything.
+    bool isFollowed(uint64_t at, const Head &head)
+    {
+        Head next;
+        return readHead(at + head.size, next)
+            && (!head.frames || !next.frames || next.index == head.index + ((head.flags & kFinal) ? head.frames : 0));
+    }
+
     // The next place in [at, limit) where a packet of this file begins.
     bool findHead(uint64_t &at, uint64_t limit, Head &head)
     {
@@ -137,33 +175,47 @@ private:
         return false;
     }
 
-    // A file whose length was not known when it was begun: its last packet tells it. -1: that one was not found.
+    // A file whose length was not known when it was begun: its last packet tells it. -1: that one was not found. A block is
+    // believed if it lies behind the one before it and not too far, or if the next one goes on where it ends.
     int64_t countFrames()
     {
-        uint64_t at = end_ - first_ > 2 * kMostBlock ? end_ - 2 * kMostBlock : first_;
-        int64_t frames = -1;
+        uint64_t at = end_ - first_ > 2 * kMostBlock ? end_ - 2 * kMostBlock : first_, tail = end_;
+        int64_t behind = -1;
+        bool cut = false;
         Head head;
         length_ = -1;
-        for (; findHead(at, end_, head); at += head.size) {
-            partial_ = head.size > end_ - at;
-            if (!partial_)
-                frames = head.index + head.frames - origin_;
+        for (; findHead(at, end_, head); at += cut ? 1 : head.size) { // a size too large may only be wrong
+            cut = head.size > end_ - at;
+            if (cut || (behind >= 0 && (head.index < behind || head.index - behind > kFar) && !isFollowed(at, head)))
+                continue;
+            behind = head.index + head.frames;
+            tail = at + head.size;
         }
-        return frames;
+        while (readHead(tail, head) && (!head.frames || !(head.flags & kInitial)))
+            tail += head.size; // the packet's other channels, and notes
+        missing_ = {};
+        if (cut || (tail < end_ && end_ - tail < kHeadBytes && !isForeign(tail)))
+            missing_ = cutShort();
+        else if (tail < end_ && !isForeign(tail))
+            missing_ = damaged("The end of the file is damaged.");
+        return behind < 0 ? -1 : behind - origin_;
     }
 
-    // Tags stand behind the last block.
-    bool isForeign()
+    // Tags stand behind the last block, and sometimes zeros.
+    bool isForeign(uint64_t at)
     {
-        const uint8_t *p = window_.at(at_, 8);
-        return p && (std::memcmp(p, "APETAGEX", 8) == 0 || std::memcmp(p, "TAG", 3) == 0);
+        const auto n = size_t(std::min<uint64_t>(end_ - at, 8));
+        const uint8_t *p = window_.at(at, n);
+        return p && (!p[0] || std::memcmp(p, "APETAGEX", n) == 0 || std::memcmp(p, "TAG", std::min<size_t>(n, 3)) == 0);
     }
 
     Reader &reader_;
     Window window_;
     uint64_t first_, at_, end_ = 0;
+    uint64_t tried_ = 0; // where the packet handed out last begins
     int64_t origin_ = 0, length_ = -1;
-    bool partial_ = false; // the last block is cut off, and only it says so
+    int tries_ = 8;      // to find a packet that is not damaged for the codec to begin with
+    Reason missing_;     // at the end, which only the last blocks of the file can tell
 };
 
 } // namespace

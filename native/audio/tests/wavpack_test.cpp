@@ -109,6 +109,22 @@ std::vector<int32_t> reference(const Bytes &file, uint32_t channels)
 
 void prove(const Sound &sound, const Bytes &file) { proveExact(file, sound.format(), sound.stored()); }
 
+// Where the packets are. With more than two channels each is made of several blocks.
+std::vector<Mark> marksOf(const Bytes &file)
+{
+    std::vector<Mark> marks;
+    int64_t end = 0;
+    for (size_t at = 0; at < file.size(); at += 8 + le32(file.data() + at + 4)) {
+        CHECK(isTag(file.data() + at, "wvpk"));
+        if (le32(file.data() + at + 24) & 0x800) {
+            marks.push_back({ at, int64_t(le32(file.data() + at + 16)) });
+            end = marks.back().frame + le32(file.data() + at + 20);
+        }
+    }
+    marks.push_back({ file.size(), end });
+    return marks;
+}
+
 // Takes the checksums away, so that damage gets through to what lies behind them. A block says in its flags that it has
 // one, and it is the last thing in it: two bytes of name and length, then four of sum. Nobody reads what is named 0.
 void withoutChecksums(Bytes &file)
@@ -197,14 +213,44 @@ TEST(wavpack_a_length_not_known_and_tags_and_notes_behind_the_sound)
     }
 }
 
+TEST(wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on)
+{
+    for (const uint32_t channels : { 2u, 6u })
+        for (const bool known : { true, false }) {
+            const Case at(std::to_string(channels) + " channels, length " + (known ? "known" : "not known"));
+            const Sound sound = makeLoud(44100, channels, 16, 50000);
+            const Bytes file = encode(sound, { .blockFrames = 5000, .lengthKnown = known });
+            // Without its first bytes nobody knows the file; with a damaged first packet the second one describes the sound.
+            proveGaps(file, sound.stored(), marksOf(file), { .first = false, .goneLast = known });
+            const std::vector<Mark> marks = marksOf(file);
+            const Bytes broken = destroyed(file, marks[0].at + 200, marks[1].at);
+            Reason reason;
+            const auto track = openTrack(broken, reason);
+            if (!track)
+                fail("open", 0, reason.text);
+            const Bytes got = readOn(*track);
+            CHECK_SAME(got.size(), sound.stored().size());
+            checkBridged(*track, got, sound.stored());
+            CHECK(track->gaps() == std::vector<Gap>({ { 0, 5000, true } }));
+            proveGapsAgain(broken, got, sound.stored(), track->gaps());
+        }
+    const Sound longer = makeLoud(8000, 1, 16, 8000 * 13);
+    const Bytes file = encode(longer, { .blockFrames = 1000 });
+    proveLimit(file, longer.stored(), marksOf(file));
+    const Bytes open = encode(longer, { .blockFrames = 1000, .lengthKnown = false });
+    proveLimit(open, longer.stored(), marksOf(open));
+}
+
 TEST(wavpack_cut_and_damaged_files_play_what_is_good_and_say_why_they_end)
 {
     for (const uint32_t channels : { 2u, 6u }) {
         const Case at(std::to_string(channels) + " channels");
         const Sound sound = makeSound(44100, channels, 16, 60000);
-        const Bytes file = encode(sound, { .blockFrames = 5000 });
-        proveCuts(file, sound.stored());
-        proveDamage(file, sound.stored(), 0);
+        for (const bool known : { true, false }) {
+            const Bytes file = encode(sound, { .blockFrames = 5000, .lengthKnown = known });
+            proveCuts(file, sound.stored());
+            proveDamage(file, sound.stored(), 0, 2 * 5000);
+        }
     }
     Bytes oneBit = encode(makeSound(44100, 2, 16, 5000));
     oneBit[27] = uint8_t(oneBit[27] | 0x80); // now it says that it holds DSD

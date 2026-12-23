@@ -54,11 +54,13 @@ public:
     Reason decode(const Packet &packet, Block &block) override
     {
         ogg_packet given = wrap(packet.data.data(), packet.data.size());
+        if (packet.fresh)
+            reset();
         if (vorbis_synthesis(&block_, &given) != 0 || vorbis_synthesis_blockin(&dsp_, &block_) != 0)
-            return damaged("The file is damaged here.");
+            return damagedHere();
         float **planes = nullptr;
         const int frames = vorbis_synthesis_pcmout(&dsp_, &planes);
-        block.hollow = false;
+        block.hollow = frames <= 0 && packet.frames > 0; // the half it shares with the packet before it is not there
         float *to = block.room<float>(uint32_t(std::max(frames, 0)), channels_);
         for (uint32_t c = 0; c < channels_ && frames > 0; ++c) {
             const float *from = planes[vorbisChannel(channels_, c)];

@@ -36,16 +36,16 @@ public:
 
     Reason decode(const Packet &packet, Block &block) override
     {
-        if (packet.gap || decoder_.header[0] == 0) // it has given up on the frame before
+        if (packet.fresh || decoder_.header[0] == 0) // it has given up on the frame before
             reset();
         mp3dec_frame_info_t info = {};
         const int got = mp3dec_decode_frame(&decoder_, packet.data.data(), int(packet.data.size()), sound_, &info);
         const auto frames = uint32_t(packet.frames);
-        float *to = block.room<float>(frames, channels_);
         block.hollow = got != int(frames);
-        if (block.hollow) {
-            std::fill_n(to, size_t(frames) * channels_, 0.0f);
-        } else if (uint32_t(info.channels) == channels_) {
+        float *to = block.room<float>(block.hollow ? 0 : frames, channels_);
+        if (block.hollow)
+            return {};
+        if (uint32_t(info.channels) == channels_) {
             std::copy_n(sound_, size_t(frames) * channels_, to);
         } else if (channels_ == 2) { // files may change between one and two channels as they go
             for (uint32_t i = 0; i < frames; ++i)

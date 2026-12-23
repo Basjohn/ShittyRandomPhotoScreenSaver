@@ -12,7 +12,10 @@ using namespace test;
 #ifdef __SANITIZE_ADDRESS__
 // libvorbis's encoder loses one description of itself when it is set up for six channels (vorbisenc.c writes a second one
 // over it). It is only in the tests, so the memory checker is told to let this one function pass.
-extern "C" const char *__lsan_default_suppressions() { return "leak:vorbis_encode_setup_init\n"; }
+extern "C" __attribute__((visibility("default"))) const char *__lsan_default_suppressions()
+{
+    return "leak:vorbis_encode_setup_init\n";
+}
 #endif
 
 namespace {
@@ -166,12 +169,33 @@ TEST(vorbis_a_beginning_to_be_dropped_and_a_recording_cut_out_of_a_stream)
     prove(encode(makeSound(44100, 2, 16, 700)), 44100, 2); // all of the sound on one page
 }
 
+TEST(vorbis_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on)
+{
+    const Bytes file = encode(makeLoud(44100, 2, 16, 200000)), wanted = reference(file, 2);
+    // A packet may go on from the damaged page to the next, and the first one behind it has only a half of what it gives
+    // together with the one before.
+    proveGaps(file, wanted, marksOf(file), { .goneFirst = false }, 2048);
+    proveGapBeforeTheLast(file, wanted, marksOf(file));
+    const Bytes longer = encode(makeLoud(44100, 2, 16, 44100 * 13));
+    proveLimit(longer, reference(longer, 2), marksOf(longer));
+}
+
+TEST(vorbis_damage_in_the_comments_costs_nothing)
+{
+    const Bytes file = encode(makeSound(44100, 2, 16, 20000)), wanted = reference(file, 2);
+    const std::vector<size_t> pages = pagesOf(file); // the comments begin with the second page and end on the third
+    CHECK(pages[2] - pages[1] > 60000);
+    const Bytes broken = destroyed(file, pages[1] + 5000, pages[1] + 5100);
+    proveExact(broken, { 44100, 2, usualLayout(2), SampleType::F32, 32, false }, wanted);
+}
+
 TEST(vorbis_cut_and_damaged_files_play_what_is_good_and_say_why_they_end)
 {
     const Sound sound = makeSound(44100, 2, 16, 60000);
     const Bytes file = encode(sound), wanted = reference(file, 2);
+    const std::vector<Mark> marks = marksOf(file);
     proveCuts(file, wanted);
-    proveDamage(file, wanted, 0);
+    proveDamage(file, wanted, marks[0].at, mostLost(marks));
 }
 
 TEST(vorbis_broken_files_harm_nobody)

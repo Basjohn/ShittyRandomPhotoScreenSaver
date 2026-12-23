@@ -61,12 +61,13 @@ public:
 
     Step next(Packet &packet, Reason &reason) override
     {
-        if (lost_ && (at_ < end_ || !info_.frames)) {
-            reason = damaged("The file is damaged here.");
+        if (lost_) {
+            reason = damagedHere();
             return Step::Failed;
         }
         if (at_ >= end_)
             return Step::End;
+        tried_ = at_;
         FlacFrame frame;
         const Extent extent = readFrame(at_, frame, packet.data);
         if (reader_.failed()) {
@@ -76,15 +77,24 @@ public:
         if (extent == Extent::None) {
             if (end_ - at_ <= kFlacHeaderBytes)
                 return Step::End; // too little for a frame: what is missing shows in the count
-            reason = damaged("The file is damaged here.");
+            reason = damagedHere();
             return Step::Failed;
         }
         packet.frame = position(frame);
         packet.frames = frame.samples;
-        packet.runUp = false;
+        packet.fresh = packet.guessed = false;
         at_ += packet.data.size();
         lost_ = extent == Extent::Open;
         return Step::Packet;
+    }
+
+    // Every frame carries its number, so the next one says itself where it belongs. Whether it is whole, the codec will tell.
+    bool skip(uint64_t reach) override
+    {
+        FlacFrame frame;
+        lost_ = false;
+        at_ = tried_ + 1;
+        return findHead(at_, std::min(end_, at_ + reach), frame);
     }
 
     Reason seek(int64_t frame) override
@@ -182,8 +192,8 @@ private:
         }
     }
 
-    // The first intact frame that begins in [at, limit).
-    bool findFrame(uint64_t &at, uint64_t limit, FlacFrame &frame, std::vector<uint8_t> &bytes)
+    // The first header of a frame that begins in [at, limit).
+    bool findHead(uint64_t &at, uint64_t limit, FlacFrame &frame)
     {
         for (; at < limit; ++at) {
             const uint8_t *p = window_.at(at, 1);
@@ -192,10 +202,18 @@ private:
             if (*p != 0xFF)
                 continue;
             const size_t n = size_t(std::min<uint64_t>(kFlacHeaderBytes, end_ - at));
-            if ((p = window_.at(at, n)) && readFlacFrame(p, n, info_, frame)
-                && isWhole(readFrame(at, frame, bytes)))
+            if ((p = window_.at(at, n)) && readFlacFrame(p, n, info_, frame))
                 return true;
         }
+        return false;
+    }
+
+    // The first intact frame that begins in [at, limit).
+    bool findFrame(uint64_t &at, uint64_t limit, FlacFrame &frame, std::vector<uint8_t> &bytes)
+    {
+        for (; findHead(at, limit, frame); ++at)
+            if (isWhole(readFrame(at, frame, bytes)))
+                return true;
         return false;
     }
 
@@ -239,6 +257,7 @@ private:
     Reader &reader_;
     Window window_;
     uint64_t start_, end_ = 0, firstFrame_ = 0, at_ = 0;
+    uint64_t tried_ = 0; // where the frame handed out last begins
     size_t mostBytes_ = 0;
     bool lost_ = false; // the last frame handed out had no visible end
     uint32_t blockSamples_ = 0; // of every frame but the last in a stream that numbers its frames

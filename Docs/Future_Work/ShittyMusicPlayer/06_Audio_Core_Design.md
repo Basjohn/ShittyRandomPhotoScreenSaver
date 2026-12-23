@@ -16,6 +16,7 @@ do.
 - [1. The core and the media host](#1-the-core-and-the-media-host)
 - [2. The decoder interface](#2-the-decoder-interface)
   - [What each format does at its edges](#what-each-format-does-at-its-edges)
+  - [Damage inside a song](#damage-inside-a-song)
   - [AAC: a decoder of our own](#aac-a-decoder-of-our-own)
   - [Gains: the format's and the host's](#gains-the-formats-and-the-hosts)
 - [3. Sample formats](#3-sample-formats)
@@ -86,6 +87,7 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | `next(packet)` | The next packet and the frame of the track it starts at |
 | `measure(codec)` | Only where a file does not say its length in frames: the codec counts packets without unpacking them |
 | `seek(frame)` | The place to start unpacking from so that this frame comes out right, run-up included |
+| `skip(reach)` | Behind a damaged place: the next packet that looks whole, and where in the song it belongs |
 
 **Codecs** only turn packets into samples, one folder each in `native/audio/src/codecs/<format>/`: `open(setup)`,
 `decode(packet, block)`, `reset()`, and how much run-up they need. They never see a file.
@@ -121,18 +123,41 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 
 | Format | Good to know |
 | --- | --- |
-| MP3 | Its table of frames is our own. A file with a correct LAME or VBRI note opens at once; one without is read through once, because nothing else tells its exact length. Junk between frames is stepped over, the song goes on, and the place is counted (`gaps`) |
+| MP3 | Its table of frames is our own. A file with a correct LAME or VBRI note opens at once; one without is read through once, because nothing else tells its exact length |
 | Opus | A jump unpacks half a second in front of the wanted frame. The 80 ms the format's text asks for leave a difference that can be measured |
 | Ogg | Several recordings behind each other in one file: the first is played, and its end says that there is more |
 | MP4 | The length of the last packet comes from the packet itself. A beginning left out by an edit list is honoured |
 | WavPack | A lossy file with a correction file beside it plays as the lossy one |
 
-**Damage inside a song:** MP3 goes on behind it. The others end the song there with a reason, and what came before is
-exact. A bit that only makes a number wrong cannot be noticed in MP3 and ALAC: neither format has a checksum for it.
-
 **Refused for now, each with a plain sentence:** MPEG layers I and II, Opus for ambisonics, MP4 made of pieces for
 streaming, ALAC in CAF files, WavPack with one bit sound (DSD), songs locked by their shop, AAC until our decoder is in,
 HE-AAC until the last step. **WMA is dropped** (operator, 23 Dec): it is refused by its name.
+
+### Damage inside a song
+
+Every format skips the damaged place, counts it and plays on (the lead's rule, 23 Dec 2026).
+
+- **No shift in time.** The lost part becomes silence of exactly its length, so position, jumps, joins and the
+  Visualizers stay in step with the file. Only where nobody can know the length does the song close up, and the gap says
+  so.
+- **No click.** The sound fades out over the 10 ms before a gap and in over the 10 ms behind it. It fades out in the
+  same way where a file breaks off. That is why the track holds its last 10 ms back until it knows what follows.
+- **A limit.** If no good sound comes for five seconds of the song's own time, or the rest of the file is damaged, the
+  song ends there with its reason. Noise never "plays" as minutes of silence.
+- **Told.** Every gap is in the state with its frame, its length and whether that length is exact, about four seconds
+  before it is heard. The player writes one line a song into the log.
+
+| Format | How the length of the lost part is known |
+| --- | --- |
+| FLAC | every frame carries its number |
+| WavPack | every block carries its place. If the first one is damaged, the next one describes the sound |
+| Ogg (Opus, Vorbis, FLAC) | the next good page says where the sound stands. Not exact only when that is the last page, which may hold more than it counts. Damage in the comments or a cover picture costs nothing |
+| MP4 | its table says it. A wrong place in the table costs that one packet |
+| MP3 | at a constant rate the size of the hole says it, otherwise the encoder's notes. Not exact when several places of a file with a variable rate are damaged and more frames than places are missing, or when it has no notes. Behind a hole the next frames may lean on the lost one and stay silent too, more of them the lower the bit rate |
+| WAV, AIFF | nothing is ever missing inside |
+
+**What nobody can notice:** a bit that only makes a number wrong, in WAV, AIFF, MP3 and ALAC. They have no checksum for
+the sound itself.
 
 ### AAC: a decoder of our own
 
@@ -296,7 +321,8 @@ zero, with a control that breaks the rule on purpose.
 - **First commands:** track, next, play, pause, stop, seek, volume, mute, sound (the whole equalizer, ReplayGain and
   fade setup as one record), output, ring on or off, close.
 - **One state record, whole and numbered; the newest wins.** It holds the current and next track, the clock record, the
-  segments, the output with asked and given format, and the counters.
+  segments, the output with asked and given format, the gaps of a [damaged file](#damage-inside-a-song), and the
+  counters.
 - **What must not be lost is numbered inside it:** the last 64 results (a command done or refused, a track ended or
   failed), each with a reason. The host reads on from the number it saw last and notices if one is missing.
 - **Python is woken by a system event,** a Windows event or a Linux `eventfd`, and only when something changed. Nothing
@@ -330,7 +356,8 @@ The user has one of two wishes: "follow the system" or "this device".
 
 | Failure | What happens |
 | --- | --- |
-| A file cannot be opened, or breaks in the middle | this track ends with its reason, what was good is played, the next one follows. No join is lost |
+| A place in a file is damaged | [silence of its length, faded on both sides](#damage-inside-a-song), told in the state, and the song goes on |
+| A file cannot be opened, is cut off, or gives nothing for five seconds | this track ends with its reason, what was good is played, the next one follows. No join is lost |
 | A decoder or disk is too slow | counted in frames. The last 10 ms fade out, the track waits and goes on where it stopped, nothing is skipped |
 | The render thread came too late for the device | counted apart, because the cause is another one |
 | No device | paused, place kept, state says which |

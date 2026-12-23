@@ -89,16 +89,7 @@ int sampleAt(const Bytes &data, int64_t frame, int channels, int channel)
 constexpr int64_t kSecond = 48000, kFade = 1440, kEdge = 480;
 constexpr size_t kFrame = 4;
 
-Sound song(double seconds, uint64_t seed = 1)
-{
-    // Loud everywhere, so that silence and sound cannot be taken for each other.
-    Sound sound { 48000, 2, 16, {} };
-    Random random(seed);
-    for (int64_t i = 0; i < int64_t(seconds * double(kSecond)); ++i)
-        for (int c = 0; c < 2; ++c)
-            sound.samples.push_back(int32_t(20000 * std::sin(double(i) * (0.05 + 0.02 * c))) + int32_t(random.below(4000)) + 100);
-    return sound;
-}
+Sound song(double seconds, uint64_t seed = 1) { return makeLoud(48000, 2, 16, int64_t(seconds * double(kSecond)), seed); }
 
 void checkSilence(const Bytes &data, const char *what)
 {
@@ -353,7 +344,9 @@ TEST(a_track_that_breaks_ends_with_its_reason_and_the_next_one_plays)
     player.send(Kind::Play);
     const Bytes got = player.run(kSecond);
     const int64_t there = (int64_t(cut.size()) - 44) / 4;
-    checkBytes(got, joined(slice(first.stored(), kFrame, 0, there), Bytes(size_t(kSecond - there) * kFrame)), kFrame, "what was there");
+    checkBytes(slice(got, kFrame, 0, there - kEdge), slice(first.stored(), kFrame, 0, there - kEdge), kFrame, "what was there");
+    checkFade(slice(got, kFrame, there - kEdge, kEdge), first.stored(), there - kEdge, kEdge, 1 - 1.0 / kEdge, -1.0 / kEdge);
+    checkSilence(slice(got, kFrame, there, kSecond), "behind it");
     CHECK(player.state().results.back().kind == Result::Kind::TrackEnded);
     CHECK(player.state().results.back().reason.fault == Fault::CutShort);
 
@@ -367,6 +360,28 @@ TEST(a_track_that_breaks_ends_with_its_reason_and_the_next_one_plays)
     player.track(makeWav(second), 3);
     player.settle();
     checkBytes(player.run(kSecond), second.stored(), kFrame, "the next track"); // nobody had said pause
+    player.clean();
+}
+
+TEST(a_damaged_place_in_a_song_is_told_while_it_plays_and_the_song_goes_on)
+{
+    const Sound sound = song(3);
+    std::vector<Mark> marks;
+    const Bytes file = makeFlac(sound, marks), broken = destroyed(file, marks[20].at + 40, marks[21].at);
+    const std::vector<Gap> wanted { { marks[20].frame, marks[21].frame - marks[20].frame, true } };
+    Player player;
+    player.track(broken, 1);
+    player.send(Kind::Play);
+    Bytes got = player.run(kSecond);
+    CHECK(player.state().gaps == wanted); // it lies ahead: the player knows of it before it is heard
+    got = joined(got, player.run(3 * kSecond));
+    Reason reason;
+    const auto track = openTrack(broken, reason);
+    checkBytes(got, joined(readOn(*track), Bytes(size_t(kSecond) * kFrame)), kFrame, "the output");
+    const State state = player.state();
+    CHECK(state.gaps == wanted); // and still when it is over
+    CHECK(state.results.back().kind == Result::Kind::TrackEnded && !state.results.back().reason.failed());
+    CHECK_SAME(state.stalls, uint64_t(0));
     player.clean();
 }
 

@@ -16,15 +16,15 @@ struct Packet {
     std::vector<uint8_t> data;
     int64_t frame = 0;   // where its first frame lies in the coded sound; before 0: not part of the sound
     int64_t frames = 0;  // how many it must give, 0: only the codec knows
-    bool runUp = false;  // needed only to bring the codec into its state: it may come out without sound
-    bool gap = false;    // something was missing or in the way before it: the codec starts afresh, and it is counted
+    bool fresh = false;   // the packet before it is missing: the codec starts anew
+    bool guessed = false; // nobody can say how much is missing before it, so `frame` is only the next place
 };
 
 // What a packet became: frames of the track's format, channels in Windows' order.
 struct Block {
     std::vector<uint8_t> bytes;
     uint32_t frames = 0;
-    bool hollow = false; // the packet leaned on earlier ones that were not there, or is broken inside: it is silence
+    bool hollow = false; // the packet leans on earlier ones that were not there: it gave less than its frames
 
     template <typename T>
     T *room(uint32_t count, uint32_t channels)

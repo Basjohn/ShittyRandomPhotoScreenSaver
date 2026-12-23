@@ -50,7 +50,7 @@ struct State {
     std::deque<Result> results; // the last 64
 
     uint64_t stalls = 0, stalled = 0; // how often a track came too late, and the frames of silence it cost
-    uint32_t gaps = 0;                // places in the track where the file missed something and the format carried on
+    std::vector<Gap> gaps;            // damaged places in the track that were bridged, about four seconds ahead of the ear
     uint64_t late = 0;                // frames of silence because the mixer was too late for the output
     uint64_t refused = 0;             // takes that were made twice
     uint64_t breaches = 0;            // what the render thread did and must not do

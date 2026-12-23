@@ -4,6 +4,7 @@
 #include "container.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "../base/bytes.h"
 #include "flac_header.h"
@@ -38,6 +39,7 @@ public:
             else
                 continue;
             serial_ = page.serial;
+            trims_ = contents.codec != CodecId::Flac;
             at_ = at;
             found = true;
             break;
@@ -54,22 +56,20 @@ public:
         // The first page with sound says where the count begins: usually at 0, later in a recording cut out of a stream,
         // and before 0 when the beginning is to be dropped.
         firstPage_ = at_;
-        Page page;
-        std::vector<uint8_t> packet;
-        int64_t length = 0;
-        Reason reason;
-        start(firstPage_, 0);
-        for (Step step; (step = assemble(packet, reason)) != Step::End;) {
-            const int64_t span = step == Step::Packet && !packet.empty() ? codec.span(packet.data(), packet.size(), memory_) : 0;
-            if (step == Step::Failed || span < 0)
-                return reason.failed() ? reason : damaged("The file is damaged at its beginning.");
-            length += span;
-            if (segment_ == whole_ && page_.granule >= 0) {
-                if (!(page_.flags & kLast))
-                    origin_ = page_.granule - length;
-                break;
-            }
+        int64_t begins = 0;
+        bool last = false;
+        if (placeOf(firstPage_, begins, last)) {
+            if (!last)
+                origin_ = begins;
+        } else if (skip(16 * kMostPage) && position_ > kMostLost * int64_t(contents.format.rate)) {
+            // The first page is broken, and with it the count's beginning. That is nought, unless the next good page is far
+            // from it.
+            origin_ = position_;
+            contents.missing = damaged("The beginning of the sound is damaged.");
         }
+        if (reader_.failed())
+            return cannotRead();
+        Page page;
         if (!findLast(page, contents.missing))
             return damaged("The file has no sound in it.");
         // A page may only add to the front of what the codec's own delay takes away.
@@ -83,21 +83,46 @@ public:
     {
         for (;;) {
             const Step step = assemble(packet.data, reason);
+            lost_ = step == Step::Failed;
             if (step != Step::Packet)
                 return step;
             if (packet.data.empty())
                 continue;
             const int64_t span = codec_->span(packet.data.data(), packet.data.size(), memory_);
             if (span < 0) {
-                reason = damaged("The file is damaged here.");
+                lost_ = true;
+                reason = damagedHere();
                 return Step::Failed;
             }
             packet.frame = position_;
             packet.frames = span;
-            packet.runUp = packet.gap = false;
+            packet.fresh = false;
+            packet.guessed = std::exchange(guessed_, false);
             position_ += span;
             return Step::Packet;
         }
+    }
+
+    bool skip(uint64_t reach) override
+    {
+        if (!lost_)
+            return true; // only the last packet was no good
+        const int64_t before = position_;
+        const uint64_t limit = std::min(end_, at_ + reach);
+        Page page;
+        for (uint64_t at = at_; searchPage(at, limit, page); at = page.at + page.size()) {
+            int64_t begins = 0;
+            bool last = false;
+            if (page.serial != serial_ || !placeOf(page.at, begins, last))
+                continue;
+            start(page.at, begins - origin_);
+            if (last && trims_) { // it may hold more than it counts, and then its sound begins later than that
+                position_ = std::max(position_, before);
+                guessed_ = true;
+            }
+            return true;
+        }
+        return false;
     }
 
     // The last page that ends early enough is found by halving the file. Its last packet comes first: what follows it then
@@ -201,9 +226,28 @@ private:
         partial_.clear();
         page_ = {};
         segment_ = whole_ = offset_ = 0;
-        skipping_ = false;
+        skipping_ = lost_ = guessed_ = false;
         fresh_ = true;
         turnPage();
+    }
+
+    // Where the first packet that begins on this page or behind it lies in the stream's count: a page says where the sound
+    // stands at its end, and the packets up to there how long they are. False: the way to such a page is broken.
+    bool placeOf(uint64_t at, int64_t &begins, bool &last)
+    {
+        Packet packet;
+        Reason reason;
+        int64_t length = 0;
+        start(at, 0);
+        while (next(packet, reason) == Step::Packet) {
+            length += packet.frames;
+            if (segment_ == whole_ && page_.granule >= 0) {
+                begins = page_.granule - length;
+                last = (page_.flags & kLast) != 0;
+                return true;
+            }
+        }
+        return false;
     }
 
     enum class Turn : uint8_t { Turned, End, Broken };
@@ -220,8 +264,10 @@ private:
             if (page.serial != serial_)
                 continue;
             const bool continued = (page.flags & kContinued) != 0;
-            if (!fresh_ && (page.sequence != page_.sequence + 1 || continued != !partial_.empty()))
+            if (!fresh_ && (page.sequence != page_.sequence + 1 || continued != !partial_.empty())) {
+                at_ = page.at; // this one is good: what should stand before it is missing
                 return Turn::Broken;
+            }
             skipping_ = fresh_ && continued;
             fresh_ = false;
             page_ = std::move(page);
@@ -260,7 +306,7 @@ private:
                 continue;
             if (turn == Turn::End)
                 return Step::End;
-            reason = reader_.failed() ? cannotRead() : damaged("The file is damaged here.");
+            reason = reader_.failed() ? cannotRead() : damagedHere();
             return Step::Failed;
         }
     }
@@ -289,13 +335,18 @@ private:
                 if (!more())
                     return broken;
         } else {
-            // Opus: the comments. Vorbis: the comments, then the tables everything is packed with.
-            if (!more())
+            // Opus: the comments. Vorbis: the comments, then the tables everything is packed with. The comments may be long,
+            // with pictures in them, and nobody needs them here: damage in them is passed over.
+            const bool whole = assemble(packet, reason) == Step::Packet;
+            if (!whole && !passDamage())
                 return broken;
             if (contents.codec == CodecId::Vorbis) {
                 if (!more())
                     return broken;
                 contents.setup.insert(contents.setup.end(), packet.begin(), packet.end());
+            } else if (!whole && segment_ == 0) {
+                at_ = page_.at; // this is the first page with sound already
+                return {};
             }
         }
         // The headers end their last page, so the sound begins with the next one.
@@ -303,6 +354,26 @@ private:
             if (page_.lacing()[segment_++] != 0)
                 return broken;
         return {};
+    }
+
+    // Goes on where the packet that is damaged has ended: to the first packet that begins behind it, or in front of the page
+    // that begins with it.
+    bool passDamage()
+    {
+        Page page;
+        for (uint64_t at = at_; searchPage(at, end_, page); at = page.at + page.size()) {
+            if (page.serial != serial_)
+                continue;
+            start(page.at, 0);
+            while (skipping_ && segment_ < page_.segments()) {
+                const uint8_t n = page_.lacing()[segment_++];
+                offset_ += n;
+                skipping_ = n == 255;
+            }
+            if (!skipping_)
+                return true;
+        }
+        return false;
     }
 
     // The stream's last page on which a packet ends. `missing`: what the file does not have, or what is not played.
@@ -326,10 +397,27 @@ private:
         if (found && readPage(last.at + last.size(), page) && (page.flags & kFirst))
             missing = unsupported("The file holds several recordings in a row. Only the first one is played.");
         else if (found && !(last.flags & kLast))
-            missing = cutShort();
+            missing = isBroken(last.at + last.size()) ? damaged("The end of the file is damaged.") : cutShort();
         if (found)
             end_ = last.at + last.size(); // what follows is not this recording
         return found;
+    }
+
+    // Whether something stands behind the pages from `at` on that is none, and not the beginning of one that goes on behind
+    // the file's end.
+    bool isBroken(uint64_t at)
+    {
+        for (Page page; readPage(at, page);)
+            at += page.size();
+        const uint8_t *p = at < end_ ? window_.at(at, 27) : nullptr;
+        if (!p || !isTag(p, "OggS"))
+            return p != nullptr;
+        const size_t segments = p[26];
+        uint64_t size = 27 + segments;
+        p = window_.at(at, 27 + segments);
+        for (size_t i = 0; p && i < segments; ++i)
+            size += p[27 + i];
+        return p && size <= end_ - at;
     }
 
     // From `at` on, page by page: the last one of the stream on which a packet ends.
@@ -406,11 +494,14 @@ private:
     uint64_t at_, end_ = 0, firstPage_ = 0; // the next page, the file's end, the first page with sound
     uint32_t serial_ = 0;
     int64_t origin_ = 0; // the granule at which the coded sound begins
+    bool trims_ = false; // the last page may count less than it holds
 
     Page page_;
     size_t segment_ = 0, whole_ = 0, offset_ = 0; // the next piece of the page, and the pieces up to its last packet's end
     std::vector<uint8_t> partial_;
     bool skipping_ = false, fresh_ = true;
+    bool lost_ = false;    // the way to the next packet is not known
+    bool guessed_ = false; // nor is the exact place of the one it goes on with
     int64_t position_ = 0, memory_ = 0;
 };
 

@@ -85,7 +85,7 @@ public:
         block.frames = 0;
         block.hollow = false;
         if (!elements(packet.data.data(), packet.data.size(), block))
-            return damaged("The file is damaged here.");
+            return damagedHere();
         return {};
     }
 

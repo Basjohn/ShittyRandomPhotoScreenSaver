@@ -22,6 +22,41 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 
+def crc(data: bytes, bits: int, poly: int) -> int:
+    value = 0
+    for byte in data:
+        value ^= byte << (bits - 8)
+        for _ in range(8):
+            value = ((value << 1) ^ (poly if value >> (bits - 1) else 0)) & ((1 << bits) - 1)
+    return value
+
+
+def damaged_flac() -> bytes:
+    """Three frames of 4096 equal numbers each, 44.1 kHz, mono, 16 bit. The second one's checksum is wrong."""
+    packed = (44100 << 44) | (15 << 36) | (3 * 4096)
+    song = b"fLaC" + bytes((0x80, 0, 0, 34)) + bytes((0x10, 0, 0x10, 0)) + bytes(6) + packed.to_bytes(8, "big") + bytes(16)
+    for number in range(3):
+        head = bytes((0xFF, 0xF8, 0xC9, 0x08, number))
+        frame = head + bytes((crc(head, 8, 0x07), 0)) + (1000 * (number + 1)).to_bytes(2, "big")
+        song += frame + (crc(frame, 16, 0x8005) ^ (number == 1)).to_bytes(2, "big")
+    return song
+
+
+def gaps(core, folder: Path) -> bool:
+    file = folder / "audio_check.flac"
+    file.write_bytes(damaged_flac())
+    engine = core.module.Engine()
+    try:
+        engine.command(1, "track", track=9, path=str(file))
+        engine.command(2, "play")
+        engine.advance(3 * 4096 + 4410)
+        state = engine.state()
+    finally:
+        engine.close()
+        file.unlink()
+    return state["gaps"] == [(4096, 4096, True)] and state["results"][-1]["fault"] == ""
+
+
 def play(core, folder: Path) -> dict[str, bool]:
     """A second of sound from a file of the check's own through the whole engine, and a file that is not there."""
     rate, file = 44100, folder / "audio_check.wav"
@@ -88,6 +123,7 @@ def check(module_dir: Path, folder: Path) -> dict:
                                         and loader.refusal(core.info, file, loader.EXPECTED_ABI + 1) is not None)
     checks["no Qt in the process"] = not any(name.split(".")[0] in ("PySide6", "shiboken6") for name in sys.modules)
     checks.update(play(core, folder))
+    checks["a damaged place is told"] = gaps(core, folder)
     report["runtime_info"] = dict(core.info)
     report["module_sha256"] = hashlib.sha256(file.read_bytes()).hexdigest()
     report["ok"] = all(checks.values())

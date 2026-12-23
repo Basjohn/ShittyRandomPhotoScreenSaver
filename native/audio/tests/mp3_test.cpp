@@ -115,7 +115,7 @@ Bytes whole(const Bytes &file)
         fail("open", 0, reason.text);
     Bytes sound = readOn(*track);
     CHECK(!track->ending().failed());
-    CHECK_SAME(track->gaps(), 0u);
+    CHECK(track->gaps().empty());
     CHECK_SAME(int64_t(sound.size() / track->format().frameBytes()), track->frames());
     return sound;
 }
@@ -167,6 +167,22 @@ std::vector<size_t> framesOf(const Bytes &file, size_t at = 0)
     }
     CHECK_SAME(at, file.size());
     return frames;
+}
+
+// The frames with sound. In a file with notes the first frame has none, and LAME's delay and the decoder's come first.
+std::vector<Mark> marksOf(const Bytes &file, bool notes)
+{
+    std::vector<Mark> marks;
+    int64_t place = notes ? -(576 + 529) : 0;
+    const std::vector<size_t> frames = framesOf(file);
+    for (size_t i = notes ? 1 : 0; i < frames.size(); ++i) {
+        Mp3Frame frame;
+        CHECK(readMp3Frame(file.data() + frames[i], frame));
+        marks.push_back({ frames[i], place });
+        place += frame.samples;
+    }
+    marks.push_back({ file.size(), place });
+    return marks;
 }
 
 // Everything that may stand around the frames.
@@ -268,12 +284,24 @@ TEST(mp3_joined_files_and_junk_between_frames_play_on_and_are_counted)
         CHECK_SAME(track->frames(), int64_t(frames * 1152));
         const Bytes got = readOn(*track), one = whole(a), two = whole(b);
         CHECK(!track->ending().failed());
-        CHECK_SAME(track->gaps(), junk ? 1u : 0u);
-        checkBytes(slice(got, 8, 0, int64_t(one.size() / 8)), one, 8, "the first file");
+        CHECK_SAME(track->gaps().size(), size_t(junk));
+        CHECK(!junk || (track->gaps()[0] == Gap { int64_t(one.size() / 8), 0, false }));
+        const int64_t untouched = int64_t(one.size() / 8) - (junk ? 441 : 0); // it fades out before the junk
+        checkBytes(slice(got, 8, 0, untouched), slice(one, 8, 0, untouched), 8, "the first file");
         const std::vector<float> after = floats(slice(got, 8, int64_t(one.size() / 8), int64_t(two.size() / 4))), mono = floats(two);
         for (size_t i = 2 * 1152; i < mono.size(); ++i)
             CHECK(after[2 * i] == mono[i] && after[2 * i + 1] == mono[i]); // one channel became two
-        proveJumps(file, got, 12);
+        if (!junk) {
+            proveJumps(file, got, 12);
+            continue;
+        }
+        const auto seam = int64_t(one.size() / 8);
+        for (const int64_t place : { seam + 5000, seam - 9000, seam }) {
+            const Case jump("jump to " + std::to_string(place));
+            track->seek(place);
+            checkBytes(readOn(*track, 3, 8000), slice(got, 8, place, 8000), 8, "after a jump");
+        }
+        CHECK_SAME(track->gaps().size(), size_t(1));
     }
 }
 
@@ -292,11 +320,68 @@ TEST(mp3_a_file_that_begins_in_the_middle_of_a_stream_plays)
     CHECK(track != nullptr);
     const std::vector<float> got = floats(readOn(*track)), straight = floats(whole(all));
     CHECK(!track->ending().failed());
-    CHECK(track->gaps() >= 1); // the first frame had to be silent, and that is said
+    CHECK(track->gaps().size() == 1 && track->gaps()[0].frame == 0 && track->gaps()[0].exact); // it had to be silent, and says so
     CHECK_SAME(got.size(), (frames.size() - start) * 1152 * 2);
     CHECK(std::all_of(got.begin(), got.begin() + 1152 * 2, [](float value) { return value == 0.0f; }));
     const size_t behind = start * 1152 * 2, settled = 12 * 1152 * 2;
     CHECK(std::equal(got.begin() + settled, got.end(), straight.begin() + ptrdiff_t(behind + settled)));
+}
+
+TEST(mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on)
+{
+    // Its length is one with which LAME's last frame still has sound in it.
+    const Sound loud = makeLoud(44100, 2, 16, 59628), changing = makeSound(44100, 2, 16, 59628);
+    const Leeway leeway { 2 * 1152 }; // the filters need two frames to come back
+    for (const bool notes : { true, false })
+        for (const bool variable : { false, true }) {
+            if (variable && !notes)
+                continue; // the next test
+            const Case at(std::string(variable ? "variable rate" : "constant rate") + (notes ? "" : ", no notes"));
+            const Bytes file = encode(variable ? changing : loud, { .kbps = 128, .variable = variable, .notes = notes });
+            const Ways ways { .body = false, .gone = false, .first = notes, .last = notes }; // nobody checks what is in a frame
+            proveGaps(file, whole(file), marksOf(file, notes), ways, 4 * 1152, leeway);
+        }
+
+    // A header that says something else but still is one.
+    const Bytes file = encode(loud, { .kbps = 128 }), all = whole(file);
+    const std::vector<Mark> marks = marksOf(file, true);
+    for (const int code : { 1, 11 }) { // 32 and 192 kbit/s
+        const Case at("code " + std::to_string(code));
+        Bytes broken = file;
+        broken[marks[20].at + 2] = uint8_t((broken[marks[20].at + 2] & 0x0F) | code << 4);
+        Reason reason;
+        const auto track = openTrack(broken, reason);
+        CHECK(track != nullptr);
+        const Bytes got = readOn(*track);
+        checkBridged(*track, got, all, leeway);
+        CHECK_SAME(got.size(), all.size());
+        CHECK_SAME(track->gaps().size(), size_t(1));
+        CHECK(track->gaps()[0].exact && track->gaps()[0].frame == marks[20].frame);
+        CHECK(track->gaps()[0].frames >= 1152 && track->gaps()[0].frames <= 5 * 1152);
+    }
+
+    const Sound longer = makeLoud(32000, 1, 16, 32000 * 13);
+    for (const bool notes : { true, false }) {
+        const Case at(notes ? "with notes" : "no notes");
+        const Bytes packed = encode(longer, { .kbps = 128, .notes = notes });
+        proveLimit(packed, whole(packed), marksOf(packed, notes), leeway);
+    }
+}
+
+TEST(mp3_where_nobody_knows_how_much_is_missing_the_song_closes_up_and_says_so)
+{
+    const Bytes file = encode(makeSound(44100, 2, 16, 59628), { .variable = true, .notes = false }), all = whole(file);
+    const std::vector<Mark> marks = marksOf(file, false);
+    Reason reason;
+    const auto track = openTrack(destroyed(file, marks[12].at, marks[12].at + 8), reason);
+    CHECK(track != nullptr);
+    const Bytes got = readOn(*track);
+    CHECK(!track->ending().failed());
+    checkBridged(*track, got, all);
+    CHECK_SAME(got.size(), all.size() - 1152 * 8);
+    CHECK(track->gaps().size() == 1 && !track->gaps()[0].exact && track->gaps()[0].frame == marks[12].frame);
+    const int64_t back = marks[12].frame + 6 * 1152, rest = int64_t(got.size() / 8) - back;
+    checkBytes(slice(got, 8, back, rest), slice(all, 8, back + 1152, rest), 8, "one frame earlier");
 }
 
 TEST(mp3_cut_files_play_what_is_there_and_say_so)
@@ -313,7 +398,7 @@ TEST(mp3_cut_files_play_what_is_there_and_say_so)
             const auto track = openTrack(Bytes(file.begin(), file.begin() + ptrdiff_t(keep)), reason);
             CHECK(track != nullptr);
             const Bytes got = readOn(*track);
-            const size_t both = std::min(got.size(), all.size());
+            const size_t both = std::min(got.size() - std::min<size_t>(got.size(), 441 * 8), all.size()); // it fades out
             checkBytes(slice(got, 1, 0, int64_t(both)), slice(all, 1, 0, int64_t(both)), 8, "what was there");
             // Not less than was there, but for the last frames.
             CHECK(double(got.size()) > double(all.size()) * double(keep) / double(file.size()) - 4 * 1152 * 8);

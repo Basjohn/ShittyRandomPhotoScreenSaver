@@ -4,6 +4,7 @@
 #include "container.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "mp3_header.h"
 
@@ -13,6 +14,7 @@ namespace {
 
 constexpr uint64_t kSearch = 64 * 1024;  // bytes that may stand before the first frame
 constexpr int kChain = 4;                // frames in a row that make a file an MP3 file
+constexpr int kShortChain = 2;           // and where one is expected: right behind a tag or behind damage
 constexpr int64_t kDecoderDelay = 529;   // samples every layer III decoder is late
 
 class Mp3File final : public Container {
@@ -30,7 +32,7 @@ public:
         // The notes are believed when they know the file's exact length. Otherwise every frame is counted once.
         int64_t frames = notes.frames;
         if (!frames || notes.bytes != end_ - first_) {
-            while (extend()) { }
+            settle();
             if (reader_.failed())
                 return cannotRead();
             const auto found = int64_t(frames_.size());
@@ -39,6 +41,7 @@ public:
             frames = found;
         } else {
             behind_ = notes.behind;
+            expected_ = frames;
         }
         if (frames == 0)
             return damaged("The file has no sound in it.");
@@ -49,37 +52,44 @@ public:
         contents.format = { shape_.rate, shape_.channels, usualLayout(shape_.channels), SampleType::F32, 32, false };
         contents.delay = notes.delay;
         contents.frames = std::max<int64_t>(frames * shape_.samples - contents.delay - behind_, 0);
-        if (cut_)
+        if (!expected_ && tail_ > kMuch)
+            contents.missing = damaged("The end of the file is damaged.");
+        else if (cut_)
             contents.missing = cutShort();
         return {};
     }
 
     Step next(Packet &packet, Reason &reason) override
     {
+        const size_t wanted = index_;
+        while (reaches(index_) && frames_[index_] == kLost)
+            ++index_;
         Mp3Frame frame;
-        const uint8_t *head = index_ < frames_.size() || extend() ? headAt(frames_[index_], frame) : nullptr;
+        const uint8_t *head = index_ < frames_.size() ? headAt(frames_[index_], frame) : nullptr;
         if (!head || !take(frames_[index_], frame.bytes, packet)) {
-            if (!reader_.failed())
+            if (!reader_.failed() && index_ == wanted)
                 return Step::End;
-            reason = cannotRead();
+            reason = reader_.failed() ? cannotRead() : damaged("The rest of the file is damaged.");
             return Step::Failed;
         }
         packet.frame = int64_t(index_) * shape_.samples;
         packet.frames = shape_.samples;
-        packet.runUp = index_ < target_;
-        packet.gap = std::binary_search(gaps_.begin(), gaps_.end(), index_);
+        packet.guessed = isBehindHole(index_);
+        packet.fresh = packet.guessed || index_ != wanted;
         ++index_;
         return Step::Packet;
     }
+
+    bool skip(uint64_t) override { return reaches(index_); }
 
     // Two frames before the wanted one bring the decoder's filters into their state. Those, too, may lean on packed sound
     // in frames before them, so it starts where all of that is there.
     Reason seek(int64_t frame) override
     {
-        target_ = size_t(frame / shape_.samples);
-        while (frames_.size() <= target_ && extend()) { }
-        index_ = target_ = std::min(target_, frames_.size());
-        for (size_t i = target_ > 2 ? target_ - 2 : 0; i <= target_ && i < frames_.size(); ++i) {
+        size_t target = size_t(frame / shape_.samples);
+        reaches(target);
+        index_ = target = std::min(target, frames_.size());
+        for (size_t i = target > 2 ? target - 2 : 0; i <= target && i < frames_.size(); ++i) {
             size_t from = i;
             Mp3Frame shape;
             const uint8_t *head = headAt(frames_[i], shape);
@@ -92,6 +102,17 @@ public:
     }
 
 private:
+    static constexpr uint64_t kLost = ~uint64_t(0); // the place of a frame that is not there any more
+    static constexpr uint64_t kMuch = 16384;        // bytes behind the last frame that are more than somebody's note
+    static constexpr uint64_t kLeast = 24;          // bytes of the smallest frame there is
+
+    // A place that holds no frames where some may have been.
+    struct Hole {
+        size_t behind; // the frame that follows it
+        uint64_t bytes;
+        int64_t frames = 0; // that were there
+        bool known = false; // as many as that and no others
+    };
     struct Notes {
         int64_t frames = 0, delay = 0, behind = 0;
         uint64_t bytes = 0;
@@ -115,10 +136,10 @@ private:
     }
 
     // Whether several frames in a row stand at `at`, or as many as there are up to the file's end.
-    bool chainAt(uint64_t at)
+    bool chainAt(uint64_t at, int frames)
     {
         Mp3Frame frame;
-        for (int i = 0; i < kChain; ++i, at += frame.bytes) {
+        for (int i = 0; i < frames; ++i, at += frame.bytes) {
             if (at == end_ && i > 0)
                 return true;
             if (!headAt(at, frame))
@@ -132,23 +153,33 @@ private:
     bool findFirst()
     {
         const uint64_t limit = std::min(end_, next_ + kSearch);
+        uint64_t expected = next_;
         for (uint64_t at = next_; at + kMp3HeadBytes <= limit;) {
             const uint8_t *p = window_.at(at, kMp3HeadBytes);
             if (!p)
                 return false;
             if (!readMp3Frame(p, shape_)) {
-                if (!skipTag(at))
+                if (skipTag(at))
+                    expected = at;
+                else
                     ++at;
                 continue;
             }
             std::copy(p, p + 4, like_);
-            if ((!shape_.free || measureFree(at)) && chainAt(at)) {
+            if ((!shape_.free || measureFree(at)) && (chainAt(at, at == expected ? kShortChain : kChain) || hasNotes(at))) {
                 first_ = next_ = at;
                 return true;
             }
             ++at;
         }
         return false;
+    }
+
+    // The encoder's notes are as good a sign as further frames.
+    bool hasNotes(uint64_t at)
+    {
+        first_ = at;
+        return readNotes().frames > 0;
     }
 
     // Free format says nowhere how long a frame is: it is as long as the way to the next header, and to the one after it.
@@ -200,31 +231,113 @@ private:
         return notes;
     }
 
-    // Finds one more frame of the chain. What is not sound is stepped over; if frames go on behind it, that is a gap.
+    // Whether there is a frame of this number, found or lost. The first hole in a file that has not been read through is the
+    // time to do that.
+    bool reaches(size_t index)
+    {
+        while (frames_.size() <= index && extend()) { }
+        if (expected_ && !settled_ && (!holes_.empty() || tail_))
+            settle();
+        return index < frames_.size();
+    }
+
+    // Finds one more frame of the chain. What is no frame is stepped over.
     bool extend()
     {
         bool lost = false;
+        uint64_t begins = 0;
         for (uint64_t at = next_; at < end_;) {
             Mp3Frame frame;
-            const uint8_t *p = headAt(at, frame);
-            if (p && (!lost || chainAt(at))) {
+            if (headAt(at, frame) && (lost ? chainAt(at, kShortChain) : !isOdd(at, frame))) {
                 if (at + frame.bytes > end_) {
                     cut_ = true;
                     return false;
                 }
-                if (lost)
-                    gaps_.push_back(frames_.size());
+                if (lost && at - begins >= kLeast)
+                    holes_.push_back({ frames_.size(), at - begins });
+                shortest_ = std::min(shortest_, frame.bytes), longest_ = std::max(longest_, frame.bytes);
+                bytes_ += frame.bytes, ++count_;
                 frames_.push_back(at);
                 next_ = at + frame.bytes;
+                tail_ = 0;
                 return true;
             }
             if (skipTag(at))
                 continue;
-            lost = true;
-            ++at;
+            if (!lost)
+                lost = true, begins = at;
+            const uint8_t *p = window_.at(at++, 1);
+            tail_ += p && *p; // rows of zeros are nobody's sound
         }
         next_ = end_;
         return false;
+    }
+
+    // A constant rate makes all frames as long as each other, give or take one byte.
+    bool isConstant() const { return count_ > 8 && longest_ - shortest_ <= 1; }
+
+    // A header that has become another one: its frame would be of another length, and nothing follows where it would end.
+    bool isOdd(uint64_t at, const Mp3Frame &frame)
+    {
+        Mp3Frame next;
+        const bool usual = !isConstant() || (frame.bytes + 1 >= longest_ && frame.bytes <= shortest_ + 1);
+        uint64_t behind = at + frame.bytes;
+        return !usual && behind < end_ && !headAt(behind, next) && !skipTag(behind);
+    }
+
+    // Reads the whole chain and finds out how many frames each hole held, so that all others keep their places.
+    void settle()
+    {
+        settled_ = true;
+        while (extend()) { }
+        if (expected_ && tail_)
+            holes_.push_back({ frames_.size(), tail_ });
+        const auto many = int64_t(holes_.size()), missing = expected_ - int64_t(frames_.size());
+        uint64_t bytes = 0, passed = 0;
+        int64_t found = 0, given = 0;
+        bool all = true;
+        // At a constant rate a hole's size says it.
+        for (Hole &hole : holes_) {
+            bytes += hole.bytes;
+            if (isConstant()) {
+                const double each = double(bytes_) / double(count_);
+                const int64_t frames = std::llround(double(hole.bytes) / each);
+                hole.known = std::abs(double(hole.bytes) - double(frames) * each) <= double(frames) + 1;
+                hole.frames = hole.known ? frames : 0;
+            }
+            found += hole.frames;
+            all = all && hole.known;
+        }
+        // The encoder's notes say how many are missing together. Where each of them was is certain only if there is one hole
+        // or one frame for every hole; otherwise larger holes get more.
+        if (expected_ && missing >= 0 && uint64_t(missing) * kLeast <= bytes + kMuch && !(all && found == missing))
+            for (Hole &hole : holes_) {
+                const int64_t each = missing >= many ? 1 : 0;
+                passed += hole.bytes;
+                const int64_t due = std::llround(double(missing - each * many) * double(passed) / double(bytes));
+                hole.frames = each + due - given;
+                hole.known = many == 1 || missing == many || missing == 0;
+                given = due;
+            }
+        std::vector<uint64_t> frames;
+        size_t from = 0;
+        for (Hole &hole : holes_) {
+            frames.insert(frames.end(), frames_.begin() + ptrdiff_t(from), frames_.begin() + ptrdiff_t(hole.behind));
+            frames.insert(frames.end(), size_t(hole.frames), kLost);
+            from = hole.behind;
+            hole.behind = frames.size();
+        }
+        frames.insert(frames.end(), frames_.begin() + ptrdiff_t(from), frames_.end());
+        frames_.swap(frames);
+        std::erase_if(holes_, [](const Hole &hole) { return hole.known; });
+    }
+
+    // Whether it is only guessed how many frames are missing right before this one.
+    bool isBehindHole(size_t index) const
+    {
+        const auto hole = std::lower_bound(holes_.begin(), holes_.end(), index,
+                                           [](const Hole &one, size_t wanted) { return one.behind < wanted; });
+        return hole != holes_.end() && hole->behind == index;
     }
 
     // Steps over a tag that begins at `at`.
@@ -275,9 +388,14 @@ private:
     uint64_t first_ = 0, next_, end_ = 0;
     int64_t behind_ = 0;
     bool cut_ = false;
+    int64_t expected_ = 0;         // frames, by the encoder's notes. 0: they do not know this file
     std::vector<uint64_t> frames_; // where each frame begins, as far as the chain has been followed
-    std::vector<size_t> gaps_;     // the frames before which something was missing
-    size_t index_ = 0, target_ = 0;
+    std::vector<Hole> holes_;      // after settle(): those of which it is not known how many frames they held
+    bool settled_ = false;
+    uint64_t tail_ = 0;            // bytes behind the last frame that are none
+    uint64_t bytes_ = 0, count_ = 0; // of the frames found
+    uint32_t shortest_ = ~0u, longest_ = 0;
+    size_t index_ = 0;
 };
 
 } // namespace

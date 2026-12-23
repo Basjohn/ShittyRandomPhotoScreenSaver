@@ -165,7 +165,23 @@ Bytes renumbered(const Piece &piece, uint64_t number, bool variable)
     return out.data;
 }
 
+std::vector<Mark> frameMarks(const Bytes &file)
+{
+    std::vector<Mark> marks { { firstFrame(file), 0 } };
+    for (const Piece &piece : framesOf(file))
+        marks.push_back({ marks.back().at + piece.data.size(), marks.back().frame + piece.head.samples });
+    CHECK_SAME(marks.back().at, file.size());
+    return marks;
+}
+
 } // namespace
+
+Bytes test::makeFlac(const Sound &sound, std::vector<Mark> &marks)
+{
+    const Bytes file = encode(sound);
+    marks = frameMarks(file);
+    return file;
+}
 
 TEST(flac_every_depth_and_channel_count_gives_every_sample_and_every_jump)
 {
@@ -278,15 +294,30 @@ TEST(flac_a_frame_header_inside_the_sound_is_not_believed)
     proveExact(file, sound.format(), sound.stored());
 }
 
+TEST(flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on)
+{
+    for (const uint32_t bits : { 16u, 24u }) {
+        const Case at(std::to_string(bits) + " bit");
+        const Sound sound = makeLoud(44100, 2, bits, 50000);
+        for (const bool unknown : { false, true }) {
+            const Bytes file = encode(sound, { .lengthUnknown = unknown });
+            proveGaps(file, sound.stored(), frameMarks(file), { .goneLast = !unknown });
+        }
+    }
+    const Sound longer = makeLoud(8000, 1, 16, 8000 * 13);
+    const Bytes file = encode(longer, { .blockSize = 1152 });
+    proveLimit(file, longer.stored(), frameMarks(file));
+}
+
 TEST(flac_cut_and_damaged_files_play_what_is_good_and_say_why_they_end)
 {
     for (const uint32_t bits : { 16u, 24u }) {
         const Sound sound = makeSound(44100, 2, bits, 60000);
         const Bytes file = encode(sound);
         proveCuts(file, sound.stored());
-        proveDamage(file, sound.stored(), firstFrame(file));
+        proveDamage(file, sound.stored(), firstFrame(file), 2 * 4096);
         const Bytes open = encode(sound, { .lengthUnknown = true });
-        proveDamage(open, sound.stored(), firstFrame(open), 20);
+        proveDamage(open, sound.stored(), firstFrame(open), 2 * 4096, {}, 20);
         // The very last frame cannot be found any more, and the file does not say how long it should be.
         const size_t last = framesOf(open).back().data.size();
         Bytes broken = open;
@@ -318,11 +349,13 @@ TEST(flac_inside_ogg)
         for (size_t i = 0; i < pieces.size(); ++i) {
             place += pieces[i].head.samples;
             ogg.packet(pieces[i].data, place, i + 1 == pieces.size());
-            append(file, ogg.pages(i + 1 == pieces.size()));
+            append(file, ogg.pages(true));
         }
         proveExact(file, sound.format(), sound.stored());
         proveCuts(file, sound.stored(), 20);
-        proveDamage(file, sound.stored(), 0, 30);
+        const std::vector<Mark> marks = marksOf(file);
+        proveDamage(file, sound.stored(), 0, mostLost(marks), {}, 30);
+        proveGaps(file, sound.stored(), marks, { .goneFirst = false });
     }
 }
 

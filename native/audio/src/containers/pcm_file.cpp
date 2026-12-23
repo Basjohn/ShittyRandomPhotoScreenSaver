@@ -22,7 +22,7 @@ public:
         const int64_t wanted = std::min(kPacketFrames, frames_ - frame_);
         if (wanted <= 0)
             return Step::End;
-        packet = { std::move(packet.data), frame_, 0, false };
+        packet = { std::move(packet.data), frame_ };
         packet.data.resize(size_t(wanted) * frameBytes_);
         const size_t got = reader_.read(dataAt_ + uint64_t(frame_) * frameBytes_, packet.data.data(), packet.data.size());
         if (reader_.failed()) {

@@ -37,15 +37,15 @@
   {
     "name": "track: a cut-off file says so",
     "file": "src/track.cpp",
-    "code": "return end(position_ < contents_.frames ? cutShort() : contents_.missing);",
-    "without": "return end(Reason {});",
+    "code": "return finish(trouble_.failed() ? trouble_ : all ? contents_.missing : cutShort());",
+    "without": "return finish(all ? Reason {} : Reason {});",
     "test": "wav_every_storage_gives_every_sample_and_every_jump"
   },
   {
     "name": "track: a jump drops what lies before its frame",
     "file": "src/track.cpp",
-    "code": "blockAt_ = uint32_t(wanted - first);",
-    "without": "blockAt_ = uint32_t(0 * (wanted - first));",
+    "code": "blockAt_ = uint32_t(std::max<int64_t>(wanted - first, 0));",
+    "without": "blockAt_ = 0;",
     "test": "flac_every_frame_size_and_level"
   },
   {
@@ -81,7 +81,7 @@
     "file": "src/containers/flac_file.cpp",
     "code": "lost_ = extent == Extent::Open;",
     "without": "lost_ = false;",
-    "test": "flac_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
   {
     "name": "flac: libFLAC's word on a broken frame counts",
@@ -268,22 +268,22 @@
   {
     "name": "mp3: junk between frames is counted",
     "file": "src/containers/mp3_file.cpp",
-    "code": "                    gaps_.push_back(frames_.size());\n",
-    "without": "                    (void)gaps_;\n",
+    "code": "                    holes_.push_back({ frames_.size(), at - begins });\n",
+    "without": "                    (void)holes_;\n",
     "test": "mp3_joined_files_and_junk_between_frames_play_on_and_are_counted"
   },
   {
     "name": "mp3: a silent stand-in for a frame is counted",
-    "file": "src/track.cpp",
-    "code": "if (packet_.gap || (block_.hollow && !packet_.runUp))",
-    "without": "if (packet_.gap)",
+    "file": "src/codecs/mp3/mp3_codec.cpp",
+    "code": "        if (block.hollow)\n            return {};\n",
+    "without": "        if (block.hollow) {\n            std::fill_n(block.room<float>(frames, channels_), size_t(frames) * channels_, 0.0f);\n            block.hollow = false;\n            return {};\n        }\n",
     "test": "mp3_a_file_that_begins_in_the_middle_of_a_stream_plays"
   },
   {
     "name": "mp3: a cut-off file says so",
     "file": "src/containers/mp3_file.cpp",
-    "code": "        if (cut_)\n",
-    "without": "        if (cut_ && false)\n",
+    "code": "        else if (cut_)\n",
+    "without": "        else if (cut_ && false)\n",
     "test": "mp3_cut_files_play_what_is_there_and_say_so"
   },
   {
@@ -298,7 +298,7 @@
     "file": "src/containers/ogg_file.cpp",
     "code": "page.sequence != page_.sequence + 1 || ",
     "without": "",
-    "test": "opus_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+    "test": "opus_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
   {
     "name": "ogg: the last page says where the sound ends",
@@ -310,15 +310,15 @@
   {
     "name": "ogg: a count that does not begin at nought",
     "file": "src/containers/ogg_file.cpp",
-    "code": "                    origin_ = page_.granule - length;\n",
-    "without": "                    origin_ = 0 * length;\n",
+    "code": "                origin_ = begins;\n",
+    "without": "                origin_ = 0 * begins;\n",
     "test": "vorbis_a_beginning_to_be_dropped_and_a_recording_cut_out_of_a_stream"
   },
   {
     "name": "ogg: streams of another kind are passed over",
     "file": "src/containers/ogg_file.cpp",
-    "code": "            if (page.serial != serial_)\n                continue;\n",
-    "without": "",
+    "code": "            at_ += page.size();\n            if (page.serial != serial_)\n                continue;\n",
+    "without": "            at_ += page.size();\n",
     "test": "opus_beside_a_stream_of_another_kind_and_before_another_recording"
   },
   {
@@ -450,8 +450,8 @@
   {
     "name": "wavpack: a broken block is damage, not silence",
     "file": "src/codecs/wavpack/wavpack_codec.cpp",
-    "code": "if (!intact(packet.data) || WavpackUnpackSamples(file_, samples_.data(), frames) != frames || WavpackGetNumErrors(file_) != errors)",
-    "without": "if (WavpackUnpackSamples(file_, samples_.data(), frames) != frames && errors < 0)",
+    "code": "if (!intact(packet.data) || (stale_ && !begin(packet.data))) {",
+    "without": "if (stale_ && !begin(packet.data)) {",
     "test": "wavpack_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
   },
   {
@@ -464,8 +464,8 @@
   {
     "name": "wavpack: a length the first block does not know",
     "file": "src/containers/wavpack_file.cpp",
-    "code": ": countFrames();",
-    "without": ": -1;",
+    "code": "std::max<int64_t>(head.total - origin_, 0) : countFrames();",
+    "without": "std::max<int64_t>(head.total - origin_, 0) : -1;",
     "test": "wavpack_a_length_not_known_and_tags_and_notes_behind_the_sound"
   },
   {
@@ -502,5 +502,159 @@
     "code": "        else if (std::memcmp(head, kWma, sizeof kWma) == 0)\n",
     "without": "        else if (std::memcmp(head, kWma, sizeof kWma) == 0 && false)\n",
     "test": "what_is_no_file_is_refused_with_a_reason"
+  },
+  {
+    "name": "track: sound fades out before a gap",
+    "file": "src/track.cpp",
+    "code": "                fadeOut();\n                silence_ = lost;\n",
+    "without": "                silence_ = lost;\n",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "track: sound fades in behind a gap",
+    "file": "src/track.cpp",
+    "code": "        rising_ = edge_;\n",
+    "without": "        rising_ = 0;\n",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "track: a gap is as long as what is missing",
+    "file": "src/track.cpp",
+    "code": "                silence_ = lost;\n",
+    "without": "                silence_ = 0 * lost;\n",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "track: more than five seconds are not bridged",
+    "file": "src/track.cpp",
+    "code": "if (lost > kMostLost * int64_t(contents_.format.rate) || after <= first)",
+    "without": "if (after <= first)",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "track: a gap that is met again is told once",
+    "file": "src/track.cpp",
+    "code": "if (known != gaps_.end() && known->frame <= end) {",
+    "without": "if (known != gaps_.end() && known->frame < 0) {",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "track: sound that breaks off fades out",
+    "file": "src/track.cpp",
+    "code": "    if (reason.failed() && reason.fault != Fault::Unsupported)\n        fadeOut();\n",
+    "without": "",
+    "test": "flac_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "track: another packet may describe the sound",
+    "file": "src/track.cpp",
+    "code": "while (reason.fault == Fault::Damaged && track->container_->another(track->contents_));",
+    "without": "while (false);",
+    "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "flac: the next frame behind damage is looked for",
+    "file": "src/containers/flac_file.cpp",
+    "code": "return findHead(at_, std::min(end_, at_ + reach), frame);",
+    "without": "return findHead(at_, at_ + 0 * reach, frame);",
+    "test": "flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "wavpack: the next packet behind damage is looked for",
+    "file": "src/containers/wavpack_file.cpp",
+    "code": "return findHead(at_, std::min(end_, at_ + reach), head);",
+    "without": "return findHead(at_, at_ + 0 * reach, head);",
+    "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "wavpack: a damaged end is told though the length was not known",
+    "file": "src/containers/wavpack_file.cpp",
+    "code": "            missing_ = damaged(\"The end of the file is damaged.\");\n",
+    "without": "            missing_ = {};\n",
+    "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "ogg: the page behind damage says where the sound stands",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "            start(page.at, begins - origin_);\n",
+    "without": "            start(page.at, before);\n",
+    "test": "opus_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "ogg: a place that is only guessed is told as that",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "                guessed_ = true;\n",
+    "without": "                guessed_ = false;\n",
+    "test": "vorbis_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "ogg: damage in the comments is passed over",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "if (!whole && !passDamage())",
+    "without": "if (!whole && (!passDamage() || !whole))",
+    "test": "vorbis_damage_in_the_comments_costs_nothing"
+  },
+  {
+    "name": "ogg: a file without its end says so",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "missing = isBroken(last.at + last.size()) ? damaged(\"The end of the file is damaged.\") : cutShort();",
+    "without": "missing = {};",
+    "test": "opus_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "vorbis: behind a gap the decoder begins anew",
+    "file": "src/codecs/vorbis/vorbis_codec.cpp",
+    "code": "        if (packet.fresh)\n",
+    "without": "        if (packet.fresh && false)\n",
+    "test": "vorbis_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "mp3: at a constant rate a hole's size tells its frames",
+    "file": "src/containers/mp3_file.cpp",
+    "code": "hole.frames = hole.known ? frames : 0;",
+    "without": "hole.frames = 0;",
+    "test": "mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "mp3: the encoder's notes tell how many frames are missing",
+    "file": "src/containers/mp3_file.cpp",
+    "code": "if (expected_ && missing >= 0 && ",
+    "without": "if (expected_ && missing < 0 && ",
+    "test": "mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "mp3: a header that has become another one",
+    "file": "src/containers/mp3_file.cpp",
+    "code": "return !usual && behind < end_ && ",
+    "without": "return !usual && behind > end_ && ",
+    "test": "mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "mp3: the encoder's notes are a sign of their own",
+    "file": "src/containers/mp3_file.cpp",
+    "code": " || hasNotes(at))) {",
+    "without": " || (hasNotes(at) && false))) {",
+    "test": "mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "mp3: a length that nobody knows is told as that",
+    "file": "src/containers/mp3_file.cpp",
+    "code": "packet.guessed = isBehindHole(index_);",
+    "without": "packet.guessed = isBehindHole(index_) && false;",
+    "test": "mp3_where_nobody_knows_how_much_is_missing_the_song_closes_up_and_says_so"
+  },
+  {
+    "name": "mp4: one wrong place in the table costs one packet",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "reason = reader_.failed() ? cannotRead() : damagedHere();",
+    "without": "reason = cannotRead();",
+    "test": "alac_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "engine: damaged places are told while the song plays",
+    "file": "src/engine/engine.cpp",
+    "code": "            state.gaps = deck->gaps();\n",
+    "without": "",
+    "test": "a_damaged_place_in_a_song_is_told_while_it_plays_and_the_song_goes_on"
   }
 ]
