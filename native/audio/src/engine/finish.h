@@ -5,23 +5,32 @@
 
 #include "../sound/equalizer.h"
 #include "../sound/limiter.h"
+#include "../sound/staging.h"
 #include "reel.h"
 
 namespace srpss_audio {
 
-// What the joined tracks go through as one signal before they are finished: a reel, behind it the equalizer, if there is
-// one, and behind that the limiter. Both remember what was before, and the limiter looks at what comes. So the reel's sound
-// is kept, and what the two remembered on the way: after a step back the same frames come out as the same numbers. Another
-// equalizer first hears, and nobody else does, the last second before the place where it takes over: from there on it is as
-// if it had always been on. The frames are the reel's, each in its place: looking ahead moves nothing. Used by the mixer's
-// thread alone.
+// What the user wants to be done to the joined tracks, worked out for one stream. Null: nothing is changed there.
+struct Treatment {
+    std::shared_ptr<const Equalizer> equalizer {};
+    std::shared_ptr<const Staging> staging {}; // for the speakers
+
+    bool operator==(const Treatment &) const = default;
+};
+
+// What the joined tracks go through as one signal before they are finished: a reel, behind it the equalizer, then what is
+// done for the speakers, if there is anything of either, and behind that the limiter. All of them remember what was before,
+// and the last two look at what comes. So the reel's sound is kept, and what they remembered on the way: after a step back
+// the same frames come out as the same numbers. Another treatment first hears, and nobody else does, the last second before
+// the place where it takes over: from there on it is as if it had always been so. The frames are the reel's, each in its
+// place: looking ahead moves nothing. Used by the mixer's thread alone.
 class Finish {
 public:
     // `ahead`: how many frames the mixer may be ahead of a place that it goes back to.
     Finish(const Format &stream, int64_t ahead);
 
-    // Another reel: the first track of the row from its frame `frame` on, through this equalizer. None: nothing is changed.
-    void begin(std::vector<Cue> row, int64_t frame, std::shared_ptr<const Equalizer> equalizer = nullptr);
+    // Another reel: the first track of the row from its frame `frame` on, treated like this.
+    void begin(std::vector<Cue> row, int64_t frame, Treatment treatment = {});
     int64_t begins() const { return reel_->begins(); } // where in the reel that frame lies
 
     // Frames of one track that are done, and which they are. No frames: nothing has come yet, or it is over.
@@ -37,16 +46,18 @@ public:
     int64_t left() { return reel_->left(); }     // both as the reel says
     size_t holds() const { return reel_->holds(); }
 
-    // Another row or another equalizer. The row begins with a track of the old one that is heard now. True: it changes what
+    // Another row or another treatment. The row begins with a track of the old one that is heard now. True: it changes what
     // has come out already, and back() has to follow. Otherwise it is simply gone on with.
-    bool change(std::vector<Cue> row, std::shared_ptr<const Equalizer> equalizer = nullptr);
-    // Lets a new equalizer hear all that it must have heard at this place. It is the long part of what back() does, and may
+    bool change(std::vector<Cue> row, Treatment treatment = {});
+    // Lets a new treatment hear all that it must have heard at this place. It is the long part of what back() does, and may
     // be done before it is known where that will go, which is behind this place.
     void warm(int64_t place);
     // The next frame is this one again, no further back than the mixer was ahead.
     void back(int64_t place);
 
 private:
+    int64_t looks() const { return limiter_.ahead() + (treatment_.staging ? treatment_.staging->ahead() : 0); }
+    int64_t warmth() const;
     void start(int64_t place);
     double *noted(int64_t place);
     void pull(int64_t until);
@@ -56,16 +67,18 @@ private:
     const int64_t room_; // frames of the reel's sound that are kept
     Limiter limiter_;
     std::unique_ptr<Reel> reel_;
-    std::shared_ptr<const Equalizer> equalizer_;
+    Treatment treatment_;
+    std::unique_ptr<Stage> stage_; // null: nothing is done for the speakers
     std::vector<double> kept_; // the frame `place` lies at place % room_
-    std::vector<uint8_t> depths_;
-    std::vector<Limiter::Levels> levels_;
-    std::vector<double> memory_, notes_; // what the equalizer remembers, and what it did at every kNoted-th frame
+    std::vector<uint8_t> depths_, own_;
+    std::vector<Limiter::Levels> levels_; // of what lay behind the limiter when that frame went in
+    size_t ofEqualizer_ = 0;
+    std::vector<double> memory_, notes_; // what is remembered, first by the equalizer, and what it was at every kNoted-th frame
     int64_t held_ = 0;             // so many frames have come out of the reel
-    int64_t fed_ = 0;              // and gone through the equalizer into the limiter
+    int64_t fed_ = 0;              // and gone on towards the limiter
     int64_t place_ = 0;            // the next one that comes out of it
     bool anew_ = false;            // the reel has another row, and has not gone back yet
-    bool cold_ = false;            // the equalizer is another one, and has heard nothing yet
+    bool cold_ = false;            // the treatment is another one, and has heard nothing yet
     std::vector<double> work_;     // frames under way
     std::vector<uint8_t> changed_;
 };

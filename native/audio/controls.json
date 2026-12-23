@@ -1016,7 +1016,7 @@
   },
   {
     "name": "resampler: every row weighs the same",
-    "file": "src/sound/resampler.cpp",
+    "file": "src/sound/filters.h",
     "code": "weights[i] /= sum;",
     "without": "weights[i] /= sum > 0.0 ? 1.0 : sum;",
     "test": "another_rate_keeps_the_length_and_what_does_not_move"
@@ -1619,8 +1619,8 @@
   {
     "name": "engine: another gain is mixed",
     "file": "src/engine/reel.h",
-    "code": "deck == other.deck && level == other.level && join == other.join",
-    "without": "deck == other.deck && join == other.join",
+    "code": "map == other.map && level == other.level && join == other.join",
+    "without": "map == other.map && join == other.join",
     "test": "a_song_is_played_at_the_loudness_that_is_wished_for"
   },
   {
@@ -1689,15 +1689,15 @@
   {
     "name": "mixer: another future is mixed again",
     "file": "src/engine/mixer.cpp",
-    "code": "else if (finish_->change(cues_, equalizer_))",
-    "without": "else if (finish_->change(cues_, equalizer_) && !live_)",
+    "code": "else if (finish_->change(cues_, treatment_))",
+    "without": "else if (finish_->change(cues_, treatment_) && !live_)",
     "test": "the_next_track_can_be_chosen_until_the_last_moment_and_nothing_is_heard_of_it"
   },
   {
     "name": "mixer: a far future is not",
     "file": "src/engine/mixer.cpp",
-    "code": "    else if (finish_->change(cues_, equalizer_))\n        again();",
-    "without": "    else if (finish_->change(cues_, equalizer_) || live_)\n        again();",
+    "code": "    else if (finish_->change(cues_, treatment_))\n        again();",
+    "without": "    else if (finish_->change(cues_, treatment_) || live_)\n        again();",
     "test": "naming_the_next_track_changes_no_number_of_this_one"
   },
   {
@@ -1843,8 +1843,8 @@
   {
     "name": "finish: what is made quieter is not told as the song's own",
     "file": "src/engine/finish.cpp",
-    "code": "*depths++ = changed || equalizer_ ? kAltered :",
-    "without": "*depths++ = (changed && place_ < 0) || equalizer_ ? kAltered :",
+    "code": "*depths++ = changed || rings ? kAltered :",
+    "without": "*depths++ = (changed && place_ < 0) || rings ? kAltered :",
     "test": "a_step_back_gives_the_same_numbers_again"
   },
   {
@@ -2074,8 +2074,8 @@
   {
     "name": "equalizer: behind a jump it has heard what lies before",
     "file": "src/engine/finish.cpp",
-    "code": "frame, stream_, equalizer_ ? equalizer_->warmth() : 0)",
-    "without": "frame, stream_, 0)",
+    "code": "frame, stream_, warmth());",
+    "without": "frame, stream_, 0);",
     "test": "nothing_begins_anew_at_a_join_or_in_the_middle_of_a_song"
   },
   {
@@ -2088,8 +2088,8 @@
   {
     "name": "equalizer: what rings on behind the last song fades",
     "file": "src/engine/finish.cpp",
-    "code": "std::min(double(held_ - place_ - (i - early)) / double(ahead), 1.0)",
-    "without": "1.0",
+    "code": "std::min(double(held_ - place_ - (i - early)) / double(edge), 1.0)",
+    "without": "std::min(double(held_ - place_ - (i - early)) / double(edge) + 1.0, 1.0)",
     "test": "what_rings_on_behind_the_last_song_goes_to_nothing"
   },
   {
@@ -2129,7 +2129,7 @@
   },
   {
     "name": "equalizer: numbers too small for the processor are nothing",
-    "file": "src/sound/equalizer.cpp",
+    "file": "src/sound/filters.h",
     "code": "_mm_setcsr(before_ | 0x8040u);",
     "without": "_mm_setcsr(before_);",
     "test": "silence_behind_a_sound_becomes_nothing_and_costs_nothing"
@@ -2140,5 +2140,187 @@
     "code": "std::copy_n(noted(fed_), memory_.size(), memory_.begin());",
     "without": "std::fill(memory_.begin(), memory_.end(), 0.0);",
     "test": "a_step_back_gives_the_same_equalized_numbers_again"
+  },
+  {
+    "name": "equalizer: silent channels are passed over",
+    "file": "src/sound/equalizer.cpp",
+    "code": "if (silent && std::all_of(",
+    "without": "if (silent && n == 0 && std::all_of(",
+    "test": "silent_channels_cost_an_equalizer_nothing_and_change_no_number"
+  },
+  {
+    "name": "equalizer: what rings on is not passed over",
+    "file": "src/sound/equalizer.cpp",
+    "code": "if (silent && std::all_of(memory, memory + ofSections + kept, [](double value) { return value == 0.0; })) {",
+    "without": "if (silent) {",
+    "test": "silent_channels_cost_an_equalizer_nothing_and_change_no_number"
+  },
+  {
+    "name": "speakers: what no room can be is refused",
+    "file": "src/sound/staging.cpp",
+    "code": "return value >= least && value <= most; }",
+    "without": "return !(value < least) && !(value > most); }",
+    "test": "what_no_room_can_be_is_refused_in_a_sentence"
+  },
+  {
+    "name": "engine: a refused room changes nothing",
+    "file": "src/engine/engine.cpp",
+    "code": "refusal(wishes.room)",
+    "without": "refusal(wishes_.room)",
+    "test": "what_no_room_can_be_is_refused_in_a_sentence"
+  },
+  {
+    "name": "speakers: what is not there gets nothing",
+    "file": "src/sound/speakers.cpp",
+    "code": "ours = all & there;",
+    "without": "ours = there ? all : 0;",
+    "test": "what_a_speaker_would_play_that_is_not_there_is_heard_from_the_others"
+  },
+  {
+    "name": "speakers: the pair that the device has is the one that is meant",
+    "file": "src/sound/staging.cpp",
+    "code": "device & kBack ? kBack : kSides;",
+    "without": "device ? kBack : kSides;",
+    "test": "what_a_speaker_would_play_that_is_not_there_is_heard_from_the_others"
+  },
+  {
+    "name": "reel: other speakers are mixed again",
+    "file": "src/engine/reel.cpp",
+    "code": "row_[i].level != part.cue.level || row_[i].map != part.cue.map",
+    "without": "row_[i].level != part.cue.level",
+    "test": "what_a_speaker_would_play_that_is_not_there_is_heard_from_the_others"
+  },
+  {
+    "name": "engine: another room is worked out anew",
+    "file": "src/engine/engine.cpp",
+    "code": "staging_->room != wishes_.room || ",
+    "without": "",
+    "test": "a_room_that_is_changed_on_the_way_sounds_as_if_it_had_always_been_so"
+  },
+  {
+    "name": "speakers: behind a jump the stage has heard what lies before",
+    "file": "src/engine/finish.cpp",
+    "code": "(treatment_.staging ? treatment_.staging->memory() : 0);",
+    "without": "0;",
+    "test": "a_room_does_not_begin_anew_at_a_join_or_behind_a_jump"
+  },
+  {
+    "name": "speakers: a step back begins the stage again",
+    "file": "src/engine/finish.cpp",
+    "code": "        stage_ = std::make_unique<Stage>(treatment_.staging);\n",
+    "without": "",
+    "test": "a_step_back_in_a_room_gives_the_same_numbers_again"
+  },
+  {
+    "name": "speakers: a step back lets it hear what it must",
+    "file": "src/engine/finish.cpp",
+    "code": "fed_ - treatment_.staging->memory()",
+    "without": "fed_ - 0 * treatment_.staging->memory()",
+    "test": "a_step_back_in_a_room_gives_the_same_numbers_again"
+  },
+  {
+    "name": "speakers: what is on its way when the last song ends fades",
+    "file": "src/engine/finish.cpp",
+    "code": "(treatment_.staging && !treatment_.staging->copies())",
+    "without": "false",
+    "test": "what_is_still_on_its_way_to_a_speaker_when_the_last_song_ends_fades"
+  },
+  {
+    "name": "speakers: a small one has no lows",
+    "file": "src/sound/staging.cpp",
+    "code": "            sound[k] -= lows_[k];\n",
+    "without": "            sound[k] -= 0.0 * lows_[k];\n",
+    "test": "bass_and_the_rest_add_up_to_the_sound_at_every_rate"
+  },
+  {
+    "name": "speakers: an amplifier's 10 dB are taken from the bass",
+    "file": "src/sound/staging.cpp",
+    "code": "room.boosted ? 1.0 / kBoost : 1.0",
+    "without": "room.boosted ? 1.0 : 1.0",
+    "test": "without_a_bass_speaker_the_front_has_the_lows_and_an_amplifier_adds_none"
+  },
+  {
+    "name": "speakers: a part of a frame is waited for, too",
+    "file": "src/sound/staging.cpp",
+    "code": "rest > 1e-6",
+    "without": "rest > 1.0",
+    "test": "a_nearer_speaker_waits_as_long_as_the_sound_needs_to_the_part_of_a_frame"
+  },
+  {
+    "name": "speakers: the front gives away what the others get",
+    "file": "src/sound/staging.cpp",
+    "code": "sounds_[is.left_][k] -= shares_[0][k] + shares_[1][k];",
+    "without": "sounds_[is.left_][k] -= shares_[0][k];",
+    "test": "folded_down_again_it_is_the_song_and_everywhere_is_the_song_everywhere"
+  },
+  {
+    "name": "speakers: the back gets only what is not shared",
+    "file": "src/sound/surround.cpp",
+    "code": "room * (1.0 - shared) * least / most",
+    "without": "room * least / most",
+    "test": "the_shared_part_goes_to_the_centre_and_the_room_to_the_back"
+  },
+  {
+    "name": "speakers: a song with speakers of its own stays as it is",
+    "file": "src/sound/staging.cpp",
+    "code": "own[k] ? 1.0 : 2.0",
+    "without": "2.0",
+    "test": "a_song_with_speakers_of_its_own_is_not_spread"
+  },
+  {
+    "name": "reel: it says which song has speakers of its own",
+    "file": "src/engine/reel.cpp",
+    "code": "piece.own || strand.parts[strand.heard(place_)].cue.map.own()",
+    "without": "piece.own",
+    "test": "a_song_in_stereo_goes_over_into_one_with_its_own_speakers_and_back"
+  },
+  {
+    "name": "speakers: the stage is as much quieter as it may raise a song",
+    "file": "src/sound/staging.cpp",
+    "code": "std::max(most, reach * outlet.level)",
+    "without": "std::max(most, 0.0 * reach + outlet.level)",
+    "test": "no_room_makes_a_song_in_stereo_too_loud"
+  },
+  {
+    "name": "speakers: crossfeed reaches the other ear",
+    "file": "src/sound/staging.cpp",
+    "code": "sounds_[is.right_][k] += over;",
+    "without": "sounds_[is.right_][k] += 0.0 * over;",
+    "test": "crossfeed_leaves_the_middle_alone_and_brings_a_side_to_the_other_ear"
+  },
+  {
+    "name": "speakers: crossfeed is remembered for a while",
+    "file": "src/sound/staging.cpp",
+    "code": "crossfeed_ ? int64_t(",
+    "without": "crossfeed_ && lows_ ? int64_t(",
+    "test": "the_same_numbers_come_out_of_a_room_however_they_are_cut_and_whatever_was_before"
+  },
+  {
+    "name": "speakers: swapped sides",
+    "file": "src/sound/staging.cpp",
+    "code": "room.swapped && (there & mirrored(speaker))",
+    "without": "room.swapped && !there",
+    "test": "sides_are_changed_over_made_alike_and_weighed"
+  },
+  {
+    "name": "speakers: mono",
+    "file": "src/sound/staging.cpp",
+    "code": "is.room.mono && i + 1",
+    "without": "is.room.mono && i + 100",
+    "test": "sides_are_changed_over_made_alike_and_weighed"
+  },
+  {
+    "name": "speakers: balance",
+    "file": "src/sound/staging.cpp",
+    "code": "std::max(is.room.balance, 0.0), toRight",
+    "without": "std::max(0.0 * is.room.balance, 0.0), toRight",
+    "test": "sides_are_changed_over_made_alike_and_weighed"
+  },
+  {
+    "name": "reel: a piece ends where a part for other speakers begins",
+    "file": "src/engine/reel.cpp",
+    "code": "count = std::min(count, strand.parts[next].named - place_);",
+    "without": "count = std::min(count, strand.parts[next].named);",
+    "test": "a_song_with_speakers_of_its_own_begins_at_the_same_frame_however_it_is_cut"
   }
 ]

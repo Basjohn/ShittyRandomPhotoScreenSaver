@@ -36,13 +36,13 @@ do.
 - [12. Proof and licences](#12-proof-and-licences)
 - [13. The resampler and the filters' memory](#13-the-resampler-and-the-filters-memory)
   - [The equalizer](#the-equalizer)
+  - [The speakers: one stage, behind the ring](#the-speakers-one-stage-behind-the-ring)
 - [14. For the next builder](#14-for-the-next-builder)
   - [A decoder, from the file to its tests](#a-decoder-from-the-file-to-its-tests)
   - [Sound and devices](#sound-and-devices)
   - [A deck is not a song](#a-deck-is-not-a-song)
   - [Traps](#traps)
   - [Monkey's Audio: how it is built](#monkeys-audio-how-it-is-built)
-  - [The speakers: one stage, behind the ring](#the-speakers-one-stage-behind-the-ring)
   - [What stands behind the reel](#what-stands-behind-the-reel)
 - [Where a wall could still stand](#where-a-wall-could-still-stand)
 - [Owed on a real device](#owed-on-a-real-device)
@@ -60,10 +60,11 @@ that are worked in; `[~]` until it is built.
 Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
 the containers and codecs of the table below, HE-AAC excepted, what a running stream needs (our own resampler, speaker
 maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), the
-[equalizer](#the-equalizer), the [limiter](#the-limiter), and the outputs of Windows and Linux: everything they decide
-is proven on devices that are only pretended, and [no real one has been opened](#owed-on-a-real-device). To listen to it
-there is a [small test player](#11-both-systems), `tools/smp_player.py`. Still to come: speakers and upmixing, the ring
-and the event that wakes Python. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
+[equalizer](#the-equalizer), the [speakers with upmixing and crossfeed](#the-speakers-one-stage-behind-the-ring), the
+[limiter](#the-limiter), and the outputs of Windows and Linux: everything they decide is proven on devices that are only
+pretended, and [no real one has been opened](#owed-on-a-real-device). To listen to it there is a [small test
+player](#11-both-systems), `tools/smp_player.py`. Still to come: quiet evenings, the ring and the event that wakes
+Python. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
 
 ## The path of a sample
 
@@ -72,6 +73,7 @@ file -> reader -> container -> codec -> deck -------> mixer ---------> take -> r
         256 KB    packets,     the       4 s in the   resample,        0.5 s   play/pause fade,  WASAPI, Pulse
         pieces    delay,       file's    file's own   ReplayGain,      ahead   volume, dither    or memory
                   seek points  samples   format       join, equalizer,
+                                                      (ring), speakers,
                                                       limiter
                                                          |
                                                          +-> ring (shared memory) -> any number of Visualizer readers
@@ -331,9 +333,10 @@ the container passes it on, and only the host decides whether the mixer uses it 
 - **Other speakers:** where the output has other speakers than the track, each channel goes to the same speaker, or to
   the ones beside it with the weights of ITU-R BS.775 (each 3 dB down). The bass channel is left out when there is none
   for it. If the sum could pass full scale, all of it is made quieter alike: 5.1 on two speakers by 7.7 dB, so nothing
-  is ever cut off. One channel plays from both sides, and nothing is made up for speakers the track knows nothing of.
-  **The 7.7 dB stay.** A song in 5.1 is quieter on two speakers because of them, and the cure is not to let it clip:
-  loudness handling (ReplayGain's step) may give such a song its level back, because it knows the song's true peak.
+  is ever cut off. One channel plays from both sides, and this map makes nothing up for speakers the track knows nothing
+  of: that is [upmixing](#the-speakers-one-stage-behind-the-ring), a stage of its own and off by default. **The 7.7 dB
+  stay.** A song in 5.1 is quieter on two speakers because of them, and the cure is not to let it clip: loudness
+  handling (ReplayGain's step) may give such a song its level back, because it knows the song's true peak.
 - **A float that is no number** (not a number, endless, or a million times full scale) becomes silence where the mixer
   takes it. One of them would otherwise silence every filter behind it for good.
 - **The format description** is one record, used for files, engine, outputs and ring: rate (up to 768 kHz), channels (up
@@ -341,7 +344,7 @@ the container passes it on, and only the host decides whether the mixer uses it 
   one mark: *must not be altered*.
 - **Channel order is always the Windows order.** Each codec's folder turns its format's own order into it.
 - *Why:* one path is simpler than two and cannot drift apart. Float32 would fail on 32 bit files (audit F11).
-- *Keeps open:* other weights and upmixing (the same stage), noise shaping, DSD and digital passthrough to a receiver
+- *Keeps open:* other weights, noise shaping, DSD and digital passthrough to a receiver
   (the "must not be altered" mark switches every stage off).
 
 ### Loudness
@@ -539,11 +542,11 @@ the reel joins it. Built `[~]`.
 
 - **One queue of commands,** each a flat record of named plain values with a number that only rises. Inside the process
   it is a Python dict, over the pipe the host sends the same dict as JSON. There is no second way in.
-- **First commands:** track, next, play, pause, stop, seek, volume, mute, sound (the whole equalizer, ReplayGain and
-  fade setup as one record), output, ring on or off, close. `next` names the track it follows, and what followed that
-  one before is forgotten; it is refused once that track is over. So one that comes too late changes nothing, and
-  `track` with the number of a next one jumps to it with what is unpacked already. `seek` may name the track it means,
-  too.
+- **First commands:** track, next, play, pause, stop, seek, volume, mute, sound (the whole equalizer, the speakers,
+  ReplayGain and fade setup as one record), output, ring on or off, close. `next` names the track it follows, and what
+  followed that one before is forgotten; it is refused once that track is over. So one that comes too late changes
+  nothing, and `track` with the number of a next one jumps to it with what is unpacked already. `seek` may name the
+  track it means, too.
 - **A pause also holds when there is no track,** for whatever comes next. So a player can make sure that a file it opens
   makes no sound by itself.
 - **One state record, whole and numbered; the newest wins.** It holds the current and next track, its codec and format,
@@ -784,16 +787,16 @@ A processor four times slower than that machine would play the usual song with 5
 **Filters never start from zero in the middle of the music.** An equalizer remembers the sound before, and one that
 begins empty at a join gives a thump. So a new take is warmed up before it is heard:
 
-- **After a change of the equalizer:** the new filter first runs, unheard, over the sound just before the change, until
-  its memory is as if it had always been on: as long as its slowest band needs to fall below -150 dB, at most 1 s. Then
-  old and new are faded into each other over 30 ms. For that the last second of the joined songs is kept as it
-  is before the equalizer.
+- **After a change of the equalizer or the speakers:** the new filter first runs, unheard, over the sound just before
+  the change, until its memory is as if it had always been on: as long as the equalizer's slowest band needs to fall
+  below -150 dB, at most 1 s, and as long as the speakers remember, at most 0.43 s. Then old and new are faded into each
+  other over 30 ms. For that so much of the joined songs is kept as it is before both.
 - **After a seek:** the filters and the resampler start that much before the place asked for.
 - **From one track to the next:** nothing is reset. The filters hear one continuous signal.
 - **A test** compares the sound after a change with the same music played with the new setting from the start, on a
   strong 30 Hz boost. The control starts the filter empty and must fail.
 
-*Keeps open:* playing speed, crossfeed, convolution and other effects with a memory: each states its warm-up.
+*Keeps open:* playing speed, convolution and other effects with a memory: each states its warm-up.
 
 ### The equalizer
 
@@ -833,7 +836,7 @@ limit is refused in a plain sentence, and what was set before stays.
 | Behind a jump, against the uninterrupted song | -168 dB with ten sliders, -156 dB with 31 |
 | A slider dragged over a tone, a hundred steps in a second | heard at most 63 ms later, without a gap; what it adds to the tone lies 84 dB below it |
 | How often the limiter works on loud music | never, on Windows: 40 s each of ten recordings of real music in mono, their loudest sample brought to full scale, with nine curves that raise up to 12 dB. A bell of 12 dB at 60 Hz without the gain before it: up to 12 % of the sound |
-| Its cost with 31 sliders, of one core | stereo 0.4 % at 44.1 kHz and 1.3 % at 192 kHz; eight channels at 192 kHz 5.4 %, more than the 2 % that are the limit in stereo |
+| Its cost with 31 sliders, of one core | stereo 0.4 % at 44.1 kHz and 1.3 % at 192 kHz; eight channels at 192 kHz 5.4 %, more than the 2 % that are the limit in stereo, but only where all eight have sound: silent ones cost next to nothing |
 
 - **Double precision:** it is what the mixer has anyway, and at 30 Hz and 192 kHz a filter's numbers lie so close to one
   that 32 bit floats would move a low band by several percent. Numbers below 1e-308, which make a processor a hundred
@@ -848,10 +851,98 @@ limit is refused in a plain sentence, and what was set before stays.
 - *Keeps open:* a curve for each output device and presets, both the host's; a curve per channel, which needs one more
   field in the record.
 
+### The speakers: one stage, behind the ring
+
+Built `[~]` (`native/audio/src/sound/staging.cpp`, `lows.cpp` for the bass and `surround.cpp`). The order is: joined
+songs, equalizer, **ring**, speakers, quiet evenings, limiter, take. The host sends the whole wish as one record in the
+`sound` command, `speakers`. It keeps one for each device, and the core only gets that of the device that is open. What
+is no number or beyond a limit is refused in a plain sentence, and what was set before stays. The state names the
+speakers that are used and says whether anything is done for them and how many dB of the level that takes.
+
+- **Why behind the ring.** The same song has to give the same picture. Were the ring behind this stage, four speakers
+  that repeat the front pair, a balance to the left or a quieter centre would each change every Visualizer.
+- **Why not in the speaker map,** where a plain copy to the back would cost nothing: it would stand before the ring, and
+  there would be two places for one thing.
+- **Which speakers there are** is what the device says, or what the user says instead: headphones, stereo, 2.1, four,
+  5.1 or 7.1, and any single one but the front pair can be taken away. Only this goes to the speaker map, so a voice in
+  5.1 is heard from the front pair where no centre stands. Where a device has two pairs besides the front one, four and
+  5.1 mean the back pair. The device keeps its channels, those without a speaker are silent, and nothing is opened anew.
+- **The equalizer passes over silent channels:** nothing comes in, nothing is remembered, so nothing is computed, and
+  the numbers are the same to the bit. A stereo song on eight speakers costs a sixth more than in stereo, where it cost
+  four times as much.
+- **Level and distance.** Up to 24 dB either way, up to 10 m; 0 m is one that nobody has measured, as far away as the
+  farthest. The nearer ones wait for it. Parts of a frame count: half of one at 44.1 kHz is 4 mm, and two speakers that
+  are off by that lose 2.4 dB at 20 kHz where both are heard. A short filter sets them right up to 20 kHz.
+- **Bass below a chosen frequency** (40 to 200 Hz) goes to the bass speaker. Without one it goes to the front pair, the
+  centre's by halves, because at such long waves the pressures add up and not the powers. A small speaker gets the sound
+  **less** its lows, so both together are the sound by construction. The slopes are a Linkwitz-Riley's of the fourth
+  order, 24 dB an octave, but without its turning phase: the filter looks as far ahead as back, which costs nothing half
+  a second before the ear.
+- **The 10 dB of the bass channel.** An amplifier for films makes that channel 10 dB louder, plain speakers do not. One
+  mark, `boosted`, says which it is. With it the redirected bass goes out 10 dB quieter; a film's own bass channel is
+  made for such an amplifier and stays. The mark is off: too little bass is heard and corrected, 10 dB too much is a
+  shock.
+- **The same everywhere** repeats the front pair at the back and at the sides, number for number, so the sound can stay
+  `pure`. Where there is a crossover the copies have no lows: the bass speaker would get them once from every pair.
+- **Surround** looks at both channels in blocks of 43 ms, frequency by frequency. What they share is for the centre;
+  what neither shares nor lies on one side only is the room, for the back. A sound on one side stays there. The front
+  gives away what the others get, by the weights with which it would come back ([section 3](#3-sample-formats)), so
+  **folded down it is the song by construction.** Above 20 kHz all stays in front. The trial that chose it:
+
+  | dB of a sound in a band | A voice in the middle, left in the front pair | A guitar on the left, in the centre | The same, at the back right |
+  | --- | --- | --- | --- |
+  | A fixed matrix | -11 | -4 | -7 |
+  | Looking at what is shared | -15 | -13 | -37 |
+
+  The price: a beat is heard up to 40 ms before itself, 24 dB down in the centre, 28 in front, 39 at the back.
+- **A song with speakers of its own is not spread.** That is one with more than the front pair and a bass channel. From
+  the one to the other it goes over in 30 ms.
+- **Small ones.** Mono is the half sum of each pair. Balance makes the other side quieter and nothing louder. Swapped
+  sides are the wires, so level and distance stay with the place. Crossfeed, only where there is but a front pair, gives
+  each ear what the other side has below 700 Hz, falling above that; it touches only what the sides do not share, so a
+  mono song keeps its tone to the last bit.
+- **Nothing here follows the loudness of the music:** twice as loud in is exactly twice as loud out.
+- **All of it is made as much quieter as a stereo song may need,** every speaker alike. How much was measured on ten
+  recordings of real music, and on the same pressed until they were nearly square waves. **The recordings are mono:**
+  each was played on both sides alike, and beside another one as two sides that share nothing. Most real mixes lie
+  between the two, but none was among them; if one goes further, the limiter catches it:
+
+  | For | It may reach | It takes |
+  | --- | --- | --- |
+  | Everywhere without a crossover, mono, balance, swapped sides | full scale | nothing |
+  | Bass to a bass speaker | 2.2 times (both sides' lows together) | 6.8 dB, with `boosted` 2.9 dB |
+  | Surround with a centre | 2.0 times | 6.0 dB |
+  | Surround without one, bass to the front pair | 1.45 times | 3.2 dB |
+  | Crossfeed at 0.75 | 1.5 times | 3.7 dB |
+
+| What | Measured, the worst on both systems |
+| --- | --- |
+| All speakers behind a crossover together, against the sound | -313 dB; the slopes true to -97 dB |
+| Folded down to stereo again, five arrangements, both kinds of upmixing | -316 dB |
+| A delay, 44.1 to 192 kHz, up to 20 kHz | within 0.8 ns, and no level is off by more than 0.00043 dB |
+| After a change on the way, against the same room from the start | -186.6 dB. It begins 30 ms after the wish |
+| Behind a jump, against the uninterrupted song | -109.0 dB; surround -37.1 dB in one speaker, because its blocks lie elsewhere there, and -321.6 dB folded down |
+| How often the limiter works on a stereo song because of it | never: the same ten recordings, made stereo in those two ways, in ten rooms, as they are and pressed 4 times |
+| It remembers at most, at 44.1 kHz | 0.43 s: surround 0.23, bass below 40 Hz 0.16, a speaker that stands 10 m nearer 0.03. Everywhere, crossfeed and the small ones alone need less than 0.01 s |
+| It looks ahead at most | 0.2 s |
+| 31 sliders at 192 kHz, of one core | a stereo song 1.21 % in stereo, 1.40 % on eight speakers |
+| A room of eight speakers, of one core at 48 and at 192 kHz | everywhere 0.19 and 0.75 %, bass 0.31 and 1.14 %, surround 0.55 and 1.95 %, all at once with eight unlike distances 0.98 and 2.93 % |
+
+- **Known limits.** Surround with a crossover, on eight speakers at 192 kHz, takes more than the 2 % that a stage may
+  take in stereo. When the arrangement is changed while a song in 5.1 plays through the equalizer, the equalizer hears
+  the sound just before the change as it was on the old speakers.
+- *Keeps open:* a level or an equalizer curve per speaker measured with a microphone, more than one bass speaker, other
+  weights.
+
 ## 14. For the next builder
 
-Written at the changes of builders on 23 December 2026. The speakers, the ring and Python's wake-up are tasks of their
-own, each with a builder of its own. The equalizer is built; the speakers come next.
+Written at the changes of builders on 23 December 2026. The ring with Python's wake-up and the quiet evenings are tasks
+of their own. The equalizer and the speakers are built; both of the others begin at [what stands behind the
+reel](#what-stands-behind-the-reel).
+
+**The Linux build is near its limit:** 46 of the 60 minutes the workflow allows, nearly all of it for 332 controls, one
+after the other. Before many more come in, let `controls.py` do them in halves on two machines, or in several copies
+side by side.
 
 ### A decoder, from the file to its tests
 
@@ -868,11 +959,11 @@ own, each with a builder of its own. The equalizer is built; the speakers come n
 | 9. The pages | the tables in [2](#2-the-decoder-interface) and [12](#12-proof-and-licences), the format table on [page 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest) |
 
 **The build runs on GitHub only,** from a pushed commit
-([how](../../Guides/GitHub_Remote_Build.md#the-players-audio-core)): about 7 minutes for Windows, 35 to 40 for Linux
-with all controls, where 60 are allowed. No module lands unless the whole run is green. Before a push
-`tests/test_audio_module_build.py` finds a control whose code is not there. The engine, the joins, the equalizer and the
-FLAC container can be tried in WSL within a minute, without any library and under a thread checker, too:
-`.artifacts/handover/engine_trial/` (not in Git, the lead has it). What Python calls or reads decides
+([how](../../Guides/GitHub_Remote_Build.md#the-players-audio-core)): about 7 minutes for Windows, 46 for Linux with all
+controls, where 60 are allowed. No module lands unless the whole run is green. Before a push
+`tests/test_audio_module_build.py` finds a control whose code is not there. The engine, the joins, the equalizer, the
+speakers and the FLAC container can be tried in WSL within a minute, without any library and under a thread checker,
+too: `.artifacts/handover/engine_trial/` (not in Git, the lead has it). What Python calls or reads decides
 `SRPSS_AUDIO_CORE_ABI` (`src/abi.h` and `smp/audio/loader.py`).
 
 ### Sound and devices
@@ -906,10 +997,11 @@ the stored loudness may change (chained Ogg has comments in every recording).
 
 - **Every length in a file may be a lie,** in tags too: a damaged APE tag behind an MP3 once took sound with it.
 - **A control's test** runs in a copy that holds `native/audio` only, so it may not use the recorded song, and the
-  source must still compile without the piece: no variable may be left unused.
-- **Compilers differ.** Windows' refuses a local or a parameter that hides a member, a member function or a global, and
-  has `near` and `far` as words of its own; Linux' refuses a structure begun with fewer values than it has, so every new
-  member gets a default.
+  source must still compile without the piece: no variable may be left unused. A change of the code around an older
+  piece can bring that about too; the trial in WSL says so.
+- **Compilers differ.** Windows' refuses a local or a parameter that hides a member, a member function or a global, has
+  `near`, `far` and `small` as words of its own, and takes `std::vector<T> name(size_t(X));` for a function; Linux'
+  refuses a structure begun with fewer values than it has, so every new member gets a default.
 - **A file that begins or ends with an edge rings** when its rate is converted: up to 0.6 dB too loud for less than a
   tenth of a millisecond, which is right. Tests of loudness begin softly or at the output's own rate.
 - **A pause lets go of the device after three seconds,** not at once.
@@ -998,45 +1090,47 @@ three older predictors, two older long filters, a table of bits beside the table
 checksum: about 400 lines. No encoder can prove them, only FFmpeg on the ten outside files of versions 3800 to 3920,
 which stand in the judge's table already (`"old_ape"`).
 
-### The speakers: one stage, behind the ring
-
-Decided on 23 December by the lead, before it is built. The order is: joined songs, equalizer, **ring**, speakers, quiet
-evenings, limiter, take.
-
-- **Why behind the ring.** The same song has to give the same picture. Were the ring behind this stage, four speakers
-  that repeat the front pair, a balance to the left or a quieter centre would each change every Visualizer.
-- **Why not in the speaker map,** where a plain copy to the back would cost nothing: it would stand before the ring, and
-  there would be two places for one thing. A stage that only copies whole numbers leaves the sound `pure` just as well.
-- **What the map still does:** a song's channels go to the speakers that exist. "No centre here" is a fact it must know,
-  so that a voice in 5.1 goes to the front pair.
-- **The equalizer passes over silent channels** (nothing comes in and nothing is remembered: the same numbers without
-  the work). A stereo song on eight speakers then costs what stereo costs, not four times as much.
-- **Nothing here follows the loudness of the music.** The same second of a song gives the same sound whatever came
-  before it, as soon as the stage's memory (at most the second that is kept) has passed; twice as loud in is twice as
-  loud out. Only quiet evenings may weigh loudness. It is a stage of its own, off by default.
-
 ### What stands behind the reel
 
-For whoever builds the speakers and the upmixing. `Finish` (`src/engine/finish.cpp`) is the joined songs' way to the
-take: reel, equalizer, limiter. `Finish::feed` is the one place where frames go through them.
+For whoever builds the ring or the quiet evenings. `Finish` (`src/engine/finish.cpp`) is the joined songs' way to the
+take: reel, equalizer, [speakers](#the-speakers-one-stage-behind-the-ring), limiter. `Finish::feed` is the one place
+where frames go through them, and one record, `Treatment`, says what is done there. It travels from the engine through
+the mixer's `Plan` to `Finish::change`.
 
-- **The channels are the stream's already.** Every deck has its own speaker map before the reel, because the parts of
-  one song may have unlike channels. A stereo song on eight speakers arrives with six silent channels, and the equalizer
-  works on all eight.
-- **Everything of the speakers** is [one stage](#the-speakers-one-stage-behind-the-ring) in `Finish::feed`, behind the
-  equalizer and before the limiter, never in a deck: there it would begin anew at every part of a song. Only which
-  speakers exist is the speaker map's business, because it decides where a song's own channels go.
-- **Do it as the equalizer does.** The filters never change and the control thread makes them; all that is remembered
-  lies in one row of numbers outside of them. Then a step back works by itself: `Finish` notes that row every 4096
-  frames and goes on from there with the same numbers to the last bit. A second stage puts its numbers behind the
-  equalizer's in the same row. It says how long it needs until it has forgotten what was before (`warmth`), at most the
-  second of sound that is kept, and `warm` and `begin` do the rest.
-- **`Finish::change` and the mixer's `Plan` carry one pointer** for the equalizer. When a second thing comes, both
-  belong into one record of settings.
-- **Speakers that get the sum of several channels** need their own headroom, as the map's `quieter()` gives it. The
-  limiter behind is the net, not the plan.
-- **The tests to copy** stand in `tests/equalizer_test.cpp`: from the start against changed on the way, cut against
-  uncut, behind a jump, a step back.
+**The ring** takes `work_` in `Finish::feed` where the comment about the Visualizers stands: behind the equalizer and
+before the speakers. What its builder must know:
+
+- **Those frames are early.** The first of them is the reel's frame `fed_`. What comes out of the take at the same
+  moment lies `looks()` before it: 5 ms for the limiter, and with surround and a crossover up to 0.2 s more. So a
+  block's place comes from `fed_` and `Reel::nameOf`, never from what `mix` hands out. The lead of the ring is longer by
+  as much.
+- **Not everything that passes there is new.** `back` lets frames go in once more (`first` is false), and `warm` lets a
+  new treatment hear up to 1.5 s of what was heard long ago (`first` is true there, but the frames lie before the
+  mixer's place). Only what lies at or behind the newest place that was written, or behind a change, belongs into the
+  ring.
+- **A change of the speakers changes nothing in the ring,** so it needs no new revision. A change of the row or of the
+  equalizer does.
+- **The song's own channels are in it,** on the speakers of the stream that exist: a stereo song on eight speakers has
+  six silent channels there. Kept per block it would be cheaper to say how many are not silent.
+
+**Quiet evenings** come behind the speakers' stage and before the limiter, as one more pointer in `Treatment`. Do it as
+the others do:
+
+- **The filters never change and the control thread makes them.** What is remembered lies outside of them. Either it is
+  a few numbers: then they go behind the others in the one row that `Finish` notes every 4096 frames, and a step back
+  works by itself. Or it is a piece of the sound itself, as with the speakers: then `memory()` says how much, and `back`
+  lets so much go in again.
+- **`warmth()` is the sum of what all of them need,** at most what `mostKept` keeps. A stage that weighs loudness over
+  several seconds does not fit there: it has to note its state as numbers.
+- **What it looks ahead** goes into `looks()`. Nothing is moved by it, the mixer is half a second ahead.
+- **It may follow loudness,** as the only one. Everything before it must stay as it is measured there: twice as loud in
+  is twice as loud out.
+- **The tests to copy** stand in `tests/equalizer_test.cpp` and `tests/staging_test.cpp`: from the start against changed
+  on the way, cut against uncut, behind a jump, a step back.
+
+In general: **the channels are the stream's already.** Every deck has its own speaker map before the reel, because the
+parts of one song may have unlike channels. A stage that must know what a song had of its own asks the reel's piece
+(`own`). A piece ends where the next part begins, so what it says holds for all of it.
 
 ## Where a wall could still stand
 

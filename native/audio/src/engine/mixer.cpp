@@ -48,16 +48,16 @@ uint32_t Mixer::plan(Plan newest)
     return number;
 }
 
-void Mixer::change(std::vector<Cue> row, std::shared_ptr<const Equalizer> equalizer)
+void Mixer::change(std::vector<Cue> row, Treatment treatment)
 {
     {
         std::lock_guard lock(mutex_);
         if (planned_ != taken_) {
             plan_.row = std::move(row);
-            plan_.equalizer = std::move(equalizer);
+            plan_.treatment = std::move(treatment);
         } else {
             row_ = std::move(row);
-            filters_ = std::move(equalizer);
+            coming_ = std::move(treatment);
             changed_ = true;
         }
         low_.store(false);
@@ -116,7 +116,7 @@ void Mixer::takePlan()
         segments_.clear();
     }
     cues_ = std::move(newest.row);
-    equalizer_ = std::move(newest.equalizer);
+    treatment_ = std::move(newest.treatment);
     lead_ = frames(kLeadMs);
     start_ = newest.frame;
     if (!cues_.empty()) {
@@ -139,14 +139,14 @@ void Mixer::takeRow()
             return;
         cues_.swap(row_);
         row_.clear();
-        equalizer_ = std::move(filters_);
+        treatment_ = std::move(coming_);
         changed_ = false;
     }
     if (!finish_)
         return;
     if (building_ && jump_)
         go(); // nothing of it is mixed yet
-    else if (finish_->change(cues_, equalizer_))
+    else if (finish_->change(cues_, treatment_))
         again();
     control_.ring();
 }
@@ -157,7 +157,7 @@ void Mixer::go()
     ++turn_;
     if (!finish_)
         finish_ = std::make_unique<Finish>(format_, capacity_);
-    finish_->begin(cues_, start_, equalizer_);
+    finish_->begin(cues_, start_, treatment_);
     building_ = jump_ = true;
 }
 

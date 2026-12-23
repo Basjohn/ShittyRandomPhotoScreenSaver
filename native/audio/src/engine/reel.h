@@ -29,12 +29,15 @@ struct Join {
 struct Cue {
     std::shared_ptr<Deck> deck;               // it is open
     std::shared_ptr<const RateFilter> filter; // from its rate to the stream's. Null: they are the same
-    SpeakerMap map;                           // from its speakers to the stream's
+    SpeakerMap map;                           // from its speakers to those of the stream that are there
     double level = 1.0;                       // what the map's numbers are multiplied by
     Join join {};                             // to the track before it
 
-    // For one stream: filter and map follow from the deck.
-    bool operator==(const Cue &other) const { return deck == other.deck && level == other.level && join == other.join; }
+    // For one stream: the filter follows from the deck.
+    bool operator==(const Cue &other) const
+    {
+        return deck == other.deck && map == other.map && level == other.level && join == other.join;
+    }
 };
 
 // Tracks one behind the other as one signal at the stream's rate and for its speakers. Tracks of one rate that are joined
@@ -52,6 +55,7 @@ public:
     struct Piece {
         int64_t frames = 0;
         uint8_t depth = kAltered;
+        bool own = false; // some of it has sound for more than the front pair
     };
     Piece mix(double *to, int64_t wanted);
     // What is heard at a place, up to a second behind the next frame: the song, its frame, and its rate, up to another place.
@@ -101,6 +105,7 @@ private:
         int64_t lowest() const { return parts.front().first - parts.front().from; } // before it there is only silence
         bool empty() const { return ends >= 0 && (!resampler || (resampler->finished() && resampler->ready() == 0)); }
         double level(int64_t place) const;
+        size_t heard(int64_t place) const; // which part
     };
     // Where the next track comes in.
     struct Meeting {
