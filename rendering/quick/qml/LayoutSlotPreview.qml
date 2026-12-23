@@ -23,12 +23,20 @@ Item {
     readonly property real pictureWidth: previewModel ? previewModel.pictureWidth : 0.0
     readonly property real pictureHeight: previewModel ? previewModel.pictureHeight : 0.0
 
-    property real presence: shown ? 1.0 : 0.0
-    Behavior on presence {
-        NumberAnimation {
-            duration: preview.shown ? 260 : 220
-            easing.type: preview.shown ? Easing.OutCubic : Easing.InOutSine
-        }
+    // In from the first frame after the press: an animation's own first frame would show nothing yet.
+    property real presence: 0.0
+    onShownChanged: {
+        slide.stop()
+        slide.from = shown ? Math.max(presence, 0.15) : presence
+        slide.to = shown ? 1.0 : 0.0
+        slide.duration = shown ? 260 : 220
+        slide.easing.type = shown ? Easing.OutCubic : Easing.InOutSine
+        slide.start()
+    }
+    NumberAnimation {
+        id: slide
+        target: preview
+        property: "presence"
     }
     onPresenceChanged: {
         if (presence === 0.0 && !shown) {

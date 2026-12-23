@@ -47,12 +47,13 @@ class LayoutSlotCard:
     names: str = ""
     action: str = ""
     same_as: str = ""
-    picture: str = ""                       # a file URL, or "" (the sketch, when there is one, or no picture at all)
+    picture: str = ""                       # a file URL, or ""
     sketch: tuple[Mapping[str, Any], ...] = field(default=())
+    awaited: bool = False                   # its picture is on its way (``set_picture``)
 
     @property
     def pictured(self) -> bool:
-        return bool(self.picture or self.sketch)
+        return bool(self.picture or self.sketch or self.awaited)
 
 
 class LayoutSlotPreviewModel(QObject):

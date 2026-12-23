@@ -15,7 +15,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from PySide6.QtCore import QByteArray, QObject, QRect, QSize, Qt, Signal
@@ -50,7 +50,7 @@ def _keep_in_flight(result: QRhiReadbackResult | None = None) -> None:
 class SceneRows:
     """Rows of the frame as Qt handed them over: ``rows`` rows from the picture's row ``top``."""
 
-    data: QByteArray
+    data: QByteArray = field(repr=False)     # megabytes
     width: int
     rows: int
     top: int                    # of the picture

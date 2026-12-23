@@ -1245,3 +1245,21 @@ def test_a_slow_ui_callback_notice_is_a_perf_sidecar_diagnostic(qt_app, monkeypa
     assert getattr(ok, LOG_SIDECAR_ONLY_FIELD, False) is True
     assert getattr(ok, LOG_FAMILY_FIELD, ()) == (LOG_FAMILY_PERF,)
     assert "failed=True" in failed.getMessage() and not getattr(failed, LOG_SIDECAR_ONLY_FIELD, False)
+
+
+def test_handing_over_work_never_prints_what_it_carries():
+    """A ``partial`` is named by its function: its own repr prints its arguments (a 33 MB frame: 250 ms, GIL held)."""
+    from functools import partial
+
+    class Cargo:
+        def __repr__(self) -> str:
+            raise AssertionError("the work's arguments were printed")
+
+    manager = ThreadManager()
+    try:
+        done = threading.Event()
+        manager.submit_io_task(partial(lambda _cargo: done.set(), Cargo()))
+        assert done.wait(5.0)
+        assert "test_handing_over" in manager_module._callable_debug_name(partial(partial(lambda _cargo: None, Cargo())))
+    finally:
+        manager.shutdown()

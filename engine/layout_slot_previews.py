@@ -17,7 +17,6 @@ import re
 import threading
 import weakref
 from collections.abc import Mapping
-from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -71,7 +70,7 @@ class LayoutSlotPictures(QObject):
         if self._checked is stored_slots and stored_slots is not None:
             return
         self._checked = stored_slots
-        threads.submit_io_task(partial(self._compare_folder, stored_slots, dict(self._wanted)))
+        threads.submit_io_task(self._compare_folder, stored_slots, dict(self._wanted))
 
     def _saved_since(self, slot_id: str, name: str, known: Mapping[str, str]) -> bool:
         """A picture asked for after the folder's check began: its slot is newer than the slots the check reads."""
@@ -104,7 +103,7 @@ class LayoutSlotPictures(QObject):
         """Make ``frame`` (a ``SceneFrame``) this slot's picture, in place of any it had."""
         name = _picture_name(slot_id, fingerprint)
         self._wanted[slot_id] = name
-        threads.submit_io_task(partial(self._write, slot_id, name, frame))
+        threads.submit_io_task(self._write, slot_id, name, frame)
 
     def _write(self, slot_id: str, name: str, frame: Any) -> None:      # worker
         try:
@@ -241,8 +240,9 @@ class LayoutSlotPreviews:
         payload = stored_layout_slot(widgets, slot_id)
         if payload is None:
             return
-        self._want_picture(manager, slot_id, layout_slot_fingerprint(payload), shown=shown)
-        self._show(unit, self._slot_card(NOTE, widgets, slot_id, payload, heading=f"Saved to slot {slot_id}"))
+        coming = self._want_picture(manager, slot_id, layout_slot_fingerprint(payload), shown=shown)
+        self._show(unit, self._slot_card(NOTE, widgets, slot_id, payload, heading=f"Saved to slot {slot_id}",
+                                         awaited=coming))
 
     def dismiss(self) -> None:
         """Esc: every preview slides out."""
@@ -257,18 +257,18 @@ class LayoutSlotPreviews:
         return widgets if isinstance(widgets, Mapping) else {}
 
     def _slot_card(self, kind: str, widgets: Mapping[str, Any], slot_id: str, payload: Mapping[str, Any], *,
-                   heading: str, action: str = "") -> LayoutSlotCard:
+                   heading: str, action: str = "", awaited: bool = False) -> LayoutSlotCard:
         contents = next((slot for slot in describe_layout_slots(widgets.get(LAYOUT_SLOTS_SETTINGS_KEY))
                          if slot.slot_id == slot_id), None)
         named = len(contents.widgets) if contents is not None else 0
         while named > 1 and len(contents.summary(widgets=named)) > NAMES_LENGTH:
             named -= 1
         pictures = self._pictures
+        picture = pictures.url(slot_id, layout_slot_fingerprint(payload)) if pictures is not None and not awaited else ""
         return LayoutSlotCard(
             kind, slot_id, heading, names=contents.summary(widgets=named) if contents is not None else "", action=action,
             same_as=same_as_text(layout_slots_like(widgets, slot_id)),
-            picture=pictures.url(slot_id, layout_slot_fingerprint(payload)) if pictures is not None else "",
-            sketch=sketch_layout(payload))
+            picture=picture, awaited=awaited, sketch=() if picture or awaited else sketch_layout(payload))
 
     def _show(self, unit: Any, card: LayoutSlotCard) -> None:
         manager = self._manager()
@@ -347,18 +347,20 @@ class LayoutSlotPreviews:
         if wanted is None and self._frame is None:
             self._take_owed()       # it came while this was being read
 
-    def _want_picture(self, manager: Any, slot_id: str, fingerprint: str, *, shown: bool) -> None:
+    def _want_picture(self, manager: Any, slot_id: str, fingerprint: str, *, shown: bool) -> bool:
         """The layout on screen was saved: its picture is the frame read as the preview arrived (``shown``: of this
-        layout), or a later one."""
+        layout; True, it comes in a moment), or a later one."""
         pictures = self._pictures
         if pictures is None:
-            return
+            return False
         if shown and self._frame is not None:
             pictures.keep(slot_id, fingerprint, self._frame, self._threads(manager))
         elif shown and self._read is not None:
             self._wanted = (slot_id, fingerprint)
         else:
             pictures.owed = (slot_id, fingerprint)
+            return False
+        return True
 
     def _take_owed(self) -> None:
         """Take the picture still owed to a slot, if the screen shows that slot's layout plainly now."""
