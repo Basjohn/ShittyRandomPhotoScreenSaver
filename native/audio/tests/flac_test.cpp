@@ -211,11 +211,26 @@ TEST(flac_seek_tables_help_and_wrong_ones_do_not_mislead)
     // The table's offsets moved by a little and by a lot.
     const size_t table = blockAt(file, 3);
     CHECK(table < firstFrame(file));
-    for (const size_t point : { size_t(3), size_t(7), size_t(11) })
-        file[table + point * 18 + 14] ^= 0x15;
-    for (const size_t point : { size_t(5), size_t(9) })
-        file[table + point * 18 + 8] ^= 0x40;
+    std::vector<int64_t> moved;
+    for (const size_t point : { size_t(3), size_t(7), size_t(11), size_t(5), size_t(9) }) {
+        uint8_t *const entry = file.data() + table + point * 18;
+        const uint64_t offset = be64(entry + 8) + (point % 4 == 3 ? 3000 : uint64_t(1) << 62);
+        for (int i = 0; i < 8; ++i)
+            entry[8 + i] = uint8_t(offset >> (56 - 8 * i));
+        moved.push_back(int64_t(be64(entry)));
+    }
     proveJumps(file, sound.stored());
+    // Right behind such a point its frame is the wanted one, and must not be missed.
+    Reason reason;
+    const auto track = openTrack(file, reason);
+    CHECK(track != nullptr);
+    for (const int64_t frame : moved) {
+        const Case at("jump behind the point of " + std::to_string(frame));
+        track->seek(frame + 5);
+        checkBytes(readOn(*track, 1, 9000), slice(sound.stored(), sound.format().frameBytes(), frame + 5, 9000),
+                   sound.format().frameBytes(), "after a jump");
+    }
+    CHECK(track->gaps().empty());
 }
 
 TEST(flac_without_a_length_is_played_to_its_end_and_learns_it)

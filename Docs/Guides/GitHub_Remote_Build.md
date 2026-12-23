@@ -395,13 +395,18 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
 
 - **Build Runner does not list it and no product carries it.** The targets live in `AUDIO_TARGETS`, apart from
   `MODULE_TARGETS`, so the products, the installers and the gitpack never see them.
-- **It has no Qt.** The runner installs only ninja. `native/audio/build.py` compiles it on Windows (`windows-2025`, its
-  own C++ runtime built in) and Linux (Ubuntu 22.04), `native/audio/check.py --smp` loads and checks it there.
+- **It has no Qt.** To compile, the runner installs only ninja. `native/audio/build.py` compiles it on Windows
+  (`windows-2025`, its own C++ runtime built in) and Linux (Ubuntu 22.04), `native/audio/check.py --smp` loads and
+  checks it there.
 - **The outside libraries** are listed with address and hash in `native/audio/libraries.json`; `libraries.py` fetches,
   checks and compiles them on the runner, and a cache keeps the result.
 - **Every build runs the core's own tests** (`native/audio/tests`), on both systems. Linux then runs them again under a
   memory checker with many more broken files, and takes the code of every control out in turn
   (`native/audio/controls.json`): the named test must fail. No output device is opened anywhere.
+- **FFmpeg is the second judge,** in this step only: `native/audio/judge.py` makes files with many encoders
+  (`judge_files.py`), unpacks each with the core and with FFmpeg, and compares them. FFmpeg comes as a Python package
+  with its hash in `requirements_judge.txt`; on Linux the formats' usual programs come from Ubuntu's packages. Nothing
+  of either is linked, shipped or fetched to this machine. Report: `<target>_judge_<token>.json`.
 - **Before it is placed,** `tools/audio_module_build.py` compares ABI and Python API with the built commit's sources,
   the run's identity with GitHub, the checked file with the published one, and refuses a file that needs anything beyond
   Windows' own kernel and `python3.dll`, or beyond glibc 2.35, libstdc++ and libgcc.

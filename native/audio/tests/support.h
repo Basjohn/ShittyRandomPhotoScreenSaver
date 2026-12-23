@@ -312,7 +312,7 @@ struct Leeway {
     double spare = 0;
 };
 // The furthest a lossy format was from the original where it should have found back.
-inline double furthest = 0;
+inline double furthestBehindGap = 0;
 
 // `got` is all of a track, `whole` the same without damage. Outside the gaps it is the original and inside them silence.
 // For 10 ms beside a gap, and where the sound breaks off, it is quieter than the original, and next to nothing at the gap.
@@ -351,7 +351,7 @@ inline void checkBridged(const srpss_audio::Track &track, const Bytes &got, cons
             else if (left <= edge || since < edge)
                 good = std::abs(is) <= std::abs(was) + step && is * was >= -step;
             else if (leeway.spare > 0)
-                furthest = std::max(furthest, std::abs(is - was)), good = std::abs(is - was) <= leeway.spare;
+                furthestBehindGap = std::max(furthestBehindGap, std::abs(is - was)), good = std::abs(is - was) <= leeway.spare;
             else
                 good = is == was;
             if (!good)
@@ -454,6 +454,7 @@ inline void proveDamage(const Bytes &file, const Bytes &whole, size_t from, int6
 struct Mark {
     size_t at = 0;
     int64_t frame = 0;
+    int64_t lean = 0; // frames of sound behind it that cannot be unpacked without it
 };
 
 // The bytes [from, to) replaced by noise.
@@ -518,7 +519,8 @@ inline void proveGaps(const Bytes &file, const Bytes &whole, const std::vector<M
             CHECK_SAME(got.size(), whole.size());
             CHECK_SAME(gaps.size(), pieces.size());
             for (size_t i = 0; i < pieces.size(); ++i) {
-                const int64_t begins = std::max<int64_t>(marks[pieces[i]].frame, 0), ends = marks[pieces[i] + 1].frame;
+                const Mark &piece = marks[pieces[i]];
+                const int64_t begins = std::max<int64_t>(piece.frame, 0), ends = marks[pieces[i] + 1].frame + piece.lean;
                 const Case one("gap of " + std::to_string(gaps[i].frames) + " at " + std::to_string(gaps[i].frame) + ", lost was "
                                + std::to_string(begins) + " to " + std::to_string(ends));
                 CHECK(gaps[i].exact);

@@ -182,6 +182,19 @@ std::vector<Mark> marksOf(const Bytes &file, bool notes)
         place += frame.samples;
     }
     marks.push_back({ file.size(), place });
+    // A frame's packed sound may begin in the frames before it; in quiet places it leans on many of them.
+    for (size_t i = 0; i < marks.size(); ++i) {
+        uint64_t there = 0;
+        for (size_t n = i + 1; n + 1 < marks.size(); ++n) {
+            const uint8_t *const head = file.data() + marks[n].at;
+            Mp3Frame frame;
+            CHECK(readMp3Frame(head, frame));
+            if (frame.reachesBack(head) <= there)
+                break;
+            marks[i].lean += frame.samples;
+            there += marks[n + 1].at - marks[n].at - frame.mainAt;
+        }
+    }
     return marks;
 }
 
@@ -340,7 +353,7 @@ TEST(mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on)
             const Bytes file = encode(variable ? changing : loud, { .kbps = 128, .variable = variable, .notes = notes });
             // Nobody checks what is in a frame. And several behind a lost one may lean on it.
             const Ways ways { .body = false, .gone = false, .first = notes, .last = notes, .other = 14 };
-            proveGaps(file, whole(file), marksOf(file, notes), ways, 4 * 1152, leeway);
+            proveGaps(file, whole(file), marksOf(file, notes), ways, 0, leeway);
         }
 
     // A header that says something else but still is one.
@@ -358,7 +371,7 @@ TEST(mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on)
         CHECK_SAME(got.size(), all.size());
         CHECK_SAME(track->gaps().size(), size_t(1));
         CHECK(track->gaps()[0].exact && track->gaps()[0].frame == marks[20].frame);
-        CHECK(track->gaps()[0].frames >= 1152 && track->gaps()[0].frames <= 5 * 1152);
+        CHECK_SAME(track->gaps()[0].frames, 1152 + marks[20].lean);
     }
 
     const Sound longer = makeLoud(32000, 1, 16, 32000 * 13);

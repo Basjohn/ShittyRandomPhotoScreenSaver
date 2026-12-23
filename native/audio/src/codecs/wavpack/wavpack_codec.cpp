@@ -50,10 +50,8 @@ public:
         block.hollow = false;
         const auto frames = uint32_t(packet.frames);
         // After a damaged packet nobody knows where the library stands, so it begins anew with this one.
-        if (!intact(packet.data) || (stale_ && !begin(packet.data))) {
-            stale_ = true;
+        if (stale_ && !begin(packet.data))
             return damagedHere();
-        }
         const int errors = stale_ ? 0 : WavpackGetNumErrors(file_);
         if (!stale_)
             feed(packet.data);
@@ -76,8 +74,8 @@ public:
     }
 
 private:
-    // The library may take a broken block for silence and say nothing. Here it is damage. The container has checked that
-    // the packet is made of whole blocks.
+    // The library opens on the first good block it meets, which may be two of six channels. So the whole packet is looked
+    // at before. The container has checked that it is made of whole blocks.
     static bool intact(const std::vector<uint8_t> &packet)
     {
         for (size_t at = 0; at < packet.size(); at += size_t(le32(packet.data() + at + 4)) + 8)

@@ -223,16 +223,20 @@ TEST(wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on)
             // Without its first bytes nobody knows the file; with a damaged first packet the second one describes the sound.
             proveGaps(file, sound.stored(), marksOf(file), { .first = false, .goneLast = known });
             const std::vector<Mark> marks = marksOf(file);
-            const Bytes broken = destroyed(file, marks[0].at + 200, marks[1].at);
-            Reason reason;
-            const auto track = openTrack(broken, reason);
-            if (!track)
-                fail("open", 0, reason.text);
-            const Bytes got = readOn(*track);
-            CHECK_SAME(got.size(), sound.stored().size());
-            checkBridged(*track, got, sound.stored());
-            CHECK(track->gaps() == std::vector<Gap>({ { 0, 5000, true } }));
-            proveGapsAgain(broken, got, sound.stored(), track->gaps());
+            for (const size_t to : { marks[0].at + 240, marks[1].at }) { // some of the first block only, or nearly all of it
+                const Case much("to byte " + std::to_string(to));
+                const Bytes broken = destroyed(file, marks[0].at + 200, to);
+                Reason reason;
+                const auto track = openTrack(broken, reason);
+                if (!track)
+                    fail("open", 0, reason.text);
+                CHECK_SAME(track->format().channels, channels);
+                const Bytes got = readOn(*track);
+                CHECK_SAME(got.size(), sound.stored().size());
+                checkBridged(*track, got, sound.stored());
+                CHECK(track->gaps() == std::vector<Gap>({ { 0, 5000, true } }));
+                proveGapsAgain(broken, got, sound.stored(), track->gaps());
+            }
         }
     const Sound longer = makeLoud(8000, 1, 16, 8000 * 13);
     const Bytes file = encode(longer, { .blockFrames = 1000 });

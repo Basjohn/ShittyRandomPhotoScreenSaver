@@ -97,6 +97,24 @@ jobs:
         run: |
           "build/$TARGET/srpss_audio_tests" --scratch build --json "logs/${TARGET}_tests_${RUN_TOKEN}.json"
 
+      # FFmpeg judges in the tests only: nothing of it is linked or shipped. The other encoders are the formats' usual
+      # programs in the versions of Ubuntu 22.04.
+      - name: Get the second judge and more encoders
+        id: judge
+        if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
+        run: |
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r native/audio/requirements_judge.txt
+          if [[ "$TARGET" == audio_module_linux ]]; then
+            sudo apt-get update -q
+            sudo apt-get install -y -q --no-install-recommends flac lame vorbis-tools opus-tools wavpack ffmpeg
+          fi
+
+      - name: Let FFmpeg judge files of many encoders
+        if: ${{ !cancelled() && steps.judge.outcome == 'success' }}
+        run: |
+          python native/audio/judge.py --program "build/$TARGET/srpss_audio_tests" --opus-compare "build/$TARGET/opus_compare" \
+            --work build/judge --json "logs/${TARGET}_judge_${RUN_TOKEN}.json"
+
       - name: Test it once more under a memory checker, with many more broken files
         id: checked
         if: ${{ !cancelled() && steps.compile.outcome == 'success' && inputs.target == 'audio_module_linux' }}

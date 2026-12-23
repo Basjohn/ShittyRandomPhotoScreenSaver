@@ -36,6 +36,8 @@ void note(const std::string &text); // a figure for the report, also when the te
 std::string scratch(); // a folder for tests that need a real file
 int effort();          // how many rounds of random damage: more in the memory-checked build
 
+int unpack(const std::string &from, const std::string &to, int jumps); // for the second judge (unpack.cpp)
+
 } // namespace test
 
 #define TEST(name)                                                                                                       \

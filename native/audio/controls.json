@@ -450,9 +450,23 @@
   {
     "name": "wavpack: a broken block is damage, not silence",
     "file": "src/codecs/wavpack/wavpack_codec.cpp",
-    "code": "if (!intact(packet.data) || (stale_ && !begin(packet.data))) {",
-    "without": "if (stale_ && !begin(packet.data)) {",
+    "code": " || WavpackGetNumErrors(file_) != errors;",
+    "without": " || WavpackGetNumErrors(file_) < errors;",
     "test": "wavpack_cut_and_damaged_files_play_what_is_good_and_say_why_they_end"
+  },
+  {
+    "name": "wavpack: a packet with one broken block does not describe the sound",
+    "file": "src/codecs/wavpack/wavpack_codec.cpp",
+    "code": "        if (intact(packet))\n",
+    "without": "        if (intact(packet) || !file_)\n",
+    "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
+  },
+  {
+    "name": "wavpack: behind damage the library begins anew",
+    "file": "src/codecs/wavpack/wavpack_codec.cpp",
+    "code": "if (stale_ && !begin(packet.data))",
+    "without": "if (stale_ && !file_ && !begin(packet.data))",
+    "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
   {
     "name": "wavpack: channels in several blocks",
@@ -654,7 +668,7 @@
     "name": "engine: damaged places are told while the song plays",
     "file": "src/engine/engine.cpp",
     "code": "            state.gaps = deck->gaps();\n",
-    "without": "",
+    "without": "            state.gaps.clear();\n",
     "test": "a_damaged_place_in_a_song_is_told_while_it_plays_and_the_song_goes_on"
   }
 ]

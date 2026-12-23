@@ -107,8 +107,9 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 
 - **ALAC is unpacked by us** because Apple's reference decoder believes every length in its input. Apple's encoder makes
   the test files, so ours is held to the original samples over the encoder's whole range.
-- **WavPack's library is not left alone with damage:** in a file with more than two channels it can turn a broken later
-  block into silence and count nothing. Every block is checked by us before it is unpacked.
+- **WavPack's library counts damaged blocks itself,** and we take its count for damage. Only when a file is opened do we
+  look at the whole packet first: the library starts with the first good block it meets, which may be two of six
+  channels.
 - **Files are read by one reader of ours:** pieces of 256 KB, up to 32 MB of the packed file ahead. Most songs are read
   once, in one go, and then play from memory, so a disk can sleep. The next track is opened 30 s before it is due.
 - **Reasons, not library errors:** not this format, not supported, damaged, cut short, cannot be read. Each with one

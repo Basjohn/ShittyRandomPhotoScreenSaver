@@ -1,4 +1,5 @@
 // srpss_audio_tests [--json FILE] [--scratch DIR] [--effort N] [--only NAME]...
+// srpss_audio_tests --unpack FILE --to FILE [--jumps N]        (unpack.cpp)
 #include "harness.h"
 
 #include <chrono>
@@ -116,8 +117,9 @@ void fail(const char *file, int line, const std::string &text)
 int main(int argc, char **argv)
 {
     using namespace test;
-    std::string json;
+    std::string json, from, to;
     std::vector<std::string> only;
+    int jumps = 0;
     for (int i = 1; i + 1 < argc; i += 2) {
         const std::string option = argv[i], value = argv[i + 1];
         if (option == "--json")
@@ -128,6 +130,20 @@ int main(int argc, char **argv)
             rounds = std::atoi(value.c_str());
         else if (option == "--only")
             only.push_back(value);
+        else if (option == "--unpack")
+            from = value;
+        else if (option == "--to")
+            to = value;
+        else if (option == "--jumps")
+            jumps = std::atoi(value.c_str());
+    }
+    if (!from.empty()) {
+        try {
+            return unpack(from, to, jumps);
+        } catch (const Failure &caught) {
+            std::printf("%s\n", caught.text.c_str());
+            return 1;
+        }
     }
 
     Watchdog watchdog(rounds > 100 ? 900 : 60);

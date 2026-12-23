@@ -1960,8 +1960,9 @@ High-value permanent guards include:
   (`native/audio/tests`) that the GitHub build compiles and runs on both systems, never this machine: it computes its
   sounds, makes its files, plays into memory and opens no device. `native/audio/controls.json` names the code each
   important test guards; the Linux build takes it out piece by piece, and the test must fail
-  ([guide](Guides/GitHub_Remote_Build.md#the-players-audio-core)).
-  `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
+  ([guide](Guides/GitHub_Remote_Build.md#the-players-audio-core)). `native/audio/judge.py` compares the core with FFmpeg
+  on files of many encoders, on the runner only, and spoils one file of each kind in several ways: it must notice every
+  one. `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
   (R-179): with the collector off and `DEBUG_SAVEALL`, round trips and both refusal paths leave no codec closure for the
   collector (before the fix: 30 for 10 round trips). `tests/test_extruded_bubble_frame_drift_boundary.py` keeps
   CPU-reference arrays out of canonical captured frames, preserving renderer bytes/digests and descriptor reuse through

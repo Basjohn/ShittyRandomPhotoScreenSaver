@@ -129,7 +129,15 @@ add_executable(srpss_audio_tests
     tests/mp3_test.cpp
     tests/opus_test.cpp
     tests/pcm_test.cpp
+    tests/unpack.cpp
     tests/vorbis_test.cpp
     tests/wavpack_test.cpp)
 target_compile_options(srpss_audio_tests PRIVATE ${_options})
 target_link_libraries(srpss_audio_tests PRIVATE srpss_audio alac lame mpg123 vorbisenc vorbisfile vorbis)
+
+# Opus' own conformance tool, for the second judge (judge.py).
+add_executable(opus_compare "${SRPSS_AUDIO_LIBRARIES}/src/opus/src/opus_compare.c")
+target_compile_options(opus_compare PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/w,-w>)
+if(NOT MSVC)
+    target_link_libraries(opus_compare PRIVATE m)
+endif()
