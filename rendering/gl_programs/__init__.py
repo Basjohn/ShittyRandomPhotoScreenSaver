@@ -23,8 +23,6 @@ _LAZY_EXPORTS = {
     ),
     "BlindsProgram": ("rendering.gl_programs.blinds_program", "BlindsProgram"),
     "blinds_program": ("rendering.gl_programs.blinds_program", "blinds_program"),
-    "SlideProgram": ("rendering.gl_programs.slide_program", "SlideProgram"),
-    "slide_program": ("rendering.gl_programs.slide_program", "slide_program"),
     "WipeProgram": ("rendering.gl_programs.wipe_program", "WipeProgram"),
     "wipe_program": ("rendering.gl_programs.wipe_program", "wipe_program"),
     "WarpProgram": ("rendering.gl_programs.warp_program", "WarpProgram"),
@@ -64,8 +62,6 @@ if TYPE_CHECKING:
     from .crossfade_program import crossfade_program as crossfade_program
     from .raindrops_program import RaindropsProgram as RaindropsProgram
     from .raindrops_program import raindrops_program as raindrops_program
-    from .slide_program import SlideProgram as SlideProgram
-    from .slide_program import slide_program as slide_program
     from .warp_program import WarpProgram as WarpProgram
     from .warp_program import warp_program as warp_program
     from .wipe_program import WipeProgram as WipeProgram

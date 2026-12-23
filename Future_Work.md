@@ -260,8 +260,6 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   render scale for the other modes.
 - Studio shape instrument extras (operator's call): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
   Sphere's zone boundaries on the same instrument; Shift axis lock, snapping and double-click reset.
-- `tools/flicker_test.py`'s Widgets-tab `setup_ui_only_*` modes patch `widgets_tab_media.build_visualizers_ui`, which no
-  longer exists, so they fail at `getattr` before measuring.
 - Production never calls `engine_lifecycle.cleanup` (the terminal path is `stop(exit_app=True)` and its barrier
   finalization); only tests reach it. A change to one terminal path must check the other.
 - Dead evidence references (`tools/artifact_migration.py refs` lists them): `logs/evidence_chest/08_*` in

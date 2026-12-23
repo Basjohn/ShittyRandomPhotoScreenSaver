@@ -775,6 +775,11 @@ Do not:
 Fixtures must follow current architecture. A fixture that manufactures a retired owner can give convincing green results
 for a product path that no longer exists.
 
+Dead code goes the same way: `tests/test_every_product_module_is_loaded.py` (24 Dec, 5 s, imports nothing) follows
+every import and every module named as a string from the product's entry points, and names a module nobody loads. Delete
+it with its tests, move it to `tests/` or `tools/`, or list it in `KEPT` with its reason; an entry that is loaded again,
+or gone, is red too.
+
 ### 5.1 Stale-oracle discipline
 
 A red test is evidence to classify, not permission to resurrect retired architecture or weaken a current product
@@ -2170,9 +2175,7 @@ to the new picture first, a warm-up from COMPUTE-prepared pieces leaves the firs
 and park drops the pieces, resolver orders and repairs), `test_sheet_fold.py` (folded sheets: pleats keep their width
 through folding, turning over and unfolding and never pass through the plane, the phases meet, every crease lands on a
 grid vertex row for every tier, aspect, pleat count and axis, the fold and the two-sided helpers equal their CPU mirrors
-on the GPU), `test_photo_surface.py` (contact occlusion equals its mirror on the GPU, darkens a hollow and leaves a peak
-or a flat field open; brightness and a normalised frost), `test_vortex_flow.py` (zero strength is the identity, the flow
-keeps area, the inverse undoes it, the swirl is local and seeded, GPU equals the mirror), `test_qtquick_disintegrate.py`
+on the GPU), `test_qtquick_disintegrate.py`
 (Disintegrate: the schedule keeps both ends exact and the grid bounded, frames before the first release and after the
 last death are the photographs exactly through the population path, a frame renders identically twice, the GPU's live
 grains equal the CPU mirror's in id order, the wind blows the way its label says on both axes, a warm-up that leaves the

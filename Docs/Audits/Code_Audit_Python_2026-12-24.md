@@ -35,6 +35,10 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 - [x] **D1, the five Arrange tests:** the test lays the saver's cards out before it reads them, as the meter does; 16
       pass (24 Dec). With Weather 20 px higher in the meter alone, all five are red again, and the shown card's test
       with them.
+- [x] **C3, the modules nobody loads:** 21 modules with eleven test files, two tests and one fixture are deleted, and
+      `rendering/native/streams.py` stands in `tests/_native_arena_layout.py` (24 Dec). Besides the table,
+      `ui/tabs/settings_binding.py` and `core/steam/mock_backend.py` helped only their own tests.
+      `tests/test_every_product_module_is_loaded.py` names a new one (5 s; a planted module turns it red).
 
 ## Index
 

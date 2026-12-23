@@ -350,13 +350,11 @@ replacement returns transition-specific resources to the expected parked floor.
   picture colours); park drops them. Steady frames: 0.063 ms GPU, 0.26 ms CPU submit.
 - **Retired 2026-10-10 (operator):** Diffuse, Block Puzzle Flip (succeeded by Jigsaw Piece Flip), Ink Bloom, Relief Rise
   and Accordion Fold. Startup strips them from stored profiles (`core/settings/transition_retired.py`; a retired current
-  type becomes Crossfade). Their proven 3D pieces are shared primitives, each proved by its own tests: **folded sheets**
+  type becomes Crossfade). One of their 3D pieces is a shared primitive, proved by its own tests: **folded sheets**
   (`rendering/gl_programs/sheet_fold.py`: pleats that keep their width while folding, the folded stack turning over and
   unfolding from the far edge, `crease_grid` putting a vertex row on every crease, two-sided print and flat-face
-  normals), **photo surfaces** (`rendering/gl_programs/photo_surface.py`: a height field from a photo copy's blurred
-  luminance, contact occlusion for any height field, a frosted backdrop) and **vortex flow**
-  (`rendering/gl_programs/vortex_flow.py`: three seeded vortices that keep area, with an exact inverse). Block Puzzle
-  Flip and Diffuse were flat 2D shaders with nothing to keep.
+  normals). Photo surfaces (contact occlusion for any height field) and vortex flow found no user and went on 24 Dec
+  2026. Block Puzzle Flip and Diffuse were flat 2D shaders with nothing to keep.
 - **Liquid Lens** (`rendering/gl_programs/liquid_lens_program.py`) is one full-picture pass (no scene target, nothing
   allocated per run). Its motion is planned on the CPU once per run (`lens_plan`: the middle, then seeded pitstops
   scored for a hop of about 0.45 picture heights away from earlier stops, each keeping the lens inside the picture at

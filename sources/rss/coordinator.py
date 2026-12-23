@@ -37,7 +37,6 @@ import time
 from typing import Callable, Dict, Iterator, List, Optional, Tuple
 from urllib.parse import urlparse
 
-from core.constants import MIN_WALLPAPER_HEIGHT, MIN_WALLPAPER_WIDTH
 from core.feeds.cache import FeedCacheStore
 from core.feeds.models import FeedDocument, FeedImageCandidate, FeedItem, FeedSourceSpec
 from core.feeds.normalization import redacted_url_for_log
@@ -52,6 +51,8 @@ from sources.rss.constants import (
     HOST_MIN_INTERVAL_SECONDS,
     LISTING_SOCKET_TIMEOUT_SECONDS,
     MAX_IMAGE_ATTEMPTS_PER_PASS,
+    MIN_WALLPAPER_HEIGHT,
+    MIN_WALLPAPER_WIDTH,
     SESSION_REPLACE_FRACTION,
     STALE_AFTER_HOURS,
     TARGET_TOTAL_IMAGES,
