@@ -88,11 +88,13 @@ def test_a_known_code_object_costs_no_path_work(monkeypatch):
     def refuse(_path):
         raise AssertionError("path work on a known code object")
 
-    monkeypatch.setattr(ca.os.path, "abspath", refuse)
-    monkeypatch.setattr(ca.os.path, "normcase", refuse)
-    assert ca.frame_key(code) == "engine/x.py:f"
-    with pytest.raises(AssertionError):                    # control: an unknown one does the work
-        ca.frame_key(_Code(str(ca.ROOT / "engine" / "y.py"), "g"))
+    unknown = _Code(str(ca.ROOT / "engine" / "y.py"), "g")
+    with monkeypatch.context() as patched:                 # undone here: the suite's own teardown asks for paths
+        patched.setattr(ca.os.path, "abspath", refuse)
+        patched.setattr(ca.os.path, "normcase", refuse)
+        assert ca.frame_key(code) == "engine/x.py:f"
+        with pytest.raises(AssertionError):                # control: an unknown one does the work
+            ca.frame_key(unknown)
 
 
 def test_a_child_process_is_reported_by_thread_over_the_window():
