@@ -49,6 +49,9 @@ our visualizers make us especially unique."
   ([rules](Verification.md#0a5a-the-operators-sound-and-drives)).
 - **No needless reading or writing**, in the product and while working ([same
   rules](Verification.md#0a5a-the-operators-sound-and-drives)).
+- **C++ over Python wherever it is better** (faster, cheaper, less delay, no waiting on each other), "within logical
+  restraint", audio enhancements and upmixing included; the lead judges what is core worthy ([what is C++, and what is
+  Python](06_Audio_Core_Design.md#what-is-c-and-what-is-python)).
 
 **What the player is**
 

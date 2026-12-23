@@ -14,6 +14,7 @@ do.
 - [Scope and status](#scope-and-status)
 - [The path of a sample](#the-path-of-a-sample)
 - [1. The core and the media host](#1-the-core-and-the-media-host)
+  - [What is C++, and what is Python](#what-is-c-and-what-is-python)
 - [2. The decoder interface](#2-the-decoder-interface)
   - [What each format does at its edges](#what-each-format-does-at-its-edges)
   - [Damage inside a song](#damage-inside-a-song)
@@ -87,6 +88,44 @@ file -> reader -> container -> codec -> deck -------> mixer ---------> take -> r
 - *Why:* a crash, an update or a mode switch of a window never touches the music, and there is one line to guard.
 - *Keeps open:* a second output for another room or for listening ahead on headphones (a second engine), and converting
   files (an engine on a clock that runs as fast as it can).
+
+### What is C++, and what is Python
+
+Operator, 13 Dec: a native core "to avoid thread contention, relying on python and so on"; 23 Dec: "anything that we can
+do better in C++ (faster/cheaper/less latency/thread contention) in the core should be part of the core over python. I
+mean this within logical restraint." The lead judges what is worth it, by these questions. **One yes puts it into the
+core, from its first line, never as a port later:**
+
+1. Does it touch samples, or the bytes of a sound file?
+2. Must it be on time, or would a stopped Python be heard or seen?
+3. Is it done for every block, or for every file of a library?
+4. Would Python hold up its other threads with it?
+
+A no to all four stays in Python, where it is shorter to write and to change: a decision made once in a while gains
+nothing in C++.
+
+| In the core (C++) | In the media host (Python) |
+| --- | --- |
+| Reading, unpacking, jumping, every join and fade | Which song comes next: queue, shuffle, repeat, sleep timer |
+| Everything done to the sound: ReplayGain, equalizer and its filters' numbers, upmixing and downmixing, each speaker's level, delay and bass, balance, mono, crossfeed, quiet evenings, limiter, resampler, volume, dither | Which of it is on and how far, the presets, what is remembered per device |
+| Devices: open, follow, lose, recover | What to do about it: pause on unplugged headphones, the message a user reads |
+| Loudness and true peak, the seek bar's peaks, the content hash, all while a song is unpacked anyway | Keeping them in the library's database |
+| Tags, embedded covers, length and format of a file, thumbnails, many files at a time | Which folders, what changed, search, playlists, looking things up online |
+| The ring for the Visualizers, and what a level meter shows | Media keys, the pipe to the windows, Settings |
+| A stream's bytes and its buffer, when radio comes: a slow Python must not be heard | The list of stations and podcasts |
+
+- **One call for one decision.** Python hands over a whole description (an equalizer with all its bands, a layout with
+  all its speakers) and the core works out the rest. Nothing calls into the core per block, per band or per frame, every
+  call that can take long lets Python's other threads run, and nothing is polled ([commands](#7-commands-and-state)).
+- **Restraint counts in C++ too.** A stage that is off is not in the path and costs nothing. No stage brings a thread of
+  its own: it runs in the mixer, ahead of the ear, and only volume, the pause's fade and dither run on the render
+  thread. Work on whole files shares one quiet thread that gives way when a deck runs low. Each stage's cost is
+  measured, at most 2 % of a processor core at 192 kHz.
+- **The Visualizers' analysis** is the one large piece of Python that remains, and it belongs to the product, not to the
+  player. Step 4 first gives it the ring and proves today's reaction. Then its cost and delay are measured. What is
+  worth moving goes into the product's own native core (`_srpss_native_core`), so the Dashboard and the Screensaver gain
+  from it without the player, and only with the same numbers as today's: a test holds the two equal on the recorded
+  songs. It changes no reaction.
 
 ## 2. The decoder interface
 
