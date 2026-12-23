@@ -406,7 +406,7 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
 - **FFmpeg is the second judge,** in this step only: `native/audio/judge.py` makes files with many encoders
   (`judge_files.py`), unpacks each with the core and with FFmpeg, and compares them. FFmpeg comes as a Python package
   with its hash in `requirements_judge.txt`; on Linux the formats' usual programs come from Ubuntu's packages. Nothing
-  of either is linked, shipped or fetched to this machine. Report: `<target>_judge_<token>.json`.
+  of either is linked, shipped or fetched to this machine. Every file must agree, or the build is not accepted.
 - **Apple's own files** come from a job of their own, started by hand and only when they must change: target
   `apple_files` of `audio-module.yml`, on a macOS runner (free for a public repository). Its artifact is kept in
   `native/audio/tests/apple`, and the judge takes the files from there on both systems.
@@ -418,7 +418,7 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
   the run's identity with GitHub, the checked file with the published one, and refuses a file that needs anything beyond
   Windows' own kernel and `python3.dll`, or beyond glibc 2.35, libstdc++ and libgcc.
 - **It lands in** `release/audio_module/` and `release/linux/audio_module/`, with its licence texts and its manifest.
-  Reports are `build_evidence/<target>_build_<token>.log` and `<target>_{check,tests}_<token>.json`, on Linux also
+  Reports are `build_evidence/<target>_build_<token>.log` and `<target>_{check,tests,judge}_<token>.json`, on Linux also
   `_tests_checked_` and `_controls_`. A failed run places no module and keeps the same reports in its artifact
   `srpss-<target>-failure-logs`.
 - **A Screensaver or Dashboard that contains the player is refused,** twice: from Nuitka's report

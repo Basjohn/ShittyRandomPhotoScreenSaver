@@ -83,10 +83,11 @@ def stage(root: Path, build_dir: Path, target: Any) -> list[Path]:
 
 
 #: What the runner writes besides the compiler's log, and what in each must be true of every entry. The check of the module
-#: itself (``native/audio/check.py``), the core's own tests (``srpss_audio_tests``), on Linux once more under a memory
-#: checker, and the proof that they can fail (``native/audio/controls.py``).
-REPORTS = {"check": ("checks", None), "tests": ("tests", "ok"), "tests_checked": ("tests", "ok"),
-           "controls": ("controls", "caught")}
+#: itself (``native/audio/check.py``), the core's own tests (``srpss_audio_tests``), FFmpeg's verdict on files of many
+#: encoders (``native/audio/judge.py``), on Linux the tests once more under a memory checker, and the proof that they can
+#: fail (``native/audio/controls.py``).
+REPORTS = {"check": ("checks", None), "tests": ("tests", "ok"), "judge": ("files", "agrees"),
+           "tests_checked": ("tests", "ok"), "controls": ("controls", "caught")}
 
 
 def _report(root: Path, target: Any, token: str, kind: str) -> dict[str, Any]:
@@ -107,7 +108,7 @@ def _report(root: Path, target: Any, token: str, kind: str) -> dict[str, Any]:
 
 def report_names(key: str, platform: str) -> tuple[str, ...]:
     """The target's reports for its table entry, ``{token}`` still to be filled."""
-    kinds = REPORTS if platform.startswith("linux") else ("check", "tests")
+    kinds = REPORTS if platform.startswith("linux") else ("check", "tests", "judge")
     return tuple(f"{key}_{kind}_{{token}}.json" for kind in kinds)
 
 

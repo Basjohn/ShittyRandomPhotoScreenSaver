@@ -25,6 +25,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / remote.AUDIO_WORKFLOW_FILE
 
 #: The runner's other reports, all well.
 PROOFS = {"tests": {"ok": True, "tests": {"plays": {"ok": True}, "ends": {"ok": True}}},
+          "judge": {"ok": True, "files": {"song.m4a": {"agrees": True}}},
           "tests_checked": {"ok": True, "tests": {"plays": {"ok": True}}},
           "controls": {"ok": True, "controls": {"without the code": {"caught": True}}}}
 
@@ -109,8 +110,9 @@ def test_a_failed_check_or_a_check_of_another_file_is_refused(built):
     built()                                                                 # the control: put back, it passes again
 
 
-def test_a_build_whose_tests_or_controls_did_not_all_pass_is_refused(built):
-    for kind, part, field in (("tests", "tests", "ok"), ("tests_checked", "tests", "ok"), ("controls", "controls", "caught")):
+def test_a_build_whose_tests_judge_or_controls_did_not_all_pass_is_refused(built):
+    for kind, part, field in (("tests", "tests", "ok"), ("judge", "files", "agrees"), ("tests_checked", "tests", "ok"),
+                              ("controls", "controls", "caught")):
         good = PROOFS[kind]
         for bad in ({**good, "ok": False}, {**good, part: {}}, {**good, part: {**good[part], "one more": {field: False}}},
                     {"ok": True}):
@@ -119,6 +121,11 @@ def test_a_build_whose_tests_or_controls_did_not_all_pass_is_refused(built):
                 built()
         _rewrite(built, reports={kind: good})
     built()                                                                 # the control: all put back, it passes again
+
+
+def test_both_systems_bring_the_judges_report():
+    for target in remote.AUDIO_TARGETS.values():
+        assert f"{target.key}_judge_{TOKEN}.json" in target.report_names(TOKEN)
 
 
 def test_every_control_names_code_that_is_there_and_a_test_that_exists():
