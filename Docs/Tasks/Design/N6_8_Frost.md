@@ -84,9 +84,10 @@ The bar is the song's scene at 3.04; the ice may cost 2.5 in all.
 `fuse:both fuse:one fuse:far fuse:third --out DIR [--film]` draw everything but the song's own scene. That one, the pair
 beside the mock, the comparison of the other presets with main, the timings and the guards' controls are small scripts
 in the evidence folder's `tools/`; each says at its head what it takes, and they expect to lie in the scratch folder
-named there (`S`). `rig.py OUT --preset-file ice_proof.json --clip 1985_loud1 --at 9.5 --size 3840x2160
---label scene --set frost=[0.05,0.75]`, then `pair.py OUT NAME 2580,550 3440,1720 330,570 760,1590 1720,1360 2950,1435`
-with the lab's `sheet.png` beside it.
+named there (`S`). `rig.py OUT --preset-file ice_proof.json --clip 1985_loud1 --at 9.5 --size 3840x2160 --label scene
+--set frost=[0.05,0.75]`, then `pair.py OUT NAME 2580,550 3440,1720 330,570 760,1590 1720,1360 2950,1435` with the lab's
+`sheet.png` beside it. For the comparison: `git archive --format=zip -o S/main_tree.zip main`, `main_copy.py`,
+`against_main.py`.
 
 **Evidence** (local, `.artifacts/evidence/visualizers/extruded_bubble/ice/20261223_shell_frost_fourth/`): `1` beside the
 mock, `1b` the state before, `2` the song's scene, `3` to `6` the four ways of fusing, `7` the film's page and
