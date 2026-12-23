@@ -113,7 +113,10 @@ order:
   the ball's light; the smallest crumbs go or grow. *Built 23 Dec:* they start 1.6 times as far out, are lit in their
   own hue and brightest toward the ball, and nothing smaller than half a block is drawn. *Accepted by the lead from the
   pictures, 23 Dec;* one trip in steps of a tenth of a second (`sphere/fragments/20261223_trip/`) shows the pieces grow
-  in, turn, come down and fall into place without a leap: place, turn and size all end at the block's own.
+  in, turn, come down and fall into place without a leap: place, turn and size all end at the block's own. *Last look,
+  23 Dec:* frame by frame they stood clear of the ball at half size from their first picture on, and a near one was cut
+  at the picture's top. Now each breaks off its own place whole, flies out and comes home, and turns back before its
+  corners meet the edge. Pictures: `sphere/fragments/20261223_leaving/`.
 - [ ] **C. Menu glyphs: one optical size and weight** (with box 10, *whose builder has it since 23 Dec*): Resume as high
   as Pause, a flat white gear, Images and the two switches' icons larger, the circular arrows heavier.
 - [~] **D. Extruded Spectrum's shadow shows itself:** see-through tops cast a lighter shadow than the solid bars, or

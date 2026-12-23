@@ -1665,7 +1665,7 @@ _SPHERE = ModeSettings(
         Slider('sphere_body_light', 'Body Light:', 0.0, 1.0,
                'A light around the ball that grows as the music gets louder, over blocks that shade one another where they meet. Zero keeps the plain light.', bucket='appearance', logical=True, runtime_strict=True),
         Toggle('sphere_fade_incoming_blocks', 'Particle Flow:', 'Blocks break off the ball and fly',
-               'Hits send single blocks flying: they come tumbling in from outside and land in their places. With Particle Outtake they break off where the hit lands and fly away. The ball itself stays whole.', bucket='particle_flow', logical=True, runtime_bool=True),
+               'Hits send single blocks flying: they break off, tumble outward and come home to their places. With Particle Outtake they break off where the hit lands and fly away. The ball itself stays whole.', bucket='particle_flow', logical=True, runtime_bool=True),
         Toggle('sphere_incoming_density_response_enabled', 'Particle Density Response:', 'Scale detached voxel count with live energy',
                'Quiet or slight sounds launch only a few detached voxels, strong ones many, most of them around the place the sound struck. Silence launches none, even when this is off.', bucket='particle_flow', logical=True, runtime_bool=True, enabled_when=('sphere_fade_incoming_blocks', True)),
         Toggle('sphere_incoming_transient_velocity_enabled', 'Particle Velocity:', 'Use transient-responsive detached-voxel travel speed',

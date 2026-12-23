@@ -2,10 +2,12 @@
 the end of its travel (``widgets/spotify_visualizer/sphere_zones.py``, ``sphere_frame_runtime.py``)."""
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from tools.visualizer_replay.sphere_zones import (
     fragment_radial, mounds, shell, tracer_measures, turned, voice_hills, zone_weights,
@@ -962,17 +964,48 @@ def test_a_fragment_leaves_whole_and_goes_without_a_speck_or_a_leap():
     assert first.max() - first.min() > 8                                    # a burst: not all in one frame
 
 
-def test_an_arriving_fragment_lands_in_its_own_place():
+@pytest.mark.parametrize("duration", (0.84, 1.9))
+def test_a_fragment_that_comes_home_is_first_seen_to_leave_its_own_place(duration):
+    """23 Dec 2026: it stood clear of the ball from its first frame, half as large as the rest."""
     from tools.visualizer_replay.sphere_zones import cohort_flow
 
-    steps = [step * FRAME / 0.84 for step in range(int(0.84 / FRAME) + 2)]
-    far, size = np.array([cohort_flow(_cohort(progress=min(1.0, at)), SEEDS) for at in steps]).transpose(1, 0, 2)
-    assert far[-1].max() == 0.0 and size[-1].min() == 1.0
-    away = far > 0.0
-    assert far.max(0).min() > 0.8 and size[away & (far < 0.3)].min() > 0.95         # from well outside, whole before it is near
-    assert not ((size > 0.0) & (size < 0.45)).any()                          # never a speck
-    landing = np.diff(far, axis=0)[away[:-1] & ~away[1:]]
-    assert np.abs(landing).max() < 0.02                                     # it settles, it does not drop
+    steps = [step * FRAME / duration for step in range(int(duration / FRAME) + 2)]
+    for bounce in (0.0, 1.0):
+        far, size = np.array([cohort_flow(_cohort(progress=min(1.0, at), vocal_bounce=bounce), SEEDS)
+                              for at in steps]).transpose(1, 0, 2)
+        assert (size == 1.0).all()                                          # whole all the way
+        assert far[0].max() == far[-1].max() == 0.0 and far.max(0).min() > 0.8      # from its place, well out, and back
+        first = np.argmax(far > 0.0, axis=0)
+        beside = far[first, np.arange(len(first))]
+        assert beside.max() < 0.12 and (far[first + 2, np.arange(len(first))] > beside).all()
+        assert (np.argmax(far, axis=0) - first > 5).all()                   # its way out is several pictures long
+        landing = np.diff(far, axis=0)[(far[:-1] > 0.0) & (far[1:] == 0.0)]
+        assert np.abs(landing).max() < 0.02                                 # it settles, it does not drop
+
+
+def test_a_fragment_turns_back_before_any_corner_of_it_leaves_the_picture():
+    from tools.visualizer_replay.sphere_zones import flight_travel, projected, turned
+
+    corner, draw = 0.23, np.random.default_rng(3)
+    axes = draw.normal(size=(len(DIRECTIONS), 3))
+    ways = DIRECTIONS + zones.FLOW_STRAY * axes / np.linalg.norm(axes, axis=1, keepdims=True)
+    ways /= np.linalg.norm(ways, axis=1, keepdims=True)
+    view = {"sphere_spin_direction": "Default", "sphere_turn": 0.1, "sphere_tilt": 0.2}
+    toward, way = (turned(np.linspace(0.0, 40.0, 60), these, view) for these in (DIRECTIONS, ways))
+    round_it = draw.normal(size=(40, 3))
+    round_it *= corner / np.linalg.norm(round_it, axis=1, keepdims=True)
+    for room, body in itertools.product(((3.6,) * 4, (2.3,) * 4, (2.0, 2.9, 2.9, 2.4)), (1.1, 1.4)):
+        def outside(centre):
+            """How far any corner stands past the picture's edge (above 0: it is cut)."""
+            place = centre[..., None, :] + round_it
+            seen, _w = projected(np.ones(place.shape[:-1]), place, 1.0)
+            return np.maximum(np.maximum(-room[0] - seen[..., 0], seen[..., 0] - room[2]),
+                              np.maximum(seen[..., 1] - room[1], -room[3] - seen[..., 1])).max(-1)
+        start = toward * body
+        travel = flight_travel(4.0, start, way, corner, SEEDS, room, 1.0)
+        inside = outside(start) < 0.0
+        assert inside.mean() > 0.9 and outside(start + way * travel[..., None])[inside].max() < 0.0
+        assert np.median(travel) > 0.3                                       # and still flies
 
 
 def test_what_leaves_breaks_off_where_the_sound_struck_and_the_voices_where_it_sings():
@@ -1021,8 +1054,8 @@ def test_the_shader_draws_the_zone_map_the_runtime_uses():
                  f"mix({zones.FLOW_SHARE[0]:.9f}, {zones.FLOW_SHARE[1]:.9f}, fullness)",
                  f"mix({zones.FLOW_OWN[0]:.9f}, {zones.FLOW_OWN[1]:.9f}, ownShare(73.9))",
                  f"{1.0 + zones.FLOW_LATE:.9f} - {zones.FLOW_LATE:.9f} * ownShare(131.7)",
-                 f"max(progress - {zones.FLOW_SHRINKS:.9f}, 0.0)", f"smoothstep(0.0, {zones.FLOW_GROWN:.9f}, progress)",
-                 f"{zones.FLOW_HOMEWARD:.9f} * clamp(1.0 - cohortTravel", f"step({zones.FLOW_CRUMB:.9f}, whole)"):
+                 f"max(progress - {zones.FLOW_SHRINKS:.9f}, 0.0)", f"max(progress - {zones.FLOW_OUT:.9f}, 0.0)",
+                 f"{zones.FLOW_HOMEWARD:.9f} * smoothstep(0.0, {zones.FLOW_OUT:.9f}, progress)", f"step({zones.FLOW_CRUMB:.9f}, whole)"):
         assert text in _VERTEX_SOURCE, text
 
 

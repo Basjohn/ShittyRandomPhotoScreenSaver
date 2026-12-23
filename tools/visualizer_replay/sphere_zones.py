@@ -218,7 +218,7 @@ def cohort_flow(cohort, seeds):
     """(how far out each block is, how large it is there) of one cohort (the shader's ``particleFlow``); (0, 1) before a
     block sets off and once it is home, and for a copy that has gone (0, 0)."""
     from widgets.spotify_visualizer.sphere_zones import (
-        FLOW_CRUMB, FLOW_GROWN, FLOW_HOMEWARD, FLOW_LATE, FLOW_OWN, FLOW_SHRINKS)
+        FLOW_CRUMB, FLOW_HOMEWARD, FLOW_LATE, FLOW_OUT, FLOW_OWN, FLOW_SHRINKS)
 
     velocity = cohort.velocity_accent
     progress = np.clip(cohort.progress * (1.0 + FLOW_LATE) - FLOW_LATE * own_share(seeds, 131.7), 0.0, 1.0)
@@ -228,12 +228,12 @@ def cohort_flow(cohort, seeds):
         far = far * (1.0 - (1.0 - progress) ** (1.7 + 0.7 * velocity))
         size = smoothstep(0.0, 0.06, progress) * (1.0 - (np.maximum(progress - FLOW_SHRINKS, 0.0) / (1.0 - FLOW_SHRINKS)) ** 3)
         return np.where(under_way, far, 0.0), np.where(under_way & (size >= FLOW_CRUMB), size, 0.0)
-    gentle = progress * progress * (3.0 - 2.0 * progress)
-    travel = gentle + (1.0 - (1.0 - progress) ** 1.7 - gentle) * 0.18 * velocity
-    bounce = 0.15 * cohort.vocal_bounce * np.exp(-((progress - 0.70) / 0.115) ** 2)
-    far = np.maximum(far * FLOW_HOMEWARD * np.clip(1.0 - travel + bounce, 0.0, 1.0), 1.0e-5)
-    size = smoothstep(0.0, FLOW_GROWN, progress)
-    return np.where(under_way, far, 0.0), np.where(under_way, np.where(size >= FLOW_CRUMB, size, 0.0), 1.0)
+    home = np.maximum(progress - FLOW_OUT, 0.0) / (1.0 - FLOW_OUT)
+    gentle = home * home * (3.0 - 2.0 * home)
+    travel = gentle + (1.0 - (1.0 - home) ** 1.7 - gentle) * 0.18 * velocity
+    bounce = 0.15 * cohort.vocal_bounce * np.exp(-((home - 0.70) / 0.115) ** 2)
+    far = far * FLOW_HOMEWARD * smoothstep(0.0, FLOW_OUT, progress) * np.clip(1.0 - travel + bounce, 0.0, 1.0)
+    return np.where(under_way, np.maximum(far, 1.0e-5), 0.0), np.ones_like(progress)
 
 
 def turned(phases, directions, parameters):
@@ -292,7 +292,7 @@ def eased_travel(travel, body, toward, seeds, room, perspective):
     """The shader's ``easedTravel``: ``room`` (left, top, right, bottom) in shell radii."""
     from rendering.gl_programs.scene3d import SCENE3D_SPHERE_CAMERA_DISTANCE
     from widgets.spotify_visualizer.sphere_zones import (
-        ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN)
+        ROOM_FACING, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN)
 
     side = np.stack((np.where(toward[..., 0] > 0.0, room[2], room[0]),
                      np.where(toward[..., 1] > 0.0, room[1], room[3])), -1) - ROOM_MARGIN
@@ -300,9 +300,35 @@ def eased_travel(travel, body, toward, seeds, room, perspective):
                             + toward[..., 2] * perspective / SCENE3D_SPHERE_CAMERA_DISTANCE, 1.0e-3)
     facing = perspective * smoothstep(*ROOM_FACING, toward[..., 2])
     left = np.maximum(np.minimum((ROOM_OWN + (1.0 - ROOM_OWN) * seeds) * edge - body, 8.0 + (ROOM_NEAR - 8.0) * facing), ROOM_LEAST)
-    free = ROOM_FREE * left
-    beyond = free + (left - free) * (1.0 - np.exp(np.minimum(0.0, free - travel) / (left - free)))
+    return _eased_into(travel, left)
+
+
+def _eased_into(travel, room):
+    from widgets.spotify_visualizer.sphere_zones import ROOM_FREE
+
+    free = ROOM_FREE * room
+    beyond = free + (room - free) * (1.0 - np.exp(np.minimum(0.0, free - travel) / (room - free)))
     return np.where(travel <= free, travel, beyond)
+
+
+def flight_travel(travel, start, way, corner, seeds, room, perspective):
+    """The shader's ``flightTravel``: how far a block that wants ``travel`` flies from ``start`` along ``way`` (camera
+    space), its corners ``corner`` from its middle, in a picture that ends at ``room`` (as for ``eased_travel``)."""
+    from rendering.gl_programs.scene3d import SCENE3D_SPHERE_CAMERA_DISTANCE
+    from widgets.spotify_visualizer.sphere_zones import FLOW_TURNS, ROOM_FACING, ROOM_NEAR
+
+    near, left, top, right, bottom = perspective / SCENE3D_SPHERE_CAMERA_DISTANCE, *room
+    ahead = start[..., :2] + way[..., :2]
+    side = np.array((left, bottom)) + (np.array((right, top)) - np.array((left, bottom))) * smoothstep(-0.3, 0.3, ahead)
+    length = np.maximum(np.linalg.norm(ahead, axis=-1, keepdims=True), 1.0e-3)
+    opened = 1.0 - start[..., 2] * near - corner * np.sqrt(((ahead / (length * side)) ** 2).sum(-1) + near * near)
+    at, goes, closes = start[..., :2] / side, way[..., :2] / side, way[..., 2] * near
+    a, b = (goes * goes).sum(-1) - closes ** 2, (at * goes).sum(-1) + opened * closes
+    c = np.minimum((at * at).sum(-1) - opened ** 2, 0.0)
+    edge = np.where(opened <= 0.0, 0.0, -c / np.maximum(b + np.sqrt(np.maximum(b * b - a * c, 0.0)), 1.0e-3))
+    facing = perspective * smoothstep(*ROOM_FACING, way[..., 2])
+    return _eased_into(travel, np.maximum(np.minimum((FLOW_TURNS + (1.0 - FLOW_TURNS) * seeds) * edge,
+                                                     8.0 + (ROOM_NEAR - 8.0) * facing), 0.02))
 
 
 def projected(distance, toward, perspective):

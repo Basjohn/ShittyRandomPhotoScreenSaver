@@ -18,7 +18,7 @@ from rendering.gl_programs.scene3d import (
 from rendering.quick.scene3d.frame import reach_item_frame
 from widgets.spotify_visualizer.sphere_voxel_geometry import VOXEL_HALF_EXTENT, VOXEL_SHELL_RADIUS
 from widgets.spotify_visualizer.sphere_zones import (
-    BLOCK_GROWTH, FILL_STANDS, FILL_WIDTH, FLOW_CRUMB, FLOW_GROWN, FLOW_HOMEWARD, FLOW_LATE, FLOW_LIT, FLOW_OWN, FLOW_REACH, FLOW_SHARE, FLOW_SHRINKS,
+    BLOCK_GROWTH, FILL_STANDS, FILL_WIDTH, FLOW_CORNER, FLOW_CRUMB, FLOW_HOMEWARD, FLOW_LATE, FLOW_LIT, FLOW_OUT, FLOW_OWN, FLOW_REACH, FLOW_SHARE, FLOW_SHRINKS, FLOW_TURNS,
     FLOW_STRAY, FLOW_TUMBLE, GLINT_BLOCKS,
     HIT_LIGHT, HIT_REACH, HIT_RIM, HIT_SPILL, MOUND_FOLLOW, MOUND_GROWTH, PATCH_HEIGHT, PATCH_REACH, PATCH_RISE, PATCH_TOP,
     REST_LIGHT, ROOM_FACING, ROOM_FREE, ROOM_LEAST, ROOM_MARGIN, ROOM_NEAR, ROOM_OWN, SHELL_ZONES, STRENGTH_ROOM, STRENGTH_WHOLE, TRACER_COURSE, VOICE_ACROSS, VOICE_CLEARER, VOICE_COOL, VOICE_HEIGHT, VOICE_PALE_ACROSS, VOICE_STANDS, VOICE_SURE, VOICE_LIGHTER, VOICE_PALE_EDGE,
@@ -380,16 +380,13 @@ float particleFlow(vec3 direction, out float size) {{
                 size = whole;
             }}
         }} else {{
-            // It comes from outside and settles into its own place; a voice's block gives one small bounce before it does.
-            float bounce = (progress - 0.70) / 0.115;
-            far *= {FLOW_HOMEWARD:.9f} * clamp(1.0 - cohortTravel(progress, velocity) + 0.15 * clamp(uCohortBounce[i], 0.0, 1.0) * exp(-bounce * bounce), 0.0, 1.0);
-            whole = smoothstep(0.0, {FLOW_GROWN:.9f}, progress);
-            whole *= step({FLOW_CRUMB:.9f}, whole);
-            // A block two cohorts want goes home with the nearer one: it never leaps from one to the other.
-            if (away == 0.0 || far < away) {{
-                away = max(far, 1.0e-5);
-                size = whole;
-            }}
+            // It breaks off its own place, flies out and comes home to it, whole all the way; a voice's block gives one
+            // small bounce before it settles.
+            float home = max(progress - {FLOW_OUT:.9f}, 0.0) * {1.0 / (1.0 - FLOW_OUT):.9f}, bounce = (home - 0.70) / 0.115;
+            far *= {FLOW_HOMEWARD:.9f} * smoothstep(0.0, {FLOW_OUT:.9f}, progress)
+                 * clamp(1.0 - cohortTravel(home, velocity) + 0.15 * clamp(uCohortBounce[i], 0.0, 1.0) * exp(-bounce * bounce), 0.0, 1.0);
+            // A block two cohorts want goes with the one that has it farther out: from place to place it never leaps.
+            away = max(away, max(far, 1.0e-5));
         }}
     }}
     return away;
@@ -430,6 +427,12 @@ float tracerField(vec3 direction) {{
     return clamp(crossGate * frontGate * rearGate * tailTaper * driveGate, 0.0, 1.0);
 }}
 
+float easedInto(float travel, float room) {{
+    // The first of its room a block travels freely; the rest it nears and never passes.
+    float free = {ROOM_FREE:.9f} * room;
+    return travel <= free ? travel : free + (room - free) * (1.0 - exp((free - travel) / (room - free)));
+}}
+
 float easedTravel(float travel, float body, vec3 toward, float seed) {{
     // Outward travel eases off before the picture's edge, and a block coming at the
     // camera stops short of filling it. The room is the block's own way there: it
@@ -443,9 +446,23 @@ float easedTravel(float travel, float body, vec3 toward, float seed) {{
     float room = mix({ROOM_OWN:.9f}, 1.0, seed) * edge - body;
     room = min(room, mix(8.0, {ROOM_NEAR:.9f},
                          uPerspectiveStrength * smoothstep({ROOM_FACING[0]:.9f}, {ROOM_FACING[1]:.9f}, toward.z)));
-    room = max(room, {ROOM_LEAST:.9f});
-    float free = {ROOM_FREE:.9f} * room;
-    return travel <= free ? travel : free + (room - free) * (1.0 - exp((free - travel) / (room - free)));
+    return easedInto(travel, max(room, {ROOM_LEAST:.9f}));
+}}
+
+float flightTravel(float travel, vec3 from, vec3 way, float corner, float seed) {{
+    // The same for a block that flies off the ball, on its own way from where it stands (camera space): it turns back
+    // before its farthest corner (``corner`` from its middle) meets the picture's edge, however near the camera it is.
+    float near = uPerspectiveStrength / {SCENE3D_SPHERE_CAMERA_DISTANCE:.9f};
+    vec2 ahead = from.xy + way.xy;
+    vec2 side = max(mix(uRoom.xw, uRoom.zy, smoothstep(vec2(-0.3), vec2(0.3), ahead)), vec2(1.0e-3));
+    float open = 1.0 - from.z * near - corner * length(vec3(ahead / (max(length(ahead), 1.0e-3) * side), near)), closes = way.z * near;
+    vec2 at = from.xy / side, goes = way.xy / side;
+    // Where the ellipse of the picture, which narrows toward the camera, is met: the way's first crossing of a cone.
+    float a = dot(goes, goes) - closes * closes, b = dot(at, goes) + open * closes, c = min(dot(at, at) - open * open, 0.0);
+    float edge = open <= 0.0 ? 0.0 : -c / max(b + sqrt(max(b * b - a * c, 0.0)), 1.0e-3);
+    float room = min(mix({FLOW_TURNS:.9f}, 1.0, seed) * edge, mix(8.0, {ROOM_NEAR:.9f},
+                     uPerspectiveStrength * smoothstep({ROOM_FACING[0]:.9f}, {ROOM_FACING[1]:.9f}, way.z)));
+    return easedInto(travel, max(room, 0.02));
 }}
 
 void main() {{
@@ -507,8 +524,9 @@ void main() {{
     float tumble = 0.0;
     if (afar > 0.0) {{
         vec3 way = normalize(direction + {FLOW_STRAY:.9f} * localAxis);
-        center += way * easedTravel(afar, length(center), sceneCameraSpace(turn * way, lens, pose), aInstanceSeed);
         halfExtent *= grown;
+        center += way * flightTravel(afar, sceneCameraSpace(turn * center, lens, pose), sceneCameraSpace(turn * way, lens, pose),
+                                     {FLOW_CORNER:.9f} * halfExtent * uVoxelScale, aInstanceSeed);
         tumble = afar * mix({FLOW_TUMBLE[0]:.9f}, {FLOW_TUMBLE[1]:.9f}, ownShare(29.3));
     }}
     float extent = halfExtent * uVoxelScale;

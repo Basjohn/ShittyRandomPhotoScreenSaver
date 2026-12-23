@@ -125,11 +125,17 @@ FLOW_STRAY = 0.50
 FLOW_TUMBLE = (1.4, 4.4)
 #: One that comes home comes from this many times as far, or the ball's own turning hides its way in.
 FLOW_HOMEWARD = 1.6
-#: A block is whole for most of its way: it has grown after this share of the way in, and shrinks from this share of the
-#: way out on. It is there from this much of its size on, and gone below it: smaller ones read as dust.
-FLOW_GROWN = 0.16
+#: It breaks off its own place and flies out for this share of its time, then comes home: a piece is seen leaving the ball.
+FLOW_OUT = 0.28
+#: One that leaves for good is whole for most of its way and shrinks from this share of it on. It is there from this much
+#: of its size on, and gone below it: smaller ones read as dust.
 FLOW_SHRINKS = 0.50
 FLOW_CRUMB = 0.5
+#: How far a tumbling block's corner is from its middle, in its own half widths.
+FLOW_CORNER = 1.7321
+#: The smallest share of its way to the picture's edge a flying block turns back after (its own, by its seed): a burst
+#: against the edge stays a cloud and never lines up along it.
+FLOW_TURNS = 0.45
 #: The ball's light on a block on its way home, on the sides turned to the ball and on the others: a share of the block's
 #: own hue at its brightest.
 FLOW_LIT = (0.95, 0.42)
@@ -328,7 +334,7 @@ def zone_table_glsl() -> str:
             f"const float zoneGlint[{SHELL_ZONES}] = float[{SHELL_ZONES}]({glint});")
 
 
-__all__ = ["AIR", "BLOCK_GROWTH", "FILL_BLOCKS", "FILL_STANDS", "FLOW_CRUMB", "FLOW_GROWN", "FLOW_HOMEWARD", "FLOW_LATE", "FLOW_LIT", "FLOW_OWN", "FLOW_REACH",
+__all__ = ["AIR", "BLOCK_GROWTH", "FILL_BLOCKS", "FILL_STANDS", "FLOW_CORNER", "FLOW_TURNS", "FLOW_CRUMB", "FLOW_HOMEWARD", "FLOW_LATE", "FLOW_LIT", "FLOW_OUT", "FLOW_OWN", "FLOW_REACH",
            "FLOW_SHARE", "FLOW_SHRINKS", "FLOW_STRAY", "FLOW_TUMBLE", "LANES", "LANE_ZONES", "LOW", "MID",
            "MOUND_FOLLOW", "PATCH_HEIGHT", "PATCH_REACH", "PATCH_RISE", "PATCH_TOP", "SHELL_ZONES", "SNAP",
            "SUNG_LANES", "TRACER_COURSE", "VOICE_PLACES", "VOICE_ZONES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS",
