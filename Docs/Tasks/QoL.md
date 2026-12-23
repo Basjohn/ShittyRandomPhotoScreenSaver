@@ -147,7 +147,7 @@ Guided Setup follow-ups and a theme catalogue release question.
     them"), mail made up, no network; the operator's saved layout slots, straight or mirrored; wallpaper, theme and
     preset matched by colour. First four slides audited 23 Dec: 7, 8, 5.5 and 8.5 (the operator's own 8, 7, 8, 8);
     colours and arrangements stay as they are.
-  - [ ] **The operator chooses the Visualizer's moment** (operator, 23 Dec: "Perhaps the tool should allow me to select
+  - [~] **The operator chooses the Visualizer's moment** (operator, 23 Dec: "Perhaps the tool should allow me to select
     which visualizer and preset a frame is from for the fullscreen shots and then take a snapshot from 20 seconds in to
     our recorded sample?"), on card slides too: a visualizer list and a preset picker with pictures ("Other preset"
     stays the quick way); each slide its own recording and "Seconds in" (20 by default), kept in its recipe so a show
@@ -155,18 +155,21 @@ Guided Setup follow-ups and a theme catalogue release question.
     restarts for every slide; "Try another moment" shows about six pictures from round that second and one click takes
     one, the liveliest marked but never chosen over the operator. Proposals: 20 s in, no plain Spectrum bars where
     another mode matches. Close-ups: the same recording and second.
-  - [ ] **Text fit for a public page, by default:** no torrent feed, no r/SubredditDrama, no politics, no headline that
+  - [~] **Text fit for a public page, by default:** no torrent feed, no r/SubredditDrama, no politics, no headline that
     is only an address or a site's name; gaming, anime and tech news and r/games instead, a tick brings a left-out card
     back. No headline on two slides of a show. "Fetch fresh headlines" reads the chosen public feeds once, through the
     app's own feed reader, into the tool's folder on D: (never the app's caches, never by itself).
-  - [ ] **Friends stay real** (operator: "And real friend names are fine, and their avatars."). The Friend Pulse name
-    that breaks with one letter on its own line is the card's fault.
-  - [ ] **System Stats shows a calm example** (processor 6 to 20 %, memory 35 to 50 %, uptime 1 to 6 h), not the load of
+  - [~] **Friends stay real** (operator: "And real friend names are fine, and their avatars."). The Friend Pulse name
+    that broke with one letter on its own line was the card's fault: a name now breaks inside a word only when that word
+    alone is too long for a line.
+  - [~] **System Stats shows a calm example** (processor 6 to 20 %, memory 35 to 50 %, uptime 1 to 6 h), not the load of
     the machine that makes the show.
-  - [ ] **The subject stays free:** a box per wallpaper round face and figure, drawn with the mouse on the page, kept
+  - [~] **The subject stays free:** a box per wallpaper round face and figure, drawn with the mouse on the page, kept
     beside the tool's data (local, never committed). No card or clock over a face, no clock over a figure, no stray head
-    or feet between cards. The best-matching 150 or so are marked beforehand.
-  - [ ] The display-wide slide's toast gets a thin edge in the theme's accent, as the operator's has.
+    or feet between cards. 180 are marked beforehand.
+  - [~] The display-wide slide's toast gets a thin edge in the theme's accent, as the operator's has. The theme has the
+    colour (its card border); the operator's present profile draws cards borderless, so these slides turn borders on in
+    the run's own copy.
   - The slideshow and its size: Border Studio's own `process_slideshow`. Close-ups: the Visualizer Capture Studio, for
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in

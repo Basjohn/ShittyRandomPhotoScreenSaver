@@ -80,35 +80,51 @@ pixel); a sparse capture hands Extruded Bubble at most the renderer's drift wind
 does after a long gap; and a frame is read only once its texture uploads committed (`DrawWatch(settled=True)`).
 `tests/test_capture_studio_vulkan_gpu.py` captures Extruded Bubble through the Capture Studio's own path.
 
-**A wallpaper behind a capture** (operator, 4 Dec): `--wallpaper PICTURE` (Visualizers only) puts a picture behind
-the card in place of the grey, decoded and Fill-cropped as the product fits a wallpaper (`fit_wallpaper`);
-reflection-capable modes mirror that same picture, and the crop measures what the mode drew over it. Release
-showcases pass none and stay on grey. The Visualizer Capture Studio (`tools/visualizer_capture_studio.py`) passes
-`assets/usu/Usu_Underwater_Lab_1440p.png` by default (`usu_scenes.UNDERWATER_LAB`: Windows-local and never
-bundled, like the Usu scenes). Its Wallpaper row also offers the Usu scenes, any picture, and Plain dark grey. A
-missing picture stops the capture with its path and what to do. Bar: `tests/test_capture_studio_wallpaper.py`.
+**A wallpaper behind a capture** (operator, 4 Dec): `--wallpaper PICTURE` (Visualizers only) puts a picture behind the
+card in place of the grey, decoded and Fill-cropped as the product fits a wallpaper (`fit_wallpaper`);
+reflection-capable modes mirror that same picture. The kept part has the frame's own shape and closes in on what the
+mode drew (`round_the_mode`); cropped to the mode, only a rim of the picture would be left. Release showcases pass none
+and stay on grey. The Visualizer Capture Studio (`tools/visualizer_capture_studio.py`) passes
+`assets/usu/Usu_Underwater_Lab_1440p.png` by default (`usu_scenes.UNDERWATER_LAB`: Windows-local and never bundled, like
+the Usu scenes). Its Wallpaper row also offers the Usu scenes, any picture, and Plain dark grey. A missing picture stops
+the capture with its path and what to do. Bar: `tests/test_capture_studio_wallpaper.py`.
 
 ## The showcase that makes itself
 
 A release's top picture (stills of the whole saver, cross-faded, bordered, under 10 MB) and the close-ups of its new
 Visualizer presets come from Border Studio's **Showcase** page (operator, 23 Dec: "I still have to do the captures and
 arrangements and cycling"). `PY tools/srpss_border_studio.py`, Showcase: it proposes more slides than the show needs;
-the operator keeps, orders and swaps one part (wallpaper, theme, preset, arrangement), then presses **Make the show**.
-The finished WebP and a ready `<img>` line come out; nothing is uploaded. The same without a window:
-`PY tools/showcase_core.py propose`, `make --webp`, `webp`.
+the operator keeps, orders and changes them, then presses **Make the show**. The finished WebP and a ready `<img>` line
+come out; nothing is uploaded. The same without a window: `PY tools/showcase_core.py propose`, `make --webp`, `webp`.
 
 - **The stills are the saver itself.** One run of `tools/d1_run.py --private-desktop --showcase-session` shows every
   slide in turn (`tools/showcase_session.py`): theme, preset and arrangement go through the product's own owners, the
   arrangement as a loaded layout slot, and the picture is read from the window's own swap chain once every card has its
   content. Nothing appears on a display, nothing sounds, and nothing outside the run's own folder is written.
 - **The arrangements are the operator's own**, the saved layout slots of their Dashboard profile, straight or mirrored.
-  A feed card without stories gives its place to one that has some. Every slide's note says so.
+  A card without content gives its place to one that has some. Every slide's note says so.
+- **The operator chooses the Visualizer's moment** (operator, 23 Dec). Each slide has its Visualizer and preset, picked
+  from their pictures, its own recording (`logs/visualizer_recordings`) and **Seconds in** (20 at first), all kept in
+  its recipe, so a show can be made again. The music starts anew for every slide, 14 to 24 s before the chosen second
+  (`showcase_previews.music_start`): water, bubbles and ribbons have their run-in. The second is counted from the first
+  sound the slide's session heard, and the frame is read when it is reached (`show.json` says how far off it was). **Try
+  another moment** draws the seconds round it as the slide's own card shows them (its saved extent, turn and size on the
+  display, the music begun at the same place): the still is that picture. The fullest picture is marked, a click takes
+  one. Proposals keep to 20 s and to plain Spectrum bars only where no other mode has the colours.
+- **The text is fit for a public page** (`tools/showcase_text.py`): gaming, tech and anime news and gaming subreddits.
+  Every other source is left out until its tick on the page (`--also KEY` without a window) brings its card back. Lines
+  that are only an address or a site's name, offers, politics, violence and other languages are dropped. No line stands
+  on two slides of a show; a card that would have fewer than three gives up its place. **Fetch fresh headlines**
+  (`tools/showcase_headlines.py`) reads the publishers chosen in the app's settings once, through the app's own feed
+  reader, into the tool's own folder; it runs only when it is pressed, and it is the one part that uses the network.
+- **System Stats shows a calm example**, not the load of the machine making the show. Friends are real, with their
+  avatars.
 - **The data is real, from copies** (`tools/showcase_data.py`). Copied is only what its list names: feeds and their
   pictures, Reddit posts, weather, the Steam cards' records and pictures. Credentials, keys and tokens are refused by
   name and by content, and mail is never opened: the mail card shows invented mail (`tools/showcase_authored.json`). In
-  the copies the newest story of every source is minutes old and the rest keep their spacing; stories with a picture on
-  disk lead; the forgotten-games card draws only games whose cover is there and that are not for adults only. The run
-  has no network. The songs are invented too, each with a cover cut from another wallpaper.
+  the copies the newest story of every source is minutes old; stories with a picture on disk lead; the forgotten-games
+  card draws only games whose cover is there and that are not for adults only. The run has no network. The songs are
+  invented too, each with a cover cut from another wallpaper.
 - **How the parts are matched** (`tools/showcase_match.py`): plain colour arithmetic in OKLab, no model. A wallpaper, a
   theme and a preset (from a small picture of each preset, `tools/showcase_previews.py`, drawn once) each have a profile
   of their hues weighted by how colourful they are. Two agree by the share of hues they have in common, or, worth less,
@@ -118,20 +134,27 @@ The finished WebP and a ready `<img>` line come out; nothing is uploaded. The sa
 - **Where the cards may lie:** a map of what the eye goes to (patches unlike the picture's mean colour, and fine detail)
   says how much of the wallpaper's subject an arrangement hides. The upper end of the subject, a figure's head, counts
   for more than half, and a figure cut off by the top edge costs room. The arrangement is mirrored when that leaves more
-  free. It does not know what a picture shows: lettering, a signature or a picture unfit for a release is the operator's
-  to see on the page (**Never this wallpaper** keeps it away for good).
+  free. The clock counts where the layout's display shows it: each face has a place of its own. Where a wallpaper has
+  **boxes** round its faces and figures (`tools/showcase_subjects.py`), they decide instead: no card or clock on a face,
+  no clock on a figure, most of a figure visible and in one piece. A wallpaper that leaves an arrangement no such room
+  is not proposed for it; one nobody has boxed loses points. Wallpapers with black bars are left out. **Mark the
+  subject** opens the wallpaper with the slide's cards over it to draw the boxes with the mouse; they are kept in
+  `subjects.json` beside the shows, never committed. 180 of the operator's wallpapers were boxed beforehand. A signature
+  or a picture unfit for a release stays the operator's to see (**Never this one**).
 - **It remembers:** each show is a folder under `.artifacts/evidence/media/showcase/` with its slides (`show.json`) and
   stills; a proposal avoids the wallpapers, themes and presets of the last three. The page's own state is `page.json`
   beside them.
 
 **Close-ups** (Border Studio's third page, or `PY tools/showcase_closeups.py list` / `make`): every curated preset that
 the last version tag does not hold, each ticked; a preset that only got another number is not new. Each goes through the
-Capture Studio's own path (`visualizer_capture_core.capture_webp`): six seconds of recorded music, 960 wide, under 10
-MB, on the wallpaper whose colours agree with it best (or the Underwater Lab, or plain grey), its camera circling where
-asked and where the mode can. They land in `.artifacts/evidence/media/showcase_closeups/`.
+Capture Studio's own path (`visualizer_capture_core.capture_webp`): six seconds of the chosen recording from the chosen
+second on (20 at first), 960 wide (drawn twice as wide, for smooth edges), under 10 MB. A preset that draws a whole
+scene stands in a slim grey frame, any other on the wallpaper whose colours agree with it best and whose middle holds no
+face or figure; all of them on the Underwater Lab, another picture or plain grey is the other choice. The camera circles
+where asked and where the mode can. They land in `.artifacts/evidence/media/showcase_closeups/`.
 
-Tests: `tests/test_showcase_data.py`, `tests/test_showcase_core.py`, `tests/test_showcase_page.py`,
-`tests/test_showcase_closeups.py`.
+Tests: `tests/test_showcase_data.py`, `tests/test_showcase_text.py`, `tests/test_showcase_core.py`,
+`tests/test_showcase_page.py`, `tests/test_showcase_closeups.py`.
 
 ## Capture and encoding rules
 

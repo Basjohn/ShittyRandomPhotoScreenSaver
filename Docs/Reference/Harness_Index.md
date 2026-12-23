@@ -547,7 +547,9 @@ the card edge).
   only): the runner changes theme, preset, arrangement and wallpaper between slides through the product's own owners and
   reads each finished scene from the window (`_FrameGrab`, `frame_image`; `_shown_box` crops it to the display). A
   driver can wait for each coordinated reveal through `D1Driver.reveal_hooks`. Its stand-ins, installed before the app:
-  no network (`NoNetwork` refuses and counts every host but this machine), no media player, no Steam key. What it is
+  no network (`NoNetwork` refuses and counts every host but this machine), no media player, no Steam key, a calm example
+  computer for System Stats. Each slide brings its own music and texts; its picture is the frame at the chosen second of
+  that music (`_note_when_the_music_begins`, `next_moment`). What it is
   for: [Release Media](Release_Media.md), "The showcase that makes itself".
 
 ### Studio harness (`tools/studio_harness.py`; plan step 7)
