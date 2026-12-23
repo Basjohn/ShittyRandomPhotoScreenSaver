@@ -1,0 +1,128 @@
+{
+  "system": "ProductName: macOS ProductVersion: 15.8.3 BuildVersion: 24H241",
+  "files": {
+    "aac_constant.m4a": {
+      "judge": "aac",
+      "encoder": "afconvert -f m4af -d aac -b 128000 -s 0",
+      "rate": 44100,
+      "channels": 2,
+      "frames": 110250
+    },
+    "aac_itunes_plus.m4a": {
+      "judge": "aac",
+      "encoder": "afconvert -f m4af -d aac -u pgcm 2 -b 256000 -q 127 -s 2",
+      "rate": 44100,
+      "channels": 2,
+      "frames": 110250
+    },
+    "aac_changing.m4a": {
+      "judge": "aac",
+      "encoder": "afconvert -f m4af -d aac -s 3 -u vbrq 90 -q 127",
+      "rate": 44100,
+      "channels": 2,
+      "frames": 110250
+    },
+    "aac_low.m4a": {
+      "judge": "aac",
+      "encoder": "afconvert -f m4af -d aac -b 64000 -s 0",
+      "rate": 44100,
+      "channels": 2,
+      "frames": 110250
+    },
+    "aac_mono.m4a": {
+      "judge": "aac",
+      "encoder": "afconvert -f m4af -d aac -b 48000",
+      "rate": 22050,
+      "channels": 1,
+      "frames": 55125
+    },
+    "aac_8k.m4a": {
+      "judge": "aac",
+      "encoder": "afconvert -f m4af -d aac -b 16000",
+      "rate": 8000,
+      "channels": 1,
+      "frames": 20000
+    },
+    "aac_96k.m4a": {
+      "judge": "aac",
+      "encoder": "afconvert -f m4af -d aac -b 256000",
+      "rate": 96000,
+      "channels": 2,
+      "frames": 144000
+    },
+    "aac_round.m4a": {
+      "judge": "aac",
+      "encoder": "afconvert -f m4af -d aac -b 320000 -l MPEG_5_1_A -l AAC_5_1",
+      "rate": 48000,
+      "channels": 6,
+      "frames": 120000
+    },
+    "aac_adts.aac": {
+      "judge": "aac",
+      "encoder": "afconvert -f adts -d aac -b 160000",
+      "rate": 44100,
+      "channels": 2,
+      "frames": 110250
+    },
+    "he_aac.m4a": {
+      "judge": "he_aac",
+      "encoder": "afconvert -f m4af -d aach -b 64000",
+      "rate": 44100,
+      "channels": 2,
+      "frames": 110250
+    },
+    "he_aac_mono.m4a": {
+      "judge": "he_aac",
+      "encoder": "afconvert -f m4af -d aach -b 32000",
+      "rate": 44100,
+      "channels": 1,
+      "frames": 110250
+    },
+    "he_aac_v2.m4a": {
+      "judge": "he_aac",
+      "encoder": "afconvert -f m4af -d aacp -b 32000",
+      "rate": 44100,
+      "channels": 2,
+      "frames": 110250
+    },
+    "he_aac_adts.aac": {
+      "judge": "he_aac",
+      "encoder": "afconvert -f adts -d aach -b 64000",
+      "rate": 44100,
+      "channels": 2,
+      "frames": 110250
+    },
+    "alac_cd.m4a": {
+      "judge": "same",
+      "encoder": "afconvert -f m4af -d alac/1",
+      "rate": 44100,
+      "channels": 2,
+      "frames": 44100,
+      "sha256": "40ee478b806e35322a401c193bd431635b833c87096b22b65620d3fb644fd724"
+    },
+    "alac_mono.m4a": {
+      "judge": "same",
+      "encoder": "afconvert -f m4af -d alac/1",
+      "rate": 22050,
+      "channels": 1,
+      "frames": 55125,
+      "sha256": "beca445c8b441cfb8a6b8ac96cbe20bd8d6b67f7e985b046e9b318547cce19d3"
+    },
+    "alac_deep.m4a": {
+      "judge": "same",
+      "encoder": "afconvert -f m4af -d alac/3",
+      "rate": 96000,
+      "channels": 2,
+      "frames": 48000,
+      "sha256": "6d50500dd5ed773a039a1f52c52cc4a94c6d8e3a55d6f5fbef984b0298e00882"
+    },
+    "alac_round.m4a": {
+      "judge": "same",
+      "encoder": "afconvert -f m4af -d alac/3",
+      "rate": 48000,
+      "channels": 6,
+      "frames": 24000,
+      "sha256": "b3b10fc82a04751672b3dfba1895712b71913f1dfa38b7aa59a42fc66702adc9"
+    }
+  }
+}

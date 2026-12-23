@@ -31,8 +31,9 @@ SOURCE = "native/audio"
 LICENCES_DIR = "licences"
 
 #: Everything the module may ask of the system it is loaded on. Anything else (a C++ runtime of its own version, Qt, a
-#: codec library someone would have to install) is refused, so the lists grow only with a reason.
-WINDOWS_DLLS = frozenset({"python3.dll", "kernel32.dll"})
+#: codec library someone would have to install) is refused, so the lists grow only with a reason. The "api-ms" name is
+#: Windows itself, from version 8 on: the call a thread sleeps in until another one rings (std::atomic's wait).
+WINDOWS_DLLS = frozenset({"python3.dll", "kernel32.dll", "api-ms-win-core-synch-l1-2-0.dll"})
 LINUX_LIBRARIES = frozenset({"libstdc++.so.6", "libgcc_s.so.1", "libm.so.6", "libc.so.6", "ld-linux-x86-64.so.2"})
 GLIBC_FLOOR = (2, 35)
 
@@ -81,25 +82,41 @@ def stage(root: Path, build_dir: Path, target: Any) -> list[Path]:
     return placed
 
 
-def _check_report(root: Path, target: Any, token: str) -> dict[str, Any]:
-    """The runner's check of the module (``native/audio/check.py``), refused unless every check in it passed."""
+#: What the runner writes besides the compiler's log, and what in each must be true of every entry. The check of the module
+#: itself (``native/audio/check.py``), the core's own tests (``srpss_audio_tests``), FFmpeg's verdict on files of many
+#: encoders (``native/audio/judge.py``), on Linux the tests once more under a memory checker, and the proof that they can
+#: fail (``native/audio/controls.py``).
+REPORTS = {"check": ("checks", None), "tests": ("tests", "ok"), "judge": ("files", "agrees"),
+           "tests_checked": ("tests", "ok"), "controls": ("controls", "caught")}
+
+
+def _report(root: Path, target: Any, token: str, kind: str) -> dict[str, Any]:
+    """One of the runner's reports, refused unless everything in it passed."""
     from tools.github_remote_build import REPORTS_DIR
 
-    name = next(name for name in target.reports if name.endswith(".json")).format(token=token)
+    name, (part, field) = f"{target.key}_{kind}_{token}.json", REPORTS[kind]
     try:
         report = json.loads((root / REPORTS_DIR / name).read_text(encoding="utf-8"))
-        checks, info = report["checks"], report["runtime_info"]
-        passed = report["ok"] is True and bool(checks) and all(value is True for value in checks.values())
+        failed = [key for key, value in report[part].items() if (value if field is None else value[field]) is not True]
+        passed = report["ok"] is True and bool(report[part]) and not failed
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-        raise AudioModuleError(f"no usable check {name}: {exc!r}") from exc
-    if not passed or not isinstance(info, dict):
-        raise AudioModuleError(f"the module failed its check on the runner: {checks}")
+        raise AudioModuleError(f"no usable report {name}: {exc!r}") from exc
+    if not passed:
+        raise AudioModuleError(f"the runner's {kind} did not pass: {failed or 'nothing was run'}")
     return report
+
+
+def report_names(key: str, platform: str) -> tuple[str, ...]:
+    """The target's reports for its table entry, ``{token}`` still to be filled."""
+    kinds = REPORTS if platform.startswith("linux") else ("check", "tests", "judge")
+    return tuple(f"{key}_{kind}_{{token}}.json" for kind in kinds)
 
 
 def manifest_fields(root: Path, target: Any, token: str) -> dict[str, Any]:
     """What the manifest records of the module beyond its files' hashes."""
-    info = _check_report(root, target, token)["runtime_info"]
+    info = _report(root, target, token, "check").get("runtime_info")
+    if not isinstance(info, dict):
+        raise AudioModuleError("the check does not say which module it was")
     return {"native_source": target.source, "platform": info.get("platform"), "architecture": info.get("architecture"),
             "module_name": info.get("module"), "native_abi": info.get("abi"),
             "py_limited_api": info.get("py_limited_api"), "compiler": info.get("compiler")}
@@ -124,8 +141,11 @@ def validate(root: Path, manifest: Mapping[str, Any], target: Any, token: str, e
     for name in target.reports:
         if REPORTS_PREFIX + name.format(token=token) not in manifest["files"]:
             raise AudioModuleError(f"the manifest does not cover {name.format(token=token)}")
+    for kind in REPORTS:
+        if f"{target.key}_{kind}_{{token}}.json" in target.reports:
+            _report(root, target, token, kind)
     module = root / "release" / target.primary
-    if _check_report(root, target, token).get("module_sha256") != hashlib.sha256(module.read_bytes()).hexdigest():
+    if _report(root, target, token, "check").get("module_sha256") != hashlib.sha256(module.read_bytes()).hexdigest():
         raise AudioModuleError("the runner checked another file than the one it published")
     problems = file_problems(module, target.platform)
     if problems:
