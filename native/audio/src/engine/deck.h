@@ -11,16 +11,15 @@
 
 namespace srpss_audio {
 
-// One track, which is a song or a part of one, and about four seconds of it, unpacked ahead by a thread of its own in the file's own numbers. The mixer
-// takes from it; a slow disk or decoder is felt here first and nowhere else. Two more seconds that were taken already
-// stay, so that the mixer can mix them once more.
+// One track, which is a song or a part of one, and about four seconds of it, unpacked ahead by a thread of its own in the
+// file's own numbers. The mixer takes from it; a slow disk or decoder is felt here first and nowhere else. Two more seconds
+// that were taken already stay, so that the mixer can mix them once more.
 class Deck {
 public:
     enum class Stage : uint8_t { Opening, Open, Failed };
 
-    // `control` is rung when the track is open, ready(), has failed or the thread is gone; `mixer` when frames have arrived
-    // or the track has ended.
-    // `control` is rung as well when more has become known about the song.
+    // `mixer` is rung when frames have arrived or the track has ended; `control` when the track is open, ready() or has
+    // failed, when more has become known about the song, and when the thread is gone.
     Deck(std::shared_ptr<Song> song, uint64_t part, Bell &mixer, Bell &control);
     ~Deck();
 
