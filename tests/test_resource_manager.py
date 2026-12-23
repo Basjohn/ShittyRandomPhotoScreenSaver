@@ -6,7 +6,6 @@ Tests the centralized resource management functionality including:
 - Weak reference management
 - Cleanup handlers
 - Thread safety
-- Object pooling
 - Shutdown behavior
 """
 import gc
@@ -17,7 +16,6 @@ from unittest.mock import MagicMock
 
 import pytest
 from PySide6.QtCore import QObject
-from PySide6.QtGui import QImage
 
 from core.resources import manager as resource_manager_module
 from core.resources.manager import ResourceManager
@@ -27,19 +25,6 @@ from core.resources.types import ResourceType
 @pytest.fixture
 def resource_manager():
     """Provide a ResourceManager instance that is always shut down."""
-    manager = ResourceManager()
-    try:
-        yield manager
-    finally:
-        try:
-            manager.shutdown()
-        except Exception:
-            pass
-
-
-@pytest.fixture
-def qt_resource_manager(qt_app):
-    """Provide a ResourceManager tied to the qt_app fixture."""
     manager = ResourceManager()
     try:
         yield manager
@@ -63,12 +48,6 @@ class TestResourceManagerInit:
         """Test that resources dict is empty on init."""
         manager = ResourceManager()
         assert isinstance(manager._resources, dict)
-
-    def test_init_creates_pools(self):
-        """Test that the remaining QImage object pool is created."""
-        manager = ResourceManager()
-        assert isinstance(manager._image_pool, dict)
-        assert not hasattr(manager, "_pixmap_pool")
 
     def test_init_not_shutdown(self):
         """Test that manager is not shutdown on init."""
@@ -271,25 +250,6 @@ class TestResourceManagerThreadSafety:
         assert isinstance(manager._lock, type(threading.RLock()))
 
 
-class TestObjectPooling:
-    """Object pooling tests."""
-
-    def test_pool_stats_initialized(self):
-        """Test that pool stats are initialized."""
-        manager = ResourceManager()
-        assert "image_hits" in manager._pool_stats
-        assert "image_misses" in manager._pool_stats
-
-    def test_pool_lock_exists(self):
-        """Test that pool has its own lock."""
-        manager = ResourceManager()
-        assert hasattr(manager, '_pool_lock')
-
-    def test_image_pool_max_size(self):
-        """Test image pool max size constant."""
-        assert ResourceManager.IMAGE_POOL_MAX_SIZE == 8
-
-
 class TestRegisterQt:
     """Qt-specific registration tests."""
 
@@ -418,27 +378,6 @@ class TestResourceLifecycle:
         assert resource_manager.get(resource_id) is None
 
 
-class TestTemporaryFiles:
-    """Temporary file registration tests."""
-
-    def test_register_temp_file_deletes_on_shutdown(self, resource_manager, tmp_path):
-        temp_file = tmp_path / "test.txt"
-        temp_file.write_text("test content")
-
-        resource_id = resource_manager.register_temp_file(
-            str(temp_file),
-            "Test temp file",
-            delete=True,
-        )
-
-        assert resource_id is not None
-        assert temp_file.exists()
-
-        resource_manager.shutdown()
-
-        assert not temp_file.exists()
-
-
 class TestResourceStats:
     """Resource enumeration and stats tests."""
 
@@ -469,41 +408,6 @@ class TestResourceStats:
         assert stats["total_resources"] >= 1
         assert "by_type" in stats
         assert "by_group" in stats
-
-
-class TestImagePooling:
-    """QImage pooling behaviour."""
-
-    def test_acquire_returns_none_when_empty(self, qt_resource_manager):
-        result = qt_resource_manager.acquire_image(100, 100)
-        assert result is None
-
-    def test_release_and_acquire(self, qt_resource_manager):
-        image = QImage(100, 100, QImage.Format.Format_ARGB32)
-        assert qt_resource_manager.release_image(image) is True
-
-        acquired = qt_resource_manager.acquire_image(100, 100)
-        assert acquired is not None
-        assert acquired.width() == 100
-        assert acquired.height() == 100
-
-
-class TestPoolCleanup:
-    """Pool cleanup behaviour."""
-
-    def test_clear_pools(self, qt_resource_manager):
-        qt_resource_manager.release_image(QImage(100, 100, QImage.Format.Format_ARGB32))
-
-        qt_resource_manager.clear_pools()
-        stats = qt_resource_manager.get_pool_stats()
-
-        assert stats["image_pool_size"] == 0
-
-    def test_shutdown_clears_image_pool(self, qt_resource_manager):
-        qt_resource_manager.release_image(QImage(100, 100, QImage.Format.Format_ARGB32))
-        qt_resource_manager.shutdown()
-        stats = qt_resource_manager.get_pool_stats()
-        assert stats["image_pool_size"] == 0
 
 
 class TestResourceAccountingSnapshot:
@@ -590,53 +494,6 @@ class TestResourceAccountingSnapshot:
         )
         assert resource_manager.unregister(resource_id, force=True) is True
         assert lock_owned_during_cleanup == [False]
-
-    def test_gl_handle_kind_is_retained_for_aggregate_classification(self, resource_manager):
-        resource_id = resource_manager.register_gl_handle(
-            42,
-            "texture",
-            owner="compositor:1",
-            generation=3,
-            dimensions=(4, 4),
-            format="RGBA8",
-            tracked_bytes=64,
-        )
-
-        resource = next(
-            item
-            for item in resource_manager.get_accounting_snapshot()["resources"]
-            if item["resource_id"] == resource_id
-        )
-        assert resource["gl_handle_type"] == "texture"
-        assert resource["tracked_bytes"] == 64
-        assert resource_manager.release_tracking(resource_id) is True
-
-    def test_gl_registry_cleanup_is_passive_accounting_only(self, resource_manager):
-        resource_manager.register_gl_handle(
-            43,
-            "program",
-            owner="compositor:1",
-            generation=3,
-        )
-
-        resource_manager.cleanup_all()
-
-        assert resource_manager.get_accounting_snapshot()["total_resources"] == 0
-
-    def test_gl_stats_include_timer_queries(self, resource_manager):
-        resource_id = resource_manager.register_gl_handle(
-            44,
-            "query",
-            owner="visualizer:1",
-            generation=3,
-            format="GL_TIME_ELAPSED",
-        )
-
-        stats = resource_manager.get_gl_stats()
-
-        assert stats["query"] == 1
-        assert stats["total"] == 1
-        assert resource_manager.release_tracking(resource_id) is True
 
 
 class TestResourceRegistrationDiagnostics:

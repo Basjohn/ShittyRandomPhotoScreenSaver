@@ -39,6 +39,15 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       `rendering/native/streams.py` stands in `tests/_native_arena_layout.py` (24 Dec). Besides the table,
       `ui/tabs/settings_binding.py` and `core/steam/mock_backend.py` helped only their own tests.
       `tests/test_every_product_module_is_loaded.py` names a new one (5 s; a planted module turns it red).
+- [x] **C4, the dead members:** about 3,250 lines (24 Dec): the table's members with the tests that called only them,
+      and what they left behind (`rendering/gl_programs/lighting.py` and `core/animation/frame_interpolator.py` whole).
+      `DisplayManager.move_visualizer_to_display` stays, as decided; `SteamCardViewModel.content_fingerprint`,
+      `request_session_helper_shutdown` and three members of `settings_manager.py` stay because their use is not
+      settled. Found beside the table and not touched: thirteen `WidgetsTab._choose_*_color` methods and
+      `widgets_changed`, `shared_styles.render_circle_checkbox_style`, five memory delegates of the engine and the
+      display manager, `REDDIT_FLUSH_LOGGING`, `OpenMeteoProvider.clear_cache`, and `AnimationManager` itself: since the
+      tab click nothing in the product animates with it, it is only handed from `main.py` through the engine to Settings
+      and about 60 tests.
 
 ## Index
 

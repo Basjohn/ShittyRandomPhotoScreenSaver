@@ -29,8 +29,9 @@ pairs; Choice predicates may admit a tuple of alternative values;
 ``when`` hides their rows. Runtime aliases and strict admission remain configuration-only. Immutable
 specs cache their derived control/consumer tuples; frame extraction does not rebuild membership.
 
-Visual controls (``Range``, ``Triangle``, ``Direction``) persist short lists and are shown by the shared widgets in
-``ui/widgets/visual_controls.py``; prefer them to number pairs for spans, proportions and directions.
+Visual controls (``Range``, ``Triangle``, ``Direction``) persist short lists and are edited in the Studio
+(``Range`` and ``Direction`` also have a widget in ``ui/widgets/visual_controls.py``); prefer them to number pairs for
+spans, proportions and directions.
 
 Adding a setting to a spec'd mode is its default plus one control here; the renderer reads it by key.
 
@@ -445,7 +446,7 @@ class Triangle:
 
 @dataclass(frozen=True)
 class Gradient:
-    """Dark/Light XY endpoints in normalized top-left coordinates, shown by GradientMapper."""
+    """Dark/Light XY endpoints in normalized top-left coordinates."""
     key: str
     label: str
     tooltip: str = ""

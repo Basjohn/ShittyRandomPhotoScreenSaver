@@ -115,7 +115,7 @@ class TestMessageType:
     
     def test_worker_specific_messages(self):
         """Verify worker-specific message types exist."""
-        assert MessageType.IMAGE_DECODE.value == "image_decode"
+        assert MessageType.IMAGE_PRESCALE.value == "image_prescale"
         # MessageType.TRANSITION_PRECOMPUTE was retired with the transition worker.
 
 
@@ -125,13 +125,13 @@ class TestWorkerMessage:
     def test_message_creation(self):
         """Test creating a worker message."""
         msg = WorkerMessage(
-            msg_type=MessageType.IMAGE_DECODE,
+            msg_type=MessageType.IMAGE_PRESCALE,
             seq_no=1,
             correlation_id="test-123",
             payload={"path": "/test/image.jpg"},
             worker_type=WorkerType.IMAGE,
         )
-        assert msg.msg_type == MessageType.IMAGE_DECODE
+        assert msg.msg_type == MessageType.IMAGE_PRESCALE
         assert msg.seq_no == 1
         assert msg.correlation_id == "test-123"
         assert msg.payload["path"] == "/test/image.jpg"
@@ -160,7 +160,7 @@ class TestWorkerMessage:
     def test_message_size_validation(self):
         """Test message size validation."""
         small_msg = WorkerMessage(
-            msg_type=MessageType.IMAGE_DECODE,
+            msg_type=MessageType.IMAGE_PRESCALE,
             seq_no=1,
             correlation_id="test",
             payload={"data": [0.0] * 100},
@@ -563,9 +563,8 @@ class TestProcessSupervisor:
         assert response is not None
         assert response.correlation_id == "wanted"
 
-        later = supervisor.poll_responses(WorkerType.IMAGE, max_count=5)
-        assert len(later) == 1
-        assert later[0].correlation_id == "other"
+        later = supervisor.await_response(WorkerType.IMAGE, "other", timeout_ms=50, poll_slice_ms=1)
+        assert later is not None and later.correlation_id == "other"
 
         supervisor.shutdown()
 
@@ -665,8 +664,8 @@ class TestProcessSupervisor:
         assert delivered[0].correlation_id == "wanted"
         assert supervisor.get_health(WorkerType.IMAGE_PREFETCH).missed_heartbeats == 0
 
-        later = supervisor.poll_responses(WorkerType.IMAGE_PREFETCH, max_count=5)
-        assert [item.correlation_id for item in later] == ["other"]
+        later = supervisor.await_response(WorkerType.IMAGE_PREFETCH, "other", timeout_ms=50, poll_slice_ms=1)
+        assert later is not None and later.correlation_id == "other"
         diag = supervisor.get_detailed_health(WorkerType.IMAGE_PREFETCH)
         assert diag["response_listener_active"] is True
         assert diag["response_callbacks_pending"] == 0
@@ -774,7 +773,7 @@ class TestWorkerContracts:
         """Test ImageWorker message contract."""
         # Valid request
         msg = WorkerMessage(
-            msg_type=MessageType.IMAGE_DECODE,
+            msg_type=MessageType.IMAGE_PRESCALE,
             seq_no=1,
             correlation_id="img-001",
             payload={

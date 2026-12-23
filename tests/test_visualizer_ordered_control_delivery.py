@@ -120,7 +120,7 @@ def test_other_roles_keep_dictionary_consumer_and_existing_queue_policy():
     supervisor._workers[role] = SimpleNamespace(is_alive=lambda: True)
     supervisor._request_queues[role] = channel
     try:
-        correlation = supervisor.send_message(role, MessageType.IMAGE_DECODE, {'path': 'sample'})
+        correlation = supervisor.send_message(role, MessageType.IMAGE_PRESCALE, {'path': 'sample'})
         delivered = channel.get_nowait()
         assert isinstance(delivered, dict) and delivered['correlation_id'] == correlation
         assert delivered['payload'] == {'path': 'sample'}

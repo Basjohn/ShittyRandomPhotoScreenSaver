@@ -1,14 +1,14 @@
 # Bubble gradient authoring
 
-Original Bubble's Appearance group combines the existing named Gradient Direction recipes with a two-node
-Custom Gradient editor. Specular Direction remains a separate compass control. The gradient's redundant compass
-is removed. Dark and Light move independently; their line sets direction, separation sets blend span, and moving
-both shifts placement. Tab visits both nodes; arrows move a node, Shift makes fine steps. Very short spans reject.
+Bubble's Studio has a Gradient panel: the named Gradient Direction recipes and the two nodes of a Custom Gradient, Dark
+and Light, as four numbers (X and Y each). Specular Direction remains a separate compass control. Dark and Light move
+independently; their line sets direction, separation sets blend span, and moving both shifts placement. Very short spans
+reject.
 
 `core/settings/default_settings.py` alone owns the default `bubble_gradient_endpoints` list (Dark XY, Light XY,
 normalized top-left coordinates). The typed `Gradient` control in `visualizer_mode_settings.py` supplies model
-admission, serialization, UI construction, and immutable presentation capture. The shared `GradientMapper` supplies
-the gesture, accessibility and Settings undo path. There is no new logical/audio input or motion owner.
+admission, serialization, the Studio's four rows (`ui/studio/schema.py`), and immutable presentation capture. There is
+no new logical/audio input or motion owner.
 
 `bubble_gradient_direction` remains the geometry discriminator: the original eight directional recipes and two
 radial recipes keep their exact stored values and appearance; `custom` consumes the endpoints. Existing versioned

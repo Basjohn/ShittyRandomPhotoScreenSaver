@@ -35,7 +35,6 @@ from core.process.shared_memory_transport import (
 from core.process.workers.base import BaseWorker
 from rendering.image_decode import (
     DecodeRefused,
-    check_decode_cap,
     decode_cover,
     decode_pil,
     decode_qimage,
@@ -55,7 +54,6 @@ class ImageWorker(BaseWorker):
     Worker for image decode and prescale operations.
     
     Handles:
-    - IMAGE_DECODE: Decode image from path
     - IMAGE_PRESCALE: Decode and prescale to target size
     
     Returns processed RGBA bytes that can be converted to QImage
@@ -87,9 +85,7 @@ class ImageWorker(BaseWorker):
     
     def handle_message(self, msg: WorkerMessage) -> Optional[WorkerResponse]:
         """Handle image processing messages."""
-        if msg.msg_type == MessageType.IMAGE_DECODE:
-            return self._handle_decode(msg)
-        elif msg.msg_type == MessageType.IMAGE_PRESCALE:
+        if msg.msg_type == MessageType.IMAGE_PRESCALE:
             return self._handle_prescale(msg)
         elif msg.msg_type == MessageType.IMAGE_PREFETCH_BATCH:
             return self._handle_prefetch_batch(msg)
@@ -103,69 +99,7 @@ class ImageWorker(BaseWorker):
                 success=False,
                 error=f"Unknown message type: {msg.msg_type}",
             )
-    
-    def _handle_decode(self, msg: WorkerMessage) -> WorkerResponse:
-        """Decode an image from disk."""
-        path = msg.payload.get("path")
-        if not path:
-            return WorkerResponse(
-                msg_type=MessageType.ERROR,
-                seq_no=msg.seq_no,
-                correlation_id=msg.correlation_id,
-                success=False,
-                error="Missing 'path' in payload",
-            )
-        
-        if not os.path.exists(path):
-            return WorkerResponse(
-                msg_type=MessageType.IMAGE_RESULT,
-                seq_no=msg.seq_no,
-                correlation_id=msg.correlation_id,
-                success=False,
-                error=f"File not found: {path}",
-            )
-        
-        start = time.time()
-        try:
-            with Image.open(path) as opened:        # closed on every path, a refusal included
-                check_decode_cap(opened.size[0], opened.size[1], path)
-                opened.load()  # Force decode
-                # Convert to RGBA for consistent handling
-                img = opened if opened.mode == "RGBA" else opened.convert("RGBA")
-                width, height = img.size
-                rgba_data = img.tobytes("raw", "RGBA")
-            
-            decode_ms = (time.time() - start) * 1000
-            self._decode_count += 1
-            self._total_decode_ms += decode_ms
-            
-            return WorkerResponse(
-                msg_type=MessageType.IMAGE_RESULT,
-                seq_no=msg.seq_no,
-                correlation_id=msg.correlation_id,
-                success=True,
-                payload={
-                    "path": path,
-                    "width": width,
-                    "height": height,
-                    "format": "RGBA",
-                    "rgba_data": rgba_data,
-                    "cache_key": path,
-                },
-                processing_time_ms=decode_ms,
-            )
-            
-        except DecodeRefused as refused:
-            return self._undecodable_response(msg, refused)
-        except Exception as e:
-            return WorkerResponse(
-                msg_type=MessageType.IMAGE_RESULT,
-                seq_no=msg.seq_no,
-                correlation_id=msg.correlation_id,
-                success=False,
-                error=f"Decode failed: {e}",
-            )
-    
+
     def _handle_prescale(self, msg: WorkerMessage) -> WorkerResponse:
         """Decode and prescale an image."""
         path = msg.payload.get("path")

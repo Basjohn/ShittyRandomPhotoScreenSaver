@@ -599,7 +599,7 @@ def spec_properties(spec, prefix: str, *, buckets: Mapping[str, Any], fallback: 
             props.extend(build(control, label, common))
             continue
         if isinstance(control, Gradient):
-            # Dark / Light endpoints in normalized top-left coordinates (the GradientMapper's four numbers).
+            # Dark / Light endpoints in normalized top-left coordinates.
             for index, (end, axis) in enumerate((("Dark", "X"), ("Dark", "Y"), ("Light", "X"), ("Light", "Y"))):
                 props.append(StudioProperty(id=f"{key}.{index}", path=(key, index), label=f"{label} · {end} {axis}",
                                             instrument=SCALAR, minimum=0.0, maximum=1.0, decimals=2,

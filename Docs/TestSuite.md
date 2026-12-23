@@ -171,20 +171,20 @@ stand, no blurred near kelp, a map that follows 3D Detail and the rows the Studi
 way for any stream, the surface's own pace, a stored Water Surface that changes nothing there, bubbles that come in over
 the ledge, apart from each other and never through it, one that sinks leaving as it touches it, and shadow reads at the
 tier's taps. `test_visual_controls.py` covers the shared visual controls: spec admission (order, clamp, normalise,
-wrap), real mouse/keyboard gestures (a range handle never passes the other, stacked handles follow the drag,
-corner/centre and spoke snapping, clamping outside), wheel ignored, and the spec builder's build/load/collect with one
-save per gesture (negative control: saving on the live signal fails it). Widgets are never shown.
-`test_visualizer_mode_settings_spec.py` requires exact coverage of every registered original mode and exercises their
-real lazy Settings bodies, canonical model/default admission, conditional rows and actual consumer routes.
-`test_bubble_spec_ui.py` replaces the retired fake-widget Bubble binding checks with real-body tests for all nine
-drift/Swirl choices, silent hydration, one-time gradient migration, ghost conditions, labels/quantization and external
-accessory ownership. `test_bubble_spec_runtime.py` counts one application per existing consumer and checks stored versus
-runtime bounds. `test_bubble_parity_capture.py` proves full replay observation is non-mutating and detects trail, extra,
-protected-event and fade differences that position-only comparisons miss. `tools.visualizer_replay.bubble_parity` saves
-native-recording full-frame fingerprints, source/settings provenance and actual GPU stills, then fails on drift against
-a separately saved frozen-settings run. This is deterministic output evidence, not physical display cadence or audible
-latency. Existing lazy-body/preset/resource checks retain zero unopened bodies, canonical Custom saves and reusable
-renderer data ownership.
+wrap), real mouse/keyboard gestures (a range handle never passes the other, stacked handles follow the drag, spoke
+snapping, clamping outside), wheel ignored, and the spec builder's build/load/collect with one save per gesture
+(negative control: saving on the live signal fails it). Widgets are never shown. `test_visualizer_mode_settings_spec.py`
+requires exact coverage of every registered original mode and exercises their real lazy Settings bodies, canonical
+model/default admission, conditional rows and actual consumer routes. `test_bubble_spec_ui.py` replaces the retired
+fake-widget Bubble binding checks with real-body tests for all nine drift/Swirl choices, silent hydration, one-time
+gradient migration, ghost conditions, labels/quantization and external accessory ownership.
+`test_bubble_spec_runtime.py` counts one application per existing consumer and checks stored versus runtime bounds.
+`test_bubble_parity_capture.py` proves full replay observation is non-mutating and detects trail, extra, protected-event
+and fade differences that position-only comparisons miss. `tools.visualizer_replay.bubble_parity` saves native-recording
+full-frame fingerprints, source/settings provenance and actual GPU stills, then fails on drift against a separately
+saved frozen-settings run. This is deterministic output evidence, not physical display cadence or audible latency.
+Existing lazy-body/preset/resource checks retain zero unopened bodies, canonical Custom saves and reusable renderer data
+ownership.
 
 Neon Lake (`shockwave_grid`) is operator-accepted; its historical closure required actual rendered horizon/depth and
 size/DPR evidence. Future visual/temporal changes to star/celestial response, terrain reactivity or water must still be
@@ -2172,57 +2172,55 @@ flat front faces and stay on the picture, a corner order starts at its corner an
 random-start and unordered orders are seeded permutations, every piece lands and every cut line is gone by the end and
 the flip pose ends turned with its outline mirrored, exact and continuous ends on every tier, the order's corner turns
 to the new picture first, a warm-up from COMPUTE-prepared pieces leaves the first frames nothing to compile or allocate
-and park drops the pieces, resolver orders and repairs), `test_sheet_fold.py` (folded sheets: pleats keep their width
-through folding, turning over and unfolding and never pass through the plane, the phases meet, every crease lands on a
-grid vertex row for every tier, aspect, pleat count and axis, the fold and the two-sided helpers equal their CPU mirrors
-on the GPU), `test_qtquick_disintegrate.py`
-(Disintegrate: the schedule keeps both ends exact and the grid bounded, frames before the first release and after the
-last death are the photographs exactly through the population path, a frame renders identically twice, the GPU's live
-grains equal the CPU mirror's in id order, the wind blows the way its label says on both axes, a warm-up that leaves the
-first frames nothing to compile or allocate including the population, park/release, resolver repairs),
-`test_scene3d_population.py` (S16/S18 compacted population: exact live ids/slots/states/indirect count against a CPU
-reference up to 300,000 members with a broken-scan negative control, order kept through membership changes, the indirect
-draw draws exactly the live members, barriers, capacity, restored bindings, dormancy, release/rebuild),
-`test_qtquick_page_curl.py` (Page Curl: the roll bends without stretching and leaves the page level, its radius grows by
-its pitch per turn, the line starts at the page, keeps an even pace through the middle and ends with the roll gone and
-no shade, the roll's GLSL equals its CPU mirror on the GPU (a drifted roll angle fails), exact ends on every tier, the
-flat page and the uncovered new picture exact (shade as the mirror predicts) away from the roll for corner and edge
-origins, near-end continuity, every origin peels from its own side, gloss only on the peeled sheet, a warm-up that
-leaves the first frames nothing to compile or allocate including the tier's grid, park/release, resolver origins and
-repairs), `test_qtquick_blinds_slats.py` (Blinds 3D Slats: exact ends, slats at rest are the photographs exactly and the
-wave runs first to last on both axes and every tier, judged through the schedule's CPU mirror (a drifted GLSL schedule
-fails), turning slats differ from both photographs, gloss changes only turning slats, near-end continuity, a dormant
-Flat style, a warm-up that leaves the first frames nothing to compile or allocate, park/release, resolver axis choice
-and repairs), `test_scene3d_compute.py` (S15 compute seam and motion-blur tile max: exact column-then-row reference with
-ties and partial tiles, dispatch-owned texture-fetch barrier before the gather, image units handed back, no compute
-without Motion Blur for every covered transition consumer, fixed loud tile capacity, release/rebuild and failed
-compile/link cleanup), `test_scene3d_stream.py` (S14 stream ring and std430 layouts: driver offsets/strides and values,
-restored indexed ranges with untouched generic bindings, fence-waited slot reuse across unsynchronised frames, fixed
-loud capacity, GL-free dormancy, release/retry/rebuild and failed-mapping cleanup), `test_scene3d_target.py` (the shared
-scene target for any item rect: equals a direct draw, honours an inherited scissor, reuses its allocation, hands state
-back after a failure, resolves in shaders and never through a blit, with or without bloom; motion blur leaves a still
-scene exact and smears a moving surface along its motion only, both axes, 1 and 4 samples; an overlay leaves undrawn
-pixels exact, matches a direct draw where drawn, mixes by its opacity, blends smoothed edges without a dark fringe (a
-premultiplied composite fails) and refuses bloom and motion blur), `test_scene3d_glsl_mirrors.py` (every shared 3D
-library GLSL function against its CPU mirror on the GPU, with a drifted-mirror negative control; the motion shader
-transforms keep the shader, add its motion and refuse shaders they cannot handle), `test_scene3d_foundation.py` (bloom
-glows emitted light only and follows each transition's setting over the tier, and a single-sample bloom target draws
-like a direct draw; motion blur blurs only moving tiles, follows each transition's setting over the tier and is dropped
-at park; every other 3D transition blurs its motion and is exact when a shutter moves nothing; each 3D transition's
-anti-aliasing choice decides its scene target; the shared 3D library's departure solver, projection, shadows, 3D Detail
-tiers, exact endpoints and framebuffer restoration per tier, High multisampling and `park()` dropping only the scene
-target), `test_qtquick_crumble_volume.py` (closed fracture solids, parent-bound chip debris and release weighting),
-`test_qtquick_melt_surface.py` (bounded implicit liquid surface), `test_qtquick_transition_material_settings.py`
-(canonical material ranges), and `test_qtquick_future_transition_gl.py` (actual endpoint/near-endpoint pixels,
-seed/option/direction sensitivity and retirement). `test_qtquick_organic_transition_renderers.py` no longer owns
-actual-driver compilation. Registry/request/default/Settings tests remain the integration authority. Oscilloscope (the
-2026-10-11 rework): `test_oscilloscope_rework.py` (a steady tone's trace stands still at a rising crossing, every bin's
-low and high survive a long span (an interpolating subsample fails), Detail removes hiss and keeps the tone, Phase
-widens a thin figure within its cap, spans convert at the capture's real rate, a trace cached before the source was
-ready is rebuilt, stale onsets flare nothing and fresh ones rise then decay, the capture history stays contiguous within
-one generation/activation/demand epoch and keeps whole oversized blocks, the engine drops history once demand ends,
-restored Custom snapshots never bring retired keys back, frames admit only whole bounded traces, and real offscreen GL:
-a flat beam on its row, graticule only off the beam, Glow 0 allocates no emission, bit-identical repeats, quarter-turn
+and park drops the pieces, resolver orders and repairs), `test_sheet_fold.py` (the two-sided helpers of a sheet equal
+their CPU mirrors on the GPU), `test_qtquick_disintegrate.py` (Disintegrate: the schedule keeps both ends exact and the
+grid bounded, frames before the first release and after the last death are the photographs exactly through the
+population path, a frame renders identically twice, the GPU's live grains equal the CPU mirror's in id order, the wind
+blows the way its label says on both axes, a warm-up that leaves the first frames nothing to compile or allocate
+including the population, park/release, resolver repairs), `test_scene3d_population.py` (S16/S18 compacted population:
+exact live ids/slots/states/indirect count against a CPU reference up to 300,000 members with a broken-scan negative
+control, order kept through membership changes, the indirect draw draws exactly the live members, barriers, capacity,
+restored bindings, dormancy, release/rebuild), `test_qtquick_page_curl.py` (Page Curl: the roll bends without stretching
+and leaves the page level, its radius grows by its pitch per turn, the line starts at the page, keeps an even pace
+through the middle and ends with the roll gone and no shade, the roll's GLSL equals its CPU mirror on the GPU (a drifted
+roll angle fails), exact ends on every tier, the flat page and the uncovered new picture exact (shade as the mirror
+predicts) away from the roll for corner and edge origins, near-end continuity, every origin peels from its own side,
+gloss only on the peeled sheet, a warm-up that leaves the first frames nothing to compile or allocate including the
+tier's grid, park/release, resolver origins and repairs), `test_qtquick_blinds_slats.py` (Blinds 3D Slats: exact ends,
+slats at rest are the photographs exactly and the wave runs first to last on both axes and every tier, judged through
+the schedule's CPU mirror (a drifted GLSL schedule fails), turning slats differ from both photographs, gloss changes
+only turning slats, near-end continuity, a dormant Flat style, a warm-up that leaves the first frames nothing to compile
+or allocate, park/release, resolver axis choice and repairs), `test_scene3d_compute.py` (S15 compute seam and
+motion-blur tile max: exact column-then-row reference with ties and partial tiles, dispatch-owned texture-fetch barrier
+before the gather, image units handed back, no compute without Motion Blur for every covered transition consumer, fixed
+loud tile capacity, release/rebuild and failed compile/link cleanup), `test_scene3d_stream.py` (S14 stream ring and
+std430 layouts: driver offsets/strides and values, restored indexed ranges with untouched generic bindings, fence-waited
+slot reuse across unsynchronised frames, fixed loud capacity, GL-free dormancy, release/retry/rebuild and failed-mapping
+cleanup), `test_scene3d_target.py` (the shared scene target for any item rect: equals a direct draw, honours an
+inherited scissor, reuses its allocation, hands state back after a failure, resolves in shaders and never through a
+blit, with or without bloom; motion blur leaves a still scene exact and smears a moving surface along its motion only,
+both axes, 1 and 4 samples; an overlay leaves undrawn pixels exact, matches a direct draw where drawn, mixes by its
+opacity, blends smoothed edges without a dark fringe (a premultiplied composite fails) and refuses bloom and motion
+blur), `test_scene3d_glsl_mirrors.py` (every shared 3D library GLSL function against its CPU mirror on the GPU, with a
+drifted-mirror negative control; the motion shader transforms keep the shader, add its motion and refuse shaders they
+cannot handle), `test_scene3d_foundation.py` (bloom glows emitted light only and follows each transition's setting over
+the tier, and a single-sample bloom target draws like a direct draw; motion blur blurs only moving tiles, follows each
+transition's setting over the tier and is dropped at park; every other 3D transition blurs its motion and is exact when
+a shutter moves nothing; each 3D transition's anti-aliasing choice decides its scene target; the shared 3D library's
+departure solver, projection, shadows, 3D Detail tiers, exact endpoints and framebuffer restoration per tier, High
+multisampling and `park()` dropping only the scene target), `test_qtquick_crumble_volume.py` (closed fracture solids,
+parent-bound chip debris and release weighting), `test_qtquick_melt_surface.py` (bounded implicit liquid surface),
+`test_qtquick_transition_material_settings.py` (canonical material ranges), and `test_qtquick_future_transition_gl.py`
+(actual endpoint/near-endpoint pixels, seed/option/direction sensitivity and retirement).
+`test_qtquick_organic_transition_renderers.py` no longer owns actual-driver compilation.
+Registry/request/default/Settings tests remain the integration authority. Oscilloscope (the 2026-10-11 rework):
+`test_oscilloscope_rework.py` (a steady tone's trace stands still at a rising crossing, every bin's low and high survive
+a long span (an interpolating subsample fails), Detail removes hiss and keeps the tone, Phase widens a thin figure
+within its cap, spans convert at the capture's real rate, a trace cached before the source was ready is rebuilt, stale
+onsets flare nothing and fresh ones rise then decay, the capture history stays contiguous within one
+generation/activation/demand epoch and keeps whole oversized blocks, the engine drops history once demand ends, restored
+Custom snapshots never bring retired keys back, frames admit only whole bounded traces, and real offscreen GL: a flat
+beam on its row, graticule only off the beam, Glow 0 allocates no emission, bit-identical repeats, quarter-turn
 rotation, full release) and `test_oscilloscope_trace_calm.py` (the trigger finds a chord's previous trace again where
 the old 11 ms search did not; Trace Calm 0 is the plain trace, keeps the new loudness, lets a louder trace in at once,
 steadies Trace and Ring without changing their size, leaves Phase alone and restarts on a new span) and

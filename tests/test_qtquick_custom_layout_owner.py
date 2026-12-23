@@ -1005,7 +1005,6 @@ def test_disable_only_ordinary_presence_change_can_live_commit_without_reload() 
         items=lambda: [_item("system_stats", current_enabled=False)]
     )
     ordinary._visualizer_presence_commit = None
-    assert QuickCustomLayoutOwner._ordinary_disable_only_live_commit_is_coherent(ordinary) is True
     assert QuickCustomLayoutOwner._live_commit_topology_reason(ordinary) is None
 
     visualizer = object.__new__(QuickCustomLayoutOwner)
@@ -1013,7 +1012,6 @@ def test_disable_only_ordinary_presence_change_can_live_commit_without_reload() 
         items=lambda: [_item("spotify_visualizer", current_enabled=False)]
     )
     visualizer._visualizer_presence_commit = lambda enabled: not enabled
-    assert QuickCustomLayoutOwner._ordinary_disable_only_live_commit_is_coherent(visualizer) is False
     assert QuickCustomLayoutOwner._presence_change_live_commit_is_coherent(visualizer) is True
     assert QuickCustomLayoutOwner._live_commit_topology_reason(visualizer) is None
 
@@ -1022,7 +1020,6 @@ def test_disable_only_ordinary_presence_change_can_live_commit_without_reload() 
     routed = object.__new__(QuickCustomLayoutOwner)
     routed._session = SimpleNamespace(items=lambda: [moved])
     routed._visualizer_presence_commit = None
-    assert QuickCustomLayoutOwner._ordinary_disable_only_live_commit_is_coherent(routed) is False
     assert QuickCustomLayoutOwner._live_commit_topology_reason(routed) == "family_presence_changed"
 
 

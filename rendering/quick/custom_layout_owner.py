@@ -3789,40 +3789,6 @@ class QuickCustomLayoutOwner:
         retained = host.presentation_for_model_identity(item.model_identity)
         return family is not None and retained is not None and family.item is retained.item
 
-    def _ordinary_disable_only_live_commit_is_coherent(self) -> bool:
-        """Return whether presence changes are retire-only ordinary families.
-
-        The runtime already owns exact mid-generation retirement for ordinary
-        retained families. Keep this deliberately narrower than generic topology
-        reconciliation: no new admissions, no Visualizer presence mutation, and
-        no simultaneous display/monitor-route changes.
-        """
-
-        session = self._session
-        if session is None:
-            return False
-        changed = False
-        for item in session.items():
-            if item.current_display_identity != item.source_key.display_identity:
-                return False
-            if item.current_monitor_route != item.source_monitor_route:
-                return False
-            presence_changed = (
-                item.removed
-                or not item.current_enabled
-                or not item.baseline_enabled
-            )
-            if not presence_changed:
-                continue
-            changed = True
-            if not item.baseline_enabled:
-                return False
-            if item.model_identity == "spotify_visualizer":
-                return False
-            if item.current_enabled and not item.removed:
-                return False
-        return changed
-
     def _cross_display_transfer_is_coherent(self) -> bool:
         """Validate exact moved item identity before committing its target owners.
 
