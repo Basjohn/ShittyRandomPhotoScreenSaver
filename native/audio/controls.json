@@ -2282,6 +2282,41 @@
     "test": "no_room_makes_a_song_in_stereo_too_loud"
   },
   {
+    "name": "speakers: what a wish took of the loudness comes back",
+    "file": "src/engine/render.cpp",
+    "code": "level_.next(volume) * double(quieter[i])",
+    "without": "level_.next(volume) * std::min(double(quieter[i]), 1.0)",
+    "test": "a_wish_for_speakers_changes_the_room_and_not_the_loudness"
+  },
+  {
+    "name": "speakers: and never beyond full scale",
+    "file": "src/engine/render.cpp",
+    "code": "std::min(level_.next(volume) * double(quieter[i]), loudest);",
+    "without": "level_.next(volume) * double(quieter[i]);",
+    "test": "what_a_wish_took_comes_back_as_far_as_the_volume_has_room_and_never_beyond_full_scale"
+  },
+  {
+    "name": "consent: what a wish took comes back no further than agreed",
+    "file": "src/engine/render.cpp",
+    "code": "double(quieter[i]), loudest);",
+    "without": "double(quieter[i]), 1.0);",
+    "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "speakers: while one wish goes over into another, so does what they took",
+    "file": "src/engine/mixer.cpp",
+    "code": "(1.0 - level) / double(*taken) + level / quieter",
+    "without": "0.0 * level / double(*taken) + 1.0 / quieter",
+    "test": "a_wish_for_speakers_changes_the_room_and_not_the_loudness"
+  },
+  {
+    "name": "speakers: the old sound brings along what was taken of it",
+    "file": "src/engine/mixer.cpp",
+    "code": "from ? *live_->take.quieter(begins + i) : 1.0f;",
+    "without": "from && begins < 0 ? *live_->take.quieter(begins + i) : 1.0f;",
+    "test": "a_wish_for_speakers_changes_the_room_and_not_the_loudness"
+  },
+  {
     "name": "speakers: crossfeed reaches the other ear",
     "file": "src/sound/staging.cpp",
     "code": "sounds_[is.right_][k] += over;",

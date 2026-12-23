@@ -74,7 +74,7 @@ struct State {
     double highest = 0.0, pregain = 0.0; // dB: the highest point of that curve, and the gain before it
     uint32_t there = 0;     // the output's speakers that are used, as bits. 0: nobody knows where any of them stands
     bool staged = false;    // something is done to the sound for them
-    double quieter = 0.0;   // dB: so much of the level that takes
+    double quieter = 0.0;   // dB: so much of the level that takes, and the volume gives back as far as it has room
     uint64_t next = 0;   // the track that follows, 0: none
     bool pure = false;   // every number of the last sound was the file's own: nothing was added, changed or left out
     Clock clock;

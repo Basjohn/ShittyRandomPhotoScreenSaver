@@ -918,6 +918,108 @@ TEST(no_room_makes_a_song_in_stereo_too_loud)
     note(told);
 }
 
+TEST(a_wish_for_speakers_changes_the_room_and_not_the_loudness)
+{
+    // Crossfeed changes nothing in a song whose sides are alike, but for the room it needs. So beside a player without any
+    // wish there is nothing to be heard of it, however often the wish and the volume change, and in no frame.
+    std::vector<float> samples;
+    for (const double value : playing(48000, 8.0).voice)
+        samples.insert(samples.end(), 2, float(value));
+    const Bytes song = floatWav(48000, 2, samples);
+    Player with_(stream(SampleType::F64)), without(stream(SampleType::F64));
+    for (Player *one : { &with_, &without }) {
+        one->volume(0.4);
+        one->track(song, 1);
+        one->send(Kind::Play);
+    }
+    Random random(8);
+    double worst = 0, most = 0, highest = 0;
+    for (int step = 0; step < 300; ++step) {
+        const Case at_("step " + std::to_string(step));
+        if (random.below(3) == 0) {
+            const double level = 0.05 + 0.5 * random.unit();
+            with_.volume(level);
+            without.volume(level);
+        }
+        if (random.below(2) == 0) {
+            Room ears = with(Upmix::Off, 0.0, RoomKind::Headphones);
+            ears.crossfeed = 0.25 * double(random.below(5));
+            with_.sound(wishing(ears));
+        }
+        const int64_t frames = 1 + random.below(kSecond / 25);
+        const Numbers got = numbers(with_.run(frames), SampleType::F64), wanted = numbers(without.run(frames), SampleType::F64);
+        worst = std::max(worst, furthest(got, wanted));
+        highest = std::max(highest, peak(got));
+        most = std::max(most, with_.state().quieter);
+    }
+    note("wishes that take up to " + shown(most) + " dB come and go every few hundredths of a second: at most "
+         + shown(decibels(worst)) + " dB away from no wish at all");
+    CHECK(worst < kRounded && highest > 0.05 && most > 3.0);
+    CHECK_SAME(with_.state().stalls + with_.state().limited, uint64_t(0));
+    with_.clean();
+    without.clean();
+}
+
+TEST(what_a_wish_took_comes_back_as_far_as_the_volume_has_room_and_never_beyond_full_scale)
+{
+    // Louder than any song, so that the limiter is at work, too.
+    const Bytes song = stereo(playing(48000, 5.0, 4.0), 48000);
+    auto wishes = rooms();
+    Room louder = with(Upmix::Everywhere);
+    at(louder, SideLeft).level = 12.0;
+    wishes.push_back({ "one of them 12 dB louder", louder });
+    double highest = 0;
+    uint64_t limited = 0;
+    for (const auto &[name, room] : wishes) {
+        const Case at_(name);
+        Player full(of(48000, 8, kSeven)), player(of(48000, 8, kSeven));
+        for (Player *one : { &full, &player }) {
+            one->sound(wishing(room));
+            one->track(song, 1);
+            one->send(Kind::Play);
+        }
+        const double quieter = Staging(room, of(48000, 8, kSeven)).quieter();
+        for (int step = 20; step >= 0; --step) {
+            const double level = double(step) / 20.0, wanted = std::min(level * quieter, 1.0);
+            const Case volume(shown(level, 2));
+            player.volume(level);
+            const Numbers got = heard(player, kSecond / 5), was = heard(full, kSecond / 5);
+            highest = std::max(highest, peak(got));
+            for (size_t i = 0; i < got.size(); ++i) {
+                CHECK(std::abs(got[i]) <= std::abs(was[i])); // the take is within full scale
+                CHECK(i < got.size() / 2 || std::abs(got[i] - was[i] * wanted) < kRounded);
+            }
+        }
+        limited += player.state().limited;
+        player.clean();
+    }
+    CHECK(highest > 0.97 && highest <= 1.0 && limited > 0);
+}
+
+TEST(nobody_hears_where_the_volume_has_no_more_to_give_back)
+{
+    // A dragged volume passes the place where the loudness stops rising. What is then to be heard beside a tone is what that adds.
+    std::vector<float> samples;
+    for (const double value : tone(1000.0, 48000, 3 * kSecond))
+        samples.insert(samples.end(), 2, float(0.5 * value));
+    Room ears = with(Upmix::Off, 0.0, RoomKind::Headphones);
+    ears.crossfeed = 1.0;
+    Player player(stream(SampleType::F64));
+    player.sound(wishing(ears));
+    player.track(floatWav(48000, 2, samples), 1);
+    player.send(Kind::Play);
+    Numbers got = numbers(player.run(12000), SampleType::F64);
+    for (int step = 1; step <= 72; ++step) {
+        player.volume(std::max(1.0 - 0.95 * step / 60.0, 0.05));
+        const Numbers more = numbers(player.run(800), SampleType::F64);
+        got.insert(got.end(), more.begin(), more.end());
+    }
+    const double figure = addedToTone(channel(got, 2, 0), 0, 1000.0, 48000, 500.0);
+    note("a volume that is dragged past that place adds " + shown(figure) + " dB to a tone, farther than 500 Hz beside it");
+    CHECK(figure < -100.0);
+    player.clean();
+}
+
 TEST(silent_channels_cost_an_equalizer_nothing_and_change_no_number)
 {
     Curve curve;

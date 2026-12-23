@@ -240,6 +240,7 @@ void Mixer::build()
         for (uint32_t c = 0; c < format_.channels; ++c)
             to[c] = from ? from[c] * level : 0.0;
         *lane->take.depth(begins + i) = from ? kAltered : kSilence;
+        *lane->take.quieter(begins + i) = from ? *live_->take.quieter(begins + i) : 1.0f;
     }
     if (fresh) {
         lane->mixed = begins + fade; // the old sound first goes, then the track starts as it was made
@@ -293,7 +294,7 @@ void Mixer::fill(Lane &lane, int64_t until)
         const Segment &last = lane.segments.back();
         if (piece.name.deck != last.deck || last.rate == 0 || last.sound < lane.first)
             mark(lane, piece.name, piece.place);
-        write(lane, piece.frames);
+        write(lane, piece.frames, piece.quieter);
         limited_.fetch_add(uint64_t(piece.limited));
     }
     if (fed && finish_->over()) {
@@ -318,12 +319,13 @@ void Mixer::fill(Lane &lane, int64_t until)
     lane.take.released.store(std::max(lane.take.released.load(), lane.stalled ? lane.mixed : lane.mixed - frames(kEdgeMs)));
 }
 
-void Mixer::write(Lane &lane, int64_t count)
+void Mixer::write(Lane &lane, int64_t count, double quieter)
 {
     const uint32_t channels = format_.channels;
     const double *from = scratch_.data();
     double *to = lane.take.at(lane.mixed);
     uint8_t *depth = lane.take.depth(lane.mixed);
+    float *taken = lane.take.quieter(lane.mixed);
     const int64_t faded = std::max(lane.blendUntil, lane.riseAt + lane.riseFrames);
     const int64_t altered = std::clamp<int64_t>(faded - lane.mixed, 0, count);
     for (int64_t frame = lane.mixed; frame < lane.mixed + altered; ++frame) {
@@ -331,10 +333,14 @@ void Mixer::write(Lane &lane, int64_t count)
         const double level = risen < lane.riseFrames ? double(risen) / double(lane.riseFrames) : 1.0;
         for (uint32_t c = 0; c < channels; ++c, ++to)
             *to = *from++ * level + (frame < lane.blendUntil ? *to : 0.0);
+        // Where two sounds of the same song lie over each other, so much is missing of it.
+        *taken = frame < lane.blendUntil ? float(1.0 / ((1.0 - level) / double(*taken) + level / quieter)) : float(quieter);
+        ++taken;
     }
     std::memcpy(to, from, size_t(count - altered) * channels * sizeof(double));
     std::fill_n(depth, altered, kAltered);
     std::copy(depths_.begin() + ptrdiff_t(altered), depths_.begin() + ptrdiff_t(count), depth + altered);
+    std::fill_n(taken, count - altered, float(quieter));
     lane.mixed += count;
 }
 
@@ -344,6 +350,7 @@ void Mixer::silence(Lane &lane, int64_t until)
     for (; lane.mixed < until; ++lane.mixed) {
         std::fill_n(lane.take.at(lane.mixed), format_.channels, 0.0);
         *lane.take.depth(lane.mixed) = kSilence;
+        *lane.take.quieter(lane.mixed) = 1.0f;
     }
 }
 

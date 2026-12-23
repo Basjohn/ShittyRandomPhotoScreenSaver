@@ -936,11 +936,14 @@ speakers that are used and says whether anything is done for them and how many d
   and crossfeed stay at or below 1.05. The limiter did nothing. Folded down the song is back to 7e-8, and two joined
   songs are one song to the last bit with every wish. A hard beat out of silence is heard 5 ms before itself 29 dB down
   in the centre, 10 ms before 33, 20 ms before 53: to be judged by ear.
-- **Louder or quieter by a click is what a listener notices first,** and everything gets 6 to 7 dB quieter when surround
-  or the bass speaker is switched on. The next builder gives that back where the volume has room: behind the take, the
-  volume is multiplied by what the stage took and ends at full scale. Up to about half the volume a wish then changes
-  the room and not the loudness; above it the loudness stops rising instead of being cut off. How much was taken goes
-  with the piece, as `limited` does, so both change in the same frame. It follows the volume, never the music.
+- **A wish changes the room and not the loudness.** Louder or quieter by a click is what a listener notices first, so
+  the render thread gives back what the stage took: the volume is multiplied by it and ends at full scale. Up to about
+  half the volume (surround 50 %, bass to a bass speaker 45 %) nothing gets quieter; above that the loudness stops
+  rising instead of being cut off. It follows the volume, never the music. What was taken lies beside every frame of the
+  take, so both change in the same frame, also where one wish fades over into another. Measured with wishes that come
+  and go every few hundredths of a second: -162.6 dB away from a song without any. A volume that is dragged past the
+  place where the loudness stops adds -102.7 dB to a tone. Without a wish nothing is multiplied, and at full volume
+  every number stays what it was. A [consent's](#11-both-systems) limit is one here, too.
 - *Keeps open:* a level or an equalizer curve per speaker measured with a microphone, more than one bass speaker, other
   weights.
 

@@ -209,6 +209,7 @@ void Render::period()
             n = std::min(n, coming_->begins - position);
         const double *from = playing_->at(position);
         const uint8_t *depth = playing_->depth(position);
+        const float *quieter = playing_->quieter(position);
         double *to = work_.data() + size_t(done) * format_.channels;
         const bool untouched = position >= fade_.begins + fade_.frames && fade_.to == 1.0 && volume == 1.0 && level_.rests(1.0);
         if (untouched) {
@@ -217,7 +218,9 @@ void Render::period()
                 dithered_[done + size_t(i)] = !holds(depth[i]);
         } else {
             for (int64_t i = 0; i < n; ++i) {
-                const double level = fade_.level(position + i) * level_.next(volume);
+                // What the speakers' wishes took of the loudness comes back as far as the volume has room, and no further:
+                // the take is within full scale, and nothing here makes it louder than it is.
+                const double level = fade_.level(position + i) * std::min(level_.next(volume) * double(quieter[i]), loudest);
                 for (uint32_t c = 0; c < format_.channels; ++c)
                     *to++ = *from++ * level;
                 dithered_[done + size_t(i)] = level != 0.0 && (level != 1.0 || !holds(depth[i]));

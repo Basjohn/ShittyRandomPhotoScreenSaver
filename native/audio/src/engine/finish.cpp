@@ -153,6 +153,7 @@ Finish::Piece Finish::mix(double *to, uint8_t *depths, int64_t wanted)
     piece.place = place_;
     piece.name = reel_->nameOf(place_);
     piece.frames = std::min(there, piece.name.until - place_);
+    piece.quieter = treatment_.staging ? treatment_.staging->quieter() : 1.0;
     const bool rings = treatment_.equalizer || (treatment_.staging && !treatment_.staging->copies()), ends = rings && reel_->over();
     for (const int64_t until = place_ + piece.frames + ahead; fed_ < until;) {
         const int64_t count = feed(until - fed_, true);

@@ -73,7 +73,7 @@ private:
     void again();
     void build();
     void fill(Lane &lane, int64_t until);
-    void write(Lane &lane, int64_t count);
+    void write(Lane &lane, int64_t count, double quieter);
     void silence(Lane &lane, int64_t until);
     void fadeOut(Lane &lane);
     void mark(Lane &lane, const Reel::Name &name, int64_t place);

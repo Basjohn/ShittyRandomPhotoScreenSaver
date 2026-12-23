@@ -44,12 +44,14 @@ struct Take {
 
     Take(uint32_t channelCount, int64_t frames, int64_t first, const Take *before, uint32_t plan, bool isFresh)
         : channels(channelCount), capacity(frames), begins(first), after(before), number(plan), fresh(isFresh),
-          released(first), ring(size_t(frames) * channelCount), depths(size_t(frames), kAltered)
+          released(first), ring(size_t(frames) * channelCount), depths(size_t(frames), kAltered), taken(size_t(frames), 1.0f)
     {
     }
 
     double *at(int64_t frame) { return ring.data() + size_t(frame % capacity) * channels; }
     uint8_t *depth(int64_t frame) { return depths.data() + size_t(frame % capacity); } // one of the above for each frame
+    // What the frame was divided by to make room for the speakers' wishes. The volume gives it back as far as it can.
+    float *quieter(int64_t frame) { return taken.data() + size_t(frame % capacity); }
     int64_t run(int64_t frame) const { return capacity - frame % capacity; } // frames until the ring starts again
 
     const uint32_t channels;
@@ -66,6 +68,7 @@ struct Take {
 private:
     std::vector<double> ring;
     std::vector<uint8_t> depths;
+    std::vector<float> taken;
 };
 
 } // namespace srpss_audio

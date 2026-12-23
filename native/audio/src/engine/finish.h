@@ -39,6 +39,7 @@ public:
         int64_t place = 0;   // of the first one in the reel
         Reel::Name name {};  // and what it is
         int64_t limited = 0; // of them the limiter has changed
+        double quieter = 1.0; // what all of them were divided by for the speakers
     };
     Piece mix(double *to, uint8_t *depths, int64_t wanted); // a Take::depth() for each
     bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read
