@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 #include "frame_header.h"
 
@@ -431,25 +432,44 @@ private:
         return true;
     }
 
-    // Takes one tag off the end of the file.
+    // Whether the last `size` bytes, of so many that are left, begin like this.
+    bool lastBegin(uint64_t size, uint64_t left, std::string_view with)
+    {
+        const uint8_t *p = size <= left ? window_.at(end_ - size, with.size()) : nullptr;
+        return p && std::memcmp(p, with.data(), with.size()) == 0;
+    }
+
+    // Whether they begin with an entry of an APE tag: the length of its text, its kind, its name.
+    bool lastBeginWithEntry(uint64_t size, uint64_t left)
+    {
+        const uint8_t *p = size <= left ? window_.at(end_ - size, 10) : nullptr;
+        return p && le32(p) < size && p[8] >= ' ' && p[8] <= '~' && p[9] >= ' ' && p[9] <= '~';
+    }
+
+    // Takes one tag off the end of the file. How long it is stands at its end. That is only believed if a tag begins there:
+    // a damaged number would take some of the sound with it.
     bool dropLastTag(uint64_t begin)
     {
         const uint64_t left = end_ - std::min(end_, begin);
         uint64_t size = 0;
-        const uint8_t *p = left >= 128 ? window_.at(end_ - 128, 3) : nullptr;
-        if (p && std::memcmp(p, "TAG", 3) == 0) {
-            size = 128;
-        } else if ((p = left >= 32 ? window_.at(end_ - 32, 32) : nullptr) && std::memcmp(p, "APETAGEX", 8) == 0) {
-            size = uint64_t(le32(p + 12)) + ((le32(p + 20) & 0x80000000u) ? 32 : 0);
+        const uint8_t *p = left >= 32 ? window_.at(end_ - 32, 32) : nullptr;
+        if (p && std::memcmp(p, "APETAGEX", 8) == 0) {
+            const uint64_t entries = le32(p + 12); // and these 32 bytes. A head in front of them is not counted
+            if (lastBegin(entries + 32, left, "APETAGEX"))
+                size = entries + 32;
+            else if (entries == 32 || lastBeginWithEntry(entries, left))
+                size = entries;
         } else if (p && std::memcmp(p + 23, "LYRICS200", 9) == 0) {
             for (int i = 17; i < 23; ++i)
                 size = size * 10 + uint64_t(std::clamp(p[i] - '0', 0, 9));
             size += 15;
+            if (!lastBegin(size, left, "LYRICSBEGIN"))
+                size = 0;
+        } else if (lastBegin(128, left, "TAG")) {
+            size = 128;
         }
-        if (size == 0 || size > left)
-            return false;
         end_ -= size;
-        return true;
+        return size > 0;
     }
 
     Reader &reader_;

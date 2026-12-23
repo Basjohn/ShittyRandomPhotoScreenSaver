@@ -59,10 +59,10 @@ std::unique_ptr<Container> openContainer(Reader &reader, Contents &contents, Rea
         // correct that one.
         LoudnessNotes last;
         if (behind) {
-            uint64_t end = reader.size();
-            if (const uint8_t *tag = end >= 128 ? window.at(end - 128, 3) : nullptr; tag && std::memcmp(tag, "TAG", 3) == 0)
-                end -= 128;
-            readApeTag(window, end, last);
+            const uint64_t end = reader.size();
+            if (const uint8_t *tag = nullptr; !readApeTag(window, end, last) && end >= 128 && (tag = window.at(end - 128, 3))
+                && std::memcmp(tag, "TAG", 3) == 0)
+                readApeTag(window, end - 128, last);
         }
         contents.loudness.add(last.found());
         contents.loudness.add(notes.found());

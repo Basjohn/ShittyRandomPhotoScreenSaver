@@ -311,7 +311,7 @@ Output::Step DeviceOutput::next(Reason &why)
         seen_ = changes;
     if (step == Step::Pause) {
         why = now.bared ? Reason { Fault::Device, "The headphones were unplugged." }
-                        : told(now.present ? trouble : Answer::Gone, setup_.alone);
+                        : told(now.present || trouble == Answer::Off ? trouble : Answer::Gone, setup_.alone);
         std::lock_guard lock(mutex_);
         state_.trouble = why;
     }

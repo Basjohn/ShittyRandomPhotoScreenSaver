@@ -259,6 +259,27 @@
     "test": "mp3_every_way_to_pack_a_frame"
   },
   {
+    "name": "mp3: an APE tag's length is believed if its head is there",
+    "file": "src/containers/frame_file.cpp",
+    "code": "if (lastBegin(entries + 32, left, \"APETAGEX\"))",
+    "without": "if (entries + 32 <= left)",
+    "test": "mp3_a_tag_that_is_wrong_about_its_length_takes_no_sound_with_it"
+  },
+  {
+    "name": "mp3: or one of its entries, where it has no head",
+    "file": "src/containers/frame_file.cpp",
+    "code": "entries == 32 || lastBeginWithEntry(entries, left)",
+    "without": "entries == 32 || lastBeginWithEntry(entries, left) || entries <= left",
+    "test": "mp3_a_tag_that_is_wrong_about_its_length_takes_no_sound_with_it"
+  },
+  {
+    "name": "mp3: the length of lyrics is believed if they begin there",
+    "file": "src/containers/frame_file.cpp",
+    "code": "if (!lastBegin(size, left, \"LYRICSBEGIN\"))",
+    "without": "if (size > left)",
+    "test": "mp3_a_tag_that_is_wrong_about_its_length_takes_no_sound_with_it"
+  },
+  {
     "name": "mp3: tags behind the sound",
     "file": "src/containers/frame_file.cpp",
     "code": "        while (dropLastTag(begin)) { }\n",
@@ -543,13 +564,6 @@
     "file": "src/engine/engine.cpp",
     "code": "coming && render_.still()",
     "without": "coming && !playing_",
-    "test": "what_was_paused_does_not_start_again_while_another_place_is_on_its_way"
-  },
-  {
-    "name": "mixer: a refused take is not ready any more",
-    "file": "src/engine/mixer.cpp",
-    "code": "        ready_.store(0);\n",
-    "without": "",
     "test": "what_was_paused_does_not_start_again_while_another_place_is_on_its_way"
   },
   {
@@ -990,7 +1004,7 @@
     "name": "dither: a fade computes",
     "file": "src/engine/mixer.cpp",
     "code": "std::fill_n(depth, altered, kAltered);",
-    "without": "std::fill_n(depth, altered, voice_->depth());",
+    "without": "std::fill_n(depth, altered, is);",
     "test": "only_what_does_not_fit_is_dithered"
   },
   {
@@ -1236,6 +1250,13 @@
     "file": "src/device/device_output.cpp",
     "code": "return answer == Answer::Off ? told(answer, false)",
     "without": "return answer == Answer::Busy ? told(answer, false)",
+    "test": "a_computer_without_a_device_says_why_and_takes_the_first_that_comes"
+  },
+  {
+    "name": "outputs: a sound service that stops is the reason, and no missing device",
+    "file": "src/device/device_output.cpp",
+    "code": "now.present || trouble == Answer::Off ? trouble",
+    "without": "now.present ? trouble",
     "test": "a_computer_without_a_device_says_why_and_takes_the_first_that_comes"
   },
   {

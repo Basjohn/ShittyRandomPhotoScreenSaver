@@ -92,17 +92,24 @@ Answer answerTo(HRESULT result)
     case AUDCLNT_E_EXCLUSIVE_MODE_NOT_ALLOWED: return Answer::Barred;
     case AUDCLNT_E_UNSUPPORTED_FORMAT: return Answer::Unfit;
     case AUDCLNT_E_DEVICE_INVALIDATED: // gone, or its settings were changed: who asks finds out which
-    case AUDCLNT_E_RESOURCES_INVALIDATED:
-    case AUDCLNT_E_SERVICE_NOT_RUNNING: return Answer::Changed;
+    case AUDCLNT_E_RESOURCES_INVALIDATED: return Answer::Changed;
+    case AUDCLNT_E_SERVICE_NOT_RUNNING: return Answer::Off;
     default: return SUCCEEDED(result) ? Answer::Done : Answer::Failed;
     }
 }
 
-// Windows' sound service is stopped, or its other half that knows the devices: whoever asks reaches nobody.
-bool isOff(HRESULT result)
+// Whether Windows' sound service runs. Its list of devices does not say so: with the service stopped it is still a success.
+bool serves()
 {
-    return result == AUDCLNT_E_SERVICE_NOT_RUNNING || result == HRESULT_FROM_WIN32(ERROR_SERVICE_NOT_ACTIVE)
-        || result == HRESULT_FROM_WIN32(RPC_S_SERVER_UNAVAILABLE) || result == HRESULT_FROM_WIN32(EPT_S_NOT_REGISTERED);
+    const SC_HANDLE all = OpenSCManagerW(nullptr, nullptr, SC_MANAGER_CONNECT);
+    const SC_HANDLE one = all ? OpenServiceW(all, L"Audiosrv", SERVICE_QUERY_STATUS) : nullptr;
+    SERVICE_STATUS status {};
+    const bool known = one && QueryServiceStatus(one, &status);
+    if (one)
+        CloseServiceHandle(one);
+    if (all)
+        CloseServiceHandle(all);
+    return !known || status.dwCurrentState == SERVICE_RUNNING;
 }
 
 WAVEFORMATEXTENSIBLE described(const Setup &setup)
@@ -334,12 +341,10 @@ public:
         UINT count = 0;
         if (found)
             result = found->GetCount(&count);
-        if (FAILED(result))
-            return isOff(result) ? Answer::Off : Answer::Failed;
         for (UINT i = 0; i < count; ++i)
             if (const auto device = got<IMMDevice>([&](IMMDevice **to) { return found->Item(i, to); }))
                 all.push_back({ idOf(device.get()), nameOf(device.get()) });
-        return Answer::Done;
+        return all.empty() && !serves() ? Answer::Off : answerTo(result);
     }
 
     std::string standard() override
@@ -395,7 +400,7 @@ public:
         } while (result != S_OK && shorten(wave));
         const Answer answer = answerTo(result);
         // Drivers say no in many ways. Only these mean that no other format would do either.
-        const bool ends = answer == Answer::Busy || answer == Answer::Barred || answer == Answer::Changed;
+        const bool ends = answer == Answer::Busy || answer == Answer::Barred || answer == Answer::Changed || answer == Answer::Off;
         return result == S_OK || ends ? answer : Answer::Unfit;
     }
 

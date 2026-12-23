@@ -284,6 +284,31 @@ TEST(mp3_a_file_with_notes_opens_without_being_read_through)
     CHECK(count < file.size() / 3);
 }
 
+TEST(mp3_a_tag_that_is_wrong_about_its_length_takes_no_sound_with_it)
+{
+    const Sound sound = makeSound(44100, 2, 16, 60000);
+    const Bytes plain = encode(sound), all = whole(plain);
+    const Bytes tag = apeTag({ "TITLE=" + std::string(300, 'x') });
+    const struct {
+        const char *what;
+        Bytes tag;
+        size_t length; // where a byte of it stands, from the end
+        uint8_t wrong; // which makes it more than a thousand bytes longer
+    } rows[] = {
+        { "APE", tag, 19, 6 },
+        { "APE without a head", Bytes(tag.begin() + 32, tag.end()), 19, 6 },
+        { "lyrics", Writer().text("LYRICSBEGIN").bytes(Bytes(300, 'x')).text("000311LYRICS200").data, 13, '2' },
+    };
+    for (const auto &row : rows)
+        for (const bool wrong : { false, true }) {
+            const Case at(std::string(row.what) + (wrong ? ", wrong" : ", as it should be"));
+            Bytes file = Writer().bytes(plain).bytes(row.tag).data;
+            if (wrong)
+                file[file.size() - row.length] = row.wrong;
+            checkBytes(whole(file), all, 8, "the song");
+        }
+}
+
 TEST(mp3_notes_that_miscount_are_not_believed)
 {
     const Sound sound = makeSound(44100, 2, 16, 60000);

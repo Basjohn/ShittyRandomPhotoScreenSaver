@@ -540,7 +540,9 @@ The user has one of two wishes: "follow the system" or "this device".
   its own (`native/audio/tests/listing`) under the same conditions: a switch only the workflow sets, and a refusal of
   every computer that no workflow has started, that is not GitHub's, or that is no virtual machine. It has no consent,
   so nothing could be opened, and it asks only what Windows has written down. Those machines have no device, and it
-  stops their sound service and starts it again: both are an empty list with its reason, never a failure.
+  stops their sound service and starts it again: both are an empty list with its reason, never a failure. Windows
+  itself says "success, no device" in both cases, so the module also asks whether the service runs and tells the user
+  which of the two it is.
 - *Keeps open:* PipeWire directly, ASIO, network speakers: each is one more output with a clock of its own.
 
 ## 12. Proof and licences

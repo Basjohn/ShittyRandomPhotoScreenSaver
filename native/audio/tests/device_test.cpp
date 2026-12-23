@@ -166,7 +166,7 @@ TEST(what_happens_to_the_devices_decides_what_the_sound_does)
         CHECK(decide(now) == row.wanted);
     }
     for (const Answer answer : { Answer::Late, Answer::Busy, Answer::Barred, Answer::Unfit, Answer::Changed, Answer::Gone,
-                                 Answer::Over, Answer::Failed })
+                                 Answer::Over, Answer::Off, Answer::Failed })
         CHECK(told(answer, false).failed() && !told(answer, false).text.empty());
 }
 
@@ -558,6 +558,24 @@ TEST(a_computer_without_a_device_says_why_and_takes_the_first_that_comes)
         player.clean();
     }
     CHECK(said[0] != said[1]); // the user has to do something else
+
+    // It stops while a song is playing.
+    DevicePlayer player(computer());
+    player.track(makeWav(song), 1);
+    player.send(Kind::Play);
+    player.run(50);
+    player.world->serve(false);
+    player.run(20);
+    const State state = player.state();
+    CHECK(state.phase == Phase::Paused && failedWithReason(state));
+    CHECK_SAME(state.results.back().reason.text, said[1]);
+    const int64_t place = player.place();
+    player.world->serve(true);
+    player.run(5);
+    player.send(Kind::Play);
+    player.run(50);
+    checkSong(heardFrom(player.unit("a")), kFade, numbersOf(song), place + kFade, kSecond / 4, "when it runs again");
+    player.clean();
 }
 
 TEST(headphones_pulled_out_of_a_device_that_stays_pause_the_song)

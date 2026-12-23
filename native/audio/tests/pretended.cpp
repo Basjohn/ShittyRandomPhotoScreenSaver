@@ -99,7 +99,7 @@ public:
     bool calm() const { return waiting_ && !pending(); }
     const std::string &id() const { return id_; }
     const Bytes &queue() const { return queue_; }
-    void end() { over_ = Answer::Changed; }
+    void end(Answer why = Answer::Changed) { over_ = why; }
     int64_t pass(Unit &unit) // the nanoseconds that go by
     {
         if (!running_ || unit.stalled)
@@ -306,7 +306,7 @@ void World::serve(bool on)
     std::lock_guard lock(mutex_);
     off = !on;
     if (off && stream_)
-        stream_->end();
+        stream_->end(Answer::Off);
     shake();
 }
 

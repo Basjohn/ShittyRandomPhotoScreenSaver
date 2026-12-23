@@ -124,17 +124,21 @@ TEST(windows_tells_its_devices_or_why_there_is_none)
 
 TEST(a_stopped_sound_service_is_an_answer_and_no_failure)
 {
+    // Windows itself calls it a success and names no device. The user is told that the service is what is missing.
+    const std::string usual = told().trouble.text;
     std::system("net stop Audiosrv /y >NUL 2>&1");
     CHECK(!runs(L"Audiosrv"));
-    checkNone(toldWhile("without the sound service"));
+    const OutputState without = toldWhile("without the sound service");
+    checkNone(without);
+    CHECK(without.trouble.text != usual);
     std::system("net stop AudioEndpointBuilder /y >NUL 2>&1");
     CHECK(!runs(L"AudioEndpointBuilder"));
-    checkNone(toldWhile("without the one below it"));
+    const OutputState both = toldWhile("without the one below it");
+    checkNone(both);
+    CHECK_SAME(both.trouble.text, without.trouble.text);
     std::system("net start Audiosrv >NUL 2>&1"); // and with it what it needs
     CHECK(runs(L"Audiosrv") && runs(L"AudioEndpointBuilder"));
-    const OutputState state = toldWhile("both again");
-    if (state.devices.empty())
-        checkNone(state);
+    CHECK_SAME(toldWhile("both again").trouble.text, usual);
 }
 
 int main(int argc, char **argv)
