@@ -121,9 +121,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 ## 1. Order of work (strict)
 
 - **Where it stands (23 Dec, evening):** [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md) is in main `[~]`; the
-  operator tried it live; the rain has its whole range since, the lit windows' depth is the last correction, then its
-  frame cost (6e, a successor). Extruded Bubble's ice is paused until Concrete Rain is finished (operator, 23 Dec). In
-  main and waiting for the operator `[~]`: Neon Lake's [Crescent
+  operator tried it live; the rain has its whole range since and the lit windows follow the voice as deep as the picture
+  shows it; now its frame cost (6e, a successor). Extruded Bubble's ice is paused until Concrete Rain is finished
+  (operator, 23 Dec). In main and waiting for the operator `[~]`: Neon Lake's [Crescent
   Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md), the
   layout slots' previews, layout loads that keep the windows ([QoL](Docs/Tasks/QoL.md)), the Settings pages' alignment,
   Extruded Spectrum's shadow and Sphere's fragments. **Products of 23 Dec**, from `b4df0f279`, are in the release gate
@@ -135,8 +135,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   first.
 - **The lead's own work now:** [layout loads that keep the windows](Docs/Tasks/QoL.md) (operator, 23 Dec). The native
   core's freezes before them are in main (ABI 88,
-  [R-312](Docs/Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)); a real AMD or
-  Intel card is still unseen.
+  [R-312](Docs/Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)).
 - Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive

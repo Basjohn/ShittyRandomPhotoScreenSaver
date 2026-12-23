@@ -26,7 +26,11 @@ Admitted 23 Dec 2026, waits for its
 **M5 | Internal SMP Media adapter and outbound Windows SMTC**
 
 - [ ] Add explicit in-process `smp` Media provider, external providers remain available, source selector chooses one
-      analysis owner. Outbound SMTC on real HWND; own session filtered from external GSMTC reading.
+      analysis owner. Outbound SMTC belongs to the music's process, so it lives through every window that comes and goes
+      and the Screensaver can steer it
+      ([2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)); proved first, because that
+      process has no visible window. Own session filtered from external GSMTC reading, except in the Screensaver, where
+      it is the source.
 - [ ] **Gate M5:** SMP plays while Media displays Spotify, library commands target SMP, Windows key handler has exactly
       one recipient, no feedback loops/stale sessions.
 
@@ -112,6 +116,15 @@ is **not the SMP desktop host** and does **not require the later visualizer Pop 
 
 ### 7.1 UI modes and glyph semantics
 
+- [ ] **Two glyphs on the Media card switch to the player** (operator, 23 Dec: "a nice styled glyph on media when it
+  exists to switch to SMP and to switch to SMP Full"):
+  - **SMP** switches the app to [SMP Mode](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026), as
+    the player was last seen: its window opens and the displays fade out. It needs a shape of its own that no arrow of
+    ours has.
+  - **SMP Full** opens Full mode on this display, inside the Dashboard. It is the arrow of the next box.
+  - Both are drawn in the card's own glyph style, with tooltip, hover fade and keyboard, and follow theme and card size.
+    They are there only while the player is available (the gate is open, and its Library and Playlist widget is on).
+    Otherwise there is no gap, no greyed glyph and no cost, so today's card stays as it is.
 - [ ] Mini/ordinary Media card gains **↗** diagonal-outward glyph. Expanded media view replaces it with **↙**
       inward-collapse glyph. Draw vectors in the existing semantic style, not Unicode glyphs with inconsistent
       baselines; separate hitbox, hover fade, tooltip and keyboard accessibility. Visualizer's future desktop **Pop

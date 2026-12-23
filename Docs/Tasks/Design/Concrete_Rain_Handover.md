@@ -26,13 +26,14 @@ measured.
 - 6g (the first live run's faults) is in main since `93c97ef78`. The operator tried it live the same day: "Waves and
   splashes are very good", with six corrections. Two are the view that turned dark ([a moving view](#a-moving-view));
   the other four came after it, each a commit of its own: softer sparks, windows that follow the voice, waves with a
-  line of their own at the corner, leaves that pass. He has not seen those yet.
+  line of their own at the corner, leaves that pass. After those came the rain's whole range (the lead) and the windows'
+  depth as the picture shows it. He has not seen any of these yet.
 - **Approved, and not to be touched by 6e:** the finished still picture of both streets (`references/Concrete Rain
   Approved`, `READ ME.txt` first), the splashes as a whole, the lamps' steady light, the drizzle at rest, the crossing's
   wear, both windows.
 - 6g's pictures, before and after, are in `.artifacts/evidence/visualizers/concrete_rain/live_faults/`
-  (`20261223_second_report`, `20261223_last_corrections`); the last folder's stills are the newest state of both
-  streets.
+  (`20261223_second_report`, `20261223_last_corrections`); the windows' newest state, still and in motion, in
+  `.artifacts/evidence/visualizers/concrete_rain/music/` (`20261223_windows_depth`).
 - Every change of `STREET_GLSL` (`concrete_street.py`) or the alley's text costs each driver the long first compile: put
   all changes to them into one merge.
 - "Keep what is built", once a part of 6e, is in since 23 Dec: [a moving view](#a-moving-view).
@@ -55,19 +56,23 @@ it.
     `FLARE_RESTS`, `FLARE_JOINS`).
   - `window`: how far the voice turns the lit windows up (`_light`, `window_level`), 0 to nearly 1. It hears the middle
     of the last .12 s of the voice, or drums and the analysis' own unrest hold it up.
-  - `heard` (does anything play), `passage`, `stir`, `voice`, `runoff`, `surge`, `glitter`, and three clocks: `time` is
-    real, `weather` and `fall` run slower while nothing plays (`WEATHER_RESTS`, `FALL_RESTS`) and are summed here, so
-    none jumps when its pace changes.
+  - `heard` (does anything play), `loud` (how loud it is now, on one fixed scale: `rain_level`), `stir`, `voice`,
+    `runoff`, `surge`, `glitter`, and three clocks: `time` is real, `weather` and `fall` run slower while nothing plays
+    (`WEATHER_RESTS`, `FALL_RESTS`) and are summed here, so none jumps when its pace changes.
 - **Weighing**, `rendering/native/concrete_rain_values.py`, `water_values`: each member of the record from the snapshot
   and the Settings. `u_heard` is `past` times Beat Waves, Voice Bends and Stir, with `waves` as its fourth number;
   `u_waves` counts the lines a front may take (`WAVE_LINES`); `u_water` holds the weather's clock, the rain, the stir at
   rest and the haze; `u_clock` the real clock, the drops' clock, `past_age` and how hard it rains; `u_pour` the pipe,
   the steam, the glitter; `u_flare` the sparks; `u_windows` what the voice adds to the street's own lit window
-  (`Street.window`) and to every other one. `windowShare` (`concrete_window.py`) says how much of what a place shows is
-  the first one's light; the others are marked in the kept street, by a number below 0 where the ground has its film
-  (`gPane`). `u_lamp_light[n]` is lamp n's colour times `Lamp.gives`, a constant: **nothing heard may reach it**. Its
-  spare fourth numbers carry the kick's and the snare's size settings and `heard` (`PLAYS` in the shaders). The members
-  are declared once, in `core/visualizer_engine/concrete_rain_native_schema.py`.
+  (`Street.window`) and to every other one. The others are marked in the kept street, by a number below 0 where the
+  ground has its film (`gPane`). The first is done in the water's text, with `concrete_window.py`: `windowShare` says
+  how much of what a place shows is its glass, `sung` adds the voice to that and stops at `PANE_MOST`, before the
+  picture's curve turns it white, and `windowGlow` is the light in the wet air round it. Its column and what stands
+  about take more than the glass can show (`COLUMN`, `COLUMN_GLOW`, `THROWS`). In the picture under the road, the far
+  road shows itself first and mirrors on: such a place counts as far off as the window, or the column ends in a hard
+  line. All of it is 0 without a voice. `u_lamp_light[n]` is lamp n's colour times `Lamp.gives`, a constant: **nothing
+  heard may reach it**. Its spare fourth numbers carry the kick's and the snare's size settings and `heard` (`PLAYS` in
+  the shaders). The members are declared once, in `core/visualizer_engine/concrete_rain_native_schema.py`.
 - **Streets**, `core/settings/concrete_rain_streets.py`: all that differs between them outside their drawing. Constants
   of their drawing stand at the top of `CORNER_GLSL` in `concrete_street.py` and in `concrete_alley.py`. `STANDING` (0
   corner, 1 alley) is the one the water's text asks most: the alley's ground is one deep water without a kerb.
@@ -266,5 +271,7 @@ From the auditor's last list and my own eyes, places at 1920x1080. None blocks 6
 - Settled, not open: in the alley the rain's own crowns are flat and faint beside the render of 22 Dec. They stay (lead,
   23 Dec; a brighter rim and more heavy drops were tried). Only the operator reopens it.
 - [ ] The mode's clocks grow coarse after a day without a restart ([side defect](../SideDefects.md)).
-- [ ] Not measured: the frame rate live; the frame's cost on an idle card (the corner's two passes differed by .25 to .4
-      ms beside another run); the light over whole songs since the last change to the water's text (`motion.py light`).
+- [ ] Not measured: the frame rate live; the frame's cost with the windows' depth (no pass and no sample more, a little
+      arithmetic while a voice is heard); that depth under DLSS or FSR in motion; the frame's cost on an idle card (the
+      corner's two passes differed by .25 to .4 ms beside another run); the light over whole songs since the last change
+      to the water's text (`motion.py light`).

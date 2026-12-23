@@ -26,7 +26,7 @@ STIR_RESTS, STIR_PLAYS = 0.55, 1.85
 #: so a street at rest has a light drizzle, soft music a little more, and nothing stays below that: 0 is dry air.
 RAIN_PLAYS, RAIN_MOST, RAIN_STRAIGHT = 0.08, 1.12, 0.25
 #: What the strongest voice adds to the light of every lit window but the street's own, a fifth as the picture shows it (``Street.window``).
-OTHER_WINDOWS = 0.25
+OTHER_WINDOWS = 0.70
 #: The pipe thins out less than the rain does: a string of water at rest.
 POUR_CURVE = 1.2
 #: How far a kick at its most lifts what the pipe gives.

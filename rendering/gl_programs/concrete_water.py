@@ -397,6 +397,8 @@ def water_text(small: bool = False) -> str:
             "layout(std140, binding = 0) uniform ConcreteWater { " + VIEW_MEMBERS + " " + WATER_MEMBERS + " vec2 u_upscale_jitter; };\nfloat gGlint = 0.0;      // where water stands deep a lamp's light in it is spread: a spark brightens some of its places\n" + SHOWN_GLSL
             + "".join(f"layout(binding = {n + 1}) uniform sampler{3 if name == NOISE_SAMPLERS[1] else 2}D {name};\n" for n, name in enumerate(SAMPLERS)) + NOISE_GLSL
             + f"const int STRIKES = {STRIKES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + STRIKE_GLSL + PLAYS_GLSL + VIEW_GLSL + LIVE_GLSL + STREET_GLSL + BREATH_GLSL + RINGS_GLSL + WINDOW_GLSL + SWIMS_GLSL + """
+// What the water and what stands about take of the voice's light in the street's own window: more than its glass can show.
+const float COLUMN = 0.55, COLUMN_GLOW = STANDING > 0.0 ? 6.0 : 1.4, THROWS = 12.0;
 float panes(vec4 skin) { return 1.0 + u_windows.y * max(-skin.z, 0.0); }      // a lit window other than the street's own, and how much of the voice it takes: the street says it where it keeps the ground's film
 // The kept light of a place; while it has few samples, shared with neighbours on the same thing.
 void kept(ivec2 at, vec4 skin, out vec4 street, out vec4 ra, out vec4 rb) {
@@ -431,7 +433,7 @@ void main() {
         for (int i = 0; i < 9; ++i) { float th = 2.39996 * float(i); ivec2 to = clamp(from + ivec2(round(min(0.60 * wide, 7.0 * sc) * sqrt((float(i) + 0.5) / 9.0) * vec2(cos(th), sin(th)))), ivec2(0), most); if (NEAR(to) < still_) continue; vec3 o_ = min(texelFetch(uStreet, to, 0).rgb, vec3(12.0)); if (u_windows.y > 0.0) o_ *= panes(texelFetch(uSkin, to, 0)); core += o_ - SOFT(o_); few += 1.0; }
         street.rgb = sum / all + core / few; }
     if (between > 0.0 && skin.w < 16.0) street.rgb = mix(street.rgb, texelFetch(uStreet, from + ivec2(1, 0), 0).rgb * panes(texelFetch(uSkin, from + ivec2(1, 0), 0)), between); vec3 c = street.rgb;
-    float throws_ = STANDING > 0.0 ? u_windows.x : 0.0, glass_ = 0.0; vec3 its_ = vec3(0.0); if (u_windows.x > 0.0) its_ = windowShare(u_street_eye.xyz, viewRay(px), skin.w, skin.w / size.x / u_street_eye.w / WINDOW_SIZE * (0.7 + 2.4 * SMEAR * size.x / 2560.0 * smoothstep(15.0, 23.0, skin.w)), 0.05, glass_); gThrown = throws_ * (1.0 - glass_);      // the voice in the street's own lit window
+    float throws_ = STANDING > 0.0 ? THROWS * u_windows.x : 0.0, glass_ = 0.0; if (u_windows.x > 0.0) windowShare(u_street_eye.xyz, viewRay(px), skin.w, skin.w / size.x / u_street_eye.w / WINDOW_SIZE * (0.7 + 2.4 * SMEAR * size.x / 2560.0 * smoothstep(15.0, 23.0, skin.w)), 0.05, glass_); gThrown = throws_ * (1.0 - glass_); float own_glass_ = glass_;      // the voice in the street's own lit window
 #ifdef AIR_OWN      // the air before a thing breathes with the lamps that light the air, whatever shadow falls on the thing
     vec3 aired = vec3(0.0), airs = vec3(0.0); { vec3 v_ = viewRay(px); float held_ = airHeld(v_, skin.w); for (int i = 0; i < 5; ++i) { vec3 one = LAMP[i].light * airOf(i, u_street_eye.xyz, v_, skin.w) * held_ * AIR_TINT; aired += one; airs += one * LEVEL(i); } }
     vec3 share = min(aired, c) / max(aired, vec3(1e-9)); c -= share * aired;
@@ -440,7 +442,7 @@ void main() {
 #ifdef AIR_OWN
     c += share * airs;
 #endif
-    gThrown = throws_; c = behindGlass(c * (1.0 + u_windows.x * its_), u_street_eye.xyz, viewRay(px), skin.w);
+    gThrown = throws_; if (u_windows.x > 0.0) c = sung(c, u_windows.x * own_glass_) + u_windows.x * windowGlow(u_street_eye.xyz, viewRay(px), skin.w, 0.70); c = behindGlass(c, u_street_eye.xyz, viewRay(px), skin.w);
     if (street.a > 0.0 && skin.w < 119.0) {
         vec4 ra = reachA, rb = reachB; float t = skin.w;
         vec3 v = viewRay(px), eye = u_street_eye.xyz, p = eye + v * t;
@@ -476,7 +478,7 @@ void main() {
         vec2 to = viewPlace(seen) / WIDER * shape + 0.5; vec3 m = vec3(0.0);
         float lit_ = 0.0; for (int i = -2; i <= 2; ++i) for (int j = -1; j <= 1; ++j) {
             vec2 place_ = to + vec2(0.30 * (float(j) + (abs(i) == 1 ? 0.5 * float(i) : 0.0)), 0.62 * float(i)) * max(b, 0.018); vec4 one = textureLod(uMirror, place_, 0.0);
-            if (u_windows.x > 0.0) { vec3 v_ = viewRay((place_ - 0.5) / shape * WIDER) * vec3(1.0, -1.0, 1.0); one.rgb *= 1.0 + u_windows.x * windowShare(eye * vec3(1.0, -1.0, 1.0), v_, one.a + eye.y / max(v_.y, 1e-3), 0.05, 0.10, glass_); lit_ += glass_ * (i == 0 ? 0.30 : abs(i) == 1 ? 0.22 : 0.13) * (j == 0 ? 0.5 : 0.25); }      // the voice in the window's picture there
+            if (u_windows.x > 0.0) { vec3 v_ = viewRay((place_ - 0.5) / shape * WIDER) * vec3(1.0, -1.0, 1.0); vec3 from_ = eye * vec3(1.0, -1.0, 1.0); float far_ = one.a + eye.y / max(v_.y, 1e-3); if (from_.y + v_.y * far_ < 0.3) far_ = atWindow(from_, v_, 0.0).z; one.rgb = one.rgb * (1.0 + COLUMN * u_windows.x * windowShare(from_, v_, far_, 0.40, 0.10, glass_)) + COLUMN_GLOW * u_windows.x * windowGlow(from_, v_, far_, 0.45); lit_ += glass_ * (i == 0 ? 0.30 : abs(i) == 1 ? 0.22 : 0.13) * (j == 0 ? 0.5 : 0.25); }      // the voice in the window's picture there; far off the road shows itself first, and mirrors on
             m += one.rgb * (i == 0 ? 0.30 : abs(i) == 1 ? 0.22 : 0.13) * (j == 0 ? 0.5 : 0.25);
         }
         gThrown = throws_ * (1.0 - lit_);

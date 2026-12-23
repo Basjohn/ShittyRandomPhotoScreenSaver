@@ -12,6 +12,8 @@ keeps the Appearance Theme and skins from owning player state. All boxes are fut
 - [9. Player-oriented Settings: preserve SRPSS dormancy, add safe live
   policy](#9-player-oriented-settings-preserve-srpss-dormancy-add-safe-live-policy)
 - [14. The SMP Settings tab with pills](#14-the-smp-settings-tab-with-pills)
+  - [14.0 One Settings window, the same pages, one owner of the values (lead, 23 Dec
+    2026)](#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)
 
 ## Scope and status
 
@@ -51,16 +53,17 @@ force construction of the saver.
 - [ ] One `SettingsManager`/canonical schemas/preset and theme authorities. Three axes: application profile eligibility,
       Settings navigation/presentation descriptor, setting-specific live/recreate/defer policy. UI cannot declare a
       low-level unsafe change live.
-- [ ] The player's settings are their own sliced root: one line in `sliced_roots.ROOT_DECLARATIONS`, with its own
-      slices, models, declarations and cost contracts, never keys inside the Visualizer section. The mechanism needs no
-      rework ([Settings architecture](../../Architecture/Settings_Architecture.md)). A key is declared once, and its
-      row, model, admission and default come from that; only where a pane stands stays under `widgets.music_workspace`
-      ([§0A.4](Reentry.md#0a4-ssot-owners)). No key, stub, placeholder root or flag before admission (operator, 19 Dec:
-      "no frankenstein").
-- [ ] Name every player key's owner in `engine/settings_live_apply.py`: an unnamed key takes the full rebuild, and
-      closing Settings must not touch playback. A slider (volume, EQ) is heard while dragged and written once, at
-      release, with its line in `CONTRACTS`. Per-device memory and EQ presets grow with use: they are entries under one
-      declared key, never new keys.
+- [ ] The player's settings are a store of their own in the music's process
+      ([§14.0](#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)), one slice for each
+      feature (`sliced_roots`), with its own models, declarations and cost contracts, never keys inside the app's
+      sections. The mechanism needs no rework ([Settings architecture](../../Architecture/Settings_Architecture.md)). A
+      key is declared once, and its row, model, admission and default come from that; only where a pane stands stays
+      under `widgets.music_workspace` ([§0A.4](Reentry.md#0a4-ssot-owners)). No key, stub, placeholder root or flag
+      before admission (operator, 19 Dec: "no frankenstein").
+- [ ] The few keys the app itself keeps for the player (where a pane stands) are named in
+      `engine/settings_live_apply.py`: an unnamed key takes the full rebuild. Closing Settings must not touch playback.
+      A slider (volume, EQ) is heard while dragged and written once, at release, with its line in `CONTRACTS`.
+      Per-device memory and EQ presets grow with use: they are entries under one declared key, never new keys.
 - [ ] SMP Settings priority: Playback/Audio, Library/Playlists, Visualizers (same detailed mode builders),
       Appearance/themes, windows/immersive and integrations, Advanced. Screensaver/Dashboard current tab order remains
       unchanged unless operator chooses otherwise.
@@ -88,6 +91,74 @@ Operator: "When SMP is available (Library Widget ON) a new SMP Tab should exist 
 adjustments to items related to SMP and audio processing. Use Pills and maintain high quality thematic UX. We should
 already have in the plans for what to hide when running an SMP only build and how to do it."
 
+### 14.0 One Settings window, the same pages, one owner of the values (lead, 23 Dec 2026)
+
+The operator asked: (A) an SMP tab with pills and a SETUP page in the Dashboard's Settings, while the standalone player
+spreads the same settings over tabs, "the same keys/settings across applications we are simply editing them from a
+different source"; or (B) a Qt Quick settings window of the player's own, opened from the player only. "Or C/D/E?"
+
+**Decided: A, with the best part of B as panels inside the player.** Where this and the boxes below differ, this holds.
+
+**1. Two faces, two jobs.**
+
+| Face | For | How |
+| --- | --- | --- |
+| **Panels in the player** (Qt Quick) | what one changes while listening: equalizer, device, speakers, crossfade, sleep timer | open at the button they belong to, in SMP Mini, SMP Full and SMP Mode; heard at once, no Save; "More" opens the right page of Settings |
+| **The Settings window**, the app's one | everything, those included | the window of today, in every product |
+
+Not B as a window: Visualizers with their Studios, 3D Quality, Themes and Accessibility are needed by the standalone
+player too, and they live in today's window. A second one would mean two designs, two Undos and two places to look. It
+also could not turn SMP on, because it would only exist once SMP is.
+
+**2. One list of pages, two ways to lay it out.** A page is declared once: key, name, builder, which feature it belongs
+to. The place it takes follows from the profile and is no property of the page.
+
+| Page | Dashboard: pill of the SMP tab | Standalone player |
+| --- | --- | --- |
+| Setup (features on and off) | first pill | tab "Setup" |
+| Playback, Sound, Library, Player (Mini, panels, toasts) | a pill each | a tab each |
+| Radio, Podcasts and other optional features | a pill each, only while on | one tab "Online", a pill each |
+| Advanced (data, backup, connections, diagnostics) | last pill | tab "Advanced" |
+| Visualizers, 3D Quality, Themes, Accessibility, About | the app's own tabs, as today | the same tabs |
+
+**3. Setup makes a feature dormant, as Widgets' SETUP does.** A feature is a descriptor like
+`widget_family_catalog.WidgetFamilyDescriptor`: name, one sentence, what it needs, its module. Off means: its module is
+not imported in either process, no thread, timer, connection or database table of its own, and no page, panel or menu
+entry; what was set and saved is kept. Playback, sound and library cannot be turned off. Optional: radio, podcasts,
+online artwork and tags, lyrics, writing tags, media keys with Windows' overlay, toasts. The door stays where it is:
+Widgets' SETUP turns on Library & Playlists, and the SMP tab appears. A test starts both processes with every feature
+off and refuses their modules in the import list.
+
+**4. The music's process owns the player's settings; every window asks it.** This is what makes "the same keys from a
+different source" safe. The app changes these values and the music's process works with them, so two programs would hold
+one file, and each writes its settings file whole. Tried on 23 December with two programs on one test folder: each set a
+key of its own, and the first one's was gone.
+
+- [ ] One store for the player's settings, in the music's process, in a file of its own in the SMP profile's folder. It
+  is the only writer. It uses the store of today (`JsonSettingsStore`: 17 MB and 0.2 s with Python), not the
+  `SettingsManager`, which brings the Visualizers' models with it (four times the modules, 0.8 s).
+- [ ] A window sends "set this key" and gets every change back, whoever made it. So the panel, the Settings page and a
+      second window show the same value at once. It holds the last known values to draw from and never writes a file.
+- [ ] While a slider is dragged, the value is sent as a trial and heard; at release it is stored, once. Undo takes one
+  such gesture back, on the page as on the panel.
+- [ ] A page that needs the process starts it (0.3 s, no device opened). If it cannot start, the page says so and keeps
+  its controls shut. It never writes around it.
+- [ ] Closing Settings renews nothing for these keys: they are not in the app's store, so `settings_live_apply` never
+  sees them. A Reset, export or import of the Dashboard leaves the player alone; Advanced has the player's own.
+- [ ] What belongs to the program on the screen stays in its own profile: Visualizers, theme, 3D Quality, windows,
+  widgets, and where the two panes of the Library widget stand.
+
+**5. A control is declared once and drawn twice.** Key, kind, range, step, unit, default, name and help text stand in
+one table beside the feature. The Settings page and the panel are both built from it, so a range or a word can never
+differ between them; a test compares the two. If Settings itself moves to Qt Quick one day, these pages come along for
+the price of one builder.
+
+**The Screensaver has none of this:** no SMP tab, no store, no page
+([2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)).
+
+**When:** the store and its clients with step 5, Setup and the Library page with step 7, the panels with steps 7 and 8,
+the standalone tabs with step 11.
+
 - [ ] **Declaration:** one `SettingsTabDescriptor` (P1 / AC-01) with key `smp`, label `SMP`, a lazy builder,
   `pill_of(view_state)` returning the remembered pill, and
   `available(profile) = is_smp_enabled() and music_workspace family activated` (the "Library Widget ON" condition
@@ -107,14 +178,14 @@ already have in the plans for what to hide when running an SMP only build and ho
   opening the tab (lazy body admission, §9); every control a canonical default and a Reset per bucket.
 - [ ] **SMP-only build: what is hidden and how.** Hiding is declarative, by `available(profile)` on each descriptor
   and by family availability in the catalog, never `QWidget.hide()` or a build-time file prune:
-  - tabs present, in order (operator-approved, 13 Dec): `SMP`, `Visualizers` (unchanged bodies and Studios),
-    `3D Quality` (`scene3d`), `Themes`, `Accessibility`, `About`;
+  - tabs present, in order (operator-approved, 13 Dec; since 23 Dec the pages of `SMP` are tabs of their own, §14.0):
+    `Visualizers` (unchanged bodies and Studios), `3D Quality` (`scene3d`), `Themes`, `Accessibility`, `About`;
   - tabs absent in the SMP profile: `Sources`, `Display` (saver display routing; the SMP host has its own window
     placement under `Playback`/`Advanced`), `Transitions`, `Widgets`, `Layout` and `Quick Start`. Their SMP-relevant
-    bodies move into the SMP tab as two pills that exist only in this profile, through the navigation descriptor:
+    bodies become two pills of the `Player` tab that exist only in this profile, through the navigation descriptor:
     `Mini Player` (the Widgets tab's Media body, the same builder) and `Layout` (SMP's Arrange, [Hosts
-    §16A](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)). Unavailable families
-    keep their values, inert;
+    §16A](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)). Unavailable families keep
+    their values, inert;
   - first run is Guided Setup's SMP flow ([Guided Setup](../../Reference/Guided_Setup.md)), opened when no library
     root exists, with its manual rerun in the `Library` pill in place of Quick Start;
   - Accessibility's PAUSE text is profile-aware: in the SMP profile it says that pausing parks the Visualizer (decision
@@ -124,10 +195,11 @@ already have in the plans for what to hide when running an SMP only build and ho
   - **Regression bar:** AC-01's registry test with `profile=smp`: the hidden tabs are absent from the button row and
     the stack; the remembered tab survives; no saver module is imported by opening Settings in the SMP profile
     (import scan).
-- [ ] **In the screensaver and Dashboard builds (operator-approved, 13 Dec)** the tab follows the family live: it
-  appears when the music workspace family is turned on, without reopening Settings. Turning the family off while the
-  SMP tab is open keeps the tab until Settings closes, so the view never jumps. The Widgets tab's Library & Playlists
-  row says that enabling it adds the SMP tab. Music playing when the family turns off follows [Workspace
+- [ ] **In the Dashboard (operator-approved, 13 Dec; the Screensaver has no part of it since 23 Dec,
+  [2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026))** the tab follows the family
+  live: it appears when the music workspace family is turned on, without reopening Settings. Turning the family off
+  while the SMP tab is open keeps the tab until Settings closes, so the view never jumps. The Widgets tab's Library &
+  Playlists row says that enabling it adds the SMP tab. Music playing when the family turns off follows [Workspace
   §3](Workspace.md#3-first-visible-deliverable-one-library--playlists-widget-entry-two-movable-panes).
 - [ ] **Gate:** built at M1 with the `Library` pill only (the first visible deliverable needs it), extended per
   milestone (`Playback`/`Audio` at M3, `Artwork` at M4, `Integrations` at M5, `Mini Player` and `Layout` with the SMP
