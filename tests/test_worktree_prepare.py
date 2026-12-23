@@ -129,12 +129,13 @@ def test_a_worktree_on_another_native_core_gets_no_module_and_is_told_the_github
     assert not (tree / "release").exists()
 
 
-def test_a_changed_check_script_beside_the_core_does_not_refuse_the_module(built):
+@pytest.mark.parametrize("beside", ["python/some_check.py", "NOTES.md"])
+def test_what_is_not_compiled_does_not_refuse_the_module(built, beside):
     main, tree = built
-    script = tree / wp.NATIVE_TREE / "python" / "some_check.py"
-    script.parent.mkdir(parents=True)
-    script.write_text("print('checked')", encoding="utf-8")
-    _commit(tree, "a check script")
+    changed = tree / wp.NATIVE_TREE / beside
+    changed.parent.mkdir(parents=True, exist_ok=True)
+    changed.write_text("print('checked')", encoding="utf-8")
+    _commit(tree, "beside the core")
     assert "copied from" in wp.link_native_module(tree, main)
 
 
