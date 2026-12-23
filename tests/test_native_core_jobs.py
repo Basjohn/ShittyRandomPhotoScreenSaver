@@ -217,6 +217,21 @@ def test_the_job_thread_compiles_when_no_prime_thread_can_be_set_up(core):
 
 
 @needs_module
+def test_a_device_with_one_graphics_queue_compiles_off_the_frame_and_uploads_in_it(core):
+    """AMD's and Intel's graphics family usually has one queue: the prime threads work, no job thread is ever started,
+    an upload is refused (its consumer runs the in-frame form), and units no thread can compile are given back at once."""
+    alone = {"op": "prime_threads", "count": 2, "uploads": False}
+    units = {"op": "submit_primes", "name": "scene", "units": 4}
+    result = _run(core, [alone, units, {"op": "submit", "name": "photo"}, {"op": "wait_idle"}])
+    end = _final(result)
+    assert end["primes"]["scene"] == [PRIMED] * 4 and end["service"]["started"] is False
+    assert _step(result, 2)["submitted"] is False and end["counts"]["jobs_queued"] == 0
+    failed = _final(_run(core, [{**alone, "fail": True}, units, {"op": "wait_idle"}]))
+    assert failed["idle"] is True and failed["primes"]["scene"] == [ABANDONED] * 4
+    assert failed["service"]["started"] is False
+
+
+@needs_module
 def test_a_lost_devices_service_is_not_kept(core):
     result = _run(core, [
         {"op": "lose_device"},

@@ -434,6 +434,8 @@ QAtomicInt g_withoutIndependentBlend { 0 };
 // D6 / N6.7 readiness (ABI 50), harness only: the next devices made as if the device offered no VK_EXT_mesh_shader
 // (setDeviceWithoutMeshShader, the probe's negative control).
 QAtomicInt g_withoutMeshShader { 0 };
+// ABI 88, harness only: the next devices made as if the graphics family had one queue (setDeviceWithOneGraphicsQueue).
+QAtomicInt g_oneGraphicsQueue { 0 };
 // N3.6, checkpoint audit 11 M2, harness only: the next creations that fail as vkCreateDevice failing (setDeviceCreateFailures).
 QAtomicInt g_createFailures { 0 };
 QAtomicInteger<qint64> g_createForced { 0 };
@@ -1227,21 +1229,40 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
     }
 
     // N3.8 (D9 as built point 1): Qt's queue (index 0, priority 1.0) and, when the family has a second queue, the job
-    // service's (index 1, priority 0.5: N0.6's layout, proved by N0.7). One queue: no service, every job in-frame.
+    // service's (index 1, priority 0.5: N0.6's layout, proved by N0.7). One queue: every upload in-frame.
     // ABI 88: then one for each prime thread, as far as the family goes: their QRhis wait on them and submit nothing.
+    // ABI 88: a family with none to spare (AMD's and Intel's graphics family usually has one queue in all) leaves them to
+    // the first other family that computes or, last, only copies: a pipeline is the device's, not a queue's.
     const float priorities[8] = { 1.0f, 0.5f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
-    const uint32_t queueCount = qMin(families[family].queueCount, qMin(8u, 2u + uint32_t(primeThreadsWanted())));
-    VkDeviceQueueCreateInfo queueInfo = {};
-    queueInfo.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
-    queueInfo.queueFamilyIndex = family;
-    queueInfo.queueCount = queueCount;
-    queueInfo.pQueuePriorities = priorities;
+    const float noPriority[8] = {};
+    const uint32_t wantedPrimes = uint32_t(qBound(0, primeThreadsWanted(), 6));
+    const uint32_t offered = g_oneGraphicsQueue.loadAcquire() ? 1u : families[family].queueCount;
+    const uint32_t queueCount = qMin(offered, 2u + wantedPrimes);
+    uint32_t primeFamily = family, firstPrimeQueue = 2, primeQueues = queueCount > 2 ? queueCount - 2 : 0;
+    for (const VkQueueFlags kind : { VkQueueFlags(VK_QUEUE_COMPUTE_BIT), VkQueueFlags(VK_QUEUE_TRANSFER_BIT) }) {
+        for (uint32_t f = 0; !primeQueues && f < familyCount; ++f) {
+            if (f == family || !(families[f].queueFlags & kind) || !families[f].queueCount)
+                continue;
+            primeFamily = f;
+            firstPrimeQueue = 0;
+            primeQueues = qMin(families[f].queueCount, wantedPrimes);
+        }
+    }
+    VkDeviceQueueCreateInfo queueInfos[2] = {};
+    queueInfos[0].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    queueInfos[0].queueFamilyIndex = family;
+    queueInfos[0].queueCount = queueCount;
+    queueInfos[0].pQueuePriorities = priorities;
+    queueInfos[1].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    queueInfos[1].queueFamilyIndex = primeFamily;
+    queueInfos[1].queueCount = primeQueues;
+    queueInfos[1].pQueuePriorities = noPriority;
     const QList<const char *> extensionPtrs = pointers(extensions);
     VkDeviceCreateInfo dci = {};
     dci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     dci.pNext = &f2;
-    dci.queueCreateInfoCount = 1;
-    dci.pQueueCreateInfos = &queueInfo;
+    dci.queueCreateInfoCount = primeFamily == family ? 1 : 2;
+    dci.pQueueCreateInfos = queueInfos;
     dci.enabledExtensionCount = uint32_t(extensionPtrs.size());
     dci.ppEnabledExtensionNames = extensionPtrs.isEmpty() ? nullptr : extensionPtrs.constData();
     VkDevice device = VK_NULL_HANDLE;
@@ -1290,6 +1311,8 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
                      QString::number(quint64(reinterpret_cast<quintptr>(physDev))));
         facts.insert(QStringLiteral("queue_family"), double(family));
         facts.insert(QStringLiteral("queue_count"), double(queueCount)); // 1: the job queue (N3.8), then the prime threads'
+        facts.insert(QStringLiteral("prime_queue_family"), double(primeFamily));
+        facts.insert(QStringLiteral("prime_queues"), double(primeQueues));
         facts.insert(QStringLiteral("enabled_device_extensions"), QJsonArray::fromStringList(
                          [&extensions] { QStringList names; for (const QByteArray &e : extensions) names.append(QString::fromLatin1(e)); return names; }()));
         facts.insert(QStringLiteral("driver_version"), double(props.driverVersion));
@@ -1422,15 +1445,18 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
     out->m_queues = queueCount;
     out->m_deviceFault = extensions.contains(QByteArrayLiteral("VK_EXT_device_fault")) && fault.deviceFault == VK_TRUE;
     out->m_name = QString::fromUtf8(props.deviceName);
-    if (queueCount >= 2) {
+    if (queueCount >= 2 || primeQueues) {
         // The job service (N3.8): an object now; its thread and its QRhi at the first job.
         JobDevice jobDevice;
         jobDevice.instance = inst->adopted.get();
         jobDevice.physicalDevice = out->m_physicalDevice;
         jobDevice.device = out->m_device;
         jobDevice.family = family;
+        jobDevice.uploads = queueCount >= 2;
         jobDevice.queueIndex = 1;
-        jobDevice.primeQueues = int(queueCount) - 2;
+        jobDevice.primeQueues = int(primeQueues);
+        jobDevice.primeFamily = primeFamily;
+        jobDevice.firstPrimeQueue = firstPrimeQueue;
         jobDevice.debugMarkers = inst->validationLoaded;
         // N3.6 (pipeline_cache.h): the core's file beside Qt Quick's, checked against this device as Qt checks its own.
         jobDevice.cacheIdentity.backend = QStringLiteral("vulkan");
@@ -1584,6 +1610,11 @@ void setDeviceWithoutMeshShader(bool without)
 bool deviceWithoutMeshShader()
 {
     return g_withoutMeshShader.loadAcquire() != 0;
+}
+
+void setDeviceWithOneGraphicsQueue(bool one)
+{
+    g_oneGraphicsQueue.storeRelease(one ? 1 : 0);
 }
 
 namespace {

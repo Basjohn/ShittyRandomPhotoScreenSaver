@@ -491,5 +491,8 @@
 //    or hidden host's device rests for the next one (the product) instead of being destroyed, which waited for the
 //    driver's own background compiles; "earlier_windows" in a device's facts. A warm unit's bound counts only time without a compile.
 //    The core's shader file is written only when something was compiled, and both files start again above 64 MB. A
-//    device's slow end names its steps in the log.
+//    device's slow end names its steps in the log. Warm units compile on up to three prime threads of the job service,
+//    each with a queue on which nothing is submitted: the graphics family's, or another family's where that one has none
+//    to spare (AMD's and Intel's usually has one in all; their uploads stay in the frame). "prime_queues" and
+//    "prime_queue_family" in a device's facts; stage_control's device_with_one_graphics_queue (harness only).
 #define SRPSS_NATIVE_CORE_ABI 88

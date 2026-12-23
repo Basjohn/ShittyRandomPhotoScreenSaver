@@ -350,7 +350,7 @@ JobService::~JobService()
 
 bool JobService::submit(const std::shared_ptr<UploadJob> &job)
 {
-    if (!job || failed() || stopped())
+    if (!job || failed() || stopped() || !uploads())
         return false;
     QMutexLocker lock(&m_mutex);
     if (!startedLocked())
@@ -364,7 +364,7 @@ bool JobService::submit(const std::shared_ptr<UploadJob> &job)
 
 bool JobService::startedLocked()
 {
-    if (m_quit)
+    if (m_quit || !uploads())
         return false;
     if (!m_started) {
         // The first job starts the thread (D9 as built point 1: a device that never uploads holds no thread).
@@ -479,8 +479,16 @@ void JobService::primeThreadMain(Primer *primer)
         primer->ended = true;
         primer->error = error.isEmpty() ? QStringLiteral("the prime backend could not be set up") : error;
         qWarning("[NATIVE_JOBS] a prime thread could not be set up (%s)", qPrintable(primer->error));
-        if (!primersServeLocked() && primeWorkLocked() && startedLocked())
-            m_wake.wakeOne();
+        if (!primersServeLocked() && primeWorkLocked()) {
+            if (startedLocked()) {
+                m_wake.wakeOne();
+            } else {
+                for (const std::shared_ptr<PrimeBatch> &batch : std::as_const(m_primes))
+                    batch->abandonRest();     // ABI 88: no job thread either, so their contents create them in-frame
+                m_primes.clear();
+                m_idle.wakeAll();
+            }
+        }
     }
     while (!m_primersQuit && !primer->ended) {
         qsizetype unit = -1;
@@ -1110,7 +1118,8 @@ namespace {
 // A QRhi of the service's own on the module's device and one of its queues, the pipeline cache file it starts from
 // loaded; null with the reason. `facts`: the report (create_ms, the queue, pipeline_cache_load); `fileBytes`: the size
 // of the blob the file held. A file over the size limit goes at once: this QRhi may never compile enough to replace it.
-std::unique_ptr<QRhi> createServiceRhi(const JobDevice &device, quint32 queueIndex, const QString &cacheFile,
+std::unique_ptr<QRhi> createServiceRhi(const JobDevice &device, quint32 family, quint32 queueIndex,
+                                       const QString &cacheFile,
                                        QJsonObject *facts, qsizetype *fileBytes, QString *error)
 {
     if (!device.instance || !device.device || !device.physicalDevice) {
@@ -1122,14 +1131,14 @@ std::unique_ptr<QRhi> createServiceRhi(const JobDevice &device, quint32 queueInd
     QRhiVulkanNativeHandles handles;
     handles.physDev = reinterpret_cast<VkPhysicalDevice>(quintptr(device.physicalDevice));
     handles.dev = reinterpret_cast<VkDevice>(quintptr(device.device));
-    handles.gfxQueueFamilyIdx = device.family;
+    handles.gfxQueueFamilyIdx = family;
     handles.gfxQueueIdx = queueIndex;
     handles.vmemAllocator = nullptr; // its own allocator: Qt's has no mutex (facts C1)
     // N3.6: the pipeline cache's data is kept (QRhi::pipelineCacheData is empty without the flag) for the core's file.
     QRhi::Flags flags = QRhi::EnablePipelineCacheDataSave;
     if (device.debugMarkers)
         flags |= QRhi::EnableDebugMarkers;
-    static QMutex createMutex;                // ABI 88: several threads make one, all through one QVulkanInstance
+    static QMutex &createMutex = *new QMutex; // ABI 88: several threads make one, all through one QVulkanInstance
     QMutexLocker lock(&createMutex);
     QElapsedTimer timer;
     timer.start();
@@ -1140,10 +1149,10 @@ std::unique_ptr<QRhi> createServiceRhi(const JobDevice &device, quint32 queueInd
         return {};
     }
     const auto *native = static_cast<const QRhiVulkanNativeHandles *>(rhi->nativeHandles());
-    const bool ours = native && native->dev == handles.dev && native->gfxQueueFamilyIdx == device.family
+    const bool ours = native && native->dev == handles.dev && native->gfxQueueFamilyIdx == family
         && native->gfxQueueIdx == queueIndex;
     facts->insert(QStringLiteral("on_our_device_and_queue"), ours);
-    facts->insert(QStringLiteral("queue_family"), qint64(device.family));
+    facts->insert(QStringLiteral("queue_family"), qint64(family));
     facts->insert(QStringLiteral("queue_index"), qint64(queueIndex));
     facts->insert(QStringLiteral("debug_markers"), device.debugMarkers);
     if (!ours) {
@@ -1197,7 +1206,7 @@ class RhiPrimeBackend final : public PrimeBackend
 public:
     RhiPrimeBackend(const JobDevice &device, int index)
         : m_device(device),
-          m_queueIndex(device.queueIndex + 1 + quint32(index)),
+          m_queueIndex(device.firstPrimeQueue + quint32(index)),
           m_file(primeCacheFile(device.cacheFile, index))
     {
     }
@@ -1205,7 +1214,7 @@ public:
     bool setUp(QString *error) override
     {
         QJsonObject facts;
-        m_rhi = createServiceRhi(m_device, m_queueIndex, m_file, &facts, &m_fileBytes, error);
+        m_rhi = createServiceRhi(m_device, m_device.primeFamily, m_queueIndex, m_file, &facts, &m_fileBytes, error);
         if (m_rhi)
             m_workshop.reset(new PrimeWorkshop(m_rhi.get()));
         QMutexLocker lock(&m_factsMutex);
@@ -1277,12 +1286,14 @@ public:
     bool setUp(QString *error) override
     {
         QJsonObject facts;
-        m_rhi = createServiceRhi(m_device, m_device.queueIndex, m_file, &facts, &m_fileBlobBytes, error);
+        m_rhi = createServiceRhi(m_device, m_device.family, m_device.queueIndex, m_file, &facts, &m_fileBlobBytes,
+                                 error);
         setFacts(facts);
         return bool(m_rhi);
     }
 
-    // ABI 88: one for each queue the device has after the job queue.
+    bool uploads() const override { return m_device.uploads; }
+    // ABI 88: one for each queue the device has for them.
     int primeThreads() const override { return m_device.primeQueues; }
     std::unique_ptr<PrimeBackend> createPrimeBackend(int index) override
     {
@@ -1705,6 +1716,8 @@ public:
         return true;
     }
 
+    bool uploads() const override { return m_uploads.loadAcquire() != 0; }
+    void setUploads(bool on) { m_uploads.storeRelease(on ? 1 : 0); }
     // ABI 88: the prime threads the script asks for; each compiles as the job thread would (the holds hold them too).
     int primeThreads() const override
     {
@@ -1846,6 +1859,7 @@ private:
     int m_destroyedAtTearDown = 0;
     int m_flushes = 0;
     int m_saves = 0;                             // ABI 88, to m_twice
+    QAtomicInt m_uploads { 1 };
     int m_primeThreads = 0;
     bool m_failPrimeSetUp = false;
     bool m_holdPrimes = false;
@@ -1952,6 +1966,8 @@ QByteArray jobServiceSelfTestJson(const QByteArray &scriptJson)
             seen.insert(QStringLiteral("waited_ms"), double(timer.elapsed()));
         } else if (op == QLatin1String("prime_threads")) {
             // ABI 88: as many prime threads (before the first batch); `fail`: none can be set up.
+            // `uploads` false: a device with one graphics queue (its service only compiles).
+            backend->setUploads(step.value(QStringLiteral("uploads")).toBool(true));
             backend->setPrimeThreads(step.value(QStringLiteral("count")).toInt(2),
                                      step.value(QStringLiteral("fail")).toBool());
         } else if (op == QLatin1String("hold_primes")) {

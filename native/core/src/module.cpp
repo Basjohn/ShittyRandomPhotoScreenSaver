@@ -2904,6 +2904,8 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setDeviceWithoutIndependentBlend(value);
     else if (control == "device_without_mesh_shader") // ABI 50 (D6 / N6.7 readiness): the extension treated as absent
         srpss_core::setDeviceWithoutMeshShader(value);
+    else if (control == "device_with_one_graphics_queue") // ABI 88: as AMD's and Intel's drivers usually offer
+        srpss_core::setDeviceWithOneGraphicsQueue(value);
     else if (control == "skip_read_chain")
         srpss_core::setSkipReadChain(value);
     else if (control == "upscale_wait_ready")     // ABI 74 (P3): a request waits for NGX (a take's deterministic frames)
@@ -4183,7 +4185,8 @@ PyMethodDef methods[] = {
       "skip_read_chain, time_defocus_draws, flush_defocus_draws, flush_defocus_before_gather, "
       "flush_defocus_between_draws, flush_defocus_after_sprites, declare_defocus_external, "
       "disable_defocus_compute_tracking (OpenGL; latter requires no compute passes), device_without_independent_blend, "
-      "device_without_mesh_shader (ABI 50: VK_EXT_mesh_shader treated as not offered): read at the next device's "
+      "device_without_mesh_shader (ABI 50: VK_EXT_mesh_shader treated as not offered), "
+      "device_with_one_graphics_queue (ABI 88: no uploads off the frame, compiles on another family's queues): read at the next device's "
       "creation; time_scene_passes (N5.2h: while the GPU timer is on, each surface's record is timed per unit as "
       "ScenePass figures in place of its whole Surface figure, read at the next frame); time_scene_run_parts (N5.2h, "
       "OpenGL, with time_scene_passes: a scene target's run as its opening, each pass and its end-of-pass resolves, "

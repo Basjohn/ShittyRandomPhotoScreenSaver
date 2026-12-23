@@ -6563,7 +6563,9 @@ void ModeContent::adoptImport(GpuTexture &gpu, RhiOwned<QRhiTexture> imported, c
 QString ModeContent::advanceTextures(QRhi *rhi, QRhiResourceUpdateBatch *updates, qint64 *bytes)
 {
     *bytes = 0;
-    const std::shared_ptr<JobService> &service = jobService(rhi);
+    static const std::shared_ptr<JobService> none;
+    const std::shared_ptr<JobService> &held = jobService(rhi);
+    const std::shared_ptr<JobService> &service = held && held->uploads() ? held : none; // ABI 88: one that only compiles
     m_report.route = service ? QStringLiteral("job") : QStringLiteral("in_frame");
     bool submitted = false;
     // 1. Each drawn texture with a new image gets its candidate: a job (D9 as built point 2), or its pixels for the
@@ -9997,7 +9999,7 @@ void ModeContent::queuePrimes(QRhi *rhi)
         return;
     const std::shared_ptr<JobService> &service = jobService(rhi);
     if (!service)
-        return;                               // OpenGL, a device without a job queue, or a service that failed
+        return;                               // OpenGL, a device without a spare queue, or a service that failed
     QList<PrimeRecipe> recipes;
     recipes.reserve(m_warmUnits.size());
     for (const WarmUnit &unit : m_warmUnits)

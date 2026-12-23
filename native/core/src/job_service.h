@@ -232,6 +232,9 @@ public:
         *error = QStringLiteral("this backend primes nothing");
         return false;
     }
+    // ABI 88: whether it uploads. False on a device whose graphics family has one queue: the service then has its prime
+    // threads only, no job thread is ever started and every upload runs in its in-frame form.
+    virtual bool uploads() const { return true; }
     // ABI 88: the prime threads this backend can serve (0: the job thread primes), and what one of them works with
     // (GUI or render thread; it is set up, used and torn down on its own thread).
     virtual int primeThreads() const { return 0; }
@@ -249,8 +252,13 @@ struct JobDevice
     quint64 physicalDevice = 0; // VkPhysicalDevice
     quint64 device = 0;         // VkDevice
     quint32 family = 0;         // Qt's graphics family
+    bool uploads = true;        // ABI 88: the graphics family has a job queue
     quint32 queueIndex = 1;     // the job queue
-    int primeQueues = 0;        // ABI 88: the queues after it, one for each prime thread
+    // ABI 88: one queue for each prime thread, on which nothing is submitted: of the graphics family after the job
+    // queue, or of another family when that one has none to spare (AMD's and Intel's usually has one queue in all).
+    int primeQueues = 0;
+    quint32 primeFamily = 0;
+    quint32 firstPrimeQueue = 2;
     bool debugMarkers = false;  // validation loaded: the job QRhi names its objects
     // N3.6 (pipeline_cache.h): the core's pipeline cache file and the device it must have been made on. The job QRhi
     // loads it when it is created and saves it at its orderly teardown (not after a device loss).
@@ -314,6 +322,8 @@ public:
     // N3.6, checkpoint audit 11 L2: the device's destruction, before stop(), for a device its window found lost (the
     // backend's markDeviceLost; the stop record's told_device_lost and device_lost say so).
     void deviceWasLost();
+    // ABI 88: false when it only compiles (JobBackend::uploads); submit() then refuses every job.
+    bool uploads() const { return m_backend->uploads(); }
     bool failed() const { return m_failed.loadAcquire() != 0; }
     bool stopped() const { return m_stopped.loadAcquire() != 0; }
 

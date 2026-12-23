@@ -103,6 +103,9 @@ bool deviceWithoutIndependentBlend();
 // restores it. Read at each device's creation.
 void setDeviceWithoutMeshShader(bool without);
 bool deviceWithoutMeshShader();
+// ABI 88, harness only: the next devices made as if the graphics family offered one queue, as AMD's and Intel's usually
+// does: no uploads off the frame, the prime threads on another family's queues. False restores it.
+void setDeviceWithOneGraphicsQueue(bool one);
 
 // N3.6, checkpoint audit 11 (harness only; no environment variable is read or set): the device-loss proofs on a real
 // loss Qt's own QRhi reports, with no TDR.

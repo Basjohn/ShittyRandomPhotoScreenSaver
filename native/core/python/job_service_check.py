@@ -20,6 +20,10 @@ Rounds (one child process per API):
             - the lost edge: the node made again calls the owner once with both names; sent again, the item draws.
   lifetime  teardown with upload jobs in flight (the item and the host closed in the frame after the hand-over): no
             crash, the jobs dropped, every job count and texture count zero, the instance's teardown accepted.
+  one_queue (Vulkan; ABI 88) a device made as if its graphics family had one queue (AMD's and Intel's usual offer;
+            ``stage_control("device_with_one_graphics_queue")``): the pictures upload in the frame, no job thread
+            exists, the warm units compile on prime threads whose queues are another family's, and the drawn pictures
+            are the same.
 Facts: the render thread's record time per image change (median and max per route), the job latencies (queued, the
 CPU half on the job thread, the GPU wait, submitted to published), the GPU time of the surface's pass on the frames
 that change an image, the job thread's thread probe (no Python thread state), validation per phase.
@@ -27,7 +31,7 @@ that change an image, the job thread's thread probe (no Python thread state), va
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/job_service_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
-  [--apis opengl vulkan] [--rounds swap lifetime] [--photos A.jpg B.jpg ...] [--label n38_job_service]
+  [--apis opengl vulkan] [--rounds swap lifetime one_queue] [--photos A.jpg B.jpg ...] [--label n38_job_service]
 Evidence: .artifacts/evidence/native_core/n3_8/<date>_<label>/ (summary.json; one PNG sheet per API). Exit 0 whenever
 the harness ran; the verdict is the last printed line ("N38 VERDICT PASS" or "N38 VERDICT FAIL: ...").
 """
@@ -48,7 +52,7 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 APIS = ("opengl", "vulkan")
-ROUNDS = ("swap", "lifetime")
+ROUNDS = ("swap", "lifetime", "one_queue")
 CHILD_TIMEOUT_S = 1800
 SIZE = (3840, 2160)                 # the item's device pixels at dpr 1: the 4K measurement
 PHOTO_FOLDER = Path(r"C:\Users\Basjohn\Documents\[4] WALLPAPERS\PERSONALSET")
@@ -426,6 +430,45 @@ def round_lifetime(core, engine, app, api: str, folder: Path, photo_paths) -> di
     return {"pass": all(checks.values()), "checks": checks, "facts": facts}
 
 
+def round_one_queue(core, engine, app, api: str, folder: Path, photo_paths) -> dict:
+    """The device of a card with one graphics queue: compiles off the frame, uploads in it."""
+    if api != "vulkan":
+        return {"pass": True, "checks": {}, "facts": {"skipped": "Vulkan only"}}
+    fsc = _fsc()
+    checks: dict = {}
+    facts: dict = {}
+    images = _photos(photo_paths)
+    control = "device_with_one_graphics_queue"
+    checks["the_control_is_there"] = bool(core.module.stage_control(control, True))
+    host = swapper = None
+    try:
+        host = core.hidden_host(SIZE[0] + 2 * fsc.MARGIN, SIZE[1] + 2 * fsc.MARGIN)
+        swapper = Swapper(core, engine, host, images, folder)
+        checks["first_pictures_drawn"] = _drawn_equals(swapper.show(), images[1])
+        result = swapper.swap(images[0], in_frame=False)
+        checks["a_new_picture_is_drawn"] = result["committed_in_time"] and _drawn_equals(result["committed"], images[0])
+        facts["route"] = _jobs(_state(swapper.scene)).get("route")
+        checks["uploads_stay_in_the_frame"] = facts["route"] == "in_frame"
+        services = core.job_services_state()
+        facts["services"] = services
+        services = services if isinstance(services, list) else services.get("services", [services])
+        threads = [thread for service in services for thread in service["primes"]["threads"]]
+        checks["units_compiled_on_prime_threads"] = (sum(thread["units"] for thread in threads) > 0
+                                                     and not any(service["started"] for service in services))
+        families = {thread["backend"].get("queue_family") for thread in threads if thread.get("backend")}
+        checks["on_another_familys_queues"] = bool(families) and 0 not in families
+    finally:
+        core.module.stage_control(control, False)
+        if swapper is not None:
+            swapper.close(app)
+        if host is not None:
+            facts["host_close"] = host.close()
+        _flush(app)
+    counts = core.job_counts()
+    checks["nothing_left"] = not counts.get("job_threads") and fsc._nothing_left(core.composite_live())
+    return {"pass": all(checks.values()), "checks": checks, "facts": facts}
+
+
 def _flush(app) -> None:
     import host_check
 
@@ -499,6 +542,8 @@ def child(args) -> dict:
                 try:
                     if name == "swap":
                         record[name] = round_swap(core, engine, app, args.api, folder, out, photo_paths)
+                    elif name == "one_queue":
+                        record[name] = round_one_queue(core, engine, app, args.api, folder, photo_paths)
                     else:
                         record[name] = round_lifetime(core, engine, app, args.api, folder, photo_paths)
                 except Exception:
