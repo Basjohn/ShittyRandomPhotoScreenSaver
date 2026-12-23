@@ -849,7 +849,8 @@ def test_a_spark_is_small_bright_and_at_its_lamp_and_takes_no_light_away(native_
         dark, lit = shown(0.0), shown(1.0)
     finally:
         capture.close()
-    air = slice(0, int(0.55 * size[1]))                                                     # above the water, where its column glitters too
+    eye = STREETS[street].eye
+    air = slice(0, int((0.5 + 0.5 * _seen_from_home(STREETS[street], eye[0], eye[2] + 500.0)[1]) * size[1]))      # above the water, where its column glitters too
     more = (lit - dark)[air].sum(axis=2).astype(float)
     y, x = np.unravel_index(np.argmax(more), more.shape)
     rows, columns = np.indices(more.shape)
