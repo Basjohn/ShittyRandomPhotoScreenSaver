@@ -147,11 +147,21 @@ def _on_the_gui_thread(work: Any, *args: Any) -> None:
     ThreadManager.run_on_ui_thread(work, *args)
 
 
+def _slots_text(slots: tuple[str, ...]) -> str:
+    """"slot 5", or "slots 5 and 7"."""
+    return f"slot {slots[0]}" if len(slots) == 1 else f"slots {', '.join(slots[:-1])} and {slots[-1]}"
+
+
 def same_as_text(slots: tuple[str, ...]) -> str:
     """"Same as slot 5", or "Same as slots 5 and 7"."""
-    if len(slots) < 2:
-        return f"Same as slot {slots[0]}" if slots else ""
-    return f"Same as slots {', '.join(slots[:-1])} and {slots[-1]}"
+    return f"Same as {_slots_text(slots)}" if slots else ""
+
+
+def replaced_text(copies: tuple[str, ...]) -> str:
+    """What becomes of the layout a save replaces. ``copies`` are the other slots that hold it."""
+    if not copies:
+        return "The saved layout will be lost"
+    return f"{'A copy stays' if len(copies) == 1 else 'Copies stay'} in {_slots_text(copies)}"
 
 
 class LayoutSlotPreviews:
@@ -247,9 +257,8 @@ class LayoutSlotPreviews:
         widgets = self._widgets(manager)
         payload = stored_layout_slot(widgets, slot_id)
         if payload is not None and not model.completes(REPLACE, slot_id):
-            self._show(unit, self._slot_card(REPLACE, widgets, slot_id, payload, heading="Replace this layout?",
-                                             keys=("Shift", slot_id), then="again to replace",
-                                             aside="This layout will be lost"))
+            self._show(unit, self._slot_card(REPLACE, widgets, slot_id, payload, heading="Replace the saved layout?",
+                                             keys=("Shift", slot_id), then="again to replace"))
             return
         self._read_scene(unit, widgets)                 # an empty slot saves at once: its picture is this frame
         shown = self._frame_of is widgets
@@ -276,22 +285,28 @@ class LayoutSlotPreviews:
         return widgets if isinstance(widgets, Mapping) else {}
 
     def _slot_card(self, kind: str, widgets: Mapping[str, Any], slot_id: str, payload: Mapping[str, Any], *,
-                   heading: str = "", keys: tuple[str, ...] = (), then: str = "", aside: str = "",
+                   heading: str = "", keys: tuple[str, ...] = (), then: str = "",
                    awaited: bool = False) -> LayoutSlotCard:
         contents = next(slot for slot in describe_layout_slots(widgets.get(LAYOUT_SLOTS_SETTINGS_KEY),
                                                                given_widget_names(widgets)) if slot.slot_id == slot_id)
-        same_as = same_as_text(layout_slots_like(widgets, slot_id))
+        copies = layout_slots_like(widgets, slot_id)
+        same_as = same_as_text(copies) if kind != REPLACE else ""       # a replace says it as what is left
+        size = contents.size()
         named, room = len(contents.widgets), NAMES_LENGTH - (4 + 0.9 * len(same_as) if same_as else 0)
-        while named > 1 and len(contents.summary(widgets=named)) > room:
+        while named > 1 and len(f"{size}: {contents.summary(widgets=named)}") > room:
             named -= 1
         pictures = self._pictures
         picture = pictures.url(slot_id, layout_slot_fingerprint(payload)) if pictures is not None and not awaited else ""
         sketch = () if picture or awaited else sketch_layout(payload, widgets)
-        if keys and not aside and not picture:
+        aside = ""
+        if kind == REPLACE:
+            aside = replaced_text(copies)
+        elif keys and not picture:
             aside = "No picture yet, positions only" if sketch else "No picture yet"
-        return LayoutSlotCard(kind, slot_id, heading or contents.size(), names=contents.summary(widgets=named),
-                              keys=keys, then=then, aside=aside, same_as=same_as, picture=picture, awaited=awaited,
-                              sketch=sketch)
+        return LayoutSlotCard(kind, slot_id, heading or f"Slot {slot_id}",
+                              names=f"{size}: {contents.summary(widgets=named)}" if contents.widgets else size,
+                              keys=keys, then=then, aside=aside, loses=kind == REPLACE and not copies, same_as=same_as,
+                              picture=picture, awaited=awaited, sketch=sketch)
 
     def _show(self, unit: Any, card: LayoutSlotCard) -> None:
         manager = self._manager()
@@ -299,7 +314,6 @@ class LayoutSlotPreviews:
         model, window = unit.runtime.layout_slot_preview, unit.runtime.window
         pixels = window.scene_pixels()
         model.set_display(pixels.width(), pixels.height(), float(window.devicePixelRatio()))
-        model.set_scene_read(self._read is None)
         model.show(card)
 
     def _on_shown_changed(self, _shown: bool) -> None:
@@ -359,8 +373,6 @@ class LayoutSlotPreviews:
         if read is not None:
             read.deleteLater()
         manager = self._manager()
-        for unit in manager._live_quick_units() if manager is not None else ():
-            unit.runtime.layout_slot_preview.set_scene_read(True)
         wanted, self._wanted = self._wanted, None
         if manager is None or self._pictures is None:
             return
@@ -407,4 +419,4 @@ class LayoutSlotPreviews:
 
 
 __all__ = ["LayoutSlotPictures", "LayoutSlotPreviews", "PICTURES_FOLDER", "SETTLE_MS", "VALID_LAYOUT_SLOT_IDS",
-           "same_as_text"]
+           "replaced_text", "same_as_text"]

@@ -29,6 +29,7 @@ NOTE = "note"               # nothing to complete: an empty slot, a save's note
 
 PICTURE_FRACTION = 0.25     # of the display's width, in device pixels
 PICTURE_LEAST_PX = 640
+_WARNING_CONTRAST = 5.9     # small text asks for 4.5 on a plain card; the rest is for one that shows the scene
 
 
 def picture_width_px(display_width_px: int) -> int:
@@ -48,6 +49,7 @@ class LayoutSlotCard:
     keys: tuple[str, ...] = ()              # the next press ("Shift", "3"), drawn as keys; none: there is none
     then: str = ""                          # what it does ("again to load")
     aside: str = ""                         # beside that
+    loses: bool = False                     # it warns: the next press destroys the only copy of this layout
     same_as: str = ""
     picture: str = ""                       # a file URL, or ""
     sketch: tuple[Mapping[str, Any], ...] = field(default=())
@@ -71,7 +73,6 @@ class LayoutSlotPreviewModel(QObject):
     shownChanged = Signal(bool)
     hidden = Signal()                       # it has slid out: the scene shows nothing of it
     lookChanged = Signal()
-    sceneReadChanged = Signal()
     pictureSizeChanged = Signal()
 
     def __init__(self, *, screen_index: int, runtime_generation: int | None,
@@ -87,7 +88,6 @@ class LayoutSlotPreviewModel(QObject):
         self._closed = False
         self._deadline: Any | None = None
         self._look: dict[str, Any] = {}
-        self._scene_read = True
         self._picture_size = (0.0, 0.0)
 
     # The owner's side --------------------------------------------------------------------------------------------------
@@ -160,12 +160,6 @@ class LayoutSlotPreviewModel(QObject):
             self._shown = False
             self.shownChanged.emit(False)
 
-    def set_scene_read(self, read: bool) -> None:
-        """Whether the scene may change under the preview: not while its frame is being read for a slot's picture."""
-        if bool(read) != self._scene_read:
-            self._scene_read = bool(read)
-            self.sceneReadChanged.emit()
-
     def set_look(self, look: Mapping[str, Any]) -> None:
         """The theme's card as this preview draws it (``resolve_layout_slot_look``)."""
         look = dict(look)
@@ -195,23 +189,37 @@ class LayoutSlotPreviewModel(QObject):
         if card is None:
             return {}
         return {"slot": card.slot_id, "heading": card.heading, "names": card.names, "keys": list(card.keys),
-                "then": card.then, "aside": card.aside, "loses": card.kind == REPLACE, "sameAs": card.same_as,
-                "pictured": card.pictured, "sketch": [dict(row) for row in card.sketch]}
+                "then": card.then, "aside": card.aside, "replaces": card.kind == REPLACE, "loses": card.loses,
+                "sameAs": card.same_as, "pictured": card.pictured, "sketch": [dict(row) for row in card.sketch]}
 
     content = Property("QVariantMap", _card_map, notify=cardChanged)
     picture = Property(str, lambda self: self._picture, notify=pictureChanged)
     shown = Property(bool, lambda self: self._shown, notify=shownChanged)
-    sceneRead = Property(bool, lambda self: self._scene_read, notify=sceneReadChanged)
     look = Property("QVariantMap", lambda self: self._look, notify=lookChanged)
     pictureWidth = Property(float, lambda self: self._picture_size[0], notify=pictureSizeChanged)
     pictureHeight = Property(float, lambda self: self._picture_size[1], notify=pictureSizeChanged)
+
+
+def _warning_on(card: QColor) -> QColor:
+    """The app's warning colour, moved away from ``card``'s until small text in it reads there: one colour for all that
+    a replace says, which each line's own correction (``ShadowedText``) would otherwise make two of."""
+    from ui.settings_theme_runtime import get_active_settings_theme
+    from ui.settings_theme_spec import Rgba
+    from ui.theme_semantics import contrast_ratio
+
+    colour = QColor(*get_active_settings_theme().color("popup.icon.warning").as_tuple())
+    ground = Rgba(*card.getRgb()[:3], 255)
+    for _step in range(16):
+        if contrast_ratio(Rgba(*colour.getRgb()), ground) >= _WARNING_CONTRAST:
+            break
+        colour = colour.darker(106) if card.lightnessF() > 0.5 else colour.lighter(106)
+    return colour
 
 
 def resolve_layout_slot_look(widgets: Mapping[str, Any], shadow_values: Mapping[str, Any]) -> dict[str, Any]:
     """The widget cards' own card for the preview: the active theme's surface, border, corners, material and inks with
     the user's shared Style Overrides, and the shadow every card casts."""
     from core.settings.surface_opacity import adjusted_surface_density
-    from ui.settings_theme_runtime import get_active_settings_theme
     from ui.widget_theme_active import get_active_widget_theme
 
     from .context_menu import project_quick_context_menu_palette, project_quick_context_menu_shadow
@@ -256,7 +264,7 @@ def resolve_layout_slot_look(widgets: Mapping[str, Any], shadow_values: Mapping[
         "borderOpacityAdjust": float(drawn_opacity_adjust(widgets, "border_surface")),
         "text": text, "surfaceText": surface_text_color(), "keyFill": key["fill"], "keyBorder": key["border"],
         "keyText": key["text"], "accent": role("widget.accent", border.getRgb()[:3] + (255,)),
-        "warning": QColor(*get_active_settings_theme().color("popup.icon.warning").as_tuple()),
+        "warning": _warning_on(background),
         "sketchGround": ground, "sketchCard": face,
         "shadowEnabled": bool(shadow.enabled), "shadowColor": QColor(*shadow.color), "shadowBlur": float(shadow.blur),
         "shadowOffsetX": float(shadow.offset_x), "shadowOffsetY": float(shadow.offset_y),
@@ -281,6 +289,30 @@ def _entry_rect(entry: object) -> tuple[float, float, float, float] | None:
     return (x, y, width, height) if width > 0.0 and height > 0.0 else None
 
 
+def _visualizer_place(stored: Mapping[str, Any], display: str, mode: str) -> tuple[float, float, float, float] | None:
+    """Where the app draws the Visualizer on ``display``. A framed one takes its height from its width and its world's
+    shape (``resolve_visualizer_presentation``), not from the saved rectangle; a freeform stage is the rectangle."""
+    from core.settings.visualizer_mode_registry import get_visualizer_geometry_kind
+    from rendering.custom_layout_session import normalize_viewport_extent
+    from widgets.spotify_visualizer.render_state import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
+
+    from .custom_layout_hydration import resolve_visualizer_custom_entry_for_aliases
+
+    entry = resolve_visualizer_custom_entry_for_aliases(stored, (display,), mode)
+    if entry is None:
+        return None
+    x, y, width, height = entry.rect.x, entry.rect.y, entry.rect.width, entry.rect.height
+    if get_visualizer_geometry_kind(mode) != "freeform_3d":
+        try:
+            pixels = normalize_viewport_extent([entry.size_payload[name] for name in ("width", "height")])
+            world = normalize_viewport_extent(entry.size_payload.get("viewport_extent")) \
+                or CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
+        except (KeyError, TypeError, ValueError):
+            return x, y, width, height          # no size in pixels to take a shape from
+        height = min(1.0, height * (pixels[0] / pixels[1]) * (world[1] / world[0]))
+    return x, max(0.0, min(y, 1.0 - height)), width, height
+
+
 def sketch_layout(payload: Mapping[str, Any], widgets: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
     """The cards a stored slot shows, in miniature, on the display that shows the most of them: each one's place as
     fractions of that display, the title and logo of its header with the ``widgets`` settings of now, and what is drawn
@@ -292,6 +324,7 @@ def sketch_layout(payload: Mapping[str, Any], widgets: Mapping[str, Any]) -> tup
     from rendering.widget_descriptors import is_custom_position_selected_for_widget
 
     from .custom_layout_hydration import clock_geometry_variant, geometry_variant_for_presentation
+    from .widgets.clock import ClockPresentationConfig
     from .widgets.logos import widget_logo
     from .widgets.theme_projection import resolve_rgba_role
 
@@ -302,6 +335,7 @@ def sketch_layout(payload: Mapping[str, Any], widgets: Mapping[str, Any]) -> tup
     displays = displays if isinstance(displays, Mapping) else {}
     shown = layout_slot_cards(payload)
     sections = payload.get("widgets") or {}          # also the cards that are off: a second clock has the first one's face
+    stored = {**sections, "custom_layout": layout}   # as the app reads them
 
     def bound_to(widget: str, section: Mapping[str, Any], display: str) -> bool:
         if str(section.get("monitor", "ALL")).strip().upper() == "ALL":
@@ -315,13 +349,25 @@ def sketch_layout(payload: Mapping[str, Any], widgets: Mapping[str, Any]) -> tup
             return clock_geometry_variant(sections, widget, display)
         return geometry_variant_for_presentation(widget, None, sections)
 
+    def place(widget: str, face: str, entries: object, display: str) -> tuple[float, float, float, float] | None:
+        if widget == "spotify_visualizer":
+            return _visualizer_place(stored, display, str(sections.get(widget, {}).get("mode") or "spectrum"))
+        return _entry_rect(entries.get(face)) if isinstance(entries, Mapping) else None
+
+    def dated(widget: str) -> bool:
+        """A clock's day, date or timezone below its face, which takes that much room from it."""
+        if widget not in _CLOCKS:
+            return False
+        config = ClockPresentationConfig.from_widgets_mapping(widget, sections, display_signature=None)
+        return bool(config.show_day_of_week or config.show_date or config.show_timezone)
+
     best: list[tuple[str, Mapping[str, Any], str, tuple[float, float, float, float]]] = []
     for display, cards in displays.items():
         placed = []
         for widget, section in shown:
             entries = cards.get(widget) if isinstance(cards, Mapping) else None
             face = variant(widget, str(display))
-            rect = _entry_rect(entries.get(face)) if isinstance(entries, Mapping) \
+            rect = place(widget, face, entries, str(display)) if entries \
                 and is_custom_position_selected_for_widget(widget, sections) \
                 and bound_to(widget, section, str(display)) else None
             if rect is not None:
@@ -333,7 +379,7 @@ def sketch_layout(payload: Mapping[str, Any], widgets: Mapping[str, Any]) -> tup
     ink = resolve_rgba_role("header.text", local_roles=None, fallback=(255, 255, 255, 255))
     return tuple({
         "name": names.get(widget) or get_widget_member_label(widget), "logo": widget_logo(widget, widgets, ink),
-        "drawing": face if widget in _CLOCKS else _DRAWINGS.get(widget, "lines"),
+        "drawing": face if widget in _CLOCKS else _DRAWINGS.get(widget, "lines"), "dated": dated(widget),
         # A 3D visual that stands free has no card either.
         "bare": section.get("show_background") is False or face.startswith("3d:"),
         "x": rect[0], "y": rect[1], "width": rect[2], "height": rect[3],

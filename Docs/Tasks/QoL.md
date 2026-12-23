@@ -159,13 +159,15 @@ Guided Setup follow-ups and a theme catalogue release question.
     another digit changes the preview; it slides back out after 4 seconds (operator: "say a 4s grace period before
     sliding back away"; counted anew when another slot is shown) or on Esc, and the digit after that shows it again
     instead of loading. An empty slot says so and how to fill it. **Saving over a used slot takes two presses as well**
-    (operator: "Yes, both"): the first Shift+digit shows what would be replaced ("Press Shift+3 again to replace") and
-    that it will be lost, all of it in the theme's warning colour so that it cannot be taken for a load; the second
-    saves; an empty slot saves at the first. A press of the other kind (digit after Shift+digit) starts its own preview
-    and never completes this one. The context menu's Select Layout Slot, which already names each slot's widgets, still
-    loads directly. Refusals (Fullscreen Edit) stay as they are. A held digit repeats: only its first press counts, or
-    holding 3 would load it. Each display has its own preview and its own digits; Esc closes every preview showing and
-    does nothing else, and the next Esc is Esc again.
+    (operator: "Yes, both"): the first Shift+digit shows what would be replaced ("Press Shift+3 again to replace") in
+    the theme's warning colour so that it cannot be taken for a load, and what becomes of it: "The saved layout will be
+    lost", or, when another slot holds the same one, "A copy stays in slot 5" in the ordinary colour. "This layout" is
+    only ever the one on screen; the slot's is "the saved layout". The second saves; an empty slot saves at the first. A
+    press of the other kind (digit after Shift+digit) starts its own preview and never completes this one. The context
+    menu's Select Layout Slot, which already names each slot's widgets, still loads directly. Refusals (Fullscreen Edit)
+    stay as they are. A held digit repeats: only its first press counts, or holding 3 would load it. Each display has
+    its own preview and its own digits; Esc closes every preview showing and does nothing else, and the next Esc is Esc
+    again.
   - **Picture:** one a slot, a quarter of its display wide (640 px at 1440p, 960 at 4K; never under 640) and shown one
     to one, a small JPEG beside the settings (`layout_slots/`), never inside them and never exported; replaced when the
     slot is saved, removed with it. Its name carries a fingerprint of the slot's stored layout, so a slot changed any
@@ -182,18 +184,20 @@ Guided Setup follow-ups and a theme catalogue release question.
     once.
   - **Slots saved before this:** a sketch, until they are saved again or loaded once: their cards in miniature at their
     saved places, in the theme's own card on a quiet ground, each with the logo and title of its header ("R/ALL",
-    "SPOTIFY"), the Clock, the Weather and the Visualizer drawn, and the words "No picture yet, positions only". Built a
-    few milliseconds a frame, so a press costs no frame; a load without a picture takes one when the new layout has
-    settled. A layout nobody edited has no rectangles: its cards' places follow from their live sizes, so the preview
-    names them and draws nothing (a guess from their corners put Gmail and Reddit in the wrong ones, 23 Dec). Such a low
-    card, and the empty slot's, dims the scene behind it (once that has been read for the picture), or it reads as the
-    header of the widget it covers.
+    "SPOTIFY"), the Clock, the Weather and the Visualizer drawn in the shapes the app gives them, and the words "No
+    picture yet, positions only". Built a few milliseconds a frame, so a press costs no frame; a load without a picture
+    takes one when the new layout has settled. A layout nobody edited has no rectangles: its cards' places follow from
+    their live sizes, so the preview names them and draws nothing (a guess from their corners put Gmail and Reddit in
+    the wrong ones, 23 Dec). Such a low card, and the empty slot's, has a wide soft shadow of its own, or it reads as
+    the header of the widget it covers. The scene behind a preview never changes: a first build darkened it, and a whole
+    picture going dark and light again at a key press is the last thing this operator's screen needs.
   - **Duplicates:** the note after a save, and the preview, say when another slot holds the same layout ("Same as slot
     5"), compared by what a load would apply. (Slots 1 and 5 of the operator's are alike.)
   - **Look:** the theme's own card material and border, the context menu's face (Jost); slide and fade as the other
-    overlays do; reads on a dark and a bright wallpaper. Top to bottom: the slot's number as a key, how many widgets and
-    which (named as their headers are; the volume display is no card of the layout), the picture with an edge in the
-    theme's accent, and what the next press does, always in the same large line with its keys drawn as keys.
+    overlays do; reads on a dark and a bright wallpaper. Top to bottom: the slot's number as a key beside "Slot 3", how
+    many widgets and which ("7 widgets: Clock, Weather, Spotify ... +2", named as their headers are; the volume display
+    is no card of the layout), the picture with an edge in the theme's accent, and what the next press does, always in
+    the same large line with its keys drawn as keys.
   - **Proof:** the first press changes no setting and rebuilds nothing; the second loads through the existing owner; a
     hidden run with a picture of the preview on two themes; frame times across a save; the README's key table and the
     Spec's slot section.
