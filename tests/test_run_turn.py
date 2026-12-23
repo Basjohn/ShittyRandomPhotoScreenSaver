@@ -90,6 +90,24 @@ def test_the_first_who_waits_gets_the_next_turn(tmp_path):
             _end(process)
 
 
+def test_a_run_ahead_stands_before_all_who_came_earlier_and_behind_one_ahead_before_it(tmp_path):
+    held = [_hold(tmp_path) for _ in range(run_turn.TURNS)]
+    waiters = []
+    try:
+        for count, (name, ahead) in enumerate((("first", False), ("second", False), ("ahead", True), ("ahead too", True)), 1):
+            waiters.append(threading.Thread(target=_turns(tmp_path).wait, args=(name, 0.05), kwargs={"ahead": ahead}, daemon=True))
+            waiters[-1].start()
+            until = time.monotonic() + 10
+            while len(_turns(tmp_path).waiting()) < count and time.monotonic() < until:
+                time.sleep(0.01)
+        assert [run_turn._note_of(path) for path in _turns(tmp_path).waiting()] == ["ahead", "ahead too", "first", "second"]
+    finally:
+        for waiter in waiters:
+            waiter.join(20)
+        for process in held:
+            _end(process)
+
+
 def test_the_ticket_of_a_killed_run_holds_nobody_back(tmp_path, monkeypatch):
     turns = _turns(tmp_path)
     left = tmp_path / "turns" / "wait_00000000000000000001_1.txt"

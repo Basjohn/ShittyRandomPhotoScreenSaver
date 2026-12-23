@@ -65,10 +65,11 @@ that never started.
 - **Every run takes a turn:** start each test, capture, bake, compile or measuring run with
   `<python> F:/Programming/Apps/ShittyRandomPhotoScreenSaver/tools/run_turn.py -- <python> <script> ...` (in the
   background, waiting for its completion notice: it may queue). At most two runs go at once on this machine, whoever
-  starts them, only while memory is free, below normal priority, with `%TEMP%` on D:. Never have two of yours going at
-  once, and keep one run small: `--jobs 1`, one saver or preview process at a time. (23 Dec: five agents' runs held 73 %
-  of the processor while the operator watched the app draw 50 to 77 frames a second; the same night six runs left 0.3 GB
-  of 32 beside a game of 16 GB.)
+  starts them, only while memory is free, below normal priority, with `%TEMP%` on D:. `--ahead` goes before all who wait
+  without it: only for the work the lead named to you as the one the operator waits for. Never have two of yours going
+  at once, and keep one run small: `--jobs 1`, one saver or preview process at a time. (23 Dec: five agents' runs held
+  73 % of the processor while the operator watched the app draw 50 to 77 frames a second; the same night six runs left
+  0.3 GB of 32 beside a game of 16 GB.)
 - **Scratch is yours to delete:** what a run wrote goes when its question is answered, not at the end of the task, and
   never lies in a scratchpad on C: (operator, 23 Dec: "fine if it is cleaned when done").
 - **The operator is using this machine** (22 Dec: one agent's 22-worker search held all 24 threads at 100 %). At most 6
