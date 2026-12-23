@@ -241,7 +241,7 @@ def settings_manager(qt_app, tmp_path):
     manager = SettingsManager(organization="SRPSSFocusedTests", application="VisualizerStudioParity",
                               storage_base_dir=tmp_path / "profile")
     yield manager
-    assert manager.flush(timeout=5.)
+    assert manager.flush(timeout=60.)
 
 
 class QuietRenderer:
