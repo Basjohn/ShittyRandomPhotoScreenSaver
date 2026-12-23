@@ -35,6 +35,7 @@ logger = get_logger(__name__)
 PICTURES_FOLDER = "layout_slots"
 _PICTURE_NAME = re.compile(r"slot_([0-9])_([0-9a-f]{12})\.jpg")
 _JPEG_QUALITY = 90
+NAMES_LENGTH = 84           # characters of widget names: the line under the heading
 # After a load's reveal: the cards have their content (art, feeds and weather from their caches) before the picture.
 SETTLE_MS = 2500
 
@@ -259,9 +260,12 @@ class LayoutSlotPreviews:
                    heading: str, action: str = "") -> LayoutSlotCard:
         contents = next((slot for slot in describe_layout_slots(widgets.get(LAYOUT_SLOTS_SETTINGS_KEY))
                          if slot.slot_id == slot_id), None)
+        named = len(contents.widgets) if contents is not None else 0
+        while named > 1 and len(contents.summary(widgets=named)) > NAMES_LENGTH:
+            named -= 1
         pictures = self._pictures
         return LayoutSlotCard(
-            kind, slot_id, heading, names=contents.summary(widgets=5) if contents is not None else "", action=action,
+            kind, slot_id, heading, names=contents.summary(widgets=named) if contents is not None else "", action=action,
             same_as=same_as_text(layout_slots_like(widgets, slot_id)),
             picture=pictures.url(slot_id, layout_slot_fingerprint(payload)) if pictures is not None else "",
             sketch=sketch_layout(payload))

@@ -134,7 +134,7 @@ Item {
         property var card: ({})
         property string picture: ""
         readonly property bool pictured: card.pictured === true
-        readonly property bool footed: (card.action || "") !== "" || (card.sameAs || "") !== ""
+        readonly property bool footed: (card.action || "") !== ""
         readonly property real wordsX: keyCap.width + 12.0
         visible: opacity > 0.0
         implicitWidth: pictured ? preview.pictureWidth
@@ -166,7 +166,7 @@ Item {
             objectName: "layoutSlotPreviewHeading"
             x: view.wordsX
             y: -1.0
-            width: view.width - x
+            width: view.width - x - (sameAs.visible ? sameAs.width + 12.0 : 0.0)
             text: view.card.heading || ""
             size: 20.0
             weight: Font.DemiBold
@@ -270,15 +270,27 @@ Item {
             weight: Font.DemiBold
             color: preview.ink
         }
-        Words {
+        // Another slot holds the same layout: a key cap of its own, so it is seen before the words are read.
+        Rectangle {
+            id: sameAs
             objectName: "layoutSlotPreviewSameAs"
-            x: (view.card.action || "") === "" ? 0.0 : view.width - width
-            y: action.y
-            visible: text !== ""
-            text: view.card.sameAs || ""
-            size: 17.0
-            weight: Font.DemiBold
-            color: preview.ink
+            x: view.width - width
+            y: -3.0
+            width: sameAsWords.implicitWidth + 20.0
+            height: 27.0
+            radius: keyCap.radius
+            visible: (view.card.sameAs || "") !== ""
+            color: keyCap.color
+            border.color: keyCap.border.color
+            border.width: keyCap.border.width
+            Words {
+                id: sameAsWords
+                anchors.centerIn: parent
+                text: view.card.sameAs || ""
+                size: 15.0
+                weight: Font.DemiBold
+                color: preview.look.keyText || "white"
+            }
         }
     }
 }
