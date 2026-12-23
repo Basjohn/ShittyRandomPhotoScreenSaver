@@ -240,6 +240,32 @@ def test_a_preset_file_is_migrated_where_it_is_read():
         "extruded_bubble_ray_shimmer"] == 0.72
 
 
+def test_concrete_rains_older_rows_are_split_or_dropped_and_lend_their_value_to_nothing_else(qt_app, tmp_path):
+    """One size of splash became a kick's and a snare's; what moved the lamps is gone, and the lamps' sparks and the road's
+    waves, which are another thing, start from their own defaults: in the profile, a Custom entry and a preset file."""
+    canonical = _canonical()
+    fresh = ("concrete_rain_kick_size", "concrete_rain_snare_size", "concrete_rain_flares", "concrete_rain_waves")
+    gone = {f"concrete_rain_{name}_light": 0.123 for name in ("hit", "voice", "kick", "snare")}
+    old = {**{key: value for key, value in canonical.items() if key not in fresh}, "concrete_rain_strike_size": 0.456, **gone}
+
+    org = "ConcreteRainOlderRows"
+    manager = _manager(tmp_path, org)
+    manager._settings.setValue("widgets", {**manager.get("widgets"), "spotify_visualizer": old})
+    manager._settings.setValue("visualizer_custom_presets", {"concrete_rain": {k: v for k, v in old.items() if k.startswith("concrete_rain_")}})
+    assert manager.flush(timeout=5.0)
+    reloaded = _manager(tmp_path, org)
+    section, custom = reloaded.get("widgets.spotify_visualizer"), reloaded.get("visualizer_custom_presets")["concrete_rain"]
+    preset = migrate_preset_section("concrete_rain", {k: v for k, v in old.items() if k.startswith("concrete_rain_")})
+    for held in (section, custom, preset):
+        assert not {*gone, "concrete_rain_strike_size"} & set(held)
+        assert held["concrete_rain_kick_size"] == held["concrete_rain_snare_size"] == 0.456
+        assert 0.123 not in [value for value in held.values() if type(value) is float]
+    for key in fresh[2:]:
+        assert section[key] == canonical[key]
+    assert reloaded.visualizer_quarantine() == []
+    assert reloaded.flush(timeout=5.0)
+
+
 def test_a_custom_cache_entry_keeps_only_its_mode_and_its_camera():
     cache = {"bubble": {"bubble_big_bass_pulse": 0.5, "monitor": "2", "starting_view": {"x": 1}}}
     migrated = migrate_visualizer_custom_cache(deepcopy(cache))

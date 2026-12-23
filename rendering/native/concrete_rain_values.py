@@ -112,6 +112,7 @@ def lamp_light(state: Any) -> tuple[float, ...]:
         out += [lamp.gives * v for v in colour] + [0.0]
     # What a kick's and a snare's size were multiplied by: how a strike breaks and how long it is seen stay the hit's own.
     out[3], out[7] = float(read["concrete_rain_kick_size"]), float(read["concrete_rain_snare_size"])
+    out[11] = state.heard      # whether anything plays
     return tuple(out)
 
 
@@ -141,14 +142,15 @@ def water_values(state: Any) -> dict[str, Any]:
     pour = rain_hard(rests, reacts, state.heard, state.runoff) ** POUR_CURVE + SURGE * float(read["concrete_rain_surge"]) * state.surge
     kick, snare = float(read["concrete_rain_kick_size"]), float(read["concrete_rain_snare_size"])
     strikes = [v * (snare if v < 0.0 else kick) if n % 4 == 2 else v for n, v in enumerate(state.strikes)]
-    past, bends, stirs = state.past, float(read["concrete_rain_voice_ripples"]), stir * STIR_PLAYS
-    heard = [v for n in range(0, len(past), 3) for v in (past[n], bends * past[n + 1], stirs * past[n + 2], 0.0)]
+    past, waves, bends, stirs = state.past, float(read["concrete_rain_waves"]), float(read["concrete_rain_voice_ripples"]), stir * STIR_PLAYS
+    heard = [v for n in range(0, len(past), 3) for v in (waves * past[n], bends * past[n + 1], stirs * past[n + 2], 0.0)]
+    sparks = float(read["concrete_rain_flares"])
     return {"u_water": (state.weather, rain, stir * STIR_RESTS, haze * (HAZE_RESTS + HAZE_RAINS * hard)),
             # the pipe follows the rain's own slow tail, and the grate steams most as the rain falls off
             "u_pour": (*((pour, STEAM * (1.0 - STEAM_LOSES * rain)) if street_of(read).pours else (0.0, 0.0)),
                        float(read["concrete_rain_glitter"]) * state.glitter, haze * (HAZE_RESTS + HAZE_RAINS * rests)),
             "u_clock": (state.time, state.fall, state.past_age, hard),
-            "u_lamp_light": lamp_light(state), "u_flare": state.flares or (0.0,) * LAMPS,
+            "u_lamp_light": lamp_light(state), "u_flare": tuple(sparks * v for v in state.flares) or (0.0,) * LAMPS,
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
             "u_heard": (*heard, *(0.0,) * (4 * HEARD_SAMPLES - len(heard))),
             "u_leaves": (float(read["concrete_rain_leaves"]), float(read["concrete_rain_leaf_drift"]), *window_values(state)),
