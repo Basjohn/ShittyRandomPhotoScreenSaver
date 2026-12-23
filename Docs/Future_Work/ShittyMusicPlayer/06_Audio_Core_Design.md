@@ -808,8 +808,10 @@ plain sentence until there are files to prove them with.
   `github.com/sbooth/CXXMonkeysAudio`.
 - **Plan:** one frame is one packet and one block, unpacked and checked before any of it is heard. So damage becomes
   silence of exactly a frame's length. A frame is 1.7 seconds long at 44.1 kHz, but 6.7 at level 4000 and 27 at 5000, so
-  the limit of five seconds would end such a song at one damaged frame: decide that first. The long filters need SSE2,
-  or such a frame comes too late.
+  the limit of five seconds would end such a song at one damaged frame. **Decided (lead, 23 Dec):** a song never ends
+  because of a single damaged frame, whatever its length; its limit is five seconds or one frame and a second, whichever
+  is longer. Two damaged frames in a row at level 4000 or 5000 end it with its reason. The long filters need SSE2, or
+  such a frame comes too late.
 - **To check in 13.72:** seven channels (older versions lose the last one), and which files begin with `MACF`.
 
 ### The equalizer's beginnings
