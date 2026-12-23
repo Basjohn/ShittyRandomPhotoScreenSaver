@@ -345,26 +345,24 @@ review queue.
 
 ## 5.2 Tests should not punish the operator
 
-The development machine is also the operator's only physical acceptance machine. Automated tests should therefore be
-silent and non-intrusive whenever the evidence level allows it.
+The development machine is also the operator's only physical acceptance machine. On Windows a test process is never on
+his desktop, so nothing it opens is seen and nothing takes his focus (`Docs/TestSuite.md` §3.0); a test does nothing for
+that. Sound and his clipboard are still his.
 
-Use the least intrusive surface that still proves the contract:
+Use the simplest surface that still proves the contract:
 
 1. no top-level window for pure model/signal/geometry tests;
 2. `QT_QPA_PLATFORM=offscreen`, handed to the child process a test or tool launches (never exported into the operator's
    shell and never read by product code), for tests that do not need the native GL/window-system path. This and
    `tests/conftest.py`'s `APPDATA` / `LOCALAPPDATA` profile isolation are test isolation, not product flags
    (`Docs/TestSuite.md` §1);
-3. `tests._invisible_windows.keep_off_screen()` or `WA_DontShowOnScreen` for real native/GL windows that must be
-   shown/exposed to initialize correctly;
-4. a deliberately visible/focused window only when real focus, OS input routing, taskbar/DWM behavior or physical pixels
-   are the contract. Such tests belong in an explicit physical/operator gate, not a routine suite.
+3. a real native/GL window that is shown/exposed, when it must be to initialize correctly; a Qt Quick one through
+   `tests._invisible_windows.keep_off_screen()`, which hosts it on the native core;
+4. real focus, OS input routing, taskbar/DWM behavior and physical pixels do not exist on the test desktop. Such a
+   contract belongs in an explicit physical/operator gate, not in a test.
 
-Do not replace a real-GL test with software/offscreen rendering merely to hide it. Visibility containment must preserve
-the evidence being claimed. Avoid `raise_()`, `activateWindow()`, fullscreen display and focus theft in automated
-profiles unless the test explicitly owns that behavior. **Do not solve operator intrusion by skipping the test:** if
-native visibility/focus is truly part of the contract, the test still runs; if it is not, contain the same test surface
-invisibly/minimized without weakening its assertions.
+Do not replace a real-GL test with software/offscreen rendering, and do not skip one, to hide it: where its process runs
+hides it already.
 
 `tools/test_oracle_review.py` also reports potentially visible window operations that lack a recognized containment
 pattern. This is advisory because only the test owner can decide whether a native visible surface is essential.

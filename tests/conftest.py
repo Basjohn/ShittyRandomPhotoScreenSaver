@@ -40,9 +40,12 @@ from core.logging.logger import set_forced_log_dir
 
 set_forced_log_dir(TEST_LOGS)
 
-# Linux: test windows belong on a private display (tools/linux_pytest.py's Xvfb), never the visible desktop. A run that
-# inherited the desktop's Wayland socket or its own X display (WSLg: WAYLAND_DISPLAY=wayland-0, DISPLAY=:0) is refused
-# before the first Qt application exists.
+# No test process runs where the operator sees its windows, on either system, and it is the process that is kept away,
+# not its windows: nobody can list every popup, tooltip, message box and child process a test's product code opens.
+# Linux: a private display (tools/linux_pytest.py's Xvfb). A run that inherited the desktop's Wayland socket or its own X
+# display (WSLg: WAYLAND_DISPLAY=wayland-0, DISPLAY=:0) is refused before the first Qt application exists.
+# Windows: the shared test desktop (tools/private_desktop.py), which a run started on the user's desktop moves to itself
+# (``pytest_cmdline_main``).
 if sys.platform.startswith("linux"):
     from tools.linux_headless import visible_desktop_reason
 
@@ -50,6 +53,29 @@ if sys.platform.startswith("linux"):
     if _visible_desktop:
         pytest.exit(f"refusing to run Linux tests on the visible desktop: {_visible_desktop}; run them through "
                     "tools/linux_pytest.py (a private Xvfb display)", returncode=4)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_cmdline_main(config):
+    """On the user's desktop this process only starts itself on the test desktop, waits and passes the exit status on:
+    no application, no collection, no test. Output and Ctrl+C go straight to the run (pytest's capture is off here)."""
+    if sys.platform == "win32":
+        from tools.private_desktop import on_the_users_desktop, rerun_on_the_test_desktop
+
+        if on_the_users_desktop():
+            return rerun_on_the_test_desktop()
+    return None
+
+
+def _refuse_the_users_desktop() -> None:
+    """This file was loaded too late to move the process (a run started from another folder's tests)."""
+    if sys.platform == "win32":
+        from tools.private_desktop import on_the_users_desktop
+
+        if on_the_users_desktop():
+            pytest.exit("refusing to open test windows on the user's desktop: name the test files under tests/ on the "
+                        "command line, so that the run can move to the test desktop", returncode=4)
+
 
 from PySide6.QtWidgets import QApplication
 
@@ -116,8 +142,8 @@ def pytest_addoption(parser):
     parser.addoption("--total-chunks", type=int, default=None,
                      help="Total number of chunks the suite is split into")
     parser.addoption("--display-disruptive", action="store_true", default=False,
-                     help="Also run tests that put real display windows on the operator's monitors "
-                          "(QuickDisplayWindow.show_on_screen). Only when directly relevant.")
+                     help="Also run tests that open full display windows (QuickDisplayWindow.show_on_screen), on the test "
+                          "desktop like every other window. Only when directly relevant.")
     parser.addoption(GRAPHICS_BACKEND_FLAG, default=None, choices=GRAPHICS_BACKENDS,
                      help="This process's Qt Quick backend (the product's own switch). Unset, the product default "
                           "decides (Vulkan).")
@@ -175,7 +201,7 @@ def _guard_on_import(name: str, install) -> None:
         install(module)
 
 
-# Real display windows on the operator's monitors (operator, 7 Nov: "a test that causes a blue screen and a black
+# Full display windows (operator, 7 Nov, when tests still ran on his desktop: "a test that causes a blue screen and a black
 # screen ... it disrupts my entire display ecosystem"). A test reaching QuickDisplayWindow.show_on_screen - directly or
 # through production code - is skipped unless the run asks for --display-disruptive. The window never shows.
 # The refusal is an ordinary error inside production (``DisplayWindowBlocked``), so production's own show-failure path
@@ -230,7 +256,7 @@ def _install_display_window_guard(module) -> None:
 
     def guarded_show_on_screen(self, *args, **kwargs):
         if not _DISPLAY_GUARD["allowed"]:
-            message = (f"{_DISPLAY_GUARD['nodeid']} would show a real display window on the operator's monitors; "
+            message = (f"{_DISPLAY_GUARD['nodeid']} would show a real display window; "
                        "run it only when directly relevant, with --display-disruptive")
             _DISPLAY_GUARD["blocked"] = message
             raise DisplayWindowBlocked(message)
@@ -279,6 +305,36 @@ def _install_theme_root_guard(module) -> None:
     module._installed_themes_directory = installed_themes_directory
 
 
+class _OwnClipboard:
+    """A test's clipboard. Windows has one for the whole session, the test desktop included: a Studio's copied frame and
+    a copied Steam id replaced what the operator had copied while he worked (23 Dec)."""
+
+    def __init__(self) -> None:
+        self._held: dict = {}
+
+    def setText(self, text, *_mode) -> None:
+        self._held = {"text": str(text)}
+
+    def text(self, *_mode) -> str:
+        return self._held.get("text", "")
+
+    def setImage(self, image, *_mode) -> None:
+        self._held = {"image": image}
+
+    def image(self, *_mode):
+        from PySide6.QtGui import QImage
+
+        return self._held.get("image", QImage())
+
+
+def _install_own_clipboard() -> None:
+    from PySide6.QtGui import QGuiApplication
+
+    own = _OwnClipboard()
+    QGuiApplication.clipboard = staticmethod(lambda: own)
+
+
+_install_own_clipboard()
 _guard_on_import("ui.settings_theme_paths", _install_theme_root_guard)
 _guard_on_import("rendering.quick.window", _install_display_window_guard)
 _guard_on_import("ui.styled_popup", _install_popup_guard)
@@ -803,6 +859,7 @@ _RUNNING = {"config": None, "nodeid": ""}
 
 
 def pytest_configure(config):
+    _refuse_the_users_desktop()
     _RUNNING["config"] = config
     _start_the_process_qt(config.getoption(GRAPHICS_BACKEND_FLAG))
 
@@ -812,8 +869,11 @@ def pytest_report_header(config):
 
     backend = bootstrap.active_quick_backend()
     fell_back = f" (fell back: {backend.reason})" if backend.fell_back else ""
+    from core.windows.desktop_context import desktop_name
+
     return [f"Qt Quick backend: {backend.qt_graphics_api}{fell_back}; native core "
-            f"{'loaded' if bootstrap.native_core() is not None else 'not loaded: ' + bootstrap.degraded_reason()}"]
+            f"{'loaded' if bootstrap.native_core() is not None else 'not loaded: ' + bootstrap.degraded_reason()}",
+            f"desktop: {desktop_name()}"]
 
 
 @pytest.fixture(autouse=True)
