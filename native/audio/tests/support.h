@@ -606,8 +606,18 @@ inline void survive(const Bytes &file, int64_t mostFrames, void (*mend)(Bytes &)
     }
 }
 
-// Unpacked files; pcm_test.cpp has every kind of them.
-Bytes makeWav(const Sound &sound);
+// A plain WAV file; pcm_test.cpp has every kind of them.
+inline Bytes makeWav(const Sound &sound)
+{
+    const uint32_t width = (sound.bits + 7) / 8, frame = width * sound.channels, size = uint32_t(sound.samples.size()) * width;
+    Writer out;
+    out.text("RIFF").le(36 + size, 4).text("WAVEfmt ").le(16, 4).le(1, 2).le(sound.channels, 2);
+    out.le(sound.rate, 4).le(uint64_t(sound.rate) * frame, 4).le(frame, 2).le(width * 8, 2).text("data").le(size, 4);
+    for (const int32_t sample : sound.samples)
+        out.le((uint64_t(uint32_t(sample)) << (width * 8 - sound.bits)) ^ (width == 1 ? 0x80u : 0u), int(width));
+    return out.data;
+}
+
 // A FLAC file and where its frames are.
 Bytes makeFlac(const Sound &sound, std::vector<Mark> &marks);
 

@@ -1067,7 +1067,7 @@
     "name": "outputs: the system's new device is followed",
     "file": "src/device/choose.cpp",
     "code": "return elsewhere || now.remixed ?",
-    "without": "return now.remixed ?",
+    "without": "return (elsewhere && false) || now.remixed ?",
     "test": "the_system_plays_elsewhere_and_no_frame_is_missing"
   },
   {

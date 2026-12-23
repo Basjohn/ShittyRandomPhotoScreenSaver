@@ -44,9 +44,10 @@ for sound and drives. Nothing here is a setting or a screen. Accepted by the lea
 that are worked in; `[~]` until it is built.
 
 Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
-the containers and codecs of the table below, HE-AAC excepted, and what a running stream needs: our own resampler,
-speaker maps and dither. Still to come: the real outputs (next), ReplayGain, the equalizer, joins to a next track, the
-ring and the event that wakes Python.
+the containers and codecs of the table below, HE-AAC excepted, what a running stream needs (our own resampler, speaker
+maps and dither), and the outputs of Windows and Linux: everything they decide is proven on devices that are only
+pretended, and [no real one has been opened](#owed-on-a-real-device). Still to come: ReplayGain, the equalizer, joins to
+a next track, the ring and the event that wakes Python.
 
 ## The path of a sample
 
@@ -236,6 +237,8 @@ the container passes it on, and only the host decides whether the mixer uses it.
   the ones beside it with the weights of ITU-R BS.775 (each 3 dB down). The bass channel is left out when there is none
   for it. If the sum could pass full scale, all of it is made quieter alike: 5.1 on two speakers by 7.7 dB, so nothing
   is ever cut off. One channel plays from both sides, and nothing is made up for speakers the track knows nothing of.
+  **The 7.7 dB stay.** A song in 5.1 is quieter on two speakers because of them, and the cure is not to let it clip:
+  loudness handling (ReplayGain's step) may give such a song its level back, because it knows the song's true peak.
 - **A float that is no number** (not a number, endless, or a million times full scale) becomes silence where the mixer
   takes it. One of them would otherwise silence every filter behind it for good.
 - **The format description** is one record, used for files, engine, outputs and ring: rate (up to 768 kHz), channels (up
@@ -255,14 +258,18 @@ the container passes it on, and only the host decides whether the mixer uses it.
 | **Heard time** | the moment a stream position reaches the ear | the device, measured |
 
 - **The render thread writes one clock record** with every period: this stream position is heard at this time, at this
-  measured rate, up to this position, where the sound will stand as far as is known; and the play or pause fade: where
-  it begins, how long it lasts, from which level to which. Everyone computes from it. Nobody asks for the position on a
+  measured pace, up to this position, where the sound will stand as far as is known; since which position the pace has
+  been true, so nobody looks further back with it; and the play or pause fade: where it begins, how long it lasts, from
+  which level to which. Everyone computes from it. Nobody asks for the position on a
   timer. A clock that has reached the position where it stands means silence.
 - **The time is the computer's own steady clock** (QPC; `CLOCK_MONOTONIC` on Linux). Python's `perf_counter` is the same
   clock, and the Visualizers' authored clock is `perf_counter`, so nothing has to be converted.
 - **A short list of segments ties track to stream:** from this stream frame on, this track from this frame, at this many
   of its frames a second; none while it waits for a slow disk. A seek or a join adds a segment.
 - **The device's reports are smoothed** by a small control loop, never by an average that lags, and never run backwards.
+  The loop turns the clock's pace by at most 1 %, which no eye sees, learns how much faster or slower than the
+  computer the device is (up to 0.2 %), and jumps forward only over more than 30 ms. A device that says nothing about
+  its place for half a second is believed to play what has left its buffer.
 - *Why:* crossfades and seeks move the track and not the sound; with two numbers for one thing they would disagree.
 - *Keeps open:* playing faster or slower at the same pitch (the ratio), lyrics to the word, a correction per device.
 
@@ -338,6 +345,8 @@ zero, with a control that breaks the rule on purpose.
   second adds -135 dB to a tone; set at once it would add -55 dB, the known crackle. A muted output gives plain zeros.
   What stands takes a new volume at once. The number is what each sample is multiplied by; the slider's curve is the
   player's.
+- **A pause is heard to its end.** The stream is stopped or let go only when the clock says that the fade has reached
+  the ear, not when it was handed over: up to 60 ms lie between the two.
 - **Paused costs nothing.** For 3 s after a pause the output keeps running on silence, so a quick "go on" is instant.
   Then it is stopped and released, also a device in exclusive use, and no thread of the core wakes until a command
   comes or the system reports a change of devices: every wait is without a time limit. A disk, a USB device and the
@@ -375,12 +384,18 @@ The user has one of two wishes: "follow the system" or "this device".
 | --- | --- | --- |
 | The default is changed while the old device is still there | go along without a pause, place kept | nothing |
 | The device in use is unplugged, switched off or lost | **pause**, place kept, also if the system has a new default | **pause**, place kept |
+| Headphones are pulled out of a device that stays, as in most laptops | **pause**, place kept | the same |
 | It comes back | shown as ready, stays paused | shown as ready, stays paused |
 | Its format is changed in the system | opened again, goes on | opened again, goes on |
+| It takes no more sound for a second, or fails | opened again, goes on. After three such ends within ten seconds each: pause, and said so | the same |
 | Exclusive use or the format is refused | said so. Never a silent change of mode or rate | the same |
 
 - Unplugging also changes the default, and Windows reports the two in any order. So the old device's own condition is
   asked before a changed default is followed.
+- **The place that is kept is the one at the ear.** What a lost device still held was not heard, so it is played again
+  on the next one. Going along with a new default fades out on the old device first and misses no frame.
+- **All of it is one pure function** (`device/choose.cpp::decide`): what is known now goes in, stay, open again or pause
+  comes out, and a test holds it to a table of all cases.
 - A new device means a new stream number. Queue, track and place are untouched.
 - **Exclusive use is only ever the user's own choice.** It silences every other program, so it is never a default,
   never a fallback when shared use fails, and never carried over to another device. The state always says which is in
@@ -394,7 +409,7 @@ The user has one of two wishes: "follow the system" or "this device".
 | A place in a file is damaged | [silence of its length, faded on both sides](#damage-inside-a-song), told in the state, and the song goes on |
 | A file cannot be opened, is cut off, or gives nothing for five seconds | this track ends with its reason, what was good is played, the next one follows. No join is lost |
 | A decoder or disk is too slow | counted in frames. The last 10 ms fade out, the track waits and goes on where it stopped, nothing is skipped |
-| The render thread came too late for the device | counted apart, because the cause is another one |
+| The render thread came too late for the device | counted apart, because the cause is another one. Nothing is skipped, and the clock finds back to the ear |
 | No device | paused, place kept, state says which |
 | The core refuses its input | a reason in the results. Never an exception on an audio thread |
 | The media host dies | it is started once more, paused, with the saved queue. A second death within a minute stays down and is shown |
@@ -419,16 +434,35 @@ The user has one of two wishes: "follow the system" or "this device".
   and learn what was given, start, stop, wait until frames are wanted, hand them over, tell what is heard when, close.
   The mixer works in the stream's rate from the start, so a stream that is the same for every track is never opened
   anew.
-- **Windows:** WASAPI, driven by the device's event, shared and later exclusive. In shared mode we always hand over the
-  mixer's own format, so the rate is converted by us and never by Windows.
+- **What touches a device is one thin file per system** (`device/wasapi.cpp`, `device/pulse.cpp`) behind a seam of plain
+  questions and answers (`device/device.h`). Everything that decides lies above it, is the same for both systems, and is
+  proven on pretended devices that also go away, change, stall, refuse and wake us late. The tests are not linked with
+  the thin files at all, so no test can reach a device by mistake.
+- **Windows:** WASAPI, driven by the device's event, shared and exclusive. In shared mode we always hand over the
+  mixer's own format, so the rate is converted by us and never by Windows; 40 ms lie between us and it. Exclusive, the
+  device gets the song's own speakers and rate if it takes them, then the next that loses least, and always at least
+  24 bits where it can, because a 16 bit song in 24 bits is still the same song and the volume has room below it. What
+  a device takes is asked before it plays and remembered, because many answer wrongly while they do.
 - **Linux:** the PulseAudio client library, which PipeWire serves too, opened when first needed, so the module loads
-  without it. Shared only; exclusive is shown as unavailable.
+  without it. Shared only; exclusive is shown as unavailable. The server gets the numbers in the sink's own form, so
+  nothing is rounded behind us. No server is ever started for us. Priority comes from the system where it allows it;
+  asking the desktop for it (rtkit) is not built. **One rule has an exception here:** the client library itself takes
+  memory on the render thread when it packs a message. The count of our own code stays at zero; PipeWire directly would
+  end it.
 - **Memory:** the default everywhere outside the finished product. It takes every track as it is, or, given a format, is
   like a shared device. Its clock is moved on by the test, frame by frame, or runs in real time. The render thread is
   the same code for all three.
-- **A real device needs a consent record** for that run: what plays, how loud at most, how long. Without it the core
-  refuses. With it a limiter behind everything holds -40 dBFS or less, and the sound starts from silence. No test, tool
-  or script of ours contains one. Only the finished player's own process will open a device without it.
+- **A real device needs a consent record** for that run: what plays, how loud at most, how long, and whether the device
+  may be used alone. Without it the core refuses before it asks a device anything. With it the volume is held that far
+  down, a guard behind everything cuts off whatever is louder all the same (-40 dBFS at most, also if every number above
+  it were wrong), the sound starts from silence, and when the agreed seconds have been played it is over, for this
+  engine for good. No test, tool or script of ours contains one, and `tests/test_smp_no_sound_here.py` looks. Only the
+  finished player's own process will open a device without it.
+- **On GitHub's own Linux machines the whole player also plays on a real sound server that leads nowhere** (the lead, 23
+  Dec): a program of its own (`native/audio/tests/null_sink`) that only the workflow builds. It starts a PulseAudio
+  server in a folder of its own whose only sink is a null sink, speaks to that one, asks before every stream whether it
+  is still the only one, and compares what arrives number by number. It refuses every place that is not a GitHub
+  machine, and WSL by three signs. The same policy test holds each of these rules, with a control for each.
 - *Keeps open:* PipeWire directly, ASIO, network speakers: each is one more output with a clock of its own.
 
 ## 12. Proof and licences
@@ -535,5 +569,14 @@ begins empty at a join gives a thump. So a new take is warmed up before it is he
 
 ## Owed on a real device
 
-None of it is claimed before the operator has said yes to that run: the first shared stream, the measured delay and
-drift, unplugging, another default, 30 minutes without a gap, then the same for exclusive mode and for Linux.
+None of it is claimed before the operator has said yes to that run. Each is one run of its own, at -40 dB or less, with
+a consent that names it; a mute test tone would prove most of them too, but it opens the device all the same.
+
+| Run | About | What it shows |
+| --- | --- | --- |
+| Windows, the list of devices | a second, opens nothing | names, default, format, headphones or not. Windows' file has compiled and has never run |
+| Windows, shared | a minute | the first stream; delay and drift that are measured against those that are told |
+| Windows, what happens to a device | three minutes, with the operator's hands | another default, unplugged, pulled out, plugged in again, another format in Windows' settings |
+| Windows, shared, long | 30 minutes | no gap while the machine works, and the clock still at the ear |
+| Windows, alone | a minute, everything else is silent | which formats are taken, the exact numbers, the device given back |
+| Linux on a real device | a minute, on a machine of its own, not WSL | delay and drift; the rest is proven on the null sink |
