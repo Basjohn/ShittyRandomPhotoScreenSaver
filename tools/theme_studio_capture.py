@@ -206,8 +206,8 @@ def capture(output: Path, *, theme, views: list[tuple[str, ...]], dpr: float, si
                 raise RuntimeError(f"{key} never settled")
             if failures or controller.link is None:
                 raise RuntimeError(f"the preview is gone at {key}: {failures or bridge.property('previewStopped')}")
-            record["ms"][key] = {"first picture": round((first.get(key, asked) - asked) * 1000.0),
-                                 "settled": round((time.perf_counter() - asked) * 1000.0)}
+            took = record["ms"][key] = {"first picture": round((first.get(key, asked) - asked) * 1000.0),
+                                        "settled": round((time.perf_counter() - asked) * 1000.0)}
             if panel:
                 settled[0] = key if "=" not in panel[0] else None
                 if panel[0] == "menu":
@@ -231,7 +231,7 @@ def capture(output: Path, *, theme, views: list[tuple[str, ...]], dpr: float, si
                 click_theme_name(surface)                        # the same click closes it
                 settle(surface, 0.4)
             record["images"].append(str(path))
-            print(f"{key}: {record['ms'][key]} ms  {path}")
+            print(f"{key}: {took} ms  {path}")
     finally:
         link = controller.link
         controller.close()
