@@ -159,7 +159,7 @@ vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {
     if(plain.w>0.0) clip.x+=(shifted.x-plain.x)/plain.w*clip.w;
     return clip;
 }
-const int CLOTH_STATIONS=2;
+const int CLOTH_STATIONS=3, BOW_STATIONS=4;
 
 struct Knot { vec4 p; vec4 q; vec4 tangent; vec4 side; vec4 tint; };  // tint: colour and its share
      // camber in half-widths; transverse subdivision count; how far the camber is a round curl
@@ -276,6 +276,7 @@ vec2 clothCurl(float q, out vec2 slope) {
     return mix(vec2(q,uSurface.x*(1.0-q*q)),vec2(sin(angle),cos(angle)-cos(turn))*radius,uSurface.z);
 }
 bool clothCurls() { return uSurface.z>0.0 && uSurface.x>1e-3; }
+bool sheetBows() { return uSurface.x>1e-3; }     // cloth or light: it has folds to round off
 // How far a surface at p faces the picture (below 0: its back): 0 exactly where it is drawn edge-on. The line of sight is
 // the direction the drawn point does not move along; the axial projection bends it well away from the eye's own ray.
 float pictureSlant(mat4 mvp, vec3 p, vec3 n) {
@@ -292,6 +293,24 @@ float pictureSlant(mat4 mvp, vec3 p, vec3 n) {
 float foldPixels(mat4 mvp, vec3 p, float halfWidth, vec2 viewport) {
     float w=max((mvp*vec4(p,1.0)).w,1e-4), rise=max(uSurface.x,1e-3);
     return halfWidth*(1.0+rise*rise)/(2.0*rise)*0.5*viewport.y*length(vec3(mvp[0][1],mvp[1][1],mvp[2][1]))/w;
+}
+// A bowed sheet of light: how far its section stands from the ribbon's own line in the picture, square to it, is a parabola
+// of q (-1..1 across): x times q less y times q squared, in pixels. The two say where it folds and how far any point lies
+// inside its outline (ribbonEdges); z: q itself, read inside its own triangle: past a sliver's edge behind the fold it ran on
+// and left single bright pixels along the outline. (By height alone a ribbon seen from the side had its fold a sixth of its
+// width off, a dark lane along it.)
+vec3 bowOutline(mat4 mvp, vec3 p, vec3 along, vec3 side, vec3 bow, float halfWidth, float q, vec2 viewport) {
+    vec4 clip=mvp*vec4(p,1.0);
+    float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
+    if(clip.w<=1e-4 || rest<=1e-4) return vec3(1e3,0.0,q);
+    vec3 right=vec3(mvp[0][0],mvp[1][0],mvp[2][0]), up=vec3(mvp[0][1],mvp[1][1],mvp[2][1]), deep=vec3(mvp[0][3],mvp[1][3],mvp[2][3]);
+    float ratio=clip.w/rest;
+    right=ratio>AXIAL_LEAST && ratio<AXIAL_MOST?(right-clip.x/rest*vec3(deep.x,0.0,0.0))*ratio:right-clip.x/clip.w*deep;
+    right*=0.5*viewport.x/clip.w; up=(up-clip.y/clip.w*deep)*0.5*viewport.y/clip.w;     // pixels a unit
+    vec2 run=vec2(dot(along,right),dot(along,up));
+    run/=max(length(run),1e-9);
+    vec3 off=halfWidth*(up*run.x-right*run.y);
+    return vec3(dot(side,off),uSurface.x*dot(bow,off),q);
 }
 vec3 surfacePoint(vec3 low, vec3 high, vec3 normal, float across) {
     vec3 side=normalize(high-low);

@@ -52,7 +52,7 @@ layout(location = 5) in float vLocal;
 layout(location = 6) in float vCoverage;
 layout(location = 7) in float vExpanded;
 layout(location = 8) in float vFaceScale;        // a widened sheet's share of its face-on width; a curled one's slant to the picture
-layout(location = 9) centroid in vec2 vFacing;     // x the same inside its own triangle: at a pixel's middle, past a sliver's edge, it ran on beyond 0
+layout(location = 9) centroid in vec3 vFacing;     // x the same inside its own triangle: at a pixel's middle, past a sliver's edge, it ran on beyond 0
 layout(location = 10) flat in vec4 vColour;
 layout(location = 11) flat in vec4 vColourB;       // rgb, the ribbon's number
 layout(location = 12) in vec4 vTint;
@@ -202,6 +202,31 @@ float strandCoverage(float x, float halfWidth, float w) {
     float filtered=(strandIntegral(x+0.5*w,halfWidth)-strandIntegral(x-0.5*w,halfWidth))/max(w,1e-4);
     return mix(filtered,2.0*halfWidth,smoothstep(0.65,1.2,w));
 }
+// Threads of light, each with its own strength, of one another's width 2h and spacing 1. A line far brighter than white may
+// not end in the pixel it starts in: half of three times white is still white, and its soft edge came out as a hard step. So
+// it is round in section, a Gaussian over its own width and the pixel's, with the light a line of that width has, and its
+// long foot is what the eye sees as smooth. x: the light, y: how strong the threads are that it came from.
+const float LINE_PIXELS=0.42;
+vec3 threadStrengths(float k, float variation);
+vec2 threadLight(float x, float h, float w, float variation) {
+    float own=0.5*h, spread=LINE_PIXELS*w, foot=0.5/(own*own+spread*spread);
+    float off=fract(x)-0.5, peak=0.7979*h*sqrt(2.0*foot);
+    vec3 near=peak*exp(-foot*vec3((off+1.0)*(off+1.0),off*off,(off-1.0)*(off-1.0)));   // the thread's own and its neighbours'
+    vec3 strong=threadStrengths(floor(x),variation);
+    float all=near.x+near.y+near.z, light=dot(near,strong);
+    // Closer than the pixels they are one even light: their average, not whichever one a pixel lands on.
+    float even=smoothstep(0.65,1.2,w), mean=mix(0.775,0.78,variation);
+    return vec2(mix(light,2.0*h*mean,even),mix(light/max(all,1e-5),mean,even));
+}
+// The rim, a thread of light just inside the edge. `w`: a pixel's share of the width, from the edge to here on average.
+const float RIM_PIXELS=1.8;      // how far inside the outline a thin one stands: its outer foot needs the room
+// Its foot at the outline, `inside` pixels from it.
+vec2 rimFoot(vec2 inside, float room) { return pow(clamp(inside/(2.2*room),0.0,1.0),vec2(1.7)); }
+float rimLight(float edgeDistance, float h, float w) {
+    float width=max(h,1.55*w), spread=0.5*w, own=0.4*h, foot=0.5/(own*own+spread*spread);
+    float off=edgeDistance-min(max(0.5*h,RIM_PIXELS*w),0.5);
+    return min(0.3989*width*sqrt(2.0*foot),1.0)*exp(-foot*off*off);
+}
 // The woven lattice: two diagonal line families in the sheet's own (warped across, path phase) coordinates.
 // Each family is box-filtered like the strands and fades to its average once a spacing nears a pixel, so
 // distant or grazing cells settle into an even glow instead of moire. Families combine as a union: a node
@@ -214,6 +239,10 @@ float ribbonLattice(float across, float phase) {
     return la+lb-la*lb;
 }
 float strandHash(float k) { return fract(sin(k*12.9898+3.1)*43758.5453); }
+vec3 threadStrengths(float k, float variation) {     // the thread before, this one, the next
+    vec3 hash=vec3(strandHash(k-1.0),strandHash(k),strandHash(k+1.0));
+    return mix(0.55+0.45*hash,0.08+2.1*hash*hash,variation);
+}
 
 uint ribbonCellHash(uint x) {
     x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; x^=x>>16;
@@ -233,7 +262,8 @@ float viewDepth() { return -dot(uViewZ,vec4(vWorld,1.0)); }
 // A fixed "grazing" boost instead lit the whole near-edge-on stretch as one flat neon band.
      // as the vertex stage reads it
 // How far the sheet faces the viewer here (below 0: its back). A curled one is judged as it is drawn: by the eye's own ray
-// its lit side changed along a line across the open sheet.
+// its lit side changed along a line across the open sheet. A sheet of light keeps the eye's ray: it has no lit side, and
+// the light it gathers where it turns away belongs to its look.
 float facingViewer() {
     return uSurface.z>0.0 && uSurface.x>1e-3?vFaceScale:-dot(normalize(vNormal),normalize(vWorld-uEye));
 }
@@ -270,12 +300,12 @@ float weaveCover(float across, float slant, float blur, float kept) {
 // the squared slant grows evenly from 0 on the outline inwards). The scene's samples cannot smooth it: a pale floor is so
 // far above white that a pixel half covered by dark cloth still shows white. So the fade is shaped for what is seen; at a
 // fold two layers end on one line, and each takes half of it.
-const float FOLD_PIXELS=2.2, EDGE_BODY=1.7, EDGE_LIGHT=1.7;
+const float FOLD_PIXELS=2.2, EDGE_PIXELS=2.2, EDGE_BODY=1.7, EDGE_LIGHT=1.7, LIGHT_FOLD_PIXELS=2.7;
 vec2 weaveFade(float across) {   // the share left at the point: x at its cut edges, y at its folds, even steps a pixel
     // How far inside the fold's outline, in pixels: an arc of radius r seen at a slant s stands r*s*s/2 from it. (Taken from
     // the slant's change from pixel to pixel it was a different guess a triangle, and frayed the outline.)
     float inside=0.5*vFacing.y*vFacing.x*vFacing.x;
-    return vec2(clamp(min(across,1.0-across)/clamp(2.2*fwidth(across),1e-5,0.3),0.0,1.0),
+    return vec2(clamp(min(across,1.0-across)/clamp(EDGE_PIXELS*fwidth(across),1e-5,0.3),0.0,1.0),
                 clamp((inside-0.25)/FOLD_PIXELS,0.0,1.0));
 }
 float weaveOutline(float across) {
@@ -288,6 +318,41 @@ float weaveOutline(float across) {
 float weaveLightOutline(float across) {
     vec2 left=weaveFade(across);
     return mix(1.0,min(pow(left.x,EDGE_LIGHT),pow(left.y,0.5*EDGE_LIGHT)),uWeave.x);
+}
+// A sheet of light: x how much of its light is left at this point near its outlines, y its rims. Both from pixels that are
+// counted along the bow itself (bowOutline), not from how fast the numbers change from pixel to pixel: near a fold that is
+// no measure of how far the edge is. One drawn wider than it is (a flat one, edge-on) keeps its edges.
+vec2 ribbonEdges(float across, float wa) {
+    float h=uRim.x;
+    if(uSurface.x<=1e-3) {
+        vec2 to=vec2(across,1.0-across), inside=to/wa, rim=rimFoot(inside,1.0);
+        float left=pow(clamp(min(inside.x,inside.y)/EDGE_PIXELS,0.0,1.0),EDGE_LIGHT), whole=clamp(vExpanded,0.0,1.0);
+        rim=mix(rim,vec2(1.0),whole);
+        return vec2(mix(left,1.0,whole),rimLight(to.x,h,wa)*rim.x+rimLight(to.y,h,wa)*rim.y);
+    }
+    // q runs towards the side the sheet folds away on; `outer`: pixels to the outline there, the fold or, without one, the
+    // cut edge; `under`: pixels of the sheet beyond the fold, folded back behind it; `cut`: to this layer's own cut edge.
+    float rise=abs(vFacing.x), bend=max(abs(vFacing.y),1e-3), q=clamp(vFacing.z,-0.9998,0.9998)*(vFacing.x*vFacing.y<0.0?-1.0:1.0);
+    float fold=rise/(2.0*bend), near=0.5-0.5*q, far=0.5+0.5*q;
+    bool folds=fold<1.0, behind=folds && q>fold;
+    float under=folds?bend*(1.0-fold)*(1.0-fold):0.0;
+    float outer=folds?bend*(q-fold)*(q-fold):(1.0-q)*(rise-bend*(1.0+q));
+    float cut=behind?under-outer:(1.0+q)*(rise+bend*(1.0-q));
+    // A pinch of a few pixels has room for no more than a share of the fade, or the ribbon's brightest place would be a hole.
+    float room=clamp((folds?bend*(1.0+fold)*(1.0+fold):2.0*rise)/24.0,0.12,1.0), round_=1.0-smoothstep(1.0,1.3,fold);
+    // A fold of light is many times brighter than white: it has to start from next to nothing to be seen to fade at all.
+    float left=min(pow(clamp(outer/(room*mix(EDGE_PIXELS,LIGHT_FOLD_PIXELS,round_)),0.0,1.0),mix(EDGE_LIGHT,2.4,round_)),
+                   pow(clamp(cut/(room*EDGE_PIXELS),0.0,1.0),EDGE_LIGHT));
+    // An edge that lies less than a rim's own room behind the fold has its rim on the outline, drawn by the sheet in front
+    // with the light of both; where the two places meet the strip behind takes it over. (By the fold's fade alone the whole
+    // rim was gone.)
+    float here=1.0-smoothstep(2.0*RIM_PIXELS-0.3,2.0*RIM_PIXELS+0.3,under), rims=0.0;
+    vec2 rim=rimFoot(vec2(outer,cut),max(room,0.5));
+    if(behind) rims=(1.0-here)*rimLight(near,h,clamp(near/max(cut,1e-2),1e-5,0.5));
+    else rims=mix(rimLight(near,h,clamp(near/max(under+outer,1e-2),1e-5,0.5)),
+                  (1.0+0.7*min(under,1.0))*rimLight(near,h,clamp(near/max(outer,1e-2),1e-5,0.5)),here)
+              +rimLight(far,h,clamp(far/max(cut,1e-2),1e-5,0.5));
+    return vec2(left,rims*min(rim.x,rim.y));
 }
 vec3 ribbonColour() {
     vec3 own=mix(mix(vColour.rgb,vColourB.rgb,acrossClamped()),vTint.rgb,clamp(vTint.a,0.0,1.0));

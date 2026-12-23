@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 
 from core.waveform_ribbon_scene import Floor
-from rendering.gl_programs.stones import GRADES, TILE_CELLS, stone_tiles
+from rendering.gl_programs.stones import (GRADES, LEVELS, LEVEL_ENDS, MAX_TRIANGLES, MAX_VERTICES, TILE_CELLS,
+                                          stone_tiles)
 from tests.test_waveform_puddles import _MODULE, _P, _SCENE, _SIZE
 from tests.test_waveform_ribbon_mode import parameters
 
@@ -39,6 +40,15 @@ def test_the_tiles_hold_the_ground_in_view_and_never_more_than_the_limit():
     assert stone_tiles(*shown, 1., (0., .6, 0.))[::2] == [(0., 0., 0., 0.)]*2                       # no share, no tiles
     up = _looking((0., 2., 12.), (0., 90., 0.))
     assert stone_tiles(*up, 1., (.3, .6, 1.)) == [(0., 0., 0., 0.)]*3                       # nor where no ground shows
+
+
+def test_a_stones_outline_stays_within_about_a_pixel_of_round_at_every_size():
+    """23 Dec: past 150 pixels a stone had 14 sides however large it stood, and read as a chip of slate."""
+    for (sides, _rings, _stones, parts), widest in zip(LEVELS, (*LEVEL_ENDS, 700.), strict=True):
+        flat = .5*widest*(1.-np.cos(np.pi/(sides*parts)))        # a side's middle, off the circle it stands for
+        assert flat < 1.3, (sides*parts, widest, flat)
+    assert list(LEVEL_ENDS) == sorted(LEVEL_ENDS)
+    assert max(MAX_VERTICES, MAX_TRIANGLES) <= 256               # what every mesh shader device draws in one workgroup
 
 
 def test_the_stone_settings_reach_the_floor_and_a_floor_has_none_by_itself():

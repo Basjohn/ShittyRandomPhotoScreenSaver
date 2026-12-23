@@ -515,17 +515,16 @@ const int STONE_CUTS=9;
 const vec4 STONE_CUT[90]=vec4[90](vec4(-0.6233,0.7818,0.0163,0.6719),vec4(0.5248,0.7379,-0.4243,0.5344),vec4(0.0492,0.6176,0.7849,0.8565),vec4(-0.4773,0.4953,-0.7258,0.5831),vec4(0.9765,0.1199,-0.1791,0.7888),vec4(-0.6733,0.0059,0.7393,0.5424),vec4(-0.0160,0.0892,-0.9959,0.7717),vec4(0.2801,-0.0738,0.9571,0.7690),vec4(-0.7571,-0.4392,-0.4837,0.7676),vec4(0.4324,0.7548,-0.4933,0.7037),vec4(0.3630,0.5646,0.7413,0.6812),vec4(-0.5166,0.5872,-0.6232,0.7009),vec4(0.9087,0.4114,-0.0711,0.8148),vec4(-0.8896,0.1630,0.4266,0.5722),vec4(0.1074,0.1486,-0.9831,0.5157),vec4(0.8320,-0.2151,0.5114,0.8237),vec4(-0.9744,-0.1625,-0.1556,0.8331),vec4(0.7320,-0.4500,-0.5115,0.8277),vec4(0.4074,0.9127,0.0309,0.5376),vec4(-0.6964,0.5921,0.4056,0.8211),vec4(-0.2478,0.6402,-0.7271,0.5006),vec4(0.4719,0.3954,0.7880,0.5236),vec4(-0.9596,0.2810,-0.0139,0.5684),vec4(0.5920,-0.0633,-0.8035,0.5670),vec4(-0.4783,0.0207,0.8780,0.5030),vec4(-0.3007,-0.1257,-0.9454,0.5494),vec4(0.9080,-0.3344,0.2524,0.7924),vec4(0.1153,0.8467,0.5195,0.5894),vec4(-0.6243,0.6718,-0.3986,0.7813),vec4(0.7158,0.6936,0.0808,0.6651),vec4(-0.8154,0.3259,0.4785,0.5990),vec4(0.1947,0.2881,-0.9376,0.8218),vec4(0.4322,0.0697,0.8991,0.6464),vec4(-0.9839,-0.1477,0.1005,0.7813),vec4(0.7083,-0.3565,-0.6093,0.6548),vec4(0.0599,-0.2472,0.9671,0.8537),vec4(-0.2961,0.7700,-0.5652,0.7968),vec4(0.7669,0.6233,0.1527,0.5778),vec4(-0.5583,0.6966,0.4507,0.8181),vec4(0.4511,0.4866,-0.7482,0.7038),vec4(0.5323,0.2699,0.8024,0.7795),vec4(-0.9605,0.0179,-0.2776,0.5572),vec4(0.9955,0.0039,-0.0950,0.7994),vec4(-0.2552,-0.1544,0.9545,0.5666),vec4(0.0612,-0.3851,-0.9208,0.5679),vec4(-0.6489,0.7458,-0.1505,0.7081),vec4(0.6909,0.7143,0.1117,0.6068),vec4(-0.7020,0.4424,0.5581,0.5564),vec4(0.0946,0.3806,-0.9199,0.7192),vec4(0.5915,0.0930,0.8010,0.6100),vec4(-0.9501,0.1179,0.2887,0.7623),vec4(0.6577,-0.2155,-0.7218,0.8582),vec4(-0.2547,-0.1414,0.9566,0.6752),vec4(-0.7554,-0.2748,-0.5949,0.6767),vec4(0.1989,0.9800,-0.0060,0.8584),vec4(-0.3226,0.7475,0.5807,0.6126),vec4(0.3383,0.5050,-0.7941,0.6658),vec4(0.3981,0.3861,0.8321,0.7882),vec4(-0.9193,0.1425,-0.3670,0.8397),vec4(0.9452,0.0632,-0.3203,0.6729),vec4(-0.1911,0.0568,0.9799,0.7659),vec4(-0.2644,-0.1523,-0.9523,0.7656),vec4(0.8395,-0.3084,0.4474,0.6749),vec4(0.2950,0.9063,-0.3027,0.8498),vec4(0.1066,0.7993,0.5914,0.7578),vec4(-0.4702,0.5148,-0.7169,0.7341),vec4(0.9057,0.4232,0.0227,0.5134),vec4(-0.7100,0.1969,0.6761,0.7198),vec4(-0.0159,0.1856,-0.9825,0.6962),vec4(0.7887,-0.0920,0.6078,0.6299),vec4(-0.7899,-0.3139,-0.5268,0.6920),vec4(0.8314,-0.3540,-0.4283,0.6713),vec4(-0.0356,0.8119,-0.5827,0.7881),vec4(0.2650,0.7573,0.5969,0.7084),vec4(-0.8053,0.5772,-0.1350,0.7641),vec4(0.8101,0.5114,-0.2867,0.7865),vec4(-0.4702,0.2089,0.8575,0.7033),vec4(-0.2180,0.0332,-0.9754,0.5905),vec4(0.8016,-0.0552,0.5954,0.7995),vec4(-0.9149,-0.1896,0.3565,0.7532),vec4(0.1865,-0.3855,-0.9037,0.6238),vec4(0.1717,0.7498,-0.6390,0.5964),vec4(0.4009,0.6410,0.6545,0.5439),vec4(-0.7542,0.6210,0.2134,0.7858),vec4(0.4742,0.5466,-0.6902,0.6972),vec4(-0.1860,0.2102,0.9598,0.7573),vec4(-0.6793,0.1994,-0.7062,0.6715),vec4(0.9944,-0.0946,0.0460,0.7159),vec4(-0.7381,-0.3683,0.5653,0.5758),vec4(0.4425,-0.4106,-0.7973,0.6641));
 
 // The cut ball's own measure of the unit direction `q` (one over how far it reaches there) and, in xyz, which way it
-// faces (only directions: a short vector's powers vanish): the
-// thirty-second powers wear each edge a little round.
+// faces. The higher the power the sharper the edges: at 32 the stones were chips of slate, at 12 water has worn them.
 vec4 stoneFace(vec3 q, int shape) {
-    float r2=dot(q,q), r4=r2*r2, r8=r4*r4, r16=r8*r8, whole=r16*r16;
-    vec3 way=q*(r16*r8*r4*r2);
+    float whole=1.0;
+    vec3 way=q;
     for(int k=0;k<STONE_CUTS;k++) {
         vec4 cut=STONE_CUT[shape*STONE_CUTS+k];
-        float c=max(dot(q,cut.xyz),0.0)/cut.w, c2=c*c, c4=c2*c2, c8=c4*c4, c31=c8*c8*c8*c4*c2*c;
-        whole+=c31*c; way+=cut.xyz*(c31/cut.w);
+        float c=max(dot(q,cut.xyz),0.0)/cut.w, c2=c*c, c4=c2*c2, c11=c4*c4*c2*c;
+        whole+=c11*c; way+=cut.xyz*(c11/cut.w);
     }
-    return vec4(way,sqrt(sqrt(sqrt(sqrt(sqrt(whole))))));
+    return vec4(way,pow(whole,1.0/12.0));
 }
 
 // Black rock and its coat of water; how high the light in the air stands that falls on it; what it gives back of what its
@@ -572,8 +571,10 @@ void main() {
     float fine=length(fwidth(local));
     vec2 grit=vWorld.xz*GRIT_GRAIN+vWorld.y*vec2(17.0,-23.0), span=vec2(length(fwidth(vWorld)),length(fwidth(normalize(face))));
     float gritWide=length(fwidth(grit));
+    // A large stone's faces are smooth and wet: grained and glinting like the grit they looked like foil.
+    float small=1.0/(1.0+30.0*vReach.y*vReach.y);
     vec3 grain=vec3(0.0), at=local*5.0+vStone.w*71.0;
-    float each=fine*5.0, deep=0.3, speck=1.0;
+    float each=fine*5.0, deep=mix(0.1,0.3,small), speck=1.0;
     for(int k=0;k<4;k++) {
         float seen=1.0-smoothstep(0.3,0.9,each);
         if(seen<=0.0) break;
@@ -584,6 +585,7 @@ void main() {
         grain+=deep*seen*(one-0.5); deep*=0.8;
         speck*=mix(1.0,0.35+2.6*one.x*one.y,seen);
     }
+    speck=mix(1.0,speck,mix(0.3,1.0,small));
     face=normalize(face)+grain;
     vec3 normal=normalize(vec3(vStone.x*face.x-vStone.y*face.z,face.y,vStone.y*face.x+vStone.x*face.z));
     if(dot(normal,view)<0.0) normal=normalize(normal-1.02*dot(normal,view)*view);
@@ -615,8 +617,6 @@ void main() {
     // The rock under the coat is rough: it gives the same light back wide and soft, most where it turns away from the eye.
     coat+=mirroredFrom(vWorld,normalize(ray+vec3(0.0,0.15,0.0)),span,ROUGH_LEVEL,3.0)*ROUGH*(0.25+0.75*pow(1.0-facing,2.0))*open;
     float toNight=max(dot(normal,normalize(view+NIGHT_WAY)),0.0);
-    // Large faces shine softly: their glints are the small ones' share, or they looked like foil.
-    float small=1.0/(1.0+30.0*vReach.y*vReach.y);
     float glint=0.05*pow(toNight,10.0)+speck*(0.35*pow(toNight,60.0)+2.4*small*speck*pow(toNight,420.0));
     vec3 around=mirroredFrom(vWorld,normalize(vec3(-view.x,0.35,-view.z)),span,ROUGH_LEVEL,3.0);
     coat+=(0.85*NIGHT+2.0*pool+2.5*around+22.0*spill)*glint*open*reach;

@@ -75,10 +75,13 @@ vec4 mirrorSoft(vec2 uv, float sigma) {
 }
 // The picture on open water: its small waves, too fine to see, lean every way at once and draw each light out along the view,
 // from `from` to `to` (about `uv`, two spreads of their lean either way). The bright parts lead, so a light keeps its core.
+// `pixel`: how far apart in the picture two neighbouring pixels look (its two sides): a ripple's flank throws them far
+// apart, and what lies between them is one tone there, or the light broke up into single pixels.
 const int WATER_TAPS=16;
-vec4 mirrorDrawn(vec2 uv, vec2 from, vec2 to) {
+vec4 mirrorDrawn(vec2 uv, vec2 from, vec2 to, vec4 pixel) {
     vec2 texels=vec2(textureSize(uClothPicture,0));
-    float level=max(log2(max(1.5*length((to-from)*texels)/float(WATER_TAPS),1.0)),0.0), sum=0.0, cover=0.0, bright=0.0, hot=1e-9;
+    float apart=2.0*max(length(pixel.xy*texels),length(pixel.zw*texels));
+    float level=max(log2(max(max(1.5*length((to-from)*texels)/float(WATER_TAPS),apart),1.0)),0.0), sum=0.0, cover=0.0, bright=0.0, hot=1e-9;
     vec3 colour=vec3(0.0);
     for(int i=0;i<WATER_TAPS;i++) {
         float t=(float(i)+0.5)*2.0/float(WATER_TAPS)-1.0, weight=exp(-2.0*t*t);

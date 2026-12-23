@@ -873,10 +873,13 @@ vec4 mirrorSoft(vec2 uv, float sigma) {
 }
 // The picture on open water: its small waves, too fine to see, lean every way at once and draw each light out along the view,
 // from `from` to `to` (about `uv`, two spreads of their lean either way). The bright parts lead, so a light keeps its core.
+// `pixel`: how far apart in the picture two neighbouring pixels look (its two sides): a ripple's flank throws them far
+// apart, and what lies between them is one tone there, or the light broke up into single pixels.
 const int WATER_TAPS=16;
-vec4 mirrorDrawn(vec2 uv, vec2 from, vec2 to) {
+vec4 mirrorDrawn(vec2 uv, vec2 from, vec2 to, vec4 pixel) {
     vec2 texels=vec2(textureSize(uClothPicture,0));
-    float level=max(log2(max(1.5*length((to-from)*texels)/float(WATER_TAPS),1.0)),0.0), sum=0.0, cover=0.0, bright=0.0, hot=1e-9;
+    float apart=2.0*max(length(pixel.xy*texels),length(pixel.zw*texels));
+    float level=max(log2(max(max(1.5*length((to-from)*texels)/float(WATER_TAPS),apart),1.0)),0.0), sum=0.0, cover=0.0, bright=0.0, hot=1e-9;
     vec3 colour=vec3(0.0);
     for(int i=0;i<WATER_TAPS;i++) {
         float t=(float(i)+0.5)*2.0/float(WATER_TAPS)-1.0, weight=exp(-2.0*t*t);
@@ -1026,6 +1029,7 @@ void main() {
             rippled=bentReflection(vWorldPos,normalize(vec3(-tilt.x,1.0,-tilt.y)),screenUv,RIPPLE_REACH);
         }
     }
+    vec4 ripplePixel=vec4(dFdx(rippled),dFdy(rippled));       // taken where every pixel passes
     vec3 specular=vec3(0.0);        // a floor of Reflectivity 0 reflects nothing: its mirrored view is not drawn at all
     if(uFloor.z<=0.0 || uSpecMode==3) {
     } else if(uSpecMode==2) {
@@ -1175,8 +1179,9 @@ void main() {
                 float far=length(seen)*abs(RIBBON_AXIS_Z-vWorldPos.z)/abs(along), lean=2.0*(uMirror.y>=0.0?WATER_LEAN:0.4*WATER_LEAN);
                 // The waves the eye does see slide the light along itself far more than across.
                 there-=rippled*vec2(1.0-WATER_ACROSS,0.35);
+                vec4 pixel=vec4(dScreenUvdx,dScreenUvdy)+ripplePixel*vec4(WATER_ACROSS,0.65,WATER_ACROSS,0.65);
                 image=mirrorDrawn(there,bentReflection(vWorldPos,normalize(vec3(0.0,1.0,0.0)-lean*groundForward),screenUv,far),
-                                  bentReflection(vWorldPos,normalize(vec3(0.0,1.0,0.0)+lean*groundForward),screenUv,far));
+                                  bentReflection(vWorldPos,normalize(vec3(0.0,1.0,0.0)+lean*groundForward),screenUv,far),pixel);
                 image.rgb*=WATER_SHINE;
             }
             // A dark floor keeps the hot light and lets the dim go: loud ribbons stand out in it, quiet ones sink. A

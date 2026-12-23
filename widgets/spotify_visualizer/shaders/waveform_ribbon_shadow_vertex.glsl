@@ -173,7 +173,7 @@ vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {
     if(plain.w>0.0) clip.x+=(shifted.x-plain.x)/plain.w*clip.w;
     return clip;
 }
-const int CLOTH_STATIONS=2;
+const int CLOTH_STATIONS=3, BOW_STATIONS=4;
 
 struct Knot { vec4 p; vec4 q; vec4 tangent; vec4 side; vec4 tint; };  // tint: colour and its share
      // camber in half-widths; transverse subdivision count; how far the camber is a round curl
@@ -290,6 +290,7 @@ vec2 clothCurl(float q, out vec2 slope) {
     return mix(vec2(q,uSurface.x*(1.0-q*q)),vec2(sin(angle),cos(angle)-cos(turn))*radius,uSurface.z);
 }
 bool clothCurls() { return uSurface.z>0.0 && uSurface.x>1e-3; }
+bool sheetBows() { return uSurface.x>1e-3; }     // cloth or light: it has folds to round off
 // How far a surface at p faces the picture (below 0: its back): 0 exactly where it is drawn edge-on. The line of sight is
 // the direction the drawn point does not move along; the axial projection bends it well away from the eye's own ray.
 float pictureSlant(mat4 mvp, vec3 p, vec3 n) {
@@ -306,6 +307,24 @@ float pictureSlant(mat4 mvp, vec3 p, vec3 n) {
 float foldPixels(mat4 mvp, vec3 p, float halfWidth, vec2 viewport) {
     float w=max((mvp*vec4(p,1.0)).w,1e-4), rise=max(uSurface.x,1e-3);
     return halfWidth*(1.0+rise*rise)/(2.0*rise)*0.5*viewport.y*length(vec3(mvp[0][1],mvp[1][1],mvp[2][1]))/w;
+}
+// A bowed sheet of light: how far its section stands from the ribbon's own line in the picture, square to it, is a parabola
+// of q (-1..1 across): x times q less y times q squared, in pixels. The two say where it folds and how far any point lies
+// inside its outline (ribbonEdges); z: q itself, read inside its own triangle: past a sliver's edge behind the fold it ran on
+// and left single bright pixels along the outline. (By height alone a ribbon seen from the side had its fold a sixth of its
+// width off, a dark lane along it.)
+vec3 bowOutline(mat4 mvp, vec3 p, vec3 along, vec3 side, vec3 bow, float halfWidth, float q, vec2 viewport) {
+    vec4 clip=mvp*vec4(p,1.0);
+    float rest=mvp[0][3]*p.x+mvp[1][3]*AXIAL_REST.x+mvp[2][3]*AXIAL_REST.y+mvp[3][3];
+    if(clip.w<=1e-4 || rest<=1e-4) return vec3(1e3,0.0,q);
+    vec3 right=vec3(mvp[0][0],mvp[1][0],mvp[2][0]), up=vec3(mvp[0][1],mvp[1][1],mvp[2][1]), deep=vec3(mvp[0][3],mvp[1][3],mvp[2][3]);
+    float ratio=clip.w/rest;
+    right=ratio>AXIAL_LEAST && ratio<AXIAL_MOST?(right-clip.x/rest*vec3(deep.x,0.0,0.0))*ratio:right-clip.x/clip.w*deep;
+    right*=0.5*viewport.x/clip.w; up=(up-clip.y/clip.w*deep)*0.5*viewport.y/clip.w;     // pixels a unit
+    vec2 run=vec2(dot(along,right),dot(along,up));
+    run/=max(length(run),1e-9);
+    vec3 off=halfWidth*(up*run.x-right*run.y);
+    return vec3(dot(side,off),uSurface.x*dot(bow,off),q);
 }
 vec3 surfacePoint(vec3 low, vec3 high, vec3 normal, float across) {
     vec3 side=normalize(high-low);
@@ -380,7 +399,7 @@ layout(location = 6) out float vLocal;
 layout(location = 7) out float vCoverage;
 layout(location = 8) out float vExpanded;
 layout(location = 9) out float vFaceScale;
-layout(location = 10) centroid out vec2 vFacing;   // the same, never read past its own triangle; the curl's radius in pixels
+layout(location = 10) centroid out vec3 vFacing;   // cloth: the same, never read past its own triangle; its curl's radius in pixels. Light: bowOutline
 layout(location = 11) flat out vec4 vColour;
 layout(location = 12) flat out vec4 vColourB;
 layout(location = 13) out vec4 vTint;
@@ -414,7 +433,7 @@ void main() {
     ringCapacity=clamp(int(paths[owner].extra.z),1,256);
     ringStart=clamp(int(paths[owner].extra.y),0,ringCapacity-1);
     int count=clamp(int(paths[owner].meta.x),0,ringCapacity);
-    int divisions=clamp(int(paths[owner].meta.y),1,clothCurls()?CLOTH_STATIONS:8);
+    int divisions=clamp(int(paths[owner].meta.y),1,clothCurls()?CLOTH_STATIONS:(sheetBows()?BOW_STATIONS:8));
     int crossDiv=max(int(uSurface.y),1);
     int vertexId=drawnVertex;
     int interval=vertexId/(6*crossDiv), corner=vertexId%6;
@@ -464,7 +483,7 @@ void main() {
     vec3 side=normalize(high-low), normal=next?n1:n0;
     float halfWidth=0.5*length(high-low);
     // A bowed cross section remains a smooth sheet through an edge-on fold instead of pinching to a flat line.
-    // Edges are unchanged; the surface and its analytic cross derivative are continuous across all eight strips.
+    // Edges are unchanged; the surface and its analytic cross derivative are continuous across all strips.
     vec3 bow=dot(uSweepAxis,uSweepAxis)>0.5?cross(uSweepAxis,side):normal;
     vWorld=surfacePoint(low,high,normal,acrossFraction);
     // Differentiate the actual swept surface, including width, twist and camber changes along its length.
@@ -500,9 +519,10 @@ void main() {
     vColourB=vec4(paths[owner].colourB.rgb,float(owner));
     vTint=mix(left.tint,right.tint,u);
     gl_Position=shadowPosition(vWorld);
-    // A curled sheet is never widened: the value then says how far it faces the picture (weaveOutline).
+    // A curled sheet is never widened: the value then says how far it faces the picture (weaveFade).
     vCoverage=1.0; vExpanded=0.0; vFaceScale=clothCurls()?pictureSlant(uMvp,vWorld,vNormal):1.0;
-    vFacing=vec2(vFaceScale,clothCurls()?foldPixels(uMvp,vWorld,0.5*length(high-low),uViewport):1.0);
+    vFacing=clothCurls()?vec3(vFaceScale,foldPixels(uMvp,vWorld,halfWidth,uViewport),1.0)
+           :(sheetBows()?bowOutline(uMvp,vWorld,along,side,bow,halfWidth,signWidth,uViewport):vec3(1.0));
     // An edge-on sheet projects narrower than a pixel and MSAA catches it in dashes. Keep at least uRim.w pixels
     // across the screen-space tangent. Light per unit length must stay that of the real sheet through the fold:
     // the fragment's path-length gain becomes (face-on width)/(drawn width), which equals 1/|N.V| where widening
@@ -696,7 +716,7 @@ void continuationMain(int owner,int crossDiv) {
     vec4 f=continuationField(owner,x);
     vWorld=continuedSurface(owner,x,across);
     vec3 along=continuedSurface(owner,x+0.001,across)-continuedSurface(owner,x-0.001,across);
-    vec3 across_=continuedSurface(owner,x,min(1.0,across+0.001))-continuedSurface(owner,x,max(0.0,across-0.001));
+    vec3 across_=continuedSurface(owner,x,across+0.001)-continuedSurface(owner,x,across-0.001);
     vNormal=normalize(cross(along,across_));
     // Local time, emission and tint continue from the anchor segment (phase-weighted, so they never step either).
     int i=continuationAnchored(owner)?continuationAnchorKnot(owner,before):(before?0:last-1);
@@ -707,6 +727,9 @@ void continuationMain(int owner,int crossDiv) {
     vPhase=paths[owner].meta.z+vLocal/paths[owner].meta.w;
     vColour=paths[owner].colourA;vColourB=vec4(paths[owner].colourB.rgb,float(owner));vTint=mix(k0.tint,k1.tint,share);
     vCoverage=1.0;vExpanded=0.0;vFaceScale=clothCurls()?pictureSlant(uMvp,vWorld,vNormal):1.0;
-    vFacing=vec2(vFaceScale,clothCurls()?foldPixels(uMvp,vWorld,f.z,uViewport):1.0);
+    float angle=paths[owner].extra.x+f.w;
+    vec3 side=vec3(0,cos(angle),sin(angle));
+    vFacing=clothCurls()?vec3(vFaceScale,foldPixels(uMvp,vWorld,f.z,uViewport),1.0)
+           :(sheetBows()?bowOutline(uMvp,vWorld,along,side,cross(vec3(1,0,0),side),f.z,2.0*across-1.0,uViewport):vec3(1.0));
     gl_Position=shadowPosition(vWorld);
 }
