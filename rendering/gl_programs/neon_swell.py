@@ -49,6 +49,7 @@ const vec4 SWELL_TRAIN[{len(SWELL_TRAINS)}] = vec4[{len(SWELL_TRAINS)}]({_TRAINS
 const vec3 SWELL_GROUP[{len(SWELL_TRAINS)}] = vec3[{len(SWELL_TRAINS)}]({_GROUPS});
 // How far the sea is one on which a ring must stand out.
 #define SWELL_RING_CLEAR(sea) smoothstep({SWELL_RING_SEA[0]}, {SWELL_RING_SEA[1]}, sea)
+#define SWELL_RING_RAISED {SWELL_RING_OVER[0]}
 // What stands at p: xyz the running waves' height and how it rises along x and z, w how much of a crest is here (0 to
 // about 1); ring: the height and rise of the hits' rings, and what they leave of the waves they ran over (w, 1: all).
 // finest: what a pixel spans here; waves near that size lie flat.

@@ -847,9 +847,10 @@ the lake waves of its own that the music drives. Shape: `rendering/gl_programs/n
   scale (`SEA_LOUDNESS`), not `PassageIntensity`, which is full all through a loud chorus.
 - **The voice is the chop** and shows in the Sun / Moon Path, along all of it: a wider core, glints far out to both
   sides, and glitter. It rests at the path's quiet look and is never held at its top.
-- **A hit is one ring** near the path. Its height is the hit's strength, its front's steepness the attack. On a high
-  sea it stands higher and lays the waves and older rings behind its front flat (`SWELL_RING_OVER`), so a beat in a
-  busy passage is still one clear front; on a calm lake it changes nothing else.
+- **A hit is one ring** near the path. Its height is the hit's strength, its front's steepness the attack. It is seen
+  because its shoulders mirror the Moon a second time beside the path (`struck` in `basinSwellPath`). As the sea rises
+  (`SWELL_RING_SEA`) it also stands higher and lays the waves, the older rings and the voice's stray glints behind its
+  front flat (`SWELL_RING_OVER`), so a beat in a busy passage is still one clear front.
 - **The lake has its own clock.** At rest it runs on slowly (`IDLE_PACE`), and a loud passage runs it faster than a
   quiet one (`PACE`), so where the waves stand is the song's own. A stall or a park moves no water.
 - Waves and rings are seen only by the light on their slopes; nothing about them glows by itself. Near the viewer a

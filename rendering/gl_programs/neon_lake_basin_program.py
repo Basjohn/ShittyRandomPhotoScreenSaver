@@ -880,18 +880,21 @@ vec4 basinGlintLines(vec2 at,float fine) {
 // far off, near the viewer a bundle of thin crossing lines; and long level threads that reach far out of it. lean: how the
 // sea and the rings lean here across the view and along it: they bend the core and break it. lines: ``basinGlintLines``.
 // The voice is heard here, along all of it: it widens the core, sends glints far out to both sides and makes them glitter.
-// A ring on a running sea: its steep front mirrors the light far to both sides, an arc of it (front: how far this is one),
-// and the water it leaves calm behind it shows the path narrow (keep: what it leaves of the waves).
-float basinSwellPath(vec3 world,vec3 wavelets,vec2 lean,vec2 span,vec2 at,vec4 lines,float keep,float front) {
+// A ring (ring: how far this is one) mirrors the Moon a second time on its shoulders, in the path's own fine lines: so a hit is
+// seen on calm water. On a running sea its steep front also catches light in fine strokes to both sides, green where it is
+// far from the path (front), and the water it leaves calm behind it shows the path narrow (keep: what it leaves).
+float basinSwellPath(vec3 world,vec3 wavelets,vec2 lean,vec2 span,vec2 at,vec4 lines,float keep,float ring,float front) {
     vec3 sight=uEye-world;
     float distant=length(sight);
     vec3 middle=sight/distant+normalize(uBodyPosition-world);
     vec2 heading=basinAhead();
     float voice=uSwell.y,aside=at.x,down=log(distant),wide=(1.0+1.1*voice)*mix(0.55,1.0,keep);
     float sway=0.030*basinRippleLine(10.0*down+0.16*uWaterTime,11)+0.021*basinRippleLine(27.0*down+0.23*uWaterTime,29);
-    // A ring bends the core where it crosses it, never so far that its shoulder shows the core a second time.
+    // A ring bends the core where it crosses it; what its shoulder shows of it a second time is drawn by itself (struck).
     float bend=0.05*tanh(18.0*lean.x*middle.y);
-    float off=(aside-sway-bend-0.70*wavelets.x*middle.y)/(mix(0.014,0.021,smoothstep(1.7,1.0,distant))*wide);
+    float pen=mix(0.014,0.021,smoothstep(1.7,1.0,distant))*wide,off=(aside-sway-bend-0.70*wavelets.x*middle.y)/pen;
+    // As steep as on calm water, however high the sea raises it: steeper, its light would close into loops.
+    float shoulder=(aside-sway-(0.9*lean.x/(1.0+SWELL_RING_RAISED*SWELL_RING_CLEAR(uSwell.x))+0.15*wavelets.x)*middle.y)/pen;
     float over=wavelets.y+lean.y-0.42*dot(-middle.xz,heading)/max(middle.y,1e-3);
     float beyond=abs(aside-0.5*sway)/(0.13*(1.0+2.0*voice));
     if (beyond>2.6 && front<=0.0) return 0.0;
@@ -900,10 +903,13 @@ float basinSwellPath(vec3 world,vec3 wavelets,vec2 lean,vec2 span,vec2 at,vec4 l
     float one=basinStrokes(at,size,13.0,7),two=basinStrokes(at,size,-9.0,23),near=smoothstep(1.95,1.25,distant),web=max(lines.x,lines.y);
     float shows=exp(-0.5*over*over/(0.030+wavelets.z));             // a slope turned from the Moon breaks it
     float core=mix(exp(-0.5*off*off)*(0.16+1.3*smoothstep(0.34,0.74,0.5*(one+two))),exp(-0.27*off*off)*(0.03+1.5*lines.w*(0.30+0.95*smoothstep(0.34,0.66,0.5*(one+two)))),near)*(0.52+0.48*shows);
+    float struck=ring*exp(-0.9*shoulder*shoulder-pow(aside/0.14,2.0))*(0.52+0.48*shows)*(0.10+1.45*lines.w);
+    core=max(core,struck);
+    keep*=1.0-0.75*ring;                                         // no stray thread runs across it
     float threads=exp(-pow(beyond,1.5))*mix(smoothstep(0.66-0.12*voice,0.90,max(one,two)),web*(0.55+0.65*voice),near)*shows*keep;
     float glitter=voice*voice*lines.z*exp(-1.3*beyond)*(0.4+0.6*shows)*keep;
-    float arc=front*exp(-pow(aside/0.36,2.0))*(0.30+1.1*lines.w);
-    return 1.0-exp(-1.8*core-1.25*threads-1.5*glitter-2.0*arc);
+    float arc=front*exp(-pow(aside/0.22,2.0))*lines.w;
+    return 1.0-exp(-1.8*core-1.25*threads-1.5*glitter-0.9*arc);
 }
 #else
 #define GLINT_SHARE uWaterGlint
@@ -1493,8 +1499,10 @@ void main() {
     if (wetness>0.0 && uWaterGlint>0.0 && uSunEnabled==1) {
         float gain=uGlintLight.x>0.0 ? basinCelestialHaloGain(uGlintLight.xy,uGlintLight.z,uGlintLight.w) : 1.0;
 #ifndef NEON_RAIN
-        float front=uSwell.w>0.0 ? SWELL_RING_CLEAR(uSwell.x)*smoothstep(0.07,0.27,-dot(normalize(uBodyPosition.xz-vWorld.xz),rings.yz)) : 0.0;
-        float path=(uSwell.w>0.0 ? basinSwellPath(vWorld,wavelets,lean,vec2(fwidthX,depthPerPixel),beside,glintLines,rings.w,front) : basinWaterGlint(vWorld,wavelets,vec2(fwidthX,depthPerPixel)))
+        // The higher the sea, the steeper a ring stands on it: only its steepest line is its front.
+        float high=smoothstep(0.45,0.90,uSwell.x),ring=smoothstep(0.02,0.10,length(rings.yz));
+        float front=uSwell.w>0.0 ? SWELL_RING_CLEAR(uSwell.x)*smoothstep(mix(0.07,0.30,high),mix(0.27,0.70,high),-dot(normalize(uBodyPosition.xz-vWorld.xz),rings.yz)) : 0.0;
+        float path=(uSwell.w>0.0 ? basinSwellPath(vWorld,wavelets,lean,vec2(fwidthX,depthPerPixel),beside,glintLines,rings.w,ring,front) : basinWaterGlint(vWorld,wavelets,vec2(fwidthX,depthPerPixel)))
                    *(basinOutside(vUv)<1e-6 ? smoothstep(0.0,0.8,shore) : 1.0);     // never on a hill's wet foot
 #else
         float path=basinWaterGlint(vWorld,depthPerPixel,rippleHeight,screenPerPixel);
