@@ -357,20 +357,20 @@ TEST(ape_cut_and_damaged_files_play_what_is_good_and_say_why_they_end)
     for (const uint32_t version : { 3950u, 3990u }) {
         const Case at("version " + std::to_string(version));
         const int64_t perPacket = version == 3950 ? 4 * kShort : 4000, length = version == 3950 ? 4 * kShort + 9000 : 50000;
-        const Sound two = makeSound(44100, 1, 8, length);
+        const Sound two = makeLoud(44100, 1, 8, length); // a silent packet would be hardly longer than its head
         const ApeShape shape { .version = version, .level = 1000, .perPacket = perPacket };
         const std::vector<Bytes> packets = version == 3950 ? ownPackets(sourceOf(two), shape) : sdkPackets(sourceOf(two), shape);
-        Bytes file = makeApe(sourceOf(two), shape, packets);
-        file.resize(file.size() - packets.back().size() / 2);
-        for (const bool atThePacket : { false, true }) { // it ends inside the last one, or where that would begin
-            if (atThePacket)
-                file.resize(file.size() - (packets.back().size() - packets.back().size() / 2));
+        const Bytes file = makeApe(sourceOf(two), shape, packets);
+        const size_t last = file.size() - packets.back().size(); // where the last one begins, or up to three bytes behind it
+        for (const size_t left : { packets.back().size() / 2, size_t(5), size_t(0) }) {
+            const Case one(std::to_string(left) + " bytes of the last packet");
             Reason reason;
-            const auto track = openTrack(file, reason);
+            const auto track = openTrack(Bytes(file.begin(), file.begin() + ptrdiff_t(last + left)), reason);
             CHECK(track != nullptr);
             CHECK_SAME(int64_t(readOn(*track).size() / 2), int64_t(packets.size() - 1) * perPacket);
             // Before 3.98 a file does not say how long its sound is, so all that is known is that the last packet is broken.
-            CHECK(track->ending().fault == (version == 3950 && !atThePacket ? Fault::Damaged : Fault::CutShort));
+            const Fault told = version == 3950 && left > 5 ? Fault::Damaged : Fault::CutShort;
+            CHECK_SAME(std::string(faultName(track->ending().fault)), std::string(faultName(told)));
             CHECK_SAME(track->frames(), length);
         }
     }
