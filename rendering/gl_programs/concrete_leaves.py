@@ -1,5 +1,6 @@
 """The autumn leaves of Concrete Rain, as many as the Settings ask for: lying wet where the wind left them, floating down the
-gutter to the grate, and coming down through the rain to lie there in their turn.
+gutter to the grate, and coming down through the rain to lie there in their turn. At the corner the wind keeps every third of
+those: it crosses the view and is gone.
 
 Each is a small curled sheet lit by the street's lamps from either side. Three kinds: a maple's five points, an oak's round
 lobes, a birch's saw-edged oval; no two of one size, colour or curl. Everything follows from the clock. On
@@ -11,12 +12,14 @@ from rendering.gl_programs.concrete_rain import FRAGMENT_HEAD, VERTEX_HEAD
 #: At the most: lying, floating to the grate, in the air. The cells of one leaf, across and along.
 LYING, FLOATING, FLYING, HEAPED = 120, 12, 90, 14
 CELLS = (4, 6)
+#: Of those in the air at the corner, how many never land; and how many of these are left while nothing plays.
+PASSES, PASSES_RESTS = 0.36, 0.45
 LEAVES = LYING + FLOATING + FLYING
 VERTICES = 6 * CELLS[0] * CELLS[1]
 
 
 def vertex_text() -> str:
-    return (VERTEX_HEAD + f"const int LYING = {LYING}, FLOATING = {FLOATING}, FLYING = {FLYING}, HEAPED = {HEAPED}; const ivec2 CELLS = ivec2{CELLS};\n" + """
+    return (VERTEX_HEAD + f"const int LYING = {LYING}, FLOATING = {FLOATING}, FLYING = {FLYING}, HEAPED = {HEAPED}; const ivec2 CELLS = ivec2{CELLS}; const float PASSES = {PASSES!r}, PASSES_RESTS = {PASSES_RESTS!r};\n" + """
 layout(location = 4) out vec3 vAt;       // where in the street
 layout(location = 5) out vec3 vUp;       // how the leaf lies here
 layout(location = 6) flat out vec4 vOwn; // its kind and colour (three numbers), how wet it lies (0 in the air)
@@ -56,10 +59,17 @@ void main() {
     } else {
         float k = float(n - LYING - FLOATING); if (k >= u_leaves.y * float(FLYING)) { hide(); return; }
         float every = mix(11.0, 17.0, own.y), now = u_water.x / every + own.z * 31.0, age = fract(now) * every; vec3 r = roll(n, int(mod(floor(now), 65536.0)), 122), e = roll(n, int(mod(floor(now), 65536.0)), 123); vec2 p = landing(r, e);
+        vec3 f = roll(n, int(mod(floor(now), 65536.0)), 124); float farther = STANDING > 0.0 ? 1.0 : 1.35;      // the corner's fly a good way before they come down
         float falls = mix(0.32, 0.58, r.z), high = 2.6 + 0.35 * p.y, down = high / falls, left = max(down - age, 0.0), in_ = smoothstep(0.0, 0.5, left), w = 1.7 + 1.5 * e.x, ph = 6.2832 * e.y; float ground_ = groundAt(p) + 0.003;
-        vec2 blown = vec2(-0.62, 0.16) * left * (0.8 + 0.5 * e.x) + vec2(cos(ph), sin(ph)) * 0.16 * sin(w * age + ph) * in_ + vec2(0.05, 0.02) * sin(0.5 * age + ph) * left;
+        vec2 blown = vec2(-0.62, 0.16) * farther * left * (0.8 + 0.5 * e.x) + vec2(cos(ph), sin(ph)) * 0.16 * sin(w * age + ph) * in_ + vec2(0.05, 0.02) * sin(0.5 * age + ph) * left;
         at = vec3(p.x + blown.x, ground_ + left * falls + 0.05 * (1.0 - cos(2.0 * (w * age + ph))) * in_, p.y + blown.y); vShown = smoothstep(every, every - 2.0, age); wet = 1.0 - in_;
         lie = turned(6.2832 * e.z + (0.9 + 1.6 * e.x) * age * in_ + 0.9 * (1.0 - in_), (0.25 + 1.05 * sin(w * age + ph)) * in_ + 0.12 * (r.x - 0.5), 0.8 * cos(0.8 * w * age + ph) * in_);
+        if (STANDING <= 0.0 && f.x < PASSES) {      // the wind keeps this one: in at one side, over and over, up and down with every gust, out at the other
+            float deep = mix(2.5, 9.5, pow(f.y, 0.85)), wide = 1.75 * deep + 1.6, quick = max(mix(1.15, 2.3, e.x), wide / (every - 2.5)), ran = quick * age + 0.35 * sin(0.9 * age + ph) + 0.12 * sin(2.3 * age + 2.0 * ph); vec2 wind = normalize(vec2(-0.95, mix(-0.20, 0.42, r.x)));
+            vec2 mid = u_street_eye.xz + vec2(sin(u_street_aim.x), cos(u_street_aim.x)) * deep, way_ = mid + wind * (ran - 0.5 * wide); float up = u_street_eye.y + deep * mix(-0.17, 0.27, f.z) + 0.22 * sin(1.05 * age + 2.0 * ph) + 0.09 * sin(2.9 * age + ph) - 0.10 * (age - 0.5 * wide / quick);
+            at = vec3(way_.x, max(up, 0.45 + 0.05 * sin(2.1 * age)), way_.y); wet = 0.0; size = mix(0.030, 0.056, own.x); vShown = smoothstep(0.0, 0.5, ran) * smoothstep(wide, wide - 0.5, ran) * mix(step(e.z, PASSES_RESTS), 1.0, u_lamp_light[2].w);
+            lie = turned(6.2832 * e.z + (0.7 + 1.5 * e.y) * age, 6.2832 * r.y + (1.6 + 2.0 * f.z) * age + 0.8 * sin(1.3 * age + ph), 0.9 * sin((1.2 + e.x) * age + ph));
+        }
     }
     vec3 c = curled(q, way, wet), a = curled(q + vec2(0.02, 0.0), way, wet) - c, b = curled(q + vec2(0.0, 0.02), way, wet) - c; vAt = at + lie * c * size * vec3(1.0); if (wet > 0.5) vAt.y = max(vAt.y, at.y - 0.002); vUp = lie * normalize(cross(b, a)); vOwn = vec4(own.z, way.x, way.z, wet);
     vec3 to = vAt - u_street_eye.xyz; float far = length(to); if (far < 0.5 || vShown <= 0.0) { hide(); return; } vec3 ahead = viewRay(vec2(0.0)); if (dot(to, ahead) < 0.3) { hide(); return; }

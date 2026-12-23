@@ -84,9 +84,10 @@ it.
   - `swims` moves what is past `BENDS` metres a little sideways behind falling water. Whoever draws on a far lamp must
     use it as well, or lands beside it.
 - **Over the water**, each a pass of its own (the order is in `concrete_rain_program.program`): sparks
-  (`concrete_sparks.py`), leaves, the pipe's thick water and the kerb's foam (`concrete_liquid.py`), thrown drops
-  (`concrete_thrown.py`), splashes (`_SPLASHES` in `concrete_rain.py`, shaded by `concrete_splash.py`; clear water that
-  bends the street behind it), falling streaks, glow, tone.
+  (`concrete_sparks.py`), leaves (`concrete_leaves.py`; at the corner every third in the air never lands, `PASSES`), the
+  pipe's thick water and the kerb's foam (`concrete_liquid.py`), thrown drops (`concrete_thrown.py`), splashes
+  (`_SPLASHES` in `concrete_rain.py`, shaded by `concrete_splash.py`; clear water that bends the street behind it),
+  falling streaks, glow, tone.
 - **The kept street**, `core/kept_street.py` and `street_values`: each record asks for one more step until the view has
   all of them, the small pictures of a new view first ([a moving view](#a-moving-view)). The entries `progress`,
   `street` and `mirror` run only when `street_step` changes. The GPU counts the bands itself (`due` in
