@@ -718,8 +718,8 @@ void frostRime(FrostShell shell, FrostOwn own, float level, float foot, float fa
     vec3 world = uViewToWorld * shell.from;
     float round_ = dot(normalView, toLight), reach = frostReach(own, world), collar = -9.0;
     // It hangs on the side turned from the light, which comes to it through the clear glass: it glows from within, lightest up
-    // where the light arrives and out at the rim, where it is thickest, and is nowhere darker than that.
-    float glow = 0.64 + 0.40 * smoothstep(-1.0, 0.10, round_) + 0.62 * smoothstep(0.50, 0.98, r) + 0.42 * smoothstep(0.10, 0.42, there);
+    // where the light arrives, falling from the rim across the whole cap to a middling blue, and is nowhere darker than that.
+    float glow = 0.56 + 0.34 * smoothstep(-1.0, 0.10, round_) + 0.92 * r * r * smoothstep(0.30, 1.0, r) + 0.42 * smoothstep(0.10, 0.42, there);
     vec3 lights = toLight - normalView * round_;
     lights /= length(lights) + 0.10;
     body = vec3(0.0); cover = 0.0; grain = 1.0;
@@ -753,7 +753,15 @@ void frostRime(FrostShell shell, FrostOwn own, float level, float foot, float fa
     float mat_ = smoothstep(0.0, max(0.045, 2.4 * a_pixel * length(vec2(beside.z, above.z) - here.z)), old), aged = smoothstep(0.02, 0.62, old), verge = exp(-max(old, 0.0) / 0.13);
     // Its relief: a ridge stands up from the hollow beside it and is lit on the side the light comes from.
     float high = frostHigh(here, edge);
-    vec3 slope = (one * (frostHigh(beside, edge) - high) + two * (frostHigh(above, edge) - high)) * (0.0170 * (1.0 + 0.30 * level) * (1.0 - 0.75 * frostGroove) / step_), pattern = vec3(0.0);
+    // The body of the rime: a pale film, thickest where it froze first and out at the rim, where the ridges all but drown in it,
+    // thinner toward the front, where the water shows through and the ridges stand out.
+    float deep = max(reach, 1.6 * collar) + more, film = max(smoothstep(0.12, 0.80, deep), 0.85 * smoothstep(0.66, 0.97, r) * smoothstep(0.02, 0.34, deep));
+    mat_ = max(mat_, smoothstep(0.34, 0.60, deep));
+    here.y = mix(here.y, 0.60, 0.50 * film);
+    // Where it ends a thin line of it stands up, broken; the twigs leave from there.
+    float ends = old / max(a_pixel * length(vec2(beside.z, above.z) - here.z), 0.004) - 0.9;
+    ends = exp(-ends * ends * 1.4) * smoothstep(0.52, 0.28, deep) * smoothstep(0.30, 0.55, here.w);
+    vec3 slope = (one * (frostHigh(beside, edge) - high) + two * (frostHigh(above, edge) - high)) * (0.0170 * (1.0 + 0.30 * level) * (1.0 - 0.75 * frostGroove) * (1.0 - 0.50 * film) / step_), pattern = vec3(0.0);
     float seams = 0.0;
     if (own.plates > 0.0) {
         // The odd one froze in plates: their seams and the way each leans show faintly through its rime.
@@ -766,7 +774,7 @@ void frostRime(FrostShell shell, FrostOwn own, float level, float foot, float fa
     vec3 rough = normalize(normalView - slope + pattern), key = normalize(lights + 0.42 * normalView);
     float day = max(dot(rough, key), 0.0), ridge = smoothstep(0.56, 0.96, here.y), sinks = smoothstep(0.10, 0.70, here.y);
     // From the water's own blue in its hollows to white along a ridge that meets the light.
-    float tone = 1.0 - exp(-1.15 * glow * (0.08 + (0.40 + 0.34 * here.w) * here.y * here.y + 0.40 * here.w * here.w + 0.30 * aged * smoothstep(0.62, 0.99, r) + 0.24 * verge * sinks + 0.26 * seams + 0.10 * welds) * (0.36 + 1.55 * day));
+    float tone = 1.0 - exp(-1.15 * glow * (0.08 + (0.46 + 0.22 * here.w) * here.y * here.y + 0.20 * here.w * here.w + 0.26 * film + 0.22 * verge * sinks + 0.42 * ends + 0.26 * seams + 0.10 * welds) * (0.36 + 1.55 * day));
     body = (tone < 0.5 ? mix(RIME_DEEP, RIME_MID, tone * 2.0) : mix(RIME_MID, RIME_PALE, tone * 2.0 - 1.0)) * light;
     float gloss = pow(max(dot(rough, normalize(toLight - rayView)), 0.0), 30.0);
     body += power * (0.95 * ridge * smoothstep(0.42, 0.95, day) * mix(0.55, 1.0, here.w) * glow + 0.22 * gloss * sinks) * vec3(0.93, 0.98, 1.0);
@@ -777,7 +785,7 @@ void frostRime(FrostShell shell, FrostOwn own, float level, float foot, float fa
     float wakes = 0.5 + 0.5 * sin(6.2831853 * (own_ * 7.0 + ice_now.z * (0.5 + own_)));
     body += power * step(0.988, speck_) * exp(-dot(off, off) * 14.0) * here.y * (1.0 - smoothstep(0.0, 1.2, level)) * frost_share.w * wakes * wakes * (0.25 + 1.4 * ice_now.y);
     // Its hollows let the water through, the more the younger they are; out at the rim it is thick.
-    float dense = clamp(mix(0.20 + 0.46 * aged, 0.96, sinks) * mix(0.70, 1.0, here.w) + 0.36 * aged * smoothstep(0.55, 0.97, r) + 0.20 * welds + 0.30 * seams, 0.0, 0.97);
+    float dense = clamp(mix(0.20 + 0.46 * aged, 0.96, sinks) * mix(0.70, 1.0, here.w) + 0.42 * film + 0.55 * ends + 0.20 * welds + 0.30 * seams, 0.0, 0.97);
     float covers = 1.0 - (1.0 - mix(0.30, 0.92, smoothstep(0.0, 0.26, young)) * twig) * (1.0 - mat_ * dense);
     cover = 1.0 - pow(1.0 - min(covers, 0.995), 1.0 / max(facing, 0.60));
     grain = mix(1.0, 0.22 + 1.25 * here.y, cover);
