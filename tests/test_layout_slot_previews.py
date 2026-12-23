@@ -377,6 +377,7 @@ def test_layouts_are_compared_by_what_a_load_would_apply(qapp):
 def pictures(tmp_path, manager):
     owner = LayoutSlotPictures(tmp_path / "layout_slots")
     manager.previews.set_pictures(owner)
+    manager.previews.revealed()
     manager._thread_manager.run()
     return owner
 
@@ -468,6 +469,16 @@ def test_a_slot_without_a_picture_gets_one_from_the_generation_that_shows_it(man
     assert len(_files(pictures)) == 1 and pictures.owed is None
     after.press("3")
     assert after.card().picture
+
+
+def test_a_displays_start_reads_no_pictures_folder(manager, tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(manager._thread_manager, "submit_io_task", lambda task, *_args, **_kwargs: asked.append(task))
+    owner = LayoutSlotPictures(tmp_path / "layout_slots")
+    manager.previews.set_pictures(owner)
+    assert asked == [], "read while the display still starts"
+    manager.previews.revealed()
+    assert asked == [owner._compare_folder]
 
 
 def test_a_layout_changed_since_is_not_pictured(manager, pictures, scene_reads, settling):
