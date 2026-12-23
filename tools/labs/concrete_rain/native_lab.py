@@ -31,7 +31,7 @@ def main() -> int:
     ask.add_argument("--frames", nargs="+", default=["2.3,0.15,0.6,0.1,0.3,0.6"])
     ask.add_argument("--early", type=int, nargs="*", default=[], help="also a picture after this many samples")
     ask.add_argument("--view", default="", help="yaw,pitch,x,y,z added to the home view (degrees, metres)")
-    ask.add_argument("--waves", nargs="*", default=[], help="the voice's waves: age,strength")
+    ask.add_argument("--beats", nargs="*", default=[], help="what the road holds of the music: seconds ago,height[,the voice's bend]")
     ask.add_argument("--hits", nargs="*", default=[], help="strikes: x,z,strength,age")
     ask.add_argument("--leaves", nargs=2, type=float, default=[0.5, 0.4], help="how many lie and float, how many are in the air (0..1)")
     ask.add_argument("--window", nargs=2, type=float, default=[0.0, 0.0], help="who stands in the lit window (the place in concrete_window.SILHOUETTES) and how far it leans, in degrees")
@@ -45,7 +45,7 @@ def main() -> int:
     args = ask.parse_args()
     evidence_media.redirect_output(args, "out", "concrete_rain_lab")
     size = tuple(int(v) for v in args.size.split("x"))
-    from core.settings.concrete_rain_streets import STREETS
+    from core.settings.concrete_rain_streets import HEARD_SAMPLES, HEARD_STEP, STREETS
     street = args.place.capitalize()
     HOME = {"u_street_eye": [*STREETS[street].eye, FOCAL[street]], "u_street_aim": [STREETS[street].yaw, STREETS[street].pitch, 0.0, 0.0]}
 
@@ -60,7 +60,7 @@ def main() -> int:
     import mesh_buffers
     import probe_rings
     from compute_passes import SceneSpec
-    from rendering.gl_programs.concrete_water import STRIKES, WAVES, lens
+    from rendering.gl_programs.concrete_water import STRIKES, lens
     from rendering.native import concrete_rain_program as rain, load
     from PIL import Image
 
@@ -75,11 +75,18 @@ def main() -> int:
     from core.visualizer_engine.concrete_rain_native_schema import MEMBERS as entries
     schema = mesh_buffers.schema("concrete_rain_lab", entries, tuple((name, "at_most", 1024) for name, kind, _n in entries if kind == "u32" and name != rain.STEP),
                                  code=226)
-    waves = [v for n, one in enumerate(args.waves) for v in (*map(float, one.split(",")), float(n), 0.0)]
+    heard = [[0.0] * 4 for _ in range(HEARD_SAMPLES)]
+    for one in args.beats:      # each falls away over a tenth of a second, as the runtime's do
+        ago, high, *bend = (float(v) for v in one.split(","))
+        for n in range(HEARD_SAMPLES):
+            since = ago - n * HEARD_STEP
+            if since >= 0.0:
+                heard[n][0] = max(heard[n][0], high * math.exp(-since / 0.10))
+                heard[n][1] = heard[n][1] or (bend[0] * math.exp(-since / 0.10) if bend else 0.0)
     hits = [float(v) for one in args.hits for v in one.split(",")]
     rows = rain.band_rows(size, args.megapixels)
     record = {**rain.plan_values(size, rows, 1, args.samples), **HOME, "u_street_ground": [1.0, 0.0, 0.0, 0.0], "u_water": [0.0] * 4,
-              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_waves": waves + [0.0] * (4 * WAVES - len(waves)), "u_leaves": [*args.leaves, args.window[0], math.radians(args.window[1])], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
+              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_clock": [0.0, 0.0, 0.0, 1.0], "u_flare": [0.0] * 8, "u_heard": [v for row in heard for v in row], "u_leaves": [*args.leaves, args.window[0], math.radians(args.window[1])], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0,
               rain.STREET_GROUPS + "_x": -(-size[0] // 8), rain.MIRROR_GROUPS + "_x": -(-size[0] // 16)}
     if args.view:
         yaw, pitch, *moved = (float(v) for v in args.view.split(","))
@@ -131,11 +138,15 @@ def main() -> int:
               f"{scene.mode.state().get('last_reason') or 'no complaint'}")
         for n, frame in enumerate(args.frames):
             when, falls, stir, haze, pour, steam = (float(v) for v in frame.split(","))
+
+            def weather(now: float, falls=falls, stir=stir, haze=haze, pour=pour, steam=steam) -> dict[str, list[float]]:
+                return {"u_water": [now, falls, stir, haze], "u_pour": [pour, steam, 0.0, haze], "u_clock": [now, now, 0.0, falls]}
+
             for _ in range(30):
-                scene.publish(u_water=[when - 0.5 + _ / 60.0, falls, stir, haze], u_pour=[pour, steam, 0.0, 0.0])
+                scene.publish(**weather(when - 0.5 + _ / 60.0))
                 scene.mode.update()
                 host.frames(1)
-            picture(f"frame_{n}", u_water=[when, falls, stir, haze], u_pour=[pour, steam, 0.0, 0.0])
+            picture(f"frame_{n}", **weather(when))
         for frame in json.loads(args.play.read_text(encoding="utf-8")) if args.play else ():
             picture(frame.pop("name"), **frame)
         if args.method:
@@ -146,7 +157,7 @@ def main() -> int:
             host.set_load(width=2048, height=2048, draws=60, iterations=64)
             parts: dict[int, dict[int, float]] = {}
             for n in range(60):
-                scene.publish(u_water=[2.4 + n / 60.0, falls, stir, haze], u_pour=[pour, steam, 0.0, 0.0])
+                scene.publish(**weather(2.4 + n / 60.0))
                 scene.mode.update()
                 host.frames(1)
                 for row in host.gpu_samples() or []:

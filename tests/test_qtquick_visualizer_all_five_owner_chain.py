@@ -84,6 +84,13 @@ class _Engine:
     def get_musical_level(self):
         return (0.0, 0.0)
 
+    # The analysis spectrum and the FFT bins it was taken over (Concrete Rain's voice, Neon Lake's reactions).
+    def get_pre_agc_analysis_spectrum(self):
+        return (0.1,) * 64
+
+    def get_analysis_fft_bins(self):
+        return 1024
+
     def get_transient_energy_bands(self):
         return SimpleNamespace(
             bass_transient=0.0, mid_transient=0.0, high_transient=0.0,

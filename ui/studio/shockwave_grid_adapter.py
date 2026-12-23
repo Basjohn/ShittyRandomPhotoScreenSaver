@@ -82,7 +82,7 @@ LAYOUT = Layout(PREFIX, (
             Group("Water Colour", ("water_color", "line_color", "crest_color"), "colour"),
             Group("Reflections", ("water_reflection", "water_shine", "water_glint"), "floor"))),
         Panel("Waves", "wave", "Height, speed and flow", (
-            "wave_height", "wave_speed", "water_reaction", "scroll", "idle", "water_detail", "water_lines")),
+            "wave_height", "wave_speed", "water_swell", "water_reaction", "scroll", "idle", "water_detail", "water_lines")),
         Panel("Rain", "drop", "Rain, its rings and splashes", (
             "rain", "rain_drop", "rain_reaction", "rain_splashes")),
         Panel("Glow", "sparkle", "Surface, ridge and shore glow", (
@@ -92,8 +92,8 @@ LAYOUT = Layout(PREFIX, (
         Panel("Sky", "gradient", "Colour, strength and horizon", (
             "sky_enabled", "sky_color", "sky_strength", "horizon_color")),
         Panel("Clouds", "cloud", "Colour, cover and drift", (
-            "cloud_color", "volumetric_clouds", "cloud_coverage", "cloud_opacity", "cloud_softness", "cloud_scale",
-            "cloud_drift")),
+            "cloud_color", "volumetric_clouds", "cloud_coverage", "cloud_opacity", "cloud_softness", "cloud_threads",
+            "cloud_scale", "cloud_drift")),
         Panel("Stars", "sparkle", "Colour, size and beat", (
             "star_color", "starscape_beat", "star_glow_strength", "star_glow_reactivity", "star_glow_color",
             "star_size")),

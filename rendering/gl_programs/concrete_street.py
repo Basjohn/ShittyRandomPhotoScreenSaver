@@ -8,10 +8,11 @@ much of each lamp reaches a place and, at the first sample, the ground's normal,
 place from under the road, half size, without the lamps' discs. All stop when their counter does."""
 from __future__ import annotations
 
+from core.settings.concrete_rain_streets import LAMPS
+
 #: The volumes: a corner, their size in metres and their cells (5 cm near, 32 cm for the rest).
 NEAR = ((-5.0, -0.5, -6.0), (14.0, 6.0, 16.0), (280, 120, 320))
 FAR = ((-45.0, -1.0, -8.0), (115.0, 28.0, 124.0), (360, 90, 384))
-LAMPS = 8
 #: How much wider than the view the picture from under the road is.
 MIRROR_WIDER = 1.15
 
@@ -68,6 +69,14 @@ float smin(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; 
 float box(vec3 p, vec3 b, float r) { vec3 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0) - r; }
 float capsule(vec3 p, vec3 a, vec3 b, float r) { vec3 q = p - a, d = b - a; return length(q - d * clamp(dot(q, d) / dot(d, d), 0.0, 1.0)) - r; }
 float tube(vec3 p, float r, float h) { vec2 d = vec2(length(p.xz) - r, abs(p.y) - h); return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)); }
+"""
+#: Where the stone stands in the road's water: the water's own question, so it is no part of ``STREET_GLSL``, whose packs take
+#: a driver half a minute to compile. Another street has its own (``concrete_alley``).
+SHORE_GLSL = """
+vec3 shoreAt(vec2 p) {      // how far the stone stands from this water, and which way it looks
+    vec2 d = TURN * p - vec2(0.45, 5.1) + CORNER, o = max(d, 0.0); float far = length(o);
+    return vec3(far + min(max(d.x, d.y), 0.0) - CORNER, (far > 1e-4 ? o / far : d.x > d.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0)) * TURN);
+}
 """
 CORNER_GLSL = """
 // ---- the place. x right, y up, z away; metres.

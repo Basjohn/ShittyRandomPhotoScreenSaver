@@ -60,9 +60,9 @@ def test_the_sky_is_drawn_only_where_no_land_stands():
     colour=renderer.index('scene("basin", "surface"')
     body=renderer.index('scene("sky", "body"')
     assert prepass < sky < colour < body
-    # The prepass writes depth alone; the sky stands at the far plane under the depth test. That is the picture of the
-    # sky taken out under the land only while the land covers all it stands before.
-    assert 'attachments=outputs(PassOutput(False), PassOutput(False)), depth="less", write=True' in renderer
+    # The prepass writes the land's depth (and the lake's dark bed, no light); the sky stands at the far plane under the
+    # depth test. That is the picture of the sky taken out under the land only while the land covers all it stands before.
+    assert 'attachments=outputs(PassOutput(True, replace), PassOutput(False)), depth="less", write=True' in renderer
     assert 'scene("sky", "background", sky, depth="less_equal")' in renderer
     fade=terrain[terrain.index('float basinDistanceFade(vec2 uv) {'):]
     fade=fade[:fade.index('\n}\n')]
