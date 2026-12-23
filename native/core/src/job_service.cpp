@@ -1154,12 +1154,13 @@ std::unique_ptr<QRhi> createServiceRhi(const JobDevice &device, quint32 queueInd
         // N3.6: the core's file, before the QRhi builds any pipeline. A file of another device, driver, Qt or core
         // is refused silently (the report says why) and the QRhi starts empty: a recompile, never an error.
         QJsonObject cache;
-        const QByteArray blob = loadPipelineCache(cacheFile, device.cacheIdentity, &cache).value(kPipelineCacheJobQrhi);
+        const QByteArray blob = loadPipelineCache(cacheFile, device.cacheIdentity, &cache, kServicePipelineCacheMaxBytes)
+                                    .value(kPipelineCacheJobQrhi);
         if (!blob.isEmpty())
             rhi->setPipelineCacheData(blob);
         *fileBytes = blob.size();
         const qint64 held = QFileInfo(cacheFile).size();
-        if (held > kPipelineCacheMaxBytes && QFile::remove(cacheFile))
+        if (held > kServicePipelineCacheMaxBytes && QFile::remove(cacheFile))
             cache.insert(QStringLiteral("removed_bytes"), double(held));
         cache.insert(QStringLiteral("qrhi_blob_loaded_bytes"), double(blob.size()));
         facts->insert(QStringLiteral("pipeline_cache_load"), cache);

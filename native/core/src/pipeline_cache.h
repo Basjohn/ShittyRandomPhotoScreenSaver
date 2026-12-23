@@ -65,6 +65,8 @@ QString pipelineCacheFile(const QString &directory, const QString &backend);
 
 // ABI 88: a larger file is not read (either file, the core's and Qt Quick's: a user's hold a tenth to a third of it).
 constexpr qint64 kPipelineCacheMaxBytes = 64ll * 1024 * 1024;
+// The job service's own files (one for each of its QRhis, job_service.h), half that each.
+constexpr qint64 kServicePipelineCacheMaxBytes = kPipelineCacheMaxBytes / 2;
 
 // Reads and checks the file; `report`: file, result ("absent", "unreadable", "accepted", "rejected: <reason>"), bytes.
 // Over `mostBytes` it is "rejected: over the size limit", unread; the next save replaces it.
