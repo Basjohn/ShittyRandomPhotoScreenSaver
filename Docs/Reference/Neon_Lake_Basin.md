@@ -872,12 +872,13 @@ the lake waves of its own that the music drives. Shape: `rendering/gl_programs/n
 - Height and slope come from the same sums, so the mirror, the path and the faces agree with the mesh. Only what
   changes slowly along a crest is left out of the slope (a train's groups, a ring higher here than there).
 
-**Cost of an eclipse with Water Swell** (23 Dec, Preset 8 at 3840 x 2112, RTX 4090 at 2.67 GHz, nothing else on the
-card, two rounds in turn, `native_stream_cost.py`): 2.56 ms at rest and 2.88 ms in the loudest passage, before the
-rebuild 1.52 and 1.59 ms. Nearly all of it is the ground's own surface. The lake moves at rest, as every preset of this
-mode does, so idle is drawn at the full rate: at 90 pictures a second the whole card takes 122 W (80 W before), at 45 it
-would take 71 W, at 30 55 W, and 30 W with nothing drawn. Without Eclipse and Water Swell nothing of this runs: Presets
-1 to 7 are the same to the pixel.
+**Cost of an eclipse with Water Swell** (23 Dec, Preset 8 at 3840 x 2112 on an RTX 4090, as fast as it goes, two rounds
+in turn): 2.56 ms at rest and 2.88 ms in the loudest passage at 2.67 GHz; before the rebuild 1.52 and 1.59 ms. The clock
+of the runs before the rebuild is not known for the timed span (the sampler averaged 1.9 to 2.0 GHz over a watch that
+was half idle), and another builder's run may have shared the card. Nearly all of the cost is the ground's own surface.
+The lake moves at rest, as every preset of this mode does, so idle is drawn at the full rate. Power of the whole card at
+rest: 122 W at 90 pictures a second, 71 W at 45, 55 W at 30, about 30 W with nothing drawn. Before the rebuild it was 80
+W at 90, but that run began on a card at 29 W and the new one at 63 W, so the difference is no clean figure.
 
 **The lake is as solid as its colour (23 Dec, every preset).** The depth prepass lays a dark bed under the water, as
 solid as Water Colour's alpha and never more than the land beside it covers (Floor). Before, Water Shine let four
