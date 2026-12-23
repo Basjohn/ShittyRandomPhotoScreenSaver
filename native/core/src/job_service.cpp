@@ -1716,8 +1716,8 @@ public:
         return true;
     }
 
-    bool uploads() const override { return m_uploads.loadAcquire() != 0; }
-    void setUploads(bool on) { m_uploads.storeRelease(on ? 1 : 0); }
+    bool uploads() const override { return m_canUpload.loadAcquire() != 0; }
+    void setUploads(bool on) { m_canUpload.storeRelease(on ? 1 : 0); }
     // ABI 88: the prime threads the script asks for; each compiles as the job thread would (the holds hold them too).
     int primeThreads() const override
     {
@@ -1859,7 +1859,7 @@ private:
     int m_destroyedAtTearDown = 0;
     int m_flushes = 0;
     int m_saves = 0;                             // ABI 88, to m_twice
-    QAtomicInt m_uploads { 1 };
+    QAtomicInt m_canUpload { 1 };
     int m_primeThreads = 0;
     bool m_failPrimeSetUp = false;
     bool m_holdPrimes = false;

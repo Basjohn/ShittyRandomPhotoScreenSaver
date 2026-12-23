@@ -214,6 +214,26 @@ Guided Setup follow-ups and a theme catalogue release question.
     every preset that is new since the last release's tag.
   - Upload: `gh` 2.99 attaches a picture to an issue or pull request, not to a release; whether that address works in
     release notes needs one test. Nothing is uploaded without the operator's yes.
+- [ ] **A layout load keeps the windows (operator, 23 Dec):** "do our layout loads require full rebuilds or are partial
+      rebuilds vaible like we do for many other things (the fade out and fade in)?" and "Go for it if it seems viable
+      but after your current more important work". Owner: the lead, after ABI 88 is in main.
+  - **Today:** `DisplayManager._load_layout_slot` writes the slot into the store and asks for the full rebuild
+    (`request_kind="slot_load"`): every window, the wallpaper and every widget go and come again.
+  - **Viable, measured on the operator's own nine slots (a backup of 23 Dec, read only):** the rules that judge a
+    Settings close (`engine/settings_live_apply.py::classify_changes`) accept every change in 70 of the 72 switches from
+    one slot to another, in both profiles; the other two change nothing. Widgets that turn on or off are named there
+    already (`family_presence`), as are places, sizes and the Visualizer's mode.
+  - **Step 1:** the load takes the Settings exit's renewal (`renew_live_presentation`, then `apply_live_geometry`) in
+    its order: widgets fade out, are renewed from the store, fade in. No PAUSED dim, no Settings session: what both
+    share becomes one owner, never a copy. The windows, the wallpaper, a running transition and the data services stay.
+    What the classifier refuses, or a renewal that fails, takes today's full rebuild, logged with its reason.
+  - **Step 2:** a widget shown before and after is not renewed: it stays with its data and moves to its new place. Of
+    about ten widgets on in both slots, six to seven have an unchanged section. The Visualizer stays when its mode,
+    preset and display do.
+  - **Same way for Edit's Save** when it asks for a reload (`save_continue`), if the same rules accept it.
+  - **To prove:** every slot pair from test-made slots ends equal to a fresh start's result (owners, places, z-order),
+    with a control; loads in quick succession, during a transition, with an Expanded Visualizer, in Edit, with Settings
+    open; no wallpaper change and no black frame; the time from the key to the last fade before and after.
 - [~] **A layout slot shows itself before it loads (operator, 23 Dec):** "duplicates occur by accident because I haven't
       figured out a good preview layout load solution yet and lose track. ... could we take a screenshot (just one per
       slot!) when a slot is saved and loading is now a double tap. Pushing 1 slides in a nice styled preview with that
