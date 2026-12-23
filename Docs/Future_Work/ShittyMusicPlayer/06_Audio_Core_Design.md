@@ -15,6 +15,9 @@ do.
 - [The path of a sample](#the-path-of-a-sample)
 - [1. The core and the media host](#1-the-core-and-the-media-host)
 - [2. The decoder interface](#2-the-decoder-interface)
+  - [What each format does at its edges](#what-each-format-does-at-its-edges)
+  - [Damage inside a song](#damage-inside-a-song)
+  - [AAC: a decoder of our own](#aac-a-decoder-of-our-own)
   - [Gains: the format's and the host's](#gains-the-formats-and-the-hosts)
 - [3. Sample formats](#3-sample-formats)
 - [4. Three clocks](#4-three-clocks)
@@ -39,6 +42,10 @@ budgets](Verification.md)
 This page owns the core's shape. Chapter 03 owns what it must be able to do, `Verification.md` the budgets and the rules
 for sound and drives. Nothing here is a setting or a screen. Accepted by the lead on 23 December 2026, with seven points
 that are worked in; `[~]` until it is built.
+
+Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format) and the
+containers and codecs of the table below, HE-AAC excepted. Still to come: volume, dither, the resampler, ReplayGain, the
+equalizer, joins to a next track, the ring, the event that wakes Python, and every real output.
 
 ## The path of a sample
 
@@ -78,7 +85,9 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | --- | --- |
 | `open(reader)` | Reads the structure only. Gives the codec and its setup bytes, format, length in frames (or "unknown"), delay, padding and the gain that belongs to the format, or a reason |
 | `next(packet)` | The next packet and the frame of the track it starts at |
+| `measure(codec)` | Only where a file does not say its length in frames: the codec counts packets without unpacking them |
 | `seek(frame)` | The place to start unpacking from so that this frame comes out right, run-up included |
+| `skip(reach)` | Behind a damaged place: the next packet that looks whole, and where in the song it belongs |
 
 **Codecs** only turn packets into samples, one folder each in `native/audio/src/codecs/<format>/`: `open(setup)`,
 `decode(packet, block)`, `reset()`, and how much run-up they need. They never see a file.
@@ -93,18 +102,102 @@ Reading a file's structure and unpacking its sound are two jobs with two small C
 | Ogg | libopus | nothing. opusfile and libogg are not needed |
 | Ogg | libvorbis | it needs libogg's bit reader and packet type. Only those are taken, not libogg's page reader and not vorbisfile |
 | MP3 frames, with the index of all frames | minimp3's frame decoder | nothing. Its file and seek layer is not taken |
-| MP4 | Apple's ALAC decoder; later AAC through FFmpeg | `avcodec` and `avutil` see single AAC packets. **`avformat` is never built** |
-| WavPack blocks | WavPack's library | it insists on the block's own header. It gets only whole blocks we found and checked, and a jump opens it afresh at our block |
+| AAC frames (ADTS), by the reader of MP3's frames | [our own AAC decoder](#aac-a-decoder-of-our-own) | nothing |
+| MP4 | our own ALAC decoder, our own AAC decoder | nothing |
+| WavPack blocks | WavPack's library | it insists on the block's own header and on reading a file. It gets a file that never ends, in which the wanted packet comes next, made of whole blocks we found and checked |
 
+- **ALAC is unpacked by us** because Apple's reference decoder believes every length in its input. Apple's encoder makes
+  the test files, so ours is held to the original samples over the encoder's whole range.
+- **WavPack's library counts damaged blocks itself,** and we take its count for damage. The first packet is unpacked
+  once while the file is opened: the library starts with the first good block it meets, which may be two of six
+  channels.
 - **Files are read by one reader of ours:** pieces of 256 KB, up to 32 MB of the packed file ahead. Most songs are read
   once, in one go, and then play from memory, so a disk can sleep. The next track is opened 30 s before it is due.
 - **Reasons, not library errors:** not this format, not supported, damaged, cut short, cannot be read. Each with one
   plain sentence. No library's type, header or number leaves its folder; a test refuses their headers elsewhere.
 - **A track is a file and a range in it,** so an album in one file with a cue sheet is ordinary.
 - *Why:* a stranger's file meets our own checked reader first. Joins and jumps are exact by our own numbers, for every
-  format in the same way, and AAC will share the MP4 reader that ALAC has already proven.
+  format in the same way, and AAC shares the MP4 reader that ALAC has already proven.
 - *Keeps open:* radio and network files (a reader with no known length), tags, pictures and chapters (they lie in the
   containers we read), more formats, moving a codec we do not trust into a process of its own.
+
+### What each format does at its edges
+
+| Format | Good to know |
+| --- | --- |
+| MP3 | Its table of frames is our own. A file with a correct LAME or VBRI note opens at once; one without is read through once, because nothing else tells its exact length. So is one whose note cannot be true for the file's size: some programs count packets of eight frames as one |
+| Opus | A jump unpacks half a second in front of the wanted frame. The 80 ms the format's text asks for leave a difference that can be measured |
+| Ogg | Several recordings behind each other in one file: the first is played, and its end says that there is more |
+| MP4 | The length of the last packet comes from the packet itself, or from the file's table where that says less. What an edit list leaves out at the beginning and at the end is left out; new versions of FFmpeg tell the true end only there. Its units are coarse, so an end that differs from the table's by less than one unit is not believed: it would cost a lossless song its last frames. For AAC iTunes' note (`iTunSMPB`) tells the encoder's delay and the exact length, and wins over the edit list |
+| AAC in a file of its own | Nothing tells the encoder's delay, so all that is there is played. FAAC's files are the exception, in MP4 too: that encoder writes its name into the first packet, and its delay is one packet. It is read through once for its length |
+| WavPack | A lossy file with a correction file beside it plays as the lossy one |
+
+**Refused for now, each with a plain sentence:** MPEG layers I and II, Opus for ambisonics, MP4 made of pieces for
+streaming, ALAC in CAF files, WavPack with one bit sound (DSD), songs locked by their shop, AAC of other profiles than
+LC, with packets of 960 frames or with coupled channels, HE-AAC until the last step. **WMA is dropped** (operator, 23
+Dec): it is refused by its name.
+
+### Damage inside a song
+
+Every format skips the damaged place, counts it and plays on (the lead's rule, 23 Dec 2026).
+
+- **No shift in time.** The lost part becomes silence of exactly its length, so position, jumps, joins and the
+  Visualizers stay in step with the file. Only where nobody can know the length does the song close up, and the gap says
+  so.
+- **No click.** The sound fades out over the 10 ms before a gap and in over the 10 ms behind it. It fades out in the
+  same way where a file breaks off. That is why the track holds its last 10 ms back until it knows what follows.
+- **A limit.** If no good sound comes for five seconds of the song's own time, or the rest of the file is damaged, the
+  song ends there with its reason. Noise never "plays" as minutes of silence.
+- **Told.** Every gap is in the state with its frame, its length and whether that length is exact, about four seconds
+  before it is heard. The player writes one line a song into the log.
+
+| Format | How the length of the lost part is known |
+| --- | --- |
+| FLAC | every frame carries its number |
+| WavPack | every block carries its place. If the first one is damaged, the next one describes the sound |
+| Ogg (Opus, Vorbis, FLAC) | the next good page says where the sound stands. Not exact only when that is the last page, which may hold more than it counts. Damage in the comments or a cover picture costs nothing |
+| MP4 | its table says it. A wrong place in the table costs that one packet. In AAC every packet leans on the one before it, so the packet behind a lost one is silent too |
+| AAC in a file of its own | the frame's header says it. Not exact when the header itself is damaged |
+| MP3 | at a constant rate the size of the hole says it, otherwise the encoder's notes. Not exact when several places of a file with a variable rate are damaged and more frames than places are missing, or when it has no notes. Behind a hole the next frames may lean on the lost one and stay silent too, more of them the lower the bit rate |
+| WAV, AIFF | nothing is ever missing inside |
+
+**What nobody can notice:** a bit that only makes a number wrong, in WAV, AIFF, MP3, ALAC and AAC. They have no checksum
+for the sound itself. AAC notices what its bits betray: a packet whose sound does not end where the packet does, and
+sound far louder than any music.
+
+### AAC: a decoder of our own
+
+The operator asked on 23 Dec 2026: "could we not use FFMpeg as a matching bar for known formats and cover parity that
+way if it should be byte identical? Would this still not let us work around AAC?" The lead settled it so: FFmpeg judges
+in the tests, and AAC is unpacked by us.
+
+- **AAC-LC is written** `[~]`, in MP4 by the reader ALAC has proven, and in plain ADTS files. Three small files:
+  `aac_channel` turns a channel's bits into its spectrum, `aac_codec` joins pairs and knows the speakers, `filterbank`
+  makes sound of it. It computes in float64. It is written from the published format, not from FFmpeg's or FDK's source.
+- **Its tables come from libxaac** (Apache 2.0, read first): the code books and the widths of the bands, which no
+  formula gives. Only its tables were read, no code. The build refuses a book with a missing or a double code. The
+  licence and the notice travel with the module.
+- **Two proofs that do not lean on each other.** In our own test, packets are drawn at random with every tool in every
+  mixture, which no encoder does, and the sound is held to the standard's formulas, computed as they are written. And
+  FFmpeg judges files of six encoders (FFmpeg's of two ages, Fraunhofer's, FAAC, Microsoft's, Apple's) at all usual
+  rates and from one to eight channels.
+- **Noise substitution is random by design.** Ours is drawn from the packet's place, so a jump gives the same noise as a
+  straight reading. Most encoders use it at low bit rates and do not say so. The judge finds out from the file: it has
+  our decoder unpack it twice, with other noise the second time, and what differs then is noise. There FFmpeg's sound
+  may be as far from ours as our two are from each other, and must be as loud. Everywhere else it is held to the
+  samples.
+- **Speakers:** the arrangements with a number, and those a file describes element by element.
+- **HE-AAC (v1 and v2) is wanted, but last:** after AAC-LC and the outputs (operator, 23 Dec: "could we still
+  potentially only list radio and podcasts that are supported eventually?"). It is common there and rare in a library.
+  That step begins with a short report: the patents from primary sources, and the terms of what could be worked from.
+  3GPP publishes the same codec as "Enhanced aacPlus" (TS 26.401 and 26.403 to 26.406 with conformance, reference code
+  in 26.410 and 26.411): perhaps a specification, and a second judge beside FFmpeg. The terms are read before that code
+  is opened. To check there: the noise of its upper half comes from a fixed table, so samples could be compared
+  directly.
+- **Until then such a file is refused with its reason** (decided 23 Dec). Its AAC-LC part alone is the same song at half
+  the rate, without the upper half of its sound. Playing that would sound like a fault of the player. Many of these
+  files do not announce themselves, so the first two packets are asked, not only the header. One packet alone refuses
+  nothing: it may be damaged, and then the song plays without it.
 
 ### Gains: the format's and the host's
 
@@ -143,12 +236,13 @@ the container passes it on, and only the host decides whether the mixer uses it.
 | Clock | Counts | Changed by |
 | --- | --- | --- |
 | **Track position** | frames of one track, at the file's rate | seeks, joins, playing speed |
-| **Stream position** | frames given to the output since it was opened, at the output's rate | nothing. Only a newly opened output starts a new stream, with a new number |
+| **Stream position** | frames of finished sound, at the output's rate. Silence while the player stands is not counted | nothing. It goes on when the output was let go and is opened again, and starts at 0 only for another format. Each opening has a number of its own |
 | **Heard time** | the moment a stream position reaches the ear | the device, measured |
 
 - **The render thread writes one clock record** with every period: this stream position is heard at this time, at this
-  measured rate, running or stopped, and how far the play or pause fade is: where it began, how long it lasts, from
-  which level to which. Everyone computes from it. Nobody asks for the position on a timer.
+  measured rate, up to this position, where the sound will stand as far as is known; and the play or pause fade: where
+  it begins, how long it lasts, from which level to which. Everyone computes from it. Nobody asks for the position on a
+  timer. A clock that has reached the position where it stands means silence.
 - **The time is the computer's own steady clock** (QPC; `CLOCK_MONOTONIC` on Linux). Python's `perf_counter` is the same
   clock, and the Visualizers' authored clock is `perf_counter`, so nothing has to be converted.
 - **A short list of segments ties track to stream:** from this stream frame on, this track from this frame, at this
@@ -229,6 +323,9 @@ zero, with a control that breaks the rule on purpose.
   comes or the system reports a change of devices: every wait is without a time limit. A disk, a USB device and the
   processor can sleep, and other programs get the device. Going on opens the output again as a new stream at the kept
   place. Every thread counts its wake-ups, the counts are in the state, and a test holds them at zero while paused.
+- **What is heard goes on until something new is there; what stands does not start again for it.** Playing, a new track
+  or place is chosen: the old sound goes on until the new one can be faded in. Paused, the same, then play: silence
+  until the new one is there, never a piece of the old song.
 - *Why:* a slow program, disk or decoder has half a second, then four more, before anything could be heard.
 - *Keeps open:* heavy or foreign processing. A plug-in could run in a process of its own and still be in time.
 
@@ -239,7 +336,8 @@ zero, with a control that breaks the rule on purpose.
 - **First commands:** track, next, play, pause, stop, seek, volume, mute, sound (the whole equalizer, ReplayGain and
   fade setup as one record), output, ring on or off, close.
 - **One state record, whole and numbered; the newest wins.** It holds the current and next track, the clock record, the
-  segments, the output with asked and given format, and the counters.
+  segments, the output with asked and given format, the gaps of a [damaged file](#damage-inside-a-song), and the
+  counters.
 - **What must not be lost is numbered inside it:** the last 64 results (a command done or refused, a track ended or
   failed), each with a reason. The host reads on from the number it saw last and notices if one is missing.
 - **Python is woken by a system event,** a Windows event or a Linux `eventfd`, and only when something changed. Nothing
@@ -273,7 +371,8 @@ The user has one of two wishes: "follow the system" or "this device".
 
 | Failure | What happens |
 | --- | --- |
-| A file cannot be opened, or breaks in the middle | this track ends with its reason, what was good is played, the next one follows. No join is lost |
+| A place in a file is damaged | [silence of its length, faded on both sides](#damage-inside-a-song), told in the state, and the song goes on |
+| A file cannot be opened, is cut off, or gives nothing for five seconds | this track ends with its reason, what was good is played, the next one follows. No join is lost |
 | A decoder or disk is too slow | counted in frames. The last 10 ms fade out, the track waits and goes on where it stopped, nothing is skipped |
 | The render thread came too late for the device | counted apart, because the cause is another one |
 | No device | paused, place kept, state says which |
@@ -316,10 +415,41 @@ The user has one of two wishes: "follow the system" or "this device".
   count at zero. The report comes back with the module.
 - **Test files are made on the runner** from signals we compute. Lossless formats must match every sample. Lossy ones
   are held to a stated bound against a second decoder that exists only in the tests.
-- **Each check has a control** that fails when the code it guards is taken out.
+- **FFmpeg is the second judge of every format** (operator, 23 Dec: "a matching bar for known formats"), in the tests
+  only, never linked and never shipped. In lossless formats its samples must be the same as ours, which also covers
+  files whose original we do not have: odd encoders, old versions, damaged headers. For MP3, Vorbis and Opus each
+  format's tolerance is written down with its source (table below), and gain, delay, padding and length are compared as
+  well. AAC is judged in the same way. The judge itself is judged: it must notice a file of each kind that was spoiled
+  in small ways, one sample among them, by FFmpeg alone. Where the original is known, that alone must do as well.
+- **"We should have each format"** (operator, 23 Dec): on top of the computed signals, every format gets a varied set
+  from several independent encoders and their old versions, made by us from music-like sound that we compute or that is
+  clearly CC0. AAC and ALAC also come from Apple's encoder, which a GitHub macOS runner has
+  (`afconvert`; standard runners are free for a public repository). Those files are kept in
+  `native/audio/tests/apple`, because the build's own runners cannot make them. Published conformance and torture sets
+  are not downloaded before the operator has said yes to one list of them. The operator's own songs are used on this
+  machine only, never pushed and never on a runner.
+- **Each check has a control** that fails when the code it guards is taken out: `native/audio/controls.json` names a
+  piece of code and a test. The Linux build takes each piece out of a copy of the sources, compiles it again, and the
+  named test must fail.
 - **Scratch** goes to `D:/Temp/Scratch/SRPSS/audio_core/`; what fits is compared in memory.
 - **Outside code** is a pinned release with its hash, fetched by the build, its licence text read there and carried into
   the notices. Loudness is measured by our own code; libebur128 is a reference in the tests only.
+
+How far two correct decoders may be apart, full scale being 1 (one step of 16 bit sound is 0.00003):
+
+| Format | Mean, furthest | Where the figure is from | Measured |
+| --- | --- | --- | --- |
+| WAV, AIFF, FLAC, ALAC, WavPack | nothing | lossless | nothing |
+| MP3 | 0.0000088, 0.000061 | ISO 11172-4, a decoder of full accuracy | 0.00000013, 0.0000029 |
+| Vorbis | 0.00000012, 0.00000095 | nobody publishes one; rounding of 32 bit floats, one and eight steps of 24 bit sound | 0.000000035, 0.00000039 |
+| Opus | as Vorbis | the same reasoning, against FFmpeg's libopus decoder, another version than ours | 0.00000002, 0.00000036 |
+| AAC | as Vorbis | the same reasoning | 0.000000024, 0.00000043 |
+| AAC where it is noise | in any band of 1 kHz and any half second at most 20 dB further from us than we are from ourselves with other noise; all noise together within 0.5 dB | computed noise in our own trial came to 7 dB and 0.1 dB: some bands hold noise for one packet only, a handful of random numbers | 17.2 dB, 0.19 dB |
+
+- **Opus has a third opinion.** FFmpeg's own Opus decoder shares no line with libopus. RFC 6716 (4.2.9) lets each
+  decoder choose how speech is turned into 48 kHz, and FFmpeg chose another filter, so its samples differ there and both
+  are right. It is asked for files without speech packets, by the format's own conformance tool (6.1).
+- **FFmpeg cannot read MP3 of free format,** so mpg123 judges that alone.
 
 ## 13. The resampler and the filters' memory
 
@@ -359,8 +489,9 @@ begins empty at a join gives a thump. So a new take is warmed up before it is he
 | **Two songs of different rates in exclusive mode** need the device opened again | a short gap | convert the second one, the user's choice |
 | **DSD without conversion** needs DoP or a driver of its own | the format carries it; drivers decide | the first DSD step finds out |
 | **ASIO** has its own licence terms | not read yet | an output of its own if exclusive WASAPI is not enough |
-| **AAC** is unpacked by FFmpeg | low: it sees packets only. A file without delay data has to join by the usual delay of its encoder | our own MP4 reader and count around it |
-| **Rare formats** (WMA, TAK, TTA and the like) cannot lean on FFmpeg's file parsing | each needs a container reader of ours first | written one by one, when a format is wanted |
+| **AAC** without delay data | such a file has to join by the usual delay of its encoder | our own decoder, MP4 reader and count around it |
+| **HE-AAC** needs two large tools on top of AAC-LC, and its patents are not settled for us | known with the report at its step | our own decoder, or the refusal stays |
+| **Rare formats** (TAK, TTA and the like; WMA is dropped) | each needs a container reader and a codec | our own or a plain refusal, one by one, when a format is wanted |
 | **The media host is Python** | a stopped Python delays commands, never sound | the engine plays on, also through the next track it already has |
 | **A seek or equalizer change takes the lead back** | a Visualizer that looked ahead must let go of about 0.5 s | the revision number |
 | **Linux timing** depends on the sound server | PulseAudio itself allows no exact bits | PipeWire directly |
