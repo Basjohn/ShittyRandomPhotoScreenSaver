@@ -635,10 +635,13 @@ def run_screensaver(
         interaction_mode_enabled = False
 
     # Create and start screensaver engine
+    from engine.engine_lifecycle import retire_running_apps
+
     try:
         engine = ScreensaverEngine()
         if not engine.initialize():
             logger.error("Failed to initialize screensaver engine")
+            retire_running_apps(engine)         # nothing is on the screen: no Dashboard waits for this Settings to close
             logger.warning("Opening settings after engine initialization failed")
             MessageBox = _message_box_class()
             msg2 = MessageBox(
@@ -659,6 +662,7 @@ def run_screensaver(
         
         if not engine.start():
             logger.error("Failed to start screensaver engine")
+            retire_running_apps(engine)
             logger.warning("Opening settings dialog")
             MessageBox = _message_box_class()
             msg3 = MessageBox(

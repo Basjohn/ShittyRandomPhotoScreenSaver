@@ -316,7 +316,7 @@ backdrop/reflection owner (`widgets/spotify_visualizer/backdrop.py`) and the car
 blur and the fade between two are the native core's, never a blurred copy Python makes. The SMP profile builds no
 compositor or photo engine to supply it. The screensaver and Dashboard builds keep the photo as their source.
 
-- [ ] **Sources, chosen per host in the SMP tab:**
+- [ ] **Sources, chosen per host in the player's settings:**
   - **Desktop Wallpaper**, the default: each monitor's wallpaper and its fit, re-read on the system's change event
     (Windows `WM_SETTINGCHANGE` with `SPI_SETDESKWALLPAPER`), never polled. Linux reads the GNOME or KDE wallpaper
     on its change signal and otherwise falls back to Theme.
@@ -402,8 +402,9 @@ important to its value." This section stands above everything else in this chapt
   first of these files.
 - **The one exception stands outside:** the Settings window of the whole app is a QWidget window today and stays a
   window of its own. The player never embeds it and never waits for it. What a listener changes while listening
-  (equalizer, device, speakers, crossfade, upmixing) has a Qt Quick panel in the player itself; the SMP tab in Settings
-  shows the same values through the same owner. Whether Settings itself moves to Qt Quick is a question of its own.
+  (equalizer, device, speakers, crossfade, upmixing) has a Qt Quick panel in the player itself; the player's side of
+  Settings shows the same values through the same owner. Whether Settings itself moves to Qt Quick is a question of its
+  own.
 - `tools/smp_player.py` is a test tool and no beginning of the player. Nothing of its window is taken over.
 
 **What the hand feels.** Edit works on the real player, with music playing and the Visualizer drawing.
@@ -492,7 +493,7 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
 (`ui/onboarding/layout_page.py`).
 - Dashboard builds show all three and open the one that matters now: SMP when SMP is fullscreen or was last edited, else
   Widget Layout.
-- SMP builds have no Layout tab: SMP's Arrange is the SMP tab's Layout pill
+- SMP builds have no Layout tab: SMP's Arrange is the Player tab's Layout pill
   ([Settings §14](Settings.md#14-the-smp-settings-tab-with-pills-operator-box-item-live-target)).
 - The pills follow the existing Settings bucket/pill patterns (one open at a time, short names).
 

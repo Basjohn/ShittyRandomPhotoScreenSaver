@@ -1448,6 +1448,10 @@ change still renders one frame. On: the Visualizer opens a fresh session and fad
 then parks), rotation restarts from a full interval, and the hidden work catches up once unless a pause still holds it.
 Detail: `Docs/Architecture/Compositor_Architecture.md` → Display power.
 
+**Screensaver over the Dashboard.** While a Screensaver of the same user runs, the Dashboard is paused as by hand, but
+no key or click ends it; it goes on when the saver's displays have gone. The two hear of each other through an open
+local connection (`core.running_apps`; Contracts, "Which of our apps run").
+
 **Worker processes die with their parent (R-91, R-284).** `daemon=True` reaps a multiprocessing child only on the
 parent's normal exit; after a crash or a kill every worker must notice by itself. The one watch is
 `core/process/parent_watch.py`, on the handle multiprocessing already gives each child,

@@ -333,6 +333,18 @@ def retire_display_power(engine: ScreensaverEngine) -> None:
         logger.warning("Display power authority retirement failed: %s", e, exc_info=True)
 
 
+def retire_running_apps(engine: ScreensaverEngine) -> None:
+    """This app is gone for our others (``core.running_apps``; idempotent)."""
+    apps = getattr(engine, "_running_apps", None)
+    if apps is None:
+        return
+    engine._running_apps = None
+    try:
+        apps.close()
+    except Exception:
+        logger.warning("Retiring the running-apps sign failed", exc_info=True)
+
+
 def retire_application_services(engine: ScreensaverEngine, *, reason: str) -> None:
     """Terminal only: retire the engine's application-service tier (idempotent).
 
@@ -351,8 +363,8 @@ def retire_application_services(engine: ScreensaverEngine, *, reason: str) -> No
 def retire_terminal_resources(engine: ScreensaverEngine, *, reason: str) -> bool:
     """Terminal only, exactly once per engine: the process-scoped resources a terminal exit retires.
 
-    The beat engine's audio worker, the usage sampler, the display-power source, the ProcessSupervisor and its
-    workers, the network admission fence, the application-service tier and the ThreadManager, in that order.
+    The beat engine's audio worker, the usage sampler, the display-power source, the sign that this app runs, the
+    ProcessSupervisor and its workers, the network admission fence, the application-service tier and the ThreadManager, in that order.
     Reached from the terminal stop's finalization (after its barrier) and, as the backstop, from
     ``finalize_after_event_loop`` when the loop ended through a bare ``QCoreApplication.exit`` that skipped it.
     Returns whether this call retired them (False: already retired).
@@ -383,6 +395,9 @@ def retire_terminal_resources(engine: ScreensaverEngine, *, reason: str) -> bool
     # Unregister the process-scoped display-power source before the
     # ThreadManager (its Linux listener lane) shuts down.
     retire_display_power(engine)
+    # The displays are gone and nothing listens any more: a Dashboard this Screensaver paused goes on now, not after the
+    # seconds the workers and the pool may take to end.
+    retire_running_apps(engine)
 
     # Shutdown ProcessSupervisor and all workers
     if engine._process_supervisor:
@@ -808,6 +823,7 @@ def cleanup(engine: ScreensaverEngine) -> None:
         # Unregister the process-scoped display-power source before its
         # ThreadManager (the Linux listener lane) shuts down.
         retire_display_power(engine)
+        retire_running_apps(engine)
         # The application-service tier retires after the display teardown and
         # before the ThreadManager its services' work runs on.
         retire_application_services(engine, reason="engine_cleanup")

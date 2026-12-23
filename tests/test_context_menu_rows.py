@@ -258,6 +258,22 @@ def _pause_row(entries) -> QuickContextMenuEntry:
     return next(entry for entry in entries if entry.action_id == PAUSE_ACTION)
 
 
+def test_the_pause_row_does_nothing_under_the_screensaver_but_take_back_ones_own_pause(paused_manager):
+    """Nor does the Pause glyph stand there doing nothing: the glyphs are held back, as under Settings."""
+    from engine.pause_owner import PAUSE_SAVER
+
+    owner, held = paused_manager.owner, paused_manager.manager._overlay_controls_refused
+    assert not held()
+    owner.set_reason(PAUSE_SAVER, True)
+    assert _pause_row(paused_manager.menu()).enabled is False and held()
+    owner.set_reason(PAUSE_USER, True)
+    row = _pause_row(paused_manager.menu())
+    assert row.enabled is True and "Resume" in row.label
+    owner.manual_resume()
+    owner.set_reason(PAUSE_SAVER, False)
+    assert _pause_row(paused_manager.menu()).enabled is True and not held()
+
+
 def test_the_pause_row_pauses_then_reads_resume_and_resumes(paused_manager):
     owner, parent = paused_manager.owner, QObject()
     assert "Pause" in _pause_row(paused_manager.menu()).label
@@ -308,8 +324,8 @@ def test_the_menus_follow_every_change_of_the_pause_rows_answer_and_nothing_else
         refreshes.clear()
         owner.set_reason(reason, active)
         seen.append(len(refreshes))
-    # edge, Resume, unchanged (still Resume), unchanged, Settings holds, Pause again
-    assert seen == [1, 1, 0, 0, 1, 1]
+    # edge, Resume, unchanged (still Resume), unchanged, Settings holds, unchanged (Minimize still does: nothing to pause)
+    assert seen == [1, 1, 0, 0, 1, 0]
 
 
 # --- a Settings edit on a running saver ----------------------------------------------------------------------------------

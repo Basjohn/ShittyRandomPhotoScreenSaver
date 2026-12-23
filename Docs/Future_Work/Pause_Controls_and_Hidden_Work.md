@@ -601,6 +601,19 @@ frame-time jitter never flips it. The frames between return at once. A working t
       wake. The watch costs nothing measurable: over the same first 24 s of a pause the saver used 5.5 % of a core
       without it and 5.3 % with it, 648 and 649 thread switches a second.
 
+21. **The Screensaver over the Dashboard (operator, 23 Dec):** "we only ever want one visualizer and one audio core
+    going at once. If the screensaver overlaps with the dashboard, the dashboard enters our pause mode." `[~]`
+    - A seventh reason, `screensaver` (`PAUSE_SAVER`), held exactly while a saver runs (`core/running_apps.py`; [the
+      contract](../Contracts.md)). It is none of the manual ones: Space, P, a click on PAUSED and Auto-Resume leave it,
+      the menu's Pause row is off and the overlay glyphs are held back, as under Settings. A pause of the user's own
+      under it can be taken back, and a new one cannot be added, so none is left behind that nobody saw.
+    - What it does is a pause's: an open Edit is cancelled unsaved (decision 2), the Visualizer's session ends, widgets
+      wait. An idle pause that fell due meanwhile stays when the saver has gone, and Auto-Resume ends it at the next
+      input.
+    - A saver that fails to start takes its sign down before its message, so the Dashboard does not wait behind it or
+      behind the Settings that follow.
+    - Not done: a real saver with a password, and a Dashboard started as administrator beside a normal saver.
+
 ## 4. Proof
 
 - **Resource effect.** Measured on the hidden harnesses, before and after, with no visible windows on D0:
@@ -624,7 +637,7 @@ frame-time jitter never flips it. The frames between return at once. A working t
 
 - **The owner.** `engine/pause_owner.py`: `PauseOwner` on the engine (`engine.pause_owner`), outliving display
   generations.
-  - `set_reason(reason, active)` for the six reasons (`PAUSE_REASONS`; an unknown one raises `ValueError`).
+  - `set_reason(reason, active)` for the seven reasons (`PAUSE_REASONS`; an unknown one raises `ValueError`).
   - `set_display_power(on, generation=)`: the engine's display power edge registers here.
   - `bind(sink)` / `unbind(sink)`: the live `DisplayManager` binds at construction and is brought to the current
     state at once; the teardown unbinds it.
