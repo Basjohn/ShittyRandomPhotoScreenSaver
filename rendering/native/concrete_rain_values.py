@@ -29,7 +29,7 @@ POUR_CURVE = 1.2
 #: How far a kick at its most lifts what the pipe gives.
 SURGE = 0.35
 #: The grate's steam in dry air, and what of it a downpour takes.
-STEAM, STEAM_LOSES = 0.7, 0.3
+STEAM, STEAM_LOSES = 0.62, 0.3
 #: Of the haze the Settings ask for, what hangs in dry air and what the rain adds. What it dims stays as at rest: only the light
 #: it holds grows with the rain.
 HAZE_RESTS, HAZE_RAINS = 0.3, 0.9
