@@ -2031,7 +2031,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='In BEAM, gather a share of bubble births into stream-aligned columns. SCENE uses full-area inlet faces and does not quantize them into columns.'),
         Slider("extruded_bubble_bubble_spread", "Bubble Spread:", 0.0, 4.0, bucket="bubbles",
                enabled_when=_EB_BEAM_EMISSION,
-               tooltip='In BEAM, widen or narrow bubble births around the local Stream Source. SCENE instead uses complete inlet faces; this does not change the population limits.'),
+               tooltip='In BEAM, widen or narrow bubble births around the local Stream Source; over a sunlit shelf 1 lets them rise from all of the ledge. SCENE instead uses complete inlet faces; this does not change the population limits.'),
         SceneVolumePath("extruded_bubble_stream_direction", "Stream Source → End:", bucket="motion", legacy_kind="stream",
                   tooltip="Beam: bubbles start round Source and fade out past End; under a Sunlit Surface a rising stream carries on to the water's surface. Scene: only the direction to End counts, and bubbles fade at the far walls. A Source close to a wall, floor or corner limits the inlet to those faces; anywhere else they enter from every upstream face."),
         Choice("extruded_bubble_emission_geometry", "Emission Geometry:", ("BEAM", "SCENE"), labels=("Beam", "Scene"), bucket="motion",

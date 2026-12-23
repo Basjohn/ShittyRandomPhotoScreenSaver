@@ -300,16 +300,16 @@ def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, d
 
 
 def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clusters) -> tuple:
-    """The shelf's bubbles as near as they may come (``extruded_bubble_shelf.held_small``)."""
-    from rendering.native.extruded_bubble_shelf import held_small
+    """The shelf's bubbles as near as they may come (``extruded_bubble_shelf.held_small``), and as pale as they are far."""
+    from rendering.native.extruded_bubble_shelf import held_small, paled
 
     tangent = math.tan(math.radians(0.5 * float(_own(parameters, "camera_fov")))) * float(geometry["aperture"])
     card_w, card_h = geometry.get("card_size", geometry["size"])
     turned = pose["uViewToWorld"]
     seen = {"axes": (turned[0:3], turned[3:6], turned[6:9]), "aspect": card_w / card_h}
     # A fused one by its first body, then what joins its bodies (its blend) by the same.
-    return (held_small(shells, pose["uEye"], tangent, **seen),
-            held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(7, 11, 13, 3), **seen))
+    return (paled(held_small(shells, pose["uEye"], tangent, **seen), pose["uEye"], (6,)),
+            paled(held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(7, 11, 13, 3), **seen), pose["uEye"], (16, 17, 18)))
 
 
 def _own(parameters, name: str) -> Any:
@@ -431,7 +431,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
     from rendering.quick.visualizer.implementations.extruded_bubble_drift_solver import drift_layout
-    from rendering.native.extruded_bubble_shelf import SURFACE_PACE, on_shelf
+    from rendering.native.extruded_bubble_shelf import on_shelf, surface_fields, surface_travel
     from widgets.spotify_visualizer.extruded_bubble_geometry import scene_source_face_weights, stream_basis
     from widgets.spotify_visualizer.extruded_bubble_material_paths import chain_draw_count
 
@@ -465,8 +465,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     flicker, reach = ray_motion(parameters, state.rays, state.sustain)
     stream = floats(state.stream)
     dust_across, _depth = stream_basis(stream)
-    pace = SURFACE_PACE if on_shelf(parameters) else 1.0
-    common = {"uTime": float(state.motion_phase), "uSurfaceTravel": pace * float(state.motion_phase),
+    common = {"uTime": float(state.motion_phase), "uSurfaceTravel": surface_travel(parameters, state),
               "uRays": float(ray_strength(parameters, state.rays)) * float(knobs["light_strength"]),
               "uFanReach": float(float(knobs.get("fan_reach", 0.6)) * reach), "uStreak": floats(screen_streak(state.stream)),
               "uDustAlong": stream, "uDustAcross": dust_across}
@@ -517,7 +516,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         "speck_count": int(specks), "bead_instances": int(beads + snow + wake_count * fizz_per),
         "trail_instances": int(wake_count) if scene["trails"] > 0.0 else 0,
         "near_layer": 1 if shell_count or cluster_count else 0, "kelp_layout": kelp_layout(parameters),
-        **lantern_values(state.lanterns, len(rows["lantern_glass"]))}
+        **lantern_values(state.lanterns, len(rows["lantern_glass"])), **surface_fields(parameters, state)}
     by_name = {family.family: family for family in families}
     from widgets.spotify_visualizer.extruded_bubble_drift_log import FAMILIES
 

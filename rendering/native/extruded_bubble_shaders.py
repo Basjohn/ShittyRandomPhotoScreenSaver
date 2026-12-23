@@ -59,6 +59,10 @@ TRANSPARENT = ("shells", "clusters", "beads", "trails")
 #: The programs a scene with Atmosphere draws from packs of their own (``eb_<program>_clear``: ``EB_CLEAR_GLASS`` set in
 #: the Python text, which without it is the text every other scene runs).
 CLEAR = ("shells", "clusters", "beads")
+#: Those of them drawn round at the picture's edge over the sunlit shelf (``eb_<program>_clear_ledge.frag``, ``EB_LEDGE`` set;
+#: their vertex stage is the clear glass's). Packs of their own: a branch in the shared text, though no other scene takes
+#: it, changed how its sums round, and so a few pixels of every scene with clear glass (23 Dec).
+LEDGE = ("shells", "clusters")
 #: The programs that trace glass, every look of it: they read ``eb_frame_edge``'s small image.
 EDGED = (*CLEAR, "near", "near_clusters")
 #: The programs that take Abyssal Lanterns' light (``extruded_bubble_lanterns``), each from packs of its own
@@ -411,6 +415,8 @@ def shader_files() -> dict[str, str]:
     defined = _VERSION + "#define EB_CLEAR_GLASS\n"
     texts += [(program, f"{program}_clear", vertex.replace(_VERSION, defined, 1), fragment.replace(_VERSION, defined, 1))
               for program, _name, vertex, fragment in texts if program in CLEAR]
+    texts += [(program, f"{name}_ledge", vertex, fragment.replace(_VERSION, _VERSION + "#define EB_LEDGE\n", 1))
+              for program, name, vertex, fragment in texts if program in LEDGE and name == f"{program}_clear"]
     texts += [(program, f"{name}_lanterns", *_lantern_lit(program, vertex, fragment))
               for program, name, vertex, fragment in texts if program in LANTERN_LIT]
     for program, name, vertex, fragment in texts:
@@ -430,6 +436,8 @@ def shader_files() -> dict[str, str]:
             files[f"eb_{name}_sorted.frag"] = _instanced(
                 _renamed(_covering(_located(vertex, sorted_text(fragment))[1]), program), program)
     del files["eb_specks_lanterns.frag"]    # the specks take the light in their vertex stage: the same fragment
+    for name in [name for name in files if "_ledge" in name and name.endswith(".vert")]:
+        del files[name]                     # the clear glass's own, to the byte
     from rendering.native.extruded_bubble_drift import compute_texts
 
     files.update(compute_texts())       # the drift entries (eb_drift_*.comp)
@@ -585,6 +593,10 @@ def _shelf_files() -> dict[str, str]:
     for name in ("stem", "leaf", "slab"):
         files[f"eb_shelf_cast_{name}.vert"] = _instanced(_renamed(cast[f"{name}_vertex"], HABITAT), HABITAT)
     files["eb_shelf_cast.frag"] = shelf.CAST_FRAGMENT
+    # The surface's own numbers are one member more, so this water has a vertex stage with the same block.
+    vertex, picture = (_texts()["backdrop"][0], shelf.shelf_backdrop(_texts()["backdrop"][1]))
+    vertex, _own = _located(_unread_removed(placed_vertex(shelf.with_surface(vertex)), placed_fragment(picture)), placed_fragment(picture))
+    files["eb_shelf_backdrop.vert"] = _instanced(_renamed(vertex, "backdrop"), "backdrop")
     return files | _current_water("shelf", shelf.shelf_backdrop)
 
 

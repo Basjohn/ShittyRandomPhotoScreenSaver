@@ -48,7 +48,7 @@ void main() {
     vec2 bent = vec2(0.0);
     for (int i = 0; i < NET_WAVES; ++i) {
         vec4 w = NET_WAVE[i];
-        float at = 6.2831853 * dot(w.xy, from) + w.w * uSurfaceTravel * 2.2 + 2.4 * float(i);
+        float at = 6.2831853 * dot(w.xy, from) + w.w * uSurfaceTravel * 4.0 + 2.4 * float(i);
         bent += normalize(w.xy) * w.z * cos(at);
     }
     vFrom = from;

@@ -338,7 +338,8 @@ def program(variant: tuple) -> dict:
     # The glow's light alone is added: its alpha is the share the glass lets through (``_glow_files``), 1 until then.
     passes += [*kelp_draws,
                ModePass("backdrop", qsb(f"eb_{water}backdrop.frag"), "replace", target=SCENE,
-                        outputs=(PassOutput(True, replace), PassOutput(True, light)), geometry=full("backdrop"),
+                        outputs=(PassOutput(True, replace), PassOutput(True, light)),
+                        geometry=full("backdrop" if shelf is None else "shelf_backdrop"),
                         samplers=(shafts,), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
                *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss",
                                  None if not habitat else "kelp" if shelf is None else "shelf") if upscale else ()),
@@ -366,14 +367,15 @@ def program(variant: tuple) -> dict:
     seen = (background, probe, PassSampler("uFrameEdge", f"{FRAME_EDGE}.colour", filter="nearest"))
 
     own = ("_clear" if clear else "") + glow                 # Atmosphere's bubbles, from their own packs
+    ball = own if not clear or shelf is None else "_clear_ledge" + glow      # over the ledge round wherever they stand
 
     def transparent(name, geometry, samplers, look=own):
         return ModePass(name, qsb(f"eb_{name}{look}.frag"), "additive", target=GLASS, outputs=glass, depth_test="less",
                         samplers=samplers, geometry=geometry, sorted_pack=qsb(f"eb_{name}{look}_sorted.frag"),
                         shading_rate=rate(name))
 
-    passes += [transparent("shells", quads(f"shells{own}", instance_from="shells", storage=lit), seen),
-               transparent("clusters", quads(f"clusters{own}", instance_from="clusters", storage=lit), seen),
+    passes += [transparent("shells", quads(f"shells{own}", instance_from="shells", storage=lit), seen, look=ball),
+               transparent("clusters", quads(f"clusters{own}", instance_from="clusters", storage=lit), seen, look=ball),
                transparent("beads", PassGeometry(qsb(f"eb_beads{own}.vert"), topology="triangle_strip", vertices=4,
                                                  instances="bead_instances",
                                                  storage=(("EbMaterialDrift", DRIFT_OUT), ("EbWakes", "wakes"), *lit)),
@@ -421,6 +423,8 @@ def program(variant: tuple) -> dict:
         targets += [ModeTarget(MOTION, (TargetAttachment("colour", "rgba16f"),), scale=SCALE),
                     ModeTarget(UPSCALED, (TargetAttachment("colour", "rgba16f"),
                                           TargetAttachment("emission", "rgba16f")), depth=True)]
+    from rendering.native.extruded_bubble_shelf import SURFACE_FIELD
+
     if shelf is not None:
         from rendering.native.extruded_bubble_shelf import map_targets
 
@@ -437,7 +441,7 @@ def program(variant: tuple) -> dict:
     # The window's first serial travels for the route's own checks (``DriftRecordProjector``); no pass reads it.
     return {"passes": passes, "targets": targets, "streams": streams, "buffers": buffers, "images": images,
             "unread": ["drift_first_step"] + ([] if habitat else habitat_fields()) + ([] if lit else lantern_fields())
-            + (["near_layer"] if clear else [])}
+            + (["near_layer"] if clear else []) + ([] if shelf is not None else [SURFACE_FIELD])}
 
 
 def variant_of(snapshot: Any) -> tuple:

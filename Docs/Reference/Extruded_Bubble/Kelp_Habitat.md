@@ -200,10 +200,17 @@ Light the valley is drawn. The habitat's own texts are used with these parts of 
   or to the right when the stream rises straight up. The kelp leans and trails down it, the surface's waves travel down
   it, in the picture and in the bubbles' mirror cube (`uSurfaceWay`), and so does the net of light on the ledge. Nothing
   else may give one of them a way of its own. Current still sets how far the kelp leans. The surface and the light it
-  gathers run at `SURFACE_PACE` (0.6) of the scene's own pace. The valley's one way is `CURRENT_WAY`, and its surface
+  gathers run by a clock of their own (`_advance_surface`, 23 Dec): a slow one, only a little quicker at the loudest.
+  What the music moves is how high the swells stand, how much light comes through and how the surface glints
+  (`shelf_surface`), each from a least it never goes under. The kelp and the beams keep the scene's pace. The valley's
+  one way is `CURRENT_WAY`, and its surface
   goes down it too since the fifth round (`current_surface`, `eb_kelp_backdrop`, `eb_kelp_probe_backdrop`). Both kinds
   of water read it: the far sun's waves and those under Fixed Light Place, which drift by an expression of their own.
-- **The bubbles rise from the ledge** (`ledge`: its height over its swells and its slopes, the simulation's `floor`). A
+- **The bubbles rise from the ledge** (`ledge`: its height over its swells and its slopes, the simulation's `floor`),
+  and from all of it that the home view sees (`open_water`, 23 Dec): near the eye to the haze, to both sides and behind
+  the stand, few before it, the large ones never far off. They rise in loose groups, each new one where that view has
+  the most room, and the haze pales them with their distance (`paled`). Bubble Spread draws them in to the Source below
+  1 and loosens the groups above it. A
   birth under it is carried up the stream until its foot is clear, so its fade-in is seen whole. One that the music
   swells while still low is lifted by the ground, and one that sinks starts to leave as it touches it. The bead chains
   come in over the first 0.9 units above it (`uBirthFloor`) and stand in up to six uneven columns (Lane Count,
