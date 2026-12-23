@@ -72,6 +72,8 @@ needs no factoring into one owner, only EB's shaft stage cost recorded before it
   - What varies a wave by its place comes back at that place. Tie it to the crest instead.
   - The dark side needed no light of its own: its waves mirror the Moon, and only what they show beyond flat water
     counts.
+  - Left for later: short barred strips to the left and right of the ring for a frame or two of a lone hit (7.82 to
+    7.84 s of the single hit).
 - [ ] **[Crescent Gap](Plates/Crescent_Gap.png), its authoring notes.** Set Body to Moon, choose a slim Moon Phase and
   position the disc near (0.24, 0.25) in the 16:9 view, measured from the top left. Place the lit edge on the left and
   the lower arc just above the ridge notch. Keep the central disc black. Use Ray Spread for the short fan to the left

@@ -170,6 +170,9 @@ def opened(qt_app, settings_manager, monkeypatch):
         surface = surfaces[0]
         surface.pump(3)
         assert controller.state == "presented"
+        # The settings set above are saved on the writer's own thread: on a busy disk that save would count as the
+        # first drag's.
+        assert settings_manager.flush(timeout=60.)
         counter = _IO(monkeypatch, settings_manager, tab, jobs)
         made.append((dialog, controller, counter))
         return controller, surface, counter
