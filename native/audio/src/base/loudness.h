@@ -42,6 +42,7 @@ struct Loudness {
         track.add(other.track);
         album.add(other.album);
     }
+    bool operator==(const Loudness &) const = default;
 };
 
 } // namespace srpss_audio

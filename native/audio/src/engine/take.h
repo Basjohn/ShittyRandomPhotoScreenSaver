@@ -18,10 +18,10 @@ struct Segment {
     uint32_t rate = 0; // the track's frames for each second. 0: it waits there, its frames came too late
     int64_t place = 0; // the mixer's own count of the same frame, in which it does not wait
 
-    // The track's frame at frame `place` of a sound with `stream` frames for each second.
-    int64_t at(int64_t place, uint32_t stream) const
+    // The track's frame at frame `now` of a sound with `stream` frames for each second.
+    int64_t at(int64_t now, uint32_t stream) const
     {
-        return stream ? frame + (place - sound) * int64_t(rate) / int64_t(stream) : frame;
+        return stream ? frame + (now - sound) * int64_t(rate) / int64_t(stream) : frame;
     }
 };
 
