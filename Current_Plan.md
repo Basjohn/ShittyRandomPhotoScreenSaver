@@ -127,8 +127,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md), the
   layout slots' previews, layout loads that keep the windows ([QoL](Docs/Tasks/QoL.md)), the Settings pages' alignment,
   Extruded Spectrum's shadow and Sphere's fragments. **Products of 23 Dec**, from `b4df0f279`, are in the release gate
-  `[~]`; what main gained after that commit is not in them. **The next product build waits for the operator's own word**
-  (23 Dec: "when I am genuinely satisfied with current code"): nobody schedules or starts one before. Native core and
+  `[~]`; what main gained after that commit is not in them. **The next product build** (operator, 24 Dec: "After that
+  concrete rain finally lands do a full github build as well"): the hour hand-in 2 of Concrete Rain is in main, from
+  that commit, on GitHub: Screensaver, Dashboard, Reddit helper, both Windows installers and the Linux Dashboard (its
+  files are from 21 Dec). Then the [release gate](Docs/Tasks/Watchlist.md#frozen-release-gate-operator-scheduled) and
+  what the Watchlist wants seen on it. One build; any later one waits for the operator's word again. Native core and
   audio module builds go on as the work needs them.
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
