@@ -349,7 +349,7 @@ class OwnerRig:
         from rendering.quick.runtime import QuickDisplayRuntime
         from rendering.quick.scene_controller import QuickSceneFactory
         from rendering.quick.state import QuickWindowPolicy
-        from tools.visualizer_replay.owner_production_replay import _Host, _presentation_kwargs
+        from tools.visualizer_replay.owner_production_replay import RecordedPlayback, _Host, _presentation_kwargs
         from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
         from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
         from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding, VisualizerHostServices
@@ -403,9 +403,9 @@ class OwnerRig:
                                                setattr(self, "transition_failure", reason)),
             presentation_kwargs=lambda model, mode: _presentation_kwargs(
                 model, mode, acceptance_presentation=self.acceptance_presentation, scene3d=self.scene3d_section),
-            media_model_for=lambda _unit: type(
-                "Media", (), {"playbackState": "playing" if self.playing[0] else "paused"})(),
-            bind_media=lambda _model: None, disconnect_media=lambda: None, publish_view_orbit_admission=lambda: None,
+            playback_lease=lambda: RecordedPlayback(self.playing[0]),
+            bind_now_playing=lambda _unit: None, release_now_playing=lambda: None,
+            publish_view_orbit_admission=lambda: None,
             release_view_state=lambda: None, cycle_mode=lambda: None, cycle_preset=lambda: None,
             volume_step=lambda _direction: True, refresh_context_menus=lambda: None,
             refresh_transfer_glyphs=lambda: None,

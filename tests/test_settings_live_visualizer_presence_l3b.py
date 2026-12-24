@@ -857,20 +857,6 @@ def _media_flip(m, enabled: bool):
     assert m.rig.stops == []
 
 
-def _reaches_the_owner(m, model) -> bool:
-    """Whether a playback edge of ``model`` reaches the running owner (a deleted model reaches nothing)."""
-    owner = _running(m)
-    seen: list = []
-    owner.set_playing = lambda playing, **_kwargs: seen.append(playing)
-    try:
-        model.stateChanged.emit()
-    except RuntimeError:
-        return False
-    finally:
-        del owner.set_playing
-    return bool(seen)
-
-
 @pytest.mark.parametrize("reason", MANUAL_RESUME_REASONS)
 def test_settings_over_a_pause_closes_with_the_real_visualizer_running(real_owner_rig, reason):
     """O1 as the operator reported it: the renewed Visualizer was admitted parked and stayed so, because the pause
@@ -891,8 +877,9 @@ def test_settings_over_a_pause_closes_with_the_real_visualizer_running(real_owne
 
 
 def test_a_media_flip_with_the_real_visualizer_running_never_leaves_it_bound_to_a_retired_media_model(real_owner_rig):
-    """The renewal retires the Visualizer before the families and admits it after them (L3-a's order), so the running
-    owner binds the Media model the renewal admitted, never the one it retired; with Media off it binds none."""
+    """The renewal retires the Visualizer before the families and admits it after them (L3-a's order), so its Now
+    Playing shows the Media card the renewal admitted, never the one it retired; with Media off it shows none.
+    (That it hears the music either way: tests/test_visualizer_hears_media.py.)"""
     m = real_owner_rig
     _media_flip(m, True)
     first = m.manager._quick_visualizer_media_model
@@ -900,9 +887,7 @@ def test_a_media_flip_with_the_real_visualizer_running_never_leaves_it_bound_to_
     assert first is m.manager._resolve_quick_visualizer_media_model(m.manager._quick_visualizer_unit)
     _media_flip(m, False)
     assert _running(m) is not None and m.manager._quick_visualizer_media_model is None   # on Media's slot, unbound
-    assert not _reaches_the_owner(m, first)
     _media_flip(m, True)
     renewed = m.manager._quick_visualizer_media_model
     assert renewed is not None and renewed is not first
     assert renewed is m.manager._resolve_quick_visualizer_media_model(m.manager._quick_visualizer_unit)
-    assert _reaches_the_owner(m, renewed) and not _reaches_the_owner(m, first)       # control: the live route reaches

@@ -9,7 +9,6 @@ QuickSceneController + runtime controller chain, not a stand-in sink.
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import replace
 import inspect
 import sys
 from types import SimpleNamespace
@@ -500,9 +499,7 @@ def test_display_manager_admits_exactly_one_configured_quick_visualizer_owner(
         media_model = media_presentation.model
         assert manager._quick_visualizer_media_model is media_model
         assert engine.playback[-1] is False
-        media_model._replace_snapshot(
-            replace(media_model._snapshot, playback_state="playing")
-        )
+        owner.set_playing(True)             # who tells it: tests/test_visualizer_hears_media.py
         assert engine.playback[-1] is True
 
         # Middle-click advances one preset through this exact same-mode owner.

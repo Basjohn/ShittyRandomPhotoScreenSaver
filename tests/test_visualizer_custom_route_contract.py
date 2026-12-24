@@ -12,21 +12,6 @@ from engine.display_manager import DisplayManager
 from rendering.quick.display_unit import QuickDisplayUnit
 
 
-class _Signal:
-    def __init__(self) -> None:
-        self._callbacks = []
-
-    def connect(self, callback) -> None:
-        self._callbacks.append(callback)
-
-    def disconnect(self, callback) -> None:
-        self._callbacks.remove(callback)
-
-    def emit(self) -> None:
-        for callback in tuple(self._callbacks):
-            callback()
-
-
 class _Presenter:
     def __init__(self, media_model=None) -> None:
         self._media_presentation = (
@@ -99,7 +84,6 @@ def _manager(position: str) -> DisplayManager:
     manager._quick_visualizer_construct_reject_reason = None
     manager._quick_visualizer_routing_trace_emitted = False
     manager._quick_visualizer_media_model = None
-    manager._quick_visualizer_diag_last_playing = None
     manager._thread_manager = None
     manager._process_supervisor = None
     # __new__ bypasses __init__, so provide the resolved shadow snapshot the
@@ -127,15 +111,12 @@ def _manager(position: str) -> DisplayManager:
     return manager
 
 
-def test_custom_owner_binds_media_model_from_the_other_live_display(
+def test_now_playing_shows_the_media_card_of_the_other_live_display(
     monkeypatch,
 ) -> None:
-    """CUSTOM routing must not make playback binding same-display-only."""
+    """CUSTOM routing: the Visualizer stands on a display without a Media card, and its Now Playing has one to show."""
 
-    media_model = SimpleNamespace(
-        playbackState="paused",
-        stateChanged=_Signal(),
-    )
+    media_model = SimpleNamespace()
     media_unit = _live_unit(0, media_model=media_model)
     visualizer_unit = _live_unit(1)
     manager = _manager("Custom")
@@ -211,19 +192,10 @@ def test_custom_owner_binds_media_model_from_the_other_live_display(
         assert media_unit._visualizer_owner is None
         assert visualizer_unit.presenter.presentation_for_widget_id("media") is None
         assert manager._quick_visualizer_media_model is media_model
-        assert owner.playing[-1] is False
-
-        media_model.playbackState = "playing"
-        media_model.stateChanged.emit()
-        assert owner.playing[-1] is True
-
-        manager._disconnect_quick_visualizer_media_route()
-        observed_count = len(owner.playing)
-        media_model.playbackState = "paused"
-        media_model.stateChanged.emit()
-        assert len(owner.playing) == observed_count
+        assert owner.playing == []                       # no card tells the Visualizer anything
     finally:
-        manager._disconnect_quick_visualizer_media_route()
+        manager._release_now_playing_media()
+    assert manager._quick_visualizer_media_model is None
 
 
 @pytest.mark.parametrize(

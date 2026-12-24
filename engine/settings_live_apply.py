@@ -435,8 +435,8 @@ PRESENCE_INSTANCE_IDS = (
     "feeds_news_politics", "feeds_news_gaming", "feeds_news_tech", "feeds_news_anime",
     "steam_progress", "achievement_pulse", "abandonment_issues", "friend_pulse",
 )
-#: The Visualizer requires the Media family (``WidgetFamilyDescriptor.required_family_ids``) and binds the Media
-#: instance's model and docks beside its card: a flip of either also replaces the Visualizer (``VISUALIZER_PRESENCE``).
+#: The Visualizer requires the Media family (``WidgetFamilyDescriptor.required_family_ids``), docks beside the Media
+#: card and shows it in Now Playing: a flip of either also replaces the Visualizer (``VISUALIZER_PRESENCE``).
 FAMILIES_THE_VISUALIZER_REQUIRES = frozenset({"media"})
 INSTANCES_THE_VISUALIZER_BINDS = frozenset({"media"})
 

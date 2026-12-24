@@ -22,6 +22,7 @@ from core.media.media_controller import (
 from core.threading.manager import ThreadManager
 from widgets import media_runtime
 from widgets.media_runtime import (
+    MediaPlaybackLease,
     MediaRuntimeService,
     reset_shared_media_runtime_for_tests,
     shared_media_owner_count,
@@ -1028,6 +1029,87 @@ def test_failover_persists_once_and_syncs_every_display_volume_target() -> None:
         for consumer in consumers
     )
     assert all(consumer.snapshots[-1].provider == "spotify_browser" for consumer in consumers)
+
+
+class _Visualizer:
+    """What the playback lease asks of the Visualizer's owner."""
+
+    def __init__(self, thread_manager, generation: int = 41) -> None:
+        self._thread_manager = thread_manager
+        self._runtime_generation = generation
+        self.alive = True
+        self.heard: list[bool] = []
+
+    def is_media_consumer_alive(self) -> bool:
+        return self.alive
+
+    def set_playing(self, playing: bool, *, observed_ts: float) -> None:
+        assert observed_ts > 0.0
+        self.heard.append(playing)
+
+
+def _playback(visualizer: _Visualizer, factory: _ControllerFactory) -> MediaPlaybackLease:
+    lease = MediaPlaybackLease(provider="spotify", controller_factory=factory)
+    lease.attach_consumer(visualizer)
+    return lease
+
+
+def test_the_visualizer_hears_the_state_itself_and_only_playing_is_playing() -> None:
+    tm = _ThreadManager()
+    factory = _ControllerFactory({"spotify": None})
+    visualizer = _Visualizer(tm)
+    lease = _playback(visualizer, factory)
+    assert lease.start() is True                        # no card: the lease alone keeps the runtime
+    player = factory.controllers[0][1]
+    tm.complete()
+    assert visualizer.heard == [False]                  # no session
+    for state in MediaPlaybackState:
+        visualizer.heard.clear()
+        player.info = _track(state)
+        assert lease.shared_owner.refresh(bust_cache=True) is True
+        tm.complete()
+        assert visualizer.heard == [state is MediaPlaybackState.PLAYING]
+
+    visualizer.alive = False                            # on its way out
+    visualizer.heard.clear()
+    lease.shared_owner.refresh(bust_cache=True)
+    tm.complete()
+    assert visualizer.heard == []
+    lease.retire()
+    assert shared_media_owner_count() == 0
+
+
+def test_a_new_player_is_silent_until_it_says_otherwise() -> None:
+    tm = _ThreadManager()
+    factory = _ControllerFactory({"spotify": _track(), "musicbee": _track()})
+    visualizer, card = _Visualizer(tm), _Consumer(tm)
+    lease, service = _playback(visualizer, factory), _lease(card, factory)
+    assert lease.start() and service.start()
+    tm.complete()
+    assert visualizer.heard == [True]
+    assert service.set_provider_runtime("musicbee") is True
+    assert visualizer.heard == [True, False]
+    tm.complete()
+    assert visualizer.heard == [True, False, True]
+
+
+def test_the_visualizer_is_told_first_and_a_card_stays_the_one_that_saves_a_failover() -> None:
+    tm = _ThreadManager()
+    factory = _ControllerFactory({"spotify": _track()})
+    factory.selected_providers["spotify"] = "spotify_browser"
+    order: list[object] = []
+    cards = [_Consumer(tm) for _ in range(4)]
+    services = [_lease(card, factory) for card in cards]
+    visualizer = _Visualizer(tm)
+    lease = _playback(visualizer, factory)
+    for each in (*services, lease):                     # the cards were there first
+        assert each.start() is True
+    for card in cards:
+        card.on_media_runtime_snapshot = lambda _snapshot, card=card: order.append(card)
+    visualizer.set_playing = lambda playing, **_when: order.append(playing)
+    tm.complete()
+    assert order[:2] == [False, True] and set(order[2:]) == set(cards)          # the new player, then what it plays
+    assert sum(change[3] for card in cards for change in card.provider_changes) == 1
 
 
 def test_shared_lease_requires_a_real_runtime_scope() -> None:

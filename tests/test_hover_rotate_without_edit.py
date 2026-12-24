@@ -67,7 +67,8 @@ class _Stack:
         apply_presentation_vis_mode_kwargs(self.owner.controller.presentation_state,
                                            frozen_visualizer_settings(self.mode))
         self.unit = display_unit_double(self.runtime, screen_index=0,
-                                        presenter=SimpleNamespace(bound_widget_ids=()))
+                                        presenter=SimpleNamespace(bound_widget_ids=(),
+                                                                  presentation_for_widget_id=lambda _id: None))
         self.reloads: list[str] = []
         # The authored-layout switch (stacking/adjacency over the ordinary presenters) is recorded, not run: this unit
         # has no ordinary presenter, and the switch is the same edge for every session kind.

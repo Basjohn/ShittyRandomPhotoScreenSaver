@@ -104,6 +104,27 @@ changes with a mode. A *capability* says what is built in and may run: displays,
       accepted): the application kernel, `engine/application_kernel.py`. It starts, runs and ends without an engine and
       without a display ([Application_Kernel.md](../../Architecture/Application_Kernel.md)); SMP Mode and the player
       give it what they show.
+- [ ] **Who knows that music plays goes along into SMP Mode** (audit A3, second step). Since 24 Dec the Visualizer hears
+      it itself, without a Media card: its owner gets a lease from its host (`VisualizerHostServices.playback_lease`)
+      and tells everything else `set_playing`. That seam stays. What it leases, `_SharedMediaRuntimeOwner` in
+      `widgets/media_runtime.py`, still belongs to one generation of displays and goes with them. SMP Mode needs:
+      1. *One owner for the app.* It becomes an application service (`APPLICATION_SERVICE_CATALOG`), made by the first
+         lease and ended by the kernel; a generation of displays, and the player's window, only lease it. Today the last
+         lease retires it. Then the last one lets it rest instead: no events, no 30 s heartbeat, no lane at work, and
+         its old state is not told again before the first fresh answer (that rule exists: `_snapshot_requires_refresh`).
+      2. *No display generation on its work.* Queries, answers, confirmations and the Media lane carry one today
+         (`_srpss_runtime_generation`), so the end of the displays would drop them. Its own counters fence them already
+         (`_owner_generation`, `_request_id`, `_provider_generation`); the generation goes, the service's key comes.
+      3. *The chosen player.* An owner is made with the stored provider and dies at every end of Settings, so a new
+         choice arrives by itself. One that lives on must be told, with or without a card, and a failover must not be
+         undone by the next lease that joins with the stored name (today that is a warning in the log).
+      4. *The hold of its heartbeat* (`set_media_reconcile_held`) and the wake from idle speak to that one owner, not to
+         a list of displays (`DisplayManager.wake_media_runtime`).
+      5. *Our own player as a second source.* It answers the same four calls (`attach_consumer`, `start`,
+         `wake_from_idle`, `retire`), and says besides whose sound is heard (`hear`). Which of the two the Visualizer
+         follows is [Media's question](Media.md#42-source-and-media-provider-arbitration).
+      6. *Proof:* the displays go and the player's window comes while a song plays, and the Visualizer that moves over
+         hears no pause between them.
 
 ### One program on the screen, one for the music (lead, 23 Dec 2026)
 
