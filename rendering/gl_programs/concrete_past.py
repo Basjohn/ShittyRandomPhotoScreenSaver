@@ -211,7 +211,7 @@ void main() {
         light /= all; skin /= all; ra /= all; rb /= all;
         if (light.a > 0.0) {      // wet ground is all grain, and a smooth one shines in blots: each crumb has the skin of one of the places round it, by lot, and keeps it from picture to picture
             float foot = t / size.x / u_street_eye.w, crumb = max(0.006, exp2(ceil(log2(foot)))); vec3 lot = h3(ivec3(ivec2(floor((eye + v * t).xz / crumb)), 31));
-            vec4 one = texelFetch(uSmall, ivec3(clamp(ivec2(floor(s + lot.xy * 3.0 - 1.0)), ivec2(0), ivec2(low) - 1), layer + 1), 0); if (abs(one.w - mid.w) < 0.12 * mid.w) skin = one;
+            vec4 one = texelFetch(uSmall, ivec3(clamp(ivec2(floor(s + lot.xy * 3.0 - 1.0)), ivec2(0), ivec2(low) - 1), layer + 1), 0); if (abs(one.w - mid.w) < 0.12 * mid.w && distance(one.xy, mid.xy) < 0.5) skin = one;      // of the same face: the house behind the far pavement is as near
         }
     }
     imageStore(uStreet, at, light); imageStore(uSkin, at, vec4(skin.xyz, min(t, 120.0))); imageStore(uReachA, at, ra); imageStore(uReachB, at, rb);
