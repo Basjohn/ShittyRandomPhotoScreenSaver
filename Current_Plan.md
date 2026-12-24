@@ -120,16 +120,17 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ## 1. Order of work (strict)
 
-- **Where it stands (23 Dec, evening):** [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md) is in main `[~]`; the
-  operator tried it live; the rain has its whole range since, its frame cost is down (6e), and its lit windows pulse
-  with the drums and sink gently (operator, 24 Dec). Extruded Bubble's ice is paused until Concrete Rain is finished
-  (operator, 23 Dec). In main and waiting for the operator `[~]`: Neon Lake's [Crescent
+- **Where it stands (24 Dec, morning):** [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md) is in main `[~]`; the
+  operator tried it live; the rain has its whole range since, its frame cost is down (6e), its lit windows pulse with
+  the drums and sink gently, and its grass is a setting that stands at none (operator, 24 Dec). Extruded Bubble's ice
+  goes on since. In main and waiting for the operator `[~]`: Neon Lake's [Crescent
   Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md), the
   layout slots' previews, layout loads that keep the windows ([QoL](Docs/Tasks/QoL.md)), the Settings pages' alignment,
   Extruded Spectrum's shadow and Sphere's fragments. **Products of 23 Dec**, from `b4df0f279`, are in the release gate
   `[~]`; what main gained after that commit is not in them. **The next product build** (operator, 24 Dec: "After that
-  concrete rain finally lands do a full github build as well"): the hour hand-in 2 of Concrete Rain is in main, from
-  that commit, every job of Build Runner's GitHub tab ("I means everything in the github tab"):
+  concrete rain finally lands do a full github build as well", then "after your rss work lands") runs since 09:15 from
+  `65a68b32c`, every job of Build Runner's GitHub tab ("I means everything in the github tab"); the windows' click, the
+  audio corrections and the shared cards came after it:
   `tools/build_runner.py --run --select screensaver dashboard reddit_helper screensaver_installer dashboard_installer linux_dashboard native_module native_module_linux`.
   The Reddit helper and the two installers are made on this PC, all else on GitHub. Then the [release
   gate](Docs/Tasks/Watchlist.md#frozen-release-gate-operator-scheduled) and what the Watchlist wants seen on it. One
@@ -150,15 +151,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - *SMP:* the equalizer, [speakers and
     upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) and
     [the Visualizers' ring](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)
-    are in main, and the Visualizers hear it (step 4). Now one pass over a song that measures its loudness, its true
-    height and the seek bar's waveform, by a fresh builder; quiet evenings next. [FFmpeg leaves all
-    products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
-    that.
-  - *Visual and general:* what the operator's live test of Concrete Rain asks for, alone: one heavy visualizer job at
-    a time (operator, 23 Dec: two at once "is not ideal"). Then, by a successor and still part of finishing it,
-    [6e](Docs/Tasks/Design/Concrete_Rain_Handover.md#6e-step-by-step): its frame cost and its two 16 s compiles. Once
-    Concrete Rain is finished, by a successor, Extruded
-    Bubble's ice from its [handover](Docs/Tasks/Design/N6_8_Frost.md): its film, then [standing ice crystals as
+    are in main, and the Visualizers hear it (step 4). One pass over a song that measures its loudness, its true height
+    and the seek bar's waveform is in main too (audio ABI 11); quiet evenings next, by a fresh builder. [FFmpeg leaves
+    all products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss)
+    after that.
+  - *Visual and general:* one heavy visualizer job at a time (operator, 23 Dec: two at once "is not ideal"). Now
+    Extruded Bubble's ice from its [handover](Docs/Tasks/Design/N6_8_Frost.md): its film, then [standing ice crystals as
     geometry](Docs/Tasks/Design/N6_8_Crystals.md) (operator, 23 Dec: "a bit low fidelity on the bubbles", "You don't
     think work on the primitive is needed?"), then the ice's sheet, chunks and preset; Smoke Signals' new design, only
     once the ice is completely finished; then shaders that prepare themselves ([QoL](Docs/Tasks/QoL.md)).
@@ -230,10 +228,11 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     shrink back to 2 Extras + Auditor/Runner when I next respond"). The
     [report](Docs/Audits/Code_Audit_Python_2026-12-24.md) is in main with the lead's order of building; batch 1 (slow
     tests, dead modules, tabs that change at once) and [the application kernel](Docs/Architecture/Application_Kernel.md)
-    (A1, A2, audited) are in main. Since the morning of 24 Dec the extra slot is open again for code and audit work, on
-    one condition of the operator: no 3D tests and no captures in it, because those are what loads the computer. Batch
-    3, the duplicates (B4, B1, B2, B3, B6), is being built there and merged piece by piece; what draws in 3D the lead
-    runs. Batch 2 comes after it. The native side waits until Concrete Rain's frame cost is in main.
+    (A1, A2, audited) are in main, and of batch 3 the links (B4), the shared lease (B1) and the cards' scaffold (B2).
+    Since the morning of 24 Dec the extra slot is open again for code and audit work, on one condition of the operator:
+    no 3D tests and no captures in it, because those are what loads the computer. Batch 3, the duplicates (B4, B1, B2,
+    B3, B6), is being built there and merged piece by piece; what draws in 3D the lead runs. Batch 2 comes after it. The
+    native side can follow now that Concrete Rain's frame cost is in main.
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc
