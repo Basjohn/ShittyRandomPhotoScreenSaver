@@ -31,9 +31,9 @@ A running kernel does load `rendering.quick.widgets` (and with it Qt Quick), `re
 
 ## Ended
 
-**The end** is one fixed order, run once: sound analysis, telemetry, display power, running apps, worker processes, the
-network fence, services, threads. No new network request may begin once services give theirs up, and a service may
-still need the threads when it is retired.
+**The end** (`ApplicationKernel.end`) is one fixed order, run once: sound analysis, telemetry, display power, running
+apps, worker processes, the network fence, services, threads. No new network request may begin once services give theirs
+up, and a service may still need the threads when it is retired.
 
 | Way out | Order |
 | --- | --- |
@@ -46,4 +46,5 @@ still need the threads when it is retired.
 
 After the event loop and the end: memory policy, event-loop recorder. The settings bridge, AUTO-PAUSE and the resources
 are not ended by a run: they go with the process. `ScreensaverEngine.cleanup()`, which no run calls, ends them too:
-bridge and AUTO-PAUSE first, then displays, display power, running apps, services, threads, resources.
+bridge and AUTO-PAUSE first, then displays, display power, running apps, services, threads, resources. Without an engine
+`ApplicationKernel.cleanup()` does the same for a caller that goes on living.

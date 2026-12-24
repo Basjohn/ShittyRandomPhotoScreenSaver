@@ -9,6 +9,7 @@ This module stays light: no display, picture, source or transition is imported h
 """
 from __future__ import annotations
 
+import sys
 from typing import Callable
 
 from core import application_services
@@ -50,6 +51,7 @@ class ApplicationKernel:
         self.running_apps: RunningApps | None = None
         self.application_services: application_services.ApplicationServices | None = None
         self._settings_bridge = None            # (signal, slot) of the store's change connection, to disconnect it
+        self.ended = False
         self.usage_telemetry = None
         self.gc_policy = None
         # Every pause reason and the display power compose in the one owner; what is live on the screens is its sink.
@@ -85,7 +87,7 @@ class ApplicationKernel:
         self._start_display_power(on_display_power or self.apply_display_power)
         self._start_running_apps()
         self._start_application_services()
-        logger.info("[KERNEL] Started")
+        logger.info("[LIFECYCLE] Application kernel started")
 
     def _activate_theme(self) -> None:
         """Before any window: retained Quick families read theme colours only when they are built or configured."""
@@ -162,11 +164,107 @@ class ApplicationKernel:
 
     # ended ------------------------------------------------------------------------------------------------------------
     def stop_listening(self) -> None:
-        """A changed setting and AUTO-PAUSE's timers reach nothing any more (idempotent)."""
+        """A changed setting and AUTO-PAUSE's timers reach nothing any more (once; both began with ``start``)."""
         bridge, self._settings_bridge = self._settings_bridge, None
-        if bridge is not None:
-            try:
-                bridge[0].disconnect(bridge[1])
-            except (RuntimeError, TypeError):
-                pass
+        if bridge is None:
+            return
+        try:
+            bridge[0].disconnect(bridge[1])
+        except (RuntimeError, TypeError):
+            pass
         self.auto_pause.close()
+
+    def end(self, *, reason: str) -> bool:
+        """The run is over: end what outlived the displays, in one fixed order and once. Whether this call did it.
+
+        After the displays are gone, before the event loop is left; or after it, when it ended by itself (the backstop).
+        The settings bridge, AUTO-PAUSE and the resources stay for the process to take with it."""
+        if self.ended:
+            return False
+        self.ended = True
+        logger.info("[LIFECYCLE] Ending the application kernel reason=%s", reason)
+        # A run that never listened never loaded the beat engine, and ending does not load it.
+        beat_engine = sys.modules.get("widgets.spotify_visualizer.beat_engine")
+        if beat_engine is not None:
+            try:
+                beat_engine.BeatEngineRegistry.get_instance().clear()       # force-stops its audio worker
+            except Exception:
+                logger.debug("Beat engine force-stop failed", exc_info=True)
+        # The sampler works on the kernel's threads and goes before them. It runs through a Settings visit, so that a
+        # profiling run has no gap.
+        telemetry, self.usage_telemetry = self.usage_telemetry, None
+        if telemetry is not None:
+            try:
+                telemetry.stop()
+            except Exception:
+                logger.debug("[USAGE] Failed to stop usage telemetry", exc_info=True)
+        self._retire_display_power()
+        # Nothing shows and nothing listens any more: a Dashboard this Screensaver paused goes on now, not after the
+        # seconds the workers and the threads may take to end.
+        self.retire_running_apps()
+        if self.process_supervisor is not None:
+            try:
+                self.process_supervisor.shutdown()
+            except Exception:
+                logger.warning("ProcessSupervisor shutdown failed", exc_info=True)
+        if self.thread_manager is not None:
+            # Network lookups in progress return at once and new ones are refused, so no IO worker waits for a stalled
+            # DNS server, and no service either.
+            from core.network.bounded_dns import close_network_admission
+
+            close_network_admission()
+        self.retire_application_services(reason=reason)
+        if self.thread_manager is not None:
+            # wait=True joins the threads here, within the timeout. One that runs on is NOT killed at the process's end:
+            # the pool's threads are no daemons, the interpreter joins them, and a stuck one keeps the process alive after
+            # the app has visibly closed. So network work is bounded at its own transport (bounded DNS, socket timeouts);
+            # never weaken this wait instead.
+            try:
+                if self.thread_manager.shutdown(wait=True, timeout=5.0) is False:
+                    raise RuntimeError("ThreadManager still has executing compute-lane work")
+            except Exception:
+                logger.warning("ThreadManager shutdown failed", exc_info=True)
+        logger.info("[LIFECYCLE] Application kernel ended")
+        return True
+
+    def cleanup(self) -> None:
+        """The other way out: for a caller without an event loop, that goes on living without the kernel."""
+        self.stop_listening()
+        self._retire_display_power()
+        self.retire_running_apps()
+        self.retire_application_services(reason="cleanup")
+        if self.thread_manager is not None:
+            try:
+                self.thread_manager.shutdown()
+            except Exception:
+                logger.warning("ThreadManager.shutdown() failed during cleanup", exc_info=True)
+        if self.resource_manager is not None:
+            try:
+                self.resource_manager.cleanup_all()
+            except Exception:
+                logger.warning("ResourceManager.cleanup_all() failed during cleanup", exc_info=True)
+
+    def _retire_display_power(self) -> None:
+        """Before the threads: its Linux listener is one of them."""
+        if self.display_power is not None:
+            try:
+                self.display_power.retire()
+            except Exception:
+                logger.warning("Display power authority retirement failed", exc_info=True)
+
+    def retire_running_apps(self) -> None:
+        """This app is gone for our others (idempotent). Also for a start that failed: nothing shows, so nobody waits."""
+        apps, self.running_apps = self.running_apps, None
+        if apps is not None:
+            try:
+                apps.close()
+            except Exception:
+                logger.warning("Retiring the running-apps sign failed", exc_info=True)
+
+    def retire_application_services(self, *, reason: str) -> None:
+        """Every service, once, newest first. A display's or a Settings visit's end only revokes its own leases."""
+        if self.application_services is not None:
+            try:
+                self.application_services.retire_all(reason=reason)
+            except Exception:
+                logger.warning("Application service retirement failed", exc_info=True)

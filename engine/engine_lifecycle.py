@@ -322,128 +322,6 @@ def teardown_display_runtime(
 # Engine stop
 # ------------------------------------------------------------------
 
-def retire_display_power(engine: ScreensaverEngine) -> None:
-    """Retire the engine's process-scoped display-power authority (idempotent)."""
-    display_power = getattr(engine, "_display_power", None)
-    if display_power is None:
-        return
-    try:
-        display_power.retire()
-    except Exception as e:
-        logger.warning("Display power authority retirement failed: %s", e, exc_info=True)
-
-
-def retire_running_apps(engine: ScreensaverEngine) -> None:
-    """This app is gone for our others (``core.running_apps``; idempotent)."""
-    apps = getattr(engine, "_running_apps", None)
-    if apps is None:
-        return
-    engine._running_apps = None
-    try:
-        apps.close()
-    except Exception:
-        logger.warning("Retiring the running-apps sign failed", exc_info=True)
-
-
-def retire_application_services(engine: ScreensaverEngine, *, reason: str) -> None:
-    """Terminal only: retire the engine's application-service tier (idempotent).
-
-    Never called by a non-terminal stop: Settings, CUSTOM and monitor-topology
-    teardowns revoke only the retiring generation's leases.
-    """
-    retire_all = getattr(getattr(engine, "application_services", None), "retire_all", None)
-    if not callable(retire_all):
-        return
-    try:
-        retire_all(reason=reason)
-    except Exception as e:
-        logger.warning("Application service retirement failed: %s", e, exc_info=True)
-
-
-def retire_terminal_resources(engine: ScreensaverEngine, *, reason: str) -> bool:
-    """Terminal only, exactly once per engine: the process-scoped resources a terminal exit retires.
-
-    The beat engine's audio worker, the usage sampler, the display-power source, the sign that this app runs, the
-    ProcessSupervisor and its workers, the network admission fence, the application-service tier and the ThreadManager, in that order.
-    Reached from the terminal stop's finalization (after its barrier) and, as the backstop, from
-    ``finalize_after_event_loop`` when the loop ended through a bare ``QCoreApplication.exit`` that skipped it.
-    Returns whether this call retired them (False: already retired).
-    """
-    if getattr(engine, "_terminal_resources_retired", False):
-        return False
-    engine._terminal_resources_retired = True
-    logger.info("[LIFECYCLE] Retiring terminal resources reason=%s", reason)
-    # Force-stop shared beat engine audio worker to release audio threads
-    try:
-        from widgets.spotify_visualizer.beat_engine import BeatEngineRegistry
-        BeatEngineRegistry.get_instance().clear()     # the one authority: force-stops its engine
-        logger.info("Shared beat engine audio worker force-stopped")
-    except Exception as e:
-        logger.debug("Beat engine force-stop failed: %s", e)
-
-    # The opt-in sampler shares the app ThreadManager and must quiesce
-    # before that pool. Keep it alive across settings pauses so a profiling
-    # run remains continuous through the stop/restart cycle.
-    usage_telemetry = getattr(engine, "_usage_telemetry", None)
-    if usage_telemetry is not None:
-        try:
-            usage_telemetry.stop()
-        except Exception as e:
-            logger.debug("[USAGE] Failed to stop usage telemetry: %s", e)
-        engine._usage_telemetry = None
-
-    # Unregister the process-scoped display-power source before the
-    # ThreadManager (its Linux listener lane) shuts down.
-    retire_display_power(engine)
-    # The displays are gone and nothing listens any more: a Dashboard this Screensaver paused goes on now, not after the
-    # seconds the workers and the pool may take to end.
-    retire_running_apps(engine)
-
-    # Shutdown ProcessSupervisor and all workers
-    if engine._process_supervisor:
-        logger.info("Shutting down ProcessSupervisor...")
-        try:
-            engine._process_supervisor.shutdown()
-            logger.info("ProcessSupervisor shutdown complete")
-        except Exception as e:
-            logger.warning("ProcessSupervisor shutdown failed: %s", e, exc_info=True)
-
-    # Shutdown ThreadManager to stop all IO/compute threads
-    if engine.thread_manager:
-        logger.info("Shutting down ThreadManager...")
-        # Process exit fence: network lookups still in progress return at once
-        # and new ones are refused, so no IO worker is left waiting on a
-        # stalled DNS server (core/network/bounded_dns.py).
-        from core.network.bounded_dns import close_network_admission
-
-        close_network_admission()
-        # Application services retire after the network fence (their in-flight
-        # lookups return at once) and before the pool their work runs on.
-        retire_application_services(engine, reason=reason)
-        try:
-            # wait=True so pool threads are joined here, within the timeout.
-            # A worker still running afterwards is NOT killed by the OS at
-            # process exit: ThreadPoolExecutor workers are non-daemon and the
-            # interpreter joins them, so a stuck one keeps the process alive
-            # after the saver has visibly closed. Network work therefore has
-            # to be bounded at its own transport (bounded DNS, socket timeouts,
-            # retirement fences); this barrier must not be weakened instead.
-            shutdown_complete = engine.thread_manager.shutdown(
-                wait=True,
-                timeout=5.0,
-            )
-            if shutdown_complete is False:
-                raise RuntimeError(
-                    "ThreadManager still has executing compute-lane work"
-                )
-            logger.info("ThreadManager shutdown complete")
-        except Exception as e:
-            logger.warning("ThreadManager shutdown failed: %s", e, exc_info=True)
-    else:
-        retire_application_services(engine, reason=reason)
-    return True
-
-
 def _run_stop_finalization(engine: ScreensaverEngine, exit_app: bool) -> None:
     """Stop-sequence finalization (worker/process shutdown, housekeeping, quit).
 
@@ -455,9 +333,9 @@ def _run_stop_finalization(engine: ScreensaverEngine, exit_app: bool) -> None:
     """
     from engine.screensaver_engine import EngineState
 
-    # Terminal resources retire once, here or in the post-loop backstop (finalize_after_event_loop).
+    # What outlives the displays ends once, here or in the post-loop backstop (finalize_after_event_loop).
     if exit_app:
-        retire_terminal_resources(engine, reason="application_exit")
+        engine.kernel.end(reason="application_exit")
 
     # Emit a concise image cache summary for profiling.
     # Dual-tagged for the PERF and cache sidecars so cache investigations
@@ -544,7 +422,7 @@ def _run_stop_finalization(engine: ScreensaverEngine, exit_app: bool) -> None:
         request_application_quit("engine_stop")
 
 
-def finalize_after_event_loop(engine: ScreensaverEngine | None) -> bool:
+def finalize_after_event_loop(engine: ScreensaverEngine) -> bool:
     """The RUN loop has returned: retire what terminal finalization has not, exactly once (UI thread).
 
     The terminal stop retires the process-scoped resources in its finalization, after its barrier. A bare
@@ -555,7 +433,7 @@ def finalize_after_event_loop(engine: ScreensaverEngine | None) -> bool:
     does nothing. A still-pending barrier is disarmed first so its continuation can never run afterwards.
     Returns whether the backstop had to retire anything.
     """
-    if engine is None or getattr(engine, "_terminal_resources_retired", False):
+    if engine.kernel.ended:
         return False
     engine._terminal_shutdown_requested = True
     cancel_barrier = getattr(
@@ -567,7 +445,7 @@ def finalize_after_event_loop(engine: ScreensaverEngine | None) -> bool:
         except Exception:
             logger.debug("Pending barrier disarm failed after the event loop", exc_info=True)
     logger.warning("[LIFECYCLE] Event loop ended without terminal finalization; retiring terminal resources")
-    return retire_terminal_resources(engine, reason="event_loop_exit_backstop")
+    return engine.kernel.end(reason="event_loop_exit_backstop")
 
 
 def stop(
@@ -815,28 +693,7 @@ def cleanup(engine: ScreensaverEngine) -> None:
 
         # Clean up a residual display stack even if the engine was already stopped.
         teardown_display_runtime(engine, reason="engine_cleanup")
-        # Unregister the process-scoped display-power source before its
-        # ThreadManager (the Linux listener lane) shuts down.
-        retire_display_power(engine)
-        retire_running_apps(engine)
-        # The application-service tier retires after the display teardown and
-        # before the ThreadManager its services' work runs on.
-        retire_application_services(engine, reason="engine_cleanup")
-        # Cleanup thread manager
-        if engine.thread_manager:
-            try:
-                engine.thread_manager.shutdown()
-                logger.debug("Thread manager shut down")
-            except Exception as e:
-                logger.warning("ThreadManager.shutdown() failed during engine cleanup: %s", e, exc_info=True)
-
-        # Cleanup resource manager
-        if engine.resource_manager:
-            try:
-                engine.resource_manager.cleanup_all()
-                logger.debug("Resources cleaned up")
-            except Exception as e:
-                logger.warning("ResourceManager.cleanup_all() failed during engine cleanup: %s", e, exc_info=True)
+        engine.kernel.cleanup()
 
         # Clear sources
         engine.folder_sources.clear()

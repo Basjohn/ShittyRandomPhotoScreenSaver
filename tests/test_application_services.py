@@ -331,13 +331,17 @@ def test_terminal_stop_retires_services_after_the_network_fence_and_before_the_p
 def test_settings_teardown_failure_retires_live_services_before_the_process_exits(monkeypatch):
     from core.application_services import ApplicationServices
     from engine import engine_handlers
+    from engine.application_kernel import ApplicationKernel
 
     events: list = []
     services = ApplicationServices()
     services.register(STUB, lambda: _StubService(events))
     services.admit_generation(5)
     service = services.lease(STUB, generation=5).service
+    kernel = ApplicationKernel()
+    kernel.application_services = services
     engine = SimpleNamespace(
+        kernel=kernel,
         display_manager=SimpleNamespace(displays=[]),
         application_services=services,
         _settings_dialog_active=False,

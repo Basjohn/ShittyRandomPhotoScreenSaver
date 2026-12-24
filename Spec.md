@@ -1486,7 +1486,7 @@ library, playback and queue services.
   the ThreadManager shutdown; on the terminal stop path the network admission fence closes first.
 - **Every exit retires the terminal tier once:** the terminal stop's finalization retires the process-scoped
   resources (beat engine audio, usage sampler, display power, ProcessSupervisor, network fence, application services,
-  ThreadManager) through one once-only `engine_lifecycle.retire_terminal_resources`. A bare `QCoreApplication.exit`
+  ThreadManager) through one once-only `ApplicationKernel.end`. A bare `QCoreApplication.exit`
   (a replacement barrier's timeout, a failed Settings single-shot cancellation) ends the loop without that
   finalization, so `main.run_screensaver` calls `finalize_after_event_loop` on the UI thread once `app.exec()`
   returns: it disarms any pending barrier and retires whatever the finalization did not, and after a normal terminal

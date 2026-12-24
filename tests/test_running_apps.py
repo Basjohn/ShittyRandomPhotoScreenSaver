@@ -228,10 +228,8 @@ def engine(realm, monkeypatch):
         return made[-1]
 
     yield build
-    from engine.engine_lifecycle import retire_running_apps
-
     for engine in made:
-        retire_running_apps(engine)
+        engine.kernel.retire_running_apps()
 
 
 @pytest.mark.parametrize("saver_first", [False, True])
@@ -270,9 +268,7 @@ def test_nobody_else_pauses(engine, make, profile, other):
 
 
 def test_the_screensavers_exit_frees_the_dashboard_before_its_workers_end(engine, make):
-    """``retire_terminal_resources`` may wait seconds for its workers: the Dashboard must not."""
-    from engine import engine_lifecycle
-
+    """The kernel's end may wait seconds for its workers: the Dashboard must not."""
     saver, watcher = engine(SCREENSAVER), make(DASHBOARD)
     assert watcher.is_running(SCREENSAVER)
     heard = []
@@ -283,7 +279,7 @@ def test_the_screensavers_exit_frees_the_dashboard_before_its_workers_end(engine
 
     saver._process_supervisor = Workers()
     saver.thread_manager = None
-    engine_lifecycle.retire_terminal_resources(saver, reason="test")
+    saver.kernel.end(reason="test")
     assert heard == [True]
 
 

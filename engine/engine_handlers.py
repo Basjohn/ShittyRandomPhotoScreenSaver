@@ -436,10 +436,9 @@ def _exit_after_lifecycle_failure(engine: ScreensaverEngine, reason: str) -> Non
     deterministically instead of at interpreter exit.
     """
 
-    from engine.engine_lifecycle import retire_application_services
     from engine.runtime_destruction import exit_application_after_quick_release
 
-    retire_application_services(engine, reason=reason)
+    engine.kernel.retire_application_services(reason=reason)
     # The half-retired generation's windows go before the loop ends (on Vulkan a live one crashes the exit).
     exit_application_after_quick_release(1, reason, engine=engine)
 

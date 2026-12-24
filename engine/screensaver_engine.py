@@ -271,7 +271,6 @@ class ScreensaverEngine(QObject):
     auto_pause = _FromKernel()
     _process_supervisor = _FromKernel()
     _display_power = _FromKernel()
-    _running_apps = _FromKernel()
     _usage_telemetry = _FromKernel()
     _gc_policy = _FromKernel()
 
