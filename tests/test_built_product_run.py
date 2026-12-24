@@ -252,3 +252,30 @@ def test_every_runs_logs_are_kept_and_two_of_one_name_both_stay(tmp_path):
     run.keep_logs(folders, tmp_path / "kept")
     kept = [path for path in (tmp_path / "kept").rglob("*") if path.is_file()]
     assert sorted(path.read_text(encoding="utf-8") for path in kept) == ["logs", "unpacked_logs"]
+
+
+@pytest.mark.parametrize("shown", ["renewed in place", "a new display", None])
+def test_a_slot_counts_as_loaded_however_the_saver_shows_it_and_never_before(monkeypatch, shown):
+    """24 Dec: a load renews the display in place now, and the tool still waited for a new one."""
+    from engine import renewal_fades
+    records = []
+    monkeypatch.setattr(renewal_fades.logger, "info", lambda text, *values: records.append(text % values))
+    renewal = object.__new__(renewal_fades.RenewalFades)
+    renewal._fade, renewal._after_reveal = renewal_fades.LAYOUT_LOAD, ()
+    renewal._drop_reveal, renewal._live_manager = lambda: None, lambda: None
+    log, said, keys = ["[STARTUP_REVEAL] Display ready"], [], []
+
+    def key(_window, name):
+        keys.append(name)
+        if len(keys) == 2:                      # the first press only shows the slot
+            log.append("[LAYOUT_SLOT] Loaded Quick layout slot 2")
+            if shown == "renewed in place":
+                renewal._reveal_finished(0)
+                log.extend(records)
+            elif shown:
+                log.append("[STARTUP_REVEAL] Display ready")
+
+    hand = argparse.Namespace(windows=lambda: [(1, "SRPSS")], key=key, say=lambda text, **_facts: said.append(text),
+                              wait=lambda ready, _seconds: ready(), log_text=lambda: "\n".join(log))
+    monkeypatch.setattr(run.time, "sleep", lambda _seconds: None)
+    assert run._load_slot(hand, "2") is bool(shown) and len(said) == 1

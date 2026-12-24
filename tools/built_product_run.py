@@ -71,6 +71,7 @@ PW_RENDERFULLCONTENT = 2
 WM_CLOSE, WM_KEYDOWN, WM_KEYUP, WM_MOUSEMOVE = 0x0010, 0x0100, 0x0101, 0x0200
 WM_LBUTTONDOWN, WM_LBUTTONUP, WM_RBUTTONDOWN, WM_RBUTTONUP = 0x0201, 0x0202, 0x0204, 0x0205
 READY = re.compile(r"first frame presented|\[STARTUP_REVEAL\] Display ready")
+SLOT_SHOWN = r"\[STARTUP_REVEAL\] Display ready|\[RENEWAL\] layout load: reveal complete"
 DRAWS = re.compile(r"viz_mode=(?!none)\S+ viz_draw_fps=(?!0+(?:\.0+)?(?![\d.]))\d")
 PICTURE_UNREADABLE = re.compile(r"Error decoding|Unsupported image format|Cannot open: file")
 # The first line of a boxed record; the logger draws ERROR and CRITICAL with other lines than WARNING.
@@ -559,10 +560,11 @@ def _play_saver(hand: Hand, scene: str) -> None:
 
 
 def _load_slot(hand: Hand, slot: str) -> bool:
-    """A slot's two presses: the first only shows it, the second loads it, and the saver comes up anew with it."""
+    """A slot's two presses: the first only shows it, the second loads it. The saver shows it once the renewal in place
+    has faded in, or, where the load needs a new display, once that display is ready."""
     def said(what) -> int:
         return len(re.findall(what, hand.log_text()))
-    loaded, ready = rf"\[LAYOUT_SLOT\] Loaded Quick layout slot {slot}\b", r"\[STARTUP_REVEAL\] Display ready"
+    loaded, ready = rf"\[LAYOUT_SLOT\] Loaded Quick layout slot {slot}\b", SLOT_SHOWN
     loads, reveals = said(loaded), said(ready)
     hand.key(hand.windows()[0][0], f"slot_{slot}")
     time.sleep(2)                                       # the preview waits four seconds for the second press
@@ -570,7 +572,7 @@ def _load_slot(hand: Hand, slot: str) -> bool:
         hand.say(f"slot {slot}'s first press loaded it: NOT a preview")
     hand.key(hand.windows()[0][0], f"slot_{slot}")
     done = hand.wait(lambda: said(loaded) > loads, 10) and hand.wait(lambda: said(ready) > reveals and hand.windows(), 60)
-    hand.say(f"slot {slot} loaded, and the saver came up with it" if done else f"slot {slot} did NOT load")
+    hand.say(f"slot {slot} loaded, and the saver shows it" if done else f"slot {slot} did NOT load")
     return bool(done)
 
 
