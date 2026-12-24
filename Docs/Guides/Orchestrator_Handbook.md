@@ -35,7 +35,7 @@ only the last column changes.
 | Role | What it needs | Today |
 | --- | --- | --- |
 | Lead | the strongest reasoning there is, and a judge of pictures | Claude Opus 5.6 |
-| Builders | the strongest reasoning, on extra effort | Claude Opus 5.6 |
+| Builders | the strongest reasoning, on extra effort; in the visual slot on high effort from its next successor on (operator, 24 Dec: "slightly more lean") | Claude Opus 5.6 |
 | Visual Auditor | the strongest at judging pictures, on high effort. A lighter model was tried: the operator found 80 % of its report wrong (22 Dec) | Claude Opus 5.6 |
 | Auditor | careful reading, on high effort | Claude Sonnet 5.6 |
 | Workhorse | exact work to a finished design, on medium effort | Claude Sonnet 5.6 |
@@ -332,6 +332,8 @@ one audit; docs, tests and tooling merges get none (the lead's own check below s
 Agents can stop at any moment, and **an agent of an earlier session cannot be resumed** (SendMessage fails with
 "no transcript"). Their branch, their uncommitted files and their journal are what survive.
 
+- **The week that ends 25 Dec 2026, 23:00:** no brake before 98 % (operator, 24 Dec: extra usage was granted, "an
+  exception"). After that the marks below hold again.
 - **Read the plan limits every turn** (`mcp__ccd_session_mgmt__get_usage`: the 5-hour, weekly and per-model windows,
   percent used and reset time; operator, 13 Nov).
   - **At 85 % of the 5-hour or weekly window:**

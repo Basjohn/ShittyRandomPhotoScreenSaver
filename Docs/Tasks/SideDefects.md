@@ -171,3 +171,13 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   times out. Alone, and after other files, it passes. Likely what the logging tests leave set up keeps a record that
   refers to the generation. Cure: find what holds it (`gc.get_referrers` at the timeout) and have the logging tests put
   it back. Owner: the lead; until then a chunk that draws this order fails there.
+- [ ] **Reindex in Preset Repair writes a preset's whole file anew (24 Dec, found on the operator's swap in Neon
+  Lake).** `reindex_mode_presets` in `tools/visualizer_preset_repair.py` sorts the keys, though its
+  [page](../Reference/Visualizer_Preset_Repair.md) says a file keeps its own shape and Swap keeps it. No setting
+  changes: all 79 presets, shuffled with gaps on a copy, came back complete, in order and with every value, and a second
+  run changed nothing. But 16 of them show as rewritten from end to end (13,167 lines for Crescent Gap), so nobody can
+  see in Git that only the number changed. Cure: patch name and index in place, as the Studio's save does
+  (`core/settings/visualizer_preset_file.py`). Owner: the lead.
+- [ ] **About lists five keys and leaves out the rest (24 Dec).** Missing: Z and X (image), C (transition), P (pause)
+  and the number keys (layout slots), which the menu's own rows name (`core/settings/context_menu_rows.py`,
+  `ui/settings_about_tab.py`). Cure: one table both read. Owner: the lead.
