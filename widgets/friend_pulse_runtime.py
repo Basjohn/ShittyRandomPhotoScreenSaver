@@ -210,7 +210,7 @@ class _SharedFriendPulseOwner:
         self._active.add(lease)
         if self._running:
             if self._snapshot is not None:
-                lease._deliver(self._snapshot)
+                lease._deliver_snapshot(self._snapshot)
                 self.request_avatar_hydration()
             return True
         self._running = True
@@ -428,12 +428,12 @@ class _SharedFriendPulseOwner:
                 self._snapshot_revision += 1
                 self._avatar_epoch += 1
             for lease in tuple(self._active):
-                lease._deliver(snapshot)
+                lease._deliver_snapshot(snapshot)
             if snapshot_changed:
                 self.request_avatar_hydration()
         elif pins_changed and self._snapshot is not None:
             for lease in tuple(self._active):
-                lease._deliver(self._snapshot)
+                lease._deliver_snapshot(self._snapshot)
         if completed_refresh:
             self._schedule_next()
         elif self._running:
@@ -580,7 +580,7 @@ class _SharedFriendPulseOwner:
         if self._snapshot is not None:
             for lease in tuple(self._active):
                 if lease._wants_rich_avatars():
-                    lease._deliver(self._snapshot)
+                    lease._deliver_snapshot(self._snapshot)
 
     def _fail_closed_ui_dispatch(
         self,
@@ -676,7 +676,7 @@ class _SharedFriendPulseOwner:
         self._pinned_fingerprints = frozenset(pins)
         if self._snapshot is not None:
             for lease in tuple(self._active):
-                lease._deliver(self._snapshot)
+                lease._deliver_snapshot(self._snapshot)
 
         profile_key = self._profile_key
         persisted = self._pinned_fingerprints
@@ -920,7 +920,7 @@ class FriendPulseRuntimeService:
             self._owner.configure_refresh_minutes(self._config.refresh_minutes)
         snapshot = self.current_snapshot()
         if snapshot is not None:
-            self._deliver(snapshot)
+            self._deliver_snapshot(snapshot)
         if self._owner is not None:
             if self._config.capacity != prior_capacity:
                 self._owner.avatar_view_changed()
@@ -941,7 +941,7 @@ class FriendPulseRuntimeService:
             and getattr(consumer, "is_friend_pulse_consumer_alive", lambda: False)()
         )
 
-    def _deliver(self, snapshot: FriendPulseSnapshot) -> None:
+    def _deliver_snapshot(self, snapshot: FriendPulseSnapshot) -> None:
         consumer = self._consumer_ref() if self._consumer_ref else None
         if not self._running or not self._consumer_alive() or consumer is None:
             return

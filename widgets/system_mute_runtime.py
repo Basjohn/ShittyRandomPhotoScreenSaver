@@ -424,7 +424,7 @@ class SystemMuteRuntimeService:
         try:
             consumer.on_system_mute_runtime_snapshot(snapshot)
         except Exception:
-            logger.debug("[SYSTEM_MUTE_RUNTIME] Snapshot delivery failed", exc_info=True)
+            logger.error("[SYSTEM_MUTE_RUNTIME] Snapshot delivery failed", exc_info=True)
 
     def start(self) -> bool:
         if self._retired or self._owner is None:

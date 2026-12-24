@@ -1830,7 +1830,7 @@ class MediaRuntimeService:
         try:
             consumer.on_media_runtime_snapshot(snapshot)
         except Exception:
-            logger.debug("[MEDIA_RUNTIME] Snapshot delivery failed", exc_info=True)
+            logger.error("[MEDIA_RUNTIME] Snapshot delivery failed", exc_info=True)
 
     def _deliver_provider_changed(
         self,
@@ -1851,7 +1851,7 @@ class MediaRuntimeService:
                 persist=persist,
             )
         except Exception:
-            logger.debug("[MEDIA_RUNTIME] Provider delivery failed", exc_info=True)
+            logger.error("[MEDIA_RUNTIME] Provider delivery failed", exc_info=True)
 
     def _deliver_volume_target(self, provider: str, source_id: str) -> None:
         consumer = self._consumer()
@@ -1860,7 +1860,7 @@ class MediaRuntimeService:
         try:
             consumer.on_media_runtime_volume_target(provider, source_id)
         except Exception:
-            logger.debug("[MEDIA_RUNTIME] Volume-target delivery failed", exc_info=True)
+            logger.error("[MEDIA_RUNTIME] Volume-target delivery failed", exc_info=True)
 
     def start(self) -> bool:
         if self._retired or self._owner is None:

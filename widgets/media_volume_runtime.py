@@ -799,7 +799,7 @@ class MediaVolumeRuntimeService:
         try:
             consumer.on_media_volume_runtime_snapshot(snapshot)
         except Exception:
-            logger.debug("[MEDIA_VOLUME_RUNTIME] Snapshot delivery failed", exc_info=True)
+            logger.error("[MEDIA_VOLUME_RUNTIME] Snapshot delivery failed", exc_info=True)
 
     def start(self) -> bool:
         if self._retired or self._owner is None:

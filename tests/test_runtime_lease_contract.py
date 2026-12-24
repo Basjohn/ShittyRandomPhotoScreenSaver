@@ -288,3 +288,23 @@ def test_a_card_that_shows_nothing_or_was_stopped_is_told_nothing(family):
     count = len(card.told)
     service.retire()
     assert len(card.told) == count == 0
+
+
+def test_a_card_that_fails_is_an_error_in_the_log_and_nobody_elses_matter(family, caplog):
+    """The card stays as it was (Gmail's stuck on busy, 7 November): that is never quiet."""
+    threads, cards = _Threads(), (_card(family), _card(family))
+    first, second = (_lease(family, card, threads) for card in cards)
+    state = SimpleNamespace(entries=(), status=None)
+    assert first.start() and second.start()
+    cards[1].told.clear()
+    caplog.clear()
+
+    def fails(*_values):
+        raise RuntimeError("card failed")
+
+    setattr(cards[0], family.sink, fails)
+    for lease in (first, second):
+        lease._deliver_snapshot(state)
+
+    assert [record.levelname for record in caplog.records] == ["ERROR"]
+    assert cards[1].told == [state] and first.is_running()
