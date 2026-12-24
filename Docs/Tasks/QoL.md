@@ -452,6 +452,19 @@ Guided Setup follow-ups and a theme catalogue release question.
         - Intel on Linux: the clock is in the kernel's files, a cheap load figure was not found.
       - [ ] Tests with a made-up library for each maker: good, absent, failing halfway, nonsense numbers; and one that
         fails for good after a good start.
+      - [ ] **Over the fullscreen Visualizer too, by choice** (operator, 24 Dec: "an optional way for it to appear over
+        the fullscreen visualizer", "Defaults to top right or something if enabled in system stats along with the
+        widget"). One more overlay of the kind that is there (`core/settings/fullscreen_overlays.py`, beside Preset top
+        left and Now Playing bottom left): `system_stats`, **top right**, off until chosen. Its switch stands on the
+        System Stats page and needs the widget on; corner, card and size stand with the others on the Fullscreen page
+        and in Fullscreen Edit. It shows the GPU alone, or the same rows as the card. It takes the card's own snapshot:
+        no second reader. In a layout slot and in Reset it is kept as the other overlays are.
+      - **The lowest cost there is, as a rule** (operator, 24 Dec: "we must use the lowest cost way yes?"): the driver's
+        library in our own process, never a started program (`nvidia-smi`) or Windows' counters; a whole GPU reading
+        stays under 0.1 ms and its start (23 ms) runs off the GUI thread after the first picture; nothing is loaded or
+        read unless a GPU figure is on screen; a picture item changes only when its number does. A maker's library that
+        costs more than this, measured, is not used. One reading every ten seconds is a snapshot: see first whether the
+        driver gives the average since the last one in one call as cheap (NVIDIA: `nvmlDeviceGetSamples`).
       - Settings as the card's other rows have them ([Settings architecture](../Architecture/Settings_Architecture.md)).
 - [ ] **Looking through the Visualizers in Settings does not change the one that is open (operator, 24 Dec; early):**
   "Right now you can fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when
