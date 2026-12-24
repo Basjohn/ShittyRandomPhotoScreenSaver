@@ -109,8 +109,8 @@ class _Consumer:
         self.snapshots.append(snapshot)
 
 
-def _lease(consumer, factory, *, shared=True):
-    service = SystemMuteRuntimeService(shared=shared, backend_factory=factory)
+def _lease(consumer, factory):
+    service = SystemMuteRuntimeService(backend_factory=factory)
     service.set_thread_manager(consumer._thread_manager)
     service.attach_consumer(consumer)
     return service
@@ -253,7 +253,7 @@ def test_shared_lease_requires_generation_or_thread_manager():
         "on_system_mute_runtime_snapshot": lambda self, snapshot: None,
         "parent": lambda self: None,
     })()
-    service = SystemMuteRuntimeService(shared=True, backend_factory=_BackendFactory())
+    service = SystemMuteRuntimeService(backend_factory=_BackendFactory())
     with pytest.raises(RuntimeError, match="requires runtime generation or ThreadManager"):
         service.attach_consumer(consumer)
     assert shared_system_mute_owner_count() == 0
@@ -276,7 +276,7 @@ def test_event_source_methods_stay_on_the_owner_ui_thread():
             calls.append(threading.get_ident())
             return super().step_volume(delta)
     manager, consumer = object(), _Consumer(object())
-    service = SystemMuteRuntimeService(shared=False, backend_factory=Recording)
+    service = SystemMuteRuntimeService(backend_factory=Recording)
     service.set_thread_manager(manager)
     service.attach_consumer(consumer)
     assert service.start()

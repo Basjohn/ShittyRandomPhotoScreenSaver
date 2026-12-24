@@ -312,11 +312,9 @@ def _lease(
     factory: _ControllerFactory,
     *,
     provider: str = "spotify",
-    shared: bool = True,
 ) -> MediaRuntimeService:
     service = MediaRuntimeService(
         provider=provider,
-        shared=shared,
         controller_factory=factory,
     )
     service.set_thread_manager(consumer._thread_manager)
@@ -1032,25 +1030,8 @@ def test_failover_persists_once_and_syncs_every_display_volume_target() -> None:
     assert all(consumer.snapshots[-1].provider == "spotify_browser" for consumer in consumers)
 
 
-def test_standalone_services_never_join_production_shared_owner() -> None:
-    tm = _ThreadManager()
-    factory = _ControllerFactory({"spotify": _track()})
-    first_consumer = _Consumer(tm)
-    second_consumer = _Consumer(tm)
-    first = _lease(first_consumer, factory, shared=False)
-    second = _lease(second_consumer, factory, shared=False)
-
-    assert first.shared_owner is not second.shared_owner
-    assert shared_media_owner_count() == 0
-    first.start()
-    second.start()
-    assert len(factory.controllers) == 2
-    assert len(tm.timers) == 2
-    assert len(tm.jobs) == 2
-
-
 def test_shared_lease_requires_a_real_runtime_scope() -> None:
-    service = MediaRuntimeService(shared=True)
+    service = MediaRuntimeService()
     consumer = _Consumer(None)
     consumer._runtime_generation = None
 
@@ -1060,7 +1041,7 @@ def test_shared_lease_requires_a_real_runtime_scope() -> None:
 
 def test_one_lease_cannot_be_rebound_to_a_second_consumer() -> None:
     tm = _ThreadManager()
-    service = MediaRuntimeService(shared=True)
+    service = MediaRuntimeService()
     first = _Consumer(tm)
     second = _Consumer(tm)
     service.set_thread_manager(tm)
@@ -1078,7 +1059,6 @@ def test_same_generation_rejects_a_second_thread_manager_without_leaking_lease()
     second_consumer = _Consumer(second_tm, generation=91)
     second = MediaRuntimeService(
         provider="spotify",
-        shared=True,
         controller_factory=factory,
     )
     second.set_thread_manager(second_tm)
@@ -1178,7 +1158,7 @@ def test_unsupported_observation_is_degraded_and_never_fast_polls() -> None:
     factory.selected_providers["spotify"] = "spotify"
     consumer = _Consumer(tm)
     service = MediaRuntimeService(
-        provider="spotify", shared=True, controller_factory=factory
+        provider="spotify", controller_factory=factory
     )
     service.set_thread_manager(tm)
     service.attach_consumer(consumer)

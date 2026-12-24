@@ -186,7 +186,7 @@ def test_real_qt_media_generations_share_one_event_source_through_switch_and_ret
             self.received.append((state, threading.get_ident()))
 
     def attach(consumer):
-        service = SystemMuteRuntimeService(shared=True)
+        service = SystemMuteRuntimeService()
         service.set_thread_manager(consumer._thread_manager)
         service.attach_consumer(consumer)
         assert service.start()

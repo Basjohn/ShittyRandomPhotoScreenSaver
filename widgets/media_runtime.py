@@ -248,7 +248,7 @@ _RECONCILE_HELD = False
 def _shared_owner_key(runtime_generation: Any, thread_manager: Any) -> tuple[str, object]:
     if runtime_generation is not None:
         return ("runtime", runtime_generation)
-    # Standalone services never use this key.  This fallback keeps test/runtime
+    # This fallback keeps test/runtime
     # hosts without an explicit generation scoped to their actual shared pool.
     return ("thread_manager", id(thread_manager))
 
@@ -1692,16 +1692,10 @@ class MediaRuntimeService:
         self,
         *,
         provider: str = "spotify",
-        shared: bool = True,
-        controller: BaseMediaController | None = None,
         controller_factory: ControllerFactory = create_media_controller,
         runtime_generation: Any = None,
     ) -> None:
-        if shared and controller is not None:
-            raise ValueError("controller injection is isolated-standalone only")
         self._configured_provider = preserve_provider_setting(provider)
-        self._shared = bool(shared)
-        self._controller = controller
         self._controller_factory = controller_factory
         self._runtime_generation = runtime_generation
         self._thread_manager: Any = None
@@ -1773,40 +1767,30 @@ class MediaRuntimeService:
         if self._thread_manager is None:
             self._thread_manager = getattr(consumer, "_thread_manager", None)
 
-        if self._shared:
-            if self._runtime_generation is None and self._thread_manager is None:
-                self._consumer_ref = None
-                raise RuntimeError(
-                    "shared Media lease requires runtime generation or ThreadManager"
-                )
-            key = _shared_owner_key(self._runtime_generation, self._thread_manager)
-            owner = _SHARED_MEDIA_OWNERS.get(key)
-            owner_created = False
-            if owner is None or owner.is_retired():
-                owner = _SharedMediaRuntimeOwner(
-                    provider=self._configured_provider,
-                    thread_manager=self._thread_manager,
-                    runtime_generation=self._runtime_generation,
-                    controller_factory=self._controller_factory,
-                    registry_key=key,
-                )
-                _SHARED_MEDIA_OWNERS[key] = owner
-                owner_created = True
-            elif owner.provider != self._configured_provider:
-                logger.warning(
-                    "[MEDIA_RUNTIME] Joining live shared provider %s with stale configured value %s",
-                    owner.provider,
-                    self._configured_provider,
-                )
-        else:
+        if self._runtime_generation is None and self._thread_manager is None:
+            self._consumer_ref = None
+            raise RuntimeError(
+                "shared Media lease requires runtime generation or ThreadManager"
+            )
+        key = _shared_owner_key(self._runtime_generation, self._thread_manager)
+        owner = _SHARED_MEDIA_OWNERS.get(key)
+        owner_created = False
+        if owner is None or owner.is_retired():
             owner = _SharedMediaRuntimeOwner(
                 provider=self._configured_provider,
                 thread_manager=self._thread_manager,
                 runtime_generation=self._runtime_generation,
-                controller=self._controller,
                 controller_factory=self._controller_factory,
+                registry_key=key,
             )
+            _SHARED_MEDIA_OWNERS[key] = owner
             owner_created = True
+        elif owner.provider != self._configured_provider:
+            logger.warning(
+                "[MEDIA_RUNTIME] Joining live shared provider %s with stale configured value %s",
+                owner.provider,
+                self._configured_provider,
+            )
         try:
             owner.attach(self)
         except Exception:

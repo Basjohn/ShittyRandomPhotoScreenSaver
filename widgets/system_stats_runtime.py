@@ -402,7 +402,6 @@ class SystemStatsRuntimeService:
     def __init__(
         self,
         *,
-        shared: bool = True,
         runtime_generation: Any = None,
         source_factory: SystemStatsSourceFactory = WholeSystemCpuRamSource,
         schedule: OneShotScheduler = _default_schedule,
@@ -410,7 +409,6 @@ class SystemStatsRuntimeService:
         ui_dispatch: UiDispatcher = _default_ui_dispatch,
         sample_interval_seconds: Any = DEFAULT_SAMPLE_INTERVAL_SECONDS,
     ) -> None:
-        self._shared = bool(shared)
         self._runtime_generation = runtime_generation
         self._source_factory = source_factory
         self._schedule = schedule
@@ -457,7 +455,7 @@ class SystemStatsRuntimeService:
                 "shared System Stats lease requires runtime generation or ThreadManager"
             )
         key = _owner_key(self._runtime_generation, self._thread_manager)
-        owner = _SHARED_SYSTEM_STATS_OWNERS.get(key) if self._shared else None
+        owner = _SHARED_SYSTEM_STATS_OWNERS.get(key)
         if owner is None or owner.is_retired():
             owner = _SharedSystemStatsOwner(
                 thread_manager=self._thread_manager,
@@ -467,15 +465,14 @@ class SystemStatsRuntimeService:
                 submit=self._submit_factory(self._thread_manager),
                 ui_dispatch=self._ui_dispatch,
                 sample_interval_ms=self._sample_interval_ms,
-                registry_key=key if self._shared else None,
+                registry_key=key,
             )
-            if self._shared:
-                _SHARED_SYSTEM_STATS_OWNERS[key] = owner
+            _SHARED_SYSTEM_STATS_OWNERS[key] = owner
         try:
             owner.attach(self)
         except Exception:
             self._consumer_ref = None
-            if owner.is_retired() is False and self._shared and not list(owner._leases):
+            if owner.is_retired() is False and not list(owner._leases):
                 owner.retire()
             raise
         self._owner = owner

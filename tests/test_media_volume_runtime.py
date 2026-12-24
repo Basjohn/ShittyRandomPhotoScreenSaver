@@ -119,11 +119,9 @@ def _lease(
     factory: _ControllerFactory,
     *,
     provider: str = "spotify",
-    shared: bool = True,
 ) -> MediaVolumeRuntimeService:
     service = MediaVolumeRuntimeService(
         provider=provider,
-        shared=shared,
         controller_factory=factory,
     )
     service.set_thread_manager(consumer._thread_manager)
@@ -359,7 +357,7 @@ def test_shared_lease_requires_generation_or_thread_manager() -> None:
         },
     )()
     service = MediaVolumeRuntimeService(
-        provider="spotify", shared=True, controller_factory=_ControllerFactory()
+        provider="spotify", controller_factory=_ControllerFactory()
     )
 
     with pytest.raises(RuntimeError, match="requires runtime generation or ThreadManager"):

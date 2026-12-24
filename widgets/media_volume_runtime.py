@@ -97,27 +97,22 @@ class _SharedMediaVolumeRuntimeOwner:
         provider: str,
         thread_manager: Any,
         runtime_generation: Any,
-        controller: Any = None,
         controller_factory: VolumeControllerFactory = _create_volume_controller,
         registry_key: tuple[str, object] | None = None,
-        allow_direct_calls: bool = False,
     ) -> None:
         self._provider = preserve_provider_setting(provider)
         self._thread_manager = thread_manager
         self._runtime_generation = runtime_generation
         self._registry_key = registry_key
-        self._allow_direct_calls = bool(allow_direct_calls)
         self._controller_lock = threading.Lock()
-        self._controller = controller
-        if self._controller is None:
-            try:
-                self._controller = controller_factory(self._provider)
-            except Exception:
-                logger.error(
-                    "[MEDIA_VOLUME_RUNTIME] Controller construction failed closed",
-                    exc_info=True,
-                )
-                self._controller = None
+        try:
+            self._controller = controller_factory(self._provider)
+        except Exception:
+            logger.error(
+                "[MEDIA_VOLUME_RUNTIME] Controller construction failed closed",
+                exc_info=True,
+            )
+            self._controller = None
 
         self._leases: weakref.WeakSet[MediaVolumeRuntimeService] = weakref.WeakSet()
         self._active_leases: weakref.WeakSet[MediaVolumeRuntimeService] = weakref.WeakSet()
@@ -230,7 +225,7 @@ class _SharedMediaVolumeRuntimeOwner:
     def activate(self, lease: "MediaVolumeRuntimeService") -> bool:
         if self._retired or lease not in self._leases:
             return False
-        if self._thread_manager is None and not self._allow_direct_calls:
+        if self._thread_manager is None:
             logger.error("[MEDIA_VOLUME_RUNTIME] Cannot start shared owner without ThreadManager")
             return False
         self._active_leases.add(lease)
@@ -335,14 +330,7 @@ class _SharedMediaVolumeRuntimeOwner:
         target_generation = self._target_generation
 
         if self._thread_manager is None:
-            if not self._allow_direct_calls:
-                return False
-            logger.warning(
-                "[MEDIA_VOLUME_RUNTIME][COMPAT] Direct standalone volume read without ThreadManager"
-            )
-            value = self._read_volume_for_target(target_generation)
-            self._accept_read(value, owner_generation, target_generation, request_id)
-            return True
+            return False
 
         owner_ref = weakref.ref(self)
 
@@ -552,17 +540,6 @@ class _SharedMediaVolumeRuntimeOwner:
         request_id = self._write_request_id
 
         if self._thread_manager is None:
-            if not self._allow_direct_calls:
-                return
-            logger.warning(
-                "[MEDIA_VOLUME_RUNTIME][COMPAT] Direct standalone volume write without ThreadManager"
-            )
-            self._write_volume_for_target(
-                level,
-                owner_generation,
-                target_generation,
-                request_id,
-            )
             return
 
         owner_ref = weakref.ref(self)
@@ -622,7 +599,7 @@ class _SharedMediaVolumeRuntimeOwner:
 
         A failed/no-session binding is retried only at a later source-driven
         sync or explicit lifecycle change, never by a timer or scan loop.
-        Standalone injected controllers intentionally retain their test API.
+        A controller without process targets gets none.
         """
         if (self._retired or not self._running or not self._supported
                 or not self._available or self._session_listener is not None):
@@ -696,16 +673,10 @@ class MediaVolumeRuntimeService:
         self,
         *,
         provider: str = "spotify",
-        shared: bool = True,
-        controller: Any = None,
         controller_factory: VolumeControllerFactory = _create_volume_controller,
         runtime_generation: Any = None,
     ) -> None:
-        if shared and controller is not None:
-            raise ValueError("controller injection is isolated-standalone only")
         self._configured_provider = preserve_provider_setting(provider)
-        self._shared = bool(shared)
-        self._controller = controller
         self._controller_factory = controller_factory
         self._runtime_generation = runtime_generation
         self._thread_manager: Any = None
@@ -772,33 +743,22 @@ class MediaVolumeRuntimeService:
             self._thread_manager = getattr(consumer, "_thread_manager", None)
 
         owner_created = False
-        if self._shared:
-            if self._runtime_generation is None and self._thread_manager is None:
-                self._consumer_ref = None
-                raise RuntimeError(
-                    "shared Media volume lease requires runtime generation or ThreadManager"
-                )
-            key = _shared_owner_key(self._runtime_generation, self._thread_manager)
-            owner = _SHARED_MEDIA_VOLUME_OWNERS.get(key)
-            if owner is None or owner.is_retired():
-                owner = _SharedMediaVolumeRuntimeOwner(
-                    provider=self._configured_provider,
-                    thread_manager=self._thread_manager,
-                    runtime_generation=self._runtime_generation,
-                    controller_factory=self._controller_factory,
-                    registry_key=key,
-                )
-                _SHARED_MEDIA_VOLUME_OWNERS[key] = owner
-                owner_created = True
-        else:
+        if self._runtime_generation is None and self._thread_manager is None:
+            self._consumer_ref = None
+            raise RuntimeError(
+                "shared Media volume lease requires runtime generation or ThreadManager"
+            )
+        key = _shared_owner_key(self._runtime_generation, self._thread_manager)
+        owner = _SHARED_MEDIA_VOLUME_OWNERS.get(key)
+        if owner is None or owner.is_retired():
             owner = _SharedMediaVolumeRuntimeOwner(
                 provider=self._configured_provider,
                 thread_manager=self._thread_manager,
                 runtime_generation=self._runtime_generation,
-                controller=self._controller,
                 controller_factory=self._controller_factory,
-                allow_direct_calls=True,
+                registry_key=key,
             )
+            _SHARED_MEDIA_VOLUME_OWNERS[key] = owner
             owner_created = True
         try:
             owner.attach(self)

@@ -83,20 +83,17 @@ class _SharedSystemMuteRuntimeOwner:
         *,
         thread_manager: Any,
         runtime_generation: Any,
-        backend: Any = None,
         backend_factory: SystemMuteBackendFactory = _load_system_mute_backend,
         registry_key: tuple[str, object] | None = None,
     ) -> None:
         self._thread_manager = thread_manager
         self._runtime_generation = runtime_generation
         self._registry_key = registry_key
-        self._backend = backend
-        if self._backend is None:
-            try:
-                self._backend = backend_factory()
-            except Exception:
-                logger.error("[SYSTEM_AUDIO] Backend construction failed closed", exc_info=True)
-                self._backend = None
+        try:
+            self._backend = backend_factory()
+        except Exception:
+            logger.error("[SYSTEM_AUDIO] Backend construction failed closed", exc_info=True)
+            self._backend = None
         self._leases: weakref.WeakSet[SystemMuteRuntimeService] = weakref.WeakSet()
         self._active_leases: weakref.WeakSet[SystemMuteRuntimeService] = weakref.WeakSet()
         self._running = False
@@ -307,15 +304,9 @@ class SystemMuteRuntimeService:
     def __init__(
         self,
         *,
-        shared: bool = True,
-        backend: Any = None,
         backend_factory: SystemMuteBackendFactory = _load_system_mute_backend,
         runtime_generation: Any = None,
     ) -> None:
-        if shared and backend is not None:
-            raise ValueError("backend injection is isolated-standalone only")
-        self._shared = bool(shared)
-        self._backend = backend
         self._backend_factory = backend_factory
         self._runtime_generation = runtime_generation
         self._thread_manager: Any = None
@@ -327,12 +318,6 @@ class SystemMuteRuntimeService:
     @property
     def runtime_generation(self) -> Any:
         return self._runtime_generation
-
-    @property
-    def is_shared(self) -> bool:
-        """Return whether this lease participates in runtime-generation sharing."""
-
-        return self._shared
 
     @property
     def shared_owner(self) -> _SharedSystemMuteRuntimeOwner | None:
@@ -384,30 +369,21 @@ class SystemMuteRuntimeService:
             self._thread_manager = getattr(consumer, "_thread_manager", None)
 
         owner_created = False
-        if self._shared:
-            if self._runtime_generation is None and self._thread_manager is None:
-                self._consumer_ref = None
-                raise RuntimeError(
-                    "shared system-mute lease requires runtime generation or ThreadManager"
-                )
-            key = _shared_owner_key(self._runtime_generation, self._thread_manager)
-            owner = _SHARED_SYSTEM_MUTE_OWNERS.get(key)
-            if owner is None or owner.is_retired():
-                owner = _SharedSystemMuteRuntimeOwner(
-                    thread_manager=self._thread_manager,
-                    runtime_generation=self._runtime_generation,
-                    backend_factory=self._backend_factory,
-                    registry_key=key,
-                )
-                _SHARED_SYSTEM_MUTE_OWNERS[key] = owner
-                owner_created = True
-        else:
+        if self._runtime_generation is None and self._thread_manager is None:
+            self._consumer_ref = None
+            raise RuntimeError(
+                "shared system-mute lease requires runtime generation or ThreadManager"
+            )
+        key = _shared_owner_key(self._runtime_generation, self._thread_manager)
+        owner = _SHARED_SYSTEM_MUTE_OWNERS.get(key)
+        if owner is None or owner.is_retired():
             owner = _SharedSystemMuteRuntimeOwner(
                 thread_manager=self._thread_manager,
                 runtime_generation=self._runtime_generation,
-                backend=self._backend,
                 backend_factory=self._backend_factory,
+                registry_key=key,
             )
+            _SHARED_SYSTEM_MUTE_OWNERS[key] = owner
             owner_created = True
         try:
             owner.attach(self)

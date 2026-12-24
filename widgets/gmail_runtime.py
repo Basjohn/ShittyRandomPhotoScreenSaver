@@ -1265,15 +1265,9 @@ class GmailRuntimeService:
         self,
         *,
         config: GmailRuntimeConfig | None = None,
-        shared: bool = True,
-        backend: GmailBackend | Any | None = None,
         runtime_generation: Any = None,
     ) -> None:
-        if shared and backend is not None:
-            raise ValueError("backend injection is isolated-standalone only")
         self._config = (config or GmailRuntimeConfig()).normalized()
-        self._shared = bool(shared)
-        self._backend = backend
         self._runtime_generation = runtime_generation
         self._thread_manager: Any = None
         self._consumer_ref: weakref.ReferenceType | None = None
@@ -1356,30 +1350,21 @@ class GmailRuntimeService:
             self._thread_manager = getattr(consumer, "_thread_manager", None)
 
         owner_created = False
-        if self._shared:
-            if self._runtime_generation is None and self._thread_manager is None:
-                self._consumer_ref = None
-                raise RuntimeError(
-                    "shared Gmail lease requires runtime generation or ThreadManager"
-                )
-            key = _shared_owner_key(self._runtime_generation, self._thread_manager)
-            owner = _SHARED_GMAIL_OWNERS.get(key)
-            if owner is None or owner.is_retired():
-                owner = _SharedGmailRuntimeOwner(
-                    config=self._config,
-                    thread_manager=self._thread_manager,
-                    runtime_generation=self._runtime_generation,
-                    registry_key=key,
-                )
-                _SHARED_GMAIL_OWNERS[key] = owner
-                owner_created = True
-        else:
+        if self._runtime_generation is None and self._thread_manager is None:
+            self._consumer_ref = None
+            raise RuntimeError(
+                "shared Gmail lease requires runtime generation or ThreadManager"
+            )
+        key = _shared_owner_key(self._runtime_generation, self._thread_manager)
+        owner = _SHARED_GMAIL_OWNERS.get(key)
+        if owner is None or owner.is_retired():
             owner = _SharedGmailRuntimeOwner(
                 config=self._config,
                 thread_manager=self._thread_manager,
                 runtime_generation=self._runtime_generation,
-                backend=self._backend,
+                registry_key=key,
             )
+            _SHARED_GMAIL_OWNERS[key] = owner
             owner_created = True
         try:
             owner.attach(self)
