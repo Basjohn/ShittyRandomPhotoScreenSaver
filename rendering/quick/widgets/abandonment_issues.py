@@ -36,7 +36,6 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
 from .theme_projection import (
     configured_rgba_override,
@@ -47,7 +46,7 @@ from .theme_projection import (
     tile_wash,
 )
 from .logos import STEAM_LOGO
-from .card_scaffold import CustomChildren, child_alignment, child_anchor, child_number
+from .card_scaffold import CustomChildren, InteractiveCard, child_alignment, child_anchor, child_number
 from .card_values import as_bool, bounded_float, bounded_int, rgba
 from .steam_common import (
     SteamCardFieldListModel,
@@ -988,7 +987,7 @@ class AbandonmentIssuesPresentationModel(CustomChildren, QObject):
         )
 
 
-class RetainedAbandonmentIssuesPresentation:
+class RetainedAbandonmentIssuesPresentation(InteractiveCard[AbandonmentIssuesPresentationModel]):
     """One retained archive card with semantic action routing."""
 
     def __init__(
@@ -1001,82 +1000,19 @@ class RetainedAbandonmentIssuesPresentation:
         on_settings_requested: Callable[[str], Any] | None = None,
         on_steam_action_requested: Callable[[str, str], bool] | None = None,
     ) -> None:
-        self._model = model
         self._on_settings_requested = on_settings_requested
         self._on_steam_action_requested = on_steam_action_requested
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "abandonment_issues",
-            initial_properties={"abandonmentModel": model},
-            object_name="abandonment_issues",
-            model_identity="abandonment_issues",
-            geometry=geometry,
-            fade_opacity=fade_opacity,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "abandonment_issues", qml_property="abandonmentModel", widget_id="abandonment_issues",
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=fade_opacity,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-        host.set_widget_input_state_handler(self._retained, self.apply_input_state)
         self._connect("refreshRequested", model.request_manual_refresh)
         self._connect("settingsRequested", self._handle_settings_requested)
         self._connect("storeRequested", self._handle_store_requested)
         model.fadeRequested.connect(self._handle_fade_requested)
 
-    def _connect(self, signal_name: str, callback: Callable[..., Any]) -> None:
-        signal = getattr(self._retained.item, signal_name, None)
-        if signal is not None and hasattr(signal, "connect"):
-            signal.connect(callback)
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> AbandonmentIssuesPresentationModel:
-        return self._model
-
     def activate(self, thread_manager: Any | None = None) -> bool:
         return self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def _apply_custom_layout_size_payload(
-        self,
-        payload: Mapping[str, Any],
-    ) -> None:
-        # Side handles may carry one logical content box. Authored Settings
-        # values remain the reset/non-CUSTOM baseline; descriptor-admitted child
-        # geometry is projected from the same canonical CUSTOM size payload.
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self._model.set_content_extent(extent[0], extent[1])
-        else:
-            self._model.clear_content_extent()
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
-
-    def apply_input_state(self, input_state: object) -> bool:
-        if isinstance(input_state, Mapping):
-            value = input_state.get
-        else:
-            def value(name, default):
-                return getattr(input_state, name, default)
-        enabled = (
-            bool(value("admission_open", True))
-            and not bool(value("exiting", False))
-            and (
-                bool(value("interaction_mode_enabled", False))
-                or bool(value("ctrl_held", False))
-            )
-        )
-        return self._model.set_interaction_enabled(enabled)
 
     def _handle_settings_requested(self, target: str) -> bool:
         normalized = str(target or "").strip()
@@ -1100,9 +1036,6 @@ class RetainedAbandonmentIssuesPresentation:
             return
         self._retained.set_fade_opacity(1.0)
         self._model.notify_fade_complete()
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

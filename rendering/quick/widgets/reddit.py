@@ -33,7 +33,7 @@ from core.settings.shadow_direction import (
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 from rendering.quick.column_rails import normalize_column_rails
 
-from .card_scaffold import CustomChildren, custom_child_geometry
+from .card_scaffold import CustomChildren, InteractiveCard, custom_child_geometry
 from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .logos import REDDIT_LOGO
 from .theme_projection import (
@@ -53,7 +53,6 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
 
 
@@ -881,7 +880,7 @@ class RedditPresentationModel(ReadsThemeColours, CustomChildren, QObject):
         return self.style.text_shadow_offset_y
 
 
-class RetainedRedditPresentation:
+class RetainedRedditPresentation(InteractiveCard[RedditPresentationModel]):
     """One retained family item for either Reddit member."""
 
     def __init__(
@@ -894,87 +893,21 @@ class RetainedRedditPresentation:
         on_open_requested: Callable[[str], Any] | None = None,
         on_refresh_requested: Callable[[], Any] | None = None,
     ) -> None:
-        self._model = model
         self._on_open_requested = on_open_requested
         self._on_refresh_requested = on_refresh_requested
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "reddit",
-            initial_properties={"redditModel": model},
-            object_name=model.config.widget_id,
-            model_identity=model.config.widget_id,
-            geometry=geometry,
-            fade_opacity=fade_opacity,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "reddit", qml_property="redditModel", widget_id=model.config.widget_id,
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=fade_opacity,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-        host.set_widget_input_state_handler(self._retained, self.apply_input_state)
-        open_signal = getattr(self._retained.item, "openPostRequested", None)
-        if open_signal is not None and hasattr(open_signal, "connect"):
-            open_signal.connect(self._handle_open_requested)
-        refresh_signal = getattr(self._retained.item, "refreshRequested", None)
-        if refresh_signal is not None and hasattr(refresh_signal, "connect"):
-            refresh_signal.connect(self._handle_refresh_requested)
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> RedditPresentationModel:
-        return self._model
+        self._connect("openPostRequested", self._handle_open_requested)
+        self._connect("refreshRequested", self._handle_refresh_requested)
 
     def activate(self, thread_manager: Any | None = None) -> None:
         self._model.activate(thread_manager)
 
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def _apply_custom_layout_size_payload(
-        self,
-        payload: Mapping[str, object],
-    ) -> None:
-        # H9: the uniform CUSTOM scale is still derived from the outer rect, so a
-        # stale scaled ``font_size`` from a pre-H9 committed layout is ignored.
-        # The one key honoured is ``content_extent`` (the CUSTOM-scoped side-resize
-        # box): vertical drives the effective visible count + row/separator spread,
-        # horizontal relaxes width truncation. Its absence clears any override so
-        # the card returns to its ``limit``/authored size. Runs for both live edit
-        # and committed replay, so a saved extent restores on load + slot.
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self._model.set_content_extent(extent[0], extent[1])
-        else:
-            self._model.clear_content_extent()
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
-        order = payload.get("column_rails") if isinstance(payload, Mapping) else None
-        self._model.set_custom_column_order(order)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def apply_input_state(self, input_state: object) -> bool:
-        """Resolve primitive display input facts into pointer admission."""
-
-        if isinstance(input_state, Mapping):
-            value = input_state.get
-        else:
-            def value(name, default):
-                return getattr(input_state, name, default)
-        enabled = (
-            bool(value("admission_open", True))
-            and not bool(value("exiting", False))
-            and (
-                bool(value("interaction_mode_enabled", False))
-                or bool(value("ctrl_held", False))
-            )
-        )
-        return self._model.set_interaction_enabled(enabled)
+    def _apply_custom_layout_size_payload(self, payload: Mapping[str, object]) -> None:
+        super()._apply_custom_layout_size_payload(payload)
+        self._model.set_custom_column_order(payload.get("column_rails"))
 
     def apply_config(
         self,
@@ -1004,9 +937,6 @@ class RetainedRedditPresentation:
         if self._on_refresh_requested is not None:
             return bool(self._on_refresh_requested())
         return self._model.request_refresh()
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

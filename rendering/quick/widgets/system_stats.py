@@ -29,10 +29,9 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
 from .logos import SYSTEM_STATS_ICON
-from .card_scaffold import CustomChildren, custom_child_geometry
+from .card_scaffold import CustomChildren, RetainedCard, custom_child_geometry
 from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .theme_projection import (
     drawn_card_corners,
@@ -677,7 +676,7 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
         return float(self.config.authored_height)
 
 
-class RetainedSystemStatsPresentation:
+class RetainedSystemStatsPresentation(RetainedCard[SystemStatsPresentationModel]):
     def __init__(
         self,
         *,
@@ -685,51 +684,13 @@ class RetainedSystemStatsPresentation:
         model: SystemStatsPresentationModel,
         geometry: OverlayWidgetGeometry,
     ) -> None:
-        self._model = model
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "system_stats",
-            initial_properties={"systemStatsModel": model},
-            object_name="system_stats",
-            model_identity="system_stats",
-            geometry=geometry,
-            fade_opacity=1.0,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "system_stats", qml_property="systemStatsModel", widget_id="system_stats",
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=1.0,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-
-    def _apply_custom_layout_size_payload(self, payload: Mapping[str, Any]) -> None:
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self._model.set_content_extent(extent[0], extent[1])
-        else:
-            self._model.clear_content_extent()
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
-
-    @property
-    def item(self) -> Any:
-        return self._retained.item
-
-    @property
-    def model(self) -> SystemStatsPresentationModel:
-        return self._model
 
     def activate(self, thread_manager: Any | None = None) -> bool:
         return self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

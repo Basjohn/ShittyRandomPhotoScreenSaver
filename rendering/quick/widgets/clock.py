@@ -27,7 +27,7 @@ from rendering.custom_layout_contract import saved_screen_signature_aliases
 from widgets.clock_ticker import GlobalClockTicker, get_global_clock_ticker
 from widgets.timezone_utils import resolve_timezone
 
-from .card_scaffold import CustomChildren, custom_child_geometry
+from .card_scaffold import CustomChildren, RetainedCard, custom_child_geometry
 from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .theme_projection import (
     ReadsThemeColours,
@@ -972,7 +972,7 @@ def derive_clock_variant_geometry(
     return OverlayWidgetGeometry(x, y, width, height)
 
 
-class RetainedClockPresentation:
+class RetainedClockPresentation(RetainedCard[ClockPresentationModel]):
     """One retained Clock item, stable model, and exact variant geometry owner."""
 
     def __init__(
@@ -989,7 +989,6 @@ class RetainedClockPresentation:
             [str, OverlayWidgetGeometry, Mapping[str, object]], None
         ] | None = None,
     ) -> None:
-        self._model = model
         self._display_bounds = display_bounds
         self._display_identity = str(display_identity)
         self._geometry_store = geometry_store or ClockGeometryVariantStore()
@@ -997,14 +996,9 @@ class RetainedClockPresentation:
         self._geometry_commit_handler: (
             Callable[[OverlayWidgetGeometry], object] | None
         ) = None
-        self._retained = host.create_family_widget(
-            "clocks",
-            initial_properties={"clockModel": model},
-            object_name=model.config.widget_id,
-            model_identity=model.config.widget_id,
-            geometry=geometry,
-            fade_opacity=fade_opacity,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "clocks", qml_property="clockModel", widget_id=model.config.widget_id,
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=fade_opacity,
         )
         self._geometry_store.remember(
             model.config.widget_id,
@@ -1013,23 +1007,7 @@ class RetainedClockPresentation:
             geometry,
             font_size=model.config.font_size,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # The Expanded Visualizer cover pauses the tick (presentation only) and resumes it on uncover.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-        toggle_signal = getattr(self._retained.item, "toggleModeRequested", None)
-        if toggle_signal is not None and hasattr(toggle_signal, "connect"):
-            toggle_signal.connect(self.toggle_display_mode)
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> ClockPresentationModel:
-        return self._model
+        self._connect("toggleModeRequested", self.toggle_display_mode)
 
     @property
     def geometry(self) -> OverlayWidgetGeometry:
@@ -1039,11 +1017,8 @@ class RetainedClockPresentation:
     def activate(self, thread_manager: Any) -> None:
         self._model.activate(thread_manager)
 
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
     def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
+        super().set_geometry(geometry)
         self._geometry_store.remember(
             self._model.config.widget_id,
             self._display_identity,
@@ -1052,10 +1027,7 @@ class RetainedClockPresentation:
             font_size=self._model.config.font_size,
         )
 
-    def _apply_custom_layout_size_payload(
-        self,
-        payload: Mapping[str, object],
-    ) -> None:
+    def _apply_custom_layout_size_payload(self, payload: Mapping[str, object]) -> None:
         if self._model.apply_config(
             clock_config_with_size_payload(self._model.config, payload)
         ):
@@ -1066,8 +1038,7 @@ class RetainedClockPresentation:
                 self.geometry,
                 font_size=self._model.config.font_size,
             )
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
+        self._model.set_custom_child_geometry(payload.get("child_geometry"))
 
     @property
     def display_identity(self) -> str:
@@ -1200,7 +1171,7 @@ class RetainedClockPresentation:
 
     def retire(self) -> bool:
         self._geometry_commit_handler = None
-        return self._retained.retire()
+        return super().retire()
 
 
 __all__ = [

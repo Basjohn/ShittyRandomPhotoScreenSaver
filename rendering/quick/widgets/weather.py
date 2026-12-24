@@ -23,7 +23,7 @@ from core.settings.shadow_direction import (
 )
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 
-from .card_scaffold import CustomChildren, custom_child_geometry
+from .card_scaffold import CustomChildren, RetainedCard, custom_child_geometry
 from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .theme_projection import (
     ReadsThemeColours,
@@ -41,7 +41,6 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
 
 
@@ -858,7 +857,7 @@ class WeatherPresentationModel(ReadsThemeColours, CustomChildren, QObject):
         return QColor(*resolved)
 
 
-class RetainedWeatherPresentation:
+class RetainedWeatherPresentation(RetainedCard[WeatherPresentationModel]):
     """One retained Weather item bound to one neutral runtime service."""
 
     def __init__(
@@ -870,60 +869,16 @@ class RetainedWeatherPresentation:
         fade_opacity: float = 1.0,
         on_settings_requested: Callable[[str], None] | None = None,
     ) -> None:
-        self._model = model
         self._on_settings_requested = on_settings_requested
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "weather",
-            initial_properties={"weatherModel": model},
-            object_name=model.config.widget_id,
-            model_identity=model.config.widget_id,
-            geometry=geometry,
-            fade_opacity=fade_opacity,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "weather", qml_property="weatherModel", widget_id=model.config.widget_id,
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=fade_opacity,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-        signal = getattr(self._retained.item, "settingsRequested", None)
-        if signal is not None and hasattr(signal, "connect"):
-            signal.connect(self._handle_settings_requested)
-        refresh_signal = getattr(self._retained.item, "refreshRequested", None)
-        if refresh_signal is not None and hasattr(refresh_signal, "connect"):
-            refresh_signal.connect(self._model.request_refresh)
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> WeatherPresentationModel:
-        return self._model
+        self._connect("settingsRequested", self._handle_settings_requested)
+        self._connect("refreshRequested", self._model.request_refresh)
 
     def activate(self, thread_manager: Any) -> None:
         self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def _apply_custom_layout_size_payload(
-        self,
-        payload: Mapping[str, object],
-    ) -> None:
-        # Side handles may carry one logical content box. Current-format older
-        # per-value size keys stay ignored so Settings retains authored values.
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self._model.set_content_extent(extent[0], extent[1])
-        else:
-            self._model.clear_content_extent()
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
 
     def apply_config(
         self,
@@ -944,9 +899,6 @@ class RetainedWeatherPresentation:
     def _handle_settings_requested(self, target: str) -> None:
         if self._on_settings_requested is not None:
             self._on_settings_requested(str(target))
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

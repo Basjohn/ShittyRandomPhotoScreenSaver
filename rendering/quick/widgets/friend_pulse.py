@@ -35,10 +35,9 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
 from .logos import STEAM_LOGO
-from .card_scaffold import CustomChildren, child_alignment, child_anchor, child_number
+from .card_scaffold import CustomChildren, InteractiveCard, child_alignment, child_anchor, child_number
 from .card_values import as_bool, bounded_float, bounded_int, rgba
 from .steam_common import (
     SteamSemanticPalette,
@@ -1123,7 +1122,7 @@ class FriendPulsePresentationModel(CustomChildren, QObject):
         return float(self.config.authored_height)
 
 
-class RetainedFriendPulsePresentation:
+class RetainedFriendPulsePresentation(InteractiveCard[FriendPulsePresentationModel]):
     def __init__(
         self,
         *,
@@ -1132,51 +1131,18 @@ class RetainedFriendPulsePresentation:
         geometry: OverlayWidgetGeometry,
         on_steam_action_requested: Callable[[str, str], bool] | None = None,
     ) -> None:
-        self._model = model
         self._on_steam_action_requested = on_steam_action_requested
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "friend_pulse",
-            initial_properties={"friendPulseModel": model},
-            object_name="friend_pulse",
-            model_identity="friend_pulse",
-            geometry=geometry,
-            fade_opacity=1.0,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "friend_pulse", qml_property="friendPulseModel", widget_id="friend_pulse",
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=1.0,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-        host.set_widget_input_state_handler(self._retained, self.apply_input_state)
-        refresh = getattr(self._retained.item, "refreshRequested", None)
-        if refresh is not None and hasattr(refresh, "connect"):
-            refresh.connect(model.request_manual_refresh)
+        self._connect("refreshRequested", model.request_manual_refresh)
         self._connect("friendActionRequested", self._handle_friend_action)
         self._connect("gameActionRequested", self._handle_game_action)
         self._connect("friendPinToggleRequested", model.toggle_pin)
         self._connect("friendMenuActionRequested", self._handle_menu_action)
         self._connect("actionMenuPointerGesture", self._arm_action_menu_pointer_guard)
-        self._connect(
-            "visibleRangeChanged",
-            model.report_visible_range,
-            connection_type=Qt.ConnectionType.QueuedConnection,
-        )
-
-    def _connect(
-        self,
-        signal_name: str,
-        callback: Callable[..., Any],
-        *,
-        connection_type: Qt.ConnectionType | None = None,
-    ) -> None:
-        signal = getattr(self._retained.item, signal_name, None)
-        if signal is not None and hasattr(signal, "connect"):
-            if connection_type is None:
-                signal.connect(callback)
-            else:
-                signal.connect(callback, connection_type)
+        self._connect("visibleRangeChanged", model.report_visible_range, Qt.ConnectionType.QueuedConnection)
 
     def _handle_friend_action(self, row_index: int) -> bool:
         from rendering.runtime_input import runtime_pointer_input_is_suppressed
@@ -1211,63 +1177,8 @@ class RetainedFriendPulsePresentation:
 
         suppress_runtime_pointer_input(700, reason="friend_pulse_action_menu")
 
-    @property
-    def item(self) -> Any:
-        return self._retained.item
-
-    @property
-    def model(self) -> FriendPulsePresentationModel:
-        return self._model
-
     def activate(self, thread_manager: Any | None = None) -> bool:
         return self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def _apply_custom_layout_size_payload(
-        self,
-        payload: Mapping[str, Any],
-    ) -> None:
-        """Consume the CUSTOM content-box override from the layout payload.
-
-        ``content_extent`` owns the outer logical reflow while the shared
-        ``child_geometry`` payload may project the one grouped avatar-size role.
-        Their absence clears prior overrides so normal/non-CUSTOM presentation
-        returns to authored truth. Legacy per-value keys stay ignored (H9). The
-        handler runs for live edits and committed CUSTOM replay/slot restore.
-        """
-
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self._model.set_content_extent(extent[0], extent[1])
-        else:
-            self._model.clear_content_extent()
-
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
-
-    def apply_input_state(self, input_state: object) -> bool:
-        value = (
-            input_state.get
-            if isinstance(input_state, Mapping)
-            else lambda name, default: getattr(input_state, name, default)
-        )
-        enabled = (
-            bool(value("admission_open", True))
-            and not bool(value("exiting", False))
-            and (
-                bool(value("interaction_mode_enabled", False))
-                or bool(value("ctrl_held", False))
-            )
-        )
-        return self._model.set_interaction_enabled(enabled)
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

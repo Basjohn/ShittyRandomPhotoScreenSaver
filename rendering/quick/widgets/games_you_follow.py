@@ -24,13 +24,13 @@ from core.steam.links import news_article_target, news_hub_target
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from widgets.steam_followed_layout import followed_news_layout
 from .work_suspension import ProviderWorkSuspension
-from .host import OrdinaryWidgetPresentationHost, OverlayCardStyle, OverlayWidgetGeometry, RetainedOverlayWidget
+from .host import OrdinaryWidgetPresentationHost, OverlayCardStyle, OverlayWidgetGeometry
 from .theme_projection import (
     drawn_borderless, drawn_card_border_width_px,
     hide_borders, tile_wash, resolve_card_surface_colors, resolve_header_colors, resolve_primary_text_color,
 )
 from .logos import STEAM_LOGO
-from .card_scaffold import CustomChildren, custom_child_geometry
+from .card_scaffold import CustomChildren, RetainedCard, custom_child_geometry
 from .card_values import as_bool, bounded_float, rgba
 from .steam_common import (
     SteamSemanticPalette,
@@ -624,14 +624,6 @@ class GamesYouFollowPresentationModel(CustomChildren, QObject):
         self._update_layout()
         return True
 
-    def apply_custom_layout_size_payload(self, payload: Mapping[str, object]) -> None:
-        extent = payload.get("content_extent")
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self.set_content_extent(extent[0], extent[1])
-        else:
-            self.set_content_extent(None, None)
-        self.set_custom_child_geometry(payload.get("child_geometry"))
-
     def retire(self) -> None:
         if self._retired:
             return
@@ -647,7 +639,7 @@ class GamesYouFollowPresentationModel(CustomChildren, QObject):
             self._runtime_service = None
 
 
-class RetainedGamesYouFollowPresentation:
+class RetainedGamesYouFollowPresentation(RetainedCard[GamesYouFollowPresentationModel]):
     """Host-owned card; all editing, placement and retirement remain shared."""
 
     def __init__(
@@ -657,44 +649,17 @@ class RetainedGamesYouFollowPresentation:
         card_style: OverlayCardStyle,
         on_steam_action_requested: Callable[[str, str], bool] | None = None,
     ) -> None:
-        self._model = model
         model.set_article_action(on_steam_action_requested)
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "steam_progress", initial_properties={"followedModel": model},
-            object_name="steam_progress", model_identity="steam_progress",
+        self._place(
+            host, model, "steam_progress", qml_property="followedModel", widget_id="steam_progress",
             geometry=geometry, card_style=card_style,
         )
         for name, handler in (("refreshRequested", model.request_manual_refresh),
                               ("articleRequested", model.open_story)):
-            signal = getattr(self._retained.item, name, None)
-            if signal is not None and hasattr(signal, "connect"):
-                signal.connect(handler)
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            model.apply_custom_layout_size_payload
-        )
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> GamesYouFollowPresentationModel:
-        return self._model
+            self._connect(name, handler)
 
     def activate(self, thread_manager: object | None = None) -> bool:
         return self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

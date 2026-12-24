@@ -30,7 +30,7 @@ from core.settings.shadow_direction import resolve_directional_extensions, resol
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 
-from .card_scaffold import CustomChildren, custom_child_geometry
+from .card_scaffold import CustomChildren, InteractiveCard, custom_child_geometry
 from .card_values import bounded_int, with_alpha
 from .work_suspension import ProviderWorkSuspension
 from .host import (
@@ -39,7 +39,6 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
 from .theme_projection import (
     drawn_card_corners,
@@ -936,14 +935,6 @@ class FeedPresentationModel(CustomChildren, QObject):
         self.contentExtentChanged.emit()
         return True
 
-    def apply_custom_layout_size_payload(self, payload: Mapping[str, object]) -> None:
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self.set_content_extent(extent[0], extent[1])
-        else:
-            self.set_content_extent(None, None)
-        self.set_custom_child_geometry(payload.get("child_geometry") if isinstance(payload, Mapping) else None)
-
     @Property(float, constant=True)
     def basePreferredWidth(self) -> float:
         return float(self.config.preferred_width)
@@ -1094,7 +1085,7 @@ class FeedPresentationModel(CustomChildren, QObject):
         return float(self._content_extent[1]) if self._content_extent is not None else 0.0
 
 
-class RetainedFeedPresentation:
+class RetainedFeedPresentation(InteractiveCard[FeedPresentationModel]):
     def __init__(
         self,
         *,
@@ -1103,61 +1094,17 @@ class RetainedFeedPresentation:
         geometry: OverlayWidgetGeometry,
         on_open_requested: Callable[[str], Any] | None = None,
     ) -> None:
-        self._model = model
         self._on_open_requested = on_open_requested
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "feeds",
-            initial_properties={"feedModel": model},
-            object_name=model.config.custom.widget_id,
-            model_identity=model.config.custom.widget_id,
-            geometry=geometry,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "feeds", qml_property="feedModel", widget_id=model.config.custom.widget_id,
+            geometry=geometry, card_style=model.style.card_style,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(model.apply_custom_layout_size_payload)
-        host.set_widget_input_state_handler(self._retained, self.apply_input_state)
-        open_signal = getattr(self._retained.item, "openItemRequested", None)
-        if open_signal is not None and hasattr(open_signal, "connect"):
-            open_signal.connect(self._handle_open_requested)
-        refresh_signal = getattr(self._retained.item, "refreshRequested", None)
-        if refresh_signal is not None and hasattr(refresh_signal, "connect"):
-            refresh_signal.connect(self._handle_refresh_requested)
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> FeedPresentationModel:
-        return self._model
+        self._connect("openItemRequested", self._handle_open_requested)
+        self._connect("refreshRequested", self._handle_refresh_requested)
 
     def activate(self, thread_manager: object | None = None) -> None:
         if thread_manager is not None:
             self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def apply_input_state(self, input_state: object) -> bool:
-        if isinstance(input_state, Mapping):
-            value = input_state.get
-        else:
-            def value(name, default):
-                return getattr(input_state, name, default)
-        enabled = (
-            bool(value("admission_open", True))
-            and not bool(value("exiting", False))
-            and (
-                bool(value("interaction_mode_enabled", False))
-                or bool(value("ctrl_held", False))
-            )
-        )
-        return self._model.set_interaction_enabled(enabled)
 
     def _handle_open_requested(self, url: str) -> bool:
         if not self._model.admit_url(url) or self._on_open_requested is None:
@@ -1168,9 +1115,6 @@ class RetainedFeedPresentation:
         if not self._model.interactionEnabled:
             return False
         return self._model.request_refresh()
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

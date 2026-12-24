@@ -26,6 +26,8 @@ CARDS = (
 WITH_CHILDREN = tuple(card for card in CARDS if card != "system_audio_osd")
 #: These three give QML one property per child value; the others one map.
 ONE_PROPERTY_EACH = ("achievement_pulse", "abandonment_issues", "friend_pulse")
+#: Media and the volume display go on under the Expanded Visualizer and while paused: they show what is playing.
+NEVER_SUSPENDED = ("media", "system_audio_osd")
 WITH_INPUT = ("media", "reddit", "feeds_custom_1", "gmail", "achievement_pulse", "abandonment_issues", "friend_pulse")
 
 
@@ -125,10 +127,7 @@ def test_a_layout_hands_the_card_its_box_and_its_children(build, widget_id, monk
     built, role = build(widget_id), _role(widget_id)
     handler, = built.retained.set_custom_layout_size_payload_handler.call_args.args
     order = []
-    names = ["set_custom_child_geometry"] + ([] if widget_id == "clock" else ["set_content_extent"])
-    if hasattr(built.model, "clear_content_extent"):
-        names.append("clear_content_extent")
-    for name in names:
+    for name in ["set_custom_child_geometry"] + ([] if widget_id == "clock" else ["set_content_extent"]):
         monkeypatch.setattr(built.model, name, lambda *args, _name=name: order.append((_name, args)))
 
     children = {role: {"width_scale": 1.2}}
@@ -144,8 +143,33 @@ def test_a_layout_hands_the_card_its_box_and_its_children(build, widget_id, monk
     order.clear()
     handler({})
     assert ("set_custom_child_geometry", (None,)) in order
-    if widget_id != "clock":
-        assert ("clear_content_extent", ()) in order or ("set_content_extent", (None, None)) in order
+    assert widget_id == "clock" or ("set_content_extent", (None, None)) in order
+
+
+@pytest.mark.parametrize("widget_id", [card for card in CARDS if card != "clock"])
+def test_a_layout_without_a_box_gives_the_size_back_to_settings(build, widget_id):
+    built = build(widget_id)
+    handler, = built.retained.set_custom_layout_size_payload_handler.call_args.args
+    size = [name for name in ("authoredWidth", "preferredWidth", "contentExtentWidth") if hasattr(built.model, name)][0]
+    authored = getattr(built.model, size)
+    handler({"content_extent": (1500, 900)})
+    assert getattr(built.model, size) == pytest.approx(1500) and authored != pytest.approx(1500)
+    for nothing in ({"content_extent": (1500,)}, {"font_size": 72}, {}):
+        handler(nothing)
+        assert getattr(built.model, size) == authored
+
+
+@pytest.mark.parametrize("widget_id", ("gmail", "reddit"))
+def test_a_layout_hands_a_card_with_columns_their_order(build, widget_id):
+    from rendering.quick.column_rails import COLUMN_RAIL_IDS
+
+    built = build(widget_id)
+    handler, = built.retained.set_custom_layout_size_payload_handler.call_args.args
+    order = tuple(reversed(COLUMN_RAIL_IDS[widget_id]))
+    handler({"column_rails": list(order)})
+    assert built.model._custom_column_order == order
+    handler({})
+    assert built.model._custom_column_order is None
 
 
 @pytest.mark.parametrize("as_mapping", (True, False))
@@ -178,6 +202,8 @@ def test_the_host_moves_fades_and_retires_a_card_through_its_item(build, widget_
     assert card.item is retained.item
     assert built.host.create_family_widget.call_args.kwargs["initial_properties"] != {}
     retained.add_retirement_callback.assert_any_call(built.model.retire)
+    cover = [call.args for call in retained.set_cover_handler.call_args_list]
+    assert cover == ([] if widget_id in NEVER_SUSPENDED else [(built.model.set_presentation_covered,)])
 
     geometry = OverlayWidgetGeometry(1.0, 2.0, 300.0, 200.0)
     card.set_geometry(geometry)

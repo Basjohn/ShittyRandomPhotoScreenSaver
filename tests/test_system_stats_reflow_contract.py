@@ -40,8 +40,7 @@ def test_system_stats_uses_shared_content_extent_reflow_contract() -> None:
     model = _text("rendering/quick/widgets/system_stats.py")
     assert "resolved_height = max(190, min(3000, resolved_height))" in model
     assert "def set_content_extent(" in model
-    assert 'payload.get("content_extent")' in model
-    assert "set_custom_layout_size_payload_handler" in model
+    assert "class RetainedSystemStatsPresentation(RetainedCard[SystemStatsPresentationModel])" in model
 
     qml = _text("rendering/quick/qml/SystemStatsPresentation.qml")
     assert "visibleMetricCount" in qml

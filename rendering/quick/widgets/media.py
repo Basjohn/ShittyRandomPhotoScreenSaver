@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from widgets.media_volume_runtime import MediaVolumeRuntimeSnapshot
     from widgets.system_mute_runtime import SystemMuteRuntimeSnapshot
 
-from .card_scaffold import CustomChildren, custom_child_geometry, child_number
+from .card_scaffold import CustomChildren, InteractiveCard, child_number, custom_child_geometry
 from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .logos import provider_logo
 from .theme_projection import (
@@ -50,7 +50,6 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
 
 
@@ -1541,7 +1540,7 @@ class MediaPresentationModel(CustomChildren, QObject):
         }, sort_keys=True)
 
 
-class RetainedMediaPresentation:
+class RetainedMediaPresentation(InteractiveCard[MediaPresentationModel]):
     def __init__(
         self,
         *,
@@ -1550,98 +1549,24 @@ class RetainedMediaPresentation:
         geometry: OverlayWidgetGeometry,
         fade_opacity: float = 1.0,
     ) -> None:
-        self._model = model
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "media",
-            initial_properties={"mediaModel": model},
-            object_name=model.config.widget_id,
-            model_identity=model.config.widget_id,
-            geometry=geometry,
-            fade_opacity=fade_opacity,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "media", qml_property="mediaModel", widget_id=model.config.widget_id,
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=fade_opacity,
         )
-        self._retained.add_retirement_callback(model.retire)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-        host.set_widget_input_state_handler(self._retained, self.apply_input_state)
-        refresh = getattr(self._retained.item, "refreshRequested", None)
-        if refresh is not None and hasattr(refresh, "connect"):
-            refresh.connect(model.request_refresh)
+        self._connect("refreshRequested", model.request_refresh)
         for signal_name, key in (
             ("playPauseRequested", "play"),
             ("previousRequested", "previous"),
             ("nextRequested", "next"),
         ):
-            signal = getattr(self._retained.item, signal_name, None)
-            if signal is not None and hasattr(signal, "connect"):
-                signal.connect(
-                    lambda _key=key: self._handle_transport_requested(_key)
-                )
-        volume = getattr(self._retained.item, "appVolumeLevelRequested", None)
-        if volume is not None and hasattr(volume, "connect"):
-            volume.connect(self._handle_app_volume_requested)
-        volume_step = getattr(self._retained.item, "appVolumeStepRequested", None)
-        if volume_step is not None and hasattr(volume_step, "connect"):
-            volume_step.connect(self._handle_app_volume_step_requested)
-        mute = getattr(self._retained.item, "systemMuteToggleRequested", None)
-        if mute is not None and hasattr(mute, "connect"):
-            mute.connect(self._handle_system_mute_requested)
-        seek = getattr(self._retained.item, "seekFractionRequested", None)
-        if seek is not None and hasattr(seek, "connect"):
-            seek.connect(self._handle_seek_requested)
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> MediaPresentationModel:
-        return self._model
+            self._connect(signal_name, lambda _key=key: self._handle_transport_requested(_key))
+        self._connect("appVolumeLevelRequested", self._handle_app_volume_requested)
+        self._connect("appVolumeStepRequested", self._handle_app_volume_step_requested)
+        self._connect("systemMuteToggleRequested", self._handle_system_mute_requested)
+        self._connect("seekFractionRequested", self._handle_seek_requested)
 
     def activate(self, thread_manager: Any) -> None:
         self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def _apply_custom_layout_size_payload(
-        self,
-        payload: Mapping[str, object],
-    ) -> None:
-        # Media keeps H9's one uniform retained transform for corner/wheel
-        # resize, while side handles may additionally carry one CUSTOM-only
-        # logical content box. Admitted child geometry is nested in the same
-        # size_payload authority; stale pre-H9 per-value font/artwork payloads
-        # remain ignored rather than becoming a second Settings owner.
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self._model.set_content_extent(extent[0], extent[1])
-        else:
-            self._model.clear_content_extent()
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def apply_input_state(self, input_state: object) -> bool:
-        """Resolve primitive display input facts into pointer-action admission."""
-
-        if isinstance(input_state, Mapping):
-            value = input_state.get
-        else:
-            def value(name: str, default: object) -> object:
-                return getattr(input_state, name, default)
-        enabled = (
-            bool(value("admission_open", True))
-            and not bool(value("exiting", False))
-            and (
-                bool(value("interaction_mode_enabled", False))
-                or bool(value("ctrl_held", False))
-            )
-        )
-        return self._model.set_interaction_enabled(enabled)
 
     def apply_config(
         self,
@@ -1715,9 +1640,6 @@ class RetainedMediaPresentation:
         self, *, force: bool = False, source: str = "refresh"
     ) -> bool:
         return self._model.request_system_mute_refresh(force=force, source=source)
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

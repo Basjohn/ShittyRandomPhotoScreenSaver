@@ -17,11 +17,12 @@ from PySide6.QtGui import QColor
 from core.media.system_audio_osd_policy import SystemAudioOSDPolicy
 from core.settings.default_contract import require_canonical_default
 from ui.widget_theme_active import get_active_widget_theme
+from .card_scaffold import RetainedCard
 from .theme_projection import (
     configured_rgba_override, drawn_card_border_width_px, drawn_card_corners, resolve_card_surface_colors,
     resolve_primary_text_color, resolve_rgba_role,
 )
-from .host import OrdinaryWidgetPresentationHost, OverlayCardStyle, OverlayWidgetGeometry, RetainedOverlayWidget
+from .host import OrdinaryWidgetPresentationHost, OverlayCardStyle, OverlayWidgetGeometry
 
 
 _DEFAULTS = require_canonical_default("widgets.system_audio_osd")
@@ -203,7 +204,9 @@ class SystemAudioOSDPresentationModel(QObject):
         self.stateChanged.emit()
         return True
 
-    def set_content_extent(self, width: float, height: float) -> bool:
+    def set_content_extent(self, width: float | None, height: float | None) -> bool:
+        if width is None or height is None:
+            return self.clear_content_extent()
         extent = (max(1.0, float(width)), max(1.0, float(height)))
         if self._extent == extent:
             return False
@@ -288,21 +291,15 @@ class SystemAudioOSDPresentationModel(QObject):
         self._set_revealed(False)
 
 
-class RetainedSystemAudioOSDPresentation:
+class RetainedSystemAudioOSDPresentation(RetainedCard[SystemAudioOSDPresentationModel]):
     def __init__(self, *, host: OrdinaryWidgetPresentationHost,
                  model: SystemAudioOSDPresentationModel, geometry: OverlayWidgetGeometry) -> None:
-        self._model = model
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "system_audio_osd", initial_properties={"osdModel": model},
-            object_name="system_audio_osd", model_identity="system_audio_osd",
-            geometry=geometry, fade_opacity=0.0, card_style=model.config.card_style,
+        self._place(
+            host, model, "system_audio_osd", qml_property="osdModel", widget_id="system_audio_osd",
+            geometry=geometry, card_style=model.config.card_style, fade_opacity=0.0,
         )
-        self._retained.add_retirement_callback(model.retire)
-        self._retained.set_custom_layout_size_payload_handler(self._apply_custom_layout_size_payload)
         model.revealedChanged.connect(self._sync_reveal)
-        signal = getattr(self._retained.item, "customLayoutInputBlockedChanged", None)
-        if signal is not None:
-            signal.connect(self._sync_reveal)
+        self._connect("customLayoutInputBlockedChanged", self._sync_reveal)
         self._sync_reveal()
 
     def _sync_reveal(self) -> None:
@@ -313,29 +310,7 @@ class RetainedSystemAudioOSDPresentation:
         self._retained.set_fade_opacity(1.0 if in_edit or self._model.revealed else 0.0)
 
     def _apply_custom_layout_size_payload(self, payload: Mapping[str, object]) -> None:
-        extent = payload.get("content_extent")
-        if isinstance(extent, (list, tuple)) and len(extent) == 2:
-            self._model.set_content_extent(extent[0], extent[1])
-        else:
-            self._model.clear_content_extent()
-
-    @property
-    def item(self) -> Any:
-        return self._retained.item
-
-    @property
-    def model(self) -> SystemAudioOSDPresentationModel:
-        return self._model
+        self._apply_content_extent(payload)         # no editable children
 
     def activate(self, thread_manager: Any | None = None) -> bool:
         return self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        # A general host fade is still the normal lifetime admission authority.
-        self._retained.set_fade_opacity(opacity)
-
-    def retire(self) -> bool:
-        return self._retained.retire()

@@ -27,8 +27,7 @@ def test_feed_descriptor_and_retained_model_own_independent_xy_extent():
     model = _text("rendering/quick/widgets/feeds.py")
     assert "contentExtentChanged = Signal()" in model
     assert "def set_content_extent(" in model
-    assert "def apply_custom_layout_size_payload(" in model
-    assert "set_custom_layout_size_payload_handler(model.apply_custom_layout_size_payload)" in model
+    assert "class RetainedFeedPresentation(InteractiveCard[FeedPresentationModel])" in model
 
 
 def test_feed_qml_reflows_from_geometry_without_io_or_cadence():
@@ -59,7 +58,7 @@ def test_feed_vertical_slice_uses_shared_stable_child_geometry_contract():
     assert 'freeform_artwork_child_role(' in roles
     assert 'custom_child_roles=FEED_CUSTOM_CHILD_ROLES' in descriptors
     assert 'content_extent_minimum_size=FEED_CONTENT_EXTENT_MINIMUM' in descriptors
-    assert 'set_custom_child_geometry' in model
+    assert 'class FeedPresentationModel(CustomChildren, QObject)' in model
     assert 'customChildGeometry' in model
     assert 'FEED_CONTENT_EXTENT_MINIMUM' in model
 
