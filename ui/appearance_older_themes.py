@@ -1,21 +1,20 @@
 """The older theme pairs, read as input only: ``.srtheme`` and ``.srwtheme`` files and the settings that chose them.
 
 Until 22 Dec 2026 the Settings window and the widgets had a theme each, two catalogues, a link between them and a Custom
-copy. ``ui/appearance_conversion.py`` turns that into Appearance Themes once, and ``tools/generate_appearance_themes.py``
-builds the shipped documents from the shipped pairs. Nothing else reads this module: it decides what the older code
-would have drawn and nothing more. It goes when the older files and settings go
+copy. ``ui/appearance_conversion.py`` turns that into Appearance Themes once. Nothing else reads this module: it decides
+what the older code would have drawn and nothing more. SRPSS ships no such file since 24 Dec 2026; an installation that
+was updated and a user's own folder still hold them. It goes when the older files and settings go
 (``Docs/Architecture/Persisted_Input_Compatibility.md``).
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-import re
 from typing import Any
 
 from core.settings.older_theme_input_compat import OLDER_SETTINGS_KEYS, OLDER_WIDGET_ROOT
-from ui.appearance_catalog import SHIPPED_ID_PREFIX, plain_name
+from ui.appearance_catalog import SHIPPED_ID_PREFIX, plain_name, shipped_appearance_id
 from ui.settings_theme_io import (
     SETTINGS_THEME_FILE_EXTENSION, discover_settings_theme_files, load_settings_theme_file,
 )
@@ -39,11 +38,6 @@ OLDER_THEME_SUFFIXES = {"": SETTINGS_THEME_FILE_EXTENSION, _WIDGETS_FOLDER: WIDG
 
 def is_canonical_file(name: str) -> bool:
     return name.casefold() in _CANONICAL_FILES
-
-
-def shipped_appearance_id(name: str) -> str:
-    """The ID of the shipped document made from the older theme ``name`` (a file stem or a theme's name)."""
-    return SHIPPED_ID_PREFIX + re.sub(r"[^a-z0-9]+", "-", plain_name(name).casefold()).strip("-")
 
 
 def means_theme(name: str, theme: str) -> bool:
@@ -114,9 +108,11 @@ class OlderSelection:
 
 class OlderThemes:
     """The older files of one theme root. The Settings files are read on demand, the Widget files together: only a
-    Widget file says its own ID and which Settings theme it belongs to."""
+    Widget file says its own ID and which Settings theme it belongs to. ``as_today`` is asked for every theme that was
+    read, and says what it is drawn as now."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, as_today: Callable[[OlderTheme], OlderTheme] = lambda theme: theme) -> None:
+        self._as_today = as_today
         self.settings_paths = tuple(path for path in discover_settings_theme_files(root)
                                     if not is_canonical_file(path.name))
         self.widget_paths = tuple(path for path in discover_widget_theme_files(Path(root) / _WIDGETS_FOLDER)
@@ -136,7 +132,7 @@ class OlderThemes:
             if isinstance(exc, OSError) and not isinstance(exc, FileNotFoundError):
                 self.blocked.add(path)
             return None
-        return OlderTheme(theme_id or theme.theme_id, theme, path)
+        return self._as_today(OlderTheme(theme_id or theme.theme_id, theme, path))
 
     def settings_theme(self, path: Path) -> OlderTheme | None:
         if path not in self._settings:
@@ -286,5 +282,4 @@ __all__ = [
     "OLDER_BUILTIN_SETTINGS_ID", "OLDER_CUSTOM_ID", "OLDER_DEFAULT_SETTINGS_ID", "OLDER_DEFAULT_WIDGET_ID",
     "OLDER_SETTINGS_KEYS", "OLDER_THEME_SUFFIXES", "OLDER_WIDGET_ROOT", "OlderPair", "OlderSelection", "OlderTheme",
     "OlderThemes", "is_canonical_file", "means_theme", "older_custom", "older_id_name", "resolve_older_pair", "resolve_older_pair_in",
-    "shipped_appearance_id",
 ]

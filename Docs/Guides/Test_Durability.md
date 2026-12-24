@@ -479,7 +479,7 @@ do not blindly promote all advisory hints into blockers. See
 
 Do **not** create routine GUI, styling, geometry, control-interaction, usability,
 artistic-preview, or visual-golden tests for subjective/disposable side tools
-(such as Theme Sorter or Theme Foundry). A tool deserves maintained tests only
+(such as Border Studio). A tool deserves maintained tests only
 when it changes critical project state or data; those tests must protect schema,
 SSOT ownership, correctness of its transformations, and data/rollback integrity
 using test-owned inputs. Do not pin authored themes, their current names or

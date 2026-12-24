@@ -126,7 +126,7 @@ Card surface materials (`widgets.global.surface_material` and per-widget overrid
 
 | Meaning | Owner | Persisted as |
 |---|---|---|
-| Settings / Studio **window backdrop** (DWM AccentPolicy) | `core/windows/dwm_blur.py`; `ui/settings_theme_io.py` | `.srtheme` `backdrop.mode` |
+| Settings / Studio **window backdrop** (DWM AccentPolicy) | `core/windows/dwm_blur.py`; `ui/appearance_theme.py` | `.srappearance` `settings.backdrop.mode` |
 | **Card surface material** (shader-drawn) | `rendering/quick/widgets/surface_material.py`; `rendering/quick/qml/MaterialSurface.qml` | `widgets.global.surface_material`, per-widget `surface_material` |
 | Glass Shatter **transition** | `rendering/transition_registry.py` | its label and section |
 | 3D Block Spins **edge glass** | `rendering/quick/transitions/parameter_resolution.py` | `transitions.blockspin.edge_glass` |

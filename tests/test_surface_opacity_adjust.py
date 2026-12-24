@@ -264,18 +264,18 @@ def test_runtime_projection_rolls_back_when_a_renderer_rejects_the_change(qt_app
         unsubscribe()
 
 
-def test_authoring_payload_and_widget_projection_ignore_runtime_opacity():
+def test_a_theme_written_to_a_file_ignores_the_runtime_opacity():
     from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, NativeBackdropStyle, Rgba
-    from ui.settings_theme_io import settings_theme_to_payload
-    from tools.generate_widget_theme_mirrors import widget_counterpart_for_settings_theme
+    from ui.appearance_projection import appearance_from_projections
+    from ui.appearance_theme import appearance_to_json
+    from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME
 
     theme = replace(DEFAULT_DARK_SETTINGS_THEME, backdrop=NativeBackdropStyle("acrylic", Rgba(20, 30, 40, 100)))
     project_settings_opacity_adjust(0)
-    payload = settings_theme_to_payload(theme)
-    before = widget_counterpart_for_settings_theme(theme, settings_theme_id="test-owned-id")
+    before = theme.color("window.dialog_glass"), appearance_to_json(appearance_from_projections(theme, DEFAULT_DARK_WIDGET_THEME))
     project_settings_opacity_adjust(.5)
-    assert settings_theme_to_payload(theme) == payload
-    assert widget_counterpart_for_settings_theme(theme, settings_theme_id="test-owned-id") == before
+    assert theme.color("window.dialog_glass") != before[0]
+    assert appearance_to_json(appearance_from_projections(theme, DEFAULT_DARK_WIDGET_THEME)) == before[1]
 
 
 def test_widget_override_is_projected_at_the_family_style_seam():

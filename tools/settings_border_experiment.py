@@ -7,7 +7,7 @@ catalogue themes, in three variants that differ only in border colour:
 * ``no_borders``  every decorative border colour token has alpha 0;
 * ``subtle``  the same tokens with alpha multiplied by ``--subtle-factor``.
 
-The variants are made through the theme/style owner's real input: a modified ``.srtheme`` file written with the
+The variants are made through the theme/style owner's real input: a modified ``.srappearance`` file written with the
 production writer into a private themes directory, which the dialog's own constructor resolves, validates and
 activates (``themes_directory=``, the tool/test injection seam). No product file is edited, no pixel is edited, and
 there is no second renderer. Widths, radii and layout are untouched (a transparent stroke keeps its width), which a
@@ -621,7 +621,7 @@ def main(argv=None) -> int:
         f"sits {SCROLL_ABOVE} px from the top. Real `SettingsDialog`, offscreen, {W}x{H} logical px, "
         f"device pixel ratio {report['themes'][0]['dpr']:g}. Renders are composited on a flat backdrop (dark 18 or light 244) "
         "because the native blur does not exist offscreen; identical for all variants.", "",
-        "Variants differ only in border COLOUR, supplied as a modified `.srtheme` through the production writer and the "
+        "Variants differ only in border COLOUR, supplied as a modified `.srappearance` through the production writer and the "
         "dialog's own theme resolution (`themes_directory=`). Widths, radii, layout: untouched (geometry compared per widget).",
         f"- `baseline`: the shipped theme file, byte for byte.",
         f"- `no_borders`: every treated token alpha = 0.",

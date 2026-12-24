@@ -104,13 +104,13 @@ while the theme decides. A click leaves the theme's choice for the unlike one fi
 the button is latched only on a choice of the user's own. Current visual acceptance debt is tracked only in
 `Current_Plan.md`.
 
-## Schema-v6 contract: the Settings half and the `.srtheme` source
+## Schema-v6 contract: the Settings half and the older `.srtheme` file
 
 `ui/settings_theme_spec.py` owns the compiled `DEFAULT_DARK_SETTINGS_THEME` and schema-v6 semantic vocabulary.
 
 Since 22 Dec 2026 (`[~]`) the product runs on Appearance Theme documents ([One Appearance
-Theme](#one-appearance-theme)); a `.srtheme` is the source the Foundries still author and what an older profile is
-converted from. Its content is a document's Settings scope. A complete `.srtheme` owns:
+Theme](#one-appearance-theme)); a `.srtheme` is only what an older profile is converted from: SRPSS writes and ships
+none since 24 Dec 2026. Its content is a document's Settings scope, and that scope owns:
 
 - `backdrop.mode`: `off`, `acrylic`, `glass`, `frosted`, `mica` or `smoked`;
 - `backdrop.tint`: material tint recipe payload; retained in the schema for all modes, but Glass does not apply it. The
@@ -124,8 +124,7 @@ converted from. Its content is a document's Settings scope. A complete `.srtheme
 - the complete semantic gradient-role map.
 
 `ui/settings_theme_io.py` admits a file whole or rejects it whole, by building the Appearance Theme's Settings scope
-(`ui/appearance_theme.py`), which holds the only rules. Values the file format has no place for (the scope's `roles`:
-window density, hidden borders, named tone) make the writer refuse, so an export never drops them silently. Current
+(`ui/appearance_theme.py`), which holds the only rules. Current
 parsing is schema-v6-only after the explicit `ui.settings_theme_input_compat` boundary has promoted an exact supported
 schema-v5 user file. Unknown/missing roles, wrong format/schema or invalid values do not partially merge into a theme.
 Compiled Default Dark remains the unconditional no-file/failure fallback.
@@ -135,7 +134,7 @@ in `:/srpss/branding/about/Logo.png` and `:/srpss/branding/about/Shoogle300W.png
 `ui/assets/branding/about/`). The companion masks preserve source shading/alpha and leave bubbles, text, outlines, fish
 shading and drop shadows untouched. New theme generation may seed `about.art.liquid` from `chrome.outer_border` RGB, but
 these are **independently operator-editable artistic roles** after authoring. Never assert all current themes match one
-another or pin a named theme's current palette. The role remains explicit/editable in Theme Foundry, not a second
+another or pin a named theme's current palette. The role remains explicit, not a second
 runtime inheritance mechanism. Supported schema-v5 user themes are admitted only by `ui.settings_theme_input_compat`:
 the v5 colour-role set must be exact, then `about.art.liquid` is seeded from `chrome.outer_border` RGB at full alpha and
 the payload becomes v6 before strict current parsing. No arbitrary missing/unknown role is default-merged.
@@ -149,7 +148,7 @@ Two folders hold themes, and the catalogue lists both:
 
 | Folder | Installed | From source | Holds |
 | --- | --- | --- | --- |
-| shipped | `%ProgramData%\SRPSS\themes` (Linux: `SRPSS/themes` in the user's XDG data home) | `<repo-root>\themes` | `*.srappearance`, and for now the older pack: `*.srtheme`, `widgets\*.srwtheme` |
+| shipped | `%ProgramData%\SRPSS\themes` (Linux: `SRPSS/themes` in the user's XDG data home) | `<repo-root>\themes` | `*.srappearance`, `shipped-older-themes.txt`; an updated installation still has the older `*.srtheme` and `widgets\*.srwtheme` |
 | the user's | `%APPDATA%\SRPSS\themes` (Linux: the shared data root's `themes`) | the same | `user_<hash>.srappearance`; `set_aside\`: versions a save replaced |
 
 `ui/settings_theme_paths.py` resolves the shipped folder; `core/settings/storage_paths.py::get_user_themes_dir` the
@@ -177,7 +176,7 @@ Specialized roles may be omitted and inherit through `ui/widget_visual_roles.py`
 runtime `local.*` current value -> preserved fallback, with an intentional family override above the theme when one
 exists. `local.*` roles are never file/persistence data. This is the approved mechanism for separators, panels,
 gradients, branded headers, Media controls and similar visual-only detail; do not encode those fallbacks independently
-in each widget and do not make every optional role mandatory in every `.srwtheme`. The resolver vocabulary is
+in each widget and do not make every optional role mandatory in every theme. The resolver vocabulary is
 intentionally larger than the Settings GUI. **Branded Header Fill/Text/Border are no longer per-family Settings
 palettes:** shared `header.*` semantics own them, with the header fill exposed once in `Themes -> Style Overrides`.
 Durable specialized family overrides such as Media Seek/Volume may remain where they represent a genuinely useful family
@@ -219,10 +218,12 @@ explicit Reset All Colours and imports remain authoritative because the base is 
 Reset membership derives from the canonical widget-family catalogue, including disabled families and every Clock,
 Feeds, Steam and System Stats member. Visualizer-authored colours remain excluded; no second family list is maintained.
 
-The shipped documents are generated: `tools/generate_appearance_themes.py --write` makes them from the pairs the
-Foundries author (`.srtheme` and its `.srwtheme` mirror), and `--check` fails when a document does not draw what its
-pair draws. The pack includes genuinely light/white-adjacent and silver/metal themes; the folder owns membership and
-count. Every theme has both its own halves; the generator refuses a file without its partner.
+The shipped documents are their own source (operator, 24 Dec 2026). A new or changed one is made in the Theme Studio,
+exported, and taken into `themes/` by `tools/ship_theme.py`, which gives it the pack's name, ID and file name and
+refuses one that breaks a rule the shipped themes hold: its card text, its window text on a light theme or on Frosted,
+Mica or Smoked, one material for the window and the cards, a tinted material under a light theme. To take a theme out,
+delete its file. The pack includes genuinely light/white-adjacent and silver/metal themes; the folder owns membership
+and count.
 
 **Materials and light themes (operator, 8 Nov 2026).** A theme's material is the window's base, not decoration under an
 opaque shell: `window.dialog_glass` stays under half opacity on every theme with a material. Light themes carry a tinted
@@ -729,31 +730,19 @@ semantics belong to `SettingsThemeSpec`. Native backdrop code and forged edge ge
 independently proven defect requires change. Acceptance evidence is retained in `Docs/TestSuite.md`; the completed
 execution diary is not a live architecture document.
 
-## Theme Foundry authoring contract
+## Theme authoring contract
 
-Theme Foundry must consume the current `SettingsThemeSpec` and `ui.settings_theme_io` APIs directly. It may not maintain
-a private old schema.
+The Theme Studio is where a theme is made ([its section](#theme-studio)). For the backdrop it holds:
 
-Required backdrop authoring semantics:
-
-- expose `Off`, `Acrylic`, `Glass`, `Frosted`, `Mica` and `Smoked` as supported schema-v6 modes;
-- tint controls are meaningful only for the tinted materials (Acrylic, Frosted, Mica, Smoked), whose alpha must remain
-  non-zero;
-- Glass must be described as untinted AccentPolicy state-3 blur whose visible colour/opacity comes from semantic Qt
-  surfaces;
-- Glass must never be authored as a pale/clear Acrylic recipe;
+- `Off`, `Acrylic`, `Glass`, `Frosted`, `Mica` and `Smoked` are the modes;
+- a tint is meaningful only for the tinted materials (Acrylic, Frosted, Mica, Smoked), whose alpha must stay non-zero;
+- Glass is an untinted AccentPolicy state-3 blur whose visible colour and opacity come from semantic Qt surfaces; it is
+  never authored as a pale or clear Acrylic recipe;
 - the DWM system-backdrop experiments (Mica/transient window, rejected above) are not selectable theme modes; the
   selectable Mica is, like every enabled material, the untinted AccentPolicy state-3 blur with its own tint drawn by Qt
-  (`native_backdrop_request` in `ui/settings_surface_composition.py`);
-- save only complete themes that strict runtime loading can round-trip;
-- after saving, `tools/generate_appearance_themes.py --write` turns the pack into the documents the product lists;
-- `Save Widget Counterpart…` is an explicit authoring action, not runtime coupling: persist the current Settings theme
-  into the catalogue first so it has a stable `builtin:`/`file:` identity, then generate/save the `.srwtheme` through
-  the same `widget_counterpart_for_settings_theme()` authority used by the curated mirror pack; never duplicate the
-  semantic mapping inside Foundry.
+  (`native_backdrop_request` in `ui/settings_surface_composition.py`).
 
-Foundry previews are authoring aids, not runtime authorities. The actual Settings window remains the final visual oracle
-for layered composition.
+A preview is an authoring aid. The actual Settings window remains the final visual oracle for layered composition.
 
 ## Change guardrail
 
@@ -787,9 +776,10 @@ suggestion popup (`COMBOBOX_POPUP_VIEW_STYLE`) takes the same bar, and so does e
 (`shared_styles.SCROLL_AREA_STYLE`, bound live through `apply_scroll_area_style`; Guided Setup's pages in Settings
 included). Without it Qt paints the platform style's native bar (black and white under Fusion/offscreen, the system's
 own scheme under Windows 11), which ignores the theme. Active Just Make It Work pools are rows in Sources' list (heading
-"Pools and Feeds, Most Used First: Drag to Reorder"), an arrow glyph and the `JMIW POOL` tag, with a right-aligned share in percent and a
-validity mark read from stored health (no network, no timer); the style is 12 pt Jost on 32 px rows. Evidence (12 Nov,
-Sources above Themes at 2x on three themes): `.artifacts/evidence/settings/rss_pools/20261111_restyle/`.
+"Pools and Feeds, Most Used First: Drag to Reorder"), an arrow glyph and the `JMIW POOL` tag, with a right-aligned share
+in percent and a validity mark read from stored health (no network, no timer); the style is 12 pt Jost on 32 px rows.
+Evidence (12 Nov, Sources above Themes at 2x on three themes):
+`.artifacts/evidence/settings/rss_pools/20261111_restyle/`.
 
 The Settings size grip (`settings_dialog.CornerSizeGrip`) paints three solid antialiased strokes in
 `chrome.size_grip` (a dotted aliased pen read as the native Windows grip on light themes).
@@ -848,13 +838,6 @@ across the row's free space.
   seams). The clear (x) is painted in the input ink and shows only while there is text.
 - Tests: `tests/test_theme_filter_terms.py` (synthetic specs), `tests/test_theme_filter_real_dialog.py` (real
   `SettingsDialog` with one theme of the user's own; expectations derived from the catalogue).
-
-## Theme sorting (standalone tool)
-
-[Theme Sorter Foundry](../Guides/Theme_Sorter_Foundry.md) previews editable Settings themes on itself and performs
-explicit paired Widget/Settings theme file rename/delete using `linked_settings_theme_id`. It does not change product
-theme selection. [Test Durability](../Guides/Test_Durability.md) prevents freezing current curated colours, file names
-or pack count in tests.
 
 ## M4 Unified Appearance Theme: design detail
 

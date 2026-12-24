@@ -206,10 +206,8 @@ def test_build_and_installer_have_no_legacy_stylesheet_filename_contract() -> No
         assert "dark.qss" not in _source(relative), relative
 
     build_layout = _source("tools/build_layout.ps1")
-    assert "*.srtheme" in build_layout
-    assert "*.srwtheme" in build_layout
+    assert "*.srappearance" in build_layout
 
-    # Installers copy the theme directory generically; removing one obsolete
+    # Installers copy the themes by their kind; removing one obsolete
     # file therefore needs no filename-specific installer rewrite.
-    assert "themes\\*" in _source("scripts/SRPSS_Screensaver_Installer.iss")
-
+    assert "themes\\*.srappearance" in _source("scripts/SRPSS_Screensaver_Installer.iss")

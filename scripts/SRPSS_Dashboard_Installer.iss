@@ -59,10 +59,9 @@ AllowUNCPath=False
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-; User-visible opt-outs. Normal upgrades refresh curated assets to admit new
-; material/theme schemas and renamed presets; leaving a task unchecked keeps
-; the existing shared ProgramData catalogue untouched (no delete AND no copy).
-Name: "replacethemes"; Description: "Replace Installed Themes With Bundled Versions"; GroupDescription: "Curated assets:"
+; User-visible opt-out. A normal upgrade refreshes the curated presets to admit
+; renamed ones; leaving the task unchecked keeps the existing shared ProgramData
+; catalogue untouched (no delete AND no copy).
 Name: "replacevispresets"; Description: "Replace Installed Visualizer Presets With Bundled Versions"; GroupDescription: "Curated assets:"
 ; 5.0.0 migration reset remains available manually, but defaults OFF.
 Name: "resetsettings"; Description: "Revert Settings To Defaults"; GroupDescription: "Settings:"; Flags: unchecked
@@ -87,8 +86,6 @@ Source: "..\release\dashboard\presets\visualizer_modes\*"; DestDir: "{commonappd
 Source: "..\release\dashboard\themes\*.srappearance"; DestDir: "{commonappdata}\SRPSS\themes"; Flags: ignoreversion
 ; Which older theme files were ever shipped, so that the user's own are told from old copies. Always replaced.
 Source: "..\release\dashboard\themes\shipped-older-themes.txt"; DestDir: "{commonappdata}\SRPSS\themes"; Flags: ignoreversion
-; The older theme pairs, read to carry a stored choice over (ui\appearance_conversion.py).
-Source: "..\release\dashboard\themes\*"; DestDir: "{commonappdata}\SRPSS\themes"; Excludes: "*.srappearance"; Flags: recursesubdirs createallsubdirs ignoreversion; Tasks: replacethemes
 Source: "..\release\dashboard\resources\tutuogg.ogg"; DestDir: "{commonappdata}\SRPSS\sounds"; Flags: ignoreversion
 Source: "..\release\dashboard\resources\jedimodeyall.mp3"; DestDir: "{commonappdata}\SRPSS\sounds"; Flags: ignoreversion
 
@@ -136,8 +133,8 @@ Type: files; Name: "{commonprograms}\SRPSS - Media Center\SRPSS - Media Center.l
 ; preserving only Inno's unins* bookkeeping files. Keep shared mutable/catalogue
 ; trees below clean-replaced independently.
 Type: filesandordirs; Name: "{commonappdata}\SRPSS\presets\visualizer_modes"; Tasks: replacevispresets
-; Only the shipped documents are cleared. The rest of the folder can hold themes the user made, which the first
-; launch protects and converts; emptying it here would lose them.
+; Only the shipped documents are cleared. The rest of the folder can hold themes the user made with an older version
+; (.srtheme and .srwtheme files), which the first launch protects and converts; emptying it here would lose them.
 Type: files; Name: "{commonappdata}\SRPSS\themes\*.srappearance"
 Type: files; Name: "{commonappdata}\SRPSS\sounds\tutuogg.ogg"
 Type: files; Name: "{commonappdata}\SRPSS\sounds\jedimodeyall.mp3"

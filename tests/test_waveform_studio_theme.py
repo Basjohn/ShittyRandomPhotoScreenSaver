@@ -9,7 +9,7 @@ from ui.studio.theme import contrast, studio_theme
 
 pytestmark = pytest.mark.usefixtures("native_core")
 
-THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srtheme"))
+THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srappearance"))
 
 
 def _rgb(text):
@@ -19,8 +19,8 @@ def _rgb(text):
 
 @pytest.mark.parametrize("path", THEMES, ids=lambda p: p.stem[:40])
 def test_every_theme_yields_readable_studio_chrome(path):
-    from ui.settings_theme_io import load_settings_theme_file
-    theme = load_settings_theme_file(path)
+    from tools.shipped_themes import load_window_theme
+    theme = load_window_theme(path)
     skin = studio_theme(theme)
     panel = _rgb(skin["panel"])
     assert contrast(_rgb(skin["text"]), panel) >= 4.5
@@ -72,16 +72,16 @@ def test_panel_passes_its_own_density_to_the_guard_above_the_existing_window(par
 
 
 def test_chrome_follows_the_theme_not_hard_coded_colours():
-    from ui.settings_theme_io import load_settings_theme_file
+    from tools.shipped_themes import load_window_theme
     if len(THEMES) < 2:
         pytest.skip("needs two theme files")
-    skins = [studio_theme(load_settings_theme_file(path)) for path in THEMES[:6]]
+    skins = [studio_theme(load_window_theme(path)) for path in THEMES[:6]]
     for key in ("bg", "panel", "accent"):
         assert len({skin[key] for skin in skins}) > 1, key
 
 
 def test_a_theme_change_reskins_subscribers(qt_app):
-    from ui.settings_theme_io import load_settings_theme_file
+    from tools.shipped_themes import load_window_theme
     from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
     from ui.studio.theme import subscribe_studio_theme
     if not THEMES:
@@ -90,8 +90,8 @@ def test_a_theme_change_reskins_subscribers(qt_app):
     unsubscribe = subscribe_studio_theme(seen.append)
     original = get_active_settings_theme()
     try:
-        set_active_settings_theme(load_settings_theme_file(THEMES[0]))
-        assert seen and seen[-1] == studio_theme(load_settings_theme_file(THEMES[0]))
+        set_active_settings_theme(load_window_theme(THEMES[0]))
+        assert seen and seen[-1] == studio_theme(load_window_theme(THEMES[0]))
     finally:
         set_active_settings_theme(original)
         unsubscribe()
@@ -103,9 +103,9 @@ WELL_INKS = {"wellText": 4.5, "wellDim": 3.0, "wellTrace1": 3.0, "wellTrace2": 3
 
 @pytest.mark.parametrize("path", THEMES, ids=lambda p: p.stem[:40])
 def test_instrument_well_inks_read_on_their_well_in_every_theme(path):
-    from ui.settings_theme_io import load_settings_theme_file
+    from tools.shipped_themes import load_window_theme
     from ui.theme_semantics import settings_theme_is_light
-    theme = load_settings_theme_file(path)
+    theme = load_window_theme(path)
     skin = studio_theme(theme)
     for name, minimum in WELL_INKS.items():
         assert contrast(_rgb(skin[name]), _rgb(skin["well"])) >= minimum, name
@@ -116,9 +116,9 @@ def test_instrument_well_inks_read_on_their_well_in_every_theme(path):
 
 def test_the_former_viewport_well_is_illegible_on_a_light_theme_negative_control():
     """Before: trace cards and the transport readout sat on the viewport tone with the panel's inks."""
-    from ui.settings_theme_io import load_settings_theme_file
+    from tools.shipped_themes import load_window_theme
     from ui.theme_semantics import settings_theme_is_light
-    light = [studio_theme(t) for t in map(load_settings_theme_file, THEMES) if settings_theme_is_light(t)]
+    light = [studio_theme(t) for t in map(load_window_theme, THEMES) if settings_theme_is_light(t)]
     if not light:
         pytest.skip("no light shipped theme")
     for skin in light:
@@ -156,12 +156,12 @@ def test_trace_cards_and_the_transport_readout_wear_the_well(qt_app):
     """The shell binds the trace cards, the transport bar and its time readout to the well roles (hidden render)."""
     from PySide6.QtGui import QColor
     from tools.gl_error_policy import disable_per_call_gl_error_checking
-    from ui.settings_theme_io import load_settings_theme_file
+    from tools.shipped_themes import load_window_theme
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
     from ui.studio.surface import HiddenStudioSurface
     from ui.theme_semantics import settings_theme_is_light
-    themes = [t for t in map(load_settings_theme_file, THEMES) if settings_theme_is_light(t)]
+    themes = [t for t in map(load_window_theme, THEMES) if settings_theme_is_light(t)]
     if not themes:
         pytest.skip("no light shipped theme")
     disable_per_call_gl_error_checking()

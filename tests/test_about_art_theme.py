@@ -60,11 +60,11 @@ def test_shipped_about_masks_match_source_dimensions() -> None:
 
 def test_shipped_settings_themes_have_valid_about_art_colour_roles() -> None:
     """An author's accent/branding colours are not golden test expectations."""
-    from ui.settings_theme_io import load_settings_theme_file
+    from tools.shipped_themes import load_window_theme
     from ui.settings_theme_spec import Rgba
 
-    for path in sorted((ROOT / "themes").glob("*.srtheme")):
-        theme = load_settings_theme_file(path)
+    for path in sorted((ROOT / "themes").glob("*.srappearance")):
+        theme = load_window_theme(path)
         assert isinstance(theme.color("about.art.liquid"), Rgba)
         assert isinstance(theme.color("chrome.outer_border"), Rgba)
 

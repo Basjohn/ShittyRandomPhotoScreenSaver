@@ -106,8 +106,8 @@ import json
 ROOT = Path(__file__).resolve().parent
 
 def test_bad_theme():
-    theme = json.loads((ROOT / 'themes' / 'Named Art.srtheme').read_text())
-    assert theme['colors']['card.border'] == [15, 20, 30, 255]
+    theme = json.loads((ROOT / 'themes' / 'named-art.srappearance').read_text())
+    assert theme['widgets']['colors']['card.border'] == [15, 20, 30, 255]
 ''')
     assert 'named-shipped-theme-art-oracle' in rules
 
@@ -116,7 +116,7 @@ def test_audit_allows_test_owned_theme_round_trip(tmp_path: Path) -> None:
     rules = _rules(tmp_path, '''
 def test_theme(tmp_path):
     spec = {'colors': {'card.border': [15, 20, 30, 255]}}
-    theme = tmp_path / 'Synthetic.srtheme'
+    theme = tmp_path / 'synthetic.srappearance'
     theme.write_text(serialize(spec))
     assert deserialize(theme.read_text()) == spec
 ''')

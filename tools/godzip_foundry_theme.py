@@ -2,7 +2,7 @@
 
 Foundries are tools, not SettingsDialog children. They therefore never read or
 write product Settings state merely to look like Settings. This module reuses
-the validated Settings theme reader + ThemeSpec semantics while each tool
+the product's theme catalogue + ThemeSpec semantics while each tool
 keeps its own appearance preference.
 
 Theme files are a deliberate frozen snapshot under ``tools/godzip_themes``.
@@ -16,7 +16,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
-from ui.appearance_older_themes import OLDER_BUILTIN_SETTINGS_ID, OlderTheme, OlderThemes
+from tools.shipped_themes import ShippedTheme, shipped_themes
+from ui.appearance_catalog import shipped_appearance_id
 from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
 from ui.settings_theme_spec import (
     DEFAULT_DARK_SETTINGS_THEME,
@@ -26,7 +27,7 @@ from ui.settings_theme_spec import (
 )
 
 
-FOUNDRY_DEFAULT_THEME_ID = "file:Default Dark [Single] [Glass].srtheme"
+FOUNDRY_DEFAULT_THEME_ID = "srpss:default-dark"
 FOUNDRY_THEME_DIRECTORY = Path(__file__).resolve().parent / "godzip_themes"
 
 
@@ -36,7 +37,7 @@ class FoundryThemeResolution:
 
     theme_id: str
     theme: SettingsThemeSpec
-    catalog: tuple[OlderTheme, ...]
+    catalog: tuple[ShippedTheme, ...]
     used_fallback: bool
     warning: str | None = None
 
@@ -59,13 +60,13 @@ def resolve_foundry_theme(
 ) -> FoundryThemeResolution:
     """Resolve Foundry's bundled theme without touching product Settings."""
 
-    themes = OlderThemes(FOUNDRY_THEME_DIRECTORY)
-    catalog = tuple(filter(None, (themes.settings_by_id(OLDER_BUILTIN_SETTINGS_ID),
-                                  *map(themes.settings_theme, themes.settings_paths))))
+    catalog = tuple(shipped_themes(FOUNDRY_THEME_DIRECTORY, builtin=True))
     by_id = {entry.theme_id: entry for entry in catalog}
     requested = str(requested_theme_id or FOUNDRY_DEFAULT_THEME_ID).strip()
     if not requested:
         requested = FOUNDRY_DEFAULT_THEME_ID
+    if requested.startswith("file:"):          # until 24 Dec 2026 a choice named an older theme file
+        requested = shipped_appearance_id(Path(requested.removeprefix("file:")).stem)
 
     direct = by_id.get(requested)
     if direct is not None:
@@ -100,10 +101,10 @@ def resolve_foundry_theme(
     )
 
 
-def theme_choices(catalog: tuple[OlderTheme, ...]) -> tuple[tuple[str, str], ...]:
+def theme_choices(catalog: tuple[ShippedTheme, ...]) -> tuple[tuple[str, str], ...]:
     """Return selectable ``(theme_id, name)`` pairs in catalogue order."""
 
-    return tuple((entry.theme_id, entry.theme.name) for entry in catalog)
+    return tuple((entry.theme_id, entry.name) for entry in catalog)
 
 
 def _rgba(theme: SettingsThemeSpec, token: str) -> str:
@@ -280,13 +281,13 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
     """
     return base + f"""
         QMainWindow {{ background: transparent; }}
-        QWidget#root, QWidget#defaultsFoundryRoot, QWidget#themeFoundryRoot, QWidget#widgetThemeFoundryRoot {{ background: {dialog}; color: {primary}; border: 2px solid {border}; border-radius: 8px; }}
+        QWidget#root, QWidget#defaultsFoundryRoot {{ background: {dialog}; color: {primary}; border: 2px solid {border}; border-radius: 8px; }}
         QWidget {{ color: {primary}; font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif'; font-size: 10pt; }}
 
         QFrame#shell {{ background: {subsection}; border: 2px solid {border}; border-radius: 9px; }}
         QFrame#foundryHeader {{ background: {titlebar}; border: none; border-bottom: 2px solid {border}; border-top-left-radius: 7px; border-top-right-radius: 7px; }}
-        QLabel#appTitle, QLabel#defaultsFoundryTitle, QLabel#themeFoundryTitle {{ color: {title_text}; font-size: 19pt; font-weight: 800; letter-spacing: 1px; }}
-        QLabel#subtitle, QLabel#muted, QLabel#defaultsFoundrySubtitle, QLabel#themeFoundrySubtitle, QLabel#widgetThemeFoundrySubtitle {{ color: {secondary}; }}
+        QLabel#appTitle, QLabel#defaultsFoundryTitle {{ color: {title_text}; font-size: 19pt; font-weight: 800; letter-spacing: 1px; }}
+        QLabel#subtitle, QLabel#muted, QLabel#defaultsFoundrySubtitle {{ color: {secondary}; }}
         QLabel#faint {{ color: {tertiary}; }}
         QPushButton#pathLink {{ background: transparent; color: {secondary}; border: none; border-radius: 4px; padding: 1px 2px; min-height: 18px; font-weight: 500; text-align: left; }}
         QPushButton#pathLink:hover, QPushButton#pathLink:focus {{ background: transparent; color: {title_text}; text-decoration: underline; }}
@@ -348,12 +349,6 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
         QPushButton#cleanModeButton {{ background: {tab_surface}; color: {popup_title}; border: 1.5px solid {action_border}; border-radius: 8px; padding: 7px 13px; min-height: 20px; font-weight: 800; }}
         QPushButton#cleanModeButton:hover {{ background: {tab_hover}; }}
 
-        QWidget#themeFoundryPane, QFrame#widgetThemeFoundryPane, QFrame#widgetThemeFoundryMetaBox, QWidget#backdropBox {{ background: {panel}; border: 1.75px solid {border}; border-radius: 9px; }}
-        QScrollArea#themeFoundryEditorPane, QScrollArea#widgetThemeFoundryEditorPane {{ background: {panel}; border: 1.75px solid {border}; border-radius: 9px; padding: 1px; }}
-        QWidget#themeFoundryEditorViewport, QWidget#themeFoundryEditorContent, QWidget#widgetThemeFoundryEditorViewport, QWidget#widgetThemeFoundryEditorContent {{ background: transparent; border: none; }}
-        QLabel#scopePill {{ background: {tab_surface}; color: {popup_title}; border: 1.5px solid {border}; border-radius: 8px; padding: 5px 9px; font-weight: 700; }}
-        QToolButton#collapsibleHeader {{ background: {tab_surface}; color: {primary}; border: 1.5px solid {border}; border-radius: 7px; padding: 6px 9px; font-weight: 700; text-align: left; }}
-        QToolButton#collapsibleHeader:hover {{ background: {tab_hover}; }}
         QToolButton#cmdSectionHeader {{ background: {tab_surface}; color: {primary}; border: 1.5px solid {border}; border-radius: 6px; padding: 6px 9px; font-size: 12pt; font-weight: 750; text-align: left; }}
         QToolButton#cmdSectionHeader:hover {{ background: {tab_hover}; }}
         QLabel#cmdRunOutcome {{ background: {tab_surface}; border: 1.5px solid {border}; border-radius: 6px; padding: 6px 9px; font-weight: 750; }}
@@ -363,8 +358,8 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
         QLabel#scopeBanner, QLabel#descriptionBox, QLabel#stateBanner, QLabel#infoBox {{ background: {subsection}; border: 1.5px solid {border}; border-radius: 8px; padding: 8px; color: {primary}; }}
         QLabel#stateBanner, QLabel#previewLabel, QLabel#sectionHeading {{ color: {popup_title}; font-weight: 700; }}
         QLabel#defaultsFoundryStatus {{ color: {success}; }}
-        QPushButton#defaultsFoundryPrimary, QPushButton#themeFoundryPrimary, QPushButton#widgetThemeFoundryPrimary {{ background: {action_surface}; color: {action_text}; border: 1.75px solid {action_border}; font-weight: 800; }}
-        QPushButton#defaultsFoundryPrimary:hover, QPushButton#themeFoundryPrimary:hover, QPushButton#widgetThemeFoundryPrimary:hover {{ background: {action_hover}; }}
+        QPushButton#defaultsFoundryPrimary {{ background: {action_surface}; color: {action_text}; border: 1.75px solid {action_border}; font-weight: 800; }}
+        QPushButton#defaultsFoundryPrimary:hover {{ background: {action_hover}; }}
         {generic_slider}
         QStatusBar {{ background: {titlebar}; color: {secondary}; border-top: 1.5px solid {border}; }}
 
@@ -410,8 +405,8 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
 
         QProgressBar {{ background: {input_surface}; border: 1.5px solid {border}; border-radius: 4px; text-align: center; }}
         QProgressBar::chunk {{ background: {action_surface}; }}
-        QSplitter#applySplitter::handle, QSplitter#themeFoundrySplitter::handle, QSplitter#widgetThemeFoundrySplitter::handle {{ background: {list_border}; width: 3px; margin: 2px 3px; border-radius: 1px; }}
-        QSplitter#applySplitter::handle:hover, QSplitter#themeFoundrySplitter::handle:hover, QSplitter#widgetThemeFoundrySplitter::handle:hover {{ background: {border}; }}
+        QSplitter#applySplitter::handle {{ background: {list_border}; width: 3px; margin: 2px 3px; border-radius: 1px; }}
+        QSplitter#applySplitter::handle:hover {{ background: {border}; }}
 
         QLabel[relation="same"], QLabel[relation="compatible"] {{ color: {success}; background: {popup_surface}; border: 1.5px solid {success}; border-radius: 5px; padding: 6px; font-weight: 650; }}
         QLabel[relation="conflict"], QLabel[relation="diverged"] {{ color: {error}; background: {popup_surface}; border: 1.5px solid {error}; border-radius: 5px; padding: 6px; font-weight: 800; }}

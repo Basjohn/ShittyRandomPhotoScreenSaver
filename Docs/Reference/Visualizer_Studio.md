@@ -1032,7 +1032,7 @@ through the hidden `HiddenStudioSurface` against an in-memory store (nothing is 
 plus frame and evaluation timings. It never shows a window. Command examples live in `Docs/Reference/Harness_Index.md`.
 `tools/studio_shape_capture.py` renders a mode's shape instruments the same hidden way, driven by real mouse events: the
 instrument alone and at twice its pixels, at rest, hovered, held mid-drag (before release), selected, a lane's strength
-held and the add hint, and the whole Studio at rest and mid-drag, under any `.srtheme` and device pixel ratio (a
+held and the add hint, and the whole Studio at rest and mid-drag, under any theme and device pixel ratio (a
 material theme is laid over Settings' own material stand-in, since a hidden surface has no desktop behind it).
 
 ## 6. Adding an adapter

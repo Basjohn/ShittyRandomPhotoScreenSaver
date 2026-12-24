@@ -252,7 +252,8 @@ def contents(payload: Path, exe: Path) -> dict:
     themes = payload / "themes"
     return {"missing": [name for name in needed if not (payload / name).exists()],
             "unwanted": sorted(str(path.relative_to(payload)) for path in payload.rglob("*") if UNWANTED.search(path.name)),
-            "appearance_themes": len(list(themes.glob("*.srappearance"))), "older_themes": len(list(themes.glob("*.srtheme"))),
+            "appearance_themes": len(list(themes.glob("*.srappearance"))),
+            "older_themes": len([*themes.rglob("*.srtheme"), *themes.rglob("*.srwtheme")]),
             "presets": len(list((payload / "presets/visualizer_modes").rglob("*.json"))),
             "third_party_notices": len(list((exe.parent / "third_party_notices").glob("*"))),
             "native_core_sha256": sha256(core.read_bytes()).hexdigest() if core.is_file() else None,

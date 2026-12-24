@@ -4500,13 +4500,12 @@ LAUNCHERS: tuple[tuple[str, tuple[Launcher, ...]], ...] = (
     ("BUILD, DEFAULTS AND THEMES", (
         Launcher("Build Foundry", "Screensaver, Dashboard and installers", "build_runner.py"),
         Launcher("Defaults Foundry", "What a new profile starts with", "default_settings_editor.py"),
-        Launcher("Theme Foundry", "Settings themes, colour by colour", "theme_foundry.py", needs_repo=True),
-        Launcher("Widget Theme Foundry", "Card themes, colour by colour", "widget_theme_foundry.py", needs_repo=True),
-        Launcher("Theme Sorter", "See, pair, rename and sort all themes", "theme_sorter_foundry.py", needs_repo=True),
     )),
     ("VISUALIZERS, PICTURES AND MUSIC", (
         Launcher("Visualizer Capture Studio", "A preset with recorded music as a WebP", "visualizer_capture_studio.py"),
-        Launcher("Border Studio", "Borders, showcase slides, close-ups", "srpss_border_studio.py"),
+        Launcher("Showcase Maker", "A release's slides, made by the saver", "srpss_border_studio.py", ("--page=showcase",)),
+        Launcher("Preset Close-ups", "A WebP of each Visualizer preset", "srpss_border_studio.py", ("--page=closeups",)),
+        Launcher("Border Studio", "Borders and slideshows of your pictures", "srpss_border_studio.py"),
         Launcher("Visualizer Preset Repair", "Repair, reindex, swap and undo presets", "visualizer_preset_repair.py"),
         Launcher("Music Clip Recorder", "Record a minute of what is playing", "music_recorder.py"),
         Launcher("Song Look", "How a mode hears a song, in curves", "song_look.py",

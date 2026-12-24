@@ -397,14 +397,16 @@ def build_cards(material_scene: MaterialScene, art: Path) -> None:
     material_scene.render(8)
 
 
-def activate_theme(name: str) -> None:
-    """Make the named curated Widget Theme the process's active one (no Settings write)."""
+def activate_theme(name: str):
+    """Make the cards of the shipped theme ``name`` the process's active ones (no Settings write), and return them."""
 
+    from tools.shipped_themes import theme_document
+    from ui.appearance_projection import project_appearance
     from ui.widget_theme_active import set_active_widget_theme
-    from ui.widget_theme_io import load_widget_theme_file
 
-    path = ROOT / "themes" / "widgets" / f"{name}.srwtheme"
-    set_active_widget_theme(load_widget_theme_file(path))
+    cards = project_appearance(theme_document(name))[1]
+    set_active_widget_theme(cards)
+    return cards
 
 
 # --------------------------------------------------------------------------- sheets
@@ -869,18 +871,16 @@ def capture_style(scene: MaterialScene, wallpapers: list[Path], output: Path,
 
 
 def capture_theme_sheet(scene: MaterialScene, wallpapers: list[Path], output: Path, themes) -> list[Path]:
-    """One contact sheet per wallpaper: every named Widget Theme on its own material (the
+    """One contact sheet per wallpaper: every named theme's cards on their own material (the
     "Theme" baseline), a labelled tile each, plus the full frames."""
 
     from PIL import Image, ImageDraw
-    from ui.widget_theme_io import load_widget_theme_file
     from rendering.quick.widgets.surface_material import theme_surface_material
 
     images = [presentation_image(path, SCENE, f"sheet-{index}") for index, path in enumerate(wallpapers)]
     frames: dict = {}
     for theme in themes:
-        spec = load_widget_theme_file(ROOT / "themes" / "widgets" / f"{theme}.srwtheme")
-        activate_theme(theme)
+        spec = activate_theme(theme)
         rebuild_styles(scene)
         material = theme_surface_material(spec)
         for index, image in enumerate(images):
@@ -929,9 +929,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--legibility", action="store_true",
                         help="per text run contrast against its local backdrop, light and dark themes")
     parser.add_argument("--theme-sheet", nargs="+", metavar="THEME",
-                        help="contact sheets: each named Widget Theme on its own material, per wallpaper")
+                        help="contact sheets: each named theme's cards on their own material, per wallpaper")
     parser.add_argument("--legibility-themes", nargs="+", metavar="THEME",
-                        help="Widget Theme names for --legibility (default: the light and dark pair)")
+                        help="theme names for --legibility (default: the light and dark pair)")
     parser.add_argument("--style", action="store_true",
                         help="full frames per theme/wallpaper/material plus a mid-transition frame, and item rects")
     parser.add_argument("--dpr", type=float, default=1.0,

@@ -66,6 +66,11 @@ def plain_name(name: str) -> str:
     return _TAGS_RE.sub("", str(name).strip()).strip() or str(name).strip()
 
 
+def shipped_appearance_id(name: str) -> str:
+    """The ID of the shipped theme called ``name``: a theme's name or an older file's stem, whatever its tags."""
+    return SHIPPED_ID_PREFIX + re.sub(r"[^a-z0-9]+", "-", plain_name(name).casefold()).strip("-")
+
+
 @dataclass(frozen=True, slots=True)
 class AppearanceFolders:
     shipped: Path
@@ -344,5 +349,5 @@ __all__ = [
     "AppearanceIssue", "ThemeFileError", "admit_user_appearance", "appearance_filename", "appearance_folders",
     "build_appearance_catalog", "complete_appearance_catalog_step", "discover_appearance_files",
     "forget_user_appearance", "get_current_appearance_catalog", "open_appearance_catalog", "plain_name", "release_appearance_catalog",
-    "set_current_appearance_catalog", "user_appearance_file",
+    "set_current_appearance_catalog", "shipped_appearance_id", "user_appearance_file",
 ]

@@ -17,9 +17,9 @@ import ui.appearance_selection as selection
 from ui.appearance_active import get_active_appearance
 from ui.appearance_catalog import (
     AppearanceFolders, appearance_filename, appearance_folders, get_current_appearance_catalog, open_appearance_catalog,
+    shipped_appearance_id,
 )
 from ui.appearance_user_files import save_user_document, user_document
-from ui.appearance_older_themes import shipped_appearance_id
 from ui.appearance_projection import project_appearance
 from ui.appearance_selection import (
     activate_persisted_appearance, custom_appearance, edit_widget_color, read_appearance_state,
@@ -278,15 +278,6 @@ def test_a_catalogue_leaves_with_its_dialog_and_never_a_newer_one(settings):
     get_current_appearance_catalog()                                     # a reader completed it meanwhile
     assert catalogs.release_appearance_catalog(second)
     assert [entry.theme_id for entry in get_current_appearance_catalog().entries] == [catalogs.BUILTIN_APPEARANCE_ID, ALPHA]
-
-
-def test_the_shipped_documents_draw_what_their_pairs_draw():
-    from pathlib import Path
-    from tools.generate_appearance_themes import out_of_date
-    root = Path(__file__).resolve().parents[1] / "themes"
-    assert out_of_date(root) == []
-    built = catalogs.build_appearance_catalog(AppearanceFolders(root))
-    assert built.issues == () and len(built.entries) > 1
 
 
 # Snapshots ----------------------------------------------------------------------------------------------------------------------
