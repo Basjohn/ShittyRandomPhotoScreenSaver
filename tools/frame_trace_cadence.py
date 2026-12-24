@@ -3,7 +3,7 @@
 Two views, both from the binary trace (read through ``tools/frame_trace_report.py``):
 
 * per second and screen: Visualizer publications, draws, repeated draws of an already drawn revision, and
-  background (transition) renders on that screen and the other, then the repeat rate by transition state;
+  a transition's frames on that screen and the other, then the repeat rate by transition state;
 * gaps: publication gaps and swap gaps above a threshold, how often they come and how periodic they are,
   plus the logical dt the simulation integrated. Gaps of a second or more are left out of those statistics and
   listed one by one instead, each with when it started and a label (``long_gaps``): a 3.9 s render-thread hold
@@ -31,7 +31,8 @@ from core.performance.frame_trace import FrameTraceEvent  # noqa: E402
 from tools.frame_trace_report import (HEADER, RECORD, _read_trace_chain, _read_trace_capture,
                                      _capture_health_line)  # noqa: E402
 
-LOGICAL_PUBLISH, RENDER_DRAW, FRAME_SWAP, BACKGROUND_RENDER_BEGIN = 1, 5, 6, 19
+LOGICAL_PUBLISH, RENDER_DRAW, FRAME_SWAP = 1, 5, 6
+TRANSITION_TICK = int(FrameTraceEvent.NATIVE_TRANSITION_TICK)     # one per frame of a running transition
 NATIVE_DRAW = int(FrameTraceEvent.NATIVE_VISUALIZER_DRAW)
 NATIVE_SWAP = int(FrameTraceEvent.NATIVE_VISUALIZER_SWAP)
 NATIVE_LOGICAL_DRAW = int(FrameTraceEvent.NATIVE_VISUALIZER_LOGICAL_DRAW)
@@ -128,7 +129,7 @@ def per_second(rows, *, verbose: bool) -> None:
                 if (aux, revision) in seen[screen]:
                     windows[key]["repeat"] += 1
                 seen[screen].add((aux, revision))
-        elif event == BACKGROUND_RENDER_BEGIN:
+        elif event == TRANSITION_TICK:
             windows[key]["bg"] += 1
     screens = sorted({screen for _second, screen in windows})
     seconds = sorted({second for second, _screen in windows})
@@ -341,14 +342,14 @@ def fresh_presentation(rows, refresh_hz: dict[int, float], *, capture_health: di
 
 GUI_WAKE_DELIVER, PREFETCH_BEGIN, PREFETCH_END = 2, 64, 65
 QUICK_BEFORE_FRAME, QUICK_BEFORE_SYNC, QUICK_AFTER_SYNC, QUICK_BEFORE_RENDERING, QUICK_AFTER_RENDERING = 48, 49, 50, 51, 54
-EVENT_LABELS = {5: "draw", 6: "swap", NATIVE_DRAW: "native_draw", NATIVE_SWAP: "native_swap", 19: "bg_render", 48: "frame_begin", 49: "before_sync", 50: "after_sync",
+EVENT_LABELS = {5: "draw", 6: "swap", NATIVE_DRAW: "native_draw", NATIVE_SWAP: "native_swap", 48: "frame_begin", 49: "before_sync", 50: "after_sync",
                 51: "before_render", 52: "before_pass", 53: "after_pass", 54: "after_render"}
 
 
 def stalls(rows, threshold_ms: float, limit: int = 25) -> None:
     """Each swap gap above ``threshold_ms``: what overlapped it. GUI-thread starvation shows as a long gap
-    between Visualizer GUI wakes; a prefetch handoff (image upload) or a transition start (background
-    render begin after none) inside it; and the longest Qt sync / render phase in it."""
+    between Visualizer GUI wakes; a prefetch handoff (image upload) or a transition start (its
+    first tick after none) inside it; and the longest Qt sync / render phase in it."""
     by_screen = defaultdict(lambda: defaultdict(list))
     for ts, event, screen, _revision, _logical, _aux in rows:
         by_screen[screen][event].append(ts)
@@ -358,7 +359,7 @@ def stalls(rows, threshold_ms: float, limit: int = 25) -> None:
     for screen, events in sorted(by_screen.items()):
         swaps = sorted(t for e in SWAPS for t in events.get(e, []))
         wakes = sorted(events.get(GUI_WAKE_DELIVER, []))
-        backgrounds = sorted(events.get(BACKGROUND_RENDER_BEGIN, []))
+        ticks = sorted(events.get(TRANSITION_TICK, []))
         syncs = list(zip(sorted(events.get(QUICK_BEFORE_SYNC, [])), sorted(events.get(QUICK_AFTER_SYNC, []))))
         renders = list(zip(sorted(events.get(QUICK_BEFORE_RENDERING, [])),
                            sorted(events.get(QUICK_AFTER_RENDERING, []))))
@@ -371,10 +372,10 @@ def stalls(rows, threshold_ms: float, limit: int = 25) -> None:
             edges = [a, *inside, b]
             wake_gap = max((y - x) / 1e6 for x, y in zip(edges, edges[1:]))
             handoff = any(begin <= b and end >= a for begin, end in prefetch)
-            started = any(a <= t <= b for t in backgrounds) and not any(a - 50e6 <= t < a for t in backgrounds)
+            started = any(a <= t <= b for t in ticks) and not any(a - 50e6 <= t < a for t in ticks)
             # Longest silence between consecutive render-thread/Qt-frame events, and the pair around it.
             frame_events = sorted((t, e) for e in (*range(QUICK_BEFORE_FRAME, QUICK_AFTER_RENDERING + 1),
-                                                   *DRAWS, *SWAPS, BACKGROUND_RENDER_BEGIN)
+                                                   *DRAWS, *SWAPS)
                                   for t in events.get(e, []) if a <= t <= b)
             silence, pair = 0.0, ""
             for (t0, e0), (t1, e1) in zip(frame_events, frame_events[1:]):

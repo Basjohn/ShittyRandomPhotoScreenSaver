@@ -20,13 +20,10 @@ one process.
 * **Frames:** a saver without a Visualizer records no ``FRAME_SWAP`` (the scene records it as Visualizer evidence only), so
   a window's frame pacing is the spacing of Quick's ``quick_after_rendering`` records (one per rendered frame, the
   render thread's completion of each); ``frame_source`` says so.
-* **Window** (``cut_windows``): a run's id rides in the ``auxiliary`` field of the background node's per-frame records
-  (``BACKGROUND_RENDER_BEGIN`` 19 and ``BACKGROUND_RENDER_READY`` 23; 0 = no run). A run's window is from the first begin
-  record carrying its id to the last ready record carrying it. A run with no begin record, or whose last begin has no
-  ready record after it (the trace or the process ended inside it), is **failed**, never measured on a partial window.
-  A run the native core draws (Vulkan's background layer) has no background-node records; the layer writes
-  ``NATIVE_TRANSITION_TICK`` 81 (at the run's start and each frame's progress) and ``NATIVE_TRANSITION_END`` 82, which
-  bound its window the same way.
+* **Window** (``cut_windows``): the native background layer writes ``NATIVE_TRANSITION_TICK`` 81 (at the run's start and
+  each frame's progress) and ``NATIVE_TRANSITION_END`` 82, each with the run's id in ``auxiliary`` (0 = no run). A run's
+  window is from its first tick to its end. A run with no tick, or with none of its end after its last tick (the trace
+  or the process ended inside it), is **failed**, never measured on a partial window.
 * **Hitch verdict** (``run_gaps``): the render thread's frame gaps inside the window (the startup reveal and the
   destination's handover are outside it), median, p90, max and the count over ``GAP_LIMIT_MS``; the run's first frame is
   measured from the window's opening, so a first-run compile stall counts. The verdict is no gap over the limit.
@@ -43,7 +40,6 @@ import sys
 import time
 from pathlib import Path
 
-BACKGROUND_RENDER_BEGIN, BACKGROUND_RENDER_READY = 19, 23
 QUICK_BEFORE_RENDERING, QUICK_AFTER_RENDERING = 51, 54
 LIFECYCLE_BEGIN, LIFECYCLE_END = 62, 63
 NATIVE_TRANSITION_TICK, NATIVE_TRANSITION_END = 81, 82
@@ -239,13 +235,11 @@ def startup_end_ns(events) -> int | None:
 
 
 def cut_windows(events) -> dict[int, dict]:
-    """``{run_id: {"begin_ns", "end_ns", "complete", "reason"}}`` from the background node's per-frame records.
+    """``{run_id: {"begin_ns", "end_ns", "complete", "reason"}}`` from the native layer's records.
 
-    ``complete`` is False (with a ``reason``) when no ready record follows the run's last begin record. A run the native
-    core drew (the native background layer, Vulkan) has no background-node records: its window is from its first
-    ``NATIVE_TRANSITION_TICK`` (written when the run starts, before its first frame) to its ``NATIVE_TRANSITION_END``
-    (the run's end, before the destination's handover), and it is incomplete without the end record."""
-    first_begin, last_begin, last_ready = {}, {}, {}
+    A run's window is from its first ``NATIVE_TRANSITION_TICK`` (written when the run starts, before its first frame) to
+    its ``NATIVE_TRANSITION_END`` (the run's end, before the destination's handover). ``complete`` is False (with a
+    ``reason``) without an end record after the run's last tick."""
     native_first, native_last, native_end = {}, {}, {}
     screens, waiting_kept = {}, {}
     for ts, event, screen, revision, aux in events:
@@ -253,12 +247,6 @@ def cut_windows(events) -> dict[int, dict]:
             continue
         if event == NATIVE_TRANSITION_WAITING_KEPT:
             waiting_kept[aux] = int(revision)
-        if event == BACKGROUND_RENDER_BEGIN:
-            first_begin.setdefault(aux, ts)
-            last_begin[aux] = ts
-            screens.setdefault(aux, screen)
-        elif event == BACKGROUND_RENDER_READY:
-            last_ready[aux] = ts
         elif event == NATIVE_TRANSITION_TICK:
             native_first.setdefault(aux, ts)
             native_last[aux] = ts
@@ -269,19 +257,10 @@ def cut_windows(events) -> dict[int, dict]:
     for run_id, begin in native_first.items():
         end = native_end.get(run_id)
         complete = end is not None and end >= native_last[run_id]
-        windows[run_id] = {"begin_ns": begin, "end_ns": end if complete else None, "complete": complete, "native": True,
+        windows[run_id] = {"begin_ns": begin, "end_ns": end if complete else None, "complete": complete,
                            "screen": screens[run_id], "waiting_kept": waiting_kept.get(run_id),
                            "reason": None if complete else ("no end record (NATIVE_TRANSITION_END) after the run's last "
                                                             "tick: the trace or the process ended inside the run")}
-    for run_id, begin in first_begin.items():
-        if run_id in windows:
-            continue                                     # a native run (both kinds never carry one id)
-        end = last_ready.get(run_id)
-        complete = end is not None and end >= last_begin[run_id]
-        windows[run_id] = {"begin_ns": begin, "end_ns": end if complete else None, "complete": complete,
-                           "screen": screens[run_id],
-                           "reason": None if complete else ("no end record (BACKGROUND_RENDER_READY) after the last "
-                                                            "begin record: the trace or the process ended inside the run")}
     return windows
 
 
@@ -379,7 +358,7 @@ def analyse_session(events, state: dict | None, planned: list[str], *, samples=N
             window = windows.get(run["run_id"])
             row.update(run_id=run["run_id"], duration_ms=run.get("duration_ms"))
             if window is None:
-                row.update(status="failed", reason="the run has no begin record in the frame trace")
+                row.update(status="failed", reason="the run has no tick record in the frame trace")
             elif not window["complete"]:
                 row.update(status="failed", reason=window["reason"])
             elif run["run_id"] < last_run_id:
@@ -389,8 +368,7 @@ def analyse_session(events, state: dict | None, planned: list[str], *, samples=N
                 row.update(window_figures(events, window["begin_ns"], window["end_ns"], screen=window["screen"],
                                           samples=samples, process_summary=process_summary))
                 row["begin_ns"], row["end_ns"], row["screen"] = window["begin_ns"], window["end_ns"], window["screen"]
-                if window.get("native"):
-                    row["waiting_kept"] = window.get("waiting_kept")    # ABI 39: the frames held, never black
+                row["waiting_kept"] = window["waiting_kept"]    # ABI 39: the frames held, never black
             last_run_id = max(last_run_id, run["run_id"])
         if row["status"] != "ok":
             failures.append(f"{name}: {row['reason']}")

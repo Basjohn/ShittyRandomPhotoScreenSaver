@@ -17,7 +17,7 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 
 | Batch | What | Why here |
 | --- | --- | --- |
-| 1, now | D2, D1; the wait at each tab click ([section 5](#5-found-on-the-way): the page changes at once); C3 with its guard; C4 without `move_visualizer_to_display`; C1's start line; A6, A7; D4's fifteen; D6 | Small, safe, and every later proof gets cheaper |
+| 1, built 24 Dec ([below](#batch-1-built)) | D2, D1; the wait at each tab click ([section 5](#5-found-on-the-way): the page changes at once); C3 with its guard; C4 without `move_visualizer_to_display`; C1's start line; A6, A7; D4's fifteen; D6 | Small, safe, and every later proof gets cheaper |
 | 2 | C2 steps 1 and 2, with C1's build line; the nine cases of `move_visualizer_to_display` on the living route | No product path draws the old stage |
 | 3, before SMP's cards | B4, B1, B2, B3, B6, in that order | Each new card would be one more copy |
 | 4, before SMP steps 5 to 11, by its own builder and with an auditor who did not build it | A1 and A2 (application kernel), A3, A5, A4 | What must outlive the displays; the order of the ends must stay |
@@ -62,6 +62,12 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       `test_settings_dialog.py` two more of the kind went, and the four that read the source for warming, closing,
       import and reset now act: with the call taken out of the show event, the queue left standing at close, or the
       import building its tab, each turns red.
+- [x] **D6, what no longer measures:** events 19 to 23, 66 and 67 are gone from the trace, its report, the cadence tool
+      and the transition session, whose windows and transition column now follow the native layer's ticks; the format
+      guard reads `widgets/` too, with a planted shader in each folder; 56 stored baselines nobody cites are deleted (24
+      Dec).
+- [x] **D6, left:** `tools/preflip_pack.py` and its three tests stay. The audit overlooked that [the table after the
+      flip](../Tasks/NativeModes.md) is still open and is measured with it; the tool goes with that table.
 
 ## Index
 

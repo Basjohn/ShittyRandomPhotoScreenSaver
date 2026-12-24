@@ -49,11 +49,7 @@ class FrameTraceEvent(IntEnum):
     AUDIO_ANALYSIS_READY = 16
     AUDIO_SMOOTH_BEGIN = 17
     AUDIO_SMOOTH_READY = 18
-    BACKGROUND_RENDER_BEGIN = 19
-    BACKGROUND_TEXTURE_READY = 20
-    BACKGROUND_DRAW_BEGIN = 21
-    BACKGROUND_DRAW_READY = 22
-    BACKGROUND_RENDER_READY = 23
+    # 19 to 23, 66 and 67 were the Python background node's, gone since the native core draws it: never reused.
     CLIP_BEGIN_RESOURCES_READY = 24
     CLIP_BEGIN_INHERITED_READY = 25
     CLIP_BEGIN_SETUP_READY = 26
@@ -116,8 +112,6 @@ class FrameTraceEvent(IntEnum):
     PREFETCH_HANDOFF_END = 65
     # R142: Optional first-use boundary attribution. No per-frame polling or
     # logging, no on-disk format change, and no additional normal-runtime work.
-    BACKGROUND_GL_SETUP_BEGIN = 66
-    BACKGROUND_GL_SETUP_READY = 67
     NATIVE_TEXTURE_CHANGE_BEGIN = 68
     NATIVE_TEXTURE_CHANGE_READY = 69
     TRANSITION_FIRST_RENDER_BEGIN = 70
@@ -147,8 +141,7 @@ class FrameTraceEvent(IntEnum):
     GUI_PERF_HUD_UPDATE = 80
     # A transition run on the native background layer (``rendering/quick/render/native_background.py``, GUI thread;
     # ``--frame-trace`` only, nothing recorded without a sink): one TICK when the run starts and one per frame the run's
-    # clock gives a progress, one END when the run ends; auxiliary = the run's id. The core draws the run, so the Python
-    # background node's BACKGROUND_RENDER records never carry it; these bound its window instead
+    # clock gives a progress, one END when the run ends; auxiliary = the run's id. They bound the run's window
     # (``tools/live_check_transition_session.py``).
     NATIVE_TRANSITION_TICK = 81
     NATIVE_TRANSITION_END = 82
