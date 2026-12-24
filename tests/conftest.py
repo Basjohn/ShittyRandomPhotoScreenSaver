@@ -327,6 +327,23 @@ class _OwnClipboard:
         return self._held.get("image", QImage())
 
 
+# A link queued in %ProgramData%\SRPSS opens in the operator's browser when his helper next runs. 24 Dec: a control that put
+# a fault back queued a made-up page there and asked for his scheduled task, and an ordinary test wrote the launch record
+# the saver reads before it wakes the helper. The queue is the tests' own, and no test starts a helper.
+def _install_link_queue_guard(module) -> None:
+    base = ROOT / "tests_tmp_shareddata" / "SRPSS"
+    module._BASE_DIR, module._QUEUE_DIR, module._SIGNAL_DIR = base, base / "url_queue", base / "helper_signals"
+
+
+def _install_link_helper_guard(module) -> None:
+    from types import SimpleNamespace
+
+    def refused(command, *_args, **_kwargs):
+        raise RuntimeError(f"a test reached the start of the link helper: {command}")
+
+    module.subprocess = SimpleNamespace(run=refused, Popen=refused)
+
+
 def _install_own_clipboard() -> None:
     from PySide6.QtGui import QGuiApplication
 
@@ -338,6 +355,8 @@ _install_own_clipboard()
 _guard_on_import("ui.settings_theme_paths", _install_theme_root_guard)
 _guard_on_import("rendering.quick.window", _install_display_window_guard)
 _guard_on_import("ui.styled_popup", _install_popup_guard)
+_guard_on_import("core.windows.reddit_helper_bridge", _install_link_queue_guard)
+_guard_on_import("core.windows.reddit_helper_runtime", _install_link_helper_guard)
 
 
 @pytest.fixture(autouse=True)

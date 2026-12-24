@@ -185,3 +185,14 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       state queries (`rendering/widget_runtime_manager.py`, about 190 lines) are called only by
       `tests/test_widget_runtime_manager.py` and test hosts; the product only writes `has_bound_host`, always false,
       into the runtime's diagnostics (`rendering/quick/runtime.py`). Cure: delete them with their tests.
+- [~] **Tests reached the operator's own link queue (24 Dec, found on A5's controls; mended the same day).** Nothing
+      kept a test from the link helper's folder in `%ProgramData%\SRPSS` or from its scheduled task.
+      `tests/test_reddit_helper_runtime.py` wrote the real launch record on every run (for 15 s the saver then wakes no
+      helper), and a control that put a fault back queued a made-up Steam page, which was taken out again before any
+      helper ran. The queue is the tests' own now and no test starts a helper (`tests/conftest.py`; bar:
+      `tests/test_storage_root_isolation.py`).
+- [ ] **A stale heartbeat can end somebody else's process (24 Dec, read in the source, not seen).**
+      `core/windows/reddit_helper_runtime.py::reap_stale_helper` ends the process whose number stands in the last
+      heartbeat, if any process has it. The file outlives the helper, and Windows gives numbers out again. Cure: end it
+      only if its program is `SRPSS_RedditHelper.exe` (or the helper's script). The module goes into the helper, so the
+      next build replaces it. Owner: the lead.
