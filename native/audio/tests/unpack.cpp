@@ -1,12 +1,16 @@
 // srpss_audio_tests --unpack FILE --to FILE [--again FILE] [--jumps N] [--part PLACE]: one file for the second judge (native/audio/judge.py).
 // The finished sound goes into the second file as the track gives it, and one line of JSON tells what the track says about
 // it. Into the third goes the same sound with other noise, where the file has its decoder make some. A song of several parts
-// is unpacked part by part: "next" is the place of the one that follows.
+// is unpacked part by part: "next" is the place of the one that follows. With the first part comes what measure() finds out
+// of the whole song.
+#include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
 
 #include "../src/containers/container.h"
+#include "../src/measure.h"
 #include "support.h"
 
 using namespace srpss_audio;
@@ -43,6 +47,20 @@ Bytes otherNoise(const Bytes &file)
     return slice(all, contents.format.frameBytes(), contents.delay, contents.frames);
 }
 
+std::string measured(const Bytes &file)
+{
+    MemoryReader reader(file);
+    const std::atomic<bool> goOn { false };
+    const auto began = std::chrono::steady_clock::now();
+    const auto found = measure(reader, 100, goOn);
+    const std::chrono::duration<double> took = std::chrono::steady_clock::now() - began;
+    char text[200];
+    std::snprintf(text, sizeof text, "{\"loudness\": %s, \"peak\": %.9f, \"mixture\": %.9f, \"frames\": %lld, \"seconds\": %.4f}",
+                  found->loudness ? std::to_string(*found->loudness).c_str() : "null", found->peak, found->mixture,
+                  static_cast<long long>(found->frames), took.count());
+    return text;
+}
+
 } // namespace
 
 int unpack(const std::string &from, const std::string &to, const std::string &again, int jumps, uint64_t part)
@@ -68,10 +86,11 @@ int unpack(const std::string &from, const std::string &to, const std::string &ag
     for (const Gap &gap : track->gaps())
         gaps += (gaps.empty() ? "[" : ", [") + std::to_string(gap.frame) + ", " + std::to_string(gap.frames) + "]";
     std::printf("{\"rate\": %u, \"channels\": %u, \"layout\": %u, \"type\": \"%s\", \"bits\": %u, \"told\": %lld, \"frames\": %lld, "
-                "\"gaps\": [%s], \"next\": %llu, \"fault\": \"%s\", \"reason\": \"%s\"}\n",
+                "\"gaps\": [%s], \"next\": %llu, \"fault\": \"%s\", \"reason\": \"%s\", \"measured\": %s}\n",
                 format.rate, format.channels, format.layout, kTypes[size_t(format.type)], format.bits, static_cast<long long>(told),
                 static_cast<long long>(sound.size() / format.frameBytes()), gaps.c_str(),
-                static_cast<unsigned long long>(track->next()), faultName(track->ending().fault), track->ending().text.c_str());
+                static_cast<unsigned long long>(track->next()), faultName(track->ending().fault), track->ending().text.c_str(),
+                part ? "null" : measured(file).c_str());
     return 0;
 }
 

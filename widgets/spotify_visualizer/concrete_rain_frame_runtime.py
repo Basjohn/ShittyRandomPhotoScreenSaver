@@ -61,7 +61,12 @@ BEND_SCALE, BEND_FOLLOW = (0.22, 0.85), 0.07
 #: The lit windows pulse with the drums: a kick or a snare stronger than ``WINDOW_LEAST`` is the beat, what is weaker comes
 #: between its hits and stays out. A hit's light is most of the way gone in ``WINDOW_STAYS`` seconds and the window follows it
 #: up at once and slowly down (``WINDOW_FOLLOW``), so it swells and sinks and never blinks.
-WINDOW_LEAST, WINDOW_STAYS, WINDOW_FOLLOW = 0.42, 0.45, (0.045, 0.25)
+WINDOW_LEAST, WINDOW_STAYS, WINDOW_FOLLOW = 0.42, 0.26, (0.045, 0.17)
+#: Most beats of a dense song are no hit of their own to the analysis, yet each has the click the lamps spark with. A click
+#: over a jump of the bass is a drum and lights the windows too: from the first of these jumps on, whole at the second, by a power
+#: of the click (the strong ones stand out) and up to this much; a click without one is a hat or a voice's hiss. No rest between them as the lamps have: a weak click would take
+#: the place of the beat behind it, and the windows rise fewer than three times a second as it is.
+WINDOW_BASS, WINDOW_CLICKS, CLICK_POWER = (0.05, 0.30), 0.95, 2.0
 #: A snare sounds in the middle and at the top at once, a sung syllable in the middle alone and a hat at the top alone, and the
 #: analysis hears all three as snares. The windows take the weaker of the two parts, this many times over (the scale of
 #: ``heard_music.HIT_SCALE`` is the stronger one's).
@@ -237,6 +242,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._glitter = self._top = self._surge = self._swell = 0.0
         self._struck = self._beat = 0.0                                         # what the last hits left, and the water that follows it
         self._voice = self._sung = self._trough = self._bend = 0.0
+        self._click = 0.0                                                       # the strongest of the highest notes now
         self._window = self._lights = 0.0                                       # the windows' light, and what the last hits left of it
         self._voices = ()                                                       # the last moment of voice
         self._syllable, self._side = -SYLLABLE_APART, 1.0                      # when the last one began, which way it bends
@@ -353,6 +359,9 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         """How far the beat, or a voice without one, has turned the lit windows up after ``dt`` at ``voice``."""
         self._voices = (*(one for one in self._voices if self._time - one[0] <= VOICE_HEARS), (self._time, voice))
         middle = sorted(level for _when, level in self._voices)[len(self._voices) // 2]
+        low, high = WINDOW_BASS
+        drum = unit((self._parts[-1][1] - min(one[1] for one in self._parts) - low) / (high - low))
+        self._lights = max(self._lights, WINDOW_CLICKS * drum * self._click ** CLICK_POWER)
         self._window = follow(self._window, max(self._lights, window_voice(middle)), WINDOW_FOLLOW, dt)
 
     def _spark(self, tops: tuple[float, ...], street: Street, dt: float) -> None:
@@ -360,6 +369,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._means = tuple(follow(mean, top, (FLARE_MEAN_SECONDS, FLARE_MEAN_SECONDS), dt) for mean, top in zip(self._means, tops))
         above = tuple(max(0.0, top - mean) / whole for top, mean, whole in zip(tops, self._means, FLARE_WHOLE))
         most = max(above)
+        self._click = unit((most - FLARE_LEAST) / (1.0 - FLARE_LEAST))
         strong = tuple(unit((one - FLARE_LEAST) / (1.0 - FLARE_LEAST)) * (one / most) ** FLARE_APART if one > FLARE_LEAST else 0.0 for one in above)
         flares, sparks = list(self._flares), list(self._sparks)
         for n, lamp in enumerate(street.lamps):

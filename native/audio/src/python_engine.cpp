@@ -2,8 +2,8 @@
 // and no thread of the core ever takes it.
 #include "python_engine.h"
 
+#include <cmath>
 #include <exception>
-#include <iterator>
 #include <memory>
 #include <new>
 #include <string>
@@ -11,6 +11,7 @@
 #include "device/device_output.h"
 #include "engine/engine.h"
 #include "io/reader.h"
+#include "python_values.h"
 
 namespace srpss_audio {
 
@@ -42,18 +43,6 @@ struct EngineObject {
     std::shared_ptr<Player> player; // null: closed
 };
 
-// Python's lock given back for as long as this lives.
-class Unlocked {
-public:
-    Unlocked() : state_(PyEval_SaveThread()) { }
-    ~Unlocked() { PyEval_RestoreThread(state_); }
-    Unlocked(const Unlocked &) = delete;
-    Unlocked &operator=(const Unlocked &) = delete;
-
-private:
-    PyThreadState *state_;
-};
-
 // Runs a method on the open engine. No C++ exception gets into Python's own code.
 template <typename Work>
 PyObject *with(PyObject *self, Work work)
@@ -71,40 +60,12 @@ PyObject *with(PyObject *self, Work work)
     }
 }
 
-PyObject *flag(bool value) { return PyBool_FromLong(value); }
-
-PyObject *formatOf(const Format &format)
-{
-    static constexpr const char *kTypes[] = { "s16", "s32", "f32", "f64" };
-    return Py_BuildValue("{s:I,s:I,s:I,s:s,s:I}", "rate", format.rate, "channels", format.channels, "layout", format.layout,
-                         "type", kTypes[size_t(format.type)], "bits", format.bits);
-}
-
-// A list of what `each` makes of every item.
-template <typename Items, typename Each>
-PyObject *listOf(const Items &items, Each each)
-{
-    PyObject *list = PyList_New(0);
-    for (const auto &item : items) {
-        PyObject *value = list ? each(item) : nullptr;
-        if (!value || PyList_Append(list, value) != 0)
-            Py_CLEAR(list);
-        Py_XDECREF(value);
-    }
-    return list;
-}
-
 PyObject *resultOf(const Result &result)
 {
     static constexpr const char *kKinds[] = { "done", "refused", "track_ended", "track_failed", "output_failed" };
     return Py_BuildValue("{s:K,s:s,s:K,s:s,s:s}", "serial", static_cast<unsigned long long>(result.serial), "kind",
                          kKinds[size_t(result.kind)], "of", static_cast<unsigned long long>(result.of), "fault",
                          faultName(result.reason.fault), "reason", result.reason.text.c_str());
-}
-
-PyObject *gapOf(const Gap &gap)
-{
-    return Py_BuildValue("(LLN)", static_cast<long long>(gap.frame), static_cast<long long>(gap.frames), flag(gap.exact));
 }
 
 PyObject *segmentOf(const Segment &segment)
@@ -156,8 +117,9 @@ PyObject *wishesOf(const Wishes &wishes)
 
 PyObject *gainOf(const Gain &gain)
 {
-    static constexpr const char *kSources[] = { "", "lame", "sound_check", "loudness_box", "broadcast", "volume_frame", "replaygain",
-                                                "r128" };
+    static constexpr const char *kSources[] = { "", "measured", "lame", "sound_check", "loudness_box", "broadcast", "volume_frame",
+                                                "replaygain", "r128" };
+    static_assert(std::size(kSources) == size_t(Loudness::Source::R128) + 1);
     static constexpr const char *kLimits[] = { "", "peak", "unknown_peak", "speakers" };
     return Py_BuildValue("{s:s,s:N,s:d,s:d,s:s}", "source", kSources[size_t(gain.source)], "album", flag(gain.album), "asked",
                          gain.asked, "given", gain.given, "limit", kLimits[size_t(gain.limit)]);
@@ -260,32 +222,61 @@ bool roomOf(PyObject *record, Room &room)
     return true;
 }
 
+// What Measure.run() has found out of a song, as the gain a tag would have.
+bool measuredOf(PyObject *record, Loudness &measured)
+{
+    static const char *const known[] = { "loudness", "peak", "mixture", "album", "album_peak", nullptr };
+    PyObject *loudness = Py_None, *album = Py_None;
+    if (!entriesOf(record, "what was measured", "|OddOd:measured", known, &loudness, &measured.track.peak, &measured.mixture, &album,
+                   &measured.album.peak))
+        return false;
+    for (const auto &[value, level] : { std::pair { loudness, &measured.track }, std::pair { album, &measured.album } }) {
+        const double is = value == Py_None ? -18.0 : PyFloat_AsDouble(value);
+        if (is == -1.0 && PyErr_Occurred())
+            return false;
+        if (!std::isfinite(is)) {
+            PyErr_SetString(PyExc_ValueError, "a loudness is None or a number in LUFS");
+            return false;
+        }
+        if (value != Py_None)
+            level->note(Loudness::Source::Measured, -18.0 - is);
+    }
+    for (const double highest : { measured.track.peak, measured.album.peak, measured.mixture })
+        if (!std::isfinite(highest) || highest < 0.0) {
+            PyErr_SetString(PyExc_ValueError, "a highest value is a number from 0 on, and 0 if nobody knows it");
+            return false;
+        }
+    return true;
+}
+
 PyObject *command(PyObject *self, PyObject *args, PyObject *names)
 {
     static const char *known[] = { "number", "kind", "track", "frame", "path", "level", "on", "device", "alone", "after", "gain",
-                                   "preamp", "join", "seconds", "press", "equalizer", "speakers", nullptr };
+                                   "preamp", "join", "seconds", "press", "equalizer", "speakers", "measured", nullptr };
     unsigned long long number = 0, track = 0, after = 0;
     long long frame = 0;
     const char *kind = nullptr, *device = "", *gain = kLevelings[0], *join = kJoins[0];
-    PyObject *path = Py_None, *equalizer = Py_None, *speakers = Py_None;
+    PyObject *path = Py_None, *equalizer = Py_None, *speakers = Py_None, *record = Py_None;
     double level = -1.0; // refused, so that it cannot be forgotten
     int on = 0, alone = 0, press = 0;
     Wishes wishes;
-    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdpOO:command", const_cast<char **>(known), &number, &kind, &track,
+    Loudness measured;
+    if (!PyArg_ParseTupleAndKeywords(args, names, "Ks|KLOdpspKsdsdpOOO:command", const_cast<char **>(known), &number, &kind, &track,
                                      &frame, &path, &level, &on, &device, &alone, &after, &gain, &wishes.more, &join,
-                                     &wishes.seconds, &press, &equalizer, &speakers))
+                                     &wishes.seconds, &press, &equalizer, &speakers, &record))
         return nullptr;
-    static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output", "next", "sound", "ring" };
+    static constexpr const char *kKinds[] = { "track", "play", "pause", "seek", "stop", "volume", "mute", "output", "next", "sound", "ring",
+                                              "measured" };
     Command::Kind which {};
     if (!meant(kind, kKinds, "command", which) || !meant(gain, kLevelings, "gain", wishes.leveling)
         || !meant(join, kJoins, "join", wishes.join) || (equalizer != Py_None && !equalizingOf(equalizer, wishes.equalizer))
-        || (speakers != Py_None && !roomOf(speakers, wishes.room)))
+        || (speakers != Py_None && !roomOf(speakers, wishes.room)) || (record != Py_None && !measuredOf(record, measured)))
         return nullptr;
     if (press && which != Command::Kind::Play) {
         PyErr_SetString(PyExc_ValueError, "a press is one on Play");
         return nullptr;
     }
-    Command order { number, which, track, frame, nullptr, level, on != 0, { device, alone != 0 }, after, wishes };
+    Command order { number, which, track, frame, nullptr, level, on != 0, { device, alone != 0 }, after, wishes, measured };
     if (path != Py_None) {
         PyObject *bytes = nullptr; // the name as the system has it, so that every file can be named
         if (!PyUnicode_FSConverter(path, &bytes))
@@ -315,8 +306,6 @@ PyObject *state(PyObject *self, PyObject *)
 {
     return with(self, [](Player &player) {
         static constexpr const char *kPhases[] = { "empty", "opening", "playing", "paused", "ended" };
-        static constexpr const char *kCodecs[] = { "pcm", "flac", "mp3", "opus", "vorbis", "alac", "wavpack", "aac", "ape" };
-        static_assert(std::size(kCodecs) == size_t(CodecId::Ape) + 1);
         const State now = player.engine.state();
         const Segment here = now.where(now.clock.at(player.output->now()));
         return Py_BuildValue(
@@ -332,7 +321,7 @@ PyObject *state(PyObject *self, PyObject *)
             static_cast<unsigned long long>(now.limited), "breaches",
             static_cast<unsigned long long>(now.breaches), "wakes", static_cast<unsigned long long>(now.wakes), "news",
             static_cast<unsigned long long>(now.news), "codec",
-            now.format.rate ? kCodecs[size_t(now.codec)] : "", "at", static_cast<unsigned long long>(here.track),
+            now.format.rate ? codecName(now.codec) : "", "at", static_cast<unsigned long long>(here.track),
             static_cast<long long>(here.frame), "equalizer", "on", flag(now.equalized), "highest", now.highest, "pregain",
             now.pregain, "speakers", "on", flag(now.staged), "there", speakersIn(now.there), "quieter", now.quieter,
             "ring", now.ring.c_str());
@@ -459,10 +448,15 @@ void destroy(PyObject *self)
 PyMethodDef methods[] = {
     { "command", reinterpret_cast<PyCFunction>(reinterpret_cast<void (*)()>(command)), METH_VARARGS | METH_KEYWORDS,
       "command(number, kind, track=0, frame=0, path=None, level=-1, on=False, device='', alone=False, after=0, gain='off',\n"
-      "preamp=0, join='gapless', seconds=0, press=False, equalizer=None, speakers=None): play, pause, stop, or\n"
-      "- track (track, path, frame). Without a path: the one with this number that follows already;\n"
-      "- next (track, path, after, on): it follows the track after, in place of all that followed that before. on: the music\n"
-      "  goes on from one to the other, so nothing but a gapless join will do. Without a path nothing follows;\n"
+      "preamp=0, join='gapless', seconds=0, press=False, equalizer=None, speakers=None, measured=None): play, pause, stop, or\n"
+      "- track (track, path, frame, measured). Without a path: the one with this number that follows already;\n"
+      "- next (track, path, after, on, measured): it follows the track after, in place of all that followed that before. on:\n"
+      "  the music goes on from one to the other, so nothing but a gapless join will do. Without a path nothing follows.\n"
+      "  measured: None or dict(loudness=None, peak=0, mixture=0, album=None, album_peak=0), what Measure.run() has found out\n"
+      "  of this song and album_loudness() of its album, None or 0 where nobody knows. It counts where a tag for the loudness\n"
+      "  would, if the file has none, and the state's gain then has the source 'measured';\n"
+      "- measured (track, measured): the same, known only now. If nothing of the song was heard yet, it is as if it had come\n"
+      "  with it. Else its gain stays what it is until it is played anew, and only the Visualizers go over to it;\n"
       "- seek (frame, and track if no other one is meant);\n"
       "- volume (level, 0 to 1, what every number is multiplied by), mute (on);\n"
       "- sound (gain: off, track or album; preamp: dB on top of it; join: gapless, fade or crossfade; seconds of a fade;\n"
@@ -478,8 +472,9 @@ PyMethodDef methods[] = {
       "  What that takes of the loudness comes back as far as the volume has room for it).\n"
       "  All of it holds for this and every later song, and what is left out is as here;\n"
       "- output (device, '' for wherever the system plays, and whether it is ours alone);\n"
-      "- ring (on): the sound for the Visualizers, in memory that every program of this user can read. state()['ring'] has\n"
-      "  its name, '' for none, and smp.audio.ring reads it. A stream that needs more of it gets one with another name.\n"
+      "- ring (on): the sound for the Visualizers, in memory that every program of this user can read: every song at -18 LUFS,\n"
+      "  if its loudness is known, whatever the listener gets. state()['ring'] has its name, '' for none, and smp.audio.ring\n"
+      "  reads it. A stream that needs more of it gets one with another name.\n"
       "The number only rises; the answer comes with the state's results. press: this play is the listener's own press on Play,\n"
       "which opens a listener's engine's way to a device. To every other engine it means nothing." },
     { "state", state, METH_NOARGS, "state() -> dict: everything about the engine at this moment." },

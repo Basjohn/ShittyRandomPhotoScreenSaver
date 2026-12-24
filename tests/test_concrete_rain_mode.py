@@ -373,7 +373,7 @@ def test_the_windows_pulse_with_the_drums_and_sink_gently_and_a_voice_only_carri
         one = windows((1.0,), kind=kind)
         top = one.index(max(one))
         assert set(one[:90]) == {0.0} and max(one) > 0.6 and top - 90 <= 14                 # there with the hit
-        assert one[top + 27] > 0.6 * max(one) and one[top + 63] > 0.2 * max(one)            # and gently down, not gone in a blink
+        assert one[top + 27] > 0.5 * max(one) and one[top + 54] > 0.15 * max(one)           # and gently down, not gone in a blink
         assert one[-1] < 0.05 and all(b <= a for a, b in zip(one[top:], one[top + 1:]))
         assert max(windows((1.0,), kind=kind, jump=0.12)) < 0.1 < max(windows((1.0,), kind=kind, jump=0.4)) < max(one) + 0.05   # what comes between the beats stays out
     # A snare is heard in the middle and at the top at once; a sung syllable and a hat, each in one of them, turn nothing up.
@@ -385,6 +385,14 @@ def test_the_windows_pulse_with_the_drums_and_sink_gently_and_a_voice_only_carri
         return max(seen)
 
     assert max(snare(0.6, 0.05), snare(0.05, 0.6)) < 0.02 < 0.5 < snare(0.35, 0.6)
+    # A drum the analysis names no hit has its click at the top over a jump of the bass: it lights them by both. A hat's click, or
+    # a swell of the bass alone, does not.
+    def click(bass, top):
+        runtime = _runtime()
+        return max(_step(runtime, frame / 90.0, bands=(0.2 + bass * (90 <= frame < 93), 0.2, 0.2), voice=0.0,
+                         tops=(top * (90 <= frame < 93),) * TOPS).window for frame in range(180))
+
+    assert max(click(0.0, 0.8), click(0.5, 0.0)) == 0.0 < click(0.15, 0.8) < click(0.5, 0.8) and click(0.5, 0.8) > 0.4
     # The beat of a song, two hits a second: each stands clear of the light before it, and none is held at the top.
     beat = windows(tuple(0.5 * n for n in range(1, 16)), seconds=8.0)[270:]
     assert max(beat) - min(beat) > 0.25 and max(beat) < 0.98

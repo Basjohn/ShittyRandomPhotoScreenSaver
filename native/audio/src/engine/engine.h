@@ -31,11 +31,12 @@ struct Wishes {
 
 // One wish of the user. The number only rises: a late or repeated command is recognised and refused.
 struct Command {
-    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop, Volume, Mute, Output, Next, Sound, Ring };
+    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop, Volume, Mute, Output, Next, Sound, Ring, Measured };
 
     uint64_t number = 0;
     Kind kind = Kind::Play;
-    uint64_t track = 0; // Track, Next: the number the host gave this playing of the file. Seek: the track that is meant, 0: any
+    uint64_t track = 0; // Track, Next: the number the host gave this playing of the file. Seek: the track that is meant, 0: any.
+                        // Measured: the one it was
     int64_t frame = 0;  // Track, Seek: where in it, as State counts
     Opener opener;      // Track; none: one that was named by Next. Next; none: nothing follows
     double level = 1.0; // Volume: what every number is multiplied by, 0 to 1
@@ -43,6 +44,10 @@ struct Command {
     Route route;        // Output: where the sound goes from now on
     uint64_t after = 0; // Next: the track it follows. Whatever followed that before is forgotten
     Wishes wishes {};   // Sound
+    // Track, Next: what somebody has measured of the song (measure.h), as far as it is known already. It counts where a tag
+    // would, if the file has none. Measured: the same, known only now. A song of which something was heard keeps its gain
+    // until it is played anew, and only the Visualizers go over to the number.
+    Loudness measured {};
 };
 
 // What must not be lost: every command's answer and every track's end. `serial` rises by one from result to result.
@@ -146,6 +151,7 @@ private:
     std::vector<Cue> row();
     Cue cue(const std::shared_ptr<Deck> &deck, bool together);
     SpeakerMap mapOf(const Deck &deck) const;
+    Gain gainFor(const Deck &deck, const SpeakerMap &map) const;
     Treatment treatment();
     void reap();
     void report(Result::Kind kind, uint64_t of, Reason reason = {});

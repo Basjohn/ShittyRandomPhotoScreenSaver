@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "../sound/resampler.h"
@@ -25,6 +26,14 @@ struct Join {
     bool operator==(const Join &) const = default;
 };
 
+// A track for the Visualizers. They get every song at one level, whatever the ear is given.
+struct Seen {
+    double level = 1.0;               // what the map's numbers are multiplied by for them
+    std::optional<float> loudness {}; // of the track itself, in LUFS, if anybody knows it
+
+    bool operator==(const Seen &) const = default;
+};
+
 // One track of a row.
 struct Cue {
     std::shared_ptr<Deck> deck;               // it is open
@@ -32,18 +41,23 @@ struct Cue {
     SpeakerMap map;                           // from its speakers to those of the stream that are there
     double level = 1.0;                       // what the map's numbers are multiplied by
     Join join {};                             // to the track before it
+    Seen seen {};
+
+    double gain() const { return level / map.quieter(); } // what is done to the song itself
 
     // For one stream: the filter follows from the deck.
-    bool operator==(const Cue &other) const
+    bool soundsAs(const Cue &other) const
     {
         return deck == other.deck && map == other.map && level == other.level && join == other.join;
     }
+    bool operator==(const Cue &other) const { return soundsAs(other) && seen == other.seen; }
 };
 
 // Tracks one behind the other as one signal at the stream's rate and for its speakers. Tracks of one rate that are joined
 // without a gap run through one filter, so two halves of a song are the uncut song; where the stream has their rate their
-// numbers pass untouched. Everything else is a strand of its own, and strands that overlap are added up. Its own frames
-// count from 0. Used by the mixer's thread alone.
+// numbers pass untouched. Everything else is a strand of its own, and strands that overlap are added up. Where one track
+// follows another without a gap, the one with more gain gives way, the first in its last 30 ms or the second in its first 5:
+// no frame ever gets more than its own song has. Its own frames count from 0. Used by the mixer's thread alone.
 class Reel {
 public:
     // The first track of the row from its frame `frame` on, then the others. In front of that frame come `before` more of the
@@ -57,7 +71,9 @@ public:
         uint8_t depth = kAltered;
         bool own = false; // some of it has sound for more than the front pair
     };
-    Piece mix(double *to, int64_t wanted);
+    // `shares`: what each frame is to be multiplied by, so that the Visualizers have every song at its Seen::level. One
+    // number for a song, and where it gives way for the ear it does so for them, by their levels.
+    Piece mix(double *to, double *shares, int64_t wanted);
     // What is heard at a place, up to a second behind the next frame: the song, its frame, and its rate, up to another place.
     struct Name {
         uint64_t track = 0;
@@ -65,8 +81,8 @@ public:
         uint32_t rate = 0;
         int64_t until = kNever;
         uint64_t deck = 0;
-        float level = 1.0f; // these two as in a Segment
-        float loudness = std::numeric_limits<float>::quiet_NaN();
+        Seen seen {};
+        double quieter = 1.0; // what its map has divided by
     };
     Name nameOf(int64_t place) const;
     bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read
@@ -75,22 +91,28 @@ public:
     size_t holds() const;        // so many tracks have begun and may be gone back to
 
     // Another row. It begins with a track of the old one that is heard now. True: it changes what has come out already, and
-    // back() has to follow. Otherwise it is simply gone on with.
+    // back() has to follow. Otherwise it is simply gone on with. For another Seen alone nothing is mixed again: the next
+    // frames go over to it.
     bool change(std::vector<Cue> row);
     // The next frame is this one again, at most a second back, and from there on it is as the newest row says.
     void back(int64_t place);
 
 private:
+    static constexpr int64_t kLongAgo = -kNever / 2;
+
     struct Part {
         Cue cue;
         int64_t first = 0; // the strand's frame, at the track's rate, that the track's frame `from` falls on
         int64_t from = 0;
         int64_t named = 0; // from this frame of the reel on it is the one that is heard
+        int64_t turns = kLongAgo; // from this frame on it goes over to its cue's Seen, from what that `was` before
+        Seen was {};
     };
     struct Strand {
         std::shared_ptr<const RateFilter> filter;
         std::unique_ptr<Resampler> resampler; // null: its numbers pass as they are
         std::vector<Part> parts;
+        bool joined = false;      // its first track follows the last one of the strand before it without a gap
         int64_t begins = 0;       // the reel's frame that its frame 0 falls on
         int64_t shift = 0;        // or this many up()ths of a frame before it
         size_t part = 0;          // which is read
@@ -104,10 +126,23 @@ private:
         int64_t down() const { return filter ? filter->down : 1; }
         // Where in it the reel's frame `place` lies, in up()ths of a frame.
         int64_t steps(int64_t place) const { return std::max<int64_t>(place - begins, 0) * down() + shift; }
+        double frame(int64_t place) const { return double(steps(place)) / double(up()); }
         int64_t lowest() const { return parts.front().first - parts.front().from; } // before it there is only silence
         bool empty() const { return ends >= 0 && (!resampler || (resampler->finished() && resampler->ready() == 0)); }
         double level(int64_t place) const;
         size_t heard(int64_t place) const; // which part
+    };
+    // The tracks that one is joined to without a gap. Null: there is none. One that is not read yet is only a Cue.
+    struct Neighbours {
+        const Part *before = nullptr, *next = nullptr;
+        const Cue *behind = nullptr;
+    };
+    // How a track gives way at its joins: what is left there of its own gain, and 1 everywhere else.
+    struct Yield {
+        double before = 1.0, behind = 1.0; // the gain of its neighbours against its own: only less than 1 matters
+        int64_t rise = 0, fall = 0;        // its first and last frames, in which it goes from the one and to the other
+
+        double at(double since, double left) const; // so many frames behind its beginning and before its end
     };
     // Where the next track comes in.
     struct Meeting {
@@ -124,8 +159,13 @@ private:
     bool goOn(Strand &strand);
     int64_t endOf(const Strand &strand) const;
     int64_t placeOf(const Strand &strand, int64_t frame) const;
-    double levelBehind(const Strand &strand) const;
-    int64_t ramp(const Strand &strand) const;
+    Neighbours neighbours(const Strand &strand, size_t part) const;
+    static Yield yields(const Part &part, double before, double behind);
+    Yield yields(const Strand &strand) const;
+    int64_t alike(const Strand &strand, int64_t held, bool all, bool &own) const;
+    double seenAt(const Part &part, int64_t place) const;
+    void turn(Part &part, const Cue &cue);
+    void share(double *to, int64_t count) const;
     int64_t ready(Strand &strand, int64_t wanted);
     int64_t take(Strand &strand, double *to, int64_t wanted);
     void give(Strand &strand, double *to, int64_t count);

@@ -6,7 +6,7 @@
 // The shared memory through which the sound reaches the Visualizers, byte for byte: a header, a head for each block, and
 // the sound. smp/audio/ring_layout.py says the same, and tests/test_smp_ring.py holds the two equal. Whoever changes
 // anything here, or what it means, raises this number. All numbers are the computer's own, low byte first.
-#define SRPSS_AUDIO_RING_ABI 1
+#define SRPSS_AUDIO_RING_ABI 2
 
 // What every reader owes the listener (section 5 of the design page):
 // - The frame that is heard now follows from Now and the time, and from nothing else.
@@ -60,8 +60,9 @@ struct Now {
 };
 
 // One sound. There is one: every channel of the stream at its own rate, as 32 bit floats, behind the equalizer and before
-// everything that is done for the speakers, the limiter and the volume. Frame f lies in the block with the number
-// f / frames, and that one at the place number % blocks.
+// everything that is done for the speakers, the limiter and the volume. Every song whose loudness is known is in it at
+// -18 LUFS, whatever the listener's gain is, and any other one as the listener gets it: one number for a whole song, so it
+// may pass full scale. Frame f lies in the block with the number f / frames, and that one at the place number % blocks.
 struct Lane {
     uint64_t heads;      // where the blocks' heads begin
     uint64_t sound;      // and their sound
@@ -83,7 +84,7 @@ struct Block {
     uint32_t from;    // 0, or where in the block something else begins. Before that it is what the block before says
     uint32_t begins;  // what does: the bits above
     uint32_t heard;   // bits of the channels in which there is any sound
-    float level;      // what the track's numbers were multiplied by
+    float level;      // what the track's numbers are multiplied by here
     float loudness;   // of the track itself, in LUFS. No number: nobody knows
     uint64_t after;   // the same turn, once all of it is there
 };

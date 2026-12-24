@@ -17,8 +17,8 @@ int64_t mostKept(uint32_t rate) { return int64_t((Equalizer::kMostWarmSeconds + 
 Finish::Finish(const Format &stream, int64_t ahead)
     : stream_(stream), room_(mostKept(stream.rate) + kNoted + ahead + stream.rate / 5 + 2 * kStep),
       limiter_(stream.rate, stream.channels),
-      kept_(size_t(room_) * stream.channels), seen_(kept_.size()), depths_(size_t(room_)), own_(size_t(room_)),
-      levels_(size_t(room_)), work_(size_t(kStep) * stream.channels), changed_(size_t(kStep))
+      kept_(size_t(room_) * stream.channels), seen_(kept_.size()), shares_(size_t(room_), 1.0), depths_(size_t(room_)),
+      own_(size_t(room_)), levels_(size_t(room_)), work_(size_t(kStep) * stream.channels), shown_(work_.size()), changed_(size_t(kStep))
 {
 }
 
@@ -43,7 +43,7 @@ void Finish::start(int64_t place)
 {
     fed_ = place;
     ofEqualizer_ = treatment_.equalizer ? treatment_.equalizer->remembers(stream_.channels) : 0;
-    memory_.assign(ofEqualizer_ + (treatment_.staging ? Staging::kRemembered : 0), 0.0);
+    memory_.assign(ofCurves() + (treatment_.staging ? Staging::kRemembered : 0), 0.0);
     notes_.assign(memory_.size() * size_t(room_ / kNoted + 2), 0.0);
     stage_ = treatment_.staging ? std::make_unique<Stage>(treatment_.staging) : nullptr;
     limiter_.begin();
@@ -106,13 +106,45 @@ void Finish::pull(int64_t until)
 {
     while (held_ < until) {
         const int64_t at = held_ % room_;
-        const Reel::Piece piece = reel_->mix(kept_.data() + size_t(at) * stream_.channels, std::min({ until - held_, room_ - at, kStep }));
+        const Reel::Piece piece = reel_->mix(kept_.data() + size_t(at) * stream_.channels, shares_.data() + at,
+                                             std::min({ until - held_, room_ - at, kStep }));
         if (piece.frames == 0)
             return;
         std::fill_n(depths_.data() + at, piece.frames, piece.depth);
         std::fill_n(own_.data() + at, piece.frames, uint8_t(piece.own));
         held_ += piece.frames;
     }
+}
+
+// The frames in work_ go through the equalizer, and shown_ gets them for the Visualizers. For them every frame is multiplied
+// by its share, and behind the filters that is the same as in front of them, as long as the share stays. Where it changes,
+// what they still remember of the last song would get the next one's. So from there on the frames of the Visualizers go
+// through them by themselves, until that is forgotten.
+void Finish::curve(int64_t at, int64_t count)
+{
+    const double *const shares = shares_.data() + at, before = fed_ > 0 ? shares_[size_t((fed_ - 1) % room_)] : *shares;
+    const auto shared = [&] {
+        for (int64_t i = 0; i < count; ++i)
+            for (size_t c = size_t(i) * stream_.channels, end = c + stream_.channels; c < end; ++c)
+                shown_[c] = work_[c] * shares[i];
+    };
+    if (ofEqualizer_ == 0) {
+        shared();
+        return;
+    }
+    double *const ear = memory_.data(), *const eye = ear + ofEqualizer_, &left = eye[ofEqualizer_];
+    const bool changes = std::any_of(shares, shares + count, [before](double share) { return share != before; });
+    if (changes && left == 0.0)
+        std::transform(ear, eye, eye, [before](double value) { return value * before; });
+    const bool apart = changes || left > 0.0;
+    if (apart) {
+        shared();
+        treatment_.equalizer->pass(eye, shown_.data(), count, stream_.channels);
+        left = changes ? double(treatment_.equalizer->warmth()) : std::max(left - double(count), 0.0);
+    }
+    treatment_.equalizer->pass(ear, work_.data(), count, stream_.channels);
+    if (!apart)
+        shared();
 }
 
 // The next frames go through everything, and work_ has those that come out. Behind the end of all there is silence.
@@ -126,16 +158,16 @@ int64_t Finish::feed(int64_t most, bool first)
     } else {
         std::fill_n(work_.data(), size_t(count) * stream_.channels, 0.0);
         std::fill_n(own_.data() + at, count, uint8_t(0));
+        std::fill_n(shares_.data() + at, count, fed_ > 0 ? shares_[size_t((fed_ - 1) % room_)] : 1.0);
     }
     if (!memory_.empty())
         count = std::min(count, kNoted - fed_ % kNoted);
-    if (treatment_.equalizer)
-        treatment_.equalizer->pass(memory_.data(), work_.data(), count, stream_.channels);
+    curve(at, count);
     // A frame that comes by here a second time brings the same numbers again.
-    std::transform(work_.data(), work_.data() + size_t(count) * stream_.channels, seen_.data() + size_t(at) * stream_.channels,
+    std::transform(shown_.data(), shown_.data() + size_t(count) * stream_.channels, seen_.data() + size_t(at) * stream_.channels,
                    [](double value) { return float(value); });
     if (stage_)
-        stage_->pass(memory_.data() + ofEqualizer_, work_.data(), own_.data() + at, count, fed_);
+        stage_->pass(memory_.data() + ofCurves(), work_.data(), own_.data() + at, count, fed_);
     if (!memory_.empty() && (fed_ + count) % kNoted == 0)
         std::copy(memory_.begin(), memory_.end(), noted(fed_ + count));
     limiter_.pass(work_.data(), count, changed_.data(), first ? levels_.data() + at : nullptr);
