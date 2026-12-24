@@ -161,7 +161,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     that.
   - *Visual and general:* one heavy visualizer job at a time (operator, 23 Dec: two at once "is not ideal"). Now
     Extruded Bubble's ice from its [handover](Docs/Tasks/Design/N6_8_Frost.md): its film is in main; a fresh builder
-    takes three faults of it in one short round, then [standing ice crystals as
+    takes three faults of it in one short round, then a bubble's [dissolve into the
+    surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), then [standing ice crystals as
     geometry](Docs/Tasks/Design/N6_8_Crystals.md) (operator, 23 Dec: "a bit low fidelity on the bubbles", "You don't
     think work on the primitive is needed?"), then the ice's sheet, chunks and preset; Smoke Signals' new design, only
     once the ice is completely finished; then shaders that prepare themselves ([QoL](Docs/Tasks/QoL.md)).
