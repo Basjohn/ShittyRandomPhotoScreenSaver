@@ -435,24 +435,28 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
   change an MP3's own gain correct the APE tag), ID3's volume frame, a broadcast header, MP4's loudness box, Apple's
   Sound Check, the LAME header. Wanted per album and only the track's gain is known: the track's is used, and the other
   way round.
-- **Nothing is ever cut off.** The gain ends where the song's highest sample would pass full scale. A song is raised
-  only as far as 1 dB below it, because tags seldom count what lies between two samples (EBU R 128 keeps the same 1 dB).
-  A song whose tags name no highest sample is made quieter and never louder.
+- **Nothing is ever cut off,** which means (lead, 24 Dec 2026 `[~]`): no sample leaves the core above full scale. A song
+  is raised only as far as its highest sample then lies 1 dB below, because tags seldom count what lies between two
+  samples (EBU R 128 keeps the same 1 dB). A song whose tags name no highest sample is made quieter and never louder.
+  - **A highest sample takes back all that a raise adds, and beyond that 3 dB at most.** What then still goes over full
+    scale is held by the [limiter](#the-limiter), for the few milliseconds it lasts, instead of making the whole song
+    softer, which was up to 12 dB for one sample. Honest songs that go so high (lossy files, up to about 2) are loud
+    masters. They are made some 9 dB softer anyway, and nothing of them reaches full scale then.
+  - **No song is raised by more than 20 dB,** for the ear as for the picture, whatever its tag and the listener ask for
+    together. A tag that says +40 dB is wrong, and the limiter would hold the song at full scale without a pause.
 - **A highest sample above 4 counts as none** (24 Dec 2026 `[~]`; `kHighest` in `base/loudness.h`). That is 12 dB above
   full scale, where no song goes: sound that was packed with losses comes to about 2. What says more is one damaged
   place that was measured, or a tag that counts in another scale, and it made the whole song softer: one frame of an
   MP3 with one wrong bit, 14.7 dB. The song now gets the gain that its loudness asks for. The limiter holds the place
-  itself. The same goes for the mixture to fewer speakers.
-  - **Open, for it is a decision about the sound `[ ]`:** between 1 and 4 a single sample still takes up to 12 dB from a
-    song that is to keep its level. Proposed: it may take back all that a raise adds, and beyond that 3 dB at most; what
-    is higher then is the limiter's. That gives up "nothing is ever cut off" for songs that go more than 3 dB over full
-    scale, so it is not built.
+  itself.
 - **Nothing is guessed.** A song without tags keeps its level. The state says which gain is used, from which tag, what
   it asks for, what is done, and whether the highest sample held it back or is not known.
 - **5.1 on two speakers** begins 7.7 dB down, so that no mixture can be cut off (section 3). What a loudness gain takes
   away is taken from those 7.7 dB first: a song that is to be 8 dB quieter gets exactly those 8 dB, not 15.7. More than
   that no tag allows, because none says how high the *mixture* of six channels goes, only how high one channel does. A
-  measured song says it: then the rule gives way to the real number, with levelling and without it.
+  measured song says it: then the rule gives way to the real number, with levelling and without it. That number only
+  ever gives back. However high it is, by a damaged place for instance, the song is never softer than one that nobody
+  has measured (24 Dec 2026 `[~]`).
 - **Between two songs of unlike gain** the level has to go over, or it clicks where the music goes on. Around such a
   join **no frame ever gets more than its own song's gain:** the one with more gives way. Down it goes in the last 30 ms
   of the song before; up it goes in the first 5 ms of the new one. So the end of a loud song is never raised to a soft
@@ -465,8 +469,12 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
     below a tone of 100 Hz, 97 and 92 dB below one of 1500 Hz. 10 ms cost the attack 1.6 and 2.9 dB; a straight line of
     30 ms costs 4.4 and 10.8, and one of 5 ms clicks 9 to 16 dB louder. A song that begins in silence loses nothing.
 - **What we have measured ourselves counts as a tag does, below every one of them** (source `measured` in the state).
-  Where a file has any loudness of its own, that one holds; its missing highest sample is filled in from the
-  measurement. A song that names only its own loudness is not levelled by a measured album's.
+  Where a file has any loudness of its own, that one holds. A song that names only its own loudness is not levelled by
+  a measured album's.
+  - **Where both speak, a wrong tag gives way** (24 Dec 2026 `[~]`). If the tag's gain is more than 6 dB above the
+    measured one, the measured one counts, for the ear and for the picture. No two honest ways of measuring are that
+    far apart. A tag that is softer than what was measured holds: at worst the song is too soft. Of the two highest
+    samples the higher one counts.
 - **A song keeps its gain from its first sound to its last.** Numbers that come before anything of it was heard count
   as if they had come with it. Numbers that come later count for the ear when it is played again, and
   [for the Visualizers](#what-the-visualizers-hear) at once.

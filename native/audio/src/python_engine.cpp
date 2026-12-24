@@ -122,7 +122,7 @@ PyObject *gainOf(const Gain &gain)
     static constexpr const char *kSources[] = { "", "measured", "lame", "sound_check", "loudness_box", "broadcast", "volume_frame",
                                                 "replaygain", "r128" };
     static_assert(std::size(kSources) == size_t(Loudness::Source::R128) + 1);
-    static constexpr const char *kLimits[] = { "", "peak", "unknown_peak", "speakers" };
+    static constexpr const char *kLimits[] = { "", "peak", "unknown_peak", "speakers", "most" };
     return Py_BuildValue("{s:s,s:N,s:d,s:d,s:s}", "source", kSources[size_t(gain.source)], "album", flag(gain.album), "asked",
                          gain.asked, "given", gain.given, "limit", kLimits[size_t(gain.limit)]);
 }
@@ -459,7 +459,8 @@ PyMethodDef methods[] = {
       "  the music goes on from one to the other, so nothing but a gapless join will do. Without a path nothing follows.\n"
       "  measured: None or dict(loudness=None, peak=0, mixture=0, album=None, album_peak=0), what Measure.run() has found out\n"
       "  of this song and album_loudness() of its album, None or 0 where nobody knows. It counts where a tag for the loudness\n"
-      "  would, if the file has none, and the state's gain then has the source 'measured';\n"
+      "  would, if the file has none or one that is more than 6 dB too loud, and the state's gain then has the source\n"
+      "  'measured';\n"
       "- measured (track, measured): the same, known only now. If nothing of the song was heard yet, it is as if it had come\n"
       "  with it. Else its gain stays what it is until it is played anew, and only the Visualizers go over to it;\n"
       "- seek (frame, and track if no other one is meant);\n"

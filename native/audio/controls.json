@@ -1705,20 +1705,41 @@
     "file": "src/sound/gain.h",
     "code": "gain.level = std::min(wanted, room);",
     "without": "gain.level = room > 0.0 ? wanted : room;",
-    "test": "a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did"
+    "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
+  },
+  {
+    "name": "gain: it takes 3 dB beyond a raise, and no more",
+    "file": "src/sound/gain.h",
+    "code": "kLeast * std::min(wanted, 1.0)",
+    "without": "0.0 * std::min(wanted, 1.0)",
+    "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
+  },
+  {
+    "name": "gain: of the raise it takes all",
+    "file": "src/sound/gain.h",
+    "code": "kLeast * std::min(wanted, 1.0)",
+    "without": "kLeast * wanted",
+    "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
+  },
+  {
+    "name": "gain: no song is raised by more than 20 dB",
+    "file": "src/sound/gain.h",
+    "code": "std::min(gain.asked, kMostRaised) / 20.0",
+    "without": "gain.asked / 20.0",
+    "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
   },
   {
     "name": "gain: a song whose highest sample nobody knows is not made louder",
     "file": "src/sound/gain.h",
     "code": "peak <= 0.0 ? 1.0 : peak > 1.0",
     "without": "peak <= 0.0 ? 8.0 : peak > 1.0",
-    "test": "a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did"
+    "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
   },
   {
     "name": "gain: what the speakers cost is taken first",
     "file": "src/sound/gain.h",
-    "code": "std::pow(10.0, gain.asked / 20.0) * quieter;",
-    "without": "std::pow(10.0, gain.asked / 20.0);",
+    "code": "std::pow(10.0, std::min(gain.asked, kMostRaised) / 20.0) * quieter;",
+    "without": "std::pow(10.0, std::min(gain.asked, kMostRaised) / 20.0);",
     "test": "a_song_in_six_channels_gets_its_level_back_on_two_speakers"
   },
   {
@@ -2872,23 +2893,51 @@
   {
     "name": "measured: a height the file does not say is filled in",
     "file": "src/base/loudness.h",
-    "code": "            into->notePeak(from->peak);\n",
+    "code": "            if (from->peak <= kHighest)\n                into->peak = std::max(into->peak, from->peak);\n",
     "without": "",
+    "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
+  },
+  {
+    "name": "measured: the higher of two heights counts",
+    "file": "src/base/loudness.h",
+    "code": "std::max(into->peak, from->peak)",
+    "without": "into->peak > 0.0 ? into->peak : from->peak",
+    "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
+  },
+  {
+    "name": "measured: a tag that is far too loud gives way",
+    "file": "src/base/loudness.h",
+    "code": "from->gain < into->gain - kDoubt",
+    "without": "from->gain < into->gain - 100 * kDoubt",
+    "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
+  },
+  {
+    "name": "measured: one that is a little too loud does not",
+    "file": "src/base/loudness.h",
+    "code": "from->gain < into->gain - kDoubt",
+    "without": "from->gain < into->gain",
     "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
   },
   {
     "name": "measured: a known mixture needs no caution",
     "file": "src/sound/gain.h",
-    "code": "const double back = known ? quieter : 1.0;",
-    "without": "const double back = 1.0;",
+    "code": "room = std::max(room, quieter * fits(mixture));",
+    "without": "room = std::max(room, fits(mixture));",
     "test": "a_song_in_six_channels_is_as_loud_as_its_measured_mixture_allows"
   },
   {
     "name": "measured: a mixture that is too high is taken down",
     "file": "src/sound/gain.h",
-    "code": "back / std::max(known ? mixture : 1.0, 1.0)",
-    "without": "back",
+    "code": "quieter / std::max(mixture, 1.0)",
+    "without": "quieter",
     "test": "a_song_in_six_channels_is_as_loud_as_its_measured_mixture_allows"
+  },
+  {
+    "name": "measured: with a wish for one loudness as well",
+    "file": "src/sound/gain.h",
+    "code": "quieter * fits(mixture)",
+    "without": "quieter * std::max(fits(mixture), 1.0)",
+    "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
   },
   {
     "name": "measured: the mixture holds for two speakers only",
@@ -3136,10 +3185,17 @@
     "test": "a_height_that_no_song_has_makes_none_softer"
   },
   {
+    "name": "levels: nor does a measured one",
+    "file": "src/base/loudness.h",
+    "code": "if (from->peak <= kHighest)",
+    "without": "if (from->peak <= 1e6 * kHighest)",
+    "test": "a_height_that_no_song_has_makes_none_softer"
+  },
+  {
     "name": "levels: nor does one of a mixture",
     "file": "src/sound/gain.h",
-    "code": " && mixture <= Loudness::kHighest * quieter;",
-    "without": ";",
+    "code": "std::max(1.0, quieter / std::max(mixture, 1.0))",
+    "without": "quieter / std::max(mixture, 1.0)",
     "test": "a_height_that_no_song_has_makes_none_softer"
   }
 ]

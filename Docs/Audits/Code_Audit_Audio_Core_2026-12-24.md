@@ -102,11 +102,10 @@ whatever its loudness is. `base/loudness.h` 21 to 30 believes any gain up to 64 
 | 15.6, still below the new bound | -8.3 | 14.7 dB softer |
 | 135 and 427, caught now | 5.2 and 36.4 | 33 and 45 dB softer |
 
-**Built:** a highest sample above 4 counts as unknown (`Loudness::kHighest`), for a tag, for our own measurement and for
-the mixture, so the last three songs of the table are played as the first one is. A sample between 1 and 4 still counts:
-it takes at most 2.8 dB from this song, and up to 12 from one that is to keep its level. What follows here about 3 dB,
-20 dB and the comparison with our own measurement is not built, for it decides about the sound. The [design
-page](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md) has the question.
+**Built** `[~]`, all of it. A highest sample above 4 counts as unknown (`Loudness::kHighest`), for a tag, for our own
+measurement and for the mixture, so the last three songs of the table are played as the first one is. The lead then
+decided what follows here about 3 dB, 20 dB and the comparison with our own measurement, and the [design
+page](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#loudness) says what "nothing is ever cut off" means now.
 
 The loudness hardly moves: it is the one sample that does it. The limiter behind the gain exists for exactly such a
 moment, so the gain need not make the song softer for it. The same holds for one broken float in a WAV or WavPack file

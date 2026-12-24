@@ -50,7 +50,7 @@ LOSSY = {"mp3", "opus", "vorbis", "aac"}
 GAINS = {"measured": "Measured", "lame": "LAME", "sound_check": "Sound Check", "loudness_box": "MP4 loudness",
          "broadcast": "broadcast loudness", "volume_frame": "ID3 volume", "replaygain": "ReplayGain", "r128": "R128"}
 LIMITS = {"peak": "held back, or its loudest place would be too loud", "unknown_peak": "not made louder, as its peak is not known",
-          "speakers": "quieter, so that all its channels fit into these speakers"}
+          "speakers": "quieter, so that all its channels fit into these speakers", "most": "no song is raised by more"}
 
 
 def _band(kind: str, frequency: float, gain: float, width: float) -> dict[str, Any]:

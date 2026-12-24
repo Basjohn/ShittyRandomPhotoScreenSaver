@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <utility>
@@ -13,6 +14,7 @@ struct Loudness {
     // says more speaks of a damaged place or counts in another scale, and one such number would make a whole song softer.
     // So it counts as nothing said: the song gets the gain that its loudness asks for and none that raises it.
     static constexpr double kHighest = 4.0;
+    static constexpr double kDoubt = 6.0; // dB between a tag and what we have measured: more is a mistake of the tag's
 
     // Who says it, the least believed first. Measured: we ourselves (measure.h), and it counts as a tag would.
     enum class Source : uint8_t { None, Measured, Lame, SoundCheck, Box, Broadcast, Volume, ReplayGain, R128 };
@@ -51,14 +53,19 @@ struct Loudness {
         album.add(other.album);
     }
     // What was measured fills what the file leaves open. Where the file has any loudness of its own, that one holds: a song
-    // that names only its own is not levelled by a measured album's.
+    // that names only its own is not levelled by a measured album's. But where a tag would make it louder than was measured,
+    // and by more than two ways of measuring can differ, the tag is wrong. The higher of the two highest samples is the true
+    // one: nobody finds one that is not there, and files seldom count what lies between two of them.
     void fill(const Loudness &measured)
     {
         const bool silent = track.source == Source::None && album.source == Source::None;
         for (const auto &[into, from] : { std::pair { &track, &measured.track }, std::pair { &album, &measured.album } }) {
             if (silent)
                 into->note(from->source, from->gain);
-            into->notePeak(from->peak);
+            else if (into->source != Source::None && from->source != Source::None && from->gain < into->gain - kDoubt)
+                into->source = from->source, into->gain = from->gain;
+            if (from->peak <= kHighest)
+                into->peak = std::max(into->peak, from->peak);
         }
         mixture = measured.mixture;
     }

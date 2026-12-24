@@ -12,7 +12,6 @@ constexpr uint32_t kMostSurprises = 4; // openings in a row that gave another fo
 constexpr size_t kFilters = 4;         // that are kept although nobody uses them now
 constexpr double kMostMore = 24.0;     // dB
 constexpr double kMostSeconds = 12.0;  // of a fade
-constexpr double kMostRaised = 20.0;   // dB, for the Visualizers: a song below -38 LUFS stays softer than the others
 
 // What a host shows of a state, beside its clock, its segments and its results. Left out is what only counts, and what a
 // device says anew each moment.
