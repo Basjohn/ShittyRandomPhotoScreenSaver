@@ -1,11 +1,12 @@
 """RUN-only self-termination CLI for bounded physical/diagnostic sessions."""
 from __future__ import annotations
 
-import inspect
+import time
 
 import pytest
 
 import main
+from engine.application_kernel import ApplicationKernel
 
 
 def test_exit_after_parses_separate_and_equals_forms() -> None:
@@ -42,46 +43,44 @@ def test_exit_after_value_does_not_leak_into_windows_mode_parsing(monkeypatch) -
     assert preview_hwnd is None
 
 
-def test_exit_after_is_dormant_without_the_cli_switch(monkeypatch) -> None:
-    class _Timer:
-        @staticmethod
-        def singleShot(*_args):  # pragma: no cover - must remain untouched
-            raise AssertionError("no Qt timer may be created without --exit-after")
+def _run_kernel(qt_app, *, exit_after_seconds, stop, longest_s=0.6):
+    """The kernel's own event loop, left after ``longest_s`` if no stop leaves it; how long it ran."""
+    from PySide6.QtCore import QTimer
 
-    monkeypatch.setattr(main, "QTimer", _Timer)
-    assert main._arm_cli_exit_after(object(), None) is False
-
-
-def test_exit_after_arms_one_qt_oneshot_and_uses_normal_terminal_stop(monkeypatch) -> None:
-    scheduled: list[tuple[int, object]] = []
-
-    class _Timer:
-        @staticmethod
-        def singleShot(milliseconds, callback):
-            scheduled.append((milliseconds, callback))
-
-    class _Engine:
-        def __init__(self) -> None:
-            self.calls: list[tuple[tuple[object, ...], dict[str, object]]] = []
-
-        def stop(self, *args, **kwargs) -> None:
-            self.calls.append((args, kwargs))
-
-    monkeypatch.setattr(main, "QTimer", _Timer)
-    engine = _Engine()
-
-    assert main._arm_cli_exit_after(engine, 15.0) is True
-    assert len(scheduled) == 1
-    assert scheduled[0][0] == 15_000
-    assert engine.calls == []
-
-    callback = scheduled[0][1]
-    callback()
-    assert engine.calls == [((), {"reason": "cli_exit_after"})]
+    kernel = ApplicationKernel()
+    guard = QTimer(singleShot=True, interval=int(longest_s * 1000))
+    guard.timeout.connect(qt_app.quit)
+    guard.start()
+    began = time.monotonic()
+    kernel.run(qt_app, stop=stop, loop_left=lambda: None, exit_after_seconds=exit_after_seconds)
+    guard.stop()
+    return time.monotonic() - began
 
 
-def test_exit_after_uses_no_threadmanager_or_recurring_scheduler() -> None:
-    source = inspect.getsource(main._arm_cli_exit_after)
-    assert "QTimer.singleShot" in source
-    assert "thread_manager" not in source.lower()
-    assert "schedule_recurring" not in source
+def test_without_the_switch_nothing_stops_the_run(qt_app) -> None:
+    stopped = []
+    _run_kernel(qt_app, exit_after_seconds=None, stop=lambda: stopped.append(True), longest_s=0.2)
+    assert stopped == []
+
+
+def test_exit_after_asks_once_for_the_normal_stop(qt_app) -> None:
+    """The loop goes on until that stop leaves it."""
+    stopped = []
+    ran = _run_kernel(qt_app, exit_after_seconds=0.1, stop=lambda: stopped.append(True))
+    assert stopped == [True]
+    assert ran > 0.5
+
+
+def test_a_stop_that_fails_is_followed_by_a_quit(qt_app, monkeypatch) -> None:
+    from engine import runtime_destruction
+
+    quits = []
+    monkeypatch.setattr(runtime_destruction, "request_application_quit",
+                        lambda reason: (quits.append(reason), qt_app.quit()))
+
+    def stop():
+        raise RuntimeError("no")
+
+    ran = _run_kernel(qt_app, exit_after_seconds=0.05, stop=stop, longest_s=5)
+    assert quits == ["cli_exit_after_stop_failed"]
+    assert ran < 4

@@ -485,6 +485,7 @@ def test_custom_layout_reload_is_rejected_while_settings_owns_recreation():
 def test_settings_teardown_failure_exits_cleanly_without_opening_dialog(monkeypatch):
     from engine import engine_handlers
     from engine import runtime_destruction
+    from engine.application_kernel import ApplicationKernel
 
     events = []
     # The exit waits for live Quick display windows (exit_application_after_quick_release): this engine has none, so
@@ -492,6 +493,7 @@ def test_settings_teardown_failure_exits_cleanly_without_opening_dialog(monkeypa
     monkeypatch.setattr(runtime_destruction, "_live_quick_display_windows", lambda: [])
 
     engine = SimpleNamespace(
+        kernel=ApplicationKernel(),
         display_manager=SimpleNamespace(displays=[]),
         _settings_dialog_active=False,
         _sources_changed_during_settings=False,

@@ -814,6 +814,9 @@ class Manager(QObject):
         held.pop("runtime").close_runtime()
 
 
+from engine.application_kernel import ApplicationKernel
+
+
 class Engine(QObject):
     """engine_lifecycle.stop's collaborators (the stop, the teardown and the finalization are the real ones)."""
     stopped = Signal()
@@ -823,6 +826,7 @@ class Engine(QObject):
         self._state = EngineState.RUNNING
         self._running = True
         self.display_manager = Manager()
+        self.kernel = ApplicationKernel()
         self.thread_manager = self.resource_manager = self._process_supervisor = None
         self._pending_runtime_destruction_barrier = None
         self._terminal_shutdown_requested = False

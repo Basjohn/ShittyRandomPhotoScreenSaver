@@ -721,8 +721,9 @@ def install_invisible_windows(screens: set[int] | None = None) -> None:
     window.QuickDisplayWindow._queue_meta_call = invisible_queue
 
 
-def install_recorded_music(stack, clip: Path, *, clip_start: float, seconds: float, app_args) -> None:
-    """Runner side: recorded music where the loopback would deliver it, and playback truth to match.
+def install_recorded_music(stack, clip: Path | None, *, clip_start: float, seconds: float, app_args) -> None:
+    """Runner side: recorded music where the loopback would deliver it, and playback truth to match. ``clip`` None:
+    silence, and playback as the system reports it; no sound device is opened either way.
 
     The whole live audio path runs (capture callback, mono mix, DSP, analysis lane) whatever the machine is playing.
     """
@@ -730,11 +731,16 @@ def install_recorded_music(stack, clip: Path, *, clip_start: float, seconds: flo
     from widgets.spotify_visualizer import audio_worker
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
-    pcm, rate = recorded_pcm(clip, start=clip_start, seconds=seconds + 60.0)
+    if clip is None:
+        import numpy as np
+
+        pcm, rate = np.zeros(int(48000 * WORKER_PCM_LOOP_S), np.float32), 48000
+    else:
+        pcm, rate = recorded_pcm(clip, start=clip_start, seconds=seconds + 60.0)
+        set_playing = QuickDisplayVisualizerOwner.set_playing
+        QuickDisplayVisualizerOwner.set_playing = (
+            lambda self, _playing, *, observed_ts=None: set_playing(self, True, observed_ts=observed_ts))
     audio_worker.create_audio_capture = lambda config=None: RecordedLoopback(config, pcm, rate)
-    set_playing = QuickDisplayVisualizerOwner.set_playing
-    QuickDisplayVisualizerOwner.set_playing = (
-        lambda self, _playing, *, observed_ts=None: set_playing(self, True, observed_ts=observed_ts))
     if engine_worker_path(app_args):
         # The engine worker captures in its own process: every session it hosts plays the same recording on the
         # worker's audio clock and refuses the device (the link's recorded-capture control, as its gates use it).

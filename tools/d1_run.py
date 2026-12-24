@@ -1549,8 +1549,9 @@ def _runner(args) -> int:
                                                record_path=out / pack_salt.RECORD_NAME)
     try:
         with contextlib.ExitStack() as stack:
-            if args.clip != "none":
-                live_check.install_recorded_music(stack, Path(args.clip), clip_start=args.clip_start,
+            if args.clip != "system":
+                live_check.install_recorded_music(stack, None if args.clip == "silence" else Path(args.clip),
+                                                  clip_start=args.clip_start,
                                                   seconds=args.seconds, app_args=args.app_arg)
             runpy.run_path(str(ROOT / entry), run_name="__main__")
     finally:
@@ -1835,7 +1836,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="a Visualizer mode setting (needs --mode; the copy's preset becomes its Custom)")
     parser.add_argument("--setting", action="append", default=[], type=parse_key_value, metavar="DOTTED.KEY=JSON",
                         help="any persisted setting, written to the copy through SettingsManager and read back")
-    parser.add_argument("--clip", default="none", help="recorded-music JSONL replayed as the loopback, or none")
+    parser.add_argument("--clip", default="silence",
+                        help="what the Visualizers hear: a recorded-music JSONL, silence (the default: no sound device is "
+                             "opened), or system (this computer's own sound; the lead only)")
     parser.add_argument("--clip-start", type=float, default=0.0, help="seconds into the recording")
     parser.add_argument("--diag", action="append", default=[], type=parse_diag, metavar="NAME",
                         help="a diagnostic flag for the saver without its dashes (repeat): "
@@ -1962,7 +1965,7 @@ def parse_args(argv=None):
     args.diag = list(dict.fromkeys(args.diag))
     args.crop = list(dict.fromkeys(args.crop))
     args.step = sorted(args.step, key=lambda step: step.at)
-    if args.clip != "none":
+    if args.clip not in ("silence", "system"):
         args.clip = str(Path(args.clip).resolve())
     return args
 
@@ -1980,7 +1983,7 @@ def main(argv=None) -> int:
                 print(display.describe())
             return 0
         check_plan(args)
-        if args.clip != "none" and not Path(args.clip).is_file():
+        if args.clip not in ("silence", "system") and not Path(args.clip).is_file():
             raise Refusal(f"recording not found: {args.clip}")
         reason = live_check.displays_off_reason(hold=not needs_the_pc_idle(args))
         if reason:

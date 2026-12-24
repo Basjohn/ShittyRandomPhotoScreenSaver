@@ -70,6 +70,23 @@ def test_the_runner_command_forwards_every_option(tmp_path):
         assert getattr(forwarded, name) == getattr(args, name), name
 
 
+def test_a_run_that_names_no_recording_hears_silence_and_opens_no_sound_device(monkeypatch):
+    import contextlib
+
+    from tools import visualizer_live_check
+    from widgets.spotify_visualizer import audio_worker
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    assert d1_run.parse_args(["--display", "1"]).clip == "silence"
+    monkeypatch.setattr(audio_worker, "create_audio_capture", lambda _config=None: pytest.fail("a sound device"))
+    playing = QuickDisplayVisualizerOwner.set_playing
+    with contextlib.ExitStack() as stack:
+        visualizer_live_check.install_recorded_music(stack, None, clip_start=0.0, seconds=1.0, app_args=())
+        source = audio_worker.SYSTEM_SOUND.open(None)
+        assert len(source._pcm) and not source._pcm.any()
+    assert QuickDisplayVisualizerOwner.set_playing is playing         # what plays is still the system's word
+
+
 # -- refusals ---------------------------------------------------------------------------------------------------------
 
 def test_the_display_choice_refuses_one_display_a_missing_index_and_the_primary():

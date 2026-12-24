@@ -10,6 +10,7 @@ from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QKeyEvent, QMouseEvent, QWheelEvent
 
 import rendering.runtime_input as runtime_input
+from engine.application_kernel import ApplicationKernel
 from rendering.quick.input_controller import QuickInputController
 from rendering.quick.state import QuickWindowPolicy
 from rendering.quick.window import QuickDisplayWindow
@@ -129,8 +130,9 @@ def test_the_engines_power_edge_arms_it_and_a_stale_one_does_not(monkeypatch):
     monkeypatch.setattr(clock_ticker, "get_global_clock_ticker",
                         lambda: SimpleNamespace(set_display_power_suspended=lambda _s: None))
     told = []
-    monkeypatch.setattr(runtime_input, "note_display_power", told.append)
+    monkeypatch.setattr("engine.application_kernel.note_display_power", told.append)
     engine = ScreensaverEngine.__new__(ScreensaverEngine)
+    engine.kernel = ApplicationKernel()
     engine._state, engine._rotation_timer, engine.pause_owner = EngineState.RUNNING, None, PauseOwner()
     engine._display_power = SimpleNamespace(generation=2, is_on=False)
     engine._on_display_power_changed(True, 1)   # stale

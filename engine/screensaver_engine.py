@@ -30,20 +30,18 @@ from typing import Callable, Optional, List, Dict
 from PySide6.QtCore import QObject, Signal, QTimer
 from PySide6.QtGui import QImage
 
-from core.events import EventSystem
-from core.resources import ResourceManager
 from core.threading import ThreadManager
 from core.settings import SettingsManager
 from core.sources.folder_paths import contains_folder, display_folder_path
 from core.settings.default_contract import require_canonical_default
 from core.logging.logger import get_logger
 from core.process.types import WorkerType
-from core.process.supervisor import ProcessSupervisor
 from core.process.workers import (
     image_worker_main,
     speculative_image_worker_main,
 )
 
+from engine.application_kernel import ApplicationKernel
 from engine.display_manager import DisplayManager
 from engine.image_queue import ImageQueue
 from engine.image_change_trace import ImageChangePerfTrace
@@ -81,6 +79,19 @@ _RANDOM_WIPE_DIRECTIONS = (
     'Diagonal TL-BR',
     'Diagonal TR-BL',
 )
+
+
+class _FromKernel:
+    """An engine field the application kernel holds, read and set through."""
+
+    def __set_name__(self, _owner, name: str) -> None:
+        self._name = name.lstrip("_")
+
+    def __get__(self, engine, _owner=None):
+        return self if engine is None else getattr(engine.kernel, self._name)
+
+    def __set__(self, engine, value) -> None:
+        setattr(engine.kernel, self._name, value)
 
 
 class RandomTransitionHistory:
@@ -250,16 +261,24 @@ class ScreensaverEngine(QObject):
         with cls._instance_lock:
             return cls._instance_running
     
-    def __init__(self):
-        """Initialize screensaver engine."""
+    # What outlives the displays (engine.application_kernel), under the names the engine's parts know.
+    event_system = _FromKernel()
+    resource_manager = _FromKernel()
+    thread_manager = _FromKernel()
+    settings_manager = _FromKernel()
+    application_services = _FromKernel()
+    pause_owner = _FromKernel()
+    auto_pause = _FromKernel()
+    _process_supervisor = _FromKernel()
+    _display_power = _FromKernel()
+    _usage_telemetry = _FromKernel()
+    _gc_policy = _FromKernel()
+
+    def __init__(self, kernel: ApplicationKernel | None = None):
+        """``kernel``: the run's own (``main``); an engine by itself, in tests and tools, makes one."""
         super().__init__()
-        
-        # Core systems (initialized later)
-        self.event_system: Optional[EventSystem] = None
-        self.resource_manager: Optional[ResourceManager] = None
-        self.thread_manager: Optional[ThreadManager] = None
-        self.settings_manager: Optional[SettingsManager] = None
-        
+        self.kernel = ApplicationKernel() if kernel is None else kernel
+
         # Engine components
         self.display_manager: Optional[DisplayManager] = None
         self._refresh_transition_gate = None  # one admission owner per display generation
@@ -284,40 +303,8 @@ class ScreensaverEngine(QObject):
         
         self._display_initialized: bool = False  # Still needed for display-specific init
         self._rotation_timer: Optional[QTimer] = None
-        # Process-scoped console display power truth (core.display_power):
-        # created in initialize(), retired in cleanup(), outliving every display
-        # runtime generation and Settings round trip.
-        self._display_power = None
-        # Which of our other apps run (core.running_apps): created in initialize(), retired in cleanup().
-        self._running_apps = None
-        # The one pause owner (engine.pause_owner, step 13.3): every pause reason and the display power edge compose
-        # here, outliving display generations; the live DisplayManager is its sink (bound at construction).
-        from engine.pause_owner import PauseOwner
-
-        self.pause_owner = PauseOwner()
         self._work_held = False             # PauseState.work_held as last applied (``_apply_work_held``)
         self.pause_owner.observe(self._apply_work_held)
-        self._settings_bridge = None        # (signal, slot) of the store's change connection, kept to disconnect at cleanup
-        # AUTO-PAUSE (13.6) and Auto-Resume: the triggers enter through the owner, the counters end them as a click on
-        # Pause would; the settings manager is read when evaluated.
-        from core.user_activity import system_idle_seconds, watch_user_activity
-        from rendering.runtime_input import note_auto_resume
-        from engine.auto_pause import AutoPause
-
-        self.auto_pause = AutoPause(
-            self.pause_owner, lambda key: self.settings_manager.get(key),
-            schedule=self._schedule_auto_pause_deadline,
-            activity=system_idle_seconds,       # the PC's own idle time, asked at the idle deadline (decision 18)
-            present=self._screen_key_present,   # a lost display's return (decision 19)
-            watch=watch_user_activity,          # the next input on the PC while an automatic pause holds (decision 20)
-            input_taken=note_auto_resume,       # and that input does nothing else
-            settle=self._begin_wake_settle,     # what ends a pause at a wake waits for the displays (decision 20)
-        )
-        # The application-service tier (core.application_services): created in
-        # initialize(), excluded from every non-terminal stop (Settings, CUSTOM,
-        # monitor topology), retired only by terminal shutdown. Generations
-        # lease its services; they never own them.
-        self.application_services = None
         self._current_image: Optional[ImageMetadata] = None
         # A sources.* key this engine is writing itself (see _register_collection_folder).
         self._own_sources_write: Optional[str] = None
@@ -379,8 +366,6 @@ class ScreensaverEngine(QObject):
         self._rss_refresh_due = False       # a background refresh fell due while held (``_apply_work_held``)
         self._rss_merge_lock = threading.Lock()
         
-        # Process Supervisor for multiprocessing workers
-        self._process_supervisor: Optional[ProcessSupervisor] = None
         self._workers_waiting_for_display = False
         self._image_sources_waiting_for_display = False
         # The Visualizer's engine worker held across a display reload (engine_lifecycle; engine-worker path only).
@@ -583,10 +568,6 @@ class ScreensaverEngine(QObject):
                 logger.error("Failed to initialize core systems")
                 return False
 
-            self._initialize_display_power()
-            self._initialize_running_apps()
-            self._initialize_application_services()
-
             # Load settings
             if not self._load_settings():
                 logger.error("Failed to load settings")
@@ -634,52 +615,14 @@ class ScreensaverEngine(QObject):
             return False
     
     def _initialize_core_systems(self) -> bool:
-        """Initialize core framework systems."""
+        """What outlives the displays (the kernel's), then what the pictures need of it."""
         try:
             logger.info("Initializing core systems...")
             
-            # Event system
-            self.event_system = EventSystem()
-            logger.debug("EventSystem initialized")
-            
-            # Resource manager
-            self.resource_manager = ResourceManager()
-            ResourceManager.set_app_shared(self.resource_manager)
-            logger.debug("ResourceManager initialized")
-            
-            # Thread manager
-            self.thread_manager = ThreadManager(resource_manager=self.resource_manager, terminal_owner=True)
-            ThreadManager.set_app_shared(self.thread_manager)
-            logger.debug("ThreadManager initialized")
-
-            # Settings manager (skip if pre-assigned: ``main.run_screensaver`` hands over its own)
-            if self.settings_manager is None:
-                self.settings_manager = SettingsManager()
-            logger.debug("SettingsManager initialized")
+            self.kernel.start(on_display_power=self._on_display_power_changed)
             from core.sources.image_bans import ImageBanStore
             self._image_ban_store = ImageBanStore(self.settings_manager._storage_path)
 
-            # Retained Quick families resolve theme colours only at generation/configuration boundaries. Activate the
-            # stored Appearance Theme before any display runtime can construct; no recurring theme owner or Settings
-            # polling is introduced.
-            try:
-                from ui.appearance_selection import activate_persisted_appearance
-                activate_persisted_appearance(self.settings_manager)
-            except Exception:
-                # Compiled Default Dark remains process-local fallback authority.
-                logger.warning("Failed to activate the stored Appearance Theme before runtime construction", exc_info=True)
-            
-            # Bridge SettingsManager Qt Signal to EventSystem
-            # This allows the engine to receive settings changes via EventSystem
-            def _on_settings_signal(key: str, value: object) -> None:
-                self.auto_pause.on_setting_changed(key, value)
-                if self.event_system:
-                    self.event_system.publish('settings.changed', {'key': key, 'value': value})
-            
-            self.settings_manager.settings_changed.connect(_on_settings_signal)
-            self._settings_bridge = (self.settings_manager.settings_changed, _on_settings_signal)
-            logger.debug("SettingsManager signal bridged to EventSystem")
-            
             # Sync transition cycle index with current settings
             transitions_state = self.settings_manager.get('transitions')
             default_transition = str(require_canonical_default('transitions.type'))
@@ -695,20 +638,12 @@ class ScreensaverEngine(QObject):
                 self._current_transition_index = 0
                 logger.debug(f"Unknown transition '{current_transition}', defaulting to index 0")
             
-            # Initialize ProcessSupervisor for multiprocessing workers
-            self._process_supervisor = ProcessSupervisor(
-                resource_manager=self.resource_manager,
-                settings_manager=self.settings_manager,
-                event_system=self.event_system,
-            )
-            
             # Register worker factories
             self._process_supervisor.register_worker_factory(WorkerType.IMAGE, image_worker_main)
             self._process_supervisor.register_worker_factory(
                 WorkerType.IMAGE_PREFETCH,
                 speculative_image_worker_main,
             )
-            logger.info("ProcessSupervisor initialized with 2 worker factories")
             
             logger.info("Core systems initialized successfully")
             return True
@@ -1028,57 +963,6 @@ class ScreensaverEngine(QObject):
         probe = getattr(self.display_manager, "is_selection_suspended", None)
         return bool(probe()) if callable(probe) else False
 
-    def _initialize_display_power(self) -> None:
-        """Create the one display-power authority for this process (idempotent)."""
-        if self._display_power is not None:
-            return
-        from core.display_power import DisplayPowerAuthority
-
-        authority = DisplayPowerAuthority(parent=self)
-        authority.power_changed.connect(self._on_display_power_changed)
-        authority.start(thread_manager=self.thread_manager)
-        self._display_power = authority
-        # The pause owner starts from the authority's truth (a generation built while off starts paused).
-        self.pause_owner.set_display_power(bool(authority.is_on), generation=int(authority.generation))
-
-    def _initialize_running_apps(self) -> None:
-        """Say to our other apps that this one runs, and hear of theirs (idempotent). The Dashboard pauses while a
-        Screensaver runs: one Visualizer and one listener at a time (operator, 23 Dec)."""
-        if self._running_apps is not None:
-            return
-        from core.running_apps import RunningApps
-        from core.settings.storage_paths import detect_current_profile
-
-        apps = RunningApps(detect_current_profile(), parent=self)
-        apps.changed.connect(self._on_running_apps_changed)
-        self._running_apps = apps
-        apps.start()
-
-    def _on_running_apps_changed(self, _role: str) -> None:
-        """Heard in every state of the engine, a rebuild included: the pause owner keeps the reason for the displays that
-        come, and a saver's end missed here would leave them paused for good."""
-        from core.dashboard import is_dashboard_build
-        from core.running_apps import SCREENSAVER
-        from engine.pause_owner import PAUSE_SAVER
-
-        apps = self._running_apps
-        if apps is not None and is_dashboard_build():
-            self.pause_owner.set_reason(PAUSE_SAVER, apps.is_running(SCREENSAVER))
-
-    def _initialize_application_services(self) -> None:
-        """Create the one application-service registry for this process (idempotent).
-
-        Registers only the declared services whose product gate is open; creates none of them (the first lease
-        does). Standard SRPSS declares none.
-        """
-        if self.application_services is not None:
-            return
-        from core import application_services
-
-        registry = application_services.ApplicationServices()
-        registry.register_catalog(application_services.APPLICATION_SERVICE_CATALOG)
-        self.application_services = registry
-
     def _display_power_on(self) -> bool:
         authority = self._display_power
         return True if authority is None else bool(authority.is_on)
@@ -1106,14 +990,11 @@ class ScreensaverEngine(QObject):
         work as under a pause, and the shared clock ticker stops. On re-applies the manager first, ticks the clock at once and
         restarts rotation from a full interval: a fresh hold,
         never a catch-up. A stale edge (an older generation reaching here after
-        a newer one) is ignored.
+        a newer one) is ignored; one during a rebuild counts, for the displays that come.
         """
         authority = self._display_power
-        if authority is None or int(generation) != authority.generation or self._shutting_down:
+        if authority is None or int(generation) != authority.generation:
             return
-        from rendering.runtime_input import note_display_power
-
-        note_display_power(bool(on))        # the key or click that wakes the displays only wakes them
         timer = self._rotation_timer
         if not on and timer is not None:
             try:
@@ -1122,13 +1003,7 @@ class ScreensaverEngine(QObject):
                     logger.info("[DISPLAY_POWER] Rotation paused")
             except Exception:
                 logger.debug("[DISPLAY_POWER] Rotation pause failed", exc_info=True)
-        if on:
-            self.auto_pause.settle_before_wake()        # a trigger due in the dark is decided before the wake is applied
-        # Registered with the pause owner, which has the live generation apply it (``set_display_power``'s effects).
-        self.pause_owner.set_display_power(bool(on), generation=int(generation))
-        from widgets.clock_ticker import get_global_clock_ticker
-
-        get_global_clock_ticker().set_display_power_suspended(not on)
+        self.kernel.apply_display_power(on, generation)
         if on and timer is not None and self._running and not self._display_selection_suspended():
             try:
                 if not timer.isActive():
@@ -1757,11 +1632,12 @@ class ScreensaverEngine(QObject):
                     self._schedule_startup_first_image_retry()
             
             self.auto_pause.begin_run()         # the one AUTO-PAUSE deadline (armed only while a time trigger is on)
-            # Start rotation timer
+            # Rotation: a recurring timer runs from its making, so in the dark it is stopped until the displays are back
             if self._rotation_timer and not suspended and self._display_power_on():
                 self._rotation_timer.start()
                 logger.info(f"Rotation timer started ({self._rotation_timer.interval()}ms)")
-            elif self._rotation_timer and not suspended:
+            elif self._rotation_timer:
+                self._rotation_timer.stop()
                 logger.info("[DISPLAY_POWER] Rotation waits for the displays to come back on")
             
             # Transition to RUNNING state
@@ -1809,39 +1685,6 @@ class ScreensaverEngine(QObject):
                 ("monitors_changed", lambda _count: auto.on_displays_changed()),
                 ("displays_kept", auto.on_displays_changed),
                 ("wake_settled", auto.on_wake_settled))
-
-    def _begin_wake_settle(self) -> bool:
-        """On the live generation; a replaced one's settle went with it."""
-        manager = self.display_manager
-        return manager is not None and manager.begin_wake_settle()
-
-    @staticmethod
-    def _screen_key_present(key: str) -> bool:
-        """Whether a screen with this presence key (``screen_presence_key``) is in the screen list now."""
-        from PySide6.QtGui import QGuiApplication
-
-        from rendering.custom_layout_contract import get_screen_signature, screen_presence_key
-
-        return any(screen_presence_key(get_screen_signature(screen)) == key for screen in QGuiApplication.screens())
-
-    def _schedule_auto_pause_deadline(self, seconds: float, callback):
-        """AUTO-PAUSE's one single-shot deadline (a ``QTimer`` through the ThreadManager); +1 ms so a coarse timer that
-        fires a hair early still finds the deadline passed (or re-arms for the sliver)."""
-        manager = self.thread_manager
-        return None if manager is None else manager.single_shot(int(seconds * 1000) + 1, callback)
-
-    def _stop_auto_pause(self) -> None:
-        self.auto_pause.close()
-
-    def _disconnect_settings_bridge(self) -> None:
-        """Drop the store's change connection (the EventSystem bridge and AUTO-PAUSE's live switch-off); a late signal
-        after cleanup changes nothing."""
-        bridge, self._settings_bridge = self._settings_bridge, None
-        if bridge is not None:
-            try:
-                bridge[0].disconnect(bridge[1])
-            except (RuntimeError, TypeError):
-                pass
 
     def cleanup(self) -> None:
         """Delegates to engine.engine_lifecycle."""
