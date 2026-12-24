@@ -40,10 +40,12 @@ def _in_process(frames, mode: str) -> list[str]:
     from core.visualizer_engine.engine_worker import EngineSession
     from core.visualizer_engine.packet_mailbox import PacketMailbox
     from tools.expanded_visualizer_evidence import frame_digest
+    from tools.visualizer_replay.live_engine_gate import declare_card
 
     reader = PacketMailbox(role="reader")
     session = EngineSession(mapping=reader.mapping_name, mode=mode, runtime_generation=GENERATION)
     try:
+        declare_card(session, mode)
         digests = []
         for frame in frames:
             session.tick(frame)
@@ -58,6 +60,7 @@ def _worker(supervisor, frames, mode: str) -> list[str]:
     from core.process.types import MessageType, WorkerType
     from core.visualizer_engine.packet_mailbox import PacketMailbox
     from tools.expanded_visualizer_evidence import frame_digest
+    from tools.visualizer_replay.live_engine_gate import declare_card_to_worker
 
     reader = PacketMailbox(role="reader")
     try:
@@ -66,6 +69,7 @@ def _worker(supervisor, frames, mode: str) -> list[str]:
             {"mapping": reader.mapping_name, "mode": mode, "runtime_generation": GENERATION}, timeout_ms=120_000)
         if configured is None or not configured.success:
             raise RuntimeError(f"configure failed: {configured and configured.error}")
+        declare_card_to_worker(supervisor, mode)
         digests = []
         for frame in frames:
             response = supervisor.send_request_and_await_response(
@@ -84,6 +88,7 @@ def main(argv=None) -> int:
     parser.add_argument("--seconds", type=float, default=30.0)
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     parser.add_argument("--recording", action="append", help="limit to these recording stems")
+    parser.add_argument("--modes", nargs="*", help="limit to these modes")
     args = parser.parse_args(argv)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -124,6 +129,8 @@ def main(argv=None) -> int:
             has_pcm = all(frame.capture_history is not None for frame in frames)
             for descriptor in _modes():
                 mode = descriptor.mode_id
+                if args.modes and mode not in args.modes:
+                    continue
                 if descriptor.raw_musical_signals and not has_pcm:
                     # Waveform Ribbon replays only from native PCM, in process as in the worker.
                     rows[mode] = {"skipped": "no native PCM"}
