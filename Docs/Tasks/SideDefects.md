@@ -155,7 +155,8 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
         and on the shelf; every speed and the lean they share as before (`tests/test_steady_clock.py`).
       - [~] Extruded Bubble's time, its wakes' and its rays' shimmer (`uTime`, `uTrailTime`, `uShimmer`): dust, embers,
         haze, veils, the floor's light, beams, murk, the shelf's glare (`tests/test_steady_clock.py`).
-      - [ ] Extruded Bubble's lanterns: how far their chains have swum.
+      - [~] Extruded Bubble's lanterns: how far their chains have swum, which path each is on and the colour it drifts
+        through (`tests/test_extruded_bubble_lanterns.py`).
       - Looked at and sound: Waveform (its counts start over with each sweep; only a slow fog drift uses the time),
         Sphere, Spectrum, Oscilloscope, DevCurve and Bubble (worked out in Python's 64-bit numbers).
 - [~] **Neon Lake's rain, after a frame longer than 33 ms** (found with the clocks): the steps left out kept the

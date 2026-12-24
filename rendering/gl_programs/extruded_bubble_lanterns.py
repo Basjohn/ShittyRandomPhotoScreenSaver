@@ -24,6 +24,7 @@ a drum hit runs down the strand, light by light.
 from __future__ import annotations
 
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL
+from rendering.gl_programs.steady_clock import STEADY_ROUNDS_GLSL
 
 #: A chain's links: its strand's lights, head to tail (``LAMPS`` of them the lanterns), its two threads' pieces, its motes.
 COLONIES, LINKS, STRAND, LAMPS, THREAD = 6, 384, 21, (7, 10, 13), 128
@@ -69,7 +70,7 @@ _FIELDS_GLSL = """
     vec3 beads_u_stream_world;
     vec3 beads_u_stream_across;
     vec3 beads_u_stream_depth;
-    vec4 lantern_counts;       // the bubbles in ``EbLanternGlass``, unused, how far the chains have swum, the voice's sway
+    vec4 lantern_counts;       // the bubbles in ``EbLanternGlass``, how far the chains have swum (a clock's two numbers), the voice's sway
     vec4 lantern_levels;       // how loud each part is held (voice, bass, highs), and the phrase
 """ + "".join(f"    vec4 lantern_ages_{i};\n" for i in range(6)) + "".join(f"    vec4 lantern_hits_{i};\n" for i in range(6)) + """
     vec3 lantern_colour_0;
@@ -85,7 +86,7 @@ _FIELDS_GLSL = """
     float lantern_hold;        // 1: each colony keeps its own colour
 """
 
-PATH_GLSL = f"""
+PATH_GLSL = STEADY_ROUNDS_GLSL + f"""
 const float LANTERN_PATH = {PATH:.1f}, LANTERN_CHAIN = {CHAIN:.1f}, LANTERN_CHANGE = {CHANGE}, LANTERN_FADE = {FADE};
 const float LANTERN_START[{COLONIES}] = float[]({", ".join(map(str, STARTS))});
 """ + """
@@ -93,14 +94,19 @@ float lanternRandom(int colony, int round_, uint salt) {
     return sceneRandom(uint(colony + 1) * 0x8da6b343u ^ uint(round_ + 4096) * 0xd8163841u, salt, 1401u);
 }
 // Which path the place ``back`` (0 head, 1 tail) of a colony's chain is on once it has swum ``way``, and how far through it.
-int lanternRound(int colony, float way, float back, out float since) {
-    float s = way / LANTERN_PATH + LANTERN_START[colony] - LANTERN_CHANGE * clamp(back, 0.0, 1.0);
+int lanternNth(int n) { return ((n + 512) & 1023) - 512; }      // the paths are counted round with the clock
+int lanternRound(int colony, vec2 way, float back, out float since) {
+    float rest;
+    int whole = clockCells(way, 1.0 / LANTERN_PATH, rest);
+    float s = rest + LANTERN_START[colony] - LANTERN_CHANGE * clamp(back, 0.0, 1.0);
     since = s - floor(s);
-    return int(floor(s));
+    return lanternNth(whole + int(floor(s)));
 }
 // That place on the path ``round_``.
-vec3 lanternPath(int colony, int round_, float way, float back, float sway) {
-    float along = way / LANTERN_PATH + LANTERN_START[colony] - float(round_);
+vec3 lanternPath(int colony, int round_, vec2 way, float back, float sway) {
+    float rest;
+    int whole = clockCells(way, 1.0 / LANTERN_PATH, rest);
+    float along = rest + LANTERN_START[colony] + float(lanternNth(whole - round_));
     // Each has its own lane across the water, never quite the same place twice, and all lean one way: they may pass before
     // each other's depth and never lie on one another. The second three stand deeper, between the lanes of the first.
     float lane = float[6](-5.2, 7.4, 0.8, 11.0, -9.4, -2.2)[colony] + 1.0 * (lanternRandom(colony, round_, 3u) - 0.5);
@@ -113,7 +119,7 @@ vec3 lanternPath(int colony, int round_, float way, float back, float sway) {
     // One turn of the bend is a chain long: whatever part of it the chain is on, it is an S.
     float climbed = (along - 0.5 - 0.5 * LANTERN_CHANGE) * LANTERN_PATH + (0.5 - back) * LANTERN_CHAIN, bend = 6.2831853 * climbed / (1.06 * LANTERN_CHAIN);
     // The voice swings it in one long wave, the bend giving way to it: the two together never fold it to a corner.
-    float swung = 1.2 * sway * (0.35 + 0.65 * back) * sin(3.2 * back - 2.6 * way + second);
+    float swung = 1.2 * sway * (0.35 + 0.65 * back) * sin(3.2 * back - clockAngle(way, 2.6) + second);
     return across * lane + depth * (set_ + 0.8 * wide * sin(0.5 * bend + second))
          + aside * (wide * sin(bend + first) + swung) + course * climbed + up * 1.6;
 }
@@ -148,7 +154,7 @@ void intoFrame(int colony, int round_) {
     float nearest = 1e6;
     vec3 ends[3];
     for (int i = 0; i < 3; ++i) {
-        ends[i] = shells_u_world_to_view * (lanternPath(colony, round_, lantern_counts.z, 0.5 * float(i), 0.0) - shells_u_eye);
+        ends[i] = shells_u_world_to_view * (lanternPath(colony, round_, lantern_counts.yz, 0.5 * float(i), 0.0) - shells_u_eye);
         nearest = min(nearest, -ends[i].z);
     }
     // One that comes so near that the frame cannot hold it stands farther off.
@@ -166,7 +172,7 @@ void intoFrame(int colony, int round_) {
     framed = transpose(shells_u_world_to_view) * vec3((held - off) * size, -back_);
 }
 vec3 placed(int colony, int round_, float since, float back, float room, out float shown) {
-    vec3 p = lanternPath(colony, round_, lantern_counts.z, back, lantern_counts.w) + framed, push = vec3(0.0);
+    vec3 p = lanternPath(colony, round_, lantern_counts.yz, back, lantern_counts.w) + framed, push = vec3(0.0);
     shown = lanternShown(since, p);
     for (int i = 0; i < bubbles(); ++i) {
         vec4 b = lanternGlass[i];
@@ -191,7 +197,7 @@ float hitsAt(int part, float late) {
 vec3 colourOf(int colony) {
     vec3 own[3] = vec3[3](lantern_colour_0, lantern_colour_1, lantern_colour_2);
     if (lantern_hold > 0.5) return own[colony % 3];
-    float at = float(colony % 3) + lantern_counts.z * 0.022;
+    float at = 3.0 * fract(float(colony % 3) / 3.0 + clockFract(lantern_counts.yz, 0.022 / 3.0));
     int i = int(floor(at));
     return mix(own[i % 3], own[(i + 1) % 3], smoothstep(0.25, 0.75, at - floor(at)));
 }
@@ -222,7 +228,7 @@ void main() {
     float half_ = size * (lamp ? 0.27 * (which == 1 ? 1.0 : 0.80 + 0.14 * r.y) * (0.70 + 0.95 * sung)
         : strand ? mix(0.036, 0.092, grown) * (0.62 + mix(0.20, 0.95, grown) * r.y * r.y + 0.55 * sung) : thread ? 1.15 * LANTERN_CHAIN / float(pieces) / size : 0.007 + 0.013 * r.y * r.y * r.y);
     float shown, ahead, since, room = 0.45 * size;
-    int round_ = lanternRound(colony, lantern_counts.z, late, since);
+    int round_ = lanternRound(colony, lantern_counts.yz, late, since);
     intoFrame(colony, round_);
     vec3 p = placed(colony, round_, since, late, room, shown);
     // A light lies along the strand where it hangs.
@@ -231,7 +237,7 @@ void main() {
     float loose = 0.0;
     if (thread) {                                   // two of them, winding about each other, one at both ends
         vec3 one = normalize(cross(course, vec3(0.31, 0.17, 0.94))), two = cross(course, one);
-        float round_ = 17.0 * even + 3.14159265 * float((link - STRAND) & 1) + 0.9 * lantern_counts.z + 1.7 * sin(9.0 * even + float(colony));
+        float round_ = 17.0 * even + 3.14159265 * float((link - STRAND) & 1) + clockAngle(lantern_counts.yz, 0.9) + 1.7 * sin(9.0 * even + float(colony));
         p += (one * cos(round_) + two * sin(round_)) * size * 0.085 * grown * (1.0 + 0.8 * sung);
     } else if (!strand) {                           // many close by the strand, fewer and fewer away from it
         float round_ = 6.2831853 * q.x;

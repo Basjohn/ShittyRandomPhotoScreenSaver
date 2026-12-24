@@ -88,7 +88,7 @@ def test_neon_lake_never_works_anything_out_from_a_float_of_seconds():
 
 
 #: Extruded Bubble's clocks: each a way gone or a time, summed in Python and handed over whole.
-EB_CLOCKS = ("uBeadTravel", "uSnowDrift", "uSpeckTravel", "uSurfaceTravel", "uKelpSway", "uTime", "uTrailTime", "uShimmer")
+EB_CLOCKS = ("uBeadTravel", "uSnowDrift", "uSpeckTravel", "uSurfaceTravel", "uKelpSway", "uTime", "uTrailTime", "uShimmer", "lantern_counts.yz")
 
 
 def test_extruded_bubble_hands_its_clocks_on_whole():
@@ -101,12 +101,13 @@ def test_extruded_bubble_hands_its_clocks_on_whole():
             code = line.split("//")[0]
             read += len(re.findall(whole, code))
             if not line.startswith(("#:", "# ")):
-                assert not re.search(rf"\b({names})\b", re.sub(whole, "", re.sub(held, "", code))), (path.name, line[:120])
+                assert not re.search(rf"\b({names}|lantern_counts\.[yz]+)\b", re.sub(whole, "", re.sub(held, "", code))), (path.name, line[:120])
     assert read >= 3 * len(EB_CLOCKS)
     values = (ROOT / "rendering/native/extruded_bubble_values.py").read_text(encoding="utf-8")
-    for name in EB_CLOCKS:
+    for name in EB_CLOCKS[:-1]:                          # the lanterns' lies among four numbers
         given = re.findall(rf'"{name}": (\w+)\(', values)
         assert given and set(given) <= {"steady", "kelp_sway"}, name
+    assert "*steady(swim), sway)" in values
 
 
 @pytest.mark.parametrize("start", (5.0, 86400.0, 60 * 86400.0, AROUND - 0.2))
