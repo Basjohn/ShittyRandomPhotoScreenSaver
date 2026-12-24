@@ -239,7 +239,8 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     one condition of the operator: no 3D tests and no captures in it, because those are what loads the computer; what
     draws in 3D the lead runs. Batch 2 is being built there: the old Python and OpenGL stage out of the product, then
     the members nobody calls. A3 (the Visualizer hears from the media runtime itself, with or without a Media card) is
-    built and with the Auditor. The native side can follow now that Concrete Rain's frame cost is in main.
+    audited and in main; three small corrections come with A5. The native side can follow now that Concrete Rain's frame
+    cost is in main.
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc
