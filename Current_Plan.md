@@ -144,8 +144,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - [~] A process whose render thread never came back from the driver crashed as it closed
     ([R-314](Docs/Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)); mended, with its
     tests.
-  - [ ] Concrete Rain's motion grows coarse after a day of running ([side defects](Docs/Tasks/SideDefects.md)): a
-    Dashboard stays open that long.
+  - [ ] The motion of Concrete Rain, Extruded Bubble and Waveform grows coarse after a day of running ([cure and
+    proof](Docs/Tasks/SideDefects.md)): a Dashboard stays open that long.
 
   Any later build waits for the operator's word again. Native core and audio module builds go on as the work needs
   them.

@@ -133,11 +133,19 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **Qt Quick's own shader file is still written whole at each close (23 Dec).** `qqpc_vulkan`, capped at 64 MB since
       ABI 88; the core's own files are written only when something new was compiled. Owner: with [shaders that prepare
       themselves](QoL.md).
-- [ ] **Concrete Rain's clocks grow coarse after a day (23 Dec, read in the code, not seen).** The record holds the
-      weather's and the drops' clocks as 32-bit floats of seconds since the start: after 24 hours a step is .008 s,
-      after 48 hours .016, so slow water would move in small jumps. Cure: let the runtime take them round at a whole
-      number of turns of whatever reads them, or carry a fraction beside the count. Owner: Concrete Rain, with its next
-      picture pass (6e did not touch the clocks).
+- [ ] **A Visualizer's motion grows coarse after a day (23 Dec on Concrete Rain, 24 Dec also Extruded Bubble and
+      Waveform; read in the code, not seen).** The shaders work out every movement from one count of seconds since the
+      start, a 32-bit float: after 24 hours its step is .008 s, after 48 hours .016, longer than a frame. Starting the
+      count over now and then only hides it: every drop, ripple and leaf jumps in that frame (operator, 24 Dec: "Is that
+      really a root cause solution?"). Cure, so that no count grows:
+      - A scroll or a wave of a fixed speed is taken round where it repeats (the noise's lattice, a full turn), in
+        Python's 64-bit numbers, and the shader gets the place, not the time.
+      - A thing that comes again in a time of its own (a drop, a leaf) comes a whole number of times in one round of the
+        clock, and what it is seeded with goes round with it.
+      - Proof: a frame at any time and the frame one round later are the same picture, and so is the one three days
+        later; at the start the picture is today's.
+      Owner: a builder of its own, all ten modes looked at, Extruded Bubble last (the ice is being built there). It
+      holds the ordered build.
 - [ ] **A few hard orange specks beside the corner's smeared far lamps (23 Dec, in main too).** At 1920x1080 about x
       1480 to 1720, y 150 to 330: the smear of what is far (`SMEAR`, `concrete_water.py`) picks up single bright pixels
       of the lamps' cores. Owner: Concrete Rain, with its next picture pass.
