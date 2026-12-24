@@ -136,8 +136,8 @@ frames; median, one frame in twenty, most (24 Dec, card at 2745 to 2760 MHz, bot
 | Alley, turning | 5.0 / 5.6 / 5.9 | 2.6 / 2.8 / 2.9 |
 | Alley, building | 2.3 / 4.3 / 6.1 | 1.7 / 2.4 / 3.1 |
 
-The bar stays 1.5 ms over standing at one frame in twenty. The picture is the one from before; the last rounds come a
-third later (97 s at 90 a second, not 73; after round 16, some 12 s, no grain is seen in either).
+Accepted by the lead on 24 Dec; the bar of 1.5 ms over standing is dropped. The picture is the one from before; the last
+rounds come a third later (97 s at 90 a second, not 73; after round 16, some 12 s, no grain is seen in either).
 
 What a step is: `DETAIL` at High asks for .125 megapixels, which at 4K is 32 rows (`band_rows`); 68 bands make a round,
 96 samples the picture, in up to 128 rounds (`concrete_past.LATE`), a step a drawn record.

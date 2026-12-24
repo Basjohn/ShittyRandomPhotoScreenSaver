@@ -383,9 +383,10 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
      1b: at 4K over a standing frame, one frame in twenty, building costs 2.6 ms in the corner (6.7 before) and 2.4 in
      the alley (4.3), turning 4.9 (12.4) and 2.8 (5.6); the finished picture and the turn are those from before. How,
      and what is left: [the handover](Concrete_Rain_Handover.md#1-a-frame-while-the-street-is-built-or-the-view-moves).
-     **Done when**, in both streets at 4K, no frame while building or turning costs more than 1.5 ms over a standing
-     one, one in twenty included; a drag of the card's edge never shows a dark or grainy street; the finished picture is
-     the approved one.
+     **Decided by the lead, 24 Dec:** these times are accepted and the bar of 1.5 ms over a standing frame is dropped.
+     Even a corner turning takes some 7 ms at 4K, a view turns only while somebody turns it, and what would win more
+     turns the lit wall's edge into a comb. **Still owed before the box closes:** a drag of the card's edge on film,
+     which never shows a dark or grainy street.
   2. **The first compile takes a driver 36 s** (24 Dec, cold cache; 32 before part 1), most of it `street.comp` and
      `mirror.comp`: marching and materials in passes of their own. Preparing shaders ahead, with a visible step, is
      [planned](../QoL.md) on top of it. It delays the first picture and freezes nothing since ABI 88
