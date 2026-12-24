@@ -1624,11 +1624,46 @@
     "test": "a_song_is_played_at_the_loudness_that_is_wished_for"
   },
   {
-    "name": "reel: one level goes over into the next",
+    "name": "reel: a song goes down to the next one's level",
     "file": "src/engine/reel.cpp",
-    "code": "    const int64_t moves = all ? ramp(strand) : 0;\n    int64_t got = 0;\n",
-    "without": "    const int64_t moves = 0 * (all ? ramp(strand) : 0);\n    int64_t got = 0;\n",
+    "code": "return behind < 1.0 ? std::min(is,",
+    "without": "return behind < 0.0 ? std::min(is,",
     "test": "the_level_of_one_song_goes_over_into_the_next_ones"
+  },
+  {
+    "name": "reel: a song comes up from the last one's level",
+    "file": "src/engine/reel.cpp",
+    "code": "if (before < 1.0 && since < double(rise))",
+    "without": "if (before < 0.0 && since < double(rise))",
+    "test": "the_level_of_one_song_goes_over_into_the_next_ones"
+  },
+  {
+    "name": "reel: a louder neighbour raises nobody",
+    "file": "src/engine/reel.cpp",
+    "code": "if (before < 1.0 && since < double(rise))",
+    "without": "if (before != 1.0 && since < double(rise))",
+    "test": "the_level_of_one_song_goes_over_into_the_next_ones"
+  },
+  {
+    "name": "reel: songs are compared, and not what lies behind their speakers' maps",
+    "file": "src/engine/reel.h",
+    "code": "return level / map.quieter();",
+    "without": "return level + 0 * map.quieter();",
+    "test": "the_level_of_one_song_goes_over_into_the_next_ones"
+  },
+  {
+    "name": "reel: numbers that come up to their level are not untouched",
+    "file": "src/engine/reel.cpp",
+    "code": "own = rises <= 0 && held > falls;",
+    "without": "own = held > falls;",
+    "test": "the_level_of_one_song_goes_over_into_the_next_ones"
+  },
+  {
+    "name": "reel: songs of unlike rates give way to each other, too",
+    "file": "src/engine/reel.cpp",
+    "code": "coming.joined = next.join.kind == Join::Kind::Gapless;",
+    "without": "coming.joined = next.join.kind == Join::Kind::Gapless && rate_ == 0;",
+    "test": "no_song_gets_more_than_its_own_level_at_a_join_for_the_ear_or_the_picture"
   },
   {
     "name": "reel: tracks of one rate go through one filter",
@@ -2788,15 +2823,43 @@
   {
     "name": "seen: what the speakers' map took comes back",
     "file": "src/engine/engine.cpp",
-    "code": "std::pow(10.0, said.own().gain / 20.0) * map.quieter()",
-    "without": "std::pow(10.0, said.own().gain / 20.0)",
+    "code": "/ 20.0) * map.quieter(), float(-18.0",
+    "without": "/ 20.0), float(-18.0",
     "test": "a_song_in_six_channels_is_seen_at_its_loudness_with_every_channel_at_its_full_weight"
   },
   {
-    "name": "seen: every frame gets its factor behind the equalizer",
+    "name": "seen: every frame gets its factor",
     "file": "src/engine/finish.cpp",
-    "code": " * shares_[size_t(at + i)]",
-    "without": "",
+    "code": "shown_[c] = work_[c] * shares[i];",
+    "without": "shown_[c] = work_[c];",
+    "test": "every_song_is_seen_at_one_loudness_whatever_the_ear_gets"
+  },
+  {
+    "name": "seen: what the curve remembers of a song keeps that one's factor",
+    "file": "src/engine/finish.cpp",
+    "code": "const bool apart = changes || left > 0.0;",
+    "without": "const bool apart = (changes || left > 0.0) && count == 0;",
+    "test": "no_song_gets_more_than_its_own_level_at_a_join_for_the_ear_or_the_picture"
+  },
+  {
+    "name": "seen: it had that factor when the curve took it",
+    "file": "src/engine/finish.cpp",
+    "code": "return value * before; });",
+    "without": "return value + 0 * before; });",
+    "test": "no_song_gets_more_than_its_own_level_at_a_join_for_the_ear_or_the_picture"
+  },
+  {
+    "name": "seen: and keeps it until it is forgotten",
+    "file": "src/engine/finish.cpp",
+    "code": "left = changes ? double(treatment_.equalizer->warmth()) : ",
+    "without": "left = changes ? 1.0 : ",
+    "test": "no_song_gets_more_than_its_own_level_at_a_join_for_the_ear_or_the_picture"
+  },
+  {
+    "name": "seen: a song that is nearly silent stays softer than the others",
+    "file": "src/engine/engine.cpp",
+    "code": "std::min(said.own().gain, kMostRaised)",
+    "without": "std::min(said.own().gain, 10 * kMostRaised)",
     "test": "every_song_is_seen_at_one_loudness_whatever_the_ear_gets"
   },
   {
@@ -2821,11 +2884,25 @@
     "test": "a_late_number_of_the_song_that_follows_mixes_nothing_again"
   },
   {
-    "name": "seen: both levels go over to the next song's together",
+    "name": "seen: a song gives way by the levels of the picture",
     "file": "src/engine/reel.cpp",
-    "code": "seen = between(seen, behind->seen.level, end - place, moves);",
-    "without": "",
-    "test": "from_song_to_song_the_picture_keeps_to_each_ones_own_level"
+    "code": "seen = own * yields(*part, before, behind).at(since, left);",
+    "without": "seen = own * yields(*part, 1.0 + 0 * before, 1.0 + 0 * behind).at(since, left);",
+    "test": "no_song_gets_more_than_its_own_level_at_a_join_for_the_ear_or_the_picture"
+  },
+  {
+    "name": "seen: and not by the ear's a second time",
+    "file": "src/engine/reel.cpp",
+    "code": "part->cue.level * yielding.at(since, left),",
+    "without": "part->cue.level,",
+    "test": "no_song_gets_more_than_its_own_level_at_a_join_for_the_ear_or_the_picture"
+  },
+  {
+    "name": "seen: a filter that rings on goes with the song that is heard",
+    "file": "src/engine/reel.cpp",
+    "code": "next->parts.front().named <= place_)",
+    "without": "next->parts.front().named < 0)",
+    "test": "no_song_gets_more_than_its_own_level_at_a_join_for_the_ear_or_the_picture"
   },
   {
     "name": "seen: songs that lie over each other are as strong as one",

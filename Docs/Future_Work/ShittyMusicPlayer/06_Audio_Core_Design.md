@@ -373,8 +373,17 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
   away is taken from those 7.7 dB first: a song that is to be 8 dB quieter gets exactly those 8 dB, not 15.7. More than
   that no tag allows, because none says how high the *mixture* of six channels goes, only how high one channel does. A
   measured song says it: then the rule gives way to the real number, with levelling and without it.
-- **A step between two songs of an album** (per track) would click where the music goes on: the level goes over in the
-  last 30 ms of the song before. Per album there is no step.
+- **Between two songs of unlike gain** the level has to go over, or it clicks where the music goes on. Around such a
+  join **no frame ever gets more than its own song's gain:** the one with more gives way. Down it goes in the last 30 ms
+  of the song before; up it goes in the first 5 ms of the new one. So the end of a loud song is never raised to a soft
+  one's gain. At equal gain, and per album, nothing happens. Measured on one song after the other, each levelled by
+  itself, the highest value in the last 30 ms: a master at -8.5 LUFS before a song at -35.6 gives 0.30, as it does
+  without a join. When the level still went up there it was 1.00, in the limiter.
+  - *Why 5 ms, on a curve without corners:* 80 of the hardest attacks in the ten recordings, put on the new song's very
+    first frame, and tones through the join, 6 and 20 dB up. An attack loses 0.5 and 0.7 dB of its first 10 ms and
+    nothing of its highest place (the middle of the 80; the worst lose 1.9 and 3.4 dB). The click lies 57 and 52 dB
+    below a tone of 100 Hz, 97 and 92 dB below one of 1500 Hz. 10 ms cost the attack 1.6 and 2.9 dB; a straight line of
+    30 ms costs 4.4 and 10.8, and one of 5 ms clicks 9 to 16 dB louder. A song that begins in silence loses nothing.
 - **What we have measured ourselves counts as a tag does, below every one of them** (source `measured` in the state).
   Where a file has any loudness of its own, that one holds; its missing highest sample is filled in from the
   measurement. A song that names only its own loudness is not levelled by a measured album's.
@@ -441,10 +450,8 @@ largest, so the processor decides.
   - The picture gets it at its own level for one to two seconds: as long as the measurement takes,
     and the half second the core is ahead. Then it goes over to the right one, once.
   - From the next time on the library knows it.
-  - *If the first time disturbs somebody* who has all songs levelled: a loud master is some 9 dB louder than its
-    neighbours then. The host could hold `track` back until the number is there, at most 0.7 s, while the old song goes
-    on. That is a delay of every first click against one song at the wrong loudness; not built, and the lead's to
-    decide.
+  - It is not held back for the number (decided 24 December). With all songs levelled a loud master is some 9 dB louder
+    than its neighbours that one time. The other way would delay every first click by up to 0.7 s.
 - **One measurement at a time,** on one thread of its own at normal priority, below the sound's. When the listener goes
   on to another song before it is done, it is stopped, so clicking through twenty songs does not read twenty files.
 - **Never a pass over the whole library.** What nobody plays is not read
@@ -625,14 +632,20 @@ analysis behind it is today's, unchanged.
   measurement](#measuring-a-song), and not by the listener's gain. The number is that of the whole song. **Nothing here
   ever follows the music:** no window, no running level, no adaptation. A quiet verse stays quiet beside its chorus. A
   song nobody knows is seen as it is heard.
-- **It is done in the core and not in the reader.** Only there are both songs' numbers known for every frame of a join:
-  they go over to the next song's in the last 30 ms, or, where two songs lie over each other, the picture gets the one
-  factor that makes both together as strong as if each had its own level. A reader knows one number per block and would
-  step in the middle of a crossfade. It also costs the reader nothing, and every later one gets it for free.
+- **A song is raised by 20 dB at most** (`kMostRaised`), and lowered without a limit. One that is nearly silent must not
+  dance: the ear hears next to nothing of it, and the hiss of a tape, raised by 40 dB, moves like loud music. A song of
+  -38 LUFS still reaches -18, one of -58 stays at -38. `loudness` in the ring says the true number of the song whatever
+  is done with it.
+- **It is done in the core and not in the reader.** Only there are both songs' numbers known for every frame of a join.
+  The one with more gives way there [as it does for the ear](#loudness), in the same frames, but by the picture's
+  numbers. Where two songs lie over each other, the picture gets the one factor that makes both together as strong as if
+  each had its own level. A reader knows one number per block and would step in the middle of a crossfade. It also costs
+  the reader nothing, and every later one gets it for free.
 - **A number that comes late** counts from there on, once. The picture goes over to it in 30 ms, at the place that is
   mixed next, so it shows about half a second later. Nothing is mixed again for it, and the ear's numbers stay the same
   bit for bit.
-- **The equalizer is seen.** The song's loudness is that of the file, before the curve.
+- **The equalizer is seen.** The song's loudness is that of the file, before the curve. What the curve's filters still
+  remember of a song keeps that song's number: a loud song's last bass is not raised with the soft one behind it.
 - **The numbers may pass 1.** A song with much between its quiet and its loudest places has peaks above full scale at
   -18 LUFS. Floats hold them, and no mode cuts them off before its analysis.
 - **The reader makes 48 kHz itself,** and the core writes no second lane. The ring lies half a second ahead, so the 16
@@ -1368,7 +1381,9 @@ in it (`heard`), so a reader can leave the others out.
 and says for every frame what it takes to turn it into the second (`Reel::share`); `Finish` multiplies `seen_` with
 that, behind the equalizer. A stage that asks how loud a song is, as the quiet evenings may, reads `Cue::seen.loudness`,
 which is the song's own and never the listener's. A cue that differs in nothing but `seen` is mixed no second time
-(`Cue::soundsAs`).
+(`Cue::soundsAs`). Where that factor changes, the filters still ring with the song before. So from there on the
+picture's frames go through a second memory of the equalizer, until the first song is forgotten (`Finish::curve`, a
+second at most). The rest of the time there is one, and the picture costs nothing more.
 
 **Quiet evenings** come behind the speakers' stage and before the limiter, as one more pointer in `Treatment`. Do it as
 the others do:

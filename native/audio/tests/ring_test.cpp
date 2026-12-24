@@ -420,6 +420,8 @@ TEST(every_song_is_seen_at_one_loudness_whatever_the_ear_gets)
                             Way { "measured", nullptr, measuredAs(-8), {}, -10, 0, -8 },
                             Way { "measured and levelled", nullptr, measuredAs(-8), leveled, -10, -10, -8 },
                             Way { "soft, and there is no room for more", nullptr, measuredAs(-24, 0.95), leveled, 6, 0, -24 },
+                            Way { "as soft as one may be to come up to the others", nullptr, measuredAs(-38), {}, 20, 0, -38 },
+                            Way { "nearly silent, and it stays softer than they are", nullptr, measuredAs(-58), {}, 20, 0, -58 },
                             Way { "a tag and measured", "REPLAYGAIN_TRACK_GAIN=-3 dB", measuredAs(-8), leveled, -3, -3, -15 },
                             Way { "as loud as it should be", nullptr, measuredAs(-18), leveled, 0, 0, -18 } }) {
         const Case at(way.what);
@@ -589,15 +591,11 @@ TEST(from_song_to_song_the_picture_keeps_to_each_ones_own_level)
         }
         checkSeen(leveled.seen, { plain.seen.begin(), plain.seen.end() }, 1.0, 0, 3 * kSecond, 0, rate == 48000 ? 1e-6 : 2e-3);
         CHECK(plain.heard != leveled.heard);
-        if (rate == 48000) { // for the ear they are untouched, and the picture goes from one to the other in the last 30 ms
+        if (rate == 48000) { // for the ear they are untouched
             checkSeen(plain.heard, numbersOf(first), 1.0, 0, 2 * kSecond, 0, 0.0);
-            checkSeen(plain.seen, numbersOf(first), times(-10), 0, 2 * kSecond - 1440);
-            checkSeen(plain.seen, numbersOf(second), times(4), 2 * kSecond, 3 * kSecond);
-            const Numbers all = numbersOf(first);
-            for (int64_t i = 2 * kSecond - 1440; i < 2 * kSecond; ++i) {
-                const double level = times(4) + (times(-10) - times(4)) * double(2 * kSecond - i) / 1440.0;
-                CHECK(std::abs(plain.seen[size_t(i) * 2] - all[size_t(i) * 2] * level) < 1e-6);
-            }
+            checkSeen(plain.heard, numbersOf(second), 1.0, 2 * kSecond, 3 * kSecond, 0, 0.0);
+            checkSeen(plain.seen, numbersOf(first), times(-10), 0, 2 * kSecond);
+            checkSeen(plain.seen, numbersOf(second), times(4), 2 * kSecond + 240, 3 * kSecond, 240);
         }
     }
 
@@ -626,6 +624,79 @@ TEST(from_song_to_song_the_picture_keeps_to_each_ones_own_level)
                 CHECK(std::abs(10.0 * std::log10(power / wanted)) < 0.5);
             }
         }
+}
+
+TEST(no_song_gets_more_than_its_own_level_at_a_join_for_the_ear_or_the_picture)
+{
+    // Beside each player there are two that nobody tells anything: their songs were made as loud as they have to come out.
+    const auto made = [](const Sound &sound, double level, double before, double behind) {
+        Sound is { sound.rate, sound.channels, 24, {} };
+        const double rise = sound.rate / 200, fall = double(sound.rate) * 3 / 100;
+        for (int64_t i = 0; i < sound.frames(); ++i) {
+            const double left = double(sound.frames() - i);
+            double now = level;
+            if (before < level && double(i) < rise)
+                now = before + (level - before) * (0.5 - 0.5 * std::cos(3.14159265358979323846 * double(i) / rise));
+            if (behind < level && left < fall)
+                now = std::min(now, behind + (level - behind) * left / fall);
+            for (uint32_t c = 0; c < sound.channels; ++c)
+                is.samples.push_back(int32_t(std::lround(sound.samples[size_t(i) * sound.channels + c] * 256.0 * now)));
+        }
+        return makeWav(is);
+    };
+    const auto tune = [](uint32_t rate, uint64_t seed) { // as strong in the bass as it may be, up to the join and from it on
+        Sound sound = makeLoud(rate, 2, 16, rate / 2, seed);
+        for (int64_t i = 0; i < sound.frames(); ++i)
+            for (size_t c = 0; c < 2; ++c) {
+                int32_t &sample = sound.samples[size_t(i) * 2 + c];
+                sample = sample / 64 + int32_t(1400.0 * std::cos(2.0 * 3.14159265358979323846 * 40.0 * double(i) / rate));
+            }
+        return sound;
+    };
+    double apart[2] = {}; // the furthest of ear and picture, where a filter for another rate lies between the two factors
+    for (const auto &[one, two] : { std::pair { 48000u, 48000u }, std::pair { 44100u, 44100u }, std::pair { 44100u, 48000u }, std::pair { 48000u, 44100u } })
+        for (const auto &[first, second] : { std::pair { -8.0, 12.0 }, std::pair { 12.0, -8.0 } })
+            for (const Leveling leveling : { Leveling::Off, Leveling::Track })
+                for (const bool bass : { false, true })
+                    for (const int64_t when : { int64_t(0), kSecond / 2 - 2400, kSecond / 2 - 1920, kSecond / 2 - 1440, kSecond / 2 + 480 }) {
+                        const Case at(std::to_string(one) + " and " + std::to_string(two) + " Hz, " + (first < second ? "up" : "down")
+                                      + (leveling == Leveling::Off ? "" : ", levelled") + (bass ? ", with a curve" : "") + ", changed at "
+                                      + std::to_string(when));
+                        const Sound a = tune(one, 3), b = tune(two, 4);
+                        const double ear[2] = { leveling == Leveling::Off ? 1.0 : times(first), leveling == Leveling::Off ? 1.0 : times(second) };
+                        const double eye[2] = { times(first), times(second) };
+                        Wishes plain, curved;
+                        curved.equalizer = drawn({ 12, 9, 3, 0, 0, 0, 0, 0, 0, 0 });
+                        const Wishes &before = bass ? curved : plain, &then = bass ? plain : curved;
+                        Shown told(before), heard(before), seen(before);
+                        Wishes same = before, later = then;
+                        same.leveling = later.leveling = leveling;
+                        told.player.sound(same);
+                        told.player.track(makeWav(a), 1, 0, measuredAs(-18 - first, 0.1));
+                        told.player.next(makeWav(b), 2, 1, false, measuredAs(-18 - second, 0.1));
+                        heard.player.track(made(a, ear[0], ear[0], ear[1]), 1);
+                        heard.player.next(made(b, ear[1], ear[0], ear[1]), 2, 1);
+                        seen.player.track(made(a, eye[0], eye[0], eye[1]), 1);
+                        seen.player.next(made(b, eye[1], eye[0], eye[1]), 2, 1);
+                        if (when > 0) { // everything around the join is mixed once more, with a curve or without it
+                            for (Shown *all : { &told, &heard, &seen })
+                                all->run(when);
+                            told.player.sound(later), heard.player.sound(then), seen.player.sound(then);
+                        }
+                        for (Shown *all : { &told, &heard, &seen })
+                            all->run(kSecond - when);
+                        const bool turned = one != 48000 || two != 48000;
+                        for (size_t i = 0; i < told.heard.size(); ++i) {
+                            const double off[2] = { std::abs(double(told.heard[i]) - heard.heard[i]), std::abs(double(told.seen[i]) - seen.seen[i]) };
+                            if (off[0] > 1e-6 || off[1] > (turned ? 2e-3 : 1e-6))
+                                fail(off[0] > 1e-6 ? "the ear" : "the picture", 0, "frame " + std::to_string(i / 2) + " is " + std::to_string(told.heard[i])
+                                         + " and " + std::to_string(told.seen[i]) + ", not " + std::to_string(heard.heard[i]) + " and " + std::to_string(seen.seen[i]));
+                            for (size_t which = 0; turned && which < 2; ++which)
+                                apart[which] = std::max(apart[which], off[which]);
+                        }
+                        told.player.clean();
+                    }
+    note("at another rate the ear is at most " + shown(apart[0], 7) + " apart, the picture " + shown(apart[1], 7));
 }
 
 TEST(a_wait_for_the_disk_is_seen_as_a_gap)

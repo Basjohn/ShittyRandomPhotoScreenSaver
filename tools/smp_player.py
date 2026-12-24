@@ -74,6 +74,12 @@ SPEAKERS: dict[str, dict[str, Any] | None] = {
     "Surround": {"upmix": "surround"},
     "Headphones": {"kind": "headphones", "crossfeed": 0.6},
 }
+# How a song follows the one before it.
+JOINS: dict[str, dict[str, Any]] = {
+    "Gapless": {},
+    "Fade 3 s": {"join": "fade", "seconds": 3.0},
+    "Crossfade 5 s": {"join": "crossfade", "seconds": 5.0},
+}
 
 
 class Songs:
@@ -96,12 +102,12 @@ class Songs:
         self._answered = True
         self._over: set[int] = set()
         self._number = self._track = self._seen = 0
-        self.sound(next(iter(CURVES)), next(iter(SPEAKERS)))
+        self.sound(*(next(iter(names)) for names in (CURVES, SPEAKERS, JOINS)))
         self.send("volume", level=level_of(FIRST_DB))
         self.state = engine.state()
 
-    def sound(self, curve: str, speakers: str) -> None:
-        self.send("sound", gain="track", equalizer=CURVES[curve], speakers=SPEAKERS[speakers])
+    def sound(self, curve: str, speakers: str, join: str) -> None:
+        self.send("sound", gain="track", equalizer=CURVES[curve], speakers=SPEAKERS[speakers], **JOINS[join])
 
     def send(self, kind: str, **wish: Any) -> int:
         self._number += 1
@@ -240,7 +246,7 @@ class PlayerWindow(QWidget):
         self._level = float(FIRST_DB)              # where the volume is on its way to the slider
         self._time = time.monotonic()
         self.setWindowTitle("SRPSS · Audio core test player" + (" · no sound" if memory else ""))
-        self.setMinimumWidth(940)
+        self.setMinimumWidth(1200)
         self.setAcceptDrops(True)
         self._apply_style()
         layout = QVBoxLayout(self)
@@ -271,8 +277,9 @@ class PlayerWindow(QWidget):
         self.volume_text.setObjectName("secondary")
         self.volume_text.setMinimumWidth(52)
         self.volume_text.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.curve, self.speakers = (StyledComboBox(size_variant="compact") for _ in range(2))
-        for box, names, said in ((self.curve, CURVES, "Curve of the equalizer"), (self.speakers, SPEAKERS, "Speakers")):
+        self.curve, self.speakers, self.join = (StyledComboBox(size_variant="compact") for _ in range(3))
+        for box, names, said in ((self.curve, CURVES, "Curve of the equalizer"), (self.speakers, SPEAKERS, "Speakers"),
+                                 (self.join, JOINS, "How songs follow each other")):
             bind_shared_styles(box, "COMBOBOX_STYLE")
             box.addItems(list(names))
             box.setAccessibleName(said)
@@ -280,7 +287,7 @@ class PlayerWindow(QWidget):
         for widget in (self.open_button, self.play_button, QLabel("Volume")):
             row.addWidget(widget)
         row.addWidget(self.volume, 1)
-        for widget in (self.volume_text, QLabel("Curve"), self.curve, QLabel("Speakers"), self.speakers):
+        for widget in (self.volume_text, QLabel("Curve"), self.curve, QLabel("Speakers"), self.speakers, QLabel("Songs"), self.join):
             row.addWidget(widget)
         layout.addLayout(row)
         self.open_button.clicked.connect(self._choose)
@@ -292,7 +299,7 @@ class PlayerWindow(QWidget):
         self._show()
 
     def _sound(self) -> None:
-        self.songs.sound(self.curve.currentText(), self.speakers.currentText())
+        self.songs.sound(self.curve.currentText(), self.speakers.currentText(), self.join.currentText())
 
     def _apply_style(self) -> None:
         theme = get_active_settings_theme()

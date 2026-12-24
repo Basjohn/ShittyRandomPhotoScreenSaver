@@ -9,7 +9,8 @@ namespace {
 
 constexpr double kQuarterTurn = 1.57079632679489661923;
 constexpr int64_t kMost = Resampler::kMostFed;
-constexpr int64_t kRampMs = 30;     // from one song's level to the next one's
+constexpr int64_t kFallMs = 30;     // from a song's level down to the next one's, and to another one on the way
+constexpr int64_t kRiseMs = 5;      // up from the last one's: nothing clicks, and an attack at once loses half a dB
 constexpr int64_t kThereMs = 100;   // of a track must be there before it comes in over another one
 constexpr int64_t kKeptSeconds = 1; // of what has come out: back() may go there
 
@@ -27,12 +28,20 @@ uint8_t depthOf(const Format &format)
 int64_t floorOf(int64_t a, int64_t b) { return a / b - (a % b < 0 ? 1 : 0); }
 
 // From one level to another one on a straight line, `left` of `all` frames before it is there.
-double between(double level, double behind, int64_t left, int64_t all)
+double between(double level, double behind, double left, int64_t all)
 {
-    return left >= all ? level : behind + (level - behind) * double(std::max<int64_t>(left, 0)) / double(all);
+    return left >= double(all) ? level : behind + (level - behind) * std::max(left, 0.0) / double(all);
 }
 
 } // namespace
+
+double Reel::Yield::at(double since, double left) const
+{
+    double is = 1.0;
+    if (before < 1.0 && since < double(rise)) // without a corner at either end
+        is = before + (1.0 - before) * (0.5 - 0.5 * std::cos(2.0 * kQuarterTurn * std::max(since, 0.0) / double(rise)));
+    return behind < 1.0 ? std::min(is, between(1.0, behind, left, fall)) : is;
+}
 
 double Reel::Strand::level(int64_t place) const
 {
@@ -109,7 +118,7 @@ Reel::Meeting Reel::meeting()
     // A filter is fed ahead of what has come out of it.
     const int64_t fed = last.resampler ? (kMost + last.resampler->reach()) * up / down + 1 : 0;
     if (chains()) {
-        found.due = found.end - fed - (next.level != last.parts.back().cue.level ? rate_ * kRampMs / 1000 + 1 : 0);
+        found.due = found.end - fed - (next.gain() < last.parts.back().cue.gain() ? rate_ * kFallMs / 1000 + 1 : 0);
     } else if (next.join.kind == Join::Kind::Gapless) {
         found.due = found.end - fed - rate_ / 20; // its own filter begins before its first frame
     } else {
@@ -158,6 +167,7 @@ void Reel::start(const Meeting &now)
         coming.rise = fade;
         named = place_ + fade / 2;
     } else {
+        coming.joined = next.join.kind == Join::Kind::Gapless;
         // On a frame of the reel, so that a track of its rate keeps its numbers.
         coming.begins = named;
         if (coming.filter) { // what it says about the time before the first frame belongs to it, too
@@ -208,19 +218,48 @@ bool Reel::goOn(Strand &strand)
     return true;
 }
 
-// The level of what follows the track that is read.
-double Reel::levelBehind(const Strand &strand) const
+Reel::Neighbours Reel::neighbours(const Strand &strand, size_t part) const
 {
-    if (strand.part + 1 < strand.parts.size())
-        return strand.parts[strand.part + 1].cue.level;
-    return &strand == &strands_.back() && chains() ? next_.front().level : strand.parts[strand.part].cue.level;
+    Neighbours found;
+    if (part > 0)
+        found.before = &strand.parts[part - 1];
+    else if (strand.joined && &strand != &strands_.front())
+        found.before = &(&strand - 1)->parts.back();
+    if (part + 1 < strand.parts.size())
+        found.next = &strand.parts[part + 1];
+    else if (&strand != &strands_.back())
+        found.next = (&strand + 1)->joined ? &(&strand + 1)->parts.front() : nullptr;
+    else if (chains()) // one of another rate has its strand before this one gives way
+        found.behind = &next_.front();
+    if (found.next)
+        found.behind = &found.next->cue;
+    return found;
 }
 
-// The frames at the end of the track that is read in which its level goes over to the next one's.
-int64_t Reel::ramp(const Strand &strand) const
+Reel::Yield Reel::yields(const Part &part, double before, double behind)
 {
-    const Cue &now = strand.parts[strand.part].cue;
-    return levelBehind(strand) != now.level ? int64_t(now.deck->format().rate) * kRampMs / 1000 : 0;
+    const int64_t rate = part.cue.deck->format().rate;
+    return { before, behind, rate * kRiseMs / 1000, rate * kFallMs / 1000 };
+}
+
+// How the track that is read does for the ear.
+Reel::Yield Reel::yields(const Strand &strand) const
+{
+    const Part &part = strand.parts[strand.part];
+    const auto &[before, next, behind] = neighbours(strand, strand.part);
+    const double own = part.cue.gain();
+    return yields(part, before ? before->cue.gain() / own : 1.0, behind ? behind->gain() / own : 1.0);
+}
+
+// So many of the frames that are there of the track that is read either all have its `own` level, or none has.
+int64_t Reel::alike(const Strand &strand, int64_t held, bool all, bool &own) const
+{
+    const Part &part = strand.parts[strand.part];
+    const Yield beside = yields(strand);
+    const int64_t rises = beside.before < 1.0 ? beside.rise - (strand.read - part.first + part.from) : 0;
+    const int64_t falls = all && beside.behind < 1.0 ? beside.fall : 0;
+    own = rises <= 0 && held > falls;
+    return own ? held - falls : rises > 0 ? std::min(held, rises) : held;
 }
 
 // The strand's next frames at the track's rate, for the stream's speakers and at their level.
@@ -250,9 +289,10 @@ int64_t Reel::take(Strand &strand, double *to, int64_t wanted)
     if (strand.ends >= 0)
         return silence(strand.ends + strand.rings - strand.read);
 
-    const Cue &cue = strand.parts[strand.part].cue;
-    const double level = cue.level, behind = levelBehind(strand);
-    const int64_t moves = all ? ramp(strand) : 0;
+    const Part &part = strand.parts[strand.part];
+    const Cue &cue = part.cue;
+    const Yield beside = yields(strand);
+    const int64_t since = strand.read - part.first + part.from;
     int64_t got = 0;
     if (cue.map.nothing()) {
         got = cue.deck->mix(to, wanted);
@@ -261,9 +301,9 @@ int64_t Reel::take(Strand &strand, double *to, int64_t wanted)
         got = cue.deck->mix(taken_.data(), std::min(wanted, kMost));
         cue.map.apply(taken_.data(), to, got);
     }
-    if (level != 1.0 || moves > 0)
+    if (cue.level != 1.0 || beside.before < 1.0 || beside.behind < 1.0)
         for (int64_t i = 0; i < got; ++i) {
-            const double now = between(level, behind, held - i, moves);
+            const double now = cue.level * beside.at(double(since + i), double(all ? held - i : beside.fall));
             for (uint32_t c = 0; c < channels_; ++c)
                 to[size_t(i) * channels_ + c] *= now;
         }
@@ -277,10 +317,9 @@ int64_t Reel::ready(Strand &strand, int64_t wanted)
     while (!strand.resampler) {
         bool all = false;
         const int64_t held = strand.parts[strand.part].cue.deck->waiting(all);
-        if (held > 0) {
-            // What lies in front of a change of level is untouched, and comes out by itself.
-            const int64_t moves = all ? ramp(strand) : 0;
-            return std::min(wanted, held > moves ? held - moves : held);
+        if (held > 0) { // what has its own level may be untouched, and comes out by itself
+            bool own = false;
+            return std::min(wanted, alike(strand, held, all, own));
         }
         if (strand.ends >= 0 || !all)
             return 0;
@@ -315,8 +354,8 @@ void Reel::give(Strand &strand, double *to, int64_t count)
 // A part's level for the Visualizers.
 double Reel::seenAt(const Part &part, int64_t place) const
 {
-    const int64_t moves = int64_t(rate_) * kRampMs / 1000, left = part.turns + moves - place;
-    return left <= 0 ? part.cue.seen.level : between(part.was.level, part.cue.seen.level, left, moves);
+    const int64_t moves = int64_t(rate_) * kFallMs / 1000, left = part.turns + moves - place;
+    return left <= 0 ? part.cue.seen.level : between(part.was.level, part.cue.seen.level, double(left), moves);
 }
 
 // Its number has become known, or is another one: from the next frame on it goes over to it.
@@ -330,41 +369,53 @@ void Reel::turn(Part &part, const Cue &cue)
 }
 
 // What the next frames have to be multiplied by for the Visualizers. Of one song that is its level for them against the
-// ear's, which both go over to the next song's in the same frames. Where songs lie over each other, their balance is the
-// ear's: they get the one number that makes both together as strong as if each had its own level.
+// ear's, and at its joins both give way, each to the neighbour's of its own kind. Where songs lie over each other, their
+// balance is the ear's: they get the one number that makes both together as strong as if each had its own level.
 void Reel::share(double *to, int64_t count) const
 {
-    const int64_t moves = int64_t(rate_) * kRampMs / 1000;
     struct Voice {
         const Strand *strand;
         const Part *part;
-        const Cue *behind; // what it goes over to, and where. Null: nothing
-        int64_t end;
+        Neighbours beside;
+        double begins, ends; // in the strand's frames
+        Yield heard;
     };
     Voice voices[8];
     size_t all = 0;
     bool moving = false;
-    for (const Strand &strand : strands_) {
-        if (strand.closes <= place_ || strand.begins > place_ || all == std::size(voices))
+    for (size_t i = 0; i < strands_.size() && all < std::size(voices); ++i) {
+        const Strand &strand = strands_[i], *const next = i + 1 < strands_.size() ? &strands_[i + 1] : nullptr;
+        if (strand.closes <= place_ || strand.begins > place_)
+            continue;
+        // At a join without a gap only one is heard. The other's filter rings before it or behind it, and goes with that one.
+        if (all > 0 && strand.joined && strand.parts.front().named > place_)
+            continue;
+        if (next && next->joined && next->closes > place_ && next->parts.front().named <= place_)
             continue;
         const size_t which = strand.heard(place_);
-        Voice voice { &strand, &strand.parts[which], nullptr, 0 };
-        if (which + 1 < strand.parts.size())
-            voice.behind = &strand.parts[which + 1].cue, voice.end = strand.parts[which + 1].named;
-        else if (const int64_t end = &strand == &strands_.back() && chains() ? endOf(strand) : -1; end >= 0)
-            voice.behind = &next_.front(), voice.end = placeOf(strand, end);
-        moving = moving || voice.part->turns + moves > place_ || (voice.behind && voice.end - place_ - count < moves);
+        const Part &part = strand.parts[which];
+        Voice voice { &strand, &part, neighbours(strand, which), double(part.first - part.from), 0.0, {} };
+        const auto &[before, follows, behind] = voice.beside;
+        const int64_t end = which + 1 < strand.parts.size() ? follows->first : behind ? endOf(strand) : -1;
+        voice.ends = end < 0 ? double(kNever) : double(end);
+        const double own = part.cue.gain();
+        voice.heard = yields(part, before ? before->cue.gain() / own : 1.0, behind ? behind->gain() / own : 1.0);
+        moving = moving || part.turns + rate_ * kFallMs / 1000 > place_
+            || (before && strand.frame(place_) - voice.begins < double(voice.heard.rise))
+            || (behind && voice.ends - strand.frame(place_ + count) < double(voice.heard.fall));
         voices[all++] = voice;
     }
     const auto at = [&](int64_t place) {
         double wanted = 0.0, is = 0.0;
         for (size_t i = 0; i < all; ++i) {
-            const auto &[strand, part, behind, end] = voices[i];
-            double heard = part->cue.level, seen = seenAt(*part, place);
-            if (behind) {
-                heard = between(heard, behind->level, end - place, moves);
-                seen = between(seen, behind->seen.level, end - place, moves);
-            }
+            const auto &[strand, part, beside, begins, ends, yielding] = voices[i];
+            const double since = strand->frame(place) - begins, left = ends - strand->frame(place);
+            const double own = seenAt(*part, place), gain = own / part->cue.map.quieter();
+            const auto against = [&](const Part &other) { return seenAt(other, place) / other.cue.map.quieter() / gain; };
+            const double before = beside.before ? against(*beside.before) : 1.0;
+            const double behind = beside.next ? against(*beside.next)
+                : beside.behind ? beside.behind->seen.level / beside.behind->map.quieter() / gain : 1.0;
+            const double heard = part->cue.level * yielding.at(since, left), seen = own * yields(*part, before, behind).at(since, left);
             if (all == 1)
                 return seen / heard;
             const double weight = strand->level(place), share = weight * heard / seen;
@@ -409,6 +460,8 @@ Reel::Piece Reel::mix(double *to, double *shares, int64_t wanted)
             count = there;
             if (const size_t next = strand.heard(place_) + 1; next < strand.parts.size())
                 count = std::min(count, strand.parts[next].named - place_); // it may be for other speakers
+            if (strand.joined && strand.parts.front().named > place_)
+                count = std::min(count, strand.parts.front().named - place_);
             ++sounding;
         }
         if (closed)
@@ -433,9 +486,9 @@ Reel::Piece Reel::mix(double *to, double *shares, int64_t wanted)
                 continue;
             const bool fades = strand.fall > 0 || place_ < strand.riseAt + strand.rise;
             if (const Cue &cue = strand.parts[strand.part].cue; sounding == 1 && !fades && !strand.resampler && cue.level == 1.0) {
-                bool all = false;
+                bool all = false, own = false;
                 const int64_t held = cue.deck->waiting(all);
-                if (cue.map.moves() && !(all && held <= ramp(strand)))
+                if (alike(strand, held, all, own); cue.map.moves() && own)
                     piece.depth = depthOf(cue.deck->format());
             }
             piece.own = piece.own || strand.parts[strand.heard(place_)].cue.map.own();

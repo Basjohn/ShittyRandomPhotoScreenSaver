@@ -289,8 +289,8 @@ TEST(what_was_measured_counts_as_a_tag_would_and_below_every_one)
     // anything was heard.
     const Sound sound = loud(1);
     const Numbers all = samples(sound);
-    const auto check = [&all](const Numbers &got, size_t from, double level) {
-        for (size_t i = 0; i < size_t(kSecond / 2) * 2; ++i)
+    const auto check = [&all](const Numbers &got, size_t from, double level, size_t skipped = 0) {
+        for (size_t i = skipped * 2; i < size_t(kSecond / 2) * 2; ++i)
             CHECK(std::abs(got[from + i] - all[i] * level) < 1e-12);
     };
     Player player(stream(SampleType::F64));
@@ -309,7 +309,7 @@ TEST(what_was_measured_counts_as_a_tag_would_and_below_every_one)
     const Numbers got = numbers(player.run(4 * kSecond), SampleType::F64);
     check(got, 0, times(-5));
     check(got, size_t(kSecond) * 2, times(-8));
-    check(got, size_t(2 * kSecond) * 2, times(-3)); // its own tag
+    check(got, size_t(2 * kSecond) * 2, times(-3), 240); // its own tag, and it comes up to it from the last one's
     check(got, size_t(3 * kSecond) * 2, times(-4));
     const State state = player.state();
     size_t refused = 0;
@@ -389,29 +389,63 @@ TEST(a_song_is_played_at_the_loudness_that_is_wished_for)
 
 TEST(the_level_of_one_song_goes_over_into_the_next_ones)
 {
+    // Neither ever gets more than its own: down in the last 30 ms of the first, up in the first 5 of the second.
     const Sound first = loud(2), second = loud(1, 9);
-    for (const Leveling leveling : { Leveling::Track, Leveling::Album }) {
-        const Case at(leveling == Leveling::Track ? "per song" : "per album");
+    struct Way {
+        const char *what;
+        Leveling leveling;
+        double one, two; // of the songs, in dB
+    };
+    for (const Way &way : { Way { "down", Leveling::Track, -2.0, -9.0 }, Way { "up", Leveling::Track, -9.0, -2.0 },
+                            Way { "up to the song as it is", Leveling::Track, -9.0, 0.0 }, Way { "per album", Leveling::Album, -5.0, -5.0 } }) {
+        const Case at(way.what);
+        const bool album = way.leveling == Leveling::Album;
         Player player(stream(SampleType::F64));
-        player.sound({ leveling, 0.0 });
-        player.track(song(first, -2.0, -5.0), 1);
-        player.next(song(second, -9.0, -5.0), 2, 1);
+        player.sound({ way.leveling, 0.0 });
+        player.track(song(first, album ? -2.0 : way.one, -5.0), 1);
+        player.next(song(second, album ? -9.0 : way.two, -5.0), 2, 1);
         player.send(Kind::Play);
-        const Numbers got = numbers(player.run(3 * kSecond), SampleType::F64);
-        const double one = times(leveling == Leveling::Track ? -2.0 : -5.0), two = times(leveling == Leveling::Track ? -9.0 : -5.0);
+        Numbers got = numbers(player.run(2 * kSecond + 100), SampleType::F64);
+        CHECK(!player.state().pure);
+        const Numbers rest = numbers(player.run(kSecond - 100), SampleType::F64);
+        got.insert(got.end(), rest.begin(), rest.end());
+        const double one = times(way.one), two = times(way.two);
         Numbers wanted = samples(first);
         for (int64_t i = 0; i < 2 * kSecond; ++i) {
             const int64_t left = 2 * kSecond - i;
-            const double level = left >= 1440 ? one : two + (one - two) * double(left) / 1440.0;
+            const double level = left >= 1440 || two >= one ? one : two + (one - two) * double(left) / 1440.0;
             wanted[size_t(i) * 2] *= level, wanted[size_t(i) * 2 + 1] *= level;
         }
-        for (const double value : samples(second))
-            wanted.push_back(value * two);
+        for (const double value : samples(second)) {
+            const size_t i = wanted.size() / 2 - size_t(2 * kSecond);
+            const double part = 0.5 - 0.5 * std::cos(3.14159265358979323846 * double(i) / 240.0);
+            wanted.push_back(value * (i >= 240 || one >= two ? two : one + (two - one) * part));
+        }
         CHECK_SAME(got.size(), wanted.size());
         for (size_t i = 0; i < got.size(); ++i)
             if (std::abs(got[i] - wanted[i]) > 1e-12)
                 fail("the songs", 0, "frame " + std::to_string(i / 2) + " is " + std::to_string(got[i]) + " instead of " + std::to_string(wanted[i]));
-        CHECK(std::abs(player.state().gain.given - (leveling == Leveling::Track ? -9.0 : -5.0)) < 1e-9);
+        CHECK(std::abs(player.state().gain.given - way.two) < 1e-9);
+        CHECK_SAME(player.state().pure, way.two == 0.0);
+        player.clean();
+    }
+
+    // One in six channels has another number behind its speakers' map, and is as loud: nothing gives way.
+    const Sound left = loud(1);
+    Sound many { 48000, 6, 16, std::vector<int32_t>(size_t(left.frames()) * 6) };
+    for (int64_t i = 0; i < left.frames(); ++i)
+        many.samples[size_t(i) * 6] = left.samples[size_t(i) * 2];
+    for (const bool before : { true, false }) {
+        const Case at(before ? "six channels first" : "two channels first");
+        Player player(stream(SampleType::F64));
+        player.track(makeWav(before ? many : second), 1, 0, measuredAs(-18, 1.0, 1.0));
+        player.next(makeWav(before ? second : many), 2, 1, false, measuredAs(-18, 1.0, 1.0));
+        player.send(Kind::Play);
+        const Numbers got = numbers(player.run(2 * kSecond), SampleType::F64), one = samples(left), two = samples(second);
+        for (size_t i = 0; i < one.size(); i += 2) {
+            CHECK(std::abs(got[i + (before ? 0 : one.size())] - one[i]) < 1e-12);
+            CHECK(std::abs(got[i + (before ? one.size() : 0)] - two[i]) < 1e-12);
+        }
         player.clean();
     }
 }

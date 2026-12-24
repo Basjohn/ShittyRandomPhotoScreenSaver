@@ -219,6 +219,33 @@ def test_the_speakers_list_changes_what_is_heard_and_keeps_the_curve(player, tmp
 
 
 @needs_module
+def test_songs_follow_each_other_as_the_list_says(player, tmp_path):
+    """Two steady values. Without a gap nobody hears the join; a fade ends in silence; over each other they are stronger than one."""
+    window, sound = player.window, player.engine.sound
+    assert [window.join.itemText(i) for i in range(window.join.count())] == list(smp_player.JOINS)
+    assert window.join.currentText() == "Gapless"
+    # So soft that they have no loudness, and both stay as they are.
+    files = [_wav(tmp_path / f"{i}.wav", 12, 32, smp_player.MEMORY_RATE) for i in range(2)]
+    second, found = smp_player.MEMORY_RATE * 2, {}
+    for name in smp_player.JOINS:
+        window.join.setCurrentText(name)
+        window.open(files)
+        window.play_button.click()
+        begins = len(sound)
+        state = player.wait(30)
+        assert _ended(state)[-2:] == [state["track"] - 1, state["track"]] and state["phase"] == "ended", name
+        assert not [result for result in state["results"] if result["kind"] == "refused"], name
+        heard = [abs(value) for value in sound[begins:]]
+        own = heard[5 * second]                                  # there every song is alone
+        long = sum(value > own / 1000 for value in heard) / second
+        around = heard[second:round((long - 1) * second)]        # without the first and the last second of all
+        found[name] = min(around) / own, max(around) / own, long
+    assert found["Gapless"] == pytest.approx((1, 1, 24), abs=0.01)
+    assert found["Fade 3 s"] == pytest.approx((0, 1, 24), abs=0.01)
+    assert found["Crossfade 5 s"] == pytest.approx((1, math.sqrt(2), 19), abs=0.02)
+
+
+@needs_module
 def test_it_says_what_the_core_read_and_what_is_wrong_with_a_file(player, tmp_path):
     spec = importlib.util.spec_from_file_location("audio_core_check", ROOT / "native/audio/check.py")
     check = importlib.util.module_from_spec(spec)

@@ -12,6 +12,7 @@ constexpr uint32_t kMostSurprises = 4; // openings in a row that gave another fo
 constexpr size_t kFilters = 4;         // that are kept although nobody uses them now
 constexpr double kMostMore = 24.0;     // dB
 constexpr double kMostSeconds = 12.0;  // of a fade
+constexpr double kMostRaised = 20.0;   // dB, for the Visualizers: a song below -38 LUFS stays softer than the others
 
 // What a host shows of a state, beside its clock, its segments and its results. Left out is what only counts, and what a
 // device says anew each moment.
@@ -504,10 +505,10 @@ Cue Engine::cue(const std::shared_ptr<Deck> &deck, bool together)
     const SpeakerMap map = mapOf(*deck);
     Cue cue { deck, std::move(filter), map, gainFor(*deck, map).level, together ? Join {} : Join { wishes_.join, wishes_.seconds } };
     // The Visualizers get the whole song at -18 LUFS, and one that nobody knows as the ear does. Whatever the listener wishes
-    // for, and however little room there is: their numbers may pass full scale.
+    // for, and however little room there is: their numbers may pass full scale. But a song that is nearly silent stays soft.
     cue.seen.level = cue.level;
     if (const Loudness said = filled(deck->loudness(), deck->song()->measured); said.own().source != Loudness::Source::None)
-        cue.seen = { std::pow(10.0, said.own().gain / 20.0) * map.quieter(), float(-18.0 - said.own().gain) };
+        cue.seen = { std::pow(10.0, std::min(said.own().gain, kMostRaised) / 20.0) * map.quieter(), float(-18.0 - said.own().gain) };
     return cue;
 }
 
