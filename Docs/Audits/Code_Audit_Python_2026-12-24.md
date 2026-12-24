@@ -90,6 +90,10 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       | `test_heightfield_volume`, `test_scene3d_heightfield`, `test_neon_lake_reaction`, `test_neon_terrain_extent` | No | Stay until `neon_lake_music_response` reads the core |
       | `test_scene3d_probe`, `_defocus`, `_reflection`, `_compute`, `_stream`, `_uniforms`, `_resources`, `_dsa_targets`, `_target`, `_foundation`, `_camera` | They prove the owners, which the labs and the native checks still draw with | Go with their owners in steps 3 and 4 |
 
+- [x] **`move_visualizer_to_display`:** gone, with the cases that only proved it (24 Dec). What still says something
+      stands on the arrow's route: the move both ways keeps the live owner and rebuilds nothing, a refused move leaves
+      the source as it was and writes nothing, the way back carries the GPU history too, and a card returns to its new
+      display after 3D fullscreen. Save's own reload request is held by `test_qtquick_retained_lifecycle_integrity.py`.
 - [x] **C1, the build line:** no build includes PyOpenGL and the start check no longer asks for it, on Windows and on
       Linux, which reads the Windows lists (24 Dec). It stays in `requirements.txt` for tools and tests. Still owed: a
       frozen run on OpenGL and one on Vulkan with the next build worth making.
