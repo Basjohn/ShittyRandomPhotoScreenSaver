@@ -80,6 +80,8 @@ def main() -> int:
         def cancel_custom_layout_session(self):
             return False
 
+    from engine.application_kernel import ApplicationKernel
+
     class Engine(QObject):
         """The lifecycle's collaborators; stop, the teardown, the barriers and the handlers are the real ones."""
         stopped = Signal()
@@ -89,6 +91,7 @@ def main() -> int:
             self._state = EngineState.RUNNING
             self._running = True
             self.display_manager = Manager()
+            self.kernel = ApplicationKernel()
             self.thread_manager = self.resource_manager = self._process_supervisor = None
             self.application_services = None
             self._pending_runtime_destruction_barrier = None

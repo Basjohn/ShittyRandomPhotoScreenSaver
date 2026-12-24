@@ -322,8 +322,8 @@ Before 5 Nov 2026 nothing listened for display power: a power-plan display-off (
 left the logical tick, render thread, transitions and rotation running all night (Waveform Preset 1, invisible MC
 run: ~142% of a core and ~10% GPU, 51 swaps/s and 90 publishes/s with the displays "off").
 
-**Authority.** `core.display_power.DisplayPowerAuthority`, owned by the process-scoped `ScreensaverEngine` (`initialize`
-→ `cleanup`), is the only display-power listener. Windows: `core.windows.display_power_notifier` registers one
+**Authority.** `core.display_power.DisplayPowerAuthority`, owned by the application kernel (`Application_Kernel.md`; its
+start → its end), is the only display-power listener. Windows: `core.windows.display_power_notifier` registers one
 message-only window for `GUID_CONSOLE_DISPLAY_STATE` and receives `WM_POWERBROADCAST` / `PBT_POWERSETTINGCHANGE` through
 the GUI thread's ordinary pump (0 off, 1 on, 2 dimmed = on; Windows also sends the current state at registration).
 Linux: GNOME Mutter `PowerSaveMode` over a blocking D-Bus `PropertiesChanged` listener on a ThreadManager lane, else the

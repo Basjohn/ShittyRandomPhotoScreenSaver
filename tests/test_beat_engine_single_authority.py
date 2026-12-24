@@ -59,15 +59,18 @@ def test_terminal_stop_stops_only_the_registry_engine(registry, monkeypatch):
     nothing else (the former global still named the replaced engine)."""
     import threading
     from engine import engine_lifecycle, runtime_destruction
+    from engine.application_kernel import ApplicationKernel
+
     earlier, current = StubEngine(), StubEngine()
     registry.set_engine(8, earlier)
     get_shared_spotify_beat_engine(8)
     registry.set_engine(8, current)
 
     class TerminalEngine:
-        """Only what terminal finalization reads; every other owner is absent."""
+        """Only what terminal finalization reads; the kernel holds nothing else."""
+        kernel = ApplicationKernel()
         _instance_running = True
-        _usage_telemetry = _display_power = _process_supervisor = thread_manager = _image_cache = None
+        _image_cache = None
         _instance_lock = threading.Lock()
         stopped = SimpleNamespace(emit=lambda: None)
 

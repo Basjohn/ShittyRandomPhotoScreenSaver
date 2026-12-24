@@ -233,12 +233,30 @@ def test_the_tray_restores_by_double_click_or_restore_which_shows_only_while_min
     assert not actions["Restore"].isVisible()
 
 
-def test_main_wires_restore_and_follows_the_minimized_reason():
-    main = (Path(__file__).resolve().parents[1] / "main.py").read_text(encoding="utf-8")
-    assert "tray_icon.restore_requested.connect(_on_tray_restore)" in main
-    assert "engine.restore_from_minimized()" in main
-    assert "engine.pause_owner.observe(_on_pause_reason)" in main
-    assert "tray.set_restorable(active)" in main
+def test_a_runs_tray_icon_goes_the_runs_ways_and_restores_only_while_minimized(tray, qt_app, monkeypatch):
+    from engine.application_kernel import ApplicationKernel
+    from ui import system_tray
+
+    monkeypatch.setattr(system_tray, "ScreensaverTrayIcon", lambda *_args: tray)
+    gone = []
+
+    def fails():
+        gone.append("Settings")
+        raise RuntimeError("a way that fails takes no other with it")
+
+    kernel = ApplicationKernel()
+    kernel.show_tray(qt_app, open_settings=fails, stop=lambda: gone.append("Exit"),
+                     restore=lambda: gone.append("Restore"))
+    actions = {action.text(): action for action in tray.contextMenu().actions() if action.text()}
+    kernel.pause_owner.set_reason(PAUSE_USER, True)
+    assert not actions["Restore"].isVisible()
+    kernel.pause_owner.set_reason(PAUSE_MINIMIZED, True)
+    assert actions["Restore"].isVisible()
+    for name in ("Restore", "Settings", "Exit"):
+        actions[name].trigger()
+    assert gone == ["Restore", "Settings", "Exit"]
+    kernel.pause_owner.set_reason(PAUSE_MINIMIZED, False)
+    assert not actions["Restore"].isVisible()
 
 
 # ---------------------------------------------------------------------------------------------------- a real click

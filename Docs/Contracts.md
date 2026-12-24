@@ -833,29 +833,30 @@ until the process ends (R-300). `core/screen_labels.py` `screen_labels` is the o
 identity (layout signatures, widget routes, presence keys, the topology signature) is built from it, and nothing reads
 them from the `QScreen` (`tests/test_screen_labels.py`).
 
-**Display power** is owned by one process-scoped `core.display_power.DisplayPowerAuthority` on the engine (the only
-display-power listener; Windows `GUID_CONSOLE_DISPLAY_STATE` message-only window, Linux Mutter or explicit inert). Its
-coalesced, generation-numbered edges reach rotation, `DisplayManager.set_display_power` (each runtime's transition snap
+**Display power** is owned by one process-scoped `core.display_power.DisplayPowerAuthority` on the application kernel
+(the only display-power listener; Windows `GUID_CONSOLE_DISPLAY_STATE` message-only window, Linux Mutter or explicit
+inert). Its coalesced, generation-numbered edges reach rotation, `DisplayManager.set_display_power` (each runtime's
+transition snap
 + `QuickFramePacer.power_suspended`, the Visualizer owner's session end and renewal, `visualizer_park.py`) and
   `GlobalClockTicker`; it
 never hides, rebinds or rebuilds anything. A generation built while off starts paused, its Visualizer without a session
 or a helper until the displays return; under a pause a Visualizer with nothing on screen shows one frame before it parks
 (`Docs/Architecture/Compositor_Architecture.md` → Display power). Bars: `tests/test_display_power.py`.
 
-**Which of our apps run** is owned by one process-scoped `core.running_apps.RunningApps` on the engine (`initialize` →
-the exit's terminal retirement, before the workers are waited for). Each app listens under a name of its own and holds
-one open local connection to each of the others; an open connection means "is running", and the system closes it when a
-process ends or is killed. No timer, no polling, no commands, the same user only. Apps with another data folder are
-strangers, so a test or a tool on a copied profile never meets the ones on the screen. **The Dashboard is paused exactly
-while a Screensaver runs** (`PAUSE_SAVER`; one Visualizer and one listener at a time, operator 23 Dec): only the saver's
-end clears it, it is heard in every engine state, a rebuild included, and it holds pictures, never music. Settings alone
-(`/c`) and Windows' small preview (`/p`) do not count: they start no engine; nor does a saver that failed to start
+**Which of our apps run** is owned by one process-scoped `core.running_apps.RunningApps` on the application kernel (its
+start → its end, before the workers are waited for). Each app listens under a name of its own and holds one open local
+connection to each of the others; an open connection means "is running", and the system closes it when a process ends or
+is killed. No timer, no polling, no commands, the same user only. Apps with another data folder are strangers, so a test
+or a tool on a copied profile never meets the ones on the screen. **The Dashboard is paused exactly while a Screensaver
+runs** (`PAUSE_SAVER`; one Visualizer and one listener at a time, operator 23 Dec): only the saver's end clears it, it
+is heard in every engine state, a rebuild included, and it holds pictures, never music. Settings alone (`/c`) and
+Windows' small preview (`/p`) do not count: they start no engine; nor does a saver that failed to start
 (`main.run_screensaver`). A hung app holds nobody up: on Windows a name that would make the caller wait is passed over.
 If the link cannot be made, each app does what it did without it. Bars: `tests/test_running_apps.py`.
 
 **Application services** (state that must outlive display generations: SMP library, playback, queue) are owned by the
-engine's one `core.application_services.ApplicationServices` registry: created in `initialize`, untouched by every
-non-terminal stop, retired once by terminal shutdown after the display teardown and before the ThreadManager (the
+application kernel's one `core.application_services.ApplicationServices` registry: created at its start, untouched by
+every non-terminal stop, retired once by terminal shutdown after the display teardown and before the ThreadManager (the
 network fence first on the terminal stop path). Display and Settings dialog generations are admitted before they are
 built and **lease** services; the generation's teardown edge (`teardown_display_runtime`; the dialog's
 `cancel_scheduled_single_shots` edge) revokes its leases, never the service, and a retired generation can never lease

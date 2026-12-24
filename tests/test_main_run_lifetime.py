@@ -21,7 +21,7 @@ def test_run_session_disables_last_window_auto_quit_only_after_startup_gate():
         "app.setQuitOnLastWindowClosed(False)",
         startup_gate,
     )
-    event_loop = source.index("return app.exec()", lifetime_policy)
+    event_loop = source.index("return kernel.run(", lifetime_policy)
 
     assert fallback < lifetime_policy < event_loop
 

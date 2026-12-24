@@ -1,0 +1,66 @@
+# What outlives the displays
+
+Displays come and go during a run: a changed monitor, a layout edit, a Settings exit. Everything on this page is made
+once a run and ended once. The order was recorded from the running code on 24 December, before the owner of these things
+moved out of the screensaver engine, and `tests/test_application_life_order.py` holds it for every way out.
+
+**The application kernel** (`engine/application_kernel.py`) is the plain object that holds it: settings, events,
+threads, resources, worker processes, services, display power, running apps, pause owner, AUTO-PAUSE. `main` makes one
+for a run and gives it to the engine, which reads its old fields from it. Its module loads no display, picture, source
+or transition (`tests/test_application_kernel.py`), so a player can have a kernel without a screensaver. `start()` makes
+steps 3 to 7; `run()` holds the event loop and what must be true once it is left.
+
+One thing moved for it: the image bans were read between threads and theme. Nothing in between needs them.
+
+A running kernel does load `rendering.quick.widgets` (and with it Qt Quick), `rendering.transition_registry` and
+`sources.rss.pools`: the settings manager and the stored theme read their definitions there, as they always did.
+
+## Made
+
+| | What | Why there |
+| --- | --- | --- |
+| 1 | settings manager | first, so that sources and Interaction Mode are known; one a run |
+| 2 | pause owner, AUTO-PAUSE | with the engine; they start nothing |
+| 3 | events, resources, threads | the managers everything below is given |
+| 4 | theme | before the first window |
+| 5 | settings bridge | from here a changed setting is an event; its slot reads the event system late |
+| 6 | worker processes' supervisor | starts none yet |
+| 7 | display power, running apps, services | after the supervisor; a service is created by its first lease |
+| 8 | image bans, picture sources, displays, image workers | the engine's own |
+| 9 | event-loop recorder (`--perf`), telemetry (`--usage`), tray icon (Interaction Mode) | the kernel's, asked for by `main` once the displays have started |
+| 10 | link helper (`main`); memory policy and `--exit-after` (`run()`) | last before the event loop |
+
+## Ended
+
+**The end** (`ApplicationKernel.end`) is one fixed order, run once: sound analysis, telemetry, display power, running
+apps, worker processes, the network fence, services, threads. No new network request may begin once services give theirs
+up, and a service may still need the threads when it is retired.
+
+| Way out | Order |
+| --- | --- |
+| Exit asked of the engine: tray, key, `--exit-after`, no display shows; paused, during a rebuild or after one | displays, the end, the event loop |
+| Exit with Settings open | the session is given up without its closing work, then the same |
+| Windows ends the session, or the loop is left in any other way | the event loop, then the end (the backstop) |
+| The displays cannot be rebuilt | the event loop, then the end; code 1 when an old display could not be proven gone |
+| Settings could not take the displays down | the services at once, the event loop with code 1, then the rest of the end |
+| Failed start | the sign that a Screensaver runs, so that a waiting Dashboard goes on; then Settings alone opens. The rest goes with the process |
+
+After the event loop and the end: memory policy, event-loop recorder. The settings bridge, AUTO-PAUSE and the resources
+are not ended by a run: they go with the process. `ScreensaverEngine.cleanup()`, which no run calls, ends them too:
+bridge and AUTO-PAUSE first, then displays, display power, running apps, services, threads, resources. Without an engine
+`ApplicationKernel.cleanup()` does the same for a caller that goes on living.
+
+## Who else gives what
+
+What shows something, today the screensaver engine, hands the kernel its own part and keeps the rest: pictures,
+sources, rotation, image bans, transition history and layout pictures are the engine's.
+
+- `start(on_display_power=...)`: hears the displays' power first and passes it on with `apply_display_power`. Without
+  it the kernel applies it itself.
+- `pause_owner.bind(...)`: what a pause stops.
+- `start_usage_telemetry(resource_fields)`: what it holds, asked on a worker thread.
+- `show_tray(open_settings, stop, restore)`: its ways for the icon's three commands.
+- `run(stop, loop_left)`: its normal end, which calls `end()` once its windows are gone and then leaves the loop; and
+  what must be let go when the loop is left without that.
+
+A failed start calls `retire_running_apps()`. Only a run that shows pictures imports the engine.

@@ -177,7 +177,7 @@ def test_settings_round_trip_keeps_the_service_and_fences_the_retired_generation
     monkeypatch.setattr(SettingsDialog, "show", _settings_show)
     monkeypatch.setattr(StyledPopup, "exec", lambda popup: 0)
 
-    engine._initialize_application_services()
+    engine.kernel._start_application_services()
     engine.application_services.register(STUB, lambda: built.append(_StubService(events)) or built[-1])
     assert engine._initialize_display()
     engine._transition_state(EngineState.RUNNING)
@@ -255,8 +255,6 @@ def test_standard_profile_start_registers_and_creates_no_service(monkeypatch):
     monkeypatch.setattr("core.settings.display_selection.resolve_monitor_numbers", lambda _settings: ())
     engine = ScreensaverEngine()
     for name, result in (
-        ("_initialize_core_systems", True),
-        ("_initialize_display_power", None),
         ("_load_settings", True),
         ("_initialize_display", True),
         ("_start_workers", None),
@@ -265,6 +263,7 @@ def test_standard_profile_start_registers_and_creates_no_service(monkeypatch):
         ("_start_rss_background_refresh_if_needed", None),
     ):
         monkeypatch.setattr(engine, name, lambda result=result: result)
+    monkeypatch.setattr(engine, "_initialize_core_systems", lambda: engine.kernel._start_application_services() or True)
 
     assert engine.initialize()
 
@@ -313,7 +312,7 @@ def test_terminal_stop_retires_services_after_the_network_fence_and_before_the_p
     engine.thread_manager = SimpleNamespace(
         shutdown=lambda *_a, **_k: events.append("thread_manager_shutdown") or True,
     )
-    engine._initialize_application_services()
+    engine.kernel._start_application_services()
     engine.application_services.register(STUB, lambda: _StubService(events))
     engine.application_services.admit_generation(0)
     service = engine.application_services.lease(STUB, generation=0).service
@@ -332,13 +331,17 @@ def test_terminal_stop_retires_services_after_the_network_fence_and_before_the_p
 def test_settings_teardown_failure_retires_live_services_before_the_process_exits(monkeypatch):
     from core.application_services import ApplicationServices
     from engine import engine_handlers
+    from engine.application_kernel import ApplicationKernel
 
     events: list = []
     services = ApplicationServices()
     services.register(STUB, lambda: _StubService(events))
     services.admit_generation(5)
     service = services.lease(STUB, generation=5).service
+    kernel = ApplicationKernel()
+    kernel.application_services = services
     engine = SimpleNamespace(
+        kernel=kernel,
         display_manager=SimpleNamespace(displays=[]),
         application_services=services,
         _settings_dialog_active=False,
