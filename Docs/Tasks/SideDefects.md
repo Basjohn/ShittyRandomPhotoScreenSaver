@@ -170,6 +170,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
         through (`tests/test_extruded_bubble_lanterns.py`).
       - Looked at and sound: Waveform (its counts start over with each sweep; only a slow fog drift uses the time),
         Sphere, Spectrum, Oscilloscope, DevCurve and Bubble (worked out in Python's 64-bit numbers).
+- [ ] **Two tests of `tests/test_qtquick_runtime.py` can never run on this PC (24 Dec).** They want two displays beside
+      the primary, three in all, so that nothing shows on the operator's own. Tests stand on a hidden desktop today,
+      where nothing shows on any display: there the primary may count, and two displays are enough.
 - [ ] **A Studio slider that sets a pace throws the pattern once after a long run (24 Dec, as before the clocks).**
       Where a pace comes from a setting (Extruded Bubble's surface way, light width, path length), a new value applies
       to the whole way gone so far, so the pattern jumps while the slider moves. Cure: keep the way gone at a change and

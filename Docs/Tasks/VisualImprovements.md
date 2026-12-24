@@ -173,3 +173,11 @@ Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, af
     ice goes with the glass under it, last of all, for it hangs below.
   - All twelve presets share this glass, so the operator sees a film of before and after first (Night Water, Canopy Cut
     and one with ice), and the even fade stays until they have chosen. Cost against main at 4K, on both backends.
+- [ ] **14. Voxel Sphere: no round spots on the cubes** (operator, 24 Dec, with a picture: "sometimes its gloss gives us
+  circles but sphere is not really a circle"; small). Cause, read in the source: `glintHere` in
+  `rendering/quick/visualizer/implementations/sphere_voxel.py` lights every direction within one angle of the key light,
+  and such a cone is a disc on a face that is only a little domed. Give the mirrored light the shape of a window, as the
+  two strips beside it are: its two axes across the light, straight sides, slightly soft corners, the same area and
+  brightness, each tile askew as now. No new control, no change to how the music lights it, nothing on a matt finish.
+  Both backends' packs are baked again. Before and after at 3x in every preset with gloss; the operator sees them, for
+  the look is approved.
