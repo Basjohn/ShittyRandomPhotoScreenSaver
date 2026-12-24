@@ -126,7 +126,8 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **Concrete Rain's clocks grow coarse after a day (23 Dec, read in the code, not seen).** The record holds the
       weather's and the drops' clocks as 32-bit floats of seconds since the start: after 24 hours a step is .008 s,
       after 48 hours .016, so slow water would move in small jumps. Cure: let the runtime take them round at a whole
-      number of turns of whatever reads them, or carry a fraction beside the count. Owner: Concrete Rain, with 6e.
+      number of turns of whatever reads them, or carry a fraction beside the count. Owner: Concrete Rain, with its next
+      picture pass (6e did not touch the clocks).
 - [ ] **A few hard orange specks beside the corner's smeared far lamps (23 Dec, in main too).** At 1920x1080 about x
       1480 to 1720, y 150 to 330: the smear of what is far (`SMEAR`, `concrete_water.py`) picks up single bright pixels
       of the lamps' cores. Owner: Concrete Rain, with its next picture pass.
