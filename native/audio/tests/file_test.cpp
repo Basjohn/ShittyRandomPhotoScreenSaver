@@ -182,7 +182,7 @@ TEST(the_render_thread_cannot_break_its_rule_unseen)
     mutex.lock();
     mutex.unlock();
     CHECK_SAME(count(), before); // any other thread may
-    watch::onRenderThread = true;
+    watch::role = watch::Role::Render;
     mutex.lock();
     mutex.unlock();
     const uint64_t locked = count();
@@ -192,7 +192,7 @@ TEST(the_render_thread_cannot_break_its_rule_unseen)
     const uint64_t taken = count();
     ::operator delete(memory);
     const uint64_t given = count();
-    watch::onRenderThread = false;
+    watch::role = watch::Role::Other;
     CHECK(locked > before);
     CHECK(read > locked);
     if (effort() <= 100) // the memory-checked build has its own memory functions

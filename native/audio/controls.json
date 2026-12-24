@@ -233,8 +233,8 @@
   {
     "name": "engine: another format gets another stream",
     "file": "src/engine/engine.cpp",
-    "code": "const bool renew = !sounding_ || stream != format_;",
-    "without": "const bool renew = !sounding_;",
+    "code": "const bool renew = renews_ || !sounding_ || stream != format_;",
+    "without": "const bool renew = renews_ || !sounding_;",
     "test": "a_track_of_another_format_gets_a_new_stream_and_is_exact"
   },
   {
@@ -247,8 +247,8 @@
   {
     "name": "engine: old command numbers are refused",
     "file": "src/engine/engine.cpp",
-    "code": "if (command.number <= last_) {",
-    "without": "if (command.number == 0) {",
+    "code": "if (command.number <= last_)",
+    "without": "if (command.number == 0)",
     "test": "late_and_repeated_commands_are_refused_and_every_answer_is_numbered"
   },
   {
@@ -1500,8 +1500,8 @@
   {
     "name": "engine: it goes on from the frame heard last",
     "file": "src/engine/engine.cpp",
-    "code": "const Segment heard = now.where(clock.until);",
-    "without": "const Segment heard = now.where(render_.position());",
+    "code": "std::min(clock.until, render_.position())",
+    "without": "render_.position()",
     "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
   },
   {
@@ -1535,8 +1535,8 @@
   {
     "name": "outputs: that there is no device is said before anybody plays",
     "file": "src/device/device_output.cpp",
-    "code": "found.trouble = none_ || before ? why : state_.trouble;",
-    "without": "found.trouble = before ? why : state_.trouble;",
+    "code": "found.trouble = none || none_ ? why : state_.trouble;",
+    "without": "found.trouble = none_ ? why : state_.trouble;",
     "test": "a_computer_without_a_device_says_why_and_takes_the_first_that_comes"
   },
   {
@@ -1934,7 +1934,7 @@
   {
     "name": "engine: a part that cannot be played ends its song with the reason",
     "file": "src/engine/engine.cpp",
-    "code": "next.song->lose(next.part, std::move(reason));",
+    "code": "next.song->lose(next.part, next.deck->ending());",
     "without": "next.song->lose(next.part, {});",
     "test": "a_song_ends_with_a_reason_before_a_part_that_cannot_be_played"
   },
@@ -2641,15 +2641,15 @@
   {
     "name": "ring: a stream with more data gets more memory",
     "file": "src/engine/engine.cpp",
-    "code": "else if (!ring_ || !ring_->holds(format_))",
-    "without": "else if (!ring_)",
+    "code": "wanted = ring_ && ring_->holds(format_) ? ring_",
+    "without": "wanted = ring_ ? ring_",
     "test": "another_stream_counts_anew_and_gets_as_much_memory_as_it_needs"
   },
   {
     "name": "ring: it is there only while somebody wants it",
     "file": "src/engine/engine.cpp",
-    "code": "ring_.reset();",
-    "without": "static_cast<void>(on);",
+    "code": "    if (on)\n        wanted = ",
+    "without": "    static_cast<void>(on);\n    wanted = ",
     "test": "the_sound_is_there_only_while_somebody_wants_to_see_it"
   },
   {
@@ -2697,7 +2697,7 @@
   {
     "name": "event: what a host knows already is no news",
     "file": "src/engine/engine.cpp",
-    "code": "if (isSet_ || !newest().isNews(told_))",
+    "code": "if (isSet_ || !hasNews())",
     "without": "if (isSet_)",
     "test": "a_song_that_simply_plays_wakes_nobody_and_neither_does_one_that_stands"
   },
@@ -2977,8 +2977,8 @@
   {
     "name": "measured: numbers for a song that is not there are refused",
     "file": "src/engine/engine.cpp",
-    "code": "        if (!song) {\n            report(Result::Kind::Refused, command.number, unsupported(\"There is no such track.\"));\n            return;\n        }\n        song->measured",
-    "without": "        if (!song)\n            return;\n        song->measured",
+    "code": "        if (!song)\n            return unsupported(\"There is no such track.\");\n        song->measured",
+    "without": "        if (!song)\n            return {};\n        song->measured",
     "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
   },
   {
@@ -3239,6 +3239,90 @@
     "code": "    if (!quit_.load()) { // or nobody",
     "without": "    { // or nobody",
     "test": "a_song_nobody_wants_any_more_ends_in_the_middle_of_a_search"
+  },
+  {
+    "name": "shortage: what the control thread had no memory for is done a moment later",
+    "file": "src/engine/engine.cpp",
+    "code": "            done = false;\n",
+    "without": "            done = true;\n",
+    "test": "a_moment_without_memory_while_the_next_song_is_prepared_is_not_heard"
+  },
+  {
+    "name": "shortage: a command there was no memory for is refused",
+    "file": "src/engine/engine.cpp",
+    "code": "            reason = noMemory(Fault::Device);\n",
+    "without": "            reason = {};\n",
+    "test": "a_command_without_memory_is_refused_and_changes_nothing"
+  },
+  {
+    "name": "shortage: after the last try the music pauses and says why",
+    "file": "src/engine/engine.cpp",
+    "code": "    report(Result::Kind::OutputFailed, deck_->song()->id(), noMemory(Fault::Device));\n",
+    "without": "",
+    "test": "without_memory_for_long_the_music_pauses_says_so_once_and_keeps_its_place"
+  },
+  {
+    "name": "shortage: but not if it can go on",
+    "file": "src/engine/engine.cpp",
+    "code": "if (!playing_ || !deck_ || atEnd_ || goesOn)",
+    "without": "if (!playing_ || !deck_ || (atEnd_ && goesOn))",
+    "test": "a_command_without_memory_is_refused_and_changes_nothing"
+  },
+  {
+    "name": "shortage: whoever waits for news is woken",
+    "file": "src/engine/engine.cpp",
+    "code": "        return true;\n    }\n}\n\n// Sets the event",
+    "without": "        return false;\n    }\n}\n\n// Sets the event",
+    "test": "without_memory_for_long_the_music_pauses_says_so_once_and_keeps_its_place"
+  },
+  {
+    "name": "shortage: a track's end is told once",
+    "file": "src/engine/engine.cpp",
+    "code": "        prepare();\n        end();\n",
+    "without": "        end();\n",
+    "test": "the_end_of_a_song_is_told_once_although_there_is_no_memory_for_the_next_one"
+  },
+  {
+    "name": "shortage: another stream stays another one",
+    "file": "src/engine/engine.cpp",
+    "code": "            renews_ = true; // until the mixer has been told: format_ will not show it any more\n",
+    "without": "",
+    "test": "no_place_where_the_control_thread_gets_no_memory_ends_the_engine"
+  },
+  {
+    "name": "shortage: the mixer is told of a change before it is known as told",
+    "file": "src/engine/engine.cpp",
+    "code": "            mixer_.change(now, through); // first: else a change that is not told would not be seen again\n            row_ = std::move(now);\n",
+    "without": "            row_ = now;\n            mixer_.change(now, through);\n",
+    "test": "a_moment_without_memory_while_the_next_song_is_prepared_is_not_heard"
+  },
+  {
+    "name": "shortage: what the mixer had no memory for is planned anew",
+    "file": "src/engine/mixer.cpp",
+    "code": "    lacked_.store(taken_);\n",
+    "without": "",
+    "test": "a_moment_without_memory_for_the_mixer_costs_a_fade_at_most"
+  },
+  {
+    "name": "shortage: what the mixer has made ends in a fade",
+    "file": "src/engine/mixer.cpp",
+    "code": "    finish_.reset();\n    ++turn_;\n    lacked_.store",
+    "without": "    lacked_.store",
+    "test": "a_mixer_without_memory_lets_what_it_has_made_end_in_a_fade"
+  },
+  {
+    "name": "shortage: a file that cannot be read ahead is read when its time comes",
+    "file": "src/engine/deck.cpp",
+    "code": "        return false; // no memory for more than is wanted now. The song goes on, and this is tried again\n",
+    "without": "        throw;\n",
+    "test": "a_song_plays_although_there_is_no_memory_to_read_ahead"
+  },
+  {
+    "name": "shortage: the devices are looked at again",
+    "file": "src/device/device_output.cpp",
+    "code": "    if (changes != looked_)\n        known_.clear();\n    OutputState found;\n",
+    "without": "    if (changes != looked_)\n        known_.clear();\n    looked_ = changes;\n    looks_ = false;\n    OutputState found;\n",
+    "test": "no_place_where_there_is_no_memory_for_a_device_ends_the_engine"
   },
   {
     "name": "song: whoever is stopped has found out nothing about a part",

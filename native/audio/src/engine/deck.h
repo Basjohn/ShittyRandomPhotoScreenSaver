@@ -27,13 +27,13 @@ public:
     const std::shared_ptr<Song> &song() const { return song_; }
     uint64_t part() const { return part_; }
     uint64_t serial() const { return serial_; } // no two decks have the same
-    Stage stage(Reason &reason);
+    Stage stage();
     CodecId codec() const { return codec_; } // these three once it is open
     const Format &format() const { return format_; }
     const Loudness &loudness() const { return loudness_; }
     int64_t frames();                                // of this part, -1: unknown until its end
     bool ready();                                    // its first tenth of a second is unpacked, so it can be joined to another
-    Reason ending();                                 // how the track ended, once all of it is unpacked
+    Reason ending();                                 // how the track ended, once all of it is unpacked, or why it has failed
 
     // The mixer's side. seek() throws away what is unpacked, unless the frame is there. place() is the frame that comes
     // next. waiting() says how many frames are there and whether that is all that will come. mix() turns up to n of them
@@ -54,6 +54,7 @@ public:
 
 private:
     void run();
+    bool lookAhead();
     void unpack();
 
     const std::shared_ptr<Song> song_;

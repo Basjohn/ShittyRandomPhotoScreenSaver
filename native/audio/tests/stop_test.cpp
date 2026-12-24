@@ -162,8 +162,7 @@ TEST(a_song_nobody_wants_any_more_ends_in_the_middle_of_a_search)
     while (!deck.gone())
         std::this_thread::yield();
     CHECK_SAME(talk->late.load(), 0);
-    Reason reason;
-    CHECK(deck.stage(reason) == Deck::Stage::Opening); // what came of it is told to nobody
+    CHECK(deck.stage() == Deck::Stage::Opening); // what came of it is told to nobody
 }
 
 TEST(a_measurement_can_be_stopped_in_the_middle_of_a_search)

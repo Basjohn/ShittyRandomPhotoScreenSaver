@@ -833,6 +833,13 @@ zero, with a control that breaks the rule on purpose.
   comes or the system reports a change of devices: every wait is without a time limit. A disk, a USB device and the
   processor can sleep, and other programs get the device. Going on opens the output again as a new stream at the kept
   place. Every thread counts its wake-ups, the counts are in the state, and a test holds them at zero while paused.
+- **No thread of the core ends the program** (24 Dec 2026 `[~]`), also when there is no memory or the system gives no
+  thread. What leaves a thread's function would end the whole process, so each of them stops at the step it is at, and
+  every step is made so that it can be done again: what may need memory comes first, what tells of it or gives something
+  up comes last. The control thread tries again after 1 ms and then after twice the wait each time, ten times within a
+  second. Telling needs no memory: the state's results have their room from the beginning, and the reason is short
+  enough to need none. The tests take the memory away at every single place where the control thread, the mixer or a
+  decoder asks for some, one place after the other, some 700 in all.
 - **What is heard goes on until something new is there; what stands does not start again for it.** Playing, a new track
   or place is chosen: the old sound goes on until the new one can be faded in. Paused, the same, then play: silence
   until the new one is there, never a piece of the old song.
@@ -961,6 +968,10 @@ The user has one of two wishes: "follow the system" or "this device".
 | The mixer came too late for the render thread | counted as well. The sound breaks off, comes back with the very next frame and rises over 10 ms, as after a slow disk `[~]` |
 | No device, or the system's sound service is stopped | paused, place kept. The state says which of the two before anybody presses Play |
 | The core refuses its input | a reason in the results. Never an exception on an audio thread |
+| There is no memory for a command `[~]` | it is refused with "No memory left." and has changed nothing |
+| There is no memory for a moment `[~]` | what is heard goes on, and the step is done again. If it was the mixer that had none, the sound may fade out and come back at the same place |
+| There is still none after a second `[~]` | what can go on without it plays on. If not, paused, place kept, `output_failed` with the reason, once. Play tries again |
+| There is none to open a song or to unpack it `[~]` | this track ends with its reason, the next one follows. None to read ahead or to look at the song's further parts costs nothing |
 | The media host dies | it is started once more, paused, with the saved queue. A second death within a minute stays down and is shown |
 
 - Files from the internet are parsed by C code, so the runner also feeds every decoder broken files in a build that

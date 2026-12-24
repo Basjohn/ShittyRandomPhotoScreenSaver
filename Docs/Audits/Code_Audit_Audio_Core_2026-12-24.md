@@ -297,6 +297,12 @@ Linux (`pulse.cpp` 499). All ask for memory; `Engine::load` (320) also makes a t
 none left. What leaves a thread's function ends the whole process, without a fade and without a word. The decoder, the
 song and the measurement have such a barrier.
 
+**Built** `[~]`, for the control thread, the mixer and the decoder. What is heard and told then stands in
+[the design page's table](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#9-failures). More was wrong than the
+missing barrier: a step that broke off in its middle left things half done, so a next track could be told twice, a
+change of the row be forgotten, or a stream stay open that nobody feeds. The tests go through every place where memory
+is asked for. The watcher on Linux takes none of its own, so it was left as it is.
+
 **What changes.** Control: the pass is given up, the command is told as failed, the next pass begins. Mixer: the take
 ends with its short fade, and the engine says "too little memory". **Gain.** With the music in a process of its own it
 is the music that would fall silent; until then it is the app. **Risk.** Low. **Size.** S.

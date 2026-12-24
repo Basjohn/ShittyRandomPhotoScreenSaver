@@ -87,7 +87,7 @@ struct State {
     bool pure = false;   // every number of the last sound was the file's own: nothing was added, changed or left out
     Clock clock;         // as Clock::kept(): the place can be computed from it until there is news
     std::vector<Segment> segments;
-    std::deque<Result> results; // the last 64
+    std::vector<Result> results; // the last 64
 
     uint64_t stalls = 0, stalled = 0; // how often a track came too late, and the frames of silence it cost
     std::vector<Gap> gaps;            // damaged places in the track that were bridged, about four seconds ahead of the ear
@@ -106,7 +106,7 @@ struct State {
 };
 
 // The player's engine: commands in, sound out, one state. Several may live side by side. It knows files, samples and
-// time, no settings, no playlist and no Qt.
+// time, no settings, no playlist and no Qt. No shortage of memory ends it: what could not be done is told.
 class Engine {
 public:
     // The output must outlive it. `patience`: how long its end waits at most until what is heard has faded. 0 for an output
@@ -135,8 +135,12 @@ private:
     };
 
     void run();
+    bool pass();
+    bool mayTry();
+    void lack();
     void atOnce(const Command &command);
-    void carryOut(Command &command);
+    void obey();
+    Reason carryOut(Command &command);
     Reason follows(Command &command);
     void reconcile();
     bool hush();
@@ -147,6 +151,7 @@ private:
     void openOutput();
     Reason share(bool on);
     std::shared_ptr<Deck> load(const std::shared_ptr<Song> &song, uint64_t part);
+    void prepare();
     void goOn();
     bool turn();
     void arrive(uint64_t heard);
@@ -161,6 +166,7 @@ private:
     void report(Result::Kind kind, uint64_t of, Reason reason = {});
     void publish();
     State newest();
+    bool hasNews();
     void tell();
 
     SystemEvent event_;
@@ -187,6 +193,7 @@ private:
     std::shared_ptr<Ring> ring_; // null: nobody wants to see the sound
     Wishes wishes_;
     Format format_, given_; // the stream the sound is mixed for, and what the output said when it was opened
+    Gain gain_;             // of the track that is heard, once it is open
     int64_t from_ = 0;
     uint64_t last_ = 0;
     uint32_t plan_ = 0, stream_ = 0, surprises_ = 0;
@@ -197,6 +204,10 @@ private:
     bool atEnd_ = false;
     bool open_ = false, hushing_ = false, sounding_ = false;
     bool moving_ = false; // the stream ends for the output's own reasons, not for the user's
+    bool renews_ = false; // the next plan is for another stream
+    bool listens_ = false; // to the output's devices
+    uint32_t tries_ = 0;  // of what there was no memory for, and when that was last
+    std::chrono::steady_clock::time_point lacked_ {};
 
     Mutex decksMutex_;
     std::vector<std::shared_ptr<Deck>> decks_; // changed only by the control thread

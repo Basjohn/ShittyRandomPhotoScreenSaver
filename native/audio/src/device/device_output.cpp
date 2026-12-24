@@ -350,10 +350,8 @@ void DeviceOutput::look()
     const uint32_t changes = devices_->changes();
     if (!looks_ && changes == looked_)
         return;
-    looks_ = false;
     if (changes != looked_)
         known_.clear();
-    looked_ = changes;
     OutputState found;
     found.device = stream_ ? used_ : wanted();
     devices_->list(found.devices);
@@ -363,13 +361,16 @@ void DeviceOutput::look()
             found.ready = true;
         }
     found.alone = stream_ ? setup_.alone : route_.alone;
-    const bool before = std::exchange(none_, found.devices.empty());
-    const Reason why = none_ ? nowhere() : Reason {};
+    const bool none = found.devices.empty();
+    const Reason why = none ? nowhere() : Reason {};
     std::lock_guard lock(mutex_);
     if (found.name.empty() && found.device == state_.device)
         found.name = state_.name; // one that is gone still has its name
-    found.trouble = none_ || before ? why : state_.trouble;
-    state_ = found;
+    found.trouble = none || none_ ? why : state_.trouble;
+    state_ = std::move(found);
+    none_ = none;
+    looked_ = changes;
+    looks_ = false; // the last thing: what there was no memory for is looked at again
 }
 
 OutputState DeviceOutput::state()

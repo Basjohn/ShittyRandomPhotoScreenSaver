@@ -34,11 +34,9 @@ void Deck::retire()
         bell_.ring();
 }
 
-Deck::Stage Deck::stage(Reason &reason)
+Deck::Stage Deck::stage()
 {
     std::lock_guard lock(mutex_);
-    if (stage_ == Stage::Failed)
-        reason = ending_;
     return stage_;
 }
 
@@ -118,6 +116,7 @@ int64_t Deck::mix(double *to, int64_t wanted)
 
 void Deck::run()
 {
+    watch::role = watch::Role::Decoder;
     Reason reason;
     try {
         track_ = song_->open(part_, quit_, reason);
@@ -140,7 +139,7 @@ void Deck::run()
             std::lock_guard lock(mutex_);
             stage_ = track_ ? Stage::Open : Stage::Failed;
             frames_ = track_ ? track_->frames() : -1;
-            ending_ = track_ ? Reason {} : reason;
+            ending_ = track_ ? Reason {} : std::move(reason);
         }
         control_.ring();
         if (track_)
@@ -148,6 +147,22 @@ void Deck::run()
     }
     gone_.store(true);
     control_.ring();
+}
+
+// Everything wanted is unpacked: a quiet moment to bring more of the packed file into memory, or to see how long the rest of
+// the song is. False: there is nothing more to do.
+bool Deck::lookAhead()
+{
+    try {
+        if (track_->readAhead())
+            return true;
+        if (!song_->explore(quit_))
+            return false;
+    } catch (const std::exception &) {
+        return false; // no memory for more than is wanted now. The song goes on, and this is tried again
+    }
+    control_.ring();
+    return true;
 }
 
 void Deck::unpack()
@@ -176,13 +191,7 @@ void Deck::unpack()
                 if (place >= 0)
                     track_->seek(place);
                 if (!room) {
-                    // Everything wanted is unpacked: a quiet moment to bring more of the packed file into memory, or to see
-                    // how long the rest of the song is.
-                    busy = track_->readAhead();
-                    if (!busy && song_->explore(quit_)) {
-                        busy = true;
-                        control_.ring();
-                    }
+                    busy = lookAhead();
                     continue;
                 }
                 if (track_->prepare(kStep))
@@ -204,7 +213,7 @@ void Deck::unpack()
                 if (turn == turn_) {
                     held_ += got;
                     ended_ = ended;
-                    ending_ = ending;
+                    ending_ = std::move(ending);
                 }
                 frames_ = track_->frames();
                 isReady = !ready_ && (ended_ || held_ >= format_.rate / 10);

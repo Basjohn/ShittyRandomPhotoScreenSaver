@@ -92,7 +92,7 @@ void Render::want(Want wish)
 
 void Render::run()
 {
-    watch::onRenderThread = true;
+    watch::role = watch::Role::Render;
     for (uint32_t heard = bell_.now();; heard = bell_.wait(heard)) {
         if (streaming_.load() && !quit_.load()) {
             output_.enter();
@@ -103,7 +103,7 @@ void Render::run()
         if (quit_.load())
             break;
     }
-    watch::onRenderThread = false; // what the system still frees when a thread ends is none of ours
+    watch::role = watch::Role::Other; // what the system still frees when a thread ends is none of ours
 }
 
 void Render::refuse(Take *take)

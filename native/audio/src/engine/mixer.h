@@ -35,6 +35,8 @@ public:
     uint32_t plan(Plan newest);
     uint32_t ready() const { return ready_.load(); } // the plan whose take is there, 0: it has to be made again
     int64_t begins() const { return begins_.load(); } // the frame of the sound at which that plan is first heard
+    // The plan that was given up because there was too little memory: nothing more comes of it. `control` is rung then too.
+    uint32_t lacked() const { return lacked_.load(); }
 
     // What follows the track that is heard, how it is joined to it, how loud they are, or their treatment has changed. The row
     // begins with that track. However many changes come one after the other, each take is heard before the next one is
@@ -79,6 +81,8 @@ private:
     };
 
     void run();
+    void pass();
+    void giveUp();
     void takeRing();
     void takePlan();
     void takeRow();
@@ -135,7 +139,7 @@ private:
     std::shared_ptr<Ring> wantedRing_;
     bool otherRing_ = false;
 
-    std::atomic<uint32_t> ready_ { 0 };
+    std::atomic<uint32_t> ready_ { 0 }, lacked_ { 0 };
     std::atomic<int64_t> begins_ { 0 };
     std::atomic<uint64_t> heard_ { 0 };
     std::atomic<bool> low_ { false };
