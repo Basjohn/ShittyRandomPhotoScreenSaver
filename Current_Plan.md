@@ -145,7 +145,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - *SMP:* the equalizer, [speakers and
     upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) and
     [the Visualizers' ring](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)
-    are in main; now the Visualizers hear it (step 4), by a fresh builder. [FFmpeg leaves all
+    are in main, and the Visualizers hear it (step 4). Now one pass over a song that measures its loudness, its true
+    height and the seek bar's waveform, by a fresh builder; quiet evenings next. [FFmpeg leaves all
     products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
     that.
   - *Visual and general:* what the operator's live test of Concrete Rain asks for, alone: one heavy visualizer job at
@@ -256,7 +257,10 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) and the
     ring (24 Dec, ABI 10; nobody has heard the speakers yet). Open: quiet evenings, exclusive mode on a real device,
     loudness for songs without tags.
-  - [ ] Step 4: the Visualizers hear it, with today's reaction.
+  - [~] Step 4: the Visualizers hear it, with today's reaction
+        ([figures](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-the-visualizers-hear)). In main since
+        24 Dec, proven in memory; nothing in the products asks for it until the music's own process does (step 5). Open:
+        every song at one level for them, whatever the ear is given, from the one measurement of the song.
   - [ ] Steps 5 to 11: after the steps above.
 
 ### Step 13
