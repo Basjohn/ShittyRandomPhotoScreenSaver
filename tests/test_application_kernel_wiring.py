@@ -19,6 +19,12 @@ def _state(engine) -> tuple[bool, bool, bool]:
             not get_global_clock_ticker().display_power_suspended)
 
 
+def _state_without_rotation(engine) -> tuple[bool, bool]:
+    from widgets.clock_ticker import get_global_clock_ticker
+
+    return engine.pause_owner.state.display_power_on, not get_global_clock_ticker().display_power_suspended
+
+
 @pytest.fixture
 def light():
     yield
@@ -41,28 +47,43 @@ def test_the_displays_power_stops_and_starts_rotation_pause_owner_and_clocks_tog
     assert seen == [(True, True, True), (False, False, False), (True, True, True)]
 
 
-@pytest.mark.xfail(strict=True, reason="a recurring timer runs from its making: rotation goes on in the dark")
-def test_displays_rebuilt_in_the_dark_wait_for_the_light(run, light):  # noqa: F811
+@pytest.mark.parametrize("when", ("the old displays go", "none stand"))
+def test_an_edge_in_the_middle_of_a_rebuild_is_not_lost(run, light, when):  # noqa: F811
     from PySide6.QtCore import QTimer
 
     seen = []
 
     def way(r):
         r.app.processEvents()
-        _displays_change(r)
-        _power(r.engine, False)
+        if when == "none stand":
+            _displays_change(r)
+            _power(r.engine, False)
+        else:
+            manager = r.engine.display_manager
+            clean = manager.cleanup
+
+            def going():
+                assert r.engine._shutting_down
+                _power(r.engine, False)
+                clean()
+
+            manager.cleanup = going
+            _displays_change(r)
+        assert _state_without_rotation(r.engine) == (False, False)
 
         def look():
             if not r.engine._running:
                 QTimer.singleShot(2, look)
                 return
             seen.append(_state(r.engine))
+            _power(r.engine, True)
+            seen.append(_state(r.engine))
             r.engine.stop()
 
         look()
 
     assert run(way) == 0
-    assert seen == [(False, False, False)]
+    assert seen == [(False, False, False), (True, True, True)]
 
 
 def test_a_kernels_auto_pause_has_the_pcs_senses(monkeypatch):

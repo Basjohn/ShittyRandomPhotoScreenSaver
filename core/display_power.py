@@ -1,9 +1,8 @@
 """The single display-power authority: are the console displays on or off?
 
-Nothing else in SRPSS listens for display power. The authority is owned by the
-process-scoped ``ScreensaverEngine`` (created in ``initialize``, retired in
-``cleanup``), so it outlives every display runtime generation, Settings round trip
-and topology rebuild. Consumers subscribe to ``power_changed(on, generation)`` and
+Nothing else in SRPSS listens for display power. The application kernel owns the
+authority (``engine.application_kernel``: made at its start, retired at its end), so
+it outlives every display runtime generation, Settings round trip and topology rebuild. Consumers subscribe to ``power_changed(on, generation)`` and
 query ``is_on`` when a new generation is built.
 
 Event-driven only. A platform backend reports raw states from wherever its system

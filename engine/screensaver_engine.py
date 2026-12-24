@@ -990,10 +990,10 @@ class ScreensaverEngine(QObject):
         work as under a pause, and the shared clock ticker stops. On re-applies the manager first, ticks the clock at once and
         restarts rotation from a full interval: a fresh hold,
         never a catch-up. A stale edge (an older generation reaching here after
-        a newer one) is ignored.
+        a newer one) is ignored; one during a rebuild counts, for the displays that come.
         """
         authority = self._display_power
-        if authority is None or int(generation) != authority.generation or self._shutting_down:
+        if authority is None or int(generation) != authority.generation:
             return
         timer = self._rotation_timer
         if not on and timer is not None:
@@ -1632,11 +1632,12 @@ class ScreensaverEngine(QObject):
                     self._schedule_startup_first_image_retry()
             
             self.auto_pause.begin_run()         # the one AUTO-PAUSE deadline (armed only while a time trigger is on)
-            # Start rotation timer
+            # Rotation: a recurring timer runs from its making, so in the dark it is stopped until the displays are back
             if self._rotation_timer and not suspended and self._display_power_on():
                 self._rotation_timer.start()
                 logger.info(f"Rotation timer started ({self._rotation_timer.interval()}ms)")
-            elif self._rotation_timer and not suspended:
+            elif self._rotation_timer:
+                self._rotation_timer.stop()
                 logger.info("[DISPLAY_POWER] Rotation waits for the displays to come back on")
             
             # Transition to RUNNING state
