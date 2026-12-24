@@ -31,6 +31,7 @@ from rendering.custom_child_geometry import CustomChildSize, child_role_map, cla
 from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 
+from .card_values import bounded_int, with_alpha
 from .work_suspension import ProviderWorkSuspension
 from .host import (
     ORDINARY_CARD_SHADOW_BASE,
@@ -49,15 +50,8 @@ from .theme_projection import (
 )
 
 
-def _bounded_int(value: object, default: int, low: int, high: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = int(default)
-    return max(low, min(high, parsed))
-
-
 def _coerce_bool(value: object, default: bool) -> bool:
+    """As ``card_values.as_bool``, but a word that is neither yes nor no is the default."""
     if isinstance(value, bool):
         return value
     if isinstance(value, str):
@@ -72,15 +66,8 @@ def _coerce_bool(value: object, default: bool) -> bool:
     return bool(value)
 
 
-def _bounded_float(value: object, default: float, low: float, high: float) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        parsed = float(default)
-    return max(low, min(high, parsed))
-
-
 def _rgba(value: object, fallback: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    """As ``card_values.rgba``, but only channels: a colour's name or hex text is the fallback."""
     if isinstance(value, (tuple, list)) and len(value) in {3, 4}:
         channels = list(value)
         if len(channels) == 3:
@@ -94,14 +81,6 @@ def _rgba(value: object, fallback: tuple[int, int, int, int]) -> tuple[int, int,
 
 def _qcolor(value: tuple[int, int, int, int]) -> QColor:
     return QColor(*value)
-
-
-def _with_alpha(value: tuple[int, int, int, int], scale: float) -> QColor:
-    color = QColor(*value)
-    color.setAlpha(max(0, min(255, int(round(color.alpha() * float(scale))))))
-    return color
-
-
 
 
 @lru_cache(maxsize=64)
@@ -315,7 +294,7 @@ class FeedPresentationConfig:
         return cls(
             custom=custom,
             font_family=str(values.get("font_family") or canonical["font_family"]),
-            font_size=_bounded_int(values.get("font_size"), int(canonical["font_size"]), 8, 48),
+            font_size=bounded_int(values.get("font_size"), int(canonical["font_size"]), 8, 48),
             text_color=text,
             show_background=_coerce_bool(
                 values.get("show_background", canonical["show_background"]),
@@ -328,8 +307,8 @@ class FeedPresentationConfig:
             header_fill_color=header_fill,
             header_border_color=header_border,
             header_text_color=header_text,
-            preferred_width=_bounded_int(values.get("preferred_width"), int(canonical["preferred_width"]), 320, 1600),
-            preferred_height=_bounded_int(values.get("preferred_height"), int(canonical["preferred_height"]), 180, 1800),
+            preferred_width=bounded_int(values.get("preferred_width"), int(canonical["preferred_width"]), 320, 1600),
+            preferred_height=bounded_int(values.get("preferred_height"), int(canonical["preferred_height"]), 180, 1800),
             monogram_ordinal=_monogram_ordinal(widgets, widget_id),
         )
 
@@ -398,13 +377,13 @@ class FeedPresentationStyle:
         return cls(
             card_style=OverlayCardStyle(
                 shell_enabled=config.show_background,
-                background_color=_with_alpha(config.background_color, config.background_opacity),
-                border_color=_with_alpha(config.border_color, config.border_opacity),
+                background_color=with_alpha(config.background_color, config.background_opacity),
+                border_color=with_alpha(config.border_color, config.border_opacity),
                 border_width=max(0.0, float(border_width)),
                 **drawn_card_corners("feeds"),
                 padding=14.0,
                 shadow_enabled=config.show_background and shadow.enabled,
-                shadow_color=_with_alpha(shadow.color, shadow.frame_opacity),
+                shadow_color=with_alpha(shadow.color, shadow.frame_opacity),
                 shadow_blur=min(80.0, shadow.blur_radius),
                 shadow_offset_x=card_offset[0],
                 shadow_offset_y=card_offset[1],
@@ -416,7 +395,7 @@ class FeedPresentationStyle:
             text_shadow_enabled=shadow.text_enabled,
             text_shadow_soft=resolve_soft_text_shadow(
                 shadow, bare_ink=None if config.show_background else config.text_color),
-            text_shadow_color=_with_alpha(shadow.color, shadow.text_opacity),
+            text_shadow_color=with_alpha(shadow.color, shadow.text_opacity),
             text_shadow_offset_x=text_offset[0],
             text_shadow_offset_y=text_offset[1],
         )

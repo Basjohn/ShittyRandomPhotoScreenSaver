@@ -34,9 +34,12 @@ from .theme_projection import (
     hide_borders, tile_wash, resolve_card_surface_colors, resolve_header_colors, resolve_primary_text_color,
 )
 from .logos import STEAM_LOGO
+from .card_values import as_bool, bounded_float, rgba
 from .steam_common import (
-    SteamSemanticPalette, SteamCardStyleProjection, project_steam_semantic_palette,
-    project_steam_card_style, as_bool, bounded_float, rgba as steam_rgba,
+    SteamSemanticPalette,
+    SteamCardStyleProjection,
+    project_steam_semantic_palette,
+    project_steam_card_style,
 )
 
 
@@ -195,9 +198,9 @@ def followed_visual_style(
         values = {}
     background, border = resolve_card_surface_colors(
         values=values, defaults=defaults,
-        background_color=steam_rgba(values.get("bg_color"), tuple(defaults["bg_color"])),
+        background_color=rgba(values.get("bg_color"), tuple(defaults["bg_color"])),
         background_opacity=bounded_float(values.get("bg_opacity"), defaults["bg_opacity"], 0.0, 1.0),
-        border_color=steam_rgba(values.get("border_color"), tuple(defaults["border_color"])),
+        border_color=rgba(values.get("border_color"), tuple(defaults["border_color"])),
         border_opacity=bounded_float(values.get("border_opacity"), defaults["border_opacity"], 0.0, 1.0),
     )
     width = drawn_card_border_width_px(widgets, "steam_progress")
@@ -241,13 +244,13 @@ class GamesYouFollowPresentationModel(QObject):
             card_values = {}
         self._header_fill, self._header_border, self._header_text = resolve_header_colors(
             "steam_progress", values=card_values, defaults=defaults,
-            fill=steam_rgba(defaults["bg_color"], (35, 35, 35, 255)),
-            border=steam_rgba(defaults["border_color"], (255, 255, 255, 255)),
-            text=steam_rgba(defaults["color"], (255, 255, 255, 230)),
+            fill=rgba(defaults["bg_color"], (35, 35, 35, 255)),
+            border=rgba(defaults["border_color"], (255, 255, 255, 255)),
+            text=rgba(defaults["color"], (255, 255, 255, 230)),
         )
         self._body_text = resolve_primary_text_color(
             values=card_values, defaults=defaults,
-            text_color=steam_rgba(defaults["color"], (255, 255, 255, 230)),
+            text_color=rgba(defaults["color"], (255, 255, 255, 230)),
         )
         self._runtime_generation = runtime_generation
         self._runtime_service: object | None = None

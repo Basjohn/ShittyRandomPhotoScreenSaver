@@ -25,6 +25,7 @@ from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 from rendering.custom_child_geometry import CustomChildSize, child_role_map, clamp_child_geometry
 from rendering.widget_descriptors import get_widget_runtime_descriptor
 
+from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .theme_projection import (
     ReadsThemeColours,
     drawn_card_corners,
@@ -76,60 +77,6 @@ _DETAIL_ICON_FILES = {
     "humidity": "detail/humidity.png",
     "wind": "detail/wind.png",
 }
-
-
-def _bounded_float(value: object, default: float, low: float, high: float) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        parsed = float(default)
-    return max(low, min(high, parsed))
-
-
-def _bounded_int(value: object, default: int, low: int, high: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = int(default)
-    return max(low, min(high, parsed))
-
-
-def _as_bool(value: object, default: bool) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off"}:
-            return False
-    if value is None:
-        return default
-    return bool(value)
-
-
-def _rgba(value: object, default: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
-    if isinstance(value, QColor):
-        color = QColor(value)
-    elif isinstance(value, (tuple, list)) and len(value) in {3, 4}:
-        channels = list(value)
-        if len(channels) == 3:
-            channels.append(255)
-        try:
-            color = QColor(*(max(0, min(255, int(channel))) for channel in channels))
-        except (TypeError, ValueError):
-            color = QColor(*default)
-    else:
-        color = QColor(str(value)) if value is not None else QColor()
-    if not color.isValid():
-        color = QColor(*default)
-    return color.red(), color.green(), color.blue(), color.alpha()
-
-
-def _with_alpha(rgba: tuple[int, int, int, int], scale: float) -> QColor:
-    color = QColor(*rgba)
-    color.setAlpha(max(0, min(255, int(round(color.alpha() * float(scale))))))
-    return color
 
 
 def _optional_float(value: object) -> float | None:
@@ -233,20 +180,20 @@ class WeatherPresentationConfig:
             widget_id=str(widget_id or "weather"),
             location=str(merged["location"] or defaults["location"]).strip(),
             font_family=str(merged["font_family"] or defaults["font_family"]),
-            font_size=_bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 256),
-            text_color=_rgba(merged["color"], tuple(defaults["color"])),
-            show_background=_as_bool(merged["show_background"], bool(defaults["show_background"])),
-            background_color=_rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            background_opacity=_bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
-            border_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            border_opacity=_bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
-            show_forecast=_as_bool(merged["show_forecast"], bool(defaults["show_forecast"])),
-            show_five_day_forecast=_as_bool(merged["show_five_day_forecast"], bool(defaults["show_five_day_forecast"])),
-            show_condition_icon=_as_bool(merged["show_condition_icon"], bool(defaults["show_condition_icon"])),
+            font_size=bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 256),
+            text_color=rgba(merged["color"], tuple(defaults["color"])),
+            show_background=as_bool(merged["show_background"], bool(defaults["show_background"])),
+            background_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
+            background_opacity=bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
+            border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            border_opacity=bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
+            show_forecast=as_bool(merged["show_forecast"], bool(defaults["show_forecast"])),
+            show_five_day_forecast=as_bool(merged["show_five_day_forecast"], bool(defaults["show_five_day_forecast"])),
+            show_condition_icon=as_bool(merged["show_condition_icon"], bool(defaults["show_condition_icon"])),
             icon_alignment=alignment,
-            icon_size=_bounded_int(merged["icon_size"], int(defaults["icon_size"]), 32, 256),
-            show_details_row=_as_bool(merged["show_details_row"], bool(defaults["show_details_row"])),
-            detail_icon_size=_bounded_int(merged["detail_icon_size"], int(defaults["detail_icon_size"]), 8, 96),
+            icon_size=bounded_int(merged["icon_size"], int(defaults["icon_size"]), 32, 256),
+            show_details_row=as_bool(merged["show_details_row"], bool(defaults["show_details_row"])),
+            detail_icon_size=bounded_int(merged["detail_icon_size"], int(defaults["detail_icon_size"]), 8, 96),
         )
 
     @classmethod
@@ -321,10 +268,10 @@ class WeatherPresentationStyle:
         return cls(
             card_style=OverlayCardStyle(
                 shell_enabled=config.show_background,
-                background_color=_with_alpha(
+                background_color=with_alpha(
                     config.background_color, config.background_opacity
                 ),
-                border_color=_with_alpha(config.border_color, config.border_opacity),
+                border_color=with_alpha(config.border_color, config.border_opacity),
                 border_width=max(0.0, float(border_width)),
                 **drawn_card_corners("weather"),
                 padding=14.0,
@@ -332,7 +279,7 @@ class WeatherPresentationStyle:
                     config.show_background
                     and shadow.enabled
                 ),
-                shadow_color=_with_alpha(shadow_rgba, frame_opacity),
+                shadow_color=with_alpha(shadow_rgba, frame_opacity),
                 shadow_blur=min(80.0, shadow.blur_radius),
                 shadow_offset_x=card_offset[0],
                 shadow_offset_y=card_offset[1],
@@ -344,7 +291,7 @@ class WeatherPresentationStyle:
             text_shadow_enabled=shadow.text_enabled,
             text_shadow_soft=resolve_soft_text_shadow(
                 shadow, bare_ink=None if config.show_background else config.text_color),
-            text_shadow_color=_with_alpha(shadow_rgba, text_opacity),
+            text_shadow_color=with_alpha(shadow_rgba, text_opacity),
             text_shadow_offset_x=text_offset[0],
             text_shadow_offset_y=text_offset[1],
         )

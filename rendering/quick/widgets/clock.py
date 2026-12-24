@@ -29,6 +29,7 @@ from rendering.widget_descriptors import get_widget_runtime_descriptor
 from widgets.clock_ticker import GlobalClockTicker, get_global_clock_ticker
 from widgets.timezone_utils import resolve_timezone
 
+from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .theme_projection import (
     ReadsThemeColours,
     drawn_card_corners,
@@ -60,65 +61,6 @@ _WEEKDAYS = (
 _ANALOG_RING_SHADOW_BASE = (3.0, 3.0)
 _ANALOG_HAND_SHADOW_BASE = (4.0, 4.0)
 _ANALOG_NUMERAL_CONTACT_BASE = (1.0, 1.0)
-
-
-def _bounded_float(value: object, default: float, low: float, high: float) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        parsed = float(default)
-    return max(low, min(high, parsed))
-
-
-def _bounded_int(value: object, default: int, low: int, high: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = int(default)
-    return max(low, min(high, parsed))
-
-
-def _as_bool(value: object, default: bool) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off"}:
-            return False
-    if value is None:
-        return default
-    return bool(value)
-
-
-def _rgba(value: object, default: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
-    if isinstance(value, QColor):
-        color = QColor(value)
-    elif isinstance(value, (tuple, list)) and len(value) in {3, 4}:
-        channels = list(value)
-        if len(channels) == 3:
-            channels.append(255)
-        try:
-            color = QColor(*(max(0, min(255, int(channel))) for channel in channels))
-        except (TypeError, ValueError):
-            color = QColor(*default)
-    else:
-        color = QColor(str(value)) if value is not None else QColor()
-    if not color.isValid():
-        color = QColor(*default)
-    return color.red(), color.green(), color.blue(), color.alpha()
-
-
-def _with_alpha(
-    rgba: tuple[int, int, int, int],
-    alpha_scale: float,
-) -> QColor:
-    color = QColor(*rgba)
-    color.setAlpha(
-        max(0, min(255, int(round(color.alpha() * float(alpha_scale)))))
-    )
-    return color
 
 
 def normalize_clock_display_mode(value: object) -> str:
@@ -202,38 +144,38 @@ class ClockPresentationConfig:
         return cls(
             widget_id=normalized_id,
             time_format=time_format,
-            show_seconds=_as_bool(resolved("show_seconds"), bool(canonical.get("show_seconds", base_canonical["show_seconds"]))),
+            show_seconds=as_bool(resolved("show_seconds"), bool(canonical.get("show_seconds", base_canonical["show_seconds"]))),
             timezone_name=str(resolved("timezone") or canonical.get("timezone", base_canonical["timezone"])),
-            show_timezone=_as_bool(resolved("show_timezone"), bool(canonical.get("show_timezone", base_canonical["show_timezone"]))),
-            show_day_of_week=_as_bool(resolved("show_day_of_week"), bool(base_canonical["show_day_of_week"])),
-            show_date=_as_bool(resolved("show_date"), bool(base_canonical["show_date"])),
-            show_separator=_as_bool(resolved("show_separator"), bool(base_canonical["show_separator"])),
-            separator_thickness=_bounded_float(
+            show_timezone=as_bool(resolved("show_timezone"), bool(canonical.get("show_timezone", base_canonical["show_timezone"]))),
+            show_day_of_week=as_bool(resolved("show_day_of_week"), bool(base_canonical["show_day_of_week"])),
+            show_date=as_bool(resolved("show_date"), bool(base_canonical["show_date"])),
+            show_separator=as_bool(resolved("show_separator"), bool(base_canonical["show_separator"])),
+            separator_thickness=bounded_float(
                 resolved("separator_thickness"), float(base_canonical["separator_thickness"]), 1.0, 8.0
             ),
             calendar_layout=calendar_layout,
-            calendar_font_size=_bounded_int(
+            calendar_font_size=bounded_int(
                 resolved("calendar_font_size"), int(base_canonical["calendar_font_size"]), 8, 256
             ),
             font_family=str(resolved("font_family") or canonical.get("font_family", base_canonical["font_family"])),
-            font_size=_bounded_int(
+            font_size=bounded_int(
                 resolved("font_size"), int(canonical.get("font_size", base_canonical["font_size"])), 8, 512
             ),
-            text_color=_rgba(
+            text_color=rgba(
                 resolved("color"), tuple(canonical.get("color", base_canonical["color"]))
             ),
-            show_background=_as_bool(resolved("show_background"), bool(base_canonical["show_background"])),
-            background_color=_rgba(resolved("bg_color"), tuple(base_canonical["bg_color"])),
-            background_opacity=_bounded_float(
+            show_background=as_bool(resolved("show_background"), bool(base_canonical["show_background"])),
+            background_color=rgba(resolved("bg_color"), tuple(base_canonical["bg_color"])),
+            background_opacity=bounded_float(
                 resolved("bg_opacity"), float(base_canonical["bg_opacity"]), 0.0, 1.0
             ),
-            border_color=_rgba(resolved("border_color"), tuple(base_canonical["border_color"])),
-            border_opacity=_bounded_float(
+            border_color=rgba(resolved("border_color"), tuple(base_canonical["border_color"])),
+            border_opacity=bounded_float(
                 resolved("border_opacity"), float(base_canonical["border_opacity"]), 0.0, 1.0
             ),
             display_mode=display_mode,
-            show_numerals=_as_bool(resolved("show_numerals"), bool(canonical.get("show_numerals", base_canonical["show_numerals"]))),
-            analog_face_shadow=_as_bool(resolved("analog_face_shadow"), bool(base_canonical["analog_face_shadow"])),
+            show_numerals=as_bool(resolved("show_numerals"), bool(canonical.get("show_numerals", base_canonical["show_numerals"]))),
+            analog_face_shadow=as_bool(resolved("analog_face_shadow"), bool(base_canonical["analog_face_shadow"])),
         )
 
     @classmethod
@@ -406,10 +348,10 @@ class ClockPresentationStyle:
         return cls(
             card_style=OverlayCardStyle(
                 shell_enabled=config.show_background,
-                background_color=_with_alpha(
+                background_color=with_alpha(
                     config.background_color, config.background_opacity
                 ),
-                border_color=_with_alpha(
+                border_color=with_alpha(
                     config.border_color, config.border_opacity
                 ),
                 border_width=max(0.0, float(border_width)),
@@ -418,7 +360,7 @@ class ClockPresentationStyle:
                 shadow_enabled=(
                     config.show_background and frame_shadow_enabled
                 ),
-                shadow_color=_with_alpha(shadow_rgba, frame_opacity),
+                shadow_color=with_alpha(shadow_rgba, frame_opacity),
                 shadow_blur=min(80.0, shadow.blur_radius),
                 shadow_offset_x=card_offset[0],
                 shadow_offset_y=card_offset[1],
@@ -431,7 +373,7 @@ class ClockPresentationStyle:
             text_shadow_enabled=text_shadow_enabled,
             text_shadow_soft=resolve_soft_text_shadow(
                 shadow, bare_ink=None if config.show_background else config.text_color),
-            text_shadow_color=_with_alpha(shadow_rgba, text_opacity),
+            text_shadow_color=with_alpha(shadow_rgba, text_opacity),
             text_shadow_offset_x=text_offset[0],
             text_shadow_offset_y=text_offset[1],
             # Analogue depth is family-authored; General Card/Text opacity and

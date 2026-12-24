@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     from widgets.media_volume_runtime import MediaVolumeRuntimeSnapshot
     from widgets.system_mute_runtime import SystemMuteRuntimeSnapshot
 
+from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .logos import provider_logo
 from .theme_projection import (
     drawn_card_corners,
@@ -56,60 +57,6 @@ from .host import (
     OverlayWidgetGeometry,
     RetainedOverlayWidget,
 )
-
-
-def _bounded_float(value: object, default: float, low: float, high: float) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        parsed = float(default)
-    return max(low, min(high, parsed))
-
-
-def _bounded_int(value: object, default: int, low: int, high: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = int(default)
-    return max(low, min(high, parsed))
-
-
-def _as_bool(value: object, default: bool) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off"}:
-            return False
-    return default if value is None else bool(value)
-
-
-def _rgba(
-    value: object, default: tuple[int, int, int, int]
-) -> tuple[int, int, int, int]:
-    if isinstance(value, QColor):
-        color = QColor(value)
-    elif isinstance(value, (tuple, list)) and len(value) in {3, 4}:
-        channels = list(value)
-        if len(channels) == 3:
-            channels.append(255)
-        try:
-            color = QColor(*(max(0, min(255, int(channel))) for channel in channels))
-        except (TypeError, ValueError):
-            color = QColor(*default)
-    else:
-        color = QColor(str(value)) if value is not None else QColor()
-    if not color.isValid():
-        color = QColor(*default)
-    return color.red(), color.green(), color.blue(), color.alpha()
-
-
-def _with_alpha(rgba: tuple[int, int, int, int], scale: float) -> QColor:
-    color = QColor(*rgba)
-    color.setAlpha(max(0, min(255, int(round(color.alpha() * scale)))))
-    return color
 
 
 _TITLE_CASE_WORD_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)*", re.UNICODE)
@@ -216,75 +163,75 @@ class MediaPresentationConfig:
             widget_id=str(widget_id or "media"),
             provider=preserve_provider_setting(merged["provider"] or defaults["provider"]),
             font_family=str(merged["font_family"] or defaults["font_family"]),
-            font_size=_bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 256),
-            text_color=_rgba(merged["color"], tuple(defaults["color"])),
-            show_background=_as_bool(merged["show_background"], bool(defaults["show_background"])),
-            background_color=_rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            background_opacity=_bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
-            border_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            border_opacity=_bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
-            header_fill_color=_rgba(merged["header_fill_color"], tuple(defaults["header_fill_color"])),
-            header_border_color=_rgba(merged["header_border_color"], tuple(defaults["header_border_color"])),
-            header_text_color=_rgba(merged["header_text_color"], tuple(defaults["header_text_color"])),
-            show_header_frame=_as_bool(merged["show_header_frame"], bool(defaults["show_header_frame"])),
-            show_album=_as_bool(merged["show_album"], bool(defaults["show_album"])),
-            show_playback_state=_as_bool(merged["show_playback_state"], bool(defaults["show_playback_state"])),
-            artwork_size=_bounded_int(merged["artwork_size"], int(defaults["artwork_size"]), 48, 512),
-            rounded_artwork_border=_as_bool(merged["rounded_artwork_border"], bool(defaults["rounded_artwork_border"])),
-            show_controls=_as_bool(merged["show_controls"], bool(defaults["show_controls"])),
-            playback_progress_enabled=_as_bool(
+            font_size=bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 256),
+            text_color=rgba(merged["color"], tuple(defaults["color"])),
+            show_background=as_bool(merged["show_background"], bool(defaults["show_background"])),
+            background_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
+            background_opacity=bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
+            border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            border_opacity=bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
+            header_fill_color=rgba(merged["header_fill_color"], tuple(defaults["header_fill_color"])),
+            header_border_color=rgba(merged["header_border_color"], tuple(defaults["header_border_color"])),
+            header_text_color=rgba(merged["header_text_color"], tuple(defaults["header_text_color"])),
+            show_header_frame=as_bool(merged["show_header_frame"], bool(defaults["show_header_frame"])),
+            show_album=as_bool(merged["show_album"], bool(defaults["show_album"])),
+            show_playback_state=as_bool(merged["show_playback_state"], bool(defaults["show_playback_state"])),
+            artwork_size=bounded_int(merged["artwork_size"], int(defaults["artwork_size"]), 48, 512),
+            rounded_artwork_border=as_bool(merged["rounded_artwork_border"], bool(defaults["rounded_artwork_border"])),
+            show_controls=as_bool(merged["show_controls"], bool(defaults["show_controls"])),
+            playback_progress_enabled=as_bool(
                 merged["playback_progress_enabled"], bool(defaults["playback_progress_enabled"])
             ),
-            playback_progress_height=_bounded_int(
+            playback_progress_height=bounded_int(
                 merged["playback_progress_height"], int(defaults["playback_progress_height"]), 3, 18
             ),
-            playback_progress_fill_color=_rgba(
+            playback_progress_fill_color=rgba(
                 merged["playback_progress_fill_color"], tuple(defaults["playback_progress_fill_color"])
             ),
-            playback_progress_track_color=_rgba(
+            playback_progress_track_color=rgba(
                 merged["playback_progress_track_color"], tuple(defaults["playback_progress_track_color"])
             ),
-            playback_progress_shadow_color=_rgba(
+            playback_progress_shadow_color=rgba(
                 merged["playback_progress_shadow_color"], tuple(defaults["playback_progress_shadow_color"])
             ),
-            playback_progress_shadow_enabled=_as_bool(
+            playback_progress_shadow_enabled=as_bool(
                 merged["playback_progress_shadow_enabled"], bool(defaults["playback_progress_shadow_enabled"])
             ),
-            playback_progress_glow_enabled=_as_bool(
+            playback_progress_glow_enabled=as_bool(
                 merged["playback_progress_glow_enabled"], bool(defaults["playback_progress_glow_enabled"])
             ),
-            playback_progress_glow_color=_rgba(
+            playback_progress_glow_color=rgba(
                 merged["playback_progress_glow_color"], tuple(defaults["playback_progress_glow_color"])
             ),
-            app_volume_enabled=_as_bool(
+            app_volume_enabled=as_bool(
                 merged["spotify_volume_enabled"], bool(defaults["spotify_volume_enabled"])
             ),
-            app_volume_fill_color=_rgba(
+            app_volume_fill_color=rgba(
                 merged["spotify_volume_fill_color"], tuple(defaults["spotify_volume_fill_color"])
             ),
-            app_volume_border_color=_rgba(
+            app_volume_border_color=rgba(
                 merged["spotify_volume_border_color"], tuple(defaults["spotify_volume_border_color"])
             ),
-            app_volume_border_width_px=_bounded_float(
+            app_volume_border_width_px=bounded_float(
                 merged["spotify_volume_border_width_px"],
                 float(defaults["spotify_volume_border_width_px"]), 0.0, 8.0
             ),
-            app_volume_track_color=_rgba(
+            app_volume_track_color=rgba(
                 merged["spotify_volume_track_color"], tuple(defaults["spotify_volume_track_color"])
             ),
-            system_mute_enabled=_as_bool(
+            system_mute_enabled=as_bool(
                 merged["mute_button_enabled"], bool(defaults["mute_button_enabled"])
             ),
-            controls_surface_color=_rgba(merged["bg_color"], tuple(defaults["bg_color"])),
+            controls_surface_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
             controls_surface_material=transport_material,
-            controls_border_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            controls_separator_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            controls_icon_color=_rgba(merged["color"], tuple(defaults["color"])),
-            system_mute_background_color=_rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            system_mute_border_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            system_mute_inner_border_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            system_mute_icon_color=_rgba(merged["color"], tuple(defaults["color"])),
-            system_mute_muted_icon_color=_rgba(merged["color"], tuple(defaults["color"])),
+            controls_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            controls_separator_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            controls_icon_color=rgba(merged["color"], tuple(defaults["color"])),
+            system_mute_background_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
+            system_mute_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            system_mute_inner_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            system_mute_icon_color=rgba(merged["color"], tuple(defaults["color"])),
+            system_mute_muted_icon_color=rgba(merged["color"], tuple(defaults["color"])),
         )
 
     @classmethod
@@ -493,10 +440,10 @@ class MediaPresentationStyle:
         return cls(
             card_style=OverlayCardStyle(
                 shell_enabled=config.show_background,
-                background_color=_with_alpha(
+                background_color=with_alpha(
                     config.background_color, config.background_opacity
                 ),
-                border_color=_with_alpha(config.border_color, config.border_opacity),
+                border_color=with_alpha(config.border_color, config.border_opacity),
                 border_width=max(0.0, float(border_width)),
                 **drawn_card_corners("media"),
                 padding=20.0,
@@ -504,7 +451,7 @@ class MediaPresentationStyle:
                     config.show_background
                     and shadow.enabled
                 ),
-                shadow_color=_with_alpha(
+                shadow_color=with_alpha(
                     shadow_rgba,
                     shadow.frame_opacity,
                 ),
@@ -519,14 +466,14 @@ class MediaPresentationStyle:
             text_shadow_enabled=shadow.text_enabled,
             text_shadow_soft=resolve_soft_text_shadow(
                 shadow, bare_ink=None if config.show_background else config.text_color),
-            text_shadow_color=_with_alpha(
+            text_shadow_color=with_alpha(
                 shadow_rgba,
                 shadow.text_opacity,
             ),
             text_shadow_offset_x=float(text_offset[0]),
             text_shadow_offset_y=float(text_offset[1]),
             surface_shadow_enabled=shadow.enabled,
-            surface_shadow_color=_with_alpha(
+            surface_shadow_color=with_alpha(
                 shadow_rgba,
                 shadow.frame_opacity * 0.45,
             ),

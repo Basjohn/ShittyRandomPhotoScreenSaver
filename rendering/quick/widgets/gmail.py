@@ -51,6 +51,7 @@ from widgets.gmail_components import (
 if TYPE_CHECKING:
     from widgets.gmail_runtime import GmailRuntimeSnapshot
 
+from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .logos import GMAIL_LOGO
 from .work_suspension import ProviderWorkSuspension
 from .host import (
@@ -72,58 +73,6 @@ _GMAIL_ACTION_ICONS = {
     "spam": resource_url("branding/logos/gmail-spam.png"),
     "trash": resource_url("branding/logos/gmail-trash.png"),
 }
-
-
-def _bounded_int(value: object, default: int, low: int, high: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = default
-    return max(low, min(high, parsed))
-
-
-def _bounded_float(value: object, default: float, low: float, high: float) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        parsed = default
-    return max(low, min(high, parsed))
-
-
-def _as_bool(value: object, default: bool) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off"}:
-            return False
-    return default if value is None else bool(value)
-
-
-def _rgba(value: object, default: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
-    if isinstance(value, QColor):
-        color = QColor(value)
-    elif isinstance(value, (tuple, list)) and len(value) in {3, 4}:
-        channels = list(value)
-        if len(channels) == 3:
-            channels.append(255)
-        try:
-            color = QColor(*(max(0, min(255, int(channel))) for channel in channels))
-        except (TypeError, ValueError):
-            color = QColor(*default)
-    else:
-        color = QColor(str(value)) if value is not None else QColor()
-    if not color.isValid():
-        color = QColor(*default)
-    return color.red(), color.green(), color.blue(), color.alpha()
-
-
-def _with_alpha(rgba: tuple[int, int, int, int], scale: float) -> QColor:
-    color = QColor(*rgba)
-    color.setAlpha(max(0, min(255, round(color.alpha() * scale))))
-    return color
 
 
 @dataclass(frozen=True)
@@ -178,50 +127,50 @@ class GmailPresentationConfig:
         if isinstance(values, Mapping):
             merged.update(values)
         return cls(
-            limit=_bounded_int(merged["limit"], int(defaults["limit"]), 1, LIST_WIDGET_MAX_CAPACITY),
+            limit=bounded_int(merged["limit"], int(defaults["limit"]), 1, LIST_WIDGET_MAX_CAPACITY),
             font_family=str(merged["font_family"] or defaults["font_family"]),
-            font_size=_bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 96),
-            text_color=_rgba(merged["color"], tuple(defaults["color"])),
-            show_background=_as_bool(merged["show_background"], bool(defaults["show_background"])),
-            background_color=_rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            background_opacity=_bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
-            border_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            border_opacity=_bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
-            header_fill_color=_rgba(merged["header_fill_color"], tuple(defaults["header_fill_color"])),
-            header_border_color=_rgba(merged["header_border_color"], tuple(defaults["header_border_color"])),
-            header_text_color=_rgba(merged["header_text_color"], tuple(defaults["header_text_color"])),
-            group_threads=_as_bool(merged["group_threads"], bool(defaults["group_threads"])),
-            show_sender=_as_bool(merged["show_sender"], bool(defaults["show_sender"])),
-            show_subject=_as_bool(merged["show_subject"], bool(defaults["show_subject"])),
-            show_envelope_icon=_as_bool(merged["show_envelope_icon"], bool(defaults["show_envelope_icon"])),
-            show_three_dot_menu=_as_bool(merged["show_three_dot_menu"], bool(defaults["show_three_dot_menu"])),
-            show_refresh_spiral=_as_bool(merged["show_refresh_spiral"], bool(defaults["show_refresh_spiral"])),
-            show_timestamp=_as_bool(merged["show_timestamp"], bool(defaults["show_timestamp"])),
-            show_unread_count_in_header=_as_bool(merged["show_unread_count_in_header"], bool(defaults["show_unread_count_in_header"])),
-            show_separators=_as_bool(merged["show_separators"], bool(defaults["show_separators"])),
-            show_header_border=_as_bool(merged["show_header_border"], bool(defaults["show_header_border"])),
-            desaturate_when_no_unread=_as_bool(merged["desaturate_when_no_unread"], bool(defaults["desaturate_when_no_unread"])),
-            separator_color=_rgba(merged["separator_color"], tuple(defaults["separator_color"])),
-            separator_thickness=_bounded_int(merged["separator_thickness"], int(defaults["separator_thickness"]), 0, 12),
-            boundary_separator_color=_rgba(
+            font_size=bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 96),
+            text_color=rgba(merged["color"], tuple(defaults["color"])),
+            show_background=as_bool(merged["show_background"], bool(defaults["show_background"])),
+            background_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
+            background_opacity=bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
+            border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            border_opacity=bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
+            header_fill_color=rgba(merged["header_fill_color"], tuple(defaults["header_fill_color"])),
+            header_border_color=rgba(merged["header_border_color"], tuple(defaults["header_border_color"])),
+            header_text_color=rgba(merged["header_text_color"], tuple(defaults["header_text_color"])),
+            group_threads=as_bool(merged["group_threads"], bool(defaults["group_threads"])),
+            show_sender=as_bool(merged["show_sender"], bool(defaults["show_sender"])),
+            show_subject=as_bool(merged["show_subject"], bool(defaults["show_subject"])),
+            show_envelope_icon=as_bool(merged["show_envelope_icon"], bool(defaults["show_envelope_icon"])),
+            show_three_dot_menu=as_bool(merged["show_three_dot_menu"], bool(defaults["show_three_dot_menu"])),
+            show_refresh_spiral=as_bool(merged["show_refresh_spiral"], bool(defaults["show_refresh_spiral"])),
+            show_timestamp=as_bool(merged["show_timestamp"], bool(defaults["show_timestamp"])),
+            show_unread_count_in_header=as_bool(merged["show_unread_count_in_header"], bool(defaults["show_unread_count_in_header"])),
+            show_separators=as_bool(merged["show_separators"], bool(defaults["show_separators"])),
+            show_header_border=as_bool(merged["show_header_border"], bool(defaults["show_header_border"])),
+            desaturate_when_no_unread=as_bool(merged["desaturate_when_no_unread"], bool(defaults["desaturate_when_no_unread"])),
+            separator_color=rgba(merged["separator_color"], tuple(defaults["separator_color"])),
+            separator_thickness=bounded_int(merged["separator_thickness"], int(defaults["separator_thickness"]), 0, 12),
+            boundary_separator_color=rgba(
                 merged["boundary_separator_color"], tuple(defaults["boundary_separator_color"])
             ),
-            boundary_separator_thickness=_bounded_int(
+            boundary_separator_thickness=bounded_int(
                 merged["boundary_separator_thickness"], int(defaults["boundary_separator_thickness"]), 0, 12
             ),
-            auto_title_case=_as_bool(merged["auto_title_case"], bool(defaults["auto_title_case"])),
-            clean_sender_names=_as_bool(merged["clean_sender_names"], bool(defaults["clean_sender_names"])),
-            max_sender_words=_bounded_int(merged["max_sender_words"], int(defaults["max_sender_words"]), 0, 20),
-            max_subject_words=_bounded_int(merged["max_subject_words"], int(defaults["max_subject_words"]), 0, 30),
-            sender_subject_ratio=_bounded_int(merged["sender_subject_ratio"], int(defaults["sender_subject_ratio"]), 10, 90),
+            auto_title_case=as_bool(merged["auto_title_case"], bool(defaults["auto_title_case"])),
+            clean_sender_names=as_bool(merged["clean_sender_names"], bool(defaults["clean_sender_names"])),
+            max_sender_words=bounded_int(merged["max_sender_words"], int(defaults["max_sender_words"]), 0, 20),
+            max_subject_words=bounded_int(merged["max_subject_words"], int(defaults["max_subject_words"]), 0, 30),
+            sender_subject_ratio=bounded_int(merged["sender_subject_ratio"], int(defaults["sender_subject_ratio"]), 10, 90),
             date_display_mode=str(merged["date_display_mode"] or defaults["date_display_mode"]),
-            width=_bounded_int(merged["width"], int(defaults["width"]), 200, 1200),
+            width=bounded_int(merged["width"], int(defaults["width"]), 200, 1200),
             # Semantic-only action palette seeds inherit widget-local roles.
             # ``from_widgets_mapping`` resolves them through the active Widget Theme.
-            action_popup_surface_color=_rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            action_popup_border_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            action_popup_hover_color=_rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            action_popup_text_color=_rgba(merged["color"], tuple(defaults["color"])),
+            action_popup_surface_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
+            action_popup_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            action_popup_hover_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
+            action_popup_text_color=rgba(merged["color"], tuple(defaults["color"])),
         )
 
     @classmethod
@@ -344,13 +293,13 @@ class GmailPresentationStyle:
         return cls(
             card_style=OverlayCardStyle(
                 shell_enabled=config.show_background,
-                background_color=_with_alpha(config.background_color, config.background_opacity),
-                border_color=_with_alpha(config.border_color, config.border_opacity),
+                background_color=with_alpha(config.background_color, config.background_opacity),
+                border_color=with_alpha(config.border_color, config.border_opacity),
                 border_width=max(0.0, float(border_width)),
                 **drawn_card_corners("gmail"),
                 padding=14.0,
                 shadow_enabled=config.show_background and shadow.enabled,
-                shadow_color=_with_alpha(
+                shadow_color=with_alpha(
                     shadow_rgba,
                     shadow.frame_opacity,
                 ),
@@ -365,7 +314,7 @@ class GmailPresentationStyle:
             text_shadow_enabled=shadow.text_enabled,
             text_shadow_soft=resolve_soft_text_shadow(
                 shadow, bare_ink=None if config.show_background else config.text_color),
-            text_shadow_color=_with_alpha(
+            text_shadow_color=with_alpha(
                 shadow_rgba,
                 shadow.text_opacity,
             ),

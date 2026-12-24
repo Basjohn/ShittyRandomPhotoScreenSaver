@@ -39,7 +39,7 @@ from .host import (
     RetainedOverlayWidget,
 )
 from .logos import SYSTEM_STATS_ICON
-from .steam_common import as_bool, bounded_float, bounded_int, rgba, with_alpha
+from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .theme_projection import (
     drawn_card_corners,
     resolve_soft_text_shadow,
