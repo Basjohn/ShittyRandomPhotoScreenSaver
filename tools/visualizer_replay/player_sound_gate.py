@@ -10,10 +10,13 @@ every start today. ``--worker``: a real engine worker process hears the ring whi
 clock, and then stands.
 
     python tools/visualizer_replay/player_sound_gate.py --smp --out <report.json> [--recording NAME ...]
-        [--rates 48000 44100 96000] [--seconds 30] [--modes ...] [--worker]
+        [--rates 48000 44100 96000] [--seconds 30] [--modes ...] [--loudness LUFS] [--worker]
 
-Exit 1 when the blocks at 48 kHz are not the recording's own, another rate is more than a fifth as far away as
-another phase for any mode, or the worker shows no bars.
+``--loudness``: the song is mastered so many LUFS loud, and the player is told so, as after its one pass over the song.
+What every mode makes of it must be what it makes of the recording, which has the level of a song at -18.
+
+Exit 1 when the blocks at 48 kHz are not the recording's own, bit for bit, another rate or loudness is more than a fifth
+as far away as another phase for any mode, or the worker shows no bars.
 """
 from __future__ import annotations
 
@@ -47,6 +50,8 @@ RATE = visualizer_sound.RATE
 TICK_HZ = 90
 #: The song begins a little later than its stream, whose first moments fade in for the ear.
 QUIET_S = 0.5
+#: How loud a song is in the ring if anybody knows its loudness.
+RING_LUFS = -18.0
 
 
 def modes() -> tuple[str, ...]:
@@ -81,11 +86,11 @@ def write_song(path: Path, mono: np.ndarray, rate: int) -> Path:
 class Player:
     """The player's engine in memory, playing one song. Its time is what was played, from nought on."""
 
-    def __init__(self, song: Path, rate: int) -> None:
+    def __init__(self, song: Path, rate: int, loudness: float | None = None) -> None:
         self.rate, self._moved, self._number = rate, 0, 0
         self.engine = loader.load().module.Engine()
         self.command("ring", on=True)
-        self.command("track", track=1, path=str(song))
+        self.command("track", track=1, path=str(song), measured=None if loudness is None else {"loudness": loudness})
         self.command("play")
         self.until(0.05)
         self.ring = self.engine.state()["ring"]
@@ -119,10 +124,10 @@ def _clock(now):
         visualizer_sound.time = kept
 
 
-def heard(song: Path, rate: int, size: int, seconds: float) -> dict:
+def heard(song: Path, rate: int, size: int, seconds: float, loudness: float | None = None) -> dict:
     """What the analysis would take at every step: the newest block and its first frame, counted from the song's begin at
     48 kHz, as (step, frame, block). And how far behind the ear its end was, in ms, and the milliseconds of every look."""
-    player, blocks, taken, late, cost = Player(song, rate), [], [], [], []
+    player, blocks, taken, late, cost = Player(song, rate, loudness), [], [], [], []
     source = visualizer_sound.player_sound(player.ring).open(AudioCaptureConfig(block_size=size))
     begin = round(QUIET_S * RATE)
     try:
@@ -222,21 +227,24 @@ def apart(one, other) -> dict:
     return found
 
 
-def both_ways(pcm: np.ndarray, rate: int, wanted: tuple[str, ...], seconds: float, folder: Path) -> dict:
-    """One recording at one rate, out of the ring against as it is, for every mode."""
+def both_ways(pcm: np.ndarray, rate: int, wanted: tuple[str, ...], seconds: float, folder: Path, loudness: float | None = None,
+              told: bool = True) -> dict:
+    """One recording at one rate, out of the ring against as it is, for every mode. ``loudness``: how loud the song is
+    mastered, in LUFS, and ``told``: whether the player knows it."""
     turned = pcm if rate == RATE else at_rate(pcm, rate)
     # What the way to another rate and back leaves of the recording: nobody hears more of it at that rate.
     whole = pcm if rate == RATE else _back(turned, rate)
-    song = write_song(folder / f"{uuid.uuid4().hex}.wav", turned, rate)
+    louder = 1.0 if loudness is None else 10 ** ((loudness - RING_LUFS) / 20)
+    song = write_song(folder / f"{uuid.uuid4().hex}.wav", turned if louder == 1.0 else turned * louder, rate)
     # The recording as the song's own numbers give it: dividing and multiplying by LEVEL rounds the last bit.
     level = np.float32(visualizer_sound.LEVEL)
     whole = np.concatenate([np.zeros(RATE, np.float32), (whole / level).astype(np.float32) * level, np.zeros(RATE, np.float32)])
-    found, looks = {"modes": {}, "looks": {}}, {}
+    found, looks = {"exact": rate == RATE and louder == 1.0, "modes": {}, "looks": {}}, {}
     try:
         for mode in wanted:
             size = block_size(mode)
             if size not in looks:
-                looks[size] = look = heard(song, rate, size, seconds)
+                looks[size] = look = heard(song, rate, size, seconds, loudness if told else None)
                 direct = [whole[RATE + first:RATE + first + size] for _, first, _ in look["blocks"]]
                 error = max(float(np.abs(a - b).max()) for a, (_, _, b) in zip(direct, look["blocks"]))
                 late, cost = look["late"], look["cost"]
@@ -264,15 +272,15 @@ def _back(turned: np.ndarray, rate: int) -> np.ndarray:
     return (np.fft.irfft(whole, size) * (size / len(turned))).astype(np.float32)
 
 
-def problems(found: dict, rate: int) -> list[str]:
+def problems(found: dict) -> list[str]:
     """Where the ring is not today's reaction."""
-    said = [f"{size}: another sound than the recording" for size, look in found["looks"].items() if rate == RATE and not look["same"]]
+    said = [f"{size}: another sound than the recording" for size, look in found["looks"].items() if found["exact"] and not look["same"]]
     for mode, row in found["modes"].items():
         for name, value in row["ring"].items():
             chance = row["another phase"][name]
             if name == "onsets":
                 value, chance = (part["missing"] + part["new"] for part in (value, chance))
-            if value > (0.0 if rate == RATE else max(chance / 5, 1e-4)):
+            if value > (0.0 if found["exact"] else max(chance / 5, 1e-4)):
                 said.append(f"{mode}, {name}: {value} apart, another phase {chance}")
     return said
 
@@ -426,6 +434,7 @@ def main(argv=None) -> int:
     parser.add_argument("--rates", nargs="*", type=int, default=[RATE, 44100, 96000])
     parser.add_argument("--modes", nargs="*", default=modes())
     parser.add_argument("--seconds", type=float, default=30.0)
+    parser.add_argument("--loudness", type=float, help="how loud the song is mastered, in LUFS; the player is told so")
     parser.add_argument("--worker", action="store_true", help="also let a real engine worker hear the ring")
     parser.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     args = parser.parse_args(argv)
@@ -433,7 +442,7 @@ def main(argv=None) -> int:
     from PySide6.QtCore import QCoreApplication
 
     app = QCoreApplication.instance() or QCoreApplication([])
-    report, said = {"level": visualizer_sound.LEVEL, "lead_s": visualizer_sound.LEAD_S, "recordings": {}}, []
+    report, said = {"level": visualizer_sound.LEVEL, "lead_s": visualizer_sound.LEAD_S, "loudness": args.loudness, "recordings": {}}, []
     paths = [path for path in sorted(RECORDINGS.glob("*.jsonl")) if not args.recording or path.stem in args.recording]
     if not paths:
         parser.error(f"no such recording in {RECORDINGS}")
@@ -442,8 +451,8 @@ def main(argv=None) -> int:
             pcm = sound_of(path)[:round((args.seconds + 1.0) * RATE)]
             row = report["recordings"][path.stem] = {}
             for rate in args.rates:
-                row[rate] = both_ways(pcm, rate, tuple(args.modes), args.seconds, folder)
-                wrong = problems(row[rate], rate)
+                row[rate] = both_ways(pcm, rate, tuple(args.modes), args.seconds, folder, args.loudness)
+                wrong = problems(row[rate])
                 said += [f"{path.stem} at {rate}, {line}" for line in wrong]
                 print(f"[PLAYER_SOUND] {path.stem} at {rate}: {len(wrong)} problems {row[rate]['looks']}", flush=True)
                 args.out.write_text(json.dumps(report, indent=1), encoding="utf-8")

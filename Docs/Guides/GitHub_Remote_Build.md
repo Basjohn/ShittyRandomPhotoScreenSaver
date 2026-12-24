@@ -423,7 +423,8 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
 - **FFmpeg is the second judge,** in this step only: `native/audio/judge.py` makes files with many encoders
   (`judge_files.py`), unpacks each with the core and with FFmpeg, and compares them. FFmpeg comes as a Python package
   with its hash in `requirements_judge.txt`; on Linux the formats' usual programs come from Ubuntu's packages. Nothing
-  of either is linked, shipped or fetched to this machine. Every file must agree, or the build is not accepted.
+  of either is linked, shipped or fetched to this machine. Every file must agree, or the build is not accepted. Its
+  `ebur128` filter also judges the loudness and the peak the core measures (`judge_loudness.py`).
 - **Monkey's Audio has no other encoder than its own SDK.** It is compiled into the test program and nowhere else
   (`libraries.json`, `"ships": false`) and makes the judge's files too (`--pack`). What the SDK no longer writes comes
   from FFmpeg's own test files: `native/audio/tests/outside.json` pins them by hash, the runner fetches them for the

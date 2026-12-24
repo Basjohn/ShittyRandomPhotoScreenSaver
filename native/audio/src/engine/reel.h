@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "../sound/resampler.h"
@@ -25,6 +26,14 @@ struct Join {
     bool operator==(const Join &) const = default;
 };
 
+// A track for the Visualizers. They get every song at one level, whatever the ear is given.
+struct Seen {
+    double level = 1.0;               // what the map's numbers are multiplied by for them
+    std::optional<float> loudness {}; // of the track itself, in LUFS, if anybody knows it
+
+    bool operator==(const Seen &) const = default;
+};
+
 // One track of a row.
 struct Cue {
     std::shared_ptr<Deck> deck;               // it is open
@@ -32,12 +41,14 @@ struct Cue {
     SpeakerMap map;                           // from its speakers to those of the stream that are there
     double level = 1.0;                       // what the map's numbers are multiplied by
     Join join {};                             // to the track before it
+    Seen seen {};
 
     // For one stream: the filter follows from the deck.
-    bool operator==(const Cue &other) const
+    bool soundsAs(const Cue &other) const
     {
         return deck == other.deck && map == other.map && level == other.level && join == other.join;
     }
+    bool operator==(const Cue &other) const { return soundsAs(other) && seen == other.seen; }
 };
 
 // Tracks one behind the other as one signal at the stream's rate and for its speakers. Tracks of one rate that are joined
@@ -57,7 +68,9 @@ public:
         uint8_t depth = kAltered;
         bool own = false; // some of it has sound for more than the front pair
     };
-    Piece mix(double *to, int64_t wanted);
+    // `shares`: what each frame is to be multiplied by, so that the Visualizers have every song at its Seen::level. One
+    // number for a song, which goes over into the next one's as the ear's does.
+    Piece mix(double *to, double *shares, int64_t wanted);
     // What is heard at a place, up to a second behind the next frame: the song, its frame, and its rate, up to another place.
     struct Name {
         uint64_t track = 0;
@@ -65,8 +78,8 @@ public:
         uint32_t rate = 0;
         int64_t until = kNever;
         uint64_t deck = 0;
-        float level = 1.0f; // these two as in a Segment
-        float loudness = std::numeric_limits<float>::quiet_NaN();
+        Seen seen {};
+        double quieter = 1.0; // what its map has divided by
     };
     Name nameOf(int64_t place) const;
     bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read
@@ -75,17 +88,22 @@ public:
     size_t holds() const;        // so many tracks have begun and may be gone back to
 
     // Another row. It begins with a track of the old one that is heard now. True: it changes what has come out already, and
-    // back() has to follow. Otherwise it is simply gone on with.
+    // back() has to follow. Otherwise it is simply gone on with. For another Seen alone nothing is mixed again: the next
+    // frames go over to it.
     bool change(std::vector<Cue> row);
     // The next frame is this one again, at most a second back, and from there on it is as the newest row says.
     void back(int64_t place);
 
 private:
+    static constexpr int64_t kLongAgo = -kNever / 2;
+
     struct Part {
         Cue cue;
         int64_t first = 0; // the strand's frame, at the track's rate, that the track's frame `from` falls on
         int64_t from = 0;
         int64_t named = 0; // from this frame of the reel on it is the one that is heard
+        int64_t turns = kLongAgo; // from this frame on it goes over to its cue's Seen, from what that `was` before
+        Seen was {};
     };
     struct Strand {
         std::shared_ptr<const RateFilter> filter;
@@ -126,6 +144,9 @@ private:
     int64_t placeOf(const Strand &strand, int64_t frame) const;
     double levelBehind(const Strand &strand) const;
     int64_t ramp(const Strand &strand) const;
+    double seenAt(const Part &part, int64_t place) const;
+    void turn(Part &part, const Cue &cue);
+    void share(double *to, int64_t count) const;
     int64_t ready(Strand &strand, int64_t wanted);
     int64_t take(Strand &strand, double *to, int64_t wanted);
     void give(Strand &strand, double *to, int64_t count);

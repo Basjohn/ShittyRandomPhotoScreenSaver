@@ -1,0 +1,195 @@
+"""The audio core's one pass over a song as Python has it (``Measure``, ``album_loudness`` and ``command(measured=...)``): its
+loudness against a second computation of the standard, by the spectrum instead of filters; the hash of its packets; that it
+reads a file once, runs beside everything else and can be stopped. The arithmetic itself, every format, damage and parts are
+``native/audio/tests/measure_test.cpp``'s, and FFmpeg judges it in ``native/audio/judge_loudness.py``. Nothing sounds."""
+from __future__ import annotations
+
+import hashlib
+import math
+import os
+import struct
+import sys
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from core import smp as gate
+from smp.audio import loader
+
+INSTALLED = Path(__file__).resolve().parents[1] / loader.FOLDERS[loader.MODULE_NAME]
+pytestmark = pytest.mark.skipif(not INSTALLED.is_dir(), reason="this checkout has no audio core (release/audio_module)")
+RATE = 48000
+
+
+@pytest.fixture
+def core(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["main.py", gate.SMP_FLAG])
+    return loader.load().module
+
+
+def _wav(path: Path, sound: np.ndarray, behind: bytes = b"") -> Path:
+    """Frames by channels, in 32 bit floats."""
+    data = sound.astype("<f4").tobytes()
+    form = struct.pack("<HHIIHH", 3, sound.shape[1], RATE, RATE * 4 * sound.shape[1], 4 * sound.shape[1], 32)
+    inside = b"WAVEfmt " + struct.pack("<I", len(form)) + form + b"data" + struct.pack("<I", len(data)) + data + behind
+    path.write_bytes(b"RIFF" + struct.pack("<I", len(inside)) + inside)
+    return path
+
+
+def _music(seconds: float, seed: int, level: float = 0.1) -> np.ndarray:
+    """Noise in stereo whose loudness changes every second, now and then by more than the gate lets pass."""
+    draw = np.random.default_rng(seed)
+    steps = 10.0 ** (draw.uniform(-30, 0, math.ceil(seconds)) / 20)
+    return level * draw.normal(size=(round(seconds * RATE), 2)) * np.repeat(steps, RATE)[:round(seconds * RATE), None]
+
+
+def powers(sound: np.ndarray) -> np.ndarray:
+    """Of every piece of 0.4 seconds, by ITU-R BS.1770 written down a second time: the two filters are factors of the spectrum
+    here."""
+    turn = np.exp(-2j * np.pi * np.fft.rfftfreq(2 * len(sound)))
+    weight = np.ones(len(turn), dtype=complex)
+    for b, a in (((1.53512485958697, -2.69169618940638, 1.19839281085285), (1, -1.69065929318241, 0.73248077421585)),
+                 ((1, -2, 1), (1, -1.99004745483398, 0.99007225036621))):
+        weight *= np.polyval(b[::-1], turn) / np.polyval(a[::-1], turn)
+    heard = np.fft.irfft(np.fft.rfft(sound, 2 * len(sound), axis=0) * weight[:, None], axis=0)[:len(sound)]
+    sums = np.concatenate([[0.0], np.cumsum((heard ** 2).sum(axis=1))])
+    begins = np.arange(0, len(sound) - 19200 + 1, 4800)
+    return (sums[begins + 19200] - sums[begins]) / 19200
+
+
+def loudness(*songs: np.ndarray) -> float:
+    """Of the pieces of all these songs together."""
+    all_ = np.concatenate([powers(song) for song in songs])
+    all_ = all_[all_ > 10 ** ((-70 + 0.691) / 10)]
+    return 10 * math.log10(all_[all_ > all_.mean() / 10].mean()) - 0.691
+
+
+def test_the_loudness_is_that_of_the_standard(core, tmp_path):
+    songs = [_music(9.3, seed, 0.3 / 2 ** seed) for seed in range(4)]
+    found = [core.Measure(str(_wav(tmp_path / f"{i}.wav", song))).run() for i, song in enumerate(songs)]
+    for song, one in zip(songs, found):
+        assert one["loudness"] == pytest.approx(loudness(song), abs=0.02)
+        highest = np.abs(song).max()
+        assert highest * 0.999 < one["peak"] < highest * 1.5 and one["mixture"] == one["peak"]
+    album = core.album_loudness([one["blocks"] for one in found])
+    assert album == pytest.approx(loudness(*songs), abs=0.05)
+    assert abs(album - np.mean([one["loudness"] for one in found])) > 1                    # which no mean of theirs would give
+    assert core.album_loudness([]) is None and core.album_loudness([found[0]["blocks"]]) == pytest.approx(found[0]["loudness"], abs=0.05)
+    for bad in ([b"short"], ["text"], 5):
+        with pytest.raises((TypeError, ValueError)):
+            core.album_loudness(bad)
+
+
+def test_the_waveform_has_the_lowest_and_the_highest_value_of_every_place(core, tmp_path):
+    song = _music(7.0, 5)
+    found = core.Measure(str(_wav(tmp_path / "song.wav", song)), places=70).run()
+    waveform = np.frombuffer(found["waveform"], np.int8).reshape(70, 2) / 127 * found["peak"]
+    step, place = found["peak"] / 127, len(song) // 70
+    for i, (low, high) in enumerate(waveform):                          # the edge of a place is an eighth of it wide
+        own, around = song[i * place:(i + 1) * place], song[max(i * place - place // 8, 0):(i + 1) * place + place // 8]
+        assert around.min() - step < low < own.min() + step and own.max() - step < high < around.max() + step
+    assert waveform.max() > 5 * waveform[:, 1].min()
+    assert len(core.Measure(str(tmp_path / "song.wav")).run()["waveform"]) == 2000
+    for places in (0, 10 ** 6):
+        with pytest.raises(ValueError):
+            core.Measure(str(tmp_path / "song.wav"), places=places)
+
+
+def test_the_hash_knows_a_song_by_its_sound_alone(core, tmp_path):
+    song = _music(2.0, 6)
+    wanted = hashlib.blake2b(song.astype("<f4").tobytes(), digest_size=16).hexdigest()
+    first = core.Measure(str(_wav(tmp_path / "first.wav", song))).run()
+    tagged = core.Measure(str(_wav(tmp_path / "ein anderer Name \u266b.wav", song, b"junk" + struct.pack("<I", 4000) + b"x" * 4000))).run()
+    song[-1, 1] += 0.01
+    other = core.Measure(str(_wav(tmp_path / "first.wav", song))).run()
+    assert first["hash"] == tagged["hash"] == wanted != other["hash"]
+
+
+def test_a_file_that_cannot_be_played_says_why(core, tmp_path):
+    broken = tmp_path / "broken.flac"
+    broken.write_bytes(b"no music")
+    for file, fault in ((broken, "not_audio"), (tmp_path / "gone.wav", "cannot_read")):
+        found = core.Measure(str(file), places=5).run()
+        assert found["format"]["rate"] == 0 and found["reason"] and found["loudness"] is None and found["waveform"] == bytes(10)
+        assert found["fault"] == fault or found["fault"]
+    file = _wav(tmp_path / "cut.wav", _music(3.0, 7))
+    file.write_bytes(file.read_bytes()[:RATE * 8])                      # a second is all that is left of it
+    found = core.Measure(str(file), places=30).run()
+    assert found["fault"] and found["loudness"] is not None and np.frombuffer(found["waveform"], np.int8)[:16].all()
+
+
+def test_it_runs_beside_everything_else_and_stops_at_once(core, tmp_path):
+    """Other threads of Python run while it does, and one of them stops it."""
+    file = _wav(tmp_path / "long.wav", np.tile(_music(20.0, 8), (12, 1)))
+    began = time.perf_counter()
+    assert core.Measure(str(file)).run()["loudness"] is not None
+    whole = time.perf_counter() - began
+    job, answers = core.Measure(str(file)), []
+    thread = threading.Thread(target=lambda: answers.append((job.run(), time.perf_counter())))
+    thread.start()
+    longest, last, until = 0.0, time.perf_counter(), time.perf_counter() + whole / 4
+    while time.perf_counter() < until:
+        time.sleep(0.001)
+        longest, last = max(longest, time.perf_counter() - last), time.perf_counter()
+    assert thread.is_alive() and longest < whole / 8
+    stopped = time.perf_counter()
+    job.stop()
+    thread.join(30)
+    assert answers[0][0] is None and answers[0][1] - stopped < whole / 4
+    assert job.run() is None                                            # it stays stopped
+
+
+def test_a_file_is_read_once(core, tmp_path):
+    psutil = pytest.importorskip("psutil")
+    file = _wav(tmp_path / "song.wav", _music(60.0, 9))
+    process = psutil.Process()
+    before = process.io_counters().read_bytes
+    core.Measure(str(file)).run()
+    read = process.io_counters().read_bytes - before
+    if sys.platform != "win32":                                         # there it counts what came from the disk itself
+        assert read <= file.stat().st_size * 1.05
+    else:
+        assert file.stat().st_size <= read <= file.stat().st_size * 1.05
+
+
+def test_what_was_measured_counts_where_a_tag_would(core, tmp_path):
+    file = str(_wav(tmp_path / "song.wav", _music(3.0, 10)))
+    numbers = core.Measure(file).run()
+    measured = {key: numbers[key] for key in ("loudness", "peak", "mixture")}
+    engine = core.Engine(rate=RATE)
+
+    def gain(**values) -> tuple:
+        engine.advance(480)
+        found = engine.state()["gain"]
+        return found["source"], found["album"], round(found["asked"], 6)
+
+    try:
+        engine.command(1, "sound", gain="track")
+        engine.command(2, "track", track=1, path=file, measured=measured)
+        assert gain() == ("measured", False, round(-18 - numbers["loudness"], 6))
+        engine.command(3, "sound", gain="album")
+        engine.command(4, "track", track=2, path=file, measured={**measured, "album": -11.0, "album_peak": 1.0})
+        assert gain() == ("measured", True, -7.0)
+        engine.command(5, "track", track=3, path=file)
+        assert gain()[0] == ""
+        engine.command(6, "measured", track=3, measured={"loudness": -20.0})            # nothing of it was heard yet
+        assert gain() == ("measured", False, 2.0)
+        engine.command(7, "measured", track=9, measured=measured)
+        engine.advance(480)
+        answer = engine.state()["results"][-1]
+        assert (answer["kind"], answer["of"]) == ("refused", 7)
+        for bad in ({"loudness": math.nan}, {"loudness": "loud"}, {"peak": -1.0}, {"mixture": math.inf}, {"volume": 1.0}, 5):
+            with pytest.raises((TypeError, ValueError)):
+                engine.command(8, "track", track=4, path=file, measured=bad)
+    finally:
+        engine.close()
+
+
+def test_with_the_gate_shut_there_is_nothing_to_measure_with(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["main.py"])
+    with pytest.raises(loader.AudioCoreUnavailable):
+        loader.load()
+    assert os.environ.get(gate.SMP_FLAG) is None

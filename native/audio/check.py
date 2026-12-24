@@ -336,6 +336,50 @@ def seen(core, folder: Path) -> dict[str, bool]:
     return {name: bool(is_so) for name, is_so in found.items()}  # numpy has a truth of its own, and json does not know it
 
 
+def measured(core, folder: Path) -> dict[str, bool]:
+    """The tone of EBU Tech 3341 that is as loud as it is high, -23 dB on both sides, through the one pass: its numbers, the
+    hash of its packets, and the song played with them."""
+    from smp.audio.ring import RingReader
+
+    rate, file = 48000, folder / "audio_check_measured.wav"
+    tone = [round(32768 * 10 ** (-23 / 20) * math.sin(i * math.tau / 48)) for i in range(5 * rate)]
+    samples = array.array("h", (value for one in tone for value in (one, one)))
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(2)
+        song.setsampwidth(2)
+        song.setframerate(rate)
+        song.writeframes(samples.tobytes())
+    engine = core.module.Engine(rate=rate)
+    try:
+        found = core.module.Measure(str(file), places=10).run()
+        stopped = core.module.Measure(str(file))
+        stopped.stop()
+        engine.command(1, "ring", on=True)
+        engine.command(2, "sound", gain="track")
+        engine.command(3, "track", track=6, path=str(file), measured={key: found[key] for key in ("loudness", "peak", "mixture")})
+        engine.command(4, "play")
+        engine.advance(rate // 2)
+        state = engine.state()
+        with RingReader(state["ring"]) as reader:
+            about = reader.about(now=round(5e8))
+        nothing = stopped.run()
+    finally:
+        engine.close()
+        file.unlink()
+    missing = core.module.Measure(str(file)).run()
+    height, level = 10 ** (-23 / 20), 10 ** (5 / 20)
+    return {
+        "a song is measured": abs(found["loudness"] + 23) < 0.1 and abs(found["peak"] / height - 1) < 0.01
+        and found["mixture"] == found["peak"] and found["hash"] == hashlib.blake2b(samples.tobytes(), digest_size=16).hexdigest()
+        and list(array.array("b", found["waveform"])) == [-127, 127] * 10
+        and (found["frames"], found["format"]["rate"], found["codec"], found["gaps"], found["fault"]) == (5 * rate, rate, "pcm", [], "")
+        and abs(core.module.album_loudness([found["blocks"]] * 3) + 23) < 0.1 and core.module.album_loudness([bytes(4000)]) is None
+        and nothing is None and (missing["fault"], missing["format"]["rate"]) == ("cannot_read", 0),
+        "and played at the loudness that was found": state["gain"]["source"] == "measured" and abs(state["gain"]["given"] - 5) < 0.1
+        and abs(about.level / level - 1) < 0.02 and abs(about.loudness - found["loudness"]) < 1e-4,
+    }
+
+
 def told(core, folder: Path) -> bool:
     """A host that sleeps on the engine's event is woken by what changes, and by nothing while a song plays or stands."""
     from smp.audio.news import wait
@@ -454,6 +498,7 @@ def check(module_dir: Path, folder: Path, name: str) -> dict:
     checks["the sound follows the equalizer's curve"] = equalized(core, folder)
     checks["the sound is on the speakers that are wished for"] = for_speakers(core, folder)
     checks.update(seen(core, folder))
+    checks.update(measured(core, folder))
     checks["a host is woken by what changes and by nothing else"] = told(core, folder)
     checks["in memory there is no device to choose"] = nowhere_else(core)
     if name == loader.MODULE_NAME:

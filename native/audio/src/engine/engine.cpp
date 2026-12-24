@@ -23,6 +23,19 @@ auto shown(const State &state)
                     state.wishes, state.gain, state.equalized, state.highest, state.pregain, state.there, state.staged,
                     state.quieter, state.next, state.ring, state.pure, state.gaps);
 }
+
+std::shared_ptr<Song> songOf(Command &command)
+{
+    auto song = std::make_shared<Song>(command.track, std::move(command.opener));
+    song->measured = song->heeded = command.measured;
+    return song;
+}
+
+Loudness filled(Loudness said, const Loudness &measured)
+{
+    said.fill(measured);
+    return said;
+}
 } // namespace
 
 Segment State::where(int64_t sound) const
@@ -229,7 +242,7 @@ void Engine::carryOut(Command &command)
     } else if (command.kind == Kind::Track) {
         if (command.opener) {
             following_.clear();
-            following_.push_back({ std::make_shared<Song>(command.track, std::move(command.opener)) });
+            following_.push_back({ songOf(command) });
         }
         const auto wanted = std::find_if(following_.begin(), following_.end(), [&command](const Following &next) {
             return next.song->id() == command.track && next.part == 0;
@@ -256,6 +269,18 @@ void Engine::carryOut(Command &command)
         }
         from_ = command.frame;
         planDue_ = true;
+    } else if (command.kind == Kind::Measured) {
+        std::shared_ptr<Song> song = deck_->song()->id() == command.track ? deck_->song() : nullptr;
+        for (const Following &next : following_)
+            if (next.song->id() == command.track)
+                song = next.song;
+        if (!song) {
+            report(Result::Kind::Refused, command.number, unsupported("There is no such track."));
+            return;
+        }
+        song->measured = command.measured;
+        if (!song->begun)
+            song->heeded = command.measured;
     } else if (command.kind == Kind::Stop) {
         deck_.reset();
         following_.clear();
@@ -287,7 +312,7 @@ Reason Engine::follows(Command &command)
     }
     following_.resize(kept);
     if (command.opener)
-        following_.push_back({ std::make_shared<Song>(command.track, std::move(command.opener)), 0, command.on });
+        following_.push_back({ songOf(command), 0, command.on });
     return {};
 }
 
@@ -454,6 +479,13 @@ Reason Engine::share(bool on)
 
 SpeakerMap Engine::mapOf(const Deck &deck) const { return { deck.format(), format_, speakersOf(wishes_.room, format_) }; }
 
+// What the ear gets of a track.
+Gain Engine::gainFor(const Deck &deck, const SpeakerMap &map) const
+{
+    const Loudness said = filled(deck.loudness(), deck.song()->heeded);
+    return gainOf(said, wishes_.leveling, wishes_.more, map.quieter(), map.toPair() ? said.mixture : 0.0);
+}
+
 // A track in the stream's rate, for its speakers and at the wished level.
 Cue Engine::cue(const std::shared_ptr<Deck> &deck, bool together)
 {
@@ -470,9 +502,13 @@ Cue Engine::cue(const std::shared_ptr<Deck> &deck, bool together)
         }
     }
     const SpeakerMap map = mapOf(*deck);
-    const Gain gain = gainOf(deck->loudness(), wishes_.leveling, wishes_.more, map.quieter());
-    return { deck, std::move(filter), map, gain.level,
-             together ? Join {} : Join { wishes_.join, wishes_.seconds } };
+    Cue cue { deck, std::move(filter), map, gainFor(*deck, map).level, together ? Join {} : Join { wishes_.join, wishes_.seconds } };
+    // The Visualizers get the whole song at -18 LUFS, and one that nobody knows as the ear does. Whatever the listener wishes
+    // for, and however little room there is: their numbers may pass full scale.
+    cue.seen.level = cue.level;
+    if (const Loudness said = filled(deck->loudness(), deck->song()->measured); said.own().source != Loudness::Source::None)
+        cue.seen = { std::pow(10.0, said.own().gain / 20.0) * map.quieter(), float(-18.0 - said.own().gain) };
+    return cue;
 }
 
 // The curve's and the room's filters for the stream. None: the sound does not go through anything there.
@@ -642,6 +678,8 @@ void Engine::reconcile()
     } else {
         render_.want(wish());
     }
+    if (open_ && playing_ && mixer_.ready() == plan_)
+        deck_->song()->begun = true;
 }
 
 // Tracks nobody uses any more end their threads, then go.
@@ -686,8 +724,7 @@ void Engine::publish()
             frames = deck_->song()->frames();
         }
         if (isOpen)
-            gain = gainOf(deck_->loudness(), wishes_.leveling, wishes_.more,
-                          format_.rate ? mapOf(*deck_).quieter() : 1.0);
+            gain = gainFor(*deck_, mapOf(*deck_));
     }
     const auto next = std::find_if(following_.begin(), following_.end(), [](const Following &one) { return one.part == 0; });
     std::lock_guard lock(mutex_);

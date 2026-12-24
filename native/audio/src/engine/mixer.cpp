@@ -17,6 +17,16 @@ constexpr int64_t kGuardMs = 30;  // a track that is not there this long before 
 constexpr int64_t kLowMs = 30000; // of sound left: time to open the next track
 constexpr int64_t kStep = 4096;
 
+// What a song's own numbers have been multiplied by for the Visualizers.
+float levelOf(const Reel::Name &name) { return float(name.seen.level / name.quieter); }
+
+// Whether the lane's last segment says all of this already.
+bool saysOf(const Segment &last, const Reel::Name &name)
+{
+    return name.deck == last.deck && levelOf(name) == last.level
+        && (name.seen.loudness ? *name.seen.loudness == last.loudness : std::isnan(last.loudness));
+}
+
 } // namespace
 
 Mixer::Mixer(Render &render, Bell &bell, Bell &control)
@@ -326,7 +336,7 @@ void Mixer::fill(Lane &lane, int64_t until)
         if (piece.frames == 0)
             break;
         const Segment &last = lane.segments.back();
-        if (piece.name.deck != last.deck || piece.name.level != last.level || last.rate == 0 || last.sound < lane.first)
+        if (!saysOf(last, piece.name) || last.rate == 0 || last.sound < lane.first)
             mark(lane, piece.name, piece.place);
         write(lane, piece.frames, piece.quieter);
         limited_.fetch_add(uint64_t(piece.limited));
@@ -345,9 +355,11 @@ void Mixer::fill(Lane &lane, int64_t until)
         fadeOut(lane);
         lane.stalled = true;
         stalls_.fetch_add(1);
-        const Segment last = lane.segments.back();
-        mark(lane, { last.track, last.at(lane.mixed, format_.rate), 0, kNever, last.deck, last.level, last.loudness },
-             last.place + lane.mixed - last.sound);
+        Segment waits = lane.segments.back();
+        waits.frame = waits.at(lane.mixed, format_.rate);
+        waits.place += lane.mixed - waits.sound;
+        waits.rate = 0;
+        mark(lane, waits);
     }
     if (lane.stalled && lane.mixed < due)
         silence(lane, due);
@@ -414,7 +426,14 @@ void Mixer::fadeOut(Lane &lane)
 // What is heard from the lane's next frame on.
 void Mixer::mark(Lane &lane, const Reel::Name &name, int64_t place)
 {
-    lane.segments.push_back({ lane.mixed, name.track, name.frame, name.rate, place, name.deck, name.level, name.loudness });
+    mark(lane, { 0, name.track, name.frame, name.rate, place, name.deck, levelOf(name),
+                 name.seen.loudness.value_or(std::numeric_limits<float>::quiet_NaN()) });
+}
+
+void Mixer::mark(Lane &lane, Segment is)
+{
+    is.sound = lane.mixed;
+    lane.segments.push_back(is);
     // Segments nobody can hear any more are dropped, two seconds late for outputs that are slow.
     const int64_t past = render_.position() - 2 * int64_t(format_.rate);
     while (lane.segments.size() > 1 && lane.segments[1].sound < past)

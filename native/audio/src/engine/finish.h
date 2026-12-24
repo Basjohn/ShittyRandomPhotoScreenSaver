@@ -43,7 +43,8 @@ public:
         double quieter = 1.0; // what all of them were divided by for the speakers
     };
     // For each a Take::depth(), and what the Visualizers see: the song as it is meant, behind the equalizer and before all that
-    // is done for the speakers, whatever they are and however far the stage for them looks ahead.
+    // is done for the speakers, whatever they are and however far the stage for them looks ahead. Every song has its own
+    // level there and not the ear's (Seen).
     Piece mix(double *to, uint8_t *depths, float *seen, int64_t wanted);
     bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read
     bool over() const { return reel_->over() && place_ >= held_; }
@@ -75,6 +76,7 @@ private:
     std::unique_ptr<Stage> stage_; // null: nothing is done for the speakers
     std::vector<double> kept_; // the frame `place` lies at place % room_
     std::vector<float> seen_;  // and so does what comes out of the equalizer for it
+    std::vector<double> shares_; // what that is multiplied by
     std::vector<uint8_t> depths_, own_;
     std::vector<Limiter::Levels> levels_; // of what lay behind the limiter when that frame went in
     size_t ofEqualizer_ = 0;
