@@ -22,18 +22,18 @@ layout(std140, binding = 18) uniform RibbonSmokeDraw {
     mat4 uFogView;
     vec4 uFogLens;
     vec4 uFogRange;
-};
+} blk_RibbonSmokeDraw;
 
 #ifndef SRPSS_CONVENTIONS_MAPPING
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -50,7 +50,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -60,20 +60,20 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 #define SRPSS_TARGET_CLIP
 vec4 srpssTargetClip(vec4 clip, vec2 viewport, vec2 targetPx) {
 #ifndef SRPSS_GL_FORM_TARGET
-    if (srpssConventions.z > 0.5) {
+    if (blk_SrpssConventions.srpssConventions.z > 0.5) {
         vec2 s = viewport / targetPx;
         clip.xy = clip.xy * s + clip.w * (s - 1.0);
         clip.y = -clip.y;
     }
 #endif
-    if (srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
+    if (blk_SrpssConventions.srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
     return clip;
 }
 vec2 srpssSceneUv(vec2 glUv) {
 #ifdef SRPSS_GL_FORM_TARGET
     return glUv;
 #else
-    return srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
+    return blk_SrpssConventions.srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
 #endif
 }
 #endif
@@ -84,7 +84,7 @@ vec2 srpssGlFragPixel(vec2 targetPx) {
 #ifdef SRPSS_GL_FORM_TARGET
     return p;
 #else
-    return vec2(p.x, srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
+    return vec2(p.x, blk_SrpssConventions.srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
 #endif
 }
 vec2 srpssGlFragUv(vec2 viewport, vec2 targetPx) { return srpssGlFragPixel(targetPx) / viewport; }
@@ -134,11 +134,11 @@ const float SMOKE_LIGHT_UP = 0.3, SMOKE_DIE_DOWN = 0.35;
 struct SmokePoint { vec4 place; vec4 drift; vec4 colour; };
 struct SmokeWick { vec4 now; vec4 before; vec4 colour; vec4 ride; };   // ride: what the mode keeps of it, its serial
 int smokeAt(int wick, int row, int column) { return (wick * SMOKE_ROWS + row) * SMOKE_COLUMNS + column; }
-layout(std430, binding = 1) readonly buffer SmokePoints { SmokePoint points[]; };
+layout(std430, binding = 1) readonly buffer SmokePoints { SmokePoint points[]; } blk_SmokePoints;
 
 vec4 smokeClip(vec3 world) {
-    vec4 clip = axialClip(uMvp, world);
-    return clip.w <= 1e-6 ? vec4(2.0, 2.0, 2.0, 1.0) : srpssTargetClip(clip, uViewport, u_target_px);
+    vec4 clip = axialClip(blk_RibbonSmokeDraw.uMvp, world);
+    return clip.w <= 1e-6 ? vec4(2.0, 2.0, 2.0, 1.0) : srpssTargetClip(clip, blk_RibbonSmokeDraw.uViewport, blk_RibbonSmokeDraw.u_target_px);
 }
 
 layout(location = 0) out vec3 vWorld;
@@ -148,16 +148,16 @@ layout(location = 1) centroid out vec4 vFace;      // dP/du x dP/dt: which way t
 layout(location = 2) out vec3 vColour;
 layout(location = 3) centroid out vec4 vSheet;     // along the wick, age, smoke, when it was born (seconds)
 layout(location = 4) out float vAlong;    // the first of these again, for its change from pixel to pixel
-int smokeLine(int back) { return (int(uSmokeFrame.z) / SMOKE_EVERY - back); }
+int smokeLine(int back) { return (int(blk_RibbonSmokeDraw.uSmokeFrame.z) / SMOKE_EVERY - back); }
 SmokePoint smokePoint(int wick, int back, int column) {
-    return points[smokeAt(wick, (smokeLine(back) % SMOKE_ROWS + SMOKE_ROWS) % SMOKE_ROWS, clamp(column, 0, SMOKE_COLUMNS - 1))];
+    return blk_SmokePoints.points[smokeAt(wick, (smokeLine(back) % SMOKE_ROWS + SMOKE_ROWS) % SMOKE_ROWS, clamp(column, 0, SMOKE_COLUMNS - 1))];
 }
 bool smokeStands(SmokePoint point, int back) {
     return point.place.w > 0.0 && int(point.drift.w) == (smokeLine(back) * SMOKE_EVERY) % SMOKE_ROUND;
 }
 vec3 smokePlace(SmokePoint point) {
-    vec3 at = point.place.xyz + point.drift.xyz * uSmokeFrame.y;
-    return vec3(at.x * uSmokeFrame.x, at.yz);
+    vec3 at = point.place.xyz + point.drift.xyz * blk_RibbonSmokeDraw.uSmokeFrame.y;
+    return vec3(at.x * blk_RibbonSmokeDraw.uSmokeFrame.x, at.yz);
 }
 void main() {
     int quad = srpssVertexIndex / 6, corner = srpssVertexIndex % 6, wick = srpssInstanceIndex;
@@ -180,7 +180,7 @@ void main() {
     vFace.xyz = cross(along, run);
     vFace.w = length(vFace.xyz);
     vColour = here.colour.rgb;
-    float age = float(at.y * SMOKE_EVERY + int(uSmokeFrame.z) % SMOKE_EVERY) * SMOKE_STEP + uSmokeFrame.y;
+    float age = float(at.y * SMOKE_EVERY + int(blk_RibbonSmokeDraw.uSmokeFrame.z) % SMOKE_EVERY) * SMOKE_STEP + blk_RibbonSmokeDraw.uSmokeFrame.y;
     vSheet = vec4((float(at.x) + 0.5) / float(SMOKE_COLUMNS), age, here.place.w, mod(here.drift.w * SMOKE_STEP, 1024.0) + 37.0 * float(wick));
     vAlong = vSheet.x;
     gl_Position = smokeClip(world);

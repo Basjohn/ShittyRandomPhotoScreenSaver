@@ -24,18 +24,18 @@ layout(std140, binding = 18) uniform WaveformBeadGlow {
     vec4 uFogRange;
     vec4 uGradeStops[6];
     vec4 uGrade;
-};
+} blk_WaveformBeadGlow;
 
 #ifndef SRPSS_CONVENTIONS_MAPPING
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -52,7 +52,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -62,20 +62,20 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 #define SRPSS_TARGET_CLIP
 vec4 srpssTargetClip(vec4 clip, vec2 viewport, vec2 targetPx) {
 #ifndef SRPSS_GL_FORM_TARGET
-    if (srpssConventions.z > 0.5) {
+    if (blk_SrpssConventions.srpssConventions.z > 0.5) {
         vec2 s = viewport / targetPx;
         clip.xy = clip.xy * s + clip.w * (s - 1.0);
         clip.y = -clip.y;
     }
 #endif
-    if (srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
+    if (blk_SrpssConventions.srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
     return clip;
 }
 vec2 srpssSceneUv(vec2 glUv) {
 #ifdef SRPSS_GL_FORM_TARGET
     return glUv;
 #else
-    return srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
+    return blk_SrpssConventions.srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
 #endif
 }
 #endif
@@ -86,7 +86,7 @@ vec2 srpssGlFragPixel(vec2 targetPx) {
 #ifdef SRPSS_GL_FORM_TARGET
     return p;
 #else
-    return vec2(p.x, srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
+    return vec2(p.x, blk_SrpssConventions.srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
 #endif
 }
 vec2 srpssGlFragUv(vec2 viewport, vec2 targetPx) { return srpssGlFragPixel(targetPx) / viewport; }
@@ -121,7 +121,7 @@ const bool HALO=true;
 
 layout(location=0) in vec2 aPosition;
 struct Bead { vec4 place; vec4 colour; vec4 glow; };
-layout(std430,binding=1) readonly buffer Beads { Bead beads[]; };
+layout(std430,binding=1) readonly buffer Beads { Bead beads[]; } blk_Beads;
 
 
 
@@ -145,16 +145,16 @@ const float HALO_OPENS=1.4;      // and how many more at a full drive
 // The ball's right as the eye sees it, also from straight above or below.
 vec3 sideOf(vec3 toward) { return normalize(cross(abs(toward.y)>0.999?vec3(0.0,0.0,1.0):vec3(0.0,1.0,0.0),toward)); }
 void main() {
-    Bead b=beads[srpssInstanceIndex];
+    Bead b=blk_Beads.beads[srpssInstanceIndex];
     vec3 centre=b.place.xyz; float radius=b.place.w;
-    vec3 toEye=uEye-centre; float away=max(length(toEye),1e-3);
+    vec3 toEye=blk_WaveformBeadGlow.uEye-centre; float away=max(length(toEye),1e-3);
     vec3 facing=toEye/away;
     vec3 side=sideOf(facing), up=cross(facing,side);
     // Drawn at least three quarters of a pixel wide to each side, its light shared out over them.
-    vec4 clip=uMvp*vec4(centre,1.0);
-    float pixel=2.0*max(clip.w,1e-3)/max(uViewport.y*length(vec3(uMvp[0][1],uMvp[1][1],uMvp[2][1])),1e-6);
+    vec4 clip=blk_WaveformBeadGlow.uMvp*vec4(centre,1.0);
+    float pixel=2.0*max(clip.w,1e-3)/max(blk_WaveformBeadGlow.uViewport.y*length(vec3(blk_WaveformBeadGlow.uMvp[0][1],blk_WaveformBeadGlow.uMvp[1][1],blk_WaveformBeadGlow.uMvp[2][1])),1e-6);
     float drawn=max(radius,0.75*pixel); vShown=radius*radius/(drawn*drawn); radius=drawn;
-    float drive=clamp(b.glow.x,0.0,1.0)*uBeadLook.y;
+    float drive=clamp(b.glow.x,0.0,1.0)*blk_WaveformBeadGlow.uBeadLook.y;
     float reach=radius*(HALO_REACH+HALO_OPENS*drive);
     // The ball's outline on a plane through its centre, and a pixel and a half for its smooth edge.
     float outline=radius*away/sqrt(max(away*away-radius*radius,1e-6));
@@ -163,11 +163,11 @@ void main() {
     vec2 corner=(aPosition*2.0-1.0)*extent;
     vWorld=centre+side*corner.x+up*corner.y;
     vBall=vec4(centre,radius);
-    bool own=uBeadColour.w>0.5, glowOwn=uBeadGlowColour.w>0.5;
-    vDye=own?vec4(uBeadColour.rgb,0.0):vec4(b.colour.rgb,1.0);
-    vGlow=vec4(glowOwn?uBeadGlowColour.rgb:vDye.rgb,uBeadLook.x*(1.0+GLOW_GAIN*drive)*b.glow.y);
+    bool own=blk_WaveformBeadGlow.uBeadColour.w>0.5, glowOwn=blk_WaveformBeadGlow.uBeadGlowColour.w>0.5;
+    vDye=own?vec4(blk_WaveformBeadGlow.uBeadColour.rgb,0.0):vec4(b.colour.rgb,1.0);
+    vGlow=vec4(glowOwn?blk_WaveformBeadGlow.uBeadGlowColour.rgb:vDye.rgb,blk_WaveformBeadGlow.uBeadLook.x*(1.0+GLOW_GAIN*drive)*b.glow.y);
     vState=vec4(b.colour.w,pixel,reach,glowOwn?0.0:vDye.w);
     vLead=smoothstep(0.90,1.0,b.glow.y);
     // The ball moves as its centre's axial projection does (``axialShift``), round as it is.
-    gl_Position=srpssTargetClip(axialShift(uMvp,centre,uMvp*vec4(vWorld,1.0)),uViewport,u_target_px);
+    gl_Position=srpssTargetClip(axialShift(blk_WaveformBeadGlow.uMvp,centre,blk_WaveformBeadGlow.uMvp*vec4(vWorld,1.0)),blk_WaveformBeadGlow.uViewport,blk_WaveformBeadGlow.u_target_px);
 }

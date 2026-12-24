@@ -13,19 +13,19 @@ layout(std140, binding = 18) uniform WaveformBeadGlow {
     vec4 uFogRange;
     vec4 uGradeStops[6];
     vec4 uGrade;
-};
+} blk_WaveformBeadGlow;
 
 #define SRPSS_CONVENTIONS_FRAGMENT
 #ifndef SRPSS_CONVENTIONS_MAPPING
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -42,7 +42,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -52,20 +52,20 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 #define SRPSS_TARGET_CLIP
 vec4 srpssTargetClip(vec4 clip, vec2 viewport, vec2 targetPx) {
 #ifndef SRPSS_GL_FORM_TARGET
-    if (srpssConventions.z > 0.5) {
+    if (blk_SrpssConventions.srpssConventions.z > 0.5) {
         vec2 s = viewport / targetPx;
         clip.xy = clip.xy * s + clip.w * (s - 1.0);
         clip.y = -clip.y;
     }
 #endif
-    if (srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
+    if (blk_SrpssConventions.srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
     return clip;
 }
 vec2 srpssSceneUv(vec2 glUv) {
 #ifdef SRPSS_GL_FORM_TARGET
     return glUv;
 #else
-    return srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
+    return blk_SrpssConventions.srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
 #endif
 }
 #endif
@@ -76,7 +76,7 @@ vec2 srpssGlFragPixel(vec2 targetPx) {
 #ifdef SRPSS_GL_FORM_TARGET
     return p;
 #else
-    return vec2(p.x, srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
+    return vec2(p.x, blk_SrpssConventions.srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
 #endif
 }
 vec2 srpssGlFragUv(vec2 viewport, vec2 targetPx) { return srpssGlFragPixel(targetPx) / viewport; }
@@ -117,32 +117,32 @@ layout(binding = 8) uniform sampler3D uFogVolume; // integrated in-scatter (rgb)
     // near, far, slices, 1 + optional focus depth (0: disabled)
 
 float fogDepthFraction(float depth) {
-    if(uFogLens.w>0.0) {
-        float focus=max(uFogRange.w-1.0,0.0);
-        return (asinh((depth-focus)/uFogLens.w)-asinh((uFogRange.x-focus)/uFogLens.w)) /
-            (asinh((uFogRange.y-focus)/uFogLens.w)-asinh((uFogRange.x-focus)/uFogLens.w));
+    if(blk_WaveformBeadGlow.uFogLens.w>0.0) {
+        float focus=max(blk_WaveformBeadGlow.uFogRange.w-1.0,0.0);
+        return (asinh((depth-focus)/blk_WaveformBeadGlow.uFogLens.w)-asinh((blk_WaveformBeadGlow.uFogRange.x-focus)/blk_WaveformBeadGlow.uFogLens.w)) /
+            (asinh((blk_WaveformBeadGlow.uFogRange.y-focus)/blk_WaveformBeadGlow.uFogLens.w)-asinh((blk_WaveformBeadGlow.uFogRange.x-focus)/blk_WaveformBeadGlow.uFogLens.w));
     }
-    return log(max(depth,uFogRange.x)/uFogRange.x)/log(uFogRange.y/uFogRange.x);
+    return log(max(depth,blk_WaveformBeadGlow.uFogRange.x)/blk_WaveformBeadGlow.uFogRange.x)/log(blk_WaveformBeadGlow.uFogRange.y/blk_WaveformBeadGlow.uFogRange.x);
 }
 float fogSliceDepth(float f) {
-    if(uFogLens.w>0.0) {
-        float focus=max(uFogRange.w-1.0,0.0);
-        return focus+uFogLens.w*sinh(mix(asinh((uFogRange.x-focus)/uFogLens.w),
-            asinh((uFogRange.y-focus)/uFogLens.w),f/uFogRange.z));
+    if(blk_WaveformBeadGlow.uFogLens.w>0.0) {
+        float focus=max(blk_WaveformBeadGlow.uFogRange.w-1.0,0.0);
+        return focus+blk_WaveformBeadGlow.uFogLens.w*sinh(mix(asinh((blk_WaveformBeadGlow.uFogRange.x-focus)/blk_WaveformBeadGlow.uFogLens.w),
+            asinh((blk_WaveformBeadGlow.uFogRange.y-focus)/blk_WaveformBeadGlow.uFogLens.w),f/blk_WaveformBeadGlow.uFogRange.z));
     }
-    return uFogRange.x*pow(uFogRange.y/uFogRange.x,f/uFogRange.z);
+    return blk_WaveformBeadGlow.uFogRange.x*pow(blk_WaveformBeadGlow.uFogRange.y/blk_WaveformBeadGlow.uFogRange.x,f/blk_WaveformBeadGlow.uFogRange.z);
 }
 
 #ifndef SRPSS_CONVENTIONS_MAPPING
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -159,7 +159,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -167,39 +167,39 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 
 // Volume coordinates of a world point: xy over the view, z the continuous slice (0 at near, slices at far).
 vec3 fogCoordinate(vec3 world) {
-    vec3 v=(uFogView*vec4(world,1.0)).xyz;
-    float depth=uFogLens.w>0.0?-v.z:max(-v.z,1e-4);
-    vec2 ndc=v.xy/(uFogLens.xy*depth);
+    vec3 v=(blk_WaveformBeadGlow.uFogView*vec4(world,1.0)).xyz;
+    float depth=blk_WaveformBeadGlow.uFogLens.w>0.0?-v.z:max(-v.z,1e-4);
+    vec2 ndc=v.xy/(blk_WaveformBeadGlow.uFogLens.xy*depth);
     float slice=fogDepthFraction(depth);
-    return vec3(ndcToUv(ndc),slice*uFogRange.z);
+    return vec3(ndcToUv(ndc),slice*blk_WaveformBeadGlow.uFogRange.z);
 }
 vec4 fogVolumeAt(vec3 world) {
     vec3 c=fogCoordinate(world);
     // Texel k holds the integral to the far boundary of slice k; before the first boundary blend from clear air.
     // Level 0 named (the volume has one): no implicit derivative, so a pass may read it after a discard (R-210).
-    vec4 s=textureLod(uFogVolume,clamp(vec3(c.xy,(c.z-0.5)/uFogRange.z),vec3(0.0),vec3(1.0)),0.0);
+    vec4 s=textureLod(uFogVolume,clamp(vec3(c.xy,(c.z-0.5)/blk_WaveformBeadGlow.uFogRange.z),vec3(0.0),vec3(1.0)),0.0);
     return mix(vec4(0.0,0.0,0.0,1.0),s,clamp(c.z,0.0,1.0));
 }
 float mistTransmittance(vec3 world) {
-    if(uFogRange.w>0.5) return fogVolumeAt(world).a;
-    if(uMistShape.x<=0.0) return 1.0;
-    vec2 radii=max(uMist.zw,vec2(1e-3));
-    float beyond=max(0.0,length((world.xz-uMist.xy)/radii)-1.0)/uMistShape.x;
-    float low=uMistShape.z>0.0?exp(-max(world.y,0.0)/uMistShape.z):0.0;
-    return exp(-beyond*beyond*(1.0+uMistShape.y*low));
+    if(blk_WaveformBeadGlow.uFogRange.w>0.5) return fogVolumeAt(world).a;
+    if(blk_WaveformBeadGlow.uMistShape.x<=0.0) return 1.0;
+    vec2 radii=max(blk_WaveformBeadGlow.uMist.zw,vec2(1e-3));
+    float beyond=max(0.0,length((world.xz-blk_WaveformBeadGlow.uMist.xy)/radii)-1.0)/blk_WaveformBeadGlow.uMistShape.x;
+    float low=blk_WaveformBeadGlow.uMistShape.z>0.0?exp(-max(world.y,0.0)/blk_WaveformBeadGlow.uMistShape.z):0.0;
+    return exp(-beyond*beyond*(1.0+blk_WaveformBeadGlow.uMistShape.y*low));
 }
 // The mist's own colour: the backdrop, lit where the haze is low and near the edge of the clear air, fading into
 // darkness deeper in. (Glow by height alone lit the whole far floor.)
 vec3 mistColour(vec3 backdrop, vec3 world) {
-    vec2 radii=max(uMist.zw,vec2(1e-3));
-    float beyond=max(0.0,length((world.xz-uMist.xy)/radii)-1.0)/max(uMistShape.x,1e-3);
-    float low=uMistShape.z>0.0?exp(-max(world.y,0.0)/uMistShape.z):0.0;
+    vec2 radii=max(blk_WaveformBeadGlow.uMist.zw,vec2(1e-3));
+    float beyond=max(0.0,length((world.xz-blk_WaveformBeadGlow.uMist.xy)/radii)-1.0)/max(blk_WaveformBeadGlow.uMistShape.x,1e-3);
+    float low=blk_WaveformBeadGlow.uMistShape.z>0.0?exp(-max(world.y,0.0)/blk_WaveformBeadGlow.uMistShape.z):0.0;
     // Deeper mist also darkens (the far floor: dark toward the horizon, lit low).
-    return backdrop*(0.35+0.65*exp(-0.25*beyond))*(1.0+uMistShape.w*low*exp(-0.6*beyond*beyond));
+    return backdrop*(0.35+0.65*exp(-0.25*beyond))*(1.0+blk_WaveformBeadGlow.uMistShape.w*low*exp(-0.6*beyond*beyond));
 }
 // An opaque surface seen through the mist: the volume's in-scatter in front of it, or the analytic mix.
 vec3 mistOver(vec3 surface, vec3 backdrop, vec3 world) {
-    if(uFogRange.w>0.5) { vec4 fog=fogVolumeAt(world); return surface*fog.a+fog.rgb; }
+    if(blk_WaveformBeadGlow.uFogRange.w>0.5) { vec4 fog=fogVolumeAt(world); return surface*fog.a+fog.rgb; }
     return mix(mistColour(backdrop,world),surface,mistTransmittance(world));
 }
 
@@ -210,20 +210,20 @@ const int GRADE_STOPS=6;
   // rgb, position along the range (0..1, strictly ascending)
                     // world x of position 0, world x of position 1, share, node count
 vec3 graded(vec3 colour, float worldX) {
-    if(uGrade.z<=0.0) return colour;
-    float t=clamp((worldX-uGrade.x)/max(uGrade.y-uGrade.x,1e-3),0.0,1.0);
-    int count=clamp(int(uGrade.w),1,GRADE_STOPS);
-    vec3 grade=uGradeStops[0].rgb;
+    if(blk_WaveformBeadGlow.uGrade.z<=0.0) return colour;
+    float t=clamp((worldX-blk_WaveformBeadGlow.uGrade.x)/max(blk_WaveformBeadGlow.uGrade.y-blk_WaveformBeadGlow.uGrade.x,1e-3),0.0,1.0);
+    int count=clamp(int(blk_WaveformBeadGlow.uGrade.w),1,GRADE_STOPS);
+    vec3 grade=blk_WaveformBeadGlow.uGradeStops[0].rgb;
     for(int i=1;i<count;++i)
-        grade=mix(grade,uGradeStops[i].rgb,smoothstep(uGradeStops[i-1].w,uGradeStops[i].w,t));
-    return mix(colour,grade,clamp(uGrade.z,0.0,1.0));
+        grade=mix(grade,blk_WaveformBeadGlow.uGradeStops[i].rgb,smoothstep(blk_WaveformBeadGlow.uGradeStops[i-1].w,blk_WaveformBeadGlow.uGradeStops[i].w,t));
+    return mix(colour,grade,clamp(blk_WaveformBeadGlow.uGrade.z,0.0,1.0));
 }
 
 const vec3 LUMA=vec3(0.2126,0.7152,0.0722);
 vec3 sideOf(vec3 toward) { return normalize(cross(abs(toward.y)>0.999?vec3(0.0,0.0,1.0):vec3(0.0,1.0,0.0),toward)); }
 // The pixel's ray against the ball: the nearest point to its centre, in radii (xyz, its length w: 1 on the outline).
 vec4 ballMiss(vec3 ray) {
-    vec3 from=uEye-vBall.xyz;
+    vec3 from=blk_WaveformBeadGlow.uEye-vBall.xyz;
     vec3 nearest=(from-dot(from,ray)*ray)/vBall.w;
     return vec4(nearest,length(nearest));
 }
@@ -247,14 +247,14 @@ vec3 glowLight() {
 }
 
 void main() {
-    srpssItemOnly(uViewport,u_target_px);
-    vec4 miss=ballMiss(normalize(vWorld-uEye));
+    srpssItemOnly(blk_WaveformBeadGlow.uViewport,blk_WaveformBeadGlow.u_target_px);
+    vec4 miss=ballMiss(normalize(vWorld-blk_WaveformBeadGlow.uEye));
     // Brightest on the shell itself. Into the glass it falls over a third of a radius, so the middle stays clear;
     // outward over a share of its reach, to exactly nothing at the quad's inner circle.
     float past=miss.w-1.0, reach=max(vState.z/vBall.w,1e-3);          // radii
     float rest=max(0.0,1.0-past/reach);
     float halo=past<0.0?exp(past*3.4):exp(-past/(0.17*reach))*rest*rest;
-    vec3 toEye=normalize(uEye-vBall.xyz);
+    vec3 toEye=normalize(blk_WaveformBeadGlow.uEye-vBall.xyz);
     vec3 side=sideOf(toEye), up=cross(toEye,side);
     float crowned=crown(miss.xyz/max(miss.w,1e-3),up);
     // The glow leans to the crown with the outline, evenly again further out.

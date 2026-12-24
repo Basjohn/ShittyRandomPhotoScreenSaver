@@ -21,18 +21,18 @@ layout(std140, binding = 18) uniform RibbonBurstDraw {
     vec4 uFogRange;
     vec4 uGradeStops[6];
     vec4 uGrade;
-};
+} blk_RibbonBurstDraw;
 
 #ifndef SRPSS_CONVENTIONS_MAPPING
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -49,7 +49,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -59,20 +59,20 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 #define SRPSS_TARGET_CLIP
 vec4 srpssTargetClip(vec4 clip, vec2 viewport, vec2 targetPx) {
 #ifndef SRPSS_GL_FORM_TARGET
-    if (srpssConventions.z > 0.5) {
+    if (blk_SrpssConventions.srpssConventions.z > 0.5) {
         vec2 s = viewport / targetPx;
         clip.xy = clip.xy * s + clip.w * (s - 1.0);
         clip.y = -clip.y;
     }
 #endif
-    if (srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
+    if (blk_SrpssConventions.srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
     return clip;
 }
 vec2 srpssSceneUv(vec2 glUv) {
 #ifdef SRPSS_GL_FORM_TARGET
     return glUv;
 #else
-    return srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
+    return blk_SrpssConventions.srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
 #endif
 }
 #endif
@@ -83,7 +83,7 @@ vec2 srpssGlFragPixel(vec2 targetPx) {
 #ifdef SRPSS_GL_FORM_TARGET
     return p;
 #else
-    return vec2(p.x, srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
+    return vec2(p.x, blk_SrpssConventions.srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
 #endif
 }
 vec2 srpssGlFragUv(vec2 viewport, vec2 targetPx) { return srpssGlFragPixel(targetPx) / viewport; }
@@ -117,7 +117,7 @@ vec4 axialShift(mat4 mvp, vec3 anchor, vec4 clip) {
 
 layout(location=0) in vec2 aPosition;
 struct Burst { vec4 p; vec4 velocity; vec4 colour; vec4 look; };
-layout(std430,binding=1) readonly buffer Bursts { Burst particles[]; };
+layout(std430,binding=1) readonly buffer Bursts { Burst particles[]; } blk_Bursts;
 
 
 
@@ -129,13 +129,13 @@ layout(location = 3) flat out float vLight;
 layout(location = 4) flat out float vGlow;
 layout(location = 5) flat out float vCore;
 void main() {
-    Burst b=particles[srpssInstanceIndex];
+    Burst b=blk_Bursts.particles[srpssInstanceIndex];
     gl_Position=vec4(2.0,2.0,2.0,1.0); vUv=vec2(0);vWorld=vec3(0);vColour=vec3(0);vLight=0.0;vGlow=0.0;vCore=1.0;
-    float age=uNow-b.p.w, life=b.velocity.w;
+    float age=blk_RibbonBurstDraw.uNow-b.p.w, life=b.velocity.w;
     if(life<=0.0 || age<0.0 || age>=life) return;
     vec3 world=b.p.xyz+b.velocity.xyz*age/(1.0+0.5*age);
     world.y=max(0.03,world.y);
-    vec4 clip=axialClip(uMvp,world);
+    vec4 clip=axialClip(blk_RibbonBurstDraw.uMvp,world);
     if(clip.w<=1e-6) return;
     vUv=aPosition*2.0-1.0;vWorld=world;
     vGlow=b.look.w;
@@ -145,8 +145,8 @@ void main() {
     // The lit core never collapses below a readable pixel; the remaining quad is the particle's own halo.
     float core=max(0.5*b.colour.w*(0.6+0.4*fade),1.0), reach=max(extent,core);
     vCore=core/reach;
-    clip.xy+=vUv*2.0*reach/uViewport*clip.w;
-    gl_Position=srpssTargetClip(clip,uViewport,u_target_px);
+    clip.xy+=vUv*2.0*reach/blk_RibbonBurstDraw.uViewport*clip.w;
+    gl_Position=srpssTargetClip(clip,blk_RibbonBurstDraw.uViewport,blk_RibbonBurstDraw.u_target_px);
     vColour=mix(b.colour.rgb,vec3(1.0),b.look.y);
     vLight=b.look.x*fade*(0.8+0.2*sin(age*10.0+b.look.z*6.2831853));
 }

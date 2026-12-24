@@ -16,6 +16,9 @@ camera's passes and the floor's reduced pre-pass draw a program with other value
 the body's ``#include``: the arithmetic is the body's, only the names differ, and each pass's values reach its own
 members (``member_name``). The Python renderer packs by its layout's offsets, which the renames leave as they are.
 
+Every block of a file has an instance name, the same in every stage (``instanced``), as every other mode's packs have:
+OpenGL links the translated stages by name, and an anonymous block's is a number two different blocks may share (R-255).
+
 ``waveform_shader_files()`` gives every file's name and text; ``tools/waveform_shader_files.py`` writes them.
 """
 from __future__ import annotations
@@ -208,11 +211,37 @@ def pass_numbers() -> dict[str, dict[str, int]]:
     return {pass_id: block_numbers(bodies[body]) for _name, body, pass_id in PASS_FILES}
 
 
+def instanced(text: str) -> str:
+    """The text with every anonymous block named (``extruded_bubble_shaders.instance_name``, R-255) and each member read
+    through it (``uMvp`` -> ``blk_RibbonDraw.uMvp``). Written where it is read, not as a define after the block as the
+    other modes' texts do: a pass file already defines the same member to its pass's name, and that define then renames
+    the member behind the instance too."""
+    from rendering.native.extruded_bubble_shaders import _ANONYMOUS_BLOCK, _BLOCK_MEMBER, instance_name
+
+    owner: dict[str, str] = {}
+    declared: list[str] = []
+
+    def named(match: re.Match) -> str:
+        head, block, body = match.groups()
+        owner.update({member: instance_name(block) for member in _BLOCK_MEMBER.findall(re.sub(r"//[^\n]*", "", body))})
+        declared.append(f"{head}{body}}} {instance_name(block)};")
+        return f"\0{len(declared) - 1}\0"
+
+    text = _ANONYMOUS_BLOCK.sub(named, text)
+    read = re.compile(r"(?<![\w.])(" + "|".join(map(re.escape, sorted(owner, key=len, reverse=True))) + r")\b")
+    lines = []
+    for line in text.split("\n"):
+        code, comment, rest = line.partition("//")
+        lines.append(read.sub(lambda m: f"{owner[m[1]]}.{m[1]}", code) + comment + rest)
+    return re.sub("\0(\\d+)\0", lambda m: declared[int(m[1])], "\n".join(lines))
+
+
 def body_text(text: str) -> str:
-    """A converted text as its body file holds it: without its version line (the pass file's first line)."""
+    """A converted text as its body file holds it: without its version line (the pass file's first line), its blocks
+    named (``instanced``)."""
     if not text.startswith(_VERSION):
         raise ValueError("a Waveform program's text starts with its version line")
-    return text[len(_VERSION):]
+    return instanced(text[len(_VERSION):])
 
 
 #: The defines of the pass files drawn into a target with fewer attachments than the scene's (the native core requires a
@@ -315,5 +344,5 @@ def waveform_shader_files() -> dict[str, str]:
     return files
 
 
-__all__ = ["PASS_FILES", "block_members", "body_text", "member_name", "pass_members", "waveform_shader_files",
-           "wrapper_text"]
+__all__ = ["PASS_FILES", "block_members", "body_text", "instanced", "member_name", "pass_members",
+           "waveform_shader_files", "wrapper_text"]

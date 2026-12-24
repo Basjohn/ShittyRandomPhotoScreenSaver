@@ -8,19 +8,19 @@ layout(std140, binding = 18) uniform WaveformSky {
     mat4 uFogView;
     vec4 uFogLens;
     vec4 uFogRange;
-};
+} blk_WaveformSky;
 
 #define SRPSS_CONVENTIONS_FRAGMENT
 #ifndef SRPSS_CONVENTIONS_MAPPING
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -37,7 +37,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -47,20 +47,20 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 #define SRPSS_TARGET_CLIP
 vec4 srpssTargetClip(vec4 clip, vec2 viewport, vec2 targetPx) {
 #ifndef SRPSS_GL_FORM_TARGET
-    if (srpssConventions.z > 0.5) {
+    if (blk_SrpssConventions.srpssConventions.z > 0.5) {
         vec2 s = viewport / targetPx;
         clip.xy = clip.xy * s + clip.w * (s - 1.0);
         clip.y = -clip.y;
     }
 #endif
-    if (srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
+    if (blk_SrpssConventions.srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
     return clip;
 }
 vec2 srpssSceneUv(vec2 glUv) {
 #ifdef SRPSS_GL_FORM_TARGET
     return glUv;
 #else
-    return srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
+    return blk_SrpssConventions.srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
 #endif
 }
 #endif
@@ -71,7 +71,7 @@ vec2 srpssGlFragPixel(vec2 targetPx) {
 #ifdef SRPSS_GL_FORM_TARGET
     return p;
 #else
-    return vec2(p.x, srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
+    return vec2(p.x, blk_SrpssConventions.srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
 #endif
 }
 vec2 srpssGlFragUv(vec2 viewport, vec2 targetPx) { return srpssGlFragPixel(targetPx) / viewport; }
@@ -106,32 +106,32 @@ layout(binding = 8) uniform sampler3D uFogVolume; // integrated in-scatter (rgb)
     // near, far, slices, 1 + optional focus depth (0: disabled)
 
 float fogDepthFraction(float depth) {
-    if(uFogLens.w>0.0) {
-        float focus=max(uFogRange.w-1.0,0.0);
-        return (asinh((depth-focus)/uFogLens.w)-asinh((uFogRange.x-focus)/uFogLens.w)) /
-            (asinh((uFogRange.y-focus)/uFogLens.w)-asinh((uFogRange.x-focus)/uFogLens.w));
+    if(blk_WaveformSky.uFogLens.w>0.0) {
+        float focus=max(blk_WaveformSky.uFogRange.w-1.0,0.0);
+        return (asinh((depth-focus)/blk_WaveformSky.uFogLens.w)-asinh((blk_WaveformSky.uFogRange.x-focus)/blk_WaveformSky.uFogLens.w)) /
+            (asinh((blk_WaveformSky.uFogRange.y-focus)/blk_WaveformSky.uFogLens.w)-asinh((blk_WaveformSky.uFogRange.x-focus)/blk_WaveformSky.uFogLens.w));
     }
-    return log(max(depth,uFogRange.x)/uFogRange.x)/log(uFogRange.y/uFogRange.x);
+    return log(max(depth,blk_WaveformSky.uFogRange.x)/blk_WaveformSky.uFogRange.x)/log(blk_WaveformSky.uFogRange.y/blk_WaveformSky.uFogRange.x);
 }
 float fogSliceDepth(float f) {
-    if(uFogLens.w>0.0) {
-        float focus=max(uFogRange.w-1.0,0.0);
-        return focus+uFogLens.w*sinh(mix(asinh((uFogRange.x-focus)/uFogLens.w),
-            asinh((uFogRange.y-focus)/uFogLens.w),f/uFogRange.z));
+    if(blk_WaveformSky.uFogLens.w>0.0) {
+        float focus=max(blk_WaveformSky.uFogRange.w-1.0,0.0);
+        return focus+blk_WaveformSky.uFogLens.w*sinh(mix(asinh((blk_WaveformSky.uFogRange.x-focus)/blk_WaveformSky.uFogLens.w),
+            asinh((blk_WaveformSky.uFogRange.y-focus)/blk_WaveformSky.uFogLens.w),f/blk_WaveformSky.uFogRange.z));
     }
-    return uFogRange.x*pow(uFogRange.y/uFogRange.x,f/uFogRange.z);
+    return blk_WaveformSky.uFogRange.x*pow(blk_WaveformSky.uFogRange.y/blk_WaveformSky.uFogRange.x,f/blk_WaveformSky.uFogRange.z);
 }
 
 #ifndef SRPSS_CONVENTIONS_MAPPING
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -148,7 +148,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -156,44 +156,44 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 
 // Volume coordinates of a world point: xy over the view, z the continuous slice (0 at near, slices at far).
 vec3 fogCoordinate(vec3 world) {
-    vec3 v=(uFogView*vec4(world,1.0)).xyz;
-    float depth=uFogLens.w>0.0?-v.z:max(-v.z,1e-4);
-    vec2 ndc=v.xy/(uFogLens.xy*depth);
+    vec3 v=(blk_WaveformSky.uFogView*vec4(world,1.0)).xyz;
+    float depth=blk_WaveformSky.uFogLens.w>0.0?-v.z:max(-v.z,1e-4);
+    vec2 ndc=v.xy/(blk_WaveformSky.uFogLens.xy*depth);
     float slice=fogDepthFraction(depth);
-    return vec3(ndcToUv(ndc),slice*uFogRange.z);
+    return vec3(ndcToUv(ndc),slice*blk_WaveformSky.uFogRange.z);
 }
 vec4 fogVolumeAt(vec3 world) {
     vec3 c=fogCoordinate(world);
     // Texel k holds the integral to the far boundary of slice k; before the first boundary blend from clear air.
     // Level 0 named (the volume has one): no implicit derivative, so a pass may read it after a discard (R-210).
-    vec4 s=textureLod(uFogVolume,clamp(vec3(c.xy,(c.z-0.5)/uFogRange.z),vec3(0.0),vec3(1.0)),0.0);
+    vec4 s=textureLod(uFogVolume,clamp(vec3(c.xy,(c.z-0.5)/blk_WaveformSky.uFogRange.z),vec3(0.0),vec3(1.0)),0.0);
     return mix(vec4(0.0,0.0,0.0,1.0),s,clamp(c.z,0.0,1.0));
 }
 float mistTransmittance(vec3 world) {
-    if(uFogRange.w>0.5) return fogVolumeAt(world).a;
-    if(uMistShape.x<=0.0) return 1.0;
-    vec2 radii=max(uMist.zw,vec2(1e-3));
-    float beyond=max(0.0,length((world.xz-uMist.xy)/radii)-1.0)/uMistShape.x;
-    float low=uMistShape.z>0.0?exp(-max(world.y,0.0)/uMistShape.z):0.0;
-    return exp(-beyond*beyond*(1.0+uMistShape.y*low));
+    if(blk_WaveformSky.uFogRange.w>0.5) return fogVolumeAt(world).a;
+    if(blk_WaveformSky.uMistShape.x<=0.0) return 1.0;
+    vec2 radii=max(blk_WaveformSky.uMist.zw,vec2(1e-3));
+    float beyond=max(0.0,length((world.xz-blk_WaveformSky.uMist.xy)/radii)-1.0)/blk_WaveformSky.uMistShape.x;
+    float low=blk_WaveformSky.uMistShape.z>0.0?exp(-max(world.y,0.0)/blk_WaveformSky.uMistShape.z):0.0;
+    return exp(-beyond*beyond*(1.0+blk_WaveformSky.uMistShape.y*low));
 }
 // The mist's own colour: the backdrop, lit where the haze is low and near the edge of the clear air, fading into
 // darkness deeper in. (Glow by height alone lit the whole far floor.)
 vec3 mistColour(vec3 backdrop, vec3 world) {
-    vec2 radii=max(uMist.zw,vec2(1e-3));
-    float beyond=max(0.0,length((world.xz-uMist.xy)/radii)-1.0)/max(uMistShape.x,1e-3);
-    float low=uMistShape.z>0.0?exp(-max(world.y,0.0)/uMistShape.z):0.0;
+    vec2 radii=max(blk_WaveformSky.uMist.zw,vec2(1e-3));
+    float beyond=max(0.0,length((world.xz-blk_WaveformSky.uMist.xy)/radii)-1.0)/max(blk_WaveformSky.uMistShape.x,1e-3);
+    float low=blk_WaveformSky.uMistShape.z>0.0?exp(-max(world.y,0.0)/blk_WaveformSky.uMistShape.z):0.0;
     // Deeper mist also darkens (the far floor: dark toward the horizon, lit low).
-    return backdrop*(0.35+0.65*exp(-0.25*beyond))*(1.0+uMistShape.w*low*exp(-0.6*beyond*beyond));
+    return backdrop*(0.35+0.65*exp(-0.25*beyond))*(1.0+blk_WaveformSky.uMistShape.w*low*exp(-0.6*beyond*beyond));
 }
 // An opaque surface seen through the mist: the volume's in-scatter in front of it, or the analytic mix.
 vec3 mistOver(vec3 surface, vec3 backdrop, vec3 world) {
-    if(uFogRange.w>0.5) { vec4 fog=fogVolumeAt(world); return surface*fog.a+fog.rgb; }
+    if(blk_WaveformSky.uFogRange.w>0.5) { vec4 fog=fogVolumeAt(world); return surface*fog.a+fog.rgb; }
     return mix(mistColour(backdrop,world),surface,mistTransmittance(world));
 }
 
 void main(){
-    srpssItemOnly(uViewport,u_target_px);
+    srpssItemOnly(blk_WaveformSky.uViewport,blk_WaveformSky.u_target_px);
 vec4 fog=textureLod(uFogVolume,vec3(ndcToUv(vNdc),1.0),0.0);
-FragColor=uSkyReflection==1?vec4(fog.rgb,0.0):vec4(uBackdrop*fog.a+fog.rgb,1.0);
+FragColor=blk_WaveformSky.uSkyReflection==1?vec4(fog.rgb,0.0):vec4(blk_WaveformSky.uBackdrop*fog.a+fog.rgb,1.0);
 Emission=vec4(0.0);}

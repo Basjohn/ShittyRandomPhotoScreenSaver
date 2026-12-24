@@ -153,8 +153,9 @@ def _call_arguments(body: str, open_paren: int) -> list[str]:
 
 def _uniform_names(source: str) -> set[str]:
     names: set[str] = set()
-    for block in re.finditer(r"\buniform\s+\w+\s*\{([^}]*)\}", source):
+    for block in re.finditer(r"\buniform\s+\w+\s*\{([^}]*)\}\s*(\w*)", source):
         names.update(re.findall(r"([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*;", block.group(1)))
+        names.update({block.group(2)} - {""})            # a named block's members are read through its name (R-255)
     names.update(re.findall(r"\buniform\s+\w+\s+([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*;", source))
     names.update(re.findall(r"\bconst\s+\w+\s+([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*=", source))
     return names
@@ -382,6 +383,11 @@ def test_uniform_control_flow_is_admitted() -> None:
                       "    if (u_on == 1) { f = fwidth(v_x); }\n    if (on) { f += texture(u_tex, vec2(v_x)).r; }\n"
                       "    out_c = vec4(f);\n}\n")
     assert late_derivatives(uniform_branch) == []
+    # The same through the block's instance name; through a storage block's it is not uniform.
+    named = uniform_branch.replace("};\n", "} blk_Draw;\n", 1).replace("u_on == 1", "blk_Draw.u_on == 1")
+    named = named.replace("u_fade > 0.0", "blk_Draw.u_fade > 0.0")
+    assert named.count("blk_Draw.") == 3 and late_derivatives(named) == []
+    assert late_derivatives(named.replace("std140, binding = 18) uniform", "std430, binding = 18) readonly buffer"))
     # A discard on uniforms ends every lane of the quad together; an explicit-LOD read needs no derivative.
     uniform_exit = (_BLOCK + "void main() {\n    if (u_fade <= 0.0) { discard; }\n    out_c = vec4(fwidth(v_x));\n"
                     "    if (v_x < 0.0) discard;\n    out_c += textureLod(u_tex, vec2(v_x), 0.0);\n}\n")
