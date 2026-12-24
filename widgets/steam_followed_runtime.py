@@ -17,7 +17,10 @@ from typing import Any
 import time
 import weakref
 
+from core.logging.logger import get_logger
 from core.steam.games_followed_source import FollowedNewsSnapshot
+
+logger = get_logger(__name__)
 
 
 @dataclass(frozen=True)
@@ -418,24 +421,26 @@ class FollowedRuntimeLease:
         return self._running
 
     def _accept(self, snapshot: FollowedNewsSnapshot) -> None:
-        consumer = self._consumer_ref() if self._consumer_ref else None
-        if not self._retired and self._running and consumer is not None:
-            alive = getattr(consumer, "is_games_followed_consumer_alive", None)
-            if callable(alive) and not alive():
-                return
-            accept = getattr(consumer, "on_games_followed_runtime_snapshot", None)
-            if callable(accept):
-                accept(snapshot)
+        self._tell("on_games_followed_runtime_snapshot", snapshot)
 
     def _accept_refreshing(self, refreshing: bool) -> None:
+        self._tell("on_games_followed_runtime_refreshing", bool(refreshing))
+
+    def _tell(self, sink: str, value: object) -> None:
         consumer = self._consumer_ref() if self._consumer_ref else None
-        if not self._retired and self._running and consumer is not None:
-            alive = getattr(consumer, "is_games_followed_consumer_alive", None)
-            if callable(alive) and not alive():
-                return
-            accept = getattr(consumer, "on_games_followed_runtime_refreshing", None)
-            if callable(accept):
-                accept(bool(refreshing))
+        if self._retired or not self._running or consumer is None:
+            return
+        alive = getattr(consumer, "is_games_followed_consumer_alive", None)
+        if callable(alive) and not alive():
+            return
+        accept = getattr(consumer, sink, None)
+        if callable(accept):
+            try:
+                accept(value)
+            except Exception:
+                # One card's fault: the owner still tells the others, gives the refresh gate back and sets the next
+                # refresh.
+                logger.error("[STEAM] Games You Follow: delivery to the card failed", exc_info=True)
 
     def request_refresh(self) -> bool:
         return bool(self._running and self._owner and self._owner.request_refresh())
