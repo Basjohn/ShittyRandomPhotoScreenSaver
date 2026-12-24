@@ -66,8 +66,7 @@ def native_warm_reading(owner) -> dict | None:
     """The native route's bound content's warm-up reading (``NativeVisualizerRoute.bound_content_status``), or None
     off the native route. A module before audit M2 reports lifetime creates and no build fields (``per_build``
     False)."""
-    runtime = getattr(owner, "_presentation_runtime", None)
-    item = getattr(getattr(runtime, "scene_controller", None), "visualizer_item", None)
+    item = getattr(getattr(owner, "host", None), "visualizer_item", None)
     route = getattr(item, "_native_route", None)
     reading = route.bound_content_status() if route is not None else None
     if reading is None:

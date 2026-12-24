@@ -179,6 +179,14 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       two. A main file `main_dashboard` without `.py` gave the Dashboard's windows on the Screensaver's settings, and is
       the Dashboard throughout; a `main_*.py` no product lists is refused, where it ran as the Screensaver. The link
       helper loads two modules fewer.
+- [~] **A4, the Visualizer's owner holds a host** (built 24 Dec, to be audited): `VisualizerHost`, as
+      [written](#the-visualizer-host-as-written-before-building-24-dec) before it was built; the display's runtime is
+      the one host there is. The owner's second reference to the same display and the private call are gone, and with
+      them every guess whether a scene has a method. Recorded before and after in 556 tests of owner, move, Edit, park
+      and layout loads: the same calls on the scene in the same order with the same records, but for how many frames the
+      clock gives. Three things differ on purpose: the listener for the picture behind comes with the other sinks,
+      before a Spectrum record is resolved; the owner's end takes the volume wheel back with the clicks; a refused move
+      cannot fail any more on ending what a display that has gone had prepared.
 
 ## Index
 

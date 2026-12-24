@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import weakref
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import QObject, QPoint, QSize, Signal
 from PySide6.QtGui import QScreen
@@ -33,6 +33,12 @@ from .transitions import (
     TransitionRun,
 )
 from .window import QuickDisplayWindow
+
+if TYPE_CHECKING:
+    from widgets.spotify_visualizer.render_bridge import VisualizerRenderIdentity
+    from widgets.spotify_visualizer.render_state import ResolvedVisualizerPresentation, VisualizerRenderSnapshot
+
+    from .visualizer.item import VisualizerRenderItem
 
 
 class QuickDisplayRuntime(QObject):
@@ -470,6 +476,98 @@ class QuickDisplayRuntime(QObject):
             transition.cancel_current(reason="display-power-off")
         return pacer.set_power_suspended(not on)
 
+    # ------------------------------------------------------------------ this display as a ``VisualizerHost``
+    # (``widgets.spotify_visualizer.visualizer_host``; a QObject cannot inherit a Protocol, so a test compares the two.)
+
+    @property
+    def visualizer_area(self) -> tuple[float, float]:
+        _x, _y, width, height = self._display_identity.geometry
+        return (float(width), float(height))
+
+    @property
+    def visualizer_exact_area(self) -> tuple[float, float]:
+        size = None if self._scene is None else self._scene.visible_display_size()
+        return self.visualizer_area if size is None else size
+
+    @property
+    def visualizer_pixel_ratio(self) -> float:
+        ratio = float(self._display_identity.device_pixel_ratio)
+        return ratio if ratio > 0.0 else 1.0
+
+    @property
+    def visualizer_item(self) -> VisualizerRenderItem:
+        return self.scene_controller.visualizer_item
+
+    @property
+    def visualizer_environment(self) -> tuple[PresentationImage | None, float | None]:
+        """A running transition's photograph wins from its start (``announce_incoming_image``)."""
+        scene = self.scene_controller
+        incoming = scene.incoming_image
+        return incoming if incoming is not None else (scene.presentation_image, None)
+
+    def apply_visualizer_presentation(self, presentation: ResolvedVisualizerPresentation) -> None:
+        self.scene_controller.apply_visualizer_presentation(presentation, active=True)
+
+    def request_visualizer_present(self) -> bool:
+        return self.scene_controller.request_visualizer_present()
+
+    def drop_visualizer_retained_frame(self) -> None:
+        self.scene_controller.drop_visualizer_retained_frame()
+
+    def resolve_visualizer_framed_view(self, presentation: ResolvedVisualizerPresentation) -> None:
+        self.scene_controller.resolve_visualizer_framed_view(presentation)
+
+    def begin_visualizer_prewarm(self, identity: VisualizerRenderIdentity,
+                                 presentation: ResolvedVisualizerPresentation) -> bool:
+        scene = self._scene
+        return scene is not None and scene.begin_visualizer_prewarm(identity, presentation)
+
+    def feed_visualizer_prewarm(self, snapshot: VisualizerRenderSnapshot | None) -> None:
+        if self._scene is not None:
+            self._scene.feed_visualizer_prewarm(snapshot)
+
+    def visualizer_prewarm_prepared(self, identity: VisualizerRenderIdentity) -> bool:
+        scene = self._scene
+        return scene is not None and scene.visualizer_prewarm_prepared(identity)
+
+    def end_visualizer_prewarm(self) -> None:
+        if self._scene is not None:
+            self._scene.end_visualizer_prewarm()
+
+    def capture_visualizer_history(self) -> bool:
+        scene = self._scene
+        return scene is not None and scene.capture_visualizer_history()
+
+    def visualizer_history_captured(self) -> bool:
+        scene = self._scene
+        return scene is None or scene.visualizer_history_captured()
+
+    def admit_visualizer_input(self, *, double_click: Any, middle_click: Any,
+                               volume_wheel: Callable[[int], bool]) -> None:
+        scene = self.scene_controller
+        scene.set_visualizer_double_click_admission(double_click)
+        scene.set_visualizer_middle_click_admission(middle_click)
+        scene.set_visualizer_volume_wheel_handler(volume_wheel)
+
+    def clear_visualizer_input(self) -> None:
+        scene = self._scene
+        if scene is not None:
+            scene.set_visualizer_double_click_admission(None)
+            scene.set_visualizer_middle_click_admission(None)
+            scene.set_visualizer_volume_wheel_handler(None)
+
+    def visualizer_contains_scene_position(self, scene_position: Any) -> bool:
+        scene = self._scene
+        return scene is not None and scene.visualizer_contains_scene_position(scene_position)
+
+    def set_visualizer_expanded_overlays_drawn(self, drawn: bool) -> None:
+        if self._scene is not None:
+            self._scene.set_visualizer_expanded_overlays_drawn(drawn)
+
+    def discard_unowned_visualizer_admission(self) -> None:
+        if self._scene is not None:
+            self._scene.discard_unowned_visualizer_admission()
+
     def bind_visualizer_render_source(
         self,
         controller: Any,
@@ -498,12 +596,13 @@ class QuickDisplayRuntime(QObject):
         )
         return identity
 
-    def bind_visualizer_viewport_config(
+    def bind_visualizer_view(
         self,
         override_sink: Callable[[tuple[float, float] | None, object], None],
         *,
-        framed_view_sink: Callable[[object], None] | None = None,
-        motion_span_sink: Callable[[float | None], None] | None = None,
+        framed_view_sink: Callable[[object], None],
+        motion_span_sink: Callable[[float | None], None],
+        environment_listener: Callable[[], None],
     ) -> None:
         """Bind the visualizer CUSTOM viewport/orientation ownership once.
 
@@ -515,19 +614,26 @@ class QuickDisplayRuntime(QObject):
         plain typed values cross this seam; no QQuickItem/QScreen/render-thread
         object enters logical state, and no second config map/queue/timer/clock
         is introduced. ``framed_view_sink`` (the controller's ``set_framed_view``)
-        receives the drawn card's framed view at the scene's geometry edges (N0.4).
+        receives the drawn card's framed view at the scene's geometry edges (N0.4);
+        ``environment_listener`` hears that ``visualizer_environment`` changed.
         """
 
         if self._phase in (QuickRuntimePhase.RETIRING, QuickRuntimePhase.RETIRED):
-            raise RuntimeError("cannot bind viewport config on a retiring runtime")
-        if not callable(override_sink):
-            raise TypeError("visualizer viewport override sink must be callable")
-        if framed_view_sink is not None and not callable(framed_view_sink):
-            raise TypeError("visualizer framed view sink must be callable or None")
-        if motion_span_sink is not None and not callable(motion_span_sink):
-            raise TypeError("visualizer motion span sink must be callable or None")
-        self.scene_controller.set_visualizer_viewport_config_sink(
+            raise RuntimeError("cannot bind the visualizer's view on a retiring runtime")
+        for name, sink in (("viewport override sink", override_sink), ("framed view sink", framed_view_sink),
+                           ("motion span sink", motion_span_sink), ("environment listener", environment_listener)):
+            if not callable(sink):
+                raise TypeError(f"visualizer {name} must be callable")
+        scene = self.scene_controller
+        scene.set_visualizer_viewport_config_sink(
             override_sink, framed_view_sink=framed_view_sink, motion_span_sink=motion_span_sink)
+        scene.set_presentation_image_listener(environment_listener)
+
+    def release_visualizer_view(self) -> None:
+        scene = self._scene
+        if scene is not None:
+            scene.set_visualizer_viewport_config_sink(None)
+            scene.set_presentation_image_listener(None)
 
     def get_target_size(self) -> QSize:
         """Return this display's target image pixel size (logical size x DPR).

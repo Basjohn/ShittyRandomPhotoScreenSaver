@@ -24,6 +24,7 @@ from widgets.spotify_visualizer.quick_presentation_sync import (
 )
 
 # Construct owners the way the display owner does (card kwargs + technical cache).
+from tests._display_manager_doubles import visualizer_host_double
 from tests._visualizer_presentation import make_visualizer_owner as _make_owner
 
 
@@ -176,8 +177,7 @@ def test_edge_constructs_configures_binds_starts_and_retires(qt_app, monkeypatch
         assert owner._pending_mode_activation is None
         assert owner._presentation_resolver is None
         assert owner._committed_layout_profile_resolver is None
-        assert owner._runtime is None
-        assert owner.presentation_runtime is None
+        assert owner.host is None
         assert owner.render_identity is None
         # Idempotent.
         assert owner.retire() is False
@@ -323,8 +323,7 @@ def test_generation_replacement_builds_fresh_owner_no_duplicate(qt_app, monkeypa
         # Replacement retires the old owner's sole logical runtime first.
         assert first.retire() is True
         assert first_logical.is_running() is False
-        assert first._runtime is None
-        assert first.presentation_runtime is None
+        assert first.host is None
         assert first.render_identity is None
     finally:
         first_runtime.close_runtime()
@@ -353,39 +352,15 @@ def test_generation_replacement_builds_fresh_owner_no_duplicate(qt_app, monkeypa
 
 
 def test_display_transfer_moves_publication_edge_without_recreating_controller() -> None:
-    class _Scene:
-        def __init__(self) -> None:
-            self.sinks = []
-            self.double = []
-            self.middle = []
-            self.image_listeners = []
-            self.framed_view_sinks = []
-            self.presentation_image = None
-
-        def set_visualizer_viewport_config_sink(self, sink, *, framed_view_sink=None, motion_span_sink=None):
-            self.sinks.append(sink)
-            self.framed_view_sinks.append(framed_view_sink)
-
-        def set_presentation_image_listener(self, listener):
-            self.image_listeners.append(listener)
-
-        def set_visualizer_double_click_admission(self, value):
-            self.double.append(value)
-
-        def set_visualizer_middle_click_admission(self, value):
-            self.middle.append(value)
-
-    def _runtime():
-        scene = _Scene()
-        runtime = SimpleNamespace(
+    def _host():
+        views: list = []
+        host = visualizer_host_double(
             runtime_generation=17,
-            screen_index=0,
-            scene_controller=scene,
-        )
-        runtime.bind_visualizer_viewport_config = scene.set_visualizer_viewport_config_sink
-        return runtime
+            bind_visualizer_view=lambda sink, **others: views.append({"override_sink": sink, **others}),
+            release_visualizer_view=lambda: views.append(None))
+        return host, views
 
-    source, target = _runtime(), _runtime()
+    (source, source_views), (target, target_views) = _host(), _host()
     owner = _make_owner(source, bar_count=8, initial_mode="bubble")
     controller = owner.controller
 
@@ -411,33 +386,28 @@ def test_display_transfer_moves_publication_edge_without_recreating_controller()
         SimpleNamespace(), generation=17, activation_id=1
     )
 
-    assert owner.set_presentation_runtime(target) is True
+    assert owner.set_host(target) is True
     assert owner.controller is controller
-    assert owner.presentation_runtime is target
-    assert owner._runtime is target
+    assert owner.host is target
     assert wake.requests == 1
-    assert source.scene_controller.sinks[-1] is None
-    # The reflected wallpaper follows the photograph of the display the Visualizer is on.
-    assert source.scene_controller.image_listeners[-1] is None
-    assert target.scene_controller.image_listeners[-1] == owner._refresh_backdrop
-    assert target.scene_controller.sinks[-1] == controller.set_custom_viewport_override
-    # The drawn card's framed view follows the display too (N0.4).
-    assert target.scene_controller.framed_view_sinks[-1] == controller.set_framed_view
+    assert source_views == [None]
+    # The drawn card's framed view follows the display (N0.4), and the reflected wallpaper the photograph of the
+    # display the Visualizer is on.
+    assert target_views == [{"override_sink": controller.set_custom_viewport_override,
+                             "framed_view_sink": controller.set_framed_view,
+                             "motion_span_sink": controller.set_display_motion_span_px,
+                             "environment_listener": owner._refresh_backdrop}]
 
     assert owner.retire() is True
     assert wake.closed is True
     assert controller.logical_mailbox._wake_callback is None
-    assert target.scene_controller.sinks[-1] is None
+    assert target_views[-1] is None
+
 
 def test_fresh_visualizer_sync_requires_a_retained_item_update_request() -> None:
-    class _Scene:
-        @staticmethod
-        def request_visualizer_present() -> bool:
-            return False
-
     owner = object.__new__(QuickDisplayVisualizerOwner)
     owner._retired = False
-    owner._presentation_runtime = SimpleNamespace(scene_controller=_Scene())
+    owner._host = visualizer_host_double(request_visualizer_present=lambda: False)
 
     with pytest.raises(
         RuntimeError,

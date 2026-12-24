@@ -13,8 +13,9 @@ state of its own between calls, owns no timer, cadence, settings or clock, and
 creates no second owner, controller, BeatEngine or logical runtime.
 
 A host unit is any object with the display-unit surface the binding uses:
-``runtime`` (``scene_controller``, ``window``), ``presenter`` (authored
-geometry, layout observer, external stack obstacles, ``authored_layout_enabled``),
+``runtime`` (the ``VisualizerHost`` the owner is shown in, with its ``window``),
+``presenter`` (authored geometry, layout observer, external stack obstacles,
+``authored_layout_enabled``),
 ``display_bounds()``, ``visualizer_owner``, ``attach_visualizer_owner``,
 ``detach_visualizer_owner``, ``is_retired`` and ``screen_index``.
 """
@@ -154,40 +155,25 @@ def install_visualizer_input_admissions(
         scene_position: Any,
         admitted: Any = owner,
     ) -> bool:
-        return bool(
-            admitted.presentation_runtime.scene_controller
-            .visualizer_contains_scene_position(scene_position)
-        )
+        return bool(admitted.host.visualizer_contains_scene_position(scene_position))
 
-    scene = unit.runtime.scene_controller
-    scene.set_visualizer_double_click_admission(
-        QuickVisualizerDoubleClickAdmission(
+    unit.runtime.admit_visualizer_input(
+        double_click=QuickVisualizerDoubleClickAdmission(
             region_contains=_visualizer_region_contains,
             is_active=lambda admitted=owner: (
                 admitted.is_started and not admitted.is_retired
             ),
             cycle_mode=services.cycle_mode,
-        )
-    )
-    scene.set_visualizer_middle_click_admission(
-        QuickVisualizerMiddleClickAdmission(
+        ),
+        middle_click=QuickVisualizerMiddleClickAdmission(
             region_contains=_visualizer_region_contains,
             is_active=lambda admitted=owner: (
                 admitted.is_started and not admitted.is_retired
             ),
             cycle_preset=services.cycle_preset,
-        )
+        ),
+        volume_wheel=services.volume_step,
     )
-    scene.set_visualizer_volume_wheel_handler(services.volume_step)
-
-
-def clear_visualizer_input_admissions(unit: Any) -> None:
-    """Drop the unit's Visualizer double-click, middle-click and wheel admissions."""
-
-    scene = unit.runtime.scene_controller
-    scene.set_visualizer_double_click_admission(None)
-    scene.set_visualizer_middle_click_admission(None)
-    scene.set_visualizer_volume_wheel_handler(None)
 
 
 class VisualizerHostBinding:
@@ -267,10 +253,10 @@ class VisualizerHostBinding:
     def _ordinary_unit(self, owner: Any) -> Any:
         services = self._services
         chosen = services.admitted_unit()
-        runtime = getattr(owner, "ordinary_presentation_runtime", None)
-        if runtime is None or (chosen is not None and chosen.runtime is runtime):
+        host = None if owner is None else owner.ordinary_host
+        if host is None or (chosen is not None and chosen.runtime is host):
             return chosen
-        return next((unit for unit in services.live_units() if unit.runtime is runtime), None)
+        return next((unit for unit in services.live_units() if unit.runtime is host), None)
 
     def install_authored_layout(
         self,
@@ -562,10 +548,8 @@ class VisualizerHostBinding:
         if owner.is_retired:
             if getattr(chosen, "visualizer_owner", None) is owner:
                 _step("detach", lambda: chosen.detach_visualizer_owner(owner))
-            discard = getattr(getattr(getattr(chosen, "runtime", None), "scene_controller", None),
-                              "discard_unowned_visualizer_admission", None)
-            if bound and callable(discard) and getattr(chosen, "visualizer_owner", None) is None:
-                _step("discard_unowned_admission", discard)
+            if bound and getattr(chosen, "visualizer_owner", None) is None:
+                _step("discard_unowned_admission", lambda: chosen.runtime.discard_unowned_visualizer_admission())
         if not owner.is_retired or getattr(chosen, "visualizer_owner", None) is owner:
             # Route cleanup must not orphan a failed retirement (including a configure failure before the normal
             # attach). Keep it in the existing ownership paths so the caller's destruction barrier can retry rather
@@ -671,10 +655,8 @@ class VisualizerHostBinding:
             raise RuntimeError("visualizer display transfer target is not live")
         if bool(getattr(owner, "is_retired", False)):
             raise RuntimeError("visualizer display transfer owner is retired")
-        if owner.presentation_runtime is not source.runtime:
-            raise RuntimeError(
-                "visualizer presentation runtime disagrees with manager source unit"
-            )
+        if owner.host is not source.runtime:
+            raise RuntimeError("visualizer host disagrees with manager source unit")
         if source.visualizer_owner is not owner:
             raise RuntimeError("visualizer source unit lost retirement ownership")
         target_owner = target.visualizer_owner
@@ -683,7 +665,7 @@ class VisualizerHostBinding:
         if target_owner is owner:
             raise RuntimeError("visualizer target already owns retirement authority")
 
-        owner.set_presentation_runtime(target.runtime)
+        owner.set_host(target.runtime)
         source_detached = False
         target_attached = False
         try:
@@ -715,7 +697,7 @@ class VisualizerHostBinding:
                     )
             services.record_unit(source)
             try:
-                owner.set_presentation_runtime(source.runtime)
+                owner.set_host(source.runtime)
             except Exception:
                 logger.exception(
                     "[SPOTIFY_VIS] Failed restoring source display edge after transfer"
@@ -765,9 +747,9 @@ class VisualizerHostBinding:
         if ordinary is not None:
             ordinary.presenter.set_layout_observer(None)
             ordinary.presenter.set_external_stack_obstacles(None)
-        host = services.admitted_unit()
-        if host is not None:
-            clear_visualizer_input_admissions(host)
+        admitted = services.admitted_unit()
+        if admitted is not None:
+            admitted.runtime.clear_visualizer_input()
         # An orbit still held when the Visualizer goes is saved now; its release never comes.
         services.release_view_state()
         services.record_admission(None, None)
@@ -784,17 +766,17 @@ class VisualizerHostBinding:
         """
 
         services = self._services
-        host = services.admitted_unit()
+        unit = services.admitted_unit()
         owner = services.admitted_owner()
-        if owner is None or host is None:
+        if owner is None or unit is None:
             return None
         services.release_now_playing()
         ordinary = self._ordinary_unit(owner)
         if ordinary is not None:
             ordinary.presenter.set_layout_observer(None)
             ordinary.presenter.set_external_stack_obstacles(None)
-        scene = host.runtime.scene_controller
-        clear_visualizer_input_admissions(host)
+        host = unit.runtime
+        host.clear_visualizer_input()
         try:
             if not owner.is_retired:
                 owner.retire()
@@ -805,9 +787,9 @@ class VisualizerHostBinding:
         if not owner.is_retired:
             logger.warning("[SPOTIFY_VIS] Visualizer retirement unconfirmed; retaining ownership")
             return False
-        host.detach_visualizer_owner(owner)
-        self.release_routes(host)
-        scene.discard_unowned_visualizer_admission()
+        unit.detach_visualizer_owner(owner)
+        self.release_routes(unit)
+        host.discard_unowned_visualizer_admission()
         services.refresh_context_menus()
         return True
 
@@ -815,7 +797,6 @@ class VisualizerHostBinding:
 __all__ = [
     "VisualizerHostBinding",
     "VisualizerHostServices",
-    "clear_visualizer_input_admissions",
     "install_visualizer_input_admissions",
     "resolve_visualizer_card_shadow_kwargs",
 ]

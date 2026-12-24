@@ -6,6 +6,7 @@ from PySide6.QtCore import QCoreApplication,QEvent
 from core.settings import visualizer_presets as vp
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation,get_visualizer_view_pose_keys
+from tests._display_manager_doubles import visualizer_host_double
 
 MODE='extruded_bubble'
 
@@ -91,7 +92,7 @@ def test_hidden_preset_activation_rebases_motion_before_first_target_capture(mon
                   render_bridge=NS(discard_pending=lambda:None))
     owner=QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
     owner._controller=controller
-    owner._runtime=NS(bind_visualizer_render_source=lambda *a,**kw:object())
+    owner._host=visualizer_host_double(bind_visualizer_render_source=lambda *a,**kw:object())
     owner._pending_mode_activation=dict(kind='preset',mode=MODE,settings_model=object(),
         resolved_activation=object(),technical_cache={MODE:{}},logical_kwargs={},presentation_kwargs=target)
     import importlib

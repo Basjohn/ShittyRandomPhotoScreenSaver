@@ -1633,9 +1633,9 @@ class QuickCustomLayoutOwner:
             return False
         if target.is_retired or target not in self._participants_provider():
             return False
-        home_runtime = owner.ordinary_presentation_runtime
+        home = owner.ordinary_host
         self._transfer_visualizer_between_units(source, target)
-        owner.set_ordinary_presentation_runtime(home_runtime)
+        owner.set_ordinary_host(home)
         return True
 
     @staticmethod

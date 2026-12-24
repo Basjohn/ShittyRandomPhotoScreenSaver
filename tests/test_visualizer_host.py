@@ -1,0 +1,293 @@
+"""The Visualizer's owner holds a host, not a display (code audit A4).
+
+``VisualizerHost`` is all the owner and its binding may ask of the place the Visualizer is shown in. The display's
+runtime is one such place; here two places that are no displays carry the real owner from its beginning through its
+frames and a move to its end. Who owns what and in which order: ``Docs/Audits/Code_Audit_Python_2026-12-24.md``.
+"""
+from __future__ import annotations
+
+import ast
+import inspect
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from PySide6.QtCore import QRectF
+
+from tests._display_manager_doubles import visualizer_host_double
+from widgets.spotify_visualizer.visualizer_host import VisualizerHost
+
+PACKAGE = Path(__file__).resolve().parents[1] / "widgets" / "spotify_visualizer"
+NAMES = {name for name in vars(VisualizerHost) if not name.startswith("_")}
+
+
+# ---------------------------------------------------------------- the interface and who keeps to it
+
+def test_the_displays_runtime_is_a_host():
+    """A QObject cannot inherit a ``Protocol``, so nothing else would say that the two have grown apart."""
+    from rendering.quick.runtime import QuickDisplayRuntime
+
+    def shape(member):
+        return [(p.name, p.kind, p.default is p.empty) for p in inspect.signature(member).parameters.values()]
+
+    for name in sorted(NAMES):
+        asked, given = (inspect.getattr_static(cls, name, None) for cls in (VisualizerHost, QuickDisplayRuntime))
+        assert type(given) is type(asked), f"{name}: the display's runtime has {given!r}"
+        if not isinstance(asked, property):
+            assert shape(given) == shape(asked), name
+
+
+#: What the owner's and the binding's sources call a host.
+_HOLDS_A_HOST = {"_host", "host", "ordinary_host", "target_host", "previous", "prewarm_host", "capture_host", "runtime"}
+
+
+def _asked_of_a_host(source: str) -> set[str]:
+    asked = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Attribute):
+            holder, name = node.value, node.attr
+        elif (isinstance(node, ast.Call) and getattr(node.func, "id", "") in ("getattr", "hasattr")
+                and isinstance(node.args[1], ast.Constant)):
+            holder, name = node.args[0], node.args[1].value
+        else:
+            continue
+        if getattr(holder, "id", getattr(holder, "attr", None)) in _HOLDS_A_HOST:
+            asked.add(name)
+    return asked
+
+
+def test_the_owner_and_its_binding_ask_a_host_for_the_interface_and_nothing_else():
+    """And the interface holds nothing that nobody asks for. ``window`` is the unit's: the binding reads the screen a
+    committed layout belongs to."""
+    owner = (PACKAGE / "quick_display_visualizer_owner.py").read_text(encoding="utf-8")
+    binding = (PACKAGE / "visualizer_host_binding.py").read_text(encoding="utf-8")
+    assert _asked_of_a_host(owner) - NAMES == set()
+    assert _asked_of_a_host(binding) - NAMES == {"window"}
+    assert NAMES - _asked_of_a_host(owner) - _asked_of_a_host(binding) == set()
+    for source in (owner, binding):
+        for inside in ("scene_controller", "display_identity"):
+            assert inside not in source, f"{inside} is the display's own"
+
+
+# ---------------------------------------------------------------- the real owner in two places that are no displays
+
+class _Places:
+    """The real owner (an in-process replay engine, a test clock) in the first of two places, which write down in one
+    list what they are asked."""
+
+    def __init__(self, **target_answers) -> None:
+        from tests.test_qtquick_custom_layout_owner import _LiveCommitEngine, _configure_visualizer
+        from tests.test_visualizer_display_move_retarget import SHADOW
+        from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+        self.calls: list[tuple[str, str]] = []
+        self.shown: dict[str, object] = {}
+        self.clock = [0.0]
+        self.first = self._place("first", screen_index=0, capture_visualizer_history=lambda: True)
+        self.second = self._place("second", **{
+            "screen_index": 1, "begin_visualizer_prewarm": lambda _identity, _record: True,
+            "visualizer_prewarm_prepared": lambda _identity: self.count("second", "feed_visualizer_prewarm") >= 3,
+            **target_answers})
+        owner = self.owner = QuickDisplayVisualizerOwner(
+            self.first, initial_mode="spectrum", bar_count=24, engine_factory=lambda _count: _LiveCommitEngine(),
+            card_shadow_kwargs=SHADOW, transition_clock=lambda: self.clock[0])
+        _configure_visualizer(owner, playing=True)
+        owner.set_authored_outer_origin(100.0, 100.0)
+        owner.bind(engine_generation=3, activation_id=5)
+        owner._apply_resolved_presentation(owner._resolve_current_presentation())
+        owner.start(interval_s=10.0)
+        state = owner.controller.logical_tick_state
+        state._mode_teardown_block_until_ready = False
+        state._mode_transition_ready = True
+        state._waiting_for_fresh_engine_frame = False
+        state._display_bars_source_generation = 3
+        state._display_bars_source_activation = 5
+
+    def _place(self, name: str, **answers):
+        def show(record) -> None:
+            place.visualizer_item.presentation = self.shown[name] = record
+
+        place = visualizer_host_double(**{
+            "apply_visualizer_presentation": show,
+            "bind_visualizer_render_source":
+                lambda controller, **identity: controller.begin_render_activation(**identity),
+            **answers})
+        for member, value in list(vars(place).items()):
+            if callable(value):
+                setattr(place, member, self._written_down(name, member, value))
+        return place
+
+    def _written_down(self, name, member, answer):
+        def asked(*args, **kwargs):
+            self.calls.append((name, member))
+            return answer(*args, **kwargs)
+        return asked
+
+    def count(self, *call: str) -> int:
+        return self.calls.count(call)
+
+    def publish(self, seconds: float = 1.0 / 60.0) -> None:
+        from widgets.spotify_visualizer import tick_pipeline
+
+        self.clock[0] += seconds
+        assert tick_pipeline.logical_tick(self.owner.controller.logical_tick_state) is not None
+        assert self.owner.sync_present()
+
+    def publish_until_moved(self) -> None:
+        for _ in range(600):
+            self.publish()
+            if not self.owner.display_move_active and self.owner._takeover is None:
+                return
+        raise AssertionError("the move never completed")
+
+
+@pytest.fixture
+def places(qt_app, monkeypatch):
+    from widgets.spotify_visualizer import tick_pipeline
+
+    monkeypatch.setattr(tick_pipeline, "consume_engine_bars", lambda _owner, _now: (True, True))
+    monkeypatch.setattr(tick_pipeline, "record_tick_perf", lambda _owner, _now: None)
+    built = []
+
+    def build(**target_answers) -> _Places:
+        built.append(_Places(**target_answers))
+        return built[-1]
+
+    yield build
+    for rig in built:
+        rig.owner.retire()
+
+
+def _in_order(calls, *expected) -> None:
+    """``expected`` happened in this order (each one's first time after the one before)."""
+    at = -1
+    for call in expected:
+        assert call in calls[at + 1:], f"{call} did not follow in {calls}"
+        at = calls.index(call, at + 1)
+
+
+def test_the_owner_begins_moves_and_ends_in_places_that_are_no_displays(places):
+    rig = places()
+    owner, calls = rig.owner, rig.calls
+    _in_order(calls, ("first", "bind_visualizer_render_source"), ("first", "bind_visualizer_view"),
+              ("first", "resolve_visualizer_framed_view"), ("first", "apply_visualizer_presentation"))
+    del calls[:]
+    rig.publish(2.0)                                          # past the first fade: fully shown
+    _in_order(calls, ("first", "apply_visualizer_presentation"), ("first", "request_visualizer_present"))
+    assert rig.shown["first"].scene_fade == 1.0
+    identity, controller, engine = owner.render_identity, owner.controller, owner.controller.engine
+    assert not [call for call in calls if call[0] == "second"]
+
+    del calls[:]
+    landed = []
+    assert owner.move_display(rig.second, end_expanded=False, hop=lambda: owner.set_host(rig.second),
+                              on_complete=landed.append)
+    rig.publish_until_moved()
+    assert landed == [True] and owner.host is rig.second is owner.ordinary_host
+    assert (owner.render_identity, owner.controller, owner.controller.engine) == (identity, controller, engine)
+    assert rig.shown["second"].scene_fade == 1.0
+    _in_order(calls, ("second", "begin_visualizer_prewarm"), ("second", "feed_visualizer_prewarm"),
+              ("second", "visualizer_prewarm_prepared"), ("first", "capture_visualizer_history"),
+              ("first", "visualizer_history_captured"), ("first", "release_visualizer_view"),
+              ("second", "bind_visualizer_view"), ("second", "apply_visualizer_presentation"),
+              ("second", "request_visualizer_present"))
+    left = calls.index(("first", "release_visualizer_view"))
+    assert not [call for call in calls[left + 1:] if call[0] == "first"]          # the place left behind is left alone
+    assert not rig.count("second", "end_visualizer_prewarm")                      # what it prepared is drawn, not ended
+
+    del calls[:]
+    assert owner.retire() and owner.host is None
+    _in_order(calls, ("second", "clear_visualizer_input"), ("second", "release_visualizer_view"))
+    assert {place for place, _member in calls} == {"second"}
+
+
+def test_a_move_whose_target_has_gone_brings_the_view_back(places):
+    """The hop refuses and the target cannot even end what it prepared: the view returns where it was."""
+    def gone() -> None:
+        raise RuntimeError("a retiring display")
+
+    rig = places(end_visualizer_prewarm=gone)
+    rig.publish(2.0)
+    landed = []
+    assert rig.owner.move_display(rig.second, end_expanded=False, hop=lambda: False, on_complete=landed.append)
+    rig.publish_until_moved()
+    assert landed == [False] and rig.owner.host is rig.first
+    assert rig.count("second", "end_visualizer_prewarm") == 1
+    assert rig.shown["first"].scene_fade == 1.0 and "second" not in rig.shown
+    assert not rig.count("first", "release_visualizer_view")
+
+
+def test_a_place_that_refuses_the_view_leaves_it_where_it_was(places):
+    def refused(*_args, **_kwargs) -> None:
+        raise RuntimeError("no view here")
+
+    rig = places(bind_visualizer_view=refused)
+    del rig.calls[:]
+    with pytest.raises(RuntimeError, match="no view here"):
+        rig.owner.set_host(rig.second)
+    assert rig.owner.host is rig.first
+    _in_order(rig.calls, ("first", "release_visualizer_view"), ("second", "bind_visualizer_view"),
+              ("second", "release_visualizer_view"), ("first", "bind_visualizer_view"))
+
+
+# ---------------------------------------------------------------- a display as a host
+
+@pytest.fixture
+def display(qt_app):
+    from rendering.quick.runtime import QuickDisplayRuntime
+    from rendering.quick.scene_controller import QuickSceneFactory
+    from rendering.quick.state import QuickWindowPolicy
+
+    factory = QuickSceneFactory()
+    runtime = QuickDisplayRuntime(
+        screen_index=0, runtime_generation=1310, screen=qt_app.primaryScreen(), scene_factory=factory,
+        window_policy=QuickWindowPolicy(always_on_top=False, blank_cursor=False))
+    yield runtime
+    runtime.close_runtime()
+    factory.deleteLater()
+    qt_app.processEvents()
+
+
+def test_a_displays_exact_area_is_its_whole_one_until_the_window_says_it(display, monkeypatch):
+    """The scene is laid out on the monitor to the device pixel (2560 px at 150 %: 1706.67), which Qt's screen size
+    rounds; before the window has published that rectangle the whole one stands in."""
+    assert display.visualizer_area == tuple(float(v) for v in display.display_identity.geometry[2:])
+    assert display.visualizer_exact_area == display.visualizer_area
+    monkeypatch.setattr(display.scene_controller, "_published_scene_rect", lambda: QRectF(0, 0, 2560 / 1.5, 960.0))
+    assert display.visualizer_exact_area == (2560 / 1.5, 960.0)
+    assert display.visualizer_area == tuple(float(v) for v in display.display_identity.geometry[2:])
+
+
+@pytest.mark.parametrize("retired", [False, True], ids=["retiring", "retired"])
+def test_a_display_that_has_gone_begins_nothing_answers_no_and_lets_every_end_pass(display, monkeypatch, retired):
+    display.close_runtime()
+    if retired:                                               # the window's destruction took the scene
+        monkeypatch.setattr(display, "_scene", None)
+    sinks = dict.fromkeys(("framed_view_sink", "motion_span_sink"), lambda _value: None)
+    with pytest.raises(RuntimeError):
+        display.bind_visualizer_view(lambda _extent, _turn: None, environment_listener=lambda: None, **sinks)
+    with pytest.raises(RuntimeError):
+        display.bind_visualizer_render_source(SimpleNamespace(), engine_generation=1, activation_id=1)
+
+    identity = SimpleNamespace(mode_id="spectrum", activation_id=1)
+    assert display.begin_visualizer_prewarm(identity, None) is False
+    assert display.visualizer_prewarm_prepared(identity) is False
+    assert display.capture_visualizer_history() is False
+    assert display.visualizer_history_captured() is True       # nothing is waited for
+    assert display.visualizer_contains_scene_position(None) is False
+
+    display.feed_visualizer_prewarm(None)
+    display.end_visualizer_prewarm()
+    display.release_visualizer_view()
+    display.clear_visualizer_input()
+    display.set_visualizer_expanded_overlays_drawn(False)
+    display.discard_unowned_visualizer_admission()
+
+
+@pytest.mark.parametrize("missing", ["override_sink", "framed_view_sink", "motion_span_sink", "environment_listener"])
+def test_a_view_begins_with_everybody_who_listens(display, missing):
+    sinks = dict.fromkeys(("override_sink", "framed_view_sink", "motion_span_sink", "environment_listener"),
+                          lambda *_values: None)
+    display.bind_visualizer_view(**sinks)
+    with pytest.raises(TypeError):
+        display.bind_visualizer_view(**{**sinks, missing: None})

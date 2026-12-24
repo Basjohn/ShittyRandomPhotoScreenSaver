@@ -1098,10 +1098,10 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   reflection never switches in one frame: a new wallpaper goes into a second slot and crossfades from the old one, and
   the first one fades in from no reflection (Voxel Sphere's Mirror Cubes share this). A wallpaper a transition brings in
   changes with the transition: the runtime announces the destination photograph and duration at the transition's start
-  (`scene_controller.incoming_image`), the owner makes its copy then (~1-1.5 ms on the GUI thread at 1440p-4K, only
-  while a mode reflects) and the reflection crossfades over the transition's duration, so it has finished when the scene
-  adopts the photograph; otherwise over `BACKDROP_BLEND_S` (2 s) of logical time. With Mirror Faces at 0, or
-  no reflections, nothing is made or held. A new activation starts this history from nothing (the drawn item's
+  (its host's `visualizer_environment` tells it), the owner makes its copy then (~1-1.5 ms on the GUI thread at
+  1440p-4K, only while a mode reflects) and the reflection crossfades over the transition's duration, so it has finished
+  when the scene adopts the photograph; otherwise over `BACKDROP_BLEND_S` (2 s) of logical time. With Mirror Faces at 0,
+  or no reflections, nothing is made or held. A new activation starts this history from nothing (the drawn item's
   `forget_history` at the route's bind; 7 Dec, the operator): a Settings generation, a preset cycle or a mode switched
   to again fades the reflection in afresh and sends the wallpaper again. Flipping the Visualizer between displays keeps
   it (7 Dec, the operator): Expanded keeps the same item, and a display move carries the history from the source's item

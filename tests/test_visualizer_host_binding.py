@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from engine.pause_owner import PAUSE_SETTINGS_SESSION
-from tests._display_manager_doubles import bound_pause_owner
+from tests._display_manager_doubles import bound_pause_owner, visualizer_host_double
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -35,9 +35,9 @@ def _owner_class(constructed: list):
     class _Owner:
         """Stands in for QuickDisplayVisualizerOwner (never a real GL owner)."""
 
-        def __init__(self, runtime, *, bar_count, initial_mode, **kwargs) -> None:
+        def __init__(self, host, *, bar_count, initial_mode, **kwargs) -> None:
             del bar_count
-            self.presentation_runtime = runtime
+            self.host = self.ordinary_host = host
             self.card_shadow_kwargs = kwargs.get("card_shadow_kwargs")
             self.controller = SimpleNamespace(
                 mode_id=initial_mode,
@@ -92,8 +92,8 @@ def _owner_class(constructed: list):
         def start(self) -> None:
             self.is_started = True
 
-        def set_presentation_runtime(self, runtime) -> bool:
-            self.presentation_runtime = runtime
+        def set_host(self, host) -> bool:
+            self.host = self.ordinary_host = host
             return True
 
         def retire(self) -> bool:
@@ -104,27 +104,24 @@ def _owner_class(constructed: list):
     return _Owner
 
 
-class _Scene:
-    def __init__(self) -> None:
-        self.double_click = None
-        self.middle_click = None
-        self.volume_wheel = None
-        self.discarded = 0
+def _panel(screen_index: int):
+    """A ``VisualizerHost`` that is no display: it remembers the input it was given and what it was told to drop."""
 
-    def set_visualizer_double_click_admission(self, admission) -> None:
-        self.double_click = admission
+    panel = visualizer_host_double(screen_index=screen_index, visualizer_contains_scene_position=lambda _position: True)
+    panel.window = SimpleNamespace(bound_screen=None)
+    panel.double_click = panel.middle_click = panel.volume_wheel = None
+    panel.discarded = 0
 
-    def set_visualizer_middle_click_admission(self, admission) -> None:
-        self.middle_click = admission
+    def admit(*, double_click, middle_click, volume_wheel) -> None:
+        panel.double_click, panel.middle_click, panel.volume_wheel = double_click, middle_click, volume_wheel
 
-    def set_visualizer_volume_wheel_handler(self, handler) -> None:
-        self.volume_wheel = handler
+    def discard() -> None:
+        panel.discarded += 1
 
-    def visualizer_contains_scene_position(self, _position) -> bool:
-        return True
-
-    def discard_unowned_visualizer_admission(self) -> None:
-        self.discarded += 1
+    panel.admit_visualizer_input = admit
+    panel.clear_visualizer_input = lambda: admit(double_click=None, middle_click=None, volume_wheel=None)
+    panel.discard_unowned_visualizer_admission = discard
+    return panel
 
 
 class _Presenter:
@@ -155,10 +152,7 @@ class _StubHost:
 
         self.screen_index = screen_index
         self.is_retired = False
-        self.runtime = SimpleNamespace(
-            scene_controller=_Scene(),
-            window=SimpleNamespace(bound_screen=None),
-        )
+        self.runtime = _panel(screen_index)
         self.presenter = _Presenter(media_rect)
         self.visualizer_owner = None
         self._bounds = OverlayWidgetGeometry(0.0, 0.0, 1920.0, 1080.0)
@@ -291,19 +285,19 @@ def test_one_owner_across_construct_transfer_retire_onto_a_stub_second_host(cons
     # The transactional transfer moves retirement authority to the second host.
     assert binding.transfer(second_host) is True
     assert caller.unit is second_host
-    assert owner.presentation_runtime is second_host.runtime
+    assert owner.host is second_host.runtime
     assert display.visualizer_owner is None
     assert second_host.visualizer_owner is owner
     assert len(constructed) == 1 and not owner.is_retired
 
     # Retire releases the second host: owner retired once, record and admissions cleared.
-    second_host.runtime.scene_controller.set_visualizer_double_click_admission(("double", owner))
+    second_host.runtime.double_click = ("double", owner)
     assert binding.retire() is True
     assert owner.is_retired and owner.retire_calls == 1
     assert second_host.visualizer_owner is None
     assert (caller.owner, caller.unit) == (None, None)
-    assert second_host.runtime.scene_controller.double_click is None
-    assert second_host.runtime.scene_controller.discarded == 1
+    assert second_host.runtime.double_click is None
+    assert second_host.runtime.discarded == 1
     assert len(constructed) == 1
 
     # Only after retirement may the one owner be built again.
@@ -381,15 +375,15 @@ def test_the_binding_admits_card_input_and_clears_it_on_route_release(constructe
     caller = _Caller([host])
     binding = VisualizerHostBinding(caller.services())
     assert binding.construct(host) is True
-    scene = host.runtime.scene_controller
+    panel = host.runtime
 
-    assert scene.double_click.handles_semantic_double_click_at(object()) is True
-    assert scene.middle_click.handles_semantic_middle_click_at(object()) is True
-    assert scene.volume_wheel(-1) is True
+    assert panel.double_click.handles_semantic_double_click_at(object()) is True
+    assert panel.middle_click.handles_semantic_middle_click_at(object()) is True
+    assert panel.volume_wheel(-1) is True
     assert caller.input_calls == ["cycle_mode", "cycle_preset", ("volume", -1)]
 
     assert binding.release_routes(host) is True
-    assert (scene.double_click, scene.middle_click, scene.volume_wheel) == (None, None, None)
+    assert (panel.double_click, panel.middle_click, panel.volume_wheel) == (None, None, None)
     assert (caller.owner, caller.unit) == (None, None)
 
 
@@ -412,7 +406,7 @@ def test_a_failed_transfer_leaves_the_owner_on_its_host(constructed) -> None:
         binding.transfer(second_host)
     assert caller.unit is display
     assert display.visualizer_owner is owner
-    assert owner.presentation_runtime is display.runtime
+    assert owner.host is display.runtime
     assert len(constructed) == 1
 
 
@@ -422,6 +416,7 @@ def test_display_manager_routes_through_the_binding_with_one_owner(constructed) 
     manager = _manager("Center")
     display = _today_unit()
     second_host = _StubHost(7)
+    second_host.runtime.scene_controller = SimpleNamespace()      # the manager's units are displays, with a scene
     manager.displays = [display, second_host]
     manager._retired = False
     manager._display_power_on = True
@@ -515,7 +510,7 @@ def _failing_construct(constructed, *, raise_at: str, cleanup_raises: tuple[str,
         refresh_context_menus=_menus,
     )
     if "discard" in cleanup_raises:
-        host.runtime.scene_controller.discard_unowned_visualizer_admission = _raise("discard")
+        host.runtime.discard_unowned_visualizer_admission = _raise("discard")
     binding = VisualizerHostBinding(services)
     if "owner_retire" in cleanup_raises:
         import widgets.spotify_visualizer.quick_display_visualizer_owner as owner_module
@@ -559,14 +554,14 @@ def test_a_raising_cleanup_step_never_masks_the_original_error(constructed, rais
 def test_a_raise_between_the_start_and_the_attach_drops_the_scene_admission_and_refreshes_the_menus(constructed):
     _error, owner, host, caller, menus = _failing_construct(constructed, raise_at="bind_now_playing")
     assert owner.is_started and owner.is_retired and host.visualizer_owner is None
-    assert host.runtime.scene_controller.discarded == 1            # the render identity ``bind`` installed is dropped
+    assert host.runtime.discarded == 1            # the render identity ``bind`` installed is dropped
     assert (caller.owner, caller.unit) == (None, None)
     assert menus == [1]                                            # refreshed for the released record
 
 
 def test_a_raise_after_the_attach_refreshes_the_menus_again_for_the_released_record(constructed):
     _error, _owner, host, _caller, menus = _failing_construct(constructed, raise_at="menus")
-    assert host.runtime.scene_controller.discarded == 1
+    assert host.runtime.discarded == 1
     assert menus == [1, 1]
 
 
@@ -698,6 +693,8 @@ def test_display_manager_no_longer_builds_or_imports_the_owner() -> None:
 
 
 class _PlacedOwner:
+    ordinary_host = None
+
     def __init__(self) -> None:
         self.origin = None
 

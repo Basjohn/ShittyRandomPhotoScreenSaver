@@ -225,15 +225,15 @@ def test_real_owner_prepares_geometry_before_any_logical_input_and_restores_tran
         observed=[]
         setter=owner.controller.set_display_motion_span_px
         monkeypatch.setattr(owner.controller,'set_display_motion_span_px',lambda value: (observed.append(value),setter(value))[-1])
-        assert owner.set_presentation_runtime(target)
+        assert owner.set_host(target)
         assert observed[0] is None and owner.controller.display_motion_span_px is not None
-        owner.set_presentation_runtime(source)
+        owner.set_host(source)
         def fail(_record):
             raise RuntimeError('test-owned target geometry refusal')
-        monkeypatch.setattr(target.scene_controller,'_resolve_visualizer_framed_view',fail)
+        monkeypatch.setattr(target.scene_controller,'resolve_visualizer_framed_view',fail)
         with pytest.raises(RuntimeError,match='target geometry refusal'):
-            owner.set_presentation_runtime(target)
-        assert owner.presentation_runtime is source
+            owner.set_host(target)
+        assert owner.host is source
         assert owner.controller.display_motion_span_px == original
     finally:
         owner.retire()

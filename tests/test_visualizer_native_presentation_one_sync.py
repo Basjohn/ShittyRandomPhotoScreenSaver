@@ -104,7 +104,7 @@ def _scene(item):
     scene._ensure_visualizer_items = lambda: item
     scene._project_visualizer_scene_opacity = (
         lambda: QuickSceneController._project_visualizer_scene_opacity(scene))
-    scene._resolve_visualizer_framed_view = lambda presentation: None
+    scene.resolve_visualizer_framed_view = lambda presentation: None
     scene._color_from_style = lambda value: value
     scene._project_visualizer_normal_surface = lambda: None
     scene._on_surface_demand_changed = lambda: None

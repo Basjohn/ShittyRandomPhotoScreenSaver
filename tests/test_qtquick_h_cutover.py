@@ -1515,7 +1515,9 @@ def test_runtime_binds_visualizer_viewport_config_with_committed_and_custom_over
 
         # Bind the corrected-G4 config seam once at the display owner. Binding
         # with no CUSTOM session retires any override -> committed still wins.
-        runtime.bind_visualizer_viewport_config(controller.set_custom_viewport_override)
+        runtime.bind_visualizer_view(
+            controller.set_custom_viewport_override, framed_view_sink=controller.set_framed_view,
+            motion_span_sink=controller.set_display_motion_span_px, environment_listener=lambda: None)
         assert controller.presentation_viewport_extent == (630.0, 280.0)
 
         # Enter CUSTOM; a live edge drag drives only the temporary override.

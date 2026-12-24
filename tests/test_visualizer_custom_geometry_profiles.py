@@ -457,11 +457,12 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
 
     class _Owner:
         is_retired = False
-        def set_presentation_runtime(self, runtime): self.presentation_runtime = runtime
+        ordinary_host = property(lambda self: self.host)
+        def set_host(self, host): self.host = host
 
     a, b = _Screen(), _Screen("other-screen", 1200)
     source, target = _Unit(a, 0), _Unit(b, 1)
-    owner = _Owner(); owner.presentation_runtime = source.runtime; source.visualizer_owner = owner
+    owner = _Owner(); owner.host = source.runtime; source.visualizer_owner = owner
     widgets = _widgets("extruded_spectrum", {EXTRUDED: _entry(.1, .1, .3, .2)})
     widgets["custom_layout"]["displays"][get_screen_signature(b)] = {
         "spotify_visualizer": {EXTRUDED: _entry(.5, .3, .4, .5)},
@@ -475,7 +476,7 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
     assert manager._transfer_quick_visualizer_unit(target)
     resolved = manager._resolve_quick_visualizer_layout_profile("extruded_spectrum")
     assert resolved[:2] == ((600., 240., 480., 400.), (480., 400.))
-    owner.presentation_runtime = source.runtime
+    owner.host = source.runtime
     with pytest.raises(RuntimeError, match="disagrees"):
         manager._resolve_quick_visualizer_layout_profile("extruded_spectrum")
 

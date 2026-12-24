@@ -1861,6 +1861,11 @@ High-value permanent guards include:
   A5-L5); negative controls: the session configured with the replay copy, a drifted hand copy of its play edge, and
   unparking before the resume inside the shared module each fail it, and (shown by reverting) so do a binding that drops
   `activation=` and a paced session that does not restart its cadence after a switch.
+  `tests/test_visualizer_host.py` (audit A4): the display's runtime has every name of `VisualizerHost` with the same
+  parameters, the owner and its binding ask a host for those names and no others, and none of them is unused; the real
+  owner begins, draws, moves and ends in two places that are no displays, each step in its written order; a target that
+  has gone, a place that refuses the view and a display that is ending each leave a whole state. Tests that need a place
+  take `visualizer_host_double` (`tests/_display_manager_doubles.py`), which knows the interface's names only.
   `tests/test_visualizer_host_binding.py` also pins that the binding hands the owner's `configure` the resolved
   activation (model, activation, technical cache; A6-L4). `tests/test_visualizer_owner_production_path.py` (A6-L5; both
   process paths since the engine worker became the default, 8 Nov): the product's own configure-and-start path on the

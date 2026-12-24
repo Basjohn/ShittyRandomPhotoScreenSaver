@@ -1762,9 +1762,7 @@ class DisplayManager(QObject):
         descriptor = get_visualizer_mode_descriptor(owner.controller.mode_id)
         if not descriptor.scene_transform_settings:
             return None
-        item = owner.presentation_runtime.scene_controller.visualizer_item
-        presentation = item.presentation if item is not None else None
-        return owner, descriptor, presentation
+        return owner, descriptor, owner.host.visualizer_item.presentation
 
     def _capture_quick_scene_view_gesture(self, owner, descriptor) -> None:
         _scale, pan_x, pan_y = descriptor.scene_transform_settings
@@ -3334,10 +3332,10 @@ class DisplayManager(QObject):
 
         target = bool(enabled)
         owner = self._quick_visualizer_owner
-        ordinary_runtime = getattr(owner, "ordinary_presentation_runtime", None)
+        ordinary_host = None if owner is None else owner.ordinary_host
         visualizer_unit = self._quick_visualizer_unit
-        if ordinary_runtime is not None:
-            visualizer_unit = next((unit for unit in self._live_quick_units() if unit.runtime is ordinary_runtime), None)
+        if ordinary_host is not None:
+            visualizer_unit = next((unit for unit in self._live_quick_units() if unit.runtime is ordinary_host), None)
         for unit in tuple(self.displays):
             if not isinstance(unit, QuickDisplayUnit) or unit.is_retired:
                 continue
@@ -5445,10 +5443,9 @@ class DisplayManager(QObject):
         owner = self._quick_visualizer_owner
         if unit is None or owner is None:
             raise RuntimeError("visualizer profile activation has no admitted display owner")
-        if owner.presentation_runtime is not unit.runtime:
-            raise RuntimeError("visualizer profile display disagrees with presentation runtime")
-        ordinary_runtime = getattr(owner, "ordinary_presentation_runtime", unit.runtime)
-        screen = ordinary_runtime.window.bound_screen
+        if owner.host is not unit.runtime:
+            raise RuntimeError("visualizer profile display disagrees with the owner's host")
+        screen = owner.ordinary_host.window.bound_screen
         layout = getattr(self, "_quick_custom_layout_owner", None)
         if layout is not None and layout.is_editing and layout.session is not None:
             from core.settings.visualizer_mode_registry import get_visualizer_layout_profile
