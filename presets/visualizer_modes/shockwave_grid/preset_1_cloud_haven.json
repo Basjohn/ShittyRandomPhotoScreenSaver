@@ -1,8 +1,8 @@
 {
   "description": "A wide teal bay between low violet headlands, the Sun half risen behind peach clouds. Soft mounds swell and sink with the music.",
   "mode": "shockwave_grid",
-  "name": "Preset 6 (Cloud Haven)",
-  "preset_index": 5,
+  "name": "Preset 1 (Cloud Haven)",
+  "preset_index": 0,
   "snapshot": {
     "widgets": {
       "spotify_visualizer": {
