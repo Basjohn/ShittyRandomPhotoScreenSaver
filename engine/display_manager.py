@@ -30,6 +30,7 @@ from core.settings.default_contract import require_canonical_default
 from core.settings.stored_values import freeze
 from core.constants.timing import TRANSITION_STAGGER_MS
 from engine.layout_slot_previews import LayoutSlotPictures, LayoutSlotPreviews
+from engine.link_routes import leave_after_link, open_page, open_steam, while_current
 from engine.pause_owner import MANUAL_RESUME_REASONS, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER, PauseState
 from engine.renewal_fades import RenewalFade, RenewalFades
 from rendering.display_modes import DisplayMode
@@ -97,17 +98,6 @@ MONITOR_TOPOLOGY_SCREEN_SIGNAL_NAMES = (
     "logicalDotsPerInchChanged",
     "physicalDotsPerInchChanged",
 )
-
-
-
-def _links_open_in_place() -> bool:
-    """The Dashboard route: the link opens directly and the product keeps running. The Diagnostic build shares it except
-    on a secure desktop, where it hands the link to the helper and exits, as the saver does everywhere."""
-    from core.build_profile import is_diagnostic_build
-    from core.dashboard import is_dashboard_build
-    from core.windows.secure_url_launcher import on_secure_desktop
-
-    return bool(is_dashboard_build() or is_diagnostic_build()) and not on_secure_desktop()
 
 
 class _IdleTransitionWarmReporter(QObject):
@@ -5554,142 +5544,44 @@ class DisplayManager(QObject):
         return _visualizer_host_binding(self).release_routes(unit)
 
     def _quick_ordinary_family_adapters(self):
-        """Build one generation's family adapters with weak product-action routes.
+        """This generation's family adapters. A card says what was asked of it; what follows is the manager's, and only
+        while that generation is on the displays (``while_current``)."""
 
-        Retained presentations emit semantic actions only. DisplayManager owns the
-        product persistence/URL consequences, but adapters must not keep a strong
-        manager reference alive through display -> presenter -> binder ownership.
-        """
-
-        from rendering.quick.widgets.family_binder import (
-            default_ordinary_family_adapters,
-        )
-
-        manager_ref = weakref.ref(self)
-        generation = self._runtime_generation
-
-        def _persist_clock_mode(
-            widget_id: str,
-            display_identity: str,
-            mode: str,
-            geometry: object,
-            size_payload: Mapping[str, object],
-        ) -> None:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or manager._runtime_generation != generation
-            ):
-                return
-            manager._persist_quick_clock_mode_override(
-                widget_id,
-                display_identity,
-                mode,
-                geometry=geometry,
-                size_payload=size_payload,
-            )
-
-        def _open_reddit(widget_id: str, url: str) -> bool:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or manager._runtime_generation != generation
-            ):
-                return False
-            return manager._open_quick_reddit_url(widget_id, url)
-
-        def _open_feed(widget_id: str, url: str) -> bool:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or manager._runtime_generation != generation
-            ):
-                return False
-            return manager._open_quick_feed_url(widget_id, url)
-
-        def _open_steam(widget_id: str, action_kind: str, target: str) -> bool:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or manager._runtime_generation != generation
-            ):
-                return False
-            return manager._open_quick_steam_target(
-                widget_id,
-                action_kind,
-                target,
-            )
-
-        def _open_settings_target(target_id: str) -> bool:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or manager._runtime_generation != generation
-            ):
-                return False
-            target = str(target_id or "").strip()
-            if not target:
-                return False
-            if manager._fullscreen_edit_holds_draft("Settings"):
-                return False
-            if manager._quick_custom_layout_owner.is_active:
-                manager.cancel_custom_layout_session()
-            manager.settings_target_requested.emit(target)
-            return True
-
-        def _open_gmail_inbox() -> bool:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or manager._runtime_generation != generation
-            ):
-                return False
-            from core.gmail.gmail_deeplinks import gmail_inbox_url
-            from core.windows.secure_url_launcher import open_url
-
-            interactive = _links_open_in_place()
-            opened = bool(open_url(
-                gmail_inbox_url(),
-                prefer_direct=interactive,
-                source="gmail:inbox",
-            ))
-            if opened and not interactive:
-                manager._on_exit_requested()
-            return opened
-
-        def _gmail_browser_opened() -> None:
-            manager = manager_ref()
-            if (
-                manager is None
-                or manager._retired
-                or manager._runtime_generation != generation
-            ):
-                return
-            if not _links_open_in_place():
-                manager._on_exit_requested()
+        from core.gmail.gmail_deeplinks import gmail_inbox_url
+        from rendering.quick.widgets.family_binder import default_ordinary_family_adapters
 
         return default_ordinary_family_adapters(
-            clock_mode_toggle=_persist_clock_mode,
-            reddit_open_requested=_open_reddit,
-            feed_open_requested=_open_feed,
-            steam_open_requested=_open_steam,
-            gmail_open_inbox_requested=_open_gmail_inbox,
-            gmail_browser_opened=_gmail_browser_opened,
-            settings_target_requested=_open_settings_target,
+            clock_mode_toggle=while_current(
+                self, lambda manager, *mode: manager._persist_quick_clock_mode_override(*mode)),
+            reddit_open_requested=while_current(
+                self, lambda manager, name, url: open_page("reddit", name, url, manager._on_exit_requested)),
+            feed_open_requested=while_current(
+                self, lambda manager, name, url: open_page("feed", name, url, manager._on_exit_requested)),
+            steam_open_requested=while_current(
+                self, lambda manager, name, kind, value: open_steam(name, kind, value, manager._on_exit_requested)),
+            gmail_open_inbox_requested=while_current(
+                self, lambda manager: open_page("gmail", "inbox", gmail_inbox_url(), manager._on_exit_requested)),
+            gmail_browser_opened=while_current(
+                self, lambda manager: leave_after_link(manager._on_exit_requested)),
+            settings_target_requested=while_current(
+                self, lambda manager, target: manager._open_settings_at(target)),
         )
+
+    def _open_settings_at(self, target_id: str) -> bool:
+        """Open Settings where a card points, once an open Edit has ended."""
+        target = str(target_id or "").strip()
+        if not target or self._fullscreen_edit_holds_draft("Settings"):
+            return False
+        if self._quick_custom_layout_owner.is_active:
+            self.cancel_custom_layout_session()
+        self.settings_target_requested.emit(target)
+        return True
 
     def _persist_quick_clock_mode_override(
         self,
         widget_id: str,
         display_identity: str,
         mode: str,
-        *,
         geometry: object | None = None,
         size_payload: Mapping[str, object] | None = None,
     ) -> None:
@@ -5845,259 +5737,6 @@ class DisplayManager(QObject):
             identity,
             normalized_mode,
         )
-
-    def _open_quick_reddit_url(self, widget_id: str, url: str) -> bool:
-        """Route one admitted Reddit URL through the existing product authority.
-
-        Dashboard/diagnostic builds remain interactive and open directly. The ordinary
-        saver uses the existing secure URL launcher, then exits normally after a
-        successful handoff; helper readiness never gates saver teardown.
-        """
-
-        if self._retired:
-            return False
-        from rendering.runtime_input import runtime_pointer_input_is_suppressed
-
-        if runtime_pointer_input_is_suppressed(
-            "redditOpenRequested",
-            screen_index="?",
-        ):
-            logger.info(
-                "[REDDIT] Quick URL action suppressed across runtime/edit boundary "
-                "widget=%s",
-                str(widget_id or "reddit"),
-            )
-            return False
-        normalized_url = str(url or "").strip()
-        if not normalized_url:
-            return False
-
-        from core.windows.secure_url_launcher import open_url
-
-        from core.widget_product_actions import (
-            dispatch_reddit_url_product_action,
-        )
-
-        interactive = _links_open_in_place()
-
-        def _open(target: str) -> bool:
-            return bool(
-                open_url(
-                    target,
-                    prefer_direct=interactive,
-                    source=f"reddit:{str(widget_id or 'reddit')}",
-                )
-            )
-
-        opened = dispatch_reddit_url_product_action(
-            normalized_url,
-            opener=_open,
-            request_saver_exit=self._on_exit_requested,
-            interactive_build=interactive,
-        )
-        if opened:
-            logger.info(
-                "[REDDIT] Quick URL action admitted widget=%s route=%s",
-                str(widget_id or "reddit"),
-                "interactive" if interactive else "screensaver-handoff",
-            )
-        return bool(opened)
-
-    def _open_quick_feed_url(self, widget_id: str, url: str) -> bool:
-        """Route one admitted Feed HTTP(S) item through product authority."""
-
-        if self._retired:
-            return False
-        from rendering.runtime_input import runtime_pointer_input_is_suppressed
-
-        if runtime_pointer_input_is_suppressed(
-            "feedOpenRequested",
-            screen_index="?",
-        ):
-            logger.info(
-                "[FEEDS] Quick URL action suppressed across runtime/edit boundary "
-                "widget=%s",
-                str(widget_id or "feeds_custom_1"),
-            )
-            return False
-        normalized_url = str(url or "").strip()
-        if not normalized_url:
-            return False
-
-        from core.windows.secure_url_launcher import open_url
-        from core.widget_product_actions import dispatch_feed_url_product_action
-
-        interactive = _links_open_in_place()
-
-        def _open(target: str) -> bool:
-            return bool(
-                open_url(
-                    target,
-                    prefer_direct=interactive,
-                    source=f"feed:{str(widget_id or 'feeds_custom_1')}",
-                )
-            )
-
-        opened = dispatch_feed_url_product_action(
-            normalized_url,
-            opener=_open,
-            request_saver_exit=self._on_exit_requested,
-            interactive_build=interactive,
-        )
-        if opened:
-            logger.info(
-                "[FEEDS] Quick URL action admitted widget=%s route=%s",
-                str(widget_id or "feeds_custom_1"),
-                "interactive" if interactive else "screensaver-handoff",
-            )
-        return bool(opened)
-
-    def _open_quick_steam_target(
-        self,
-        widget_id: str,
-        action_kind: str,
-        target_value: str,
-    ) -> bool:
-        """Route a validated Steam semantic action outside retained QML."""
-
-        if self._retired:
-            return False
-        from rendering.runtime_input import runtime_pointer_input_is_suppressed
-
-        if runtime_pointer_input_is_suppressed(
-            "steamOpenRequested",
-            screen_index="?",
-        ):
-            logger.info(
-                "[STEAM] Quick external action suppressed across runtime/edit "
-                "boundary widget=%s kind=%s",
-                str(widget_id or "steam"),
-                str(action_kind or "unknown"),
-            )
-            return False
-
-        from core.steam.links import (
-            friend_message_target,
-            friend_profile_target,
-            normalize_steam_id,
-            store_target,
-            news_article_target,
-            news_hub_target,
-        )
-        from core.widget_product_actions import dispatch_steam_link_product_action
-        from core.windows.secure_url_launcher import open_steam_target
-
-        kind = str(action_kind or "").strip().lower()
-        if kind == "copy_steam_id":
-            steam_id = normalize_steam_id(target_value)
-            if steam_id is None:
-                logger.warning(
-                    "[STEAM] Rejected invalid clipboard action widget=%s",
-                    str(widget_id or "steam"),
-                )
-                return False
-            try:
-                clipboard = QGuiApplication.clipboard()
-                if clipboard is None:
-                    return False
-                clipboard.setText(steam_id)
-            except Exception:
-                logger.warning(
-                    "[STEAM] Clipboard action failed widget=%s",
-                    str(widget_id or "steam"),
-                    exc_info=True,
-                )
-                return False
-            logger.info(
-                "[STEAM] Copied private Friend Pulse identifier widget=%s",
-                str(widget_id or "steam"),
-            )
-            return True
-        if kind == "friend_message":
-            target = friend_message_target(target_value)
-        elif kind == "friend_profile":
-            target = friend_profile_target(target_value)
-        elif kind == "store":
-            target = store_target(target_value)
-        elif kind == "news_hub" and widget_id == "steam_progress":
-            # Exact, numeric app-bound index only. Never accept a caller-supplied
-            # arbitrary URL or untrusted redirect from the QML action boundary.
-            import re
-            value = target_value if type(target_value) is str else ""
-            hub_match = re.fullmatch(
-                r"https://store\.steampowered\.com/news/app/([1-9][0-9]{0,9})/",
-                value,
-            )
-            target = news_hub_target(int(hub_match[1])) if hub_match else None
-            if target is not None and target.browser_url != value:
-                target = None
-        elif kind == "news_article" and widget_id == "steam_progress":
-            # The private model already verified the app/news association.
-            # Independently enforce Steam-only article shape at the final
-            # action boundary; never infer a /view/ event ID from the API GID.
-            import re
-            value = target_value if isinstance(target_value, str) else ""
-            store = re.fullmatch(
-                r"https://store\.steampowered\.com/news/app/([1-9][0-9]*)/view/([0-9]{1,32})",
-                value,
-            )
-            community_app = re.fullmatch(
-                r"https://steamcommunity\.com/app/([1-9][0-9]*)/announcements/detail/([0-9]{1,32})",
-                value,
-            )
-            community_game = re.fullmatch(
-                r"https://steamcommunity\.com/games/[A-Za-z0-9_-]{1,80}/announcements/detail/([0-9]{1,32})",
-                value,
-            )
-            externalpost = re.fullmatch(
-                r"https://(?:steamstore-a\.akamaihd\.net|store\.steampowered\.com)/news/externalpost/([A-Za-z0-9_-]{1,80}(?:%20[A-Za-z0-9_-]+)*)/([0-9]{1,32})",
-                value,
-            )
-            if store or community_app:
-                match = store or community_app
-                target = news_article_target(int(match[1]), match[2], value)
-            elif community_game:
-                # Vanity names do not expose an AppID. The source model did
-                # the AppID-specific admission; the helper independently
-                # verifies the restricted Steam article host/path here.
-                target = news_article_target(1, community_game[1], value)
-            elif externalpost:
-                # The private source verified the AppID association. The
-                # externalpost URL carries no AppID, but its exact Steam-owned
-                # host/path and API GID remain independently validated here.
-                target = news_article_target(1, externalpost[2], value)
-            else:
-                target = None
-        else:
-            target = None
-        if target is None:
-            logger.warning(
-                "[STEAM] Rejected invalid external action widget=%s kind=%s",
-                str(widget_id or "steam"),
-                kind or "unknown",
-            )
-            return False
-
-        interactive = _links_open_in_place()
-        opened = dispatch_steam_link_product_action(
-            target,
-            opener=lambda resolved: bool(
-                open_steam_target(
-                    resolved,
-                    source=f"steam:{str(widget_id or 'steam')}:{kind}",
-                )
-            ),
-            request_saver_exit=self._on_exit_requested,
-            interactive_build=interactive,
-        )
-        if opened:
-            logger.info(
-                "[STEAM] Quick external action admitted widget=%s kind=%s route=%s",
-                str(widget_id or "steam"),
-                kind,
-                "interactive" if interactive else "screensaver-handoff",
-            )
-        return bool(opened)
 
     def _create_display_for_screen(
         self,

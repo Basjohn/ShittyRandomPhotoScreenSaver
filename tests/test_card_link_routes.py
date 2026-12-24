@@ -166,7 +166,7 @@ def test_a_click_that_belongs_to_a_menu_opens_and_copies_nothing(product, cards,
     copied: list[str] = []
     monkeypatch.setattr(QGuiApplication, "clipboard", lambda: SimpleNamespace(setText=copied.append))
     runtime_input.suppress_runtime_pointer_input(60_000, reason="test")
-    for link in ("reddit", "feed", "steam"):                # Gmail's card asks the guard itself, before this callback
+    for link in LINKS:
         assert cards.click(link) is False
     assert cards.call("steam_open_requested", "friend_pulse", "copy_steam_id", STEAM_ID) is False
     assert (product.queued, cards.exits, copied) == ([], [], [])
@@ -208,3 +208,14 @@ def test_a_card_opens_only_web_pages_and_sound_magnets(product, cards, name, car
     product.become(DASHBOARD)
     assert cards.call(name, card, address) is False
     assert (product.opened, product.browser) == ([], [])
+
+
+@pytest.mark.parametrize("link", LINKS)
+def test_choosing_settings_in_the_menu_does_not_open_the_link_beneath_it(product, cards, link) -> None:
+    """Qt Quick's tap handlers share their grabs: the release that picks a menu's row is also a tap on the card under
+    it. Choosing Settings opened a Reddit post that way."""
+    asked: list[bool] = []
+    cards.manager.settings_requested.connect(lambda: asked.append(True))
+    assert cards.manager._handle_quick_context_action(SimpleNamespace(), "settings", "") is True
+    assert cards.click(link) is False
+    assert (asked, product.queued, cards.exits) == ([True], [], [])

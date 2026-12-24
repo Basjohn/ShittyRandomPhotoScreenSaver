@@ -523,35 +523,6 @@ def test_reactivation_reuses_retained_result_without_reloading_cache(monkeypatch
     lease.retire()
 
 
-def test_feed_product_action_rejects_non_http_schemes_before_opener():
-    from core.widget_product_actions import dispatch_feed_url_product_action
-
-    opened = []
-    exited = []
-    for target in (
-        "magnet:?xt=urn:btih:abc",
-        "file:///tmp/feed",
-        "javascript:alert(1)",
-        "https:///missing-host",
-    ):
-        assert dispatch_feed_url_product_action(
-            target,
-            opener=lambda url: opened.append(url) or True,
-            request_saver_exit=lambda: exited.append(True),
-            interactive_build=False,
-        ) is False
-    assert opened == []
-    assert exited == []
-
-    assert dispatch_feed_url_product_action(
-        "https://example.test/item",
-        opener=lambda url: opened.append(url) or True,
-        request_saver_exit=lambda: exited.append(True),
-        interactive_build=False,
-    ) is True
-    assert opened == ["https://example.test/item"]
-    assert exited == [True]
-
 class _DeferredManager:
     """Deterministic worker admission; a specific endpoint may retire in flight."""
 

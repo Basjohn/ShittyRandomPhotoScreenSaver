@@ -1,0 +1,128 @@
+"""From a click on a card to what it opens: one route for every card's links, and the saver's exit behind it.
+
+A card only says what was clicked. The display manager hands it a callback built with ``while_current``; whether the link
+may open at all, how it opens and whether the app then leaves is decided here, the same for every card. Which way a link
+takes to the user's browser is ``core.windows.secure_url_launcher``'s; what only a click needs is imported at the click.
+"""
+from __future__ import annotations
+
+import weakref
+from collections.abc import Callable
+from typing import Any
+from urllib.parse import urlsplit
+
+from PySide6.QtGui import QGuiApplication
+
+from core.logging.logger import get_logger
+from rendering.runtime_input import runtime_pointer_input_is_suppressed
+
+logger = get_logger(__name__)
+
+
+def while_current(manager: Any, route: Callable[..., Any]) -> Callable[..., Any]:
+    """*route* for a card of the display generation *manager* shows now: ``route(manager, ...)`` while that generation is
+    the one on the displays, else False and nothing done. The card keeps no manager alive."""
+    manager_ref = weakref.ref(manager)
+    generation = manager._runtime_generation
+
+    def call(*args: Any) -> Any:
+        live = manager_ref()
+        if live is None or live._retired or live._runtime_generation != generation:
+            return False
+        return route(live, *args)
+
+    return call
+
+
+def admitted_link(url: object) -> str:
+    """*url* as a card may open it, or "" when it may not.
+
+    Exactly two targets are admitted: an HTTP(S) page, and a BitTorrent magnet link that passes ``core.feeds.magnet``
+    (opened by the user's registered torrent client). Cards show what a provider sent and Qt hands any scheme to the
+    shell, so no other one ever reaches it. An HTTP(S) ``.torrent`` link opens in the browser like any page.
+    """
+    link = str(url or "").strip()
+    try:
+        parsed = urlsplit(link)
+    except ValueError:
+        return ""
+    scheme = parsed.scheme.casefold()
+    if scheme == "magnet":
+        from core.feeds.magnet import admitted_magnet_uri
+
+        return link if admitted_magnet_uri(link) else ""
+    return link if scheme in {"http", "https"} and parsed.hostname else ""
+
+
+def leave_after_link(request_exit: Callable[[], None]) -> None:
+    """A link has opened: the saver leaves, so that the user sees it; the Dashboard stays."""
+    from core.windows.secure_url_launcher import stays_after_link
+
+    if not stays_after_link():
+        request_exit()
+
+
+def open_page(card: str, name: str, url: object, request_exit: Callable[[], None]) -> bool:
+    """Open the page a card shows. *card* is its family and *name* which of its cards, for the log and the helper."""
+    from core.windows.secure_url_launcher import open_url
+
+    if _click_was_not_for_the_card(card, name):
+        return False
+    link = admitted_link(url)
+    return bool(link) and _open(card, name, lambda: open_url(link, source=f"{card}:{name}"), request_exit)
+
+
+def open_steam(name: str, kind: str, value: str, request_exit: Callable[[], None]) -> bool:
+    """Do what a Steam card asks: open the client or the page it names, or copy a friend's Steam ID."""
+    from core.steam.links import card_action_target
+    from core.windows.secure_url_launcher import open_steam_target
+
+    if _click_was_not_for_the_card("steam", name):
+        return False
+    kind = str(kind or "").strip().lower()
+    if kind == "copy_steam_id":
+        return _copy_steam_id(name, value)
+    target = card_action_target(name, kind, value)
+    if target is None:
+        logger.warning("[STEAM] Rejected invalid external action widget=%s kind=%s", name, kind or "unknown")
+        return False
+    return _open("steam", name, lambda: open_steam_target(target, source=f"steam:{name}:{kind}"), request_exit)
+
+
+def _open(card: str, name: str, open_link: Callable[[], bool], request_exit: Callable[[], None]) -> bool:
+    if not open_link():
+        return False
+    leave_after_link(request_exit)
+    logger.info("[%s] Link opened widget=%s", _log_tag(card), name)
+    return True
+
+
+def _click_was_not_for_the_card(card: str, name: str) -> bool:
+    """The tap that picked a menu's row or closed Edit also reaches the card beneath it."""
+    if not runtime_pointer_input_is_suppressed(f"{card}OpenRequested"):
+        return False
+    logger.info("[%s] Link suppressed across runtime/edit boundary widget=%s", _log_tag(card), name)
+    return True
+
+
+def _log_tag(card: str) -> str:
+    return "FEEDS" if card == "feed" else card.upper()          # the log files sort by these tags
+
+
+def _copy_steam_id(name: str, value: str) -> bool:
+    from core.steam.links import normalize_steam_id
+
+    steam_id = normalize_steam_id(value)
+    if steam_id is None:
+        logger.warning("[STEAM] Rejected invalid clipboard action widget=%s", name)
+        return False
+    try:
+        clipboard = QGuiApplication.clipboard()
+        if clipboard is None:
+            return False
+        clipboard.setText(steam_id)
+    except Exception:
+        logger.warning("[STEAM] Clipboard action failed widget=%s", name, exc_info=True)
+        return False
+    logger.info("[STEAM] Copied private Friend Pulse identifier widget=%s", name)
+    return True

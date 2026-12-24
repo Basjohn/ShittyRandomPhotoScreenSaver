@@ -22,18 +22,11 @@ def test_saver_external_link_families_share_one_secure_handoff_boundary() -> Non
     binder = _text("rendering/quick/widgets/family_binder.py")
     gmail = _text("rendering/quick/widgets/gmail.py")
 
-    # Reddit, general FEEDS and every Steam semantic action terminate in the
-    # DisplayManager-owned secure launcher path. Gmail's client owns URL
-    # construction, but successful handoff is reported back to the same saver
-    # exit consequence and its inbox route is injected here too.
-    for method in (
-        "_open_quick_reddit_url",
-        "_open_quick_feed_url",
-        "_open_quick_steam_target",
-    ):
-        assert f"def {method}" in display
-    assert "gmail_open_inbox_requested=_open_gmail_inbox" in display
-    assert "gmail_browser_opened=_gmail_browser_opened" in display
+    # Every card's link goes through ``engine.link_routes`` (what a click does: tests/test_card_link_routes.py). Gmail's
+    # client opens a message itself; a successful handoff is reported back to the same exit.
+    for route in ("reddit_open_requested", "feed_open_requested", "steam_open_requested", "gmail_open_inbox_requested",
+                  "gmail_browser_opened"):
+        assert f"{route}=while_current(" in display
     assert "GmailFamilyAdapter(" in binder
     assert "on_browser_opened=gmail_browser_opened" in binder
     assert 'self._connect("openMessageRequested", self._handle_open_message_requested)' in gmail
@@ -133,14 +126,12 @@ def test_settings_opens_web_pages_only_through_the_launcher() -> None:
 
 
 def test_only_dashboard_and_diagnostic_keep_running_after_a_link_and_never_on_a_secure_desktop(monkeypatch) -> None:
-    from core import build_profile, dashboard
     from core.windows import secure_url_launcher
-    from engine import display_manager
 
     for on_secure, is_dashboard, is_diagnostic, stays in (
             (False, True, False, True), (False, False, True, True), (False, False, False, False),
             (True, False, True, False), (True, False, False, False)):
         monkeypatch.setattr(secure_url_launcher, "on_secure_desktop", lambda v=on_secure: v)
-        monkeypatch.setattr(dashboard, "is_dashboard_build", lambda v=is_dashboard: v)
-        monkeypatch.setattr(build_profile, "is_diagnostic_build", lambda v=is_diagnostic: v)
-        assert display_manager._links_open_in_place() is stays
+        monkeypatch.setattr(secure_url_launcher, "is_dashboard_build", lambda v=is_dashboard: v)
+        monkeypatch.setattr(secure_url_launcher, "is_diagnostic_build", lambda v=is_diagnostic: v)
+        assert secure_url_launcher.stays_after_link() is stays

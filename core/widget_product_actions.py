@@ -6,10 +6,9 @@ family adapter, or a retained presentation Settings/browser ownership.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from typing import Any
 
-from core.steam.links import SteamLinkTarget
 from rendering.custom_layout_contract import normalize_screen_signature, saved_screen_signature_aliases
 
 _CLOCK_WIDGET_IDS = frozenset({"clock", "clock2", "clock3"})
@@ -62,88 +61,4 @@ def update_clock_display_mode_override(
     return result, True
 
 
-def admitted_link(url: object) -> str:
-    """*url* as a card may open it, or "" when it may not.
-
-    Exactly two targets are admitted: an HTTP(S) page, and a BitTorrent magnet link that passes ``core.feeds.magnet``
-    (opened by the user's registered torrent client). Cards show what a provider sent and Qt hands any scheme to the
-    shell, so no other one ever reaches an opener. An HTTP(S) ``.torrent`` link opens in the browser like any page.
-    """
-    from urllib.parse import urlsplit
-
-    normalized = str(url or "").strip()
-    try:
-        parsed = urlsplit(normalized)
-    except ValueError:
-        return ""
-    scheme = parsed.scheme.casefold()
-    if scheme == "magnet":
-        from core.feeds.magnet import admitted_magnet_uri
-        return normalized if admitted_magnet_uri(normalized) else ""
-    return normalized if scheme in {"http", "https"} and parsed.hostname else ""
-
-
-def dispatch_reddit_url_product_action(
-    url: str,
-    *,
-    opener: Callable[[str], bool],
-    request_saver_exit: Callable[[], None],
-    interactive_build: bool,
-) -> bool:
-    """Execute a Reddit URL consequence exactly once.
-
-    ``RedditPresentationModel`` admits only addresses its card shows; ``admitted_link`` only those a card may open.
-    The injected opener owns direct-vs-secure-handoff policy.  A successful
-    ordinary-saver handoff requests normal saver exit; Dashboard/diagnostic interactive
-    builds remain running.  Helper readiness is deliberately not represented.
-    """
-
-    admitted = admitted_link(url)
-    if not admitted or not bool(opener(admitted)):
-        return False
-    if not bool(interactive_build):
-        request_saver_exit()
-    return True
-
-
-def dispatch_feed_url_product_action(
-    url: str,
-    *,
-    opener: Callable[[str], bool],
-    request_saver_exit: Callable[[], None],
-    interactive_build: bool,
-) -> bool:
-    """Execute one already-admitted Feed item action (``admitted_link``)."""
-    admitted = admitted_link(url)
-    if not admitted or not bool(opener(admitted)):
-        return False
-    if not bool(interactive_build):
-        request_saver_exit()
-    return True
-
-
-def dispatch_steam_link_product_action(
-    target: SteamLinkTarget,
-    *,
-    opener: Callable[[SteamLinkTarget], bool],
-    request_saver_exit: Callable[[], None],
-    interactive_build: bool,
-) -> bool:
-    """Open one validated Steam action and own ordinary-saver exit semantics."""
-
-    if not isinstance(target, SteamLinkTarget):
-        return False
-    if not bool(opener(target)):
-        return False
-    if not bool(interactive_build):
-        request_saver_exit()
-    return True
-
-
-__all__ = [
-    "admitted_link",
-    "dispatch_feed_url_product_action",
-    "dispatch_reddit_url_product_action",
-    "dispatch_steam_link_product_action",
-    "update_clock_display_mode_override",
-]
+__all__ = ["update_clock_display_mode_override"]
