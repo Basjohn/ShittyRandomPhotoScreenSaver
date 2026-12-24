@@ -276,9 +276,9 @@ Extruded Bubble's P1-P2.3 found:
 
      Render sizes: DLSS Quality 2560x1440, Balanced 2227x1253, Performance 1920x1080, Ultra Performance 1280x720; FSR
      Balanced 2258x1270, the others as DLSS. Feature creation: DLSS 26-76 ms, FSR 13 ms (912 ms the first context, the
-     runtime's load), once per size change. Break-even: a layer pays where its 4K cost times (1 - scale^2) exceeds the
-     evaluate, so DLSS Quality needs a layer over 1.67 ms at 4K and Performance over 1.65 ms; FSR Quality over 0.92 ms
-     and Performance over 0.59 ms.
+     runtime's load), once per size the card settles at (ABI 89; before, at every step of a resize). Break-even: a layer
+     pays where its 4K cost times (1 - scale^2) exceeds the evaluate, so DLSS Quality needs a layer over 1.67 ms at 4K
+     and Performance over 1.65 ms; FSR Quality over 0.92 ms and Performance over 0.59 ms.
 2. Confirm the versions, licences, files and Linux libraries above; acquire the SDKs.
 3. Core (Extruded Bubble's whole scene first, DLSS Quality only): a render-scale target and an upscale step in the mode
    program (input colour, depth, motion vectors, jitter, reactive mask, exposure), DLSS and FSR as two backends behind
@@ -413,7 +413,12 @@ Extruded Bubble's P1-P2.3 found:
         probe said yes would leave the mode at the lift for good, so `bootstrap.report_upscalers` (each activation, the
         finished reveal, the displays' end) logs how each start settled and takes a failed method out of the run's
         abilities. Live, 21 Dec, Kelp Cathedral Soft Focus display-wide at 4K with DLSS: 3,405 frames DLSS's, 52 lifted;
-        beside Native 3.84 against 4.1 ms of `gpu_frame`, 37 % at 2528 MHz and 175 W against 38 % at 2775 and 208 W.
+        beside Native 3.84 against 4.1 ms of `gpu_frame`, 37 % at 2528 MHz and 175 W against 38 % at 2775 and 208 W. *A
+        resize* (ABI 89, 24 Dec, measured in
+        [R-315](../Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)): a card whose size
+        changes is lifted until it has kept its size for 250 ms, then one feature is made; the method takes over in a
+        fade of 12 records, after its own start too. A size the method refuses is lifted and asked for once;
+        `report_upscalers` logs it. A paused card records by itself until its picture is whole.
      3. *The row* (built, ABI 77, accepted). The 3D Quality card's per-mode Render Method (Native, DLSS; FSR when built:
         a third choice) replaces the hidden toggle (`render_method`, a `method` feature stored explicitly, `Native` by
         default; the run carries `scene3d_render_method`). Availability is the graphics ability `dlss`: NGX's

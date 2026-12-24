@@ -1880,6 +1880,9 @@ docstring before running one. Anything that opens a window is operator-only (pro
   sizes, each ambient pass and each stage of the `bubble` pass (wake, ghost, heroes) by difference, `--candidate` edits
   timed before they land; `python native/core/python/bubble_cost_matrix.py --label <label> [--apis opengl vulkan]`;
   evidence `native_core/bubble_gpu_optimisation`.
+- `tools/visualizer_replay/upscale_resize_cost.py`: every frame of a scripted drag and wheel of an upscaled scene,
+  timed on the hidden Vulkan host with each Render Method in turn (and DLSS lifted, the best a resize can cost); first
+  checks that each method shows a moving picture. Plan and figures: `Docs/Tasks/NativeCoreOneBuild.md`, step 0.
 - `tools/visualizer_replay/reactivity_plan.py`: read-only `--mode M` inventory and coverage blockers, or explicit
   material selection with a capture/compare cost preview. No audio reads, Qt/native startup, replay or writes.
   Unknown costs remain unknown; corpus/store/runtime provenance is checked only by execution. Fast guide 18.1

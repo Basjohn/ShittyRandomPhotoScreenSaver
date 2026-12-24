@@ -162,6 +162,19 @@ def test_a_warming_stream_asks_for_its_next_record_only_when_no_frame_is_coming(
     assert not _warm_up(_ask_rule(still_only), units=12, publications=set())["drew"]
 
 
+# The two places a record may ask for its next one, each behind the cadence's rule: a warm-up with units left, and an
+# upscaled card whose method has not drawn its whole picture yet (ABI 89; a record that warms never draws, so never both).
+_CADENCE = "warmAsksNextRecord(m_source->drawnStill(), freshFrame, m_source->framePlaying())) {"
+_ASKERS = (f"if (warming && warm != Warm::Waiting\n        && {_CADENCE}",
+           f"if (draw && !m_upscaleRender.isEmpty() && m_upscale.asksRecord()\n        && {_CADENCE}")
+
+
+def _every_ask_is_behind_the_cadences_rule(record: str) -> bool:
+    bodies = [record[record.find(asker) + len(asker):] for asker in _ASKERS if record.count(asker) == 1]
+    return (len(bodies) == len(_ASKERS) == record.count("askWarmRecord()")
+            and all("m_source->askWarmRecord();" in body[:body.find("}")] for body in bodies))
+
+
 def _record_asks_through_the_source(record: str, header: str, sync: str, stream: str) -> bool:
     serial = record.find("const quint64 frameSerial = m_source->frameSerial();")
     kept = record.find("m_recordedSerial = frameSerial;")
@@ -173,7 +186,7 @@ def _record_asks_through_the_source(record: str, header: str, sync: str, stream:
     ask = ask[:ask.find("}")] if "void ModeSource::askWarmRecord()" in header else ""
     taken = sync.find("if (m_warmRecordAsked) {")
     return (0 <= serial < kept < rule and "m_source->askWarmRecord();" in asked[:asked.find("}")]
-            and record.count("askWarmRecord()") == 1 and "requestFrame()" not in record
+            and _every_ask_is_behind_the_cadences_rule(record) and "requestFrame()" not in record
             and "m_warmRecordAsked = true;" in ask and "m_notifier->requestFrame();" in ask
             and taken >= 0 and "m_warmRecordAsked = false;\n        changed = true;" in sync[taken:]
             and "m_framePlaying = (head.flags & fa::kFlagPlaying) != 0;" in stream)
@@ -196,6 +209,11 @@ def test_a_warming_records_ask_is_a_coalesced_update_that_its_sync_records():
     assert bare != record and not _record_asks_through_the_source(bare, header, sync, stream)
     unkept = record.replace("m_recordedSerial = frameSerial;", "")
     assert unkept != record and not _record_asks_through_the_source(unkept, header, sync, stream)
+    # The upscaler's ask beside a playing stream's publications, and an ask nobody named here.
+    ungated = record.replace(_ASKERS[1], "if (draw && !m_upscaleRender.isEmpty() && m_upscale.asksRecord()) {")
+    assert ungated != record and not _record_asks_through_the_source(ungated, header, sync, stream)
+    third = record + "\n    m_source->askWarmRecord();\n"
+    assert not _record_asks_through_the_source(third, header, sync, stream)
 
 
 def _warm_step_is_bounded_and_latches(step: str, cpp: str) -> bool:

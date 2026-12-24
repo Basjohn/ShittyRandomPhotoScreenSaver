@@ -1312,6 +1312,7 @@ private:
     SceneUpscale m_upscale;
     quint64 m_jitterFrame = 0;
     QPointF m_jitterPixels;
+    QPointF m_jitterShift;                   // ABI 89: the same without the method's signs: how far the scene moved
     quint64 m_prevSerial = 0;
     bool m_prevSeen = false;
     QHash<QByteArray, QByteArray> m_prevValues;

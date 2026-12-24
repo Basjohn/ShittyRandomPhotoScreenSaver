@@ -360,3 +360,104 @@ def test_each_upscaler_draws_the_whole_scene_at_a_size_off_the_bucket(native_cor
     for method in ("DLSS", "FSR"):
         assert abs(shown[method].mean() - level) < 0.1 * level, method
         assert np.abs(shown[method] - shown["Native"]).mean() < 0.25 * level, method
+
+
+@pytest.fixture
+def resized_card(native_core):
+    """``(player, level)`` for a method: Extruded Bubble on the hidden host, its method drawing a card of ``CARD``; a
+    picture's mean brightness."""
+    import numpy as np
+
+    from tools.visualizer_replay.upscale_resize_cost import Player
+
+    players = []
+
+    def make(method):
+        player = Player(method, native_core)
+        players.append(player)
+        player.make_ready(CARD)
+
+        def level(**more):
+            shown = []
+            player.frame(more.pop("size"), shown, **more)
+            rows = np.frombuffer(shown[0].rgba, np.uint8).reshape(shown[0].height, shown[0].width, 4)
+            return float(rows[..., :3].mean())
+
+        return player, level
+
+    yield make
+    native_core.module.stage_control("upscale_refuse_feature", False)
+    for player in players:
+        player.close()
+
+
+CARD = (900, 540)
+
+
+def _drag(start, steps):
+    return [(start[0] + 10 * n, start[1] + 6 * n) for n in range(1, steps + 1)]
+
+
+def _hold(player, size, frames, draw=None):
+    """Frames of one size until the method has drawn ``frames`` of them; what ``draw`` gave for each."""
+    import time
+
+    drawn, before, deadline = [], player.counts()["evaluated"], time.monotonic() + 20.0
+    while player.counts()["evaluated"] < before + frames:
+        drawn.append((draw or player.frame)(size=size))
+        assert time.monotonic() < deadline, f"the method never came back: {player.counts()} {player.reason()}"
+    return drawn
+
+
+@pytest.mark.parametrize("method", ["DLSS", "FSR"])
+def test_a_resized_card_shows_its_scene_and_gets_one_feature_when_it_stops(resized_card, method):
+    """Every step of a resize made a feature on the render thread, 32 ms each. Now the scene is lifted until the size
+    holds, and the method takes over without the card growing brighter, darker or black in any frame."""
+    player, level = resized_card(method)
+    before = player.counts()
+    sizes = _drag(CARD, 6)
+    for size in sizes:
+        player.frame(size)
+    during = player.counts()
+    assert (during["made"], during["evaluated"]) == (before["made"], before["evaluated"])
+    assert during["lifted"] >= before["lifted"] + len(sizes)
+    _hold(player, sizes[-1], 3)
+    assert player.counts()["made"] == before["made"] + 1
+    levels = [level(size=sizes[-1])]                               # and once more, every frame looked at
+    levels += [level(size=size) for size in _drag(sizes[-1], 4)]
+    levels += _hold(player, _drag(sizes[-1], 4)[-1], 20, draw=level)
+    assert levels[0] > 2.0
+    steps = [abs(b - a) / levels[0] for a, b in zip(levels, levels[1:])]
+    assert max(steps) < 0.03, [round(v, 2) for v in levels]
+
+
+@pytest.mark.parametrize("method", ["DLSS", "FSR"])
+def test_a_card_that_rests_after_a_resize_ends_sharp_and_then_rests(resized_card, method):
+    """Paused, nothing brings another frame: the card's last size step stayed lifted. It records by itself until the
+    method's picture is whole, and no longer."""
+    player, _level = resized_card(method)
+    before = player.counts()
+    player.frame(_drag(CARD, 1)[0], rest=2.0)
+    after = player.counts()
+    assert after["made"] == before["made"] + 1
+    assert 18 <= after["evaluated"] - before["evaluated"] < 60       # a whole round of the jitter; not every frame of 2 s
+
+
+@pytest.mark.parametrize("method", ["DLSS", "FSR"])
+def test_a_size_the_method_refuses_is_asked_for_once_and_shows_its_scene(resized_card, native_core, method):
+    """Without a feature the step asked for one in every frame, and nobody was told."""
+    player, level = resized_card(method)
+    shown = level(size=CARD)
+    before = player.counts()
+    native_core.module.stage_control("upscale_refuse_feature", True)
+    refused, other = _drag(CARD, 2)
+    assert abs(level(size=refused, rest=0.6) - shown) < 0.1 * shown
+    for _ in range(20):
+        player.frame(refused)
+    after = player.counts()
+    assert after["refusals"] == before["refusals"] + 1 and after["evaluated"] == before["evaluated"]
+    said = json.loads(native_core.module.upscale_state())["refused"][-1]
+    assert said["method"] == method.lower() and said["card"] == list(refused) and said["why"]
+    native_core.module.stage_control("upscale_refuse_feature", False)
+    _hold(player, other, 3)                                        # another size is another question
+    assert player.counts()["made"] == before["made"] + 1

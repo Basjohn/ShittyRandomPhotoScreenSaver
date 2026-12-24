@@ -1,4 +1,4 @@
-# One change of the native core, one ABI step
+# The native core's small changes, in two builds
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Paths start at the root, C++ files at
 `native/core/src/`. Line numbers are of 24 December 2026 (`d820f0a09`).
@@ -6,11 +6,12 @@
 ## Summary
 
 Order 2 of the [native core's audit](../Audits/Code_Audit_Native_Core_2026-12-24.md): everything small that waits for a
-build of the core, in one build. The upscaler's feature is made once a resize has stopped, not at each of its steps,
-and one that was refused is not asked for again; reports nobody reads are no longer written in every frame; Linux and
-Windows admit a device through one type; the limits Python repeats are named by the core; the upscaler probe's answer
-has a small entry. The resize is measured before anything is written, because the measurement decides how much of step 1
-is built. No picture changes, except an upscaled one while its card is being resized.
+build of the core. The resize goes first, in a build of its own; the rest follows in a second. The upscaler's feature is
+made once a resize has stopped, not at each of its steps, and one that was refused is not asked for again; reports
+nobody reads are no longer written in every frame; Linux and Windows admit a device through one type; the limits Python
+repeats are named by the core; the upscaler probe's answer has a small entry. The resize is measured before anything is
+written, because the measurement decides how much of step 1 is built. No picture changes, except an upscaled one while
+its card is being resized.
 
 ## Index
 
@@ -29,8 +30,9 @@ is built. No picture changes, except an upscaled one while its card is being res
 ## Order and rules
 
 1. Step 0's measurement, on the core that is in main. It needs no build.
-2. Steps 1 to 6 on one branch, a commit each. The ABI goes from 88 to 89 once, in the last of them: `abi.h` (one
-   entry that names all of it), `EXPECTED_ABI` in `rendering/native/loader.py`.
+2. Step 1 alone, with ABI 89 (`abi.h`, `EXPECTED_ABI` in `rendering/native/loader.py`): the operator wants the resize
+   right before the next product build, so it is built and proved by itself. Steps 2 to 6 follow in a second build, a
+   commit each, with one ABI step of their own in the last if they need one. They hold nothing up.
 3. The lead pushes the branch and runs the workflow, Windows and Linux ([handbook](../Guides/Orchestrator_Handbook.md),
    section 8). The builder never starts a build. The proofs then run on the module that came back.
 4. The comments that still name `native/spike_p1` (`host_adapter.cpp:767` and `:1518`, `job_service.h:3`,
@@ -42,21 +44,21 @@ DLSS Quality.
 
 ## Step 0. Measure the resize first
 
-- [ ] A script `tools/visualizer_replay/upscale_resize_cost.py` (listed in `Docs/Reference/Harness_Index.md`). One
-  child a method (Native, DLSS, FSR), hidden host, Vulkan, Extruded Bubble as
-  `tests/test_eb_whole_scene_upscale.py::test_each_upscaler_draws_the_whole_scene_at_a_size_off_the_bucket` draws it,
-  card 2560 x 1440. First until DLSS is ready (`upscale_state()`'s device says `ready`; never `upscale_wait_ready`),
-  then:
-  - 60 frames at one size (the ground);
-  - a drag: 40 frames, each 1 % wider than the one before;
-  - a wheel: 8 notches of 2.5 %, one every 8 frames;
-  - 60 frames at the last size.
+- [x] The script, `tools/visualizer_replay/upscale_resize_cost.py`. Extruded Bubble at its product settings on the
+  hidden Vulkan host, card 2560 x 1440, one route a method: Native, DLSS, DLSS lifted (`upscale_lift_only`: what step 1
+  can reach at best) and FSR. A round plays one script with each in turn, in another order each round: 40 frames at one
+  size; a drag of 40 frames, each 1 % wider than the one before; a wheel of 8 notches of 2.5 %, one every 8 frames; 60
+  frames at the last size. Per frame the wall time of the hidden frame (its GPU work included, nothing read back).
+- [x] Measured on 24 December in four interleaved rounds, the card at 2475 to 2775 MHz, other work on the machine
+  (`.artifacts/evidence/performance/upscalers/20261224_resize_130100/upscale_resize_cost.json`). Milliseconds, the
+  lowest and highest round:
 
-  For each frame the wall time of `host.frames(1)` (nothing read back) and the difference of `upscale_state()`'s
-  `evaluated` and `lifted`. Median, 95th percentile and longest of each part, as JSON under
-  `.artifacts/evidence/performance/upscalers/<date>_resize/`.
-- [ ] The same with `stage_control("upscale_lift_only", True)` for DLSS: what step 1 can reach at best, before it is
-  written.
+  | | Drag, median | Drag against Native | Drag, 95th percentile | Wheel, 95th percentile | At rest after, median |
+  | --- | --- | --- | --- | --- | --- |
+  | Native | 6.9 to 8.2 | 1 | 13.9 to 15.8 | 12.5 to 13.5 | 0.8 to 1.0 |
+  | DLSS | 36.2 to 39.0 | 4.6 to 5.5 | 41.5 to 45.7 | 35.4 to 42.1 | 0.9 to 1.3 |
+  | DLSS lifted | 6.3 to 6.5 | 0.8 to 0.9 | 10.5 to 11.6 | 7.2 to 9.5 | 0.9 to 1.4 |
+  | FSR | 22.3 to 26.5 | 3.2 to 3.4 | 28.2 to 33.4 | 15.1 to 16.3 | 0.9 to 1.6 |
 
 **What it decides:**
 
@@ -66,66 +68,83 @@ DLSS Quality.
 | Lift only is about Native, DLSS is far above it | Step 1 as written |
 | Lift only is itself well above Native | The cost is the exact-size targets made again at each step (ABI 85): also 1d |
 
+**Decided: the second row.** Every step of a resize pays the whole of a new feature, about 32 ms with DLSS and 17 with
+FSR: nothing is reused. Lifted, a step of this drag costs no more than Native's, so step 1 is built as written and 1d
+waits (a drag of smaller steps showed later that it is worth something, see there). Native's own steps cost 6 ms more
+than its frames at rest, in every method alike; that is not the upscaler's and is not looked into here.
+
 ## Step 1. A feature once the size has settled, and never twice for a refusal (findings 1 and 9)
 
-**State**, all in `SceneUpscale` (`scene_upscale.h`), render thread only:
+**Built and proved on 24 December
+([R-315](../Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)), [~] until it is accepted.**
 
-- `struct Ask { UpscaleMethod method; int quality; QSize render; QSize card; }` with `==`.
-- `Ask m_ask` and `QElapsedTimer m_askedSince`: what the last record wanted, and since when it wants the same.
-- `bool m_madeOnce`: this content has made a feature or a context. The first one is made at once, as today.
-- `std::optional<Ask> m_refused` and `QString m_refusal`: the one that could not be made.
+**1a. The rule** is a class without a GPU, `UpscaleRule` (`scene_upscale.h`). It says for each record whether the method
+draws (`Method`), the scene is lifted and the method follows (`LiftForNow`), or it is lifted for good (`Lift`):
 
-**1a. The rule is a function without a GPU**, beside `gpuSlotUse`'s precedent:
-`UpscaleStep upscaleStep(bool made, bool madeOnce, bool refused, qint64 sameForNs, bool waitReady)` answers `Method`,
-`LiftAndAsk` or `Lift`:
+- a new size waits for `kUpscaleSettleNs`, 250 ms without another one. A clock and not a count of records, because a
+  wheel's notches come 50 to 200 ms apart: a few records would make a feature between two of them;
+- a content's first size waits for nothing, nor does another method at the size the card has, nor a take
+  (`upscale_wait_ready`: its frames are the method's from the first);
+- a drag that passes its first size on the way stays lifted, so no single sharp frame flashes in it. Where it stops
+  there, the feature that is still held is used again;
+- a refused size stays lifted until the method, its quality or a size changes (1c).
 
-- refused for this ask: `Lift`;
-- made for this ask (`m_feature` or `m_fsr` with `m_render`, `m_card`, `m_quality` the same): `Method`. A drag that
-  comes back to its first size needs no new feature;
-- nothing made yet, or `waitReady` (the takes' harness control, which promises frames of the method from the first):
-  `Method`;
-- the ask is younger than `kUpscaleSettleNs` = 250 ms: `LiftAndAsk`, otherwise `Method`.
+**1b. How the method takes over.** Measured before anything was written, one card at one size, the lifted frame against
+the method's first: no jump in brightness (0.4 % at most), none in place, but the edges change at once. On Kelp
+Cathedral 3 % of the pixels change by more than 8 of 255 levels, on Concrete Rain's wet street 0.4 % by more than 32,
+and the method's first frame has stepped edges too: its history is one frame long. So it takes over in 12 records: a
+small kernel (`native/core/shaders/upscale_fade.comp`) mixes the lifted scene with the method's picture, whose share
+grows by a thirteenth each record, and the jitter grows with it. The same fade follows the method's own start.
 
-A clock and not a count of records, because the wheel's notches come 50 to 200 ms apart: a count of a few records would
-make a feature between two of them.
+**A card that rests** (paused) has no next frame to settle or to sharpen with. It asks for its next record itself,
+through `askWarmRecord`, which a warming build uses too, until the method's history holds one whole round of the jitter,
+18 records at Quality after the 12 of the fade. A playing stream asks for nothing: its cadence is its own.
 
-**1b. Where it is asked.** `decide()` (`scene_upscale.cpp:281`) gains `quality`, `render` and `card`, which its caller
-has just set (`mode_content.cpp:7024` to `:7038`), and answers from 1a after today's own checks. It has to be there and
-not in `recordDlss`: `pack()` leaves out the jitter of a lifted frame by its answer. On `LiftAndAsk` the caller also
-calls `m_source->askWarmRecord()` (`:5615`, the coalesced `item->update()`), or a paused card would stay lifted until
-the music goes on. `recordDlss:190` and `recordFsr:398` keep their own test of the sizes: they make what `decide`
-allowed. The old feature stays until then (its memory is held today as well).
+`decide()` asks the rule, because `pack()` packs the jitter by its answer. The old feature is held until the new one is
+made, as before.
 
-**1c. A refusal.** Where `dlssCreateFeature` (`:203`) or `fsrCreateContext` (`:409`) gives nothing, `m_refused = m_ask`,
-`m_refusal = *error`, and `noteUpscaleRefusal(device, ask, why)`. `upscaleStateJson()` (`upscalers.cpp:1530`) gains
-`"made"` (a count) and `"refused"` (the last 8: method, render, card, why). A refusal is forgotten when the ask changes
-and in `release()` (another program, another method, another device), at no time by itself.
-`rendering/quick/bootstrap.py::_report_upscaler_state` logs each refusal once, as a warning that names the sizes, the
-reason and what is shown ("enlarged plainly at this size"). It does not take the method out of the run's abilities: a
-smaller card may still have it.
+**1c. A refusal.** Where the method gives no feature or context, the rule remembers it, and `upscale_state()` carries
+the count and the last eight with method, sizes and reason (`"refusals"`, `"refused"`), beside the features made
+(`"made"`). `bootstrap.report_upscalers` logs each size once as a warning. The method stays in the run's abilities:
+another card may still have it.
 
-**1d. Only if step 0 says so.** While `decide()` lifts for a size that still changes, the scaled targets are allocated
-at their 64-pixel bucket and only the settled record makes them exact. `ModeProgram::passTargetSizes` and
-`SceneTargets::sync` take the allocation from the declaration (`"allocation": "exact"`); it would become the frame's.
-The lift reads its content at the allocation's bottom left already (`lift()`), so nothing else follows.
+**1d.** Not in this build, by step 0: the scaled targets keep their exact allocation. What that costs is in the open box
+below.
 
-**Proof:**
+**Proof, on the module of ABI 89:**
 
-- A new test in `tests/test_native_upscale_step.py` (all of it runs without a GPU), through a new module entry
-  `upscale_steps(asks_json)` that runs 1a over a list of (ms, render, card, refused): a drag of 40 steps 16 ms apart
-  makes nothing and one after it; 8 notches 120 ms apart likewise one; the first is made at once; back at the first size
-  none is made; a refused one is asked for once until the size changes. Control: `kUpscaleSettleNs` as 0 in the
-  simulated rule gives 40.
-- `tests/test_eb_whole_scene_upscale.py`, on the card: three sizes in a row within 250 ms, then the last one held. The
-  frame shows the scene throughout (the brightness test that is there), `made` rises by one, the last frame is
-  evaluated. With `stage_control("upscale_refuse_feature", True)` (new, harness only): 30 records, one ask, one refusal
-  in the state, the picture lifted and not black. Control: the core before the change, `made` rises by three.
-- Step 0's script again, both runs side by side.
+- [x] `tests/test_native_upscale_step.py`, without a GPU, through the module's `upscale_steps`: a drag and two speeds of
+  the wheel make one feature each, after they stopped; back at the first size none; a refused size is asked for once;
+  the share grows in small steps; a resting card asks for records until it is sharp, then no more. Tried already on a
+  copy of the rule in Python, with six controls that each break one line and fail.
+- [x] `tests/test_eb_whole_scene_upscale.py`, on the card, DLSS and FSR: a resize makes one feature and no frame is
+  darker or brighter than the one before by 3 %; a resting card ends with the method's picture and then rests; a refused
+  size (`stage_control("upscale_refuse_feature", True)`) is asked for once and shows its scene. Control: the core before
+  the change, where all six fail (the refusal's two only for want of the count).
+- [x] Step 0's script again (`20261224_resize_134539`, a drag of 1 % a step): a drag's median is 0.86 to 0.96 of
+  Native's in the same round with DLSS (4.6 to 5.5 times before) and 0.77 to 0.95 with FSR (3.2 to 3.4).
+- [x] The takeover's frames, before and after, measured and looked at (`20261224_takeover_abi89`): no jump, never dark,
+      sharp at the end.
+- [x] One short store compare of Extruded Bubble: asked on both layers, it refuses before it replays (the stale store
+  in [the side defects](SideDefects.md)), so it proves nothing. In its place the same frames on both cores: 12 looks at
+  Native and FSR are the same to the bit.
+- [x] **The source checks the first module broke,** three, in `test_native_core_host.py`, `test_native_eb_port_core.py`
+  and `test_native_warm_units.py`: mended in the source (R-315, its last section). On the second module the core's test
+  files, the resize and the resting card pass (367 tests), and each method's takeover is as it was
+  (`20261224_second_module`).
 
-Not part of it, and named so nobody looks for it: the one frame that makes the settled feature still takes 26 to 76 ms
-on the render thread. `upscaler_benchmark` already makes features on the job service's queue; doing it there for the
-card, lifted meanwhile, would take that frame away too. That is a change of its own; step 0's figures say what it is
-worth.
+**Beside it, not in this build:**
+
+- [ ] **1d, a drag of small steps.** At 6 x 3 pixels a step a frame costs 1.1 to 1.6 ms more than Native's with DLSS and
+  FSR, 1.4 to 1.6 times (R-315). Likely the scaled targets, made again at each step because their allocation is exact,
+  while Native's change every 64 pixels. Test it first: Native with the harness's `one_pixel_bucket` has to rise as
+  much. The exact size itself stays (ABI 85: DLSS goes wrong on inputs that do not fill their image), so the cure would
+  be to lift from targets kept in buckets while the size changes.
+- [ ] The one frame that makes the settled feature stays on the render thread. By step 0 it is worth about 32 ms once
+  after each resize with DLSS and 17 with FSR, three frames and two at 90 Hz; measured on ABI 89 as the longest frame
+  after the resize, 35 to 45 ms and 11 to 14 (one DLSS frame of step 0 took 211 ms with other work on the machine).
+  `upscaler_benchmark` already makes features on the job service's queue; doing that for the card, lifted meanwhile,
+  would take the frame away.
 
 ## Step 2. Facts are plain fields, and `state()` makes the JSON (finding 8)
 

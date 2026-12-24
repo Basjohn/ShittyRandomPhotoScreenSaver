@@ -122,7 +122,7 @@ def test_the_upscale_state_and_its_harness_controls(core):
     frames, and the two harness controls (a take waits for DLSS; DLSS treated as unavailable) are the module's."""
     module = core.module
     state = json.loads(module.upscale_state())
-    assert {"devices", "lifted", "evaluated", "wait_ready", "lift_only"} <= set(state)
+    assert {"devices", "lifted", "evaluated", "made", "refusals", "refused", "wait_ready", "lift_only"} <= set(state)
     assert callable(module.upscale_prepare)    # ABI 75, 79: a method on every core device, Python's call when in use
     with pytest.raises(ValueError):
         module.upscale_prepare("xess")
@@ -137,3 +137,73 @@ def test_the_upscale_state_and_its_harness_controls(core):
     state = json.loads(module.upscale_state())
     assert state["wait_ready"] is False and state["lift_only"] is False
     assert not module.stage_control("upscale_no_such_control", True)      # an unknown control is refused
+
+
+# ABI 89: when a feature is made, and how the method takes over (scene_upscale.h UpscaleRule, no GPU).
+CARD, SMALLER = (1200, 900), (1170, 878)
+
+
+def _record(ms, card=CARD, **more):
+    return {"ms": ms, "card": list(card), "render": [round(card[0] * 2 / 3), round(card[1] * 2 / 3)], **more}
+
+
+def _steps(core, records):
+    return json.loads(core.module.upscale_steps(json.dumps(records)))
+
+
+def _rest(after, card, count=40, **more):
+    return [_record(after + 11 * n, card, **more) for n in range(1, count + 1)]
+
+
+@pytest.mark.parametrize("every, count", [(16, 40), (120, 8), (200, 8)], ids=["drag", "wheel", "slow wheel"])
+def test_a_resize_makes_one_feature_and_only_once_it_has_stopped(core, every, count):
+    """A feature costs about 32 ms of the frame that makes it: 40 steps of a drag made 40. The scene is lifted meanwhile."""
+    before = [_record(0), _record(11)]
+    sizes = [(1200 + 12 * n, 900 + 9 * n) for n in range(1, count + 1)]
+    moving = [_record(11 + every * n, size) for n, size in enumerate(sizes, 1)]
+    steps = _steps(core, before + moving + _rest(moving[-1]["ms"], sizes[-1]))
+    assert steps[0]["makes"] and steps[0]["share"] == 1                 # the first size is no change: made at once
+    during, after = steps[2:2 + count], steps[2 + count:]
+    assert not any(s["makes"] or s["draws"] for s in during) and all(s["asks"] for s in during)
+    assert sum(s["makes"] for s in after) == 1
+    assert sum(not s["draws"] for s in after) * 11 < 300                # the settling itself is short
+
+
+def test_a_drag_back_to_its_first_size_needs_no_new_feature(core):
+    steps = _steps(core, [_record(0), _record(16, SMALLER), _record(32), *_rest(32, CARD)])
+    assert sum(s["makes"] for s in steps) == 1 and not steps[2]["draws"] and steps[-1]["draws"]
+
+
+def test_a_refused_size_is_asked_for_once(core):
+    """A card too small for DLSS asked NGX for a feature in every frame. Another size is a new question."""
+    steps = _steps(core, [_record(11 * n, refuse=True) for n in range(30)])
+    assert [s["refused"] for s in steps] == [True] + [False] * 29
+    assert {s["step"] for s in steps} == {"lift"} and not any(s["asks"] for s in steps)
+    steps = _steps(core, [_record(0, refuse=True), _record(11, SMALLER), *_rest(11, SMALLER)])
+    assert sum(s["makes"] for s in steps) == 1
+
+
+def test_the_method_takes_over_in_small_steps(core):
+    """From the lifted scene, after a resize as after its own start: its share only grows, and in small steps."""
+    for lifted in ([_record(0), _record(16, SMALLER), *_rest(16, SMALLER, 60)],
+                   [*_rest(0, CARD, 5, hold="pending"), *_rest(55, CARD, 40)]):
+        steps = _steps(core, lifted)
+        last = max(n for n, s in enumerate(steps) if not s["draws"])
+        shares = [0.0, *(s["share"] for s in steps[last + 1:])]
+        grown = [b - a for a, b in zip(shares, shares[1:])]
+        assert shares[-1] == 1 and min(grown) >= 0 and max(grown) < 0.1
+    # Another thread's hold on the lock lifts one frame of a card at rest; the method is back whole, as before.
+    steps = _steps(core, [*_rest(0, CARD), _record(500, busy=True), _record(511)])
+    assert not steps[-2]["draws"] and steps[-1]["share"] == 1
+
+
+def test_a_resting_card_records_until_it_is_sharp_and_then_stops(core):
+    """A paused card brings no frame of its own: its last resize step would stay lifted, and one record of the method
+    has rough edges. A start that failed asks for nothing."""
+    steps = _steps(core, [_record(0), _record(16, SMALLER), *_rest(16, SMALLER, 120)])
+    asking = [s["asks"] for s in steps]
+    whole = next(n for n, s in enumerate(steps) if n > 2 and s["share"] == 1)
+    assert all(asking[:whole + 8]) and not any(asking[-20:])
+    assert not any(s["asks"] or s["draws"] for s in _steps(core, _rest(0, CARD, hold="failed")))
+    takes = _steps(core, [_record(11 * n, (1200 + n, 900), wait_ready=True) for n in range(5)])
+    assert all(s["makes"] and s["share"] == 1 for s in takes)            # a take's frames are the method's at every size

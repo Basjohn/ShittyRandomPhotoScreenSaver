@@ -7022,20 +7022,22 @@ void ModeContent::pack(QRhi *rhi, const ColorTarget &target)
     if (up >= 0 && scaled) {
         m_upscaleRender = QSize(int(scaledCard.sceneItem[2]), int(scaledCard.sceneItem[3]));
         m_upscaleCard = QSize(int(sceneCard.sceneItem[2]), int(sceneCard.sceneItem[3]));
-        const double renderArea = qMax(1.0, double(m_upscaleRender.width()) * double(m_upscaleRender.height()));
-        const int phases = qMax(8, int(std::ceil(8.0 * double(m_upscaleCard.width()) * double(m_upscaleCard.height())
-                                                 / renderArea)));
+        const int phases = upscaleJitterPhases(m_upscaleRender, m_upscaleCard);
         const int index = int(m_jitterFrame % quint64(phases)) + 1;
-        const double jx = haltonPoint(index, 2) - 0.5;
-        const double jy = haltonPoint(index, 3) - 0.5;
-        const QPointF sign = program.passes.at(up).upscaleJitterSign;
-        m_jitterPixels = QPointF(jx * sign.x(), jy * sign.y());
+        const ModePass &step = program.passes.at(up);
+        UpscaleAsk ask;
+        ask.method = step.upscaleMethod;
+        ask.quality = step.upscaleQuality;
+        ask.render = m_upscaleRender;
+        ask.card = m_upscaleCard;
+        // P3: a lifted frame holds still. ABI 89: a method taking over from lifted frames jitters by its share (else 1).
+        const double part = m_upscale.decide(rhi, ask) ? double(m_upscale.share()) : 0.0;
+        const double jx = part * (haltonPoint(index, 2) - 0.5);
+        const double jy = part * (haltonPoint(index, 3) - 0.5);
+        m_jitterPixels = QPointF(jx * step.upscaleJitterSign.x(), jy * step.upscaleJitterSign.y());
+        m_jitterShift = QPointF(jx, jy);
         extras.jitterNdc = QPointF(2.0 * jx / qMax(1, m_upscaleRender.width()),
                                    -2.0 * jy / qMax(1, m_upscaleRender.height()));
-        if (!m_upscale.decide(rhi, program.passes.at(up).upscaleMethod)) { // P3: a lifted frame holds still
-            m_jitterPixels = QPointF();
-            extras.jitterNdc = QPointF();
-        }
         extras.settings = &source.drawnSettings();
     } else {
         m_upscaleRender = QSize();
@@ -9642,6 +9644,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             frame.render = m_upscaleRender;
             frame.card = m_upscaleCard;
             frame.jitter = m_jitterPixels;
+            frame.shift = m_jitterShift;
             frame.quality = pass.upscaleQuality;
             frame.method = pass.upscaleMethod;
             if (pass.upscaleCameraPass >= 0 && pass.upscaleCameraPass < int(m_blocks.size())) {
@@ -10347,6 +10350,13 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
     recordPasses(rhi, cb, target, updates, draw, readback);
     if (draw)
         m_storage.geometryRecorded();     // ABI 42 (D3): a frame using every current key recorded
+    if (draw && !m_upscaleRender.isEmpty() && m_upscale.asksRecord()
+        && warmAsksNextRecord(m_source->drawnStill(), freshFrame, m_source->framePlaying())) {
+        // ABI 89: a card that rests (paused) has no frame of its own to settle its new size with, nor to fill the
+        // upscaler's history: it records again, a refresh each, until its picture is sharp. A playing stream asks for
+        // nothing, as a warming one: the Visualizer's cadence is unchanged.
+        m_source->askWarmRecord();
+    }
     noteMeshBuffers();                        // N3.2 audit 4: a draw refused at its edge in this record (else nothing)
     if (draw && !m_source->drawnStill())
         countRecordTime(recordTimer.nsecsElapsed(), streamWriteNs); // D15 point 7: the stream ring's CPU axis

@@ -212,7 +212,8 @@ def test_the_warm_up_reads_every_pack_of_a_run_once_a_process(monkeypatch):
 
 # The core's sources whose programs a mode program links only when it first uses them; the startup's own (backdrop,
 # composite, load, probe, surfaces' pattern, spectrum) link before any run. mode.vert and mode_up.vert are the triangle.
-_ON_DEMAND_SOURCES = ("mode_content.cpp", "post_stages.cpp", "mip_chain.cpp", "compute_passes.cpp", "cube_prefilter.cpp")
+_ON_DEMAND_SOURCES = ("mode_content.cpp", "post_stages.cpp", "mip_chain.cpp", "compute_passes.cpp", "cube_prefilter.cpp",
+                      "scene_upscale.cpp")
 _TRIANGLE = {"mode_vert", "mode_up_vert"}
 _CORE_SRC = ROOT / "native" / "core" / "src"
 

@@ -108,8 +108,9 @@ Existing sidecars remain the first destinations for their domains:
   machine (30 Nov), so compare them only within one API; a `gpu_busy_pct` far under the PDH 3D share means another
   process shares the GPU (`Docs/Historical_Work/Native_Core_Vulkan_Audit.md`, G2).
 - The main log's `[UPSCALER]` lines (always on): an upscaler's start once it settles (ready, or a WARNING with the
-  reason, after which its modes draw Native), and at the displays' end how many frames it drew and how many were
-  enlarged plainly while it started.
+  reason, after which its modes draw Native), a card size it refused (a WARNING, once a size; other sizes keep it),
+  and at the displays' end how many frames it drew and how many were enlarged plainly while it started or a card's size
+  changed.
 - `--handle-attribution` → `screensaver_usage.log` + `screensaver_handles.log` (Windows helper process; implies
   `--usage`)
 - `--viz` → `screensaver_spotify_vis.log`, `screensaver_spotify_vol.log`
