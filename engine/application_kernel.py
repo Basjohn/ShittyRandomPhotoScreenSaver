@@ -13,8 +13,6 @@ import os
 import sys
 from typing import Callable, Mapping
 
-from PySide6.QtCore import QTimer
-
 from core import application_services
 from core.dashboard import is_dashboard_build
 from core.display_power import DisplayPowerAuthority
@@ -264,7 +262,7 @@ class ApplicationKernel:
             logger.info("[AUTO_EXIT] Deadline reached after %.3f s; requesting normal terminal shutdown", float(seconds))
             self._stop_or_quit(stop, "cli_exit_after_stop_failed")
 
-        QTimer.singleShot(int(round(float(seconds) * 1000.0)), due)
+        ThreadManager.single_shot(int(round(float(seconds) * 1000.0)), due)     # no display generation's: a rebuild keeps it
         logger.info("[AUTO_EXIT] Armed normal terminal shutdown after %.3f s", float(seconds))
 
     def run(self, app, *, stop: Callable[[], None], loop_left: Callable[[], object],

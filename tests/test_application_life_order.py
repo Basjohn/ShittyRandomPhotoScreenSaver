@@ -426,6 +426,12 @@ def test_the_timed_exit_is_a_stop(run):
     assert (run.made, run.ended) == (MADE, STOPPED)
 
 
+def test_the_timed_exit_outlives_a_rebuild(run):
+    run.exit_after = 0.4
+    assert run(_displays_change) == 0
+    assert (run.made, run.ended) == (MADE, ["-displays", "displays", "pictures", *STOPPED])
+
+
 def test_a_failed_teardown_leaves_with_an_error_and_ends_everything_after_the_loop(run):
     assert run(_teardown_fails) == 1
     assert run.ended == ["exit 1", *BACKSTOP]

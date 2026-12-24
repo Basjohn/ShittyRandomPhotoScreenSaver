@@ -310,9 +310,9 @@ python main_dashboard.py --exit-after=60 /s
 ```
 
 The value is seconds. The countdown is armed only after `ScreensaverEngine.start()` succeeds and immediately before the
-RUN Qt event loop begins. It owns one `QTimer.singleShot` callback and no recurring cadence, worker or ThreadManager
-task. It is the application kernel's (`ApplicationKernel.run`) and requests the existing terminal authority with
-`engine.stop(reason="cli_exit_after")`; Quick retirement, worker/service shutdown, persistence durability and
+RUN Qt event loop begins. It owns one single shot, which a rebuild of the displays leaves alone, and no recurring
+cadence or worker. It is the application kernel's (`ApplicationKernel.run`) and requests the existing terminal authority
+with `engine.stop(reason="cli_exit_after")`; Quick retirement, worker/service shutdown, persistence durability and
 `QApplication.quit()` therefore follow the normal product path. Without `--exit-after`, no timer/callback is created.
 The switch is ignored outside RUN mode. Invalid, non-finite or non-positive values fail RUN startup with exit code 2
 rather than leaving an unattended test running forever.
