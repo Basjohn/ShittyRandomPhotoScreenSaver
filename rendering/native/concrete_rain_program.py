@@ -62,8 +62,8 @@ def texts(street: str = "Corner") -> dict[str, str]:
 def image_sizes(size: tuple[int, int]) -> dict[str, tuple[int, int]]:
     """The kept images' sizes for a surface of ``size`` pixels."""
     width, height = (max(16, int(v)) for v in size)
-    return {**{name: (width, height) for name in ("street", "skin", "reach_a", "reach_b")},
-            "mirror": (max(8, width // 2), max(8, height // 2))}
+    half = max(8, width // 2), max(8, height // 2)
+    return {**{name: (width, height) for name in ("street", "skin", "reach_a", "reach_b", "left")}, "mirror": half, "left_mirror": half}
 
 
 #: The street and its water where VRS is on (3D Quality, ``scene3d.concrete_rain_vrs``): two pixels wide and one tall. The
@@ -86,8 +86,9 @@ def plan_values(size: tuple[int, int], rows: int, view: int, samples: int = SAMP
 
 
 def steps_wanted(size: tuple[int, int], rows: int, samples: int = SAMPLES) -> int:
-    """How far ``street_step`` runs for one view: its small pictures, every band's samples, and half as many again for records
-    that were never drawn (a step past the end marches nothing)."""
+    """How far ``street_step`` runs for one view: its small pictures, every band's samples, and half as many again: for the rounds
+    in which late places catch up (``concrete_past.LATE``) and for records that were never drawn (a step past the end marches
+    nothing)."""
     from rendering.gl_programs.concrete_past import FIRST
 
     return ((-(-int(size[1]) // rows) * samples + FIRST) * 3 + 1) // 2
@@ -107,10 +108,10 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
         StorageImage, TargetAttachment, UpscaleStep)
 
     sizes = image_sizes(size)
-    images = (StorageImage("near", NEAR[2], "r16f"), StorageImage("far", FAR[2], "r16f"), StorageImage("progress", (past.ROW, 1), "rgba32f"),
+    images = (*(StorageImage(name, (cells[0], cells[1], 2 * cells[2]), "r16f") for name, (_at, _size, cells) in (("near", NEAR), ("far", FAR))), StorageImage("progress", (past.ROW, 1), "rgba32f"),
               StorageImage("past", (*past.PAST, 4), "rgba16f"), StorageImage("past_mirror", past.PAST_MIRROR, "rgba16f"), StorageImage("small", past.SMALL, "rgba16f"),
               StorageImage("noise", (NOISE_FLAT,) * 2, "rgba8"), StorageImage("noise_deep", (NOISE_DEEP,) * 3, "rgba8"),
-              *(StorageImage(name, sizes[name], "rgba16f") for name in sizes))
+              *(StorageImage(name, sizes[name], "r32f" if name.startswith("left") else "rgba16f") for name in sizes))
     volumes = (PassSampler("uNear", "near"), PassSampler("uFar", "far"))
 
     def kept(shader: str, image: str, access: str = "read_write") -> ComputeBinding:
@@ -136,9 +137,9 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
                     samplers=tuple(PassSampler(f"{name}Now", image) for name, image in (*full, ("uMirror", "mirror"))),
                     bindings=(kept("uPastKept", "past", "write"), kept("uPastMirrorKept", "past_mirror", "write"), kept("uProgress", "progress", "read"))),
         ComputePass("street", packs["street.comp"], groups=(whole, STREET_GROUPS, 1), trigger=STEP, samplers=(*volumes, PassSampler("uPast", "past")),
-                    bindings=(*(kept(name, image) for name, image in full), kept("uProgress", "progress", "read"), kept("uSmall", "small"))),
+                    bindings=(*(kept(name, image) for name, image in full), kept("uProgress", "progress", "read"), kept("uSmall", "small"), kept("uLeft", "left"))),
         ComputePass("mirror", packs["mirror.comp"], groups=(f"{MIRROR_GROUPS}_x", MIRROR_GROUPS, 1), trigger=STEP, samplers=(*volumes, PassSampler("uPastMirror", "past_mirror")),
-                    bindings=(kept("uMirror", "mirror"), kept("uProgress", "progress", "read"), kept("uSmall", "small"))),
+                    bindings=(kept("uMirror", "mirror"), kept("uProgress", "progress", "read"), kept("uSmall", "small"), kept("uLeft", "left_mirror"))),
         ComputePass("carry_mirror", packs["carry_mirror.comp"], groups=(f"{MIRROR_GROUPS}_x", f"{MIRROR_GROUPS}_whole", 1), trigger=STEP,
                     samplers=(PassSampler("uPastMirror", "past_mirror"), PassSampler("uSmall", "small")),
                     bindings=(kept("uMirror", "mirror", "write"), kept("uProgress", "progress", "read"))),

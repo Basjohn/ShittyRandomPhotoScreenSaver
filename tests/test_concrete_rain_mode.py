@@ -838,12 +838,47 @@ def test_a_still_waits_for_a_drivers_first_compile_but_not_for_a_record_that_nev
 
 
 def test_the_record_asks_for_every_picture_a_view_is_made_of():
-    from rendering.gl_programs.concrete_past import FIRST, SETTLES
+    from rendering.gl_programs.concrete_past import FIRST, LATE, SETTLES
     from rendering.native.concrete_rain_program import SAMPLES, band_rows, steps_wanted
 
     for size in ((320, 180), (1920, 1080), (3840, 2160)):
-        rows = band_rows(size, 0.125)
-        assert steps_wanted(size, rows) >= max(FIRST, SETTLES) + math.ceil(size[1] / rows) * SAMPLES
+        rows = band_rows(size, 0.125)                                 # its small pictures, and the rounds in which late places catch up
+        assert steps_wanted(size, rows) >= max(FIRST, SETTLES) + math.ceil(size[1] / rows) * SAMPLES * LATE[0] / LATE[1]
+
+
+@pytest.mark.parametrize("street", NAMES)
+def test_no_place_of_a_whole_street_stays_behind(native_core, street):
+    """A ray may look at the street only so often in one record; one that is not done goes on in the next round, and its place is a
+    sample behind until it has caught up. A place left behind for good would stand grainy, or half lit, in the finished picture."""
+    import numpy as np
+
+    from rendering.native.concrete_rain_values import DETAIL
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    size, wanted, capture = (640, 360), DETAIL["Performance"][1], NativeFrameCapture()
+    snapshot = _snapshot(_parameters(scene3d_detail="Performance", concrete_rain_street=street), tuple(map(float, size)), time=5.0)
+
+    def picture():
+        return capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)
+
+    try:
+        picture()
+        mode, kept = capture.route._content.item, None
+        mode.read_storage()
+        for _ in range(100):
+            picture()
+            kept = kept or mode.storage_data()
+            if kept:
+                break
+        left = {one["name"]: np.frombuffer(bytes(one["data"]), np.uint32) for one in kept if one["name"] in ("left", "left_mirror")}
+    finally:
+        capture.close()
+    assert set(left) == {"left", "left_mirror"}
+    for name, held in left.items():
+        own = (held - (64 << 23)) >> 22                               # as ``concrete_street``'s ``leftOf`` packs it
+        assert own.max() == wanted and own.min() > wanted // 6, (name, own.min(), own.max())
+    short = float((((left["left"] - (64 << 23)) >> 22) < wanted).mean())
+    assert short < 0.09, short                                        # .02 and .07; without the rounds past the last .12 and .26
 
 
 def test_a_view_that_moves_keeps_its_light_from_its_first_record_on(native_core, monkeypatch):
@@ -876,6 +911,40 @@ def test_a_view_that_moves_keeps_its_light_from_its_first_record_on(native_core,
     finally:
         capture.close()
         new.close()
+
+
+@pytest.mark.parametrize("street", NAMES)
+def test_a_view_in_motion_shows_every_place_as_the_finished_one_does(native_core, monkeypatch, street):
+    """A camera that turns on and on, one draw for each view: every part of the picture as light as the same view finished, none
+    dark and none glaring with the few samples it had time for."""
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+    from rendering.quick.visualizer.native_route import NativeVisualizerRoute
+
+    size, moves, stands = (480, 270), NativeFrameCapture(), NativeFrameCapture()
+
+    def blocks(capture, turn, early):
+        with monkeypatch.context() as hasty:
+            if early:
+                hasty.setattr(NativeVisualizerRoute, "records_short", 0)
+            snapshot = _snapshot(_parameters(scene3d_detail="Performance", concrete_rain_street=street, concrete_rain_turn=turn), tuple(map(float, size)), time=5.0)
+            rows = np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3], np.float32).mean(2)
+        return rows.reshape(size[1] // 15, 15, size[0] // 15, 15).mean(axis=(1, 3))
+
+    try:
+        blocks(moves, 0.0, False)
+        for n in range(1, 41):
+            turn = 0.02 * n
+            moving = blocks(moves, turn, True)
+            if n % 10 == 0:
+                whole = blocks(stands, turn, False)
+                apart = moving - whole
+                assert abs(moving.mean() / whole.mean() - 1.0) < 0.03, (turn, moving.mean(), whole.mean())
+                assert np.abs(apart).max() < 24.0, (turn, apart.min(), apart.max(), np.unravel_index(np.abs(apart).argmax(), apart.shape))
+    finally:
+        moves.close()
+        stands.close()
 
 
 def test_a_still_shows_a_whole_street_and_the_same_one_again(native_core, monkeypatch):

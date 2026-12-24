@@ -150,10 +150,12 @@ def link_recordings(root: Path, main: Path) -> str:
 
 
 def _native_tree(repo: Path, commit: str = "HEAD") -> str:
-    """What the module is compiled from: ``native/core`` as committed, without its ``python`` folder. Those are check
-    scripts beside the module; one of them changed and every new worktree was refused the module (23 Dec)."""
+    """What the module is compiled from: ``native/core`` as committed, without its ``python`` folder and its pages. Those
+    are check scripts and words beside the module; one of each changed and every new worktree was refused the module
+    (23 Dec, twice)."""
     listing = _git(repo, "ls-tree", f"{commit}:{NATIVE_TREE}").splitlines()
-    return hashlib.sha256("\n".join(row for row in listing if row.partition("\t")[2] != "python").encode()).hexdigest()
+    names = ((row, row.partition("\t")[2]) for row in listing)
+    return hashlib.sha256("\n".join(row for row, name in names if name != "python" and not name.endswith(".md")).encode()).hexdigest()
 
 
 def _built_tree(main: Path) -> str:

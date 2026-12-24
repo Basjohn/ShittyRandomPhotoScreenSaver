@@ -246,10 +246,9 @@ offscreen tests beside it):**
   counts): the corner 4.4 and 4.6 ms at rest against main's 5.0, 5.6 and 5.7 in the loudest passage against 5.7; the
   alley 2.4 against 2.4, 3.0 and 2.7 against 2.7 and 2.9. No added cost is seen; under .3 ms would not be.
 
-- **A step of the street on top of that frame** (32 rows at 4K, median, one in twenty, most): the corner 4.2, 7.0 and
-  8.5 ms, the alley 2.3, 4.5 and 5.8. In the alley half the rows cost .64 of a step; in the corner .84: most likely a
-  few rays there march so long that the others wait for them. The picture under the road is dear in few rows (up to 5 ms
-  in the corner) and nearly free in the rest.
+- **A step of the street on top of that frame** (32 rows at 4K, median, one in twenty): 1.8 and 2.6 ms in the corner,
+  1.7 and 2.4 in the alley since 6e's first part (4.2 and 6.7, 2.3 and 4.3 before). It lasts as long as its longest ray:
+  [what a step is](Concrete_Rain_Handover.md#1-a-frame-while-the-street-is-built-or-the-view-moves).
 - **What a big fragment carries costs every pixel, asked for or not.** The sparks' text in the water's fragment made it
   .3 ms dearer while no lamp sparked; asking first whether one does, or telling the compiler to keep the branch, changed
   nothing. Rare things get a pass of their own.
@@ -262,8 +261,9 @@ offscreen tests beside it):**
 - **What the parts of the water cost** (4K, VRS on; each switched off in turn): the alley's own air .33 ms, the strikes
   .1 to .2, the far smear about .1, all else under .1. A cheaper form of the air's integral gave the same picture and no
   gain; keeping the smear in memory is not worth 66 MB.
-- **Images** take 325 MB kept and 285 MB drawn into at 4K in the corner (the alley 63 MB less), some 150 MB more under
-  an upscaler: over the direction above. Cadence comes before memory here (operator, 22 Dec); what costs no look may go.
+- **Images** take 412 MB kept (87 of them since 6e: the exact street's volumes and where each ray stands) and 285 MB
+  drawn into at 4K in the corner (the alley 63 MB less), some 150 MB more under an upscaler: over the direction above.
+  Cadence comes before memory here (operator, 22 Dec); what costs no look may go.
 
 ## Order of work
 
@@ -374,19 +374,20 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   - **A moving view keeps its light** `[~]` (23 Dec, after the operator's live test: "the entire scene goes dark/black
     before slowly lighting up"). A copy of the finished street is looked up from the new eye, and what the copy never
     saw gets light of its own from the first record on, so no moment of a turn, a zoom or a new size is dark. How: [a
-    moving view](Concrete_Rain_Handover.md#a-moving-view). 91 MB more on the card. A turning frame at 4K is still dear
-    (16.0 ms in the corner, 9.8 in the alley); that is 6e's. Evidence `live_faults/20261223_turned_camera`.
+    moving view](Concrete_Rain_Handover.md#a-moving-view). 91 MB more on the card. What a
+    turning frame costs is 6e's. Evidence `live_faults/20261223_turned_camera`.
 - [ ] 6e. **The street built lightly, and its text compiled quickly.** Next after 6g, for a new builder: every step with
   what is known, and how the mode is wired, is in [the handover](Concrete_Rain_Handover.md). Both parts need the
   street's own text open, which 6g left byte for byte as it was, so they go into one merge.
-  1. **The 73 seconds of building come first** (lead, 23 Dec): 4.2 ms on top of every frame of the corner for over a
-     minute after each change of size or view, most likely what the operator saw as 61 to 78 frames a second. Find the
-     few long rays and end them, spread the rounds that only refine, and make a frame of a moving view cheap (what is
-     built is kept already). **Done when**, in both streets at 4K: no frame while building costs more than 1.5 ms over a
-     standing one, one in twenty included; a drag of the card's edge never shows a dark or grainy street; the finished
-     picture is the approved one.
-  2. **The first compile takes a driver 32 s** (22 Dec, cold cache), 16 s each for `street.comp` and `mirror.comp`:
-     marching and materials in passes of their own. Preparing shaders ahead, with a visible step, is
+  1. **A frame while the street is built or the view moves** (lead, 23 Dec: first). `[~]` since 24 Dec, hand-in 1a: at
+     4K over a standing frame, one frame in twenty, building costs 2.6 ms in the corner (6.7 before) and 2.4 in the
+     alley (4.3), turning 5.1 (12.4) and 2.9 (5.6); the finished picture and the turn are those from before. How, and
+     what is left: [the handover](Concrete_Rain_Handover.md#1-a-frame-while-the-street-is-built-or-the-view-moves).
+     **Done when**, in both streets at 4K, no frame while building or turning costs more than 1.5 ms over a standing
+     one, one in twenty included; a drag of the card's edge never shows a dark or grainy street; the finished picture is
+     the approved one.
+  2. **The first compile takes a driver 36 s** (24 Dec, cold cache; 32 before part 1), most of it `street.comp` and
+     `mirror.comp`: marching and materials in passes of their own. Preparing shaders ahead, with a visible step, is
      [planned](../QoL.md) on top of it. It delays the first picture and freezes nothing since ABI 88
      ([R-312](../../Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)).
 - [ ] 6c. **The alley** (Preset 2), same bar, `[~]`. **The operator, 22 Dec:** first "quite a bit of oversharpening ...
