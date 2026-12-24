@@ -143,8 +143,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Who works on what (operator, 23 Dec): two builders**, one for SMP and one for visual and general work; auditors and
   runs do not count, and each new task in a slot goes to a fresh successor with the last one's handover page.
   - *SMP:* the equalizer, [speakers and
-    upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) are in
-    main; now the Visualizers' ring and Python's wake-up, by a fresh builder. [FFmpeg leaves all
+    upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) and
+    [the Visualizers' ring](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)
+    are in main; now the Visualizers hear it (step 4), by a fresh builder. [FFmpeg leaves all
     products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
     that.
   - *Visual and general:* what the operator's live test of Concrete Rain asks for, alone: one heavy visualizer job at
@@ -251,9 +252,9 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   - [ ] Step 3: gapless joins, ReplayGain, fades and the
     [equalizer](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-equalizer) are in main `[~]`, and so are
     the [speakers and
-    upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) (24
-    Dec, ABI 9; nobody has heard them yet). Open: a wish that changes the room and not the loudness, quiet evenings,
-    exclusive mode on a real device, loudness for songs without tags.
+    upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) and the
+    ring (24 Dec, ABI 10; nobody has heard the speakers yet). Open: quiet evenings, exclusive mode on a real device,
+    loudness for songs without tags.
   - [ ] Step 4: the Visualizers hear it, with today's reaction.
   - [ ] Steps 5 to 11: after the steps above.
 
