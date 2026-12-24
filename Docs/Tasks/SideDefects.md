@@ -139,8 +139,8 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       that really a root cause solution?"). Cure: `rendering/gl_programs/steady_clock.py`. The record carries whole
       ticks, a shader asks how far something of a fixed pace has come, and that whole-number multiplication goes round
       by itself exactly where the picture repeats. Holds the ordered build.
-      - [~] Concrete Rain: every reader (`tests/test_steady_clock.py`).
-      - [~] Neon Lake: every reader of its two clocks (`uTime`, `uWaterTime`), with the water lines' Scroll and Separate
+      - [x] Concrete Rain: every reader (`tests/test_steady_clock.py`).
+      - [x] Neon Lake: every reader of its two clocks (`uTime`, `uWaterTime`), with the water lines' Scroll and Separate
         Beams, which had the same fault (`tests/test_steady_clock.py`).
       - [ ] Neon Lake's clouds and nebula (`uCloudDrift`, `uNebulaDrift`): how far they have drifted is still one float.
         At full Cloud Drift its step is a frame's own way after two to three days, about half a pixel, and two pixels

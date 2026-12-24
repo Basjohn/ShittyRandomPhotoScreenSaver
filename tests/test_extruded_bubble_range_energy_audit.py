@@ -26,12 +26,14 @@ DRIFT_FAMILIES = {
 }
 # Each layer's quiet-to-loud multiple of the stream's speed (1B.10a), riding the same passage follower.
 LAYER_SPEEDS = {"extruded_bubble_particle_reactivity", "extruded_bubble_microbubble_reactivity"}
+# The parts a look adds, quiet to loud: how brightly the lanterns glow, how much of the glass is frozen.
+ADDED_PARTS = {"extruded_bubble_lanterns_glow", "extruded_bubble_frost"}
 
 
 def test_all_eb_music_ranges_have_two_admitted_ends():
     spec = require_mode_settings('extruded_bubble')
     controls = {c.key: c for c in spec.controls if isinstance(c, Range)}
-    assert set(controls) == EXPECTED | DRIFT_FAMILIES | LAYER_SPEEDS
+    assert set(controls) == EXPECTED | DRIFT_FAMILIES | LAYER_SPEEDS | ADDED_PARTS
     for item in controls.values():
         midpoint = (item.low + item.high) / 2
         admitted = item.admit([item.low, midpoint], [item.low, item.high])

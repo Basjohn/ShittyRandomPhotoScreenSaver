@@ -140,15 +140,15 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   [rule](Docs/Guides/Orchestrator_Handbook.md)): started at 13:00 and stopped. It starts again when these are closed and
   in main:
   - [ ] Resizing a Visualizer card with DLSS or FSR on makes the upscaler anew at every step
-    ([step 1 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md)). Written as ABI 89 (`1eeef6e19`), being
-    compiled on GitHub; then its builder proves it on the module.
-  - [~] A process whose render thread never came back from the driver crashed as it closed
+    ([step 1 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md)). Proven on ABI 89: a drag costs what it costs
+    without an upscaler. Two statics broke the core's rule for its end, so it is compiled once more; then into main.
+  - [x] A process whose render thread never came back from the driver crashed as it closed
     ([R-314](Docs/Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)); mended and in
-    main. A cold capture of Concrete Rain from a bare script still stalls 60 s in the driver (24 Dec): with the core's
-    builder.
+    main. The 60 s stall of a bare script (24 Dec) is the script's start: it never chose Vulkan for Qt's windows. The
+    core's builder makes such a start impossible.
   - [ ] The motion of Concrete Rain, Neon Lake and Extruded Bubble grows coarse after a day of running ([cure and
-    proof](Docs/Tasks/SideDefects.md)). Concrete Rain is cured and in main (`995627fcd`); Neon Lake is being built;
-    Extruded Bubble after the ice.
+    proof](Docs/Tasks/SideDefects.md)). Concrete Rain is cured and in main (`995627fcd`); Neon Lake too
+    (`05e84c8a3`). The same builder does the drifting clouds, the struck water's count, then Extruded Bubble.
   - [ ] The whole suite (operator, 24 Dec), on `995627fcd` in `D:/Temp/Scratch/SRPSS/worktrees/full_suite`, log
     `full_suite_run.log` beside it. New failures are mended first; the known ones stand in SideDefects.
 
@@ -177,12 +177,15 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
     that.
   - *Visual and general:* one heavy visualizer job at a time (operator, 23 Dec: two at once "is not ideal"). Now
-    Extruded Bubble's ice from its [handover](Docs/Tasks/Design/N6_8_Frost.md): its film is in main; a fresh builder
-    takes three faults of it in one short round, then a bubble's [dissolve into the
-    surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), then [standing ice crystals as
-    geometry](Docs/Tasks/Design/N6_8_Crystals.md) (operator, 23 Dec: "a bit low fidelity on the bubbles", "You don't
-    think work on the primitive is needed?"), then the ice's sheet, chunks and preset; Smoke Signals' new design, only
-    once the ice is completely finished; then shaders that prepare themselves ([QoL](Docs/Tasks/QoL.md)).
+    Extruded Bubble's ice from its [handover](Docs/Tasks/Design/N6_8_Frost.md): its film is in main. The correction
+    round after it is parked unmerged since the week's 97 % (24 Dec; branch `worktree-agent-aeed89f1f1092a800`,
+    `63363ec71`, journal `.artifacts/handover/JOURNAL_ice.md` in the main checkout). Its cost is not measured, and a
+    small bubble changes its drawing within a frame when a beat makes it grow. A fresh builder takes three faults of it
+    in one short round, then a bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box
+    13), then [standing ice crystals as geometry](Docs/Tasks/Design/N6_8_Crystals.md) (operator, 23 Dec: "a bit low
+    fidelity on the bubbles", "You don't think work on the primitive is needed?"), then the ice's sheet, chunks and
+    preset; Smoke Signals' new design, only once the ice is completely finished; then shaders that prepare themselves
+    ([QoL](Docs/Tasks/QoL.md)).
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
