@@ -180,12 +180,6 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **About lists five keys and leaves out the rest (24 Dec).** Missing: Z and X (image), C (transition), P (pause)
   and the number keys (layout slots), which the menu's own rows name (`core/settings/context_menu_rows.py`,
   `ui/settings_about_tab.py`). Cure: one table both read. Owner: the lead.
-- [ ] **"Enable Steam Widget" switches off one of the four Steam cards (24 Dec, found in the clean-up of the family
-      adapters).** Its tooltip says it disables every Steam card, but only Friend Pulse's adapter asks for
-      `widgets.steam.enabled` (`rendering/quick/widgets/family_binder.py`); Games You Follow, Achievement Pulse and
-      Abandonment Issues stay on the screen while their settings are hidden. Cure: `_SteamFamilyAdapter` asks for all
-      four, one line. It takes cards off the screen of whoever stored the switch off and a card on, so it is the lead's
-      word; held as it is by `tests/test_family_adapters.py`.
 - [ ] **`WidgetRuntimeManager` still carries the old presentation host's life cycle (24 Dec).** The bound host and
       `initialize_widget`, `activate_widget`, `deactivate_widget`, `cleanup_widget` with their `_all` forms and the
       state queries (`rendering/widget_runtime_manager.py`, about 190 lines) are called only by

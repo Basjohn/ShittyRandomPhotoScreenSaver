@@ -32,23 +32,16 @@ from weakref import ref
 
 from core.feeds.config import FEED_WIDGET_IDS, feed_widget_config
 from core.logging.logger import get_logger
+from core.settings.capability_activation import is_widget_switched_on
 from core.settings.default_contract import require_canonical_default
 from rendering.widget_descriptors import widget_route_admits_screen
 from rendering.widget_runtime_services import get_runtime_service_ids_for_presentation
 
-from .card_values import as_bool
 from .host import OrdinaryWidgetPresentationHost, OverlayWidgetGeometry
 from .surface_material import with_surface_material
 from .theme_projection import drawn_card_border_width_px, with_borderless
 
 logger = get_logger(__name__)
-
-
-def _switched_on(widgets_config: Mapping[str, object], section: str) -> bool:
-    """The stored ``enabled`` of one section; what is missing or empty is the canonical default, never "on"."""
-    values = widgets_config.get(section, {})
-    default = bool(require_canonical_default(f"widgets.{section}.enabled"))
-    return as_bool(values.get("enabled", default) if isinstance(values, Mapping) else default, default)
 
 
 def _attach_runtime_service(
@@ -697,7 +690,7 @@ class FamilyAdapter:
         return {}
 
     def enabled_instance_ids(self, widgets_config: Mapping[str, object]) -> tuple[str, ...]:
-        return tuple(widget_id for widget_id in self.INSTANCE_IDS if _switched_on(widgets_config, widget_id))
+        return tuple(widget_id for widget_id in self.INSTANCE_IDS if is_widget_switched_on(widgets_config, widget_id))
 
     def presentation_component(self, widget_id: str) -> str | None:
         return self.component if widget_id in self.INSTANCE_IDS else None
@@ -929,7 +922,7 @@ class GmailFamilyAdapter(FamilyAdapter):
 
 
 class _SteamFamilyAdapter(FamilyAdapter):
-    """One Steam card. The four share a capability and the opener, not a runtime source."""
+    """One Steam card. The four share a capability, the Steam switch and the opener, not a runtime source."""
 
     family_id = "steam"
 
@@ -1021,10 +1014,6 @@ class FriendPulseFamilyAdapter(_SteamFamilyAdapter):
 
         return (FriendPulsePresentationConfig, FriendPulsePresentationStyle, FriendPulsePresentationModel,
                 RetainedFriendPulsePresentation)
-
-    def enabled_instance_ids(self, widgets_config: Mapping[str, object]) -> tuple[str, ...]:
-        """Of the four Steam cards this one alone asks for the shared Steam switch too."""
-        return super().enabled_instance_ids(widgets_config) if _switched_on(widgets_config, "steam") else ()
 
 
 class SystemStatsFamilyAdapter(FamilyAdapter):

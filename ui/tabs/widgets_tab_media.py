@@ -51,7 +51,9 @@ from ui.tabs.media.bubble_settings_binding import (
     collect_bubble_mode_settings,
     load_bubble_mode_settings,
 )
-from ui.tabs.media.spec_mode_builder import collect_spec_mode_settings, load_spec_mode_settings
+from ui.tabs.media.spec_mode_builder import (
+    build_studio_owned_mode_ui, collect_spec_mode_settings, load_spec_mode_settings,
+)
 from ui.tabs.widget_card_rows import add_card_colour_rows, add_frame_row, page_around
 from ui.tabs.media.visualizer_mode_binding import (
     collect_visualizer_family_values,
@@ -732,16 +734,14 @@ def _install_visualizer_body_host(tab, controls_layout, *, retire_body=None) -> 
     from core.settings.visualizer_mode_body_host import VisualizerModeBodyHost
     from core.settings.visualizer_mode_registry import (
         build_visualizer_mode_activation,
-        load_mode_settings_builder,
         resolve_effective_enabled_modes,
     )
 
     def _factory(mode_id):
-        builder = load_mode_settings_builder(mode_id)
         container_attr = _VIS_MODE_CONTAINER_ATTR.get(mode_id, "")
         container = None
         try:
-            builder(tab, controls_layout)
+            build_studio_owned_mode_ui(tab, controls_layout, mode_id)
             container = getattr(tab, container_attr, None) if container_attr else None
             if container is None:
                 # Contract violation: the builder ran but did not create the mode's
@@ -1208,4 +1208,3 @@ def save_visualizer_settings(tab: "VisualizerSettingsContextMixin") -> dict:
     collect_visualizer_preset_indices(tab, spotify_vis_config)
 
     return spotify_vis_config
-

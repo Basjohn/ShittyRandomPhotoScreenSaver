@@ -1354,7 +1354,6 @@ def test_particle_outtake_direction_is_captured_at_launch_and_its_motion_is_rend
 
 def test_particle_outtake_is_optional() -> None:
     from core.settings.default_settings import DEFAULT_SETTINGS
-    builder = (ROOT / "ui/tabs/media/sphere_builder.py").read_text(encoding="utf-8")
     assert isinstance(DEFAULT_SETTINGS["widgets"]["spotify_visualizer"]["sphere_particle_outtake_enabled"], bool)
     from core.settings.visualizer_mode_settings import require_mode_settings
 

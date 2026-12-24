@@ -23,7 +23,7 @@ from core.settings.visualizer_presets import resolve_visualizer_activation_paylo
 from widgets.spotify_visualizer.config_applier import (
     apply_logical_vis_mode_kwargs, apply_presentation_vis_mode_kwargs,
 )
-from widgets.spotify_visualizer.feature_frame import FeatureClip, sha256_hex
+from widgets.spotify_visualizer.feature_frame import REAL_SCALE_MODES, FeatureClip, sha256_hex
 from widgets.spotify_visualizer.logical_tick_state import install_default_logical_tick_state
 from widgets.spotify_visualizer.presentation_geometry import resolve_visualizer_presentation
 from widgets.spotify_visualizer.presentation_state import install_default_presentation_state
@@ -44,8 +44,6 @@ from .metrics import calculate_metrics
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES = ROOT / "tests/fixtures/visualizer_replay/v1"
 MODES = ("spectrum", "oscilloscope", "bubble", "devcurve")
-# Modes that replay from schema 2 clips only (their inputs are the real-scale lanes).
-REAL_SCALE_MODES = ("sphere", "shockwave_grid")
 
 
 def sphere_output(state) -> tuple[float, ...]:

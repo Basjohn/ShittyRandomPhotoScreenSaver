@@ -42,6 +42,7 @@ def test_friend_pulse_stack_estimate_uses_view_and_capacity(
     defaults = get_default_settings()["widgets"]
     estimates = build_widget_estimates(
         {
+            "steam": {"enabled": True},
             "friend_pulse": {
                 "enabled": True,
                 "view_mode": view_mode,

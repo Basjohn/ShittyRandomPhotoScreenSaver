@@ -20,7 +20,8 @@ def test_live_family_admission_uses_one_shared_steam_lease_without_qml_provider(
     from rendering.quick.widgets.family_binder import GamesYouFollowFamilyAdapter
 
     adapter = GamesYouFollowFamilyAdapter()
-    assert adapter.enabled_instance_ids({"steam_progress": {"enabled": True}}) == ("steam_progress",)
+    assert adapter.enabled_instance_ids(
+        {"steam": {"enabled": True}, "steam_progress": {"enabled": True}}) == ("steam_progress",)
     assert adapter.enabled_instance_ids({"steam_progress": {"enabled": False}}) == ()
     assert '"steam_progress": _FOLLOWED_SERVICE_SPEC' in services
     assert 'def _build_followed_service(' in services

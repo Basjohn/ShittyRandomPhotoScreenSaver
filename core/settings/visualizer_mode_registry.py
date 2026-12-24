@@ -70,13 +70,12 @@ class VisualizerModeDescriptor:
     # source of per-mode runtime wiring; the native route draws every mode.
     frame_runtime_module: str
     frame_runtime_class: str
-    # Lazy Settings-body wiring (V5): import-path/name strings only, same
-    # discipline as the frame-runtime/renderer identity above. The mode's Qt
-    # Settings builder is imported on demand only when its body is actually
-    # constructed (enabled + selected), so importing this registry — or building
-    # a disabled/unselected mode's settings — never imports its builder.
-    settings_builder_module: str = ""
-    settings_builder_factory: str = ""
+    # What the mode does while playback is paused (``widgets/spotify_visualizer/mode_capabilities.py``): True, its
+    # motion comes from engine ticks; False, presentation gives it a resting scene that needs no source, and in playback
+    # it shows nothing before its first fresh source.
+    animates_while_paused: bool
+    # The one sentence of its Settings page (``ui/tabs/media/spec_mode_builder.py``): its controls are in its Studio.
+    settings_intro: str
     # Capture is lazy for the same reason as render/runtime wiring: importing a
     # disabled experiment must not instantiate or import its solver.
     capture_module: str = ""
@@ -136,6 +135,13 @@ class VisualizerModeDescriptor:
     # borrower keeps False at its one-time migration boundary so promotion
     # preserves stored analysis values rather than selecting a curated preset.
     lender_preset_resolved: bool = True
+    # A persistent world: it keeps presenting in playback while its reactive input waits for a current source.
+    source_independent_scene: bool = False
+    # The renderer draws the waveform's samples: only then are they captured, copied and synthesised while paused, a
+    # reset waits for a fresh waveform, and the frame answers for the waveform's generation.
+    draws_waveform_samples: bool = False
+    # The frame answers for the engine's newest analysed frame; without it (and without samples) for the bars shown.
+    reads_engine_frame: bool = False
     # Optional renderer-only overflow wiring. Empty means the mode can never
     # bypass the canonical local visualizer clip. This is capability/routing
     # metadata only; the boolean value itself remains a canonical persisted
@@ -226,8 +232,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.spectrum_frame_runtime",
         frame_runtime_class="SpectrumFrameRuntime",
-        settings_builder_module="ui.tabs.media.spectrum_builder",
-        settings_builder_factory="build_spectrum_ui",
+        animates_while_paused=False,
+        settings_intro="The bars, their shape, colour and reactivity are all edited live in the Studio.",
         draws_bars=True,
         # Transient Pulse feeds only Bubble's pulse amplitude.
         technical_hidden_suffixes=("transient_pulse_gain",),
@@ -250,8 +256,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.oscilloscope_frame_runtime",
         frame_runtime_class="OscilloscopeFrameRuntime",
-        settings_builder_module="ui.tabs.media.oscilloscope_builder",
-        settings_builder_factory="build_oscilloscope_ui",
+        animates_while_paused=True,
+        draws_waveform_samples=True,
+        settings_intro="The trace, the beam and how it reacts are all edited live in the Studio.",
         # It draws the captured audio and reacts to musical onsets and loudness: it owns only the
         # analysis controls those depend on (Voxel Sphere's, without the transient clamp, which
         # touches only the transient lanes it no longer reads; its body: visualizer_mode_settings).
@@ -275,8 +282,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.bubble_frame_runtime",
         frame_runtime_class="BubbleFrameRuntime",
-        settings_builder_module="ui.tabs.media.bubble_builder",
-        settings_builder_factory="build_bubble_ui",
+        animates_while_paused=True,
+        reads_engine_frame=True,
+        settings_intro="The bubbles, their motion, colour and reactivity are all edited live in the Studio.",
         logical_tick_hook_module="widgets.spotify_visualizer.tick_pipeline",
         logical_tick_hook_factory="dispatch_bubble_simulation",
         # No authored Spectrum shaping runs for Bubble, so the AGC and Output Lift stage after it is never reached; the
@@ -295,8 +303,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.devcurve_frame_runtime",
         frame_runtime_class="DevCurveFrameRuntime",
-        settings_builder_module="ui.tabs.media.devcurve_builder",
-        settings_builder_factory="build_devcurve_ui",
+        animates_while_paused=True,
+        settings_intro="Every layer's shape, colour and motion is edited live in the Studio.",
         logical_tick_hook_module="widgets.spotify_visualizer.tick_pipeline",
         logical_tick_hook_factory="dispatch_devcurve_field",
         # Same stage as Bubble: it reads the pre-AGC control lanes, never shaped bars, and neither the kick lane nor
@@ -319,8 +327,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.sphere_frame_runtime",
         frame_runtime_class="SphereFrameRuntime",
-        settings_builder_module="ui.tabs.media.sphere_builder",
-        settings_builder_factory="build_sphere_ui",
+        animates_while_paused=True,
+        reads_engine_frame=True,
+        settings_intro="The voxels, their finish, colour and reactivity are all edited live in the Studio.",
         capture_module="widgets.spotify_visualizer.sphere_capture",
         capture_factory="capture_sphere",
         technical_controls=True,
@@ -368,8 +377,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.spectrum_frame_runtime",
         frame_runtime_class="SpectrumFrameRuntime",
-        settings_builder_module="ui.tabs.media.extruded_spectrum_builder",
-        settings_builder_factory="build_extruded_spectrum_ui",
+        animates_while_paused=False,
+        settings_intro="The bars, their shape, finish and reactivity are all edited live in the Studio.",
         draws_bars=True,
         technical_controls=True,
         technical_hidden_suffixes=("transient_pulse_gain",),
@@ -412,8 +421,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.shockwave_frame_runtime",
         frame_runtime_class="ShockwaveGridFrameRuntime",
-        settings_builder_module="ui.tabs.media.shockwave_grid_builder",
-        settings_builder_factory="build_shockwave_grid_ui",
+        animates_while_paused=False,
+        settings_intro="Shape the terrain, water, sky, light, camera and reactivity live in the Studio.",
         technical_controls=True,
         # Its kick-lane onset waves read Kick Lane Gain (offered); Transient Pulse feeds only Bubble.
         technical_hidden_suffixes=("transient_pulse_gain",),
@@ -457,8 +466,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.extruded_bubble_frame_runtime",
         frame_runtime_class="ExtrudedBubbleFrameRuntime",
-        settings_builder_module="ui.tabs.media.extruded_bubble_builder",
-        settings_builder_factory="build_extruded_bubble_ui",
+        animates_while_paused=True,
+        settings_intro="The light, the bubbles, the water and the camera are all edited live in the Studio.",
         # It reads the passage intensity and onsets on the fixed real-music scale; it owns only the analysis
         # settings those depend on.
         technical_setting_suffixes=(
@@ -495,8 +504,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
             clip_policy=VisualizerClipPolicy.CARD_INTERIOR,viewport_resize_capable=True,content_rotation_capable=True),
         frame_runtime_module='widgets.spotify_visualizer.waveform_ribbon_frame_runtime',
         frame_runtime_class='WaveformRibbonFrameRuntime',
-        settings_builder_module='ui.tabs.media.waveform_ribbon_builder',
-        settings_builder_factory='build_waveform_ribbon_ui',
+        animates_while_paused=True,
+        source_independent_scene=True, reads_engine_frame=True,
+        settings_intro="Shape, colour, reactivity and the world of the Waveform are all edited live in the Studio.",
         capture_module='widgets.spotify_visualizer.waveform_ribbon_capture',capture_factory='capture_waveform_ribbon',
         # Raw musical signals: every lane it reads (fixed-scale body bands, the bus's onsets, level and intensity) sits
         # ahead of the sensitivity and noise-floor stage, so it owns only the analysis settings that reach its frame.
@@ -533,8 +543,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.concrete_rain_frame_runtime",
         frame_runtime_class="ConcreteRainFrameRuntime",
-        settings_builder_module="ui.tabs.media.concrete_rain_builder",
-        settings_builder_factory="build_concrete_rain_ui",
+        animates_while_paused=True,
+        source_independent_scene=True, reads_engine_frame=True,
+        settings_intro="The rain, the light, the wet street and the camera are all edited live in the Studio.",
         capture_module="widgets.spotify_visualizer.concrete_rain_capture",
         capture_factory="capture_concrete_rain",
         # It reads the passage, the fixed-scale body bands and the bus's onsets, all ahead of the sensitivity and
@@ -668,24 +679,6 @@ def get_visualizer_layout_profile(mode_id: str) -> str:
             f"planar visualizer mode {descriptor.mode_id!r} must use layout profile 'planar'"
         )
     return profile
-
-
-def load_mode_settings_builder(mode_id: str):
-    """Lazily import and return a mode's Settings-body builder callable.
-
-    Mirrors the frame-runtime/renderer lazy-wiring pattern: the descriptor holds
-    only import-path strings, so importing this registry never imports any mode's
-    Qt Settings builder. The builder module is imported on demand — only when a
-    mode's Settings body is actually constructed (enabled + selected) — which is
-    what keeps disabled/unselected mode bodies dormant.
-    """
-    from importlib import import_module
-
-    descriptor = get_visualizer_mode_descriptor(mode_id)
-    if not descriptor.settings_builder_module or not descriptor.settings_builder_factory:
-        raise KeyError(f"Mode {mode_id!r} has no Settings builder wiring")
-    module = import_module(descriptor.settings_builder_module)
-    return getattr(module, descriptor.settings_builder_factory)
 
 
 def load_mode_logical_tick_hook(mode_id: str):

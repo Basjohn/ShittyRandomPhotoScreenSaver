@@ -82,7 +82,7 @@ def test_instruments_bounds_and_choices_come_from_the_registry():
 
 
 def test_finish_writes_gloss_and_specular_and_a_manual_axis_edit_marks_it_custom():
-    """Settings' Finish bundle (sphere_builder) in the Studio session: one undoable edit each way."""
+    """Settings' Finish bundle in the Studio session: one undoable edit each way."""
     from ui.studio.session import StudioEditSession
 
     class Store:

@@ -1,7 +1,7 @@
 """L7-a: the shared family sections and the layout slots no longer take the full rebuild at the Settings exit.
 
 * ``widgets.steam`` (the switch, privacy mode, refresh and the connection icon) and ``widgets.feeds.refresh_minutes``
-  are read at admission (the Steam and Feed cards' configs, the Friend Pulse adapter's switch, the Friend Pulse, Games
+  are read at admission (the Steam and Feed cards' configs, the Steam cards' switch, the Friend Pulse, Games
   You Follow and feed services): ``RENEWED_FAMILY_READ``, carried by the close's renewal, equal to a fresh start.
 * ``widgets.layout_slots`` is read by the slot save and load actions when used (``LAYOUT_SLOTS_READ``).
 
@@ -39,9 +39,12 @@ def _bound(m, widget_id):
     return [unit.presenter.presentation_for_widget_id(widget_id) for unit in m.manager.displays]
 
 
+STEAM_CARDS = ("friend_pulse", "abandonment_issues", "achievement_pulse")
+
+
 def _steam_cards_on(m):
     m.rig.manager.set("widgets.steam.enabled", True)
-    for widget_id in ("friend_pulse", "abandonment_issues", "achievement_pulse"):
+    for widget_id in STEAM_CARDS:
         _family_on(m, widget_id)
 
 
@@ -60,12 +63,13 @@ def test_the_shared_steam_leaves_are_renewed_and_equal_a_fresh_start(frig):
     assert all(presentation.model.config.privacy_mode == privacy for presentation in _bound(m, "friend_pulse"))
 
 
-def test_the_steam_switch_takes_friend_pulse_out_at_the_close_as_a_fresh_start_does(frig):
+def test_the_steam_switch_takes_every_steam_card_out_at_the_close_as_a_fresh_start_does(frig):
     m = frig
     _steam_cards_on(m)
     _session_writing(m, {"widgets.steam.enabled": False})
     _assert_equals_a_fresh_start(m)
-    assert _bound(m, "friend_pulse") == [None] * len(m.manager.displays)
+    for widget_id in STEAM_CARDS:
+        assert _bound(m, widget_id) == [None] * len(m.manager.displays)
 
 
 def test_the_feeds_refresh_reaches_every_renewed_feed_service(frig):

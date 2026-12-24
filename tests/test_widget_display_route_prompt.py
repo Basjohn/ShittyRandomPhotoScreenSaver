@@ -54,6 +54,11 @@ def test_only_widgets_that_are_on_and_routed_off_every_enabled_display_count():
     widgets["clock"]["enabled"] = True
     widgets["family_activation"]["clocks"] = False
     assert widgets_routed_off_monitors(widgets, ("clock",), {1}) == ()
+    # A Steam card the Steam switch hides is shown nowhere, so its display is not the reason.
+    steam = _widgets(steam_progress="2")
+    assert widgets_routed_off_monitors(steam, ("steam_progress",), {1}) == ()
+    steam["steam"]["enabled"] = True
+    assert widgets_routed_off_monitors(steam, ("steam_progress",), {1}) == ("steam_progress",)
     # Ids without a monitor route (a family key) are skipped, never an error.
     assert widgets_routed_off_monitors(widgets, ("feeds", "defaults"), {1}) == ()
 

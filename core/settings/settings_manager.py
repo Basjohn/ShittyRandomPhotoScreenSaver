@@ -188,6 +188,8 @@ class SettingsManager(QObject):
 
         self._migrate_border_choices_before_defaults()
 
+        self._migrate_steam_switch_before_defaults()
+
         self._convert_older_themes_before_defaults()
 
         # Every Visualizer migration runs here, at every load, *before* current defaults are merged: a default would
@@ -428,6 +430,21 @@ class SettingsManager(QObject):
 
         if migrated:
             logger.info("Migrated legacy setting aliases: %s", migrated)
+
+    def _migrate_steam_switch_before_defaults(self) -> None:
+        """Turn the Steam switch on once where a Steam card is shown without it, before a default marks it as read."""
+
+        from core.settings.steam_switch_input_compat import bridge_steam_switch
+        with self._lock:
+            raw_widgets = self._settings.value("widgets", None)
+            if not isinstance(raw_widgets, Mapping):
+                return
+            bridged, changed = bridge_steam_switch(raw_widgets)
+            if not changed:
+                return
+            self._settings.setValue("widgets", bridged)
+            self._settings.sync()
+            self._clear_cache_locked()
 
     def _convert_older_themes_before_defaults(self) -> None:
         """Turn the older theme pair into the one Appearance Theme selection, and the user's older theme files into

@@ -86,9 +86,8 @@ def test_a_card_is_on_by_its_own_switch(widget_id):
 
 
 @pytest.mark.parametrize("widget_id", STEAM)
-def test_of_the_steam_cards_only_friend_pulse_asks_for_the_shared_switch_too(widget_id):
-    widgets = _widgets(widget_id) | {"steam": {"enabled": False}}
-    assert _adapter(widget_id).enabled_instance_ids(widgets) == (() if widget_id == "friend_pulse" else (widget_id,))
+def test_a_steam_card_asks_for_the_shared_switch_too(widget_id):
+    assert _adapter(widget_id).enabled_instance_ids(_widgets(widget_id) | {"steam": {"enabled": False}}) == ()
 
 
 @pytest.mark.parametrize("widget_id", CARDS)

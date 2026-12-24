@@ -1,8 +1,6 @@
 """V7 top-level Visualizers tab lazy-body and retirement contracts."""
 from __future__ import annotations
 
-import importlib
-
 import pytest
 
 from core.settings.visualizer_mode_registry import (
@@ -15,14 +13,7 @@ from rendering.widget_descriptors import get_widgets_tab_settings_section_descri
 from ui.tabs.visualizers_tab import VisualizersTab
 
 
-_BUILDERS = {
-    descriptor.mode_id: (
-        importlib.import_module(descriptor.settings_builder_module),
-        descriptor.settings_builder_factory,
-    )
-    for descriptor in iter_visualizer_mode_descriptors()
-    if descriptor.settings_builder_module and descriptor.settings_builder_factory
-}
+_MODES = tuple(descriptor.mode_id for descriptor in iter_visualizer_mode_descriptors())
 
 
 @pytest.fixture
@@ -36,15 +27,16 @@ def settings_manager(qt_app, tmp_path):
 
 
 def _install_counters(monkeypatch) -> dict[str, int]:
-    counts = {mode: 0 for mode in _BUILDERS}
-    for mode, (module, fn_name) in _BUILDERS.items():
-        original = getattr(module, fn_name)
+    from ui.tabs import widgets_tab_media
 
-        def _wrapped(tab, layout, *, _mode=mode, _orig=original):
-            counts[_mode] += 1
-            return _orig(tab, layout)
+    counts = {mode: 0 for mode in _MODES}
+    original = widgets_tab_media.build_studio_owned_mode_ui
 
-        monkeypatch.setattr(module, fn_name, _wrapped)
+    def _counted(tab, layout, mode_id):
+        counts[mode_id] += 1
+        return original(tab, layout, mode_id)
+
+    monkeypatch.setattr(widgets_tab_media, "build_studio_owned_mode_ui", _counted)
     return counts
 
 
@@ -97,7 +89,7 @@ def test_widgets_tab_registry_no_longer_hosts_visualizers():
 
 @pytest.mark.parametrize(
     "mode",
-    tuple(descriptor.mode_id for descriptor in iter_visualizer_mode_descriptors()),
+    _MODES,
 )
 def test_settings_shell_constructs_for_every_persisted_active_visualizer_mode(
     qt_app, settings_manager, mode
@@ -126,12 +118,12 @@ def test_opening_visualizers_lands_on_setup_and_builds_zero_modes(
     tab = _make_tab(settings_manager, "bubble")
     try:
         assert tab._page_stack.currentWidget() is tab._setup_page
-        assert counts == {mode: 0 for mode in _BUILDERS}
+        assert counts == {mode: 0 for mode in _MODES}
         assert tab._vis_body_host.constructed_modes() == frozenset()
         # The shared families are held without a widget, for every owning mode, before any body exists.
         from ui.tabs.media.visualizer_mode_binding import FAMILY_CACHE_ATTR, family_controls
         held = getattr(tab, FAMILY_CACHE_ATTR)
-        assert {c.key for m in _BUILDERS for c in family_controls(m)} <= set(held)
+        assert {c.key for m in _MODES for c in family_controls(m)} <= set(held)
     finally:
         tab.deleteLater()
 
@@ -283,6 +275,22 @@ def test_current_3d_settings_curated_round_trip_restores_each_custom_without_cro
     finally:
         tab.deleteLater()
         qt_app.processEvents()
+
+
+@pytest.mark.parametrize("mode", _MODES)
+def test_a_modes_page_is_its_preset_row_and_its_own_sentence(qt_app, settings_manager, mode):
+    from PySide6.QtWidgets import QLabel
+
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+    tab = _make_tab(settings_manager, mode, enabled_modes=[mode])
+    try:
+        tab._select_mode_page(mode)
+        said = tab._vis_body_host.body(mode).findChild(QLabel, f"{mode}_studio_intro").text()
+        assert said and said == get_visualizer_mode_descriptor(mode).settings_intro
+        assert hasattr(tab, get_visualizer_mode_descriptor(mode).preset_slider_attr)
+    finally:
+        tab.deleteLater()
 
 
 def test_selecting_mode_pill_constructs_only_that_mode_once(

@@ -77,11 +77,11 @@ def _admitted(tab, spec, key: str, config) -> Any:
     return control.admit(read_control_value(control, config.get, default), default)
 
 
-def build_studio_owned_mode_ui(tab, parent_layout, mode_id: str, intro: str) -> None:
+def build_studio_owned_mode_ui(tab, parent_layout, mode_id: str) -> None:
     """The mode's Settings body: the preset row (OPEN STUDIO is in it), the 3D Detail row where the mode has one,
     and one sentence. No other widget is built, hidden or not: the section-lazy cache is the only owner of every body
     and technical value, seeded with the canonical defaults until the body is hydrated."""
-    spec = require_mode_settings(mode_id)
+    spec, descriptor = require_mode_settings(mode_id), get_visualizer_mode_descriptor(mode_id)
     for bucket in spec.buckets:
         tab.get_visualizer_bucket_state(mode_id, bucket.key)
     prefix = spec.prefix
@@ -90,11 +90,11 @@ def build_studio_owned_mode_ui(tab, parent_layout, mode_id: str, intro: str) -> 
         parent_layout,
         mode_key=mode_id,
         settings_container_attr=f"_{prefix}_settings_container",
-        preset_slider_attr=get_visualizer_mode_descriptor(mode_id).preset_slider_attr,
+        preset_slider_attr=descriptor.preset_slider_attr,
     )
     cache = {key: _admitted(tab, spec, key, {}) for key in body_keys(mode_id) + technical_keys(mode_id)}
     setattr(tab, f"_{prefix}_lazy_values", cache)
-    text = QLabel(intro)
+    text = QLabel(descriptor.settings_intro)
     text.setObjectName(f"{mode_id}_studio_intro")
     text.setWordWrap(True)
     body.layout.addWidget(text)

@@ -46,9 +46,12 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
       position; `when` shows a control only while a toggle holds a value). The model field, clamp, serializer, appliers,
       renderer parameter and the body come from it; only parts no control describes are `Custom`. New Visualizers start
       there. `tests/test_visualizer_mode_settings_spec.py` covers every spec'd mode at once.
-- [ ] A new mode also lists its slice model (`core/settings/models/visualizer/`), and a key no control describes is that
-      model's own rule. A new click, edit or activation path that touches settings gets its cost contract. Recipes and
-      guards: [Settings architecture](../Architecture/Settings_Architecture.md).
+- [ ] A new mode says on its registry entry what it does while paused, which source its frame answers for and the
+      sentence of its Settings page (`core/settings/visualizer_mode_registry.py`); `mode_capabilities.py` reads them,
+      and no list of mode names is kept elsewhere for it. It also lists its slice model
+      (`core/settings/models/visualizer/`), and a key no control describes is that model's own rule. A new click, edit
+      or activation path that touches settings gets its cost contract. Recipes and guards: [Settings
+      architecture](../Architecture/Settings_Architecture.md).
 - [ ] Audio-analysis (technical) controls are spec entries too: `audio_analysis_entries(mode, block_size=..., agc=...)`
       appends one control per key the registry says the mode owns (suffix map plus transient mixes) in the non-body
       `technical` bucket, with its range and recommended marks. The registry keeps membership and

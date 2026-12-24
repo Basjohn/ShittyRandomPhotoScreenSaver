@@ -8,6 +8,7 @@ from PySide6.QtGui import QColor, QFont
 from PySide6.QtTest import QSignalSpy
 from PySide6.QtWidgets import QDialog, QGroupBox, QLabel, QLineEdit, QToolButton, QWidget
 
+from core.settings.capability_activation import is_widget_switched_on
 from core.settings.defaults import get_default_settings
 from rendering.widget_descriptors import (
     STEAM_SERVICE_RUNTIME_CONTRACTS,
@@ -269,10 +270,10 @@ def test_steam_settings_section_load_save_roundtrip_is_non_secret_and_inert(qt_a
         tab.friend_pulse_name_font_size.setValue(17)
 
         preview = build_widget_stack_preview_config(tab)
-        assert preview["steam_progress"]["enabled"] is False
+        assert is_widget_switched_on(preview, "steam_progress") is False
         assert preview["steam_progress"]["position"] == "Center"
         tab.steam_enabled.setChecked(True)
-        assert build_widget_stack_preview_config(tab)["steam_progress"]["enabled"] is True
+        assert is_widget_switched_on(build_widget_stack_preview_config(tab), "steam_progress") is True
         tab.steam_enabled.setChecked(False)
 
         steam_payload, progress_payload, *_rest = collect_widget_section_save_result(tab, "steam")

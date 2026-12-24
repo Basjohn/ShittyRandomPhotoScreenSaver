@@ -1,69 +1,38 @@
-"""One canonical answer to what each visualizer mode can do while idle.
+"""What each Visualizer mode can do while playback is paused, and which source its frame answers for.
 
-Three genuinely different capabilities were previously encoded as ad-hoc sets in
-three owners that disagreed with each other:
-
-- `startup_staging.mode_allows_idle_reveal()` decided whether the card may show;
-- `tick_pipeline` reused one set for both idle animation and source authority;
-- `media_bridge.seed_playback_state_from_anchor()` had a third hard-coded set
-  listing only a few authored modes, so a provisional paused media seed
-  could block an Oscilloscope or Spectrum startup that the other two owners
-  considered perfectly legal.
-
-Keeping them apart matters, because they are not the same question:
-
-    mode          idle reveal   idle self-animation   presentation-owned    fresh source
-                                                      idle scene            for playback
-    bubble            yes              yes                  no                  no
-    oscilloscope      yes              yes                  no                  no
-    devcurve          yes              yes                  no                  no
-    spectrum          yes              no                   yes                 yes
-
-Spectrum is the case that forced the split. Its card may exist while paused, but
-its idle scene comes from presentation rather than from engine ticks, and every
-bar it shows during playback is purely source-derived - so it must keep proving
-its first reactive frame came from the current activation.
+A mode says these on its entry of the registry (``core/settings/visualizer_mode_registry.py``); every owner asks here.
+They are different questions: a mode may move while paused by engine ticks, or rest in a scene presentation builds. Of
+the second kind (Spectrum forced the split) everything shown in playback comes from the source, so it must prove that
+its first reactive frame came from the current activation, while its resting scene never waits for one.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-
-# Every authored mode may present while playback is idle.
-_IDLE_REVEAL = frozenset(
-    {"bubble", "spectrum", "oscilloscope", "devcurve", "sphere", "extruded_spectrum",
-     "shockwave_grid", "extruded_bubble", "waveform_ribbon", "concrete_rain"}
+from core.settings.visualizer_mode_registry import (
+    VISUALIZER_MODE_IDS,
+    get_visualizer_mode_descriptor,
+    iter_all_visualizer_mode_descriptors,
 )
 
-# Modes whose paused motion is generated from engine ticks, so a paused tick may
-# stop waiting for a fresh engine frame.
-_IDLE_SELF_ANIMATING = frozenset(
-    {"bubble", "oscilloscope", "devcurve", "sphere", "extruded_bubble", "waveform_ribbon", "concrete_rain"}
-)
 
-# Modes whose idle scene is produced entirely by presentation and needs no
-# source frame at all.
-_PRESENTATION_OWNED_IDLE = frozenset({"spectrum", "extruded_spectrum", "shockwave_grid"})
-_SOURCE_INDEPENDENT_SCENE = frozenset({'waveform_ribbon', 'concrete_rain'})
+def _modes_with(capability: str) -> frozenset[str]:
+    return frozenset(d.mode_id for d in iter_all_visualizer_mode_descriptors() if getattr(d, capability))
 
-# Modes whose renderer draws the waveform *samples*. Every other mode carries an
-# empty sample payload (no per-tick copy/validation) and no paused idle
-# synthesis. The waveform count and generation are separate authority: they
-# stay live for every mode (waveform readiness keys on the generation).
-_WAVEFORM_SAMPLE_CONSUMERS = frozenset({"oscilloscope"})
+
+# Read once: the logical tick asks these several times a frame.
+_IDLE_SELF_ANIMATING = _modes_with("animates_while_paused")
+_PRESENTATION_OWNED_IDLE = frozenset(VISUALIZER_MODE_IDS) - _IDLE_SELF_ANIMATING
+_SOURCE_INDEPENDENT_SCENE = _modes_with("source_independent_scene")
+_WAVEFORM_SAMPLE_CONSUMERS = _modes_with("draws_waveform_samples")
+_ENGINE_FRAME_READERS = _modes_with("reads_engine_frame")
 
 
 def mode_key(mode: Any) -> str:
     """Normalize a mode name or mode-carrying widget attribute to its key."""
 
     return str(mode or "").strip().lower()
-
-
-def allows_idle_reveal(mode: Any) -> bool:
-    """True when the card/visualizer may be revealed while playback is idle."""
-
-    return mode_key(mode) in _IDLE_REVEAL
 
 
 def is_idle_self_animating(mode: Any) -> bool:
@@ -93,12 +62,17 @@ def consumes_waveform_samples(mode: Any) -> bool:
     return mode_key(mode) in _WAVEFORM_SAMPLE_CONSUMERS
 
 
+def reads_engine_frame(mode: Any) -> bool:
+    """True when the mode's frame answers for the engine's newest analysed frame, not for the bars shown."""
+
+    return mode_key(mode) in _ENGINE_FRAME_READERS
+
+
 def requires_authoritative_first_source(mode: Any) -> bool:
     """True when first visible reactive output must come from tracked source.
 
-    Deliberately keyed on self-animation rather than on idle reveal: a mode with
-    no idle motion of its own has nothing legitimate to show from stale or
-    absent source data during playback.
+    A mode with no idle motion of its own has nothing legitimate to show from
+    stale or absent source data during playback.
     """
 
     return not is_idle_self_animating(mode)
@@ -124,8 +98,6 @@ def requests_unclipped_renderer_overflow(snapshot: Any) -> bool:
     mode_id = mode_key(getattr(logical, "mode_id", ""))
     if not mode_id:
         return False
-    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-
     descriptor = get_visualizer_mode_descriptor(mode_id)
     key = str(descriptor.renderer_overflow_setting or "").strip()
     if not key:

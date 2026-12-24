@@ -109,9 +109,8 @@ MODE_SPELLINGS: dict[str, tuple[Claim, ...]] = {
     "extruded_spectrum": (),
     "shockwave_grid": (
         Claim('"Shockwave Grid", its name until the 13 Oct 2026 rebuild (the id kept it); '
-              "`shockwave_grid_*` modules, keys and builder",
-              (_p("rendering/gl_programs/shockwave_grid_program.py"),
-               _p("ui/tabs/media/shockwave_grid_builder.py"))),
+              "`shockwave_grid_*` modules and keys",
+              (_p("rendering/gl_programs/shockwave_grid_program.py"),)),
         Claim("`shockwave_frame_runtime.py` (no `_grid`) holding `ShockwaveGridFrameRuntime`",
               (_p("widgets/spotify_visualizer/shockwave_frame_runtime.py", r"^class ShockwaveGridFrameRuntime\b"),)),
         Claim("`neon_*`: camera `core/settings/neon_lake_camera.py`, world `core/constants/neon_lake_world.py`, "
@@ -317,18 +316,17 @@ def _visualizers(lines: list[str]) -> None:
         lines.append(f"| {d.display_name} | `{d.mode_id}` | {prefixes} | {_cell(MODE_SPELLINGS[d.mode_id])} |")
 
     lines += ["", "### Owners per mode", "",
-              "| Mode id | Frame runtime | Settings builder | Studio | Framed camera |",
-              "|---|---|---|---|---|"]
+              "| Mode id | Frame runtime | Studio | Framed camera |",
+              "|---|---|---|---|"]
     for d in descriptors:
         runtime = f"`{_module_path(d.frame_runtime_module)}` `{d.frame_runtime_class}`"
-        builder = _code(_module_path(d.settings_builder_module)) if d.settings_builder_module else "none"
         if d.mode_id in factories:       # registered; has_studio() asks the running backend, and a page may not
             module, _, cls = factories[d.mode_id].partition(":")
             studio = f"`{_module_path(module)}` `{cls}` (\"{studio_title(d.mode_id)}\")"
         else:
             studio = "none"
         camera = _code(_module_path(d.framed_camera.partition(":")[0])) if d.framed_camera else "none"
-        lines.append(f"| `{d.mode_id}` | {runtime} | {builder} | {studio} | {camera} |")
+        lines.append(f"| `{d.mode_id}` | {runtime} | {studio} | {camera} |")
 
     from core.settings.visualizer_retired_modes import (
         RETIRED_VISUALIZER_PREFIXES,

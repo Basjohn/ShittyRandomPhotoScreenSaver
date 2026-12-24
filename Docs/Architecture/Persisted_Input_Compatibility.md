@@ -78,6 +78,21 @@ without the safe path below.
   the clearer look. An absent value draws the base. Stored values above 1 - |base| clamp at +1. *Blocked:* dropping the
   marker from the page save (the next load would shift the value again), or default-merging before the bridge. Tests:
   `tests/test_widget_opacity_base.py`.
+- **The Steam switch governs all four cards (bridge, 24 Dec 2026).** `widgets.steam.enabled` governed Friend Pulse
+  alone; Games You Follow, Achievement Pulse and Abandonment Issues were shown whatever it said. A `widgets` root whose
+  `steam` section lacks `switch_version` is brought in line once (`core/settings/steam_switch_input_compat.py`, called
+  by `SettingsManager._migrate_steam_switch_before_defaults` and, for an SST, by `sst_io.normalize_sst_snapshot` before
+  a category is chosen): where one of the three is on and the switch is off, the switch goes on. Friend Pulse, if its
+  own switch was on and the shared one hid it, goes off by its own, so nothing appears unasked. Each stored layout slot
+  holds both kinds of switch and gets the same. A settings file may hold a part of a profile: the cards of now are
+  touched only where the file states `widgets.steam.enabled`, so a part leaves the importing profile's own "off" alone;
+  its slots are brought in line all the same. The log says what was switched, Friend Pulse by name. The marker is
+  written then and by every page save. An older build beside this one that saves its Steam page writes the section
+  without it, so the next load here does the step again: the cards that build showed stay, a switch left "off" with one
+  of the three on goes back on, and Friend Pulse goes off. A layout that build saves keeps the marker and is not brought
+  in line: with the switch off in it, loading it here shows no Steam card. *Blocked:* dropping the marker from the page
+  save (the next load would undo the user's "off"). Whether a card is on is
+  `capability_activation.is_widget_switched_on`, for every reader. Tests: `tests/test_steam_switch.py`.
 - **Two themes become one (bridge, 22 Dec 2026, `[~]`).** `ui.settings_theme_selection`, `ui.theme_favourites` and the
   `widget_theme` root (`selected_id`, `keep_synced`, `custom`) are replaced by the `appearance` root. A profile that has
   an older key (`core/settings/older_theme_input_compat.py`) and no `appearance` root is converted once, in the
