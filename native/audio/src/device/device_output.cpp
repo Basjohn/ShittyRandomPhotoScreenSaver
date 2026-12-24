@@ -75,12 +75,26 @@ Reason DeviceOutput::nowhere()
     return answer == Answer::Off ? told(answer, false) : Reason { Fault::Device, "There is no device to play on." };
 }
 
+// What the system mixes for a device. While a song plays this is asked with every step the engine takes, and the question is
+// a dear one: Windows makes a whole new client for it.
+Answer DeviceOutput::mix(const std::string &device, Format &format)
+{
+    if (const uint32_t changes = devices_->changes(); mixed_.device != device || mixed_.changes != changes) {
+        Format said;
+        if (const Answer answer = devices_->mix(device, said); answer != Answer::Done)
+            return answer;
+        mixed_ = { device, said, changes };
+    }
+    format = mixed_.format;
+    return Answer::Done;
+}
+
 // How a track goes to a device. What the device says about sound it would take alone is kept, because it says it reliably
 // only while nothing plays on it. `certain`: that is now.
 Answer DeviceOutput::choose(const std::string &device, const Format &track, bool certain, Setup &setup)
 {
     Format shared;
-    if (const Answer answer = devices_->mix(device, shared); answer != Answer::Done)
+    if (const Answer answer = mix(device, shared); answer != Answer::Done)
         return answer;
     if (!route_.alone) {
         setup = { device, shared, false, false };
@@ -145,11 +159,13 @@ Reason DeviceOutput::open(const Format &track, Format &given)
         return failed(told(Answer::Gone, route_.alone));
 
     Setup setup;
+    mixed_ = {};
     Answer answer = choose(device, track, true, setup);
     if (answer == Answer::Done)
         answer = devices_->open(setup, stream_);
     if (answer == Answer::Unfit || answer == Answer::Changed) { // it has changed, or had not meant what it said
         known_.clear();
+        mixed_ = {};
         answer = choose(device, track, true, setup);
         if (answer == Answer::Done)
             answer = devices_->open(setup, stream_);
@@ -182,6 +198,7 @@ void DeviceOutput::stop()
 void DeviceOutput::close()
 {
     stream_.reset();
+    mixed_ = {};
     looks_ = true;
 }
 
@@ -304,7 +321,7 @@ Output::Step DeviceOutput::next(Reason &why)
         Format shared;
         const bool worn = devices_->worn(used_);
         now.bared = worn_ && !worn;
-        now.remixed = !setup_.alone && trouble == Answer::Done && devices_->mix(used_, shared) == Answer::Done && shared != setup_.format;
+        now.remixed = !setup_.alone && trouble == Answer::Done && mix(used_, shared) == Answer::Done && shared != setup_.format;
         worn_ = worn_ || worn;
     }
     const Step step = decide(now);
@@ -333,10 +350,8 @@ void DeviceOutput::look()
     const uint32_t changes = devices_->changes();
     if (!looks_ && changes == looked_)
         return;
-    looks_ = false;
     if (changes != looked_)
         known_.clear();
-    looked_ = changes;
     OutputState found;
     found.device = stream_ ? used_ : wanted();
     devices_->list(found.devices);
@@ -346,13 +361,16 @@ void DeviceOutput::look()
             found.ready = true;
         }
     found.alone = stream_ ? setup_.alone : route_.alone;
-    const bool before = std::exchange(none_, found.devices.empty());
-    const Reason why = none_ ? nowhere() : Reason {};
+    const bool none = found.devices.empty();
+    const Reason why = none ? nowhere() : Reason {};
     std::lock_guard lock(mutex_);
     if (found.name.empty() && found.device == state_.device)
         found.name = state_.name; // one that is gone still has its name
-    found.trouble = none_ || before ? why : state_.trouble;
-    state_ = found;
+    found.trouble = none || none_ ? why : state_.trouble;
+    state_ = std::move(found);
+    none_ = none;
+    looked_ = changes;
+    looks_ = false; // the last thing: what there was no memory for is looked at again
 }
 
 OutputState DeviceOutput::state()

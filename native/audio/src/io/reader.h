@@ -1,10 +1,13 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../base/reason.h"
@@ -18,14 +21,57 @@ public:
     virtual uint64_t size() const = 0;
     // Copies n bytes from `at`. Fewer come back only at the end of the file or after a failure.
     virtual size_t read(uint64_t at, void *to, size_t n) = 0;
-    virtual bool failed() const { return false; }
+    virtual bool failed() const { return false; } // something that was wanted could not be read, and so it stays
+    virtual Reason trouble() const { return cannotRead(); } // why, once it has failed
+    // Whether it may be otherwise after a while, and again(): whatever stands in its way is forgotten, and the next read tries
+    // it once more. False: that would lead nowhere. It is allowed kTries times, until something can be read again.
+    virtual bool canTry() const { return false; }
+    virtual bool again() { return false; }
+    // Something was found: what is looked for from here on is another search (Stoppable).
+    virtual void anew() { }
     // Work for a quiet moment: fetches one more piece behind the place read last. False: nothing left to fetch.
     virtual bool readAhead() { return false; }
 };
 
 // A file on a disk, read in pieces of 256 KB and kept in memory up to 64 MB, half of it ahead of the place in use. The
-// path is UTF-8. Other programs may write, rename and delete the file meanwhile.
+// path is UTF-8. Other programs may write, rename and delete the file meanwhile. What cannot be read ahead is left until it
+// is wanted. If it cannot be read then, the disk is asked for nothing more before again(), and what is in memory is all
+// there is.
 std::unique_ptr<Reader> openFile(const std::string &path, Reason &reason);
+
+constexpr int kTries = 3; // of what cannot be read, after the first time
+
+// How somebody reads a file.
+struct Reading {
+    const std::atomic<bool> &stop;      // once it is set nothing more of the file can be read
+    std::function<void(bool)> waits {}; // hears that a drive that gives nothing is waited for, and that this is over
+};
+
+// Whatever reads a song reads through this, so that nothing can take for ever, in one place for every format. Everything
+// that looks for something in a file ends where the file cannot be read, within the few KB that lie in a Window, and none
+// of it has to ask by itself. From that place on nothing can be read
+// - once `stop` is set: nobody needs it any more. Whoever has set it uses nothing that was found out since;
+// - when one search was given far more bytes than any whole file needs, for some made or broken files can be searched nearly
+//   without an end. It is counted in bytes, so that a slow drive makes no good file bad;
+// - when the drive gives nothing even after some more tries within a few seconds.
+class Stoppable final : public Reader {
+public:
+    Stoppable(std::unique_ptr<Reader> inner, Reading reading);
+    uint64_t size() const override { return inner_->size(); }
+    size_t read(uint64_t at, void *to, size_t n) override;
+    bool failed() const override { return reading_.stop.load() || isSpent() || inner_->failed(); }
+    Reason trouble() const override { return isSpent() ? damaged("Too much of the file is damaged.") : inner_->trouble(); }
+    void anew() override { given_ = 0; }
+    bool readAhead() override { return !reading_.stop.load() && inner_->readAhead(); }
+
+private:
+    bool isSpent() const { return given_ > most_; }
+
+    const std::unique_ptr<Reader> inner_;
+    const Reading reading_;
+    const uint64_t most_; // bytes for one search
+    uint64_t given_ = 0;  // for this one
+};
 
 // A small view of a reader for looking at headers without caring where pieces end.
 class Window {

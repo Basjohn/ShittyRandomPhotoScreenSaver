@@ -216,7 +216,7 @@ TEST(damaged_tags_never_keep_a_song_from_being_played_as_it_is)
     }
 }
 
-TEST(a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did)
+TEST(a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most)
 {
     const auto check = [](const Gain &gain, Source source, bool album, double asked, double given, Limit limit) {
         const Case at("asked " + std::to_string(gain.asked) + ", given " + std::to_string(gain.given) + ", limit " + std::to_string(int(gain.limit)));
@@ -242,6 +242,17 @@ TEST(a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did)
     check(gainOf({ unknown, {} }, Leveling::Track, -6.0, 1.0), Source::Lame, false, -2.0, -2.0, Limit::None);
     check(gainOf({ above, {} }, Leveling::Track, 0.0, 1.0), Source::ReplayGain, false, 0.0, -1.938, Limit::Peak);
 
+    // One place that goes higher than that is the limiter's. It does not make the whole song softer.
+    const auto high = [](double gain, double peak) { return Loudness { { Source::ReplayGain, gain, peak }, {} }; };
+    check(gainOf(high(0.0, 2.0), Leveling::Track, 0.0, 1.0), Source::ReplayGain, false, 0.0, -3.0, Limit::Peak);
+    check(gainOf(high(4.0, 2.0), Leveling::Track, 0.0, 1.0), Source::ReplayGain, false, 4.0, -3.0, Limit::Peak);
+    check(gainOf(high(-6.0, 3.9), Leveling::Track, 0.0, 1.0), Source::ReplayGain, false, -6.0, -9.0, Limit::Peak);
+    check(gainOf(high(-12.0, 3.9), Leveling::Track, 0.0, 1.0), Source::ReplayGain, false, -12.0, -12.0, Limit::None);
+    // And a tag that asks for more than any song needs does not get it.
+    check(gainOf(high(40.0, 0.005), Leveling::Track, 0.0, 1.0), Source::ReplayGain, false, 40.0, 20.0, Limit::Most);
+    check(gainOf(high(15.0, 0.005), Leveling::Track, 9.0, 1.0), Source::ReplayGain, false, 24.0, 20.0, Limit::Most);
+    check(gainOf(high(40.0, 0.5), Leveling::Track, 0.0, 1.0), Source::ReplayGain, false, 40.0, 5.021, Limit::Peak);
+
     // Six channels on two speakers cost 7.7 dB. A song that is to be quieter anyway loses only what it was to lose.
     constexpr double quieter = 2.414213562373095;
     check(gainOf(none, Leveling::Track, 0.0, quieter), Source::None, false, 0.0, -7.656, Limit::Speakers);
@@ -254,20 +265,61 @@ TEST(a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did)
     check(gainOf(none, Leveling::Off, 0.0, quieter, 1.3), Source::None, false, 0.0, -2.279, Limit::Speakers);
     check(gainOf(tagged, Leveling::Track, 0.0, quieter, 0.95), Source::ReplayGain, false, -2.0, -2.0, Limit::None);
     check(gainOf(tagged, Leveling::Track, 0.0, quieter, 2.0), Source::ReplayGain, false, -2.0, -6.021, Limit::Speakers);
+    check(gainOf(tagged, Leveling::Track, 0.0, quieter, 3.0), Source::ReplayGain, false, -2.0, -7.656, Limit::Speakers); // as if nobody knew
     check(gainOf(soft, Leveling::Track, 0.0, quieter, 0.5), Source::Measured, false, 9.0, 5.021, Limit::Speakers); // to 1 dB below full scale
     check(gainOf(soft, Leveling::Track, 0.0, 1.0, 5.0), Source::Measured, false, 9.0, 6.959, Limit::Peak); // where nothing is mixed it says nothing
 
-    // Whatever is asked for: the highest sample stays where it may be.
+    // Whatever is asked for: the highest sample stays within full scale, or has taken back all that a raise adds and 3 dB.
     Random random(4);
     for (int i = 0; i < 20000; ++i) {
         const double peak = 0.01 + 2.0 * random.unit(), more = 48.0 * random.unit() - 24.0, cost = random.below(2) ? 1.0 : 1.0 + 3.0 * random.unit();
-        const Gain gain = gainOf({ { Source::ReplayGain, 40.0 * random.unit() - 20.0, peak }, {} }, Leveling::Track, more, cost);
-        CHECK(peak * gain.level <= 1.0 + 1e-12);
+        const Gain gain = gainOf(high(40.0 * random.unit() - 20.0, peak), Leveling::Track, more, cost);
+        const double least = times(-3.0) * std::min(times(std::min(gain.asked, 20.0)) * cost, 1.0);
+        CHECK(gain.level >= least - 1e-12);
+        CHECK(peak * gain.level <= 1.0 + 1e-12 || gain.level <= least + 1e-12);
+        CHECK(gain.given <= 20.0 + 1e-9);
         CHECK(gain.given <= gain.asked + 1e-9);
         CHECK((gain.limit == Limit::None) == (gain.given > gain.asked - 1e-9));
-        const double mixture = 3.0 * random.unit() + 0.01;
-        const Gain measured = gainOf({ { Source::ReplayGain, 40.0 * random.unit() - 20.0, peak }, {} }, i % 2 ? Leveling::Track : Leveling::Off, more, 2.0, mixture);
-        CHECK(mixture / 2.0 * measured.level <= 1.0 + 1e-12);
+        // Whoever knows the mixture gives back as much as has room, and never takes more than whoever does not.
+        const Loudness song = high(40.0 * random.unit() - 20.0, peak);
+        const Leveling wish = i % 2 ? Leveling::Track : Leveling::Off;
+        const double mixture = 2.0 * peak * (0.01 + 0.99 * random.unit());
+        const Gain measured = gainOf(song, wish, more, 2.0, mixture), blind = gainOf(song, wish, more, 2.0);
+        CHECK(measured.level >= blind.level - 1e-12);
+        CHECK(mixture / 2.0 * measured.level <= 1.0 + 1e-12 || measured.level <= blind.level + 1e-12);
+    }
+}
+
+TEST(a_height_that_no_song_has_makes_none_softer)
+{
+    // One damaged place that is measured, or a tag that counts in another scale: the song is levelled as if nobody had said
+    // how high it goes. What a song may have still counts.
+    constexpr double quieter = 2.414213562373095; // six channels on two speakers
+    const auto check = [](const Gain &gain, double given, Limit limit) {
+        const Case at("given " + std::to_string(gain.given) + ", limit " + std::to_string(int(gain.limit)));
+        CHECK(std::abs(gain.given - given) < 1e-3);
+        CHECK_SAME(int(gain.limit), int(limit));
+    };
+    for (const double height : { 2.0, 15.9, 200.0, 32767.0 }) {
+        const Case at("a height of " + std::to_string(height));
+        const bool counts = height == 2.0;
+        const auto told = [height](double gain) {
+            return loudnessOf(kindOf("WAV").make(loud(0.05), { "REPLAYGAIN_TRACK_GAIN=" + std::to_string(gain) + " dB",
+                                                               "REPLAYGAIN_TRACK_PEAK=" + std::to_string(height) }));
+        };
+        const auto found = [height](double gain) {
+            Loudness is, measured = measuredAs(-18.0 - gain);
+            measured.track.peak = height; // as a host hands it on, whatever it is
+            is.fill(measured);
+            return is;
+        };
+        for (const Loudness &loudSong : { told(-3.0), found(-3.0) })
+            check(gainOf(loudSong, Leveling::Track, 0.0, 1.0), counts ? -6.0 : -3.0, counts ? Limit::Peak : Limit::None);
+        for (const Loudness &softSong : { told(5.0), found(5.0) })
+            check(gainOf(softSong, Leveling::Track, 0.0, 1.0), counts ? -3.0 : 0.0, counts ? Limit::Peak : Limit::Unknown);
+        // The same of its mixture to fewer speakers: nothing of what they cost comes back, and no more is lost than that.
+        const Gain mixed = gainOf({}, Leveling::Off, 0.0, quieter, height * quieter);
+        check(mixed, -7.656, Limit::Speakers);
     }
 }
 
@@ -280,10 +332,15 @@ TEST(what_was_measured_counts_as_a_tag_would_and_below_every_one)
         return said;
     };
     CHECK(filled({}) == measured);
-    const Loudness::Level lame { Source::Lame, -2.0, 0.0 }, tag { Source::ReplayGain, 3.0, 0.9 };
+    const Loudness::Level lame { Source::Lame, -2.0, 0.0 }, tag { Source::ReplayGain, 0.0, 0.9 };
     CHECK(filled({ lame, {} }) == (Loudness { { Source::Lame, -2.0, 0.7 }, { Source::None, 0.0, 0.8 }, 1.5 })); // the peak is a fact
     CHECK(filled({ {}, tag }) == (Loudness { { Source::None, 0.0, 0.7 }, tag, 1.5 }));
     CHECK(filled({ tag, tag }) == (Loudness { tag, tag, 1.5 }));
+    // The higher of two highest samples counts, and a tag that is far too loud gives way. One that is too soft does not.
+    const Loudness::Level low { Source::Lame, -2.0, 0.3 }, loudTag { Source::R128, 0.1, 0.9 }, softTag { Source::R128, -20.0, 0.9 };
+    CHECK(filled({ low, low }) == (Loudness { { Source::Lame, -2.0, 0.7 }, { Source::Lame, -2.0, 0.8 }, 1.5 }));
+    CHECK(filled({ loudTag, loudTag }) == (Loudness { { Source::Measured, -6.0, 0.9 }, loudTag, 1.5 }));
+    CHECK(filled({ softTag, softTag }) == (Loudness { softTag, softTag, 1.5 }));
 
     // Played: with the numbers from the beginning, with those of the song that follows, and with some that come before
     // anything was heard.

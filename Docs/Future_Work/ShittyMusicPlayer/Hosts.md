@@ -188,10 +188,26 @@ How the switch goes:
   SMP Mode's window gets one button, with the app's name and icon: a window that can be minimised needs a way back.
 - [ ] **Volume mixer and media keys.** Windows gives a sound the icon of the window it belongs to, and this process has
   none. It sets name, icon and grouping itself (`IAudioSessionControl`), and one application ID is shared by all our
-  processes, so mixer and media overlay say SRPSS and nothing else.
+  processes, so mixer and media overlay say SRPSS and nothing else. The core sets none of it today, and on Linux two
+  fixed words: both are to come from the process when it makes the engine ([audio audit,
+  D5](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d5-the-volume-mixer-shows-no-name)).
 - [ ] **Tray:** one icon, the app's.
 - [ ] **Its end.** The music ends with the app's last window. Only after a crash does it play on alone; the next start
   finds it and takes it over, and if none comes it fades out and ends by itself.
+
+**What the music's process adds around the core** (audio audit, 24 Dec; decided by the step that builds the process):
+
+- [ ] **Where the sound lies.** One small record of a fixed name per user session, written by this process alone: who it
+      is, a format number, the name of the ring with the Visualizers' sound, playing or not. The Screensaver finds the
+      music by it, and the lock that keeps the music's process the only one is the same thing
+      ([D2](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d2-nobody-can-be-told-where-the-sound-lies)).
+- [ ] **It alone numbers the core's commands.** The core refuses a number that is not higher than the last one, so two
+      windows would refuse each other. The process keeps each sender's own number beside it for the answer, and gives
+      each window what is new since that window last asked. To be settled before the pipe is designed
+      ([D4](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d4-one-host-only)).
+- [ ] **Sleep pauses, and the place is kept** (lead, 24 Dec). The process gets the system's message and sends an
+      ordinary pause; waking starts nothing. Today a song goes on by itself after the night
+      ([D6](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d6-after-sleep-the-music-goes-on-by-itself)).
 
 ### 8.1 Profile + settings/storage + packaging
 

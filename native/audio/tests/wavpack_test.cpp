@@ -178,7 +178,8 @@ TEST(wavpack_floats_keep_every_bit)
         Random random(channels);
         std::vector<int32_t> bits;
         for (int64_t i = 0; i < 60000 * int64_t(channels); ++i) {
-            const auto value = float(i % 1000 < 20 ? 0.0 : (random.unit() - 0.5) * (i % 7000 < 100 ? 5.0 : 1.7));
+            // Now and then one far beyond full scale, which is still sound.
+            const auto value = float(i % 1000 < 20 ? 0.0 : (random.unit() - 0.5) * (i % 7000 < 100 ? 5.0 : i % 7001 == 200 ? 500.0 : 1.7));
             bits.push_back(std::bit_cast<int32_t>(value));
         }
         const Format format { 48000, channels, usualLayout(channels), SampleType::F32, 32, false };

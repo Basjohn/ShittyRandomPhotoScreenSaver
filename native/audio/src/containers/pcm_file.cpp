@@ -110,10 +110,42 @@ public:
         }
         if (!described || !found)
             return damaged("The file has no sound in it, or its description is missing.");
+        if (wider_ > 0) {
+            const Below below = lookBelow(dataAt, dataBytes, wider_, uint32_t(wider_ - layout.bytes));
+            if (below == Below::Used && surely_)
+                return saysTwoThings();
+            if (below == Below::Empty || (below == Below::Unknown && surely_))
+                layout.bytes = wider_;
+        }
         return describe(contents, layout, format, dataAt, dataBytes);
     }
 
 private:
+    static Reason saysTwoThings() { return unsupported("This WAV file says two things about how its sound is stored."); }
+
+    // Whole numbers that lie in more bytes than they need leave the lower ones empty. Floats under the same description, as
+    // some old programs are said to have written them, do not, and neither do numbers that lie closely after all.
+    enum class Below : uint8_t { Unknown, Empty, Used }; // Unknown: only silence was found
+    Below lookBelow(uint64_t at, uint64_t size, uint32_t bytes, uint32_t lower)
+    {
+        constexpr uint64_t kPlaces = 16; // all over the sound: quiet floats may look like whole numbers
+        std::vector<uint8_t> part(size_t(4096) * bytes);
+        const uint64_t samples = std::min(size, reader_.size() - at) / bytes;
+        Below found = Below::Unknown;
+        for (uint64_t i = 0; i < kPlaces; ++i) {
+            const uint64_t first = samples * i / kPlaces;
+            const size_t wanted = size_t(std::min<uint64_t>(part.size(), (samples - first) * bytes));
+            const size_t got = reader_.read(at + first * bytes, part.data(), wanted);
+            for (size_t k = 0; k < got; ++k)
+                if (part[k] != 0) {
+                    if (k % bytes < lower)
+                        return Below::Used;
+                    found = Below::Empty;
+                }
+        }
+        return found;
+    }
+
     // A broadcaster's description (EBU Tech 3285): from its second version on with the loudness in LUFS and the highest
     // level between the samples in dB, both a hundredfold.
     void readBroadcast(uint64_t at, uint64_t size)
@@ -153,14 +185,19 @@ private:
             format.layout = le32(p + 20);
         }
         layout = { PcmKind::Signed, uint8_t(std::min((bits + 7) / 8, 255u)), false };
-        // How far one frame lies from the next is said twice more. If both speak against the bits, whole numbers lie in more
-        // bytes than they need, in the upper ones; read as if they lay closely the file is nothing but loud noise.
+        // How far one frame lies from the next is said twice more. Where that is further than the bits need, whole numbers
+        // lie in the upper ones of more bytes, or a field is wrong. Read the wrong way the file is nothing but loud noise,
+        // so the samples are asked, once it is known where they are.
         const uint32_t block = le16(p + 12), closely = layout.bytes * format.channels;
-        if ((kind == 1 || kind == 3) && block > 0 && block != closely && le32(p + 8) != uint64_t(format.rate) * closely) {
-            while (kind == 1 && layout.bytes > 1 && layout.bytes < 4 && layout.bytes * format.channels != block)
-                ++layout.bytes;
-            if (layout.bytes * format.channels != block)
-                return unsupported("This WAV file says two things about how its sound is stored.");
+        if ((kind == 1 || kind == 3) && block > 0 && block != closely) {
+            wider_ = layout.bytes;
+            while (kind == 1 && wider_ > 1 && wider_ < 4 && wider_ * format.channels != block)
+                ++wider_;
+            if (wider_ * format.channels != block)
+                wider_ = 0;
+            surely_ = le32(p + 8) != uint64_t(format.rate) * closely;
+            if (surely_ && wider_ == 0)
+                return saysTwoThings();
         }
         switch (kind) {
         case 1: layout.kind = layout.bytes == 1 ? PcmKind::Unsigned : PcmKind::Signed; break;
@@ -171,6 +208,9 @@ private:
         }
         return {};
     }
+
+    uint8_t wider_ = 0;   // the bytes of a sample by the size of a frame, if the bits need fewer. 0: nothing else is said
+    bool surely_ = false; // and the bytes a second do not speak for the bits either
 };
 
 class AiffFile final : public PcmFile {

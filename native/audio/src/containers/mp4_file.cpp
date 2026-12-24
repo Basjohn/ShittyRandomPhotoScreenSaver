@@ -71,6 +71,7 @@ public:
         if (there < packets_.size())
             contents.missing = cutShort();
         packets_.resize(there);
+        packets_.shrink_to_fit();
         if (there == 0)
             return cutShort();
         int64_t usual = -1; // the first one may be damaged
@@ -388,7 +389,10 @@ private:
         const uint8_t *p = nullptr;
         if (!find(tables, "stsz", box) || box.size() < 12 || !(p = window_.at(box.begin, 12)))
             return false;
-        const uint32_t oneSize = be32(p + 4), count = be32(p + 8);
+        const uint32_t oneSize = be32(p + 4);
+        uint32_t count = be32(p + 8);
+        if (oneSize) // no list of sizes shows that they are there. One more than the file can have tells that it is cut off
+            count = uint32_t(std::min<uint64_t>(count, reader_.size() / oneSize + 1));
         packets_.clear();
         if (count == 0)
             return true;

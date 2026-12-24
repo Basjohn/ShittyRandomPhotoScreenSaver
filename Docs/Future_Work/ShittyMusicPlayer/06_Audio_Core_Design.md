@@ -264,19 +264,93 @@ Every format skips the damaged place, counts it and plays on (the lead's rule, 2
 | MP4 | its table says it. A wrong place in the table costs that one packet. In AAC every packet leans on the one before it, so the packet behind a lost one is silent too |
 | AAC in a file of its own | the frame's header says it. Not exact when the header itself is damaged |
 | MP3 | at a constant rate the size of the hole says it, otherwise the encoder's notes. Not exact when several places of a file with a variable rate are damaged and more frames than places are missing, or when it has no notes. Behind a hole the next frames may lean on the lost one and stay silent too, more of them the lower the bit rate |
-| WAV, AIFF | nothing is ever missing inside |
+| WAV, AIFF | nothing is ever missing inside. A packet of floats that are no sound (below) is silent for its own length |
 
 **What nobody can notice:** a bit that only makes a number wrong, in WAV, AIFF, MP3, ALAC and AAC. They have no checksum
 for the sound itself. AAC notices what its bits betray: a packet whose sound does not end where the packet does, and
 sound far louder than any music.
 
 **No damage is louder than music** (24 Dec 2026, from the audit of the audio core). In an MP3 one wrong bit makes a
-frame up to thousands of times louder, and until then the limiter only held that at full scale for its 26 ms. MP3 and
-AAC share one bound now, 16 times full scale (`kLoudest` in `codecs/codec.h`): a packet beyond it is a damaged one.
-Below it a wrong packet is at most as loud as loud music. A WAV file says three times how wide its samples are. If the
-frame's size and the bytes a second both speak against the bits, the samples lie in the upper bytes of wider numbers, or
-the file is refused; read by the bits alone it was loud noise from start to end. And the last guard before the device
-holds every number without an end at full scale, also where the listener's own press opened it.
+frame up to thousands of times louder, and until then the limiter only held that at full scale for its 26 ms. All lossy
+formats share one bound now, 16 times full scale, in the one place that every packet passes (`Track::weigh`; behind such
+a packet nothing is heard before the codec's own run-up holds the bound, because a decoder that began anew is quieter at
+first, and a song that is too loud throughout would come through in shreds): a packet beyond it is a damaged one. Below
+it the limiter holds a wrong packet at full scale, and it makes no song softer ([loudness](#loudness)). A WAV file says
+three times how wide its samples are. If the frame's size and the bytes a second both speak against the bits, the
+samples lie in the upper bytes of wider numbers, or the file is refused; read by the bits alone it was loud noise from
+start to end. And the last guard before the device holds every number without an end at full scale, also where the
+listener's own press opened it.
+
+- **The samples have the last word on their width** `[~]`. Where a WAV file's frames are larger than its bits need, the
+  lower bytes are looked at in sixteen places. Empty: whole numbers in the upper bytes, also if one of the other fields
+  is wrong. In use: floats that call themselves whole numbers, as old programs are said to have written them, or
+  numbers that lie closely. The first are refused, the second are played as they lie.
+- **Floats that a file holds as they are** (WAV, AIFF, WavPack) `[~]`: beyond 256 times full scale nothing is sound.
+  Up to eight such frames in a packet become silence one by one, and each is told as a gap of its own. More of them
+  make it a damaged packet, silent as a whole and faded on both sides. So a lost sector is a pause of 93 ms, and a
+  song that counts to 32,768 instead of 1 is not played. Monkey's Audio has a checksum of its floats: there they are
+  what went in, and only what is no sound is silent.
+
+**A drive that goes away is waited for, and then ends the song in plain words** (24 Dec 2026 `[~]`). What is in memory
+plays on, up to 32 MB of the file. A piece that cannot be read *ahead* ends nothing: it is left until it is wanted. If
+it cannot be read then, it is tried three times more: at once, after a second, and two and a half seconds later. That is
+less than the four seconds that are unpacked ahead, so a drive that is back by then is not heard. Each try opens the
+file by its name again, because the old way to it stays dead when a stick was pulled or a network drive slept. Another
+length or another time of change means another file, and that one is not read on. Meanwhile the state says `waiting`,
+and the player shows "waiting for the drive".
+
+After that the song ends with "The file cannot be read.", and the drive is asked for nothing more, because one that is
+gone may take seconds for each answer. Every search ends where the file cannot be read. MP3 and AAC went on byte by byte
+until then: 5 MB that another program had locked took 61 s. A file that cannot be read while it is opened is not opened
+at all, whatever could be made of the rest.
+
+- *A jump* that is asked for while a deck waits comes when that is over, 3.5 s later at most.
+- *Not built:* tries for a file that is not there when it is opened. It is told at once.
+
+**Whoever stops waits for one read at most** (24 Dec 2026 `[~]`). Everything that can take long reads, so the stop is
+asked for in one place: each deck and each measurement reads through a `Stoppable` (`io/reader.h`), and once it is
+stopped nothing of the file can be read. That ends the longest search within the 32 KB it has in hand, and none of
+them has to ask by itself. The next song, a jump into another part, the end of the engine and `Measure.stop()` stop it.
+What was found out since then is thrown away, so no song gets shorter by it. The engine tells all its decks before it
+waits for one. Only a read that hangs inside the system, on a dead network drive, still takes its time.
+
+**No search goes on for ever** (24 Dec 2026 `[~]`). A made file could be searched nearly without an end: 512 KB of false
+FLAC heads took more than 75 s, and the list waited for that song. `Stoppable` counts the bytes that one search is
+given, not its time, so a slow drive makes no good file bad. After 64 MB and 32 times the file's length it is told as
+"Too much of the file is damaged." What was found begins the count anew: an unpacked packet, a jump, a whole FLAC frame.
+The last one is needed because a frame of silence has 14 bytes and costs 16 KB to look at.
+
+**The song that is heard comes before a look at its next part** (24 Dec 2026 `[~]`). A deck with nothing else to do
+opens the part behind its own to learn how long it is. That could take longer than the sound that is ahead. Now a jump
+ends the look, and so does sound of which only half is left. In the second case this deck does not look again: the
+part's own deck will find out.
+
+**A small file cannot ask for much memory** (24 Dec 2026 `[~]`). An MP4 can say in twelve bytes that it has 8 million
+packets of one size. It is believed up to the file's own length. The code books of a Vorbis stream are counted
+(`codecs/vorbis_books.h`) before the library sees them: more than a million words together are refused, and encoders
+come to some ten thousand.
+
+- *Not built:* silence in Monkey's Audio in pieces. One packet of the longest kind holds 10 million frames and takes up
+  to 160 MB for a moment, silent or not. Pieces would change what a decoder and the track say to each other, for a made
+  file only.
+
+**One wrong bit in ALAC with one channel stays unnoticed** (24 Dec 2026). ALAC has no checksum. In a pair of channels
+a sample that leaves its range shows the damage; alone, a sample is wrapped into the range, as in Apple's own decoder,
+and the encoders count on that. The share of wrapped samples was to be the bound. It was measured with packets made as
+Apple's and FFmpeg's encoders make them, and with every bit of the predictor's fields wrong once:
+
+| A packet of one channel | Wrapped samples, at most |
+| --- | --- |
+| Ordinary recordings | none |
+| A song at full scale; drums at full scale | 3.8 %; 12 % |
+| A song that is clipped 8 times over; 50 times over | 24 %; 32 % |
+| White noise at full scale | 52 % |
+| Square waves near full scale, as in music of old computers | 86 to 100 % |
+| **Loud noise out of one wrong bit** | anything from none to 99.9 %. A tenth of them have less than 0.3 to 11 % |
+
+Both reach from one end to the other, so every bound would either silence honest music or let the noise through, and no
+real file may ever lose a packet. The other fields say nothing either. What stays is noise near full scale, below the
+limiter and the volume, for one packet: 93 ms, in files with one channel and in the centre and bass of surround.
 
 ### AAC: a decoder of our own
 
@@ -378,8 +452,9 @@ the container passes it on, and only the host decides whether the mixer uses it 
   of: that is [upmixing](#the-speakers-one-stage-behind-the-ring), a stage of its own and off by default. **The 7.7 dB
   stay** for a song nobody has measured. The cure is not to let it clip: once [the pass over the
   song](#measuring-a-song) has found how high its mixture really goes, it gets back all that has room.
-- **A float that is no number** (not a number, endless, or a million times full scale) becomes silence where the mixer
-  takes it. One of them would otherwise silence every filter behind it for good.
+- **A float that is no sound** (not a number, endless, or more than 256 times full scale) becomes silence where the
+  mixer takes it. One of them would otherwise silence every filter behind it for good. The render thread looks once
+  more, for not a number alone: nothing is known to make one, but in 32 bits it would be full scale.
 - **The format description** is one record, used for files, engine, outputs and ring: rate (up to 768 kHz), channels (up
   to 32), layout (the Windows speaker mask, or "no layout"), kind of number, bits that count, bits it is stored in, and
   one mark: *must not be altered*.
@@ -399,15 +474,28 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
   change an MP3's own gain correct the APE tag), ID3's volume frame, a broadcast header, MP4's loudness box, Apple's
   Sound Check, the LAME header. Wanted per album and only the track's gain is known: the track's is used, and the other
   way round.
-- **Nothing is ever cut off.** The gain ends where the song's highest sample would pass full scale. A song is raised
-  only as far as 1 dB below it, because tags seldom count what lies between two samples (EBU R 128 keeps the same 1 dB).
-  A song whose tags name no highest sample is made quieter and never louder.
+- **Nothing is ever cut off,** which means (lead, 24 Dec 2026 `[~]`): no sample leaves the core above full scale. A song
+  is raised only as far as its highest sample then lies 1 dB below, because tags seldom count what lies between two
+  samples (EBU R 128 keeps the same 1 dB). A song whose tags name no highest sample is made quieter and never louder.
+  - **A highest sample takes back all that a raise adds, and beyond that 3 dB at most.** What then still goes over full
+    scale is held by the [limiter](#the-limiter), for the few milliseconds it lasts, instead of making the whole song
+    softer, which was up to 12 dB for one sample. Honest songs that go so high (lossy files, up to about 2) are loud
+    masters. They are made some 9 dB softer anyway, and nothing of them reaches full scale then.
+  - **No song is raised by more than 20 dB,** for the ear as for the picture, whatever its tag and the listener ask for
+    together. A tag that says +40 dB is wrong, and the limiter would hold the song at full scale without a pause.
+- **A highest sample above 4 counts as none** (24 Dec 2026 `[~]`; `kHighest` in `base/loudness.h`). That is 12 dB above
+  full scale, where no song goes: sound that was packed with losses comes to about 2. What says more is one damaged
+  place that was measured, or a tag that counts in another scale, and it made the whole song softer: one frame of an
+  MP3 with one wrong bit, 14.7 dB. The song now gets the gain that its loudness asks for. The limiter holds the place
+  itself.
 - **Nothing is guessed.** A song without tags keeps its level. The state says which gain is used, from which tag, what
   it asks for, what is done, and whether the highest sample held it back or is not known.
 - **5.1 on two speakers** begins 7.7 dB down, so that no mixture can be cut off (section 3). What a loudness gain takes
   away is taken from those 7.7 dB first: a song that is to be 8 dB quieter gets exactly those 8 dB, not 15.7. More than
   that no tag allows, because none says how high the *mixture* of six channels goes, only how high one channel does. A
-  measured song says it: then the rule gives way to the real number, with levelling and without it.
+  measured song says it: then the rule gives way to the real number, with levelling and without it. That number only
+  ever gives back. However high it is, by a damaged place for instance, the song is never softer than one that nobody
+  has measured (24 Dec 2026 `[~]`).
 - **Between two songs of unlike gain** the level has to go over, or it clicks where the music goes on. Around such a
   join **no frame ever gets more than its own song's gain:** the one with more gives way. Down it goes in the last 30 ms
   of the song before; up it goes in the first 5 ms of the new one. So the end of a loud song is never raised to a soft
@@ -420,8 +508,12 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
     below a tone of 100 Hz, 97 and 92 dB below one of 1500 Hz. 10 ms cost the attack 1.6 and 2.9 dB; a straight line of
     30 ms costs 4.4 and 10.8, and one of 5 ms clicks 9 to 16 dB louder. A song that begins in silence loses nothing.
 - **What we have measured ourselves counts as a tag does, below every one of them** (source `measured` in the state).
-  Where a file has any loudness of its own, that one holds; its missing highest sample is filled in from the
-  measurement. A song that names only its own loudness is not levelled by a measured album's.
+  Where a file has any loudness of its own, that one holds. A song that names only its own loudness is not levelled by
+  a measured album's.
+  - **Where both speak, a wrong tag gives way** (24 Dec 2026 `[~]`). If the tag's gain is more than 6 dB above the
+    measured one, the measured one counts, for the ear and for the picture. No two honest ways of measuring are that
+    far apart. A tag that is softer than what was measured holds: at worst the song is too soft. Of the two highest
+    samples the higher one counts.
 - **A song keeps its gain from its first sound to its last.** Numbers that come before anything of it was heard count
   as if they had come with it. Numbers that come later count for the ear when it is played again, and
   [for the Visualizers](#what-the-visualizers-hear) at once.
@@ -430,7 +522,7 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
 
 Built `[~]` (`native/audio/src/measure.cpp`, `src/sound/meter.cpp`). `Measure(path, places).run()` goes through a song
 once and gives everything there is to know of its sound. It runs on the thread that calls it, without Python's lock,
-without an engine or a device, and `stop()` ends it between two packets.
+without an engine or a device, and `stop()` ends it at once, whatever it is at.
 
 | It gives | How |
 | --- | --- |
@@ -746,12 +838,21 @@ zero, with a control that breaks the rule on purpose.
   with one pointer. The render thread changes over exactly at that frame. If the mixer was late, the render thread
   refuses, and the mixer tries again further ahead. The join is already faded inside the new take.
 - **Changes of equalizer, ReplayGain, seek, skip and next track** all go this way and are heard after about 30 ms plus
-  the device's own delay. **Pause, volume and mute** are the render thread's own and act within one period.
+  the device's own delay. **Pause, volume and mute** are the render thread's own and act within one period, going on
+  after a pause as well. They go straight to it and do not wait for the control thread, which may have to ask a device
+  or a sound server something that takes seconds; the same command in the queue brings the state and the answer (24 Dec
+  2026 `[~]`). A stop does wait: it is only then known whether it is carried out.
 - **The volume follows the hand frame by frame,** through three gentle delays of 5 ms: after 50 ms it is there, it never
   goes beyond, and it ends on exactly the number that was asked for. A slider dragged across its whole length in a
   second adds -135 dB to a tone; set at once it would add -55 dB, the known crackle. A muted output gives plain zeros.
-  What stands takes a new volume at once. The number is what each sample is multiplied by; the slider's curve is the
-  player's.
+  The number is what each sample is multiplied by; the slider's curve is the player's.
+- **It grows louder slowly, whoever asks for it** (24 Dec 2026 `[~]`): by 20 dB a second at most, and out of silence
+  from -60 dB on. A fall is at once. So a slip of the hand, a media key or a program's mistake is no blow to the ear,
+  and no host has to see to it. The time also passes while nothing is heard, so a volume that is set before Play is
+  there by then, and what is muted comes back at once as loud as it would be. Where every start begins (the test
+  player: -40 dB) nothing has to rise first.
+- **The end fades, too** (24 Dec 2026 `[~]`). An engine that is closed while it plays lets the sound fade as at a pause
+  and be heard to its end, but waits for a device no longer than 250 ms.
 - **A pause is heard to its end.** The stream is stopped or let go only when the clock says that the fade has reached
   the ear, not when it was handed over: up to 60 ms lie between the two.
 - **Paused costs nothing.** For 3 s after a pause the output keeps running on silence, so a quick "go on" is instant.
@@ -759,6 +860,13 @@ zero, with a control that breaks the rule on purpose.
   comes or the system reports a change of devices: every wait is without a time limit. A disk, a USB device and the
   processor can sleep, and other programs get the device. Going on opens the output again as a new stream at the kept
   place. Every thread counts its wake-ups, the counts are in the state, and a test holds them at zero while paused.
+- **No thread of the core ends the program** (24 Dec 2026 `[~]`), also when there is no memory or the system gives no
+  thread. What leaves a thread's function would end the whole process, so each of them stops at the step it is at, and
+  every step is made so that it can be done again: what may need memory comes first, what tells of it or gives something
+  up comes last. The control thread tries again after 1 ms and then after twice the wait each time, ten times within a
+  second. Telling needs no memory: the state's results have their room from the beginning, and the reason is short
+  enough to need none. The tests take the memory away at every single place where the control thread, the mixer or a
+  decoder asks for some, one place after the other, some 700 in all.
 - **What is heard goes on until something new is there; what stands does not start again for it.** Playing, a new track
   or place is chosen: the old sound goes on until the new one can be faded in. Paused, the same, then play: silence
   until the new one is there, never a piece of the old song.
@@ -868,6 +976,9 @@ The user has one of two wishes: "follow the system" or "this device".
 - **All of it is one pure function** (`device/choose.cpp::decide`): what is known now goes in, stay, open again or pause
   comes out, and a test holds it to a table of all cases.
 - A new device means a new stream number. Queue, track and place are untouched.
+- **What the system mixes for a device is asked once** (24 Dec 2026 `[~]`): when a stream is opened or closed, and when
+  the system has reported a change. Until then it was asked with every step the engine took while a next track stood
+  ready.
 - **Exclusive use is only ever the user's own choice.** It silences every other program, so it is never a default,
   never a fallback when shared use fails, and never carried over to another device. The state always says which is in
   use.
@@ -878,11 +989,17 @@ The user has one of two wishes: "follow the system" or "this device".
 | Failure | What happens |
 | --- | --- |
 | A place in a file is damaged | [silence of its length, faded on both sides](#damage-inside-a-song), told in the state, and the song goes on |
+| A drive gives nothing `[~]` | three more tries within 3.5 s, and the state says `waiting`. What is unpacked plays on; back by then, nothing is heard of it |
 | A file cannot be opened, is cut off, or gives nothing for five seconds ([longer where packets are](#damage-inside-a-song)) | this track ends with its reason, what was good is played, the next one follows. No join is lost |
 | A decoder or disk is too slow | counted in frames. The last 10 ms fade out, the track waits and goes on where it stopped, nothing is skipped |
 | The render thread came too late for the device | counted apart, because the cause is another one. Nothing is skipped, and the clock finds back to the ear |
+| The mixer came too late for the render thread | counted as well. The sound breaks off, comes back with the very next frame and rises over 10 ms, as after a slow disk `[~]` |
 | No device, or the system's sound service is stopped | paused, place kept. The state says which of the two before anybody presses Play |
 | The core refuses its input | a reason in the results. Never an exception on an audio thread |
+| There is no memory for a command `[~]` | it is refused with "No memory left." and has changed nothing |
+| There is no memory for a moment `[~]` | what is heard goes on, and the step is done again. If it was the mixer that had none, the sound may fade out and come back at the same place |
+| There is still none after a second `[~]` | what can go on without it plays on. If not, paused, place kept, `output_failed` with the reason, once. Play tries again |
+| There is none to open a song or to unpack it `[~]` | this track ends with its reason, the next one follows. None to read ahead or to look at the song's further parts costs nothing |
 | The media host dies | it is started once more, paused, with the saved queue. A second death within a minute stays down and is shown |
 
 - Files from the internet are parsed by C code, so the runner also feeds every decoder broken files in a build that
@@ -952,8 +1069,8 @@ The user has one of two wishes: "follow the system" or "this device".
     read. The press is a mark on the play command, and one place in the repository sends it: the slot of that window's
     Play button. After it the next song, a pause and another device need no new one.
   - *Shared use only.* The door never lets a stream through that wants a device alone, pressed or not.
-  - *Soft at every start.* The engine begins at -40 dB, not only the slider. The window lets the volume rise by at most
-    20 dB a second, and the limiter stands behind it.
+  - *Soft at every start.* The engine begins at -40 dB, not only the slider. From there the volume rises slowly, as in
+    every engine ([threads](#6-threads)), and the limiter stands behind it.
   - *In memory for us.* `--memory` gives it the memory output, and without that argument it does not even load its
     module on a desktop that is not the user's, where every test runs. `tests/test_smp_no_sound_here.py` holds the three
     rules above, fitted to this tool.

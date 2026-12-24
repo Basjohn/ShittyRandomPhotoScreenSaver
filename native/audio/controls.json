@@ -119,6 +119,13 @@
     "test": "played_untouched_every_number_comes_out_as_it_went_in"
   },
   {
+    "name": "render: what is no number is silence",
+    "file": "src/engine/render.cpp",
+    "code": "if (std::isnan(from[i]))",
+    "without": "if (std::isnan(from[i]) && count == 0)",
+    "test": "what_is_no_number_leaves_the_core_as_silence"
+  },
+  {
     "name": "render: a track that stood at its beginning is not faded in",
     "file": "src/engine/render.cpp",
     "code": "const bool untouched = next && next->fresh && next->begins == position;",
@@ -145,6 +152,20 @@
     "code": "            late_.fetch_add(count - done);\n",
     "without": "",
     "test": "the_render_thread_takes_over_only_what_still_fits"
+  },
+  {
+    "name": "render: after a break it comes back out of silence",
+    "file": "src/engine/render.cpp",
+    "code": "    if (late && (done > 0 || !resumes_))",
+    "without": "    if (late && done > count)",
+    "test": "the_render_thread_takes_over_only_what_still_fits"
+  },
+  {
+    "name": "engine: what is heard fades before the end",
+    "file": "src/engine/engine.cpp",
+    "code": "        render_.want(Want::Halt);\n        const auto until",
+    "without": "        const auto until",
+    "test": "what_is_heard_fades_before_the_engine_ends_if_the_device_still_answers"
   },
   {
     "name": "render: no old sound comes back after a seek and a pause",
@@ -212,8 +233,8 @@
   {
     "name": "engine: another format gets another stream",
     "file": "src/engine/engine.cpp",
-    "code": "const bool renew = !sounding_ || stream != format_;",
-    "without": "const bool renew = !sounding_;",
+    "code": "const bool renew = renews_ || !sounding_ || stream != format_;",
+    "without": "const bool renew = renews_ || !sounding_;",
     "test": "a_track_of_another_format_gets_a_new_stream_and_is_exact"
   },
   {
@@ -226,8 +247,8 @@
   {
     "name": "engine: old command numbers are refused",
     "file": "src/engine/engine.cpp",
-    "code": "if (command.number <= last_) {",
-    "without": "if (command.number == 0) {",
+    "code": "if (command.number <= last_)",
+    "without": "if (command.number == 0)",
     "test": "late_and_repeated_commands_are_refused_and_every_answer_is_numbered"
   },
   {
@@ -980,10 +1001,10 @@
     "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
   },
   {
-    "name": "aac: far too loud is damage",
-    "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "return loudest <= kLoudest;",
-    "without": "return loudest >= 0;",
+    "name": "track: far too loud is damage, in AAC",
+    "file": "src/track.cpp",
+    "code": "const double most = stored ? kMostSound : kLoudest;",
+    "without": "const double most = stored ? kMostSound : 1e30 * kLoudest;",
     "test": "aac_what_would_be_far_too_loud_is_damaged"
   },
   {
@@ -1052,37 +1073,107 @@
   {
     "name": "volume: it moves without steps",
     "file": "src/engine/render.cpp",
-    "code": "fade_.level(position + i) * std::min(level_.next(volume)",
+    "code": "fade_.level(position + i) * std::min(level_.next(volume, muted)",
     "without": "fade_.level(position + i) * std::min(volume",
     "test": "moving_the_volume_adds_nothing_to_the_sound"
   },
   {
     "name": "volume: it comes to rest exactly where it was set",
     "file": "src/sound/volume.h",
-    "code": "            jump(wanted);",
-    "without": "            jump(third_);",
+    "code": "            settle(to);",
+    "without": "            settle(third_);",
     "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
+  },
+  {
+    "name": "volume: it grows louder slowly",
+    "file": "src/sound/volume.h",
+    "code": "risen_ = std::min(wanted, std::max(risen_, kLeast) * by);",
+    "without": "risen_ = std::min(wanted, by * 1e9);",
+    "test": "the_volume_grows_louder_slowly_whoever_asks_for_it"
+  },
+  {
+    "name": "volume: out of silence it begins at -60 dB",
+    "file": "src/sound/volume.h",
+    "code": "std::max(risen_, kLeast) * by",
+    "without": "std::max(risen_, 30 * kLeast) * by",
+    "test": "the_volume_grows_louder_slowly_whoever_asks_for_it"
+  },
+  {
+    "name": "volume: it rises while the player stands",
+    "file": "src/engine/render.cpp",
+    "code": "level_.rest(volume, double(count - done) / double(format_.rate), silent);",
+    "without": "level_.rest(volume, 0.0, silent);",
+    "test": "the_volume_grows_louder_slowly_whoever_asks_for_it"
+  },
+  {
+    "name": "volume: without a stream it rises from when it was asked for",
+    "file": "src/engine/render.cpp",
+    "code": "std::max(parkedAt_, raised_.load())",
+    "without": "parkedAt_",
+    "test": "the_volume_grows_louder_slowly_whoever_asks_for_it"
+  },
+  {
+    "name": "volume: without a stream it rises at all",
+    "file": "src/engine/render.cpp",
+    "code": "double(std::max<int64_t>(passed, 0)) * 1e-9",
+    "without": "0.0 * double(passed)",
+    "test": "the_volume_grows_louder_slowly_whoever_asks_for_it"
   },
   {
     "name": "volume: what stands begins at the new one",
     "file": "src/engine/render.cpp",
-    "code": "    if (standing_)\n        level_.jump(",
-    "without": "    if (standing_ && count == 0)\n        level_.jump(",
+    "code": "    if (standing_)\n        level_.rest(volume, 0.0, silent);",
+    "without": "    if (standing_ && count == 0)\n        level_.rest(volume, 0.0, silent);",
     "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
   },
   {
     "name": "volume: what is no volume is refused",
     "file": "src/engine/engine.cpp",
-    "code": "!(command.level >= 0.0 && command.level <= 1.0)",
-    "without": "command.level > 1e9",
+    "code": "return level >= 0.0 && level <= 1.0;",
+    "without": "return level <= 1e9;",
     "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
   },
   {
     "name": "mute: nothing is heard",
     "file": "src/engine/engine.cpp",
-    "code": "render_.volume(muted_ ? 0.0 : volume_);",
-    "without": "render_.volume(volume_);",
+    "code": "render_.mute(command.on);",
+    "without": "static_cast<void>(command.on);",
     "test": "muted_whole_numbers_are_digital_silence"
+  },
+  {
+    "name": "engine: volume does not wait for the control thread",
+    "file": "src/engine/engine.cpp",
+    "code": "    if (command.kind == Command::Kind::Volume && isVolume(command.level))\n        render_.volume(command.level);\n    else if",
+    "without": "    if",
+    "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
+  },
+  {
+    "name": "engine: what is no volume does not get there either",
+    "file": "src/engine/engine.cpp",
+    "code": "command.kind == Command::Kind::Volume && isVolume(command.level)",
+    "without": "command.kind == Command::Kind::Volume",
+    "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
+  },
+  {
+    "name": "engine: and nothing that is older than what was said before",
+    "file": "src/engine/engine.cpp",
+    "code": "if (command.number <= sent_)",
+    "without": "if (command.number == 0)",
+    "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
+  },
+  {
+    "name": "engine: a pause does not wait for the control thread",
+    "file": "src/engine/engine.cpp",
+    "code": "render_.pause(command.kind == Command::Kind::Pause);",
+    "without": "render_.pause(false);",
+    "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
+  },
+  {
+    "name": "engine: and neither does going on",
+    "file": "src/engine/engine.cpp",
+    "code": "command.kind == Command::Kind::Pause || command.kind == Command::Kind::Play",
+    "without": "command.kind == Command::Kind::Pause",
+    "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
   },
   {
     "name": "dither: rounding is dithered",
@@ -1115,8 +1206,15 @@
   {
     "name": "deck: a float that is no number is silence",
     "file": "src/sound/widen.h",
-    "code": "<= kMostLevel ? double(samples[i]) : 0.0;",
-    "without": "<= kMostLevel ? double(samples[i]) : double(samples[i]);",
+    "code": "<= kMostSound ? double(samples[i]) : 0.0;",
+    "without": "<= kMostSound ? double(samples[i]) : double(samples[i]);",
+    "test": "floats_that_are_no_numbers_are_silence"
+  },
+  {
+    "name": "deck: nor is one that no sound comes near",
+    "file": "src/base/format.h",
+    "code": "constexpr double kMostSound = 256;",
+    "without": "constexpr double kMostSound = 1e6;",
     "test": "floats_that_are_no_numbers_are_silence"
   },
   {
@@ -1255,8 +1353,8 @@
   {
     "name": "consent: it begins out of silence",
     "file": "src/engine/render.cpp",
-    "code": "level_.jump(loudest < 1.0 ? 0.0 : volume);",
-    "without": "level_.jump(loudest < 0.0 ? 0.0 : volume);",
+    "code": "silent = muted || loudest < 1.0;",
+    "without": "silent = muted || loudest < 0.0;",
     "test": "nobody_hears_anything_without_a_consent"
   },
   {
@@ -1351,6 +1449,27 @@
     "test": "what_a_device_really_takes_is_asked_once"
   },
   {
+    "name": "outputs: what the system mixes is asked once",
+    "file": "src/device/device_output.cpp",
+    "code": "mixed_.device != device || mixed_.changes != changes",
+    "without": "mixed_.device != device || mixed_.changes <= changes",
+    "test": "a_device_is_asked_for_its_format_only_when_something_has_changed"
+  },
+  {
+    "name": "outputs: and again when something has changed",
+    "file": "src/device/device_output.cpp",
+    "code": "mixed_.device != device || mixed_.changes != changes",
+    "without": "mixed_.device != device || mixed_.changes > changes",
+    "test": "a_system_that_converts_for_us_is_given_its_own_format_all_the_same"
+  },
+  {
+    "name": "outputs: and again for each opening",
+    "file": "src/device/device_output.cpp",
+    "code": "        known_.clear();\n        mixed_ = {};\n        answer = choose",
+    "without": "        known_.clear();\n        answer = choose",
+    "test": "a_format_that_changes_at_the_last_moment_is_mixed_for_again"
+  },
+  {
     "name": "outputs: a device that says nothing is believed to play",
     "file": "src/device/device_output.cpp",
     "code": "else if (!reports_ && now - begun_ > kSilentReports)",
@@ -1381,8 +1500,8 @@
   {
     "name": "engine: it goes on from the frame heard last",
     "file": "src/engine/engine.cpp",
-    "code": "const Segment heard = now.where(clock.until);",
-    "without": "const Segment heard = now.where(render_.position());",
+    "code": "std::min(clock.until, render_.position())",
+    "without": "render_.position()",
     "test": "an_unplugged_device_pauses_the_song_where_it_was_heard_last"
   },
   {
@@ -1416,8 +1535,8 @@
   {
     "name": "outputs: that there is no device is said before anybody plays",
     "file": "src/device/device_output.cpp",
-    "code": "found.trouble = none_ || before ? why : state_.trouble;",
-    "without": "found.trouble = before ? why : state_.trouble;",
+    "code": "found.trouble = none || none_ ? why : state_.trouble;",
+    "without": "found.trouble = none_ ? why : state_.trouble;",
     "test": "a_computer_without_a_device_says_why_and_takes_the_first_that_comes"
   },
   {
@@ -1600,20 +1719,41 @@
     "file": "src/sound/gain.h",
     "code": "gain.level = std::min(wanted, room);",
     "without": "gain.level = room > 0.0 ? wanted : room;",
-    "test": "a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did"
+    "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
+  },
+  {
+    "name": "gain: it takes 3 dB beyond a raise, and no more",
+    "file": "src/sound/gain.h",
+    "code": "kLeast * std::min(wanted, 1.0)",
+    "without": "0.0 * kLeast * std::min(wanted, 1.0)",
+    "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
+  },
+  {
+    "name": "gain: of the raise it takes all",
+    "file": "src/sound/gain.h",
+    "code": "kLeast * std::min(wanted, 1.0)",
+    "without": "kLeast * wanted",
+    "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
+  },
+  {
+    "name": "gain: no song is raised by more than 20 dB",
+    "file": "src/sound/gain.h",
+    "code": "std::min(gain.asked, kMostRaised) / 20.0",
+    "without": "gain.asked / 20.0",
+    "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
   },
   {
     "name": "gain: a song whose highest sample nobody knows is not made louder",
     "file": "src/sound/gain.h",
     "code": "peak <= 0.0 ? 1.0 : peak > 1.0",
     "without": "peak <= 0.0 ? 8.0 : peak > 1.0",
-    "test": "a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did"
+    "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
   },
   {
     "name": "gain: what the speakers cost is taken first",
     "file": "src/sound/gain.h",
-    "code": "std::pow(10.0, gain.asked / 20.0) * quieter;",
-    "without": "std::pow(10.0, gain.asked / 20.0);",
+    "code": "std::pow(10.0, std::min(gain.asked, kMostRaised) / 20.0) * quieter;",
+    "without": "std::pow(10.0, std::min(gain.asked, kMostRaised) / 20.0);",
     "test": "a_song_in_six_channels_gets_its_level_back_on_two_speakers"
   },
   {
@@ -1794,7 +1934,7 @@
   {
     "name": "engine: a part that cannot be played ends its song with the reason",
     "file": "src/engine/engine.cpp",
-    "code": "next.song->lose(next.part, std::move(reason));",
+    "code": "next.song->lose(next.part, next.deck->ending());",
     "without": "next.song->lose(next.part, {});",
     "test": "a_song_ends_with_a_reason_before_a_part_that_cannot_be_played"
   },
@@ -2319,15 +2459,15 @@
   {
     "name": "speakers: what a wish took of the loudness comes back",
     "file": "src/engine/render.cpp",
-    "code": "level_.next(volume) * double(quieter[i])",
-    "without": "level_.next(volume) * std::min(double(quieter[i]), 1.0)",
+    "code": "level_.next(volume, muted) * double(quieter[i])",
+    "without": "level_.next(volume, muted) * std::min(double(quieter[i]), 1.0)",
     "test": "a_wish_for_speakers_changes_the_room_and_not_the_loudness"
   },
   {
     "name": "speakers: and never beyond full scale",
     "file": "src/engine/render.cpp",
-    "code": "std::min(level_.next(volume) * double(quieter[i]), loudest);",
-    "without": "level_.next(volume) * double(quieter[i]);",
+    "code": "std::min(level_.next(volume, muted) * double(quieter[i]), loudest);",
+    "without": "level_.next(volume, muted) * double(quieter[i]);",
     "test": "what_a_wish_took_comes_back_as_far_as_the_volume_has_room_and_never_beyond_full_scale"
   },
   {
@@ -2501,15 +2641,15 @@
   {
     "name": "ring: a stream with more data gets more memory",
     "file": "src/engine/engine.cpp",
-    "code": "else if (!ring_ || !ring_->holds(format_))",
-    "without": "else if (!ring_)",
+    "code": "wanted = ring_ && ring_->holds(format_) ? ring_",
+    "without": "wanted = ring_ ? ring_",
     "test": "another_stream_counts_anew_and_gets_as_much_memory_as_it_needs"
   },
   {
     "name": "ring: it is there only while somebody wants it",
     "file": "src/engine/engine.cpp",
-    "code": "ring_.reset();",
-    "without": "static_cast<void>(on);",
+    "code": "    if (on)\n        wanted = ",
+    "without": "    static_cast<void>(on);\n    wanted = ",
     "test": "the_sound_is_there_only_while_somebody_wants_to_see_it"
   },
   {
@@ -2536,7 +2676,7 @@
   {
     "name": "shared memory: what a killed player has left behind goes",
     "file": "src/io/shared_memory.cpp",
-    "code": "            shm_unlink((\"/\" + name).c_str());",
+    "code": "            shm_unlink(path.text);",
     "without": "            continue;",
     "test": "what_a_killed_player_has_left_behind_is_cleared_away"
   },
@@ -2557,7 +2697,7 @@
   {
     "name": "event: what a host knows already is no news",
     "file": "src/engine/engine.cpp",
-    "code": "if (isSet_ || !newest().isNews(told_))",
+    "code": "if (isSet_ || !hasNews())",
     "without": "if (isSet_)",
     "test": "a_song_that_simply_plays_wakes_nobody_and_neither_does_one_that_stands"
   },
@@ -2704,7 +2844,7 @@
   {
     "name": "measure: the hash is of packets behind the end, too",
     "file": "src/measure.cpp",
-    "code": "while (track->skim())",
+    "code": "while (!stop.load() && track->skim())",
     "without": "while (part > 1000000 && track->skim())",
     "test": "the_hash_of_a_song_is_of_all_its_packets_whatever_is_left_out_of_it"
   },
@@ -2751,11 +2891,11 @@
     "test": "a_damaged_song_is_measured_as_it_is_heard"
   },
   {
-    "name": "measure: it stops between two packets",
+    "name": "measure: it stops inside a long packet, too",
     "file": "src/measure.cpp",
     "code": "            if (stop.load())\n                return false;\n            if (track->prepare(kFrames))",
     "without": "            if (track->prepare(kFrames))",
-    "test": "a_measurement_can_be_stopped_between_two_packets"
+    "test": "a_measurement_can_be_stopped_inside_a_long_packet"
   },
   {
     "name": "measured: a file's own loudness wins over a measured one of the album",
@@ -2767,23 +2907,51 @@
   {
     "name": "measured: a height the file does not say is filled in",
     "file": "src/base/loudness.h",
-    "code": "            into->notePeak(from->peak);\n",
+    "code": "            if (from->peak <= kHighest)\n                into->peak = std::max(into->peak, from->peak);\n",
     "without": "",
+    "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
+  },
+  {
+    "name": "measured: the higher of two heights counts",
+    "file": "src/base/loudness.h",
+    "code": "std::max(into->peak, from->peak)",
+    "without": "into->peak > 0.0 ? into->peak : from->peak",
+    "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
+  },
+  {
+    "name": "measured: a tag that is far too loud gives way",
+    "file": "src/base/loudness.h",
+    "code": "from->gain < into->gain - kDoubt",
+    "without": "from->gain < into->gain - 100 * kDoubt",
+    "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
+  },
+  {
+    "name": "measured: one that is a little too loud does not",
+    "file": "src/base/loudness.h",
+    "code": "from->gain < into->gain - kDoubt",
+    "without": "from->gain < into->gain",
     "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
   },
   {
     "name": "measured: a known mixture needs no caution",
     "file": "src/sound/gain.h",
-    "code": "const double back = known ? quieter : 1.0;",
-    "without": "const double back = 1.0;",
+    "code": "room = std::max(room, quieter * fits(mixture));",
+    "without": "room = std::max(room, fits(mixture));",
     "test": "a_song_in_six_channels_is_as_loud_as_its_measured_mixture_allows"
   },
   {
     "name": "measured: a mixture that is too high is taken down",
     "file": "src/sound/gain.h",
-    "code": "back / std::max(known ? mixture : 1.0, 1.0)",
-    "without": "back",
+    "code": "quieter / std::max(mixture, 1.0)",
+    "without": "quieter",
     "test": "a_song_in_six_channels_is_as_loud_as_its_measured_mixture_allows"
+  },
+  {
+    "name": "measured: with a wish for one loudness as well",
+    "file": "src/sound/gain.h",
+    "code": "quieter * fits(mixture)",
+    "without": "quieter * std::max(fits(mixture), 1.0)",
+    "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
   },
   {
     "name": "measured: the mixture holds for two speakers only",
@@ -2809,8 +2977,8 @@
   {
     "name": "measured: numbers for a song that is not there are refused",
     "file": "src/engine/engine.cpp",
-    "code": "        if (!song) {\n            report(Result::Kind::Refused, command.number, unsupported(\"There is no such track.\"));\n            return;\n        }\n        song->measured",
-    "without": "        if (!song)\n            return;\n        song->measured",
+    "code": "        if (!song)\n            return unsupported(\"There is no such track.\");\n        song->measured",
+    "without": "        if (!song)\n            return {};\n        song->measured",
     "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
   },
   {
@@ -2912,31 +3080,115 @@
     "test": "from_song_to_song_the_picture_keeps_to_each_ones_own_level"
   },
   {
-    "name": "mp3: far too loud is damage",
-    "file": "src/codecs/mp3/mp3_codec.cpp",
-    "code": "return !(std::abs(value) <= kLoudest);",
-    "without": "return !(std::abs(value) <= 1e30 * kLoudest);",
+    "name": "track: far too loud is damage, in MP3",
+    "file": "src/track.cpp",
+    "code": "constexpr double kLoudest = 16;",
+    "without": "constexpr double kLoudest = 1e30;",
     "test": "mp3_a_wrong_bit_in_what_a_frame_says_of_its_loudness_frightens_nobody"
+  },
+  {
+    "name": "track: far too loud is damage, whatever the format says",
+    "file": "src/track.cpp",
+    "code": "const bool stored = contents_.codec == CodecId::Pcm || contents_.codec == CodecId::WavPack;",
+    "without": "const bool stored = contents_.codec != CodecId::Mp3 && contents_.codec != CodecId::Aac;",
+    "test": "opus_what_would_be_far_too_loud_is_damaged"
+  },
+  {
+    "name": "track: a decoder that has begun anew is not believed at once",
+    "file": "src/track.cpp",
+    "code": "        wary_ = codec_->runUp(); // until then",
+    "without": "        // until then",
+    "test": "opus_what_would_be_far_too_loud_is_damaged"
+  },
+  {
+    "name": "track: and it is believed again after its run-up",
+    "file": "src/track.cpp",
+    "code": "                wary_ -= std::max<int64_t>(block_.frames, 1);\n",
+    "without": "",
+    "test": "opus_a_place_that_is_far_too_loud_is_one_gap_and_the_song_goes_on"
+  },
+  {
+    "name": "track: WavPack's floats may be high",
+    "file": "src/track.cpp",
+    "code": " || contents_.codec == CodecId::WavPack;",
+    "without": ";",
+    "test": "wavpack_floats_keep_every_bit"
+  },
+  {
+    "name": "track: a checksum is proof enough",
+    "file": "src/track.cpp",
+    "code": " || contents_.codec == CodecId::Ape)",
+    "without": ")",
+    "test": "ape_floats_keep_every_bit"
+  },
+  {
+    "name": "track: a wrong float is told",
+    "file": "src/track.cpp",
+    "code": "            remember({ frame, 1, true });\n",
+    "without": "            (void)frame;\n",
+    "test": "floats_that_are_no_sound_cost_themselves_or_their_packet"
+  },
+  {
+    "name": "track: many of them cost their packet",
+    "file": "src/track.cpp",
+    "code": "constexpr size_t kMostWrong = 8;",
+    "without": "constexpr size_t kMostWrong = 9;",
+    "test": "floats_that_are_no_sound_cost_themselves_or_their_packet"
+  },
+  {
+    "name": "track: a few do not",
+    "file": "src/track.cpp",
+    "code": "wrong.size() > (stored ? kMostWrong : 0)",
+    "without": "wrong.size() > 0",
+    "test": "floats_that_are_no_sound_cost_themselves_or_their_packet"
   },
   {
     "name": "wav: numbers may lie in more bytes than they need",
     "file": "src/containers/pcm_file.cpp",
-    "code": "                ++layout.bytes;\n",
+    "code": "                ++wider_;\n",
     "without": "                break;\n",
     "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
   },
   {
     "name": "wav: one field alone overrules nobody",
     "file": "src/containers/pcm_file.cpp",
-    "code": "le32(p + 8) != uint64_t(format.rate) * closely) {",
-    "without": "le32(p + 8) != ~uint64_t(0)) {",
+    "code": "surely_ = le32(p + 8) != uint64_t(format.rate) * closely;",
+    "without": "surely_ = le32(p + 8) != ~uint64_t(0);",
     "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
   },
   {
     "name": "wav: two that fit nothing are refused",
     "file": "src/containers/pcm_file.cpp",
-    "code": "            if (layout.bytes * format.channels != block)\n",
-    "without": "            if (layout.bytes == 0)\n",
+    "code": "            if (surely_ && wider_ == 0)\n",
+    "without": "            if (surely_ && wider_ == 9)\n",
+    "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
+  },
+  {
+    "name": "wav: floats that call themselves whole numbers are refused",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "if (below == Below::Used && surely_)",
+    "without": "if (below == Below::Used && surely_ && dataBytes == 0)",
+    "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
+  },
+  {
+    "name": "wav: and found behind a silence",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "constexpr uint64_t kPlaces = 16;",
+    "without": "constexpr uint64_t kPlaces = 1;",
+    "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
+  },
+  {
+    "name": "wav: the samples decide between two fields",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "if (below == Below::Empty || ",
+    "without": "if ((below == Below::Empty && surely_) || ",
+    "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
+  },
+  {
+    "name": "wav: and silence leaves it to the fields",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "(below == Below::Unknown && surely_)",
+    "without": "below == Below::Unknown",
     "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
   },
   {
@@ -2945,5 +3197,383 @@
     "code": " || format.type == SampleType::F32 || format.type == SampleType::F64",
     "without": "",
     "test": "without_a_consent_the_last_guard_holds_at_full_scale_and_changes_nothing_below"
+  },
+  {
+    "name": "mp3: a search ends where the file cannot be read",
+    "file": "src/containers/frame_file.cpp",
+    "code": "            if (!p)\n                return false; // the file cannot be read any more, so the rest of it is not searched\n",
+    "without": "            if (!p) {\n                ++at;\n                continue;\n            }\n",
+    "test": "the_frames_of_a_file_are_not_looked_for_where_it_cannot_be_read"
+  },
+  {
+    "name": "track: what cannot be read while it is opened is told",
+    "file": "src/track.cpp",
+    "code": "    reason = track->why(std::move(reason));\n    if (!reason.failed() && !track->contents_.format.usable())",
+    "without": "    if (!reason.failed() && !track->contents_.format.usable())",
+    "test": "a_file_that_can_be_read_no_further_ends_its_song_and_says_so_in_every_format"
+  },
+  {
+    "name": "reader: what cannot be read ahead ends nothing yet",
+    "file": "src/io/file_reader.cpp",
+    "code": "                missed_ = index;",
+    "without": "                missed_ = index, failed_ = true;",
+    "test": "what_cannot_be_read_ahead_is_tried_when_it_is_wanted_and_then_not_before_somebody_says_so"
+  },
+  {
+    "name": "reader: it is not tried again before it is wanted",
+    "file": "src/io/file_reader.cpp",
+    "code": "if (index != missed_ && held(index))",
+    "without": "if (held(index))",
+    "test": "what_cannot_be_read_ahead_is_tried_when_it_is_wanted_and_then_not_before_somebody_says_so"
+  },
+  {
+    "name": "reader: a disk that is gone is asked for nothing more",
+    "file": "src/io/file_reader.cpp",
+    "code": "            if (failed_)\n                return nullptr; //",
+    "without": "            //",
+    "test": "what_cannot_be_read_ahead_is_tried_when_it_is_wanted_and_then_not_before_somebody_says_so"
+  },
+  {
+    "name": "stop: whoever is stopped reads nothing more",
+    "file": "src/io/reader.cpp",
+    "code": "    if (reading_.stop.load() || isSpent())\n        return 0;\n",
+    "without": "    if (isSpent())\n        return 0;\n",
+    "test": "a_song_nobody_wants_any_more_ends_in_the_middle_of_a_search"
+  },
+  {
+    "name": "deck: its end is the end of what it reads",
+    "file": "src/engine/deck.cpp",
+    "code": "song_->open(part_, { quit_, [this]",
+    "without": "song_->open(part_, { gone_, [this]",
+    "test": "a_song_nobody_wants_any_more_ends_in_the_middle_of_a_search"
+  },
+  {
+    "name": "deck: what comes of a stopped opening is told to nobody",
+    "file": "src/engine/deck.cpp",
+    "code": "    if (!quit_.load()) { // or nobody",
+    "without": "    { // or nobody",
+    "test": "a_song_nobody_wants_any_more_ends_in_the_middle_of_a_search"
+  },
+  {
+    "name": "shortage: what the control thread had no memory for is done a moment later",
+    "file": "src/engine/engine.cpp",
+    "code": "            done = false;\n",
+    "without": "            done = true;\n",
+    "test": "a_moment_without_memory_while_the_next_song_is_prepared_is_not_heard"
+  },
+  {
+    "name": "shortage: a command there was no memory for is refused",
+    "file": "src/engine/engine.cpp",
+    "code": "            reason = noMemory(Fault::Device);\n",
+    "without": "            reason = {};\n",
+    "test": "a_command_without_memory_is_refused_and_changes_nothing"
+  },
+  {
+    "name": "shortage: after the last try the music pauses and says why",
+    "file": "src/engine/engine.cpp",
+    "code": "    report(Result::Kind::OutputFailed, deck_->song()->id(), noMemory(Fault::Device));\n",
+    "without": "",
+    "test": "without_memory_for_long_the_music_pauses_says_so_once_and_keeps_its_place"
+  },
+  {
+    "name": "shortage: but not if it can go on",
+    "file": "src/engine/engine.cpp",
+    "code": "if (!playing_ || !deck_ || atEnd_ || goesOn)",
+    "without": "if (!playing_ || !deck_ || (atEnd_ && goesOn))",
+    "test": "a_command_without_memory_is_refused_and_changes_nothing"
+  },
+  {
+    "name": "shortage: whoever waits for news is woken",
+    "file": "src/engine/engine.cpp",
+    "code": "        return true;\n    }\n}\n\n// Sets the event",
+    "without": "        return false;\n    }\n}\n\n// Sets the event",
+    "test": "without_memory_for_long_the_music_pauses_says_so_once_and_keeps_its_place"
+  },
+  {
+    "name": "shortage: a track's end is told once",
+    "file": "src/engine/engine.cpp",
+    "code": "        prepare();\n        end();\n",
+    "without": "        end();\n",
+    "test": "the_end_of_a_song_is_told_once_although_there_is_no_memory_for_the_next_one"
+  },
+  {
+    "name": "shortage: another stream stays another one",
+    "file": "src/engine/engine.cpp",
+    "code": "            renews_ = true; // until the mixer has been told: format_ will not show it any more\n",
+    "without": "",
+    "test": "no_place_where_the_control_thread_gets_no_memory_ends_the_engine"
+  },
+  {
+    "name": "shortage: the mixer is told of a change before it is known as told",
+    "file": "src/engine/engine.cpp",
+    "code": "            mixer_.change(now, through); // first: else a change that is not told would not be seen again\n            row_ = std::move(now);\n",
+    "without": "            row_ = now;\n            mixer_.change(now, through);\n",
+    "test": "a_moment_without_memory_while_the_next_song_is_prepared_is_not_heard"
+  },
+  {
+    "name": "shortage: what the mixer had no memory for is planned anew",
+    "file": "src/engine/mixer.cpp",
+    "code": "    lacked_.store(taken_);\n",
+    "without": "",
+    "test": "a_moment_without_memory_for_the_mixer_costs_a_fade_at_most"
+  },
+  {
+    "name": "shortage: what the mixer has made ends in a fade",
+    "file": "src/engine/mixer.cpp",
+    "code": "    finish_.reset();\n    ++turn_;\n    lacked_.store",
+    "without": "    lacked_.store",
+    "test": "a_mixer_without_memory_lets_what_it_has_made_end_in_a_fade"
+  },
+  {
+    "name": "shortage: a file that cannot be read ahead is read when its time comes",
+    "file": "src/engine/deck.cpp",
+    "code": "        return false; // no memory for more than is wanted now. The song goes on, and this is tried again\n",
+    "without": "        throw;\n",
+    "test": "a_song_plays_although_there_is_no_memory_to_read_ahead"
+  },
+  {
+    "name": "shortage: the devices are looked at again",
+    "file": "src/device/device_output.cpp",
+    "code": "    if (changes != looked_)\n        known_.clear();\n    OutputState found;\n",
+    "without": "    if (changes != looked_)\n        known_.clear();\n    looked_ = changes;\n    looks_ = false;\n    OutputState found;\n",
+    "test": "a_device_that_is_plugged_in_while_there_is_no_memory_is_seen_a_moment_later"
+  },
+  {
+    "name": "shortage: what others have left is looked at without memory",
+    "file": "src/io/shared_memory.cpp",
+    "code": "    while (const dirent *const entry = readdir(folder)) {",
+    "without": "    const auto next = [folder]() noexcept { return std::string(40, ' ').empty() ? nullptr : readdir(folder); };\n    while (const dirent *const entry = next()) {",
+    "test": "no_place_where_the_control_thread_gets_no_memory_ends_the_engine"
+  },
+  {
+    "name": "shortage: and a name is given back without memory",
+    "file": "src/io/shared_memory.cpp",
+    "code": "shm_unlink(Path(name_.c_str()).text);",
+    "without": "shm_unlink((\"/\" + name_).c_str());",
+    "test": "no_place_where_the_mixer_gets_no_memory_ends_the_engine"
+  },
+  {
+    "name": "search: it may be given no more than so much",
+    "file": "src/io/reader.h",
+    "code": "return given_ > most_; }",
+    "without": "return false; }",
+    "test": "a_search_that_leads_nowhere_ends_and_the_file_is_damaged"
+  },
+  {
+    "name": "search: then the file is damaged, and not the drive",
+    "file": "src/io/reader.h",
+    "code": "return isSpent() ? damaged(\"Too much of the file is damaged.\") : inner_->trouble();",
+    "without": "return inner_->trouble();",
+    "test": "a_search_that_leads_nowhere_ends_and_the_file_is_damaged"
+  },
+  {
+    "name": "search: another one may be given as much again",
+    "file": "src/io/reader.h",
+    "code": "void anew() override { given_ = 0; }",
+    "without": "void anew() override { }",
+    "test": "each_jump_and_each_good_packet_begins_another_search"
+  },
+  {
+    "name": "search: a good packet ends it",
+    "file": "src/track.cpp",
+    "code": "        reader_->anew();\n        if (after > wanted)",
+    "without": "        if (after > wanted)",
+    "test": "each_jump_and_each_good_packet_begins_another_search"
+  },
+  {
+    "name": "search: a jump begins another one",
+    "file": "src/track.cpp",
+    "code": "    reader_->anew();\n    const int64_t wanted",
+    "without": "    const int64_t wanted",
+    "test": "each_jump_and_each_good_packet_begins_another_search"
+  },
+  {
+    "name": "search: a whole FLAC frame ends it, however small",
+    "file": "src/containers/flac_file.cpp",
+    "code": "                reader_.anew();\n                return true;",
+    "without": "                return true;",
+    "test": "a_long_silence_in_small_frames_is_no_search_that_leads_nowhere"
+  },
+  {
+    "name": "search: and while the place of a jump is looked for",
+    "file": "src/containers/flac_file.cpp",
+    "code": "            reader_.anew();\n            at_ += bytes.size();",
+    "without": "            at_ += bytes.size();",
+    "test": "a_long_silence_in_small_frames_is_no_search_that_leads_nowhere"
+  },
+  {
+    "name": "drive: what it does not give is tried again",
+    "file": "src/io/reader.cpp",
+    "code": "tries < kTries && inner_->failed()",
+    "without": "tries < 0 && inner_->failed()",
+    "test": "a_drive_that_is_back_at_once_costs_no_sound_in_any_format"
+  },
+  {
+    "name": "drive: for a measurement, too",
+    "file": "src/measure.cpp",
+    "code": "    bool canTry() const override { return reader_.canTry(); }\n",
+    "without": "",
+    "test": "a_drive_that_is_back_at_once_costs_no_sound_in_any_format"
+  },
+  {
+    "name": "drive: whoever waits for it says so",
+    "file": "src/io/reader.cpp",
+    "code": "                who(waits = true);",
+    "without": "                who(false);",
+    "test": "a_drive_that_is_back_after_a_moment_is_waited_for_and_it_is_said"
+  },
+  {
+    "name": "drive: and says when that is over",
+    "file": "src/io/reader.cpp",
+    "code": "                who(false);",
+    "without": "                who(true);",
+    "test": "a_drive_that_is_back_after_a_moment_is_waited_for_and_it_is_said"
+  },
+  {
+    "name": "drive: the state shows it",
+    "file": "src/engine/engine.cpp",
+    "code": "state_.waiting = deck_ && deck_->tries();",
+    "without": "state_.waiting = false;",
+    "test": "a_drive_that_is_back_after_a_moment_is_waited_for_and_it_is_said"
+  },
+  {
+    "name": "drive: and it is news",
+    "file": "src/engine/engine.cpp",
+    "code": "state.frames, state.waiting,",
+    "without": "state.frames,",
+    "test": "a_drive_that_is_back_after_a_moment_is_waited_for_and_it_is_said"
+  },
+  {
+    "name": "drive: whoever is stopped does not wait for it",
+    "file": "src/io/reader.cpp",
+    "code": "            if (reading_.stop.load())\n                return got;\n",
+    "without": "",
+    "test": "whoever_is_stopped_waits_for_no_drive"
+  },
+  {
+    "name": "reader: another try goes by the file's name",
+    "file": "src/io/file_reader.cpp",
+    "code": "        std::swap(file_, now.file_);\n",
+    "without": "",
+    "test": "a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not"
+  },
+  {
+    "name": "reader: another file in its place is not the song",
+    "file": "src/io/file_reader.cpp",
+    "code": "        if (now.size_ != size_ || now.changed_ != changed_)\n            return false;\n",
+    "without": "",
+    "test": "a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not"
+  },
+  {
+    "name": "reader: there are only so many tries",
+    "file": "src/io/file_reader.cpp",
+    "code": "return tries_ < kTries; }",
+    "without": "return true; }",
+    "test": "a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not"
+  },
+  {
+    "name": "reader: and as many again once something was read",
+    "file": "src/io/file_reader.cpp",
+    "code": "            tries_ = 0;\n",
+    "without": "",
+    "test": "a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not"
+  },
+  {
+    "name": "song: a look without memory was none",
+    "file": "src/engine/song.cpp",
+    "code": "        exploring_ = false;\n        throw;",
+    "without": "        throw;",
+    "test": "a_look_at_the_next_part_without_memory_says_nothing_against_it"
+  },
+  {
+    "name": "deck: a jump comes before a look at the next part",
+    "file": "src/engine/deck.cpp",
+    "code": "            ending_ = {};\n            leave_.store(true);\n",
+    "without": "            ending_ = {};\n",
+    "test": "the_song_that_is_heard_comes_before_a_look_at_its_next_part"
+  },
+  {
+    "name": "deck: and so does the sound that is running out",
+    "file": "src/engine/deck.cpp",
+    "code": "        if (!ended_ && held_ < ahead_ / 2)\n            leave_.store(true);\n",
+    "without": "",
+    "test": "the_song_that_is_heard_comes_before_a_look_at_its_next_part"
+  },
+  {
+    "name": "deck: a look that takes too long is not begun again",
+    "file": "src/engine/deck.cpp",
+    "code": "            explores_ = false;           //",
+    "without": "            explores_ = true;            //",
+    "test": "the_song_that_is_heard_comes_before_a_look_at_its_next_part"
+  },
+  {
+    "name": "deck: whoever goes looks at nothing any more",
+    "file": "src/engine/deck.cpp",
+    "code": "        std::lock_guard lock(mutex_);\n        leave_.store(true);\n    }\n    bell_.ring();\n}\n\nDeck::Stage",
+    "without": "        std::lock_guard lock(mutex_);\n    }\n    bell_.ring();\n}\n\nDeck::Stage",
+    "test": "the_song_that_is_heard_comes_before_a_look_at_its_next_part"
+  },
+  {
+    "name": "mp4: it has no more packets than bytes",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "        if (oneSize) //",
+    "without": "        if (oneSize && !count) //",
+    "test": "an_mp4_has_no_more_packets_than_it_has_bytes"
+  },
+  {
+    "name": "vorbis: every book is counted",
+    "file": "src/codecs/vorbis_books.h",
+    "code": "            at += uint64_t(entries) * 5;\n",
+    "without": "",
+    "test": "vorbis_books_are_counted_before_anybody_takes_memory_for_them"
+  },
+  {
+    "name": "vorbis: too many words are refused",
+    "file": "src/codecs/vorbis/vorbis_codec.cpp",
+    "code": " > kMostWords)",
+    "without": " > 0 && kMostWords == 0)",
+    "test": "vorbis_with_far_too_many_words_is_refused"
+  },
+  {
+    "name": "song: whoever is stopped has found out nothing about a part",
+    "file": "src/engine/song.cpp",
+    "code": "if (!track && !stop.load())",
+    "without": "if (!track)",
+    "test": "a_track_that_ends_while_it_looks_at_a_further_part_does_not_take_it_from_the_song"
+  },
+  {
+    "name": "measure: a stop ends the reading, too",
+    "file": "src/measure.cpp",
+    "code": "song.open(part, { stop }, reason);",
+    "without": "song.open(part, { *new std::atomic<bool>(false) }, reason);",
+    "test": "a_measurement_can_be_stopped_in_the_middle_of_a_search"
+  },
+  {
+    "name": "measure: a stopped opening is no song that cannot be played",
+    "file": "src/measure.cpp",
+    "code": "        if (stop.load())\n            return false; // whatever was found out since then may be wrong\n",
+    "without": "",
+    "test": "a_measurement_can_be_stopped_in_the_middle_of_a_search"
+  },
+  {
+    "name": "levels: a height that no song has counts as none",
+    "file": "src/base/loudness.h",
+    "code": "highest <= kHighest)",
+    "without": "highest <= 1e6 * kHighest)",
+    "test": "a_height_that_no_song_has_makes_none_softer"
+  },
+  {
+    "name": "levels: nor does a measured one",
+    "file": "src/base/loudness.h",
+    "code": "if (from->peak <= kHighest)",
+    "without": "if (from->peak <= 1e6 * kHighest)",
+    "test": "a_height_that_no_song_has_makes_none_softer"
+  },
+  {
+    "name": "levels: nor does one of a mixture",
+    "file": "src/sound/gain.h",
+    "code": "std::max(1.0, quieter / std::max(mixture, 1.0))",
+    "without": "quieter / std::max(mixture, 1.0)",
+    "test": "a_height_that_no_song_has_makes_none_softer"
   }
 ]

@@ -2,6 +2,7 @@
 // and no thread of the core ever takes it.
 #include "python_engine.h"
 
+#include <chrono>
 #include <cmath>
 #include <exception>
 #include <memory>
@@ -18,6 +19,7 @@ namespace srpss_audio {
 namespace {
 
 RoadMaker roadOf = nullptr; // this module's, if it has one
+constexpr std::chrono::milliseconds kPatience { 250 }; // of the end: the fade, what the device holds, and some more
 
 // The sound stays in memory. A consent leads to a device, and so does, in a player's own module, its listener's press.
 struct Player {
@@ -35,7 +37,7 @@ struct Player {
     MemoryOutput *const memory = nullptr;
     const std::function<void()> press {};
     const std::unique_ptr<Output> output;
-    Engine engine { *output };
+    Engine engine { *output, memory ? std::chrono::milliseconds(0) : kPatience };
 };
 
 struct EngineObject {
@@ -120,7 +122,7 @@ PyObject *gainOf(const Gain &gain)
     static constexpr const char *kSources[] = { "", "measured", "lame", "sound_check", "loudness_box", "broadcast", "volume_frame",
                                                 "replaygain", "r128" };
     static_assert(std::size(kSources) == size_t(Loudness::Source::R128) + 1);
-    static constexpr const char *kLimits[] = { "", "peak", "unknown_peak", "speakers" };
+    static constexpr const char *kLimits[] = { "", "peak", "unknown_peak", "speakers", "most" };
     return Py_BuildValue("{s:s,s:N,s:d,s:d,s:s}", "source", kSources[size_t(gain.source)], "album", flag(gain.album), "asked",
                          gain.asked, "given", gain.given, "limit", kLimits[size_t(gain.limit)]);
 }
@@ -309,9 +311,10 @@ PyObject *state(PyObject *self, PyObject *)
         const State now = player.engine.state();
         const Segment here = now.where(now.clock.at(player.output->now()));
         return Py_BuildValue(
-            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d},s:s}", "phase",
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d},s:s}", "phase",
             kPhases[size_t(now.phase)], "track", static_cast<unsigned long long>(now.track), "format", formatOf(now.format),
-            "frames", static_cast<long long>(now.frames), "open", flag(now.open), "output", formatOf(now.given),
+            "frames", static_cast<long long>(now.frames), "waiting", flag(now.waiting), "open", flag(now.open), "output",
+            formatOf(now.given),
             "device", deviceOf(now.output), "volume",
             now.volume, "muted", flag(now.muted), "sound", wishesOf(now.wishes), "gain", gainOf(now.gain), "next",
             static_cast<unsigned long long>(now.next), "pure", flag(now.pure), "clock", clockOf(now.clock), "segments",
@@ -439,7 +442,10 @@ PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
 void destroy(PyObject *self)
 {
     PyTypeObject *type = Py_TYPE(self);
-    std::destroy_at(&reinterpret_cast<EngineObject *>(self)->player);
+    {
+        const Unlocked unlocked; // as close() does
+        std::destroy_at(&reinterpret_cast<EngineObject *>(self)->player);
+    }
     const auto release = reinterpret_cast<freefunc>(PyType_GetSlot(type, Py_tp_free));
     release(self);
     Py_DECREF(type);
@@ -454,11 +460,13 @@ PyMethodDef methods[] = {
       "  the music goes on from one to the other, so nothing but a gapless join will do. Without a path nothing follows.\n"
       "  measured: None or dict(loudness=None, peak=0, mixture=0, album=None, album_peak=0), what Measure.run() has found out\n"
       "  of this song and album_loudness() of its album, None or 0 where nobody knows. It counts where a tag for the loudness\n"
-      "  would, if the file has none, and the state's gain then has the source 'measured';\n"
+      "  would, if the file has none or one that is more than 6 dB too loud, and the state's gain then has the source\n"
+      "  'measured';\n"
       "- measured (track, measured): the same, known only now. If nothing of the song was heard yet, it is as if it had come\n"
       "  with it. Else its gain stays what it is until it is played anew, and only the Visualizers go over to it;\n"
       "- seek (frame, and track if no other one is meant);\n"
-      "- volume (level, 0 to 1, what every number is multiplied by), mute (on);\n"
+      "- volume (level, 0 to 1, what every number is multiplied by; it grows louder by 20 dB a second at most, whoever asks\n"
+      "  for it), mute (on);\n"
       "- sound (gain: off, track or album; preamp: dB on top of it; join: gapless, fade or crossfade; seconds of a fade;\n"
       "  equalizer: None or dict(sliders=[], bands=[], pregain=None), all of it in dB. 10, 15 or 31 sliders, from low to high.\n"
       "  A band is dict(kind=, frequency=, gain=, width=), a bell, low_shelf or high_shelf, its width in octaves. The gain\n"
@@ -484,7 +492,9 @@ PyMethodDef methods[] = {
       "place is to be computed from the state's clock and segments. It is for one host, and goes with the engine." },
     { "advance", advance, METH_VARARGS,
       "advance(frames) -> bytes: lets that much time pass and gives the sound played meanwhile, in the output's format." },
-    { "close", close, METH_NOARGS, "close(): ends every thread of the engine. Its other methods refuse from then on." },
+    { "close", close, METH_NOARGS,
+      "close(): lets what is heard on a device fade, and ends every thread of the engine. Its other methods refuse from\n"
+      "then on." },
     { nullptr, nullptr, 0, nullptr }
 };
 

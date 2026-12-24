@@ -184,8 +184,8 @@ def test_what_several_machines_have_tried_is_one_whole_list_or_none(controls, tm
 
 
 #: The systems' and the compilers' own headers. Every other one is a library's and stays in the folder of its codec.
-SYSTEM_HEADERS = {"windows.h", "sddl.h", "fcntl.h", "sys/eventfd.h", "sys/file.h", "sys/mman.h", "sys/stat.h", "unistd.h", "dlfcn.h",
-                  "Python.h", "emmintrin.h"}
+SYSTEM_HEADERS = {"windows.h", "sddl.h", "dirent.h", "fcntl.h", "sys/eventfd.h", "sys/file.h", "sys/mman.h", "sys/stat.h", "unistd.h",
+                  "dlfcn.h", "Python.h", "emmintrin.h"}
 #: What reaches a sound device, each in the one file that may.
 DEVICE_HEADERS = {
     "device/wasapi.cpp": {"mmreg.h", "objbase.h", "propidl.h", "audioclient.h", "avrt.h", "mmdeviceapi.h", "propsys.h"},

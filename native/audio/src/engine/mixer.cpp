@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <exception>
 
 namespace srpss_audio {
 
@@ -16,6 +17,7 @@ constexpr int64_t kEdgeMs = 10;   // the short fade at a cut in the sound. As mu
 constexpr int64_t kGuardMs = 30;  // a track that is not there this long before it is due is too late
 constexpr int64_t kLowMs = 30000; // of sound left: time to open the next track
 constexpr int64_t kStep = 4096;
+constexpr size_t kSegments = 32; // there is room for so many from the beginning: a sound that has to end needs no memory
 
 // What a song's own numbers have been multiplied by for the Visualizers.
 float levelOf(const Reel::Name &name) { return float(name.seen.level / name.quieter); }
@@ -30,8 +32,10 @@ bool saysOf(const Segment &last, const Reel::Name &name)
 } // namespace
 
 Mixer::Mixer(Render &render, Bell &bell, Bell &control)
-    : render_(render), bell_(bell), control_(control), thread_([this] { run(); })
+    : render_(render), bell_(bell), control_(control)
 {
+    segments_.reserve(kSegments);
+    thread_ = std::thread([this] { run(); });
 }
 
 Mixer::~Mixer()
@@ -93,23 +97,45 @@ std::vector<Segment> Mixer::segments()
 
 void Mixer::run()
 {
+    watch::role = watch::Role::Mixer;
     for (uint32_t heard = bell_.now();; heard = bell_.wait(heard)) {
         if (quit_.load())
             return;
-        takeRing();
-        takePlan();
-        settleFates();
-        takeRow();
-        if (building_)
-            build();
-        const int64_t until = render_.position() + capacity_;
-        if (Lane *lane = next_ ? next_ : live_)
-            fill(*lane, until);
-        if (next_ && live_ && live_ != next_)
-            fill(*live_, until); // it is heard until the other one begins
-        show();
-        tell();
+        try {
+            pass();
+        } catch (const std::exception &) {
+            giveUp();
+        }
     }
+}
+
+void Mixer::pass()
+{
+    takeRing();
+    takePlan();
+    settleFates();
+    takeRow();
+    if (building_)
+        build();
+    const int64_t until = render_.position() + capacity_;
+    if (Lane *lane = next_ ? next_ : live_)
+        fill(*lane, until);
+    if (next_ && live_ && live_ != next_)
+        fill(*live_, until); // it is heard until the other one begins
+    show();
+    tell();
+}
+
+// There was no memory for what the newest plan needs, and what was made for it may be half done. What is mixed is heard, ends
+// as before a track that comes too late, and silence follows until the control thread has made another plan.
+void Mixer::giveUp()
+{
+    building_ = false;
+    finish_.reset();
+    ++turn_;
+    lacked_.store(taken_);
+    bell_.ring(); // a newer plan may be there already
+    control_.ring();
 }
 
 void Mixer::takeRing()
@@ -149,9 +175,6 @@ void Mixer::takePlan()
         if (!newest.row.empty()) {
             format_ = newest.stream;
             capacity_ = frames(kAheadMs);
-            scratch_.assign(size_t(kStep) * format_.channels, 0.0);
-            depths_.assign(size_t(kStep), 0);
-            seen_.assign(scratch_.size(), 0.0f);
         }
         if (ring_)
             ring_->begin(format_);
@@ -199,8 +222,12 @@ void Mixer::takeRow()
 void Mixer::go()
 {
     ++turn_;
-    if (!finish_)
+    if (!finish_) {
+        scratch_.assign(size_t(kStep) * format_.channels, 0.0);
+        depths_.assign(size_t(kStep), 0);
+        seen_.assign(scratch_.size(), 0.0f);
         finish_ = std::make_unique<Finish>(format_, capacity_);
+    }
     finish_->begin(cues_, start_, treatment_);
     building_ = jump_ = true;
 }
@@ -276,6 +303,7 @@ void Mixer::build()
     const int64_t begins = !jump_ ? target_ : now + (alone ? 0 : lead_), fade = alone ? 0 : frames(kFadeMs);
     const bool fresh = start_ == 0 && cues_.front().deck->part() == 0 && (jump_ || (alone && place_ == 0));
     auto lane = std::make_unique<Lane>(++made_, format_.channels, capacity_, begins, alone ? nullptr : &live_->take, taken_, fresh);
+    lane->segments.reserve(kSegments);
 
     for (int64_t i = 0; i < fade; ++i) {
         double *to = lane->take.at(begins + i);
@@ -309,8 +337,8 @@ void Mixer::build()
     lane->turn = turn_;
 
     fill(*lane, lane->mixed + frames(kFirstMs)); // the rest when it is on its way: it must not come too late
-    next_ = lane.get();
     lanes_.push_back(std::move(lane));
+    next_ = lanes_.back().get();
     if (Take *unseen = render_.offer(&next_->take))
         unseen->fate.store(Take::Fate::Refused);
     building_ = false;
@@ -353,7 +381,7 @@ void Mixer::fill(Lane &lane, int64_t until)
     const int64_t due = now + frames(kGuardMs) + frames(kEdgeMs);
     if (!lane.stalled && lane.mixed < due && !render_.still()) {
         fadeOut(lane);
-        lane.stalled = true;
+        lane.stalled = true; // before anything that may need memory: it fades once
         stalls_.fetch_add(1);
         Segment waits = lane.segments.back();
         waits.frame = waits.at(lane.mixed, format_.rate);

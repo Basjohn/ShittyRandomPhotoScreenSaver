@@ -29,7 +29,8 @@ struct Measurement {
 
 // Goes through the song in `reader` once, from its beginning to its end and as it is played: all its parts, without what an
 // encoder put around them, and with silence where the file is damaged. It works on the thread that calls it, and only
-// there. Nothing: `stop` was set. It is looked at between two packets, and inside very long ones.
+// there. Nothing: `stop` was set. That ends it between two packets, inside very long ones, and in any search and any
+// reading (Stoppable).
 std::optional<Measurement> measure(Reader &reader, size_t places, const std::atomic<bool> &stop);
 
 } // namespace srpss_audio

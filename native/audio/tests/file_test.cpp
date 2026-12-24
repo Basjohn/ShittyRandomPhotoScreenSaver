@@ -21,15 +21,17 @@ std::string utf8(const std::filesystem::path &path)
 struct RealFile {
     std::filesystem::path path;
 
-    RealFile(const std::filesystem::path &name, const Bytes &data) : path(std::filesystem::path(scratch()) / name)
-    {
-        std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
-        CHECK(std::filesystem::file_size(path) == data.size());
-    }
+    RealFile(const std::filesystem::path &name, const Bytes &data) : path(std::filesystem::path(scratch()) / name) { write(data); }
     ~RealFile()
     {
         std::error_code ignored;
         std::filesystem::remove(path, ignored);
+    }
+    // From now on this is all that is in it.
+    void write(const Bytes &data) const
+    {
+        std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
+        CHECK(std::filesystem::file_size(path) == data.size());
     }
 };
 
@@ -80,6 +82,91 @@ TEST(a_file_once_read_ahead_needs_no_disk_and_may_be_deleted)
     Bytes all(data.size());
     CHECK_SAME(reader->read(0, all.data(), all.size()), all.size());
     CHECK(all == data);
+}
+
+TEST(what_cannot_be_read_ahead_is_tried_when_it_is_wanted_and_then_not_before_somebody_says_so)
+{
+    constexpr size_t kPiece = 256 * 1024;
+    const Bytes data = noise(8 * kPiece), begins(data.begin(), data.begin() + ptrdiff_t(2 * kPiece));
+    for (const bool back : { false, true }) {
+        const Case at(back ? "the disk is there again in time" : "the disk is gone");
+        const RealFile file("breaks off.bin", data);
+        Reason reason;
+        const auto reader = openFile(utf8(file.path), reason);
+        CHECK(reader != nullptr);
+        CHECK(reader->readAhead());
+        CHECK(reader->readAhead());
+        file.write(begins); // the rest cannot be read any more
+        CHECK(!reader->readAhead());
+        CHECK(!reader->failed()); // nobody has missed anything yet
+        if (back)
+            file.write(data);
+        CHECK(!reader->readAhead()); // it waits until it is wanted
+
+        Bytes got(data.size());
+        CHECK_SAME(reader->read(0, got.data(), begins.size()), begins.size());
+        CHECK(!reader->failed());
+        const size_t all = reader->read(0, got.data(), got.size());
+        CHECK_SAME(all, back ? data.size() : begins.size());
+        CHECK_SAME(reader->failed(), !back);
+        CHECK(std::equal(got.begin(), got.begin() + ptrdiff_t(all), data.begin()));
+
+        file.write(data); // too late: a disk that was gone when it was needed is asked for nothing more of itself
+        CHECK_SAME(reader->read(0, got.data(), got.size()), all);
+        CHECK(!reader->readAhead());
+    }
+}
+
+TEST(a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not)
+{
+    constexpr size_t kPiece = 256 * 1024;
+    const Bytes data = noise(3 * kPiece);
+    enum class Then { Back, Other, Never };
+    for (const Then then : { Then::Back, Then::Other, Then::Never }) {
+        const Case at(then == Then::Back ? "it is there again" : then == Then::Other ? "another one is there" : "it stays away");
+        const RealFile file("away.bin", data), old("away, by the old way.bin", {});
+        const auto changed = std::filesystem::last_write_time(file.path);
+        // As when a drive is unplugged: there is no file, and the way to the one that was there leads nowhere.
+        const auto unplug = [&] {
+            std::filesystem::rename(file.path, old.path);
+            std::filesystem::resize_file(old.path, 0);
+        };
+        Reason reason;
+        const auto reader = openFile(utf8(file.path), reason);
+        CHECK(reader != nullptr);
+        Bytes got(data.size());
+        const auto piece = [&](size_t i) { return reader->read(i * kPiece, got.data() + i * kPiece, kPiece); };
+        CHECK_SAME(piece(0), kPiece);
+        unplug();
+        CHECK_SAME(piece(1), size_t(0));
+        for (int i = 0; i < kTries - (then != Then::Never); ++i) {
+            CHECK(reader->failed() && reader->canTry());
+            CHECK(reader->again());
+            CHECK(!reader->failed());
+            CHECK_SAME(piece(1), size_t(0));
+        }
+        CHECK(reader->failed());
+        CHECK_SAME(reader->canTry(), then != Then::Never);
+        if (then != Then::Never) {
+            file.write(data);
+            std::filesystem::last_write_time(file.path, then == Then::Back ? changed : changed + std::chrono::seconds(2));
+        }
+        CHECK_SAME(reader->again(), then == Then::Back);
+        CHECK_SAME(piece(1), then == Then::Back ? kPiece : size_t(0));
+        CHECK_SAME(reader->canTry(), then == Then::Back);
+        if (then != Then::Back)
+            continue;
+        CHECK(!reader->failed());
+        unplug(); // once more, and there are as many tries as before
+        for (int i = 0; i < kTries; ++i) {
+            CHECK_SAME(piece(2), size_t(0));
+            CHECK(reader->again());
+        }
+        CHECK_SAME(piece(2), size_t(0));
+        CHECK(!reader->again());
+        CHECK_SAME(piece(1), kPiece); // what is in memory is still there
+        CHECK(std::equal(got.begin(), got.begin() + ptrdiff_t(2 * kPiece), data.begin()));
+    }
 }
 
 TEST(what_is_no_file_is_refused_with_a_reason)
@@ -147,7 +234,7 @@ TEST(the_render_thread_cannot_break_its_rule_unseen)
     mutex.lock();
     mutex.unlock();
     CHECK_SAME(count(), before); // any other thread may
-    watch::onRenderThread = true;
+    watch::role = watch::Role::Render;
     mutex.lock();
     mutex.unlock();
     const uint64_t locked = count();
@@ -157,7 +244,7 @@ TEST(the_render_thread_cannot_break_its_rule_unseen)
     const uint64_t taken = count();
     ::operator delete(memory);
     const uint64_t given = count();
-    watch::onRenderThread = false;
+    watch::role = watch::Role::Other;
     CHECK(locked > before);
     CHECK(read > locked);
     if (effort() <= 100) // the memory-checked build has its own memory functions

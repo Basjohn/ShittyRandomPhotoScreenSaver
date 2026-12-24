@@ -38,6 +38,25 @@ namespace {
 
 constexpr size_t kMostGaps = 1000; // that are told: a file with more of them needs no longer list
 
+// How many times full scale a packet of a lossy format may reach. Loud music that was packed small comes to 2. Far beyond
+// it one wrong bit has made a packet thousands of times louder, and nobody shall hear that: it is damaged.
+constexpr double kLoudest = 16;
+// So many frames of a packet of stored floats may be no sound before the rest of it is not believed either. A wrong bit
+// makes one of them, a lost sector of a disk some dozens.
+constexpr size_t kMostWrong = 8;
+
+// The frames of a block in which a float lies further from 0 than that, or is no number.
+template <typename T>
+std::vector<uint32_t> wrongFrames(const Block &block, uint32_t channels, double most)
+{
+    const T *frame = reinterpret_cast<const T *>(block.bytes.data());
+    std::vector<uint32_t> found;
+    for (uint32_t i = 0; i < block.frames; ++i, frame += channels)
+        if (!std::all_of(frame, frame + channels, [most](T value) { return std::abs(double(value)) <= most; }))
+            found.push_back(i);
+    return found;
+}
+
 // Frames at a level that moves in a straight line: step `first` of `edge`, then one step up or down with every frame.
 template <typename T>
 void scale(uint8_t *bytes, size_t frames, size_t channels, double first, double step, size_t edge)
@@ -69,14 +88,17 @@ std::unique_ptr<Track> Track::open(std::unique_ptr<Reader> reader, Reason &reaso
 {
     auto track = std::unique_ptr<Track>(new Track(std::move(reader)));
     track->container_ = openContainer(*track->reader_, part, track->contents_, reason);
-    if (!track->container_)
+    if (!track->container_) {
+        reason = track->why(std::move(reason));
         return nullptr;
+    }
     do {
         track->codec_ = makeCodec(track->contents_.codec);
         reason = track->codec_ ? track->codec_->open(track->contents_) : unsupported("This kind of sound is not supported yet.");
     } while (reason.fault == Fault::Damaged && track->container_->another(track->contents_));
     if (!reason.failed())
         reason = track->container_->measure(*track->codec_, track->contents_);
+    reason = track->why(std::move(reason));
     if (!reason.failed() && !track->contents_.format.usable())
         reason = unsupported("The file's rate or number of channels is not supported.");
     track->edge_ = track->contents_.format.rate / 100;
@@ -127,13 +149,15 @@ void Track::seek(int64_t frame)
     closed_ = over_ = missed_ = guessed_ = false;
     ending_ = trouble_ = {};
     spent_ = 0;
+    wary_ = 0;
+    reader_->anew();
     const int64_t wanted = contents_.delay + position_;
     if (taken_ && step_ == Step::Packet && wanted >= packet_.frame && wanted < packet_.frame + packet_.frames)
         return; // into the one that is begun
     taken_ = false;
     codec_->reset();
     if (Reason reason = container_->seek(wanted); reason.failed())
-        finish(std::move(reason));
+        finish(why(std::move(reason)));
 }
 
 bool Track::prepare(size_t wanted)
@@ -213,6 +237,12 @@ void Track::advance()
             reason = codec_->decode(packet_, block_);
             if (!reason.failed() && !block_.hollow && packet_.frames && block_.frames != packet_.frames)
                 reason = damagedHere();
+            if (!reason.failed() && !block_.hollow)
+                reason = weigh();
+            if (!reason.failed() && wary_ > 0) {
+                wary_ -= std::max<int64_t>(block_.frames, 1);
+                block_.hollow = true;
+            }
             if (reason.failed() && packet_.cut)
                 reason = cutShort();
         }
@@ -222,7 +252,7 @@ void Track::advance()
                 trouble_ = missed_ ? reason : damagedHere();
             spent_ += packet_.data.size() + 64;
             if (reason.fault == Fault::CannotRead || spent_ >= reach || (missed_ && !container_->skip(reach - spent_)))
-                return finish(reader_->failed() ? cannotRead() : trouble_);
+                return finish(why(trouble_));
             continue;
         }
 
@@ -249,9 +279,35 @@ void Track::advance()
         trouble_ = {};
         guessed_ = false;
         spent_ = 0;
+        reader_->anew();
         if (after > wanted)
             return;
     }
+}
+
+// Hardly a format can prove that its floats are right, and what a packet says of its loudness is often a single number.
+// Where a file holds the floats themselves, a few wrong ones cost nothing else: they are silent (sound/widen.h), and told.
+Reason Track::weigh()
+{
+    const Format &format = contents_.format;
+    const bool wide = format.type == SampleType::F64;
+    if ((format.type != SampleType::F32 && !wide) || contents_.codec == CodecId::Ape) // that one has a checksum of them
+        return {};
+    const bool stored = contents_.codec == CodecId::Pcm || contents_.codec == CodecId::WavPack;
+    const double most = stored ? kMostSound : kLoudest;
+    const std::vector<uint32_t> wrong
+        = wide ? wrongFrames<double>(block_, format.channels, most) : wrongFrames<float>(block_, format.channels, most);
+    if (wrong.size() > (stored ? kMostWrong : 0)) {
+        codec_->reset(); // what it remembers of this packet is wrong too
+        wary_ = codec_->runUp(); // until then it may only be quieter because it began anew
+        return damagedHere();
+    }
+    for (const uint32_t i : wrong) {
+        const int64_t frame = packet_.frame + i - contents_.delay;
+        if (frame >= 0 && (contents_.frames < 0 || frame < contents_.frames)) // it is part of the song
+            remember({ frame, 1, true });
+    }
+    return {};
 }
 
 // Puts the wanted part of the block behind what is ready.
@@ -281,6 +337,12 @@ void Track::fadeOut()
     clean_ = at_ + ready_ + 1; // nobody goes back to before a gap or a sudden end without finding it again
     if (part > 0)
         scale(contents_.format, sound_.data() + (at_ + ready_ - part) * contents_.format.frameBytes(), part, double(part), -1, part);
+}
+
+// Where the file cannot be read, that is the reason, whatever was made of the rest.
+Reason Track::why(Reason made) const
+{
+    return reader_->failed() ? reader_->trouble() : std::move(made);
 }
 
 // Sound that breaks off before its end fades out.

@@ -156,7 +156,7 @@ def test_it_begins_soft_and_grows_louder_slowly_however_fast_the_hand(player, tm
     window.volume.setValue(0)
     rising = [loudest(0.25) for _ in range(12)]
     steps = [later - before for before, later in zip([-40.0, *rising], rising)]
-    assert max(steps) <= smp_player.RISE_DB * 0.25 + 1 and abs(rising[-1]) < 0.01
+    assert max(steps) <= 20 * 0.25 + 1 and abs(rising[-1]) < 0.01                           # the core's rule: 20 dB a second
     assert rising[3] < -10                                                                  # a second later it is still soft
     window.volume.setValue(window.volume.minimum())                                         # down at once, and silent
     player.wait(0.25)
@@ -262,6 +262,17 @@ def test_it_says_what_the_core_read_and_what_is_wrong_with_a_file(player, tmp_pa
     lines = window.notes.text().splitlines()
     assert [line.split(": ")[0] for line in lines] == [damaged.name, broken.name, gone.name]
     assert all(len(line.split(": ", 1)[1]) > 10 for line in lines)
+
+
+def test_it_says_that_it_waits_for_the_drive_while_it_opens_a_song_and_while_it_plays():
+    state = {"phase": "opening", "waiting": False, "format": {"rate": 0}}
+    opening = smp_player.facts(state, None)
+    assert smp_player.facts(state | {"waiting": True}, None) == f"{opening} · waiting for the drive"
+    state |= {"phase": "playing", "format": {"rate": 48000, "channels": 2, "bits": 16, "type": "s16"}, "codec": "PCM", "track": 1,
+              "at": (1, 48000), "frames": 480000, "gain": {"source": "none", "given": 0.0, "limit": ""}}
+    playing = smp_player.facts(state, None)
+    assert "waiting" not in playing
+    assert smp_player.facts(state | {"waiting": True}, None) == f"{playing} · waiting for the drive"
 
 
 @needs_module

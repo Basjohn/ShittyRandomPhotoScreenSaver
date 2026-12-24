@@ -422,7 +422,8 @@ TEST(every_song_is_seen_at_one_loudness_whatever_the_ear_gets)
                             Way { "soft, and there is no room for more", nullptr, measuredAs(-24, 0.95), leveled, 6, 0, -24 },
                             Way { "as soft as one may be to come up to the others", nullptr, measuredAs(-38), {}, 20, 0, -38 },
                             Way { "nearly silent, and it stays softer than they are", nullptr, measuredAs(-58), {}, 20, 0, -58 },
-                            Way { "a tag and measured", "REPLAYGAIN_TRACK_GAIN=-3 dB", measuredAs(-8), leveled, -3, -3, -15 },
+                            Way { "a tag and measured", "REPLAYGAIN_TRACK_GAIN=-3 dB", measuredAs(-13), leveled, -3, -3, -15 },
+                            Way { "a tag nobody can mean, and measured", "REPLAYGAIN_TRACK_GAIN=40 dB", measuredAs(-8), leveled, -10, -10, -8 },
                             Way { "as loud as it should be", nullptr, measuredAs(-18), leveled, 0, 0, -18 } }) {
         const Case at(way.what);
         Shown shown(way.wishes);

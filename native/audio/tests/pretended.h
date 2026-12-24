@@ -60,6 +60,9 @@ public:
     void pull(const std::string &id); // the headphones out of it: it plays on, on its loudspeakers
     void prefer(const std::string &id);
     void serve(bool on); // the system's sound service stops, or runs again
+    // It runs, but whoever asks which devices there are gets no answer as long as this is on, and is asked at once.
+    void hesitate(bool on);
+    bool asked(); // somebody waits for that answer
     // The thread that feeds the stream has done everything it can, or there is no stream.
     bool calm();
     bool streaming();
@@ -80,6 +83,7 @@ private:
     std::atomic<uint32_t> changes_ { 1 };
     int64_t time_ = 1000000000;
     int entered_ = 0;
+    bool hesitates_ = false, asked_ = false;
     std::string wrong_;
 };
 

@@ -514,6 +514,41 @@ TEST(a_measurement_can_be_stopped_between_two_packets)
     }
 }
 
+TEST(a_measurement_can_be_stopped_inside_a_long_packet)
+{
+    // Six seconds of eight channels in four packets of Monkey's Audio. Once one of them is in memory nothing is read for a
+    // good while that could be refused. The stop comes in the middle of the second one, and what counts is the time from
+    // there on: the rest of that packet alone would take about a fifth of the whole.
+    const auto kind = std::find_if(fileKinds().begin(), fileKinds().end(), [](const FileKind &one) { return one.name == "Monkey's Audio"; });
+    CHECK(kind != fileKinds().end());
+    const Bytes file = kind->make(makeLoud(48000, 8, 16, 4 * 73728), {});
+    using Clock = std::chrono::steady_clock;
+    const auto seconds = [](Clock::time_point from, Clock::time_point to) { return std::chrono::duration<double>(to - from).count(); };
+    const Clock::time_point begins = Clock::now();
+    measured(file);
+    const double whole = seconds(begins, Clock::now());
+    double after = whole;
+    for (int i = 0; i < 3; ++i) { // the best of three: the computer has other things to do as well
+        std::atomic<bool> there { false }, stop { false };
+        Clock::time_point asked;
+        Counted reader(file, there, file.size() / 2);
+        std::thread somebody([&there, &stop, &asked, whole] {
+            while (!there.load())
+                std::this_thread::yield();
+            std::this_thread::sleep_for(std::chrono::duration<double>(whole / 20));
+            asked = Clock::now();
+            stop.store(true);
+        });
+        const bool found = measure(reader, 100, stop).has_value();
+        const Clock::time_point ended = Clock::now();
+        somebody.join();
+        CHECK(!found);
+        after = std::min(after, seconds(asked, ended));
+    }
+    const Case at(shown(after * 1000, 2) + " ms after the stop, of " + shown(whole * 1000));
+    CHECK(after < whole / 20);
+}
+
 TEST(a_song_plays_on_while_others_are_measured)
 {
     const Bytes measured = makeWav(makeLoud(96000, 2, 24, 96000 * 20)), played = makeWav(makeLoud(48000, 2, 16, 48000 * 4));

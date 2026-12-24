@@ -664,6 +664,85 @@ TEST(a_system_that_converts_for_us_is_given_its_own_format_all_the_same)
     player.clean();
 }
 
+TEST(a_device_is_asked_for_its_format_only_when_something_has_changed)
+{
+    const Bytes file = makeWav(makeLoud(48000, 2, 16, 4 * kSecond));
+    DevicePlayer player(computer());
+    Unit &a = player.unit("a");
+    player.track(file, 1);
+    player.next(file, 2, 1); // it stands ready, so with every step the engine sees whether it fits the stream
+    player.send(Kind::Play);
+    player.run(50);
+    int asked = a.asked;
+    for (int i = 0; i < 50; ++i) {
+        player.volume(i % 2 == 0 ? 0.4 : 0.5);
+        player.run(1);
+    }
+    CHECK_SAME(a.asked, asked);
+    player.world->prefer("a"); // any news
+    player.run(5);
+    CHECK(a.asked > asked);
+    asked = a.asked;
+    player.run(5);
+    CHECK_SAME(a.asked, asked);
+    player.clean();
+}
+
+TEST(volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer)
+{
+    const Bytes file = makeWav(Sound { 48000, 2, 16, std::vector<int32_t>(size_t(40 * kSecond), 16384) }); // half of full scale
+    DevicePlayer player(computer());
+    player.track(file, 1);
+    player.send(Kind::Play);
+    player.run(50);
+    struct Hesitation {
+        explicit Hesitation(World &of) : world(of) { world.hesitate(true); }
+        ~Hesitation() { world.hesitate(false); }
+        World &world;
+    };
+    {
+        const Hesitation all(*player.world);
+        while (!player.world->asked())
+            std::this_thread::yield();
+        const auto calm = [&player] { // the engine's control thread stands, and is not waited for
+            while (!player.world->calm())
+                std::this_thread::yield();
+        };
+        const auto becomes = [&](double level, const char *what) {
+            const Case at(what);
+            for (int i = 0; i < 30; ++i) {
+                calm();
+                player.world->tick();
+            }
+            calm();
+            const Numbers got = heardFrom(player.unit("a"));
+            for (size_t i = got.size() - 960; i < got.size(); ++i)
+                CHECK(std::abs(got[i] - level) <= kClose);
+        };
+        player.volume(0.2);
+        becomes(0.1, "softer");
+        player.mute(true);
+        becomes(0.0, "muted");
+        player.mute(false);
+        player.volume(std::numeric_limits<double>::quiet_NaN()); // none
+        player.engine.command({ 1, Kind::Volume, 0, 0, nullptr, 0.0, false, {} }); // and one that comes too late
+        becomes(0.1, "no longer muted");
+        player.send(Kind::Pause);
+        becomes(0.0, "paused");
+        player.send(Kind::Play);
+        becomes(0.1, "going on");
+        player.send(Kind::Pause);
+        becomes(0.0, "paused again");
+        const State state = player.state();
+        CHECK(state.phase == Phase::Playing && state.volume == 1.0); // the answers are still to come
+    }
+    player.run(5);
+    const State state = player.state();
+    CHECK(state.phase == Phase::Paused && !state.muted);
+    CHECK_SAME(state.volume, 0.2);
+    player.clean();
+}
+
 TEST(another_format_or_a_device_that_stops_goes_on_by_itself)
 {
     const Sound song = makeLoud(48000, 2, 16, 12 * kSecond);
@@ -995,6 +1074,50 @@ TEST(the_last_guard_holds_whatever_is_wrong_above_it)
         CHECK(row.type != SampleType::F32 || got[4] == 0.0);
         output.close();
         CHECK_SAME(world->wrong(), std::string());
+    }
+}
+
+TEST(what_is_heard_fades_before_the_engine_ends_if_the_device_still_answers)
+{
+    // One steady value at half of full scale, so that every step in the sound is a crackle.
+    const Bytes file = makeWav(Sound { 48000, 2, 16, std::vector<int32_t>(size_t(20 * kSecond), 16384) });
+    for (const bool answers : { true, false }) {
+        const Case at(answers ? "it answers" : "it does not play any more");
+        const auto world = computer();
+        DeviceOutput output(pretended(world));
+        auto engine = std::make_unique<Engine>(output, std::chrono::milliseconds(answers ? 3000 : 200));
+        engine->command({ 1, Kind::Track, 1, 0, DevicePlayer::reading(file), 1.0, false, {} });
+        engine->command({ 2, Kind::Play, 0, 0, nullptr, 1.0, false, {} });
+        const auto settle = [&] {
+            while (!(world->calm() && engine->settled() && world->calm()))
+                std::this_thread::yield();
+        };
+        for (int i = 0; i < 50; ++i) {
+            settle();
+            world->tick();
+        }
+        settle();
+        world->units.at("a").stalled = !answers;
+        std::atomic<bool> over { false };
+        std::thread somebody([&] {
+            engine.reset();
+            over.store(true);
+        });
+        for (int ticks = 0; !over.load();) { // the device plays on by itself, and half a second is enough
+            if (answers && ticks < 50 && world->streaming() && world->calm())
+                world->tick(), ++ticks;
+            std::this_thread::yield();
+        }
+        somebody.join();
+        CHECK(!world->streaming());
+        CHECK_SAME(world->wrong(), std::string());
+        if (!answers)
+            continue; // that it ends at all is what counts
+        const Numbers got = heardFrom(world->units.at("a"));
+        CHECK(got.size() > size_t(kSecond / 2) && got[size_t(kSecond / 2)] == 0.5);
+        CHECK(got.back() <= 0.5 / double(kFade) + kClose); // its last frame may be the very last of the fade
+        for (size_t i = 2; i < got.size(); ++i)
+            CHECK(std::abs(got[i] - got[i - 2]) <= 0.5 / double(kFade) + kClose);
     }
 }
 

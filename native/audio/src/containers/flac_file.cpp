@@ -146,6 +146,7 @@ public:
         }
         lost_ = false;
         for (at_ = low; readFrame(at_, found, bytes) == Extent::Whole && position(found) + int64_t(found.samples) <= frame;) {
+            reader_.anew();
             at_ += bytes.size();
             reached_ = position(found) + int64_t(found.samples);
         }
@@ -268,12 +269,15 @@ private:
         return false;
     }
 
-    // The first intact frame that begins in [at, limit).
+    // The first intact frame that begins in [at, limit). A frame of silence has 14 bytes, and looking at it takes 16 KB:
+    // each one that is found counts, or a long silence would pass for a search that leads nowhere.
     bool findFrame(uint64_t &at, uint64_t limit, FlacFrame &frame, std::vector<uint8_t> &bytes)
     {
         for (; findHead(at, limit, frame); ++at)
-            if (isWhole(readFrame(at, frame, bytes)))
+            if (isWhole(readFrame(at, frame, bytes))) {
+                reader_.anew();
                 return true;
+            }
         return false;
     }
 

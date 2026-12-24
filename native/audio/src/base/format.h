@@ -8,6 +8,9 @@ namespace srpss_audio {
 // means the same to the mixer and shifts back exactly.
 enum class SampleType : uint8_t { S16, S32, F32, F64 };
 
+// Floats may go beyond full scale, which is 1. What lies further from 0 than this, or is no number at all, is no sound.
+constexpr double kMostSound = 256;
+
 constexpr uint32_t sampleBytes(SampleType type)
 {
     return type == SampleType::S16 ? 2u : type == SampleType::F64 ? 8u : 4u;

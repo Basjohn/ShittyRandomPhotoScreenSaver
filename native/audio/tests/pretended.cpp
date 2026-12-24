@@ -146,7 +146,10 @@ public:
     bool needsConsent() const override { return world_->real; }
     Answer list(std::vector<Endpoint> &all) override
     {
-        std::lock_guard lock(world_->mutex_);
+        std::unique_lock lock(world_->mutex_);
+        world_->asked_ = true;
+        world_->changed_.wait(lock, [this] { return !world_->hesitates_; });
+        world_->asked_ = false;
         all.clear();
         for (const auto &[id, unit] : world_->units)
             if (unit.there && !world_->off)
@@ -308,6 +311,19 @@ void World::serve(bool on)
     if (off && stream_)
         stream_->end(Answer::Off);
     shake();
+}
+
+void World::hesitate(bool on)
+{
+    std::lock_guard lock(mutex_);
+    hesitates_ = on;
+    shake();
+}
+
+bool World::asked()
+{
+    std::lock_guard lock(mutex_);
+    return asked_;
 }
 
 bool World::calm()
