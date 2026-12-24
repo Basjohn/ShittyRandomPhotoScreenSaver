@@ -103,7 +103,6 @@ is historical. Separate runs do not establish the cause of the difference.
   before, during and after both sessions, so nothing lasts: a mode switch's cost by the operator's rule (19 Dec). The
   lasting cut, if wanted: build the edit chrome for the selected frame only (most of the delegate's 1550 eager lines),
   as the child-role layer already is.
-- [ ] Check whether PyOpenGL can leave the product (the Python renderer's tools, labs and harnesses).
 - [ ] Attribute shared program changes on D1: Waveform's 286 ms worst switch gap (calm, 12 Dec; Extruded
     Bubble's 247 and Shockwave Grid's 217 in the same run), and Neon Lake's and Extruded Bubble's native draw pausing
     ~265 ms with Qt's own render pass ~145 ms (`quick_before_rendering`), a render-thread stall at the program change

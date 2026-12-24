@@ -138,7 +138,6 @@ def test_bounded_compiled_smoke_uses_production_quick_code_and_qml_payload():
     assert "--include-qt-plugins=qml" in source
     assert "--include-data-dir=rendering/quick/qml=rendering/quick/qml" in source
     assert "--include-package=rendering.quick" in source
-    assert "--include-package=OpenGL" in source
     assert "--include-qt-plugins=all" not in source
     assert "build\\a4_qtquick_smoke" in source
 

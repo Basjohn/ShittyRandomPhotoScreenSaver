@@ -75,6 +75,9 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       classes that draw stand in `tools/gl_reference/` with the link helper, the state reads and the offscreen target
       (24 Dec). `lazy_gl`, the program cache, `grid` and `shadows` are deleted. No shader text and no value changed.
       `tests/test_product_imports_no_pyopengl.py` holds it, in place of the two guards that watched the lazy binding.
+- [x] **C1, the build line:** no build includes PyOpenGL and the start check no longer asks for it, on Windows and on
+      Linux, which reads the Windows lists (24 Dec). It stays in `requirements.txt` for tools and tests. Still owed: a
+      frozen run on OpenGL and one on Vulkan with the next build worth making.
 
 ### Batch 3, built
 

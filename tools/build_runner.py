@@ -1389,7 +1389,6 @@ def run_preflight(mode: ModeName, repo_root: Path = REPO_ROOT, *, iscc_override:
                 "pyside6_addons",
                 "pyside6_essentials",
                 "shiboken6",
-                "pyopengl",
                 "pyaudiowpatch",
                 "sounddevice",
                 "winrt-windows-media-control",

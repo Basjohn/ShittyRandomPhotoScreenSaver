@@ -16,7 +16,6 @@ def test_build_families_explicitly_carry_current_quick_runtime_dependencies() ->
         # The Visualizer's engine worker (native core P2b slice 5.7): the spawned child imports its target by name.
         "--include-package=core.visualizer_engine",
         "--include-package=rendering.gl_programs",
-        "--include-package=OpenGL",
         "--include-package=pyaudiowpatch",
         "--include-package=sounddevice",
         "--include-data-files=SRPSS.ico=SRPSS.ico",
@@ -28,8 +27,9 @@ def test_build_families_explicitly_carry_current_quick_runtime_dependencies() ->
     )
     # ``rendering.gl_compositor_pkg`` was removed in the Qt Quick cutover. Nuitka
     # fatals on a non-existent --include-package, so the build families must never
-    # reference it again.
-    forbidden = ("rendering.gl_compositor_pkg",)
+    # reference it again. PyOpenGL draws for tools and tests only (``test_product_imports_no_pyopengl.py``); the Linux
+    # build takes its packages from the first of these scripts.
+    forbidden = ("rendering.gl_compositor_pkg", "--include-package=OpenGL")
     for relative in (
         "scripts/venv/build_nuitka.ps1",
         "scripts/venv/build_nuitka_dashboard_onedir.ps1",
@@ -39,6 +39,8 @@ def test_build_families_explicitly_carry_current_quick_runtime_dependencies() ->
             assert declaration in source, (relative, declaration)
         for declaration in forbidden:
             assert declaration not in source, (relative, declaration)
+    layout = _text("tools/build_layout.ps1")
+    assert "--include-package=OpenGL" not in layout and '"OpenGL"' not in layout
 
 
 def test_build_preflight_and_onedir_validation_cover_qml_shaders_themes_presets_and_sounds() -> None:

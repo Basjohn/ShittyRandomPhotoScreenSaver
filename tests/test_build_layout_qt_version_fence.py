@@ -103,7 +103,6 @@ for name in (
     "PySide6.QtQuick",
     "PySide6.QtQml",
     "PySide6.QtMultimedia",
-    "OpenGL",
     "numpy",
     "PIL",
     "winrt.windows.media.control",
