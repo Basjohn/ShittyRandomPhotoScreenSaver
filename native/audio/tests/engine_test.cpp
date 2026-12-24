@@ -638,5 +638,27 @@ TEST(the_render_thread_takes_over_only_what_still_fits)
     CHECK(values(480) == std::vector<double>(480, 0.0));
     CHECK_SAME(render.late(), uint64_t(480));
     CHECK_SAME(render.position(), int64_t(2440));
+
+    // It broke off in the middle of a wave. It comes back with the very next frame, but out of silence.
+    const auto rises = [](const std::vector<double> &sound) {
+        for (size_t i = 0; i < sound.size(); ++i)
+            if (std::abs(sound[i] - 0.75 * std::min(double(i) / 480.0, 1.0)) > 1e-12)
+                return false;
+        return true;
+    };
+    next->released.store(2440 + 960);
+    CHECK(rises(values(960)));
+    CHECK(values(480) == std::vector<double>(480, 0.0)); // once more, now between two periods
+    next->released.store(render.position() + 24000);
+    CHECK(rises(values(960)));
+
+    // While it was fading to a pause: then it has come to stand there.
+    render.want(Want::Stand);
+    CHECK(values(480).back() > 0.4);
+    next->released.store(render.position());
+    CHECK(values(480) == std::vector<double>(480, 0.0));
+    next->released.store(render.position() + 24000);
+    CHECK(values(960) == std::vector<double>(960, 0.0));
+    CHECK(render.still());
     render.end();
 }

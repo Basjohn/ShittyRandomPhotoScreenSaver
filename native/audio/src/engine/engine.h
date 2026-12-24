@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <deque>
 #include <memory>
 #include <string>
@@ -108,7 +109,9 @@ struct State {
 // time, no settings, no playlist and no Qt.
 class Engine {
 public:
-    explicit Engine(Output &output); // the output must outlive it
+    // The output must outlive it. `patience`: how long its end waits at most until what is heard has faded. 0 for an output
+    // whose time somebody else moves on.
+    Engine(Output &output, std::chrono::milliseconds patience);
     ~Engine();
 
     void command(Command command);
@@ -166,6 +169,7 @@ private:
     bool isSet_ = false;
 
     Output &output_;
+    const std::chrono::milliseconds patience_;
     Bell bell_, mixerBell_;
     Render render_;
     Mixer mixer_;

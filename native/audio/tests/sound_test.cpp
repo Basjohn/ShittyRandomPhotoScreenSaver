@@ -338,26 +338,23 @@ TEST(the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set)
         CHECK(std::abs(got[2400] - to) <= std::abs(to - from) * 0.01); // after 50 ms it is there for the ear
         CHECK(Numbers(got.end() - 2400, got.end()) == Numbers(2400, to));
     };
-    player.volume(1.0);
-    follow(0.125, 0.5);
-    CHECK(player.state().pure);
-    player.volume(0.3);
-    follow(0.5, 0.5 * 0.3);
+    player.volume(0.2);
+    follow(0.125, 0.1);
     player.mute(true);
-    follow(0.5 * 0.3, 0.0);
-    player.volume(0.8);
+    follow(0.1, 0.0);
+    player.volume(0.16);
     CHECK(numbers(player.run(kSecond / 10), SampleType::F64) == Numbers(size_t(kSecond / 10), 0.0));
     CHECK(player.state().muted);
-    CHECK_SAME(player.state().volume, 0.8);
+    CHECK_SAME(player.state().volume, 0.16);
     player.mute(false);
-    follow(0.0, 0.4);
+    follow(0.0, 0.08); // the one that was set, and at once
 
     for (const double wrong : { 1.001, -0.001, std::numeric_limits<double>::quiet_NaN() }) {
         player.volume(wrong);
         player.settle();
         CHECK(player.state().results.back().kind == Result::Kind::Refused);
     }
-    CHECK_SAME(player.state().volume, 0.8);
+    CHECK_SAME(player.state().volume, 0.16);
 
     // While it stands nobody hears the volume move: it goes on at the new one, under its own fade.
     player.send(Kind::Pause);
@@ -369,6 +366,61 @@ TEST(the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set)
     for (int64_t i = 0; i < 1440; ++i)
         CHECK(std::abs(got[size_t(i)] - 0.05 * double(i) / 1440.0) < 1e-12);
     CHECK(Numbers(got.begin() + 1440, got.end()) == Numbers(got.size() - 1440, 0.5 * 0.1));
+    player.clean();
+}
+
+TEST(the_volume_grows_louder_slowly_whoever_asks_for_it)
+{
+    // Ten times as much in each second is 20 dB. Nothing may be louder than that at any frame, and it may not lag behind.
+    Player player(stream(SampleType::F64, 1));
+    player.volume(0.01);
+    player.track(makeWav(steady(1, 16, 16384, 60 * kSecond)), 1);
+    player.send(Kind::Play);
+    player.run(kSecond / 5);
+    const auto may = [](double from, double to, int64_t frames) {
+        return 0.5 * std::min(to, std::max(from, 0.001) * std::pow(10.0, double(frames) / double(kSecond)));
+    };
+    // `before`: so many frames it has been rising unheard.
+    const auto climb = [&](double from, double to, int64_t frames, int64_t before = 0) {
+        const Case at("from " + std::to_string(from) + " to " + std::to_string(to) + ", " + std::to_string(before) + " frames unheard");
+        const Numbers got = numbers(player.run(frames), SampleType::F64);
+        CHECK_SAME(int64_t(got.size()), frames);
+        constexpr int64_t kLag = 4800; // the gentle beginning, and the fade behind a pause
+        for (int64_t i = 0; i < frames; ++i) {
+            CHECK(got[size_t(i)] <= may(from, to, before + i + 1) * (1.0 + 1e-9));
+            CHECK(i < kLag || got[size_t(i)] >= may(from, to, before + i - kLag) * (1.0 - 1e-6));
+        }
+    };
+    player.volume(1.0);
+    climb(0.01, 1.0, kSecond * 5 / 2);
+    CHECK(numbers(player.run(kSecond / 10), SampleType::F64) == Numbers(size_t(kSecond / 10), 0.5));
+    CHECK(player.state().pure);
+
+    player.volume(0.0);
+    player.run(kSecond / 2);
+    player.volume(0.05); // out of silence
+    climb(0.0, 0.05, 2 * kSecond);
+
+    // Muted it goes on, and comes back as loud as it would be by then.
+    player.mute(true);
+    player.run(kSecond / 10);
+    player.volume(1.0);
+    player.run(kSecond / 2);
+    player.mute(false);
+    climb(0.05, 1.0, kSecond, kSecond / 2);
+
+    // While the player stands as well: with its output still running, and with none.
+    for (const bool open : { true, false }) {
+        player.volume(0.05);
+        player.run(kSecond / 2);
+        player.send(Kind::Pause);
+        player.run(open ? kSecond : 5 * kSecond);
+        CHECK_SAME(player.state().open, open);
+        player.volume(1.0);
+        player.run(kSecond / 2);
+        player.send(Kind::Play);
+        climb(0.05, 1.0, kSecond, kSecond / 2);
+    }
     player.clean();
 }
 

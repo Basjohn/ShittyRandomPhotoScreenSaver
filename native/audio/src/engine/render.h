@@ -86,10 +86,14 @@ public:
     void clear(); // forgets every take and counts from 0 again
     void start(const Format &given, uint32_t stream);
     void want(Want wish); // Halt: fade out, let it be heard to its end, then park
-    void volume(double level) { volume_.store(level); } // 1 is full. The next period begins to follow it
+    void first(double level); // the volume before anybody has asked for one. Before the first start
     bool idle() const { return idle_.load(); } // it has stood for three seconds
     uint32_t over() const { return over_.load(); } // the plan whose take was heard to its end
     uint64_t last() const { return last_.load(); } // and the deck it ended with
+
+    // Anyone's. The next period begins to follow them.
+    void volume(double level); // 1 is full. Upwards it takes its time (Volume)
+    void mute(bool on) { muted_.store(on); }
 
     // The mixer's side. A take that was offered before and not yet seen comes back.
     Take *offer(Take *take) { return offered_.exchange(take); }
@@ -145,6 +149,7 @@ private:
     int64_t alike_ = 0;  // for so many frames pure() has not changed
     uint32_t stream_ = 0, most_ = 0;
     int64_t delivered_ = 0, stood_ = 0;
+    int64_t parkedAt_ = 0;         // the output's time
     int64_t held_ = 0, owed_ = 0;  // frames the output holds back, and how many must follow until the last sound is heard
     bool standing_ = true;
     bool resumes_ = true;          // silence was given last
@@ -153,9 +158,11 @@ private:
     std::atomic<int64_t> position_ { 0 };
     std::atomic<Want> want_ { Want::Stand };
     std::atomic<double> volume_ { 1.0 };
+    std::atomic<int64_t> raised_ { 0 }; // when somebody last asked for more, in the output's time
     std::atomic<uint32_t> asked_ { 0 }, answered_ { 0 }, over_ { 0 };
     std::atomic<uint64_t> late_ { 0 }, periods_ { 0 }, last_ { 0 };
-    std::atomic<bool> streaming_ { false }, still_ { true }, drained_ { true }, idle_ { false }, pure_ { false }, quit_ { false };
+    std::atomic<bool> streaming_ { false }, still_ { true }, drained_ { true }, idle_ { false }, pure_ { false }, muted_ { false },
+        quit_ { false };
     Latest<Clock> clock_;
 
     std::thread thread_;

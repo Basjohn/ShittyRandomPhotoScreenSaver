@@ -2,6 +2,7 @@
 // and no thread of the core ever takes it.
 #include "python_engine.h"
 
+#include <chrono>
 #include <cmath>
 #include <exception>
 #include <memory>
@@ -18,6 +19,7 @@ namespace srpss_audio {
 namespace {
 
 RoadMaker roadOf = nullptr; // this module's, if it has one
+constexpr std::chrono::milliseconds kPatience { 250 }; // of the end: the fade, what the device holds, and some more
 
 // The sound stays in memory. A consent leads to a device, and so does, in a player's own module, its listener's press.
 struct Player {
@@ -35,7 +37,7 @@ struct Player {
     MemoryOutput *const memory = nullptr;
     const std::function<void()> press {};
     const std::unique_ptr<Output> output;
-    Engine engine { *output };
+    Engine engine { *output, memory ? std::chrono::milliseconds(0) : kPatience };
 };
 
 struct EngineObject {
@@ -461,7 +463,8 @@ PyMethodDef methods[] = {
       "- measured (track, measured): the same, known only now. If nothing of the song was heard yet, it is as if it had come\n"
       "  with it. Else its gain stays what it is until it is played anew, and only the Visualizers go over to it;\n"
       "- seek (frame, and track if no other one is meant);\n"
-      "- volume (level, 0 to 1, what every number is multiplied by), mute (on);\n"
+      "- volume (level, 0 to 1, what every number is multiplied by; it grows louder by 20 dB a second at most, whoever asks\n"
+      "  for it), mute (on);\n"
       "- sound (gain: off, track or album; preamp: dB on top of it; join: gapless, fade or crossfade; seconds of a fade;\n"
       "  equalizer: None or dict(sliders=[], bands=[], pregain=None), all of it in dB. 10, 15 or 31 sliders, from low to high.\n"
       "  A band is dict(kind=, frequency=, gain=, width=), a bell, low_shelf or high_shelf, its width in octaves. The gain\n"
@@ -487,7 +490,9 @@ PyMethodDef methods[] = {
       "place is to be computed from the state's clock and segments. It is for one host, and goes with the engine." },
     { "advance", advance, METH_VARARGS,
       "advance(frames) -> bytes: lets that much time pass and gives the sound played meanwhile, in the output's format." },
-    { "close", close, METH_NOARGS, "close(): ends every thread of the engine. Its other methods refuse from then on." },
+    { "close", close, METH_NOARGS,
+      "close(): lets what is heard on a device fade, and ends every thread of the engine. Its other methods refuse from\n"
+      "then on." },
     { nullptr, nullptr, 0, nullptr }
 };
 

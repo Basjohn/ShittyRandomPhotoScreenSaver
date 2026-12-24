@@ -156,7 +156,7 @@ def test_it_begins_soft_and_grows_louder_slowly_however_fast_the_hand(player, tm
     window.volume.setValue(0)
     rising = [loudest(0.25) for _ in range(12)]
     steps = [later - before for before, later in zip([-40.0, *rising], rising)]
-    assert max(steps) <= smp_player.RISE_DB * 0.25 + 1 and abs(rising[-1]) < 0.01
+    assert max(steps) <= 20 * 0.25 + 1 and abs(rising[-1]) < 0.01                           # the core's rule: 20 dB a second
     assert rising[3] < -10                                                                  # a second later it is still soft
     window.volume.setValue(window.volume.minimum())                                         # down at once, and silent
     player.wait(0.25)

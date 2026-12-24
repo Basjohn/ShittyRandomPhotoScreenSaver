@@ -7,10 +7,10 @@ beside the playing: the one that follows is played at the loudness that was foun
 its own until it is played again.
 
 It opens the sound device on Play and on nothing else, shares it with every other program and lets go of it three seconds
-after a Pause. The volume begins at -40 dB every time. A curve of the equalizer never makes a song's loudest place louder:
-it makes everything else quieter. The module that can do this is the window's own
-(``_srpss_audio_listener``); it comes with every build of the audio core (``python tools/github_remote_build.py run
---target audio_module``).
+after a Pause. The volume begins at -40 dB every time, and the core lets it rise slowly, however fast the hand. A curve
+of the equalizer never makes a song's loudest place louder: it makes everything else quieter. The module that can do
+this is the window's own (``_srpss_audio_listener``); it comes with every build of the audio core (``python
+tools/github_remote_build.py run --target audio_module``).
 
     python tools/smp_player.py --memory       no device and no sound: for tests and pictures
 """
@@ -40,7 +40,6 @@ from ui.tabs.shared_styles import bind_shared_styles
 from ui.widgets.styled_combo_box import StyledComboBox
 
 FIRST_DB, LEAST_DB = -40, -60          # every start is soft; below the least there is silence
-RISE_DB = 20.0                         # for each second: however fast the hand, it grows louder no faster than this
 TICK_MS = 50
 MEMORY_RATE = 48000
 FILTER = "Music (*.wav *.aif *.aiff *.aifc *.flac *.oga *.ogg *.opus *.mp3 *.m4a *.m4b *.mp4 *.aac *.wv *.ape);;All files (*)"
@@ -243,7 +242,6 @@ class PlayerWindow(QWidget):
         super().__init__()
         self.engine, self.memory = engine, memory
         self.songs = Songs(engine, measure)
-        self._level = float(FIRST_DB)              # where the volume is on its way to the slider
         self._time = time.monotonic()
         self.setWindowTitle("SRPSS · Audio core test player" + (" · no sound" if memory else ""))
         self.setMinimumWidth(1200)
@@ -292,7 +290,7 @@ class PlayerWindow(QWidget):
         layout.addLayout(row)
         self.open_button.clicked.connect(self._choose)
         self.play_button.clicked.connect(self._pressed)
-        self.volume.valueChanged.connect(self._show)
+        self.volume.valueChanged.connect(self._louder)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
         self.timer.start(TICK_MS)
@@ -300,6 +298,10 @@ class PlayerWindow(QWidget):
 
     def _sound(self) -> None:
         self.songs.sound(self.curve.currentText(), self.speakers.currentText(), self.join.currentText())
+
+    def _louder(self, decibels: int) -> None:
+        self.songs.send("volume", level=level_of(decibels))
+        self._show()
 
     def _apply_style(self) -> None:
         theme = get_active_settings_theme()
@@ -367,11 +369,6 @@ class PlayerWindow(QWidget):
         passed, self._time = min(now - self._time, 0.25), now
         if self.memory:
             self.engine.advance(round(passed * MEMORY_RATE))
-        wanted = float(self.volume.value())
-        if wanted != self._level:
-            start = max(self._level, float(LEAST_DB))
-            self._level = min(wanted, start + RISE_DB * passed)
-            self.songs.send("volume", level=level_of(self._level))
         self.songs.read()
         self._show()
 
@@ -391,11 +388,8 @@ class PlayerWindow(QWidget):
     def closeEvent(self, event) -> None:
         self.timer.stop()
         self.songs.stop_measuring()
-        if self.songs.playing and not self.memory:  # it fades out, as with Pause
-            self.songs.send("pause")
-            time.sleep(0.25)
+        self.engine.close()                        # what is heard fades first
         self.songs.close()
-        self.engine.close()
         event.accept()
 
 

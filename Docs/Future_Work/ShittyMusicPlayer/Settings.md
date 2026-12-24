@@ -64,6 +64,10 @@ force construction of the saver.
       `engine/settings_live_apply.py`: an unnamed key takes the full rebuild. Closing Settings must not touch playback.
       A slider (volume, EQ) is heard while dragged and written once, at release, with its line in `CONTRACTS`.
       Per-device memory and EQ presets grow with use: they are entries under one declared key, never new keys.
+- [ ] **Each output device remembers its own volume** (lead, 24 Dec). A device never seen starts softly and says so;
+      from there it rises as in every engine. The core gets the table with the engine and at each change, for the first
+      sound on a new device is played before any host could answer; the values belong to the player's store ([audio
+      audit, D3](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d3-another-device-the-same-volume)).
 - [ ] SMP Settings priority: Playback/Audio, Library/Playlists, Visualizers (same detailed mode builders),
       Appearance/themes, windows/immersive and integrations, Advanced. Screensaver/Dashboard current tab order remains
       unchanged unless operator chooses otherwise.

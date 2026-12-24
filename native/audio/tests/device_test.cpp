@@ -998,6 +998,50 @@ TEST(the_last_guard_holds_whatever_is_wrong_above_it)
     }
 }
 
+TEST(what_is_heard_fades_before_the_engine_ends_if_the_device_still_answers)
+{
+    // One steady value at half of full scale, so that every step in the sound is a crackle.
+    const Bytes file = makeWav(Sound { 48000, 2, 16, std::vector<int32_t>(size_t(20 * kSecond), 16384) });
+    for (const bool answers : { true, false }) {
+        const Case at(answers ? "it answers" : "it does not play any more");
+        const auto world = computer();
+        DeviceOutput output(pretended(world));
+        auto engine = std::make_unique<Engine>(output, std::chrono::milliseconds(answers ? 3000 : 200));
+        engine->command({ 1, Kind::Track, 1, 0, DevicePlayer::reading(file), 1.0, false, {} });
+        engine->command({ 2, Kind::Play, 0, 0, nullptr, 1.0, false, {} });
+        const auto settle = [&] {
+            while (!(world->calm() && engine->settled() && world->calm()))
+                std::this_thread::yield();
+        };
+        for (int i = 0; i < 50; ++i) {
+            settle();
+            world->tick();
+        }
+        settle();
+        world->units.at("a").stalled = !answers;
+        std::atomic<bool> over { false };
+        std::thread somebody([&] {
+            engine.reset();
+            over.store(true);
+        });
+        for (int ticks = 0; !over.load();) { // the device plays on by itself, and half a second is enough
+            if (answers && ticks < 50 && world->streaming() && world->calm())
+                world->tick(), ++ticks;
+            std::this_thread::yield();
+        }
+        somebody.join();
+        CHECK(!world->streaming());
+        CHECK_SAME(world->wrong(), std::string());
+        if (!answers)
+            continue; // that it ends at all is what counts
+        const Numbers got = heardFrom(world->units.at("a"));
+        CHECK(got.size() > size_t(kSecond / 2) && got[size_t(kSecond / 2)] == 0.5);
+        CHECK(got.back() <= 0.5 / double(kFade) + kClose); // its last frame may be the very last of the fade
+        for (size_t i = 2; i < got.size(); ++i)
+            CHECK(std::abs(got[i] - got[i - 2]) <= 0.5 / double(kFade) + kClose);
+    }
+}
+
 TEST(a_player_can_be_closed_whatever_its_devices_do)
 {
     const Bytes file = makeWav(makeLoud(48000, 2, 16, 4 * kSecond));

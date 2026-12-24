@@ -147,6 +147,20 @@
     "test": "the_render_thread_takes_over_only_what_still_fits"
   },
   {
+    "name": "render: after a break it comes back out of silence",
+    "file": "src/engine/render.cpp",
+    "code": "    if (late && (done > 0 || !resumes_))",
+    "without": "    if (late && done > count)",
+    "test": "the_render_thread_takes_over_only_what_still_fits"
+  },
+  {
+    "name": "engine: what is heard fades before the end",
+    "file": "src/engine/engine.cpp",
+    "code": "        render_.want(Want::Halt);\n        const auto until",
+    "without": "        const auto until",
+    "test": "what_is_heard_fades_before_the_engine_ends_if_the_device_still_answers"
+  },
+  {
     "name": "render: no old sound comes back after a seek and a pause",
     "file": "src/engine/render.cpp",
     "code": " && !(coming_->after && position >= silentFrom())) {",
@@ -1052,22 +1066,57 @@
   {
     "name": "volume: it moves without steps",
     "file": "src/engine/render.cpp",
-    "code": "fade_.level(position + i) * std::min(level_.next(volume)",
+    "code": "fade_.level(position + i) * std::min(level_.next(volume, muted)",
     "without": "fade_.level(position + i) * std::min(volume",
     "test": "moving_the_volume_adds_nothing_to_the_sound"
   },
   {
     "name": "volume: it comes to rest exactly where it was set",
     "file": "src/sound/volume.h",
-    "code": "            jump(wanted);",
-    "without": "            jump(third_);",
+    "code": "            settle(to);",
+    "without": "            settle(third_);",
     "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
+  },
+  {
+    "name": "volume: it grows louder slowly",
+    "file": "src/sound/volume.h",
+    "code": "risen_ = std::min(wanted, std::max(risen_, kLeast) * by);",
+    "without": "risen_ = std::min(wanted, by * 1e9);",
+    "test": "the_volume_grows_louder_slowly_whoever_asks_for_it"
+  },
+  {
+    "name": "volume: out of silence it begins at -60 dB",
+    "file": "src/sound/volume.h",
+    "code": "std::max(risen_, kLeast) * by",
+    "without": "std::max(risen_, 30 * kLeast) * by",
+    "test": "the_volume_grows_louder_slowly_whoever_asks_for_it"
+  },
+  {
+    "name": "volume: it rises while the player stands",
+    "file": "src/engine/render.cpp",
+    "code": "level_.rest(volume, double(count - done) / double(format_.rate), silent);",
+    "without": "level_.rest(volume, 0.0, silent);",
+    "test": "the_volume_grows_louder_slowly_whoever_asks_for_it"
+  },
+  {
+    "name": "volume: without a stream it rises from when it was asked for",
+    "file": "src/engine/render.cpp",
+    "code": "std::max(parkedAt_, raised_.load())",
+    "without": "parkedAt_",
+    "test": "the_volume_grows_louder_slowly_whoever_asks_for_it"
+  },
+  {
+    "name": "volume: without a stream it rises at all",
+    "file": "src/engine/render.cpp",
+    "code": "double(std::max<int64_t>(passed, 0)) * 1e-9",
+    "without": "0.0 * double(passed)",
+    "test": "the_volume_grows_louder_slowly_whoever_asks_for_it"
   },
   {
     "name": "volume: what stands begins at the new one",
     "file": "src/engine/render.cpp",
-    "code": "    if (standing_)\n        level_.jump(",
-    "without": "    if (standing_ && count == 0)\n        level_.jump(",
+    "code": "    if (standing_)\n        level_.rest(volume, 0.0, silent);",
+    "without": "    if (standing_ && count == 0)\n        level_.rest(volume, 0.0, silent);",
     "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
   },
   {
@@ -1080,8 +1129,8 @@
   {
     "name": "mute: nothing is heard",
     "file": "src/engine/engine.cpp",
-    "code": "render_.volume(muted_ ? 0.0 : volume_);",
-    "without": "render_.volume(volume_);",
+    "code": "render_.mute(muted_ = command.on);",
+    "without": "muted_ = command.on;",
     "test": "muted_whole_numbers_are_digital_silence"
   },
   {
@@ -1255,8 +1304,8 @@
   {
     "name": "consent: it begins out of silence",
     "file": "src/engine/render.cpp",
-    "code": "level_.jump(loudest < 1.0 ? 0.0 : volume);",
-    "without": "level_.jump(loudest < 0.0 ? 0.0 : volume);",
+    "code": "silent = muted || loudest < 1.0;",
+    "without": "silent = muted || loudest < 0.0;",
     "test": "nobody_hears_anything_without_a_consent"
   },
   {
@@ -2319,15 +2368,15 @@
   {
     "name": "speakers: what a wish took of the loudness comes back",
     "file": "src/engine/render.cpp",
-    "code": "level_.next(volume) * double(quieter[i])",
-    "without": "level_.next(volume) * std::min(double(quieter[i]), 1.0)",
+    "code": "level_.next(volume, muted) * double(quieter[i])",
+    "without": "level_.next(volume, muted) * std::min(double(quieter[i]), 1.0)",
     "test": "a_wish_for_speakers_changes_the_room_and_not_the_loudness"
   },
   {
     "name": "speakers: and never beyond full scale",
     "file": "src/engine/render.cpp",
-    "code": "std::min(level_.next(volume) * double(quieter[i]), loudest);",
-    "without": "level_.next(volume) * double(quieter[i]);",
+    "code": "std::min(level_.next(volume, muted) * double(quieter[i]), loudest);",
+    "without": "level_.next(volume, muted) * double(quieter[i]);",
     "test": "what_a_wish_took_comes_back_as_far_as_the_volume_has_room_and_never_beyond_full_scale"
   },
   {

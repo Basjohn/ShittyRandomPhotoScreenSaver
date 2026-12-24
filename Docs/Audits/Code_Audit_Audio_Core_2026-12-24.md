@@ -307,6 +307,8 @@ calls, the core knows no settings and no list, commands are plain records.
 hundredths of a second (`sound/volume.h`), and `~Engine` breaks off in the middle of a wave, which is a click. A mixer
 that is late does the same (`render.cpp` 201 to 206): the sound stops without a fade and comes back without one.
 
+**Built** `[~]`: all of it, and the window's own copies are gone. The rise counts time also while nothing is heard.
+
 **What changes.** Both rules move into the core: a rise is slow (a fall stays at once), and an engine that is closed
 while it plays fades for 30 ms first, if the device still answers. A late mixer comes back with the 10 ms rise that
 exists for a stalled song. **Gain.** The music's process, the Dashboard's card, the media keys and a remote control all

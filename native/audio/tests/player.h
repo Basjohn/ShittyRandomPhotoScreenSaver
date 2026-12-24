@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <memory>
 #include <thread>
 #include <utility>
@@ -32,7 +33,7 @@ struct PlayerOf {
     PlayerOf &operator=(const PlayerOf &) = delete;
 
     Out output;
-    srpss_audio::Engine engine { output };
+    srpss_audio::Engine engine { output, std::chrono::milliseconds(0) }; // its time is the test's
     uint64_t number = 0;
     std::shared_ptr<Gate> gate;
 

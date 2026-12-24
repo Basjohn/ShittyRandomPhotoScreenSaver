@@ -64,11 +64,11 @@ bool State::isNews(const State &before) const
         || !std::equal(segments.begin(), segments.end(), before.segments.begin(), before.segments.end(), same);
 }
 
-Engine::Engine(Output &output)
-    : output_(output), render_(output, mixerBell_, bell_), mixer_(render_, mixerBell_, bell_)
+Engine::Engine(Output &output, std::chrono::milliseconds patience)
+    : output_(output), patience_(patience), render_(output, mixerBell_, bell_), mixer_(render_, mixerBell_, bell_)
 {
     volume_ = state_.volume = output.firstVolume();
-    render_.volume(volume_);
+    render_.first(volume_);
     thread_ = std::thread([this] { run(); });
 }
 
@@ -79,6 +79,12 @@ Engine::~Engine()
     thread_.join();
     for (const std::shared_ptr<Deck> &deck : decks_)
         deck->retire(); // all at once, so that nobody waits for one after the other
+    if (open_ && patience_.count() > 0) { // what is heard ends as at a pause, and not in the middle of a wave
+        render_.want(Want::Halt);
+        const auto until = std::chrono::steady_clock::now() + patience_;
+        while (!render_.parked() && std::chrono::steady_clock::now() < until)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
     render_.end(); // before the mixer, whose takes it reads
     if (open_) {
         output_.stop();
@@ -208,10 +214,9 @@ void Engine::carryOut(Command &command)
             return;
         }
         if (command.kind == Kind::Mute)
-            muted_ = command.on;
+            render_.mute(muted_ = command.on);
         else
-            volume_ = command.level;
-        render_.volume(muted_ ? 0.0 : volume_);
+            render_.volume(volume_ = command.level);
     } else if (command.kind == Kind::Output) {
         if (Reason reason = output_.route(command.route); reason.failed()) {
             report(Result::Kind::Refused, command.number, std::move(reason));

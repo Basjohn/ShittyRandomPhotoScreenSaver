@@ -795,8 +795,14 @@ zero, with a control that breaks the rule on purpose.
 - **The volume follows the hand frame by frame,** through three gentle delays of 5 ms: after 50 ms it is there, it never
   goes beyond, and it ends on exactly the number that was asked for. A slider dragged across its whole length in a
   second adds -135 dB to a tone; set at once it would add -55 dB, the known crackle. A muted output gives plain zeros.
-  What stands takes a new volume at once. The number is what each sample is multiplied by; the slider's curve is the
-  player's.
+  The number is what each sample is multiplied by; the slider's curve is the player's.
+- **It grows louder slowly, whoever asks for it** (24 Dec 2026 `[~]`): by 20 dB a second at most, and out of silence
+  from -60 dB on. A fall is at once. So a slip of the hand, a media key or a program's mistake is no blow to the ear,
+  and no host has to see to it. The time also passes while nothing is heard, so a volume that is set before Play is
+  there by then, and what is muted comes back at once as loud as it would be. Where every start begins (the test
+  player: -40 dB) nothing has to rise first.
+- **The end fades, too** (24 Dec 2026 `[~]`). An engine that is closed while it plays lets the sound fade as at a pause
+  and be heard to its end, but waits for a device no longer than 250 ms.
 - **A pause is heard to its end.** The stream is stopped or let go only when the clock says that the fade has reached
   the ear, not when it was handed over: up to 60 ms lie between the two.
 - **Paused costs nothing.** For 3 s after a pause the output keeps running on silence, so a quick "go on" is instant.
@@ -926,6 +932,7 @@ The user has one of two wishes: "follow the system" or "this device".
 | A file cannot be opened, is cut off, or gives nothing for five seconds ([longer where packets are](#damage-inside-a-song)) | this track ends with its reason, what was good is played, the next one follows. No join is lost |
 | A decoder or disk is too slow | counted in frames. The last 10 ms fade out, the track waits and goes on where it stopped, nothing is skipped |
 | The render thread came too late for the device | counted apart, because the cause is another one. Nothing is skipped, and the clock finds back to the ear |
+| The mixer came too late for the render thread | counted as well. The sound breaks off, comes back with the very next frame and rises over 10 ms, as after a slow disk `[~]` |
 | No device, or the system's sound service is stopped | paused, place kept. The state says which of the two before anybody presses Play |
 | The core refuses its input | a reason in the results. Never an exception on an audio thread |
 | The media host dies | it is started once more, paused, with the saved queue. A second death within a minute stays down and is shown |
@@ -997,8 +1004,8 @@ The user has one of two wishes: "follow the system" or "this device".
     read. The press is a mark on the play command, and one place in the repository sends it: the slot of that window's
     Play button. After it the next song, a pause and another device need no new one.
   - *Shared use only.* The door never lets a stream through that wants a device alone, pressed or not.
-  - *Soft at every start.* The engine begins at -40 dB, not only the slider. The window lets the volume rise by at most
-    20 dB a second, and the limiter stands behind it.
+  - *Soft at every start.* The engine begins at -40 dB, not only the slider. From there the volume rises slowly, as in
+    every engine ([threads](#6-threads)), and the limiter stands behind it.
   - *In memory for us.* `--memory` gives it the memory output, and without that argument it does not even load its
     module on a desktop that is not the user's, where every test runs. `tests/test_smp_no_sound_here.py` holds the three
     rules above, fitted to this tool.
