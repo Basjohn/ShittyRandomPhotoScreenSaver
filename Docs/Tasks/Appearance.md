@@ -114,7 +114,8 @@ below own the status.
     deletion); author the colour fixes in the same pass (the accent-collapse and sub-3:1 accents on eight dark themes
     and the raw Widget Theme roles failing `tools/theme_legibility.py`; figures in the same section).
   - [~] **The older pairs and their tools go** (operator, 24 Dec: "Aren't Theme Foundry and Widget Theme Foundry dead
-    tools now that we have Theme unification and Theme Studio?"). Built 24 Dec, waiting for the lead's look and a build:
+    tools now that we have Theme unification and Theme Studio?"). Built and checked by the lead 24 Dec (Studio, theme,
+    installer and Godzip tests, the Linux install tests under Debian); closes with the build ordered for it:
     - [~] A shipped theme's `.srappearance` document is its own source. `tools/ship_theme.py` takes a theme the Theme
       Studio exported into `themes/`; `tools/theme_legibility.py` reads documents.
     - [~] Gone: the 118 `.srtheme` and 118 `.srwtheme` files, the Theme Foundry, the Widget Theme Foundry, the Theme

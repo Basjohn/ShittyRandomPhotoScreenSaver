@@ -221,7 +221,8 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   theme choices are in main, waiting for the operator (23 Dec). [Verify material density and
   borders](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md). What
   is left there: the last proof across themes; and the roles nothing draws, for the format's next version. The older
-  theme pairs, both Foundries, the Theme Sorter and the generators are gone (24 Dec, waiting for the lead's look).
+  theme pairs, both Foundries, the Theme Sorter and the generators are gone (24 Dec, in main; closes with the ordered
+  build).
 - [ ] **12 — New mode.** [Finish Concrete Rain](Docs/Tasks/NewModes.md): the last or second-last Visualizer mode,
       "depending on our results" (operator, 22 Dec). Melt Pool is deferred: Concrete Rain already passed the fidelity it
       aimed for ("No reason to go backwards").
