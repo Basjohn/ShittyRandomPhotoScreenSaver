@@ -180,6 +180,7 @@ def test_other_family_real_owner_save_live_promotion_fresh_generation_and_reedit
     qt_app.setQuitOnLastWindowClosed(False)
     settings = _Settings({
         "family_activation": {spec["activation"]: True},
+        "steam": {"enabled": True},
         family: spec["section"],
     })
     owners, units, factories = [], [], []

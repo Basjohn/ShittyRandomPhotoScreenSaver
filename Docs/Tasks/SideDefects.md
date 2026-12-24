@@ -171,12 +171,10 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   times out. Alone, and after other files, it passes. Likely what the logging tests leave set up keeps a record that
   refers to the generation. Cure: find what holds it (`gc.get_referrers` at the timeout) and have the logging tests put
   it back. Owner: the lead; until then a chunk that draws this order fails there.
-- [ ] **"Enable Steam Widget" switches off one of the four Steam cards (24 Dec, found in the clean-up of the family
-      adapters).** Its tooltip says it disables every Steam card, but only Friend Pulse's adapter asks for
-      `widgets.steam.enabled` (`rendering/quick/widgets/family_binder.py`); Games You Follow, Achievement Pulse and
-      Abandonment Issues stay on the screen while their settings are hidden. Cure: `_SteamFamilyAdapter` asks for all
-      four, one line. It takes cards off the screen of whoever stored the switch off and a card on, so it is the lead's
-      word; held as it is by `tests/test_family_adapters.py`.
+- [ ] **Quick Start ticks Steam cards the Steam switch hides (24 Dec).** Its Widgets page reads only a card's own
+      switch (`ui/onboarding/selection_pages.py`, `_show`), so after "Enable Steam Widget" is turned off in Settings the
+      cards stay ticked there though none is shown; ticking one turns the switch on and all of them come back. Until
+      24 Dec this was so for Friend Pulse alone. Cure: show the switch on that page.
 - [ ] **`WidgetRuntimeManager` still carries the old presentation host's life cycle (24 Dec).** The bound host and
       `initialize_widget`, `activate_widget`, `deactivate_widget`, `cleanup_widget` with their `_all` forms and the
       state queries (`rendering/widget_runtime_manager.py`, about 190 lines) are called only by

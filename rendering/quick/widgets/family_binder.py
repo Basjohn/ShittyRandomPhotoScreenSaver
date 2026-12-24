@@ -929,12 +929,15 @@ class GmailFamilyAdapter(FamilyAdapter):
 
 
 class _SteamFamilyAdapter(FamilyAdapter):
-    """One Steam card. The four share a capability and the opener, not a runtime source."""
+    """One Steam card. The four share a capability, the Steam switch and the opener, not a runtime source."""
 
     family_id = "steam"
 
     def __init__(self, *, on_steam_action_requested: Callable[[str, str, str], bool] | None = None) -> None:
         self._on_steam_action_requested = on_steam_action_requested
+
+    def enabled_instance_ids(self, widgets_config: Mapping[str, object]) -> tuple[str, ...]:
+        return super().enabled_instance_ids(widgets_config) if _switched_on(widgets_config, "steam") else ()
 
     def _actions(self, widget_id: str) -> dict[str, Any]:
         return dict(on_steam_action_requested=_for_card(self._on_steam_action_requested, widget_id))
@@ -1021,10 +1024,6 @@ class FriendPulseFamilyAdapter(_SteamFamilyAdapter):
 
         return (FriendPulsePresentationConfig, FriendPulsePresentationStyle, FriendPulsePresentationModel,
                 RetainedFriendPulsePresentation)
-
-    def enabled_instance_ids(self, widgets_config: Mapping[str, object]) -> tuple[str, ...]:
-        """Of the four Steam cards this one alone asks for the shared Steam switch too."""
-        return super().enabled_instance_ids(widgets_config) if _switched_on(widgets_config, "steam") else ()
 
 
 class SystemStatsFamilyAdapter(FamilyAdapter):

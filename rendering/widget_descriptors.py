@@ -1509,6 +1509,8 @@ def widgets_routed_off_monitors(
             continue
         if not is_widget_activated(widgets, widget_id):
             continue
+        if widget_id in STEAM_WIDGET_IDS and not (widgets.get("steam") or {}).get("enabled", False):
+            continue        # the Steam switch hides it on every display
         try:
             route = get_effective_monitor_value_for_widget(widget_id, widgets)
         except (KeyError, ValueError):

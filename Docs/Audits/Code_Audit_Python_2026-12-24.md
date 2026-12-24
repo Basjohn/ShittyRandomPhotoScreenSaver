@@ -98,8 +98,8 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       fault between the copies, mended first: in nine families a card that could not be built left a service or a model
       behind. The check whether a service can be used again went with its twelve copies: nothing had asked it since the
       old presentation host went. Kept by name: the Clock's place and time, the feeds' need of an address, the styles of
-      Games You Follow and the volume display, and Media's own build on three leases with its trace. Open: only Friend
-      Pulse asks for the shared Steam switch ([Side defects](../Tasks/SideDefects.md)).
+      Games You Follow and the volume display, and Media's own build on three leases with its trace. The Steam
+      switch, which only Friend Pulse asked for, governs all four Steam cards since the same day.
 - [x] **B6, a mode says it on its registry entry:** what it does while paused, whether it keeps presenting without a
       source, whether it draws the waveform's samples, which source its frame answers for, and the sentence of its
       Settings page (24 Dec). Five sets of names in `mode_capabilities.py` and `logical_frame_capture.py`, a sixth

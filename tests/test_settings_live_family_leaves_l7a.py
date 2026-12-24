@@ -87,8 +87,8 @@ def test_every_tabled_leaf_is_a_default_leaf_of_its_section_and_every_default_le
                                       "achievement_pulse", "friend_pulse", "feeds_custom_1", "feeds_news_world"])
 def test_an_instances_own_leaves_are_renewed_and_equal_a_fresh_start(frig, instance):
     m = frig
-    if instance == "friend_pulse":
-        m.rig.manager.set("widgets.steam.enabled", True)          # its adapter admits it behind the shared Steam switch
+    if instance in ("steam_progress", "achievement_pulse", "abandonment_issues", "friend_pulse"):
+        m.rig.manager.set("widgets.steam.enabled", True)          # their adapters admit them behind the Steam switch
     if instance.startswith("feeds_custom_"):
         m.rig.manager.set(f"widgets.{instance}.feed_url", "https://example.invalid/start.xml")   # admitted once set
     _family_on(m, instance)

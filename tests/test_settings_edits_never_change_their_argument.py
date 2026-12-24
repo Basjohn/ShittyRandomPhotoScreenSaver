@@ -443,6 +443,10 @@ CASES = {
     "widget_opacity_base_input_compat.bridge_widget_opacity_base": (
         lambda s: {"widget_opacity_adjust": 0.2, "other": [1]},
         lambda value: _fn("widget_opacity_base_input_compat.bridge_widget_opacity_base")(value)),
+    "steam_switch_input_compat.bridge_steam_switch": (
+        lambda s: {"steam": {"enabled": False}, "steam_progress": {"enabled": True}, "friend_pulse": {"enabled": True},
+                   "layout_slots": {"version": 1, "slots": {"1": {"widgets": {"achievement_pulse": {"enabled": True}}}}}},
+        lambda value: _fn("steam_switch_input_compat.bridge_steam_switch")(value)),
     "widget_theme_input_compat.promote_legacy_widget_theme_state": (
         lambda s: {"card_material_override": "x", "custom": {"schema_version": 2, "default_card_material_mode": "y"}},
         lambda value: _fn("widget_theme_input_compat.promote_legacy_widget_theme_state")(value)),

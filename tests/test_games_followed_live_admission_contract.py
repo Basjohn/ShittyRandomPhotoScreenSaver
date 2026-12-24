@@ -22,8 +22,9 @@ def test_one_canonical_live_family_reuses_the_existing_retained_scene_and_lease(
     from rendering.quick.widgets.family_binder import GamesYouFollowFamilyAdapter
 
     adapter = GamesYouFollowFamilyAdapter()
-    assert adapter.enabled_instance_ids({"steam_progress": {"enabled": True}}) == ("steam_progress",)
-    assert adapter.enabled_instance_ids({"steam_progress": {"enabled": False}}) == ()
+    steam = {"steam": {"enabled": True}}
+    assert adapter.enabled_instance_ids(steam | {"steam_progress": {"enabled": True}}) == ("steam_progress",)
+    assert adapter.enabled_instance_ids(steam | {"steam_progress": {"enabled": False}}) == ()
     assert '"steam_progress": _FOLLOWED_SERVICE_SPEC' in services
     assert 'host, model, "steam_progress", qml_property="followedModel", widget_id="steam_progress"' in model
     assert 'model.activate(thread_manager)' in model

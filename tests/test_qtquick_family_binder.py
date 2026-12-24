@@ -380,10 +380,10 @@ def test_steam_adapters_are_off_by_default_and_gate_on_enable_without_qt() -> No
     assert achievement.enabled_instance_ids({}) == ()
     assert abandonment.enabled_instance_ids({}) == ()
     assert achievement.enabled_instance_ids(
-        {"achievement_pulse": {"enabled": True}}
+        {"steam": {"enabled": True}, "achievement_pulse": {"enabled": True}}
     ) == ("achievement_pulse",)
     assert abandonment.enabled_instance_ids(
-        {"abandonment_issues": {"enabled": True}}
+        {"steam": {"enabled": True}, "abandonment_issues": {"enabled": True}}
     ) == ("abandonment_issues",)
 
 
@@ -431,6 +431,7 @@ def test_every_admitted_family_reports_a_real_preferred_size(qt_app) -> None:
             "reddit": {"enabled": True},
             "reddit2": {"enabled": True},
             "gmail": {"enabled": True},
+            "steam": {"enabled": True},
             "achievement_pulse": {"enabled": True},
             "abandonment_issues": {"enabled": True},
         }
@@ -557,7 +558,7 @@ def test_steam_family_gated_off_builds_nothing_but_enabling_admits_card(
     try:
         host = runtime.scene_controller.ordinary_widget_host
         binder = _binder(runtime, adapters=(AchievementPulseFamilyAdapter(),))
-        built = binder.bind({"achievement_pulse": {"enabled": True}})
+        built = binder.bind({"steam": {"enabled": True}, "achievement_pulse": {"enabled": True}})
         assert built == ("achievement_pulse",)
         assert host.live_count == 1
     finally:
@@ -597,7 +598,7 @@ def test_followed_news_real_host_admission_and_grouped_custom_lifecycle(qt_app, 
     assert ordinary_widget_family_component("steam_progress").qml_filename == "GamesYouFollowPresentation.qml"
     assert GamesYouFollowFamilyAdapter().enabled_instance_ids({}) == ()
     assert GamesYouFollowFamilyAdapter().enabled_instance_ids(
-        {"steam_progress": {"enabled": True}}
+        {"steam": {"enabled": True}, "steam_progress": {"enabled": True}}
     ) == ("steam_progress",)
     # Exercise real QML/host/service injection without admitting network or
     # constructing a separate worker/timer in this rendering-lifetime test.
