@@ -130,8 +130,11 @@ What every card does alike is in `rendering/quick/widgets/card_scaffold.py`; do 
 `RetainedCard`, or `InteractiveCard` when the card takes clicks, keeps its actions, calls `_place` and connects its
 item's signals. The model inherits `CustomChildren` beside `QObject` for its editable children and declares
 `customGeometryChanged` and `customChildGeometry` itself: PySide silently drops the notify of a Property whose signal
-belongs to a base class. Stored numbers, switches and colours are read by `card_values.py`. Bar:
-`tests/test_card_scaffold.py`, `tests/test_card_values.py`; a new card gets its line there.
+belongs to a base class. The family's adapter in `family_binder.py` inherits `FamilyAdapter`: its capability, its cards,
+its component and its four classes; more only where the card does differ. Its service is one line in
+`rendering/widget_runtime_services.py`: how it is built and which method of the model takes it. Stored numbers, switches
+and colours are read by `card_values.py`. Bar: `tests/test_card_scaffold.py`, `tests/test_card_values.py`,
+`tests/test_family_adapters.py`; a new card gets its line there.
 
 No extra accelerated widget window. No `QQuickWidget`.
 
