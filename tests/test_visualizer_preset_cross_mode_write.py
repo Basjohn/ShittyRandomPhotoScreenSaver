@@ -70,6 +70,20 @@ def test_a_write_into_the_modes_own_folder_is_written_and_logged_negative_contro
     assert len(lines) == 1 and f"mode={SOURCE}" in lines[0] and str(target) in lines[0]
 
 
+def test_a_preset_saved_over_an_older_one_keeps_its_description(preset_root):
+    """Operator's Back Alley, 24 Dec: saved again from the Studio, its own words were replaced by the stock line."""
+    target = preset_root / SOURCE / "preset_99_new.json"
+    said = lambda: json.loads(target.read_text(encoding="utf-8"))["description"]
+    preset_file.write_new_preset_file(SOURCE, target, _bubble_payload())
+    assert said() == "Saved from current Settings state."
+    preset_file.write_new_preset_file(SOURCE, target, {**_bubble_payload(), "description": "A quiet pool."})
+    preset_file.write_new_preset_file(SOURCE, target, _bubble_payload("again"))
+    assert said() == "A quiet pool." and json.loads(target.read_text(encoding="utf-8"))["name"] == "again"
+    target.write_text("not a preset", encoding="utf-8")
+    preset_file.write_new_preset_file(SOURCE, target, _bubble_payload())
+    assert said() == "Saved from current Settings state."
+
+
 def test_save_to_preset_refuses_a_slot_whose_file_holds_another_modes_preset(preset_root):
     """The patch path (Save To <Preset>, Overwrite) checks the file it patches too."""
     victim = _victim_file()

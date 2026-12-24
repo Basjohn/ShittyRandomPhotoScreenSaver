@@ -444,7 +444,6 @@ class VisualizerPresetSlider(QWidget):
         if self._FILENAME_RE.match(path.stem) is None:
             payload["preset_index"] = get_next_visualizer_preset_ordinal(self._mode) - 1
         self._apply_filename_metadata(path, payload)
-        payload.setdefault("description", "Saved from current Settings state.")
 
         from core.settings.visualizer_preset_file import PresetModeMismatch, write_new_preset_file
         try:

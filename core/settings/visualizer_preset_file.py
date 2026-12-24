@@ -315,18 +315,28 @@ def check_preset_write_target(mode: str, path: Path, payload: Mapping[str, Any])
         raise PresetModeMismatch(message)
 
 
+def _description_of(path: Path) -> str:
+    """What the preset file at ``path`` says of itself; empty when there is none, or none that can be read."""
+    try:
+        held = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    return str(held.get("description") or "") if isinstance(held, dict) else ""
+
+
 @file_action
 def write_new_preset_file(mode: str, path: Path, payload: Mapping[str, Any]) -> Path:
     """Write a whole preset file (Save Preset As) after :func:`check_preset_write_target`, atomically, with one info
     line naming the mode, slot and path, then reload the mode's catalogue, so a page or Studio opened right after
-    shows the new preset (not only after the folder check finds it). A file action: on the settings disk owner when
-    asked from the GUI thread."""
+    shows the new preset (not only after the folder check finds it). A payload without a description keeps the one of
+    the file it replaces. A file action: on the settings disk owner when asked from the GUI thread."""
     from core.utils.atomic_files import atomic_write_bytes
     path = Path(path)
     check_preset_write_target(mode, path, payload)
     path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"description": _description_of(path) or "Saved from current Settings state.", **payload}
     try:
-        atomic_write_bytes(path, (json.dumps(dict(payload), indent=2) + "\n").encode("utf-8"))
+        atomic_write_bytes(path, (json.dumps(payload, indent=2) + "\n").encode("utf-8"))
     except PermissionError as exc:
         raise PresetFileReadOnly(path) from exc
     logger.info("[VIS_PRESETS] wrote preset file mode=%s index=%s path=%s (new or replaced)",
