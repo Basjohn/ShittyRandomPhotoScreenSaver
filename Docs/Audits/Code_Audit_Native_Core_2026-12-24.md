@@ -19,7 +19,7 @@ Findings 1, 2, 3 (the files), 5 and 9 were checked against the source before dec
 | Order | What | Why here |
 | --- | --- | --- |
 | 1, extra slot, after the older theme pairs | 2 (packs without Direct3D and Metal, SPIR-V alone for a Vulkan-only mode), 3's files through `shader_packs`, 5 (the capture primes before it warms all), 17, 11 | No core build, no 3D run beyond the named tests; each mode and transition change gets shorter |
-| 2, one change of the core with one ABI step | 1 with 9 (measured first by a scripted resize), 8, 18, 16's one admission and the checks of its four lists, the seven constants named by `runtime_info()` | Everything small that waits for a build waits for the same one |
+| 2, one change of the core with one ABI step: [the plan](../Tasks/NativeCoreOneBuild.md) | 1 with 9 (measured first by a scripted resize), 8, 18, 16's one admission and the checks of its four lists, the seven constants named by `runtime_info()` | Everything small that waits for a build waits for the same one |
 | 3 | 6 (the count), then 7 with 14's first cut | The count proves 7 and all that follows; 7 needs the program's half apart |
 | 4 | 3's clock: the next transition's program is made ready while the photo before it stands; then 3's photos | The start is seen in full instead of ended later |
 | With the player | 4: `keep_window_devices` once the player's window has its picture; the lent item between hosts; 10 before the host of 8.5 | Written into [Hosts](../Future_Work/ShittyMusicPlayer/Hosts.md) 8.0 |
@@ -86,20 +86,21 @@ player will need.
   comment calls all four shipped), `tools/regen_qrc.py:600`.
 - **Proof:** the product offers Vulkan and OpenGL (`core/settings/render_backend.py:21`), and nothing in it selects
   Direct3D or Metal. Qt unpacks a pack as a whole, on the GUI thread, when a mode or a transition gives its program (the
-  core's own note says 22 to 28 ms for one of Extruded Bubble's programs). A script unpacked all 419 packs of modes and
-  transitions as they are, and again without those two languages:
+  core's own note says 22 to 28 ms for one of Extruded Bubble's programs). A script unpacked all 419 packs of the
+  modes as they are, and again without those two languages:
 
   | Packs | On disk, MB | Unpacked, ms |
   | --- | --- | --- |
   | Neon Lake (103) | 9.8 to 6.8 | 81 to 55 |
   | Extruded Bubble (178) | 8.0 to 5.6 | 75 to 50 |
   | Concrete Rain (47) | 4.0 to 2.7, without GLSL 1.5 | 41 to 25, without GLSL 13 |
-  | the other modes and the transitions (91) | 2.2 to 1.5 | about 20 to 14 |
+  | the other modes (91) | 2.2 to 1.5 | about 20 to 14 |
 
 - **What changes:** these packs carry SPIR-V and GLSL; a mode for Vulkan alone (Concrete Rain, and every new one) SPIR-V
-  only. The readiness check may still compile for all four; it need not ship them. **Two groups stay as they are:** the
-  128 packs under `rendering/quick/qml`, which Qt Quick reads, and the 51 inside the module, whose HLSL three checks
-  use (`host_check`, `composite_check` and `timer_check` run on Direct3D too).
+  only. The readiness check may still compile for all four; it need not ship them. The 122 packs of the transitions and
+  the background layer's, which lie under `rendering/quick/qml/shaders` but are the core's, lose them too. **Two groups
+  stay as they are:** the 5 packs there that Qt Quick reads itself, and the 51 inside the module, whose HLSL three
+  checks use (`host_check`, `composite_check` and `timer_check` run on Direct3D too).
 - **Gain:** a third off the unpacking at a mode or preset change, two thirds for a Vulkan-only mode; 7 MB less in the
   build, and less in the repository at each bake. **Risk:** low: the SPIR-V stays the same bytes, so pictures and stored
   pipelines do not change; the packs' own hashes do, once. `test_vulkan_shader_readiness.py:214` and
@@ -382,13 +383,15 @@ deleted rather than taught to import `tools/gl_reference`.
 
 - **A view kept under a number.** `SceneUpscale::ensureView` (`:104`) keeps an image view while the image's handle is
   the same number. A target made again while frames are lifted can get an old number back, and the old image's view
-  would be used. Key it on the target's generation; `MeshShaderPass::ensureView` (`:575`) likewise. Very rare.
+  would be used. Compare the texture's `globalResourceId()` as well, as `MeshShaderPass::ensureView` (`:575`) does
+  (corrected 24 Dec: that one is right already). Very rare.
 - **A timer's slot read too early.** `GpuTimer::resolve` (`:536`) reads each slot of an earlier edge. With the card
   behind, a slot may still hold the results of the round before. Diagnostics only, and exactly at a hitch.
 - **A storage buffer that could not be made** (`mode_content.cpp:8302`) is noted as a failure, but the note is asked
   only later in the record (`:7136`), so it is tried again each time; other failures are remembered.
 - **Barriers of our own** (`targets.cpp`, five places; `mesh_shader_pass.cpp:700`) ask
-  `QVulkanInstance::deviceFunctions` each time, a lock and a search. Keep the pointer per device.
+  `QVulkanInstance::deviceFunctions` each time, a lock and a search. Left as it is (24 Dec): a few microseconds a
+  frame, and a pointer kept past its device is a crash.
 - **The phase stamps' connections** are changed on the GUI thread and read on the render thread. Diagnostics only.
 - **A comment that is wrong:** `job_service.cpp:529` and `:998` and `job_service.h:393` say QRhi's end waits for every
   queue of the device. In Qt 6.12 it waits for its own only, so the prime threads need not end one by one.
