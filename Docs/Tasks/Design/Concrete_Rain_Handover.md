@@ -131,10 +131,10 @@ frames; median, one frame in twenty, most (24 Dec, card at 2745 to 2760 MHz, bot
 
 | | Before | Now `[~]` |
 |---|---|---|
-| Corner, turning | 8.2 / 12.4 / 13.3 | 4.3 / 5.1 / 5.8 |
-| Corner, building | 4.2 / 6.7 / 9.4 | 1.8 / 2.6 / 3.9 |
-| Alley, turning | 5.0 / 5.6 / 5.9 | 2.7 / 2.9 / 3.1 |
-| Alley, building | 2.3 / 4.3 / 6.1 | 1.7 / 2.4 / 3.9 |
+| Corner, turning | 8.2 / 12.4 / 13.3 | 4.0 / 4.9 / 5.0 |
+| Corner, building | 4.2 / 6.7 / 9.4 | 1.8 / 2.6 / 3.7 |
+| Alley, turning | 5.0 / 5.6 / 5.9 | 2.6 / 2.8 / 2.9 |
+| Alley, building | 2.3 / 4.3 / 6.1 | 1.7 / 2.4 / 3.1 |
 
 The bar stays 1.5 ms over standing at one frame in twenty. The picture is the one from before; the last rounds come a
 third later (97 s at 90 a second, not 73; after round 16, some 12 s, no grain is seen in either).
@@ -156,18 +156,33 @@ What a step is: `DETAIL` at High asks for .125 megapixels, which at 4K is 32 row
 - **Where all round a pixel lies in one plane, seen flat, the ray starts just above that plane** (`gOnPlane`): slabs and
   walls seen flat were the late places before.
 - **A moving view** asks the copy where a ray should end, and the street once whether it does (`gTry`); only a ray that
-  finds nothing there marches, 72 looks at most (`SMALL_LOOKS`).
+  finds nothing there marches, 72 looks at most (`SMALL_LOOKS`), 12 in the picture from under the road.
+- **A ray that is out of looks can end in mid-air.** There nothing tells a direction; such a place faces up
+  (`normalAt`). One place that holds no number is a black square of some 170 pixels in the bloom, for one frame.
 
 Counted at 4K, places with all 96 samples: corner 99.5 %, alley 99.0 %, none under 8. The picture under the road (half
 size): 99.1 and 92.5 %.
 
 What was tried and dropped: 24 looks in a moving view (the fire escape's post and the kerb's edge went; 48 nearly); the
 slope of the distance to tell a ray that brushes past from one that arrives (rays went through walls); starting right on
-the plane (a chip's ridge was leapt over); no step past what counts as met (four times as many late places).
+the plane (a chip's ridge was leapt over); no step past what counts as met (four times as many late places); the two
+entries `street` and `mirror` in one compute pass, so that they run at the same time (24 Dec: 4.19 / 5.11 apart, 4.23 /
+5.08 together, the alley the same: no change to the core); two looks that guess the third (four times as many wrong
+distances).
 
-**Left, by size:** in a turn the small picture's 72 looks (corner 2.3 ms), the picture under the road (.9), laying both
-out (`carry`, .7); while building the street's step (1.35) and the one under the road (.3). Not one pixel would change
-if the two entries ran at the same time: they share only `small`, and the core ends the compute pass after every entry.
+**A trade, not taken:** the copy and the last small picture name the surface a ray will meet, and 32 looks do. That
+takes some .5 / .9 ms off the corner's turn and nothing off the alley's. The rays cut off are those along the lit wall
+at the corner's left, seen edge-on: its outer edge turns into a comb in some frames (10.2 steps a frame over the turn;
+now 9.5, before 6e 9.0, by a true march none).
+
+**Left, by size:** in a turn the small picture's longest rays (corner 2.3 ms, one in twenty 3.2), the picture under the
+road (.7), laying both out (`carry`, .7), the water (.25 more than at rest); while building the street's step (1.4, one
+in twenty 2.0) and the one under the road (.3, .8). Nothing marched and nothing lit, the small picture costs .03 ms.
+Whether a look costs less with less text round it is not measured; the split below will show it.
+
+**Faults left in a turn, all there before 6e too:** in the strip a post has just uncovered at the far pavement, two weak
+glows on the house and dashes in its left third (corner, frame 172); the wall's edge above. Rays that brush past end
+wrongly there; which of the march's ways out does it is not proven.
 
 ### 2. The first compile
 
