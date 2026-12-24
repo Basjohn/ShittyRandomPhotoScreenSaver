@@ -99,14 +99,17 @@ def test_the_saver_stays_when_the_queue_refuses_the_link(product, cards, link) -
     assert (product.opened, product.browser, cards.exits) == ([], [], [])
 
 
+@pytest.mark.parametrize("kind", [DASHBOARD, LINUX_SAVER])
 @pytest.mark.parametrize("link", LINKS)
-def test_the_dashboard_falls_back_to_the_browser(product, cards, link) -> None:
-    product.become(DASHBOARD)
+def test_a_link_qt_refuses_goes_to_the_browser(product, cards, link, kind) -> None:
+    product.become(kind)
     product.refuse.add("qt")
-    assert cards.click(link) is True
-    assert (product.browser, product.queued, cards.exits) == ([LINKS[link][2]], [], [])
     product.refuse.add("browser")
-    assert cards.click(link) is False
+    assert (cards.click(link), cards.exits) == (False, [])
+    product.refuse.discard("browser")
+    assert cards.click(link) is True
+    assert (product.browser, product.queued) == ([LINKS[link][2]], [])
+    assert len(cards.exits) == (0 if kind in STAYS else 1)
 
 
 @pytest.mark.parametrize("kind, leaves", [(SAVER, True), (DASHBOARD, False), (DIAGNOSTIC, False),

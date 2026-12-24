@@ -5665,7 +5665,6 @@ class DisplayManager(QObject):
             opened = bool(open_url(
                 gmail_inbox_url(),
                 prefer_direct=interactive,
-                fallback=interactive,
                 source="gmail:inbox",
             ))
             if opened and not interactive:
