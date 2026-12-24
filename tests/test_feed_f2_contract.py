@@ -106,8 +106,11 @@ def test_feed_external_actions_are_http_pages_and_validated_magnets_only():
     source = _text("rendering/quick/widgets/feeds.py")
     assert 'scheme in {"http", "https"}' in source
     assert "return _browser_action_url(value) or admitted_magnet_uri(value)" in source
-    action = _text("core/widget_product_actions.py")
-    assert "admitted_magnet_uri(normalized_url)" in action
+    from engine.link_routes import admitted_link
+    magnet = "magnet:?xt=urn:btih:" + "a" * 40
+    assert admitted_link("https://site.test/a") == "https://site.test/a" and admitted_link(magnet)
+    for refused in ("file:///C:/x.exe", "javascript:alert(1)", "steam://run/1", "magnet:?dn=no-hash", ""):
+        assert not admitted_link(refused), refused
     helper = _text("helpers/reddit_helper_worker.py")
     assert "admitted_magnet_uri(url)" in helper
 

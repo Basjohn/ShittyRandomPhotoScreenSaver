@@ -1310,12 +1310,12 @@ and storage images); on OpenGL it is skipped and greyed with that reason.
   (`u_flare`, Lamp Sparks): small soft glows without a ray or a point, quick and at most three a second. A strike is its
   place, its size (a snare's below 0) and its age; the size before the Settings' own factor says how it breaks and how
   long its rings are seen (`STRIKE_LIFE`).
-- **A voice turns up the lit windows** (Window Voice, `u_windows`), the street's own by up to two fifths, every other by
+- **The beat turns up the lit windows** (Window Beat, `u_windows`), the street's own by up to two fifths, every other by
   up to a fifth, as the picture shows it, with what each throws on wall, air and water; never below their own light. A
-  pane stops before it would turn white (`PANE_MOST` in `concrete_window.py`). Each phrase and strong syllable is a
-  rise, and between two they sink most of the way back; a drum does not move them. The scale is fixed and gets flatter
-  towards its top, so a held voice still does (`_light` and `window_level` in the runtime). The kept street marks the
-  other windows (`gPane`), so nothing is marched anew.
+  pane stops before it would turn white (`PANE_MOST` in `concrete_window.py`). Each strong kick or snare is a rise at
+  once and a gentle fall, on a fixed scale; a voice alone carries them a little, so a song without drums still moves
+  them (`_light`, `window_hit` and `window_voice` in the runtime). The kept street marks the other windows (`gPane`), so
+  nothing is marched anew.
 - **The road is a record of the music.** The runtime keeps the last 64 samples of what was heard, 36 ms apart: how high
   the bass and the beat stood (Beat Waves), how far the voice bent (Voice Bends) and the stir. The water reads it by
   distance (`heardAge` in `concrete_water.py`), so a front runs from the lamps to the eye in some two seconds and keeps

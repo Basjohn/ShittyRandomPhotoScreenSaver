@@ -38,17 +38,17 @@ LAYOUT = Layout(PREFIX, (
         Panel("Lamps", "colour", "The colour of each lamp",
               ("street_lamp_color", "side_lamp_color", "far_lamp_color", "signal_light_color")),
         Panel("Sparks", "sun", "What the highest notes add to them", ("flares",)),
-        Panel("Street", "floor", "Which street, its ground and its air", ("street", "wetness", "haze", "leaves", "leaf_drift")),
-        Panel("Window", "view", "How a voice turns up the lit windows, and whose shadow stands in one",
-              ("window_voice", "silhouette", "silhouette_rock")))),
+        Panel("Street", "floor", "Which street, its ground and its air", ("street", "wetness", "haze", "leaves", "leaf_drift", "grass")),
+        Panel("Window", "view", "How the beat turns up the lit windows, and whose shadow stands in one",
+              ("window_beat", "silhouette", "silhouette_rock")))),
     Page("camera", "Camera", "camera",
          "The camera's lens and place, and the view that dragging the preview sets.", (
         Panel("Camera", "camera", "Lens and position", ("camera_fov", "camera_position")),
         Panel(VIEW_GROUP, "view", "What dragging the preview sets"))),
 ), fallback="street")
 _ROW_ICONS = {"rain": "flow", "rain_reactivity": "bolt", "stir": "wave", "kick_size": "bolt", "snare_size": "bolt",
-              "waves": "wave", "voice_ripples": "wave", "glitter": "bolt", "surge": "flow", "flares": "sun", "street": "view", "wetness": "floor", "haze": "gradient", "leaves": "flow", "leaf_drift": "flow",
-              "window_voice": "sun", "silhouette": "view", "silhouette_rock": "wave", "camera_fov": "camera"}
+              "waves": "wave", "voice_ripples": "wave", "glitter": "bolt", "surge": "flow", "flares": "sun", "street": "view", "wetness": "floor", "haze": "gradient", "leaves": "flow", "leaf_drift": "flow", "grass": "floor",
+              "window_beat": "sun", "silhouette": "view", "silhouette_rock": "wave", "camera_fov": "camera"}
 
 
 @cache
@@ -100,7 +100,7 @@ class ConcreteRainStudioEvaluator(EngineAnswerEvaluator):
 
     def measurements(self) -> dict[str, dict[str, float]]:
         """Studio-only reads of the frame on screen: what the street hears, the newest of the road's waves, the freshest
-        strike's fading rings, the brightest lamp's spark and how far the voice turns the windows up."""
+        strike's fading rings, the brightest lamp's spark and how far the beat turns the windows up."""
         frame = self._last
         if frame is None:
             return {"sources": {}, "targets": {}, "signals": {}}

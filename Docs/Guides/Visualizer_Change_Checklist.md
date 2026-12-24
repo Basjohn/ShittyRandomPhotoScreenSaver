@@ -21,6 +21,9 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
       frame of a WebP. Concrete Rain went black at every turn and passed all its films, because every one of them stood
       still (operator, 23 Dec).
 
+- [ ] A change of what a mode hears is looked at as curves over real songs before it is filmed: `tools/song_look.py`
+      draws every Signal of its Studio with the kicks and snares under it, and an earlier run behind it.
+
 ## Preset and settings schema coherence (historical regression consolidation)
 
 - [ ] Per-mode curated slot label, editable filename, embedded slot metadata, persisted CUSTOM snapshot and runtime

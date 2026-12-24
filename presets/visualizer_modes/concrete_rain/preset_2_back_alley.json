@@ -1,38 +1,39 @@
 {
-  "description": "A flooded back alley in heavy rain: a cold lamp over the water, a lit window, and hits that land between the walls.",
   "mode": "concrete_rain",
   "name": "Preset 2 (Back Alley)",
   "preset_index": 1,
+  "visualizer_preset_override": true,
+  "visualizer_preset_mode": "concrete_rain",
   "snapshot": {
     "widgets": {
       "spotify_visualizer": {
-        "concrete_rain_audio_block_size": 256,
-        "concrete_rain_bar_count": 32,
-        "concrete_rain_camera_fov": 48.8,
-        "concrete_rain_camera_position": [
-          0.0,
-          0.0,
-          0.0
+        "concrete_rain_rain": 0.27060439560439553,
+        "concrete_rain_rain_reactivity": 0.85,
+        "concrete_rain_stir": 0.4,
+        "concrete_rain_waves": 1.0,
+        "concrete_rain_kick_size": 1.0,
+        "concrete_rain_snare_size": 1.0,
+        "concrete_rain_voice_ripples": 1.2335164835164822,
+        "concrete_rain_glitter": 1.0,
+        "concrete_rain_surge": 1.0,
+        "concrete_rain_flares": 1.0,
+        "concrete_rain_window_beat": 0.5021097046413502,
+        "concrete_rain_street_lamp_color": [
+          255,
+          250,
+          238,
+          255
+        ],
+        "concrete_rain_side_lamp_color": [
+          255,
+          197,
+          127,
+          255
         ],
         "concrete_rain_far_lamp_color": [
           231,
           248,
           255,
-          255
-        ],
-        "concrete_rain_flares": 1.0,
-        "concrete_rain_glitter": 1.0,
-        "concrete_rain_haze": 0.3,
-        "concrete_rain_input_gain": 1.0,
-        "concrete_rain_kick_size": 1.0,
-        "concrete_rain_leaf_drift": 0.0,
-        "concrete_rain_leaves": 0.0,
-        "concrete_rain_rain": 0.2,
-        "concrete_rain_rain_reactivity": 0.85,
-        "concrete_rain_side_lamp_color": [
-          255,
-          197,
-          127,
           255
         ],
         "concrete_rain_signal_light_color": [
@@ -41,33 +42,32 @@
           255,
           255
         ],
-        "concrete_rain_silhouette": "None",
-        "concrete_rain_silhouette_rock": 0.7,
-        "concrete_rain_snare_size": 1.0,
-        "concrete_rain_stir": 0.4,
         "concrete_rain_street": "Alley",
-        "concrete_rain_street_lamp_color": [
-          255,
-          250,
-          238,
-          255
-        ],
-        "concrete_rain_surge": 1.0,
-        "concrete_rain_voice_ripples": 1.0,
-        "concrete_rain_waves": 1.0,
+        "concrete_rain_leaves": 0.0,
+        "concrete_rain_leaf_drift": 0.0,
+        "concrete_rain_silhouette": "SBR",
+        "concrete_rain_silhouette_rock": 0.14767932489451477,
+        "concrete_rain_haze": 0.3,
         "concrete_rain_wetness": 1.0,
-        "concrete_rain_window_voice": 1.0,
+        "concrete_rain_camera_position": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "concrete_rain_camera_fov": 48.8,
+        "concrete_rain_bar_count": 32,
+        "concrete_rain_audio_block_size": 256,
+        "concrete_rain_input_gain": 1.0,
         "mode": "concrete_rain"
       }
     }
   },
   "starting_view": {
-    "concrete_rain_scene_pan_x": 0.0,
-    "concrete_rain_scene_pan_y": 0.0,
+    "concrete_rain_turn": 1.0524444444444447,
+    "concrete_rain_tilt": -0.053333333333333344,
     "concrete_rain_scene_scale": 1.0,
-    "concrete_rain_tilt": 0.0,
-    "concrete_rain_turn": 0.0
+    "concrete_rain_scene_pan_x": 0.0,
+    "concrete_rain_scene_pan_y": 0.0
   },
-  "visualizer_preset_mode": "concrete_rain",
-  "visualizer_preset_override": true
+  "description": "Saved from current Settings state."
 }

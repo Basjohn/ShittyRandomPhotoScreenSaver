@@ -159,6 +159,11 @@ def test_a_default_preset_changed_by_its_number_is_saved_by_its_name(qt_app, tmp
         others = [{name: value for name, value in one[PRESET_REFERENCES_KEY].items() if name != mode}
                   for one in (before, after)]
         assert others[0] == others[1]                     # a default not touched keeps its entry
+        for model in editor._models.values():
+            set_path(model, (*section, get_preset_key(mode)), 0)
+        editor._save_and_validate()                       # number 0: the first preset, whichever stands there, so no name
+        again = load_default_settings_source(base_path)["widgets"]["spotify_visualizer"]
+        assert mode not in again[PRESET_REFERENCES_KEY] and again[get_preset_key(mode)] == 0
         assert load_profile_overrides(overrides_path)[DASHBOARD_PROFILE] == {}
     finally:
         editor.close()

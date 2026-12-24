@@ -962,20 +962,41 @@ class TestVisualizerModeRegistryContract:
             "transient_clamp",
         }
 
-    def test_missing_preset_fallback_uses_canonical_per_mode_default(self, monkeypatch):
+    @staticmethod
+    def _catalogue(monkeypatch, *titles):
         from core.settings import visualizer_presets as vp
-        from core.settings.default_contract import require_canonical_default
-        from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
+        names = [*(f"Preset {slot} ({title})" for slot, title in enumerate(titles, start=1)), "Custom"]
+        monkeypatch.setattr(vp, "get_preset_names", lambda _mode: names)
 
-        # Every mode's canonical default names a preset; the fallback is where
-        # that preset sits now, or the first one when none has the name (never
-        # the trailing Custom slot). The catalogues are invented.
+    def test_a_default_that_names_a_preset_follows_it_and_never_becomes_custom(self, monkeypatch):
+        from core.settings import visualizer_preset_indices as indices
+
+        monkeypatch.setattr(indices, "require_canonical_default", lambda _key: {"bubble": {"preset": "Named"}})
+        for titles, expected in ((("A Look", "Another", "Named"), 2), (("Named", "A Look"), 0), (("A Look", "Another"), 0)):
+            self._catalogue(monkeypatch, *titles)
+            assert indices.get_missing_preset_fallback_index("bubble") == expected
+            assert indices.get_missing_preset_fallback_index("sphere") == 0          # a mode whose default names none
+
+    def test_swapped_presets_change_what_a_new_profile_starts_on_and_no_choice_already_made(self, monkeypatch):
+        """24 Dec: Neon Lake's first and sixth preset changed places, and new profiles went on starting on the old first
+        one, because the default named it. No mode's default names a shipped preset now."""
+        from core.settings.default_contract import require_canonical_default
+        from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_preset_key
+        from core.settings.visualizer_preset_indices import (
+            preset_choice, repair_preset_references, with_default_choices)
+
+        fresh = require_canonical_default("widgets.spotify_visualizer")
         for mode in VISUALIZER_MODE_IDS:
-            named = require_canonical_default(f"widgets.spotify_visualizer.preset_references.{mode}.preset")
-            for titles, expected in ((("A Look", "Another", named), 2), ((named, "A Look"), 0), (("A Look", "Another"), 0)):
-                names = [*(f"Preset {slot} ({title})" for slot, title in enumerate(titles, start=1)), "Custom"]
-                monkeypatch.setattr(vp, "get_preset_names", lambda _mode, names=names: names)
-                assert vp.get_missing_preset_fallback_index(mode) == expected
+            key = get_preset_key(mode)
+            self._catalogue(monkeypatch, "Old First", "Second")
+            old = repair_preset_references(with_default_choices({"mode": mode}))
+            chosen = {**fresh, **preset_choice(fresh, mode, 1)}
+            self._catalogue(monkeypatch, "Second", "Old First")
+            for section in (fresh, with_default_choices({"mode": mode})):
+                new = repair_preset_references(section)
+                assert (new[key], new["preset_references"][mode]["preset"]) == (0, "Second")
+            assert repair_preset_references(old)[key] == 1                  # a profile that started before the swap
+            assert repair_preset_references(chosen)[key] == 0               # "Second", chosen by hand, now first
 
     def test_unknown_mode_falls_back_to_default_mode(self):
         from core.settings.models import VisualizerSettings

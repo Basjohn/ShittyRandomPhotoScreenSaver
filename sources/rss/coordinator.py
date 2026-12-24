@@ -13,12 +13,17 @@ core:
   fills every connected display in fill mode without upscaling, and refused
   from its header (a few kilobytes) otherwise. Refusals are remembered.
 
-Session rotation keeps a full pool fresh: once per process session (not per
-settings rebuild) up to a third of the pool target is replaced, stale images
-(older than ``STALE_AFTER_HOURS``) oldest first. An old image is retired only
-after its replacement is on disk, so an offline session never shrinks the
-pool; images that cannot fill the current displays are hidden at once. Retired
-files are deleted at the next session start.
+Which source the next image comes from is drawn by chance, weighted by its place
+in the user's list (``sources.rss.pools.WallpaperSourceDraw``).
+
+Rotation keeps a full pool fresh: a process session (not a settings rebuild) may
+replace up to a third of the pool target, and again after a day of running:
+images of sources no longer chosen first, then stale ones (older than
+``STALE_AFTER_HOURS``) oldest first. What one pass does not manage the next goes
+on with. An old image is retired only after its replacement is on disk, so an
+offline session never shrinks the pool; images that cannot fill the current
+displays are hidden at once. Retired files are deleted at the next session
+start and do not come back soon.
 
 There is no scheduler, timer or thread here: the engine's existing IO-lane task
 and background refresh drive passes, one at a time.
@@ -26,15 +31,14 @@ and background refresh drive passes, one at a time.
 from __future__ import annotations
 
 from enum import Enum, auto
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import partial
 import math
 from pathlib import Path
 import shutil
-import secrets
 import threading
 import time
-from typing import Callable, Dict, Iterator, List, Optional, Tuple
+from typing import Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 from urllib.parse import urlparse
 
 from core.feeds.cache import FeedCacheStore
@@ -45,26 +49,33 @@ from core.logging.logger import get_logger
 from sources.base_provider import ImageMetadata
 from sources.rss.cache import PoolEntry, RSSCache, url_key
 from sources.rss.constants import (
+    ASK_AGAIN_HOURS,
     DEFAULT_MAX_CACHE_SIZE_MB,
     DEFAULT_TIMEOUT_SECONDS,
     FEED_MAX_ITEMS,
     HOST_MIN_INTERVAL_SECONDS,
     LISTING_SOCKET_TIMEOUT_SECONDS,
+    MAX_IMAGE_ATTEMPTS_PER_DRAW,
     MAX_IMAGE_ATTEMPTS_PER_PASS,
     MIN_WALLPAPER_HEIGHT,
     MIN_WALLPAPER_WIDTH,
+    ROTATE_AGAIN_HOURS,
     SESSION_REPLACE_FRACTION,
     STALE_AFTER_HOURS,
     TARGET_TOTAL_IMAGES,
+    UNWANTED_AFTER_HOURS,
 )
 from sources.rss.image_fetch import fills_displays, image_size_of_file
 from sources.rss.source_health import custom_feed_source_id, feed_store_dir, pool_source_id, source_cache_key
-from sources.rss.pools import PoolEndpoint, WallpaperPoolRotation, WallpaperPoolSelection, get_wallpaper_pool, examine_pool_response, MAX_DOCUMENTS_PER_PASS, MAX_STARTUP_DOCUMENTS, STARTUP_ACQUISITION_SECONDS
+from sources.rss.pools import (
+    MAX_DOCUMENTS_PER_PASS, MAX_IMAGES_PER_LISTING, STARTUP_ACQUISITION_SECONDS, PoolEndpoint, WallpaperPoolSelection,
+    WallpaperSourceDraw, examine_pool_response, get_wallpaper_pool, is_wallpaper_pool, ordered_sources,
+)
 
 logger = get_logger(__name__)
 
 _ROTATION_LOCK = threading.Lock()
-_ROTATED_THIS_PROCESS: set[str] = set()
+_REPLACED_THIS_PROCESS: dict[str, list[float]] = {}
 _LOADED_THIS_PROCESS: set[str] = set()
 
 
@@ -78,14 +89,29 @@ def _first_load_this_process(cache_dir: Path) -> bool:
         return True
 
 
-def _claim_session_rotation(cache_dir: Path) -> bool:
-    """True once per process for a pool directory (settings rebuilds reuse the claim)."""
-    key = str(Path(cache_dir).resolve())
+def _replacements_left(cache_dir: Path, share: int) -> int:
+    """How many images of a pool directory this process may still replace (settings rebuilds share the count)."""
+    since = time.time() - ROTATE_AGAIN_HOURS * 3600.0
     with _ROTATION_LOCK:
-        if key in _ROTATED_THIS_PROCESS:
-            return False
-        _ROTATED_THIS_PROCESS.add(key)
-        return True
+        done = [at for at in _REPLACED_THIS_PROCESS.get(str(Path(cache_dir).resolve()), ()) if at > since]
+    return max(0, share - len(done))
+
+
+def _count_replacement(cache_dir: Path) -> None:
+    now = time.time()
+    with _ROTATION_LOCK:
+        done = _REPLACED_THIS_PROCESS.setdefault(str(Path(cache_dir).resolve()), [])
+        done[:] = [*(at for at in done if at > now - ROTATE_AGAIN_HOURS * 3600.0), now]
+
+
+@dataclass
+class _Listing:
+    """One source's listing while a pass draws from it."""
+
+    url: str
+    items: Iterator[FeedItem]
+    left: float  # images it may still give
+    shown_before: List[FeedItem]
 
 
 class RSSState(Enum):
@@ -116,12 +142,12 @@ class RSSCoordinator:
         shutdown_check: Optional[Callable[[], bool]] = None,
         required_size: Optional[Tuple[int, int]] = None,
         pool_selection=None,
+        source_order: Iterable[str] = (),
     ):
         urls = feed_urls if feed_urls is not None else []
         self.feed_urls: List[str] = list(dict.fromkeys(
             normalize_feed_address(url) for url in urls if str(url or "").strip()))
         self._pool_selection = pool_selection if isinstance(pool_selection, WallpaperPoolSelection) else WallpaperPoolSelection.from_mapping(pool_selection)
-        self._pool_rotation = WallpaperPoolRotation(self.feed_urls, self._pool_selection, seed=secrets.token_hex(3))
         self._state_lock = threading.Lock()
         self._state = RSSState.IDLE
         self._thread_manager = thread_manager
@@ -129,6 +155,11 @@ class RSSCoordinator:
         self._timeout = max(5, int(timeout))
         self._target_total_images = max(1, int(target_total_images))
         self._required = self._valid_required(required_size)
+        # A pool's id looks like a bare host name: only an address is put into the shape the feeds have here.
+        order = [key if is_wallpaper_pool(key) else normalize_feed_address(key) for key in source_order]
+        sources = ordered_sources(self.feed_urls, self._pool_selection.active_ids, order)
+        self._draw = WallpaperSourceDraw(sources, self._pool_selection, size=self._required)
+        self._nothing_new_until = 0.0
         self._save_directory = Path(save_directory) if save_to_disk and save_directory else None
         if self._save_directory is not None:
             try:
@@ -238,27 +269,28 @@ class RSSCoordinator:
 
     def load_sync(self, *, bootstrap: bool = False) -> List[ImageMetadata]:
         self.warm_cache()
-        return self._run_pass(None, session=True, bootstrap=bootstrap and self._cache.count == 0)
+        return self._run_pass(self._draw, session=True, bootstrap=bootstrap and self._cache.count == 0)
 
     def seed_sync(self) -> List[ImageMetadata]:
-        """One bounded Settings top-up; never claim rotation or replace cached images."""
+        """One bounded Settings top-up; never replaces cached images."""
         if not self._alive():
             return []
         self.warm_cache()
-        return self._run_pass(None, session=False, bootstrap=True, seed=True)
+        return self._run_pass(self._draw, bootstrap=True, seed=True)
 
     @property
     def source_count(self) -> int:
         return len(self.feed_urls) + len(self._pool_selection.active_ids)
 
     def refresh_next_sources(self) -> List[ImageMetadata]:
-        """One fair bounded opportunity on the existing engine refresh cadence."""
-        return self._run_pass(None, session=False)
+        """One bounded pass on the existing engine refresh cadence. Returns new images."""
+        return self._run_pass(self._draw)
 
-    def refresh_single_feed(self, feed_url: str) -> List[ImageMetadata]:
-        """Background top-up from one feed (conditional; no rotation). Returns new images."""
-        url = normalize_feed_address(feed_url)
-        return self._run_pass([url] if url in self.feed_urls else [], session=False)
+    @property
+    def has_replacements_due(self) -> bool:
+        """The pool holds images that a pass would replace now, and the last one that tried found something new for them.
+        Cheap: no network."""
+        return time.monotonic() >= self._nothing_new_until and bool(self._due_replacements())
 
     def set_shutdown_check(self, cb: Optional[Callable[[], bool]]) -> None:
         self._shutdown_check = cb
@@ -287,7 +319,7 @@ class RSSCoordinator:
             return True
         return fills_displays(entry.width, entry.height, self._required)
 
-    def _run_pass(self, feeds: List[str] | None, *, session: bool, bootstrap: bool = False,
+    def _run_pass(self, draw: WallpaperSourceDraw, *, session: bool = False, bootstrap: bool = False,
                   seed: bool = False) -> List[ImageMetadata]:
         if not self._pass_lock.acquire(blocking=False):
             logger.debug("[RSS_COORD] A pass is already running; skipped")
@@ -296,35 +328,25 @@ class RSSCoordinator:
         self._pass_deadline = time.monotonic() + STARTUP_ACQUISITION_SECONDS if bootstrap else None
         new_images: List[ImageMetadata] = []
         try:
-            replace: List[PoolEntry] = []
-            if session and _claim_session_rotation(self._cache.cache_dir):
-                replace = self._begin_session_rotation()
+            if session:
+                self._measure_and_hide()
+            replace = [] if seed else self._due_replacements()
             cached = sum(self._admissible(entry) for entry in self._cache.entries) if seed else self._cache.count
             missing = max(0, self._target_total_images - cached)
             wanted = missing + len(replace)
-            # Advance only after this pass owns the existing lock and actually
-            # needs images. Full/offline caches are never emptied by selection.
-            document_budget = MAX_STARTUP_DOCUMENTS if bootstrap else MAX_DOCUMENTS_PER_PASS
-            attempts = [0]
-            while wanted and document_budget > 0:
-                if not self._alive():
-                    raise _PassStopped()
-                endpoints = self._pool_rotation.next_endpoints(min(MAX_DOCUMENTS_PER_PASS, document_budget)) if feeds is None else tuple(PoolEndpoint(url, url) for url in feeds)
-                if not endpoints:
-                    break
-                document_budget -= sum(2 if endpoint.pool_id == "nasa.space" else 1 for endpoint in endpoints)
-                logger.info("[RSS_COORD] Pass: pool=%d target=%d missing=%d replacing=%d feeds=%d",
-                            self._cache.count, self._target_total_images, missing, len(replace), len(endpoints))
-                for entry in self._acquire(endpoints, wanted, attempts=attempts):
+            # Nothing is asked of any site unless the pool needs images.
+            if wanted:
+                logger.info("[RSS_COORD] Pass: pool=%d target=%d missing=%d replacing=%d sources=%d",
+                            self._cache.count, self._target_total_images, missing, len(replace), len(draw.sources))
+                for entry in self._acquire(draw, wanted, holes=missing):
                     new_images.append(entry.metadata)
                     if missing > 0:
                         missing -= 1
                     elif replace:
                         self._retire([replace.pop(0)])
-                # Only the one empty-cache startup job may advance after a zero
-                # opportunity. Keep one shared image-attempt budget across it.
-                if not bootstrap or new_images or attempts[0] >= MAX_IMAGE_ATTEMPTS_PER_PASS:
-                    break
+                        _count_replacement(self._cache.cache_dir)
+                # The sources were asked and have nothing new: a full pool can wait before it asks them again.
+                self._nothing_new_until = 0.0 if new_images else time.monotonic() + ASK_AGAIN_HOURS * 3600.0
             if bootstrap and wanted and not new_images:
                 logger.warning("[RSS_COORD] Empty startup acquisition exhausted bounded source opportunities")
             # L3-c audit S2: a stopped coordinator (retired by a source rebuild, a teardown or a shutdown) evicts no files:
@@ -359,8 +381,8 @@ class RSSCoordinator:
             logger.info("[RSS_COORD] Pass complete: %d new images", len(new_images))
         return new_images
 
-    def _begin_session_rotation(self) -> List[PoolEntry]:
-        """Measure unmeasured files, hide undersized ones, pick stale ones to replace."""
+    def _measure_and_hide(self) -> None:
+        """At a session's start: measure unmeasured files, hide the ones that cannot fill the displays."""
         for entry in list(self._cache.entries):
             if entry.width is None or entry.height is None:
                 measured = image_size_of_file(entry.path)
@@ -371,11 +393,21 @@ class RSSCoordinator:
             logger.info("[RSS_COORD] Hiding %d pool images that cannot fill %dx%d",
                         len(undersized), *self._required)
             self._retire(undersized)
-        cutoff = time.time() - STALE_AFTER_HOURS * 3600.0
-        stale = sorted((e for e in self._cache.entries if e.fetched_at < cutoff),
-                       key=lambda e: e.fetched_at)
-        quota = max(1, math.ceil(self._target_total_images / SESSION_REPLACE_FRACTION))
-        return stale[:quota]
+
+    def _due_replacements(self) -> List[PoolEntry]:
+        """What this process may replace now: images of sources no longer chosen, then stale ones, oldest first."""
+        left = _replacements_left(self._cache.cache_dir,
+                                  max(1, math.ceil(self._target_total_images / SESSION_REPLACE_FRACTION)))
+        if not left:
+            return []
+        now = time.time()
+        chosen = frozenset(self._draw.sources)
+        due = []
+        for entry in self._cache.entries:
+            wanted = not entry.origin or entry.origin in chosen
+            if entry.fetched_at < now - (STALE_AFTER_HOURS if wanted else UNWANTED_AFTER_HOURS) * 3600.0:
+                due.append((wanted, entry.fetched_at, entry))
+        return [entry for _wanted, _at, entry in sorted(due, key=lambda row: row[:2])[:left]]
 
     def _retire(self, entries: List[PoolEntry]) -> None:
         paths = self._cache.retire(entries)
@@ -387,42 +419,81 @@ class RSSCoordinator:
     # Acquisition
     # ------------------------------------------------------------------
 
-    def _acquire(self, feeds, wanted: int, *, attempts: List[int] | None = None) -> Iterator[PoolEntry]:
-        """New pool entries, taken round-robin across feeds, until ``wanted`` or bounds."""
-        streams = []
-        for endpoint in feeds:
+    def _acquire(self, draw: WallpaperSourceDraw, wanted: int, *, holes: int = 0) -> Iterator[PoolEntry]:
+        """New pool entries, each from the source the draw names, until ``wanted`` or a bound.
+
+        ``holes``: how many of them fill an empty place. Only these may be images that were in the pool before, and only
+        when a source has nothing else."""
+        documents, attempts, produced = MAX_DOCUMENTS_PER_PASS, [0], 0
+        listings: Dict[str, _Listing] = {}
+        done: set[str] = set()  # sources with nothing (more) to give in this pass
+        while produced < wanted:
             if not self._alive():
                 raise _PassStopped()
-            feed_url = endpoint.url
-            document = self._document(feed_url, pool_endpoint=endpoint) if endpoint.pool_id else self._document(feed_url)
-            if document is not None and endpoint.pool_id == "nasa.space":
-                # Search plus exactly ONE manifest consumes this opportunity's
-                # two-document budget. Never fetch a manifest for every result.
-                item = document.items[endpoint.item_index % len(document.items)]
-                asset = PoolEndpoint(endpoint.source_id + ".asset", item.action_url, endpoint.pool_id)
-                document = self._document(asset.url, pool_endpoint=asset)
-                if document is not None and document.home_url != asset.url:
-                    document = None  # a different asset's last-good is not this manifest
-                feed_url = asset.url
-            if document is not None:
-                streams.append((feed_url, iter(document.items)))
-        attempts = [0] if attempts is None else attempts
-        produced = 0
-        while streams and produced < wanted:
-            for feed_url, items in list(streams):
-                item = next(items, None)
-                if item is None:
-                    streams.remove((feed_url, items))
-                    continue
-                entry = self._acquire_item(feed_url, item, attempts)
-                if entry is not None:
-                    produced += 1
-                    yield entry
-                    if produced >= wanted:
-                        return
-                if attempts[0] >= MAX_IMAGE_ATTEMPTS_PER_PASS:
-                    logger.info("[RSS_COORD] Attempt bound reached (%d)", attempts[0])
+            if attempts[0] >= MAX_IMAGE_ATTEMPTS_PER_PASS:
+                logger.info("[RSS_COORD] Attempt bound reached (%d)", attempts[0])
+                return
+            source = draw.draw(done)
+            if source is None:
+                return
+            listing = listings.get(source)
+            if listing is None or listing.left <= 0:
+                if draw.documents(source) > documents:
+                    draw.put_back(source)
                     return
+                documents -= draw.documents(source)
+                listing = listings[source] = self._open_listing(draw, source, done)
+                if listing is None:
+                    continue
+            entry = self._next_image(listing, source, attempts, may_repeat=produced < holes)
+            if entry is None:
+                done.add(source)
+                continue
+            listing.left -= 1
+            produced += 1
+            yield entry
+
+    def _open_listing(self, draw: WallpaperSourceDraw, source: str, done: set) -> Optional[_Listing]:
+        """The source's next listing; None when it has none, and the source is ``done`` unless another is worth asking."""
+        endpoint = draw.next_listing(source)
+        pool = draw.is_pool(source)
+        document = self._document(endpoint.url, pool_endpoint=endpoint) if pool else self._document(endpoint.url)
+        if document is None or not document.items:
+            if document is None or not draw.was_empty(source):
+                done.add(source)
+            return None
+        url, items = endpoint.url, document.items
+        if source == "nasa.space":
+            # Search plus exactly ONE manifest consumes this opportunity's two-document budget. Never fetch a manifest
+            # for every result.
+            item = items[endpoint.item_index % len(items)]
+            asset = PoolEndpoint(endpoint.source_id + ".asset", item.action_url, endpoint.pool_id)
+            document = self._document(asset.url, pool_endpoint=asset)
+            if document is None or document.home_url != asset.url:  # a different asset's last-good is not this manifest
+                done.add(source)
+                return None
+            url, items = asset.url, document.items
+        elif pool:
+            items = draw.shuffled(items)
+        # A feed has one listing, read from its newest entry on; a pool's next images come from another page.
+        left = 1 if source == "nasa.space" else MAX_IMAGES_PER_LISTING if pool else math.inf
+        return _Listing(url, iter(items), left, [])
+
+    def _next_image(self, listing: _Listing, source: str, attempts: List[int], *, may_repeat: bool) -> Optional[PoolEntry]:
+        """The listing's next image that is new to the pool. One the pool had before waits until nothing else is left."""
+        bound = min(MAX_IMAGE_ATTEMPTS_PER_PASS, attempts[0] + MAX_IMAGE_ATTEMPTS_PER_DRAW)
+        for item in listing.items:
+            if any(self._cache.was_shown(candidate.url) for candidate in item.images):
+                listing.shown_before.append(item)
+                continue
+            entry = self._acquire_item(listing.url, item, attempts, origin=source)
+            if entry is not None or attempts[0] >= bound:
+                return entry
+        while may_repeat and listing.shown_before and attempts[0] < bound:
+            entry = self._acquire_item(listing.url, listing.shown_before.pop(0), attempts, origin=source)
+            if entry is not None:
+                return entry
+        return None
 
     def _ordered_candidates(self, item: FeedItem) -> List[FeedImageCandidate]:
         """Declared-large first, then unsized; an entry declared too small is skipped whole."""
@@ -434,7 +505,7 @@ class RSSCoordinator:
         unsized = [c for c in item.images if not (c.width and c.height)]
         return large + unsized
 
-    def _acquire_item(self, feed_url: str, item: FeedItem, attempts: List[int]) -> Optional[PoolEntry]:
+    def _acquire_item(self, feed_url: str, item: FeedItem, attempts: List[int], *, origin: str = "") -> Optional[PoolEntry]:
         from core.feeds.artwork import ArtworkCancelled
         from core.feeds.artwork_transport import ArtworkFetchError
         from sources.rss.image_fetch import WallpaperRejected, fetch_wallpaper
@@ -464,13 +535,15 @@ class RSSCoordinator:
             except ArtworkFetchError as exc:
                 logger.debug("[RSS_COORD] Image fetch failed %s: %s",
                              redacted_url_for_log(candidate.url), exc)
+                if exc.retry_seconds is not None:  # or a listing's dead first images would keep every pass from the rest
+                    self._cache.remember_rejected(candidate.url, None, seconds=exc.retry_seconds)
                 continue
             except Exception as exc:  # one odd image never ends the pass
                 logger.warning("[RSS_COORD] Image skipped %s: %s",
                                redacted_url_for_log(candidate.url), type(exc).__name__)
                 continue
             entry = self._cache.add(result.path, width=result.width, height=result.height,
-                                    url=candidate.url, source=feed_url, title=item.title)
+                                    url=candidate.url, source=feed_url, title=item.title, origin=origin)
             self._save_copy(result.path)
             logger.info("[RSS_COORD] +1 %dx%d from %s", result.width, result.height,
                         redacted_url_for_log(feed_url))
@@ -531,6 +604,7 @@ class RSSCoordinator:
                 document_adapter=json_image_listing if provider is None else None,
                 response_examiner=partial(examine_pool_response, provider=provider) if provider is not None else None,
                 max_discovery_fetches=1 if provider is not None else None,
+                empty_is_sound=provider is not None,
             )
             self._sources[key] = source
         elif source.spec.url != feed_url:

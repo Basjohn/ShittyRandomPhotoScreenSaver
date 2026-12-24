@@ -15,7 +15,9 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QPainter, QPen, QPalette
 from ui.widgets.continuous_border import OutlinedListWidget
 from ui.tabs import shared_styles
-from ui.tabs.online_source_rows import build_online_source_list, refresh_online_source_list, selected_feed_url
+from ui.tabs.online_source_rows import (
+    LIST_HEADING, LIST_TOOLTIP, bind_to_choice, build_online_source_list, refresh_online_source_list, remove_source, selected_source,
+)
 from ui.tabs.shared_styles import (
     NoWheelSlider,
     add_aligned_row,
@@ -223,28 +225,60 @@ class SourcesTab(QWidget):
         )
         rss_layout.setSpacing(12)
 
-        self.pool_status_label = QLabel()
-        self.pool_status_label.setWordWrap(True)
-        rss_layout.addWidget(self.pool_status_label)
         custom_feed_hint = (
             "RSS, Atom and JSON feeds, or JSON image listings. Only images at "
             "least as large as your displays are kept; smaller ones are skipped "
             "automatically."
         )
-        # The list below holds the active pools and the custom feeds.
-        self.custom_feeds_label = QLabel("Pools and Custom Feeds")
-        self.custom_feeds_label.setToolTip(custom_feed_hint)
+        self.custom_feeds_label = QLabel(LIST_HEADING)
+        self.custom_feeds_label.setToolTip(LIST_TOOLTIP)
         shared_styles.bind_shared_styles(
             self.custom_feeds_label,
             "INFO_LABEL_STYLE",
             base_style="padding: 5px 0px;",
         )
-        rss_layout.addWidget(self.custom_feeds_label)
+        self.just_make_it_work_btn = OutlinedButton("Just Make It Work", role="source")
+        self.just_make_it_work_btn.setToolTip(
+            "Tick the wallpaper pools you like: nature, gaming, anime, space and more. Your own feeds, your folders and "
+            "the images already downloaded are kept."
+        )
+        self.just_make_it_work_btn.clicked.connect(self._on_just_make_it_work_clicked)
+        heading = QHBoxLayout()
+        heading.setContentsMargins(0, 0, shared_styles.FIELD_SHADOW_ROOM, 0)
+        heading.addWidget(self.custom_feeds_label)
+        heading.addStretch()
+        heading.addWidget(self.just_make_it_work_btn)
+        rss_layout.addLayout(heading)
 
-        # Online sources: active Just Make It Work pools, then custom feeds, each with its status mark.
-        # Built and filled by the owner Guided Setup shares; six rows without a scrollbar, URLs elide in the row.
-        self.rss_list = build_online_source_list(212)
+        # Online sources in one order: pools and custom feeds, each with its share and its status mark.
+        # Built and filled by the owner Guided Setup shares; eight rows without a scrollbar, addresses elide in the row.
+        self.rss_list = build_online_source_list(276, self._settings)
+        self.rss_list.orderChanged.connect(lambda _keys: self._emit_sources_changed())
         rss_layout.addWidget(self.rss_list)
+
+        list_buttons = QHBoxLayout()
+        self.source_up_btn = OutlinedButton("Move Up", role="source")
+        self.source_up_btn.setToolTip("Use the chosen source more.")
+        self.source_up_btn.clicked.connect(lambda: self.rss_list.move_selected(-1))
+        self.source_down_btn = OutlinedButton("Move Down", role="source")
+        self.source_down_btn.setToolTip("Use the chosen source less.")
+        self.source_down_btn.clicked.connect(lambda: self.rss_list.move_selected(1))
+        self.remove_rss_btn = OutlinedButton("Remove Selected", role="source")
+        self.remove_rss_btn.setToolTip("Take the chosen pool or feed off the list. A pool can be ticked again under Just Make It Work.")
+        self.remove_rss_btn.clicked.connect(self._remove_rss)
+        self.remove_all_rss_btn = OutlinedButton("Remove All Feeds", role="source")
+        self.remove_all_rss_btn.setToolTip("Remove every feed you added yourself. The pools stay.")
+        self.remove_all_rss_btn.clicked.connect(self._remove_all_rss)
+        self.clear_rss_cache_btn = OutlinedButton("Clear Cache", role="source")
+        self.clear_rss_cache_btn.setToolTip(CLEAR_FEED_CACHE_TIP)
+        self.clear_rss_cache_btn.clicked.connect(self._on_clear_rss_cache_clicked)
+        bind_to_choice(self.rss_list, self.source_up_btn, self.source_down_btn, self.remove_rss_btn)
+        for button in (self.source_up_btn, self.source_down_btn, self.remove_rss_btn, self.remove_all_rss_btn):
+            list_buttons.addWidget(button)
+        list_buttons.addStretch()
+        list_buttons.addWidget(self.clear_rss_cache_btn)
+        list_buttons.setContentsMargins(0, 0, shared_styles.FIELD_SHADOW_ROOM, 0)
+        rss_layout.addLayout(list_buttons)
 
         # RSS input
         rss_input = QHBoxLayout()
@@ -262,27 +296,6 @@ class SourcesTab(QWidget):
         rss_input.addWidget(self.add_rss_btn)
         rss_input.setContentsMargins(0, 0, shared_styles.FIELD_SHADOW_ROOM, 0)
         rss_layout.addLayout(rss_input)
-
-        # RSS buttons
-        rss_buttons = QHBoxLayout()
-        self.clear_rss_cache_btn = OutlinedButton("Clear Cache", role="source")
-        self.clear_rss_cache_btn.setToolTip(CLEAR_FEED_CACHE_TIP)
-        self.clear_rss_cache_btn.clicked.connect(self._on_clear_rss_cache_clicked)
-        self.just_make_it_work_btn = OutlinedButton("Just Make It Work", role="source")
-        self.just_make_it_work_btn.setToolTip(
-            "Choose themed online wallpaper pools and discovery order. Custom feeds, folders and cached images are preserved."
-        )
-        self.just_make_it_work_btn.clicked.connect(self._on_just_make_it_work_clicked)
-        self.remove_rss_btn = OutlinedButton("Remove Selected", role="source")
-        self.remove_rss_btn.clicked.connect(self._remove_rss)
-        self.remove_all_rss_btn = OutlinedButton("Remove All", role="source")
-        self.remove_all_rss_btn.clicked.connect(self._remove_all_rss)
-        rss_buttons.addWidget(self.clear_rss_cache_btn)
-        rss_buttons.addWidget(self.just_make_it_work_btn)
-        rss_buttons.addWidget(self.remove_rss_btn)
-        rss_buttons.addWidget(self.remove_all_rss_btn)
-        rss_buttons.addStretch()
-        rss_layout.addLayout(rss_buttons)
 
         # RSS save to disk option
         self.rss_save_to_disk = QCheckBox("Save All RSS Images To Disk")
@@ -528,29 +541,14 @@ class SourcesTab(QWidget):
             StyledPopup.show_info(self, "Duplicate", "This feed is already added.")
 
     def _remove_rss(self) -> None:
-        """Remove selected RSS feed source (a pool row is managed by Just Make It Work, never removed here).
-
-        Robust against settings returning None, non-list types, or the
-        URL text being desynchronised from the persisted list; the rows are
-        then rebuilt from what is stored.
-        """
-        url = selected_feed_url(self.rss_list)
-        if url is None:
+        """Take the chosen pool or custom feed off the list; the rows are then rebuilt from what is stored."""
+        chosen = selected_source(self.rss_list)
+        if chosen is None:
             return
-
-        try:
-            rss_feeds = list(self._settings.get('sources.rss_feeds') or [])
-
-            if url in rss_feeds:
-                rss_feeds.remove(url)
-            self._settings.set('sources.rss_feeds', rss_feeds)
-            self._settings.save()
-        except Exception as e:
-            logger.warning(f"Failed to update settings while removing RSS feed: {e}")
-
+        remove_source(self._settings, *chosen)
         self._update_ratio_control_state()
         self._emit_sources_changed()
-        logger.info(f"Removed RSS feed: {url}")
+        logger.info("Removed online wallpaper source (%s)", chosen[0])
 
     def _remove_all_rss(self) -> None:
         """Remove all custom RSS feed sources (Just Make It Work pools stay with the pool chooser)."""
@@ -701,10 +699,7 @@ class SourcesTab(QWidget):
         from sources.rss.pools import online_source_count
         count = online_source_count(self._settings)
         # The tab's one refresh edge (load and every source change): rows and their stored status, no fetch.
-        active = refresh_online_source_list(self.rss_list, self._settings)
-        labels = [pool.label for pool in active]
-        self.pool_status_label.setText(f"Pools: {len(labels)} enabled" if labels else "Pools: off")
-        self.pool_status_label.setToolTip("\n".join(labels) if labels else "Custom feeds below remain independent.")
+        refresh_online_source_list(self.rss_list, self._settings)
         has_folders = len(folders) > 0
         has_rss = count > 0
         both_available = has_folders and has_rss

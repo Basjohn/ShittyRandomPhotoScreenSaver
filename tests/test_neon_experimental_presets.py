@@ -8,6 +8,7 @@ import pytest
 from core.settings.default_contract import require_canonical_default
 from core.settings.models import VisualizerSettings
 from core.settings.visualizer_mode_registry import get_visualizer_view_pose_keys
+from core.settings.visualizer_preset_indices import preset_choice
 from core.settings.visualizer_presets import (
     apply_preset_to_config, build_normalized_custom_snapshot, get_custom_preset_index,
     get_presets, get_preset_file_path, resolve_visualizer_activation_payload,
@@ -41,6 +42,7 @@ def test_each_current_neon_art_file_has_owned_schema_roundtrip_and_independent_v
               'mode':mode,'preset_shockwave_grid':index,
               'shockwave_grid_turn':.12,'shockwave_grid_tilt':.31,
               'shockwave_grid_scene_scale':1.52,'shockwave_grid_scene_pan_x':.03,'shockwave_grid_scene_pan_y':-.04}
+        live.update(preset_choice(live,mode,index))
         applied=apply_preset_to_config(mode,index,live)
         assert all(applied[key]==live[key] for key in view)
         activation=resolve_visualizer_activation_payload(live)

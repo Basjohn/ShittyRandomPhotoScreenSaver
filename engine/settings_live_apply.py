@@ -229,7 +229,8 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
     # share, the RSS cache, save, refresh and staleness values): one in-place rebuild of the sources at the close. The
     # store names the section's leaves flat (``sources.wallpaper_pools.enabled``); the whole pool map is named too.
     **{f"sources.{leaf}": SOURCES for leaf in (
-        "folders", "local_ratio", "rss_background_cap", "rss_feeds", "rss_refresh_minutes", "rss_rotating_cache_size",
+        "folders", "local_ratio", "online_order", "rss_background_cap", "rss_feeds", "rss_refresh_minutes",
+        "rss_rotating_cache_size",
         "rss_save_directory", "rss_save_to_disk", "rss_stale_minutes", "wallpaper_pools", "wallpaper_pools.enabled",
         "wallpaper_pools.selected", "wallpaper_pools.discovery_order")},
     # ``guided_setup_silenced``: the dialog's no-source decision and onboarding only; ``mode``: no runtime reader.

@@ -12,6 +12,7 @@ from core.settings.visualizer_mode_registry import (
     get_preset_key,
     is_mode_active,
 )
+from core.settings.visualizer_preset_indices import preset_choice
 from core.settings.visualizer_presets import (
     build_normalized_custom_snapshot,
     get_custom_preset_index,
@@ -248,7 +249,7 @@ def test_malformed_custom_cache_is_rejected_before_activation() -> None:
 def test_previous_wraps_from_first_to_custom(mode):
     config = _default_visualizer_config()
     config.update(mode=mode)
-    config[get_preset_key(mode)] = 0
+    config.update(preset_choice(config, mode, 0))
     target = resolve_next_visualizer_runtime_preset(config, {}, mode=mode, direction=-1)
     assert target.target_index == get_custom_preset_index(mode)
     assert target.visualizer_config["mode"] == mode

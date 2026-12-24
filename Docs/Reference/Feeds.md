@@ -320,24 +320,27 @@ widget. They maintain an image pool for wallpaper rotation, not a list of storie
   Disk* copies every kept feed image (every image admitted to the wallpaper pool; too-small ones are never downloaded)
   to a chosen folder and never deletes from it. Folders and Online Wallpaper Feeds are two accordion buckets whose
   titles carry their counts; the ratio slider below both balances local folders against feeds.
-- **Sources list and status marks.** The Online Wallpaper Feeds list (heading "Pools and Custom Feeds") shows each
-  active Just Make It Work pool as a row `JMIT POOL → <Pool Name>`: the ALL CAPS tag in the list accent
-  (`control.list.selected_accent`), the arrow glyph in `text.secondary`, the pool name in the row text
-  (`control.list.text`); not selectable, never removed by Remove Selected or Remove All: the pool chooser manages it.
-  Then each custom feed URL (elided in the middle, short of its mark), and one empty-state row when there are neither.
-  The list wears the shared Settings list style with the Themes list and the Folders list
-  (`shared_styles.apply_settings_list_style`: one typography and row height; colours, hover and selection from the root
-  list rule; seam-free frame from `OutlinedListWidget`); the delegate (`ui/tabs/online_source_rows.py`) draws with the
-  list's font and sets none, so no face is ever synthesised. Every row carries a right-aligned painted mark in the
-  theme's semantic roles, the font's cap height tall and stroked like the Themes list's star: a check
-  (`popup.icon.success`) when the source's last check succeeded, an X (`popup.icon.error`) when its last check failed, a
-  hollow circle (`text.tertiary`) when it has never been tried; the tooltip says why (last success time, or the stored
-  failure reason). The state is the `FeedHealth` the sources already persist (`<rss cache>/state/feeds/*.json`), read
-  side-effect free by `sources/rss/source_health.py` (`core.feeds.cache.peek_feed_health`: no directory created, nothing
-  quarantined, no document parsed). The coordinator names its `FeedSource` records with the same helpers, so Settings
-  and acquisition cannot drift. A pool with several endpoints (NASA's subjects) shows its most recently checked
-  endpoint. The list is rebuilt on the tab's existing edges only (load, a source added or removed, pools chosen):
-  opening Settings makes no network request and adds no timer or polling. The "Pools: N enabled" summary above stays.
+- **Sources list and status marks.** The Online Wallpaper Feeds list (heading "Pools and Feeds, Most Used First: Drag to Reorder") shows
+  pools and custom feeds in one order, the user's own (`sources.online_order`; dragged, or moved by the buttons): the
+  higher a row, the likelier its source gives the next picture, and each row says how likely in percent
+  (`text.secondary`, before its mark). An active Just Make It Work pool is a row `JMIW POOL → <Pool Name>`: the ALL CAPS
+  tag in the list accent (`control.list.selected_accent`), the arrow glyph in `text.secondary`, the pool name in the row
+  text (`control.list.text`). A custom feed's row is its address without scheme and `www.` (elided in the middle, the
+  whole address in the tooltip). Remove Selected takes either kind off (a pool is unticked), Remove All Feeds only the
+  custom ones. One empty-state row stands when there are neither. The list wears the shared Settings list style with the
+  Themes list and the Folders list (`shared_styles.apply_settings_list_style`: one typography and row height; colours,
+  hover and selection from the root list rule; seam-free frame from `OutlinedListWidget`); the delegate
+  (`ui/tabs/online_source_rows.py`) draws with the list's font and sets none, so no face is ever synthesised. Every row
+  carries a right-aligned painted mark in the theme's semantic roles, the font's cap height tall and stroked like the
+  Themes list's star: a check (`popup.icon.success`) when the source's last check succeeded, an X (`popup.icon.error`)
+  when its last check failed, a hollow circle (`text.tertiary`) when it has never been tried; the tooltip says why (last
+  success time, or the stored failure reason). The state is the `FeedHealth` the sources already persist
+  (`<rss cache>/state/feeds/*.json`), read side-effect free by `sources/rss/source_health.py`
+  (`core.feeds.cache.peek_feed_health`: no directory created, nothing quarantined, no document parsed). The coordinator
+  names its `FeedSource` records with the same helpers, so Settings and acquisition cannot drift. A pool with several
+  endpoints (NASA's subjects) shows its most recently checked endpoint. The list is rebuilt on the tab's existing edges
+  only (load, a source added or removed, pools chosen): opening Settings makes no network request and adds no timer or
+  polling. Moving a row rebuilds nothing.
 - **Defaults and migration.** Canonical pool defaults remain in `core/settings/default_settings.py`; the catalogue and
   exact retired-URL migration are owned by `sources/rss/pools.py`. Separately authored custom addresses remain
   independent.

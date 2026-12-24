@@ -19,8 +19,8 @@ from core.feeds.models import FeedCacheRecord, FeedHealth
 from core.feeds.normalization import endpoint_fingerprint
 from core.settings.settings_manager import SettingsManager
 from sources.rss import source_health
-from sources.rss.pools import (WALLPAPER_POOLS, WallpaperPoolSelection, online_source_count, read_pool_selection,
-                               write_pool_selection)
+from sources.rss.pools import (WALLPAPER_POOLS, WallpaperPoolSelection, online_source_count, online_sources,
+                               read_pool_selection, write_pool_selection)
 from ui.settings_dialog import SettingsDialog
 from ui.tabs import online_source_rows as rows
 
@@ -131,19 +131,24 @@ def test_a_pool_turned_on_in_guided_setup_shows_at_once_and_reaches_settings_at_
         _close(dialog)
 
 
-def test_remove_selected_in_guided_setup_removes_a_custom_feed_and_never_a_pool(manager, cache_dir, no_network):
+def test_the_guided_setup_list_is_ordered_and_shortened_as_in_sources_and_only_in_the_draft(manager, cache_dir, no_network):
     pool = WALLPAPER_POOLS[0]
     write_pool_selection(manager, WallpaperPoolSelection(True, (pool.pool_id,), "latest"))
     manager.set("sources.rss_feeds", [FEED])
     dialog, _tab, panel, page = _open(manager)
     try:
-        page.feeds.setCurrentItem(rows.rows_of_kind(page.feeds, rows.POOL)[0])
+        assert page.feeds.keys() == [FEED, pool.pool_id]
+        page.feeds.setCurrentRow(1)
+        page.feeds.move_selected(-1)
+        page.refresh()
+        assert page.feeds.keys() == [pool.pool_id, FEED] == list(online_sources(panel.settings))
+        page.feeds.setCurrentRow(1)
         page.remove_custom_feed()
-        assert panel.settings.get("sources.rss_feeds") == [FEED]
-        page.feeds.setCurrentItem(rows.rows_of_kind(page.feeds, rows.FEED)[0])
+        assert page.feeds.keys() == [pool.pool_id] and panel.settings.get("sources.rss_feeds") == []
+        page.feeds.setCurrentRow(0)
         page.remove_custom_feed()
-        assert panel.settings.get("sources.rss_feeds") == []
-        assert manager.get("sources.rss_feeds") == [FEED]  # the draft, until Finish
-        assert [item.data(rows.KEY_ROLE) for item in rows.rows_of_kind(page.feeds, rows.POOL)] == [pool.pool_id]
+        assert page.feeds.keys() == [] and not read_pool_selection(panel.settings).enabled
+        # The draft, until Finish.
+        assert online_sources(manager) == (FEED, pool.pool_id) and read_pool_selection(manager).enabled
     finally:
         _close(dialog)

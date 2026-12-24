@@ -709,7 +709,7 @@ class ScreensaverEngine(QObject):
     def _initialize_rss_source(self) -> bool:
         """Construct the one wallpaper coordinator from current source settings."""
         from engine.engine_rss import get_rss_startup_target_total
-        from sources.rss.pools import read_pool_selection
+        from sources.rss.pools import read_online_order, read_pool_selection
 
         previous = self.rss_coordinator
         self.rss_coordinator = None
@@ -724,6 +724,7 @@ class ScreensaverEngine(QObject):
         self.rss_coordinator = RSSCoordinator(
             feed_urls=rss_feeds,
             pool_selection=pool_selection,
+            source_order=read_online_order(self.settings_manager),
             target_total_images=get_rss_startup_target_total(self),
             required_size=self._wallpaper_required_size(),
             save_to_disk=bool(rss_save_to_disk and rss_save_directory),

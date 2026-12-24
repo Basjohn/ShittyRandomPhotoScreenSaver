@@ -32,13 +32,19 @@ DEFAULT_MAX_CACHE_SIZE_MB = 500   # On-disk pool byte cap
 # ---------------------------------------------------------------------------
 # Session rotation: a full pool still refreshes
 # ---------------------------------------------------------------------------
-STALE_AFTER_HOURS = 72            # Older pool images are eligible for replacement
+STALE_AFTER_HOURS = 48            # Older pool images are eligible for replacement
 SESSION_REPLACE_FRACTION = 3      # At most 1/3 of the pool target per process session
+ROTATE_AGAIN_HOURS = 24           # A process that runs on (the Dashboard) gets the same share again
+ASK_AGAIN_HOURS = 2               # A full pool asks no sooner when its sources had nothing new
+UNWANTED_AFTER_HOURS = 6          # Pictures of a source no longer chosen give way first, once this old
+SHOWN_URL_TTL_DAYS = 60           # A replaced picture stays away this long, unless there is nothing else
+MAX_SHOWN_URLS = 3000
 
 # ---------------------------------------------------------------------------
 # Work bounds and politeness (per pass)
 # ---------------------------------------------------------------------------
 MAX_IMAGE_ATTEMPTS_PER_PASS = 40  # Image fetch attempts (including early rejections)
+MAX_IMAGE_ATTEMPTS_PER_DRAW = 8   # Of these for one picture of one source: a listing of small ones takes no more
 HOST_MIN_INTERVAL_SECONDS = 1.0   # Between two image requests to the same host
 MAX_REJECTED_URLS = 4000          # Remembered too-small / non-image URLs
 REJECTED_URL_TTL_DAYS = 30        # Re-judge after this (displays may change)

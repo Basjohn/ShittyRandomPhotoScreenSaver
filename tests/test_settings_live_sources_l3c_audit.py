@@ -234,7 +234,7 @@ def _coordinator(tmp_path):
 def test_audit_s2_a_coordinator_stopped_mid_pass_skips_cleanup_but_saves_its_state(tmp_path):
     coordinator, calls = _coordinator(tmp_path)
 
-    def acquire_then_retired(_endpoints, _wanted, *, attempts=None):
+    def acquire_then_retired(_draw, _wanted, **_kwargs):
         coordinator.request_stop()                 # a source rebuild, a teardown or a shutdown stops it mid-pass
         return iter(())
 
@@ -245,7 +245,7 @@ def test_audit_s2_a_coordinator_stopped_mid_pass_skips_cleanup_but_saves_its_sta
 
 def test_negative_control_s2_a_pass_that_is_not_stopped_cleans_up_and_saves(tmp_path):
     coordinator, calls = _coordinator(tmp_path)
-    coordinator._acquire = lambda _endpoints, _wanted, *, attempts=None: iter(())
+    coordinator._acquire = lambda _draw, _wanted, **_kwargs: iter(())
     assert coordinator.refresh_next_sources() == []
     assert calls == ["cleanup", "save_state"]
 

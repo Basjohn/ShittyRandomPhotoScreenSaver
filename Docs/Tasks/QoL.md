@@ -343,16 +343,22 @@ Guided Setup follow-ups and a theme catalogue release question.
     process, so a Dashboard that runs for days shows the same thirty. *Anime and gaming:* Wallhaven still has them
     (anime 165,687 pictures rated safe, video games 74,937). They came through the one broad feed until 26 Oct
     (`a202ba757`), when that became ten themes; no theme was made for gaming, and for anime only "Anime Scenery".
-  - [ ] **Priority.** One order for custom feeds and pools together (new leaf `sources.online_order`; what is not in it
-    follows behind). A pass draws its sources by chance, without repeating one: the weight of row i is 1 / (i + 2),
-    counted from 0. Two sources: 60 and 40 %. Ten: 25 % down to 4.5 %. Nobody is ever shut out.
-  - [ ] **Variety.** At most three pictures from one listing; what is left of a session's replacing goes on in later
-    background passes instead of being dropped; a process that runs on may replace again after a day; a retired picture
-    is remembered for 60 days and comes back only to fill a hole; listings begin at a page chosen by chance; Wallhaven
-    and the boards are asked for pictures as large as the displays need, Wallhaven for landscape ones.
-  - [ ] **Catalogue.** New Wallhaven themes: Anime, Gaming, Animals, Cars, Oceans.
-  - [ ] **The page.** Rows can be moved (drag, and Move Up and Move Down), each says how likely it is; readable names in
-    place of `JMIT POOL →`; the pool window: clearer names, select all and none, nothing lost.
+  - [~] **Priority.** One order for custom feeds and pools together (`sources.online_order`; a new feed without a place
+    comes first, a new pool last). Every picture's source is drawn by chance, row i with the weight 1 / (i + 2) counted
+    from 0: two sources share 60 and 40 %, ten 25 down to 4.5 %. The draws are one long row: the one a pass cannot pay
+    for opens the next, so cutting it favours nobody (`sources/rss/pools.py`, `WallpaperSourceDraw`).
+  - [~] **Variety.** Up to six listings a pass, at most three pictures from one page; what is left of a session's
+    replacing goes on in the background passes, and again after a day; pictures of a source no longer chosen leave
+    first; a retired picture is remembered for 60 days and comes back only to fill a hole; listings begin at a page
+    drawn by chance and are asked for pictures as large as the displays (an empty page leads to a nearer one, then to a
+    longer time). *Fault fixed with it:* a full queue refused new pictures and then dropped the ones they replaced
+    (`engine/engine_rss.py`).
+  - [~] **Catalogue.** New Wallhaven themes: Gaming, Anime, Animals, Cars, Oceans & Beaches, Rain, Digital Art.
+  - [~] **The page.** One list: rows of both kinds are chosen, dragged, moved (Move Up, Move Down, Alt+Up, Alt+Down) and
+    removed (a removed pool is unticked), each says how likely it is in percent; the heading says the first is used
+    most; the tag reads `JMIW POOL`; Just Make It Work stands above the list, Remove All Feeds says what it removes. The
+    pool window: Select All and Select None per page, *Which Pictures* in place of *Order*, all themes on one page
+    without scrolling, Enter applies. Guided Setup shows the same list with the same buttons.
   - Docs with it: [the pools' page](../Reference/Wallpaper_Pool_Selection.md), Feeds, Spec, Guided Setup.
 - [ ] **The first visualizer of a run loads only its own mode (lead, 23 Dec):** `native_schema.schema_for_mode` imports
       every mode's record schema and, through them, its modules: 275 ms on the GUI thread at the first admission of a
@@ -392,10 +398,9 @@ Guided Setup follow-ups and a theme catalogue release question.
   removed; the box was written from the slot alone. Fixed 22 Dec: the two ways left to lose it, a slot written
   without its name, and a profile from 5.1.3 or older that was on Custom
   ([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references").
-- [~] A mode's default preset is named, like a stored choice (22 Dec): adding or moving presets never changes what a new
-  profile, a reset or a mode new to a profile starts on. Waveform's is Night Drive, its first preset (operator, 22 Dec;
-  Teal And Ember before) ([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer
-  preset references").
+- [~] A mode's default is its first preset, whichever stands there (operator, 24 Dec; named one by one since 22 Dec): a
+  swap changes what a new profile, a reset or a mode new to a profile starts on, and never a choice already made
+  ([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references").
 - [~] Colour rows' labels line up with the rows around them, in one size, on every Settings page (22 Dec): a colour row
   is the shared row now.
 - [~] Guided Setup: the Ready summary lists the Borderless choice beside the other choices (22 Dec, "Widget borders").

@@ -256,7 +256,7 @@ float mapNear(vec3 p, inout int id, float d) {
     if (post < 0.10) post += 0.0012 * fbm3(p * 9.0) - 0.0014 * smoothstep(0.44, 0.60, fbm3(ASKEW * p * vec3(13.0, 9.0, 13.0) + 5.0)) - 0.0005 * beads(o_) - 0.006 * vnoise(normalize(o_.xz + 1e-5) * 4.0 + 7.0) * exp(-max(o_.y - 0.002, 0.0) / 0.012);
     if (post < d) { d = post; id = POST; }
     if (gCoarse) return d;
-    for (int i = 0; i < 4; ++i) {      // grass where nobody treads: at the wall's foot and in the seams
+    for (int i = 0; i < min(4, int(u_street_ground.y)); ++i) {      // grass where nobody treads: at the wall's foot and in the seams
         const vec4 TUFTS[4] = vec4[4](vec4(-0.33, 0.150, 3.02, 0.135), vec4(-1.02, 0.155, 2.72, 0.13), vec4(-0.27, 0.155, 3.06, 0.11), vec4(0.62, 0.150, 3.62, 0.06));
         vec4 l = TUFTS[i]; vec3 u = p - l.xyz; float far = length(u - vec3(0.0, 0.4 * l.w, 0.0)) - 1.05 * l.w; if (far > min(0.05, gNear)) { d = min(d, far); continue; }
         for (int k = 0; k < 26; ++k) {
@@ -810,9 +810,10 @@ float leftOf(int own, float t) { return uintBitsToFloat((64u << 23) + (uint(own)
 
 
 def volume_text(near: bool) -> str:
-    """The distance to the coarse street in every cell of one volume, and behind it to all its grain but the road; made once."""
+    """The distance to the coarse street in every cell of one volume, and behind it to all its grain but the road; made once,
+    so with all the grass there can be (what is met is asked of the street itself, with the grass the Settings want)."""
     at, size, _cells = NEAR if near else FAR
-    return (VERSION + "#define STREET_VOLUME\nlayout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;\nconst vec4 u_street_ground = vec4(1.0);\n" + STREET_GLSL
+    return (VERSION + "#define STREET_VOLUME\nlayout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;\nconst vec4 u_street_ground = vec4(1.0, 4.0, 1.0, 1.0);\n" + STREET_GLSL
             + "layout(r16f, binding = 1) writeonly uniform image3D uVolume;\nvoid main() {\n"
               "    ivec3 at = ivec3(gl_GlobalInvocationID), n = imageSize(uVolume); if (any(greaterThanEqual(at, n))) return;\n"
               "    n.z /= 2; gRoadless = at.z >= n.z; gCoarse = !gRoadless;\n"

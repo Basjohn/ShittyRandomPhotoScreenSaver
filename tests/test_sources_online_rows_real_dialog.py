@@ -10,7 +10,7 @@ import socket
 import time
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, Qt
+from PySide6.QtCore import QCoreApplication, QEvent, QModelIndex, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 
@@ -20,7 +20,10 @@ from core.feeds.models import FeedCacheRecord, FeedHealth
 from core.feeds.normalization import endpoint_fingerprint
 from core.settings.settings_manager import SettingsManager
 from sources.rss import source_health
-from sources.rss.pools import WALLPAPER_POOLS, WallpaperPoolSelection, pool_endpoint_source_ids, write_pool_selection
+from sources.rss.pools import (
+    WALLPAPER_POOLS, WallpaperPoolSelection, online_sources, pool_endpoint_source_ids, read_pool_selection, shares,
+    write_pool_selection,
+)
 from ui.settings_dialog import SettingsDialog
 from ui.tabs import online_source_rows as rows
 
@@ -117,8 +120,9 @@ def test_active_pools_and_custom_feeds_are_rows_with_their_stored_status(manager
         assert [item.data(rows.KEY_ROLE) for item in pool_rows] == [pool.pool_id for pool in expected]
         assert [item.text() for item in pool_rows] == [rows.POOL_ROW_PREFIX + pool.label for pool in expected]
         assert [item.data(rows.KEY_ROLE) for item in rows.rows_of_kind(tab.rss_list, rows.FEED)] == list(FEEDS)
-        # Pool rows are managed by the chooser: never selectable here.
-        assert all(not item.flags() & Qt.ItemFlag.ItemIsSelectable for item in pool_rows)
+        # Rows of both kinds are chosen and dragged alike; none takes another row in (that would send it to the end).
+        assert all(item.flags() & Qt.ItemFlag.ItemIsSelectable and item.flags() & Qt.ItemFlag.ItemIsDragEnabled
+                   and not item.flags() & Qt.ItemFlag.ItemIsDropEnabled for item in _by_key(tab).values())
         status = {key: item.data(rows.STATUS_ROLE) for key, item in _by_key(tab).items()}
         assert status == {valid_pool.pool_id: source_health.VALID, failing_pool.pool_id: source_health.FAILING,
                           multi_pool.pool_id: source_health.UNTRIED,
@@ -126,8 +130,6 @@ def test_active_pools_and_custom_feeds_are_rows_with_their_stored_status(manager
         # The tooltip says why: the stored failure reason.
         assert "HTTP 503" in _by_key(tab)[failing_pool.pool_id].toolTip()
         assert "not a feed" in _by_key(tab)[FEEDS[1]].toolTip()
-        # The summary stays.
-        assert str(len(selected)) in tab.pool_status_label.text()
 
         # A multi-endpoint pool reads its most recently checked endpoint; the tab's refresh edge picks it up.
         first, second = pool_endpoint_source_ids(multi_pool.pool_id)[:2]
@@ -136,12 +138,65 @@ def test_active_pools_and_custom_feeds_are_rows_with_their_stored_status(manager
         assert _by_key(tab)[multi_pool.pool_id].data(rows.STATUS_ROLE) == source_health.UNTRIED
         tab._load_settings()
         assert _by_key(tab)[multi_pool.pool_id].data(rows.STATUS_ROLE) == source_health.FAILING
+    finally:
+        _close(dialog)
 
-        # Remove Selected never removes a pool row.
-        tab.rss_list.setCurrentItem(rows.rows_of_kind(tab.rss_list, rows.POOL)[0])
-        tab._remove_rss()
-        assert [i.data(rows.KEY_ROLE) for i in rows.rows_of_kind(tab.rss_list, rows.POOL)] == [p.pool_id for p in expected]
-        assert manager.get("sources.rss_feeds") == list(FEEDS)
+
+def _shares_shown(tab):
+    return [tab.rss_list.item(row).data(rows.SHARE_ROLE) for row in range(tab.rss_list.count())]
+
+
+def test_the_list_is_put_in_order_by_dragging_and_by_the_buttons_and_the_order_is_stored(manager, cache_dir, no_network):
+    pools = [pool.pool_id for pool in _pools()]
+    write_pool_selection(manager, WallpaperPoolSelection(True, tuple(pools), "latest"))
+    manager.set("sources.rss_feeds", list(FEEDS))
+    dialog, tab = _sources_tab(manager)
+    changed = []
+    tab.sources_changed.connect(lambda: changed.append(online_sources(manager)))
+    try:
+        before = tab.rss_list.keys()
+        assert before[:2] == list(FEEDS) and set(before[2:]) == set(pools)
+        assert _shares_shown(tab) == pytest.approx(shares(5))
+        # What a drop between two rows does: Qt moves the row in the list's model.
+        assert tab.rss_list.model().moveRow(QModelIndex(), 4, QModelIndex(), 0)
+        dragged = [before[4], *before[:4]]
+        assert tab.rss_list.keys() == dragged == list(online_sources(manager)) and changed == [tuple(dragged)]
+        assert _shares_shown(tab) == pytest.approx(shares(5))
+        assert rows.share_text(shares(5)[0]) in tab.rss_list.item(0).toolTip()
+        assert rows.share_text(shares(5)[1]) in tab.rss_list.item(1).toolTip()
+        # The buttons move the chosen row and it stays chosen; at an end nothing happens.
+        tab.source_up_btn.click()
+        assert tab.rss_list.keys() == dragged
+        tab.rss_list.setCurrentRow(0)
+        tab.source_up_btn.click()
+        assert tab.rss_list.keys() == dragged and len(changed) == 1
+        tab.source_down_btn.click()
+        assert tab.rss_list.keys() == [dragged[1], dragged[0], *dragged[2:]] == list(online_sources(manager))
+        assert tab.rss_list.currentRow() == 1
+        # A reload shows the stored order and keeps the chosen row.
+        tab._load_settings()
+        assert tab.rss_list.keys() == list(online_sources(manager)) and tab.rss_list.currentRow() == 1
+    finally:
+        _close(dialog)
+
+
+def test_remove_selected_takes_a_pool_or_a_feed_off_the_list(manager, cache_dir, no_network):
+    pools = [pool.pool_id for pool in _pools()]
+    write_pool_selection(manager, WallpaperPoolSelection(True, tuple(pools), "week"))
+    manager.set("sources.rss_feeds", list(FEEDS))
+    dialog, tab = _sources_tab(manager)
+    try:
+        for key in (pools[1], FEEDS[0]):
+            tab.rss_list.setCurrentItem(_by_key(tab)[key])
+            tab.remove_rss_btn.click()
+            assert key not in _by_key(tab)
+        assert set(read_pool_selection(manager).selected) == {pools[0], pools[2]}
+        assert read_pool_selection(manager).enabled and read_pool_selection(manager).discovery_order == "week"
+        assert manager.get("sources.rss_feeds") == [FEEDS[1]]
+        for key in (pools[0], pools[2]):
+            tab.rss_list.setCurrentItem(_by_key(tab)[key])
+            tab.remove_rss_btn.click()
+        assert not read_pool_selection(manager).enabled and tab.rss_list.keys() == [FEEDS[1]]
     finally:
         _close(dialog)
 

@@ -83,6 +83,8 @@ def test_a_renewed_card_opens_its_link_in_place_in_the_dashboard(frig, dashboard
     opened, exits = [], []
     m.monkeypatch.setattr(launcher, "open_url", lambda url, **kwargs: opened.append(url) or True)
     m.monkeypatch.setattr(m.manager, "_on_exit_requested", lambda *args: exits.append(args))
+    m.monkeypatch.setattr(launcher, "is_dashboard_build", lambda: dashboard)      # it holds the name since its import
+    m.monkeypatch.setattr(launcher, "is_interactive_user_desktop", lambda: True)   # tests run on a hidden desktop
     _renew(m)
     card = m.manager.displays[0].presenter.presentation_for_widget_id("reddit")
     url = card.model.subredditUrl

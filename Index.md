@@ -137,7 +137,7 @@ handbook do.
 | safety / guardrail router | `Docs/Guardrails.md` |
 | performance admission / reopen rules; Vulkan upscaling eligibility | `Docs/Guardrails/Performance_Optimization_Contract.md` |
 | wallpaper cache, speculative source batches and image-worker ownership | `Docs/Contracts.md` → Wallpaper image cache and prefetch |
-| Just Make It Work pool selection, provider admission and legacy feed migration | `Docs/Reference/Wallpaper_Pool_Selection.md`; `sources/rss/pools.py` |
+| Just Make It Work pool selection, the order of online sources, provider admission and legacy feed migration | `Docs/Reference/Wallpaper_Pool_Selection.md`; `sources/rss/pools.py`; `ui/tabs/online_source_rows.py` |
 | Sources' pool/feed rows and their stored validity marks | `Docs/Reference/Feeds.md` § Wallpaper feeds; `sources/rss/source_health.py`; `ui/tabs/online_source_rows.py` |
 | Visualizer preset directory authority, repair/import/export and explicit replacement | `Docs/Reference/Visualizer_Preset_Repair.md`; `core/visualizer_preset_tree.py` |
 | accepted Screensaver and Dashboard Ban Image and matching-run frozen-build evidence | `Docs/Guides/Python314_Cutover.md` |

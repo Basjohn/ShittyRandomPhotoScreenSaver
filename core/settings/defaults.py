@@ -14,6 +14,7 @@ Defaults" therefore resolve identically.
 Excluded from reset:
 - sources.folders (user's image folders)
 - sources.rss_feeds (user's RSS feeds)
+- sources.online_order (the order of the pools and feeds, by which they are used more or less)
 - widgets.weather.location (auto-detected or user-set)
 - widgets.weather.latitude (auto-detected)
 - widgets.weather.longitude (auto-detected)
@@ -47,6 +48,7 @@ PRESERVE_ON_RESET = frozenset({
     'sources.wallpaper_pools.enabled',
     'sources.wallpaper_pools.selected',
     'sources.wallpaper_pools.discovery_order',
+    'sources.online_order',
     'widgets.weather.location',
     'widgets.weather.latitude',
     'widgets.weather.longitude',

@@ -57,5 +57,5 @@ def test_pool_state_atomic_success_roundtrips_canonical_payload_without_temporar
     assert cache.save_state() is True
     payload = json.loads(cache._state_file.read_text(encoding="utf-8"))
     assert payload == {"version": 1, "entries": cache._index,
-                       "retired": ["retired.jpg"], "rejected": cache._rejected}
+                       "retired": ["retired.jpg"], "rejected": cache._rejected, "shown": cache._shown}
     assert list(cache.state_dir.glob(".pool.*.tmp")) == []

@@ -16,6 +16,7 @@ step (``EngineAnswerRecorder``), and the Studio serves exactly those answers bac
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, fields, is_dataclass
 from typing import Any, Mapping
 
@@ -286,6 +287,10 @@ def _answer_key(name: str, args: tuple, kwargs: Mapping[str, Any]) -> str:
     return name + json.dumps([list(args), sorted(kwargs.items())], default=repr)
 
 
+#: The onset query's key: the serial it asks after is part of it.
+ONSET_CALL = re.compile(r"^get_onset_events\[\[(\d+)\], \[\]\]$")
+
+
 # Calls that change the engine (or ask it to do work) rather than read it; a served step never performs them.
 def _is_command(name: str) -> bool:
     return name == "tick" or name.startswith(("set_", "reset_", "force_", "ensure_", "acquire", "release", "wake"))
@@ -339,7 +344,12 @@ class RecordedEngineAnswers:
     Commands are inert (the analysis already ran in the worker). A getter the record lacks falls through to the
     configured ``base`` engine and is counted in ``unrecorded``: a diagnostics-only read (``--viz`` latency
     logging) still answers, and the parity tests require the count to stay zero. ``arrays``: the recording's
-    arrays (``served_arrays``), one object per recorded number, so an identity the step checks behaves as live."""
+    arrays (``served_arrays``), one object per recorded number, so an identity the step checks behaves as live.
+
+    The onsets are the one answer that depends on what the runtime has heard. A change shown on the instant on screen
+    runs that tick again, and a runtime begun anew counts from zero: both ask after another serial than the recording
+    did and get this tick's onsets after it (24 Dec: they asked the idle engine, which refuses a raw-signal mode, and
+    every edit of Concrete Rain made on a hit failed the preview)."""
 
     def __init__(self, base, arrays: tuple = ()) -> None:
         self._base = base
@@ -368,11 +378,20 @@ class RecordedEngineAnswers:
                 value = self._cache[key]
                 # A fresh copy of a mutable answer, as the engine hands out (callers may keep or edit it).
                 return list(value) if isinstance(value, list) else dict(value) if isinstance(value, dict) else value
+            heard = self._onsets() if name == "get_onset_events" else None
+            if heard is not None:
+                after = int(args[0]) if args else int(kwargs.get("after_serial", 0))
+                return tuple(onset for onset in heard if onset.serial > after)
             self.unrecorded += 1
             return getattr(self._base, name)(*args, **kwargs)
         if not callable(getattr(self._base, name, None)):
             raise AttributeError(name)
         return getter
+
+    def _onsets(self) -> tuple | None:
+        """The onsets recorded for this tick, whatever serial they were asked after (None: it asked for none)."""
+        key = next((key for key in self._answers if ONSET_CALL.match(key)), None)
+        return None if key is None else decode_answer(self._answers[key], self._arrays)
 
 
 # ---------------------------------------------------------------------------- step-state snapshots

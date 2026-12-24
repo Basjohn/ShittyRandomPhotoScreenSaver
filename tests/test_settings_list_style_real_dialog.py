@@ -150,7 +150,10 @@ def test_a_pool_row_is_its_tag_arrow_and_name_in_their_theme_roles(dialog, monke
 
     expected = [(rows.POOL_TAG, rgba(rows.TAG_TOKEN)), (rows.POOL_ARROW, rgba(rows.ARROW_TOKEN)),
                 (pool_item.data(rows.NAME_ROLE), rgba(rows.NAME_TOKEN))]
-    assert drawn[:3] == expected
+    parts = [one for one in drawn if not one[0].endswith("%")]
+    assert parts[:3] == expected
+    shares = [one for one in drawn if one[0].endswith("%")]           # every row says how likely it is, in its own role
+    assert len(shares) == view.count() and {colour for _text, colour in shares} == {rgba(rows.SHARE_TOKEN)}
     assert pool_item.data(rows.NAME_ROLE) == WALLPAPER_POOLS[0].label
     assert rows.POOL_TAG == rows.POOL_TAG.upper()
 
@@ -169,7 +172,8 @@ def test_a_long_feed_url_elides_in_the_middle_and_stops_short_of_its_mark(dialog
 
     monkeypatch.setattr(QFontMetrics, "elidedText", spy)
     image = view.viewport().grab().toImage()
-    assert (LONG_FEED, Qt.TextElideMode.ElideMiddle) in {(text, mode) for text, mode, _ in modes}
+    shown = LONG_FEED.removeprefix("https://")
+    assert (shown, Qt.TextElideMode.ElideMiddle) in {(text, mode) for text, mode, _ in modes}
     assert view.horizontalScrollBar().maximum() == 0
     # No ink in the gap between the text area and the mark (the row's own fill only).
     (item,) = [item for item in rows.rows_of_kind(view, rows.FEED) if item.data(rows.KEY_ROLE) == LONG_FEED]

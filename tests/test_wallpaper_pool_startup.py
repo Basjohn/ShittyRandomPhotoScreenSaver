@@ -107,7 +107,7 @@ def test_nasa_zero_opportunity_advances_same_io_job_and_reaches_foreground_owner
     assert engine.start()
     assert tasks.ui == []  # no GUI polling while the existing IO job is pending
     tasks.run_io()
-    assert len(calls) == 3  # NASA search + small original manifest, then Wallhaven
+    assert sum("nasa.gov" in url for url in calls) in (0, 2)  # a search never without its one manifest
     assert engine.image_queue.total_images() == 1
     assert foreground == [] and len(tasks.ui) == 1
     tasks.ui.pop(0)()
@@ -156,15 +156,15 @@ def test_waiting_io_pauses_same_reveal_watchdog_and_rearms_at_foreground_admissi
 
 
 def test_bootstrap_empty_sources_have_finite_document_budget(startup, monkeypatch):
-    from sources.rss.pools import MAX_STARTUP_DOCUMENTS, WallpaperPoolRotation, WallpaperPoolSelection
+    from sources.rss.pools import MAX_DOCUMENTS_PER_PASS, WallpaperPoolSelection, WallpaperSourceDraw
     engine, tasks, calls, foreground = startup
     coordinator = engine.rss_coordinator
     urls = [f"https://custom.test/{i}" for i in range(20)]
-    coordinator._pool_rotation = WallpaperPoolRotation(urls, WallpaperPoolSelection(False, (), "latest"), seed="test")
+    coordinator._draw = WallpaperSourceDraw(urls, WallpaperPoolSelection(False, (), "latest"))
     monkeypatch.setattr(coordinator, "_document", lambda url: calls.append(url))
     assert engine._build_image_queue()
     tasks.run_io()
-    assert len(calls) == MAX_STARTUP_DOCUMENTS
+    assert len(calls) == MAX_DOCUMENTS_PER_PASS
 
 
 def test_bootstrap_deadline_and_cancellation_do_not_extend_into_another_opportunity(startup, monkeypatch):
@@ -199,10 +199,10 @@ def test_initial_source_attempt_budget_is_shared_across_empty_opportunities(star
     import sources.rss.coordinator as module
     import sources.rss.image_fetch as fetch
     from core.feeds.models import FeedDocument, FeedItem, FeedImageCandidate
-    from sources.rss.pools import WallpaperPoolRotation, WallpaperPoolSelection
+    from sources.rss.pools import WallpaperPoolSelection, WallpaperSourceDraw
     engine, tasks, calls, foreground = startup
     urls = [f"https://custom.test/{i}" for i in range(20)]
-    engine.rss_coordinator._pool_rotation = WallpaperPoolRotation(urls, WallpaperPoolSelection(False, (), "latest"), seed="test")
+    engine.rss_coordinator._draw = WallpaperSourceDraw(urls, WallpaperPoolSelection(False, (), "latest"))
     def document(url):
         calls.append(url)
         items = tuple(FeedItem(str(i), str(i), url, images=(FeedImageCandidate(f"https://cdn.test/{url.rsplit('/', 1)[1]}/{i}.jpg"),)) for i in range(16))

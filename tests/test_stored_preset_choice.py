@@ -2,9 +2,8 @@
 
 Contract (``Docs/Architecture/Persisted_Input_Compatibility.md``, "Visualizer preset references"): every writer of the
 choice stores the preset's identity with its slot (``visualizer_preset_indices.preset_choice``), Custom as "Custom", and
-the next start finds it in whatever catalogue it loads. A mode's default preset is held to the same rule: its name in
-the canonical defaults decides, never its slot. Presets here are synthetic: a temporary folder of this file's
-own, never the shipped ones.
+the next start finds it in whatever catalogue it loads. What nobody chose is the mode's first preset, whichever stands
+there. Presets here are synthetic: a temporary folder of this file's own, never the shipped ones.
 """
 from __future__ import annotations
 
@@ -13,12 +12,13 @@ from pathlib import Path
 
 import pytest
 
+from core.settings import visualizer_preset_indices as indices
 from core.settings import visualizer_presets as vp
 from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
 from core.settings.stored_values import thaw
 from core.settings.visualizer_mode_registry import get_preset_key, get_visualizer_mode_descriptor
-from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY, preset_identity, with_section_edits
+from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY, preset_identity, preset_reference, with_section_edits
 from core.settings.visualizer_runtime_preset_cycle import resolve_visualizer_runtime_preset
 from ui.tabs.media.visualizer_mode_binding import collect_visualizer_preset_indices
 
@@ -192,74 +192,66 @@ def test_an_older_builds_choice_wins_over_the_reference_it_did_not_write(tmp_pat
 
 
 # ------------------------------------------------------------------------------- the default preset
-DEFAULT = "default"                                      # stands for the title the canonical default names
-
-
-def _with_default(titles) -> list[str]:
-    named = require_canonical_default(f"{SECTION}.{PRESET_REFERENCES_KEY}.{MODE}.preset")
-    return [named if title == DEFAULT else title for title in titles]
-
-
-WHERE_THE_DEFAULT_SITS = {
-    "first": (DEFAULT, "one", "two"),
-    "one inserted before it": ("one", DEFAULT, "two"),
-    "moved to the end": ("one", "two", "three", DEFAULT),
-}
-
-
-@pytest.mark.parametrize("where", WHERE_THE_DEFAULT_SITS)
-def test_a_new_profile_and_a_reset_start_on_the_named_default(tmp_path, shipped, where):
-    titles = _with_default(WHERE_THE_DEFAULT_SITS[where])
+@pytest.mark.parametrize("titles", (("one", "two"), ("two", "one"), ("new", "one", "two")))
+def test_a_new_profile_and_a_reset_start_on_the_first_preset_whichever_that_is(tmp_path, shipped, titles):
+    """24 Dec: the default named its preset, so after a swap new profiles went on starting on the one that had left first
+    place."""
     shipped(*titles)
-    default = titles[WHERE_THE_DEFAULT_SITS[where].index(DEFAULT)]
+    first, last = titles[0].title(), titles[-1].title()
     manager = _start(tmp_path)
-    assert _plays(manager)[0] == default
-    _choose_on_the_settings_page(manager, _titles().index("One"))
-    assert _plays(manager)[0] == "One"
-    manager.reset_visualizers_to_defaults()
-    assert _plays(manager)[0] == default
-    _choose_on_the_settings_page(manager, _titles().index("One"))
-    manager.reset_to_defaults()
-    assert _plays(manager)[0] == default
+    assert _plays(manager)[0] == first
+    for reset in (manager.reset_visualizers_to_defaults, manager.reset_to_defaults):
+        _choose_on_the_settings_page(manager, _titles().index(last))
+        assert _plays(manager)[0] == last
+        reset()
+        assert _plays(manager)[0] == first
 
 
-def test_a_profile_left_on_the_default_keeps_it_after_an_update(tmp_path, shipped):
-    shipped(*_with_default((DEFAULT, "one")))
+def test_a_profile_left_on_the_default_keeps_its_preset_after_a_swap(tmp_path, shipped):
+    shipped("one", "two")
     manager = _start(tmp_path)
-    before = _plays(manager)[0]
-    assert manager.flush(timeout=5.0)
-    shipped(*_with_default(("new", "one", DEFAULT)))
+    assert _plays(manager)[0] == "One" and manager.flush(timeout=5.0)
+    shipped("two", "one")
     reloaded = _start(tmp_path)
-    assert _plays(reloaded)[0] == before
-    assert reloaded.get(SECTION)[PRESET_REFERENCES_KEY][MODE]["preset"] == before
+    assert _plays(reloaded)[0] == "One"
+    assert reloaded.get(SECTION)[PRESET_REFERENCES_KEY][MODE]["preset"] == "One"
 
 
-def test_a_mode_an_older_profile_does_not_know_starts_on_its_named_default(tmp_path, shipped):
-    """A mode this version adds: the profile holds no choice for it, and its slot alone would name another preset."""
-    shipped(*_with_default(("one", "two", DEFAULT)))
-    manager = _start(tmp_path)
+def _forget_the_choice(manager: SettingsManager) -> dict:
     section = thaw(manager.get(SECTION))
     del section[get_preset_key(MODE)]
     section[PRESET_REFERENCES_KEY].pop(MODE, None)
-    manager._settings.setValue("widgets", {**manager.get("widgets"), "spotify_visualizer": section})
+    return section
+
+
+def test_a_mode_an_older_profile_does_not_know_starts_on_its_first_preset(tmp_path, shipped):
+    shipped("two", "one")
+    manager = _start(tmp_path)
+    manager._settings.setValue("widgets", {**manager.get("widgets"), "spotify_visualizer": _forget_the_choice(manager)})
     manager._settings.sync()
     assert manager.flush(timeout=5.0)
-    assert [_plays(_start(tmp_path))[0]] == _with_default((DEFAULT,))
+    assert _plays(_start(tmp_path))[0] == "Two"
 
 
-def test_a_default_no_preset_has_the_name_of_is_the_first_preset(tmp_path, shipped):
-    shipped("one", "two")
-    assert _plays(_start(tmp_path))[0] == "One"
+def test_a_default_that_names_a_preset_is_filled_in_with_its_name_and_follows_it(tmp_path, shipped, monkeypatch):
+    """The Defaults editor may still start a mode on another preset than its first."""
+    shipped("one", "two", "three")
+    section = _forget_the_choice(_start(tmp_path))
+    real, named = require_canonical_default, {MODE: preset_reference(MODE, 1)}
+    monkeypatch.setattr(indices, "require_canonical_default", lambda key: named if key.endswith(PRESET_REFERENCES_KEY)
+                        else 1 if key.endswith(get_preset_key(MODE)) else real(key))
+    for titles in (("one", "two", "three"), ("three", "one", "two")):
+        shipped(*titles)
+        filled = indices.repair_preset_references(indices.with_default_choices(section))
+        assert filled[get_preset_key(MODE)] == titles.index("two")
 
 
-def test_the_defaults_name_does_not_rename_an_older_profiles_slot(tmp_path, shipped):
-    """A profile from before the names is on the slot the default was named with: the slot stays its choice."""
-    slot = require_canonical_default(f"{SECTION}.{get_preset_key(MODE)}")
-    titles = ["one", "two", "three", "four"]
-    shipped(*titles[:slot + 1], *_with_default((DEFAULT,)))
+def test_a_default_does_not_rename_an_older_profiles_slot(tmp_path, shipped):
+    """A profile from before the names holds a slot alone: the slot stays its choice."""
+    shipped("one", "two", "three")
     manager = _start(tmp_path)
-    _written_by_an_older_build(manager, slot)
-    assert _plays(_start(tmp_path))[0] == titles[slot].title()
+    _written_by_an_older_build(manager, 1)
+    assert _plays(_start(tmp_path))[0] == "Two"
 
 
 # ------------------------------------------------------------- profiles from before the names (5.1.3 and older)
