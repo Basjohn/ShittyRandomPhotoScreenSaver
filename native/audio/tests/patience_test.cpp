@@ -6,6 +6,7 @@
 #include "../src/containers/container.h"
 #include "../src/measure.h"
 #include "event_view.h"
+#include "flac_frames.h"
 #include "mp4.h"
 #include "player.h"
 
@@ -17,8 +18,6 @@ namespace {
 
 constexpr int64_t kSecond = 48000;
 constexpr uint64_t kMost = 64 * 1024 * 1024; // that a search may be given, and 32 times the file
-
-const std::atomic<bool> kNoStop { false };
 
 // Waits until that is so, and fails when it takes too long for a computer that is only busy.
 template <typename Is>
@@ -48,76 +47,6 @@ public:
 private:
     MemoryReader inner_;
     uint64_t &given_;
-};
-
-// The two checksums of FLAC's frames.
-uint32_t flacSum(const Bytes &data, uint32_t poly, int bits)
-{
-    uint32_t sum = 0;
-    for (const uint8_t byte : data) {
-        sum ^= uint32_t(byte) << (bits - 8);
-        for (int i = 0; i < 8; ++i)
-            sum = (sum << 1) ^ (sum >> (bits - 1) & 1 ? poly : 0);
-        sum &= (1u << bits) - 1;
-    }
-    return sum;
-}
-
-// A FLAC file's beginning: 44.1 kHz, up to `longest` frames in a packet, and so many together, 0: it does not say.
-Bytes flacHead(uint32_t channels, uint32_t bits, uint32_t longest, uint64_t frames)
-{
-    return Writer().text("fLaC").be(0x80, 1).be(34, 3).be(16, 2).be(longest, 2).be(0, 6)
-        .be((uint64_t(44100) << 44) | (uint64_t(channels - 1) << 41) | (uint64_t(bits - 1) << 36) | frames, 8).be(0, 16).data;
-}
-
-// A disk that gives nothing from one byte on for a while: so many times whoever asks for it gets nothing.
-struct Drive {
-    uint64_t lost = UINT64_MAX;
-    int misses = 0;
-    bool isOther = false; // another file lies there when somebody tries again
-    std::atomic<int> asked { 0 }, tried { 0 };
-};
-
-class TiredReader final : public Reader {
-public:
-    TiredReader(Bytes data, std::shared_ptr<Drive> drive) : inner_(std::move(data)), drive_(std::move(drive)) { }
-    uint64_t size() const override { return inner_.size(); }
-    bool failed() const override { return failed_; }
-    bool canTry() const override { return tries_ < kTries; }
-    bool again() override
-    {
-        ++drive_->tried;
-        if (drive_->isOther)
-            tries_ = kTries;
-        if (!canTry())
-            return false;
-        ++tries_;
-        failed_ = false;
-        return true;
-    }
-    size_t read(uint64_t at, void *to, size_t n) override
-    {
-        if (at >= size() || n == 0)
-            return 0;
-        n = size_t(std::min<uint64_t>(n, size() - at));
-        if (at + n <= drive_->lost)
-            return inner_.read(at, to, n);
-        ++drive_->asked;
-        if (!failed_ && drive_->misses == 0) {
-            tries_ = 0;
-            return inner_.read(at, to, n);
-        }
-        if (!failed_)
-            --drive_->misses;
-        failed_ = true;
-        return at < drive_->lost ? inner_.read(at, to, size_t(drive_->lost - at)) : 0;
-    }
-
-private:
-    MemoryReader inner_;
-    const std::shared_ptr<Drive> drive_;
-    bool failed_ = false;
-    int tries_ = 0;
 };
 
 std::unique_ptr<Reader> onDrive(const Bytes &file, const std::shared_ptr<Drive> &drive)
@@ -192,7 +121,7 @@ TEST(a_search_that_leads_nowhere_ends_and_the_file_is_damaged)
 {
     // Nothing but heads of frames whose checksum is right. Each could be the one of a frame of 2.6 MB.
     Bytes head { 0xFF, 0xF8, 0xF9, 0x7E, 5 };
-    head.push_back(uint8_t(flacSum(head, 0x07, 8)));
+    head.push_back(uint8_t(flacSum(head.data(), head.size(), 0x07, 8)));
     Bytes file = flacHead(8, 32, 65535, 0);
     while (file.size() < 512 * 1024)
         file.insert(file.end(), head.begin(), head.end());
@@ -238,21 +167,7 @@ TEST(a_search_through_empty_pages_ends_too)
 TEST(a_long_silence_in_small_frames_is_no_search_that_leads_nowhere)
 {
     constexpr uint32_t kFrames = 5200; // 64 KB: a jump into it goes through all of them, from the first one on
-    Bytes file = flacHead(1, 16, 4096, 5); // it says a wrong length, so every frame is looked at
-    for (uint32_t number = 0; number < kFrames; ++number) {
-        Bytes frame { 0xFF, 0xF8, 0xC9, 0x08 };
-        if (number < 0x80)
-            frame.push_back(uint8_t(number));
-        else if (number < 0x800)
-            frame.insert(frame.end(), { uint8_t(0xC0 | number >> 6), uint8_t(0x80 | (number & 63)) });
-        else
-            frame.insert(frame.end(), { uint8_t(0xE0 | number >> 12), uint8_t(0x80 | (number >> 6 & 63)), uint8_t(0x80 | (number & 63)) });
-        frame.push_back(uint8_t(flacSum(frame, 0x07, 8)));
-        frame.insert(frame.end(), 3, 0); // one value for all of it
-        const uint32_t sum = flacSum(frame, 0x8005, 16);
-        frame.push_back(uint8_t(sum >> 8)), frame.push_back(uint8_t(sum));
-        file.insert(file.end(), frame.begin(), frame.end());
-    }
+    const Bytes file = stillFlac(kFrames, 5); // it says a wrong length, so every frame is looked at
     uint64_t given = 0;
     Stoppable reader(std::make_unique<MeteredReader>(file, given), Reading { kNoStop });
     Contents contents;

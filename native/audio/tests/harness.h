@@ -36,6 +36,10 @@ void note(const std::string &text); // a figure for the report, also when the te
 
 std::string scratch(); // a folder for tests that need a real file
 int effort();          // how many rounds of random damage: more in the memory-checked build
+// What the damage is drawn from: on GitHub's machines the build's token, so that each build tries other files, and else a
+// fixed word. `--seed` with the word that stands in a failure gives the same files again.
+const std::string &wordOfRun();
+uint64_t seedOf(const std::string &text);
 
 int program(int argc, char **argv); // everything main() does
 

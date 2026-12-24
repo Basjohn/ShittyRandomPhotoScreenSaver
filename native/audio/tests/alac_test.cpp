@@ -396,6 +396,37 @@ TEST(mp4_what_cannot_be_played_is_refused_with_a_reason)
     refused(joined({ type, movie, box("moof", Bytes(16, 0)) }), Fault::Unsupported);
 }
 
+TEST(alac_one_wrong_bit_in_a_packet_of_one_channel_changes_no_other_packet)
+{
+    constexpr int64_t kFrames = 1024;
+    const Sound sound = makeLoud(44100, 1, 16, 5 * kFrames);
+    const Packed packed = encode(sound, uint32_t(kFrames));
+    const Bytes whole = sound.stored();
+    const size_t bits = packed.packets[2].size() * 8;
+    int told = 0, unnoticed = 0;
+    // Every bit of what stands before the numbers (the predictor and its weights), and some of the numbers.
+    for (size_t bit = 0; bit < bits; bit += bit < 600 ? 1 : 61) {
+        const Case at("bit " + std::to_string(bit));
+        Packed broken = packed;
+        broken.packets[2][bit / 8] ^= uint8_t(0x80 >> bit % 8);
+        Reason reason;
+        const auto track = openTrack(makeMp4(broken, sound), reason);
+        CHECK(track != nullptr);
+        const Bytes got = readOn(*track);
+        CHECK(!track->ending().failed());
+        CHECK_SAME(got.size(), whole.size());
+        const size_t from = size_t(2 * kFrames - 441) * 2, to = size_t(3 * kFrames + 441) * 2; // with a fade of 10 ms on both sides
+        CHECK(std::equal(got.begin(), got.begin() + ptrdiff_t(from), whole.begin()));
+        CHECK(std::equal(got.begin() + ptrdiff_t(to), got.end(), whole.begin() + ptrdiff_t(to)));
+        if (track->gaps().empty())
+            unnoticed += got == whole ? 0 : 1;
+        else
+            ++told;
+    }
+    note(std::to_string(told) + " wrong bits are told, " + std::to_string(unnoticed) + " are heard and not told");
+    CHECK(told > 0);
+}
+
 TEST(alac_and_mp4_cut_and_broken_files_harm_nobody)
 {
     const Sound sound = makeSound(44100, 2, 16, 60000);
