@@ -61,11 +61,15 @@ BEND_SCALE, BEND_FOLLOW = (0.22, 0.85), 0.07
 #: The lit windows pulse with the drums: a kick or a snare stronger than ``WINDOW_LEAST`` is the beat, what is weaker comes
 #: between its hits and stays out. A hit's light is most of the way gone in ``WINDOW_STAYS`` seconds and the window follows it
 #: up at once and slowly down (``WINDOW_FOLLOW``), so it swells and sinks and never blinks.
-WINDOW_LEAST, WINDOW_STAYS, WINDOW_FOLLOW = 0.30, 0.45, (0.045, 0.25)
+WINDOW_LEAST, WINDOW_STAYS, WINDOW_FOLLOW = 0.42, 0.45, (0.045, 0.25)
+#: A snare sounds in the middle and at the top at once, a sung syllable in the middle alone and a hat at the top alone, and the
+#: analysis hears all three as snares. The windows take the weaker of the two parts, this many times over (the scale of
+#: ``heard_music.HIT_SCALE`` is the stronger one's).
+WINDOW_BOTH = 1.6
 #: Where no drum plays a voice carries them, this much of a hit's light at most. What counts of it is its middle over the last
 #: ``VOICE_HEARS`` seconds, or a drum in the voice's range would count twice; from where a voice begins to a strong one
 #: (``VOICE_SCALE``), by a power, on that fixed scale alone.
-WINDOW_SINGS, VOICE_HEARS, VOICE_SCALE, VOICE_POWER = 0.30, 0.12, (0.25, 0.80), 1.3
+WINDOW_SINGS, VOICE_HEARS, VOICE_SCALE, VOICE_POWER = 0.20, 0.12, (0.25, 0.80), 1.3
 #: The highest notes: seconds over which each band has its own mean, what of a band above that is a whole spark (the bands
 #: grow quieter upwards), and the seconds a spark comes and goes in. One band's note leaves the others dark: each counts for
 #: how it stands against the strongest of the moment.
@@ -316,13 +320,14 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
             return
         now = self._parts[-1]
         jumps = [now[part] - min(one[part] for one in self._parts) for part in (1, 2, 3)]
-        strength = hit_strength(onset.kind, (jumps[0] if onset.kind == "kick" else max(jumps[1:]))
-                                * audible(float(onset.loudness)), intensity)
+        heard = audible(float(onset.loudness))
+        strength = hit_strength(onset.kind, (jumps[0] if onset.kind == "kick" else max(jumps[1:])) * heard, intensity)
         if strength <= 0.0:
             return
         high = BEAT_LIFTS * strength ** BEAT_CURVE * (1.0 if onset.kind == "kick" else BEAT_SNARE)
         self._struck, self._strong = max(self._struck, high), max(self._strong, unit(high))
-        self._lights = max(self._lights, window_hit(strength))
+        beat = strength if onset.kind == "kick" else hit_strength("snare", WINDOW_BOTH * min(jumps[1:]) * heard, intensity)
+        self._lights = max(self._lights, window_hit(min(beat, strength)))
         if onset.kind == "kick":
             self._kicks += 1
             self._surge = max(self._surge, strength)

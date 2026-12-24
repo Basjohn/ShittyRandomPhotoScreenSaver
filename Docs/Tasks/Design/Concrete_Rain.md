@@ -160,11 +160,16 @@ operator's bar for it (22 Dec):
 - **The beat turns up the lit windows** (operator, 24 Dec, after seeing it live: the pulses "should focus on beats/drums
   and have slower decay"; the depth is theirs of 23 Dec: "by up to 40%", the "distant ones ... up to 20%"). They never
   give less than the approved light. What a window throws goes with it: the wall round it, its column in the water, the
-  alley's glow. Who stands in a window stays as dark. A kick or a snare stronger than .30 of the mode's own scale is the
-  beat; what comes between its hits stays out, or the light would never sink (.45 left the two densest songs nearly
-  still). Up in .045 s; what a hit left is most of the way gone in .45 s and the window follows it at .25 s, so it sinks
+  alley's glow. Who stands in a window stays as dark. A kick or a snare stronger than .42 of the mode's own scale is the
+  beat; what comes between its hits stays out, or the light would never sink. **Hardly a voice** (the same day, after an
+  hour with it: "their voice reaction keeps you from feeling the sync with the kicks/drums"): it was not the voice's own
+  share, which carried them none of the time in two songs, but sung syllables, which the analysis hears as snares; in
+  Same Sea six hits a second lit them. A snare sounds in the middle and at the top at once, a syllable in the middle
+  alone, a hat at the top alone: the windows take the weaker of the two (`WINDOW_BOTH`). Over ten songs the light
+  between beats fell by a fifth to a half and the beats stand as high as before; drops, waves and sparks hear what they
+  heard. Up in .045 s; what a hit left is most of the way gone in .45 s and the window follows it at .25 s, so it sinks
   about twice as slowly as it did after a voice (`WINDOW_LEAST`, `WINDOW_STAYS`, `WINDOW_FOLLOW`). Where no drum plays a
-  voice carries them, at .30 of a hit's light at most (`WINDOW_SINGS`), or a song without drums would leave them still.
+  voice carries them, at .20 of a hit's light at most (`WINDOW_SINGS`), or a song without drums would leave them still.
   Fixed scales alone, nothing adaptive. For a day the voice drove them (its middle over .12 s, .25 s down).
 - **The two fifths are what the picture shows, not the light** `[~]` (lead, 23 Dec: at 960x540 the corner's window at
   the top of a phrase could not be told from the same window between two). The picture's curve takes most of what is
@@ -284,7 +289,9 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   them and part into beads. Only the finest drops, the churn and the haze are strokes (`concrete_thrown.py`). A marched
   body looked like plastic, strands alone like a broom, a grid skin like cloth: none of the three is to come back.
 - [~] 5b. **Autumn leaves** (operator, 22 Dec; `concrete_leaves.py`): maple, oak and birch, heaped where the kerb stops
-  them, lying about, floating to the grate and coming down through the rain. Settings: Leaves, Drifting Leaves (0:
+  them, lying about, floating to the grate and coming down through the rain. The **grass** at the wall's foot and in the
+  seams is a setting of its own (Grass, 0 to 4 tufts) and stands at 0 (operator, 24 Dec: "kinda out of place but not
+  worth throwing away entirely"); more and better grass is a later piece of work. Settings: Leaves, Drifting Leaves (0:
   none).
 - [~] 6. **The music**, over seven recorded songs, voices first, in both streets (22 Dec). Pictures, both presets at the
   same moments: `.artifacts/evidence/visualizers/concrete_rain/music/20261222_ten_songs/` (a calm and a strong moment of

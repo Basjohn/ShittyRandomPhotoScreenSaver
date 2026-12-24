@@ -88,11 +88,11 @@ def street_values(parameters: Any, presentation: Any, held: Any) -> dict[str, An
     megapixels, samples = detail(parameters)
     eye, aim = street_view(parameters, aspect, aperture)
     eye, aim = (tuple(round(v, VIEW_PLACES) + 0.0 for v in numbers) for numbers in (eye, aim))
-    wetness = float(parameters["concrete_rain_wetness"])
+    wetness, tufts = float(parameters["concrete_rain_wetness"]), int(parameters["concrete_rain_grass"])
     rows = street.band_rows(size, megapixels)
-    step = held.advance((str(parameters["concrete_rain_street"]), size, eye, aim, wetness, rows, samples), street.steps_wanted(size, rows, samples))
+    step = held.advance((str(parameters["concrete_rain_street"]), size, eye, aim, wetness, tufts, rows, samples), street.steps_wanted(size, rows, samples))
     return {**street.plan_values(size, rows, step.view, samples), street.STEP: step.step,
-            "u_street_eye": eye, "u_street_aim": (*aim, 0.0, 0.0), "u_street_ground": (wetness, 0.0, 0.0, 0.0)}
+            "u_street_eye": eye, "u_street_aim": (*aim, 0.0, 0.0), "u_street_ground": (wetness, float(tufts), 0.0, 0.0)}
 
 
 @lru_cache(maxsize=32)

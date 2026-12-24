@@ -22,6 +22,7 @@
         ],
         "concrete_rain_flares": 1.0,
         "concrete_rain_glitter": 1.0,
+        "concrete_rain_grass": 0,
         "concrete_rain_haze": 0.5,
         "concrete_rain_input_gain": 1.0,
         "concrete_rain_kick_size": 1.0,

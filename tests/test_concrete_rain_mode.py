@@ -376,6 +376,15 @@ def test_the_windows_pulse_with_the_drums_and_sink_gently_and_a_voice_only_carri
         assert one[top + 27] > 0.6 * max(one) and one[top + 63] > 0.2 * max(one)            # and gently down, not gone in a blink
         assert one[-1] < 0.05 and all(b <= a for a, b in zip(one[top:], one[top + 1:]))
         assert max(windows((1.0,), kind=kind, jump=0.12)) < 0.1 < max(windows((1.0,), kind=kind, jump=0.4)) < max(one) + 0.05   # what comes between the beats stays out
+    # A snare is heard in the middle and at the top at once; a sung syllable and a hat, each in one of them, turn nothing up.
+    def snare(mid, high):
+        runtime, seen = _runtime(), []
+        for frame in range(180):
+            struck = (_hit(1, frame / 90.0, "snare"),) if frame == 90 else ()
+            seen.append(_step(runtime, frame / 90.0, onsets=struck, bands=(0.2, 0.2 + mid * bool(struck), 0.2 + high * bool(struck)), voice=0.0).window)
+        return max(seen)
+
+    assert max(snare(0.6, 0.05), snare(0.05, 0.6)) < 0.02 < 0.5 < snare(0.35, 0.6)
     # The beat of a song, two hits a second: each stands clear of the light before it, and none is held at the top.
     beat = windows(tuple(0.5 * n for n in range(1, 16)), seconds=8.0)[270:]
     assert max(beat) - min(beat) > 0.25 and max(beat) < 0.98
@@ -383,10 +392,24 @@ def test_the_windows_pulse_with_the_drums_and_sink_gently_and_a_voice_only_carri
     assert rises <= 2 * len(beat) / 90.0 + 1
     # A voice alone moves them a little; over a beat it hides nothing.
     sung = windows(voice=lambda t: 0.8 if 1.0 <= t < 2.0 else 0.0)
-    assert set(sung[:90]) == {0.0} and 0.15 < max(sung) < 0.35 and sung[-1] < 0.02
+    assert set(sung[:90]) == {0.0} and 0.1 < max(sung) < 0.25 and sung[-1] < 0.02
     assert max(windows((1.0,), voice=0.8)) == pytest.approx(max(windows((1.0,))), abs=0.05)
     assert max(windows(voice=lambda t: 0.9 if 0.2 <= t % 0.4 < 0.24 else 0.2)[90:]) < 0.02    # a drum in the voice's range is no voice
     assert set(windows((1.0,), voice=0.8, playing=False)) == {0.0}
+
+
+def test_the_grass_is_the_streets_and_a_change_of_it_marches_the_street_anew():
+    """Its number reaches the scene whole, none as well; only what the kept street shows starts it over."""
+    from core.kept_street import KeptStreet
+    from rendering.native.concrete_rain_values import street_values
+
+    presentation, held, seen = _snapshot().presentation, KeptStreet(), []
+    for grass in (0, 0, 3, 3, 0):
+        values = street_values(_parameters(concrete_rain_grass=grass), presentation, held)
+        seen.append((values["u_street_ground"][1], values["u_street_plan"][0]))
+    assert [tufts for tufts, _view in seen] == [0.0, 0.0, 3.0, 3.0, 0.0]
+    views = [view for _tufts, view in seen]
+    assert views[0] == views[1] != views[2] == views[3] != views[4]
 
 
 @pytest.mark.parametrize("street", NAMES)

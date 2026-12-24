@@ -54,9 +54,9 @@ it.
     band, `HIT_PASSAGE` by how loud its passage is; where it lands comes from the street's lanes and rows.
   - `flares`: a spark for each of 8 lamps from six bands between 4 and 20 kHz, at most three a second (`FLARE_RISES`,
     `FLARE_RESTS`, `FLARE_JOINS`).
-  - `window`: how far the drums turn the lit windows up (`_light`, `window_hit`), 0 to nearly 1. Without a drum a voice
-    carries them a little (`window_voice`): it hears the middle of the last .12 s, or a drum in the voice's range would
-    count twice.
+  - `window`: how far the drums turn the lit windows up (`_light`, `window_hit`), 0 to nearly 1. A snare counts there by
+    the weaker of its two parts (`WINDOW_BOTH`), so no syllable passes for one. Without a drum a voice carries them a
+    little (`window_voice`): it hears the middle of the last .12 s, or a drum in the voice's range would count twice.
   - `heard` (does anything play), `loud` (how loud it is now, on one fixed scale: `rain_level`), `stir`, `voice`,
     `runoff`, `surge`, `glitter`, and three clocks: `time` is real, `weather` and `fall` run slower while nothing plays
     (`WEATHER_RESTS`, `FALL_RESTS`) and are summed here, so none jumps when its pace changes.
