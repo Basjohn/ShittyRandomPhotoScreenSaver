@@ -403,9 +403,8 @@ def main() -> int:
             figures = {"encoder": file.encoder, "wrong": [f"{type(exc).__name__}: {exc}"]}
         results[file.name] = figures
         told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest", "further", "louder") if name in figures)
-        if (heard := figures.get("measured")) and heard["loudness"] is not None:
-            told += f"  {heard['loudness']:.2f} LUFS ({heard['loudness'] - heard['loudness of FFmpeg']:+.2f}), {heard['peak']:.4f} high " \
-                    f"({20 * math.log10(heard['peak'] / heard['peak of FFmpeg']):+.2f} dB)"
+        if (heard := figures.get("measured")) and "LU from FFmpeg" in heard and "dB from FFmpeg" in heard:
+            told += f"  {heard['loudness']:.2f} LUFS ({heard['LU from FFmpeg']:+.2f}), {heard['peak']:.4f} high ({heard['dB from FFmpeg']:+.2f} dB)"
         print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
         for problem in figures["wrong"]:
             print(f"        {problem}", flush=True)
@@ -415,7 +414,8 @@ def main() -> int:
         figures["agrees"] = not figures["wrong"]
     good = sum(figures["agrees"] for figures in results.values())
     unproven = set() if args.only else ({kind_of(file) for file in maker.files} | {"aac with noise"}) - REFUSED - {"long"} - set(spoiled)
-    measured = sum("measured" in figures for figures in results.values())
+    measured = [figures["measured"] for figures in results.values() if "measured" in figures]
+    apart = [max((abs(one[name]) for one in measured if name in one), default=math.nan) for name in ("LU from FFmpeg", "dB from FFmpeg")]
     if not measured and not args.only:
         unproven.add("loudness")
     if unproven:
@@ -423,8 +423,8 @@ def main() -> int:
     ok = bool(results) and good == len(results) and not maker.problems and not unproven
     args.json.write_text(json.dumps({"ok": ok, "versions": maker.versions, "problems": maker.problems, "files": results,
                                      "shown to notice faults in": sorted(spoiled)}, indent=2) + "\n", encoding="utf-8")
-    print(f"{good} of {len(results)} files agree, {measured} of them in how loud and how high they are, too; {len(maker.problems)} could "
-          f"not be made; faults noticed in {sorted(spoiled)}")
+    print(f"{good} of {len(results)} files agree; {len(maker.problems)} could not be made; faults noticed in {sorted(spoiled)}")
+    print(f"{len(measured)} are measured, at most {apart[0]:.2f} LU and {apart[1]:.2f} dB from FFmpeg")
     print("\n".join(f"{name}: {version}" for name, version in maker.versions.items()))
     return 0 if ok else 1
 

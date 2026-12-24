@@ -2663,7 +2663,7 @@
     "name": "measure: the hash is of the packets",
     "file": "src/measure.cpp",
     "code": "        track->digest(&packets);\n",
-    "without": "",
+    "without": "        (void)packets;\n",
     "test": "every_format_is_measured_as_it_is_played_and_known_again_with_other_tags"
   },
   {

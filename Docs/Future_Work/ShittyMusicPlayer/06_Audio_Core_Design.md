@@ -410,6 +410,47 @@ without an engine or a device, and `stop()` ends it between two packets.
   song's own rate, within 0.06 dB from 16 kHz on. At 11 and 8 kHz they are up to 0.2 dB off near the end of the band.
 - *Keeps open:* the range of loudness (LRA) needs pieces of 3 s, a second histogram beside this one.
 
+**What it takes,** a song of four minutes in stereo on one core of GitHub's machines, Linux and Windows. It reads the
+file once from end to end, and nothing twice:
+
+| Format | 44.1 kHz, 16 bit | read | 96 kHz, 24 bit | read |
+| --- | --- | --- | --- | --- |
+| WAV | 0.3 and 0.5 s | 42 MB | 0.5 and 0.8 s | 138 MB |
+| FLAC | 0.4 and 0.7 s | 18 MB | 0.8 and 1.4 s | 72 MB |
+| WavPack | 0.5 and 0.9 s | 19 MB | 1.0 and 1.7 s | 80 MB |
+| ALAC | 0.6 and 1.3 s | 18 MB | 1.2 and 2.4 s | 80 MB |
+| Monkey's Audio, High | 1.1 and 1.8 s | 16 MB | 2.4 and 3.6 s | 66 MB |
+| Monkey's Audio, Insane | 3.3 and 5.2 s | 15 MB | 7.5 and 10.2 s | 65 MB |
+| MP3, 320 kbit/s | 0.4 and 0.6 s | 10 MB | | |
+| AAC, 256 kbit/s | 0.6 and 1.4 s | 7 MB | 0.8 and 1.6 s | 7 MB |
+| Vorbis | 0.5 and 0.8 s | 4 MB | 0.8 and 1.2 s | 7 MB |
+| Opus, 160 kbit/s, 48 kHz | 0.7 and 1.1 s | 5 MB | | |
+
+The measuring itself is 0.3 to 0.5 s of it at 44.1 kHz, the rest is unpacking. Six channels take 1 to 2 s. A slow disk
+that gives 100 MB a second needs less than a second for all but the largest, so the processor decides.
+
+**What the host does with it** (step 5):
+
+- **The next song of the queue** is measured as soon as it is known to be the next one. The slowest kind takes ten
+  seconds, so its numbers are there long before its turn, and it comes at the right loudness from its first sound.
+- **A song chosen cold** starts at once, and its measurement with it. Nobody waits for it: a click must be heard.
+  - The ear gets it at its own level this one time, to its end. Chosen while the player stands, or not heard yet for
+    another reason, it gets the number.
+  - The picture gets it at its own level for one to two seconds: as long as the measurement takes,
+    and the half second the core is ahead. Then it goes over to the right one, once.
+  - From the next time on the library knows it.
+  - *If the first time disturbs somebody* who has all songs levelled: a loud master is some 9 dB louder than its
+    neighbours then. The host could hold `track` back until the number is there, at most 0.7 s, while the old song goes
+    on. That is a delay of every first click against one song at the wrong loudness; not built, and the lead's to
+    decide.
+- **One measurement at a time,** on one thread of its own at normal priority, below the sound's. When the listener goes
+  on to another song before it is done, it is stopped, so clicking through twenty songs does not read twenty files.
+- **Never a pass over the whole library.** What nobody plays is not read
+  ([drives](Verification.md#0a5a-the-operators-sound-and-drives)).
+- **Playing beside it** stays whole: songs measured one behind the other as fast as they go, 15 to 25 of 20 s each
+  second on one core, and no late frame, no wait and no breach on the render thread while another one plays by the
+  clock.
+
 ### The limiter
 
 The last stage of the mixer: whatever stands before it, no sample leaves it above full scale. Built `[~]`
@@ -586,8 +627,9 @@ analysis behind it is today's, unchanged.
   they go over to the next song's in the last 30 ms, or, where two songs lie over each other, the picture gets the one
   factor that makes both together as strong as if each had its own level. A reader knows one number per block and would
   step in the middle of a crossfade. It also costs the reader nothing, and every later one gets it for free.
-- **A number that comes late** counts from there on, once: the picture goes over to it in 30 ms, about half a second
-  ahead of the ear. Nothing is mixed again for it, and the ear's numbers stay the same bit for bit.
+- **A number that comes late** counts from there on, once. The picture goes over to it in 30 ms, at the place that is
+  mixed next, so it shows about half a second later. Nothing is mixed again for it, and the ear's numbers stay the same
+  bit for bit.
 - **The equalizer is seen.** The song's loudness is that of the file, before the curve.
 - **The numbers may pass 1.** A song with much between its quiet and its loudest places has peaks above full scale at
   -18 LUFS. Floats hold them, and no mode cuts them off before its analysis.
@@ -1194,6 +1236,9 @@ the stored loudness may change (chained Ogg has comments in every recording).
   stream's rate, as the equalizer and the limiter do.
   One that is kept per deck begins anew at every part.
 - A setting per song has to hold for all its parts: `Engine::cue` is where every deck gets its own.
+- What was measured is one number for all parts and lies with the song (`Song::measured`); a part's own tags lie with
+  its deck and win. What the ear gets of the measured ones is settled when the song's first frame is heard
+  (`Song::begun`).
 - `Contents::next` is all a container has to say about it. A new format that cannot change on the way leaves it alone.
 
 ### Traps
@@ -1310,6 +1355,12 @@ through them, and one record, `Treatment`, says what is done there. It travels f
 both out for the same place. What works on the sound behind that point is therefore not seen, and nothing has to be done
 for it. A song in stereo on eight speakers has six silent channels there; every block says which channels have any sound
 in it (`heard`), so a reader can leave the others out.
+
+**Every song has two levels** (`Cue::level` for the ear, `Cue::seen` for the picture). The reel mixes with the first one
+and says for every frame what it takes to turn it into the second (`Reel::share`); `Finish` multiplies `seen_` with
+that, behind the equalizer. A stage that asks how loud a song is, as the quiet evenings may, reads `Cue::seen.loudness`,
+which is the song's own and never the listener's. A cue that differs in nothing but `seen` is mixed no second time
+(`Cue::soundsAs`).
 
 **Quiet evenings** come behind the speakers' stage and before the limiter, as one more pointer in `Treatment`. Do it as
 the others do:
