@@ -1,6 +1,7 @@
 // What the Visualizers see: the sound that is heard at this very moment, whatever is done meanwhile, and the song as it is
 // meant, whatever the speakers and the volume are. Read as another program reads it.
 #include <array>
+#include <chrono>
 #include <deque>
 #include <map>
 
@@ -585,6 +586,18 @@ TEST(what_was_left_out_is_not_there_and_what_is_written_again_is_the_newer)
     CHECK(!view.copy(view.header(), 5000, 10, got.data()));
     ring_->begin(kStereo);
     CHECK(!view.copy(view.header(), 1300, 10, got.data())); // of the stream before
+}
+
+// The devices' clocks say when a frame is heard by the steady clock, and a reader in another program asks the system.
+// tests/test_smp_ring.py says the same of Python's.
+TEST(the_clock_of_the_ring_is_the_computers_own)
+{
+    for (int i = 0; i < 1000; ++i) {
+        const int64_t before = View::clock();
+        const int64_t is = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        const int64_t after = View::clock();
+        CHECK(before <= is + 1000 && is <= after + 1000); // a microsecond for the rounding
+    }
 }
 
 TEST(only_this_user_may_look_and_nobody_may_write)

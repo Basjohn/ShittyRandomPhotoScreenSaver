@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -51,6 +52,21 @@ public:
                                            : now.fadeFrom + (now.fadeTo - now.fadeFrom) * double(frame - now.fadeBegins) / double(now.fadeFrames);
         }
     };
+
+    // The computer's own counter in nanoseconds: what a reader in another program calls now.
+    static int64_t clock()
+    {
+#ifdef _WIN32
+        LARGE_INTEGER ticks = {}, second = {};
+        QueryPerformanceFrequency(&second);
+        QueryPerformanceCounter(&ticks);
+        return ticks.QuadPart / second.QuadPart * 1000000000 + ticks.QuadPart % second.QuadPart * 1000000000 / second.QuadPart;
+#else
+        timespec is = {};
+        clock_gettime(CLOCK_MONOTONIC, &is);
+        return int64_t(is.tv_sec) * 1000000000 + is.tv_nsec;
+#endif
+    }
 
     explicit View(const std::string &name)
     {

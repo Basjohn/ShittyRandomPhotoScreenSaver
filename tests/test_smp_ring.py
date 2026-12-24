@@ -3,10 +3,12 @@
 the layout alone; the real one is ``native/audio/tests/ring_test.cpp``'s and ``native/audio/check.py``'s."""
 from __future__ import annotations
 
+import ctypes
 import mmap
 import os
 import re
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -31,6 +33,24 @@ def _written_down(text: str) -> tuple[dict[str, int | bytes], dict[str, list[tup
         records[name] = [(field, f"{count}s" if count else kinds[kind])
                          for kind, field, count in re.findall(r"^    (\w+) (\w+)(?:\[(\d+)\])?;", body, re.MULTILINE)]
     return constants, records
+
+
+def _computers_clock() -> int:
+    """The system's own counter in nanoseconds, as ``View::clock`` in the core's ``ring_view.h`` asks for it."""
+    if sys.platform != "win32":
+        return time.clock_gettime_ns(time.CLOCK_MONOTONIC)
+    ticks, second = ctypes.c_int64(), ctypes.c_int64()
+    ctypes.windll.kernel32.QueryPerformanceFrequency(ctypes.byref(second))
+    ctypes.windll.kernel32.QueryPerformanceCounter(ctypes.byref(ticks))
+    return ticks.value * SECOND // second.value
+
+
+def test_the_readers_now_is_the_computers_own_clock():
+    """The core says when a frame is heard by the same one (``the_clock_of_the_ring_is_the_computers_own``). With another zero
+    every Visualizer would see silence, or another moment."""
+    for _ in range(1000):
+        before, now, after = _computers_clock(), time.perf_counter_ns(), _computers_clock()
+        assert before - 1000 <= now <= after + 1000
 
 
 def test_both_sides_have_the_same_layout():
