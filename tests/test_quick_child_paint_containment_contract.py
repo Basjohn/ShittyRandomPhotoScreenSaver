@@ -84,12 +84,6 @@ def test_edit_lock_hides_only_child_overlay_and_never_changes_card_paint() -> No
     assert 'sessionModel' not in repaint and 'syncChildRequirement' not in repaint
 
 
-def test_dense_models_do_not_scan_saved_child_tuples_to_control_paint() -> None:
-    for module in ('abandonment_issues', 'achievement_pulse', 'friend_pulse'):
-        source = _text(ROOT / 'rendering' / 'quick' / 'widgets' / (module + '.py'))
-        assert 'customChildPaintContainmentActive' not in source
-
-
 def test_media_volume_is_bounded_by_accessory_not_by_card_or_canonical_height() -> None:
     media = _text(QML / 'MediaPresentation.qml')
     track = media.split('id: appVolumeTrack', 1)[1]

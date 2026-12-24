@@ -165,12 +165,8 @@ class ResourceManager:
     Tracks and manages all resources that require explicit cleanup.
     Uses weak references to allow garbage collection while tracking resources.
     Thread-safe operations with proper cleanup ordering.
-    
-    Includes object pooling for QImage to reduce GC pressure.
     """
-    
-    # Pool configuration
-    IMAGE_POOL_MAX_SIZE = 8   # Max pooled images per size bucket
+
     _app_shared_manager: Optional["ResourceManager"] = None
     _app_shared_lock = threading.RLock()
 
@@ -201,7 +197,7 @@ class ResourceManager:
         """Initialize the ResourceManager."""
         self._resources: Dict[str, ResourceInfo] = {}
         self._weak_refs: Dict[str, Any] = {}
-        self._strong_refs: Dict[str, Any] = {}  # Strong refs for temp files, etc.
+        self._strong_refs: Dict[str, Any] = {}
         self._cleanup_handlers: Dict[str, _CleanupHandlerRecord] = {}
         self._registration_details: Dict[str, Dict[str, Any]] = {}
         self._logger = _logger
@@ -209,11 +205,6 @@ class ResourceManager:
         self._initialized = False
         self._lock = threading.RLock()
         
-        # Object pools for reducing GC pressure
-        # Key: (width, height) tuple, Value: list of pooled objects
-        self._image_pool: Dict[tuple, List[Any]] = {}
-        self._pool_lock = threading.Lock()
-        self._pool_stats = {"image_hits": 0, "image_misses": 0}
         
         # Register cleanup on interpreter shutdown
         if not getattr(sys, 'is_finalizing', False):
@@ -450,193 +441,6 @@ class ResourceManager:
             cleanup_handler=qt_cleanup,
             **metadata
         )
-    
-    def register_temp_file(
-        self,
-        path: str,
-        description: str = "",
-        delete: bool = True,
-        **metadata
-    ) -> str:
-        """
-        Register a temporary file for cleanup.
-        
-        Args:
-            path: File path
-            description: Description
-            delete: Whether to delete file on cleanup
-            **metadata: Additional metadata
-        
-        Returns:
-            str: Resource ID
-        """
-        # Use a simple object as placeholder since path is a string
-        class TempFileRef:
-            def __init__(self, p):
-                self.path = p
-        
-        ref = TempFileRef(path)
-        
-        def file_cleanup(obj):
-            if delete and os.path.exists(obj.path):
-                try:
-                    os.remove(obj.path)
-                    self._logger.debug(f"Deleted temp file: {obj.path}")
-                except Exception as e:
-                    self._logger.warning(f"Failed to delete temp file {obj.path}: {e}")
-        
-        resource_id = self.register(
-            ref,
-            ResourceType.FILE_HANDLE,
-            description or f"Temp file: {path}",
-            cleanup_handler=file_cleanup,
-            file_path=path,
-            **metadata
-        )
-        
-        # Keep strong reference to prevent GC before cleanup
-        with self._lock:
-            self._strong_refs[resource_id] = ref
-        
-        return resource_id
-    
-    def register_gl_handle(
-        self,
-        handle: int,
-        handle_type: str,
-        description: str = "",
-        group: str = "gl",
-        **metadata
-    ) -> str:
-        """
-        Register an OpenGL handle for passive accounting.
-        
-        GL handles (VAOs, VBOs, textures, programs) must be registered
-        immediately after creation so ownership and byte accounting remain
-        visible. The context-bound owner is solely responsible for deletion
-        and must call release_tracking() after a successful delete.
-        
-        Args:
-            handle: The GL handle (integer from glGen*/glCreate*)
-            handle_type: Type of handle ("vao", "vbo", "texture", "program", "shader", "query")
-            description: Human-readable description
-            group: Resource group for batch cleanup (default "gl")
-            **metadata: Additional metadata
-        
-        Returns:
-            str: Resource ID
-        
-        Example:
-            vbo = gl.glGenBuffers(1)
-            self._resources.register_gl_handle(
-                vbo, "vbo",
-                description="Quad VBO",
-                owner="compositor:0",
-            )
-        """
-        # Create a wrapper object to hold the handle since int can't be weak-referenced
-        class GLHandleRef:
-            def __init__(self, h: int, t: str):
-                self.handle = h
-                self.handle_type = t
-        
-        ref = GLHandleRef(handle, handle_type)
-        
-        resource_id = self.register(
-            ref,
-            ResourceType.NATIVE_HANDLE,
-            description or f"GL {handle_type}: {handle}",
-            gl_handle=handle,
-            gl_handle_type=handle_type,
-            group=group,
-            **metadata
-        )
-        
-        # Keep strong reference to prevent GC before explicit cleanup
-        with self._lock:
-            self._strong_refs[resource_id] = ref
-        
-        return resource_id
-    
-    def register_gl_program(
-        self,
-        program: int,
-        description: str = "",
-        group: str = "gl",
-        **metadata
-    ) -> str:
-        """Register a GL shader program for passive accounting."""
-        return self.register_gl_handle(
-            program, "program",
-            description=description or f"GL Program {program}",
-            group=group,
-            **metadata
-        )
-    
-    def register_gl_vao(
-        self,
-        vao: int,
-        description: str = "",
-        group: str = "gl",
-        **metadata
-    ) -> str:
-        """Register a GL VAO for passive accounting."""
-        return self.register_gl_handle(
-            vao, "vao",
-            description=description or f"GL VAO {vao}",
-            group=group,
-            **metadata
-        )
-    
-    def register_gl_vbo(
-        self,
-        vbo: int,
-        description: str = "",
-        group: str = "gl",
-        **metadata
-    ) -> str:
-        """Register a GL VBO for passive accounting."""
-        return self.register_gl_handle(
-            vbo, "vbo",
-            description=description or f"GL VBO {vbo}",
-            group=group,
-            **metadata
-        )
-    
-    def register_gl_texture(
-        self,
-        texture: int,
-        description: str = "",
-        group: str = "gl",
-        **metadata
-    ) -> str:
-        """Register a GL texture for passive accounting."""
-        return self.register_gl_handle(
-            texture, "texture",
-            description=description or f"GL Texture {texture}",
-            group=group,
-            **metadata
-        )
-    
-    def get_gl_stats(self) -> Dict[str, int]:
-        """Get statistics about registered GL handles."""
-        with self._lock:
-            stats = {
-                "vao": 0,
-                "vbo": 0,
-                "texture": 0,
-                "program": 0,
-                "shader": 0,
-                "query": 0,
-                "total": 0,
-            }
-            for rid, info in self._resources.items():
-                if info.resource_type == ResourceType.NATIVE_HANDLE:
-                    handle_type = info.metadata.get("gl_handle_type", "")
-                    if handle_type in stats:
-                        stats[handle_type] += 1
-                        stats["total"] += 1
-            return stats
 
     def _snapshot_entry(
         self,
@@ -888,13 +692,7 @@ class ResourceManager:
         """Get information about all registered resources."""
         with self._lock:
             return [info for info in self._resources.values()]
-    
-    def get_resources_by_type(self, resource_type: ResourceType) -> List[ResourceInfo]:
-        """Get all resources of a specific type."""
-        with self._lock:
-            return [info for info in self._resources.values() 
-                   if info.resource_type == resource_type]
-    
+
     def cleanup_all(self) -> None:
         """Clean up all registered resources.
         
@@ -943,91 +741,12 @@ class ResourceManager:
                 except Exception as e:
                     self._logger.error(f"Error cleaning up {resource_id}: {e}")
         
-        # Clear object pools
-        try:
-            self.clear_pools()
-        except Exception as e:
-            self._logger.debug(f"Error clearing pools: {e}")
         
         self._logger.info("Resource cleanup complete")
     
     def shutdown(self) -> None:
         """Shutdown the resource manager."""
         self.cleanup_all()
-    
-    # -------------------------------------------------------------------------
-    # QImage object pooling
-    # -------------------------------------------------------------------------
-
-    def acquire_image(self, width: int, height: int, format_hint: Any = None) -> Optional[Any]:
-        """
-        Acquire a QImage from the pool or return None if none available.
-        
-        Args:
-            width: Required width
-            height: Required height
-            format_hint: Optional QImage.Format to match
-            
-        Returns:
-            QImage from pool or None
-        """
-        key = (width, height)
-        with self._pool_lock:
-            if key in self._image_pool and self._image_pool[key]:
-                image = self._image_pool[key].pop()
-                self._pool_stats["image_hits"] += 1
-                # Fill with transparent
-                try:
-                    image.fill(0)
-                except Exception as e:
-                    _logger.debug("[RESOURCES] Exception suppressed: %s", e)
-                return image
-            self._pool_stats["image_misses"] += 1
-            return None
-    
-    def release_image(self, image: Any) -> bool:
-        """
-        Return a QImage to the pool for reuse.
-        
-        Args:
-            image: QImage to return to pool
-            
-        Returns:
-            True if pooled, False if pool is full or image is invalid
-        """
-        if image is None:
-            return False
-        try:
-            if image.isNull():
-                return False
-            key = (image.width(), image.height())
-        except Exception as e:
-            _logger.debug("[RESOURCES] Exception suppressed: %s", e)
-            return False
-        
-        with self._pool_lock:
-            if key not in self._image_pool:
-                self._image_pool[key] = []
-            if len(self._image_pool[key]) < self.IMAGE_POOL_MAX_SIZE:
-                self._image_pool[key].append(image)
-                return True
-            return False
-    
-    def clear_pools(self) -> None:
-        """Clear all object pools."""
-        with self._pool_lock:
-            self._image_pool.clear()
-            self._logger.debug("Object pools cleared")
-    
-    def get_pool_stats(self) -> Dict[str, Any]:
-        """Get object pool statistics."""
-        with self._pool_lock:
-            total_images = sum(len(v) for v in self._image_pool.values())
-            return {
-                "image_pool_size": total_images,
-                "image_buckets": len(self._image_pool),
-                **self._pool_stats
-            }
     
     def get_stats(self) -> Dict[str, Any]:
         """Get resource manager statistics."""
@@ -1036,7 +755,6 @@ class ResourceManager:
                 'total_resources': len(self._resources),
                 'by_type': {},
                 'by_group': {},
-                'pools': self.get_pool_stats()
             }
             
             for info in self._resources.values():

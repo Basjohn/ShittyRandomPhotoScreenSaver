@@ -186,7 +186,7 @@ def main(argv=None) -> int:
                 dialog.resize(width, height)
                 pump(0.5)
                 tab = dialog._get_tab_instance("scene3d")
-                dialog._switch_tab(dialog._tab_index_for_key("scene3d"), animate=False)
+                dialog._switch_tab(dialog._tab_index_for_key("scene3d"))
                 pump(0.4)
                 for page in ("general", "transitions", "visualizers"):
                     tab.show_page(page)
@@ -195,7 +195,7 @@ def main(argv=None) -> int:
                     save(dialog.grab().toImage(), name, edge_crops(dialog, tab) if page == "visualizers" else ())
                     report["sheets"].append(name)
                 # The Extruded Bubble Visualizers section: the same card, embedded.
-                dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+                dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
                 pump(0.5)
                 visualizers = dialog._get_tab_instance("visualizers")
                 visualizers._select_mode_page("extruded_bubble")

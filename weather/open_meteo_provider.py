@@ -201,27 +201,6 @@ class OpenMeteoProvider:
         result['_stale'] = True  # Mark as stale so UI can indicate
         return result
 
-    def get_persisted_weather(self, city: str, *, allow_stale: bool = True) -> Optional[Dict[str, Any]]:
-        """Return persisted cache for *city* without forcing a network request.
-
-        This is the startup-display seam for widgets that should prefer showing
-        known weather immediately instead of blanking while a refresh is queued.
-        """
-        if city not in self._weather_cache:
-            return None
-
-        cached = self._weather_cache[city]
-        cached_time = float(cached.get('_cached_at', 0) or 0)
-        is_fresh = (time.time() - cached_time) < _WEATHER_CACHE_TTL_SECONDS
-        if not is_fresh and not allow_stale:
-            return None
-
-        result = {k: v for k, v in cached.items() if not k.startswith('_')}
-        result['_cached_at'] = cached_time
-        if not is_fresh:
-            result['_stale'] = True
-        return result
-    
     def geocode(self, city: str) -> Optional[Tuple[float, float]]:
         """
         Convert city name to coordinates.
@@ -448,73 +427,7 @@ class OpenMeteoProvider:
         except Exception as e:
             logger.exception(f"Unexpected error fetching weather for {city}: {e}")
             return self._get_stale_cache(city)
-    
-    def get_weather_by_coords(self, latitude: float, longitude: float) -> Optional[Dict[str, Any]]:
-        """
-        Get current weather by coordinates.
-        
-        Args:
-            latitude: Latitude
-            longitude: Longitude
-        
-        Returns:
-            Dictionary with weather data (same format as get_current_weather)
-            or None if request fails
-        """
-        try:
-            logger.debug(f"Fetching weather for coordinates ({latitude:.2f}, {longitude:.2f})")
-            
-            params = {
-                'latitude': latitude,
-                'longitude': longitude,
-                'current': 'temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m',
-                'timezone': 'auto'
-            }
-            
-            response = _weather_get(self.WEATHER_URL, should_continue=self._should_continue,
-                                    params=params, timeout=self._timeout)
-            response.raise_for_status()
-            
-            data = response.json()
-            
-            # Extract current weather
-            current = data.get('current', {})
 
-            temperature = current.get('temperature_2m')
-            weather_code = current.get('weather_code', 0)
-            windspeed = current.get('wind_speed_10m', 0.0)
-            
-            # Get humidity
-            humidity = None
-            if 'relative_humidity_2m' in current:
-                humidity = current['relative_humidity_2m']
-            
-            # Map weather code to condition
-            condition = self.WEATHER_CODES.get(weather_code, "Unknown")
-            
-            weather_data = {
-                'location': f"{latitude:.2f}, {longitude:.2f}",
-                'temperature': temperature,
-                'condition': condition,
-                'weather_code': weather_code,
-                'windspeed': windspeed,
-                'humidity': humidity
-            }
-            
-            logger.info(f"Weather fetched for coords: {temperature}°C, {condition}")
-            
-            return weather_data
-            
-        except requests.exceptions.RequestException as e:
-            logger.error(f"Weather request failed for coordinates: {e}")
-            return None
-        except (KeyError, ValueError) as e:
-            logger.error(f"Failed to parse weather response: {e}")
-            return None
-        except Exception as e:
-            logger.exception(f"Unexpected error fetching weather by coords: {e}")
-            return None
-    
     def clear_cache(self) -> None:
         """Clear geocoding cache."""
         self._cached_coords.clear()

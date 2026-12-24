@@ -32,7 +32,7 @@ def dialog(qt_app, tmp_path):
     built = SettingsDialog(manager, AnimationManager())
     built.isVisible = lambda: False
     QCoreApplication.processEvents()
-    built._switch_tab(built._tab_index_for_key("themes"), animate=False)
+    built._switch_tab(built._tab_index_for_key("themes"))
     QCoreApplication.processEvents()
     yield built, manager
     built.close()

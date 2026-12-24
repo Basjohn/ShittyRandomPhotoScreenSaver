@@ -61,7 +61,7 @@ def test_the_reflection_and_the_floor_maps_take_the_box_kernel():
 
 @pytest.mark.qt
 def test_the_reflection_chain_is_the_box_model_at_odd_sizes(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
 
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
@@ -128,7 +128,7 @@ def test_the_floor_reads_its_maps_and_the_reflection_through_the_taps():
     from rendering.gl_programs.anisotropic import ANISOTROPIC_GLSL
 
     floor = waveform_ribbon.FLOOR_FRAGMENT
-    assert floor.count("vec4 srpssAnisotropic(") == 1 and ANISOTROPIC_GLSL in reflection.PLANAR_REFLECTION_GLSL
+    assert floor.count("vec4 srpssAnisotropic(") == 1 and ANISOTROPIC_GLSL in reflection.PLANAR_REFLECTION_UNIFORMS
     for sampler in ("uAlbedo", "uRoughness", "uSlope"):
         # Every read of a map with mips is a tapped read or an explicit level (the 1x1 mean).
         reads = re.findall(rf"(\w+)\(\s*{sampler}\b", floor)
@@ -180,7 +180,7 @@ void main() {
 
 @pytest.mark.qt
 def test_the_pulse_field_is_read_linearly_with_its_edges_held(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
 
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl

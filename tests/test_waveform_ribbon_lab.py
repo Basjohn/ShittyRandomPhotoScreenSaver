@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from core.ribbon_packet import KNOT_ROWS
 
-from rendering.gl_error_policy import disable_per_call_gl_error_checking
+from tools.gl_error_policy import disable_per_call_gl_error_checking
 disable_per_call_gl_error_checking()
 from tools.labs import waveform_ribbon_lab as lab_module
 

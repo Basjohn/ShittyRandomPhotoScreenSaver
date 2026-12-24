@@ -16,16 +16,20 @@ NAMES = ["Name A", "Name B", "Name C"]
 LABELS = [("a", "Name A"), ("b", "Name B"), ("c", "Name C")]
 
 
-def frames(run_id, start_ms, count, *, gap_ms=16.0, slow_at=(), end_record=True):
-    """The records of ``count`` frames of one run: Quick's render phase, the background node's begin and ready records
-    carrying ``run_id``, and the swap. ``slow_at``: frame indices that swap ``gap_ms * 4`` late (a late frame)."""
-    events, now = [], start_ms * MS
+def frames(run_id, start_ms, count, *, gap_ms=16.0, first_ms=4.0, slow_at=(), end_record=True, screen=0):
+    """The records of ``count`` frames of one run on ``screen``'s window: a NATIVE_TRANSITION_TICK when it starts and one
+    per frame, Quick's frames, and NATIVE_TRANSITION_END at its end. The first frame lands ``first_ms`` after the start;
+    ``slow_at``: frame indices that come ``gap_ms * 4`` late."""
+    start = start_ms * MS
+    events = [(start, session.NATIVE_TRANSITION_TICK, screen, 0, run_id)]
+    now = start + int(first_ms * MS) - int(gap_ms * MS)
     for index in range(count):
         now += int((gap_ms * (4 if index in slow_at else 1)) * MS)
-        events += [(now, 51, 0, index, 0), (now + MS, session.BACKGROUND_RENDER_BEGIN, 0, index, run_id),
-                   (now + 2 * MS, 54, 0, index, 0), (now + 3 * MS, 6, 0, index, 0)]
-        if end_record or index < count - 1:
-            events.append((now + 2 * MS, session.BACKGROUND_RENDER_READY, 0, index, run_id))
+        events += [(now - MS, session.NATIVE_TRANSITION_TICK, screen, index, run_id), (now, 51, screen, index, 0),
+                   (now + MS, 54, screen, index, 0)]
+    if end_record:
+        events.append((now + 2 * MS, session.NATIVE_TRANSITION_END, screen, count, run_id))
+    events.append((now + 20 * MS, 54, screen, count, 0))              # the destination's handover: after the window
     return events
 
 
@@ -47,65 +51,36 @@ def by_name(analysis):
 
 # -- windows ---------------------------------------------------------------------------------------------------------------
 
-def test_a_window_runs_from_its_first_begin_record_to_its_last_ready_record_and_only_its_own_frames_count():
+def test_a_window_runs_from_its_first_tick_to_its_end_and_only_its_own_frames_count():
     events = trace(frames(1, 200, 30), frames(2, 1000, 30, slow_at={10}), frames(0, 700, 5))   # aux 0: no run
     windows = session.cut_windows(events)
     assert set(windows) == {1, 2} and all(w["complete"] for w in windows.values())
-    first = [e for e in events if e[1] == session.BACKGROUND_RENDER_BEGIN and e[4] == 1]
-    last_ready = [e for e in events if e[1] == session.BACKGROUND_RENDER_READY and e[4] == 1]
-    assert windows[1]["begin_ns"] == first[0][0] and windows[1]["end_ns"] == last_ready[-1][0]
+    assert windows[1]["begin_ns"] == 200 * MS
+    assert windows[1]["end_ns"] == next(e[0] for e in events if e[1] == session.NATIVE_TRANSITION_END and e[4] == 1)
     analysis = session.analyse_session(events, state((1, "Name A"), (2, "Name B")), ["Name A", "Name B"])
     a, b = by_name(analysis)["Name A"], by_name(analysis)["Name B"]
     assert a["status"] == b["status"] == "ok" and analysis["failures"] == []
     assert a["late_frames"] == 0 and b["late_frames"] >= 1 and b["hitches"] >= 1       # 64 ms gaps: late and a hitch
     assert 55.0 < a["fps"] < 70.0 and a["swap_gap_ms"]["median"] == pytest.approx(16.0, abs=0.5)
-    assert a["quick_render_ms"]["median"] == pytest.approx(2.0, abs=0.1)
+    assert a["quick_render_ms"]["median"] == pytest.approx(1.0, abs=0.1)
     assert a["frames"] == 30 and a["frame_source"] == "quick_after_rendering"      # no swap records without a Visualizer
 
 
-def test_a_run_with_no_end_record_is_failed_not_measured_on_a_partial_window():
-    events = trace(frames(1, 200, 30), frames(2, 1000, 30, end_record=False))     # the last ready record never came
-    windows = session.cut_windows(events)
-    assert windows[1]["complete"] and not windows[2]["complete"] and windows[2]["end_ns"] is None
-    analysis = session.analyse_session(events, state((1, "Name A"), (2, "Name B")), ["Name A", "Name B"])
-    rows = by_name(analysis)
-    assert rows["Name A"]["status"] == "ok"
-    assert rows["Name B"]["status"] == "failed" and "end record" in rows["Name B"]["reason"]
-    assert "fps" not in rows["Name B"] and len(analysis["failures"]) == 1
-
-
-def test_a_planned_name_with_no_run_or_no_begin_record_fails_and_a_dead_saver_is_a_failure_too():
+def test_a_planned_name_with_no_run_or_no_tick_fails_and_a_dead_saver_is_a_failure_too():
     events = trace(frames(1, 200, 30))
     analysis = session.analyse_session(events, state((1, "Name A"), (2, "Name B")), ["Name A", "Name B", "Name C"])
     rows = by_name(analysis)
-    assert rows["Name B"]["status"] == "failed" and "begin record" in rows["Name B"]["reason"]      # run 2 left no frames
+    assert rows["Name B"]["status"] == "failed" and "tick record" in rows["Name B"]["reason"]      # run 2 left no frames
     assert rows["Name C"]["status"] == "failed" and "no transition run" in rows["Name C"]["reason"]
     assert session.analyse_session(events, None, ["Name A"])["failures"]
     assert any("exited with code 9" in f for f in session.analyse_session(events, state((1, "Name A")), ["Name A"],
                                                                          returncode=9)["failures"])
 
 
-def native_frames(run_id, start_ms, count, *, gap_ms=16.0, first_ms=4.0, slow_at=(), end_record=True, screen=0):
-    """A run the native core draws (Vulkan's background layer) on ``screen``'s window: a NATIVE_TRANSITION_TICK when it
-    starts and one per frame, Quick's frames (no background-node record carries the run), and NATIVE_TRANSITION_END at
-    its end. The first frame lands ``first_ms`` after the start; ``slow_at``: frames ``gap_ms * 4`` late."""
-    start = start_ms * MS
-    events = [(start, session.NATIVE_TRANSITION_TICK, screen, 0, run_id)]
-    now = start + int(first_ms * MS) - int(gap_ms * MS)
-    for index in range(count):
-        now += int((gap_ms * (4 if index in slow_at else 1)) * MS)
-        events += [(now - MS, session.NATIVE_TRANSITION_TICK, screen, index, run_id), (now, 51, screen, index, 0),
-                   (now + MS, 54, screen, index, 0)]
-    if end_record:
-        events.append((now + 2 * MS, session.NATIVE_TRANSITION_END, screen, count, run_id))
-    events.append((now + 20 * MS, 54, screen, count, 0))              # the destination's handover: after the window
-    return events
-
-
-def test_a_native_run_is_cut_from_its_tick_and_end_records_and_is_failed_without_its_end():
-    events = trace(native_frames(1, 200, 30), native_frames(2, 1000, 30, end_record=False))
+def test_a_run_without_its_end_record_is_failed_never_measured_on_a_partial_window():
+    events = trace(frames(1, 200, 30), frames(2, 1000, 30, end_record=False))
     windows = session.cut_windows(events)
-    assert windows[1]["complete"] and windows[1]["native"] and windows[1]["begin_ns"] == 200 * MS
+    assert windows[1]["complete"] and windows[1]["begin_ns"] == 200 * MS
     # Control: the run whose end record never came is failed, never measured on a partial window.
     assert not windows[2]["complete"] and windows[2]["end_ns"] is None and "NATIVE_TRANSITION_END" in windows[2]["reason"]
     rows = by_name(session.analyse_session(events, state((1, "Name A"), (2, "Name B")), ["Name A", "Name B"]))
@@ -114,14 +89,14 @@ def test_a_native_run_is_cut_from_its_tick_and_end_records_and_is_failed_without
 
 
 def test_a_runs_hitch_verdict_is_no_frame_gap_over_33_ms_with_its_first_frame_from_the_runs_start():
-    smooth = session.run_gaps(trace(native_frames(1, 200, 60)), 200 * MS, 200 * MS + 61 * 16 * MS, screen=0)
+    smooth = session.run_gaps(trace(frames(1, 200, 60)), 200 * MS, 200 * MS + 61 * 16 * MS, screen=0)
     assert smooth["hitch_verdict"] == "pass" and smooth["gaps_over_limit"] == 0
     assert smooth["gap_ms"]["median"] == pytest.approx(16.0, abs=0.5) and smooth["first_frame_ms"] == pytest.approx(5.0)
     # Controls: one 64 ms gap inside the run, and a first-run compile stall (the first frame 80 ms after the start).
-    events = trace(native_frames(1, 200, 60, slow_at={30}))
+    events = trace(frames(1, 200, 60, slow_at={30}))
     rows = by_name(session.analyse_session(events, state((1, "Name A")), ["Name A"]))
     assert rows["Name A"]["status"] == "ok" and rows["Name A"]["hitch_verdict"].startswith("fail: 1 gap")
-    stalled = trace(native_frames(1, 200, 60, first_ms=80.0))
+    stalled = trace(frames(1, 200, 60, first_ms=80.0))
     row = by_name(session.analyse_session(stalled, state((1, "Name A")), ["Name A"]))["Name A"]
     assert row["first_frame_ms"] == pytest.approx(81.0) and row["hitch_verdict"].startswith("fail")
     # The figures reach the stored record and its table.
@@ -142,7 +117,7 @@ def other_screen_frames(start_ms, count, *, gap_ms=50.0, screen=0):
 def test_a_runs_figures_count_only_its_own_screens_frames():
     """N5.2c audit: each display's window renders on its own thread, so a run's gaps, fps and render times are its own
     screen's frames (the screen its tick records carry), never another window's."""
-    events = trace(native_frames(1, 200, 60, screen=1), other_screen_frames(195, 22, screen=0))
+    events = trace(frames(1, 200, 60, screen=1), other_screen_frames(195, 22, screen=0))
     windows = session.cut_windows(events)
     assert windows[1]["screen"] == 1
     row = by_name(session.analyse_session(events, state((1, "Name A")), ["Name A"]))["Name A"]
@@ -392,7 +367,7 @@ def _session_summary(names=NAMES, failed=()):
     rows = []
     for index, name in enumerate(names):
         if name in failed:
-            rows.append({"name": name, "status": "failed", "reason": "no end record (BACKGROUND_RENDER_READY)"})
+            rows.append({"name": name, "status": "failed", "reason": "no end record (NATIVE_TRANSITION_END)"})
         else:
             rows.append({"name": name, "status": "ok", "reason": None, "run_id": index + 2, "fps": 60.0, "frames": 400,
                          "window_s": 7.0, "quick_render_ms": {"median": 3.0 + index, "p90": 5.0},

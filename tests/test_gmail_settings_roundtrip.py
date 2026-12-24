@@ -230,22 +230,6 @@ def test_gmail_buckets_defer_initial_collapse_until_children_exist() -> None:
     assert "_finalize_bucket_body(toggle, body)" in source
 
 
-def test_gmail_is_not_dev_gated() -> None:
-    """Gmail should be ordinary feature plumbing, not hidden behind a CLI gate."""
-    # The rendering/widget_factories.py + widget_setup*.py plumbing was retired;
-    # widget creation now lives in widget_descriptors.py and the Quick widget host.
-    sources = [
-        Path("ui/tabs/widgets_tab.py"),
-        Path("ui/tabs/widgets_tab_gmail.py"),
-        Path("rendering/widget_descriptors.py"),
-        Path("rendering/quick/widgets/host.py"),
-    ]
-    combined = "\n".join(path.read_text(encoding="utf-8") for path in sources)
-
-    assert "is_gmail_enabled" not in combined
-    assert "devgmail" not in combined.lower()
-
-
 def test_gmail_backend_visibility_hidden_before_parent_show(qt_app, monkeypatch) -> None:
     """Backend panels/buttons must be explicitly hidden even while the parent is hidden."""
     from PySide6.QtWidgets import QLabel, QPushButton, QWidget

@@ -28,12 +28,13 @@ turn/tilt/box and Edit cage share the live Scene3D pose authority, not preset-ma
 
 The opt-in **framed 3D camera capability** is implemented in `core/settings/framed_camera.py` with the existing
 view-orbit/scene-transform declarations and shared physical projection/admission helpers. Neon Lake, Extruded Bubble,
-Waveform Ribbon and Concrete Rain are current consumers (each declares `framed_camera` in `core/settings/visualizer_mode_registry.py`);
-future modes reuse this owner rather than repeating per-mode camera plumbing. The outer retained card and CUSTOM stage
-remain fixed, while its content orbits/pans/zooms inside CARD_INTERIOR. Mode declarations supply bounds, pivot, pan/zoom
-safety, fit and near-plane behavior; do **not** globalize landscape angles, wrap bounded modes, give future modes copied
-camera controllers or change unframed 3D behavior. Live gesture pose persistence stays with the existing
-view-pose/presentation owner; a mode's authored initial pose retains its declared Settings/preset keys.
+Waveform Ribbon and Concrete Rain are current consumers (each declares `framed_camera` in
+`core/settings/visualizer_mode_registry.py`); future modes reuse this owner rather than repeating per-mode camera
+plumbing. The outer retained card and CUSTOM stage remain fixed, while its content orbits/pans/zooms inside
+CARD_INTERIOR. Mode declarations supply bounds, pivot, pan/zoom safety, fit and near-plane behavior; do **not**
+globalize landscape angles, wrap bounded modes, give future modes copied camera controllers or change unframed 3D
+behavior. Live gesture pose persistence stays with the existing view-pose/presentation owner; a mode's authored initial
+pose retains its declared Settings/preset keys.
 
 Perspective is the only camera projection for every 3D mode. The 28 October "Orthographic default" decision is
 superseded: Orthographic was removed from the whole project on 5 Nov 2026 (operator), including `orthographic_matrix`,
@@ -191,29 +192,21 @@ The caller draws the same scene snapshot, excludes the receiver, disables windin
 above the plane: this primitive does not yet clip crossing geometry. `end()` builds mips and restores the saved
 framebuffer, viewport, depth test/write mask and colour mask. Release belongs to the owning current context.
 
-The receiver samples the reflected scene at its projected position. Optical roughness defines a short-axis mip footprint
-and a longer vertical footprint; `textureGrad` integrates it using anisotropy capped at the lesser of 16 and the OpenGL
-4.6 device limit. A streak longer than 16:1 is split into up to eight abutting, Gaussian-weighted segments so the short
-axis keeps its mip (one long footprint washed neighbouring highlights together). Optional contact hardening
-(`uReflectionContact`: plane height, spread per unit height, along/across ratio, probe mip) reads the light-weighted
-height of what is reflected from a coarse probe of the target's alpha and widens the footprint with it. Emitters opt in
-by writing luminance x world height into alpha and blending alpha ONE, ONE in the reflection pass. The ribbon light and
-spark passes do; scene targets keep alpha with ZERO, ONE. The capability query occurs only on allocation. This replaces
-seven discrete samples that copied a bright highlight into seven separated bands. It adds no targets or passes; hardware
-sampling cost must be measured rather than inferred from shader call count. This is a bounded directional filter, not a
-full microfacet ray-traced reflection. In `wr05_floor_candidate/filter_cost.json`, 45 warm draws per state at 820x718 on
-RTX 4090 measured the same low/high medians before and after (0.039/0.040 ms); p90 rose by about 0.002 ms. This
-same-recipe comparison measures only the floor draw, excluding reflection generation and every other scene pass.
+The receiver samples the reflected scene at its projected position, with its own taps: Waveform's floor reads columns,
+and the shared receiver function (`textureGrad` streaks in segments) had no caller left and went on 24 Dec with its
+tests. `PLANAR_REFLECTION_UNIFORMS` declares what a receiver is given. Optional contact hardening (`uReflectionContact`:
+plane height, spread per unit height, along/across ratio, probe mip) reads the light-weighted height of what is
+reflected from a coarse probe of the target's alpha and widens the footprint with it. Emitters opt in by writing
+luminance x world height into alpha and blending alpha ONE, ONE in the reflection pass. The ribbon light and spark
+passes do; scene targets keep alpha with ZERO, ONE. The capability query occurs only on allocation. This is a bounded
+directional filter, not a full microfacet ray-traced reflection.
 
 `tests/test_scene3d_reflection.py` proves mirrored object registration in both projections with camera translation,
-foreign-context rejection, lazy reuse/retirement, a continuous elongated highlight, a narrow segmented long streak
-(negative control: one footprint, more than twice as wide and displaced) and height-proportional contact spread
-(negative control: spread off ignores height); `test_ribbon_material.py` proves the light pass's height alpha. Same-code
-floor draw at 820x718 on RTX 4090 (`wr05_wet_contact/floor_cost.json`): 0.162 to 0.222 ms median for the wet recipe;
-reflection generation medians are unchanged, and its p90 is spiky in both recipes and unexplained. The highlight
-regression fails the old kernel with twelve-pixel gaps between copies. Consumer OIT-body/volume inclusion, clipping,
-resize and failure-path proof, whole-scene cost and visual acceptance remain in the Waveform Lab Plan; existing focused
-checks must not be cited as completion of those gates.
+foreign-context rejection and lazy reuse/retirement; `test_ribbon_material.py` proves the light pass's height alpha.
+Same-code floor draw at 820x718 on RTX 4090 (`wr05_wet_contact/floor_cost.json`): 0.162 to 0.222 ms median for the wet
+recipe; reflection generation medians are unchanged, and its p90 is spiky in both recipes and unexplained. Consumer
+OIT-body/volume inclusion, clipping, resize and failure-path proof, whole-scene cost and visual acceptance remain in the
+Waveform Lab Plan; existing focused checks must not be cited as completion of those gates.
 
 ## Fixed-size scene and post-process allocations
 

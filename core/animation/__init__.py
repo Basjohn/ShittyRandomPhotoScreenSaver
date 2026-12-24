@@ -6,11 +6,10 @@ from .types import (
     EasingCurve,
     AnimationConfig,
     PropertyAnimationConfig,
-    CustomAnimationConfig,
     AnimationGroupConfig
 )
 from .easing import ease, get_easing_function, EASING_FUNCTIONS
-from .animator import Animation, PropertyAnimator, CustomAnimator, AnimationManager
+from .animator import Animation, PropertyAnimator, AnimationManager
 
 __all__ = [
     # Types
@@ -19,7 +18,6 @@ __all__ = [
     'EasingCurve',
     'AnimationConfig',
     'PropertyAnimationConfig',
-    'CustomAnimationConfig',
     'AnimationGroupConfig',
     
     # Easing
@@ -30,6 +28,5 @@ __all__ = [
     # Animators
     'Animation',
     'PropertyAnimator',
-    'CustomAnimator',
     'AnimationManager',
 ]

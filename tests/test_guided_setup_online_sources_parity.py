@@ -78,7 +78,7 @@ def _rows(list_widget):
 def _open(manager):
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
-    dialog._switch_tab(dialog._tab_index_for_key("sources"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("sources"))
     tab = dialog._get_tab_instance("sources")
     dialog.run_guided_setup()
     panel = dialog._guided_setup_panel

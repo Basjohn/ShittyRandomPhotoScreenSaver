@@ -12,7 +12,6 @@ class AnimationState(Enum):
     """State of an animation."""
     IDLE = "idle"
     RUNNING = "running"
-    PAUSED = "paused"
     COMPLETE = "complete"
     CANCELLED = "cancelled"
 
@@ -20,7 +19,6 @@ class AnimationState(Enum):
 class AnimationType(Enum):
     """Type of animation."""
     PROPERTY = "property"      # Animates a Qt property
-    CUSTOM = "custom"          # Custom update function
     GROUP = "group"            # Group of animations
 
 
@@ -117,17 +115,6 @@ class PropertyAnimationConfig(AnimationConfig):
 
 
 @dataclass
-class CustomAnimationConfig(AnimationConfig):
-    """Configuration for custom animation with update callback."""
-    update_callback: Callable[[float], None] = None  # Called with progress 0.0-1.0
-    
-    def __post_init__(self):
-        """Validate custom animation config."""
-        if not self.update_callback:
-            raise ValueError("CustomAnimationConfig requires an update_callback")
-
-
-@dataclass
 class AnimationGroupConfig:
     """Configuration for animation group."""
     animations: list = None                    # List of animation IDs to group
@@ -141,56 +128,6 @@ class AnimationGroupConfig:
         if not self.animations:
             raise ValueError("AnimationGroupConfig requires at least one animation")
 
-
-# ── Shared easing resolution ─────────────────────────────────────────────
-
-# Mapping from UI easing name strings to EasingCurve enum values.
-# Used by all transition _resolve_easing() implementations.
-_EASING_NAME_MAP: dict[str, EasingCurve] = {
-    "Linear": EasingCurve.LINEAR,
-    "InQuad": EasingCurve.QUAD_IN,
-    "OutQuad": EasingCurve.QUAD_OUT,
-    "InOutQuad": EasingCurve.QUAD_IN_OUT,
-    "InCubic": EasingCurve.CUBIC_IN,
-    "OutCubic": EasingCurve.CUBIC_OUT,
-    "InOutCubic": EasingCurve.CUBIC_IN_OUT,
-    "InQuart": EasingCurve.QUART_IN,
-    "OutQuart": EasingCurve.QUART_OUT,
-    "InOutQuart": EasingCurve.QUART_IN_OUT,
-    "InExpo": EasingCurve.EXPO_IN,
-    "OutExpo": EasingCurve.EXPO_OUT,
-    "InOutExpo": EasingCurve.EXPO_IN_OUT,
-    "InSine": EasingCurve.SINE_IN,
-    "OutSine": EasingCurve.SINE_OUT,
-    "InOutSine": EasingCurve.SINE_IN_OUT,
-    "InCirc": EasingCurve.CIRC_IN,
-    "OutCirc": EasingCurve.CIRC_OUT,
-    "InOutCirc": EasingCurve.CIRC_IN_OUT,
-    "InBack": EasingCurve.BACK_IN,
-    "OutBack": EasingCurve.BACK_OUT,
-    "InOutBack": EasingCurve.BACK_IN_OUT,
-}
-
-
-def resolve_easing(
-    name: str | EasingCurve | None,
-    auto_default: EasingCurve = EasingCurve.QUAD_IN_OUT,
-) -> EasingCurve:
-    """Resolve a legacy easing name or an already-authored curve.
-
-    Args:
-        name: Legacy easing name or an internal authored curve.
-        auto_default: The EasingCurve to return when *name* is ``"Auto"`` or empty.
-
-    Returns:
-        Resolved EasingCurve; falls back to *auto_default* for unknown names.
-    """
-    if isinstance(name, EasingCurve):
-        return name
-    cleaned = (name or "Auto").strip()
-    if cleaned == "Auto":
-        return auto_default
-    return _EASING_NAME_MAP.get(cleaned, auto_default)
 
 
 # Type aliases for callbacks

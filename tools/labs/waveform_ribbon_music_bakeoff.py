@@ -62,7 +62,7 @@ def appearance_recipe(base,values):
 
 
 def capture(args):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from tools.labs import waveform_ribbon_lab as module
     from tools.visualizer_replay.live_audio import recorded_pcm

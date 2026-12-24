@@ -35,9 +35,9 @@ buffer of up to 96 loose lights filled for the shader, tested on its own; the pl
   does. All three come from the light's direction and distance at the shaded point (a soft sphere's representative point
   on the existing shell model, [N4.g](N4_g_Optics.md)), so they slide round the shell as either moves. Each shell keeps
   its four strongest lights, chosen once in its vertex stage: a pixel never loops over all of them.
-- **On everything else it is irradiance** (`rendering/gl_programs/lighting.py::SOFT_LIGHT_GLSL`: squared soft radius,
-  integrated flux): beads and specks near a chain, leaves, stems and bed. In the water it is a small halo that falls
-  with distance, never a fog.
+- **On everything else it is irradiance** (`rendering/gl_programs/extruded_bubble_lanterns.py::IRRADIANCE_GLSL`: squared
+  soft radius, integrated flux): beads and specks near a chain, leaves, stems and bed. In the water it is a small halo
+  that falls with distance, never a fog.
 - **The music.** The voice and the drums move different things (rounds two and three, 22 Dec). The voice opens the
   lanterns (larger, rounder, a wider halo), runs warm down the threads and swings the curve; a drum hit runs down it,
   one light after another, with a short tail, so a hit is seen to move. Kicks run down the bass's strands, snares down

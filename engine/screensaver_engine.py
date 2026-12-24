@@ -26,7 +26,7 @@ import weakref
 import random
 from enum import Enum, auto
 from pathlib import Path
-from typing import Callable, Optional, List, Dict, Tuple
+from typing import Callable, Optional, List, Dict
 from PySide6.QtCore import QObject, Signal, QTimer
 from PySide6.QtGui import QImage
 
@@ -652,7 +652,7 @@ class ScreensaverEngine(QObject):
             ThreadManager.set_app_shared(self.thread_manager)
             logger.debug("ThreadManager initialized")
 
-            # Settings manager (skip if pre-assigned, e.g. by tests)
+            # Settings manager (skip if pre-assigned: ``main.run_screensaver`` hands over its own)
             if self.settings_manager is None:
                 self.settings_manager = SettingsManager()
             logger.debug("SettingsManager initialized")
@@ -2294,54 +2294,6 @@ class ScreensaverEngine(QObject):
         if display_manager is not None:
             display_manager.set_random_transition_selection(selection)
 
-    def _get_primary_display_size(self):
-        """Return primary display size (width, height) for pre-scaling, or None.
-        Safe helper for pre-scaling; returns None if displays not ready.
-        """
-        try:
-            if self.display_manager:
-                targets = self.display_manager.snapshot_processing_descriptors()
-                if not targets:
-                    return None
-                logical_size = targets[0].logical_size
-                w, h = logical_size.width(), logical_size.height()
-                if w > 0 and h > 0:
-                    return (w, h)
-        except Exception as e:
-            logger.debug("[ENGINE] Exception suppressed: %s", e)
-            return None
-        return None
-
-    def _get_distinct_display_sizes(self) -> List[Tuple[int, int]]:
-        """Return distinct (width, height) pairs for all displays for prescaling.
-
-        This is used by the prefetch pipeline to decide which `|scaled:WxH` keys
-        to generate via COMPUTE tasks. It is intentionally conservative and
-        returns logical display sizes rather than attempting to second-guess DPR;
-        physical-pixel processing remains a separate display-target contract.
-        """
-
-        sizes: List[Tuple[int, int]] = []
-        seen: set[Tuple[int, int]] = set()
-        try:
-            dm = self.display_manager
-            if not dm:
-                return sizes
-            for target in dm.snapshot_processing_descriptors():
-                w, h = target.logical_size.width(), target.logical_size.height()
-                if w <= 0 or h <= 0:
-                    continue
-                key = (w, h)
-                if key in seen:
-                    continue
-                seen.add(key)
-                sizes.append(key)
-        except Exception:
-            # On any unexpected error fall back to an empty list; prescaling is
-            # strictly an optimisation and must never break image loading.
-            return []
-        return sizes
-    
     def _on_previous_requested(self, *, _gate_reserved: bool = False) -> None:
         """Handle previous image request (Z key).
 

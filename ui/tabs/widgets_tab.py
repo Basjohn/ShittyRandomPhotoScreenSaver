@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
     QScrollArea, QButtonGroup, QGroupBox,
 )
 from PySide6.QtCore import Signal, Qt
-from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen
 from shiboken6 import isValid as _is_valid_qobject
 
 from core.settings.settings_manager import SettingsManager
@@ -114,58 +113,6 @@ def _build_widget_section_buttons(
         buttons.append(button)
     return tuple(buttons)
 
-
-
-class _RainbowGlowLabel(QWidget):
-    """Overlay widget that paints per-letter rainbow text with matching coloured glow.
-
-    Qt rich-text does not support ``text-shadow``, so glow is done via
-    QPainter.  Each letter gets a subtle 1px cardinal-direction glow at low
-    alpha, then the crisp coloured letter on top.
-    """
-
-    _GLOW_ALPHA = 60
-
-    def __init__(self, parent: QWidget | None = None, *, left_pad: int = 38) -> None:
-        super().__init__(parent)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setStyleSheet("background: transparent;")
-        self._letters: list[tuple[str, QColor]] = []
-        self._left_pad = left_pad
-
-    def set_rainbow_text(self, text: str, hex_colors: list[str]) -> None:
-        n = len(hex_colors)
-        self._letters = [(ch, QColor(hex_colors[i % n])) for i, ch in enumerate(text)]
-        self.update()
-
-    def paintEvent(self, event) -> None:  # noqa: N802
-        if not self._letters:
-            return
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-
-        font = self.font()
-        fm = QFontMetrics(font)
-        y_base = (self.height() + fm.ascent() - fm.descent()) // 2
-        x = self._left_pad
-
-        _offsets = ((-1, 0), (1, 0), (0, -1), (0, 1))
-
-        for ch, color in self._letters:
-            adv = fm.horizontalAdvance(ch)
-            glow_c = QColor(color)
-            glow_c.setAlpha(self._GLOW_ALPHA)
-            p.setPen(QPen(glow_c, 0))
-            for dx, dy in _offsets:
-                p.drawText(x + dx, y_base + dy, ch)
-
-            p.setPen(QPen(color, 0))
-            p.drawText(x, y_base, ch)
-            x += adv
-
-        p.end()
 
 
 class WidgetsTab(VisualizerSettingsContextMixin, QWidget):

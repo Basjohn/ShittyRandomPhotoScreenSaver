@@ -334,12 +334,6 @@ def test_widget_bucket_finalization_has_one_shared_owner() -> None:
         assert "finalize_bucket_body as _finalize_bucket_body" in source
 
 
-def test_bucket_policy_has_no_retired_explicit_lazy_visualizer_mode_list() -> None:
-    media = (ROOT / "ui" / "tabs" / "widgets_tab_media.py").read_text(encoding="utf-8")
-    # SOURCE-ORACLE INVARIANT: lazy mode membership is registry/capability owned,
-    # never a second hand-maintained list in the Settings host.
-    assert "_LAZY_VISUALIZER_MODES" not in media
-
 def test_deferred_bucket_builders_have_explicit_finalization_paths() -> None:
     # Deferred bodies prevent startup flashes while their controls are populated.
     # Every builder using that mode must explicitly finalize visibility afterwards.

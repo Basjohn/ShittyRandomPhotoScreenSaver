@@ -45,7 +45,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from rendering.gl_error_policy import disable_per_call_gl_error_checking  # noqa: E402
+from tools.gl_error_policy import disable_per_call_gl_error_checking  # noqa: E402
 
 disable_per_call_gl_error_checking()
 

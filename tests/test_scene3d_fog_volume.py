@@ -6,7 +6,7 @@ from contextlib import nullcontext
 import numpy as np
 import pytest
 
-from rendering.gl_error_policy import disable_per_call_gl_error_checking
+from tools.gl_error_policy import disable_per_call_gl_error_checking
 disable_per_call_gl_error_checking()
 from OpenGL import GL as gl
 from rendering.gl_programs.fog_volume import fog_inject_source

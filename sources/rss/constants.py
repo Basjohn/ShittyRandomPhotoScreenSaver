@@ -22,6 +22,8 @@ LEGACY_CURATED_RSS_FEEDS = {
 # ---------------------------------------------------------------------------
 # Pool
 # ---------------------------------------------------------------------------
+MIN_WALLPAPER_WIDTH = 1920        # Smallest size to look for while no display's size is known
+MIN_WALLPAPER_HEIGHT = 1080
 TARGET_TOTAL_IMAGES = 50          # Pool target when the engine gives none
 MAX_CACHED_IMAGES_TO_LOAD = 35    # Startup load ceiling (newest first)
 MIN_CACHE_BEFORE_CLEANUP = 20     # Eviction never goes below this

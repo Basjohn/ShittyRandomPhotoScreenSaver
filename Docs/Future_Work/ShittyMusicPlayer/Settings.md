@@ -236,9 +236,8 @@ the player's side with its first tab in step 7, and the standalone player's Sett
   02](02_ShittyMusicPlayer_Implementation_Plan.md).
 
 - [ ] **M7 import scan.** Check the actual import closure from the standalone entry point through
-  `ui/settings_tabs.py` before and after opening Settings. Move eager imports of unavailable tabs into
-  the admitted builders at that point. Exercise a remembered unavailable key and check that no excluded
-  tab or saver family was constructed or imported.
+  `ui/settings_tabs.py` before and after opening Settings. The builders import their own tabs (24 Dec); check
+  that no excluded tab or saver family was constructed or imported, a remembered unavailable key included.
 
 The [SMP Arrange section](Hosts.md) remains accessible in standalone Settings. Recheck descriptor names
 against actual `ui/settings_tabs.py` and follow the active navigation model. The proposed tab inventory

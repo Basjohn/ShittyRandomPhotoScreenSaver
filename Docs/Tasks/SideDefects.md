@@ -6,9 +6,8 @@
 
 The temporary checklist of side defects: what was found in passing and is not mended yet, each with its cause, its cure
 and its owner. Grouped by nobody's plan but their own: Extruded Bubble's glass and its stored check, Waveform's edges
-and water, Settings by keyboard and screen reader, the audio core's odd files, two slow test files, and twelve tests
-that fail on main (five from 22 Dec, seven from 23 Dec). What is closed leaves this page; watches with no work owed are
-in the [Watchlist](Watchlist.md).
+and water, Settings by keyboard and screen reader, the audio core's odd files, and the tests that fail on main. What is
+closed leaves this page; watches with no work owed are in the [Watchlist](Watchlist.md).
 
 ## Index
 
@@ -67,13 +66,6 @@ in the [Watchlist](Watchlist.md).
       not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve
       (`test_vulkan_shader_readiness.py`, two tests). (`native_lab.py`'s output past `artifact_paths`, two tests more:
       closed 22 Dec.)
-- [ ] **Five tests of Arrange beside the saver read a card before Qt has laid it out (23 Dec, the same on main).**
-      `tests/test_arrange_saver_geometry_parity.py`: Weather's card is 185 high there and 119 in Arrange. A `Column`
-      takes its size when its window draws, and these windows are never shown, so Weather keeps the height of its first,
-      narrow layout. The same file's `test_meter_matches_a_polished_shown_card…` compares with a card that was shown and
-      passes: the product agrees with itself. Cure: lay the saver's cards out in the test (`QQuickItem.ensurePolished`)
-      before they are read. Since when is not known. Owner: the full code audit's test part (step 14b), or whoever
-      touches the file.
 - [~] **Eight product faults the Theme Studio's coverage found are mended (22 Dec), each with its test:** roles a theme
   sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
   the Studio's acceptance.
@@ -93,11 +85,12 @@ in the [Watchlist](Watchlist.md).
       and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's
       border, the Volume display's speaker the accent). They stay in the format because shipped themes author them.
       Owner: the format's next version drops them, with the themes rewritten by the converter.
-- [ ] **Two measuring tools outlived the Python renderers (22 Dec, the [doc
+- [ ] **The live matrix has a control nobody writes (22 Dec, the [doc
   sweep](../Audits/Docs_Sweep_2026-12-22.md#found-in-the-tools-and-the-code)).** `tools/preflip_pack.py` reads load
-  figures nobody writes, so its control is always None; `tools/frame_trace_report.py` warns of missing background events
-  on every trace. (The third, `tools/overhead_baseline.py`, is mended since 23 Dec.) Owner: the full code audit, step
-  14b of the live plan, with the core's own count of passes, draws, dispatches and uploads per frame, which replaces the
+  figures nobody writes, so its control is always None. The tool itself stays while [the table after the
+  flip](NativeModes.md) is open, which it measures; with that table it goes, or the control does.
+  (`tools/overhead_baseline.py` is mended since 23 Dec, `tools/frame_trace_report.py` since 24 Dec.) Owner: whoever
+  takes that table, with the core's own count of passes, draws, dispatches and uploads per frame, which replaces the
   lost call counts as the proof that an addition costs other modes nothing. The sweep also lists unused code and
   comments that describe the old path.
 - [ ] **What is left of the odd files other players play (23 Dec, SMP slot).** The FLAC testbench and the MPEG vectors
@@ -124,12 +117,6 @@ in the [Watchlist](Watchlist.md).
 - [ ] **Qt Quick's own shader file is still written whole at each close (23 Dec).** `qqpc_vulkan`, capped at 64 MB since
       ABI 88; the core's own files are written only when something new was compiled. Owner: with [shaders that prepare
       themselves](QoL.md).
-- [ ] **Two test files take minutes (found 23 Dec).** `test_appearance_conversion.py` 416 s and
-      `test_settings_dialog.py` 176 to 205 s (32 s when the runner's times were recorded), on either desktop and with
-      other runs beside them. Much of it is setup and teardown, 4 to 7 s for one test: a whole Settings dialog or set of
-      themes built and thrown away each time. Cure to look at: one shared dialog and one prepared profile per file where
-      a test changes nothing, no test dropped. Owner: the full code audit (plan step 14b), measured alone on a quiet
-      machine first.
 - [ ] **Concrete Rain's clocks grow coarse after a day (23 Dec, read in the code, not seen).** The record holds the
       weather's and the drops' clocks as 32-bit floats of seconds since the start: after 24 hours a step is .008 s,
       after 48 hours .016, so slow water would move in small jumps. Cure: let the runtime take them round at a whole

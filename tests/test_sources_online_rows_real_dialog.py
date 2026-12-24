@@ -84,7 +84,7 @@ def manager(tmp_path):
 def _sources_tab(manager):
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
-    dialog._switch_tab(dialog._tab_index_for_key("sources"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("sources"))
     return dialog, dialog._get_tab_instance("sources")
 
 

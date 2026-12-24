@@ -1,6 +1,6 @@
 """N3.2 (decision D15; ``native/core/src/mesh_buffers.h``): the GPU-free parts of meshes and buffers.
 
-- the executed core arena layout against ``rendering.native.streams.arena_layout``;
+- the executed core arena layout against ``tests/_native_arena_layout.py``;
 - the record's ``f32`` field kind through the C++ packet reader, fields and bytes against the Python reference;
 - a program's packs in order (a geometry pass's fragment, vertex and draw-parameters packs) and its declaration;
 - the core's sources hold the contract's names (the per-batch core member, the module entries, ABI 18 or later).
@@ -28,7 +28,7 @@ def _overlaps(offsets, sizes):
 
 @pytest.mark.parametrize("alignment", [1, 16, 64, 256])
 def test_the_arena_places_every_block_aligned_and_apart(alignment):
-    from rendering.native.streams import arena_layout
+    from tests._native_arena_layout import arena_layout
 
     sizes = [16, 64, 16, 336, 336, 336, 16, 0, 1040]
     offsets, size = arena_layout(sizes, alignment)
@@ -51,7 +51,7 @@ def test_the_arena_check_sees_a_layout_that_ignores_the_alignment():
 
 def test_the_core_arena_rule_is_the_mirror_s(core):
     """Compare executed native layout with its Python oracle, including empty, zero and unaligned blocks."""
-    from rendering.native.streams import arena_layout
+    from tests._native_arena_layout import arena_layout
 
     cases = ([], [0], [1], [16, 0, 17, 336, 336, 1040])
     for alignment in (0, 1, 16, 64, 256):

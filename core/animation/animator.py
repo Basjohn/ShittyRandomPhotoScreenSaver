@@ -5,11 +5,6 @@ Provides the AnimationManager for coordinating ALL animations in the application
 Shared timeline/tick-driven runtime animations should route through this module.
 Small widget-local effect animations may still use local Qt animation primitives
 when they are explicitly owned and cleaned up by the widget.
-
-FRAME PACING: Animations now support decoupled rendering via FrameState. When
-a frame_state is attached, progress samples are pushed with timestamps, and
-the render thread can interpolate to the actual render time for smooth motion
-even when timer callbacks are delayed.
 """
 import time
 import uuid
@@ -17,10 +12,9 @@ from typing import Any, Dict, Optional, Callable, TYPE_CHECKING
 from PySide6.QtCore import QObject, QTimer, Signal, Qt, QThread
 from core.animation.types import (
     AnimationState, EasingCurve,
-    PropertyAnimationConfig, CustomAnimationConfig, AnimationGroupConfig
+    PropertyAnimationConfig, AnimationGroupConfig
 )
 from core.animation.easing import ease
-from core.animation.frame_interpolator import FrameState
 from core.logging.logger import get_logger, is_perf_metrics_enabled
 
 if TYPE_CHECKING:  # pragma: no cover - imported for typing only
@@ -43,7 +37,7 @@ class Animation(QObject):
     cancelled = Signal()
     
     def __init__(self, animation_id: str, duration: float, easing: EasingCurve, 
-                 delay: float = 0.0, frame_state: Optional[FrameState] = None):
+                 delay: float = 0.0):
         """
         Initialize animation.
         
@@ -52,7 +46,6 @@ class Animation(QObject):
             duration: Duration in seconds
             easing: Easing curve
             delay: Delay before starting (seconds)
-            frame_state: Optional FrameState for decoupled rendering
         """
         super().__init__()
         
@@ -60,7 +53,6 @@ class Animation(QObject):
         self.duration = duration
         self.easing = easing
         self.delay = delay
-        self.frame_state = frame_state
         
         self.state = AnimationState.IDLE
         self.elapsed = 0.0
@@ -79,31 +71,13 @@ class Animation(QObject):
         self.last_update_time = self.start_time
         self.elapsed = 0.0
         self.delay_elapsed = 0.0
-        if self.frame_state is not None:
-            self.frame_state.begin_timeline(
-                start_time=self.start_time + max(0.0, self.delay),
-                easing=self.easing,
-            )
         
         self.started.emit()
         logger.debug(f"Animation started: {self.animation_id} (duration={self.duration}s)")
-    
-    def pause(self) -> None:
-        """Pause the animation."""
-        if self.state == AnimationState.RUNNING:
-            self.state = AnimationState.PAUSED
-            logger.debug(f"Animation paused: {self.animation_id}")
-    
-    def resume(self) -> None:
-        """Resume the animation."""
-        if self.state == AnimationState.PAUSED:
-            self.state = AnimationState.RUNNING
-            self.last_update_time = time.time()
-            logger.debug(f"Animation resumed: {self.animation_id}")
-    
+
     def cancel(self) -> None:
         """Cancel the animation."""
-        if self.state in (AnimationState.RUNNING, AnimationState.PAUSED):
+        if self.state == AnimationState.RUNNING:
             self.state = AnimationState.CANCELLED
             self.cancelled.emit()
             logger.debug(f"Animation cancelled: {self.animation_id}")
@@ -146,30 +120,17 @@ class Animation(QObject):
         # Apply easing
         eased_progress = ease(progress, self.easing)
         
-        # Push to frame state for decoupled rendering (if attached)
-        if self.frame_state is not None:
-            self.frame_state.push(eased_progress)
-        
-        # Dispatch progress through the subclass-owned seam. Property animations
-        # still use the Qt signal path, while hot custom-runtime animations can
-        # bypass that signal bounce and call their Python callback directly.
-        self._dispatch_progress(eased_progress)
+        self.progress_changed.emit(eased_progress)
         
         # Check if complete
         if progress >= 1.0:
             self.state = AnimationState.COMPLETE
-            if self.frame_state is not None:
-                self.frame_state.mark_complete()
             self.completed.emit()
             logger.debug(f"Animation completed: {self.animation_id}")
             return False
         
         return True
 
-    def _dispatch_progress(self, progress: float) -> None:
-        """Deliver per-frame progress updates."""
-        self.progress_changed.emit(progress)
-    
     def get_progress(self) -> float:
         """Get current progress (0.0 to 1.0)."""
         if self.duration <= 0:
@@ -241,44 +202,6 @@ class PropertyAnimator(Animation):
             logger.error(f"Error updating property {self.property_name}: {e}")
 
 
-class CustomAnimator(Animation):
-    """Custom animation with user-provided update callback."""
-    
-    def __init__(self, animation_id: str, config: CustomAnimationConfig, 
-                 frame_state: Optional[FrameState] = None):
-        """
-        Initialize custom animator.
-        
-        Args:
-            animation_id: Unique ID
-            config: Custom animation configuration
-            frame_state: Optional FrameState for decoupled rendering
-        """
-        super().__init__(animation_id, config.duration, config.easing, config.delay, frame_state)
-        
-        self.update_callback = config.update_callback
-        self.on_start_callback = config.on_start
-        self.on_complete_callback = config.on_complete
-        self.on_cancel_callback = config.on_cancel
-        
-        # Connect signals to callbacks
-        if self.on_start_callback:
-            self.started.connect(self.on_start_callback)
-        if self.on_complete_callback:
-            self.completed.connect(self.on_complete_callback)
-        if self.on_cancel_callback:
-            self.cancelled.connect(self.on_cancel_callback)
-
-    def _dispatch_progress(self, progress: float) -> None:
-        """Custom animations call their Python callback directly on the hot path."""
-        self.update_callback(progress)
-        try:
-            if self.receivers("2progress_changed(double)") > 0:
-                self.progress_changed.emit(progress)
-        except Exception:
-            logger.debug("[ANIMATOR] Custom progress signal dispatch failed", exc_info=True)
-
-
 class AnimationManager(QObject):
     """
     Centralized animation manager.
@@ -318,8 +241,6 @@ class AnimationManager(QObject):
         self._animation_groups: Dict[str, AnimationGroupConfig] = {}
         self._last_update_time: Optional[float] = None
 
-        self._tick_listeners: Dict[int, Callable[[float], None]] = {}
-
         # Lightweight profiling state for `[PERF] [ANIM]` metrics. These are
         # reset each time the manager's timer starts and logged once when it
         # stops so callers can correlate effective FPS and dt jitter with
@@ -330,7 +251,6 @@ class AnimationManager(QObject):
         self._profile_min_dt: float = 0.0
         self._profile_max_dt: float = 0.0
         self._profile_max_active_count: int = 0
-        self._profile_max_listener_count: int = 0
         self._profile_animation_labels: set[str] = set()
         
         # Update timer
@@ -362,26 +282,6 @@ class AnimationManager(QObject):
         
         logger.debug(f"AnimationManager initialized (fps={fps})")
 
-    def set_target_fps(self, fps: int) -> None:
-        """Update target FPS and reconfigure the timer interval safely."""
-        try:
-            new_fps = max(10, min(240, int(fps)))
-        except Exception as e:
-            logger.debug("[ANIMATOR] Exception suppressed: %s", e)
-            new_fps = 60
-        if new_fps == self.fps:
-            return
-        self.fps = new_fps
-        self.frame_time = 1.0 / self.fps
-        was_active = self._timer.isActive() if self._timer else False
-        if was_active:
-            self._timer.stop()
-        self._timer.setInterval(int(self.frame_time * 1000))
-        if was_active:
-            self._last_update_time = time.time()
-            self._timer.start()
-        logger.info(f"AnimationManager target FPS set to {self.fps}")
-    
     def start(self) -> None:
         """Start the animation manager's update loop."""
         if not self._timer.isActive():
@@ -395,7 +295,6 @@ class AnimationManager(QObject):
             self._profile_min_dt = 0.0
             self._profile_max_dt = 0.0
             self._profile_max_active_count = len(self._animations)
-            self._profile_max_listener_count = len(self._tick_listeners)
             self._profile_animation_labels = set()
 
             self._timer.start()
@@ -449,31 +348,6 @@ class AnimationManager(QObject):
         
         logger.info("AnimationManager cleanup complete")
 
-    def add_tick_listener(self, callback: Callable[[float], None]) -> int:
-        """Add a tick listener that receives delta time on each frame.
-        
-        ARCHITECTURAL NOTE: Adding a tick listener will start the timer if not
-        already running, ensuring continuous ticks for overlays like Spotify
-        visualizer even when no animations are active.
-        """
-        listener_id = id(callback)
-        self._tick_listeners[listener_id] = callback
-        # Start timer if not running - tick listeners need continuous ticks
-        if not self._timer.isActive():
-            self.start()
-        return listener_id
-
-    def remove_tick_listener(self, callback_id: int) -> None:
-        """Remove a tick listener.
-        
-        If this was the last listener and there are no active animations,
-        the timer will stop to conserve resources.
-        """
-        self._tick_listeners.pop(callback_id, None)
-        # Stop timer if no animations and no listeners remain
-        if not self._animations and not self._tick_listeners and self._timer.isActive():
-            self.stop()
-    
     def animate_property(self, target: Any, property_name: str, start_value: Any, 
                         end_value: Any, duration: float, 
                         easing: EasingCurve = EasingCurve.LINEAR,
@@ -521,77 +395,7 @@ class AnimationManager(QObject):
         animator.start()
         
         return animation_id
-    
-    def animate_custom(self, duration: float, update_callback: Callable[[float], None],
-                      easing: EasingCurve = EasingCurve.LINEAR,
-                      on_start: Optional[Callable] = None,
-                      on_complete: Optional[Callable] = None,
-                      delay: float = 0.0,
-                      frame_state: Optional[FrameState] = None) -> str:
-        """
-        Create a custom animation with user-provided update callback.
-        
-        Args:
-            duration: Duration in seconds
-            update_callback: Called each frame with progress (0.0-1.0)
-            easing: Easing curve
-            on_start: Callback when animation starts
-            on_complete: Callback when animation completes
-            delay: Delay before starting (seconds)
-            frame_state: Optional FrameState for decoupled rendering
-        
-        Returns:
-            Animation ID
-        """
-        if self._shutdown:
-            raise RuntimeError("Cannot start animation on cleaned-up AnimationManager")
-        animation_id = str(uuid.uuid4())
-        
-        config = CustomAnimationConfig(
-            duration=duration,
-            easing=easing,
-            on_start=on_start,
-            on_complete=on_complete,
-            delay=delay,
-            update_callback=update_callback
-        )
-        
-        animator = CustomAnimator(animation_id, config, frame_state=frame_state)
-        self._add_animation(animation_id, animator)
-        animator.start()
-        
-        return animation_id
-    
-    def pause_animation(self, animation_id: str) -> bool:
-        """
-        Pause an animation.
-        
-        Args:
-            animation_id: Animation ID
-        
-        Returns:
-            True if paused successfully
-        """
-        if animation_id in self._animations:
-            self._animations[animation_id].pause()
-            return True
-        return False
-    
-    def resume_animation(self, animation_id: str) -> bool:
-        """
-        Resume a paused animation.
-        
-        Args:
-            animation_id: Animation ID
-        
-        Returns:
-            True if resumed successfully
-        """
-        if animation_id in self._animations:
-            self._animations[animation_id].resume()
-            return True
-        return False
-    
+
     def cancel_animation(self, animation_id: str) -> bool:
         """
         Cancel an animation.
@@ -612,9 +416,8 @@ class AnimationManager(QObject):
                 logger.debug("[ANIMATOR] Exception suppressed: %s", e)
             # Remove from active animations
             del self._animations[animation_id]
-            # Stop timer only if no animations AND no tick listeners remain
             # Use thread-safe stop() which handles cross-thread calls
-            if not self._animations and not self._tick_listeners:
+            if not self._animations:
                 try:
                     if self._timer.isActive():
                         self.stop()
@@ -673,10 +476,6 @@ class AnimationManager(QObject):
             if isinstance(animator, PropertyAnimator):
                 target_name = type(animator.target).__name__
                 label = f"property:{target_name}.{animator.property_name}"
-            elif isinstance(animator, CustomAnimator):
-                callback = animator.update_callback
-                callback_name = getattr(callback, "__qualname__", None) or getattr(callback, "__name__", None)
-                label = f"custom:{callback_name or type(callback).__name__}"
             else:
                 label = type(animator).__name__
             self._profile_animation_labels.add(label)
@@ -690,11 +489,7 @@ class AnimationManager(QObject):
         if animation_id in self._animations:
             del self._animations[animation_id]
         
-        # ARCHITECTURAL FIX: Keep timer running if there are tick listeners.
-        # Tick listeners (like Spotify visualizer) need continuous ticks even
-        # when no animations are active. Only stop if both animations AND
-        # tick listeners are empty.
-        if not self._animations and not self._tick_listeners and self._timer.isActive():
+        if not self._animations and self._timer.isActive():
             self.stop()
 
     def _on_animation_cancelled(self, animation_id: str) -> None:
@@ -731,11 +526,10 @@ class AnimationManager(QObject):
         if delta_time > 0.5:
             if is_perf_metrics_enabled():
                 logger.info(
-                    "[PERF] [ANIM] Large frame dt=%.2fms clamped to 500ms (target=%.2fms, active=%d, listeners=%d)",
+                    "[PERF] [ANIM] Large frame dt=%.2fms clamped to 500ms (target=%.2fms, active=%d)",
                     delta_time * 1000.0,
                     self.frame_time * 1000.0,
                     len(self._animations),
-                    len(self._tick_listeners),
                 )
             delta_time = 0.5  # Clamp to 500ms max
 
@@ -743,11 +537,8 @@ class AnimationManager(QObject):
         if self._profile_start_ts is None:
             self._profile_start_ts = current_time
         active_count = len(self._animations)
-        listener_count = len(self._tick_listeners)
         if active_count > self._profile_max_active_count:
             self._profile_max_active_count = active_count
-        if listener_count > self._profile_max_listener_count:
-            self._profile_max_listener_count = listener_count
         if delta_time > 0.0:
             if self._profile_min_dt == 0.0 or delta_time < self._profile_min_dt:
                 self._profile_min_dt = delta_time
@@ -766,15 +557,6 @@ class AnimationManager(QObject):
                     animator.update(delta_time)
                 except Exception as e:
                     logger.warning("[ANIM] Animation update failed (%s): %s", anim_id[:8], e, exc_info=True)
-
-        # Update tick listeners - snapshot to avoid modification during iteration
-        if self._tick_listeners:
-            callbacks = tuple(self._tick_listeners.values())
-            for cb in callbacks:
-                try:
-                    cb(delta_time)
-                except Exception as e:
-                    logger.debug("[ANIM] Tick listener failed: %s", e, exc_info=True)
 
     def _log_profile_summary(self) -> None:
         """Emit a concise `[PERF] [ANIM]` summary for the last active run."""
@@ -802,7 +584,7 @@ class AnimationManager(QObject):
                     logger.info(
                         "[PERF] [ANIM] AnimationManager metrics: duration=%.1fms, "
                         "frames=%d, avg_fps=%.1f, dt_min=%.2fms, dt_max=%.2fms, "
-                        "active_count=%d, listeners=%d, max_active=%d, max_listeners=%d, "
+                        "active_count=%d, max_active=%d, "
                         "fps_target=%d, manager_id=%s, owner=%s, active_labels=%s",
                         duration_ms,
                         self._profile_frame_count,
@@ -810,9 +592,7 @@ class AnimationManager(QObject):
                         min_dt_ms,
                         max_dt_ms,
                         self.get_active_count(),
-                        len(self._tick_listeners),
                         self._profile_max_active_count,
-                        self._profile_max_listener_count,
                         self.fps,
                         id(self),
                         getattr(self, "_srpss_owner", "<unknown>"),
@@ -827,5 +607,4 @@ class AnimationManager(QObject):
             self._profile_min_dt = 0.0
             self._profile_max_dt = 0.0
             self._profile_max_active_count = 0
-            self._profile_max_listener_count = 0
             self._profile_animation_labels = set()

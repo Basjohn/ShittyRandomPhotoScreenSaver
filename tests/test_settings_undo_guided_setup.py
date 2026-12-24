@@ -28,7 +28,7 @@ pytestmark = pytest.mark.qt
 
 def _widgets_slider(owner_dialog):
     index = owner_dialog._tab_index_for_key("widgets")
-    owner_dialog._switch_tab(index, animate=False)
+    owner_dialog._switch_tab(index)
     QCoreApplication.processEvents()
     page = owner_dialog.content_stack.widget(index)
     page.ensure_programmatic_widget_sections_built("clock")

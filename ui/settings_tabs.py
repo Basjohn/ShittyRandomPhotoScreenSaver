@@ -11,21 +11,13 @@ The profile is answered by the one product-identity predicate (``core/dashboard.
 A new tab adds one descriptor; it builds lazily, owns its own pill vocabulary through ``pill_of`` and must not keep
 hidden value-owner widgets (Studio-owned values live in a value cache, see ``ui/tabs/media/spec_mode_builder.py``).
 
-The existing tabs' modules are imported with this registry, as they were with the dialog before it. A profile that
-must not import saver modules (the SMP plan's import-scan bar) moves those imports into the builders.
+Each builder imports its own tab: nothing of a tab is loaded before the tab is built, so a tab a profile does not show,
+or one nobody visits, costs neither time nor modules.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Mapping, Optional
-
-from ui.tabs.accessibility_tab import AccessibilityTab
-from ui.tabs.display_tab import DisplayTab
-from ui.tabs.scene3d_tab import Scene3DTab
-from ui.tabs.sources_tab import SourcesTab
-from ui.tabs.transitions_tab import TransitionsTab, transition_bucket_section
-from ui.tabs.visualizers_tab import VisualizersTab
-from ui.tabs.widgets_tab import WidgetsTab
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QWidget
@@ -85,49 +77,85 @@ def _visualizers_pill(view_state: Mapping[str, Any]) -> str:
 
 def _transitions_pill(view_state: Mapping[str, Any]) -> str:
     # The bucket projection takes a pill's bucket section, not its display name ("3D Block Spins" -> "blockspin").
+    from ui.tabs.transitions_tab import transition_bucket_section
     return transition_bucket_section(str(view_state.get("pill") or ""))
+
+
+def _build_sources(dialog: Any) -> "QWidget":
+    from ui.tabs.sources_tab import SourcesTab
+    return SourcesTab(dialog._settings, parent=dialog.content_stack)
+
+
+def _build_display(dialog: Any) -> "QWidget":
+    from ui.tabs.display_tab import DisplayTab
+    return DisplayTab(dialog._settings, parent=dialog.content_stack)
+
+
+def _build_transitions(dialog: Any) -> "QWidget":
+    from ui.tabs.transitions_tab import TransitionsTab
+    return TransitionsTab(dialog._settings, parent=dialog.content_stack)
+
+
+def _build_widgets(dialog: Any) -> "QWidget":
+    from ui.tabs.widgets_tab import WidgetsTab
+    return WidgetsTab(
+        dialog._settings,
+        parent=dialog.content_stack,
+        lazy_sections=True,
+        initial_view_state=dialog._initial_view_state_for_tab("widgets"),
+    )
+
+
+def _build_visualizers(dialog: Any) -> "QWidget":
+    from ui.tabs.visualizers_tab import VisualizersTab
+    return VisualizersTab(dialog._settings, parent=dialog.content_stack)
+
+
+def _build_scene3d(dialog: Any) -> "QWidget":
+    from ui.tabs.scene3d_tab import Scene3DTab
+    return Scene3DTab(dialog._settings, parent=dialog.content_stack)
+
+
+def _build_accessibility(dialog: Any) -> "QWidget":
+    from ui.tabs.accessibility_tab import AccessibilityTab
+    return AccessibilityTab(dialog._settings, parent=dialog.content_stack)
 
 
 SETTINGS_TAB_DESCRIPTORS: tuple[SettingsTabDescriptor, ...] = (
     SettingsTabDescriptor(
         "sources", "Sources",
-        lambda d: SourcesTab(d._settings, parent=d.content_stack),
+        _build_sources,
         reloads_with_settings=True,
     ),
     SettingsTabDescriptor(
         "display", "Display",
-        lambda d: DisplayTab(d._settings, parent=d.content_stack),
+        _build_display,
         warm_in_background=True, reloads_with_settings=True,
     ),
     SettingsTabDescriptor(
         "transitions", "Transitions",
-        lambda d: TransitionsTab(d._settings, parent=d.content_stack),
+        _build_transitions,
         pill_of=_transitions_pill, warm_in_background=True, reloads_with_settings=True,
     ),
     SettingsTabDescriptor(
         "widgets", "Widgets",
-        lambda d: WidgetsTab(
-            d._settings,
-            parent=d.content_stack,
-            lazy_sections=True,
-            initial_view_state=d._initial_view_state_for_tab("widgets"),
-        ),
+        _build_widgets,
         pill_of=_widgets_pill, reloads_with_settings=True,
     ),
     SettingsTabDescriptor("layout", "Layout", lambda d: d._create_layout_tab()),
     SettingsTabDescriptor(
         "visualizers", "Visualizers",
-        lambda d: VisualizersTab(d._settings, parent=d.content_stack),
+        _build_visualizers,
         pill_of=_visualizers_pill, reloads_with_settings=True,
     ),
     SettingsTabDescriptor(
         "scene3d", "3D Quality",
-        lambda d: Scene3DTab(d._settings, parent=d.content_stack),
+        _build_scene3d,
         reloads_with_settings=True,
     ),
     SettingsTabDescriptor(
         "accessibility", "Accessibility",
-        lambda d: AccessibilityTab(d._settings, parent=d.content_stack),
+        _build_accessibility,
         reloads_with_settings=True,
     ),
     SettingsTabDescriptor(

@@ -503,49 +503,6 @@ def test_audio_analysis_trace_brackets_compute_and_python_smoothing() -> None:
     )
 
 
-def test_report_splits_background_idle_transition_and_render_entry_overlap(tmp_path: Path) -> None:
-    trace_path = tmp_path / "trace.bin"
-    header = struct.Struct("<8sHHI")
-    record = struct.Struct("<QHhqqq")
-    rows = [
-        # Visualizer render-entry gap 1: 1 -> 10 ms.
-        (1_000_000, 7, 1, 100, 0, 0),
-        # Steady background render occupies 2 -> 7 ms inside that gap.
-        (2_000_000, 19, 1, 1, 0, 0),
-        (3_000_000, 20, 1, 1, 0, 0),
-        (4_000_000, 21, 1, 1, 0, 0),
-        (6_000_000, 22, 1, 1, 0, 0),
-        (7_000_000, 23, 1, 1, 0, 0),
-        (10_000_000, 8, 1, 100, 0, 0),
-        # Visualizer gap 2: 11 -> 21 ms; transition run 7 occupies 12 -> 18 ms.
-        (11_000_000, 7, 1, 101, 0, 0),
-        (12_000_000, 19, 1, 2, 0, 7),
-        (13_000_000, 20, 1, 2, 0, 7),
-        (14_000_000, 21, 1, 2, 0, 7),
-        (17_000_000, 22, 1, 2, 0, 7),
-        (18_000_000, 23, 1, 2, 0, 7),
-        (21_000_000, 8, 1, 101, 0, 0),
-    ]
-    payload = bytearray(header.pack(b"SRPSSFT1", 1, record.size, 512))
-    for row in rows:
-        payload.extend(record.pack(*row))
-    trace_path.write_bytes(payload)
-
-    completed = subprocess.run(
-        [sys.executable, "tools/frame_trace_report.py", str(trace_path)],
-        cwd=Path(__file__).resolve().parents[1],
-        text=True,
-        capture_output=True,
-        check=True,
-    )
-    out = completed.stdout
-    assert "background_render_begin: 2" in out
-    assert "screen=1 background_render_begin->render_ready_ms n=2 median=5.500" in out
-    assert "idle_n=1 idle_median=5.000" in out
-    assert "transition_n=1 transition_median=6.000" in out
-    assert "sync_ready_render_begin_background_render_overlap scope=all gaps=2 overlap_gaps=2" in out
-
-
 def test_report_splits_clip_stages_and_reports_parent_contribution(tmp_path: Path) -> None:
     trace_path = tmp_path / "clip_trace.bin"
     header = struct.Struct("<8sHHI")

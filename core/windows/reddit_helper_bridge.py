@@ -11,7 +11,7 @@ import os
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict
 
 from core.logging.logger import get_logger
 from core.windows.reddit_helper_storage import (
@@ -70,19 +70,6 @@ def _ensure_queue_dir() -> bool:
 
 def is_bridge_available() -> bool:
     return _ensure_queue_dir()
-
-
-def _coerce_command(command: Iterable[str] | str) -> List[str]:
-    if isinstance(command, str):
-        stripped = command.strip()
-        return [part for part in stripped.split() if part]
-
-    parts: List[str] = []
-    for part in command:
-        text = str(part).strip()
-        if text:
-            parts.append(text)
-    return parts
 
 
 def _default_not_before_delay_seconds(
@@ -185,49 +172,6 @@ def enqueue_url(
         {
             "action": "open_url",
             "url": url,
-            "source": source,
-        }
-    )
-
-
-def enqueue_settings_request(
-    command: Iterable[str] | str,
-    *,
-    completion_token: Path | str,
-    working_dir: Optional[Path | str] = None,
-    timeout_seconds: float = 900.0,
-    source: str = "screensaver",
-) -> bool:
-    cmd_parts = _coerce_command(command)
-    if not cmd_parts:
-        logger.warning(
-            "[REDDIT-BRIDGE] Settings request missing command"
-        )
-        return False
-
-    completion_path = Path(completion_token)
-    try:
-        completion_path.parent.mkdir(parents=True, exist_ok=True)
-    except Exception as exc:
-        logger.debug(
-            "[REDDIT-BRIDGE] Failed to prepare completion path %s: %s",
-            completion_path,
-            exc,
-        )
-
-    return _write_entry(
-        {
-            "action": "open_settings",
-            "command": cmd_parts,
-            "working_dir": (
-                str(Path(working_dir))
-                if working_dir
-                else None
-            ),
-            "completion_token": str(completion_path),
-            "timeout_seconds": float(
-                max(30.0, timeout_seconds)
-            ),
             "source": source,
         }
     )

@@ -249,7 +249,7 @@ def main(argv=None) -> int:
             popup.deleteLater()
             pump(0.2)
         # The bounded box: Widgets > Steam > Abandonment Issues, with a test-owned long title among its entries.
-        dialog._switch_tab(dialog._tab_index_for_key("widgets"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("widgets"))
         pump(0.6)
         page = dialog.content_stack.currentWidget()
         pill = next(b for b in page.findChildren(QPushButton) if b.text() == "Steam" and b.isCheckable())
@@ -312,11 +312,11 @@ def main(argv=None) -> int:
             dialog.show()
             pump(0.8)
             themes = dialog.themes_tab
-            dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
+            dialog._switch_tab(dialog._tab_index_for_key("themes"))
             pump(0.6)
 
             def capture_set(state):
-                dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
+                dialog._switch_tab(dialog._tab_index_for_key("themes"))
                 pump(0.7)
                 tab = next((b for b in dialog.findChildren(QPushButton)
                             if b.objectName() == "tabButton" and b.isVisible()), None)
@@ -327,7 +327,7 @@ def main(argv=None) -> int:
                 save(dialog, f"{stem}__themes__{state}",
                      tuple(c for c in crops if c[1] is not None or c[0] == "window_corner"))
                 save_tooltip(dialog, themes.settings_borders_btn, f"{stem}__tooltip__{state}")
-                dialog._switch_tab(dialog._tab_index_for_key("widgets"), animate=False)
+                dialog._switch_tab(dialog._tab_index_for_key("widgets"))
                 pump(0.6)
                 page = dialog.content_stack.currentWidget()
                 pill = next(b for b in page.findChildren(QPushButton) if b.text() == "Steam" and b.isCheckable())
@@ -360,7 +360,7 @@ def main(argv=None) -> int:
                 save(dialog, f"{stem}__steam_appearance__{state}")
                 # A page of combos and fields (3D Visualizers): their casts, then a combo's open list.
                 index = dialog._tab_index_for_key("scene3d")
-                dialog._switch_tab(index, animate=False)
+                dialog._switch_tab(index)
                 pump(0.6)
                 dialog.content_stack.widget(index).show_page("visualizers")
                 pump(0.8)
@@ -373,7 +373,7 @@ def main(argv=None) -> int:
                 continue
             capture_set("off")
             if not args.off_only:
-                dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
+                dialog._switch_tab(dialog._tab_index_for_key("themes"))
                 pump(0.5)
                 themes.settings_borders_btn.click()                 # the product's own path, live
                 pump(0.9)

@@ -509,36 +509,6 @@ def restore_custom_monitor_binding(
     return True
 
 
-def get_screen_layout_entries(
-    custom_layout_map: Mapping[str, Any],
-    screen_signature: str,
-) -> dict[str, Any]:
-    displays = custom_layout_map.get("displays", {})
-    if not isinstance(displays, Mapping):
-        return {}
-    layouts = displays.get(screen_signature, {})
-    return dict(layouts) if isinstance(layouts, Mapping) else {}
-
-
-def resolve_screen_layout_signature(
-    custom_layout_map: Mapping[str, Any],
-    screen: QScreen | None,
-) -> str | None:
-    """Return the matching saved signature for a live screen, if any."""
-
-    displays = custom_layout_map.get("displays", {})
-    if not isinstance(displays, Mapping):
-        return None
-    for alias in saved_screen_signature_aliases(get_screen_signature_aliases(screen), displays):
-        if alias not in displays:
-            continue
-        layouts = displays.get(alias)
-        if isinstance(layouts, Mapping):
-            return alias
-
-    return None
-
-
 def get_screen_layout_entries_for_screen(
     custom_layout_map: Mapping[str, Any],
     screen: QScreen | None,
@@ -723,20 +693,6 @@ def denormalize_local_rect(normalized: NormalizedRect, display_size: QSize) -> Q
     return QRect(x, y, w, h)
 
 
-def snap_rect_to_grid(
-    rect: QRect,
-    *,
-    step_px: int = CUSTOM_LAYOUT_GRID_STEP_PX,
-) -> QRect:
-    step = max(1, int(step_px))
-    return QRect(
-        int(round(rect.x() / step) * step),
-        int(round(rect.y() / step) * step),
-        max(1, int(round(rect.width() / step) * step)),
-        max(1, int(round(rect.height() / step) * step)),
-    )
-
-
 def _snap_axis_position(
     position: int,
     span: int,
@@ -886,25 +842,6 @@ def _collect_peer_assists_for_axis(
             if prior is None or guide.distance < prior.distance:
                 assist_map[guide.position] = guide
     return tuple(sorted(assist_map.values(), key=lambda guide: (guide.distance, guide.position)))
-
-
-def snap_local_rect_for_edit(
-    rect: QRect,
-    display_size: QSize,
-    *,
-    peer_rects: list[QRect] | tuple[QRect, ...] = (),
-    threshold_px: int = CUSTOM_LAYOUT_SNAP_THRESHOLD_PX,
-    gutter_px: int = CUSTOM_LAYOUT_SNAP_GUTTER_PX,
-    min_size: QSize = CUSTOM_LAYOUT_MIN_WIDGET_SIZE,
-) -> QRect:
-    return resolve_snap_local_rect_for_edit(
-        rect,
-        display_size,
-        peer_rects=peer_rects,
-        threshold_px=threshold_px,
-        gutter_px=gutter_px,
-        min_size=min_size,
-    ).rect
 
 
 def resolve_snap_local_rect_for_edit(
@@ -1254,28 +1191,6 @@ def clamp_local_rect_to_bounds(
     x = max(0, min(rect.x(), max_width - width))
     y = max(0, min(rect.y(), max_height - height))
     return QRect(x, y, width, height)
-
-
-def clamp_global_rect_to_screen(
-    global_rect: QRect,
-    screen: QScreen,
-    *,
-    min_size: QSize = CUSTOM_LAYOUT_MIN_WIDGET_SIZE,
-) -> QRect:
-    geom = screen.geometry()
-    local = QRect(
-        global_rect.x() - geom.x(),
-        global_rect.y() - geom.y(),
-        global_rect.width(),
-        global_rect.height(),
-    )
-    clamped = clamp_local_rect_to_bounds(local, geom.size(), min_size=min_size)
-    return QRect(
-        geom.x() + clamped.x(),
-        geom.y() + clamped.y(),
-        clamped.width(),
-        clamped.height(),
-    )
 
 
 def choose_best_screen_for_global_rect(

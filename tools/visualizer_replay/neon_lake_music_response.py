@@ -466,7 +466,7 @@ def heights(clips, preset, out: Path, overrides, start=0.0, duration=30.0, size=
     """Every logical frame of ``duration`` seconds from ``start`` of each clip (replayed from its own start), the land
     heights in front of the eye through the production surface; writes into the folder ``out`` each clip's heights
     (``heights_<clip>.npy``, frames x land points) and ``land_heights.json`` (``land_height_summary`` per clip)."""
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     import numpy as np
     from dataclasses import replace

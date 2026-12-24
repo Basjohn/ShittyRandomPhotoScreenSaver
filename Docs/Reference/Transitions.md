@@ -350,13 +350,10 @@ replacement returns transition-specific resources to the expected parked floor.
   picture colours); park drops them. Steady frames: 0.063 ms GPU, 0.26 ms CPU submit.
 - **Retired 2026-10-10 (operator):** Diffuse, Block Puzzle Flip (succeeded by Jigsaw Piece Flip), Ink Bloom, Relief Rise
   and Accordion Fold. Startup strips them from stored profiles (`core/settings/transition_retired.py`; a retired current
-  type becomes Crossfade). Their proven 3D pieces are shared primitives, each proved by its own tests: **folded sheets**
-  (`rendering/gl_programs/sheet_fold.py`: pleats that keep their width while folding, the folded stack turning over and
-  unfolding from the far edge, `crease_grid` putting a vertex row on every crease, two-sided print and flat-face
-  normals), **photo surfaces** (`rendering/gl_programs/photo_surface.py`: a height field from a photo copy's blurred
-  luminance, contact occlusion for any height field, a frosted backdrop) and **vortex flow**
-  (`rendering/gl_programs/vortex_flow.py`: three seeded vortices that keep area, with an exact inverse). Block Puzzle
-  Flip and Diffuse were flat 2D shaders with nothing to keep.
+  type becomes Crossfade). Their shared 3D pieces that found no user went on 24 Dec 2026: folded sheets, photo surfaces
+  (contact occlusion for any height field) and vortex flow. What stays of the sheets is the two-sided print and
+  flat-face normals (`rendering/gl_programs/sheet_fold.py`). Block Puzzle Flip and Diffuse were flat 2D shaders with
+  nothing to keep.
 - **Liquid Lens** (`rendering/gl_programs/liquid_lens_program.py`) is one full-picture pass (no scene target, nothing
   allocated per run). Its motion is planned on the CPU once per run (`lens_plan`: the middle, then seeded pitstops
   scored for a hop of about 0.45 picture heights away from earlier stops, each keeping the lens inside the picture at
@@ -587,9 +584,8 @@ Each foundation slice adds what it learned here.
 
 **Measuring**
 - CPU submit, for the labs and checks that still draw OpenGL from Python (the product's drawing is the native core's
-  since N5.2h): PyOpenGL runs with per-call error checking off (`rendering/gl_error_policy.py`; it was 45-60% of
-  render-thread CPU). Measure CPU submit the same way: harnesses import OpenGL with checking on unless told otherwise,
-  so set `OpenGL.ERROR_CHECKING = False` before importing `OpenGL.GL` when comparing with production.
+  since N5.2h and loads no PyOpenGL): its per-call error checking is 45-60% of render-thread CPU, and harnesses import
+  OpenGL with it on. Turn it off before `OpenGL.GL` is imported (`tools/gl_error_policy.py`) when a time is measured.
 - GPU cost: `GL_TIME_ELAPSED` around a whole frame or one stage, over at least 90 frames, reporting median and p90.
   Flush after every frame as presentation does (the reference checks' `--cost` rounds do). Without a flush, the driver's
   command-buffer boundary lands inside a query and counts the GPU waiting on the CPU: periodic multi-ms spikes

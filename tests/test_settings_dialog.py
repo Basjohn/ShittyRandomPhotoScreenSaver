@@ -1,12 +1,12 @@
 """Tests for settings dialog."""
-import inspect
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtGui import QCloseEvent, QShowEvent
+from PySide6.QtWidgets import QApplication
 from shiboken6 import Shiboken
 import ui.settings_dialog as settings_dialog_module
 from core.windows import secure_url_launcher
@@ -270,6 +270,26 @@ def test_settings_dialog_tab_switching(qapp, settings_manager, animation_manager
         assert dialog.tab_buttons[presets_idx].isChecked() is False
 
 
+def test_a_click_on_a_tab_changes_the_page_at_once(qapp, settings_manager, animation_manager):
+    """The page stands when the click returns: nothing waits for a fade, and nothing is left to write to a dialog that
+    closed meanwhile. The page's own state is restored and the tab remembered by then."""
+    dialog = SettingsDialog(settings_manager, animation_manager)
+    index = dialog._tab_index_for_key("transitions")
+    assert dialog.content_stack.currentIndex() != index
+    restored = []
+    restore = dialog._restore_tab_view_state
+    dialog._restore_tab_view_state = lambda i, *args, **kwargs: (
+        restored.append((i, dialog.content_stack.currentIndex())), restore(i, *args, **kwargs))
+
+    dialog.transitions_tab_btn.click()                  # no event loop runs between the click and the checks
+
+    assert dialog.content_stack.currentIndex() == index
+    assert dialog.content_stack.currentWidget() is dialog.content_stack.widget(index)
+    assert restored == [(index, index)]
+    assert settings_manager.get("ui.last_tab_key") == "transitions"
+    assert animation_manager.get_active_count() == 0
+
+
 def test_settings_dialog_has_size_grip(qapp, settings_manager, animation_manager):
     """Test dialog has size grip for resizing."""
     dialog = SettingsDialog(settings_manager, animation_manager)
@@ -288,18 +308,6 @@ def test_settings_dialog_toggle_maximize(qapp, settings_manager, animation_manag
     
     dialog._toggle_maximize()
     assert dialog._is_maximized == initial_state
-
-
-def test_settings_dialog_show_does_not_install_global_shadow_filter():
-    """showEvent should not opt into the app-wide shadow refresh filter."""
-    source = inspect.getsource(SettingsDialog.showEvent)
-    assert "_install_shadow_event_filter()" not in source
-
-
-def test_settings_dialog_show_does_not_schedule_shell_shadow_refresh():
-    """showEvent should not trigger shell-shadow refresh churn."""
-    source = inspect.getsource(SettingsDialog.showEvent)
-    assert "_schedule_shell_shadow_refresh()" not in source
 
 
 def test_settings_dialog_background_hydration_delay_respects_closing(
@@ -407,11 +415,6 @@ def test_settings_dialog_runtime_single_shot_wraps_bound_method_with_owner(
         dialog.deleteLater()
 
 
-def test_settings_dialog_move_does_not_schedule_shell_shadow_refresh():
-    """Moving the window does no work at all (no shadow refresh, no save timer)."""
-    assert "moveEvent" not in SettingsDialog.__dict__
-
-
 def test_resize_and_move_start_no_timers_and_close_saves_geometry_once(
     qapp, settings_manager, animation_manager, monkeypatch
 ):
@@ -441,36 +444,53 @@ def test_resize_and_move_start_no_timers_and_close_saves_geometry_once(
         dialog.deleteLater()
 
 
-def test_settings_dialog_switch_tab_does_not_schedule_shell_shadow_refresh():
-    """Tab switches should not rebuild the shell shadow."""
-    source = inspect.getsource(SettingsDialog._switch_tab)
-    assert "_schedule_shell_shadow_refresh()" not in source
+def _warming_dialog(settings_manager, animation_manager, monkeypatch):
+    """(dialog, its delayed calls as (delay, callback), the tabs built after its construction)."""
+    settings_manager.set("sources.folders", ["C:/Pictures"])  # a normal close needs sources
+    pending, built = [], []
+    monkeypatch.setattr(settings_dialog_module.ThreadManager, "single_shot",
+                        staticmethod(lambda delay, callback: pending.append((delay, callback))))
+    dialog = SettingsDialog(settings_manager, animation_manager)
+    monkeypatch.setattr(dialog, "_ensure_tab_built", lambda index, **_kwargs: built.append(index))
+    return dialog, pending, built
 
 
-def test_settings_dialog_background_hydration_defers_until_show_and_uses_delays():
-    """Remaining tab hydration should not compete with first dialog interaction."""
-    hydrate_source = inspect.getsource(SettingsDialog._hydrate_remaining_tabs_async)
-    start_source = inspect.getsource(SettingsDialog._start_background_tab_hydration)
-    schedule_source = inspect.getsource(SettingsDialog._schedule_next_background_build)
-    show_source = inspect.getsource(SettingsDialog.showEvent)
+def test_hidden_tabs_are_warmed_only_after_the_first_show_and_its_delay(
+    qapp, settings_manager, animation_manager, monkeypatch
+):
+    """Warming never competes with the first use. The show event is delivered to a dialog that is not shown."""
+    dialog, pending, built = _warming_dialog(settings_manager, animation_manager, monkeypatch)
+    monkeypatch.setattr(dialog, "_apply_native_backdrop_theme", lambda _theme: None)
+    monkeypatch.setattr(dialog, "_round_native_corners", lambda: None)
+    monkeypatch.setattr(dialog._window_motion, "prepare_show", lambda **_kwargs: None)
 
-    assert "self.isVisible()" in hydrate_source
-    assert "_start_background_tab_hydration()" in show_source
-    assert "self._background_hydration_delay_ms" in start_source
-    assert "self._background_hydration_step_delay_ms" in schedule_source
-    assert "QTimer.singleShot(0, _run)" not in schedule_source
+    assert dialog._background_tab_queue and not dialog._background_hydration_started
+    before = [delay for delay, _callback in pending]
+    dialog.showEvent(QShowEvent())
+    new = [delay for delay, _callback in pending[len(before):]]
+    assert dialog._background_hydration_delay_ms > 0
+    assert new.count(dialog._background_hydration_delay_ms) == 1
+    dialog.showEvent(QShowEvent())                      # a second show starts nothing again
+    assert [d for d, _c in pending].count(dialog._background_hydration_delay_ms) == before.count(
+        dialog._background_hydration_delay_ms) + 1
+    assert built == []
 
 
-def test_settings_dialog_close_cancels_background_hydration_work():
-    """Settings-close must not leave hidden tab hydration queued into runtime."""
-    close_source = inspect.getsource(SettingsDialog.closeEvent)
-    start_source = inspect.getsource(SettingsDialog._start_background_tab_hydration)
-    schedule_source = inspect.getsource(SettingsDialog._schedule_next_background_build)
+def test_closing_settings_drops_the_tabs_still_to_be_warmed(
+    qapp, settings_manager, animation_manager, monkeypatch
+):
+    dialog, pending, built = _warming_dialog(settings_manager, animation_manager, monkeypatch)
+    dialog._idle_steps.clear()                          # the first step is a tab
+    dialog._start_background_tab_hydration()
+    pending.pop()[1]()                                  # the delay is over: the first tab waits for its turn
+    assert dialog._background_build_scheduled and dialog._background_tab_queue
 
-    assert "self._closing = True" in close_source
-    assert "self._background_tab_queue.clear()" in close_source
-    assert "if self._closing" in start_source
-    assert "if self._closing" in schedule_source
+    dialog.closeEvent(QCloseEvent())                    # never shown in tests, so deliver close directly
+    assert dialog._background_tab_queue == []
+    for _delay, callback in list(pending):
+        callback()
+    dialog._start_background_tab_hydration()
+    assert built == [] and not dialog._background_build_scheduled
 
 
 def test_settings_dialog_close_flushes_after_geometry_save(
@@ -535,17 +555,21 @@ def test_settings_dialog_close_flushes_built_tab_before_manager_without_lazy_bui
     assert order == ["geometry", "tab", ("manager", 2.0)]
 
 
-def test_visualizer_preset_import_refreshes_only_existing_top_level_owner() -> None:
-    source = inspect.getsource(SettingsDialog._refresh_visualizer_import_state)
-    assert "self.__dict__.get('visualizers_tab')" in source
-    assert "_get_tab_instance('widgets')" not in source
-    assert "load_from_settings" in source
+@pytest.mark.parametrize("refresh", ["_refresh_visualizer_import_state", "_on_reset_to_defaults_clicked"])
+def test_an_import_and_a_reset_reload_the_visualizers_tab_only_once_it_exists(
+    qapp, settings_manager, animation_manager, refresh
+):
+    """Neither builds a tab nobody visited, and both refresh one that stands."""
+    dialog = SettingsDialog(settings_manager, animation_manager)
+    built = set(dialog._built_tab_indices)
+    getattr(dialog, refresh)()
+    assert set(dialog._built_tab_indices) == built and dialog.__dict__.get("visualizers_tab") is None
 
-
-def test_reset_defaults_reuses_built_only_reload_path() -> None:
-    source = inspect.getsource(SettingsDialog._on_reset_to_defaults_clicked)
-    assert "self._reload_all_tab_settings()" in source
-    assert "_get_tab_instance(key)" not in source
+    reloads = []
+    dialog.visualizers_tab = SimpleNamespace(load_from_settings=lambda: reloads.append(True),
+                                             set_family_capability_available=lambda *_args: None)
+    getattr(dialog, refresh)()
+    assert reloads == [True] and set(dialog._built_tab_indices) == built
 
 
 def test_settings_dialog_restores_persisted_top_level_tab(qapp, settings_manager, animation_manager):
@@ -903,16 +927,16 @@ def test_tab_switch_opens_scrolled_tab_at_top_without_a_timer(
     qapp.processEvents()
     widgets_index = dialog._tab_index_for_key("widgets")
     sources_index = dialog._tab_index_for_key("sources")
-    dialog._switch_tab(widgets_index, animate=False)
+    dialog._switch_tab(widgets_index)
     for _ in range(5):
         qapp.processEvents()
     scrollbar = dialog.widgets_tab._scroll_area.verticalScrollBar()
     assert scrollbar.maximum() > 0
-    dialog._switch_tab(sources_index, animate=False)
+    dialog._switch_tab(sources_index)
     scrollbar.setValue(scrollbar.maximum())
     deferred = []
     monkeypatch.setattr(ThreadManager, "single_shot", staticmethod(lambda *args, **kwargs: deferred.append(args)))
-    dialog._switch_tab(widgets_index, animate=False)
+    dialog._switch_tab(widgets_index)
     assert scrollbar.value() == 0
     for _ in range(5):
         qapp.processEvents()
@@ -925,7 +949,7 @@ def test_widgets_subtab_switch_opens_at_top_without_a_timer(qapp, settings_manag
     dialog = SettingsDialog(settings_manager, animation_manager)
     dialog.resize(900, 520)
     try:
-        dialog._switch_tab(dialog._tab_index_for_key("widgets"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("widgets"))
         for _ in range(5):
             qapp.processEvents()
         tab = dialog.widgets_tab
@@ -969,7 +993,7 @@ def test_widgets_tab_save_batching_keeps_one_timer_and_flushes_on_close(qapp, se
     """Rapid edits leave one live coalescing timer; closing Settings writes the pending edit."""
     dialog = SettingsDialog(settings_manager, animation_manager)
     try:
-        dialog._switch_tab(dialog._tab_index_for_key("widgets"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("widgets"))
         for _ in range(3):
             qapp.processEvents()
         tab = dialog.widgets_tab

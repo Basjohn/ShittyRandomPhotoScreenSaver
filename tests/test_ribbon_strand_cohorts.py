@@ -126,7 +126,7 @@ def test_partial_and_finished_fades_reactivate_continuously_with_held_look():
 
 @pytest.mark.qt
 def test_actual_strand_shader_holds_birth_look_before_its_authored_gentle_eol(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
     from rendering.quick.offscreen_target import OffscreenRenderTarget
@@ -190,7 +190,7 @@ float fade=strandLifeCoverage(front,vNdc.x*0.5+0.5);FragColor=vec4(fade);}
 
 @pytest.mark.qt
 def test_repeat_pulse_temporarily_extends_actual_strands_and_adds_glow(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
     from rendering.quick.offscreen_target import OffscreenRenderTarget

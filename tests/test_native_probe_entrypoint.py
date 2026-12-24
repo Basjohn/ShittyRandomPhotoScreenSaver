@@ -15,7 +15,7 @@ def test_native_probe_dispatch_is_settings_free(entry, monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("native diagnostic entered ordinary startup")
 
-    monkeypatch.setattr(module, "SettingsManager", forbidden)
+    monkeypatch.setattr("core.settings.settings_manager.SettingsManager.__init__", forbidden)
     monkeypatch.setattr(module, "parse_screensaver_args", forbidden)
     monkeypatch.setattr(probe, "main", lambda argv: calls.append(argv) or 17)
     monkeypatch.setattr(sys, "argv", [entry, "--native-core-probe", "receipt.json", "--platform", "offscreen"])

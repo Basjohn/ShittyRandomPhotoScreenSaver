@@ -71,7 +71,7 @@ def _open(manager, mode):
     from ui.settings_dialog import SettingsDialog
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
-    dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
     tab = dialog.visualizers_tab
     tab._select_mode_page(mode)
     QCoreApplication.processEvents()

@@ -1,16 +1,18 @@
 from __future__ import annotations
 
 
-def test_main_dashboard_forces_interaction_mode_default(monkeypatch) -> None:
+def test_the_dashboard_starts_the_core_and_opens_no_settings_of_its_own(monkeypatch) -> None:
+    """Interaction Mode is on in this build whatever is stored (``effective_interaction_mode``), so nothing is written
+    before the application opens its one settings manager."""
+    import core.settings.settings_manager as settings_manager
     import main_dashboard
 
     calls: list[tuple[str, object]] = []
 
-    class DummySettingsManager:
-        def set(self, key, value):
-            calls.append((key, value))
+    def _no_manager(*_args, **_kwargs):
+        raise AssertionError("the Dashboard's entry must not open the settings")
 
-    monkeypatch.setattr(main_dashboard, "SettingsManager", DummySettingsManager)
+    monkeypatch.setattr(settings_manager.SettingsManager, "__init__", _no_manager)
     monkeypatch.setattr(main_dashboard, "parse_screensaver_args", lambda: calls.append(("parse", True)))
     def _core_main(*, entrypoint):
         calls.append(("entrypoint", entrypoint))
@@ -20,8 +22,7 @@ def test_main_dashboard_forces_interaction_mode_default(monkeypatch) -> None:
 
     result = main_dashboard.main()
 
-    assert ("input.interaction_mode", True) in calls
-    assert ("entrypoint", "main_dashboard") in calls
+    assert calls == [("parse", True), ("entrypoint", "main_dashboard")]
     assert result == 123
 
 

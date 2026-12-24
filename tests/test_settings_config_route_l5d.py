@@ -60,7 +60,7 @@ def test_the_config_route_opens_settings_with_no_display_generation_no_revert_an
             seen["revert"] = (dialog.revert_changes_btn.isHidden(), dialog.revert_changes_btn.isEnabled(),
                               dialog._revert_link)
             index = dialog._tab_index_for_key("widgets")
-            dialog._switch_tab(index, animate=False)
+            dialog._switch_tab(index)
             QCoreApplication.processEvents()
             page = dialog.content_stack.widget(index)
             page.ensure_programmatic_widget_sections_built("clock")

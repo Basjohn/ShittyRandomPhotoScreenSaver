@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import replace
-
+from pathlib import Path
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication, QLineEdit
@@ -98,6 +98,19 @@ def test_the_dialog_derives_tabs_builders_warm_list_and_labels_from_the_registry
     _destroy(dialog)
 
 
+def test_opening_the_registry_loads_no_tab():
+    """A tab's module is loaded by its own builder: a hidden or unvisited tab costs nothing."""
+    import subprocess
+    import sys
+    code = ("import sys, ui.settings_tabs as r\n"
+            "assert len(r.SETTINGS_TAB_DESCRIPTORS) > 5\n"
+            "print(sorted(m for m in sys.modules if m.startswith('ui.tabs')))\n")
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
+                          cwd=Path(__file__).resolve().parents[1])
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "[]"
+
+
 @pytest.mark.parametrize("key, view", _pill_samples())
 def test_initial_and_reload_pills_agree_and_round_trip_the_projection(manager, monkeypatch, key, view):
     """Both pill chains are the descriptor's ``pill_of``: construction and a reload project the same (tab, pill),
@@ -167,7 +180,7 @@ def test_an_unavailable_tab_is_absent_and_never_shifts_the_remembered_tab(manage
     assert _current_key(dialog) == dialog._tab_keys[0]
     assert manager.get("ui.last_tab_key") == hidden.key
     # An explicit switch is a new memory.
-    dialog._switch_tab(dialog._tab_index_for_key(remembered), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key(remembered))
     assert manager.get("ui.last_tab_key") == remembered
     _destroy(dialog)
 

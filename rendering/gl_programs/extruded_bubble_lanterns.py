@@ -532,8 +532,8 @@ def lit_glass_fragment(fragment: str, cluster: bool) -> str:
 
 # --- the light on everything else -----------------------------------------------------------------------------------
 
-#: Irradiance of the soft lights at a place (``lighting.SOFT_LIGHT_GLSL``'s form over the lanterns' buffer). ``wrap``: how
-#: far round the light still reaches (0 a face, 1 a thing lit through from every side). Bounded: the soft radius is never 0.
+#: Irradiance of the soft lights at a place, from the lanterns' buffer: inverse square of the distance, with each
+#: light's own soft radius inside, so the light near one stays finite. ``wrap``: how far round the light still reaches (0 a face, 1 a thing lit through from every side). Bounded: the soft radius is never 0.
 IRRADIANCE_GLSL = LIGHTS_GLSL + """
 vec3 lanternsAt(vec3 place, vec3 normal, float wrap) {
     vec3 sum = vec3(0.0);

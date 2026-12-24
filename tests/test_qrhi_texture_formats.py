@@ -2,7 +2,7 @@
 R11G11B10F; ``QRhiTexture::Format`` in Qt 6.12 has none of them), except the targets D5.3's formats service takes
 because widening them measurably costs (Docs/Future_Work/Native_Core_P3_Decisions.md, D5.3 and D5.6 row 13).
 
-The scan reads every source file under ``rendering/`` (never a fixed module list), both the GL enums the Python
+The scan reads every source file under ``rendering/`` and ``widgets/`` (never a fixed module list), both the GL enums the Python
 allocates with and the image formats GLSL declares, so a new two-channel float target fails here until it is widened
 to RGBA16F/RGBA32F or the service list (decided in the plan, with its measurement) names it.
 """
@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,13 +28,14 @@ def missing_format_lines(text: str) -> list[tuple[int, str]]:
     return [(number, line.strip()) for number, line in enumerate(text.splitlines(), 1) if _MISSING.search(line)]
 
 
-def _uses():
-    for path in sorted((ROOT / "rendering").rglob("*")):
-        if path.suffix not in (".py", ".glsl", ".frag", ".vert", ".comp"):
-            continue
-        relative = path.relative_to(ROOT).as_posix()
-        for number, line in missing_format_lines(path.read_text(encoding="utf-8", errors="ignore")):
-            yield relative, number, line
+def _uses(root=ROOT):
+    for folder in ("rendering", "widgets"):
+        for path in sorted((root / folder).rglob("*")):
+            if path.suffix not in (".py", ".glsl", ".frag", ".vert", ".comp"):
+                continue
+            relative = path.relative_to(root).as_posix()
+            for number, line in missing_format_lines(path.read_text(encoding="utf-8", errors="ignore")):
+                yield relative, number, line
 
 
 def test_no_renderer_texture_uses_a_format_qrhi_lacks_outside_the_formats_service():
@@ -53,3 +56,11 @@ def test_the_scan_sees_each_missing_format_in_both_spellings():
     assert not missing_format_lines("allocate(gl.GL_RGBA16F); allocate(gl.GL_RGBA32F); allocate(gl.GL_R16F)")
     assert not missing_format_lines("layout(rgba16f, binding = 1) writeonly uniform image2D uOut;\n"
                                     "layout(r16f, binding = 2) readonly uniform image2D uIn;")
+
+
+@pytest.mark.parametrize("place", ["rendering/quick/planted.py", "widgets/spotify_visualizer/shaders/planted.frag"])
+def test_the_scan_reads_both_folders(tmp_path, place):
+    planted = tmp_path / place
+    planted.parent.mkdir(parents=True)
+    planted.write_text("layout(rg16f, binding = 1) writeonly uniform image2D uOut;", encoding="utf-8")
+    assert [use[0] for use in _uses(tmp_path)] == [place]

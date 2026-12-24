@@ -36,7 +36,7 @@ def manager(tmp_path, monkeypatch):
 def _open(manager):
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
-    dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("themes"))
     for _ in range(5):
         QCoreApplication.processEvents()
     return dialog, dialog.themes_tab.style_overrides

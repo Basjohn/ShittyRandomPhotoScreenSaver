@@ -162,7 +162,7 @@ class ProcessSupervisor:
         # a time.  While active it is the sole queue reader: internal messages
         # are processed here, registered correlations are delivered directly,
         # and everything else enters the same bounded response buffer consumed
-        # by poll_responses()/await_response().
+        # by await_response().
         self._response_callbacks: dict[
             WorkerType,
             dict[str, Callable[[Optional[WorkerResponse]], None]],
@@ -687,57 +687,6 @@ class ProcessSupervisor:
                     return corr_id
                 except Exception:
                     return None
-    
-    def poll_responses(
-        self,
-        worker_type: WorkerType,
-        max_count: int = 10,
-    ) -> list:
-        """
-        Poll for responses from a worker (non-blocking).
-        
-        Args:
-            worker_type: Worker type to poll
-            max_count: Maximum responses to retrieve
-            
-        Returns:
-            List of WorkerResponse objects
-        """
-        responses = []
-
-        responses.extend(self._pop_buffered_responses(worker_type, max_count))
-        if len(responses) >= max_count:
-            return responses[:max_count]
-
-        with self._lock:
-            # A response listener is the sole queue reader while active.  Pollers
-            # consume only the listener-populated buffer so they cannot steal a
-            # registered completion or race internal heartbeat processing.
-            if self._response_listener_active_locked(worker_type):
-                return responses
-            resp_queue = self._response_queues.get(worker_type)
-            if not resp_queue or worker_type in self._transitioning:
-                return responses
-        
-        # Poll outside lock to avoid blocking
-        for _ in range(max(0, max_count - len(responses))):
-            try:
-                data = resp_queue.get_nowait()
-                response = self._response_from_data(data)
-                if self._process_internal_response(worker_type, response):
-                    continue
-                if self._dispose_if_abandoned(worker_type, response):
-                    continue
-                responses.append(response)
-            except QueueEmpty:
-                # Normal condition - queue is empty, stop polling
-                break
-            except Exception as e:
-                # Only log actual errors, not empty queue
-                logger.debug("[WORKER] Error polling response: %s", e)
-                break
-        
-        return responses
 
     def register_response_callback(
         self,
@@ -1178,33 +1127,7 @@ class ProcessSupervisor:
         for response in buffered:
             self.dispose_response(response, reason=reason)
         return len(buffered)
-    
-    def log_all_health_diagnostics(self) -> None:
-        """Log detailed health diagnostics for all workers.
-        
-        Useful for debugging worker issues.
-        """
-        for worker_type in WorkerType:
-            diag = self.get_detailed_health(worker_type)
-            if diag.get("process_alive"):
-                logger.info(
-                    "[WORKER_HEALTH] %s: state=%s, pid=%s, rss=%.1fMB, "
-                    "heartbeat_age=%.0fms, queue_depth=%d, restarts=%d",
-                    worker_type.value,
-                    diag.get("state", "UNKNOWN"),
-                    diag.get("process_pid"),
-                    diag.get("memory_rss_mb", 0) or 0,
-                    diag.get("time_since_heartbeat_ms", 0) or 0,
-                    diag.get("request_queue_size", 0),
-                    diag.get("restart_count", 0),
-                )
-            else:
-                logger.debug(
-                    "[WORKER_HEALTH] %s: state=%s (not running)",
-                    worker_type.value,
-                    diag.get("state", "UNKNOWN"),
-                )
-    
+
     def shutdown(self, timeout: float = 10.0) -> None:
         """
         Shutdown all workers and cleanup.
@@ -1679,25 +1602,6 @@ class ProcessSupervisor:
                 worker_buffer.pop(correlation_id, None)
             return response
 
-    def _pop_buffered_responses(
-        self,
-        worker_type: WorkerType,
-        max_count: int,
-    ) -> list[WorkerResponse]:
-        """Pop buffered responses in FIFO correlation order for polling callers."""
-        responses: list[WorkerResponse] = []
-        with self._lock:
-            worker_buffer = self._buffered_responses[worker_type]
-            for corr_id in list(worker_buffer.keys()):
-                queue = worker_buffer.get(corr_id)
-                while queue and len(responses) < max_count:
-                    responses.append(queue.pop(0))
-                if not queue:
-                    worker_buffer.pop(corr_id, None)
-                if len(responses) >= max_count:
-                    break
-        return responses
-    
     def _apply_worker_process_priority(
         self,
         worker_type: WorkerType,

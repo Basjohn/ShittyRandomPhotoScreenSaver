@@ -52,10 +52,10 @@ def _themes():
 
 def _visit_themes(built):
     start = built.content_stack.currentIndex()
-    built._switch_tab(built._tab_index_for_key("themes"), animate=False)
+    built._switch_tab(built._tab_index_for_key("themes"))
     QCoreApplication.processEvents()
     QTest.qWait(400)                                  # past the tabs' coalesced save
-    built._switch_tab(start, animate=False)
+    built._switch_tab(start)
     QCoreApplication.processEvents()
     QTest.qWait(400)
 

@@ -60,11 +60,10 @@ Foundry's production visualizer captures and the Extruded Bubble composition lab
 
 ## Bubble two-node gradient
 
-The interactive lab (`tools/labs/bubble_gradient_mapper_lab.py`) was deleted with the Python Bubble renderer; the control
-lives in Settings and the Studio. The shared `GradientMapper` uses semantic slider styling, independent Dark/Light nodes, keyboard fine movement, one
-gesture commit and the existing undo interface. Normalized top-left content endpoints project through the actual
-content aspect: zero/one occur at Dark/Light and the physical blend normal matches their line. A minimum span prevents
-undefined coincident endpoints. Geometry is Qt-free in `core/gradient_geometry.py`.
+The interactive lab (`tools/labs/bubble_gradient_mapper_lab.py`) was deleted with the Python Bubble renderer, and the
+control it drove on 24 Dec: the Studio edits the Dark and Light nodes as four numbers. Normalized top-left content
+endpoints project through the actual content aspect: zero/one occur at Dark/Light and the physical blend normal matches
+their line. A minimum span prevents undefined coincident endpoints. Geometry is Qt-free in `core/gradient_geometry.py`.
 
 Named
 recipes retain their existing pixels; custom endpoint persistence and compound recipe/node Undo are implemented.
@@ -73,8 +72,8 @@ See `Docs/Reference/Bubble_Gradient.md` for the current contract.
 ## Waveform Ribbon entry point
 
 `tools/labs/waveform_ribbon_preflight.py` performs reference/projection preparation only. The detailed live boundaries
-requirements are in `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` (Perspective only; Orthographic removed 5 Nov 2026). The scene lab is
-`tools/labs/waveform_ribbon_lab.py` (flat landmark renders and lit renders beside the mock; status in Lab Plan WR-03).
-Its `Lab` owns only the offscreen target, fixture and explicit camera around the shared retained
-`rendering/quick/scene3d/waveform.py:WaveformScene`; production callers supply their existing Quick frame/context.
-Use `.artifacts/evidence/` for explicit retained output and `.artifacts/scratch/` for disposable checks.
+requirements are in `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` (Perspective only; Orthographic removed 5 Nov 2026).
+The scene lab is `tools/labs/waveform_ribbon_lab.py` (flat landmark renders and lit renders beside the mock; status in
+Lab Plan WR-03). Its `Lab` owns only the offscreen target, fixture and explicit camera around the shared retained
+`rendering/quick/scene3d/waveform.py:WaveformScene`; production callers supply their existing Quick frame/context. Use
+`.artifacts/evidence/` for explicit retained output and `.artifacts/scratch/` for disposable checks.

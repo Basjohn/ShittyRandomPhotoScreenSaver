@@ -268,7 +268,7 @@ def run_controls(args, root) -> int:
     results = []
     try:
         for key in dialog._tab_keys:
-            dialog._switch_tab(dialog._tab_index_for_key(key), animate=False)
+            dialog._switch_tab(dialog._tab_index_for_key(key))
             pump(0.7)
             page = dialog.content_stack.currentWidget()
             if page is None:
@@ -405,7 +405,7 @@ def main(argv=None) -> int:
             dialog.resize(W, H)
             dialog.show()                                       # offscreen platform only
             pump(0.6)
-            dialog._switch_tab(dialog._tab_index_for_key(PAGE_TAB), animate=False)
+            dialog._switch_tab(dialog._tab_index_for_key(PAGE_TAB))
             pump(0.5)
             page = dialog.content_stack.currentWidget()
             pill = next((b for b in page.findChildren(QPushButton) if b.text() == PAGE_PILL and b.isCheckable()), None)

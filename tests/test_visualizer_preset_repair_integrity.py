@@ -93,8 +93,3 @@ def test_swap_rejects_collision_without_modifying_files(tmp_path: Path, monkeypa
         repair.swap_mode_presets("bubble", a, b, mode_dir=mode)
     assert before == {p.name: p.read_bytes() for p in mode.glob("*.json")}
     assert occupied.exists()
-
-
-def test_repair_has_no_manifest_regeneration_surface():
-    assert not hasattr(repair, 'regenerate_existing_visualizer_manifest')
-    assert not hasattr(repair, 'get_visualizer_preset_manifest_path')

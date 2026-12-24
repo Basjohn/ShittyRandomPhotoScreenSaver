@@ -229,7 +229,7 @@ def test_settings_and_studio_open_on_the_followed_preset_with_no_error(qt_app, t
     from core.settings.capability_activation import set_widget_family_activated
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
     from core.settings.visualizer_preset_indices import get_missing_preset_fallback_index
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from tests.test_spectrum_studio import LightAdapter
     from ui.settings_dialog import SettingsDialog
     from ui.studio.controller import StudioController
@@ -265,7 +265,7 @@ def test_settings_and_studio_open_on_the_followed_preset_with_no_error(qt_app, t
     dialog = SettingsDialog(profile, AnimationManager())
     try:
         QCoreApplication.processEvents()
-        dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
         tab = dialog.visualizers_tab
         tab._select_mode_page(mode)
         # The page's folder check runs on the catalogue's disk owner (proposal 8); the page follows what it finds.

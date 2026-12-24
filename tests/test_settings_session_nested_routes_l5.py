@@ -13,7 +13,7 @@ def test_targeted_repeat_navigates_the_existing_dialog_and_keeps_runtime(rig, en
     rig.manager.set("widgets.family_activation.weather", True)
     rig.open()
     dialog, active, manager = rig.dialog, rig.engine._settings_session, rig.engine.display_manager
-    dialog._switch_tab(dialog._tab_index_for_key("display"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("display"))
     entry(rig.engine, target="weather_location")
     assert rig.dialog is dialog and rig.engine._settings_session is active
     assert rig.engine.display_manager is manager and rig.stops == []

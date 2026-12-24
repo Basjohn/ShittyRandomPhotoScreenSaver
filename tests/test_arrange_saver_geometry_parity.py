@@ -67,6 +67,36 @@ def _make_runtime(qt_app, generation: int):
     return runtime, factory
 
 
+def _lay_out(*items) -> None:
+    """Lay the saver's cards out, as its first frame does and as the meter does for its own (``polishItems``).
+
+    A ``Column`` takes its size when its window is polished, and these windows are never shown: until then Weather
+    keeps the height of its first, narrow layout. Each pass may change a size, which the host answers at once with a
+    new geometry, so it repeats until every card's preferred size stands still.
+    """
+
+    def polish(item) -> None:
+        for child in item.childItems():
+            polish(child)
+        item.ensurePolished()
+
+    def sizes() -> list[tuple[float, float]]:
+        return [(float(item.property("preferredContentWidth")), float(item.property("preferredContentHeight")))
+                for item in items]
+
+    for _ in range(8):
+        before = sizes()
+        for item in items:
+            polish(item)
+        if sizes() == before:
+            return
+    raise AssertionError(f"the cards never settled: {before} -> {sizes()}")
+
+
+def _lay_out_bound(presenter) -> None:
+    _lay_out(*(presenter.presentation_for_widget_id(widget_id).item for widget_id in presenter.bound_widget_ids))
+
+
 def _families(*active: str) -> dict:
     """TEST INPUT: every family explicit; an absent one would inherit its default."""
 
@@ -128,6 +158,7 @@ def test_meter_reads_the_saver_cards_preferred_size_for_every_family(qt_app) -> 
             )
             assert retained is not None, widget_id
             try:
+                _lay_out(retained.item)
                 saver = (
                     float(retained.item.property("preferredContentWidth")),
                     float(retained.item.property("preferredContentHeight")),
@@ -191,6 +222,7 @@ def test_arrange_projection_is_the_saver_presenters_stacked_placement(qt_app) ->
             shadow_values=asdict(ShadowSettings.from_widgets_map(widgets)),
         )
         assert set(built) == {"clock", "clock2", "weather", "system_stats"}
+        _lay_out_bound(presenter)
         projected = project_authored_display_layout(
             widgets,
             display_size=(1280, 720),
@@ -436,6 +468,7 @@ def test_a_moved_content_sized_clock_survives_a_saver_restart(qt_app) -> None:
             committed_rect_resolver=lambda wid: resolve_quick_committed_geometry(widgets, screen, wid),
             committed_entry_resolver=lambda wid: resolve_quick_committed_entry(widgets, screen, wid),
         )
+        _lay_out_bound(presenter)
         saver = presenter.geometry_for("clock2")
         local = shown.translated(-geo.x(), -geo.y())
         assert (round(saver.x), round(saver.y)) == (local.x(), local.y())
@@ -477,10 +510,12 @@ def _edit_unit(qt_app, widgets, generation, factory):
             if wid in {"clock", "clock2", "clock3"} else None),
     )
     apply_quick_committed_payloads(unit, widgets)
+    _lay_out_bound(unit.presenter)
     return unit
 
 
 def _unit_rects(unit, screen) -> dict:
+    _lay_out_bound(unit.presenter)
     geo = screen.geometry()
     rects = {}
     for wid in unit.presenter.bound_widget_ids:
