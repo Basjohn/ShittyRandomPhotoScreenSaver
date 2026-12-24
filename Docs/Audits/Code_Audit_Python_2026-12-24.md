@@ -92,6 +92,14 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       each card declares those two lines itself. Kept by name: Achievement Pulse applies its children before its box,
       the Clock has no box and remembers its places, Reddit and Gmail add their columns, Media and the volume display go
       on under cover, and Feeds takes an unknown word or a colour's name for a damaged value.
+- [x] **B3, one adapter for the card families:** `FamilyAdapter` in `family_binder.py` switches, builds and gives up a
+      card; a family says what it is and names its four classes, about 15 lines where it wrote about 100 (24 Dec). In
+      `rendering/widget_runtime_services.py` a service is its build function and the name of the method that takes it. A
+      fault between the copies, mended first: in nine families a card that could not be built left a service or a model
+      behind. The check whether a service can be used again went with its twelve copies: nothing had asked it since the
+      old presentation host went. Kept by name: the Clock's place and time, the feeds' need of an address, the styles of
+      Games You Follow and the volume display, and Media's own build on three leases with its trace. Open: only Friend
+      Pulse asks for the shared Steam switch ([Side defects](../Tasks/SideDefects.md)).
 
 ## Index
 

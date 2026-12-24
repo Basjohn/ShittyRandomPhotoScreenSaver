@@ -12,7 +12,6 @@ import pytest
 from core.steam.abandonment_issues import AbandonmentSelection
 from core.threading.manager import TaskResult
 from core.settings.default_contract import require_canonical_default
-from rendering.widget_runtime_services import get_runtime_service_spec
 from widgets.steam_abandonment_preparation import (
     AbandonmentPreparedPresentation,
     AbandonmentRuntimeConfig,
@@ -392,25 +391,6 @@ def test_running_configuration_change_is_rejected() -> None:
 
     with pytest.raises(RuntimeError, match="immutable while running"):
         service.configure(_config(mode="pinned_game"))
-
-
-def test_registry_reuse_validator_rejects_missing_edge_and_stopped_active_owner() -> None:
-    service, consumer, _manager = _service()
-    service._running = True
-    consumer._runtime_service = service
-    consumer.is_lifecycle_active = lambda: True
-    spec = get_runtime_service_spec("abandonment_issues")
-
-    assert spec is not None
-    assert spec.reuse_is_valid is not None
-    assert spec.reuse_is_valid(consumer, service) is True
-
-    consumer._runtime_service = None
-    assert spec.reuse_is_valid(consumer, service) is False
-
-    consumer._runtime_service = service
-    service.stop()
-    assert spec.reuse_is_valid(consumer, service) is False
 
 
 def test_retired_abandonment_and_unconverted_steam_qwidget_pixels_have_no_callers() -> None:

@@ -368,7 +368,7 @@ def test_real_reddit_runtime_drives_current_scene_host_actions_and_geometry_in_p
         controller.quiesce_for_retirement()
         assert service._consumer() is None
         assert service.is_running() is False
-        assert owner.get_reusable_widget_service("reddit", model) is None
+        assert owner.retire_widget_service("reddit") is True
         assert service.is_retired() is True
     finally:
         controller.quiesce_for_retirement()

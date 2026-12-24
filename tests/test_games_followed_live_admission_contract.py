@@ -24,7 +24,6 @@ def test_one_canonical_live_family_reuses_the_existing_retained_scene_and_lease(
     adapter = GamesYouFollowFamilyAdapter()
     assert adapter.enabled_instance_ids({"steam_progress": {"enabled": True}}) == ("steam_progress",)
     assert adapter.enabled_instance_ids({"steam_progress": {"enabled": False}}) == ()
-    assert '_attach_runtime_service(runtime_manager, widget_id, model, widgets_config)' in binder
     assert '"steam_progress": _FOLLOWED_SERVICE_SPEC' in services
     assert 'host, model, "steam_progress", qml_property="followedModel", widget_id="steam_progress"' in model
     assert 'model.activate(thread_manager)' in model

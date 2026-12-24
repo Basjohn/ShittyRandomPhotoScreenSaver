@@ -17,7 +17,6 @@ from core.resources.manager import ResourceManager
 from core.settings.default_contract import require_canonical_default
 from core.steam.achievement_pulse import AchievementPulseSelection
 from core.threading.manager import TaskResult, ThreadManager
-from rendering.widget_runtime_services import get_runtime_service_spec
 from widgets.steam_card_models import build_mock_steam_view_model
 from widgets.steam_achievement_preparation import (
     AchievementPulsePreparedPresentation,
@@ -598,23 +597,6 @@ def test_running_configuration_change_is_rejected() -> None:
 
     with pytest.raises(RuntimeError, match="immutable while running"):
         service.configure(_config(selection_mode="recent_2"))
-
-
-def test_registry_reuse_validator_rejects_missing_edge_and_stopped_active_owner() -> None:
-    service, consumer, _manager = _service()
-    service._running = True
-    consumer._achievement_runtime_service = service
-    consumer.is_lifecycle_active = lambda: True
-    spec = get_runtime_service_spec("achievement_pulse")
-
-    assert spec is not None
-    assert spec.reuse_is_valid is not None
-    assert spec.reuse_is_valid(consumer, service) is True
-    consumer._achievement_runtime_service = None
-    assert spec.reuse_is_valid(consumer, service) is False
-    consumer._achievement_runtime_service = service
-    service.stop()
-    assert spec.reuse_is_valid(consumer, service) is False
 
 
 def test_registry_import_is_achievement_implementation_dormant_in_fresh_process() -> None:

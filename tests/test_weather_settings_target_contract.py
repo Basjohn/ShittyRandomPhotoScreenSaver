@@ -40,7 +40,7 @@ def test_missing_location_qml_routes_semantic_target_through_family_adapter() ->
 
     assert 'weatherRoot.settingsRequested("weather_location")' in qml
     assert '_WEATHER_SETTINGS_TARGET = "weather_location"' in weather
-    assert "on_settings_requested=self._on_settings_requested" in binder
+    assert "return dict(on_settings_requested=self._on_settings_requested)" in binder
     assert "WeatherFamilyAdapter(on_settings_requested=settings_target_requested)" in binder
 
 

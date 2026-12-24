@@ -862,13 +862,6 @@ def test_real_manager_owner_and_scene_host_keep_one_retained_runtime_chain(
     assert service is not None
     assert model._runtime_service is service
     assert service.is_running() is False
-    assert (
-        runtime_owner.get_reusable_widget_service(
-            "abandonment_issues",
-            model,
-        )
-        is service
-    )
 
     settings_requests = []
     steam_actions = []

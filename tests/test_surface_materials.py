@@ -51,11 +51,25 @@ def test_baseline_follows_the_theme_and_a_widget_value_beats_it() -> None:
     assert resolve_global_surface_material({"global": {"surface_material": "bogus"}}) == "normal"
 
 
-def test_every_ordinary_family_style_passes_through_the_material_projection() -> None:
-    binder = (ROOT / "rendering" / "quick" / "widgets" / "family_binder.py").read_text(encoding="utf-8")
-    projections = len(re.findall(r"style = \w+\.project\(config, shadow_values", binder))
-    assert projections >= 10
-    assert binder.count("style = with_surface_material(style, widgets_config, widget_id)") == projections
+def test_every_card_is_drawn_in_the_material_of_its_own_section(qt_app) -> None:
+    from core.settings.default_contract import require_canonical_default
+    from rendering.quick.widgets.family_binder import default_ordinary_family_adapters
+
+    shadows, seen = require_canonical_default("widgets.shadows"), set()
+    for adapter in default_ordinary_family_adapters():
+        widget_id = adapter.INSTANCE_IDS[0]
+        drawn = {}
+        for material in ("glass", "mica"):
+            model = adapter.presentation_model(
+                widget_id=widget_id, shadow_values=shadows,
+                widgets_config={"global": {"surface_material": "normal"}, widget_id: {"surface_material": material}})
+            drawn[material] = adapter.presentation_card_style(model).surface_material
+            model.retire()
+        # The volume display has no surface of its own to choose.
+        assert drawn == ({"glass": "normal", "mica": "normal"} if widget_id == "system_audio_osd"
+                         else {"glass": "glass", "mica": "mica"}), widget_id
+        seen.add(widget_id)
+    assert len(seen) == 12
 
 
 # --------------------------------------------------------------------------- compositor contract

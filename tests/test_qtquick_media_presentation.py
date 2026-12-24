@@ -777,7 +777,7 @@ def test_media_runtime_manager_injects_retained_model_without_starting_controlle
     assert service.shared_owner is None
     assert service.is_running() is False
     model.retire()
-    assert owner.get_reusable_widget_service("media", model) is None
+    assert owner.retire_widget_service("media") is True
     assert service.is_retired() is True
     owner.cleanup()
     assert service.is_retired() is True
@@ -870,7 +870,6 @@ def test_media_real_runtime_owner_activates_through_current_scene_host(qt_app) -
         assert service.shared_owner.controller.runtime_generation == 93
         assert service.is_running() is True
         assert thread_manager.jobs
-        assert owner.get_reusable_widget_service("media", model) is service
 
         controller.quiesce_for_retirement()
         assert model.is_active is False
