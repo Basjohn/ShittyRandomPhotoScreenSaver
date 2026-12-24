@@ -1667,10 +1667,11 @@ class MediaRuntimeService(RuntimeLease[_SharedMediaRuntimeOwner]):
         source: str,
         persist: bool,
     ) -> None:
-        self._deliver("on_media_runtime_provider_changed", old_provider, provider, source=source, persist=persist)
+        self._deliver(lambda card: card.on_media_runtime_provider_changed(
+            old_provider, provider, source=source, persist=persist))
 
     def _deliver_volume_target(self, provider: str, source_id: str) -> None:
-        self._deliver("on_media_runtime_volume_target", provider, source_id)
+        self._deliver(lambda card: card.on_media_runtime_volume_target(provider, source_id))
 
     def set_provider_runtime(self, provider: object, *, source: str = "settings") -> bool:
         owner = self._owner

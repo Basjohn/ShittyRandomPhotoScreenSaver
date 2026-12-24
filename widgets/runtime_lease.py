@@ -67,6 +67,12 @@ class SharedRuntimeOwner:
         if not list(self._leases):
             self.retire()
 
+    def end_active_leases(self) -> None:
+        """The owner ended by itself, on an error: no lease runs any more, and each may start again."""
+        for lease in list(self._active_leases):
+            lease._running = False
+        self._active_leases.clear()
+
     def current_snapshot(self) -> Any:
         """What a card that joins now is shown, or None before anything was accepted."""
         raise NotImplementedError
@@ -127,8 +133,9 @@ class RuntimeLease(Generic[OwnerT]):
 
     #: The service's owner.
     owner_type: type[OwnerT]
-    #: The card's methods this lease calls: does it still show something, and take this state.
+    #: The card's method that says whether it still shows something.
     consumer_probe: str
+    #: The card's method that takes a snapshot; a service whose card takes more writes its ``_deliver_snapshot``.
     consumer_sink: str
 
     def __init__(self, *, runtime_generation: Any = None) -> None:
@@ -246,18 +253,18 @@ class RuntimeLease(Generic[OwnerT]):
             return False
 
     def _deliver_snapshot(self, snapshot: Any) -> None:
-        self._deliver(self.consumer_sink, snapshot)
+        self._deliver(lambda card: getattr(card, self.consumer_sink)(snapshot))
 
-    def _deliver(self, sink: str, *values: Any, **named: Any) -> None:
-        """Call the card's method *sink*, while the lease runs and the card shows something."""
+    def _deliver(self, tell: Callable[[Any], object]) -> None:
+        """*tell* the card something, while the lease runs and the card shows something."""
         consumer = self._consumer()
         if not self._running or consumer is None or not self._consumer_alive():
             return
         try:
-            getattr(consumer, sink)(*values, **named)
+            tell(consumer)
         except Exception:
             # The card stays as it was (busy, for one) and the owner goes on for the others: never quiet.
-            self._log_error(f"Delivery failed: {sink}")
+            self._log_error("Delivery to the card failed")
 
     def _log_error(self, message: str) -> None:
         """An error with its traceback, in the service's own log and under its own tag."""
