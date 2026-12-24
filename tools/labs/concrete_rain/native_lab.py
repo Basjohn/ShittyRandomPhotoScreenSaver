@@ -91,7 +91,7 @@ def main() -> int:
         yaw, pitch, *moved = (float(v) for v in args.view.split(","))
         record["u_street_aim"] = [HOME["u_street_aim"][0] + math.radians(yaw), HOME["u_street_aim"][1] + math.radians(pitch), 0.0, 0.0]
         record["u_street_eye"] = [a + b for a, b in zip(HOME["u_street_eye"], moved)] + [HOME["u_street_eye"][3]]
-    made = rain.program(packs, size, args.method or None)
+    made = rain.program(packs, size, rows, args.method or None)
     rates = dict(one.split("=") for one in args.rate)
     if rates.keys() - {one.name for one in made["passes"]}:
         ask.error(f"no such pass: {sorted(rates)}")

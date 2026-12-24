@@ -188,18 +188,19 @@ def variant_of(snapshot: Any) -> tuple:
 
 
 def program(variant: tuple) -> dict:
-    from rendering.native.concrete_rain_program import program as built
+    from rendering.native.concrete_rain_program import band_rows, program as built
     from rendering.native.concrete_rain_shaders import packs
 
     street, upscaler, vrs = variant
-    return {"streams": (), **built(packs(street), IDLE_SIZE, upscaler, vrs)}
+    return {"streams": (), **built(packs(street), IDLE_SIZE, band_rows(IDLE_SIZE, DETAIL["High"][0]), upscaler, vrs)}
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
     """The kept images follow the drawn card (``NativeMode.image_size``); their street then starts over by its key."""
-    from rendering.native.concrete_rain_program import image_sizes
+    from rendering.native.concrete_rain_program import band_rows, image_sizes
 
-    return image_sizes(_drawn_view(snapshot.presentation)[0])
+    size = _drawn_view(snapshot.presentation)[0]
+    return image_sizes(size, band_rows(size, detail(snapshot.logical.mode_state.parameters)[0]))
 
 
 __all__ = ["DETAIL", "card_view", "lamp_colour", "lamp_light", "program", "record_values", "settings", "street_values", "target_sizes", "variant_of",

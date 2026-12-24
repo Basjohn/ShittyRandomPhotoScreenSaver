@@ -517,7 +517,7 @@ def _read_by_the_program():
 
     texts = "\n".join(text for name in NAMES for text in program.texts(name).values())
     members = set(re.findall(r"vec4\s+(u_[a-z_]+)\s*(?:\[[^\]]*\])?\s*;", texts))
-    passes = program.program(packs(NAMES[0]), (640, 360))["passes"]
+    passes = program.program(packs(NAMES[0]), (640, 360), 192)["passes"]
     entries = [p for p in passes if hasattr(p, "trigger")]
     fields = {value for p in entries for value in (p.trigger, *(getattr(p, "groups", None) or ())) if isinstance(value, str)}
     return {m for m in members if not m.startswith("u_srpss_")}, fields - {"once"}      # the core's own aside
@@ -544,12 +544,12 @@ def test_an_upscaler_gets_the_street_alone_and_what_moves_by_itself_is_drawn_aft
     from rendering.native.concrete_rain_shaders import packs
 
     built = packs(NAMES[0])
-    plain = program.program(built, (640, 360))
+    plain = program.program(built, (640, 360), 192)
     names = [p.name for p in plain["passes"]]
     assert not {"motion", "lift", "upscale", "open"} & set(names)                                  # Native: nothing of it
     assert not any(t.scale for t in plain["targets"])
     for method in ("dlss", "fsr"):
-        made = program.program(built, (640, 360), method)
+        made = program.program(built, (640, 360), 192, method)
         passes, targets = {p.name: p for p in made["passes"]}, {t.name: t for t in made["targets"]}
         order = list(passes)
         assert [n for n in order if n not in ("motion", "lift", "upscale", "open")] == names
@@ -640,7 +640,7 @@ def test_a_street_is_a_program_of_its_own_and_only_the_same_texts_share_a_pack()
         assert same == shared or len(drawn) == 1, pack                   # a shared pack is every street's; no pack twice
     assert set(shader_files()) == {source_name(pack, name) for name in NAMES for pack in program.pack_names(name)}
     for name in NAMES:                                                   # only a street with a pipe draws thick water and keeps an image for it
-        made = program.program(packs(name), (640, 360))
+        made = program.program(packs(name), (640, 360), 192)
         assert ("liquid" in {one.name for one in made["passes"]}) == (program.FIELD in {one.name for one in made["targets"]}) == STREETS[name].pours
 
 
@@ -844,6 +844,25 @@ def test_the_record_asks_for_every_picture_a_view_is_made_of():
     for size in ((320, 180), (1920, 1080), (3840, 2160)):
         rows = band_rows(size, 0.125)                                 # its small pictures, and the rounds in which late places catch up
         assert steps_wanted(size, rows) >= max(FIRST, SETTLES) + math.ceil(size[1] / rows) * SAMPLES * LATE[0] / LATE[1]
+
+
+def test_every_ray_of_a_step_has_its_place_in_the_image_it_is_handed_on_in():
+    """The eye's rays, what they met and its light are entries of their own, and a kept image lies between them. A place past
+    its edge is lost without a word: that part of the street would never be lit."""
+    from core.kept_street import KeptStreet
+    from rendering.gl_programs.concrete_street import HITS, HITS_LAYERS
+    from rendering.native.concrete_rain_program import BOTH_GROUPS, MIRROR_GROUPS, STREET_GROUPS
+    from rendering.native.concrete_rain_values import DETAIL, record_values, target_sizes
+
+    for size in ((64, 64), (97, 1500), (333, 241), (480, 270), (1080, 1920), (1920, 1080), (3840, 2160), (7680, 2160)):
+        for name in DETAIL:
+            snapshot = _snapshot(_parameters(scene3d_detail=name), tuple(map(float, size)))
+            record, (width, height) = record_values(snapshot, KeptStreet()), target_sizes(snapshot)[HITS]
+            layer, rows = height // HITS_LAYERS, int(record["u_street_plan"][1])
+            assert max(width, height) <= 16384                                                # as large as the core takes one
+            assert 8 * record[f"{STREET_GROUPS}_x"] <= width and 8 * record[STREET_GROUPS] == rows, (size, name)
+            assert 8 * record[f"{MIRROR_GROUPS}_x"] <= width and rows + 8 * record[MIRROR_GROUPS] <= layer, (size, name)
+            assert 8 * record[BOTH_GROUPS] == layer == rows + rows // 2, (size, name)        # as ``concrete_street``'s ``hit`` lays them out
 
 
 @pytest.mark.parametrize("street", NAMES)
