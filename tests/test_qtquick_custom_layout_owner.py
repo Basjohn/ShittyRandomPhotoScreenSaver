@@ -1437,11 +1437,11 @@ def test_routed_ordinary_custom_transfer_moves_same_item_cancel_and_save(qt_app)
     family = units[0].presenter.presentation_for_widget_id("clock")
     assert family is not None
     retained_item = family.item
-    service = object()
     retired_services = []
+    service = SimpleNamespace(retire=lambda: retired_services.append("clock"))
     source_manager = units[0].runtime.widget_runtime_manager
     target_manager = units[1].runtime.widget_runtime_manager
-    source_manager._services["clock"] = (service, SimpleNamespace(retire=retired_services.append))
+    source_manager._services["clock"] = service
 
     def _move_to_target() -> None:
         source_model = units[0].runtime.scene_controller.custom_layout_overlay.model
@@ -1478,7 +1478,7 @@ def test_routed_ordinary_custom_transfer_moves_same_item_cancel_and_save(qt_app)
         assert units[0].presenter.presentation_for_widget_id("clock") is None
         assert units[1].presenter.presentation_for_widget_id("clock") is family
         assert "clock" not in source_manager._services
-        assert target_manager._services["clock"][0] is service
+        assert target_manager._services["clock"] is service
         assert retired_services == []
         saved = units[1].presenter.geometry_for("clock")
         binding = units[1].presenter._geometry_bindings[0][1]
@@ -1499,7 +1499,7 @@ def test_routed_ordinary_custom_transfer_moves_same_item_cancel_and_save(qt_app)
         assert units[1].presenter.presentation_for_widget_id("clock") is None
         assert family.item is retained_item
         assert settings.widgets["clock"]["monitor"] == "1"
-        assert source_manager._services["clock"][0] is service
+        assert source_manager._services["clock"] is service
         assert "clock" not in target_manager._services
         assert retired_services == []
     finally:
