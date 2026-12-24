@@ -12,9 +12,11 @@ import time
 from typing import Any, Callable
 import weakref
 
+from core.logging.logger import get_logger
 from core.system_stats.source import CpuRamSample, WholeSystemCpuRamSource
 from core.threading.manager import TaskPriority, ThreadManager, ThreadPoolType
 
+logger = get_logger(__name__)
 
 DEFAULT_SAMPLE_INTERVAL_SECONDS = 10
 MIN_SAMPLE_INTERVAL_SECONDS = 10
@@ -507,7 +509,11 @@ class SystemStatsRuntimeService:
             return
         receiver = getattr(consumer, "on_system_stats_runtime_snapshot", None)
         if callable(receiver):
-            receiver(snapshot)
+            try:
+                receiver(snapshot)
+            except Exception:
+                # One card's fault: the owner still tells the others and sets the next sample.
+                logger.error("[SYSTEM_STATS_RUNTIME] Snapshot delivery failed", exc_info=True)
 
     def current_snapshot(self) -> SystemStatsRuntimeSnapshot | None:
         return self._owner.shared_snapshot if self._owner is not None else None

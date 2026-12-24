@@ -13,6 +13,7 @@ from pathlib import Path
 import weakref
 from typing import Any, Callable
 
+from core.logging.logger import get_logger
 from core.settings.default_contract import require_canonical_default
 from core.settings.storage_paths import get_steam_cache_dir
 from core.steam.assets import SteamAssetRecord, fetch_steam_avatar
@@ -36,6 +37,7 @@ from core.steam.friend_pulse_cache import (
 )
 from core.threading.manager import TaskPriority, ThreadManager
 
+logger = get_logger(__name__)
 
 _DEFAULT_REFRESH_MINUTES = int(require_canonical_default("widgets.steam.refresh_minutes"))
 _DEFAULT_PRIVACY_MODE = str(require_canonical_default("widgets.steam.privacy_mode"))
@@ -926,18 +928,22 @@ class FriendPulseRuntimeService:
         consumer = self._consumer_ref() if self._consumer_ref else None
         if not self._running or not self._consumer_alive() or consumer is None:
             return
-        consumer.on_friend_pulse_runtime_snapshot(
-            snapshot,
-            project_friend_pulse(
+        try:
+            consumer.on_friend_pulse_runtime_snapshot(
                 snapshot,
-                privacy_mode=self._config.privacy_mode,
-                capacity=self._config.capacity,
-                avatar_sources=(self._owner._avatar_sources if self._owner else {}),
-                friend_action_identities=(
-                    self._owner._friend_steam_ids.keys() if self._owner else ()
+                project_friend_pulse(
+                    snapshot,
+                    privacy_mode=self._config.privacy_mode,
+                    capacity=self._config.capacity,
+                    avatar_sources=(self._owner._avatar_sources if self._owner else {}),
+                    friend_action_identities=(
+                        self._owner._friend_steam_ids.keys() if self._owner else ()
+                    ),
+                    pinned_identities=(
+                        self._owner._pinned_fingerprints if self._owner else ()
+                    ),
                 ),
-                pinned_identities=(
-                    self._owner._pinned_fingerprints if self._owner else ()
-                ),
-            ),
-        )
+            )
+        except Exception:
+            # One card's fault: the owner still tells the others and sets the next refresh.
+            logger.error("[FRIEND_PULSE_RUNTIME] Snapshot delivery failed", exc_info=True)

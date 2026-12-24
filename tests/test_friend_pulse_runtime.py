@@ -801,3 +801,22 @@ def test_a_display_that_was_covered_catches_up_when_it_resumes_beside_another():
 
     assert second_consumer.received[-1][0] == first_consumer.received[-1][0]
     assert second_consumer.received[-1][0].entries[0].game_name == "while covered"
+
+
+def test_a_card_that_fails_does_not_end_the_refresh_of_the_others():
+    manager, queued, deadlines, told = _Manager(), [], [], []
+
+    def fails(snapshot, _projection):
+        told.append(snapshot)
+        raise RuntimeError("card failed")
+
+    leases = [_running_lease(manager, ui_dispatch=queued.append,
+                             scheduled=lambda delay, _callback: deadlines.append(delay)) for _ in range(2)]
+    for _service_, consumer in leases:
+        consumer.on_friend_pulse_runtime_snapshot = fails
+    for task, game in enumerate(("cached", "fresh")):
+        manager.complete(task, _snapshot(game=game))
+        queued.pop()()
+
+    assert [snapshot.entries[0].game_name for snapshot in told] == ["cached", "cached", "fresh", "fresh"]
+    assert len(deadlines) == 1
