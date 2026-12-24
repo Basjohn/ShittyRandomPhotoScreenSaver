@@ -125,7 +125,7 @@ handbook do.
 | runtime presentation architecture | `Docs/Architecture/Compositor_Architecture.md` |
 | card surface materials (Acrylic, Glass, Frosted, Mica, Smoked; shared per-display backdrop) | `Docs/Architecture/Card_Surface_Materials.md` |
 | Qt/OpenGL production floor | `Spec.md` → Accepted runtime presentation; `rendering/quick/bootstrap.py` |
-| Settings theme / Acrylic / Glass / palette previews / favourites / Theme Foundry | `Docs/Architecture/Settings_Theme_Architecture.md` |
+| Settings theme / Acrylic / Glass / palette previews / favourites / shipping a theme (`tools/ship_theme.py`) | `Docs/Architecture/Settings_Theme_Architecture.md` |
 | Fixed UI colours, alpha, tints and independent surfaces (static source evidence for unification) | [Theme colour inventory](Docs/Audits/Theme_Hardcoded_Colour_Inventory_2026-12-05.md) |
 | Settings native outer-corner bleed/clipping evidence and four-case desktop gate | `Docs/Architecture/Settings_Theme_Architecture.md` → native Settings corner acceptance; `tools/settings_native_corners.py` |
 | light-theme font/shadow ownership, native comparisons and accepted rendering cost | `Docs/Contracts.md` → Shadow authority |
@@ -261,7 +261,6 @@ handbook do.
 | harness commands | `Docs/Reference/Harness_Index.md` |
 | release/README animated media (`tools/release_media.py`, ignored output; drawn through the native route by `NativeFrameCapture`) | `Docs/Reference/Release_Media.md`; `rendering/quick/visualizer/native_capture.py` |
 | ordinary widget resize/stack capture harness (maintained tooling, never imported by production) | `Docs/Guides/Ordinary_Widget_Resize_Capture.md` |
-| Theme Sorter Foundry (optional standalone theme triage tool) | `Docs/Guides/Theme_Sorter_Foundry.md` |
 
 | GODZIP Foundry quick-launch Foundries / GUI tools | `Docs/Reference/Harness_Index.md` → GODZIP Foundry operator commands |
 | friendly 60-second music capture / full waveform replay | `tools/music_recorder.py`; `Docs/Reference/Harness_Index.md` |

@@ -277,7 +277,7 @@ profile. Bar: `tests/test_storage_root_isolation.py`.
 ## Settings theme ownership
 
 ```text
-the selected Appearance Theme's Settings half: SettingsThemeSpec (.srtheme is its authoring source)
+the selected Appearance Theme's Settings half: SettingsThemeSpec
 -> ui/settings_theme_runtime.py
 -> QWidget semantic renderers
 -> ui/settings_dialog.py shell/native-mode ownership
@@ -392,7 +392,7 @@ reads the theme folders of every build on the computer; only the live catalogue 
 Theme storage has a shipped and a user's folder:
 
 ```text
-shipped, installed: %ProgramData%\SRPSS\themes   -> .srappearance (and, for the conversion, .srtheme, widgets\.srwtheme)
+shipped, installed: %ProgramData%\SRPSS\themes   -> .srappearance (an updated install still has .srtheme, widgets\.srwtheme)
 shipped, source:    <repo-root>\themes
 the user's:         %APPDATA%\SRPSS\themes        -> .srappearance
 ```

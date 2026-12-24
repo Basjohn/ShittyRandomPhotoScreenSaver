@@ -192,7 +192,7 @@ def test_installing_and_uninstalling_dashboard_preserves_an_older_screensaver_in
             name: b"stub executable",
             "srpss.png": b"icon",
             "presets/visualizer_modes/bubble/preset_1.json": b"dashboard",
-            "themes/theme.srtheme": b"test theme",
+            "themes/theme.srappearance": b"test theme",
             "resources/tutuogg.ogg": b"sound",
             "resources/jedimodeyall.mp3": b"sound",
         }.items():

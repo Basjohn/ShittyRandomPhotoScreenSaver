@@ -200,9 +200,9 @@ WIDGET_SPELLINGS: dict[str, tuple[Claim, ...]] = {
 
 # (meaning, owner, persisted as)
 GLASS_SENSES: tuple[tuple[str, str, Claim], ...] = (
-    ("Settings / Studio **window backdrop** (DWM AccentPolicy)", "`.srtheme` `backdrop.mode`",
-     Claim("`core/windows/dwm_blur.py`; `ui/settings_theme_io.py`",
-           (_p("core/windows/dwm_blur.py", r'mode == "glass"'), _p("ui/settings_theme_io.py", r'"backdrop"')))),
+    ("Settings / Studio **window backdrop** (DWM AccentPolicy)", "`.srappearance` `settings.backdrop.mode`",
+     Claim("`core/windows/dwm_blur.py`; `ui/appearance_theme.py`",
+           (_p("core/windows/dwm_blur.py", r'mode == "glass"'), _p("ui/appearance_theme.py", r'"backdrop"')))),
     ("**Card surface material** (shader-drawn)", "`widgets.global.surface_material`, per-widget `surface_material`",
      Claim("`rendering/quick/widgets/surface_material.py`; `rendering/quick/qml/MaterialSurface.qml`",
            (_p("rendering/quick/widgets/surface_material.py", r'"glass"'),

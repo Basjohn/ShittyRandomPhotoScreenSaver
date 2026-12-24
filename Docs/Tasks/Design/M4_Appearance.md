@@ -112,20 +112,18 @@ test that sets one projection still gets a document from `get_active_appearance`
 
 **The feed.** The `.srtheme` and `.srwtheme` readers keep their files and lose their rules: they build the document's
 scopes, which check themselves, and project them. `appearance_from_projections` makes the document of a pair, leaving
-out values equal to what the role would inherit. Both go when section 3 has converted the stored themes.
+out values equal to what the role would inherit. The readers go with the conversion; the writers went 24 Dec.
 
 **The user's part and the theme's part** of the Settings window (density, borders) are kept apart in
 `core/settings/surface_opacity.py` and `core/settings/surface_borders.py`; what is drawn is their combination, so a
 theme that is only previewed never picks up the active theme's values.
 
-**Loader.** `load_appearance_file` reads a whole document or refuses it with the path of the fault. The old writers
-refuse a projection that carries values their file format cannot hold, so nothing is dropped silently.
+**Loader.** `load_appearance_file` reads a whole document or refuses it with the path of the fault.
 
-**Still to retire,** when the older pairs are no longer authored or converted: `ui/settings_theme_io.py`,
-`ui/widget_theme_io.py`, `ui/settings_theme_input_compat.py`, `ui/appearance_older_themes.py`,
-`ui/appearance_conversion.py`, `tools/generate_widget_theme_mirrors.py`, both Foundries' save paths, the `.srtheme` and
-`.srwtheme` packs, and the identity fields (`theme_id`, `linked_settings_theme_id`, `schema_version`) of the two
-projection records.
+**Still to retire,** when a release has carried the conversion: `ui/settings_theme_io.py`, `ui/widget_theme_io.py`,
+`ui/settings_theme_input_compat.py`, `ui/appearance_older_themes.py`, `ui/appearance_conversion.py`,
+`ui/appearance_older_files.py`, `themes/shipped-older-themes.txt`, and the identity fields (`theme_id`,
+`linked_settings_theme_id`, `schema_version`) of the two projection records.
 
 ## The design of section 3
 
@@ -163,15 +161,14 @@ Setup's draft. Each resolves one document, calls `activate_appearance` once and 
 previous document is active again and its value is back in the store. A swatch edit stays in settings, not in a file:
 Undo, Revert and export already carry settings, and an edit must not write to the disk on the GUI thread.
 
-**The pack.** `tools/generate_appearance_themes.py` writes the shipped documents from today's linked pairs. The pairs
-stay the authored source until the older pairs and their tools go ([planned](../Appearance.md), 24 Dec), and `--check`
-proves that both draw the same. No
-theme ships with another theme's half: a theme file without its partner is refused.
+**The pack.** Until 24 Dec a tool made the shipped documents from linked `.srtheme`/`.srwtheme` pairs and proved that
+both drew the same. The pairs, that tool and the Foundries are gone; a document is its own source, and
+`tools/ship_theme.py` is the way into the pack.
 
 **The fifteen Widget themes that had no Settings theme** got their own on 22 Dec, accepted by the lead as they are. The
 pack's own recipe was read back from its pairs (in the 36 dark pairs of one make, 98 % of the Settings colours are one
-colour of the Widget half or a fixed mix of two) and applied once to each theme's card colours. The results are ordinary
-`.srtheme` files, linked like the rest and editable in the Foundry; no derivation code remains. Every text role holds
+colour of the Widget half or a fixed mix of two) and applied once to each theme's card colours. The results are themes
+like the rest; no derivation code remains. Every text role holds
 its bar on its material. On dark Glass, Acrylic and Frosted that takes a half-dense `content.surface`, which the older
 themes leave clear. Lilac Frost is a light theme on Glass, which the rule for light themes does not allow, so its window
 **and its cards** became Frosted. Seven of the fifteen had a card accent that read under 4.5:1 through its own
@@ -191,8 +188,8 @@ can be locked, a user can copy one in. So every start asks what is new, and two 
   `selected_id` or `favourites` under its older ID, and is taken up when its file is here.
 
 **Whose file it is** is decided by name and content together, not by name. `themes/shipped-older-themes.txt` holds a
-mark (a short hash of both) of every older theme file SRPSS ever shipped; `tools/generate_appearance_themes.py` keeps
-it. Any other file is its user's own and gets its own document and ID, also when its name is almost a shipped theme's
+mark (a short hash of both) of every older theme file SRPSS ever shipped; it is whole since 24 Dec and never changes.
+Any other file is its user's own and gets its own document and ID, also when its name is almost a shipped theme's
 (`Alpha ★`, `Alpha [Mine]`). A shipped file changed in place becomes "Alpha (edited)". Favourites follow the file.
 
 The order, when there is something to do:
@@ -245,8 +242,8 @@ whose own conversion waits takes over the root the other start has stored.
 
 **An older copy of a shipped theme** that is neither selected nor used by Custom gets no document: a hundred old
 versions must not flood the list. It is not in the backup either, because it is known to be SRPSS's own. When it is
-selected and looks different from today's, it becomes "Alpha (earlier look)". Favourites follow the name. A document its
-user deleted does not come back.
+selected or in a mix, it is taken as it ships today (24 Dec; until then it kept its earlier look). Favourites follow the
+name. A document its user deleted does not come back.
 
 **An older SRPSS started again after the conversion** still finds its own keys and files and works as before. A theme
 chosen there is **not** taken over at the next start of the new version: the choice made in the new version stands, and
@@ -254,9 +251,9 @@ the older keys are not read again once the choice has been carried over. A theme
 converted. This is on purpose: the two versions would otherwise keep changing each other's choice.
 
 **Installers.** The shipped documents are always replaced, because the product cannot run its catalogue without them.
-The older pack is still installed for the conversion, and its folder is no longer emptied first: that deleted a user's
-own files before the first launch could protect them. They always bring the list of shipped older files too: without it
-the conversion cannot tell whose a file is, and waits.
+The older pack is not installed since 24 Dec, and what an earlier version left is neither replaced nor deleted: it can
+hold a user's own files. They always bring the list of shipped older files too: without it the conversion cannot tell
+whose a file is, and waits.
 
 **Not part of the conversion:** the accent collapse, the low-contrast accents and the failing raw Widget roles. Fixing
 them changes looks, so they are a separate change on the finished catalogue.

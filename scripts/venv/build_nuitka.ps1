@@ -278,10 +278,8 @@ try {
 try {
     $SourceAssetSummary = Assert-SRPSSSourceProductAssets -RepoRoot $Root
     Write-Host (
-        "[BUILD] Source product assets: Themes={0}, older Settings themes={1}, older Widget themes={2}, Visualizer presets={3}, Quick payload files={4}" -f `
+        "[BUILD] Source product assets: Themes={0}, Visualizer presets={1}, Quick payload files={2}" -f `
             $SourceAssetSummary.AppearanceThemes, `
-            $SourceAssetSummary.SettingsThemes, `
-            $SourceAssetSummary.WidgetThemes, `
             $SourceAssetSummary.VisualizerPresets, `
             $SourceAssetSummary.QuickPayloadFiles
     )

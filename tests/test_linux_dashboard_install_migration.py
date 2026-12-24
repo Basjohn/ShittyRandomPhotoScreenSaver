@@ -88,8 +88,7 @@ def test_seed_gives_an_earlier_themes_folder_the_appearance_themes_it_lacks(inst
         'mine.srtheme': 'keep', 'one.srappearance': 'here already', 'two.srappearance': 'shipped two', LIST: 'list'}
 
 
-@pytest.mark.parametrize('keep', [False, True])
-def test_an_install_replaces_the_appearance_themes_and_never_removes_a_theme_the_user_made(install, keep):
+def test_an_install_replaces_the_appearance_themes_and_never_removes_a_theme_the_user_made(install):
     _, data, payload, run = install
     dash = _with_documents(payload(), one='shipped one')
     themes = data / 'SRPSS/themes'
@@ -97,10 +96,10 @@ def test_an_install_replaces_the_appearance_themes_and_never_removes_a_theme_the
     for name, text in {'mine.srtheme': 'keep', 'a': 'earlier', 'one.srappearance': 'earlier',
                        'gone.srappearance': 'earlier', LIST: 'earlier'}.items():
         (themes / name).write_text(text)
-    result = run(dash, *(['--keep-themes'] if keep else []))
+    result = run(dash)
     assert result.returncode == 0, result.stderr
     assert {path.name: path.read_text() for path in themes.iterdir()} == {
-        'mine.srtheme': 'keep', 'a': 'earlier' if keep else 'test', 'one.srappearance': 'shipped one', LIST: 'list'}
+        'mine.srtheme': 'keep', 'a': 'test', 'one.srappearance': 'shipped one', LIST: 'list'}
 
 
 def test_seed_refuses_incomplete_payload_and_wrong_type_without_overwrite(install):

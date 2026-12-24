@@ -45,14 +45,14 @@ def test_immutable_widget_assets_use_the_canonical_qrc_lane() -> None:
         assert ".resolve().as_uri()" not in source
 
 
-def test_generated_widget_themes_only_serialize_admitted_semantic_roles() -> None:
+def test_shipped_themes_only_serialize_admitted_semantic_roles() -> None:
     roles_source = _text(ROOT / "ui" / "widget_visual_roles.py")
-    # The generated pack is intentionally sparse: it may define shared roles that
+    # The shipped pack is intentionally sparse: it may define shared roles that
     # some consumers have not adopted yet, but it must never serialize local.*
     # presentation terminals or invent per-family persistence vocabulary.
     assert '"header.fill": "local.header.fill"' in roles_source
 
-    for theme_path in (ROOT / "themes" / "widgets").glob("*.srwtheme"):
+    for theme_path in (ROOT / "themes").glob("*.srappearance"):
         payload = theme_path.read_text(encoding="utf-8")
         assert '"local.' not in payload, theme_path.name
 

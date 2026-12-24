@@ -122,7 +122,7 @@ DESTINATION_PROFILE = (
     # Keep source-only guards in the destination profile as cheap early failures;
     # Qt-bearing files still execute in their own fresh subprocess on Windows.
     "test_about_art_theme.py",
-    "test_theme_foundry_model.py",
+    "test_ship_theme.py",
     "test_steam_phase3_settings_descriptors.py",
     "test_defaults_schema_authority.py",
     "test_sphere_voxel_audio_contract.py",
@@ -168,11 +168,9 @@ DESTINATION_PROFILE = (
     "test_media_external_volume_contract.py",
     "test_widget_stacking_display_plan.py",
     "test_quick_authored_layout_mode_contract.py",
-    "test_widget_theme_mirror_pack.py",
     "test_widget_theme_link_and_asset_contract.py",
     "test_widget_theme_no_material_contract.py",
     "test_theme_completion_slice_contract.py",
-    "test_theme_expansion_light_metal_contract.py",
     "test_settings_theme_lifetime_contract.py",
     "test_settings_theme_qobject_lifetime.py",
     "test_settings_dark_qss_retirement_contract.py",

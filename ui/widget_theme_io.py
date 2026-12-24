@@ -1,31 +1,21 @@
-"""Strict file I/O for semantic runtime Widget Themes (``.srwtheme``).
+"""The reader of the older Widget theme files (``.srwtheme``), as ``ui/settings_theme_io.py`` is of the Settings ones.
 
-Mirrors ``ui/settings_theme_io.py``: a ``.srwtheme`` file is an optional
-serialized override, never required for the runtime to render. The compiled
-``DEFAULT_DARK_WIDGET_THEME`` is the unconditional safe fallback. The strict
-loader requires the complete core card/context role set and rejects unknown/mistyped
-roles whole. Schema-v3 specialized semantic roles are intentionally sparse: omitted
-optional roles inherit at runtime through ``ui.widget_visual_roles`` rather than being
-partially merged here. What a theme may hold is decided in one place, the Appearance
-Theme's Widget scope (``ui/appearance_theme.py``): this module reads the older file into
-that scope and draws its projection.
-
-Automatic user ``Custom`` state is **not** a file — it lives in normal SRPSS
-Settings persistence. A real ``.srwtheme`` is produced only by explicit
-export/authoring, which is what :func:`save_widget_theme_file` serves.
+SRPSS writes and ships none since 24 Dec 2026. The reader needs the whole core card and context role set and refuses an
+unknown or mistyped role whole; the specialised roles of schema v3 are sparse, and an omitted one inherits when it is
+drawn (``ui.widget_visual_roles``). What a theme may hold is decided in one place, the Appearance Theme's Widget scope
+(``ui/appearance_theme.py``): this module reads the older file into that scope and draws its projection.
 """
 
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 from typing import Any
 
-from ui.appearance_projection import project_widget_scope, widget_scope_of
+from ui.appearance_projection import project_widget_scope
 from ui.appearance_theme import (
     ThemeFileError as WidgetThemeFileError, WidgetScope, colors_from_payload, decode_theme_json, expect_exact_keys,
-    expect_int, expect_mapping, expect_text, theme_files_in, write_theme_text,
+    expect_int, expect_mapping, expect_text, theme_files_in,
 )
 from ui.widget_theme_spec import (
     WIDGET_THEME_SCHEMA_VERSION,
@@ -56,36 +46,6 @@ _OPTIONAL_TOP_LEVEL_KEYS = frozenset({"surface_material"})
 # ``system_stats.metric.surface`` 22 Dec 2026: nothing drew it (the tile is a wash of the text colour).
 # A retired role is never also declared (core or optional).
 RETIRED_WIDGET_THEME_COLOR_ROLES = frozenset({"context.menu.arrow", "system_stats.metric.surface"})
-
-
-def widget_theme_to_payload(theme: WidgetThemeSpec) -> dict[str, Any]:
-    """Return the canonical JSON-compatible payload for one WidgetThemeSpec."""
-
-    if not isinstance(theme, WidgetThemeSpec):
-        raise TypeError("theme must be a WidgetThemeSpec")
-    roles = set(widget_scope_of(theme).roles) - {"card.material"}
-    if roles:
-        raise WidgetThemeFileError(f"theme: a {WIDGET_THEME_FILE_EXTENSION} file cannot hold {sorted(roles)!r}; "
-                                   "save it as an Appearance theme")
-    payload: dict[str, Any] = {
-        "format": WIDGET_THEME_FILE_FORMAT,
-        "schema_version": theme.schema_version,
-        "theme_id": theme.theme_id,
-        "name": theme.name,
-        "linked_settings_theme_id": theme.linked_settings_theme_id,
-    }
-    # Only a theme that names a material carries the key, so older themes round-trip
-    # byte for byte.
-    if theme.surface_material is not None:
-        payload["surface_material"] = theme.surface_material
-    payload["colors"] = {token: color.as_list() for token, color in theme.colors.items()}
-    return payload
-
-
-def widget_theme_to_json(theme: WidgetThemeSpec) -> str:
-    """Serialize one WidgetThemeSpec deterministically in the canonical format."""
-
-    return json.dumps(widget_theme_to_payload(theme), ensure_ascii=False, indent=2) + "\n"
 
 
 def widget_theme_from_payload(payload: Any) -> WidgetThemeSpec:
@@ -141,12 +101,6 @@ def load_widget_theme_file(path: str | os.PathLike[str]) -> WidgetThemeSpec:
     return widget_theme_from_json(Path(path).read_text(encoding="utf-8"))
 
 
-def save_widget_theme_file(theme: WidgetThemeSpec, path: str | os.PathLike[str]) -> Path:
-    """Atomically write one complete canonical ``.srwtheme`` file."""
-
-    return write_theme_text(path, widget_theme_to_json(theme), WIDGET_THEME_FILE_EXTENSION)
-
-
 def discover_widget_theme_files(directory: str | os.PathLike[str]) -> tuple[Path, ...]:
     """Return deterministic ``.srwtheme`` candidates without loading them."""
 
@@ -160,9 +114,6 @@ __all__ = [
     "WidgetThemeFileError",
     "discover_widget_theme_files",
     "load_widget_theme_file",
-    "save_widget_theme_file",
     "widget_theme_from_json",
     "widget_theme_from_payload",
-    "widget_theme_to_json",
-    "widget_theme_to_payload",
 ]

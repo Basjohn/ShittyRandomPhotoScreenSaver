@@ -12,7 +12,7 @@ documents under the same names.
 
 **Which file it is** is its name and its content together (:func:`file_mark`). ``themes/shipped-older-themes.txt`` holds
 that mark for every older theme file SRPSS ever shipped, so a file its user changed, copied or renamed is told from an
-old copy of a shipped one. ``tools/generate_appearance_themes.py`` keeps the list.
+old copy of a shipped one. SRPSS ships no older file since 24 Dec 2026, so the list is whole and never changes.
 """
 from __future__ import annotations
 
@@ -26,9 +26,9 @@ import time
 
 from core.logging.logger import get_logger
 from core.utils.atomic_files import BUSY_TRIES, BUSY_WAIT_S, atomic_write_bytes, patiently
-from ui.appearance_catalog import AppearanceFolders, appearance_filename
+from ui.appearance_catalog import AppearanceFolders, appearance_filename, shipped_appearance_id
 from ui.appearance_older_themes import (
-    OLDER_THEME_SUFFIXES, is_canonical_file, means_theme, older_id_name, shipped_appearance_id,
+    OLDER_THEME_SUFFIXES, is_canonical_file, means_theme, older_id_name,
 )
 from ui.appearance_theme import AppearanceTheme, load_appearance_file
 from ui.settings_theme_paths import theme_directories_of_every_build

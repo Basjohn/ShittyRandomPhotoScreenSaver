@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication, QLabel
 
 pytestmark = pytest.mark.qt
 
-THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srtheme"))
+THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srappearance"))
 
 
 @pytest.fixture
@@ -83,12 +83,12 @@ def test_the_stack_status_draws_in_the_themes_success_or_warning_role(weather, m
 
 
 def test_the_service_note_follows_the_themes_success_role(weather):
-    from ui.settings_theme_io import load_settings_theme_file
+    from tools.shipped_themes import load_window_theme
     from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
     note = _note(weather)
     seen = set()
     for path in THEMES:
-        theme = load_settings_theme_file(path)
+        theme = load_window_theme(path)
         success = theme.status_text("success")          # the theme's success colour, readable as words
         if (success.r, success.g, success.b) in seen:
             continue

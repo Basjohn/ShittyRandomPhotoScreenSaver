@@ -16,7 +16,7 @@ from PySide6.QtGui import QColor
 
 pytestmark = pytest.mark.usefixtures("native_core")
 
-THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srtheme"))
+THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srappearance"))
 LONG_TIP = " ".join(["A long row tooltip sentence that keeps going so it is far wider than any window."] * 6)
 
 
@@ -37,10 +37,10 @@ def _shown(item):
 
 
 def _skin(light: bool):
-    from ui.settings_theme_io import load_settings_theme_file
+    from tools.shipped_themes import load_window_theme
     from ui.studio.theme import studio_theme
     for path in THEMES:
-        skin = studio_theme(load_settings_theme_file(path))
+        skin = studio_theme(load_window_theme(path))
         if (skin["light"] == "true") == light:
             return skin
     pytest.skip(f"no {'light' if light else 'dark'} theme file")

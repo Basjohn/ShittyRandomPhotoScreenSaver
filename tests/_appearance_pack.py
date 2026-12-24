@@ -7,14 +7,13 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
+from tests._older_theme_files import save_settings_theme_file, save_widget_theme_file, widget_theme_to_payload
 from ui.appearance_older_files import SHIPPED_OLDER_THEMES, file_mark, read_shipped_marks
-from ui.appearance_older_themes import OLDER_DEFAULT_SETTINGS_ID, shipped_appearance_id
-from ui.appearance_catalog import appearance_filename
+from ui.appearance_older_themes import OLDER_DEFAULT_SETTINGS_ID
+from ui.appearance_catalog import appearance_filename, shipped_appearance_id
 from ui.appearance_projection import appearance_from_projections
 from ui.appearance_theme import save_appearance_file
-from ui.settings_theme_io import save_settings_theme_file
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
-from ui.widget_theme_io import save_widget_theme_file, widget_theme_to_payload
 from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME
 
 DEFAULT_STEM = OLDER_DEFAULT_SETTINGS_ID.removeprefix("file:").removesuffix(".srtheme")

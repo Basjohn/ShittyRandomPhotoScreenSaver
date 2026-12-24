@@ -184,8 +184,8 @@ For a meaningful ownership change, inspect at least:
 - `Docs/TestSuite.md` if test inventory/authority changes;
 - the relevant Historical Bug when the repair creates a durable negative control.
 
-For Settings theme/backdrop ownership changes also inspect `Docs/Architecture/Settings_Theme_Architecture.md`, Theme
-Foundry and the owning theme/native-backdrop source together.
+For Settings theme/backdrop ownership changes also inspect `Docs/Architecture/Settings_Theme_Architecture.md`, the
+Theme Studio and the owning theme/native-backdrop source together.
 
 ## Build and test execution ownership
 

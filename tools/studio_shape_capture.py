@@ -11,7 +11,7 @@ A theme with a native material is rendered with its alpha and laid over Settings
 (``ui.settings_material_underlay``), since a hidden surface has no desktop behind it.
 
     .venv\\Scripts\\python.exe tools\\studio_shape_capture.py --mode spectrum
-    .venv\\Scripts\\python.exe tools\\studio_shape_capture.py --mode shockwave_grid --theme "themes\\Pearl Blush [Three-Tone] [Frosted].srtheme" --dpr 1.5
+    .venv\\Scripts\\python.exe tools\\studio_shape_capture.py --mode shockwave_grid --theme "Pearl Blush" --dpr 1.5
 """
 from __future__ import annotations
 
@@ -161,7 +161,7 @@ def composed(pixels, underlay):
     return numpy.clip(out + 0.5, 0, 255).astype(numpy.uint8)
 
 
-def capture(output: Path, *, mode: str = "spectrum", theme: Path | None = None, dpr: float = 1.0,
+def capture(output: Path, *, mode: str = "spectrum", theme=None, dpr: float = 1.0,
             size: tuple[int, int] = (1600, 900), preset: int = 1, overrides: dict | None = None,
             states: tuple[str, ...] = STATES, whole: tuple[str, ...] = WHOLE, tag: str = "") -> dict:
     """Render ``mode``'s shape instruments in ``states`` into ``output`` (created); returns the record written
@@ -181,8 +181,8 @@ def capture(output: Path, *, mode: str = "spectrum", theme: Path | None = None, 
 
     original = get_active_settings_theme()
     if theme is not None:
-        from ui.settings_theme_io import load_settings_theme_file
-        set_active_settings_theme(load_settings_theme_file(theme))
+        from ui.appearance_projection import project_appearance
+        set_active_settings_theme(project_appearance(theme)[0])
     active = get_active_settings_theme()
     underlay = material_underlay(active)
     underlay = (underlay.r, underlay.g, underlay.b)
@@ -207,7 +207,7 @@ def capture(output: Path, *, mode: str = "spectrum", theme: Path | None = None, 
     if not controller.open():
         raise RuntimeError("Studio did not open")
     surface, bridge = surfaces[0], controller.bridge
-    name = (theme.stem if theme is not None else "active").split(" [")[0].replace(" ", "_").lower()
+    name = (theme.name if theme is not None else "active").split(" [")[0].replace(" ", "_").lower()
     stem = f"{mode}_{name}_dpr{dpr:g}".replace(".", "p") + (f"_{tag}" if tag else "")
     record = {"mode": mode, "theme": theme.name if theme is not None else "active", "backdrop": tokens["backdrop"],
               "light": tokens["light"], "dpr": dpr, "size": list(size), "underlay": list(underlay), "images": []}
@@ -318,7 +318,7 @@ def main() -> int:
     parser.add_argument("--output", type=artifact_paths.evidence_arg,
                         default=artifact_paths.default_evidence("studio", "shape_instrument"))
     parser.add_argument("--mode", default="spectrum", help="A registered Studio mode with a shape instrument")
-    parser.add_argument("--theme", type=Path, default=None, help="A .srtheme to activate for this capture")
+    parser.add_argument("--theme", default="", help="A theme for this capture: a shipped one by name, or a .srappearance file")
     parser.add_argument("--dpr", type=float, default=1.0, help="Device pixel ratio of the hidden surface")
     parser.add_argument("--size", default="1600x900")
     parser.add_argument("--preset", type=int, default=1)
@@ -342,10 +342,11 @@ def main() -> int:
     from tools.tool_backend import start_tool_backend
     start_tool_backend()      # as the product: the native core on the default backend (Vulkan)
     from rendering.quick import bootstrap
+    from tools.shipped_themes import theme_document
     try:
-        record = capture(args.output, mode=args.mode, theme=args.theme, dpr=args.dpr, size=(width, height),
-                         preset=args.preset, overrides=overrides, states=tuple(args.states.split(",")),
-                         whole=tuple(args.whole.split(",")), tag=args.tag)
+        record = capture(args.output, mode=args.mode, theme=theme_document(args.theme) if args.theme else None,
+                         dpr=args.dpr, size=(width, height), preset=args.preset, overrides=overrides,
+                         states=tuple(args.states.split(",")), whole=tuple(args.whole.split(",")), tag=args.tag)
         app.processEvents()
     finally:
         bootstrap.close_native_hidden_host()     # no event loop runs, so nothing else closes the host's render thread

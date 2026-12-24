@@ -283,8 +283,7 @@ def _is_named_curated_theme_oracle(node: ast.AST) -> bool:
     """
     values = _function_string_constants(node)
     named = any(
-        (v.lower().endswith(('.srtheme', '.srwtheme')) and '{' not in v
-         and v not in {'Default Dark.srtheme', 'Default Dark.srwtheme'})
+        v.lower().endswith(('.srappearance', '.srtheme', '.srwtheme')) and '{' not in v
         for v in values
     )
     return named and 'themes' in values and any(
