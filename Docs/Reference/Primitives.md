@@ -182,7 +182,7 @@ composite, targets, mesh and buffer, compute and post-stage substrate; see `nati
 services. Spectrum, Spline Curve and Bubble use native routes (Bubble registered and offered on Vulkan since 17 Nov; its
 live run and long-take proofs remain, item 8b N5.1). N3.4's source audit and native repair proofs are complete; the
 remaining OpenGL defocus investigation is non-blocking (operator, 16 Nov 2026; D17/R-232). Each consumer proves its own
-parity, lifecycle and measured cost. `native/spike_p1` is evidence, never a shipped renderer.
+parity, lifecycle and measured cost.
 
 Step by step:
 
@@ -620,7 +620,7 @@ the same reason (one pixel apart it glittered).
 
 ## 4. Shared services of the native core
 
-"Decided" means the decisions document fixes the design, "proved" means a harness round (`native/spike_p1`, or the
+"Decided" means the decisions document fixes the design, "proved" means a harness round (the P1 spike's, or the
 product module's `native/core/python/*_check.py` on a GitHub build) verified it; `native/core/README.md` lists what
 the product module holds today.
 

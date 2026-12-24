@@ -1,8 +1,7 @@
 # The native core: `_srpss_native_core`
 
 The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
-`Docs/Future_Work/Native_Core_P3_Decisions.md`). `native/spike_p1/` beside it remains historical evidence with no
-build selection; current host and composite proof lives here.
+`Docs/Future_Work/Native_Core_P3_Decisions.md`). Its host and composite proofs live here too.
 
 - `CMakeLists.txt`, `build.cmd`: the build. Compiled only by `.github/workflows/native-module.yml` on GitHub (its
   default source); never on this machine. `build.cmd` is the workflow's one CMake invocation.

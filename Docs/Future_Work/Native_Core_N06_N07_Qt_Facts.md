@@ -30,7 +30,8 @@ disagrees with the decisions record, it is a finding for the lead, not an edit.
 ## Scope and status
 
 Prepared 12 Nov 2026 for the engineering agent who builds plan boxes N0.6 (D6's proof) and N0.7 (D9's proof) in the
-P1 harness (`native/spike_p1/`). Facts only, from primary sources; nothing from the project was sent anywhere. Where
+P1 harness (`native/spike_p1/`, out of the tree since 24 Dec: `Docs/Historical_Work/Native_Core_P1_Spike.md`).
+Facts only, from primary sources; nothing from the project was sent anywhere. Where
 this file and `Native_Core_P3_Decisions.md` (D6, D9) disagree, this file is a finding for the lead, not an edit.
 
 **How to read the tags.** `[DOC]` = doc.qt.io (Qt 6.12 documentation pages, which are generated from the same

@@ -284,6 +284,9 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   `tools/native_sdk_fetch.py` cites, moves there. Git keeps the rest. **Not to be cleaned with it:** the folder
   `D:/Temp/Scratch/SRPSS/native_spike/validation_layers`, which 25 of the core's checks name for the validation layers;
   it should move out of scratch under a name of its own. **Risk:** very low. **Size:** S. **Collides:** nothing.
+- **Built, 24 Dec:** folder, test file and the one test are gone, the rest moved as described. Seven comments in the
+  core's own sources still name it: they are part of what makes a built module current, so they wait for
+  [order 2](../Tasks/NativeCoreOneBuild.md).
 
 ### 12. The checks' reference halves
 

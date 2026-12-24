@@ -377,7 +377,6 @@
  "test_native_scene_targets.py": 5.29,
  "test_native_sdk_fetch.py": 1.69,
  "test_native_sorted_pack_interface.py": 9.54,
- "test_native_spike_n03.py": 2.39,
  "test_native_thread_pools.py": 5.84,
  "test_native_unsigned_uniforms.py": 56.15,
  "test_native_visualizer_route.py": 2.0,

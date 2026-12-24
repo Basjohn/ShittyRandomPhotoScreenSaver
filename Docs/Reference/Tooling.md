@@ -9,7 +9,7 @@ Routing of the recurring acceptance commands (what to run for which claim) stays
 inventory: if a tool exists it has a row here.
 
 **Keeping it current.** Whoever adds, renames, removes or changes the flags of a tool edits its row in the same
-commit (a new file under `tools/`, `scripts/`, `native/spike_p1/python/` or `native/core/python/` without a row is an
+commit (a new file under `tools/`, `scripts/` or `native/core/python/` without a row is an
 incomplete change).
 The Orchestrator Handbook's "where everything is" table points here. A tool nobody calls goes to the
 [Candidates to retire](#candidates-to-retire) table first; nothing is deleted without the operator's word
@@ -329,14 +329,6 @@ window, render control and device that frame holds, and the process ends itself 
 | `native/core/python/select_msvc_toolset.py` | Picks the MSVC toolset `build.cmd` may use: the newest under `<VS root>\VC\Tools\MSVC` not newer than the target Python's `vcruntime140.dll`. `PY native/core/python/select_msvc_toolset.py <VS root> <repo .venv dir>` prints the version; exit 1 with the reason when none is old enough. Build-side. | GH | stdout | `test_native_select_msvc_toolset.py` |
 | `native/core/python/frozen_probe.py` | The native core's frozen probe entry: loads the core through `rendering.native.load()` from the package location (every importer check), checks Qt and the module came from the frozen build's folder, hands an unshown `QQuickWindow` to the host entry. `--out FILE`. Frozen only inside a GitHub product build (`tools/windows_product_native_probe.py`); unfrozen it reports `frozen: false`. | GH (frozen) / ANY | `--out` | `test_native_module_build.py` |
 | `native/core/build.cmd`, `CMakeLists.txt`, `cmake/`, `src/`, `shaders/`, `README.md` | The product's native core `_srpss_native_core` (D5.7; imported only by `rendering/native/`). Never built locally; `native-module.yml` builds it by default (`tools/build_runner.py --mode github --run --select native_module`). | GH | `release/native_module/` | native/core/README.md; `test_native_core_build.py` |
-| `native/spike_p1/python/run_n06.py` | Historical P1 evidence; no build selection. Former flags and findings are recorded in `native/spike_p1/README.md`. Ongoing proof uses the native core harnesses above. | reference | historical evidence | Native_Core_P1_Spike.md; Native_Core_N06_N07_Qt_Facts.md |
-| `native/spike_p1/python/n06_windows.py` | Historical P1 evidence; no build selection. Former flags and findings are recorded in `native/spike_p1/README.md`. Ongoing proof uses the native core harnesses above. | reference | historical evidence | Native_Core_P1_Spike.md; Native_Core_N06_N07_Qt_Facts.md |
-| `native/spike_p1/python/run_n07.py` | Historical P1 evidence; no build selection. Former flags and findings are recorded in `native/spike_p1/README.md`. Ongoing proof uses the native core harnesses above. | reference | historical evidence | Native_Core_P1_Spike.md; Native_Core_N06_N07_Qt_Facts.md |
-| `native/spike_p1/python/n07_census.py` | Historical P1 evidence; no build selection. Former flags and findings are recorded in `native/spike_p1/README.md`. Ongoing proof uses the native core harnesses above. | reference | historical evidence | Native_Core_P1_Spike.md; Native_Core_N06_N07_Qt_Facts.md |
-| `native/spike_p1/python/import_check.py` | Historical P1 evidence; no build selection. Former flags and findings are recorded in `native/spike_p1/README.md`. Ongoing proof uses the native core harnesses above. | reference | historical evidence | Native_Core_P1_Spike.md; Native_Core_N06_N07_Qt_Facts.md |
-| `native/spike_p1/python/run_spike.py` | Historical P1 evidence; no build selection. Former flags and findings are recorded in `native/spike_p1/README.md`. Ongoing proof uses the native core harnesses above. | reference | historical evidence | Native_Core_P1_Spike.md; Native_Core_N06_N07_Qt_Facts.md |
-| `native/spike_p1/python/frozen_probe.py` | Historical P1 evidence; no build selection. Former flags and findings are recorded in `native/spike_p1/README.md`. Ongoing proof uses the native core harnesses above. | reference | historical evidence | Native_Core_P1_Spike.md; Native_Core_N06_N07_Qt_Facts.md |
-| `native/spike_p1/build.cmd`, `CMakeLists.txt`, `cmake/`, `src/`, `shaders/`, `README.md` | Historical P1 evidence; no build selection. Former flags and findings are recorded in `native/spike_p1/README.md`. Ongoing proof uses the native core harnesses above. | reference | historical evidence | Native_Core_P1_Spike.md; Native_Core_N06_N07_Qt_Facts.md |
 
 ## 6. Visualizer modes
 
@@ -597,13 +589,13 @@ found on 12 Nov 2026, counting an import or a path mention as a caller. "Newer" 
 ## Counts
 
 Every `.py`, `.ps1`, `.sh`, `.iss` and `.xml` file under `tools/` (including `tools/labs/` and
-`tools/visualizer_replay/`), `scripts/` (including `scripts/linux/` and `scripts/venv/`), `native/spike_p1/python/`
-and `native/core/python/` carries a row, in the section where it first appears and nowhere else. The sections above
-group them by purpose: workflow plumbing, build, real-saver runs, performance and attribution, the native core,
-Visualizer modes, transitions, evidence and capture, themes and settings, tests and static checks, Linux, migration,
-probes and labs. Data folders (the stored overhead baselines, the GODZIP themes) and the C++ module sources are
-described, not counted. Libraries (LIB) are importable helpers, not commands. The page keeps no row totals, because
-they drift with every tool added; `tests/test_tooling_inventory.py` is the check that no tool lacks its row.
+`tools/visualizer_replay/`), `scripts/` (including `scripts/linux/` and `scripts/venv/`) and `native/core/python/`
+carries a row, in the section where it first appears and nowhere else. The sections above group them by purpose:
+workflow plumbing, build, real-saver runs, performance and attribution, the native core, Visualizer modes, transitions,
+evidence and capture, themes and settings, tests and static checks, Linux, migration, probes and labs. Data folders (the
+stored overhead baselines, the GODZIP themes) and the C++ module sources are described, not counted. Libraries (LIB) are
+importable helpers, not commands. The page keeps no row totals, because they drift with every tool added;
+`tests/test_tooling_inventory.py` is the check that no tool lacks its row.
 
 Page generated by hand from the tools' own argparse and source, so it can drift: when a row and `--help` disagree,
 `--help` wins and the row is wrong (fix it in the same commit).
