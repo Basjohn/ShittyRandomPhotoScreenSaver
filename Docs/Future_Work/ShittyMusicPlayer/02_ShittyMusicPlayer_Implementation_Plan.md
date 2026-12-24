@@ -108,7 +108,7 @@ its table says what each step stands on and when it is done. The older milestone
 | 9. Kernel and window | What outlives the displays gets an owner of its own; the desktop window as second host of Full and Small mode | M7, [hosts](Hosts.md) |
 | 10. Mode switching | Inside the running app: the displays retire and the player's window is built, and the way back ([one program on the screen, one for the music](Hosts.md#one-program-on-the-screen-one-for-the-music-lead-23-dec-2026)) | new |
 | 11. The SMP product | Profile, installer, file types, one instance, power, tray; the gate opens on the operator's word | M9, [release](Verification.md#release) |
-| Later | Tag writing, online lookup, lyrics, audiobooks, Pop Out | M10 |
+| Later | Tag writing, online lookup, lyrics, audiobooks, Pop Out; after tag writing [moods](Library.md#55-moods), and then [Shuffle By](Library.md#54-shuffle-by) genre, group or mood | M10, [library](Library.md) |
 | Second last | Radio and podcasts (operator, 23 Dec: "last in that plan, or second last if we count skins") | new, [library](Library.md) |
 | Last | Skins | M10, [skins](05_Theme_Skin_Studio.md) |
 

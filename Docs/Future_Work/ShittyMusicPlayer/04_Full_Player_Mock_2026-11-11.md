@@ -99,6 +99,8 @@ Each line is the annotation's meaning; the quoted words are the operator's.
 - R14. "Both bars and all controls should be properly horizontally aligned! Correct alignments are core to a good
   experience everywhere."
 
+- Later: two quick clicks on Shuffle open ["Shuffle By"](Library.md#54-shuffle-by) (operator, 24 December).
+
 **Whole window**
 - R15. All backgrounds inherit the surface material and theme colours.
 - R16. Semantic theme colours throughout; the mock is one example only.
