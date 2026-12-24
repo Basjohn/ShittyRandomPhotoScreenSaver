@@ -23,7 +23,7 @@ EXPECTED"): ``skipped_release`` (item).
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/bubble_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted [--label n51_bubble]
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers [--label n51_bubble]
   python native/core/python/bubble_check.py ... --label n51_bubble --control skipped_release
 Evidence: .artifacts/evidence/native_core/n5_1_bubble/<date>_<label>/ (summary.json, summary_control_<name>.json).
 Exit 0 whenever the harness ran; the verdict is the last printed line.

@@ -409,16 +409,16 @@ def _schedule_runtime_reddit_helper_session(engine) -> bool:
         )
         return False
     try:
-        from core.dashboard import is_dashboard_build
+        from core.product import current_product
         from core.windows.reddit_helper_installer import _log_helper_event
         from core.windows import reddit_helper_runtime
 
         script_mode = bool(is_script_mode())
-        dashboard_mode = bool(is_dashboard_build())
-        if script_mode or dashboard_mode:
+        needed = current_product().needs_link_helper
+        if script_mode or not needed:
             _log_helper_event(
                 "session helper skipped "
-                f"script={int(script_mode)} dashboard={int(dashboard_mode)} "
+                f"script={int(script_mode)} needed={int(needed)} "
                 f"argv0={Path(str(getattr(sys, 'argv', [''])[0] or '')).name} "
                 f"exe={Path(str(getattr(sys, 'executable', '') or '')).name}"
             )
@@ -576,7 +576,7 @@ def run_screensaver(
     # RUN launch resumed from Settings uses the values the user just committed.
     interaction_mode_enabled = False
     try:
-        from core.dashboard import effective_interaction_mode
+        from core.product import effective_interaction_mode
 
         interaction_mode_enabled = effective_interaction_mode(settings.get_bool('input.interaction_mode'))
     except Exception as e:

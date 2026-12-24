@@ -17,9 +17,11 @@ import uuid
 
 import pytest
 
-from core.running_apps import DASHBOARD, SCREENSAVER, RunningApps, shared_realm
+from core.running_apps import RunningApps, shared_realm
+from tests import _products
 
 ROOT = Path(__file__).resolve().parents[1]
+DASHBOARD, SCREENSAVER = _products.DASHBOARD.name, _products.SCREENSAVER.name
 
 _CHILD = textwrap.dedent("""
     import sys, time
@@ -221,8 +223,7 @@ def engine(realm, monkeypatch):
     made: list[ScreensaverEngine] = []
 
     def build(profile: str) -> ScreensaverEngine:
-        monkeypatch.setattr("engine.application_kernel.detect_current_profile", lambda default="": profile)
-        monkeypatch.setattr("core.dashboard.detect_current_profile", lambda default="": profile)
+        _products.run_as(monkeypatch, _products.product_named(profile))
         made.append(ScreensaverEngine())
         made[-1].kernel._start_running_apps()
         return made[-1]

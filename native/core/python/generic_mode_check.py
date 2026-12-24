@@ -49,7 +49,7 @@ Then Vulkan's frames against OpenGL's (VULKAN_RULE_B, exact; both native).
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/generic_mode_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds blocks reader draw framebuffer] [--label n29_generic_mode]
 Evidence: .artifacts/evidence/native_core/n2_9/<date>_<label>/ (summary.json; one PNG sheet per API). Exit 0 whenever
 the harness ran; the verdict is the last printed line ("N29 VERDICT PASS" or "N29 VERDICT FAIL: ...").

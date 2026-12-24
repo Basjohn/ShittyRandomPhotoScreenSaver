@@ -5,6 +5,7 @@ Three pages: Borders (this module) borders pictures and joins stills into one We
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -206,6 +207,7 @@ class MainWindow(QMainWindow):
         self.pages.addTab(self.showcase, "Showcase")
         self.closeups = CloseUpsPage()
         self.pages.addTab(self.closeups, "Close-ups")
+        self.page_named = {"borders": root, "showcase": self.showcase, "closeups": self.closeups}
         self.pages.currentChanged.connect(lambda page: self.statusBar().setVisible(page == 0))    # it speaks of borders
         outer = QVBoxLayout(root)
         outer.setContentsMargins(0, 8, 0, 0)
@@ -744,19 +746,29 @@ class MainWindow(QMainWindow):
         event.accept()
 
 
+def read_arguments(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Border Studio: bordered WebPs, showcase slides and close-ups.")
+    parser.add_argument("files", nargs="*", metavar="FILE", help="pictures or ZIPs for the Borders page")
+    parser.add_argument("--page", choices=("borders", "showcase", "closeups"), default="borders",
+                        help="the page it opens on")
+    return parser.parse_args(argv)
+
+
 def main():
+    arguments = read_arguments(sys.argv[1:])
     configure_windows_dpi()
     # Qt6 supports per-monitor HiDPI scaling by default; PassThrough avoids rounding
     # problems when moving between 100%, 125%, 150% and 200% displays.
     from PySide6.QtGui import QGuiApplication
     QGuiApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
-    app = QApplication(sys.argv)
+    app = QApplication(sys.argv[:1])
     app.setApplicationName("SRPSS Border Studio")
     app.setStyle("Fusion")
     window = MainWindow()
+    window.pages.setCurrentWidget(window.page_named[arguments.page])
     window.show()
-    if len(sys.argv) > 1:
-        window.add_paths(sys.argv[1:])
+    if arguments.files:
+        window.add_paths(arguments.files)
     sys.exit(app.exec())
 
 

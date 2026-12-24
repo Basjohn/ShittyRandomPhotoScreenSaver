@@ -258,7 +258,7 @@ class LinuxMprisMediaController(BaseMediaController):
         self._artwork_cache = (url, data)
         return data
 
-    def _info(self, bus_name: str, properties: dict, reuse_identity) -> MediaTrackInfo:
+    def _info(self, bus_name: str, properties: dict, reuse_identity, read_artwork: bool) -> MediaTrackInfo:
         metadata = properties.get("Metadata") or {}
 
         def text(key: str) -> str:
@@ -289,12 +289,13 @@ class LinuxMprisMediaController(BaseMediaController):
             duration_ms=int(length) // 1000 if isinstance(length, int) and length > 0 else None,
         )
         art_url = text("mpris:artUrl")
-        if art_url and media_track_identity(info) != reuse_identity:
+        if read_artwork and art_url and media_track_identity(info) != reuse_identity:
             info.artwork = self._artwork(art_url)
         self._last_track_id = str(metadata.get("mpris:trackid") or "") or None
         return info
 
-    def _query(self, provider_ids: list[str], reuse_identity=None) -> tuple[Optional[str], Optional[MediaTrackInfo]]:
+    def _query(self, provider_ids: list[str], reuse_identity=None, *,
+               read_artwork: bool = True) -> tuple[Optional[str], Optional[MediaTrackInfo]]:
         if self._retired or not self._available:
             return None, None
         try:
@@ -305,7 +306,7 @@ class LinuxMprisMediaController(BaseMediaController):
         self._selected_bus_name = bus_name
         if bus_name is None:
             return None, None
-        info = self._info(bus_name, properties, reuse_identity)
+        info = self._info(bus_name, properties, reuse_identity, read_artwork)
         self._last_valid_info = info
         return provider_id, info
 
@@ -317,13 +318,14 @@ class LinuxMprisMediaController(BaseMediaController):
         fallback_providers: Iterable[str] = (),
         *,
         reuse_artwork_identity: tuple[str, str, str, str, str] | None = None,
+        read_artwork: bool = True,
     ) -> tuple[Optional[str], Optional[MediaTrackInfo]]:
         provider_ids = [self._provider_id] if self._provider_id else []
         for value in fallback_providers:
             normalized = normalize_provider_id(value)
             if normalized is not None and normalized not in provider_ids:
                 provider_ids.append(normalized)
-        return self._query(provider_ids, reuse_artwork_identity)
+        return self._query(provider_ids, reuse_artwork_identity, read_artwork=read_artwork)
 
     # -- commands ------------------------------------------------------
     def _submit_command(self, action: str, operation: str, method: str, signature=None, args: tuple = ()) -> bool:

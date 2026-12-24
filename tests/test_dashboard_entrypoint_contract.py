@@ -30,15 +30,15 @@ def test_dashboard_identity_is_resolved_without_constructing_settings(monkeypatc
     import sys
 
     import core.settings.settings_manager as settings_manager
-    from core.dashboard import is_dashboard_build
+    from core.product import DASHBOARD, SCREENSAVER, current_product
 
     def _no_manager(*_args, **_kwargs):
-        raise AssertionError("is_dashboard_build must not construct a SettingsManager")
+        raise AssertionError("asking which product runs must not open the settings")
 
     monkeypatch.setattr(settings_manager.SettingsManager, "__init__", _no_manager)
 
     monkeypatch.setattr(sys, "argv", ["SRPSS.exe"])
-    assert is_dashboard_build() is False
+    assert current_product() is SCREENSAVER
 
     monkeypatch.setattr(sys, "argv", ["SRPSS_Dashboard.exe"])
-    assert is_dashboard_build() is True
+    assert current_product() is DASHBOARD

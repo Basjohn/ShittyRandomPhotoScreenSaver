@@ -20,6 +20,7 @@ from widgets.spotify_visualizer.visualizer_park import (
     PARK_REASONS,
     SESSION_ENDING_PARK_REASONS,
 )
+from tests._products import DASHBOARD, SCREENSAVER, run_as
 
 REASONS = (PARK_REASON_PAUSED, PARK_REASON_DISPLAY_POWER, PARK_REASON_COVERED, PARK_REASON_SETTINGS_SESSION)
 
@@ -210,7 +211,6 @@ def test_every_build_on_every_desktop_opens_settings_over_its_live_displays(
     """Operator, 16 Dec: Settings over the frozen Diagnostic saver, or on a desktop other than the user's, destroyed
     the displays and showed black instead of PAUSED."""
     import core.build_profile
-    import core.dashboard
     import core.diagnostics.lifecycle_window as lifecycle_window
     from core.windows import desktop_context
     from engine import engine_handlers, settings_session
@@ -220,7 +220,7 @@ def test_every_build_on_every_desktop_opens_settings_over_its_live_displays(
     native_check = desktop_context.is_interactive_user_desktop
     monkeypatch.setattr(desktop_context, "is_interactive_user_desktop",
                         lambda: native_check(SimpleNamespace(current_thread_desktop_name=lambda: desktop)))
-    monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: dashboard)
+    run_as(monkeypatch, DASHBOARD if dashboard else SCREENSAVER)
     monkeypatch.setattr(core.build_profile, "_DIAGNOSTIC_BUILD", False)
     if diagnostic:
         core.build_profile.activate_diagnostic_build()

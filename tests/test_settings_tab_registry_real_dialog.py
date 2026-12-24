@@ -19,6 +19,7 @@ from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import build_visualizer_mode_activation, iter_visualizer_mode_descriptors
 from core.threading.manager import ThreadManager
 from core.settings.stored_values import thaw
+from tests._products import DASHBOARD, SCREENSAVER, run_as
 
 pytestmark = pytest.mark.qt
 
@@ -184,14 +185,13 @@ def test_an_unavailable_tab_is_absent_and_never_shifts_the_remembered_tab(manage
     _destroy(dialog)
 
 
-def test_availability_reads_the_one_product_identity_predicate(manager, monkeypatch):
-    import core.dashboard as mc
-    hidden = _registry_without(monkeypatch, "scene3d", predicate=lambda profile: not profile.dashboard)
-    monkeypatch.setattr(mc, "is_dashboard_build", lambda: True)
+def test_availability_asks_the_running_product(manager, monkeypatch):
+    hidden = _registry_without(monkeypatch, "scene3d", predicate=lambda product: not product.has_tool_windows)
+    run_as(monkeypatch, DASHBOARD)
     dialog = _dialog(manager)
     assert hidden.key not in dialog._tab_keys
     _destroy(dialog)
-    monkeypatch.setattr(mc, "is_dashboard_build", lambda: False)
+    run_as(monkeypatch, SCREENSAVER)
     dialog = _dialog(manager)
     assert hidden.key in dialog._tab_keys
     _destroy(dialog)

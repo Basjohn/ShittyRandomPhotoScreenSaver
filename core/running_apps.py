@@ -5,7 +5,8 @@ its start, to every one already there, and keeps the connection open. **An open 
 system closes it when a process ends, crashes or is killed, so the others hear of it at once: no timer, no polling, no
 file that outlives a crash.
 
-* It carries one line, who is calling, and takes no commands. Nothing is trusted but that the app runs.
+* It carries one line, who is calling, and takes no commands. Nothing is trusted but that the app runs. An app's role is
+  its product's name (``core.product``).
 * Only the same user can connect, and only apps with the same data folder see each other (the name holds a digest of
   it): a test, a tool on a copied profile and another user's app are strangers to the ones on the screen.
 * Two apps starting at the same moment may connect both ways. An app counts while any connection to it stands.
@@ -31,9 +32,6 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from core.logging.logger import get_logger
 
 logger = get_logger(__name__)
-
-SCREENSAVER: Final = "Screensaver"
-DASHBOARD: Final = "Dashboard"
 
 _PREFIX: Final = "SRPSS-runs"
 _WINDOWS_PIPES: Final = "//./pipe/"
@@ -206,4 +204,4 @@ def _socket_folder() -> Path:
     return folder
 
 
-__all__ = ["DASHBOARD", "RunningApps", "SCREENSAVER", "shared_realm"]
+__all__ = ["RunningApps", "shared_realm"]

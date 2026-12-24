@@ -30,7 +30,7 @@ passed through:
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/oscilloscope_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted [--label n51_oscilloscope]
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers [--label n51_oscilloscope]
   python native/core/python/oscilloscope_check.py ... --label n51_oscilloscope --control skipped_release
 Evidence: .artifacts/evidence/native_core/n5_1_oscilloscope/<date>_<label>/ (summary.json, summary_control_<name>.json).
 Exit 0 whenever the harness ran; the verdict is the last printed line.

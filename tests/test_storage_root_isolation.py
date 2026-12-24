@@ -125,3 +125,20 @@ def test_cache_maintenance_targets_the_data_root_not_the_settings_folder(real_pr
     assert _cache_data_root(SimpleNamespace(_settings=isolated_settings)) == (
         isolated_settings.get_settings_dir().resolve()
     )
+
+
+def test_no_test_reaches_the_operators_link_queue_or_starts_his_helper() -> None:
+    """``tests/conftest.py`` keeps them away. Compared before anything is called: with the guard gone, this test must not
+    be the one that queues a link or runs the scheduled task."""
+    import subprocess
+
+    from core.windows import reddit_helper_bridge as bridge, reddit_helper_runtime as runtime
+
+    own = Path(__file__).resolve().parents[1] / "tests_tmp_shareddata"
+    for folder in (bridge.get_base_dir(), bridge.get_queue_dir(), bridge.get_signal_dir()):
+        assert folder.is_relative_to(own)
+    assert runtime.session_ticket_path().is_relative_to(own)
+    assert runtime.subprocess is not subprocess
+
+    assert runtime._run_helper_scheduled_task(source="test") is False
+    assert runtime._launch_helper(["helper.exe"]) is False

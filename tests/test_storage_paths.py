@@ -127,12 +127,13 @@ def test_current_storage_owners_have_no_retired_temp_migration_surface() -> None
 def test_feed_snapshots_and_artwork_use_the_shared_data_root_under_dashboard(tmp_path, monkeypatch):
     import sys
     from core.feeds.cache import FeedCacheStore
+    from core.product import DASHBOARD, current_product
 
     monkeypatch.setattr(storage_paths, "_appdata_root", lambda: tmp_path)
     monkeypatch.setattr(sys, "argv", ["main_dashboard.py"])
-    assert storage_paths.detect_current_profile() == "Dashboard"
+    assert current_product() is DASHBOARD
 
     assert FeedCacheStore().root == tmp_path.resolve() / "SRPSS" / "cache" / "feeds"
     assert not (tmp_path / "SRPSS_MC").exists()
     for module in ("core/feeds/cache.py", "widgets/feed_runtime.py"):
-        assert "detect_current_profile" not in Path(module).read_text(encoding="utf-8")
+        assert "current_product" not in Path(module).read_text(encoding="utf-8")

@@ -55,7 +55,7 @@ Rounds:
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/compute_pass_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds facts parity trigger war copy rest steady retire barriers cost] [--label n33_compute]
 Evidence: .artifacts/evidence/native_core/n3_3/<date>_<label>/ (summary.json). Exit 0 whenever the harness ran; the
 verdict is the last printed line ("N33 VERDICT PASS" or "N33 VERDICT FAIL: ...").

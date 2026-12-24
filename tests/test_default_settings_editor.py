@@ -599,3 +599,16 @@ def test_by_transition_view_gathers_each_transitions_settings_and_edits_in_place
         assert not tops["Beam"].isHidden() and tops["Burn"].isHidden()
     finally:
         editor.close()
+
+
+def test_a_save_keeps_an_entry_for_every_product(monkeypatch) -> None:
+    from dataclasses import replace
+
+    from core.product import PRODUCTS, SCREENSAVER
+    from tools import default_settings_editor as editor
+
+    player = replace(SCREENSAVER, name="Player")
+    monkeypatch.setattr(editor, "PRODUCTS", (*PRODUCTS, player))
+    payload = editor._profile_payload({"Player": {"ui": {"last_tab": 3}}})
+    assert list(payload) == [*(product.name for product in PRODUCTS), "Player"]
+    assert payload["Player"] == {"ui": {"last_tab": 3}}

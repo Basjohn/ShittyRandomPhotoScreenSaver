@@ -16,6 +16,7 @@ from tests.test_settings_live_apply_l2b_manager import _two_displays
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixture)
 from tests.test_settings_live_family_presence_l3a import _assert_equals_a_fresh_start, frig  # noqa: F401  (fixture)
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
+from tests._products import DASHBOARD, SCREENSAVER, run_as
 
 pytestmark = pytest.mark.qt
 
@@ -83,7 +84,7 @@ def test_a_renewed_card_opens_its_link_in_place_in_the_dashboard(frig, dashboard
     opened, exits = [], []
     m.monkeypatch.setattr(launcher, "open_url", lambda url, **kwargs: opened.append(url) or True)
     m.monkeypatch.setattr(m.manager, "_on_exit_requested", lambda *args: exits.append(args))
-    m.monkeypatch.setattr(launcher, "is_dashboard_build", lambda: dashboard)      # it holds the name since its import
+    run_as(m.monkeypatch, DASHBOARD if dashboard else SCREENSAVER)
     m.monkeypatch.setattr(launcher, "is_interactive_user_desktop", lambda: True)   # tests run on a hidden desktop
     _renew(m)
     card = m.manager.displays[0].presenter.presentation_for_widget_id("reddit")

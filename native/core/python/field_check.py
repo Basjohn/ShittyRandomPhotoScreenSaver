@@ -22,7 +22,7 @@ Rounds (each with its control):
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/field_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted [--rounds forms deadline]
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers [--rounds forms deadline]
 Evidence: .artifacts/evidence/native_core/n5_2g/<date>_<label>/summary.json. The verdict is the last printed line
 ("N52G FIELDS VERDICT PASS" or "... FAIL: ...").
 """

@@ -14,7 +14,7 @@ Rounds:
 
 Usage (repository venv, from the checkout holding the built module; needs shaderc, tools/mesh_shader_bake.py):
   python native/core/python/mesh_shader_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted [--rounds forms task]
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers [--rounds forms task]
 Evidence: .artifacts/evidence/native_core/mesh_shaders/<date>_<label>/summary.json. The verdict is the last line.
 """
 from __future__ import annotations

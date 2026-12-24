@@ -27,7 +27,7 @@ Rounds:
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/devcurve_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds item] [--label n51_devcurve]
 Evidence: .artifacts/evidence/native_core/n5_1_devcurve/<date>_<label>/ (summary.json). Exit 0 whenever the harness ran;
 the verdict is the last printed line ("N51 VERDICT PASS" or "N51 VERDICT FAIL: ...").

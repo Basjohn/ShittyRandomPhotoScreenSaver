@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from PySide6.QtCore import QSettings, QObject, Signal
 from core.logging.logger import get_logger, is_verbose_logging
+from core.product import SCREENSAVER, product_named, running_profile
 from core.settings.default_contract import (
     frozen_canonical_default,
     get_canonical_default,
@@ -98,7 +99,7 @@ class SettingsManager(QObject):
     def __init__(
         self,
         organization: str = "ShittyRandomPhotoScreenSaver",
-        application: str = "Screensaver",
+        application: str = SCREENSAVER.name,
         *,
         storage_base_dir: Optional[Path] = None,
     ):
@@ -107,18 +108,11 @@ class SettingsManager(QObject):
         
         Args:
             organization: Organization name for QSettings
-            application: Application name for QSettings
+            application: The settings profile (``core.product.running_profile``; in a storage_base_dir exactly this one)
         """
         super().__init__()
 
-        app_name = application
-        try:
-            if application == "Screensaver" and storage_base_dir is None:
-                from core.settings.storage_paths import detect_current_profile
-                app_name = detect_current_profile(default="Screensaver")
-        except Exception as exc:
-            logger.debug("[SETTINGS] Exception suppressed: %s", exc, exc_info=True)
-
+        app_name = running_profile(application) if storage_base_dir is None else application
         storage_path = determine_storage_path(app_name, base_dir=storage_base_dir)
         self._settings = get_json_settings_store(
             storage_path=storage_path,
@@ -294,8 +288,9 @@ class SettingsManager(QObject):
 
         try:
             migrated = self._migrate_from_qsettings(organization, app_name)
-            if not migrated and app_name == "Dashboard" and self._storage_base_dir is None:
-                migrated = self._migrate_from_qsettings(organization, "Screensaver_MC")
+            product = product_named(app_name)
+            if not migrated and product is not None and self._storage_base_dir is None:
+                migrated = any(self._migrate_from_qsettings(organization, earlier) for earlier in product.earlier_names)
             if migrated:
                 logger.info(
                     "Migrated legacy QSettings profile '%s/%s' into %s",

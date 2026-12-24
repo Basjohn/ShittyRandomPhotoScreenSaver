@@ -14,7 +14,7 @@ Rounds:
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/surface_field_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted [--rounds matches]
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers [--rounds matches]
 Evidence: .artifacts/evidence/native_core/surface_field/<date>_<label>/summary.json. The verdict is the last line.
 """
 from __future__ import annotations

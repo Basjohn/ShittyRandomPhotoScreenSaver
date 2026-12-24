@@ -18,7 +18,7 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 | Batch | What | Why here |
 | --- | --- | --- |
 | 1, built 24 Dec ([below](#batch-1-built)) | D2, D1; the wait at each tab click ([section 5](#5-found-on-the-way): the page changes at once); C3 with its guard; C4 without `move_visualizer_to_display`; C1's start line; A6, A7; D4's fifteen; D6 | Small, safe, and every later proof gets cheaper |
-| 2 | C2 steps 1 and 2, with C1's build line; the nine cases of `move_visualizer_to_display` on the living route | No product path draws the old stage |
+| 2, in main 24 Dec | C2 steps 1 and 2, with C1's build line; the nine cases of `move_visualizer_to_display` on the living route | No product path draws the old stage |
 | 3, before SMP's cards | B4, B1, B2, B3, B6, in that order | Each new card would be one more copy |
 | 4, A1 and A2 in main since 24 Dec, audited by someone who did not build them ([Application_Kernel.md](../Architecture/Application_Kernel.md)); the rest before SMP steps 5 to 11, by its own builder and with such an auditor | A1 and A2 (application kernel), A3, A5, A4 | What must outlive the displays; the order of the ends must stay |
 | Player's builders | A8 with step 4, A9 | Audio modules |
@@ -159,16 +159,26 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 
 ### Batch 4, the rest
 
-- [~] **A3, the first step** (in main since 24 Dec, audited: no blocker; owed with A5: a lease that could not start
-      hears of a later start, no cover art is read while no card shows it, two tests): the Visualizer holds a lease on
-      the Media runtime itself and hears the state, not a card's text; the route through the card's model is gone. It
-      moves without a Media card too, which was the one fault. Before and after with the same recorded states: the same
-      edges and the same calls to the capture. An edge comes 0.025 ms after the state is accepted, where it took 1.2 to
-      2.5 ms (medians of 200), for the Visualizer is told before the cards and had waited for one or two of them. Two
-      faults of the full display's Now Playing went with it: a Save in Edit that closed its Media card left it on the
-      closed one, and any display that could not be shown took the card off it. What the second step needs is written
-      where it will be built: [Hosts
+- [x] **A3, the first step** (24 Dec): the Visualizer holds a lease on the Media runtime itself and hears the state, not
+      a card's text; the route through the card's model is gone. It moves without a Media card too, which was the one
+      fault. Before and after with the same recorded states: the same edges and the same calls to the capture. An edge
+      comes 0.025 ms after the state is accepted, where it took 1.2 to 2.5 ms (medians of 200), for the Visualizer is
+      told before the cards and had waited for one or two of them. Two faults of the full display's Now Playing went
+      with it: a Save in Edit that closed its Media card left it on the closed one, and any display that could not be
+      shown took the card off it. What the second step needs is written where it will be built: [Hosts
       8.0](../Future_Work/ShittyMusicPlayer/Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-2026).
+- [x] **A3, what its audit found** (in main since 24 Dec, audited: land): a Visualizer that asked before the Media
+      runtime could start stood still for good; now every lease of the six services that waits joins when its owner
+      starts for another. Without a Media card the cover was read and decoded at every track change for nobody; now a
+      lease says whether it shows the cover (`shows_artwork`), and the first that does gets it at once. A Visualizer
+      whose thread does not join yet holds no Media runtime: that was so, and has its test now.
+- [x] **A5, each product described once** (in main since 24 Dec, audited: land; its four small findings are mended):
+      `core/product.py`, with every question of the table below as a field without a default, and one way of telling
+      which product runs. `core/dashboard.py`, `detect_current_profile` and the five tables are gone. The answers for
+      496 pairs of program name and main file and for 11 profile names were recorded before and after: the same but for
+      two. A main file `main_dashboard` without `.py` gave the Dashboard's windows on the Screensaver's settings, and is
+      the Dashboard throughout; a `main_*.py` no product lists is refused, where it ran as the Screensaver. The link
+      helper loads two modules fewer.
 
 ## Index
 

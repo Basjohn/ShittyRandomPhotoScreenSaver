@@ -13,6 +13,7 @@ import pytest
 import main
 from core.diagnostics import experiment_flags as ef
 from core.logging import logger as logger_mod
+from tests._products import DASHBOARD, run_as
 
 
 @pytest.fixture(autouse=True)
@@ -128,7 +129,7 @@ def test_dashboard_window_role_follows_the_cli_admission(monkeypatch, splash):
     from rendering.quick.state import QuickWindowRole
     from tests._display_manager_doubles import bare_display_manager
 
-    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: True)
+    run_as(monkeypatch, DASHBOARD)
     argv = ["main_dashboard.py", "/s"] + (["--dashboard-window-flags=splash"] if splash else [])
     ef.activate_experiment_flags(ef.parse_experiment_flags(argv))
     manager = bare_display_manager(settings_manager=None)
@@ -144,7 +145,7 @@ def test_dashboard_window_role_ignores_the_retired_environment_variable(monkeypa
     from rendering.quick.state import QuickWindowRole
     from tests._display_manager_doubles import bare_display_manager
 
-    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: True)
+    run_as(monkeypatch, DASHBOARD)
     monkeypatch.setenv("SRPSS_MC_WINDOW_FLAGS", "splash")
     manager = bare_display_manager(settings_manager=None)
 

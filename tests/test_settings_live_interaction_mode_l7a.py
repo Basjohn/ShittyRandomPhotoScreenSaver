@@ -16,6 +16,7 @@ from tests.test_settings_exit_renewal import REBUILD
 from tests.test_settings_live_edit_l2c import _deliver, real_rig  # noqa: F401  (fixtures)
 from tests.test_settings_live_family_presence_l3a import frig, two_displays  # noqa: F401  (fixtures)
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
+from tests._products import DASHBOARD, SCREENSAVER, run_as
 
 _KEY = "input.interaction_mode"
 
@@ -54,7 +55,7 @@ def _flip_in_a_session(m) -> bool:
 def test_interaction_mode_reaches_every_kept_input_and_menu_and_the_close_keeps_the_generation(frig, monkeypatch,
                                                                                                  dashboard):
     m = frig
-    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: dashboard)
+    run_as(monkeypatch, DASHBOARD if dashboard else SCREENSAVER)
     m.rig.manager.set(_KEY, dashboard)    # the saver turns it on; the Dashboard turns its stored switch off: forced on
     flags = _record_menus(monkeypatch)
     wanted = _flip_in_a_session(m)

@@ -62,7 +62,7 @@ Run alone:
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/post_stage_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds parity gate rest steady retire barriers cost python_cost] [--label n34_post_stages]
 Evidence: .artifacts/evidence/native_core/n3_4/<date>_<label>/ (summary.json; sheet_<case>.png). Exit 0 whenever the
 harness ran; the verdict is the last printed line ("N34 VERDICT PASS" or "N34 VERDICT FAIL: ...").

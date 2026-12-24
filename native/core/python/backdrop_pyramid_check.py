@@ -39,7 +39,7 @@ Facts: the frame driver's thread probe (no Python thread state), validation per 
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/backdrop_pyramid_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds levels cards cost rest route lifetime] [--label n57b_backdrop_pyramid]
 Evidence: .artifacts/evidence/native_core/n5_7b/<date>_<label>/ (summary.json; level and card sheets; the OpenGL arrays
 for Vulkan's comparison in work/). Exit 0 whenever the harness ran; the verdict is the last printed line

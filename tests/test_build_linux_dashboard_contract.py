@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.settings.storage_paths import detect_current_profile
+from core.product import DASHBOARD, SCREENSAVER, current_product
 from tools import build_runner, linux_build
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,11 +55,11 @@ def test_dashboard_frozen_executable_resolves_its_own_settings_profile(monkeypat
     try:
         monkeypatch.setattr(main, "__file__", "/srv/runtime/app", raising=False)
         monkeypatch.setattr(sys, "argv", ["/home/test/.local/opt/srpss-mc/srpss-dashboard", "/s"])
-        assert detect_current_profile() == "Dashboard"
+        assert current_product() is DASHBOARD
         monkeypatch.setattr(sys, "argv", ["/home/test/.local/opt/srpss/srpss-screensaver", "/s"])
-        assert detect_current_profile() == "Screensaver"
+        assert current_product() is SCREENSAVER
         monkeypatch.setattr(sys, "argv", ["/home/test/projects/srpss-dashboard/src/main.py", "/s"])
-        assert detect_current_profile() == "Screensaver"  # repo folder names are not product identities
+        assert current_product() is SCREENSAVER  # repo folder names are not product identities
     finally:
         if original_file is None:
             delattr(main, "__file__")

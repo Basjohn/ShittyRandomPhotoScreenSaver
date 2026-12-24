@@ -21,7 +21,7 @@ not own persistence.
 ## Tabs and pills: one registry
 
 `ui/settings_tabs.py` holds one `SettingsTabDescriptor` per top-level tab, in sidebar order: key, Title Case label,
-lazy builder, `pill_of(view_state)`, `available(profile)`, `warm_in_background`, `reloads_with_settings` and
+lazy builder, `pill_of(view_state)`, `available(product)`, `warm_in_background`, `reloads_with_settings` and
 `pinned_bottom`. `SettingsDialog` derives everything tab-shaped from it: the tab keys and content-stack positions, the
 builders, the sidebar, the background-warm list, the tabs a reload refreshes, and the editing-path pill. Construction
 and `_reload_all_tab_settings` take the pill from the same `pill_of`, so both hand
@@ -29,12 +29,12 @@ and `_reload_all_tab_settings` take the pill from the same `pill_of`, so both ha
 its pill vocabulary there; nothing else in the dialog names it. A builder imports its own tab, so a tab that is hidden
 or not yet built has loaded nothing.
 
-- **Profile gating:** `available(profile)` reads `SettingsProfile.current()`, which asks the one product-identity
-  predicate (`core/dashboard.py`); a new product profile extends that predicate, never a second resolver. An unavailable
-  tab is absent from the sidebar, the content stack and the tab-key mapping. No Settings surface compares the store's
-  application name with a literal: "the Dashboard build keeps Interaction Mode on" has one owner,
-  `core.dashboard.interaction_mode_forced` / `effective_interaction_mode`, which the Display tab, Guided Setup and the
-  runtime (context-menu lock and toggle) all call. Bar: `tests/test_dashboard_interaction_single_owner.py`.
+- **Product gating:** `available(product)` is asked with the running product (`core/product.py`; Contracts, "Products")
+  and answers by something it can do, never by its name. An unavailable tab is absent from the sidebar, the content
+  stack and the tab-key mapping. No Settings surface compares the store's application name with a literal: "the
+  Dashboard keeps Interaction Mode on" has one owner, `current_product().interaction_mode_forced` /
+  `effective_interaction_mode`, which the Display tab, Guided Setup and the runtime (context-menu lock and toggle) all
+  ask. Bar: `tests/test_dashboard_interaction_single_owner.py`.
 - **Remembered tab:** `ui.last_tab_key` is the memory; positions are never persisted. Hiding a tab cannot shift a
   remembered one, and a remembered tab the profile hides keeps its memory while Settings opens on its first tab.
   `ui.last_tab_index` keeps its pre-Themes meaning and is written from the key through that legacy table.

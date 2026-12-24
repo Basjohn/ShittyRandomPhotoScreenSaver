@@ -14,6 +14,7 @@ from PySide6.QtGui import QGuiApplication
 
 from core.settings.default_contract import require_canonical_default
 from engine import settings_live_apply as live
+from tests._products import DASHBOARD, SCREENSAVER, run_as
 
 
 @pytest.fixture
@@ -35,7 +36,7 @@ def _two_displays(qt_app, settings_manager, monkeypatch, qtbot, *, unentried: bo
     from engine.display_manager import DisplayManager
     from rendering.quick.display_unit import QuickDisplayUnit
 
-    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: dashboard)
+    run_as(monkeypatch, DASHBOARD if dashboard else SCREENSAVER)
     monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
     real_screens = QGuiApplication.screens
 
