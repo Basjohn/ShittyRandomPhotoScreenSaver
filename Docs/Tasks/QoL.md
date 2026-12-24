@@ -414,6 +414,19 @@ Guided Setup follow-ups and a theme catalogue release question.
   one. Bar: `test_a_close_settles_the_stored_theme_while_the_dialog_lives_and_no_revert_runs_after`
   (`tests/test_settings_session_l2d_revert.py`, the real dialog; it fails without either step).
 
+- [ ] **A GPU figure that can be trusted at any clock (operator, 24 Dec).** "Whenever I'm testing the application and I
+      see sometimes absurdly high gpu usage I cannot genuinely say "This mode is too heavy" because that usage is
+      sometimes at a low clock."
+      - [ ] One more line in the performance text on the picture (`scene_controller.py`, beside `draw … fps`): GPU ms a
+        frame of the mode shown, the clock, the load at full clock (GPU % x clock / a fixed reference clock of the card)
+        and the watts. The same four go in the log's usage line.
+      - The parts exist: the core's timer (`native/core/src/gpu_timer.cpp`), clock, use and power
+        (`core/performance/nvml_clock.py`). Diagnostics only: nothing is read or timed while the performance text is
+        off.
+      - Say which are ours alone: the ms are the mode's; %, clock and watts are the whole card's, other programs
+        included. On AMD and Intel show the ms, and leave out what the driver does not tell.
+      - Check: one mode at two clocks held by the driver's own lock. Ms x clock stays about the same; the plain % does
+        not.
 - [ ] **Looking through the Visualizers in Settings does not change the one that is open (operator, 24 Dec; early):**
   "Right now you can fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when
   you come back." Decided by the lead from the operator's two ways: the open one changes **only when Settings closes
