@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 import pytest
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 
 def _smooth(a, b, x):
@@ -24,7 +24,7 @@ def _extent(point, source, end):
 def shaft_geometry(qt_app):
     from OpenGL import GL as gl
     from rendering.gl_programs.extruded_bubble_program import SHAFT_FRAGMENT
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.labs.render_target import OffscreenRenderTarget
 
     # Execute the real functions unchanged, independently of camera marching,

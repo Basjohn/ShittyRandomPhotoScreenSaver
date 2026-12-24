@@ -17,8 +17,9 @@ Skyline compositions.
 [Facet Atlas and Night Skyline concepts](Mockups.md#backdrops)
 
 **Both consumers have a native pair.** `rendering/native/extruded_spectrum_program.py` and
-`sphere_program.py` share `extruded_spectrum_values.py` backdrop identity and pixels. The reference in
-`rendering/quick/scene3d/environment.py` distinguishes PhotoEnvironment from BackdropEnvironment.
+`sphere_program.py` share `extruded_spectrum_values.py` backdrop identity, pixels and crossfade
+(`Reflection`). A transition's photograph is copied by the core, `environment_size` large
+(`rendering/quick/scene3d/environment.py`).
 
 - [ ] Before [N6.8](N6_8_Frost.md) composition, establish whether the actual image input is needed beyond
   EB's existing scene probe. If used, trace current and previous texture ownership, transforms, blending and

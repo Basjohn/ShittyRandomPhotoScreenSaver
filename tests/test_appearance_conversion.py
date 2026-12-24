@@ -389,11 +389,10 @@ def test_a_malformed_file_nobody_selected_is_kept_and_named(pack, launches):
 
 def test_the_themes_page_says_why_the_older_themes_wait_and_later_that_they_came_over(pack, launches, qt_app):
     from PySide6.QtCore import QCoreApplication, QEvent
-    from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
 
     def page_of(settings):
-        dialog = SettingsDialog(settings, AnimationManager())
+        dialog = SettingsDialog(settings)
         dialog._switch_tab(dialog._tab_index_for_key("themes"))
         page = dialog._get_tab_instance("themes")
         said = page.theme_status.text(), page.theme_list.currentItem()
@@ -445,7 +444,7 @@ def two_builds(request, pack, tmp_path, monkeypatch):
     if request.param == "the checkout":
         monkeypatch.setattr("ui.settings_theme_paths._installed_themes_directory", lambda: other.root)
         return pack, other
-    monkeypatch.setattr("ui.settings_theme_paths._is_frozen_runtime", lambda: True)
+    monkeypatch.setattr("ui.settings_theme_paths.is_installed_runtime", lambda: True)
     monkeypatch.setattr("ui.settings_theme_paths._installed_themes_directory", lambda: pack.root)
     monkeypatch.setattr("ui.settings_theme_paths._source_themes_directory", lambda: other.root)
     return pack, other
@@ -552,12 +551,12 @@ def checkout(pack, tmp_path, monkeypatch):
     """The installed build runs; the checkout's folder, with a theme of its user's, is not seen before ``appear()``."""
     other = Pack(tmp_path / "checkout" / "themes")
     other.mine = other.add_pair("My Own [Smoked]", 123, shipped=False)
-    monkeypatch.setattr("ui.settings_theme_paths._is_frozen_runtime", lambda: True)
+    monkeypatch.setattr("ui.settings_theme_paths.is_installed_runtime", lambda: True)
     monkeypatch.setattr("ui.settings_theme_paths._installed_themes_directory", lambda: pack.root)
     monkeypatch.setattr("ui.settings_theme_paths._source_themes_directory", lambda: tmp_path / "nowhere")
 
     def appear():
-        monkeypatch.setattr("ui.settings_theme_paths._is_frozen_runtime", lambda: False)
+        monkeypatch.setattr("ui.settings_theme_paths.is_installed_runtime", lambda: False)
         monkeypatch.setattr("ui.settings_theme_paths._source_themes_directory", lambda: other.root)
 
     other.appear = appear
@@ -949,6 +948,7 @@ def test_a_record_that_cannot_be_written_holds_nothing_up(pack, tmp_path, monkey
 def test_a_write_windows_refuses_because_the_other_start_did_it_is_done(pack, tmp_path, monkeypatch):
     from core.utils import atomic_files
     real = atomic_files.atomic_write_bytes
+    older = _busy_older(pack)
 
     def lost_the_race(path, payload, **options):
         real(path, payload, **options)
@@ -956,7 +956,6 @@ def test_a_write_windows_refuses_because_the_other_start_did_it_is_done(pack, tm
 
     monkeypatch.setattr(conversion, "atomic_write_bytes", lost_the_race)
     monkeypatch.setattr("ui.appearance_theme.atomic_write_bytes", lost_the_race)
-    older = _busy_older(pack)
     assert _convert(pack, tmp_path / "loser", older).root["conversion"].startswith("themes-")
 
 

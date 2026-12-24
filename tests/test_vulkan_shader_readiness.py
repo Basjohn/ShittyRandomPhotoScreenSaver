@@ -129,7 +129,7 @@ def test_no_compute_source_is_on_the_ratchet():
 def test_every_stage_and_every_kind_of_source_is_discovered():
     sources, _ = discover()
     stages = {source.stage for source in sources}
-    assert {"vert", "frag", "comp", "geom"} <= stages
+    assert {"vert", "frag", "comp"} <= stages
     keys = [source.key for source in sources]
     shader_files = sorted(path.relative_to(ROOT).as_posix() for package in ("rendering", "widgets")
                           for suffix in ("*.vert", "*.frag") for path in (ROOT / package).rglob(suffix))
@@ -151,8 +151,7 @@ def test_every_composer_call_site_is_resolved_swept_or_forwarded():
     unresolved = [site for site in sites if site.status.startswith("unresolved")]
     assert not unresolved, f"a composed shader whose arguments cannot be resolved is never checked: {unresolved}"
     # A composition forwarded from a method's parameters must also be called with the product's own text somewhere:
-    # itself, or every composer it is built from, reached from a resolved call (the Python population host forwards
-    # population_programs; the product's count and scatter sources are composed into the native packs).
+    # itself, or every composer it is built from, reached from a resolved call.
     covered, parts = covered_composers(sites), composer_parts()
     for site in sites:
         if site.status == "forwarded":
@@ -263,10 +262,6 @@ def test_every_target_is_checked_not_only_spirv(tmp_path):
 
 # The sources that did not bake on 12 Nov 2026 (N1.3), in N5's order. Only ever shrinks.
 _RATCHET = {
-    "Extruded Bubble": (
-        # The Python probe's layered write (gl_Layer) has no SPIRV-Cross HLSL variant.
-        "rendering.quick.scene3d.probe._PREFILTER_GEOMETRY",
-    ),
     "Neon Lake": (
         # The basin's loose texts, kept for the GPU probes around ``basinSurface``; the product and the native core
         # draw the converted NEON_BASIN_* texts (N5.5's port, 29 Nov 2026).

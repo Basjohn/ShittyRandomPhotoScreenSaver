@@ -177,22 +177,17 @@ replacement returns transition-specific resources to the expected parked floor.
   band and gloss outline keep the flat normal and are drawn over the glass unchanged. Measured at 2560x1440 (RTX 4090):
   every mode is within 0.001 ms of Off, with or without 4x. `resolve_block_spins_parameters` is the one resolver, used
   by production and the capture harness; the choices live in `rendering/gl_programs/blockspin_options.py`.
-- `rendering/quick/scene3d/resources.py` owns only the small shared context-local program/VAO/VBO primitives, image
-  underlay and viewport-scoped depth clear (shared with Visualizer modes that opt in; see
-  `Docs/Reference/Visualizer_Reference.md` §16). It is imported by admitted implementations. No always-resident 3D
-  engine or dependency on Sphere exists.
+- `rendering/quick/scene3d/resources.py` holds the image underlay's program and the packing of mesh vertices. No
+  always-resident 3D engine or dependency on Sphere exists.
 - **Shared 3D scene library.** `rendering/gl_programs/scene3d.py` is the import-safe GLSL library plus CPU mirrors:
   integer hash, rigid rotation, the pinhole camera with a real near plane (`sceneProject`), impulse flight, the
   departure solver, key-light shading with highlights and Fresnel rim, point lights, ember colour, planar soft shadows
-  of any rigid piece (`ScenePiece`, `scenePieceShadow`, drawn MIN-blended by `rendering/quick/scene3d/shadows.py`),
-  camera-facing streaks, particle flight (`sceneParticleAt` / `sceneParticleStreak`, drawn by the shared additive pass
-  in `rendering/quick/scene3d/particles.py`) and the bendable grid surface (an effect writes
-  `vec3 sceneDisplace(vec2 uv)`; `scene3d_grid_vertex_source` gives it normals and projection,
-  `rendering/quick/scene3d/grid.py` draws the tier's grid; no consumer yet). `rendering/quick/scene3d/` adds
-  MIN/additive blend scopes (`passes.py`) and `SceneTarget` (`target.py`), a multisampled colour+depth target for the
-  item's pixel rect, reused while the rect fits a 64 px bucket, resolved and composited through the item quad (Quick's
-  scissor and item bounds apply as for a direct draw); its `scope` restores Quick's framebuffers, viewport and scissor
-  even when the scene raises. Exploding Tiles is the first consumer.
+  of any rigid piece (`ScenePiece`, `scenePieceShadow`, drawn MIN-blended), camera-facing streaks, particle flight
+  (`sceneParticleAt` / `sceneParticleStreak`, drawn added as light) and the bendable grid surface (an effect writes
+  `vec3 sceneDisplace(vec2 uv)`; `scene3d_grid_vertex_source` gives it normals and projection; Membrane and Page Curl).
+  The native core's scene target is a multisampled colour+depth target for the item's pixel rect, reused while the rect
+  fits a 64 px bucket, resolved and composited through the item quad (Quick's scissor and item bounds apply as for a
+  direct draw). Exploding Tiles is the first consumer.
 - **Advanced bucket.** Each 3D transition page keeps its optional quality and look choices (Anti-aliasing, Bloom with
   Bloom Strength, Motion Blur, Motion Trails, Edge Glass) in one shared collapsible **Advanced** bucket, closed by
   default. The controls that shape the effect itself stay on the page. New optional settings go into that bucket.
@@ -424,7 +419,7 @@ replacement returns transition-specific resources to the expected parked floor.
   and the refraction helpers; all fades over 0.86-0.94, then the new picture is drawn as an image. Field memory: about
   0.3 MB while a run is active. Steady frames (2560x1440, RTX 4090, overhead baseline 2026-10-11): 0.038 ms GPU, 0.26 ms
   CPU submit (the field is built during warm-up).
-- **Disintegrate** (`rendering/gl_programs/disintegrate_program.py`) is the first `CompactedPopulation` consumer
+- **Disintegrate** (`rendering/gl_programs/disintegrate_program.py`) is the first consumer of the compacted population
   (`Docs/Reference/Scene3D_Resources.md`). Grains are a device-pixel grid capped at 600,000 (larger grains past that).
   The release time per grain is the front's rank along the wind, roughened by smooth value noise on the exact integer
   lattice hash, plus jitter; every grain is gone by 0.97 of the run, so frames from 0.97 on, and before the first
@@ -434,10 +429,10 @@ replacement returns transition-specific resources to the expected parked floor.
   in one streamed uniform block shared by the intact pass and both population passes. The population (~20 bytes per
   grain, about 8 MB at 2560x1440) is per run and released at `park()`. Measured cost and the comparison with per-vertex
   evaluation: `Docs/Reference/Scene3D_Resources.md`.
-- **Volumetric Dissolve** (`rendering/gl_programs/volumetric_dissolve_program.py`) is the second `CompactedPopulation`
-  consumer. A seeded release front (rank along the sweep, or radius for Center Out, roughened by value noise on the
-  exact integer lattice hash) releases each cell between 0.04 and 0.55; a released particle flies in 3D through the
-  shared camera (drift along the sweep, swirl, lift, depth toward the viewer up to 1.55 units, 8% of particles up to
+- **Volumetric Dissolve** (`rendering/gl_programs/volumetric_dissolve_program.py`) is the second consumer of the
+  compacted population. A seeded release front (rank along the sweep, or radius for Center Out, roughened by value noise
+  on the exact integer lattice hash) releases each cell between 0.04 and 0.55; a released particle flies in 3D through
+  the shared camera (drift along the sweep, swirl, lift, depth toward the viewer up to 1.55 units, 8% of particles up to
   2.6), so it grows by perspective and defocuses: its quad spreads by `1 + defocus + 4 defocus^2` and its light spreads
   with it (alpha divided by the area gain). At release a particle is its square cell exactly (no seam); it rounds into a
   disc over the first 12% of its flight. 2% are petals (4.5x, a leaf outline, tumbling, keeping more of the picture's
@@ -491,10 +486,8 @@ replacement returns transition-specific resources to the expected parked floor.
   analytic environment BRDF (`sceneMaterialEnvironment`), so no BRDF lookup texture is allocated. Every function has a
   CPU mirror checked on the GPU; a rough white dielectric lit head-on reflects between 80% and 100% of the incoming
   light. Blinds 3D Slats is the first consumer; `sceneShade` stays for the existing effects.
-- **Per-frame CPU.** Shared per-frame values travel in one std140 uniform block (`rendering/quick/scene3d/uniforms.py`,
-  layout from `Scene3DBlockLayout`), written into a persistently mapped, fenced stream ring (`stream.py`); the fence and
-  3D helpers read GL state through `rendering/quick/gl_query.py` (raw getters, ~5x cheaper than PyOpenGL's checked
-  ones). Exploding Tiles: warm CPU submit ~0.9 ms per frame.
+- **Per-frame CPU.** Shared per-frame values travel in one std140 uniform block (layout from `Scene3DBlockLayout`),
+  which the native core writes.
 - **Per-run memory.** The native core owns every transition's targets and programs (N5.2h): the Python render host and
   each Python class's GL draw are deleted, and the classes stay as value owners (`block_values`, `scene_values`,
   `native_scene`, their shader texts baked by `tools/regen_qrc.py`).
@@ -594,10 +587,10 @@ Each foundation slice adds what it learned here.
   `glQueryCounter` timestamp deltas pinned the resolve's cost on the wrong call.
 - Before/after on the same machine and build: load the old module next to the new one in the harness, never compare
   against numbers from an earlier session.
-- CPU: every PyOpenGL call also runs `glGetError` (~4 µs). Count GL calls per frame and measure CPU submit. Read state
-  through `rendering/quick/gl_query.py` (raw getters) and send shared per-frame values in one uniform block. Raw
-  entry points only help getters (they skip building an output array); a raw setter costs the same ~2 µs, so cut the
-  number of calls instead (no redundant unbinds or state the caller already set).
+- CPU: every PyOpenGL call also runs `glGetError` (~4 µs). Count GL calls per frame and measure CPU submit. In a lab,
+  read state through `tools/gl_reference/gl_query.py` (raw getters) and send shared per-frame values in one uniform
+  block. Raw entry points only help getters (they skip building an output array); a raw setter costs the same ~2 µs, so
+  cut the number of calls instead (no redundant unbinds or state the caller already set).
 - Stage timing needs `GL_TIME_ELAPSED` queries that do not nest: time the top-level stages or the leaf passes,
   never both in one run.
 - The native core's GPU timer reports a content's whole surface (every pass), so a pass's cost on the core is a

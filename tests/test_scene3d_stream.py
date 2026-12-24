@@ -13,10 +13,10 @@ import pytest
 from OpenGL import GL as gl
 
 from rendering.gl_programs.scene3d import Scene3DStorageLayout
-from rendering.quick import gl_query
-from rendering.quick.render.gl_resources import compile_program, delete_program
-from rendering.quick.scene3d import stream as stream_module
-from rendering.quick.scene3d.stream import StreamRing
+from tools.gl_reference import gl_query
+from tools.gl_reference.gl_resources import compile_program, delete_program
+from tools.gl_reference import stream as stream_module
+from tools.gl_reference.stream import StreamRing
 
 _VERTEX = """#version 460 core
 void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }

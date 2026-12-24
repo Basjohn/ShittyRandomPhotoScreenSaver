@@ -29,7 +29,7 @@ def test_a_pending_gl_error_is_drained_and_raised_once(qt_app):
     from OpenGL import GL as gl
     from OpenGL.platform import PLATFORM
 
-    from rendering.quick.offscreen_target import GLFrameError, pending_gl_errors, raise_pending_gl_error
+    from tools.gl_reference.offscreen_target import GLFrameError, pending_gl_errors, raise_pending_gl_error
     from tools.labs.render_target import OffscreenRenderTarget
 
     capture = OffscreenRenderTarget(64, 64)

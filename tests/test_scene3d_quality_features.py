@@ -115,12 +115,11 @@ def test_a_feature_has_a_known_kind_and_a_method_names_its_choices():
 
 
 def _dialog(tmp_path, name):
-    from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
 
     manager = SettingsManager(organization="Test", application=f"scene3d_features_{name}_{uuid.uuid4().hex}",
                               storage_base_dir=tmp_path / name)
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     dialog.isVisible = lambda: False        # never shown
     return manager, dialog
 

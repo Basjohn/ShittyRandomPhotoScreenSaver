@@ -6,7 +6,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QEventLoop, QTimer, Qt
 from PySide6.QtGui import QShowEvent
 
-from core.animation import AnimationManager
 from core.settings.settings_manager import SettingsManager
 from core.threading.manager import ThreadManager
 from sources.rss.coordinator import RSSCoordinator
@@ -41,7 +40,7 @@ def dialog(qt_app, tmp_path, monkeypatch):
         return coordinator
     monkeypatch.setattr(module, "RSSCoordinator", factory)
     monkeypatch.setattr(module, "wallpaper_required_size", lambda: (32, 24))
-    instance = SettingsDialog(settings, AnimationManager(), runtime_generation="settings-seed-test")
+    instance = SettingsDialog(settings, runtime_generation="settings-seed-test")
     monkeypatch.setattr(instance, "_start_background_tab_hydration", lambda: None)
     monkeypatch.setattr(instance, "_apply_native_backdrop_theme", lambda *_: None)
     instance.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)

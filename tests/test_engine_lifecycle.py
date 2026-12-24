@@ -21,7 +21,7 @@ import pytest
 import threading
 from types import SimpleNamespace
 from unittest.mock import patch
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QDialog
 from shiboken6 import Shiboken
 
@@ -29,21 +29,14 @@ from shiboken6 import Shiboken
 from engine.screensaver_engine import ScreensaverEngine, EngineState
 
 
-def test_settings_handler_cleans_dialog_animation_manager_before_runtime_restart(monkeypatch):
+def test_settings_handler_ends_the_dialog_before_runtime_restart(monkeypatch):
     from engine import engine_handlers
 
     app = QApplication.instance() or QApplication([])
     events = []
 
-    class _Animations:
-        def __init__(self, resource_manager=None, owner="<unknown>"):
-            events.append(("animations_init", resource_manager, owner))
-
-        def cleanup(self):
-            events.append(("animations_cleanup", None))
-
     class _Dialog:
-        def __init__(self, _settings, _animations, **_kwargs):
+        def __init__(self, _settings, **_kwargs):
             events.append(("dialog_init", None))
 
         def exec(self):
@@ -90,7 +83,6 @@ def test_settings_handler_cleans_dialog_animation_manager_before_runtime_restart
     # The stop-and-restart route (a display not yet initialized); the session route every running saver takes has its
     # own tests (tests/test_settings_session_l1.py).
     monkeypatch.setattr(settings_session, "use_session_route", lambda _engine: False)
-    monkeypatch.setattr(engine_handlers, "AnimationManager", _Animations)
     monkeypatch.setattr(engine_handlers, "_settings_dialog_class", lambda: _Dialog)
     monkeypatch.setattr(
         engine_handlers,
@@ -115,9 +107,7 @@ def test_settings_handler_cleans_dialog_animation_manager_before_runtime_restart
 
     # O1: Settings takes an earlier pause over on this route too; the rebuild is not born paused, and stays dark.
     assert ("paused_at_start", False) in events and engine.pause_owner.state.display_power_on is False
-    assert ("animations_cleanup", None) in events
-    assert events.index(("animations_cleanup", None)) < events.index(("initialize_display", None))
-    assert ("dialog_delete", None) in events
+    assert events.index(("dialog_delete", None)) < events.index(("initialize_display", None))
     assert events.index(("snapshot", "settings", "before_stop")) < events.index(("engine_stop", False))
     assert events.index(("engine_stop", False)) < events.index(("snapshot", "settings", "after_stop"))
     assert events.index(("display_cleanup", None)) < events.index(("dialog_init", None))
@@ -153,19 +143,8 @@ def test_settings_handler_observes_delete_on_close_before_exec_and_never_retouch
             events.append(("destroyed", self._qobject_labels.get(token, "unknown")))
             super()._on_qobject_destroyed(token, *_args)
 
-    class _Animations(QObject):
-        def __init__(self, resource_manager=None, owner="<unknown>", runtime_generation=None):
-            super().__init__()
-            self._timer = QTimer(self)
-            object_refs["animations"] = weakref.ref(self)
-
-        def cleanup(self):
-            events.append(("animations_cleanup", None))
-            self._timer.stop()
-            self.deleteLater()
-
     class _Dialog(QDialog):
-        def __init__(self, _settings, _animations, **_kwargs):
+        def __init__(self, _settings, **_kwargs):
             super().__init__()
             object_refs["dialog"] = weakref.ref(self)
 
@@ -192,7 +171,6 @@ def test_settings_handler_observes_delete_on_close_before_exec_and_never_retouch
         )
 
     engine = _Engine()
-    monkeypatch.setattr(engine_handlers, "AnimationManager", _Animations)
     monkeypatch.setattr(engine_handlers, "_settings_dialog_class", lambda: _Dialog)
     monkeypatch.setattr(
         runtime_destruction,
@@ -219,8 +197,7 @@ def test_settings_handler_observes_delete_on_close_before_exec_and_never_retouch
         )
         qtbot.waitUntil(lambda: replacements == ["replacement"], timeout=2000)
         qtbot.waitUntil(
-            lambda: object_refs["dialog"]() is None
-            and object_refs["animations"]() is None,
+            lambda: object_refs["dialog"]() is None,
             timeout=2000,
         )
 
@@ -229,8 +206,6 @@ def test_settings_handler_observes_delete_on_close_before_exec_and_never_retouch
         ("dialog_exec_return", False)
     )
     assert ("dialog_exec_return", False) in events
-    assert ("watch", "SettingsAnimationManager") in events
-    assert ("watch", "SettingsAnimationTimer") in events
     assert len(barriers) == 1
     assert barriers[0].is_complete is True
     assert engine._active_settings_dialog is None
@@ -257,17 +232,8 @@ def test_settings_handler_terminal_close_cancels_barrier_without_replacement(
     replacements = []
     object_refs = {}
 
-    class _Animations(QObject):
-        def __init__(self, resource_manager=None, owner="<unknown>", runtime_generation=None):
-            super().__init__()
-            self._timer = QTimer(self)
-            object_refs["animations"] = weakref.ref(self)
-
-        def cleanup(self):
-            self.deleteLater()
-
     class _Dialog(QDialog):
-        def __init__(self, _settings, _animations, **_kwargs):
+        def __init__(self, _settings, **_kwargs):
             super().__init__()
             object_refs["dialog"] = weakref.ref(self)
 
@@ -291,7 +257,6 @@ def test_settings_handler_terminal_close_cancels_barrier_without_replacement(
             get_lifecycle_ownership_snapshot=lambda: {},
         ),
     )
-    monkeypatch.setattr(engine_handlers, "AnimationManager", _Animations)
     monkeypatch.setattr(engine_handlers, "_settings_dialog_class", lambda: _Dialog)
     monkeypatch.setattr(
         engine_handlers,
@@ -309,8 +274,7 @@ def test_settings_handler_terminal_close_cancels_barrier_without_replacement(
         time.perf_counter(),
     )
     qtbot.waitUntil(
-        lambda: object_refs["dialog"]() is None
-        and object_refs["animations"]() is None,
+        lambda: object_refs["dialog"]() is None,
         timeout=2000,
     )
 

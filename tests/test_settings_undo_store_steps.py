@@ -13,7 +13,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QRect, Qt
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.settings_manager import SettingsManager
 from core.settings.stored_values import same_stored_value
@@ -39,8 +38,7 @@ def dialog(tmp_path):
     widgets["weather"].update(enabled=True, monitor="ALL")       # one arrangeable widget on every display
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
-    animations = AnimationManager()
-    result = SettingsDialog(manager, animations)
+    result = SettingsDialog(manager)
     QCoreApplication.processEvents()
     try:
         yield result, manager
@@ -50,7 +48,6 @@ def dialog(tmp_path):
         QCoreApplication.processEvents()
         result.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-        animations.cleanup()
         assert manager.flush(timeout=5.0)
         set_active_settings_theme(settings_theme)
         set_active_widget_theme(widget_theme)

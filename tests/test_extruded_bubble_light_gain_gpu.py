@@ -1,14 +1,14 @@
 """Native Light Strength authority; distance falloff/emitter size are separate gates."""
 import numpy as np
 import pytest
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 
 @pytest.fixture
 def particle_light(qt_app):
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import PARTICLE_BLOCK, PARTICLE_VERTEX
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.pass_block_gl import PassBlockGL
     from tools.labs.render_target import OffscreenRenderTarget
 

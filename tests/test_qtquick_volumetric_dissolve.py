@@ -22,7 +22,7 @@ from rendering.gl_programs.volumetric_dissolve_program import (
     volumetric_rank,
     volumetric_release,
 )
-from rendering.quick import gl_query
+from tools.gl_reference import gl_query
 from rendering.quick.transitions.parameter_resolution import resolve_parameterized_phase_c_inputs
 from tools.native_transition_capture import NativeTransitionCapture
 

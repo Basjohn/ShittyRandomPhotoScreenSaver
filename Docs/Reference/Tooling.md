@@ -37,7 +37,7 @@ The Orchestrator Handbook's "where everything is" table points here. A tool nobo
   `tools/artifact_paths.py`; no visible windows in probes and tests; presets are authored content (no tool lists, counts
   or pins preset names or contents).
 
-## Start here: the twenty most used
+## Start here: the most used
 
 | # | Tool | Use it to | Who |
 |---|---|---|---|
@@ -57,11 +57,10 @@ The Orchestrator Handbook's "where everything is" table points here. A tool nobo
 | 13 | `tools/transition_contact_sheet.py` | deterministic transition frames drawn by the native core (`--effect`, `--animate`) | ANY |
 | 14 | `tools/visualizer_replay/record.py` | record real music as a replay clip (`record NAME --seconds 60`; GUI: `tools/music_recorder.py`) | OP (needs music playing) |
 | 15 | `tools/visualizer_replay/owner_worker_gate.py`, `live_engine_gate.py`, `owner_render_parity.py` | native core identity gates: the engine worker against in process (frames, session, drawn pixels) | ANY |
-| 16 | `tools/compute_pass_identity.py` | bit-for-bit before/after of the scene3d compute passes (`record`, `compare`, `paired`) | ANY |
-| 17 | `tools/conventions_identity.py` | bit-identity of every transition and mode across a conventions change (`record`, `compare`, `pairs`) | ANY |
-| 18 | `tools/vulkan_shader_readiness.py` | does every shader compile with `qsb` for every backend (`--out`) | ANY |
-| 19 | `native/core/python/host_check.py`, `composite_check.py`, `import_check.py` | native core proof and GPU-free import check; P1 source remains evidence only | ANY (hidden) / LEAD (translucent) |
-| 20 | `tools/frame_trace_report.py`, `frame_trace_cadence.py` | read a `--frame-trace` binary (handoff median/p95, late overlap, presentation cadence) | ANY |
+| 16 | `tools/conventions_identity.py` | bit-identity of every transition and mode across a conventions change (`record`, `compare`, `pairs`) | ANY |
+| 17 | `tools/vulkan_shader_readiness.py` | does every shader compile with `qsb` for every backend (`--out`) | ANY |
+| 18 | `native/core/python/host_check.py`, `composite_check.py`, `import_check.py` | native core proof and GPU-free import check; P1 source remains evidence only | ANY (hidden) / LEAD (translucent) |
+| 19 | `tools/frame_trace_report.py`, `frame_trace_cadence.py` | read a `--frame-trace` binary (handoff median/p95, late overlap, presentation cadence) | ANY |
 
 ## 1. Workflow and evidence plumbing
 
@@ -246,7 +245,6 @@ window, render control and device that frame holds); one still open at interpret
 
 | Path | What it does and how to run it | Who | Out | Tests / docs |
 |---|---|---|---|---|
-| `tools/compute_pass_identity.py` | Each scene3d compute pass through its real owner on fixed inputs in a hidden GL context: outputs, GL calls, GPU time, texture memory. `record --out DIR [--passes a,b,...]`; `compare BEFORE AFTER` (bit for bit, prints memory changes); `paired --out DIR [--ref REV=HEAD] [--passes ...] [--rounds 41]` (the revision's owners alternated with the working tree's in one process). | ANY | layout | Scene3D_Resources.md; Current_Plan N1.2/N1.7 |
 | `tools/conventions_identity.py` | N1.4's bit-identity proof: every transition and Visualizer mode drawn through its production renderer. `record --out DIR [--part transitions\|modes\|all] [--only IDS...]`; `compare BEFORE AFTER`; `pairs --out DIR [--ref REV=HEAD]` (each changed fragment source at the revision against the working tree, with the conventions flip as sensitivity control). | ANY | layout | `test_conventions_include.py` |
 | `tools/eb_native_shaders.py` | Bakes or checks Extruded Bubble's native shader packs from the Python renderer's texts (N5.6; checklist 16). `--check` (exit 1 when a pack is stale or missing) or `--write` (bake every stale pack), `[--only NAME ...]`. | ANY | the packs in `widgets/spotify_visualizer/shaders/extruded_bubble` (with `--write`) | `test_native_eb_port_core.py`; Native_Port_Playbook checklist 16 |
 | `tools/es_native_shaders.py` | Bakes or checks Extruded Spectrum's native shader packs from the Python renderer's texts (N5.3; checklist 16). `--check` (exit 1 when a pack is stale) or `--write` (bake every stale pack, remove the unmade). | ANY | the packs in `widgets/spotify_visualizer/shaders/extruded_spectrum` (with `--write`) | Native_Port_Playbook checklist 16 |
@@ -544,8 +542,8 @@ Lab gates and plans: [Waveform_Ribbon_Lab_Plan.md](Waveform_Ribbon_Lab_Plan.md),
 | `tools/labs/waveform_ribbon_preflight.py` | WR-00 reference custody and projection fixtures. `--output DIR [--archive ZIP] [--fog-board PNG]`. | layout | `test_waveform_ribbon_preflight.py` |
 | `tools/labs/waveform_ribbon_music_bakeoff.py` | Audio-synchronised full-reactivity comparison on recorded PCM. `--recording PATH --ffmpeg EXE [--start 20] [--seconds 20] [--output DIR] [--proof-only]`. | layout | |
 | `tools/labs/waveform_ribbon_reactivity.py`, `waveform_ribbon_recorded_input.py`, `ribbon_lighting.py`, `render_target.py` | Lab-only deterministic sources and head dynamics; the adapter over the recorded-PCM authority; optical reduction of ribbon history; the shared context-owned offscreen target (`render_target`: 15 tests import it). Libraries. | none | `test_waveform_ribbon_reactivity.py`, `test_ribbon_lighting.py` |
-| `tools/labs/ribbon_material_probe.py` | S3D-1 filament material cards. `--output DIR [--cards DIR] [--frames 90]`. | layout | `test_ribbon_material.py` |
-| `tools/labs/ribbon_frame_probe.py`, `ribbon_path_probe.py`, `ribbon_strip_probe.py` | Early WR probes: CPU width-frame cards `[--output DIR]`; WR-01a CPU geometry `[--output DIR]`; WR-02a native oriented-strip proof and draw cost `--output DIR [--frames 90]`. See Candidates. | layout | |
+| `tools/labs/ribbon_frame_probe.py`, `ribbon_path_probe.py` | Early WR probes: CPU width-frame cards `[--output DIR]`; WR-01a CPU geometry `[--output DIR]`. See Candidates. | layout | |
+| `tools/gl_reference/` | The old Python OpenGL drawing stage: the scene target, its passes, Waveform's scene, the link helper (`gl_resources`) and the offscreen context. For the two scene labs, the native checks' OpenGL halves and tests that run a shader text; no product module may import it, and nothing new is built on it. Library. | none | `test_product_imports_no_pyopengl.py` |
 | `tools/labs/extruded_bubble_lab.py` | EB composition lab (section 4A primitives per operator mock, beside the mocks). No argparse. | `Docs/Reference/Extruded_Bubble/` target paths | |
 | `tools/labs/extruded_bubble_references.py` | Resolves the current EB target paths from their sole asset registry, before GL. Library. | none | `test_extruded_bubble_references.py` |
 | `tools/labs/extruded_bubble_ice_stage.py` | Extruded Bubble's ice on bubbles put where they show it, in one moment of a recorded song's water, through the product's own route: `sheet group small levels sun views fuse:both fuse:one fuse:far fuse:third --out DIR [--frames N,N] [--film] [--seconds S] [--set KEY=JSON]`. No sound, no device. | layout | |
@@ -578,7 +576,7 @@ found on 12 Nov 2026, counting an import or a path mention as a caller. "Newer" 
 | `tools/check_ui_parity.py` | Static Settings-UI parity scan; no test, no caller, one Harness_Index line; real-dialog tests replaced stub-host checks. | tests that open the real `SettingsDialog` | medium |
 | `tools/extruded_bubble_source_audit.py` | Read-only diagnostic whose violations were its documented purpose; EB is accepted; no test, only TestSuite notes. | `visualizer_replay/extruded_bubble_forensics.py` | low (documented as a diagnostic) |
 | `tools/visualizer_replay/cadence_parity.py`, `eb_collision_probe.py`, `eb_chain_population_probe.py`, `extruded_bubble_coverage_probe.py`, `extruded_bubble_held_bands.py`, `extruded_bubble_traces.py` | EB/Bubble one-question probes with no test; mentioned only in Harness_Index and the EB investigation record; EB is accepted ("reused only when a concrete regression is reopened"). | `extruded_bubble_forensics.py`, `bubble_response_comparison.py` | low |
-| `tools/labs/ribbon_frame_probe.py`, `ribbon_path_probe.py`, `ribbon_strip_probe.py` | Early WR-01a/WR-02a probes (CPU cards, strip proof) from before the production Waveform mode; no test; `Ribbon_Path.md` only. | `tools/labs/waveform_ribbon_lab.py` | low |
+| `tools/labs/ribbon_frame_probe.py`, `ribbon_path_probe.py` | Early WR-01a probes (CPU cards) from before the production Waveform mode; no test; `Ribbon_Path.md` only. | `tools/labs/waveform_ribbon_lab.py` | low |
 | `tools/qtquick_*_smoke.py` for Abandonment, Achievement Pulse, Clock, Gmail, Media, Reddit, Weather, Friend/System Stats (8 tools) | No test; only Harness_Index lists them; each opens a real window; the hidden `card_surface_capture`, `surface_material_capture` and `ordinary_widget_resize_capture` render the same cards without one. Keep until the operator wants the retained-state sheets. | hidden captures in section 8 | low |
 | `tools/hardware_ingress_validator.py`, `media_key_reality_harness.py`, `media_key_matrix_harness.py`, `media_key_matrix_compare.py` | Four overlapping U-05 harnesses (same scenarios, same flags); no test; no doc beyond Harness_Index. | one of them, chosen by the operator | low |
 | `tools/native_schema_check.py` | Spectrum-only native schema parity that `native/core/python/packet_reader_check.py`'s `parity` round repeats through the C++ reader (its docstring says "as tools/native_schema_check.py"); no test imports it; the Python half is covered by `test_native_packet_reader_sources.py`. | `packet_reader_check.py` | low |
@@ -608,4 +606,3 @@ they drift with every tool added; `tests/test_tooling_inventory.py` is the check
 
 Page generated by hand from the tools' own argparse and source, so it can drift: when a row and `--help` disagree,
 `--help` wins and the row is wrong (fix it in the same commit).
-

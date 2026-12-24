@@ -228,7 +228,7 @@ def scene_program(renderer: Any, scene: Any, old: str, new: str, destination_siz
     if scene.environment:
         passes.append(EnvironmentStep(SCENE_ENVIRONMENT, new, environment_size(destination_size)))
     if getattr(scene, "source_environment", False):
-        # N5.2f: the old picture's environment (Python's PhotoEnvironment role "source", of the source's own pixels).
+        # N5.2f: the old picture's environment (of the source's own pixels).
         passes.append(EnvironmentStep(SCENE_SOURCE_ENVIRONMENT, old,
                                       environment_size(source_size if source_size is not None else destination_size)))
     populations = {population.draw: population for population in getattr(scene, "populations", ())}

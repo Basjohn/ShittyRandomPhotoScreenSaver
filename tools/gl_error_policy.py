@@ -5,7 +5,7 @@ call, measured (2026-10-03, offscreen) at 45-60% of each Python Visualizer mode'
 with the native core and loads no PyOpenGL; what still draws from Python are labs, probes and reference checks. Those
 that measure call ``disable_per_call_gl_error_checking`` before ``OpenGL.GL`` is first imported, which is when PyOpenGL
 binds its checker; everything else keeps the per-call checking, which is stricter. An offscreen read still reports what
-is pending (``rendering/quick/offscreen_target.py::raise_pending_gl_error``).
+is pending (``tools/gl_reference/offscreen_target.py::raise_pending_gl_error``).
 """
 from __future__ import annotations
 

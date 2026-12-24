@@ -78,11 +78,11 @@ def test_frozen_theme_root_uses_same_programdata_srpss_asset_root_as_presets(mon
 
     program_data = tmp_path / "ProgramData"
     monkeypatch.setenv("PROGRAMDATA", str(program_data))
-    monkeypatch.setattr(module, "_is_frozen_runtime", lambda: True)
+    monkeypatch.setattr(module, "is_installed_runtime", lambda: True)
     assert module.resolve_settings_themes_directory() == program_data / "SRPSS" / "themes"
 
     explicit = tmp_path / "explicit-themes"
     assert module.resolve_settings_themes_directory(explicit) == explicit
 
-    monkeypatch.setattr(module, "_is_frozen_runtime", lambda: False)
+    monkeypatch.setattr(module, "is_installed_runtime", lambda: False)
     assert module.resolve_settings_themes_directory() == ROOT / "themes"

@@ -17,24 +17,16 @@ in the neighbourhood moves the gather returns the pixel unchanged, so a still
 frame, the run's endpoints and every static region are exact (nine tile fetches, one scene fetch).
 
 The blur never exceeds two tiles (K is 1/40 of the target's height), which the
-neighbourhood covers. Textures are sized from the target's allocation bucket and
-dropped with it; no allocation per frame.
+neighbourhood covers. This module holds the passes' texts and the tile's size; the native core
+draws them (``rendering/quick/transitions/native_scene.py``).
 """
 from __future__ import annotations
 
-import ctypes
-
-from rendering.lazy_gl import gl_module
-
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.portable import portable_program
-from rendering.gl_programs.scene3d import Scene3DBlockLayout
+from rendering.gl_programs.scene3d import SCENE3D_COMPUTE_BLOCK_BINDING, Scene3DBlockLayout
+from rendering.quick.scene3d.post import FULLSCREEN_VERTEX_SOURCE
 
-from .compute import COMPUTE_BLOCK_BINDING, DispatchBlocks, bound_image, dispatch
-from .post import FULLSCREEN_VERTEX_SOURCE
-from .uniforms import PassBlocks
-
-gl = gl_module("OpenGL.GL", __name__, "gl")
 
 #: N5.2d (N4.i): the define the native core's packs of these texts are baked with (``rendering.gl_programs.conventions``).
 NATIVE_FRAME_DEFINE = "SRPSS_NATIVE_CORE"
@@ -57,9 +49,8 @@ ivec2 sceneMemoryTexel(ivec2 texel, ivec2 size) {{ return texel; }}
 vec2 sceneVelocityAt(sampler2D velocity, ivec2 texel) {{ return texelFetch(velocity, texel, 0).xy; }}
 #endif
 """
-
-
 MOTION_BLUR_TAPS = 16
+
 # Rows one tile-max workgroup can hold: K <= 256 covers targets up to ~10,000 px high.
 MOTION_BLUR_MAX_TILE = 256
 _TILE_ROW_INVOCATIONS = 64
@@ -71,11 +62,12 @@ _TILE_ROW_INVOCATIONS = 64
 # an RGBA16F, as the velocity is), stored back unchanged.
 # Bindings (one namespace on Vulkan): the velocity on texture unit 0, the tiles on image unit 1.
 _TILE_MAX_BLOCK = Scene3DBlockLayout.of("MotionTileMax", (("uTile", "int"),))
+
 _TILE_MAX_COMPUTE = f"""#version 460 core
 layout(local_size_x = {_TILE_ROW_INVOCATIONS}) in;
 layout(binding = 0) uniform sampler2D uVelocity;
 layout(rgba16f, binding = 1) writeonly uniform image2D uTiles;
-{_TILE_MAX_BLOCK.glsl(COMPUTE_BLOCK_BINDING)}
+{_TILE_MAX_BLOCK.glsl(SCENE3D_COMPUTE_BLOCK_BINDING)}
 {NATIVE_FRAME_GLSL}shared vec2 rowLongest[{MOTION_BLUR_MAX_TILE}];
 void main() {{
     ivec2 size = textureSize(uVelocity, 0);
@@ -190,6 +182,7 @@ void main() {{
     FragColor = sum / total;
 }}
 """
+
 # N1.6: the gather's values in one std140 pass block (``portable_program``): the scene, the velocity and the tiles at
 # units 0-2, the tile size, the target's size and the longest blur in the block.
 _, (_GATHER_FRAGMENT,), _GATHER_BLOCK = portable_program(
@@ -205,153 +198,7 @@ def motion_blur_tile(height: int) -> int:
     return tile
 
 
-class MotionBlur:
-    def __init__(self, label: str) -> None:
-        self.label = label
-        self._key: tuple[int, int] | None = None
-        # (texture, fbo, width, height): the tile max (a compute-written image, no framebuffer), blurred scene.
-        self._passes: list[tuple[int, int, int, int]] = []
-        self._blocks = DispatchBlocks(f"{label} motion blur")
-        self._gather_blocks = PassBlocks(f"{label} motion gather")
-
-    @property
-    def has_resources(self) -> bool:
-        return bool(self._passes) or self._blocks.has_resources or self._gather_blocks.has_resources
-
-    def apply(self, scene_texture: int, velocity_texture: int, allocation: tuple[int, int], resources,
-              vao: int) -> int:
-        """Blur ``scene_texture`` along ``velocity_texture``; returns the blurred scene.
-
-        Both cover the whole allocation (outside the drawn rect: black, no motion);
-        so does the result. The caller has turned depth testing and writes off, and
-        the host fence restores texture units 0-2 and the program, so none of that is
-        repeated here (every GL call costs the render thread ~2 us). Image unit 1 is
-        handed back by ``bound_image``; the tile size travels in the pass's dispatch block.
-        """
-        self.warm(allocation)
-        width, height = allocation
-        tile = motion_blur_tile(height)
-        (tiles, _tiles_fbo, tile_w, tile_h), (blurred, blurred_fbo, _bw, _bh) = self._passes
-
-        # The gather samples the tile image, so the dispatch owns a texture-fetch barrier.
-        gl.glUseProgram(resources.compute_program("motion_tile_max", _TILE_MAX_COMPUTE))
-        gl.glBindTextureUnit(0, velocity_texture)
-        with self._blocks.bound(_TILE_MAX_BLOCK.pack({"uTile": tile})), \
-                bound_image(1, tiles, gl.GL_WRITE_ONLY, gl.GL_RGBA16F):
-            dispatch((tile_w, tile_h, 1), gl.GL_TEXTURE_FETCH_BARRIER_BIT)
-
-        gl.glBindVertexArray(vao)
-        gl.glActiveTexture(gl.GL_TEXTURE0)
-        program = resources.program("motion_gather", FULLSCREEN_VERTEX_SOURCE, _GATHER_FRAGMENT)
-        gl.glBindFramebuffer(gl.GL_FRAMEBUFFER, blurred_fbo)
-        gl.glViewport(0, 0, width, height)
-        gl.glUseProgram(program)
-        gl.glBindTexture(gl.GL_TEXTURE_2D, scene_texture)
-        gl.glActiveTexture(gl.GL_TEXTURE1)
-        gl.glBindTexture(gl.GL_TEXTURE_2D, velocity_texture)
-        gl.glActiveTexture(gl.GL_TEXTURE2)
-        gl.glBindTexture(gl.GL_TEXTURE_2D, tiles)
-        with self._gather_blocks.bound(_GATHER_BLOCK.pack({"uTile": tile, "uSize": (width, height),
-                                                           "uLongest": 2.0 * tile})):
-            gl.glDrawArrays(gl.GL_TRIANGLES, 0, 3)
-        gl.glActiveTexture(gl.GL_TEXTURE0)
-        return blurred
-
-    def warm(self, allocation: tuple[int, int]) -> bool:
-        """Allocate for ``allocation`` if not yet (ahead of a run, or at first use), one unit per call (the textures,
-        the dispatch blocks, then the gather's pass blocks); True if all of it was."""
-        if self._key == allocation:
-            return self._blocks.warm() and self._gather_blocks.warm()
-        self.release()
-        self._allocate(*allocation)
-        self._key = allocation
-        return False
-
-    def _allocate_texture(self, width: int, height: int, internal: int) -> int:
-        """Register a pass texture before its named immutable allocation can fail."""
-        texture_name = (ctypes.c_uint * 1)()
-        gl.glCreateTextures(gl.GL_TEXTURE_2D, 1, texture_name)
-        texture = int(texture_name[0])
-        if not texture:
-            raise RuntimeError(f"{self.label} motion blur texture allocation failed")
-        self._passes.append((texture, 0, width, height))
-        for parameter in (gl.GL_TEXTURE_MIN_FILTER, gl.GL_TEXTURE_MAG_FILTER):
-            gl.glTextureParameteri(texture, parameter, gl.GL_NEAREST)
-        gl.glTextureStorage2D(texture, 1, internal, width, height)
-        return texture
-
-    def _allocate(self, width: int, height: int) -> None:
-        tile = motion_blur_tile(height)
-        tile_w, tile_h = -(-width // tile), -(-height // tile)
-        # The tile max is a compute-written image; only the blurred scene is drawn.
-        self._allocate_texture(tile_w, tile_h, gl.GL_RGBA16F)   # .xy used (N1.7: QRhi has no RG16F)
-        texture = self._allocate_texture(width, height, gl.GL_RGBA8)
-        # The blurred scene is the bloom chain's source when both run: bilinear taps, an edge that clamps.
-        for parameter in (gl.GL_TEXTURE_MIN_FILTER, gl.GL_TEXTURE_MAG_FILTER):
-            gl.glTextureParameteri(texture, parameter, gl.GL_LINEAR)
-        for wrap in (gl.GL_TEXTURE_WRAP_S, gl.GL_TEXTURE_WRAP_T):
-            gl.glTextureParameteri(texture, wrap, gl.GL_CLAMP_TO_EDGE)
-        framebuffer_name = (ctypes.c_uint * 1)()
-        gl.glCreateFramebuffers(1, framebuffer_name)
-        fbo = int(framebuffer_name[0])
-        if not fbo:
-            raise RuntimeError(f"{self.label} motion blur framebuffer allocation failed")
-        self._passes[-1] = (texture, fbo, width, height)
-        gl.glNamedFramebufferTexture(fbo, gl.GL_COLOR_ATTACHMENT0, texture, 0)
-        if gl.glCheckNamedFramebufferStatus(fbo, gl.GL_FRAMEBUFFER) != gl.GL_FRAMEBUFFER_COMPLETE:
-            raise RuntimeError(f"{self.label} motion blur pass incomplete at {width}x{height}")
-
-    def release(self) -> None:
-        errors: list[str] = []
-        kept: list[tuple[int, int, int, int]] = []
-        for texture, fbo, width, height in self._passes:
-            try:
-                if fbo:
-                    gl.glDeleteFramebuffers(1, [fbo])
-                    fbo = 0
-                if texture:
-                    gl.glDeleteTextures([texture])
-                    texture = 0
-            except Exception as exc:
-                errors.append(str(exc))
-            if texture or fbo:
-                kept.append((texture, fbo, width, height))
-        self._passes = kept
-        self._key = None
-        for blocks in (self._blocks, self._gather_blocks):
-            try:
-                blocks.release()
-            except Exception as exc:
-                errors.append(str(exc))
-        if errors:
-            raise RuntimeError(f"{self.label} motion blur cleanup incomplete: {' | '.join(errors)}")
-
-
-def motion_program(resources, key: str, sources: tuple, motion_sources: tuple,
-                   samplers: tuple[str, ...], motion: bool) -> tuple:
-    """An effect's program: its own, or (with motion blur) the variant that writes motion.
-
-    Without motion blur the effect draws with exactly its own program, so its pixels
-    cannot change.
-
-    Each variant is (vertex, fragment, block): its values are one std140 pass block (N1.6). The result is (program,
-    the uniforms of its ``samplers`` (for ``bind_frame``), the program's values, its block): the draw sets the values
-    (``set_motion_values`` for the motion inputs) and binds ``pack_block(block, values)``.
-    """
-    if motion:
-        key, sources = key + "_motion", motion_sources
-    vertex, fragment, block = sources
-    return resources.program(key, vertex, fragment), resources.uniforms(key, samplers), resources.values(key), block
-
-
-def set_motion_values(values: dict, frame, before: float, time_uniform: str = "uProgress") -> None:
-    """A motion-writing variant's own inputs (``scene3d_motion_vertex`` / ``scene3d_motion_fragment``) into its pass
-    block's ``values`` (``MeshResources.values``): the time input one shutter ago (``<time_uniform>Before``) and the
-    viewport the motion is measured in."""
-    values[f"{time_uniform}Before"] = float(before)
-    values["uViewport"] = (float(frame.viewport[2]), float(frame.viewport[3]))
-
-# (key, vertex, fragment) or (key, compute) of the programs ``MotionBlur.apply`` uses (for a gradual warm-up).
+# (key, compute) and (key, vertex, fragment) of the two passes.
 MOTION_BLUR_PROGRAMS = (
     ("motion_tile_max", _TILE_MAX_COMPUTE),
     ("motion_gather", FULLSCREEN_VERTEX_SOURCE, _GATHER_FRAGMENT),

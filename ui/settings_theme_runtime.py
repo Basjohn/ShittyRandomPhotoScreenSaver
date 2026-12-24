@@ -12,7 +12,6 @@ asked to reapply the previous theme before the original exception is re-raised.
 from __future__ import annotations
 
 from collections.abc import Callable
-from os import PathLike
 from time import perf_counter_ns
 
 from core.logging.logger import get_logger
@@ -186,27 +185,8 @@ def apply_settings_border_choice(value: object) -> bool:
     return True
 
 
-def activate_settings_theme_file(
-    path: str | PathLike[str] | None,
-):
-    """Safely activate one optional file-backed theme.
-
-    File absence or any parse/schema/semantic validation failure activates the
-    compiled-in Default Dark ThemeSpec. The returned load result preserves the
-    error detail for a future Themes UI without making Settings depend on disk
-    theme files.
-    """
-
-    from ui.settings_theme_io import load_settings_theme_or_default
-
-    result = load_settings_theme_or_default(path)
-    set_active_settings_theme(result.theme)
-    return result
-
-
 __all__ = [
     "SettingsThemeListener",
-    "activate_settings_theme_file",
     "apply_settings_border_choice",
     "apply_settings_opacity_adjust",
     "get_active_settings_theme",

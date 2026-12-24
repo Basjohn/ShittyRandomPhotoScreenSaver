@@ -28,6 +28,7 @@ from ui.studio.schema import (
     StudioPreset, StudioProperty, StudioSchema, settings_label,
 )
 from ui.studio.technical import TECHNICAL_GROUP
+from ui.studio.fixture_inputs import RecordedSteps, beats
 
 MODE = "waveform_ribbon"
 PREFIX = "waveform_ribbon_"
@@ -431,7 +432,6 @@ class AdvanceInput:
 _BEAT_SHAPE = {"kick": ((1.0, .25, .05), .2, .12), "snare": ((.2, 1.0, .35), .16, .1),
                "vocal_swell": ((.1, .35, 1.0), .14, .4)}
 # Onset magnitudes cycle so the runtime's accent contrast (against a running mean) stays musical.
-_ACCENTS = (1.0, .55, .8, .45)
 
 
 def _calibrated(position: float):
@@ -443,11 +443,6 @@ def _calibrated(position: float):
     f = max(0., min(1., position))
     bands = tuple(low + (high - low) * f for low, high in BAND_SPAN)
     return bands, PASSAGE_SPAN[0] + (PASSAGE_SPAN[1] - PASSAGE_SPAN[0]) * f
-
-
-def _beats(period: float, start: float, end: float, kind: str, strength: float, offset: int = 0):
-    count = int((end - start) / period) + 1
-    return [(start + i * period, kind, strength * _ACCENTS[(i + offset) % len(_ACCENTS)]) for i in range(count)]
 
 
 def _groove(position, loudness, presence, beats, *, level=lambda _t: 1.0, lanes=(1., 1., 1.)):
@@ -469,15 +464,15 @@ def _groove(position, loudness, presence, beats, *, level=lambda _t: 1.0, lanes=
 #                onsets: [(time, kind, magnitude)])
 def _synthetic_table():
     duration = 10.0
-    quiet_beats = _beats(1.0, .3, duration, "kick", .5)
-    mid_beats = _beats(.5, .1, duration, "kick", 1.4) + _beats(1.0, .35, duration, "snare", 1.0, 1)
-    peak_beats = (_beats(.45, .05, duration, "kick", 2.4) + _beats(.9, .275, duration, "snare", 1.8, 2)
-                  + _beats(1.8, .6, duration, "vocal_swell", 1.2))
-    bass_beats = _beats(.6, 0., duration, "kick", 1.8)
-    mid_lane = _beats(.8, .2, duration, "snare", 1.6)
-    high_lane = _beats(1.25, 0., duration, "vocal_swell", 1.4)
+    quiet_beats = beats(1.0, .3, duration, "kick", .5)
+    mid_beats = beats(.5, .1, duration, "kick", 1.4) + beats(1.0, .35, duration, "snare", 1.0, 1)
+    peak_beats = (beats(.45, .05, duration, "kick", 2.4) + beats(.9, .275, duration, "snare", 1.8, 2)
+                  + beats(1.8, .6, duration, "vocal_swell", 1.2))
+    bass_beats = beats(.6, 0., duration, "kick", 1.8)
+    mid_lane = beats(.8, .2, duration, "snare", 1.6)
+    high_lane = beats(1.25, 0., duration, "vocal_swell", 1.4)
     hits = [(3., "kick", 2.6), (6.5, "snare", 2.4)]
-    decay_beats = _beats(.5, .1, 2., "kick", 2.0)
+    decay_beats = beats(.5, .1, 2., "kick", 2.0)
 
     def decaying(t):
         return 1. if t < 2. else math.exp(-(t - 2.) / 1.5)
@@ -538,28 +533,18 @@ class SyntheticInputs:
                                loudness=float(loudness), presence=float(presence))
 
 
-class RecordedInputs:
+class RecordedInputs(RecordedSteps):
     """Advance inputs extracted from a recording by the production replay (see waveform_recorded_inputs)."""
 
     def __init__(self, fixture: StudioFixture, steps: tuple[AdvanceInput, ...], origin: float,
                  period: float = 0.0) -> None:
-        self.fixture = fixture
-        self._steps = steps
-        self._origin = origin      # first source time whose frame is ready; Studio time 0
-        self.period = float(period)        # > 0: a seamless loop (``ui/studio/clip_loop.py``)
+        super().__init__(fixture, steps, origin, period)
         serials = [o.serial for step in steps if step.now >= origin - 1e-9 for o in step.onsets]
         self._span = clip_loop.onset_span(serials, (min(serials) - 1) if serials else 0)
 
     def shifted(self, step, cycle: int):
         """``step`` ``cycle`` whole passes on (times moved, onset serials kept increasing)."""
         return clip_loop.shift_advance(step, cycle * self.period, cycle * self._span)
-
-    def steps(self, until: float) -> Iterable[AdvanceInput]:
-        limit = self._origin + until + 1e-9
-        for step in self._steps:
-            if step.now > limit:
-                return
-            yield step
 
 
 # ------------------------------------------------------------------------- evaluator
@@ -1161,18 +1146,8 @@ class WaveformStudioAdapter(StudioModeAdapter):
         """Analyse ``clip`` out of process; ``finished(RecordedInputs | None, error)`` on the GUI thread.
         Returns the cancellable job, or None when the result was cached (``finished`` already ran)."""
         from ui.studio import engine_answers
-        from ui.studio.waveform_recorded_inputs import ClipLoadJob
         key = self._clip_key(clip, values)
-        cached = engine_answers.analysed(MODE, key)
-        if cached is not None:
-            finished(cached, "")
-            return None
-
-        def remember(result, error=""):
-            if result is not None and not error:
-                engine_answers.remember(MODE, result, key)   # the bounded per-mode store
-            finished(result, error)
-        return ClipLoadJob(clip, values, remember)
+        return engine_answers.load_clip_once(MODE, key, clip, values, finished)
 
 
 __all__ = [

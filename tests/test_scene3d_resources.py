@@ -7,8 +7,8 @@ import pytest
 from OpenGL import GL as gl
 
 from rendering.gl_programs.item_quad import item_quad_program
-from rendering.quick.scene3d import resources as resource_module
-from rendering.quick.scene3d.resources import MeshResources
+from tools.gl_reference import resources as resource_module
+from tools.gl_reference.resources import MeshResources
 from tools.labs.render_target import OffscreenRenderTarget
 
 
@@ -165,4 +165,3 @@ def test_static_mesh_dsa_upload_draws_and_leaves_generic_vao_and_vbo_bindings_un
         gl.glDeleteBuffers(1, [sentinel_vbo])
         gl.glDeleteVertexArrays(1, [sentinel_vao])
         capture.close()
-

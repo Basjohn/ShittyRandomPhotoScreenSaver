@@ -123,10 +123,10 @@ def test_near_level_native_ground_coverage_and_approach_grows_real_geometry(qt_a
     from core.ribbon_packet import pack_ribbons
     from rendering.gl_programs.waveform_ribbon import FLOOR_WORLD_GLSL
     from tests.test_waveform_infinite_floor import probe_floor_vertex
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.scene3d.waveform import floor_vertices
-    from rendering.quick.scene3d.resources import MeshResources
-    from rendering.quick.scene3d.ribbon import RibbonPrimitive
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from rendering.quick.scene3d.waveform_plan import floor_vertices
+    from tools.gl_reference.resources import MeshResources
+    from tools.gl_reference.ribbon import RibbonPrimitive
     target=OffscreenRenderTarget(240,160);floor=MeshResources('near-level floor test');body=RibbonPrimitive()
     fragment='#version 460 core\n'+FLOOR_WORLD_GLSL+'''
 out vec4 FragColor;void main(){vec3 world;float depth;if(!floorWorldHit(world,depth))discard;

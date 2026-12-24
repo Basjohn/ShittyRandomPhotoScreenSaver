@@ -97,12 +97,11 @@ del told[:]
 """
 
 
-@pytest.mark.parametrize("leave, bridged", [
-    ("end(reason='test')", True),
-    ("run(app, stop=app.quit, loop_left=lambda: None, exit_after_seconds=0.05)", True),
-    ("cleanup()", False),
+@pytest.mark.parametrize("leave", [
+    "end(reason='test')",
+    "run(app, stop=app.quit, loop_left=lambda: None, exit_after_seconds=0.05)",
 ])
-def test_a_kernel_lives_and_ends_with_no_engine_and_no_display(tmp_path, leave, bridged):
+def test_a_kernel_lives_and_ends_with_no_engine_and_no_display(tmp_path, leave):
     """Settings are events, a pause and the dark reach what shows, the service is retired once before the threads it may
     still ask, and no part of a screensaver is loaded for it."""
     ended = f"""
@@ -110,10 +109,10 @@ threads = kernel.thread_manager.shutdown
 kernel.thread_manager.shutdown = lambda *a, **k: (told.append("threads"), threads(*a, **k))[1]
 kernel.{leave}
 kernel.{leave}
-assert told == ["retired", "threads"] + ([] if {bridged} else ["threads"]), told       # end() works once
+assert told == ["retired", "threads"], told       # end() works once
 assert kernel.display_power.is_retired and kernel.running_apps is None and services.is_retired
 kernel.settings_manager.set("input.interaction_mode", False)
-assert len(heard) == (2 if {bridged} else 1), heard
+assert len(heard) == 2, heard
 print(loaded())
 """
     assert _printed_by(_ALONE + ended, str(tmp_path), half=SCREENSAVER) == "[]"

@@ -32,13 +32,13 @@ from tools.pass_block_gl import PassBlockGL
 gl = PassBlockGL(GL)
 
 from rendering.gl_programs.scene3d_optics import SCENE3D_OPTICS_GLSL
-from rendering.quick.scene3d.defocus import SCENE_DEFOCUS_GLSL, DefocusLayer
-from rendering.quick.scene3d.probe import SCENE3D_PROBE_GLSL, SceneProbe
+from tools.gl_reference.defocus import SCENE_DEFOCUS_GLSL, DefocusLayer
+from tools.gl_reference.probe import SCENE3D_PROBE_GLSL, SceneProbe
 from rendering.gl_programs.scene3d_spheres import SCENE3D_SPHERES_GLSL, SCENE3D_SPHERES_VERTEX_GLSL
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL, water_sun_below
-from rendering.quick.render.gl_resources import compile_program, delete_program
-from rendering.quick.scene3d.resources import MeshResources
-from rendering.quick.scene3d.target import SCENE_OIT_GLSL, SceneTarget
+from tools.gl_reference.gl_resources import compile_program, delete_program
+from tools.gl_reference.resources import MeshResources
+from tools.gl_reference.target import SCENE_OIT_GLSL, SceneTarget
 from tools.labs.render_target import OffscreenRenderTarget
 from tools.labs.extruded_bubble_references import resolve_references
 from rendering.gl_programs.extruded_bubble_scene import ENGINE, MODES

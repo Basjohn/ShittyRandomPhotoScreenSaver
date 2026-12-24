@@ -21,7 +21,7 @@ and a frame where nothing of a bar shows), in the renderer's order and with its 
 Every pass but the shadow's blends straight alpha over (SRC_ALPHA, ONE_MINUS_SRC_ALPHA; alpha ONE, ONE_MINUS_SRC_ALPHA: the Python
 render host's state, the core's ``alpha``), unculled (the host's).
 
-Mirror Faces reads the wallpaper from two item textures (``backdrop``, ``backdrop_previous``: ``BackdropEnvironment``'s
+Mirror Faces reads the wallpaper from two item textures (``backdrop``, ``backdrop_previous``: ``Reflection``'s
 two slots, the units Python binds), mipmapped, linear, clamped, the rows as Python uploads them; both hold a 1x1
 placeholder until the first wallpaper (the fragment reads them only while ``bars_u_mirror`` is above 0). Their
 sender (``resources_held``) follows the drawn item's ``extruded_spectrum_values.Reflection``.

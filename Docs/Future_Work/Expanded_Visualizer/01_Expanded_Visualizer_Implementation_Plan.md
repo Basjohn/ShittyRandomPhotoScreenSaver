@@ -1282,7 +1282,9 @@ can most geometry normally."
     completion edge; a refused move re-expands on the source, so the reducer's rollback finds it as it was; the
     intent is never written by a move. The Edit holds (Fullscreen Edit, an Edit beside the view) withdraw the glyphs
     and refuse a stale side press.
-  - The move is Edit's own display hop and Save with no chrome: `QuickCustomLayoutOwner.move_visualizer_to_display`
+  - (As built then; nothing called that member any more and it is gone since 24 Dec: an expanded card moves by
+    `transfer_visualizer_presentation_to`, the small card by its arrow and Save.)
+    The move is Edit's own display hop and Save with no chrome: `QuickCustomLayoutOwner.move_visualizer_to_display`
     opens a session holding only the Visualizer (no scene bound), projects its rect onto the target as the hop does
     (`_project_onto_display`, shared with `transfer_display`), lets the scene coordinator run the retained transfer
     transaction, then Saves (commit where Edit commits it, the monitor route included, and live promotion, no

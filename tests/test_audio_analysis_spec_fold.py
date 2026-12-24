@@ -14,7 +14,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
@@ -96,7 +95,7 @@ def _settings_cache(manager, mode, wild):
                     f"preset_{mode}": get_custom_preset_index(mode), **wild})
     widgets["spotify_visualizer"] = section
     manager.set("widgets", widgets)
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     try:
         dialog._switch_tab(dialog._tab_index_for_key("visualizers"))

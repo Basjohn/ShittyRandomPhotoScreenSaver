@@ -15,7 +15,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
@@ -73,7 +72,7 @@ def test_settings_idle_imports_the_first_studio_open_and_its_mode(manager, monke
 
     imported: list[str] = []
     monkeypatch.setattr(warm_up, "import_module", lambda name: imported.append(name))
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     assert imported == [], "the constructor imports nothing for the Studio: the warm-up is idle work"
     _run_idle_queue(dialog, monkeypatch)
     mode = manager.get("widgets.spotify_visualizer.mode")
@@ -88,7 +87,7 @@ def test_settings_idle_derives_the_studio_theme_the_open_reads(manager, monkeypa
     from ui.settings_dialog import SettingsDialog
     from ui.settings_theme_runtime import get_active_settings_theme
 
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     monkeypatch.setattr(studio_theme_module, "_derivations", [])            # no earlier test's derivation counts
     _run_idle_queue(dialog, monkeypatch)
     derivations = []

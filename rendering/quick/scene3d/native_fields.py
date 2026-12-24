@@ -95,8 +95,7 @@ def edge_field_sources() -> dict[str, str]:
 def edge_field_recipe(pixel_size: tuple[int, int], low: float, high: float, *, input_texture: str,
                       output: str) -> NativeFieldRecipe:
     """The edge field of the item texture ``input_texture`` (the photograph) for a render of ``pixel_size`` device
-    pixels and the thresholds ``low`` / ``high``, into the item texture ``output`` (rgba16f): ``EdgeField._build``'s
-    dispatches as data."""
+    pixels and the thresholds ``low`` / ``high``, into the item texture ``output`` (rgba16f)."""
     size = ef.edge_field_size(pixel_size)
     width, height = size
     groups = (-(-width // ef._GROUP), -(-height // ef._GROUP), 1)
@@ -149,9 +148,8 @@ def propagation_sources(name: str, cost_glsl: str) -> dict[str, str]:
 def propagation_recipe(name: str, seed_layout: Scene3DBlockLayout, pixel_size: tuple[int, int], sources, bound: float,
                        cost_values: dict, *, arrival: str, extent: str,
                        passes: int = pf.PROPAGATION_PASSES) -> NativeFieldRecipe:
-    """The arrival field and its extent for a render of ``pixel_size`` (``PropagationField.build_step``'s dispatches:
-    the seed, ``passes`` relax passes forward and back over the same two images, the extent), into the item textures
-    ``arrival`` and ``extent`` (r32f). No input: the field is the consumer's cost alone."""
+    """The arrival field and its extent for a render of ``pixel_size`` (the seed, ``passes`` relax passes forward and
+    back over the same two images, the extent), into the item textures ``arrival`` and ``extent`` (r32f). No input: the field is the consumer's cost alone."""
     size = pf.propagation_size(pixel_size)
     width, height = size
     groups = (-(-width // pf._GROUP), -(-height // pf._GROUP), 1)

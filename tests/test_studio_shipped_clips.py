@@ -221,7 +221,6 @@ def _open_spy(monkeypatch):
 def test_opening_settings_never_reads_the_studio_clips(qt_app, tmp_path, monkeypatch):
     from copy import deepcopy
     from PySide6.QtCore import QCoreApplication, QEvent
-    from core.animation import AnimationManager
     from core.settings.capability_activation import set_widget_family_activated
     from core.settings.default_contract import require_canonical_default
     from core.settings.settings_manager import SettingsManager
@@ -242,7 +241,7 @@ def test_opening_settings_never_reads_the_studio_clips(qt_app, tmp_path, monkeyp
         widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
     manager.set("sources.folders", [str(tmp_path)])
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     try:
         QCoreApplication.processEvents()
         index = dialog._tab_index_for_key("visualizers")

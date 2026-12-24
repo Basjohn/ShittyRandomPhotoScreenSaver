@@ -13,7 +13,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.settings.default_contract import (
     resolve_card_border_width_setting_px,
 )
@@ -34,7 +33,7 @@ def manager(tmp_path, monkeypatch):
 
 
 def _open(manager):
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     dialog._switch_tab(dialog._tab_index_for_key("themes"))
     for _ in range(5):

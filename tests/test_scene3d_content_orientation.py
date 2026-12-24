@@ -8,8 +8,8 @@ from OpenGL import GL as gl
 
 from core.settings.visualizer_mode_registry import get_visualizer_presentation_policy
 from rendering.quick.scene3d.frame import item_pixel_rect, orient_visualizer_scene_frame
-from rendering.quick.scene3d.resources import MeshResources
-from rendering.quick.scene3d.target import SceneTarget
+from tools.gl_reference.resources import MeshResources
+from tools.gl_reference.target import SceneTarget
 from rendering.quick.visualizer.render_contract import QuickVisualizerRenderFrame
 from tests._visualizer_presentation import resolve_presentation
 from tests.test_scene3d_target import WIDTH, HEIGHT, _card_frame, _clear, _photo, _read, capture
@@ -80,7 +80,7 @@ def test_existing_target_rigidly_rotates_non_square_pixels_without_changing_came
 def test_only_a_turned_scene_builds_an_output_frame(capture, monkeypatch):
     """Rotation is opt-in on the shared target: a transition's frame (no orientation fields) and an unturned
     Visualizer frame never build the output frame (an every-frame call on all 14 Scene3D transitions, 11 Nov)."""
-    from rendering.quick.scene3d import target as target_module
+    from tools.gl_reference import target as target_module
 
     built = []
     original = target_module.scene_output_frame

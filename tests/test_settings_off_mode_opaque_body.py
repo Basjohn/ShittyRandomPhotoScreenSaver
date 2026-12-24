@@ -53,7 +53,6 @@ def manager(tmp_path, monkeypatch):
 
 
 def _grab(manager, shipped, *, underlay: bool = True, monkeypatch=None):
-    from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
     from ui.appearance_selection import activate_persisted_appearance, resolve_stored_appearance
 
@@ -62,7 +61,7 @@ def _grab(manager, shipped, *, underlay: bool = True, monkeypatch=None):
     manager.set("appearance.selected_id", shipped.theme_id)
     activate_persisted_appearance(manager, THEMES)
     assert not resolve_stored_appearance(manager).error
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     try:
         dialog.resize(900, 640)
         QCoreApplication.processEvents()

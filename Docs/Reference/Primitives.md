@@ -9,7 +9,9 @@ for, who uses it, what must you know" view; `Scene3D_Resources.md` keeps the res
 state restoration, measured figures) and is not repeated here. Existing operator-authored preset identities/values are
 not catalogued here; the six planned **new demonstration names** below are unpinned artistic intents, not file names,
 slot contracts or test inputs. The rules a native port obeys, and the traps and proof of each native primitive, are in
-`Docs/Guides/Native_Port_Playbook.md`; this file stays the catalogue.
+`Docs/Guides/Native_Port_Playbook.md`; this file stays the catalogue. The Python classes an entry names draw with
+PyOpenGL and stand in `tools/gl_reference/`, the reference for labs and checks; `rendering/quick/scene3d/` keeps their
+shader texts, layouts and values, which the native core draws with.
 
 ## 1. What counts as a primitive, and the rules that bind them
 
@@ -243,7 +245,7 @@ uniform-name list per program (Lessons line 322). Native status: built (D15, N3.
 
 <a id="e3"></a>
 ### E3. Scene target (colour, depth, post-process attachments)
-`rendering/quick/scene3d/target.py` (`SceneTarget`; 51 definitions). A multisampled colour and depth target for any
+`tools/gl_reference/target.py` (`SceneTarget`; 51 definitions). A multisampled colour and depth target for any
 pixel rect, composited back through the item quad with no resolve blit. Opt-in attachments: RG16F velocity (motion
 blur), overlay scope with emission for bloom, depth texture plus mid-scope `background()` capture, weighted-blended OIT,
 HDR with an ACES tone map, and a shaft-source attachment. Consumers: Blinds, Block Spins, Crumble, Cube Turn, Depth
@@ -294,7 +296,7 @@ investigation non-blocking, with consumer-specific proof required. Port rules an
 tile max (one workgroup per K x K tile, K = target height / 40) and a bounded 3 x 3 neighbourhood gather; Off compiles
 and dispatches nothing. Consumers: Block Spins, Crumble, Glass Shatter, Pixel Accretion (all import `scene3d.motion`
 directly); Exploding Tiles also measured with it (`Scene3D_Resources.md:323-325`; no direct import). Tests:
-`test_scene3d_compute.py`, `test_scene3d_target.py`, `tools/compute_pass_identity.py`. Native: **N4.i** ("five
+`test_scene3d_compute.py`, `test_scene3d_target.py`. Native: **N4.i** ("five
 transitions", N4.i's box), N5.2d. Notes: it was the first compute consumer because it removed passes (Scene3D_Resources
 "Compute seam", tile max: -14 GL calls per frame with motion blur, byte-identical output); the barrier order is tested,
 not pixels (NVIDIA hid a missing barrier, Lessons line 232-233); a target needing tiles over about 10,000 px high is a
@@ -303,27 +305,25 @@ loud error. Native status: built (N5.2d). Port rules and proof:
 
 <a id="e6"></a>
 ### E6. Motion trails
-`rendering/quick/scene3d/trails.py` (`MotionTrails`, `trail_program`). Ghost silhouettes at earlier moments, edge
-filtered into fading light lines laid under the pieces. Consumers: Block Spins, Crumble, Exploding Tiles, Glass
+`rendering/quick/scene3d/trails.py` (`trail_program`, the line passes' texts). Ghost silhouettes at earlier moments,
+edge filtered into fading light lines laid under the pieces. Consumers: Block Spins, Crumble, Exploding Tiles, Glass
 Shatter, Pixel Accretion. Test: `test_scene3d_trails.py`. Native: **N4.i**. Notes: a ghost decides from its own motion
-whether to draw (Lessons line 190-192).
-Native status: built (N5.2d). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e5).
+whether to draw (Lessons line 190-192). Native status: built (N5.2d). Port rules and proof:
+[playbook](../Guides/Native_Port_Playbook.md#pb-e5).
 
 <a id="e7"></a>
 ### E7. Photo and backdrop environments
-`rendering/quick/scene3d/environment.py` (`PhotoEnvironment`, `BackdropEnvironment`). A per-run, renderer-owned,
-mipmapped copy of a photograph (the lent presentation texture is never modified) for blurred reflections via
-`sceneEnvironment` at `sceneReflectionUv`; `BackdropEnvironment` is the Visualizer's equivalent of the displayed
-photograph, once per image change. Consumers: `PhotoEnvironment`: Blinds, Block Spins, Cube Turn, Depth Cascade,
-Exploding Tiles, Glass Shatter, Jigsaw, Membrane, Page Curl, Volumetric Dissolve (ten, as the plan says);
-`BackdropEnvironment`: Extruded Spectrum, Sphere. Native: **N4.j**; N5.2c, N5.3.
-Notes: look up a reflection by the reflected ray, never by screen position (Lessons line 193-195); named construction
-allocates the complete mip chain; allocation or copy failure invalidates the cache identity.
+`rendering/quick/scene3d/environment.py` (`environment_size`, `BACKDROP_BLEND_S`). A mipmapped copy of a photograph,
+one a run, for blurred reflections via `sceneEnvironment` at `sceneReflectionUv`; for a Visualizer the displayed
+photograph, once per image change, crossfaded (`rendering.native.extruded_spectrum_values.Reflection`). Consumers:
+Blinds, Block Spins, Cube Turn, Depth Cascade, Exploding Tiles, Glass Shatter, Jigsaw, Membrane, Page Curl, Volumetric
+Dissolve; Extruded Spectrum, Sphere. Native: **N4.j**; N5.2c, N5.3.
+Notes: look up a reflection by the reflected ray, never by screen position (Lessons line 193-195).
 Native status: built for the transitions, Extruded Spectrum and Sphere (N5.2f, N5.3).
 
 <a id="e8"></a>
 ### E8. Stream ring (persistently mapped)
-`rendering/quick/scene3d/stream.py` (`StreamRing`). One immutable persistently mapped, fenced buffer; a payload is one
+`tools/gl_reference/stream.py` (`StreamRing`). One immutable persistently mapped, fenced buffer; a payload is one
 `memmove` and one `glBindBuffersRange`. Defaults: 4 slots, 16,384 bytes a slot, 4,096 held per outermost `bound`
 (`stream.py:62`); a slot is reused only after its fence, never rotated inside a scope; over-capacity is a loud error.
 Consumers: Extruded Spectrum, Extruded Bubble's drift solver, Oscilloscope, Neon Lake, Sphere, the ribbon primitive and
@@ -338,7 +338,7 @@ measured 15 Nov and not built (D15 point 7). Port rules and proof: [playbook](..
 
 <a id="e9"></a>
 ### E9. Uniform blocks, pass blocks and layouts
-`rendering/quick/scene3d/uniforms.py` (`UniformBlock`, `PassBlocks`, `SCENE3D_UNIFORM_BINDING = 15`) with the pure
+`tools/gl_reference/uniforms.py` (`UniformBlock`, `PassBlocks`, `SCENE3D_UNIFORM_BINDING = 15`) with the pure
 layouts in `rendering/gl_programs/scene3d.py` (`Scene3DBlockLayout` at line 1070 per Decisions, `Scene3DStorageLayout`).
 std140 and std430 declarations plus packers (and numpy dtypes). Consumers: Spectrum, Sphere (the shared
 `SphereFrameBlock`), Disintegrate, Exploding Tiles, Volumetric Dissolve, and every program converted in N1.6. Tests:
@@ -349,22 +349,23 @@ built as the block arena (D15 point 3). Port rules and proof: [playbook](../Guid
 
 <a id="e10"></a>
 ### E10. Compute seam and blend scopes
-`rendering/quick/scene3d/compute.py` (`dispatch(groups, barriers)`, `bound_image`, `DispatchBlocks`,
-`COMPUTE_BLOCK_BINDING = 16`) and `scene3d/passes.py` (`blend_scope`). The writer issues the barrier its reader needs;
-image units are scoped and handed back; no queue, scheduler, worker, readback or polling. Consumers: Edge Field, Fog
-Volume, Floor Give and Waveform Field, Motion, Population, Propagation Field, the drift solver. Tests:
-`test_scene3d_compute.py`, `tools/compute_pass_identity.py` (`record`, `compare`, `paired`). Native: **N3.3** (D16,
-`native/core/src/compute_passes.*`, ABI 19: compute entries in a program's pass list, each its own QRhi compute pass
-under a `frame` or record-field trigger; storage buffers and 2D/3D images shared with draws; barriers from the bindings'
-declared access, checked against `qsb`'s reflection; no product readback but D4's pair self-check) and D9 where a job is
-admitted. Notes: compute earns a stage only where it removes passes, targets or calls (Lessons lines 225-227);
-storage-image formats are the shipped backends' (SPIR-V, GLSL 430, HLSL 5.0, MSL 1.2: a scalar half-float image is
-`r16f`); `blend_scope` is used by Bloom, Trails, Particles, Shadows, Disintegrate, Jigsaw and Volumetric Dissolve.
-Native status: built (D16, N3.3, ABI 19). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e10).
+`tools/gl_reference/compute.py` (`dispatch(groups, barriers)`, `bound_image`, `DispatchBlocks`,
+`COMPUTE_BLOCK_BINDING = 16`) and `tools/gl_reference/passes.py` (`blend_scope`). The writer issues the barrier its
+reader needs; image units are scoped and handed back; no queue, scheduler, worker, readback or polling. Consumers of the
+reference form: Fog Volume, Floor Give, Waveform Field, Motion; the product's compute passes are the native core's.
+Tests: `test_scene3d_compute.py`. Native: **N3.3** (D16, `native/core/src/compute_passes.*`, ABI 19: compute entries in
+a program's pass list, each its own QRhi compute pass under a `frame` or record-field trigger; storage buffers and 2D/3D
+images shared with draws; barriers from the bindings' declared access, checked against `qsb`'s reflection; no product
+readback but D4's pair self-check) and D9 where a job is admitted. Notes: compute earns a stage only where it removes
+passes, targets or calls (Lessons lines 225-227); storage-image formats are the shipped backends' (SPIR-V, GLSL 430,
+HLSL 5.0, MSL 1.2: a scalar half-float image is `r16f`); `blend_scope` is used by Bloom, Trails, Particles, Shadows,
+Disintegrate, Jigsaw and Volumetric Dissolve. Native status: built (D16, N3.3, ABI 19). Port rules and proof:
+[playbook](../Guides/Native_Port_Playbook.md#pb-e10).
 
 <a id="e11"></a>
 ### E11. Compacted populations
-`rendering/quick/scene3d/population.py` (`CompactedPopulation`). Three dispatches (count, scan, scatter) and one
+`rendering/quick/scene3d/population.py` (the three texts; `NativeScenePopulation` in
+`rendering/quick/transitions/native_scene.py` runs them). Three dispatches (count, scan, scatter) and one
 `glDrawArraysIndirect`; no readback; slots follow id order (prefix sum, not atomic append), so blending order is stable;
 fixed capacity, five immutable buffers. Consumers: **Disintegrate and Volumetric Dissolve only**. Test:
 `test_scene3d_population.py` (exact against a CPU reference from 1 to 300,000 members). Native: **N4.c, high potential,
@@ -379,23 +380,23 @@ fixed cost of about 0.1 ms CPU submit (about 20 calls); the two paths are close 
 
 <a id="e12"></a>
 ### E12. Ribbon, strip and event sparks
-`rendering/quick/scene3d/ribbon.py` (`RibbonPrimitive`, `ribbon_grade`), `ribbon_bursts.py` (`RibbonBurstRenderer`),
-with `core/ribbon_geometry.py`, `core/ribbon_frames.py`, `core/ribbon_packet.py` (bounded absolute-coordinate history,
+`tools/gl_reference/ribbon.py` (`RibbonPrimitive`, `ribbon_grade`), `ribbon_bursts.py` (`RibbonBurstRenderer`), with
+`core/ribbon_geometry.py`, `core/ribbon_frames.py`, `core/ribbon_packet.py` (bounded absolute-coordinate history,
 centripetal interpolation, camera-facing width) and the GLSL in `rendering/gl_programs/ribbon.py`. An oriented SSBO
 strip with a body pass (inside `transparent_writes`) and a light pass (inside `emission_writes`), strays, cohorts and
-sparks. Consumer: Waveform Ribbon (through `scene3d/waveform.py`). Tests: `test_ribbon_gpu.py`,
-`test_ribbon_material.py`, `test_ribbon_bursts.py`, `test_ribbon_continuation*.py`,
-`tools/labs/ribbon_material_probe.py`. Native: **N4.b** (S3D-1; N4.b's box), ported with Waveform Ribbon (N5.4). No
-class stated. Notes: OIT, defocus, broader normal and precision proof and scene composition "remain open" in
-`Scene3D_Resources.md:611-619`; history carried shape needs band-limiting and monotone-cubic knot interpolation (Lessons
-lines 264-268); thin emissive sheets scale light by path length and widen sub-pixel stretches (lines 271-275); clamp
-interpolants before `exp` (lines 261-263); hash per-object constants only through `flat` varyings (lines 276-278). Path
-reference: `Docs/Reference/Ribbon_Path.md`. Native status: built as program data in Waveform Ribbon's port (N5.4), with
-no stage of its own. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e12).
+sparks. Consumer: Waveform Ribbon (through `tools/gl_reference/waveform.py`). Tests: `test_ribbon_gpu.py`,
+`test_ribbon_material.py`, `test_ribbon_bursts.py`, `test_ribbon_continuation*.py`. Native: **N4.b** (S3D-1; N4.b's
+box), ported with Waveform Ribbon (N5.4). No class stated. Notes: OIT, defocus, broader normal and precision proof and
+scene composition "remain open" in `Scene3D_Resources.md:611-619`; history carried shape needs band-limiting and
+monotone-cubic knot interpolation (Lessons lines 264-268); thin emissive sheets scale light by path length and widen
+sub-pixel stretches (lines 271-275); clamp interpolants before `exp` (lines 261-263); hash per-object constants only
+through `flat` varyings (lines 276-278). Path reference: `Docs/Reference/Ribbon_Path.md`. Native status: built as
+program data in Waveform Ribbon's port (N5.4), with no stage of its own. Port rules and proof:
+[playbook](../Guides/Native_Port_Playbook.md#pb-e12).
 
 <a id="e13"></a>
 ### E13. Planar reflection and rough receivers
-`rendering/quick/scene3d/reflection.py` (`PlanarReflection`) with `rendering/gl_programs/reflection.py` (`mirror_view`,
+`tools/gl_reference/reflection.py` (`PlanarReflection`) with `rendering/gl_programs/reflection.py` (`mirror_view`,
 the receiver's declarations). One lazily allocated mipmapped RGBA16F target and depth renderbuffer; the receiver samples
 it itself (Waveform's floor with its own column taps; the shared receiver function had no caller left and went on 24
 Dec); emitters opt in to contact hardening by writing luminance times world height into alpha. Consumer: Waveform Ribbon
@@ -411,7 +412,7 @@ proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e13).
 
 <a id="e14"></a>
 ### E14. Scene probe
-`rendering/quick/scene3d/probe.py` (`SceneProbe`). One RGBA16F cube with a full mip chain, rendered in six faces and
+`tools/gl_reference/probe.py` (`SceneProbe`). One RGBA16F cube with a full mip chain, rendered in six faces and
 pre-filtered over a Gaussian cone (32 taps, across face edges); GLSL `sceneProbe(probe, direction, blur, levels)`.
 Consumer: Extruded Bubble. Test: `test_scene3d_probe.py`. Native: **N4.d** ("the scene probe (Extruded Bubble)");
 the six-face draw is one geometry-shader `gl_Layer` draw today, which QRhi marks experimental, so the core draws six
@@ -421,27 +422,28 @@ Native status: built (N5.6 box 1, ABI 42). Port rules and proof: [playbook](../G
 
 <a id="e15"></a>
 ### E15. Fog volume and fog march
-`rendering/quick/scene3d/fog_volume.py` (`FogVolume`, `FogMarch`) with `rendering/gl_programs/fog_volume.py` and
-`mist.py`. `FogVolume`: a camera's coarse froxel grid evaluated from a consumer's `fogMedium` compute source into an
-RGBA16F 3D texture (plus an R16F steady share) that the mist functions sample. `FogMarch`: a reduced-resolution detail
-march that erodes the non-steady coverage with a baked 3D noise. Consumers: `FogVolume`: Waveform Ribbon; **`FogMarch`
-has no production consumer** (only `tools/compute_pass_identity.py:484`, `tests/test_scene3d_fog_volume.py` use it), as
-the plan says (N4.f2's box). Test: `test_scene3d_fog_volume.py`. Native: **N4.f1** (the fog volume port, before N5.4)
-and **N4.f2** (reduced-resolution volumes and mixed-resolution soft layers, "after N5.6, before Expanded Visualizer M6";
+`tools/gl_reference/fog_volume.py` (`FogVolume`, `FogMarch`) with `rendering/gl_programs/fog_volume.py` and `mist.py`.
+`FogVolume`: a camera's coarse froxel grid evaluated from a consumer's `fogMedium` compute source into an RGBA16F 3D
+texture (plus an R16F steady share) that the mist functions sample. `FogMarch`: a reduced-resolution detail march that
+erodes the non-steady coverage with a baked 3D noise. Consumers: `FogVolume`: Waveform Ribbon; **`FogMarch` has no
+production consumer** (only `tests/test_scene3d_fog_volume.py` uses it), as the
+plan says (N4.f2's box). Test: `test_scene3d_fog_volume.py`. Native: **N4.f1** (the fog volume port, before N5.4) and
+**N4.f2** (reduced-resolution volumes and mixed-resolution soft layers, "after N5.6, before Expanded Visualizer M6";
 N4.f1 and N4.f2's boxes) and the base of **N6.3**. Notes: the march is "too costly at full size in the Python path" (0.4
 to 1.2 ms main march, 0.2 to 0.7 ms mirrored, at 820 x 718 on an RTX 4090; `Scene3D_Resources.md:167-173`); it has open
 lifecycle defects in the plan (raw `glDeleteProgram` that never hands back a conventions hold,
-`scene3d/fog_volume.py:424`, `Current_Plan.md` item 8b, N1.4's remainder); the steady share must never be eroded;
-Lessons "Volume mist" (lines 290-301). Native status: partly built: the fog volume in Waveform (N4.f1, ABI 33 and 40)
-and Extruded Bubble's shafts (N5.6); the fog march and N4.f2 not built. Port rules and proof:
+`tools/gl_reference/fog_volume.py:424`, `Current_Plan.md` item 8b, N1.4's remainder); the steady share must never be
+eroded; Lessons "Volume mist" (lines 290-301). Native status: partly built: the fog volume in Waveform (N4.f1, ABI 33
+and 40) and Extruded Bubble's shafts (N5.6); the fog march and N4.f2 not built. Port rules and proof:
 [playbook](../Guides/Native_Port_Playbook.md#pb-e15).
 
 <a id="e16"></a>
 ### E16. Edge field
-`rendering/quick/scene3d/edge_field.py` (`EdgeField` plus CPU mirrors `edge_field_reference`). Per run and photograph:
+`rendering/quick/scene3d/edge_field.py` (the texts; `edge_field_recipe` in
+`native_fields.py` runs them). Per run and photograph:
 luma copy, binomial blurs, Sobel ridges with non-maximum suppression, jump flooding, resolve; a distance-and-strength
 field; seven dispatches plus one per flood step; six textures at 768 px on the longer side (about 14.6 MiB at 16:9).
-Consumer: Edge Bloom only (`edge_bloom.py:16`). Tests: `test_qtquick_edge_bloom.py`, `tools/compute_pass_identity.py`.
+Consumer: Edge Bloom only (`edge_bloom.py:16`). Test: `test_qtquick_edge_bloom.py`.
 Native: **N4.g** (Edge Bloom and Capillary Bloom only), N5.2g, and the heavy job of D9's proof (the 4K build is 20 to
 31 ms on Qt's queue in the frame, 0 late frames as a job; Decisions lines 578-584). No class stated. Notes: seeded
 differently it could serve organic fills (`Scene3D_Resources.md:391-392`); the flood buffers were widened from RG32F
@@ -451,9 +453,10 @@ on OpenGL (`native_fields.py` `edge_field_recipe`; playbook [E16 and E17](../Gui
 
 <a id="e17"></a>
 ### E17. Propagation field
-`rendering/quick/scene3d/propagation_field.py` (`PropagationField`, `propagation_reference`). Cheapest cost-weighted
-arrival from a few sources over a consumer's `propagationCost`; 192 in-place relaxation passes on a 16-neighbour
-stencil and a reduction; three R32F textures at 256 px. Consumer: Capillary Bloom only. Test:
+`rendering/quick/scene3d/propagation_field.py` (the texts; `propagation_recipe` in `native_fields.py`
+runs them; the CPU mirror is in the test). Cheapest cost-weighted
+arrival from a few sources over a consumer's `propagationCost`; 192 ping-pong relaxation passes on a 16-neighbour
+stencil and a reduction; four R32F textures, three at 256 px. Consumer: Capillary Bloom only. Test:
 `test_propagation_field.py`. Native: **N4.g**, N5.2g (the first transition preparation run as an async job, D9
 consumer class a, N5.2g's box). No class stated. Notes: fingering needs the true cheapest way, a geodesic arrival map,
 not a point or line average (Lessons lines 366-368).
@@ -478,7 +481,7 @@ because strict compilers reject derivatives in a vertex shader. Native status: b
 
 <a id="e19"></a>
 ### E19. Defocus layer
-`rendering/quick/scene3d/defocus.py` (`DefocusLayer`). Depth of field for objects near the lens: an RGBA16F colour plus
+`tools/gl_reference/defocus.py` (`DefocusLayer`). Depth of field for objects near the lens: an RGBA16F colour plus
 alpha-weighted circle of confusion, a 64-tap golden-angle gather (light conserved) and an optional highlight split into
 instanced discs. Consumer: Extruded Bubble. Test: `test_scene3d_defocus.py`. Native: N3.4 ("the defocus layer": a mipped
 target and a defocus step, mips by QRhi's `generateMips`, every level equal to Python's on OpenGL, the read level capped
@@ -490,7 +493,7 @@ and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e4).
 
 <a id="e20"></a>
 ### E20. Light shafts
-`rendering/quick/scene3d/shafts.py` (`LightShafts`, `ShaftLight`) through `SceneTarget(shafts=True)`: a half-size R16F
+`tools/gl_reference/shafts.py` (`LightShafts`, `ShaftLight`) through `SceneTarget(shafts=True)`: a half-size R16F
 downsample and two 16-tap radial gathers (256 effective taps, geometrically spaced; `uThrow` below 1 carries the rays
 farther). Consumer: Neon Lake. Test: `test_scene3d_target.py` (shafts). Native: **N4.k, high potential, "ported with
 Extruded Bubble, then used by Neon Lake"** (N4.k's box): Extruded Bubble has its **own second implementation** of shafts
@@ -500,8 +503,8 @@ owner and an occluder input are not (N4.k). Port rules and proof: [playbook](../
 
 <a id="e21"></a>
 ### E21. Shadows (planar and directional silhouettes)
-`rendering/quick/scene3d/shadows.py` (`draw_planar_shadows`): the photograph-darkening MIN-blended planar shadow of the
-3D transitions; consumer Exploding Tiles. Sphere has its own projected-shadow pass in its program and renderer, and
+The photograph-darkening MIN-blended planar shadow of the 3D transitions; consumer Exploding Tiles
+(`explode_tiles.py`'s native scene). Sphere has its own projected-shadow pass in its program and renderer, and
 Extruded Spectrum its own strips of shadow on the floor (`extruded_shadow_corners`, pass `shadow`;
 `test_extruded_cast_shadow.py`). Native: **N4.l** (silhouette shadows as one shared primitive, distinct from N4.h)
 and **N4.h** (a light's fitted view, for solid casters a depth map and for see-through ones a light map; Vulkan only;
@@ -517,27 +520,27 @@ their harness and each used by a mode (above); the directional silhouette not bu
 
 <a id="e22"></a>
 ### E22. Bendable grid
-`rendering/quick/scene3d/grid.py` (`draw_grid`) with `scene3d_grid_vertex_source`, `scene3d_grid_vertices` in
-`gl_programs/scene3d.py`. A bendable grid surface drawn around an effect's displacement. Consumers: Membrane, Page
-Curl; Neon Lake draws its own lattice from `scene3d_grid_vertices`. Test: `test_scene3d_grid.py`. Native: **N4.l**
-("the bendable grid (Membrane, Page Curl)"); N4.e's heightfield mesh is "the grid a dynamic surface field will share".
-Native status: built (N5.2e): Membrane and Page Curl.
+`scene3d_grid_vertex_source` and `scene3d_grid_vertices` in `gl_programs/scene3d.py`. A bendable grid surface drawn
+around an effect's displacement. Consumers: Membrane, Page Curl; Neon Lake draws its own lattice from
+`scene3d_grid_vertices`. Test: `test_scene3d_grid.py`. Native: **N4.l** ("the bendable grid (Membrane, Page Curl)");
+N4.e's heightfield mesh is "the grid a dynamic surface field will share". Native status: built (N5.2e): Membrane and
+Page Curl.
 
 <a id="e23"></a>
 ### E23. Shared particle pass
-`rendering/quick/scene3d/particles.py` (`draw_particles`, `particle_budget`). One instanced camera-facing streak or
-soft-sprite pass added as light, depth untouched, with the per-tier budget. Consumers: Exploding Tiles' sparks;
-`RibbonBurstRenderer` (E12) draws Waveform's event sparks through it. Native: part of N4.l (Exploding Tiles' particles)
-and of N3.2 (instanced quads in place of `gl_PointSize`). Notes: point sprites are a restructured draw, not a missing
-feature (Decisions D5.6 row 11). Native status: built as instanced quads (D15 point 5); no separate shared pass exists
-(N4.l). First product consumer of the instanced quads: Bubble (N5.1), its ambient points and hero-circle mask as two
-instance streams from its record (`native_route.bubble_program`); the second: the Oscilloscope's beam, one instanced
-quad a segment over a storage stream of the traces' points (`native_route.oscilloscope_program`; D12 "As built:
-Oscilloscope"). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e2).
+`rendering/quick/scene3d/particles.py` (`particle_budget`; `draw_particles` in `tools/gl_reference/`). One instanced
+camera-facing streak or soft-sprite pass added as light, depth untouched, with the per-tier budget. Consumers: Exploding
+Tiles' sparks; `RibbonBurstRenderer` (E12) draws Waveform's event sparks through it. Native: part of N4.l (Exploding
+Tiles' particles) and of N3.2 (instanced quads in place of `gl_PointSize`). Notes: point sprites are a restructured
+draw, not a missing feature (Decisions D5.6 row 11). Native status: built as instanced quads (D15 point 5); no separate
+shared pass exists (N4.l). First product consumer of the instanced quads: Bubble (N5.1), its ambient points and
+hero-circle mask as two instance streams from its record (`native_route.bubble_program`); the second: the Oscilloscope's
+beam, one instanced quad a segment over a storage stream of the traces' points (`native_route.oscilloscope_program`; D12
+"As built: Oscilloscope"). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e2).
 
 <a id="e24"></a>
 ### E24. Heightfields and terrain sampling
-`rendering/quick/scene3d/heightfield.py` (`HeightfieldTexture`: one lazy immutable R32F or two-component texture, upload
+`tools/gl_reference/heightfield.py` (`HeightfieldTexture`: one lazy immutable R32F or two-component texture, upload
 on change) with `rendering/gl_programs/heightfield.py`, `heightfield_glsl.py`, `heightfield_volume_glsl.py` (cubic
 B-spline surface sampling, curved wire coordinates, bounded single-scattering volume over the same sampler: 12, 8, 6 or
 4 world-ray steps). Consumer: Neon Lake (`shockwave_grid.py:38,104,112`; the volume in `neon_lake_basin_program.py:23`).
@@ -560,20 +563,18 @@ uniform array never had a product consumer and went on 24 Dec; the Waveform lab 
 
 <a id="e26"></a>
 ### E26. Waveform's own fields (borderline: mode code in a shared folder)
-`scene3d/waveform.py` (`WaveformScene`), `waveform_field.py` (`WaveformField`), `floor_give.py` (`FloorGiveField`),
-`pulse_rim.py` (`PulseRimField`). Each is imported only by the Waveform scene, with fixed-world compute fields reduced
-once per frame without readback. They are Waveform Ribbon's own code (N5.4's "its five compute passes and three
-rings, floor and pulse-rim textures"), not primitives for other modes. Listed so nobody mistakes them for shared
-ones. The Lessons' "Wet reflective floors" and "Volume mist" blocks (lines 279-301) record what they taught.
+`tools/gl_reference/waveform.py` (`WaveformScene`), `waveform_field.py` (`WaveformField`), `floor_give.py`
+(`FloorGiveField`), `pulse_rim.py` (`PulseRimField`). Each is imported only by the Waveform scene, with fixed-world
+compute fields reduced once per frame without readback. They are Waveform Ribbon's own code (N5.4's "its five compute
+passes and three rings, floor and pulse-rim textures"), not primitives for other modes. Listed so nobody mistakes them
+for shared ones. The Lessons' "Wet reflective floors" and "Volume mist" blocks (lines 279-301) record what they taught.
 Native status: mode code, not a primitive.
 
 <a id="e27"></a>
-### E27. Program binary cache and the one link function
-`rendering/quick/render/gl_resources.py` (`_link`, `compile_program`, `compile_compute_program`, `delete_program`) and
-`gl_program_cache.py` (`ProgramBinaryCache`). Every Python OpenGL program (tools, labs and tests today) links through
-one function; a stored binary keyed by SHA-256 of schema, driver strings and sources is loaded with `glProgramBinary`; a
-cold link is paid once per machine and driver (R-180: Neon Lake's basin ~6 s cold, ~30 ms loaded). Store in
-`<LOCALAPPDATA>/SRPSS/gl_program_cache`, bounded to 64 MB. Test: `tests/test_gl_program_cache.py`. Native: replaced by
+### E27. The one link function
+`tools/gl_reference/gl_resources.py` (`_link`, `compile_program`, `compile_compute_program`, `delete_program`). Every
+Python OpenGL program (tools, labs and tests) links through it. The store of program binaries beside it went on 24 Dec
+with the product's last Python links (R-180: Neon Lake's basin had taken ~6 s to link cold). Native: replaced by
 Qt's pipeline cache and `qsb` bakes (D5.6 row 5); N3.6 owns warm-up. Notes: the conventions buffer registry here is
 keyed by the native context pointer (`gl_resources.py:147-196`, R-198, `Docs/Historical_Bugs/R-198_*.md`); see
 contradiction list in section 7 for the plan box that still shows it open. Native status: replaced by Qt's pipeline
@@ -642,7 +643,7 @@ the product module holds today.
 | **Vulkan device ownership** (D6) | line 240+ | **proved N0.6** (our instance and device host Qt Quick pixel-identical; teardown, resize, second queue) | one device per window; Vulkan by default at NF |
 | **Backdrop pyramid** (D7) | line 383+; N5.7b | built 14 Nov (N5.7b; D7 "as built"; `backdrop_pyramid_check.py`) | materials that follow a transition frame |
 | **Conventions include** `srpss_conventions.glsl` (N0.3) | `rendering/gl_programs/conventions.py`; Decisions line 1358-1371 | built in Python (N1.4: OpenGL values make it an identity); the three backend scenes proved 12 Nov (Vulkan, OpenGL, D3D11, D3D12; Metal on the Watchlist) | the only place a shader learns a backend convention: `fragPixel/fragTexel/fragUv`, `ndcToUv/uvToNdc`, `viewDepthFromDepthTexture`; `SrpssConventions` block at binding 17, written once per context |
-| **Portable programs / pass blocks** (N1.6) | `rendering/gl_programs/portable.py`; `scene3d/uniforms.py` `PassBlocks` | built, converting group by group; what does not bake yet is the ratchet in `tests/test_vulkan_shader_readiness.py` (N1.6's box) | loose uniforms become one std140 block at binding 18, samplers get `binding = unit`, varyings get locations; arithmetic untouched so OpenGL pixels are identical (`tools/conventions_identity.py`) |
+| **Portable programs / pass blocks** (N1.6) | `rendering/gl_programs/portable.py`; `tools/gl_reference/uniforms.py` `PassBlocks` | built, converting group by group; what does not bake yet is the ratchet in `tests/test_vulkan_shader_readiness.py` (N1.6's box) | loose uniforms become one std140 block at binding 18, samplers get `binding = unit`, varyings get locations; arithmetic untouched so OpenGL pixels are identical (`tools/conventions_identity.py`) |
 | **Shader readiness ratchet** | `tests/test_vulkan_shader_readiness.py`; `qsb` bakes | active; "discovers compute sources and bakes every target" (N1.6's box) | no non-bakeable shader can be added silently |
 | **Pipeline and warm-up policy** (N3.6) | `pipeline_prime.cpp`, `gl_warm.cpp` | the warm-up class is built (ABI 59) | every state combination is a pre-built pipeline warmed gradually; `VK_EXT_device_fault` logged once |
 | **Rehearsal path** (D10, N2.7) | D10 "As built"; the N2.7 leftovers box | built 13-14 Nov (`rendering/quick/bootstrap.py`, `--graphics-backend=vulkan`; reveal on the first presented frame; Settings greys unported modes); N2.8's lead runs on Display 1 | a diagnostic switch for Vulkan on Display 1 before the flip; unported modes not offered |
@@ -651,7 +652,7 @@ the product module holds today.
 Quick-side services that stay as they are until the native presenter replaces them: the program cache (E27), the
 background item (`background_item.py`, the owner of the core's background layer, `native_background.py`, and of the
 degraded display's image, `degraded_background.py`; N5.2h deleted the Python background and image nodes) and the GL
-query helpers (`rendering/quick/gl_query.py`, raw getters for CPU-cheap reads; Lessons line 168-171).
+query helpers (`tools/gl_reference/gl_query.py`, raw getters for CPU-cheap reads; Lessons line 168-171).
 
 ## 5. Planned primitives (never built)
 
@@ -1075,9 +1076,9 @@ Per-pass attribution on the native side needs the N2.6 timer.
   never shrink a new primitive: one that needs more takes a Vulkan-only pack, as N6.7's mesh stages do.
 - **No 64-bit types** in any shader on any backend (D4).
 - **Reserved block bindings**: 16 `SCENE3D_COMPUTE_BLOCK_BINDING`, 17 `SCENE3D_CONVENTIONS_BLOCK_BINDING`, 18
-  `SCENE3D_PASS_BLOCK_BINDING` (`rendering/gl_programs/scene3d.py:1035,1040,1046`); the per-frame uniform block sits
-  on 15 (`scene3d/uniforms.py:30`). Samplers, images, storage and blocks share one binding namespace on Vulkan; in
-  OpenGL a texture or image unit is that number (`Scene3D_Resources.md:296-299`).
+  `SCENE3D_PASS_BLOCK_BINDING` (`rendering/gl_programs/scene3d.py:1035,1040,1046`); the per-frame uniform block sits on
+  15 (`tools/gl_reference/uniforms.py:30`). Samplers, images, storage and blocks share one binding namespace on Vulkan;
+  in OpenGL a texture or image unit is that number (`Scene3D_Resources.md:296-299`).
 - **No loose uniforms** in a portable program: one std140 block per program (N1.6); C++ packs from reflected offsets,
   never hand-computed ones (N0.3 rule 5); `vec3` aligns to 16, scalar arrays have a 16-byte stride.
 - **Conventions**: core-owned targets are top-left, Y down on every backend; matrices stay in OpenGL form from one

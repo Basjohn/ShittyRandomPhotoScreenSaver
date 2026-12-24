@@ -213,8 +213,8 @@ def single_sample_scene_targets():
     rule (b) (N5.4: P's first run compared the route's 4x scene with Python's single-sampled one). Extruded Bubble's
     native program variant is its tier's samples (``extruded_bubble_program.variant_of`` reads ``_scene_samples``), so
     that reads one sample too (N5.6: its first rule (a) runs compared the core's 4x scene with Python's one)."""
-    from rendering.quick.scene3d import waveform
-    from rendering.quick.scene3d.target import SceneTarget
+    from tools.gl_reference import waveform
+    from tools.gl_reference.target import SceneTarget
     from rendering.quick.visualizer.implementations import extruded_bubble
 
     begin = SceneTarget.begin

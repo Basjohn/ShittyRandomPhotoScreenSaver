@@ -39,7 +39,7 @@ if str(HARNESS) not in sys.path:
 # ------------------------------------------------------------------------------------------------- the rules
 
 def test_the_bucket_is_the_python_renderers():
-    from rendering.quick.scene3d import target
+    from tools.gl_reference import target
 
     assert SCENE_BUCKET == target.SCENE_TARGET_BUCKET
     for pixels in range(1, 4400, 7):
@@ -160,7 +160,7 @@ def test_every_visualizer_request_is_its_former_expression(tier):
 
 
 def test_the_fixed_requests_are_declared_once_through_the_owner():
-    from rendering.quick.scene3d import waveform
+    from tools.gl_reference import waveform
 
     assert waveform.SCENE_SAMPLES == scene_samples(None, fixed=2) == 2
     with pytest.raises(ValueError):

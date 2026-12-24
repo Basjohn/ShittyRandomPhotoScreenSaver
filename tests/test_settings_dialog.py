@@ -13,7 +13,6 @@ from core.windows import secure_url_launcher
 from ui.settings_dialog import SettingsDialog, CustomTitleBar, TabButton
 from core.settings.settings_manager import SettingsManager
 from core.settings.capability_activation import set_widget_family_activated
-from core.animation import AnimationManager
 from engine.runtime_destruction import RuntimeDestructionBarrier
 from core.settings.stored_values import thaw
 
@@ -31,12 +30,6 @@ def qapp():
 def settings_manager(tmp_path):
     """Create isolated settings manager that won't migrate from production QSettings."""
     return SettingsManager(application="test_dialog", storage_base_dir=tmp_path)
-
-
-@pytest.fixture
-def animation_manager():
-    """Create animation manager."""
-    return AnimationManager()
 
 
 def test_custom_title_bar_creation(qapp):
@@ -84,9 +77,9 @@ def test_tab_button_creation(qapp):
     assert button._tab_icon_name == "sources"
 
 
-def test_settings_dialog_creation(qapp, settings_manager, animation_manager):
+def test_settings_dialog_creation(qapp, settings_manager):
     """Test settings dialog creation."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     
     assert dialog is not None
     assert dialog.windowFlags() & Qt.WindowType.FramelessWindowHint
@@ -99,14 +92,13 @@ def test_real_settings_dialog_delete_on_close_is_observed_before_modal_exec(
     qapp,
     qtbot,
     settings_manager,
-    animation_manager,
 ):
     class _Engine:
         _terminal_shutdown_requested = False
         _pending_runtime_destruction_barrier = None
 
     engine = _Engine()
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     # The contract is modal nested-loop + destruction ordering, not screen visibility.
     dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
@@ -129,20 +121,19 @@ def test_real_settings_dialog_delete_on_close_is_observed_before_modal_exec(
     assert Shiboken.isValid(dialog) is False
     qtbot.waitUntil(lambda: barrier.is_complete, timeout=2000)
 
-    animation_manager.cleanup()
 
 
-def test_settings_dialog_has_title_bar(qapp, settings_manager, animation_manager):
+def test_settings_dialog_has_title_bar(qapp, settings_manager):
     """Test dialog has custom title bar."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     
     assert hasattr(dialog, 'title_bar')
     assert isinstance(dialog.title_bar, CustomTitleBar)
 
 
-def test_settings_dialog_has_tabs(qapp, settings_manager, animation_manager):
+def test_settings_dialog_has_tabs(qapp, settings_manager):
     """Dialog exposes the current top-level tab set, including Visualizers."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
 
     # Layout (Arrange, layout slots, reset) follows Widgets; V7 promoted Visualizers to its
     # own top-level tab after it; the 3D Quality tab (3D detail for transitions and
@@ -176,9 +167,9 @@ def test_settings_dialog_has_tabs(qapp, settings_manager, animation_manager):
 
 
 def test_visualizers_navigation_mirrors_media_and_family_capabilities(
-    qapp, settings_manager, animation_manager
+    qapp, settings_manager
 ):
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     button = dialog.visualizers_tab_btn
 
     assert button.isEnabled()
@@ -210,25 +201,25 @@ def test_visualizers_navigation_mirrors_media_and_family_capabilities(
     assert button.toolTip() == ""
 
 
-def test_settings_dialog_has_content_stack(qapp, settings_manager, animation_manager):
+def test_settings_dialog_has_content_stack(qapp, settings_manager):
     """Test dialog has stacked widget for content."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
 
     assert hasattr(dialog, 'content_stack')
     assert dialog.content_stack.count() == len(dialog._tab_keys)
 
 
-def test_settings_dialog_default_tab(qapp, settings_manager, animation_manager):
+def test_settings_dialog_default_tab(qapp, settings_manager):
     """Test dialog shows sources tab by default."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     
     assert dialog.sources_tab_btn.isChecked() is True
     assert dialog.content_stack.currentIndex() == 0
 
 
-def test_settings_dialog_tab_switching(qapp, settings_manager, animation_manager):
+def test_settings_dialog_tab_switching(qapp, settings_manager):
     """Test tab switching functionality."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
 
     display_idx = dialog._tab_index_for_key("display")
     transitions_idx = dialog._tab_index_for_key("transitions")
@@ -270,10 +261,10 @@ def test_settings_dialog_tab_switching(qapp, settings_manager, animation_manager
         assert dialog.tab_buttons[presets_idx].isChecked() is False
 
 
-def test_a_click_on_a_tab_changes_the_page_at_once(qapp, settings_manager, animation_manager):
+def test_a_click_on_a_tab_changes_the_page_at_once(qapp, settings_manager):
     """The page stands when the click returns: nothing waits for a fade, and nothing is left to write to a dialog that
     closed meanwhile. The page's own state is restored and the tab remembered by then."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     index = dialog._tab_index_for_key("transitions")
     assert dialog.content_stack.currentIndex() != index
     restored = []
@@ -287,20 +278,19 @@ def test_a_click_on_a_tab_changes_the_page_at_once(qapp, settings_manager, anima
     assert dialog.content_stack.currentWidget() is dialog.content_stack.widget(index)
     assert restored == [(index, index)]
     assert settings_manager.get("ui.last_tab_key") == "transitions"
-    assert animation_manager.get_active_count() == 0
 
 
-def test_settings_dialog_has_size_grip(qapp, settings_manager, animation_manager):
+def test_settings_dialog_has_size_grip(qapp, settings_manager):
     """Test dialog has size grip for resizing."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     
     assert hasattr(dialog, 'size_grip')
     assert dialog.size_grip is not None
 
 
-def test_settings_dialog_toggle_maximize(qapp, settings_manager, animation_manager):
+def test_settings_dialog_toggle_maximize(qapp, settings_manager):
     """Test maximize toggle functionality."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     
     initial_state = dialog._is_maximized
     dialog._toggle_maximize()
@@ -313,11 +303,10 @@ def test_settings_dialog_toggle_maximize(qapp, settings_manager, animation_manag
 def test_settings_dialog_background_hydration_delay_respects_closing(
     qapp,
     settings_manager,
-    animation_manager,
     monkeypatch,
 ):
     """Delayed settings hydration must not wake hidden tab work after close."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     callbacks = []
     scheduled_builds = []
     try:
@@ -347,11 +336,10 @@ def test_settings_dialog_background_hydration_delay_respects_closing(
 def test_settings_dialog_scheduled_background_build_respects_closing(
     qapp,
     settings_manager,
-    animation_manager,
     monkeypatch,
 ):
     """Queued hidden-tab builds should clear instead of constructing after close."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     callbacks = []
     built = []
     try:
@@ -379,11 +367,10 @@ def test_settings_dialog_scheduled_background_build_respects_closing(
 def test_settings_dialog_runtime_single_shot_wraps_bound_method_with_owner(
     qapp,
     settings_manager,
-    animation_manager,
     monkeypatch,
 ):
     """Bound callbacks retain dialog lifecycle ownership without attribute errors."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     scheduled = []
     calls = []
 
@@ -416,11 +403,11 @@ def test_settings_dialog_runtime_single_shot_wraps_bound_method_with_owner(
 
 
 def test_resize_and_move_start_no_timers_and_close_saves_geometry_once(
-    qapp, settings_manager, animation_manager, monkeypatch
+    qapp, settings_manager, monkeypatch
 ):
     from PySide6.QtCore import QTimer
     settings_manager.set("sources.folders", ["C:/Pictures"])  # a normal close needs sources
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     saves = []
     monkeypatch.setattr(dialog, "_save_geometry", lambda: saves.append(True))
     try:
@@ -444,22 +431,22 @@ def test_resize_and_move_start_no_timers_and_close_saves_geometry_once(
         dialog.deleteLater()
 
 
-def _warming_dialog(settings_manager, animation_manager, monkeypatch):
+def _warming_dialog(settings_manager, monkeypatch):
     """(dialog, its delayed calls as (delay, callback), the tabs built after its construction)."""
     settings_manager.set("sources.folders", ["C:/Pictures"])  # a normal close needs sources
     pending, built = [], []
     monkeypatch.setattr(settings_dialog_module.ThreadManager, "single_shot",
                         staticmethod(lambda delay, callback: pending.append((delay, callback))))
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     monkeypatch.setattr(dialog, "_ensure_tab_built", lambda index, **_kwargs: built.append(index))
     return dialog, pending, built
 
 
 def test_hidden_tabs_are_warmed_only_after_the_first_show_and_its_delay(
-    qapp, settings_manager, animation_manager, monkeypatch
+    qapp, settings_manager, monkeypatch
 ):
     """Warming never competes with the first use. The show event is delivered to a dialog that is not shown."""
-    dialog, pending, built = _warming_dialog(settings_manager, animation_manager, monkeypatch)
+    dialog, pending, built = _warming_dialog(settings_manager, monkeypatch)
     monkeypatch.setattr(dialog, "_apply_native_backdrop_theme", lambda _theme: None)
     monkeypatch.setattr(dialog, "_round_native_corners", lambda: None)
     monkeypatch.setattr(dialog._window_motion, "prepare_show", lambda **_kwargs: None)
@@ -477,9 +464,9 @@ def test_hidden_tabs_are_warmed_only_after_the_first_show_and_its_delay(
 
 
 def test_closing_settings_drops_the_tabs_still_to_be_warmed(
-    qapp, settings_manager, animation_manager, monkeypatch
+    qapp, settings_manager, monkeypatch
 ):
-    dialog, pending, built = _warming_dialog(settings_manager, animation_manager, monkeypatch)
+    dialog, pending, built = _warming_dialog(settings_manager, monkeypatch)
     dialog._idle_steps.clear()                          # the first step is a tab
     dialog._start_background_tab_hydration()
     pending.pop()[1]()                                  # the delay is over: the first tab waits for its turn
@@ -496,11 +483,10 @@ def test_closing_settings_drops_the_tabs_still_to_be_warmed(
 def test_settings_dialog_close_flushes_after_geometry_save(
     qapp,
     settings_manager,
-    animation_manager,
     monkeypatch,
 ):
     """A completed Settings session acknowledges geometry before durability."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     order = []
 
     monkeypatch.setattr(dialog, "_has_image_sources", lambda: True)
@@ -522,11 +508,10 @@ def test_settings_dialog_close_flushes_after_geometry_save(
 def test_settings_dialog_close_flushes_built_tab_before_manager_without_lazy_build(
     qapp,
     settings_manager,
-    animation_manager,
     monkeypatch,
 ):
     """Tab-local coalesced edits must cross the close durability boundary first."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     order = []
 
     class _BuiltTab:
@@ -557,10 +542,10 @@ def test_settings_dialog_close_flushes_built_tab_before_manager_without_lazy_bui
 
 @pytest.mark.parametrize("refresh", ["_refresh_visualizer_import_state", "_on_reset_to_defaults_clicked"])
 def test_an_import_and_a_reset_reload_the_visualizers_tab_only_once_it_exists(
-    qapp, settings_manager, animation_manager, refresh
+    qapp, settings_manager, refresh
 ):
     """Neither builds a tab nobody visited, and both refresh one that stands."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     built = set(dialog._built_tab_indices)
     getattr(dialog, refresh)()
     assert set(dialog._built_tab_indices) == built and dialog.__dict__.get("visualizers_tab") is None
@@ -572,11 +557,11 @@ def test_an_import_and_a_reset_reload_the_visualizers_tab_only_once_it_exists(
     assert reloads == [True] and set(dialog._built_tab_indices) == built
 
 
-def test_settings_dialog_restores_persisted_top_level_tab(qapp, settings_manager, animation_manager):
+def test_settings_dialog_restores_persisted_top_level_tab(qapp, settings_manager):
     """Persisted top-level tab selection should remain authoritative."""
     settings_manager.set('ui.last_tab_index', 3)
 
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
 
     assert dialog._initial_tab_index == 3
     assert dialog.content_stack.currentIndex() == 3
@@ -584,10 +569,10 @@ def test_settings_dialog_restores_persisted_top_level_tab(qapp, settings_manager
 
 
 def test_settings_dialog_background_hydration_only_warms_display_and_transitions(
-    qapp, settings_manager, animation_manager
+    qapp, settings_manager
 ):
     """Keep hidden construction bounded; active pages and visualizers stay lazy."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
 
     # Before showEvent no queued callback fires. Only frequently visited UI
     # subscribers may be warmed: no Themes/About art or heavyweight widget UI.
@@ -613,10 +598,10 @@ def test_settings_dialog_background_hydration_only_warms_display_and_transitions
 
 
 def test_settings_dialog_only_warms_selected_pages_and_keeps_other_pages_lazy(
-    qapp, settings_manager, animation_manager, monkeypatch,
+    qapp, settings_manager, monkeypatch,
 ):
     """The delayed queue may construct Display/Transitions but no dormant pages."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     pending = []
     built = []
     try:
@@ -656,10 +641,10 @@ def test_settings_dialog_only_warms_selected_pages_and_keeps_other_pages_lazy(
 
 
 def test_settings_dialog_active_tab_is_never_requeued_for_warmup(
-    qapp, settings_manager, animation_manager,
+    qapp, settings_manager,
 ):
     settings_manager.set("ui.last_tab_key", "transitions")
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     try:
         assert dialog._tab_key_for_index(dialog._initial_tab_index) == "transitions"
         queued = [dialog._tab_key_for_index(i) for i in dialog._background_tab_queue]
@@ -669,17 +654,17 @@ def test_settings_dialog_active_tab_is_never_requeued_for_warmup(
         dialog.deleteLater()
 
 
-def test_settings_dialog_builds_widgets_tab_in_lazy_mode(qapp, settings_manager, animation_manager):
+def test_settings_dialog_builds_widgets_tab_in_lazy_mode(qapp, settings_manager):
     """Settings dialog opts WidgetsTab into lazy section construction, seeded with its remembered view."""
     settings_manager.set("ui.tab_state", {"widgets": {"view_state": {"subtab_id": "clock"}}})
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     tab = dialog.widgets_tab
     assert tab._lazy_sections is True
     assert tab._initial_view_state == dialog._initial_view_state_for_tab("widgets") == {"subtab_id": "clock"}
 
 
-def test_settings_dialog_exposes_widgets_tab_via_lazy_accessor(qapp, settings_manager, animation_manager):
-    dialog = SettingsDialog(settings_manager, animation_manager)
+def test_settings_dialog_exposes_widgets_tab_via_lazy_accessor(qapp, settings_manager):
+    dialog = SettingsDialog(settings_manager)
 
     tab = dialog.widgets_tab
 
@@ -688,7 +673,7 @@ def test_settings_dialog_exposes_widgets_tab_via_lazy_accessor(qapp, settings_ma
 
 
 def test_settings_dialog_restores_media_on_widgets_and_visualizer_on_visualizers_tab(
-    qapp, settings_manager, animation_manager
+    qapp, settings_manager
 ):
     """Media stays on WidgetsTab; the visualizer enable + active mode restore on
     the canonical top-level VisualizersTab owner (V7 rehost)."""
@@ -699,7 +684,7 @@ def test_settings_dialog_restores_media_on_widgets_and_visualizer_on_visualizers
         "global": {"card_border_width_px": 3},
     })
 
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
 
     # Media capability remains owned by WidgetsTab.
     assert dialog.widgets_tab.media_enabled.isChecked() is True
@@ -712,26 +697,26 @@ def test_settings_dialog_restores_media_on_widgets_and_visualizer_on_visualizers
     assert vis._get_active_visualizer_mode() == "bubble"
 
 
-def test_settings_dialog_hidden_close_skips_no_sources_popup(qapp, settings_manager, animation_manager):
-    dialog = SettingsDialog(settings_manager, animation_manager)
+def test_settings_dialog_hidden_close_skips_no_sources_popup(qapp, settings_manager):
+    dialog = SettingsDialog(settings_manager)
 
     dialog.close()
 
     assert dialog.isVisible() is False
 
 
-def test_settings_dialog_theme_loaded(qapp, settings_manager, animation_manager):
+def test_settings_dialog_theme_loaded(qapp, settings_manager):
     """Test dialog has stylesheet applied."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     
     stylesheet = dialog.styleSheet()
     assert len(stylesheet) > 0
     assert "QDialog" in stylesheet or "#customTitleBar" in stylesheet
 
 
-def test_settings_dialog_tab_button_clicks(qapp, settings_manager, animation_manager, qtbot):
+def test_settings_dialog_tab_button_clicks(qapp, settings_manager, qtbot):
     """Test clicking tab buttons switches tabs."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     
     # Click transitions button
     dialog.transitions_tab_btn.click()
@@ -744,9 +729,9 @@ def test_settings_dialog_tab_button_clicks(qapp, settings_manager, animation_man
     assert dialog.widgets_tab_btn.isChecked() is True
 
 
-def test_about_tab_uses_visualizer_import_export_buttons(qapp, settings_manager, animation_manager):
+def test_about_tab_uses_visualizer_import_export_buttons(qapp, settings_manager):
     """About tab should expose visualizer import/export actions."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     dialog._switch_tab(dialog._tab_index_for_key("about"))
 
     assert hasattr(dialog, "export_visualizers_btn")
@@ -755,18 +740,18 @@ def test_about_tab_uses_visualizer_import_export_buttons(qapp, settings_manager,
 
 
 def test_settings_dialog_does_not_expose_legacy_presets_tab(
-    qapp, settings_manager, animation_manager, monkeypatch
+    qapp, settings_manager, monkeypatch
 ):
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
 
     assert "presets" not in dialog._tab_keys
     assert dialog._tab_index_for_key("presets") == -1
 
 
 def test_open_logs_folder_uses_resolved_log_dir(
-    qapp, settings_manager, animation_manager, tmp_path, monkeypatch
+    qapp, settings_manager, tmp_path, monkeypatch
 ):
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     opened = []
     log_dir = tmp_path / "runtime_logs"
 
@@ -782,9 +767,9 @@ def test_open_logs_folder_uses_resolved_log_dir(
 
 
 def test_a_folder_button_on_a_secure_desktop_says_where_the_folder_is(
-    qapp, settings_manager, animation_manager, tmp_path, monkeypatch
+    qapp, settings_manager, tmp_path, monkeypatch
 ):
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     said = []
     monkeypatch.setattr(settings_dialog_module, "get_log_dir", lambda: tmp_path)
     monkeypatch.setattr(secure_url_launcher, "open_folder", lambda folder: f"copied {folder}")
@@ -796,9 +781,9 @@ def test_a_folder_button_on_a_secure_desktop_says_where_the_folder_is(
 
 
 def test_open_settings_folder_uses_public_settings_dir(
-    qapp, settings_manager, animation_manager, monkeypatch
+    qapp, settings_manager, monkeypatch
 ):
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     opened = []
 
     monkeypatch.setattr(secure_url_launcher, "on_secure_desktop", lambda: False)
@@ -811,9 +796,9 @@ def test_open_settings_folder_uses_public_settings_dir(
 
 
 def test_import_settings_reload_all_tabs_after_success(
-    qapp, settings_manager, animation_manager, tmp_path, monkeypatch
+    qapp, settings_manager, tmp_path, monkeypatch
 ):
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     snapshot = tmp_path / "settings.sst"
     snapshot.write_text(json.dumps({"snapshot": {"ui": {"theme": "dark"}}}), encoding="utf-8")
     reloaded = []
@@ -835,7 +820,7 @@ def test_import_settings_reload_all_tabs_after_success(
 
 
 def test_settings_dialog_restores_visualizer_builder_semantically_at_top(
-    qapp, settings_manager, animation_manager
+    qapp, settings_manager
 ):
     """Round-trip state restores tab + builder, never a stale pixel offset."""
     settings_manager.set("ui.last_tab_index", 4)
@@ -847,7 +832,7 @@ def test_settings_dialog_restores_visualizer_builder_semantically_at_top(
     # It is deliberately ignored by the semantic restore contract.
     settings_manager.set("ui.last_tab_scroll", {"visualizers": 321})
 
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     qapp.processEvents()
 
     assert dialog._tab_key_for_index(dialog.content_stack.currentIndex()) == "visualizers"
@@ -858,7 +843,7 @@ def test_settings_dialog_restores_visualizer_builder_semantically_at_top(
 
 
 def test_settings_dialog_restores_widgets_pill_semantically_at_top(
-    qapp, settings_manager, animation_manager
+    qapp, settings_manager
 ):
     settings_manager.set("ui.last_tab_index", 3)
     settings_manager.set(
@@ -866,7 +851,7 @@ def test_settings_dialog_restores_widgets_pill_semantically_at_top(
         {"widgets": {"view_state": {"subtab_id": "reddit", "subtab_scrolls": {7: 999}}}},
     )
 
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     qapp.processEvents()
 
     assert dialog._tab_key_for_index(dialog.content_stack.currentIndex()) == "widgets"
@@ -877,7 +862,7 @@ def test_settings_dialog_restores_widgets_pill_semantically_at_top(
 
 
 def test_settings_dialog_restores_transitions_pill_semantically_at_top(
-    qapp, settings_manager, animation_manager
+    qapp, settings_manager
 ):
     settings_manager.set("ui.last_tab_index", 2)
     settings_manager.set("ui.last_tab_key", "transitions")
@@ -886,7 +871,7 @@ def test_settings_dialog_restores_transitions_pill_semantically_at_top(
         {"transitions": {"view_state": {"pill": "Slide"}}},
     )
 
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     qapp.processEvents()
 
     assert dialog._tab_key_for_index(dialog.content_stack.currentIndex()) == "transitions"
@@ -897,7 +882,7 @@ def test_settings_dialog_restores_transitions_pill_semantically_at_top(
 
 
 def test_settings_dialog_opens_themes_at_top_and_drops_the_page_an_older_version_remembered(
-    qapp, settings_manager, animation_manager
+    qapp, settings_manager
 ):
     settings_manager.set("ui.last_tab_index", 6)
     settings_manager.set("ui.last_tab_key", "themes")
@@ -906,7 +891,7 @@ def test_settings_dialog_opens_themes_at_top_and_drops_the_page_an_older_version
         {"themes": {"view_state": {"page": "widgets"}}},
     )
 
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     qapp.processEvents()
 
     assert dialog._tab_key_for_index(dialog.content_stack.currentIndex()) == "themes"
@@ -917,12 +902,12 @@ def test_settings_dialog_opens_themes_at_top_and_drops_the_page_an_older_version
 
 
 def test_tab_switch_opens_scrolled_tab_at_top_without_a_timer(
-    qapp, settings_manager, animation_manager, monkeypatch
+    qapp, settings_manager, monkeypatch
 ):
     """The reset is synchronous and survives the switch's later layout pass."""
     from core.threading.manager import ThreadManager
 
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     dialog.resize(900, 520)
     qapp.processEvents()
     widgets_index = dialog._tab_index_for_key("widgets")
@@ -945,8 +930,8 @@ def test_tab_switch_opens_scrolled_tab_at_top_without_a_timer(
     dialog.deleteLater()
 
 
-def test_widgets_subtab_switch_opens_at_top_without_a_timer(qapp, settings_manager, animation_manager, monkeypatch):
-    dialog = SettingsDialog(settings_manager, animation_manager)
+def test_widgets_subtab_switch_opens_at_top_without_a_timer(qapp, settings_manager, monkeypatch):
+    dialog = SettingsDialog(settings_manager)
     dialog.resize(900, 520)
     try:
         dialog._switch_tab(dialog._tab_index_for_key("widgets"))
@@ -989,9 +974,9 @@ def test_accessibility_sections_line_up(qapp, settings_manager) -> None:
         tab.deleteLater()
 
 
-def test_widgets_tab_save_batching_keeps_one_timer_and_flushes_on_close(qapp, settings_manager, animation_manager, monkeypatch):
+def test_widgets_tab_save_batching_keeps_one_timer_and_flushes_on_close(qapp, settings_manager, monkeypatch):
     """Rapid edits leave one live coalescing timer; closing Settings writes the pending edit."""
-    dialog = SettingsDialog(settings_manager, animation_manager)
+    dialog = SettingsDialog(settings_manager)
     try:
         dialog._switch_tab(dialog._tab_index_for_key("widgets"))
         for _ in range(3):

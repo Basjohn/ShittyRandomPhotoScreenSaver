@@ -828,11 +828,6 @@ def test_real_manager_owner_and_scene_host_keep_one_retained_runtime_chain(
     qt_app,
     tmp_path,
 ) -> None:
-    class _Host:
-        @staticmethod
-        def get_runtime_widget_registry():
-            return {}
-
     screen = qt_app.primaryScreen()
     assert screen is not None
     window = QuickDisplayWindow(
@@ -843,7 +838,7 @@ def test_real_manager_owner_and_scene_host_keep_one_retained_runtime_chain(
     )
     factory = QuickSceneFactory()
     controller = QuickSceneController(window=window, factory=factory)
-    runtime_owner = WidgetRuntimeManager(_Host())
+    runtime_owner = WidgetRuntimeManager()
     manager = _QueuedRuntimeManager()
     config = _config()
     model = AbandonmentIssuesPresentationModel(

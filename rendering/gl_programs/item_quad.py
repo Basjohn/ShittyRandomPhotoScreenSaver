@@ -3,7 +3,7 @@
 
 A program drawn over the quad declares the quad's two values in its own std140 pass block, with its fragment's values
 (``item_quad_program``): Vulkan GLSL has no loose uniforms, and one block per program is what its owner packs and binds
-once per draw (``rendering.quick.scene3d.uniforms.PassBlocks``).
+once per draw (``tools.gl_reference.uniforms.PassBlocks``).
 """
 from __future__ import annotations
 

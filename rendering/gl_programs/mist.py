@@ -6,7 +6,7 @@ floor plane (radii along x and z) and the mist thickens beyond it, and more near
 toward the backdrop colour by ``1 - mistTransmittance``; additive light and translucent coverage are multiplied by it.
 With ``uMist.w`` (falloff) zero the function returns 1 and the scene is unchanged.
 
-With a bound S3D-7 volume (``rendering.quick.scene3d.fog_volume.FogVolume``: ``uFogRange.w`` 1) every pass reads the
+With a bound S3D-7 volume (``tools.gl_reference.fog_volume.FogVolume``: ``uFogRange.w`` 1) every pass reads the
 same integrated froxel volume instead: ``mistTransmittance`` is the transmittance from the volume's eye to the point,
 and ``mistOver`` puts the in-scattered light in front of an opaque surface. Each pass binds the volume of the camera it
 draws with (a reflection pass binds its mirrored volume). Programs including this must keep ``uFogVolume`` on

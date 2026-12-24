@@ -308,7 +308,6 @@ def test_a_preset_this_run_cannot_draw_is_refused_on_the_menu_and_at_the_pick(mo
 
 @pytest.mark.qt
 def test_settings_preset_slider_switches_through_the_shared_owner(mode, tmp_path, monkeypatch, qt_app):
-    from core.animation import AnimationManager
     import ui.tabs.visualizer_settings_context as context
     from ui.settings_dialog import SettingsDialog
 
@@ -323,7 +322,7 @@ def test_settings_preset_slider_switches_through_the_shared_owner(mode, tmp_path
     custom, target = get_custom_preset_index(mode), _drawable_curated(mode)[0]
     key, value = _custom_edit(mode)
     store = _store(tmp_path, mode, custom, (key, value))
-    dialog = SettingsDialog(store, AnimationManager())                   # never shown
+    dialog = SettingsDialog(store)                   # never shown
     try:
         dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
         tab = dialog.__dict__["visualizers_tab"]

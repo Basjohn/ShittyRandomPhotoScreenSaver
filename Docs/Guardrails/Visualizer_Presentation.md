@@ -161,7 +161,7 @@ logical advance/query, repeated-switch retirement and resource-ownership regress
 Forbidden logical owners:
 
 - recurring GUI visualizer timer;
-- AnimationManager visualizer listener;
+- a user-interface animation's tick;
 - per-mode logical timer/thread;
 - physical compositor/render timer;
 - Quick animation driver as simulation authority.

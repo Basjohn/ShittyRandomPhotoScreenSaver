@@ -2084,6 +2084,32 @@ def _explicit_log_family_match(
     return any(family in expected for family in families)
 
 
+def _message_of(record: logging.LogRecord) -> str:
+    try:
+        return record.getMessage()
+    except Exception:
+        return str(record.msg)
+
+
+class _TaggedFamilyFilter(logging.Filter):
+    """Accepts one family's records: by the family they declare, else by the logger's name, else by a tag in the text."""
+
+    _FAMILY = ""
+    _NAME_PREFIXES: tuple[str, ...] = ()
+    _NAME_EXACT: frozenset[str] | set[str] = frozenset()
+    _MESSAGE_TOKENS: tuple[str, ...] = ()
+
+    def filter(self, record: logging.LogRecord) -> bool:  # type: ignore[override]
+        explicit = _explicit_log_family_match(record, self._FAMILY)
+        if explicit is not None:
+            return explicit
+        name = str(getattr(record, "name", "") or "")
+        if name in self._NAME_EXACT or name.startswith(self._NAME_PREFIXES):
+            return True
+        msg = _message_of(record)
+        return any(token in msg for token in self._MESSAGE_TOKENS)
+
+
 class NonPerfFilter(logging.Filter):
     """Filter that drops dedicated PERF/USAGE records from the main log file.
 
@@ -2103,10 +2129,7 @@ class NonPerfFilter(logging.Filter):
         )
         if explicit is not None:
             return not explicit
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
+        msg = _message_of(record)
         return "[PERF]" not in msg and "[USAGE]" not in msg
 
 
@@ -2119,16 +2142,14 @@ class NonSpotifyFilter(logging.Filter):
         )
         if explicit is not None:
             return not explicit
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
+        msg = _message_of(record)
         return "[SPOTIFY_VIS]" not in msg and "[SPOTIFY_VOL]" not in msg
 
 
-class GeometryLogFilter(logging.Filter):
+class GeometryLogFilter(_TaggedFamilyFilter):
     """Filter for geometry/z-order/CUSTOM-layout diagnostic records."""
 
+    _FAMILY = LOG_FAMILY_GEOMETRY
     _NAME_PREFIXES = (
         "win_diag",
         "rendering.custom_layout_manager",
@@ -2151,23 +2172,11 @@ class GeometryLogFilter(logging.Filter):
         "[QUICK_NATIVE_GEOMETRY]",
     )
 
-    def filter(self, record: logging.LogRecord) -> bool:  # type: ignore[override]
-        explicit = _explicit_log_family_match(record, LOG_FAMILY_GEOMETRY)
-        if explicit is not None:
-            return explicit
-        name = str(getattr(record, "name", "") or "")
-        if name in self._NAME_EXACT or any(name.startswith(prefix) for prefix in self._NAME_PREFIXES):
-            return True
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
-        return any(token in msg for token in self._MESSAGE_TOKENS)
 
-
-class SettingsLogFilter(logging.Filter):
+class SettingsLogFilter(_TaggedFamilyFilter):
     """Filter for settings mutation/import/schema diagnostics."""
 
+    _FAMILY = LOG_FAMILY_SETTINGS
     _NAME_PREFIXES = (
         "core.settings",
     )
@@ -2179,23 +2188,12 @@ class SettingsLogFilter(logging.Filter):
         "[SST]",
         "SettingsManager",
     )
-    def filter(self, record: logging.LogRecord) -> bool:  # type: ignore[override]
-        explicit = _explicit_log_family_match(record, LOG_FAMILY_SETTINGS)
-        if explicit is not None:
-            return explicit
-        name = str(getattr(record, "name", "") or "")
-        if name in self._NAME_EXACT or any(name.startswith(prefix) for prefix in self._NAME_PREFIXES):
-            return True
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
-        return any(token in msg for token in self._MESSAGE_TOKENS)
 
 
-class LifecycleLogFilter(logging.Filter):
+class LifecycleLogFilter(_TaggedFamilyFilter):
     """Filter for widget/worker/engine lifecycle diagnostics."""
 
+    _FAMILY = LOG_FAMILY_LIFECYCLE
     _NAME_PREFIXES = (
         "core.process.supervisor",
         "core.media.media_native_trace",
@@ -2217,54 +2215,22 @@ class LifecycleLogFilter(logging.Filter):
         "ProcessSupervisor shutdown complete",
     )
 
-    def filter(self, record: logging.LogRecord) -> bool:  # type: ignore[override]
-        explicit = _explicit_log_family_match(record, LOG_FAMILY_LIFECYCLE)
-        if explicit is not None:
-            return explicit
-        name = str(getattr(record, "name", "") or "")
-        if any(name.startswith(prefix) for prefix in self._NAME_PREFIXES):
-            return True
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
-        return any(token in msg for token in self._MESSAGE_TOKENS)
 
-
-class CacheLogFilter(logging.Filter):
+class CacheLogFilter(_TaggedFamilyFilter):
     """Filter for image-cache/prefetch/cache-authority diagnostics."""
 
-    _NAME_PREFIXES = (
-        "engine.image_pipeline",
-        "utils.image_prefetcher",
-    )
+    _FAMILY = LOG_FAMILY_CACHE
     _MESSAGE_TOKENS = (
         "[CACHE]",
         "[GL CACHE]",
         "[RSS_CACHE]",
     )
 
-    def filter(self, record: logging.LogRecord) -> bool:  # type: ignore[override]
-        explicit = _explicit_log_family_match(record, LOG_FAMILY_CACHE)
-        if explicit is not None:
-            return explicit
-        name = str(getattr(record, "name", "") or "")
-        if any(name.startswith(prefix) for prefix in self._NAME_PREFIXES):
-            try:
-                msg = record.getMessage()
-            except Exception:
-                msg = str(record.msg)
-            return any(token in msg for token in self._MESSAGE_TOKENS)
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
-        return any(token in msg for token in self._MESSAGE_TOKENS)
 
-
-class SteamLogFilter(logging.Filter):
+class SteamLogFilter(_TaggedFamilyFilter):
     """Filter for Steam widget family diagnostics."""
 
+    _FAMILY = LOG_FAMILY_STEAM
     _NAME_PREFIXES = (
         "core.steam",
         "widgets.steam",
@@ -2275,23 +2241,11 @@ class SteamLogFilter(logging.Filter):
         "[STEAM_WIDGET]",
     )
 
-    def filter(self, record: logging.LogRecord) -> bool:  # type: ignore[override]
-        explicit = _explicit_log_family_match(record, LOG_FAMILY_STEAM)
-        if explicit is not None:
-            return explicit
-        name = str(getattr(record, "name", "") or "")
-        if any(name.startswith(prefix) for prefix in self._NAME_PREFIXES):
-            return True
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
-        return any(token in msg for token in self._MESSAGE_TOKENS)
 
-
-class FeedsLogFilter(logging.Filter):
+class FeedsLogFilter(_TaggedFamilyFilter):
     """Filter for opt-in FEEDS acquisition/artwork/runtime diagnostics."""
 
+    _FAMILY = LOG_FAMILY_FEEDS
     _NAME_PREFIXES = (
         "core.feeds",
         "widgets.feed_runtime",
@@ -2303,43 +2257,18 @@ class FeedsLogFilter(logging.Filter):
         "[FEEDS_TAB]",
     )
 
-    def filter(self, record: logging.LogRecord) -> bool:  # type: ignore[override]
-        explicit = _explicit_log_family_match(record, LOG_FAMILY_FEEDS)
-        if explicit is not None:
-            return explicit
-        name = str(getattr(record, "name", "") or "")
-        if any(name.startswith(prefix) for prefix in self._NAME_PREFIXES):
-            return True
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
-        return any(token in msg for token in self._MESSAGE_TOKENS)
 
-
-class StudioLogFilter(logging.Filter):
+class StudioLogFilter(_TaggedFamilyFilter):
     """Filter for the Visualizer Studio lifecycle: open, present, commits, close requests (and their path),
     retirement steps and the Settings conceal / reveal."""
 
+    _FAMILY = LOG_FAMILY_STUDIO
     _NAME_PREFIXES = (
         "ui.studio",
     )
     _MESSAGE_TOKENS = (
         "[STUDIO]",
     )
-
-    def filter(self, record: logging.LogRecord) -> bool:  # type: ignore[override]
-        explicit = _explicit_log_family_match(record, LOG_FAMILY_STUDIO)
-        if explicit is not None:
-            return explicit
-        name = str(getattr(record, "name", "") or "")
-        if any(name.startswith(prefix) for prefix in self._NAME_PREFIXES):
-            return True
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
-        return any(token in msg for token in self._MESSAGE_TOKENS)
 
 
 def _family_sidecar_enabled(family: str) -> bool:
@@ -2413,58 +2342,34 @@ class VerboseLogFilter(logging.Filter):
         explicit = _explicit_log_family_match(record, LOG_FAMILY_PERF)
         if explicit is not None:
             return not explicit
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
+        msg = _message_of(record)
         # Exclude PERF records (they have their own log)
         return "[PERF]" not in msg
 
 
-class PerfLogFilter(logging.Filter):
+class PerfLogFilter(_TaggedFamilyFilter):
     """Filter that accepts only PERF metric records.
 
     Structured metadata is authoritative when declared. Legacy call sites
     retain the visible ``[PERF]`` compatibility fallback.
     """
 
-    def filter(self, record: logging.LogRecord) -> bool:  # type: ignore[override]
-        explicit = _explicit_log_family_match(record, LOG_FAMILY_PERF)
-        if explicit is not None:
-            return explicit
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
-        return "[PERF]" in msg
+    _FAMILY = LOG_FAMILY_PERF
+    _MESSAGE_TOKENS = ("[PERF]",)
 
 
-class UsageLogFilter(logging.Filter):
+class UsageLogFilter(_TaggedFamilyFilter):
     """Filter that accepts only whole-process usage telemetry records."""
 
-    def filter(self, record: logging.LogRecord) -> bool:  # type: ignore[override]
-        explicit = _explicit_log_family_match(record, LOG_FAMILY_USAGE)
-        if explicit is not None:
-            return explicit
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
-        return "[USAGE]" in msg
+    _FAMILY = LOG_FAMILY_USAGE
+    _MESSAGE_TOKENS = ("[USAGE]",)
 
 
-class WidgetPerfLogFilter(logging.Filter):
+class WidgetPerfLogFilter(_TaggedFamilyFilter):
     """Filter that accepts only widget PERF instrumentation records."""
 
-    def filter(self, record: logging.LogRecord) -> bool:  # type: ignore[override]
-        explicit = _explicit_log_family_match(record, LOG_FAMILY_WIDGET_PERF)
-        if explicit is not None:
-            return explicit
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
-        return "[PERF_WIDGET]" in msg
+    _FAMILY = LOG_FAMILY_WIDGET_PERF
+    _MESSAGE_TOKENS = ("[PERF_WIDGET]",)
 
 
 class WidgetPerfVisibilityFilter(logging.Filter):
@@ -2478,10 +2383,7 @@ class WidgetPerfVisibilityFilter(logging.Filter):
             if not explicit:
                 return True
             return is_widget_perf_verbose()
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
+        msg = _message_of(record)
         if "[PERF_WIDGET]" not in msg:
             return True
         return is_widget_perf_verbose()
@@ -2492,10 +2394,7 @@ class SpotifyVisLogFilter(logging.Filter):
         explicit = _explicit_log_family_match(record, LOG_FAMILY_VISUALIZER)
         if explicit is not None:
             return explicit
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
+        msg = _message_of(record)
         if "[SPOTIFY_VIS]" in msg:
             return True
         name = str(getattr(record, "name", ""))
@@ -2515,10 +2414,7 @@ class SpotifyVolLogFilter(logging.Filter):
         )
         if explicit is not None:
             return explicit
-        try:
-            msg = record.getMessage()
-        except Exception:
-            msg = str(record.msg)
+        msg = _message_of(record)
         if "[SPOTIFY_VOL]" in msg:
             return True
         name = str(getattr(record, "name", ""))
@@ -3284,9 +3180,6 @@ def setup_logging(
     # debugging other issues nearly impossible. They only log at INFO+ unless
     # --verbose is explicitly requested.
     NOISY_INTERNAL_MODULES = (
-        # Animation system - logs every frame tick
-        "core.animation.animator",
-        "core.animation",
         # Rendering system - logs every paint/update
         "rendering.display",
         "rendering.display_widget", 

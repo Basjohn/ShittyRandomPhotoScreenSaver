@@ -162,7 +162,7 @@ interpolate in logical time. No camera shake as the main musical channel; restra
   planet/sun only if composition benefits. Orbiting must show stars wheel correctly.
 - **Lighting:** key (sun) + cool rim + faint moon-bounce ambient; one shadow-casting light (real shadow map, S17) so Usu
   shadows the regolith and himself at High/Balanced; contact darkening fallback at Performance; none at KAK.
-- **Dust:** lunar dust puffs from consumed footfall/transient events, a `CompactedPopulation` consumer, bounded per
+- **Dust:** lunar dust puffs from consumed footfall/transient events, a compacted-population consumer, bounded per
   tier.
 
 ---
@@ -170,8 +170,8 @@ interpolate in logical time. No camera shake as the main musical channel; restra
 ## 5. Architecture required — what does not exist yet
 
 Existing and reusable (see Transitions.md/Scene3D_Resources.md): `SceneTarget` (MSAA), bloom/motion-blur post chain, GGX
-`SceneMaterial`/`SceneLight`, photo environment, `CompactedPopulation`, stream ring, compute seam, bendable grid, planar
-rigid-piece soft shadows, 3D tiers, gradual warm-up, the Visualizer host/lifecycle/logical-snapshot path and the
+`SceneMaterial`/`SceneLight`, photo environment, the compacted population, stream ring, compute seam, bendable grid,
+planar rigid-piece soft shadows, 3D tiers, gradual warm-up, the Visualizer host/lifecycle/logical-snapshot path and the
 reactivity lanes. **Missing**, each a shared foundation slice (no Usu-private engine). This table predates the native
 core: every slice is built in it, for Vulkan ([both rules](../Guardrails.md#non-negotiable-boundaries)), and timed with
 its GPU timer. The logical tick chooses the state, its clip times and the accents; sampling clips, springs, skinning and

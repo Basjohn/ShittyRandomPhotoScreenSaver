@@ -12,36 +12,11 @@ catalogue layer rather than by silently merging another filesystem root.
 
 from __future__ import annotations
 
-import builtins
 import os
 from os import PathLike, fspath
 from pathlib import Path
-import sys
 
-
-def _is_frozen_runtime() -> bool:
-    """Return whether this process is an installed/frozen SRPSS runtime."""
-
-    if bool(getattr(sys, "frozen", False)):
-        return True
-    if globals().get("__compiled__", False):
-        return True
-    if bool(getattr(builtins, "__compiled__", False)):
-        return True
-    main_mod = sys.modules.get("__main__")
-    if main_mod is not None and bool(getattr(main_mod, "__compiled__", False)):
-        return True
-
-    argv0 = Path(str(sys.argv[0]) if sys.argv else "").suffix.lower()
-    if argv0 in (".exe", ".scr"):
-        return True
-
-    executable = Path(getattr(sys, "executable", "") or "")
-    executable_name = executable.name.lower()
-    if executable_name and executable_name not in ("python.exe", "pythonw.exe"):
-        if executable_name.startswith("srpss") or executable_name.endswith(".scr"):
-            return True
-    return False
+from core.build_profile import is_installed_runtime
 
 
 def _installed_themes_directory() -> Path:
@@ -73,7 +48,7 @@ def resolve_settings_themes_directory(
         if explicit:
             return Path(explicit)
 
-    if _is_frozen_runtime():
+    if is_installed_runtime():
         return _installed_themes_directory()
     return _source_themes_directory()
 

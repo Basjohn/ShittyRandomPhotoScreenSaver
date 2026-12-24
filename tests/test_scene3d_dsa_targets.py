@@ -10,10 +10,9 @@ import ctypes
 import pytest
 from OpenGL import GL as gl
 
-from rendering.quick.scene3d.motion import MotionBlur
-from rendering.quick.scene3d.post import BloomChain
-from rendering.quick.scene3d.target import SceneTarget
-from rendering.quick.scene3d.trails import MotionTrails
+from tools.gl_reference.motion import MotionBlur
+from tools.gl_reference.post import BloomChain
+from tools.gl_reference.target import SceneTarget
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt
@@ -42,13 +41,13 @@ def _owned_textures(owner) -> tuple[int, ...]:
         return tuple(texture for texture, _fbo, _width, _height in owner._levels)
     if isinstance(owner, MotionBlur):
         return tuple(texture for texture, _fbo, _width, _height in owner._passes)
-    return (owner._texture,) if owner._texture else ()
+    raise TypeError(owner)
 
 
 def test_fixed_scene_allocations_are_immutable_and_preserve_unrelated_host_bindings(qt_app):
-    """All target/post/blur/trail creation is named: it cannot replace Quick's bindings."""
+    """All target/post/blur creation is named: it cannot replace Quick's bindings."""
     capture = OffscreenRenderTarget(256, 144)
-    target, trails = SceneTarget("DSA target test"), MotionTrails("DSA trails test")
+    target = SceneTarget("DSA target test")
     sentinel = int(gl.glGenTextures(1))
     try:
         gl.glActiveTexture(gl.GL_TEXTURE3)
@@ -58,7 +57,6 @@ def test_fixed_scene_allocations_are_immutable_and_preserve_unrelated_host_bindi
         read = int(gl.glGetIntegerv(gl.GL_READ_FRAMEBUFFER_BINDING))
 
         _warm_all(target)
-        assert trails.warm(target) is False
 
         assert int(gl.glGetIntegerv(gl.GL_ACTIVE_TEXTURE)) == active
         assert int(gl.glGetIntegerv(gl.GL_TEXTURE_BINDING_2D)) == sentinel
@@ -72,9 +70,8 @@ def test_fixed_scene_allocations_are_immutable_and_preserve_unrelated_host_bindi
             _immutable(texture)
         for texture, _fbo, _width, _height in target._motion._passes:
             _immutable(texture)
-        _immutable(trails._texture)
 
-        for fbo in (target._names["fbo"], target._names["resolve_fbo"], trails._fbo):
+        for fbo in (target._names["fbo"], target._names["resolve_fbo"]):
             _complete(fbo)
         for _texture, fbo, _width, _height in target._bloom._levels:
             _complete(fbo)
@@ -83,7 +80,6 @@ def test_fixed_scene_allocations_are_immutable_and_preserve_unrelated_host_bindi
         assert tiles_fbo == 0
         _complete(blurred_fbo)
     finally:
-        trails.release()
         target.release()
         gl.glDeleteTextures([sentinel])
         capture.close()
@@ -97,7 +93,6 @@ def test_fixed_scene_allocations_are_immutable_and_preserve_unrelated_host_bindi
         (BloomChain, "glCreateFramebuffers", lambda owner: owner.warm((64, 64))),
         (MotionBlur, "glCreateFramebuffers", lambda owner: owner.warm((64, 64))),
         (MotionBlur, "glTextureStorage2D", lambda owner: owner.warm((64, 64))),
-        (MotionTrails, "glCreateFramebuffers", lambda owner: owner._allocate(64, 64)),
     ),
 )
 def test_partial_fixed_target_allocations_stay_owned_for_release_retry(qt_app, monkeypatch, owner_type, fail_symbol,

@@ -615,7 +615,7 @@ class Reference:
                 elif kind == "vao":
                     gl.glDeleteVertexArrays(1, [name])
                 else:
-                    from rendering.quick.render.gl_resources import delete_program
+                    from tools.gl_reference.gl_resources import delete_program
 
                     delete_program(name)
         self.target.close()
@@ -647,7 +647,7 @@ class Reference:
         return vao
 
     def program(self, vertex: str, fragment: str) -> int:
-        from rendering.quick.render.gl_resources import compile_program
+        from tools.gl_reference.gl_resources import compile_program
 
         mb = _scenes()
         program = compile_program(mb.compose(vertex), mb.compose(fragment), label="n32 reference")

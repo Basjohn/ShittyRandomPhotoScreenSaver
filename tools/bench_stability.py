@@ -213,7 +213,7 @@ def crossfade_control(capture) -> Callable[[], None]:
     import numpy as np
     from OpenGL import GL as gl
 
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
 
     width, height = capture.width, capture.height
     with capture.current():

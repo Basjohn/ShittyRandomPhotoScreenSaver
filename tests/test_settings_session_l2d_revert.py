@@ -131,9 +131,8 @@ def test_cancel_drops_a_pending_coalesced_widgets_save_and_flush_writes_it(rig):
 def test_without_a_session_the_control_is_absent(settings_manager, tmp_path):
     """Without a display session (CONFIG or Diagnostic): no attach_session_revert, so the button stays hidden."""
     QApplication.instance() or QApplication([])
-    from core.animation import AnimationManager
     settings_manager.set("sources.folders", [str(tmp_path)])
-    dialog = _never_shown_dialog_class()(settings_manager, AnimationManager())
+    dialog = _never_shown_dialog_class()(settings_manager)
     try:
         assert dialog.revert_changes_btn.isHidden() and not dialog.revert_changes_btn.isEnabled()
     finally:

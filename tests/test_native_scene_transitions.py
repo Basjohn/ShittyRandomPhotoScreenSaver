@@ -720,7 +720,7 @@ def test_the_trail_edges_keep_the_scenes_alpha_as_python_blends_them():
 
     from OpenGL import GL as gl
 
-    from rendering.quick.scene3d import passes
+    from tools.gl_reference import passes
     from rendering.quick.transitions.native_scene import TRAIL_EDGES_PASS
 
     names = {gl.GL_ZERO: "zero", gl.GL_ONE: "one", gl.GL_SRC_ALPHA: "src_alpha",

@@ -690,19 +690,15 @@ def _counts(values) -> dict:
 # 3D modes, the 2D modes, the transitions, and the Quick hosts and materials. A module is assigned by the first rule
 # whose prefix it starts with (dotted module names; shader files by their repository path).
 GROUPS = (
-    ("Shared scene substrate", ("rendering.gl_programs.scene3d", "rendering.quick.scene3d.target",
-                                "rendering.quick.scene3d.post", "rendering.quick.scene3d.resources",
-                                "rendering.quick.scene3d.frame", "rendering.quick.scene3d.environment")),
+    ("Shared scene substrate", ("rendering.gl_programs.scene3d", "rendering.quick.scene3d.post",
+                                "rendering.quick.scene3d.resources", "rendering.quick.scene3d.frame")),
     ("Waveform Ribbon", ("rendering.gl_programs.waveform", "rendering.gl_programs.ribbon", "rendering.gl_programs.mist",
-                         "rendering.gl_programs.fog_volume", "rendering.quick.scene3d.waveform",
-                         "rendering.quick.scene3d.ribbon", "rendering.quick.scene3d.fog_volume",
-                         "rendering.quick.scene3d.floor_give",
+                         "rendering.gl_programs.fog_volume",
                          "rendering.quick.visualizer.implementations.waveform_ribbon")),
     ("Extruded Bubble", ("rendering.gl_programs.extruded_bubble", "rendering.gl_programs.scene3d_water",
-                         "rendering.quick.scene3d.defocus", "rendering.quick.scene3d.probe",
                          "rendering.quick.visualizer.implementations.extruded_bubble")),
     ("Neon Lake", ("rendering.gl_programs.neon_lake", "rendering.gl_programs.shockwave_grid",
-                   "rendering.quick.scene3d.shafts", "rendering.quick.visualizer.implementations.shockwave_grid")),
+                   "rendering.quick.visualizer.implementations.shockwave_grid")),
     ("Extruded Spectrum", ("rendering.gl_programs.extruded_spectrum",
                            "rendering.quick.visualizer.implementations.extruded_spectrum")),
     ("Concrete Rain", ("rendering.gl_programs.concrete_",)),

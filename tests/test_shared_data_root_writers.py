@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from core.utils.atomic_files import atomic_write_text
+from core.utils.file_locks import path_lock
 
 _DATA_ROOT_USE = re.compile(
     r"get_(app_data|cache|rss_cache|feed_cache|state|steam|steam_cache)_dir|"
@@ -65,3 +66,12 @@ def test_atomic_write_replaces_whole_file_and_cleans_up_on_failure(tmp_path, mon
         atomic_write_text(target, "lost")
     assert target.read_text(encoding="utf-8") == "new"
     assert sorted(p.name for p in target.parent.iterdir()) == ["cache.json"]
+
+
+def test_a_cache_file_has_one_lock_however_it_is_named(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    lock = path_lock(tmp_path / "cache.json")
+    assert path_lock("cache.json") is lock and path_lock(tmp_path / "sub" / ".." / "cache.json") is lock
+    assert path_lock(tmp_path / "other.json") is not lock
+    with lock, path_lock("cache.json"):                 # a writer reads the file again under its own lock
+        pass

@@ -246,18 +246,11 @@ usability and standard-mode promotion have now received operator physical accept
 ### Shared frame upload and retirement
 
 Hero and shadow programs declare the same `SphereFrameBlock` through `Scene3DBlockLayout`. Its fixed-size section/cohort
-arrays use standard std140 strides; one shared `UniformBlock` streams the immutable transform and material values
-through the existing context-local `StreamRing`. The current block has **54 fields / 1616 bytes**, including the 32 zone
-drives and the voice's places; its aligned hero/shadow/outtake copies remain within the existing fixed ring capacity.
-Shadow layer overrides and outtake pass selection write separate bounded copies, so submitted draws retain their own
-projection/pass values. Sampler-unit assignments occur once per linked program; wallpaper names are bound together per
-frame. Shader arithmetic, mesh/instance identity, draw order and reaction state stay Sphere-owned.
-
-The ring allocates only on the admitted renderer's prepared reveal or first draw. Program attachment alone allocates no
-stream. The normal renderer `has_resources` and retirement path include the block/ring alongside `MeshResources`,
-`SceneTarget` and `BackdropEnvironment`; failed cleanup remains a loud error with its existing owner, and a later
-release can retry. Each hero/shadow scope stays within the shared fixed per-frame capacity, including outtake; no larger
-Sphere pool, background preparation or cleanup poller exists.
+arrays use standard std140 strides: **54 fields / 1616 bytes**, including the 32 zone drives and the voice's places.
+Shadow layer overrides and outtake pass selection are separate copies, so every draw keeps its own projection/pass
+values. The native core owns the block, the mesh, the scene target and the wallpaper's copy, allocates them at the
+prepared reveal or first draw and retires them with the mode. Shader arithmetic, mesh/instance identity, draw order and
+reaction state stay Sphere-owned.
 
 - The descriptor remains independently enabled/disabled with lazy Settings builder, capture, frame runtime and renderer.
   Heavy resources stay dormant while disabled and retire through the existing render-context lifecycle.
@@ -495,7 +488,7 @@ rotated normal toward a near virtual eye, so faces show different parts of the p
 shell turns; as sharp as the greater of Gloss and Mirror Cubes, highlights kept on top, faintly tinted by the fill, a
 mirrored face more opaque. Mixed in display space after Sphere's tone map so the photograph reads as itself. A new
 wallpaper crossfades in the reflections alongside the image transition that brings it (from its start, over its
-duration; 2 s without one) and the first fades in (`BackdropEnvironment`), never a one-frame switch. Curated **Preset 1
+duration; 2 s without one) and the first fades in (`Reflection`), never a one-frame switch. Curated **Preset 1
 (Mirror Ball)** shows it off: silver cubes, thin graphite edges, full Gloss and Mirror.
 
 `python -m tools.visualizer_replay.sphere_golden` prints the per-segment summary and what differs; `--visual` writes

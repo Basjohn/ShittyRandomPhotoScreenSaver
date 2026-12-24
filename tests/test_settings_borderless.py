@@ -188,7 +188,6 @@ def test_spec_reprojects_when_the_switch_changes_and_the_runtime_notifies_listen
 def _open_dialog(tmp_path, *, stored=None):
     from PySide6.QtCore import QCoreApplication
     from PySide6.QtWidgets import QApplication
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
     from tests._invisible_windows import keep_off_screen
@@ -197,7 +196,7 @@ def _open_dialog(tmp_path, *, stored=None):
     manager.set("sources.folders", [str(tmp_path)])      # a configured source: closing never asks about one
     if stored is not None:
         manager.set(SETTINGS_BORDERS_KEY, stored)
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     keep_off_screen(dialog)
     dialog._switch_tab(dialog._tab_index_for_key("themes"))
     for _ in range(6):

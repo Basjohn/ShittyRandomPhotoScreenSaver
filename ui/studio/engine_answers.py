@@ -47,6 +47,7 @@ from typing import Any, Callable, Iterable, Mapping
 
 from ui.studio.adapter import RECORDED, REFERENCE, SYNTHETIC as SYNTHETIC_KIND, StudioFixture
 from ui.studio import clip_loop
+from ui.studio.fixture_inputs import RecordedSteps
 from ui.studio.exact_replay import ExactReplay
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -532,28 +533,18 @@ class ServedTick:
     answers: Mapping[str, Any]
 
 
-class RecordedInputs:
+class RecordedInputs(RecordedSteps):
     """Engine answers for one source under one set of engine-owned values (the mode's worker)."""
 
     def __init__(self, fixture: StudioFixture, steps: tuple[ServedTick, ...], origin: float, *, source: str,
                  engine_values: Mapping[str, Any], arrays: tuple = (), period: float = 0.0) -> None:
-        self.fixture = fixture
-        self.period = float(period)        # > 0: a seamless loop (``ui/studio/clip_loop.py``)
+        super().__init__(fixture, steps, origin, period)
         self._span = clip_loop.served_span(steps, origin) if self.period > 0.0 else 0
         self.arrays = tuple(arrays)        # the recorded arrays, one object per number (``served_arrays``)
-        self._steps = steps
-        self._origin = origin
         self.source = source
         self.engine_values = dict(engine_values)
         self.key = (source, json.dumps(self.engine_values, sort_keys=True, default=repr))
         self._levels: list[float] | None = None
-
-    def steps(self, until: float) -> Iterable[ServedTick]:
-        limit = self._origin + until + 1e-9
-        for step in self._steps:
-            if step.now > limit:
-                return
-            yield step
 
     def shifted(self, tick: ServedTick, cycle: int) -> ServedTick:
         """``tick`` ``cycle`` whole passes on (times moved, onset serials and the onset query's argument kept
@@ -649,12 +640,27 @@ def start_clip_load(mode: EngineAnswerMode, clip: StudioFixture, values: Mapping
     if cached is not None:
         finished(cached, "")
         return None
+    return worker_loader(mode)(clip, values, _kept(mode.mode_id, finished))
 
-    def remembered(result, error=""):
+
+def _kept(mode_id: str, finished, key=None):
+    """``finished``, with a good result kept first: under ``key``, or under the key the result itself carries."""
+    def keep(result, error=""):
         if result is not None and not error:
-            remember(mode.mode_id, result)
+            remember(mode_id, result, key)
         finished(result, error)
-    return worker_loader(mode)(clip, values, remembered)
+    return keep
+
+
+def load_clip_once(mode_id: str, key, clip: StudioFixture, values: Mapping[str, Any], finished, **worker):
+    """``clip`` for a mode with an analysis of its own, once per ``key``: ``finished(inputs | None, error)`` on the GUI
+    thread. The cancellable job (``worker``: its module and conversion), or None when a kept result already finished."""
+    from ui.studio.waveform_recorded_inputs import ClipLoadJob
+    cached = analysed(mode_id, key)
+    if cached is not None:
+        finished(cached, "")
+        return None
+    return ClipLoadJob(clip, values, _kept(mode_id, finished, key), **worker)
 
 
 # -------------------------------------------------------------------------------------- evaluator

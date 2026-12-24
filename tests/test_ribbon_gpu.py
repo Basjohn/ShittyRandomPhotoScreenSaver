@@ -8,8 +8,8 @@ from core.ribbon_geometry import PathSample
 from core.ribbon_packet import pack_ribbons
 from core.settings.framed_camera import perspective_matrix
 from rendering.gl_programs.ribbon import BOW_STATIONS, BOW_STRIPS
-from rendering.quick import gl_query
-from rendering.quick.scene3d.ribbon import RibbonPrimitive
+from tools.gl_reference import gl_query
+from tools.gl_reference.ribbon import RibbonPrimitive
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt
@@ -314,7 +314,7 @@ def test_native_strip_start_flag_cuts_the_joining_interval(qt_app):
 
 
 def test_axial_sweep_cannot_fold_wide_inner_bends_back_along_the_path(qt_app):
-    from rendering.quick.scene3d.ribbon import RibbonMaterial
+    from core.ribbon_style import RibbonMaterial
     points = [(i, y, -10.) for i, y in enumerate((0., 1., 0., -1., 0.))]
     samples = [PathSample(i, point, 1.8, i*.4) for i, point in enumerate(points)]
     packet = pack_ribbons([(samples, [(1., 0., 0.)]*5, None)])
@@ -336,7 +336,7 @@ def test_axial_sweep_cannot_fold_wide_inner_bends_back_along_the_path(qt_app):
 
 def test_swept_normals_and_zero_drift_sparks_follow_the_emitted_cloth(qt_app):
     from core.ribbon_ring import RibbonRing
-    from rendering.quick.scene3d.ribbon import RibbonMaterial, RibbonSparks
+    from core.ribbon_style import RibbonMaterial, RibbonSparks
     ring = RibbonRing(1)
     for i in range(11):
         ring.append(.5*i, [(.5*i, 0., -10.)], .8+.05*i, i*.3, 1., 1.)
@@ -377,7 +377,7 @@ def test_swept_normals_and_zero_drift_sparks_follow_the_emitted_cloth(qt_app):
 
 def test_axial_cloth_has_one_surface_slope_on_both_sides_of_each_knot(qt_app):
     from core.ribbon_ring import RibbonRing
-    from rendering.quick.scene3d.ribbon import RibbonMaterial
+    from core.ribbon_style import RibbonMaterial
     ring = RibbonRing(1)
     for i,(y,width) in enumerate(zip((0.,.4,1.8,1.7,-1.1,0.),(.3,.9,1.,.95,.4,.8))):
         ring.append(i,[(i,y,-10.)],width,i*.3,1.)
@@ -402,7 +402,7 @@ def test_axial_cloth_has_one_surface_slope_on_both_sides_of_each_knot(qt_app):
 
 def test_axial_sweep_stays_monotone_with_unequal_sample_spacing(qt_app):
     from core.ribbon_ring import RibbonRing
-    from rendering.quick.scene3d.ribbon import RibbonMaterial
+    from core.ribbon_style import RibbonMaterial
     ring=RibbonRing(1)
     for i,x in enumerate((0.,1.,1.01,2.)):
         ring.append(i,[(x,0.,-10.)],.8,i*.3)

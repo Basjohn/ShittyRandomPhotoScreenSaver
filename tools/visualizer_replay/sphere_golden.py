@@ -299,7 +299,7 @@ def _custom_presentation(width: float, height: float, at: tuple[float, float] = 
 def render_visual_cases(cases=VISUAL_CASES) -> dict:
     """Render each case through the screensaver's native route (the hidden host; ``tools/_native_snapshot_capture``);
     returns name -> straight-alpha RGBA uint8 array (top row first). Needs a QGuiApplication."""
-    from rendering.quick.scene3d.environment import BackdropEnvironment
+    from rendering.quick.scene3d.environment import BACKDROP_BLEND_S
     from tools import _native_snapshot_capture as native
     from widgets.spotify_visualizer.render_state import freeze_render_fields
 
@@ -329,11 +329,11 @@ def render_visual_cases(cases=VISUAL_CASES) -> dict:
         # The item in the middle of a window one item larger on every side (Sphere overflows).
         prime = ()
         if VISUAL_EXTRA.get(name, {}).get("sphere_mirror"):
-            # The reflection fades in over BackdropEnvironment.BLEND_S of logical time: show the
+            # The reflection fades in over BACKDROP_BLEND_S of logical time: show the
             # wallpaper a little longer ago first, so the captured frame is the settled look.
             earlier = snapshots[name].logical
             earlier = dataclasses.replace(earlier, logical_timestamp=earlier.logical_timestamp
-                                          - BackdropEnvironment.BLEND_S - 0.5)
+                                          - BACKDROP_BLEND_S - 0.5)
             prime = (dataclasses.replace(snapshots[name], logical=earlier),)
         images[name] = native.straight_rgba(snapshots[name], (3 * width, 3 * height), mode="sphere",
                                             item_rect=(float(width), float(height), float(width), float(height)),

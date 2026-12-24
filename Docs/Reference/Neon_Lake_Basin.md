@@ -610,7 +610,7 @@ paired, RTX 4090 at 585 MHz and 32 % busy: Preset 1 0.94, Preset 2 0.85, Preset 
 Evidence: `.artifacts/evidence/visualizers/shockwave_grid/20261217_sky/`.
 
 **Light Rays** (2026-10-17; the invisible heightfield-volume haze pass retired from Neon, the shared primitive stays
-dormant with its own tests) are screen-space light shafts from the shared `rendering/quick/scene3d/shafts.py`. With rays
+dormant with its own tests) are screen-space light shafts from the shared `tools/gl_reference/shafts.py`. With rays
 admitted (body on, Light Rays on, Ray Strength above 0) the target opens with `shafts=True`; after the body pass a sky
 pass (`uSkyPass==3`) draws the light's source (the disc and a soft glow round it widened by **Ray Spread**, dimmed by
 volumetric clouds in front) into the shaft-source attachment at the far plane, so terrain and water left in front leave

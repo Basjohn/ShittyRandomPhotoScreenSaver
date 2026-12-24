@@ -15,8 +15,8 @@ from rendering.gl_programs.neon_lake_basin_program import NEON_DEFAULTS, NEON_HE
 from rendering.gl_programs.neon_shore import NEON_SHORE_BLOCK, NEON_SHORE_SIZE, shore_groups, shore_sources
 from rendering.gl_programs.neon_terrain_reaction import GROWTH_BLOCK, GROWTH_PATCHES, GROWTH_SLOTS
 from rendering.gl_programs.portable import pack_block
-from rendering.quick.render.gl_resources import compile_compute_program, delete_program
-from rendering.quick.scene3d.compute import COMPUTE_BLOCK_BINDING
+from tools.gl_reference.gl_resources import compile_compute_program, delete_program
+from tools.gl_reference.compute import COMPUTE_BLOCK_BINDING
 
 
 class GrowthSettler:

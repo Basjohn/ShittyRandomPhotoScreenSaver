@@ -1,4 +1,4 @@
-"""The mip chain's box, one text for both renderers (Current_Plan.md N5.4: the exact-size mipped target box, ABI 33;
+"""The mip chain's box, one text for the core and the checks beside it (Current_Plan.md N5.4: the exact-size mipped target box, ABI 33;
 every level chain a sampler reads, the lead's decision of 21 Nov, ABI 35: the item textures' too).
 
 Why it exists: a mip chain made by ``glGenerateTextureMipmap`` (Python) or QRhi's ``generateMips`` (the core) is the
@@ -15,9 +15,8 @@ stored and on every backend.
 L - 1 bound as ``u_source`` (read) and level L as ``u_dest`` (write), 8 x 8 invocations a group. The core runs them
 for a self-mipped scene target's attachments a sampler reads with mips (``native/core/src/scene_targets.cpp``
 ``generateSelfMips``), for an item texture uploaded with mips (``mode_content.cpp``, ABI 35) and for the photo
-environment's copy (``post_stages.cpp``, ABI 36, N5.2c), through ``native/core/src/mip_chain.h``; the Python renderer
-runs the same texts with ``glBindImageTexture`` per level (``dispatch_mip_chain``; the photo environment's in
-``rendering/quick/scene3d/environment.py``).
+environment's copy (``post_stages.cpp``, ABI 36, N5.2c), through ``native/core/src/mip_chain.h``. The checks that compare
+the core with OpenGL run the same texts through ``tools/gl_reference/mip_chain.py``.
 """
 from __future__ import annotations
 
@@ -122,22 +121,4 @@ def mip_levels(size: tuple[int, int]) -> int:
     return max(1, max(int(size[0]), int(size[1])).bit_length())
 
 
-def dispatch_mip_chain(program: int, texture: int, size: tuple[int, int], levels: int, fmt: str = "rgba16f") -> None:
-    """Every level of ``texture`` (``fmt``: RGBA16F or RGBA8, ``levels`` levels, level 0 of ``size``) from the one above
-    it, with the compiled ``MIP_BOX_TEXTS[fmt]`` ``program`` (the caller's current GL context; an image barrier after
-    each level)."""
-    from OpenGL import GL as gl
-
-    internal = {"rgba16f": gl.GL_RGBA16F, "rgba8": gl.GL_RGBA8}[fmt]
-    gl.glUseProgram(program)
-    for level in range(1, levels):
-        width, height = max(1, size[0] >> level), max(1, size[1] >> level)
-        gl.glBindImageTexture(0, texture, level - 1, gl.GL_FALSE, 0, gl.GL_READ_ONLY, internal)
-        gl.glBindImageTexture(1, texture, level, gl.GL_FALSE, 0, gl.GL_WRITE_ONLY, internal)
-        gl.glDispatchCompute((width + MIP_BOX_GROUP - 1) // MIP_BOX_GROUP, (height + MIP_BOX_GROUP - 1) // MIP_BOX_GROUP,
-                             1)
-        gl.glMemoryBarrier(gl.GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | gl.GL_TEXTURE_FETCH_BARRIER_BIT)
-    gl.glUseProgram(0)
-
-
-__all__ = ["MIP_BOX_COMP", "MIP_BOX_GROUP", "MIP_BOX_RGBA8_COMP", "MIP_BOX_TEXTS", "dispatch_mip_chain", "mip_levels"]
+__all__ = ["MIP_BOX_COMP", "MIP_BOX_GROUP", "MIP_BOX_RGBA8_COMP", "MIP_BOX_TEXTS", "mip_levels"]

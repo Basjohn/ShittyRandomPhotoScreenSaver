@@ -14,19 +14,8 @@ from core.logging.logger import (
     is_cache_logging_enabled,
     is_verbose_logging,
 )
+from core.resources.manager import freeze_snapshot_value
 
-
-def _freeze_snapshot_value(value):
-    """Detach mutable metadata before exposing an immutable snapshot."""
-    if value is None or isinstance(value, (str, int, float, bool, bytes)):
-        return value
-    if isinstance(value, dict):
-        return MappingProxyType({
-            key: _freeze_snapshot_value(item) for key, item in value.items()
-        })
-    if isinstance(value, (list, tuple, set, frozenset)):
-        return tuple(_freeze_snapshot_value(item) for item in value)
-    return repr(value)
 
 logger = get_logger(__name__)
 
@@ -162,7 +151,7 @@ class ImageCache:
                 self._resource_metadata_by_key[key] = MappingProxyType({
                     "key": key,
                     "owner": self._owner,
-                    "generation": _freeze_snapshot_value(self._generation),
+                    "generation": freeze_snapshot_value(self._generation),
                     "dimensions": (int(image.width()), int(image.height())),
                     "format": self._image_format(image),
                     "tracked_bytes": tracked_bytes,
@@ -307,7 +296,7 @@ class ImageCache:
             ]
             return MappingProxyType({
                 "owner": self._owner,
-                "generation": _freeze_snapshot_value(self._generation),
+                "generation": freeze_snapshot_value(self._generation),
                 "total_tracked_bytes": self._current_tracked_bytes,
                 "resource_count": len(resources),
                 "resources": tuple(resources),

@@ -286,7 +286,7 @@ class _Programs:
         self.buffers: list[int] = []
 
     def program(self, key: str, text: str) -> int:
-        from rendering.quick.render.gl_resources import compile_program
+        from tools.gl_reference.gl_resources import compile_program
 
         if key not in self.programs:
             self.programs[key] = compile_program(_vertex(), text, label=f"n55 {key}")
@@ -314,7 +314,7 @@ class _Programs:
     def release(self) -> None:
         from OpenGL import GL as gl
 
-        from rendering.quick.render.gl_resources import delete_program
+        from tools.gl_reference.gl_resources import delete_program
 
         for buffer in self.buffers:
             gl.glDeleteBuffers(1, [buffer])
@@ -438,10 +438,10 @@ def reference_case(case: Case, *, controls=CONTROLS) -> dict:
     from OpenGL import GL as gl
 
     from rendering.gl_programs.scene3d import SCENE_DITHER_STEP
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.scene3d.resources import MeshResources
-    from rendering.quick.scene3d.shafts import ShaftLight
-    from rendering.quick.scene3d.target import SceneTarget
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference.resources import MeshResources
+    from tools.gl_reference.shafts import ShaftLight
+    from tools.gl_reference.target import SceneTarget
 
     import post_stage_check as psc
 

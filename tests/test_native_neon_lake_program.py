@@ -542,7 +542,7 @@ def test_the_scene_takes_pythons_bucketed_allocation_and_the_rays_are_sized_from
     # follow it. P's first smoke drew the scene at the content's exact size: every glow on another grid.
     from rendering.native.shockwave_grid_program import SCENE, SHAFTS_A, program, target_sizes, variant_of
     from rendering.native.shockwave_grid_values import drawn_geometry
-    from rendering.quick.scene3d.target import _bucket
+    from tools.gl_reference.target import _bucket
 
     snapshot = _snapshot("everything")
     geometry = drawn_geometry(snapshot.presentation)

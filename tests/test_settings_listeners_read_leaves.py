@@ -26,10 +26,9 @@ def test_notice_touches_the_leaf_its_sections_and_everything():
 
 @pytest.fixture
 def dialog(qt_app, tmp_path):
-    from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
     manager = SettingsManager(storage_base_dir=tmp_path / "profile")
-    built = SettingsDialog(manager, AnimationManager())
+    built = SettingsDialog(manager)
     built.isVisible = lambda: False
     QCoreApplication.processEvents()
     built._switch_tab(built._tab_index_for_key("themes"))

@@ -57,7 +57,7 @@ Stages (N3.4, decision D17; ``native/core/src/post_stages.h``), each data in the
 depth-aware order-independent transparency (:class:`TransparencyTarget`, its passes with their sorted packs, and a
 :class:`TransparencyResolve`), bloom (:class:`BloomStep`), the composite onto the card with the HDR tone map
 (:class:`CompositeStep`) and the defocus layer (a ``mips`` :class:`ModeTarget` and a :class:`DefocusStep`). The core's
-shaders draw them (the Python oracles: ``rendering/quick/scene3d/target.py``, ``post.py``, ``defocus.py``); their
+shaders draw them (the Python oracles: ``tools/gl_reference/target.py``, ``post.py``, ``defocus.py``); their
 strengths, exposure, radius and level are block members the settings or the record fill.
 """
 from __future__ import annotations
@@ -1033,9 +1033,9 @@ MAX_ENVIRONMENT_SIDE = 4096
 
 @dataclass(frozen=True)
 class EnvironmentStep:
-    """N5.2c (N4.j's ``PhotoEnvironment``, ``rendering/quick/scene3d/environment.py``): the item texture ``source``
+    """N5.2c (N4.j's photo environment, ``rendering/quick/scene3d/environment.py``): the item texture ``source``
     box-filtered into an RGBA8 copy of ``size`` with a full mip chain (the core's ``shaders/environment.frag``, Python's
-    16-tap ``_COPY_FRAGMENT``; its levels by the core's RGBA8 box kernel, the text Python's ``PhotoEnvironment``
+    16-tap ``_COPY_FRAGMENT``; its levels by the core's RGBA8 box kernel, the text the Python stage's photo copy
     dispatches, ``rendering.gl_programs.mip_chain``), drawn once per photo; a
     later sampler reads ``"<name>.environment"`` with mips. ``size`` is ``environment_size``'s (its one owner)."""
 

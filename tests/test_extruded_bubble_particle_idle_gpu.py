@@ -1,14 +1,14 @@
 """Native particle stages: quiet size contraction must not erase subpixel colour."""
 import numpy as np
 import pytest
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 
 @pytest.mark.qt
 def test_idle_particles_keep_colour_but_emit_no_authored_or_intrinsic_glow(qt_app):
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import PARTICLE_BLOCK, PARTICLE_FRAGMENT
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.pass_block_gl import PassBlockGL
     from tools.labs.render_target import OffscreenRenderTarget
 
@@ -67,7 +67,7 @@ def particle_stage_capture(qt_app):
     import re
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import PARTICLE_BLOCK, PARTICLE_VERTEX, PARTICLE_FRAGMENT
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.pass_block_gl import PassBlockGL
     from tools.labs.render_target import OffscreenRenderTarget
 

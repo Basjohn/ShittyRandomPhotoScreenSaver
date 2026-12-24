@@ -69,6 +69,55 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 - [x] **D6, left:** `tools/preflip_pack.py` and its three tests stay. The audit overlooked that [the table after the
       flip](../Tasks/NativeModes.md) is still open and is measured with it; the tool goes with that table.
 
+### Batch 2, built
+
+- [x] **C2, step 1, the split:** `rendering/quick/scene3d/` keeps the shader texts, layouts, sizes and values; the
+      classes that draw stand in `tools/gl_reference/` with the link helper, the state reads and the offscreen target
+      (24 Dec). `lazy_gl`, the program cache, `grid` and `shadows` are deleted. No shader text and no value changed.
+      `tests/test_product_imports_no_pyopengl.py` holds it, in place of the two guards that watched the lazy binding.
+- [x] **C2, step 2, what had no user left:** `tools/compute_pass_identity.py`, the two ribbon probes and the reference
+      owners of the edge field, the propagation field, the population and the trails are deleted (24 Dec), with the
+      tests of those owners. Still to run on a graphics card: the tests on the new rig. The table of section C2 was
+      wrong in one row: `floor_give`, `fog_volume` and `waveform_field` have a second user, `waveform`, so they and
+      `ribbon` go with the Waveform lab in step 3. What became of each test that runs a shader text the core draws too:
+
+      | Tests | Does a native test prove the same? | So |
+      | --- | --- | --- |
+      | `test_propagation_field`, `test_scene3d_population` | No: the core's checks compare it with the reference, no test reads the values back | Stay, on the small rig (`tests/_gl_compute_rig.py`) with the product's own dispatch lists; the owners' cases are gone |
+      | `test_scene3d_trails`, one ghost one set of values | Yes: `test_native_scene_transitions` | Gone |
+      | `test_ribbon_material`, the edge-on slivers | No | Stays; it holds the probe's scene itself |
+      | The other `test_ribbon_*` that draw; `test_waveform_*` that draw; `test_scene3d_fog_volume` | No: the native tests hold structure, admission and values, no pixel of one text | Stay; their owners go in step 3, and these texts then need the rig |
+      | `test_heightfield_volume`, `test_scene3d_heightfield`, `test_neon_lake_reaction`, `test_neon_terrain_extent` | No | Stay until `neon_lake_music_response` reads the core |
+      | `test_scene3d_probe`, `_defocus`, `_reflection`, `_compute`, `_stream`, `_uniforms`, `_resources`, `_dsa_targets`, `_target`, `_foundation`, `_camera` | They prove the owners, which the labs and the native checks still draw with | Go with their owners in steps 3 and 4 |
+
+- [x] **`move_visualizer_to_display`:** gone, with the cases that only proved it (24 Dec). What still says something
+      stands on the arrow's route: the move both ways keeps the live owner and rebuilds nothing, a refused move leaves
+      the source as it was and writes nothing, the way back carries the GPU history too, and a card returns to its new
+      display after 3D fullscreen. Save's own reload request is held by `test_qtquick_retained_lifecycle_integrity.py`.
+- [x] **`AnimationManager`:** gone, with its hand-through in the engine, `main.py`, Settings, the Studio's theme preview
+      and 57 test files (24 Dec). Settings only stored it. `ease` and `EasingCurve` stay: the transitions use them.
+- [x] **The ways out nobody took:** `ScreensaverEngine.cleanup`, `engine_lifecycle.cleanup`,
+      `ApplicationKernel.cleanup` and `stop_listening`, and `AutoPause.close` (24 Dec). A run ends by `stop` and the
+      kernel's `end`; so does a test now (`tests/_engine_end.py`). With them went the old presentation host in
+      `WidgetRuntimeManager`: the bound host and its life cycle for the widgets.
+- [x] **C1, the build line:** no build includes PyOpenGL and the start check no longer asks for it, on Windows and on
+      Linux, which reads the Windows lists (24 Dec). It stays in `requirements.txt` for tools and tests. Still owed: a
+      frozen run on OpenGL and one on Vulkan with the next build worth making.
+
+- [x] **B7, the small copies:** joined, each pair read first (24 Dec). What the copies hid, and what stays:
+      - the log filters stand on one class. The image cache's list of logger names decided nothing: with or without a
+        name on it only the tag in the text counted, so the list is gone.
+      - `build_profile.is_installed_runtime` answers for presets and themes. It is wider than `is_compiled_runtime` (it
+        also believes the launched file's name) and stays its own question.
+      - `file_locks.path_lock` is the one lock of a file for Gmail, Reddit and Weather. How each writes its cache stays
+        its own: only Gmail's flushes to the disk.
+      - the two hard shadows of the Settings pages follow different changes (a font; a new parent), named in each.
+      - the older theme files write and list through `ui/appearance_theme.py`. Their two loaders that fell back to
+        Default Dark, and `activate_settings_theme_file`, had no caller in the app and are gone.
+      - `ui/studio/fixture_inputs.py` holds the beats and the recorded steps of the Studio adapters, and
+        `engine_answers.load_clip_once` the kept analysis. Extruded Bubble's adapter keeps its copies until its own
+        builder is done with these files; `rendering/native/` as before.
+
 ### Batch 3, built
 
 - [x] **B4, one route for links:** `engine/link_routes.py` decides for every card; the display manager keeps one line a

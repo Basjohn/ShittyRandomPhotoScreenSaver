@@ -18,29 +18,14 @@ from typing import Any, Iterable, Optional
 
 from core.gmail.gmail_client import EmailMetadata
 from core.logging.logger import get_logger
+from core.utils.file_locks import path_key, path_lock
 
 
 logger = get_logger(__name__)
 
-_CACHE_LOCKS_GUARD = threading.Lock()
-_CACHE_LOCKS: dict[str, threading.RLock] = {}
 _CACHE_WRITE_SEQUENCE_GUARD = threading.Lock()
 _CACHE_WRITE_SEQUENCE = 0
 _LATEST_RESERVED_WRITES: dict[str, int] = {}
-
-
-def _normalized_path_key(path: Path) -> str:
-    return os.path.normcase(os.path.abspath(str(path)))
-
-
-def _cache_lock(path: Path) -> threading.RLock:
-    key = _normalized_path_key(path)
-    with _CACHE_LOCKS_GUARD:
-        lock = _CACHE_LOCKS.get(key)
-        if lock is None:
-            lock = threading.RLock()
-            _CACHE_LOCKS[key] = lock
-        return lock
 
 
 def reserve_gmail_cache_write(cache_path: Path) -> int:
@@ -48,8 +33,8 @@ def reserve_gmail_cache_write(cache_path: Path) -> int:
 
     global _CACHE_WRITE_SEQUENCE
     path = Path(cache_path)
-    key = _normalized_path_key(path)
-    with _cache_lock(path):
+    key = path_key(path)
+    with path_lock(path):
         with _CACHE_WRITE_SEQUENCE_GUARD:
             _CACHE_WRITE_SEQUENCE += 1
             write_id = _CACHE_WRITE_SEQUENCE
@@ -150,7 +135,7 @@ def load_gmail_startup_snapshot(
     """Read and prepare Gmail startup state without touching Qt objects."""
 
     path = Path(cache_path)
-    with _cache_lock(path):
+    with path_lock(path):
         try:
             stat_result = path.stat()
         except FileNotFoundError:
@@ -181,7 +166,7 @@ def touch_gmail_email_cache(cache_path: Path) -> None:
     next activation (``load_gmail_startup_snapshot`` reads ``st_mtime``), without rewriting its content. Callers own an I/O
     thread. A missing file stays missing (the next changed fetch writes it)."""
     path = Path(cache_path)
-    with _cache_lock(path):
+    with path_lock(path):
         try:
             if path.exists():
                 os.utime(path, None)
@@ -200,11 +185,11 @@ def write_gmail_email_cache(
     path = Path(cache_path)
     payload = serialize_email_cache(tuple(emails))
     tmp_path: Path | None = None
-    with _cache_lock(path):
+    with path_lock(path):
         try:
             if (
                 write_id is not None
-                and _LATEST_RESERVED_WRITES.get(_normalized_path_key(path)) != write_id
+                and _LATEST_RESERVED_WRITES.get(path_key(path)) != write_id
             ):
                 logger.debug("[GMAIL] Skipping superseded cache write id=%s", write_id)
                 return False

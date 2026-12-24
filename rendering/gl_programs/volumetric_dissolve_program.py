@@ -11,7 +11,7 @@ picture resolves from a blurred copy of itself to sharp, through layers of lumin
 by a blurred copy of the old picture; the layers rush toward the viewer at different rates, which
 gives the mist its depth.
 
-Particles are a ``CompactedPopulation`` (live ones evaluated once each in compute, drawn with one
+Particles are a compacted population (live ones evaluated once each in compute, drawn with one
 indirect draw in id order). The mist and the resolving picture are analytic in one full-picture
 pass: no volume texture, simulation or extra target. Every release falls in [0.04, 0.55] and
 every particle, mist band and blur has finished by 0.93, so both ends of the run are the

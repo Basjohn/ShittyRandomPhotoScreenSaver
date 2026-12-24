@@ -255,7 +255,6 @@
  "test_github_remote_recovery.py": 10.02,
  "test_gl_error_policy.py": 4.47,
  "test_gl_fence_queries_one_helper.py": 2.13,
- "test_gl_program_cache.py": 3.68,
  "test_gl_state_capture.py": 2.82,
  "test_gmail_assets.py": 1.8,
  "test_gmail_backend_bootstrap.py": 2.17,

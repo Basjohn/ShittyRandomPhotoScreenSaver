@@ -497,13 +497,12 @@ def test_every_control_of_the_real_settings_dialog_follows_the_shared_rule(tmp_p
     """Whole-dialog guard: a tab that pins a combo's width, centres a spin box or gives a colour row a label of its own
     again fails here. Every lazily built page is built first (Steam, System Stats and the other Widgets sections, every transition's page)."""
     from PySide6.QtWidgets import QApplication
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
 
     app = QApplication.instance() or QApplication([])
     manager = SettingsManager(application="control_alignment", storage_base_dir=tmp_path)
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     try:
         offenders = []
         _build_every_page(dialog, app, on_mode_body=lambda d: offenders.extend(
@@ -524,13 +523,12 @@ def test_the_whole_dialog_guard_reaches_a_lazily_built_page(tmp_path):
     """Negative control: a combo that exists only after the lazy pages are built is seen by the guard. A minimum
     width pinned on one of them is reported, and the unpinned dialog reports nothing for it."""
     from PySide6.QtWidgets import QApplication
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
 
     app = QApplication.instance() or QApplication([])
     manager = SettingsManager(application="control_alignment_negative", storage_base_dir=tmp_path)
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     try:
         for key in dialog._tab_keys:
             dialog._switch_tab(dialog._tab_index_for_key(key))

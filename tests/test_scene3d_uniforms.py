@@ -12,9 +12,9 @@ from OpenGL import GL as gl
 
 from rendering.gl_programs.exploding_tiles_program import EXPLODING_TILES_FRAME_BLOCK
 from rendering.gl_programs.scene3d import Scene3DBlockLayout
-from rendering.quick import gl_query
-from rendering.quick.render.gl_resources import compile_program, delete_program
-from rendering.quick.scene3d.uniforms import SCENE3D_UNIFORM_BINDING, UniformBlock
+from tools.gl_reference import gl_query
+from tools.gl_reference.gl_resources import compile_program, delete_program
+from tools.gl_reference.uniforms import SCENE3D_UNIFORM_BINDING, UniformBlock
 
 _MIXED = Scene3DBlockLayout.of("MixedBlock", (
     ("a", "vec2"), ("b", "float"), ("c", "vec3"), ("d", "int"), ("e", "vec2"), ("f", "mat4"), ("g", "vec4"), ("h", "uint"),

@@ -2,7 +2,7 @@
 GPU-free:
 
 - the core's stage shaders are the Python stages' arithmetic (``native/core/shaders/scene_oit_resolve*.frag`` against
-  ``rendering/quick/scene3d/target.py``'s resolves, ``bloom_*.frag`` against ``post.py``, ``defocus_*`` against
+  ``tools/gl_reference/target.py``'s resolves, ``bloom_*.frag`` against ``post.py``, ``defocus_*`` against
   ``defocus.py``, the composite's tone map and dither against ``target.py`` and ``scene3d.py``), each with the
   differences D17 names and nothing else (the coverage stored inverted; the core's rows run top first, so a tap Python
   takes at +y is the core's at -y), and each comparison with a negative control;
@@ -58,7 +58,7 @@ _REVEAL = ("1.0 - texelFetch(uReveal, ", "texelFetch(uCoverage, ")
 @pytest.mark.parametrize("python_name, core_file", [("_OIT_RESOLVE_FRAGMENT", "scene_oit_resolve.frag"),
                                                     ("_OIT_RESOLVE_SAMPLES_FRAGMENT", "scene_oit_resolve_samples.frag")])
 def test_the_core_resolve_is_pythons_with_the_coverage_read_as_stored(python_name: str, core_file: str) -> None:
-    from rendering.quick.scene3d import target
+    from tools.gl_reference import target
 
     python = [s.replace(*_REVEAL) for s in _main(getattr(target, python_name))]
     core = _main(_shader(core_file))
@@ -120,7 +120,7 @@ def _taps(source: str, call: str, uv: str) -> list[tuple[float, float]]:
 
 
 def test_the_core_downsamples_are_pythons_13_tap_filter_and_bright_pass() -> None:
-    from rendering.quick.scene3d import post
+    from tools.gl_reference import post
 
     python_main = _main(post._DOWNSAMPLE_FRAGMENT)
     for name in ("bloom_down_first.frag", "bloom_down.frag"):
@@ -138,7 +138,7 @@ def test_the_core_downsamples_are_pythons_13_tap_filter_and_bright_pass() -> Non
 
 
 def test_the_core_upsample_is_pythons_tent_mirrored_to_top_first_rows() -> None:
-    from rendering.quick.scene3d import post
+    from tools.gl_reference import post
 
     python = _taps(post._UPSAMPLE_FRAGMENT, "texture", "vUv")
     core = _taps(_shader("bloom_up.frag"), "textureLod", "uv")
@@ -151,7 +151,7 @@ def test_the_core_upsample_is_pythons_tent_mirrored_to_top_first_rows() -> None:
 
 
 def test_the_bloom_chain_is_one_texture_a_level_and_never_generate_mips() -> None:
-    from rendering.quick.scene3d import post
+    from tools.gl_reference import post
 
     stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
     header = (CORE / "src" / "post_stages.h").read_text(encoding="utf-8")
@@ -170,7 +170,7 @@ _DEFOCUS_NAMES = {"uLevel": "u_defocus_level", "uHighlight": "u_defocus_highligh
 
 
 def test_the_core_clip_is_pythons() -> None:
-    from rendering.quick.scene3d import defocus
+    from tools.gl_reference import defocus
 
     python = _renamed(_main(defocus._CLIP), _DEFOCUS_NAMES)
     core = _main(_shader("defocus_clip.frag"))
@@ -190,7 +190,7 @@ def _gather_core(source: str) -> list[str]:
 def test_the_core_gather_is_pythons_with_its_taps_in_the_core_s_rows() -> None:
     """Every layer holds the core's top-first rows (ABI 51: one row order), so Python's tap at +sin(a) (physically up)
     is the core's at -sin(a): the same taps at the same places."""
-    from rendering.quick.scene3d import defocus
+    from tools.gl_reference import defocus
 
     gather = _shader("defocus_gather.frag")
     python = [s.replace("vec2(cos(a), sin(a))", "vec2(cos(a), -sin(a))") for s in _main(defocus._GATHER)]
@@ -213,7 +213,7 @@ def test_the_defocus_shaders_declare_one_block() -> None:
 
 
 def test_the_core_sprites_are_pythons() -> None:
-    from rendering.quick.scene3d import defocus
+    from tools.gl_reference import defocus
 
     names = {"uHighlight": "u_defocus_highlight", "uMaxRadius": "u_defocus_radius", "gl_InstanceID": "gl_InstanceIndex",
              "gl_VertexID": "gl_VertexIndex", "srpssVertexIndex": "gl_VertexIndex",
@@ -273,7 +273,7 @@ def test_the_defocus_layer_alone_takes_generate_mips() -> None:
 
 def test_the_core_composite_tone_map_and_dither_are_pythons() -> None:
     from rendering.gl_programs import scene3d
-    from rendering.quick.scene3d import target
+    from tools.gl_reference import target
 
     glow = _shader("composite_overlay_glow.frag")
     tone = re.search(r"vec3 sceneToneMap\(vec3 x\) \{(.*?)\}", target._OVERLAY_BLOOM_GLSL, re.S).group(1)
@@ -386,7 +386,7 @@ def test_the_defocus_read_level_cap_is_the_layers_chain_and_admits_every_level_p
     import post_stages
     from core.settings.framed_camera import FOV_RANGE, effective_aperture_scale
     from rendering.native.scene_targets import bucket_pixels
-    from rendering.quick.scene3d.defocus import DEFOCUS_TAPS
+    from rendering.gl_programs.scene3d_defocus import DEFOCUS_TAPS
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
 
     for size in ((640, 384), (64, 64), (3840, 2176), (1, 1), (65, 3)):

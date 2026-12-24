@@ -1,8 +1,8 @@
 """A Visualizer display move retargets the live owner; it never rebuilds the runtime (Current_Plan 1C.2).
 
-Operator, 11 Nov: "we do not want teardowns and rebuilds unless absolutely needed. They are a last resort." Before
-1C.2 every full-display glyph move rebuilt the whole runtime generation: the chrome-less move bound no scene to its
-CUSTOM session, so its own Save refused the live promotion and requested ``save_corrupt_retained_runtime``.
+Operator, 11 Nov: "we do not want teardowns and rebuilds unless absolutely needed. They are a last resort." The small
+card moves by its arrow (Edit's, and the hover arrow's, which opens Edit): one fade-through that hops at zero opacity,
+then Save (``_arrow_move_and_save``). An expanded card moves by its glyph through the takeover coordinator.
 
 The rig is the real ``QuickDisplayVisualizerOwner`` (Spectrum, an in-process replay engine, a test clock), the real
 ``QuickCustomLayoutOwner`` and the real takeover coordinator, across two real Quick display units that are never
@@ -153,20 +153,29 @@ def quiet_ticks(monkeypatch):
     monkeypatch.setattr(tick_pipeline, "record_tick_perf", lambda _o, _n: None)
 
 
+def _arrow_move_and_save(rig: _Rig, direction: str) -> None:
+    """The small card onto its neighbour as the product moves it: Edit, the arrow's fade-through, Save."""
+    assert rig.layout.start() is True
+    scene = rig.current["unit"].runtime.scene_controller
+    assert scene.custom_layout_overlay.model.transferItem(_visualizer_row(scene), direction) is True
+    _publish_until_moved(rig)
+    assert rig.layout.save() is True
+
+
 @pytest.mark.parametrize("target_rect", [QRect(1280, 0, 1280, 720), QRect(1280, 0, 1920, 1080)],
                          ids=["same-size", "larger"])
-def test_the_glyph_move_keeps_the_live_owner_both_ways_and_rebuilds_nothing(qt_app, quiet_ticks, target_rect):
-    """Negative control (checked 12 Nov on the pre-fix move): every move requested ``save_corrupt_retained_runtime``
-    and the target kept the source's rect."""
+def test_the_arrows_move_keeps_the_live_owner_both_ways_and_rebuilds_nothing(qt_app, quiet_ticks, target_rect):
     rig = _Rig(qt_app, target_rect)
     try:
         assert rig.publish(2.0)                 # past the first-appearance fade: the card is fully shown
         before, revision = rig.identity(), rig.revision()
-        assert rig.layout.move_visualizer_to_display(rig.units[1]) is True
+        _arrow_move_and_save(rig, "right")
         assert rig.reloads == [] and rig.current["unit"] is rig.units[1]
         assert rig.identity() == before
         assert rig.owner.presentation_runtime is rig.units[1].runtime
         assert rig.settings.widgets["spotify_visualizer"]["monitor"] == "2"
+        assert not rig.layout.is_active
+        assert all(unit.runtime.scene_controller._custom_layout_session is None for unit in rig.units)
         # The target shows the rect the move projected (relative position, same shape), not the source's.
         projected = rig.units[1].runtime.scene_controller.visualizer_item.presentation.outer_rect
         assert projected[2:] == (420.0, 280.0)
@@ -175,81 +184,16 @@ def test_the_glyph_move_keeps_the_live_owner_both_ways_and_rebuilds_nothing(qt_a
         assert rig.publish() and rig.revision() > revision
         # And back.
         revision = rig.revision()
-        assert rig.layout.move_visualizer_to_display(rig.units[0]) is True
+        _arrow_move_and_save(rig, "left")
         assert rig.reloads == [] and rig.current["unit"] is rig.units[0] and rig.identity() == before
         assert rig.publish() and rig.revision() > revision
     finally:
         rig.close()
 
 
-def test_the_display_move_is_edits_hop_and_save_without_edit_chrome(qt_app, quiet_ticks):
-    """Plan 1B.12 on the real owner and its real live commit (formerly a stubbed commit in
-    ``test_qtquick_custom_layout_owner``, which hid the refusal): the move is Edit's hop + Save (the scene
-    coordinator's retained transfer, the commit, the live promotion) with the scenes bound only as a direct gesture
-    binds them, never Edit's chrome. Negative control: on the pre-fix move this Save requested a runtime reload."""
-    rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
-    try:
-        assert rig.publish(2.0)
-        bound: list[str] = []
-        for unit in rig.units:
-            scene = unit.runtime.scene_controller
-            for name in ("bind_custom_layout_session", "bind_direct_custom_layout_session"):
-                method = getattr(scene, name)
-
-                def spy(*args, _method=method, _name=name, **kwargs):
-                    bound.append(_name)
-                    return _method(*args, **kwargs)
-                setattr(scene, name, spy)
-        assert rig.layout.move_visualizer_to_display(rig.units[1]) is True
-        assert rig.current["unit"] is rig.units[1] and rig.reloads == []
-        assert bound == ["bind_direct_custom_layout_session"] * 2           # no Edit chrome anywhere
-        assert not rig.layout.is_active and not rig.layout.is_editing
-        assert all(unit.runtime.scene_controller._custom_layout_session is None for unit in rig.units)
-        assert rig.settings.widgets["spotify_visualizer"]["monitor"] == "2"  # committed where Edit's Save commits it
-        local = rig.units[1].runtime.scene_controller.visualizer_item.presentation.outer_rect
-        assert 0.0 <= local[0] and local[0] + local[2] <= 1280.0            # on the target display, inside it
-        # Already there, or another session open: refused, nothing changes.
-        assert rig.layout.move_visualizer_to_display(rig.units[1]) is False
-        assert rig.layout.start() is True
-        assert rig.layout.move_visualizer_to_display(rig.units[0]) is False
-        assert rig.current["unit"] is rig.units[1]
-        rig.layout.cancel()
-    finally:
-        rig.close()
-
-
-def test_a_move_carries_the_held_history_from_the_source_item_to_the_target_item(qt_app, quiet_ticks, monkeypatch):
-    """A display move keeps the activation's held history (7 Dec, the operator): the scene transfer takes it from the
-    source's item before the clear (which forgets what the item holds) and hands it to the target's item before its
-    bind of the same activation (the route draws on it at that bind: ``test_native_visualizer_route``). The way back
-    carries it the same way."""
-    from rendering.quick.visualizer.item import VisualizerRenderItem
-
-    events: list = []
-    clear, bind = VisualizerRenderItem.clear_render_source, VisualizerRenderItem.bind_render_source
-    monkeypatch.setattr(VisualizerRenderItem, "take_held_history",
-                        lambda self: events.append(("take", self.render_identity)) or ("history", self.render_identity))
-    monkeypatch.setattr(VisualizerRenderItem, "carry_held_history",
-                        lambda self, carried: events.append(("carry", carried, self.render_identity)))
-    monkeypatch.setattr(VisualizerRenderItem, "clear_render_source",
-                        lambda self: events.append(("clear",)) or clear(self))
-    monkeypatch.setattr(VisualizerRenderItem, "bind_render_source",
-                        lambda self, b, i: events.append(("bind", i)) or bind(self, b, i))
-    rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
-    try:
-        assert rig.publish(2.0)
-        identity = rig.owner.render_identity
-        for target in (rig.units[1], rig.units[0]):
-            events.clear()
-            assert rig.layout.move_visualizer_to_display(target) is True
-            assert events[:4] == [("take", identity), ("clear",), ("carry", ("history", identity), None),
-                                  ("bind", identity)], events
-            assert rig.owner.render_identity == identity                 # the same activation on the target
-    finally:
-        rig.close()
-
-
-def test_a_refused_display_move_leaves_the_source_exactly_and_writes_nothing(qt_app, quiet_ticks):
+def test_a_refused_move_leaves_the_source_exactly_and_writes_nothing(qt_app, quiet_ticks):
+    """The host refuses the transfer at the arrow's zero-opacity hop: the retained scene stays on the source, fully
+    shown again, the same owner and activation, and nothing is stored."""
     from copy import deepcopy
 
     rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
@@ -258,29 +202,19 @@ def test_a_refused_display_move_leaves_the_source_exactly_and_writes_nothing(qt_
         before = deepcopy(rig.settings.widgets)
         identity = rig.identity()
         rig.refuse_transfer = True
-        assert rig.layout.move_visualizer_to_display(rig.units[1]) is False
+        assert rig.layout.start() is True
+        scene = rig.units[0].runtime.scene_controller
+        commits = _record_commits(rig)
+        assert scene.custom_layout_overlay.model.transferItem(_visualizer_row(scene), "right") is True
+        _publish_until_moved(rig)
         assert rig.current["unit"] is rig.units[0] and rig.identity() == identity
-        source_item = rig.units[0].runtime.scene_controller.visualizer_item
-        assert source_item.render_identity == identity["render_identity"]   # the retained scene came back
+        assert scene.visualizer_item.render_identity == identity["render_identity"]   # the retained scene came back
+        shown = [fade for index, fade, _wide in commits if index == 0]
+        assert 0.0 in shown and shown[-1] == 1.0
+        rig.layout.cancel()
+        assert rig.current["unit"] is rig.units[0]
         assert rig.settings.widgets == before and rig.reloads == []
         assert not rig.layout.is_active
-    finally:
-        rig.close()
-
-
-def test_a_move_whose_save_ends_in_a_runtime_reload_is_not_a_move(qt_app, quiet_ticks, monkeypatch):
-    """A Save that asks for a runtime reload rebuilds; it does not move. Negative control (pre-fix): True."""
-    from rendering.quick.lifecycle_errors import RetainedRuntimeIncoherenceError
-
-    rig = _Rig(qt_app, QRect(1280, 0, 1280, 720))
-    try:
-        assert rig.publish(2.0)                 # past the first-appearance fade: the card is fully shown
-
-        def refuse(**_kwargs):
-            raise RetainedRuntimeIncoherenceError("a classified retained-runtime defect (test-owned)")
-        monkeypatch.setattr(rig.owner, "commit_live_custom_layout", refuse)
-        assert rig.layout.move_visualizer_to_display(rig.units[1]) is False
-        assert rig.reloads == ["save_corrupt_retained_runtime"]
     finally:
         rig.close()
 
@@ -563,6 +497,13 @@ def test_an_arrow_hop_is_one_fade_through_that_carries_the_gpu_history(qt_app, q
         assert 0.0 <= local[0] and local[0] + local[2] <= 1280.0                # on the target, inside it
         rig.layout.save()
         assert rig.settings.widgets["spotify_visualizer"]["monitor"] == "2" and rig.reloads == []
+        # The way back carries it the same way.
+        events.clear()
+        checks["n"] = 0
+        _arrow_move_and_save(rig, "left")
+        assert rig.current["unit"] is rig.units[0] and rig.reloads == [] and rig.owner.render_identity == identity
+        assert asked == [source_scene, rig.units[1].runtime.scene_controller]
+        assert events[:4] == [("take", 2), ("clear",), ("carry", ("history", identity)), ("bind", identity)], events
     finally:
         rig.close()
 
@@ -1085,7 +1026,7 @@ def test_3d_fullscreen_return_hop_preserves_ordinary_display_geometry(qt_app, qu
     try:
         assert rig.publish(2.0)
         d0, d1 = rig.units
-        assert rig.layout.move_visualizer_to_display(d1)
+        _arrow_move_and_save(rig, "right")
         assert rig.publish()
         ordinary = rig.owner.ordinary_presentation
         rect = ordinary.outer_rect

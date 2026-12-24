@@ -690,10 +690,6 @@ class QuickDisplayRuntime(QObject):
                     self._widget_runtime_manager is None
                     or self._widget_runtime_manager.is_retired
                 ),
-                "has_bound_host": (
-                    self._widget_runtime_manager is not None
-                    and self._widget_runtime_manager.has_bound_host
-                ),
             },
         }
 

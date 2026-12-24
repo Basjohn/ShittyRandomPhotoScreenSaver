@@ -1407,7 +1407,6 @@ def test_runtime_owns_exactly_one_widget_runtime_manager_and_retires_it(
         assert state == {
             "present": True,
             "retired": False,
-            "has_bound_host": False,
         }
     finally:
         # Closing the runtime retires the neutral owner exactly once. Retirement

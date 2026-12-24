@@ -20,7 +20,6 @@ THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srtheme
 @pytest.fixture
 def weather(tmp_path, monkeypatch):
     QApplication.instance() or QApplication([])
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
     from ui.settings_theme_runtime import get_active_settings_theme, set_active_settings_theme
@@ -33,7 +32,7 @@ def weather(tmp_path, monkeypatch):
                         staticmethod(lambda query, should_continue=None: lookups.append(query) or []))
     before = get_active_settings_theme()
     manager = SettingsManager(application="weather_completer", storage_base_dir=tmp_path / "profile")
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     tab = dialog._get_tab_instance("widgets")
     index = next(i for i, d in enumerate(tab._widget_section_descriptors) if d.section_id == "weather")

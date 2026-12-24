@@ -98,10 +98,10 @@ def test_native_continuation_vertices_and_atmosphere_share_one_world_field(qt_ap
     from OpenGL import GL as gl
     from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.scene3d.ribbon import RibbonPrimitive
-    from rendering.quick.scene3d.waveform_field import WaveformField
-    from rendering.quick.scene3d.waveform import colour_grade
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference.ribbon import RibbonPrimitive
+    from tools.gl_reference.waveform_field import WaveformField
+    from rendering.quick.scene3d.waveform_values import colour_grade
     from rendering.gl_programs.ribbon import BOW_STRIPS,RIBBON_CONTINUOUS_VERTEX,RIBBON_FRAGMENT
     from core.ribbon_style import RibbonMaterial
     packet,knots=packet_and_knots();target=OffscreenRenderTarget(80,60);primitive=RibbonPrimitive();gpu=WaveformField()

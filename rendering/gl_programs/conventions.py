@@ -29,7 +29,7 @@ compile-time branch). Its values belong to the target a pass draws into and are 
 - ``y``, the clip-NDC Y flip: ``isYUpInNDC() && !isYUpInFramebuffer()`` under the native core (1 on D3D11, D3D12,
   Metal); 0 here and on Vulkan and OpenGL.
 
-In this renderer ``rendering.quick.render.gl_resources`` writes ``OPENGL_CONVENTIONS`` once per context (the buffer is
+On a tool's OpenGL context ``tools.gl_reference.gl_resources`` writes ``OPENGL_CONVENTIONS`` once per context (the buffer is
 created and bound when the first program declaring the block links, deleted with the last one), never per frame, and
 every function is then an identity of the arithmetic it replaced (bit for bit: N1.4's identity runs, and again for F1
 and F2 on 12 Nov). The values never change for this renderer until it retires.

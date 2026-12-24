@@ -236,11 +236,6 @@ class _FakeSystemMuteRuntime:
             self.consumer.on_system_mute_runtime_snapshot(snapshot)
 
 
-class _RuntimeHost:
-    def get_runtime_widget_registry(self):
-        return {}
-
-
 class _PassiveTimer:
     def __init__(self) -> None:
         self.active = True
@@ -766,7 +761,7 @@ def test_media_runtime_manager_injects_retained_model_without_starting_controlle
     config = MediaPresentationConfig.from_mapping(_values())
     style = MediaPresentationStyle.project(config, _shadows())
     model = MediaPresentationModel(config, style, provider, runtime_generation=91)
-    owner = WidgetRuntimeManager(_RuntimeHost())
+    owner = WidgetRuntimeManager()
 
     service = owner.ensure_widget_service(
         "media", model, {"media": {"provider": "spotify"}}
@@ -790,7 +785,7 @@ def test_media_runtime_manager_injects_separate_app_volume_lease_into_same_model
     config = MediaPresentationConfig.from_mapping(_values())
     style = MediaPresentationStyle.project(config, _shadows())
     model = MediaPresentationModel(config, style, provider, runtime_generation=91)
-    owner = WidgetRuntimeManager(_RuntimeHost())
+    owner = WidgetRuntimeManager()
 
     service = owner.ensure_widget_service(
         "spotify_volume", model, {"media": {"provider": "spotify"}}
@@ -810,7 +805,7 @@ def test_media_runtime_manager_injects_system_mute_lease_into_same_model() -> No
     config = MediaPresentationConfig.from_mapping(_values())
     style = MediaPresentationStyle.project(config, _shadows())
     model = MediaPresentationModel(config, style, provider, runtime_generation=91)
-    owner = WidgetRuntimeManager(_RuntimeHost())
+    owner = WidgetRuntimeManager()
 
     service = owner.ensure_widget_service("mute_button", model, {"media": {}})
 
@@ -837,7 +832,7 @@ def test_media_real_runtime_owner_activates_through_current_scene_host(qt_app) -
     )
     factory = QuickSceneFactory()
     controller = QuickSceneController(window=window, factory=factory)
-    owner = WidgetRuntimeManager(_RuntimeHost())
+    owner = WidgetRuntimeManager()
     config = MediaPresentationConfig.from_mapping(_values())
     style = MediaPresentationStyle.project(config, _shadows())
     model = MediaPresentationModel(

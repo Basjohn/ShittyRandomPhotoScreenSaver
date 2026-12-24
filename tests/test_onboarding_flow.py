@@ -802,13 +802,12 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 app = QApplication(["hover-probe"]); app.setStyle("windows11")
 assert app.platformName() == "offscreen"
-from core.animation import AnimationManager
 from core.settings.settings_manager import SettingsManager
 from ui.settings_dialog import SettingsDialog
 # The test's tmp_path (argv[1]): pytest removes it; a never-deleted %TEMP% root leaked on every run.
 settings = SettingsManager(application="hoverprobe", storage_base_dir=Path(sys.argv[1]))
 settings.set("sources.folders", ["C:/Pictures"])
-dialog = SettingsDialog(settings, AnimationManager()); dialog.resize(1280, 820); dialog.show()
+dialog = SettingsDialog(settings); dialog.resize(1280, 820); dialog.show()
 for _ in range(20): app.processEvents()
 dialog.run_guided_setup(); panel = dialog._guided_setup_panel; panel.show_page("transitions")
 for _ in range(20): app.processEvents()
@@ -1067,11 +1066,10 @@ def test_interaction_transitions_and_ready_pages_fit_the_default_settings_viewpo
     """The real default Settings shell shows both choices and previews without scrolling, the transitions' list with its
     three moments whole under it (they were cut by the window's lower edge), and the last page whole: two pixels too
     many gave it a scroll bar with nothing to scroll."""
-    from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
     from ui.widgets.context_menu_preview import ContextMenuPreview
     settings_manager.set('sources.folders', ['C:/Pictures'])
-    dialog = SettingsDialog(settings_manager, AnimationManager())
+    dialog = SettingsDialog(settings_manager)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
     dialog.resize(dialog.minimumSize())
     try:

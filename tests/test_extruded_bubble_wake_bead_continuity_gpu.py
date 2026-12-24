@@ -41,7 +41,7 @@ def _records():
 def test_trailed_beads_never_jump_as_points_are_laid_and_the_trail_turns(qt_app):
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import BEAD_VERTEX, GLASS_BLOCK
-    from rendering.quick.render.gl_resources import compile_program, delete_program
+    from tools.gl_reference.gl_resources import compile_program, delete_program
     from tools.labs.render_target import OffscreenRenderTarget
     from tools.pass_block_gl import PassBlockGL
 

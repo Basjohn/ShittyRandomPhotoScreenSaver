@@ -17,7 +17,7 @@ touched, and compare against the reference. It also carries the Veil Study compo
 [Veil Study concept](Mockups.md#veil-study)
 
 After [N4.f1](N4_f1_Fog.md), before Expanded Visualizer M6. [Smoke](N6_3_Smoke.md) does not stand on it.
-`rendering/quick/scene3d/fog_volume.py::FogMarch` and `rendering/gl_programs/fog_volume.py` supply the
+`tools/gl_reference/fog_volume.py::FogMarch` and `rendering/gl_programs/fog_volume.py` supply the
 reference. Inspect existing level handling in `native/core/src/post_stages.cpp` and depth in `scene_targets.cpp`.
 
 - [ ] In a harness isolate depth limits and content/allocation mapping. Specify nearest-surface handling at

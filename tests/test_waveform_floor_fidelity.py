@@ -22,8 +22,8 @@ class FloorHarness:
         from tools.gl_error_policy import disable_per_call_gl_error_checking
         disable_per_call_gl_error_checking()
         from OpenGL import GL as gl
-        from rendering.quick.offscreen_target import OffscreenRenderTarget
-        from rendering.quick.scene3d.waveform import WaveformScene
+        from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+        from tools.gl_reference.waveform import WaveformScene
         self.gl = gl
         self.target = OffscreenRenderTarget(WIDTH, HEIGHT)
         self.scene = WaveformScene()

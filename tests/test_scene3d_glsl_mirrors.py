@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs import scene3d as lib
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 pytestmark = pytest.mark.qt
 
@@ -54,7 +54,7 @@ void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Positio
         self.names: list[tuple[str, int]] = []
 
     def run(self, body: str, samples: list[list[tuple[float, ...]]], declarations: str = "") -> np.ndarray:
-        from rendering.quick.render.gl_resources import compile_program
+        from tools.gl_reference.gl_resources import compile_program
 
         gl = self.gl
         count, rows = len(samples), len(samples[0])

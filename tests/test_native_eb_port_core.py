@@ -1,7 +1,7 @@
 """N5.6, Extruded Bubble's core C++ boxes (ABI 42), GPU-free (``native/core/src/abi.h`` 42).
 
 Box 1, the scene probe (``scene_targets.h`` cube targets, ``cube_prefilter.h``): Python's ``SceneProbe``
-(``rendering/quick/scene3d/probe.py``) is the oracle for the faces' order and orientation, the prefilter's filter and
+(``tools/gl_reference/probe.py``) is the oracle for the faces' order and orientation, the prefilter's filter and
 its cone. Each test's negative control is a mutated form of the source, seen failing. The drawn proofs (every face and
 level read back against Python's capture on both backends, a lookup across a face edge) run on the built module.
 
@@ -31,7 +31,7 @@ def _function(text: str, start: str, end: str) -> str:
 
 def _probe_prefilter_body() -> str:
     """probe.py's prefilter fragment as authored (before portable_program rewrites it), from ``vec3 helper`` on."""
-    text = (ROOT / "rendering" / "quick" / "scene3d" / "probe.py").read_text(encoding="utf-8")
+    text = (ROOT / "tools" / "gl_reference" / "probe.py").read_text(encoding="utf-8")
     fragment = text[text.index('_PREFILTER_FRAGMENT = """'):]
     fragment = fragment[:fragment.index('"""\n', len('_PREFILTER_FRAGMENT = """'))]
     return fragment[fragment.index("    vec3 helper"):fragment.rindex("}")]
@@ -75,7 +75,7 @@ def _rotation(forward, up):
 
 
 def faces_match_probe(cpp: str) -> bool:
-    from rendering.quick.scene3d.probe import scene3d_probe_face_rotation
+    from rendering.gl_programs.scene3d_probe import scene3d_probe_face_rotation
     faces = _core_faces(cpp)
     return len(faces) == 6 and all(
         tuple(_rotation(*faces[f])) == tuple(scene3d_probe_face_rotation(f)) for f in range(6))

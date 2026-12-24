@@ -5,9 +5,9 @@ from OpenGL import GL as gl
 from core.ribbon_ring import RibbonRing
 from core.ribbon_continuation import cloth_values
 from rendering.gl_programs.waveform_atmosphere import WORLD_FIELD_GLSL
-from rendering.quick.scene3d.waveform_field import WaveformField
-from rendering.quick.scene3d.ribbon import RibbonPrimitive
-from rendering.quick.offscreen_target import OffscreenRenderTarget
+from tools.gl_reference.waveform_field import WaveformField
+from tools.gl_reference.ribbon import RibbonPrimitive
+from tools.gl_reference.offscreen_target import OffscreenRenderTarget
 
 pytestmark=pytest.mark.qt
 

@@ -268,9 +268,8 @@ class QuickCustomLayoutOwner:
         self._settings_manager = settings_manager
         self._participants_provider = participants_provider
         self._visualizer_provider = visualizer_provider
-        self._reload_sink = reload_request
+        self._reload_request = reload_request
         #: The runtime reload the latest Save (or Cancel) asked for, if any: a move that ends in one is not a move.
-        self._requested_reload: str | None = None
         self._stored_before_write: Any = None   # the stored widgets before a Save's or Reset's write (frozen)
         self._visualizer_unit_transfer = visualizer_unit_transfer
         self._live_config_commit = live_config_commit
@@ -326,11 +325,6 @@ class QuickCustomLayoutOwner:
             self._settings_change_signal, "connect"
         ):
             self._settings_change_signal.connect(self._on_settings_changed)
-
-    def _reload_request(self, kind: str) -> None:
-        """Ask the caller for one runtime reload, and remember that this transaction ended in one."""
-        self._requested_reload = str(kind)
-        self._reload_sink(kind)
 
     def _note_stored_before_write(self) -> None:
         peek = getattr(self._settings_manager, "peek_store_key", None)
@@ -997,7 +991,7 @@ class QuickCustomLayoutOwner:
         selected_geo_item = self._session.selected_item() if is_geometry_logging_enabled() else None
         self._log_selected_child_geometry_boundary("save_before", selected_geo_item)
         # The commit assigns section entries and rebuilds the layout maps, never changing a stored value in place,
-        # so it reads the root without copying it (a display move's Save, 1C.2).
+        # so it reads the root without copying it (1C.2).
         widgets = self._widgets_without_copy()
         commit_custom_session(
             widgets, self._session, self._descriptors, self._bindings, held=self._held,
@@ -1643,71 +1637,6 @@ class QuickCustomLayoutOwner:
         self._transfer_visualizer_between_units(source, target)
         owner.set_ordinary_presentation_runtime(home_runtime)
         return True
-
-    def move_visualizer_to_display(self, target_unit: Any) -> bool:
-        """Move the Visualizer onto ``target_unit``'s display and commit it, with no Edit chrome (plan 1B.12).
-
-        The same transaction as Edit's display hop followed by Save (one session holding only the Visualizer,
-        its working rect projected onto the target as the
-        hop projects it, the cross-display scene coordinator's retained transfer, then the ordinary Save: commit, live
-        promotion, release). Nothing of Edit shows: the source and target scenes are bound as a direct gesture binds
-        its display (``bind_direct_custom_layout_session``: no chrome, no input taken), so the projected rect reaches
-        the target's retained card and the working viewport reaches the controller exactly as in Edit, and Save
-        promotes live (1C.2: unbound, Save refused its own promotion and rebuilt the whole runtime on every move).
-        Refused (False, nothing changed) while any session is open, or when the Visualizer is not admitted or already
-        on that display; a failed transfer leaves the source exactly as it was (the coordinator's own rollback) and
-        the session is cancelled. False too when Save ended in a runtime reload: that is a rebuild, not a move.
-        """
-        if self._retired or self._settings_manager is None or self._active:
-            return False
-        bindings = self._live_display_bindings()
-        target = next((binding for binding in bindings.values() if binding.unit is target_unit), None)
-        if target is None:
-            return False
-        session = CustomLayoutSession()
-        descriptors: dict[CustomLayoutKey, WidgetRuntimeDescriptor] = {}
-        self._visualizer_pixels_per_world.clear()
-        # Admission only reads the root: no copy of it on the move's GUI-thread path (1C.2).
-        self._admit_visualizer_item(session, descriptors, bindings, self._widgets_without_copy())
-        item = next(iter(session.items()), None)
-        source = None if item is None else bindings.get(item.current_display_identity)
-        if item is None or source is None or source.identity == target.identity:
-            self._visualizer_pixels_per_world.clear()
-            return False
-        coordinator = QuickCustomLayoutSceneCoordinator(
-            session, visualizer_transfer_handler=self._transfer_visualizer_display_transaction)
-        for binding in bindings.values():
-            coordinator.register_scene(binding.identity, binding.unit.runtime.scene_controller)
-        self._bindings = bindings
-        self._descriptors = descriptors
-        self._session = session
-        self._coordinator = coordinator
-        # A chrome-less session, as a direct gesture's: no Edit, no Edit keys, no close-time pointer guard.
-        self._direct = True
-        self._direct_origin = QRect(item.current_global_rect)
-        self._direct_offset = QPoint()
-        self._active = True
-        try:
-            for binding in (source, target):
-                binding.unit.runtime.scene_controller.bind_direct_custom_layout_session(
-                    session, display_identity=binding.identity, display_origin=binding.geometry.topLeft())
-            projected = self._project_onto_display(item, source, target)
-            item.set_current_display(target.identity, monitor_route=target.monitor_route)
-            item.set_geometry(projected)
-            session.notify_item_changed(item)
-        except Exception:
-            logger.exception("[CUSTOM_LAYOUT] Visualizer display move failed; the source stays")
-            self.cancel()
-            return False
-        logger.info("[CUSTOM_LAYOUT] Visualizer display move source=%s target=%s rect=%s",
-                    source.identity, target.identity, projected.getRect())
-        self._requested_reload = None
-        saved = self.save()
-        if self._requested_reload is not None:
-            logger.error("[CUSTOM_LAYOUT] Visualizer display move ended in a runtime reload (%s); not a move",
-                         self._requested_reload)
-            return False
-        return saved
 
     @staticmethod
     def _project_onto_display(

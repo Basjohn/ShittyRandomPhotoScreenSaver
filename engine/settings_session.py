@@ -93,7 +93,6 @@ class SettingsSession:
         self.state = OPENING
         self.stall_heartbeat = None     # attribution runs only (``_stall_heartbeat``)
         self.dialog = None
-        self.animations = None
         self.barrier = None
         self.phase = PHASE_OPEN
         self.observed = False
@@ -524,17 +523,11 @@ def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None
     admit_generation = getattr(getattr(engine, "application_services", None), "admit_generation", None)
     if callable(admit_generation):
         admit_generation(dialog_generation)
-    try:
-        animations = h.AnimationManager(
-            resource_manager=engine.resource_manager, owner="settings:dialog", runtime_generation=dialog_generation)
-    except TypeError:
-        animations = h.AnimationManager(resource_manager=engine.resource_manager, owner="settings:dialog")
-    session.animations = animations
 
     h._record_diagnostic_stage("settings_dialog_constructor_begin", generation=dialog_generation)
     init_start = time.perf_counter()
     dialog = SettingsDialog(
-        engine.settings_manager, animations, runtime_generation=dialog_generation,
+        engine.settings_manager, runtime_generation=dialog_generation,
         initial_target=session.target or None,
     )
     session.dialog = dialog
@@ -545,22 +538,14 @@ def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None
     except Exception:
         logger.debug("Settings dialog delete-on-close attribute unavailable", exc_info=True)
 
-    if isinstance(dialog, QObject) or isinstance(animations, QObject):
+    if isinstance(dialog, QObject):
         barrier = RuntimeDestructionBarrier(engine, reason="settings_dialog_close", retiring_generation=dialog_generation)
         session.barrier = barrier
-        if isinstance(dialog, QObject):
-            if not h._qobject_wrapper_is_valid(dialog):
-                raise RuntimeError("SettingsDialog wrapper became invalid before it was shown")
-            barrier.watch_qobject(dialog, label="SettingsDialog")
-            for child in qobject_descendants(dialog):       # never findChildren: it keeps pending-delete wrappers
-                barrier.watch_qobject(child)
-        if isinstance(animations, QObject):
-            if not h._qobject_wrapper_is_valid(animations):
-                raise RuntimeError("Settings AnimationManager wrapper became invalid before it was shown")
-            barrier.watch_qobject(animations, label="SettingsAnimationManager")
-            timer = getattr(animations, "_timer", None)
-            if isinstance(timer, QObject) and h._qobject_wrapper_is_valid(timer):
-                barrier.watch_qobject(timer, label="SettingsAnimationTimer")
+        if not h._qobject_wrapper_is_valid(dialog):
+            raise RuntimeError("SettingsDialog wrapper became invalid before it was shown")
+        barrier.watch_qobject(dialog, label="SettingsDialog")
+        for child in qobject_descendants(dialog):       # never findChildren: it keeps pending-delete wrappers
+            barrier.watch_qobject(child)
     logger.info("Settings dialog instantiated in %.1f ms (%.1f ms since request)",
                 (time.perf_counter() - init_start) * 1000, (time.perf_counter() - session.request_start) * 1000)
 
@@ -609,28 +594,6 @@ def request_terminal_exit(engine: ScreensaverEngine) -> None:
     ThreadManager.single_shot(0, partial(engine.stop, reason="settings_exit_without_sources"))
 
 
-def _retire_animations(session: SettingsSession) -> None:
-    """The dialog's AnimationManager: its timer is registered under the dialog generation until this runs."""
-    from engine import engine_handlers as h
-
-    animations, session.animations = session.animations, None
-    if animations is None:
-        return
-    if isinstance(animations, QObject) and not h._qobject_wrapper_is_valid(animations):
-        return
-    try:
-        animations.cleanup()
-    except Exception:
-        logger.debug("Settings dialog AnimationManager cleanup failed", exc_info=True)
-    if not isinstance(animations, QObject) or h._qobject_wrapper_is_valid(animations):
-        delete_animations = getattr(animations, "deleteLater", None)
-        if callable(delete_animations):
-            try:
-                delete_animations()
-            except Exception:
-                logger.debug("Settings AnimationManager deleteLater failed", exc_info=True)
-
-
 def _abandon_open(engine: ScreensaverEngine, session: SettingsSession) -> None:
     """The dialog could not be built or shown: tear down what exists; the display runtime was never touched."""
     from engine import engine_handlers as h
@@ -645,7 +608,6 @@ def _abandon_open(engine: ScreensaverEngine, session: SettingsSession) -> None:
             dialog.deleteLater()
         except Exception:
             logger.debug("[SETTINGS_SESSION] Abandoned dialog close failed", exc_info=True)
-    _retire_animations(session)
     h._retire_settings_service_leases(engine, session.dialog_generation)
     try:
         ThreadManager.cancel_scheduled_single_shots(session.dialog_generation)
@@ -713,7 +675,6 @@ def abort_session(engine: ScreensaverEngine) -> None:
     # clears both.
     engine._deferred_monitor_count = None       # the process is exiting: no rebuild follows
     drop_deferred_settings_request(engine, "the process is exiting")
-    _retire_animations(session)
     h._retire_settings_service_leases(engine, session.dialog_generation)
     try:
         ThreadManager.cancel_scheduled_single_shots(session.dialog_generation)
@@ -800,8 +761,6 @@ def _finish_close(engine: ScreensaverEngine, serial: int) -> None:
     dialog, barrier = session.dialog, session.barrier
     replacement_allowed = qt_replacement_may_run(engine)
     continuation = partial(_after_dialog_destroyed, engine, serial, exec_ms) if replacement_allowed else None
-
-    _retire_animations(session)
 
     if dialog is not None:
         if isinstance(dialog, QObject):

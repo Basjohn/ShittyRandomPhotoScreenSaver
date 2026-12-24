@@ -460,7 +460,7 @@ Current proof points:
 - `core/settings/visualizer_mode_registry.py` already defines the presentation-policy vocabulary including
   `CARD / CARD_INTERIOR` and `FRAMELESS / VIEWPORT_RECT`; the frameless geometry/clip path is covered by
   `tests/test_qtquick_visualizer_geometry.py`;
-- `rendering/quick/render/gl_resources.py` owns bounded context-local shader/program resources for what still draws with
+- `tools/gl_reference/gl_resources.py` owns bounded context-local shader/program resources for what still draws with
   Python OpenGL: labs, reference tools and tests. A product mode or transition has its resources in the native core.
 
 This is a **substrate**, not a general-purpose scene engine. Reusable low-level primitives may include static

@@ -1,5 +1,6 @@
 """Rendered geometry and semantic foreground checks using test-owned styles."""
 from dataclasses import replace
+from functools import partial
 
 import pytest
 from PySide6.QtCore import QPointF
@@ -7,7 +8,7 @@ from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import QLabel, QWidget
 
 from ui.settings_theme_spec import DEFAULT_DARK_SETTINGS_THEME, Rgba
-from ui.widgets.control_shadow import ShadowConfig, attach_text_shadow
+from ui.widgets.control_shadow import ShadowConfig, attach_cast_shadow, attach_text_shadow
 
 
 def _colored_bounds(image, channel):
@@ -47,6 +48,37 @@ def test_text_shadow_uses_the_labels_already_padded_content_rect(qt_app, name):
         assert (shadow_x-main_x, shadow_y-main_y) == (expected, expected)
     finally:
         parent.deleteLater()
+        qt_app.processEvents()
+
+
+_CAST = partial(attach_cast_shadow, radius=4.0)
+
+
+@pytest.mark.parametrize("attach, helper_name, change", [
+    (attach_text_shadow, "_settings_text_shadow_helper", lambda label, _other: label.setFont(QFont("Arial", 31))),
+    (attach_text_shadow, "_settings_text_shadow_helper", lambda label, _other: label.setEnabled(False)),
+    (_CAST, "_settings_cast_shadow_helper", lambda label, _other: label.setEnabled(False)),
+    (_CAST, "_settings_cast_shadow_helper", lambda label, _other: label.raise_()),
+    (_CAST, "_settings_cast_shadow_helper", lambda label, other: label.setParent(other)),
+], ids=["text: font", "text: switched off", "cast: switched off", "cast: order", "cast: new parent"])
+def test_a_shadow_follows_what_its_widget_goes_through(qt_app, attach, helper_name, change):
+    """The shadow is a sibling: nothing but the change itself tells it where its widget is now."""
+    root = QWidget()
+    first, other = QWidget(root), QWidget(root)
+    label = QLabel("TEST", first)
+    QWidget(first)                                      # a later sibling, so that raising the label changes the order
+    label.setGeometry(0, 0, 100, 30)
+    attach(label, ShadowConfig(blur_radius=0, offset=QPointF(2, 2), color=QColor(255, 0, 0)))
+    helper = getattr(label, helper_name)
+    try:
+        label.setGeometry(40, 20, 120, 34)              # a hidden widget is not told of it before it shows
+        assert helper.overlay.x() == 0
+        change(label, other)
+        assert helper.overlay.parentWidget() is label.parentWidget()
+        assert (helper.overlay.x(), helper.overlay.y()) == (label.x(), label.y())
+        assert helper.overlay.width() > label.width()
+    finally:
+        root.deleteLater()
         qt_app.processEvents()
 
 

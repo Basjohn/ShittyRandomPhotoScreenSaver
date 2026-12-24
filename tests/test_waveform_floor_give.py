@@ -68,8 +68,8 @@ def _read(gl, buffer, like):
 
 def test_ribbon_contact_goes_below_the_plane_only_where_the_floor_yields(qt_app):
     gl = _gl()
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.scene3d.resources import MeshResources
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference.resources import MeshResources
     from rendering.gl_programs.ribbon import _RIBBON_SURFACE_GLSL
     target = OffscreenRenderTarget(8, 8); resources = MeshResources('floor give contact probe')
     try:
@@ -119,9 +119,9 @@ points[i]=vec4(floorContact(p),floorGiveSurface(p)); }'''
 
 def test_yielding_floor_hit_keeps_coverage_ray_and_depth(qt_app):
     gl = _gl()
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.scene3d.resources import MeshResources
-    from rendering.quick.scene3d.waveform import floor_vertices
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference.resources import MeshResources
+    from rendering.quick.scene3d.waveform_plan import floor_vertices
     from rendering.gl_programs.waveform_ribbon import FLOOR_WORLD_GLSL
     from tests.test_waveform_infinite_floor import probe_floor_vertex
     width, height = 160, 120
