@@ -7,17 +7,19 @@ frames and a move to its end. Who owns what and in which order: ``Docs/Audits/Co
 from __future__ import annotations
 
 import ast
+import gc
 import inspect
+import weakref
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from PySide6.QtCore import QRectF
+from PySide6.QtCore import QPointF, QRectF
 
 from tests._display_manager_doubles import visualizer_host_double
 from widgets.spotify_visualizer.visualizer_host import VisualizerHost
 
-PACKAGE = Path(__file__).resolve().parents[1] / "widgets" / "spotify_visualizer"
+ROOT = Path(__file__).resolve().parents[1]
 NAMES = {name for name in vars(VisualizerHost) if not name.startswith("_")}
 
 
@@ -37,11 +39,17 @@ def test_the_displays_runtime_is_a_host():
             assert shape(given) == shape(asked), name
 
 
-#: What the owner's and the binding's sources call a host.
+#: Who asks a host for something, and what each calls one. The display manager's ``runtime`` is its display, with all it
+#: has; the hosts it reaches are the owner's.
 _HOLDS_A_HOST = {"_host", "host", "ordinary_host", "target_host", "previous", "prewarm_host", "capture_host", "runtime"}
+_ASK_A_HOST = {
+    "widgets/spotify_visualizer/quick_display_visualizer_owner.py": _HOLDS_A_HOST,
+    "widgets/spotify_visualizer/visualizer_host_binding.py": _HOLDS_A_HOST,
+    "engine/display_manager.py": {"host", "ordinary_host"},
+}
 
 
-def _asked_of_a_host(source: str) -> set[str]:
+def _asked_of_a_host(source: str, hosts: set[str]) -> set[str]:
     asked = set()
     for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Attribute):
@@ -51,19 +59,19 @@ def _asked_of_a_host(source: str) -> set[str]:
             holder, name = node.args[0], node.args[1].value
         else:
             continue
-        if getattr(holder, "id", getattr(holder, "attr", None)) in _HOLDS_A_HOST:
+        if getattr(holder, "id", getattr(holder, "attr", None)) in hosts:
             asked.add(name)
     return asked
 
 
-def test_the_owner_and_its_binding_ask_a_host_for_the_interface_and_nothing_else():
-    """And the interface holds nothing that nobody asks for. ``window`` is the unit's: the binding reads the screen a
-    committed layout belongs to."""
-    owner = (PACKAGE / "quick_display_visualizer_owner.py").read_text(encoding="utf-8")
-    binding = (PACKAGE / "visualizer_host_binding.py").read_text(encoding="utf-8")
-    assert _asked_of_a_host(owner) - NAMES == set()
-    assert _asked_of_a_host(binding) - NAMES == {"window"}
-    assert NAMES - _asked_of_a_host(owner) - _asked_of_a_host(binding) == set()
+def test_a_host_is_asked_for_the_interface_and_nothing_else():
+    """And the interface holds nothing that nobody asks for."""
+    sources = {name: (ROOT / name).read_text(encoding="utf-8") for name in _ASK_A_HOST}
+    asked = {name: _asked_of_a_host(source, _ASK_A_HOST[name]) for name, source in sources.items()}
+    assert {name: names - NAMES for name, names in asked.items()} == dict.fromkeys(asked, set())
+    assert all(asked.values()), asked
+    assert NAMES - set().union(*asked.values()) == set()
+    owner, binding, _display_manager = sources.values()
     for source in (owner, binding):
         for inside in ("scene_controller", "display_identity"):
             assert inside not in source, f"{inside} is the display's own"
@@ -291,3 +299,61 @@ def test_a_view_begins_with_everybody_who_listens(display, missing):
     display.bind_visualizer_view(**sinks)
     with pytest.raises(TypeError):
         display.bind_visualizer_view(**{**sinks, missing: None})
+
+
+def test_a_beginning_that_fails_half_way_leaves_nobody_listening(display, monkeypatch):
+    """Spectrum's first record is resolved after the view has begun. When that fails, the caller retires the owner and
+    clears the display as ``VisualizerHostBinding`` does; a listener left there would keep the owner."""
+    from tests.test_qtquick_custom_layout_owner import _LiveCommitEngine, _configure_visualizer
+    from tests.test_visualizer_display_move_retarget import SHADOW
+    from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
+
+    scene = display.scene_controller
+    listening = []
+
+    def refused(_record) -> None:
+        listening.append(scene._presentation_image_listener is not None)
+        raise RuntimeError("no framed view")
+
+    monkeypatch.setattr(display, "resolve_visualizer_framed_view", refused)
+    owner = QuickDisplayVisualizerOwner(display, initial_mode="spectrum", bar_count=24,
+                                        engine_factory=lambda _count: _LiveCommitEngine(), card_shadow_kwargs=SHADOW)
+    _configure_visualizer(owner, playing=True)
+    owner.set_authored_outer_origin(100.0, 100.0)
+    with pytest.raises(RuntimeError, match="no framed view"):
+        owner.bind(engine_generation=3, activation_id=5)
+    assert listening == [True]                                # it had begun
+    assert owner.retire()
+    display.discard_unowned_visualizer_admission()
+
+    kept = weakref.ref(owner)
+    del owner
+    gc.collect()
+    assert (scene._presentation_image_listener, scene._visualizer_viewport_config_sink) == (None, None)
+    assert kept() is None
+
+
+def test_a_displays_three_gestures_reach_what_was_admitted_and_nobody_after(display):
+    reached = []
+
+    def heard(gesture: str):
+        return lambda what: reached.append((gesture, what)) or True
+
+    display.admit_visualizer_input(
+        double_click=SimpleNamespace(handles_semantic_double_click_at=heard("double click")),
+        middle_click=SimpleNamespace(handles_semantic_middle_click_at=heard("middle click")),
+        volume_wheel=heard("wheel"))
+    scene, at = display.scene_controller, QPointF(40.0, 30.0)
+
+    def gestures() -> list[bool]:
+        return [scene._semantic_double_click_hit_test(at), scene._semantic_middle_click_hit_test(at),
+                scene._handle_visualizer_app_volume_step(-1)]
+
+    assert gestures() == [True, True, True]
+    assert reached == [("double click", at), ("middle click", at), ("wheel", -1)]
+    display.clear_visualizer_input()
+    assert gestures() == [False, False, False] and len(reached) == 3
+
+
+def test_a_display_stands_on_its_windows_screen(display):
+    assert display.visualizer_screen is display.window.bound_screen is not None

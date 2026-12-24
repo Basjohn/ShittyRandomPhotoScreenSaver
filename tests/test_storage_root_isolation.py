@@ -5,6 +5,7 @@ file appearing there is a leak through profile-name resolution.
 """
 from __future__ import annotations
 
+import os
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
@@ -163,3 +164,51 @@ def test_a_process_that_a_test_starts_keeps_to_the_tests_own_shared_folder() -> 
     assert done.returncode == 0, done.stderr
     folders = json.loads(done.stdout.splitlines()[-1])
     assert all(Path(folder).is_relative_to(_OWN_SHARED_DATA) for folder in folders), folders
+
+
+def test_every_test_process_has_a_shared_folder_of_its_own_that_begins_empty(tmp_path) -> None:
+    """What one run queued or installed there decides no other's: not the next one's, not that of a run beside it."""
+    import subprocess
+    import sys
+
+    own = Path(os.environ["PROGRAMDATA"])
+    assert own.parent == _OWN_SHARED_DATA and own.name.startswith(f"{os.getpid()}_")
+
+    run = ("import sys\n"
+           "from pathlib import Path\n"
+           "from tests._own_shared_data import shared_data_for_this_process\n"
+           "own = shared_data_for_this_process(Path(sys.argv[1]))\n"
+           "print(own, sorted(own.iterdir()), sep='|', flush=True)\n"
+           "(own / 'queued.json').write_text('{}', encoding='utf-8')\n"
+           "print('queued', flush=True)\n"
+           "sys.stdin.read()\n")
+    shared, running = tmp_path / "shared", []
+
+    def begin() -> tuple[subprocess.Popen, Path]:
+        process = subprocess.Popen(
+            [sys.executable, "-c", run, str(shared)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+            cwd=_OWN_SHARED_DATA.parent, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        running.append(process)
+        folder, holds = process.stdout.readline().strip().split("|")
+        assert holds == "[]"
+        assert process.stdout.readline().strip() == "queued"
+        return process, Path(folder)
+
+    (shared / "SRPSS" / "url_queue").mkdir(parents=True)      # what a run left before each had its own
+    try:
+        first, firsts = begin()
+        second, seconds = begin()
+        assert sorted(shared.iterdir()) == sorted({firsts, seconds}) and (firsts / "queued.json").is_file()
+        first.communicate(timeout=60)                         # ends by itself: its folder goes with it
+        second.kill()                                         # cannot clear up after itself: the next one does
+        second.wait(timeout=60)
+        assert list(shared.iterdir()) == [seconds]
+        third, thirds = begin()
+        assert list(shared.iterdir()) == [thirds]
+        third.communicate(timeout=60)
+        assert list(shared.iterdir()) == []
+    finally:
+        for process in running:
+            if process.poll() is None:
+                process.kill()
+            process.communicate(timeout=60)

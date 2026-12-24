@@ -5445,7 +5445,7 @@ class DisplayManager(QObject):
             raise RuntimeError("visualizer profile activation has no admitted display owner")
         if owner.host is not unit.runtime:
             raise RuntimeError("visualizer profile display disagrees with the owner's host")
-        screen = owner.ordinary_host.window.bound_screen
+        screen = owner.ordinary_host.visualizer_screen
         layout = getattr(self, "_quick_custom_layout_owner", None)
         if layout is not None and layout.is_editing and layout.session is not None:
             from core.settings.visualizer_mode_registry import get_visualizer_layout_profile

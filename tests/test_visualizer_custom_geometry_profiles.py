@@ -446,7 +446,7 @@ def test_transferred_manager_resolves_target_profile_on_current_display():
     class _Unit:
         def __init__(self, screen, index):
             self.screen_index = index
-            self.runtime = SimpleNamespace(window=SimpleNamespace(bound_screen=screen))
+            self.runtime = SimpleNamespace(visualizer_screen=screen)
             self.is_retired = False
             self.visualizer_owner = None
         def attach_visualizer_owner(self, owner): self.visualizer_owner = owner

@@ -212,5 +212,6 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       task. `tests/test_reddit_helper_runtime.py` wrote the real launch record on every run (for 15 s the saver then
       wakes no helper), and a control that put a fault back queued a made-up Steam page, which was taken out again
       before any helper ran. `%ProgramData%` is the tests' own folder now, from the first line of `tests/conftest.py`
-      like the two profile folders, so a process that a test starts keeps to it too; and no test starts a helper (bar:
+      like the two profile folders, so a process that a test starts keeps to it too; each test process has one of its
+      own that begins empty and goes with it, so nothing carries over; and no test starts a helper (bar:
       `tests/test_storage_root_isolation.py`).

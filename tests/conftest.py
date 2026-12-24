@@ -14,17 +14,19 @@ import time
 import uuid
 from pathlib import Path
 
+from tests._own_shared_data import shared_data_for_this_process
+
 # The data roots are the tests' own before anything can resolve them (the Quick bootstrap below included): no test
 # run reads or writes the operator's %APPDATA%\SRPSS (its settings, caches or state, e.g. the Vulkan start records),
 # nor the installed product's %ProgramData%\SRPSS (his themes and presets; a link queued there opens in his browser when
-# the helper next runs: 24 Dec). A process that a test starts inherits all three.
+# the helper next runs: 24 Dec). A process that a test starts inherits all three. The third is this process's alone and
+# begins empty: a link or a theme that one test left there would decide another run's.
 ROOT = Path(__file__).resolve().parents[1]
 TEST_APPDATA = ROOT / "tests_tmp_appdata"
 TEST_LOCALAPPDATA = ROOT / "tests_tmp_localappdata"
-TEST_SHARED_DATA = ROOT / "tests_tmp_shareddata"
+TEST_SHARED_DATA = shared_data_for_this_process(ROOT / "tests_tmp_shareddata")
 TEST_APPDATA.mkdir(parents=True, exist_ok=True)
 TEST_LOCALAPPDATA.mkdir(parents=True, exist_ok=True)
-TEST_SHARED_DATA.mkdir(parents=True, exist_ok=True)
 os.environ["APPDATA"] = str(TEST_APPDATA)
 os.environ["LOCALAPPDATA"] = str(TEST_LOCALAPPDATA)
 os.environ["PROGRAMDATA"] = str(TEST_SHARED_DATA)

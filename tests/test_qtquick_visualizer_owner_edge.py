@@ -376,6 +376,8 @@ def test_display_transfer_moves_publication_edge_without_recreating_controller()
             self.closed = True
 
     wake = _Wake()
+    owner._bind_view()
+    del source_views[:]
     owner._publication_wake = wake
     owner._bound = True
     owner._started = True

@@ -480,6 +480,10 @@ class QuickDisplayRuntime(QObject):
     # (``widgets.spotify_visualizer.visualizer_host``; a QObject cannot inherit a Protocol, so a test compares the two.)
 
     @property
+    def visualizer_screen(self) -> QScreen | None:
+        return self.window.bound_screen
+
+    @property
     def visualizer_area(self) -> tuple[float, float]:
         _x, _y, width, height = self._display_identity.geometry
         return (float(width), float(height))

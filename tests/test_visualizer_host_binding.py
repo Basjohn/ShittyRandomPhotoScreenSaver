@@ -108,7 +108,6 @@ def _panel(screen_index: int):
     """A ``VisualizerHost`` that is no display: it remembers the input it was given and what it was told to drop."""
 
     panel = visualizer_host_double(screen_index=screen_index, visualizer_contains_scene_position=lambda _position: True)
-    panel.window = SimpleNamespace(bound_screen=None)
     panel.double_click = panel.middle_click = panel.volume_wheel = None
     panel.discarded = 0
 

@@ -192,8 +192,8 @@ def visualizer_host_double(**members: Any) -> SimpleNamespace:
         raise AttributeError(f"VisualizerHost has no {', '.join(unknown)}: the double would invent members")
     surface: dict[str, Any] = {name: (lambda *_args, **_kwargs: None) for name in names}
     surface.update(
-        runtime_generation=1, screen_index=0, visualizer_area=(1920.0, 1080.0), visualizer_exact_area=(1920.0, 1080.0),
-        visualizer_pixel_ratio=1.0, visualizer_environment=(None, None), request_visualizer_present=lambda: True,
+        runtime_generation=1, screen_index=0, visualizer_screen=None, visualizer_area=(1920.0, 1080.0),
+        visualizer_exact_area=(1920.0, 1080.0), visualizer_pixel_ratio=1.0, visualizer_environment=(None, None), request_visualizer_present=lambda: True,
         visualizer_history_captured=lambda: True,
         visualizer_item=SimpleNamespace(
             presentation=None, renderer_prepared=lambda _mode, _activation: True,

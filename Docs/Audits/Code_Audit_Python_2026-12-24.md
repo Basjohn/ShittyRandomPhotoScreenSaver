@@ -179,14 +179,16 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       two. A main file `main_dashboard` without `.py` gave the Dashboard's windows on the Screensaver's settings, and is
       the Dashboard throughout; a `main_*.py` no product lists is refused, where it ran as the Screensaver. The link
       helper loads two modules fewer.
-- [~] **A4, the Visualizer's owner holds a host** (built 24 Dec, to be audited): `VisualizerHost`, as
+- [~] **A4, the Visualizer's owner holds a host** (built 24 Dec; audited, its corrections made): `VisualizerHost`, as
       [written](#the-visualizer-host-as-written-before-building-24-dec) before it was built; the display's runtime is
       the one host there is. The owner's second reference to the same display and the private call are gone, and with
       them every guess whether a scene has a method. Recorded before and after in 556 tests of owner, move, Edit, park
       and layout loads: the same calls on the scene in the same order with the same records, but for how many frames the
       clock gives. Three things differ on purpose: the listener for the picture behind comes with the other sinks,
       before a Spectrum record is resolved; the owner's end takes the volume wheel back with the clicks; a refused move
-      cannot fail any more on ending what a display that has gone had prepared.
+      cannot fail any more on ending what a display that has gone had prepared. The owner knows what it has bound
+      before the call, so a beginning that fails half way is released like any other. Before A4 the display kept the
+      controller's sinks then; with the listener bound first it would have kept the retired owner.
 
 ## Index
 
@@ -277,8 +279,8 @@ handlers.
 
 | What | Names | A player's panel later |
 | --- | --- | --- |
-| The place, read anew for every record | `visualizer_area`, `visualizer_exact_area` (to the device pixel; the same as the first until the window says it), `visualizer_pixel_ratio`, `screen_index` (log and trace), `runtime_generation` (whose end cancels the owner's delayed work) | the panel's rectangle and its window's ratio |
-| The surface | `visualizer_item`: the production item, which answers for its renderer itself (prepared, how far, still at it, whether it shows from its first drawn frame) | the same item; the panel places it |
+| The place, read anew for every record | `visualizer_screen` (the monitor it stands on; a committed layout is kept for one), `visualizer_area`, `visualizer_exact_area` (to the device pixel; the same as the first until the window says it), `visualizer_pixel_ratio`, `screen_index` (log and trace), `runtime_generation` (whose end cancels the owner's delayed work) | its window's monitor and ratio, the panel's rectangle |
+| The surface | `visualizer_item`: the production item, which answers for its renderer itself (prepared, how far, still at it, whether it shows from its first drawn frame); there is none, and asking raises, until the first source is bound or the first record applied | the same item; the panel places it |
 | Whose frames it draws | `bind_visualizer_render_source` | the same |
 | What it tells the owner | `bind_visualizer_view` (Edit's temporary size and turn, the framed view, the motion span, "the picture behind changed") and `release_visualizer_view`; `resolve_visualizer_framed_view` (was private) | no Edit of its own at first: it reports the framed view and its picture |
 | The picture behind | `visualizer_environment`: the picture and, while it is coming in, over how many seconds | [8.6](../Future_Work/ShittyMusicPlayer/Hosts.md)'s environment source |
@@ -313,8 +315,23 @@ owner lets go of its host. Only then the unit drops what the item still draws (`
 
 **What the panel's builder still has to do**, and why it is not built here: nobody would use it yet.
 
-- `hop` between a display and the panel. Between displays it is `QuickSceneController.transfer_visualizer_to`; the
-  record that travels (`VisualizerSceneTransfer`) names no display, so its two halves need public names, no new drawing.
+- `hop` between a display and the panel. The interface has no name for it: `set_host` moves what the owner is told, and
+  the source, the history it holds and the input are moved by `QuickSceneController.transfer_visualizer_to`, which only
+  another display's scene can receive. The record that travels (`VisualizerSceneTransfer`) names no display, so its two
+  halves, give and take, need public names on the host, no new drawing.
+- The item before its first frame. `visualizer_item` raises until the first source is bound or the first record
+  applied (or a move warmed). On the engine worker the source is bound only when its session has answered, so there it
+  is the first record that makes it. Whoever asks earlier gets the error, `ordinary_presentation` included, which
+  says None for "nothing shown yet"; a panel that has its item from the start is free of it.
+- What a hand does on the surface beyond the three gestures. `admit_visualizer_input` carries double click, middle
+  click and wheel. The rest are signals of the display's scene and runtime that
+  `DisplayManager._connect_quick_runtime` wires, and neither the owner nor the interface knows them: turn, flight, pan,
+  move and scale (`view_orbit_*`, `view_framed_flight_rates_changed`, `scene_pan_*`, `visualizer_move_*`,
+  `visualizer_scale_requested`, `view_camera_reset_requested`, `view_auto_rotate_toggle_requested`), the preset step
+  (`visualizer_preset_step_requested`), the full display (`visualizer_expand_requested`,
+  `visualizer_expand_to_side_requested`, `visualizer_expand_toggle_requested`) and its transport
+  (`visualizer_overlay_transport_requested`, `visualizer_overlay_seek_requested`). A panel that shows the same item is
+  deaf to all of them until its own window wires those it wants.
 - A size that changes while nothing plays. The owner reads the place with each record, so a playing Visualizer follows
   by itself; a still one needs one call to redraw its record. A display that gets another resolution places its cards
   anew and so redraws the ordinary Visualizer; a still full-display one looks to be left out today (read, not tried).

@@ -327,6 +327,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._configured = False
         self._started = False
         self._bound = False
+        self._view_bound = False               # the host may hold this owner's sinks and its listener
         self._engine_acquired = False
         self._retired = False
         self._render_identity: Any = None
@@ -590,9 +591,11 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         return self._render_identity
 
     def _bind_view(self) -> None:
-        """The view begins on the host: what it tells the controller and this owner."""
+        """The view begins on the host: what it tells the controller and this owner. Known before the call, so a
+        beginning that fails half way is released like any other (``_release_view``)."""
 
         controller = self._controller
+        self._view_bound = True
         self._host.bind_visualizer_view(
             controller.set_custom_viewport_override, framed_view_sink=controller.set_framed_view,
             motion_span_sink=controller.set_display_motion_span_px, environment_listener=self._refresh_backdrop)
@@ -601,6 +604,14 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if controller.mode_id == 'spectrum':
             resolve, _commit = self._route_pair()
             self._host.resolve_visualizer_framed_view(resolve())
+
+    def _release_view(self) -> None:
+        """The host holds nothing of this owner any more; asked only while it may. A host that keeps a sink or the
+        listener keeps the retired owner, and the destruction barrier waits for it."""
+
+        if self._view_bound:
+            self._host.release_visualizer_view()
+            self._view_bound = False
 
     def _admit_latest_at_sync(self) -> bool:
         """Render thread, at Quick synchronization: the steady-state freshest-revision admission.
@@ -767,7 +778,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             return False
 
         previous = self._host
-        previous.release_visualizer_view()
+        self._release_view()
         try:
             self._host = host
             self._bind_view()
@@ -787,7 +798,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             # Transfer is one event-bound transaction. Restore the old display
             # edge rather than leave the logical owner attached to half a scene.
             try:
-                host.release_visualizer_view()
+                self._release_view()
             except Exception:
                 logger.exception(
                     "[SPOTIFY_VIS] Failed clearing partial target viewport route"
@@ -3199,11 +3210,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             # The full-display overlays leave with the owner (a reload or Visualizer off; a retiring scene ignores it).
             self._expanded_overlays_drawn = False
             self._host.set_visualizer_expanded_overlays_drawn(False)
-        if self._bound:
-            # Especially after a CUSTOM display transfer, the active scene must
-            # not retain controller.set_custom_viewport_override and thereby keep
-            # this generation-scoped owner alive past the destruction barrier.
-            self._host.release_visualizer_view()
+        if self._view_bound:
+            self._release_view()
             self._controller.presentation_state._backdrop = None
         if self._worker is not None:
             link, self._worker = self._worker, None

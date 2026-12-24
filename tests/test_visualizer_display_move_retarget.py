@@ -57,6 +57,7 @@ class _Runtime:
         self.window = _Window(real.window, screen)
         self.display_identity = _replace(real.display_identity, screen_key=screen.name(),
                                          geometry=(rect.x(), rect.y(), rect.width(), rect.height()))
+        self.visualizer_screen = screen
         self.visualizer_area = self.visualizer_exact_area = (float(rect.width()), float(rect.height()))
 
     def __getattr__(self, name):

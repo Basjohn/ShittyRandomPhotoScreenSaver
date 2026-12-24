@@ -16,6 +16,8 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol
 
 if TYPE_CHECKING:
+    from PySide6.QtGui import QScreen
+
     from rendering.quick.image_state import PresentationImage
     from rendering.quick.visualizer.item import VisualizerRenderItem
     from widgets.spotify_visualizer.render_bridge import VisualizerRenderIdentity
@@ -36,6 +38,10 @@ class VisualizerHost(Protocol):
         """Names the place in logs and traces."""
 
     @property
+    def visualizer_screen(self) -> QScreen | None:
+        """The monitor it stands on: a committed layout is kept for one."""
+
+    @property
     def visualizer_area(self) -> tuple[float, float]:
         """Width and height the view may fill, in logical pixels as Qt reports them (whole numbers on a display)."""
 
@@ -51,7 +57,8 @@ class VisualizerHost(Protocol):
 
     @property
     def visualizer_item(self) -> VisualizerRenderItem:
-        """The item that draws. It answers for its renderer itself: prepared, how far, still at it, shown when."""
+        """The item that draws. It answers for its renderer itself: prepared, how far, still at it, shown when.
+        ``RuntimeError`` until the first source is bound or the first record applied."""
 
     def bind_visualizer_render_source(self, controller: Any, *, engine_generation: int,
                                       activation_id: int) -> VisualizerRenderIdentity:

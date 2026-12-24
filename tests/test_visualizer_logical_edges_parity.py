@@ -24,7 +24,6 @@ parked) and the owner's activation failure stages.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from types import SimpleNamespace
 
 import pytest
 
@@ -229,7 +228,6 @@ class _OwnerHost:
 
         host = _StubHost(0)
         host.runtime = self.owner._host
-        host.runtime.window = SimpleNamespace(bound_screen=None)
         caller = _Caller([host])
         # The section the session's offline request resolves too (``offline_activation_request``: mode and preset).
         caller.widgets["spotify_visualizer"] = {"enabled": True, "visualizers_enabled": True, "mode": mode,
