@@ -5,7 +5,7 @@
 Each moment is NAME=SONG:SECONDS ("idle" plays nothing): the frames from there on, a sixtieth apart, drawn over the street
 marched whole. The card is held at its working clock by a known load before each frame; its clock, power and use are printed,
 for a card shared with anything else tells little. ``--marching`` also times what a frame pays on top while the street is still
-marched (the first minute or so after its view changed), the street's own band and that of the picture under the road each by
+marched (the first minute or so after its view changed), each of the entries that march it by
 itself; ``--step`` tries bands of another size, in megapixels. No picture is kept.
 """
 from __future__ import annotations
@@ -26,6 +26,8 @@ from songs import heard, play  # noqa: E402
 FRAMES = 90
 #: Samples a place gets when marching is timed.
 MARCHED = 8
+#: The passes that march it.
+MARCHES = ("rays", "rays_mirror", "stuff", "street", "mirror")
 LOAD = dict(width=2048, height=2048, draws=60, iterations=64)
 
 
@@ -64,7 +66,7 @@ def timed(camera: Camera, host, core, names: list[str], snapshots: list) -> tupl
 
 
 def marching(parameters: dict, size: tuple[int, int], snapshot, step: float | None = None) -> None:
-    """Prints what a step of the street costs, whole and by its two compute passes, in bands of ``step`` megapixels."""
+    """Prints what a step of the street costs, whole and by its compute passes, in bands of ``step`` megapixels."""
     from rendering.native import concrete_rain_program as program, concrete_rain_values as values
     from rendering.quick import bootstrap
 
@@ -92,13 +94,13 @@ def marching(parameters: dict, size: tuple[int, int], snapshot, step: float | No
         names = [one.get("name") if isinstance(one, dict) else str(one) for one in made]
         steps: dict[int, dict[str, float]] = {}
         for row in rows:
-            if row.kind == 5 and 0 <= row.pass_index < len(names) and names[row.pass_index] in ("street", "mirror"):
+            if row.kind == 5 and 0 <= row.pass_index < len(names) and names[row.pass_index] in MARCHES:
                 parts = steps.setdefault(row.frame, {})
                 parts[names[row.pass_index]] = parts.get(names[row.pass_index], 0.0) + row.milliseconds
         spent = [{**parts, "a step": sum(parts.values())} for parts in steps.values() if sum(parts.values()) > 0.05]      # past the last one a step marches nothing
-        for name in ("a step", "street", "mirror"):
+        for name in ("a step", *MARCHES):
             some = sorted(parts.get(name, 0.0) for parts in spent)
-            print(f"marching, {high} rows, {name:6s}: median {statistics.median(some):.2f} ms, 95 % {some[int(0.95 * (len(some) - 1))]:.2f}, most {some[-1]:.2f}, on top of the frame, {len(some)} steps | card {card()}", flush=True)
+            print(f"marching, {high} rows, {name:11s}: median {statistics.median(some):.2f} ms, 95 % {some[int(0.95 * (len(some) - 1))]:.2f}, most {some[-1]:.2f}, on top of the frame, {len(some)} steps | card {card()}", flush=True)
         host.clear_load()
         host.set_gpu_timer(False)
     finally:

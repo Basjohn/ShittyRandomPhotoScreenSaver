@@ -50,7 +50,7 @@ def test_runtime_target_uses_existing_settings_lifecycle_barrier() -> None:
     handlers = _source("engine/engine_handlers.py")
 
     assert "settings_target_requested = Signal(str)" in display
-    assert "manager.settings_target_requested.emit(target)" in display
+    assert "self.settings_target_requested.emit(target)" in display
     assert '"settings_target_requested",' in engine
     assert "request_settings_requested(self, target=str(target_id or \"\"))" in engine
     assert "target: str = \"\"" in handlers

@@ -3,8 +3,9 @@ a band of rows a step, and its water drawn over them every frame.
 
 The compute entries, in order: the two volumes and the noise's two tables (once), the progress, the copy a moving view is
 carried over from (``concrete_past``), the band of the street and of the picture under the road, or the small pictures of
-both, and what is carried over by them, all but the first four on the record's ``street_step`` (it stands still once the street is done, and
-then nothing is marched). Then the water into ``wet`` (HDR; brought to the card's size by an upscaler where one is asked for) and the lamps' sparks on it, the leaves on it and in the
+both (the eye's rays of each, what is there for both at once, the light of each; ``concrete_street.HITS_GLSL``), and what is carried
+over by them, all but the first four on the record's ``street_step`` (it stands still once the street is done, and then nothing is
+marched). Then the water into ``wet`` (HDR; brought to the card's size by an upscaler where one is asked for) and the lamps' sparks on it, the leaves on it and in the
 air, the thick water (its pieces into a field, then its body and the falling rain over the street, into ``light``), the fine drops thrown, the splashes and the falling streaks, its glow, the picture into ``scene``, and the composite with the content's fade."""
 from __future__ import annotations
 
@@ -17,10 +18,10 @@ UNDER, FIELD = "under", "liquid"
 #: (Render Method, ``variant``) it is drawn at ``SCALE`` of the card with its ``MOTION``, and ``UNDER`` is made of it.
 WET, MOTION, SCALE = "wet", "motion", (2, 3)
 #: The record's u32 fields: one more step; the groups of a band, the street's and the picture's under the road (``_x``: across;
-#: ``_whole``: down the whole of it).
-STEP, STREET_GROUPS, MIRROR_GROUPS = "street_step", "street_groups", "mirror_groups"
+#: ``_whole``: down the whole of it), and of both.
+STEP, STREET_GROUPS, MIRROR_GROUPS, BOTH_GROUPS = "street_step", "street_groups", "mirror_groups", "both_groups"
 #: The packs' names, in the order of ``texts``.
-PACKS = ("near.comp", "far.comp", "noise.comp", "noise_deep.comp", "progress.comp", "keep.comp", "street.comp", "mirror.comp", "carry_mirror.comp", "carry.comp", "water.frag", "show.frag", "streaks.vert", "splashes.vert", "falling.frag", "splashes.frag",
+PACKS = ("near.comp", "far.comp", "noise.comp", "noise_deep.comp", "progress.comp", "keep.comp", "rays.comp", "rays_mirror.comp", "stuff.comp", "street.comp", "mirror.comp", "carry_mirror.comp", "carry.comp", "water.frag", "show.frag", "streaks.vert", "splashes.vert", "falling.frag", "splashes.frag",
          "pour.vert", "leaves.vert", "leaves.frag", "liquid.vert", "liquid.frag", "body.frag",
          "small.frag", "motion.frag", "lift.frag", "open.frag", "sparks.vert", "sparks.frag")
 #: The packs that know no street: every street draws with the same ones.
@@ -43,7 +44,8 @@ def texts(street: str = "Corner") -> dict[str, str]:
     from rendering.gl_programs import (
         concrete_leaves as leaves, concrete_liquid as liquid, concrete_past as past, concrete_rain as rain, concrete_sparks as sparks, concrete_splash as splash, concrete_street as corner, concrete_thrown as thrown, concrete_water as water)
 
-    made = dict(zip(PACKS, (corner.volume_text(True), corner.volume_text(False), corner.noise_text(False), corner.noise_text(True), past.progress_text(), past.keep_text(), corner.street_text(),
+    made = dict(zip(PACKS, (corner.volume_text(True), corner.volume_text(False), corner.noise_text(False), corner.noise_text(True), past.progress_text(), past.keep_text(),
+                            corner.rays_text(), corner.rays_mirror_text(), corner.stuff_text(), corner.street_text(),
                             corner.mirror_text(), past.carry_mirror_text(), past.carry_text(corner.LAMPS_GLSL + corner.HUNG_GLSL), water.water_text(), water.show_text(), rain.vertex_text("streaks"),
                             rain.vertex_text("splashes"), rain.light_text(), splash.fragment_text(), thrown.vertex_text("pour"),
                             leaves.vertex_text(), leaves.fragment_text(), liquid.vertex_text(), liquid.piece_text(), liquid.surface_text(),
@@ -59,11 +61,14 @@ def texts(street: str = "Corner") -> dict[str, str]:
     return {name: of_alley(made[name]) for name in names}
 
 
-def image_sizes(size: tuple[int, int]) -> dict[str, tuple[int, int]]:
-    """The kept images' sizes for a surface of ``size`` pixels."""
+def image_sizes(size: tuple[int, int], rows: int) -> dict[str, tuple[int, int]]:
+    """The kept images' sizes for a surface of ``size`` pixels, and that of one step's rays (whole groups; the street's
+    ``rows`` and under them those of the picture under the road)."""
+    from rendering.gl_programs.concrete_street import HITS, HITS_LAYERS
+
     width, height = (max(16, int(v)) for v in size)
     half = max(8, width // 2), max(8, height // 2)
-    return {**{name: (width, height) for name in ("street", "skin", "reach_a", "reach_b", "left")}, "mirror": half, "left_mirror": half}
+    return {**{name: (width, height) for name in ("street", "skin", "reach_a", "reach_b", "left")}, "mirror": half, "left_mirror": half, HITS: (-(-width // 8) * 8, rows * 3 // 2 * HITS_LAYERS)}
 
 
 #: The street and its water where VRS is on (3D Quality, ``scene3d.concrete_rain_vrs``): two pixels wide and one tall. The
@@ -73,8 +78,9 @@ WATER_SHADING_RATE = "2x1"
 
 def band_rows(size: tuple[int, int], megapixels: float) -> int:
     """How many rows of a view of ``size`` one step marches: a whole number of sixteens (a group of the half-size picture is
-    eight rows of its own), at least one, about ``megapixels`` of the view."""
-    return max(16, min(int(size[1]) + 15, int(megapixels * 1e6 / max(1, int(size[0]))) + 8) // 16 * 16)
+    eight rows of its own), at least one, about ``megapixels`` of the view, and no more than an image holds nine times over
+    (``image_sizes``)."""
+    return max(16, min(int(size[1]) + 15, int(megapixels * 1e6 / max(1, int(size[0]))) + 8, 1024) // 16 * 16)
 
 
 def plan_values(size: tuple[int, int], rows: int, view: int, samples: int = SAMPLES) -> dict[str, Any]:
@@ -82,7 +88,7 @@ def plan_values(size: tuple[int, int], rows: int, view: int, samples: int = SAMP
     return {"u_street_size": [float(size[0]), float(size[1]), 0.0, 0.0],
             "u_street_plan": [float(int(view) & 0xFFFFF), float(rows), float(samples), 0.0],
             STREET_GROUPS: rows // 8, f"{STREET_GROUPS}_x": -(-size[0] // 8), f"{STREET_GROUPS}_whole": -(-size[1] // 8),
-            MIRROR_GROUPS: rows // 16, f"{MIRROR_GROUPS}_x": -(-size[0] // 16), f"{MIRROR_GROUPS}_whole": -(-size[1] // 16)}
+            MIRROR_GROUPS: rows // 16, f"{MIRROR_GROUPS}_x": -(-size[0] // 16), f"{MIRROR_GROUPS}_whole": -(-size[1] // 16), BOTH_GROUPS: rows // 8 + rows // 16}
 
 
 def steps_wanted(size: tuple[int, int], rows: int, samples: int = SAMPLES) -> int:
@@ -94,24 +100,25 @@ def steps_wanted(size: tuple[int, int], rows: int, samples: int = SAMPLES) -> in
     return ((-(-int(size[1]) // rows) * samples + FIRST) * 3 + 1) // 2
 
 
-def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None = None, vrs: bool = False) -> dict:
-    """The program over ``packs`` (a street's ``pack_names``: without the thick water's there is no pour and no image for it) for a surface of ``size`` pixels (later sizes: ``NativeMode.image_size``).
+def program(packs: dict[str, bytes], size: tuple[int, int], rows: int, upscaler: str | None = None, vrs: bool = False) -> dict:
+    """The program over ``packs`` (a street's ``pack_names``: without the thick water's there is no pour and no image for it) for a surface of ``size`` pixels (later sizes: ``NativeMode.image_size``)
+    that marches ``rows`` of them a step.
     ``upscaler``: "dlss" or "fsr", what brings the street and its water to the card's size (None: drawn at it). What moves by
     itself, the leaves and all that falls or is thrown, is drawn after it at the card's size either way.
     ``vrs``: the street and its water shaded ``WATER_SHADING_RATE`` at the card's size (an upscaler's picture is small already)."""
     from rendering.gl_programs import concrete_leaves as leaves, concrete_liquid as liquid, concrete_past as past, concrete_rain as rain, concrete_sparks as sparks, concrete_thrown as thrown
     from rendering.gl_programs import liquid_body
-    from rendering.gl_programs.concrete_street import FAR, NEAR, NOISE_DEEP, NOISE_FLAT
+    from rendering.gl_programs.concrete_street import FAR, HITS, NEAR, NOISE_DEEP, NOISE_FLAT
     from rendering.gl_programs.concrete_water import SAMPLERS
     from rendering.native.mode import (
         BloomStep, CompositeStep, ComputeBinding, ComputePass, ModePass, ModeTarget, PassGeometry, PassOutput, PassSampler,
         StorageImage, TargetAttachment, UpscaleStep)
 
-    sizes = image_sizes(size)
+    sizes = image_sizes(size, rows)
     images = (*(StorageImage(name, (cells[0], cells[1], 2 * cells[2]), "r16f") for name, (_at, _size, cells) in (("near", NEAR), ("far", FAR))), StorageImage("progress", (past.ROW, 1), "rgba32f"),
               StorageImage("past", (*past.PAST, 4), "rgba16f"), StorageImage("past_mirror", past.PAST_MIRROR, "rgba16f"), StorageImage("small", past.SMALL, "rgba16f"),
               StorageImage("noise", (NOISE_FLAT,) * 2, "rgba8"), StorageImage("noise_deep", (NOISE_DEEP,) * 3, "rgba8"),
-              *(StorageImage(name, sizes[name], "r32f" if name.startswith("left") else "rgba16f") for name in sizes))
+              *(StorageImage(name, sizes[name], "rgba32f" if name == HITS else "r32f" if name.startswith("left") else "rgba16f") for name in sizes))
     volumes = (PassSampler("uNear", "near"), PassSampler("uFar", "far"))
 
     def kept(shader: str, image: str, access: str = "read_write") -> ComputeBinding:
@@ -136,10 +143,15 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
         ComputePass("keep", packs["keep.comp"], groups=tuple(-(-n // 8) for n in past.PAST) + (1,), trigger=STEP,
                     samplers=tuple(PassSampler(f"{name}Now", image) for name, image in (*full, ("uMirror", "mirror"))),
                     bindings=(kept("uPastKept", "past", "write"), kept("uPastMirrorKept", "past_mirror", "write"), kept("uProgress", "progress", "read"))),
+        ComputePass("rays", packs["rays.comp"], groups=(whole, STREET_GROUPS, 1), trigger=STEP, samplers=(*volumes, PassSampler("uPast", "past")),
+                    bindings=(kept("uHits", HITS, "write"), kept("uSkin", "skin", "read"), kept("uProgress", "progress", "read"), kept("uSmall", "small"), kept("uLeft", "left"))),
+        ComputePass("rays_mirror", packs["rays_mirror.comp"], groups=(f"{MIRROR_GROUPS}_x", MIRROR_GROUPS, 1), trigger=STEP, samplers=(*volumes, PassSampler("uPastMirror", "past_mirror")),
+                    bindings=(kept("uHits", HITS, "write"), kept("uProgress", "progress", "read"), kept("uLeft", "left_mirror"))),
+        ComputePass("stuff", packs["stuff.comp"], groups=(whole, BOTH_GROUPS, 1), trigger=STEP, samplers=volumes, bindings=(kept("uHits", HITS),)),
         ComputePass("street", packs["street.comp"], groups=(whole, STREET_GROUPS, 1), trigger=STEP, samplers=(*volumes, PassSampler("uPast", "past")),
-                    bindings=(*(kept(name, image) for name, image in full), kept("uProgress", "progress", "read"), kept("uSmall", "small"), kept("uLeft", "left"))),
+                    bindings=(*(kept(name, image) for name, image in full), kept("uProgress", "progress", "read"), kept("uSmall", "small"), kept("uHits", HITS, "read"))),
         ComputePass("mirror", packs["mirror.comp"], groups=(f"{MIRROR_GROUPS}_x", MIRROR_GROUPS, 1), trigger=STEP, samplers=(*volumes, PassSampler("uPastMirror", "past_mirror")),
-                    bindings=(kept("uMirror", "mirror"), kept("uProgress", "progress", "read"), kept("uSmall", "small"), kept("uLeft", "left_mirror"))),
+                    bindings=(kept("uMirror", "mirror"), kept("uProgress", "progress", "read"), kept("uSmall", "small"), kept("uHits", HITS, "read"))),
         ComputePass("carry_mirror", packs["carry_mirror.comp"], groups=(f"{MIRROR_GROUPS}_x", f"{MIRROR_GROUPS}_whole", 1), trigger=STEP,
                     samplers=(PassSampler("uPastMirror", "past_mirror"), PassSampler("uSmall", "small")),
                     bindings=(kept("uMirror", "mirror", "write"), kept("uProgress", "progress", "read"))),
@@ -179,5 +191,5 @@ def program(packs: dict[str, bytes], size: tuple[int, int], upscaler: str | None
     return {"passes": passes, "targets": targets, "images": images}
 
 
-__all__ = ["LIGHT", "MIRROR_GROUPS", "PACKS", "POURING", "SAMPLES", "SCENE", "SHARED", "STEP", "STREET_GROUPS", "WATER_SHADING_RATE", "band_rows", "image_sizes", "pack_names",
+__all__ = ["BOTH_GROUPS", "LIGHT", "MIRROR_GROUPS", "PACKS", "POURING", "SAMPLES", "SCENE", "SHARED", "STEP", "STREET_GROUPS", "WATER_SHADING_RATE", "band_rows", "image_sizes", "pack_names",
            "plan_values", "program", "steps_wanted", "texts"]

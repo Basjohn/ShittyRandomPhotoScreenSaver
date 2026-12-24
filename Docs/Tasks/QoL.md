@@ -330,6 +330,30 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [ ] One of the two started as administrator, the other not.
   - [ ] The next built products: the packed Screensaver holds `QtNetwork`. Linux: a socket file left by a crash is
     cleared at the next start.
+- [ ] **Wallpaper sources: priority, variety, and a page that is easier to use (operator, 24 Dec; the lead builds it):**
+  "RSS feed priority for images ... especially just make it work image sources, the higher in the panel the more likely
+  (but still chance, say 60% at most) we are to pull from them ... a little less stagnation in the choice ...
+  investigate why anime and gaming are gone ... any other UX/UI improvements to that section and subsections to make it
+  more user friendly without losing features."
+  - **Found, 24 Dec.** *The same sources every time:* `WallpaperPoolRotation` begins at the first source in every
+    process, and with a full pool one start asks only two sources, so the first two of the list (custom feeds before
+    pools, pools in the catalogue's order) feed everything. *The same pictures:* (a) nothing remembers a retired
+    picture, so it can come back; (b) every order but Random reads the same first pages; (c) Wallhaven is not told how
+    large the displays are: of 24 rows 1 to 8 are 4K, the rest is thrown away; (d) stale pictures are replaced once per
+    process, so a Dashboard that runs for days shows the same thirty. *Anime and gaming:* Wallhaven still has them
+    (anime 165,687 pictures rated safe, video games 74,937). They came through the one broad feed until 26 Oct
+    (`a202ba757`), when that became ten themes; no theme was made for gaming, and for anime only "Anime Scenery".
+  - [ ] **Priority.** One order for custom feeds and pools together (new leaf `sources.online_order`; what is not in it
+    follows behind). A pass draws its sources by chance, without repeating one: the weight of row i is 1 / (i + 2),
+    counted from 0. Two sources: 60 and 40 %. Ten: 25 % down to 4.5 %. Nobody is ever shut out.
+  - [ ] **Variety.** At most three pictures from one listing; what is left of a session's replacing goes on in later
+    background passes instead of being dropped; a process that runs on may replace again after a day; a retired picture
+    is remembered for 60 days and comes back only to fill a hole; listings begin at a page chosen by chance; Wallhaven
+    and the boards are asked for pictures as large as the displays need, Wallhaven for landscape ones.
+  - [ ] **Catalogue.** New Wallhaven themes: Anime, Gaming, Animals, Cars, Oceans.
+  - [ ] **The page.** Rows can be moved (drag, and Move Up and Move Down), each says how likely it is; readable names in
+    place of `JMIT POOL →`; the pool window: clearer names, select all and none, nothing lost.
+  - Docs with it: [the pools' page](../Reference/Wallpaper_Pool_Selection.md), Feeds, Spec, Guided Setup.
 - [ ] **The first visualizer of a run loads only its own mode (lead, 23 Dec):** `native_schema.schema_for_mode` imports
       every mode's record schema and, through them, its modules: 275 ms on the GUI thread at the first admission of a
       start, and once more in the engine's process. Load the asked mode's alone; a later mode's then load on the pool
@@ -338,13 +362,13 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [ ] **Shaders prepare themselves ahead (operator, 23 Dec):** "That could be accomplished in the background or a
       visible small themed Shader Compilation step which is increasingly common nowadays. Could even compile in the
       settings menu but would need interupption and resume resilience." Before the next public release; does not hold
-      the operator's own builds. After Concrete Rain's 6e ([page](Design/Concrete_Rain.md)), which splits its two
-      compiles of 16 s: one shader is the smallest piece that can be stopped or resumed.
+      the operator's own builds. Concrete Rain's 6e ([page](Design/Concrete_Rain.md)) has split its two compiles of
+      20 s (24 Dec; the longest now takes about 5): one shader is the smallest piece that can be stopped or resumed.
   - **Today:** a mode's shaders compile when it is first shown, up to three at once on the core's own threads, while the
     old picture plays on ([as built, ABI 59](../Future_Work/Native_Core_P3_Decisions.md)). Nothing is prepared ahead,
     nothing says why a mode is late, the result is saved only when a window closes, and leaving the app waits for the
-    compiles in flight. Concrete Rain's first start still takes about 40 s on this PC with other work beside it (two
-    shaders of about 30 s side by side).
+    compiles in flight. Concrete Rain's first start took about 40 s on this PC with other work beside it; in
+    the lab its first picture comes after 5 to 11 s since 24 Dec (20 to 25 before).
   - **At the saver's start:** only the chosen mode and preset, and it never holds the saver or the wallpaper. If it
     takes longer than about a second, the visualizer's card shows a small line in the theme's own look ("Preparing
     Concrete Rain") with a thin bar. No other mode is prepared while the saver plays.

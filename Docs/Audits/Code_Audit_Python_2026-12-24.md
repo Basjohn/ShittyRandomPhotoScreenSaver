@@ -69,6 +69,14 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 - [x] **D6, left:** `tools/preflip_pack.py` and its three tests stay. The audit overlooked that [the table after the
       flip](../Tasks/NativeModes.md) is still open and is measured with it; the tool goes with that table.
 
+### Batch 3, built
+
+- [x] **B4, one route for links:** `engine/link_routes.py` decides for every card; the display manager keeps one line a
+      card and is 439 lines shorter, a new card with links writes one line instead of about 55 (24 Dec). Two faults
+      were found between the copies and mended first: a Reddit row could open any scheme on the Dashboard, for only the
+      feeds checked the address, and Gmail's inbox alone did not try the browser on the Linux saver. The audit was wrong
+      about the queue: nothing had filled it since 30 August, so it is deleted and not moved.
+
 ## Index
 
 - [1. What the player needs of the app first](#1-what-the-player-needs-of-the-app-first)

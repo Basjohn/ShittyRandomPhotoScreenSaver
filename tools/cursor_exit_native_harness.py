@@ -20,8 +20,7 @@ Exit paths (``--path``; ``all`` runs each once):
                  Esc through ``QuickDisplayWindow.keyPressEvent`` -> input controller -> ``exit_requested``.
 * ``esc_halo``   interaction mode, pointer over the scene (the native Halo from ``QuickCursorController``), Esc.
 * ``link_hand``  interaction mode, press + release on a link ``MouseArea`` whose ``onClicked`` runs the product
-                 action ``dispatch_feed_url_product_action`` (browser launch STUBBED, never opened) and its
-                 ``request_saver_exit``; Qt's implicit press capture is taken/released exactly as Qt's Windows
+                 exit behind a link (``engine.link_routes.leave_after_link``; nothing is opened); Qt's implicit press capture is taken/released exactly as Qt's Windows
                  pointer handler does (before the press, before the release).
 * ``click_blank`` non-interaction mode, left press exit while Qt's press capture is held (blank cursor).
 * ``move_blank`` non-interaction mode, motion beyond the exit threshold.
@@ -115,7 +114,7 @@ def _child(path: str, production_flags: bool = False, prime_pointer: bool = True
     from PySide6.QtQml import QQmlComponent, qmlEngine
     from PySide6.QtWidgets import QApplication
 
-    from core.widget_product_actions import dispatch_feed_url_product_action
+    from engine.link_routes import leave_after_link
     from rendering.quick.runtime import QuickDisplayRuntime
     from rendering.quick.scene_controller import QuickSceneFactory
     from rendering.quick.state import QuickWindowPolicy
@@ -173,12 +172,7 @@ def _child(path: str, production_flags: bool = False, prime_pointer: bool = True
 
     def link_clicked() -> None:
         _emit("link_clicked")
-        dispatch_feed_url_product_action(
-            "https://example.invalid/srpss-cursor-harness",
-            opener=lambda _url: True,          # the browser launch is stubbed: nothing is opened
-            request_saver_exit=exit_chain,
-            interactive_build=False,
-        )
+        leave_after_link(exit_chain)           # the product's exit behind a link; nothing is opened
 
     class _Spy(QObject):
         """Harness-only: report the Qt pointer/cursor edges this window receives, with the native cursor."""

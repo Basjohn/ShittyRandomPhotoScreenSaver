@@ -160,6 +160,13 @@ Windows runtime cause and acceptance constraints.
 
 ## Winlogon URL handoff authority
 
+`engine/link_routes.py` owns what a click on a card's link does, the same for every card: whether the card still belongs
+to the display generation on screen (`while_current`), whether the address may open at all (`admitted_link`, Steam's by
+`core/steam/links.py`), and that the saver leaves once the link is open (`secure_url_launcher.stays_after_link`). The
+display manager keeps one line per card, a card holds only its callback. `tests/test_card_link_routes.py` holds it from
+that callback down to Qt, the helper's queue and the exit.
+
+
 Ordinary screensaver Reddit, FEEDS, Gmail and Steam link actions do **not** launch a browser or spawn a helper from the
 saver desktop, regardless of whether the saver holds a SYSTEM or user token or Windows reports `SESSIONNAME=Console`.
 `core/windows/secure_url_launcher.py` durably queues the accepted HTTP/S target (or a FEEDS magnet link admitted by

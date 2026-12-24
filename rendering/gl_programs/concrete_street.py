@@ -3,9 +3,10 @@ is and what it is made of, and the compute entries that march it into kept image
 
 ``volume_text``: the distance held once in a volume, for every ray but the eye's. Which band of rows and which sample come
 next is kept beside the images (``concrete_past.progress_text``), so a record that was never drawn loses nothing.
-``street_text``: that band of the view, one more sample mixed into the street's light (its alpha the share of ground whose mirror part the frame draws), into how
-much of each lamp reaches a place and, at the first sample, the ground's normal, film and depth. ``mirror_text``: the same
-place from under the road, half size, without the lamps' discs. All stop when their counter does."""
+``rays_text``: where the eye's rays through that band of the view end, one more sample of each place. ``stuff_text``: what is there.
+``street_text``: the light it gives, mixed into the street's (its alpha the share of ground whose mirror part the frame draws), into how
+much of each lamp reaches a place and, at the first sample, the ground's normal, film and depth. ``rays_mirror_text`` and
+``mirror_text``: the same place from under the road, half size, without the lamps' discs. All stop when their counter does."""
 from __future__ import annotations
 
 from core.settings.concrete_rain_streets import LAMPS
@@ -664,9 +665,44 @@ float shade(float up) { return mix(0.03, 0.8, smoothstep(0.05, 0.85, up)); }
 float ggx(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.0) + 1.0; return a2 / (PI * d * d); }
 float smith(float nv, float nl, float a) { float a2 = a * a; return 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2)); }
 float fresnel(float f0, float c) { return f0 + (1.0 - f0) * pow(1.0 - c, 5.0); }
+"""
+STREET_GLSL = NUMBERS_GLSL + CORNER_GLSL + MARCH_GLSL + CORNER_STUFF_GLSL + LIGHT_GLSL
+#: What the eye's ray of every place of a step has met, handed from the entry that marches it (``rays_text``, ``rays_mirror_text``) to the
+#: one that asks what is there (``stuff_text``) and on to the light (``street_text``, ``mirror_text``): one entry with all of it
+#: took a driver 20 s to compile, and the longest of these takes a quarter of that. One layer below the other: where the ray starts and
+#: how far it runs; which way, and the thing it met; then the thing's ``Stuff``; last the sample it is and its lot (``gSeed``). In each the
+#: picture from under the road lies below the street's band. In numbers of 32 bits: nothing is lost on the way.
+HITS, HITS_LAYERS = "hits", 6
+HITS_GLSL = """
+layout(rgba32f, binding = %d) %s uniform image2D uHits;
+const int DONE = 0, UNKNOWN = -1, NOTHING = -2, SKY = -3, DARK = -4, SHOWN = -5;      // instead of a thing: no more to do here; which one is not known; none met; from under the road only: it comes above it past everything, it never does, the copy has it
+ivec2 hit(int layer) {
+    int rows = int(u_street_plan.y), from = layer * (rows + rows / 2);
+#ifdef STREET_MIRROR
+    from += rows;
+#endif
+    return ivec2(gl_GlobalInvocationID.xy) + ivec2(0, from);
+}
+"""
+HELD_GLSL = """
+Stuff held() {      // what the eye's ray met, as ``stuff_text`` found it
+    vec4 a = imageLoad(uHits, hit(2)), b = imageLoad(uHits, hit(3)), c = imageLoad(uHits, hit(4)), d = imageLoad(uHits, hit(5));
+    Stuff s; s.colour = a.rgb; s.rough = a.w; s.normal = b.xyz; s.f0 = b.w; s.glow = c.rgb; s.film = c.w; s.soak = d.x; gPane = d.y; return s;
+}
+int sampled() { vec4 d = imageLoad(uHits, hit(5)); uint high = uint(d.z); gSeed = (high << 16) + uint(d.w); return int(high >> 16); }      // which sample of its place it is; its lot goes on where the ray's ended
+"""
+#: Both entries that march an eye's ray end like this: where it ended, for the next one. ``ended``: the ray, and the thing it met.
+_ENDED = """
+void main() {
+    vec3 o = vec3(0.0), v = vec3(0.0); float t = 0.0; int turn = 0, id = ended(o, v, t, turn); imageStore(uHits, hit(1), vec4(v, float(id))); if (id == DONE) return;
+    imageStore(uHits, hit(0), vec4(o, t)); imageStore(uHits, hit(5), vec4(0.0, 0.0, float((uint(turn) << 16) + (gSeed >> 16)), float(gSeed & 0xffffu)));
+}
+"""
+#: How light falls: from what the eye's ray met on, by two more hops. Those see the street coarse, and the text says so where it asks
+#: for it: a compiler that cannot tell keeps all the fine grain in here too, and takes 12 to 19 s instead of 2 to 4.
+TRACE_GLSL = HELD_GLSL + """
 mat3 frame(vec3 n) { vec3 a = abs(n.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0), x = normalize(cross(a, n)); return mat3(x, cross(n, x), n); }
 vec3 bend(vec3 n, vec3 v, float a) { float r1 = rnd(), r2 = rnd(), c = sqrt((1.0 - r1) / (1.0 + (a * a - 1.0) * r1)), s = sqrt(1.0 - c * c); return frame(n) * vec3(s * cos(2.0 * PI * r2), s * sin(2.0 * PI * r2), c); }
-
 int seenLamp(vec3 o, vec3 v, float t) {
     int k = -1;
     for (int i = 0; i < LAMPS; ++i) { if (!seen(i)) continue; vec3 q = LAMP[i].at - o; float b = dot(q, v); vec3 e = q - v * b; if (!gCoarse && hooded(i)) e.y *= e.y < 0.0 ? 3.0 : 1.7; if (b > 0.0 && b < t && dot(e, e) < LAMP[i].size * LAMP[i].size) { t = b; k = i; } }
@@ -685,24 +721,13 @@ vec3 skinLight(Skin k, vec3 v, vec3 w, out float pdf) {       // what goes from 
 }
 const int HOPS = 3;
 float gFar; int gTurn;
-vec3 trace(vec3 o, vec3 v) {
+// What comes along a ray of the eye that ended t away on the thing id (``HITS_GLSL``), and so on from there.
+vec3 trace(vec3 o, vec3 v, float t, int id) {
     for (int i = 0; i < LAMPS; ++i) gReach[i] = 0.0; gLive = 0.0;
     gSkin = vec4(0.0, 0.0, 0.0, 120.0); vec3 sum = vec3(0.0), through = vec3(1.0); float from = 0.0;     // the pdf of the way here (0: the eye's own ray)
     for (int hop = 0; hop < HOPS; ++hop) {
-        float t; int id; bool met;
-#ifdef STREET_PAST      // the small picture of a view that moves: what the copy shows there needs no march to it and no light of its own. The sky has it at once, and the copy's has a lamp's edge in it.
-        if (hop == 0 && gSmall) {
-            bool road; gFrom = runs(o, v, 120.0, road); float at = gFrom;
-            if (gFrom < 120.0 && (road || pastAlong(o, v, gFrom, gFrom < 9.0 ? 0.3 : 1.5, at))) { gKnown = remembered(o + v * at, gOld[0], gOld[1], gOld[2], gOld[3]); gOld[1].w = at; if (gKnown && road) return sum; if (gKnown && (gThere || gSure > 0.9)) gTry = at; }
-        }
-#endif
-        if (hop == 0) { gCoarse = false; met = march(o, v, 120.0, t, id); if (gLeft > 0.0) return sum; gFar = met ? t : 120.0; } else { int gid; float tg = groundOn(o, v, gid); met = seek(o, v, min(120.0, tg), t); if (met) id = -1; else if (tg < 120.0) { met = true; t = tg; id = gid; } } if (!met) t = 120.0;
-#ifdef STREET_MIRROR
-        if (hop == 0 && gSmall && met) { vec3 light; if (pastMirror(o + v * t, light) > 0.999) { gSkin.w = t; return light; } }      // the copy's own will stand here (``concrete_past.carry_mirror_text``)
-#endif
-#ifdef STREET_PAST
-        if (hop == 0 && gSmall && met) { gKnown = remembered(o + v * t, gOld[0], gOld[1], gOld[2], gOld[3]); gOld[1].w = t; if (gKnown) return sum; }
-#endif
+        bool met;
+        if (hop == 0) { met = id != NOTHING; gFar = met ? t : 120.0; } else { gCoarse = true; int gid; float tg = groundOn(o, v, gid); met = seek(o, v, min(120.0, tg), t); if (met) id = -1; else if (tg < 120.0) { met = true; t = tg; id = gid; } } if (!met) t = 120.0;
         vec3 got = air(o, v, t) * (hop == 0 ? 1.0 : 0.8);
         int k = seenLamp(o, v, t + 0.3);
         if (k >= 0 && !(gNoLamps && hop == 0)) { float pl = 1.0 / (2.0 * PI * coneOf(k, o)); got += LAMP[k].light * clear(length(LAMP[k].at - o)) * (hop == 0 ? min(1.0, 26.0 / max(LAMP[k].light.x, LAMP[k].light.z)) : from / (from + pl)); }
@@ -715,7 +740,7 @@ vec3 trace(vec3 o, vec3 v) {
         }
         if (v.z > 0.0) got += farLights(o, v, t);
         Stuff s; vec3 p = o + v * t;
-        if (met) { gPane = 0.0; s = stuffAt(p, id, t); got += s.glow * clear(t); if (hop == 0) gSkin = vec4(s.normal.xz, gPane > 0.0 ? -gPane : s.film, t); }
+        if (met) { if (hop == 0) s = held(); else { gCoarse = true; s = stuffAt(p, id, t); } got += s.glow * clear(t); if (hop == 0) gSkin = vec4(s.normal.xz, gPane > 0.0 ? -gPane : s.film, t); }
         got *= through; if (hop > 0) got = tame(got, 1.6 * HELD);
         sum += got;
         if (!met || k >= 0 || hop == HOPS - 1) break;
@@ -756,9 +781,8 @@ vec3 trace(vec3 o, vec3 v) {
     return sum;
 }
 """
-STREET_GLSL = NUMBERS_GLSL + CORNER_GLSL + MARCH_GLSL + CORNER_STUFF_GLSL + LIGHT_GLSL
 _MIX = """
-layout(rgba16f, binding = %d) uniform image2D %s;
+layout(rgba16f, binding = %d) %s uniform image2D %s;
 """
 _PLAN = """
 layout(rgba32f, binding = %d) readonly uniform image2D uProgress;
@@ -813,33 +837,56 @@ def noise_text(deep: bool) -> str:
               f"imageStore(uVolume, {'c' if deep else 'c.xy'}, vec4(corner(c, 0, 0), corner(c, 1, 0), corner(c, 0, 1), corner(c, 1, 1))); }}\n")
 
 
-def street_text() -> str:
-    """A band of the view, one more sample; or, while the view moves, all of it small (``concrete_past``)."""
-    return VERSION + "#define STREET_PAST\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 5 + SEEN_GLSL + "layout(binding = 9) uniform sampler3D uPast;\n" + PAST_GLSL + "bool gSmall = false, gKnown = false; vec4 gOld[4];\n" + STREET_GLSL + _OWN + SHINES_GLSL + "".join(
-        _MIX % pair for pair in ((1, "uStreet"), (2, "uSkin"), (3, "uReachA"), (4, "uReachB"))) + """
-layout(rgba16f, binding = 8) uniform image3D uSmall;
-layout(r32f, binding = 10) uniform image2D uLeft;
+_SMALL = """
+layout(rgba16f, binding = %d) uniform image3D uSmall;
+"""
+_LEFT = """
+layout(r32f, binding = %d) uniform image2D uLeft;
+"""
+#: Which place of the picture an invocation is, which round its band is in, and the small picture's size and layers; false where there is none to march.
+_PLACED = """
+bool gSmall = false;
+bool placed(out ivec2 at, out int turn, out vec2 low, out int layer) {
+    int first = 0; turn = layer = 0; at = ivec2(gl_GlobalInvocationID.xy); gSmall = state(9).x > 0.5; if (!gSmall && !due(first, turn)) return false;
+    ivec2 size = ivec2(u_street_size.xy); low = vec2(size); if (!gSmall) { at.y += first; return all(lessThan(at, size)); }
+    low = state(5).xy; ivec2 grid = ivec2(low) / 8; int group = int(gl_WorkGroupID.y) * ((size.x + 7) / 8) + int(gl_WorkGroupID.x);      // a band's groups, laid out as the small picture
+    at = ivec2(group % grid.x, group / grid.x) * 8 + ivec2(gl_LocalInvocationID.xy); layer = 4 * int(state(4).w + 0.5); return group < grid.x * grid.y;
+}
+"""
+_PLACED_MIRROR = """
+bool gSmall = false;
+bool placed(out ivec2 at, out int turn, out vec2 low, out int layer) {      // as the street's, half as many a side
+    int first = 0; turn = layer = 0; at = ivec2(gl_GlobalInvocationID.xy); gSmall = state(9).x > 0.5; if (!gSmall && !due(first, turn)) return false;
+    ivec2 size = max(ivec2(u_street_size.xy) / 2, ivec2(8)); low = vec2(size); if (!gSmall) { at.y += first / 2; return all(lessThan(at, size)); }
+    low = lowOf(state(5).xy); ivec2 grid = ivec2(low) / 8; int group = int(gl_WorkGroupID.y) * ((int(u_street_size.x) + 15) / 16) + int(gl_WorkGroupID.x);
+    at = ivec2(group % grid.x, group / grid.x) * 8 + ivec2(gl_LocalInvocationID.xy); layer = 8 + int(state(4).w + 0.5); return group < grid.x * grid.y;
+}
+"""
+
+
+def rays_text() -> str:
+    """The eye's ray through every place of a band of the view, one more sample of each; or, while the view moves, through all of it
+    small (``concrete_past``). What the copy shows of a small picture's place is that place's own light, and ends here."""
+    return VERSION + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 5 + SEEN_GLSL + "layout(binding = 9) uniform sampler3D uPast;\n" + PAST_GLSL + STREET_GLSL + _OWN + SHINES_GLSL + _PLACED + (
+        HITS_GLSL % (1, "writeonly")) + _MIX % (2, "readonly", "uSkin") + _SMALL % 8 + _LEFT % 10 + """
 // What the first sample met at a pixel, from the eye.
 vec3 shown(ivec2 at, ivec2 size) { at = clamp(at, ivec2(0), size - 1); return viewRay((vec2(at) + 0.5 - 0.5 * vec2(size)) / float(size.x)) * imageLoad(uSkin, at).w; }
-void main() {
-    int first = 0, turn = 0, layer = 0, nth; vec4 did = state(9); gSmall = did.x > 0.5; if (!gSmall && !due(first, turn)) return;
-    ivec2 size = ivec2(u_street_size.xy), at = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, first); vec2 low = vec2(1.0); nth = turn;
-    if (gSmall) {      // a band's groups, laid out as the small picture
-        low = state(5).xy; ivec2 grid = ivec2(low) / 8; int group = int(gl_WorkGroupID.y) * ((size.x + 7) / 8) + int(gl_WorkGroupID.x); if (group >= grid.x * grid.y) return;
-        at = ivec2(group % grid.x, group / grid.x) * 8 + ivec2(gl_LocalInvocationID.xy); layer = 4 * int(state(4).w + 0.5); nth = 4096 + int(did.z);
-    } else if (at.y >= first + int(u_street_plan.y) || any(greaterThanEqual(at, size))) return;
-    float left = 0.0; if (gSmall) gMost = -SMALL_LOOKS; else { left = imageLoad(uLeft, at).x; nth = turn = ownOf(left, turn); if (turn >= int(u_street_plan.z)) return; }
-    gSeed = mixed(uvec3(at, nth)).x; gTurn = (nth + int(mixed(uvec3(at, 5)).x & 3u)) & 3;
+bool gKnown = false; vec4 gOld[4];
+int known(ivec2 at, int layer) { gOld[0].a = valued(liveOf(gOld[0].a), 8.0); for (int i = 0; i < 4; ++i) imageStore(uSmall, ivec3(at, layer + i), gOld[i]); return DONE; }
+int ended(out vec3 eye, out vec3 v, out float t, out int turn) {
+    ivec2 at, size = ivec2(u_street_size.xy); vec2 low; int layer, nth; if (!placed(at, turn, low, layer)) return DONE;
+    float left = 0.0; if (gSmall) { gMost = -SMALL_LOOKS; nth = 4096 + int(state(9).z); } else { left = imageLoad(uLeft, at).x; nth = turn = ownOf(left, turn); if (turn >= int(u_street_plan.z)) return DONE; }
+    gSeed = mixed(uvec3(at, nth)).x;
     vec2 in_ = vec2(rnd(), rnd()); if (turn == 0) in_ = vec2(0.5);      // the first sample is the pixel's middle: what the water lies on
     else if (!gSmall) {      // a bright line as thin as a pixel climbs in steps while each pixel gathers inside its own edges only
         float soft = softAt(u_street_eye.xyz + viewRay((vec2(at) + 0.5 - 0.5 * vec2(size)) / float(size.x)) * imageLoad(uSkin, at).w); if (soft > 0.0) in_ = 0.5 + soft * (in_ + vec2(rnd(), rnd()) - 1.0);
     }
     vec2 px = gSmall ? ((vec2(at) + 0.5) / low - 0.5) * vec2(1.0, float(size.y) / float(size.x)) : (vec2(at) + in_ - 0.5 * vec2(size)) / float(size.x);
-    vec3 v = viewRay(px), side = normalize(cross(vec3(0, 1, 0), v)), over = cross(v, side);
+    v = viewRay(px); vec3 side = normalize(cross(vec3(0, 1, 0), v)), over = cross(v, side);
     vec3 own = h3(ivec3(at, 17)); float r = turn == 0 ? 0.0 : sqrt(fract(own.x + float(turn) * 0.7548777)) * 0.0035, q = fract(own.y + float(turn) * 0.5698403) * 2.0 * PI; vec3 off = side * r * cos(q) + over * r * sin(q);      // the lens, sharp at the kerb
     float deep = turn == 0 ? 1.0 : imageLoad(uSkin, at).w; off *= 1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep); off *= deep > 20.0 && LENS == 1.0 ? pow(length(off) / max(0.0035 * (1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep)), 1e-6), 0.6) : 1.0;
     if (LENS != 1.0) off = (side * cos(q) + over * sin(q)) * r * (1.0 + LENS * smoothstep(11.0, 40.0, deep));
-    vec3 aim = v * (clamp(deep, 1.0, 6.0) / max(dot(v, viewRay(vec2(0.0))), 0.1)), eye = u_street_eye.xyz + off; v = normalize(aim - off);
+    vec3 aim = v * (clamp(deep, 1.0, 6.0) / max(dot(v, viewRay(vec2(0.0))), 0.1)); eye = u_street_eye.xyz + off; v = normalize(aim - off);
     if (left <= 0.0 && turn > 0) {      // the eye's ray starts where the nearest thing round this pixel was
         float near = 1e9; vec3 of[9]; for (int i = 0; i < 9; ++i) { of[i] = shown(at + ivec2(i % 3 - 1, i / 3 - 1), size); near = min(near, length(of[i])); }
         gFrom = max(0.001, near * 0.985 - 0.03);
@@ -849,19 +896,68 @@ void main() {
         if (dot(away, away) > 1.0) for (int i = 0; i < 8 && plane; ++i) { vec2 to = vec2(at) + 0.5 + (i < 4 ? away * float(i + 1) * 0.25 : away + vec2(float(i & 1), float((i >> 1) & 1)) * 3.0 - 1.5); plane = abs(dot(shown(ivec2(floor(to)), size) - of[4], n)) < most; }
         if (plane) { gBack = gFrom; gOnPlane = abs(down); gFrom = max(t - max(max(most, 0.02) * clamp(6.0 * gOnPlane - 0.3, 0.0, 1.0) / gOnPlane, 0.03 + 0.005 * t), gBack); }      // above whatever may stand out of it, unless it is seen so flat that this would be far
     }
-    vec3 c = trace(eye, v); if (!gSmall && gLeft > 0.0) { imageStore(uLeft, at, vec4(leftOf(turn, gLeft))); return; } if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
+    int id;
+    if (gSmall) {      // what the copy shows there needs no march to it and no light of its own. The sky has it at once, and the copy's has a lamp's edge in it.
+        bool road; gFrom = runs(eye, v, 120.0, road); float there = gFrom;
+        if (gFrom < 120.0 && (road || pastAlong(eye, v, gFrom, gFrom < 9.0 ? 0.3 : 1.5, there))) { gKnown = remembered(eye + v * there, gOld[0], gOld[1], gOld[2], gOld[3]); gOld[1].w = there; if (gKnown && road) return known(at, layer); if (gKnown && (gThere || gSure > 0.9)) gTry = there; }
+    }
+    bool met = march(eye, v, 120.0, t, id);
+    if (gSmall) { if (met) { gKnown = remembered(eye + v * t, gOld[0], gOld[1], gOld[2], gOld[3]); gOld[1].w = t; } if (gKnown) return known(at, layer); }
+    else { imageStore(uLeft, at, vec4(leftOf(gLeft > 0.0 ? turn : turn + 1, gLeft))); if (gLeft > 0.0) return DONE; }
+    return met ? id : NOTHING;
+}
+""" + _ENDED
+
+
+def rays_mirror_text() -> str:
+    """The same from under the road, the eye mirrored in it: half size."""
+    return VERSION + "#define STREET_MIRROR\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 2 + SEEN_GLSL + "layout(binding = 8) uniform sampler2D uPastMirror;\n" + PAST_MIRROR_GLSL + STREET_GLSL + _OWN + _PLACED_MIRROR + (
+        HITS_GLSL % (1, "writeonly")) + _LEFT % 4 + """
+int ended(out vec3 o, out vec3 v, out float t, out int turn) {
+    ivec2 at; vec2 low; int layer, nth, id; if (!placed(at, turn, low, layer)) return DONE;
+    if (gSmall) { gMost = -12; nth = 8192 + int(state(9).z); }      // half as many places a side, and water over them
+    else { float left = imageLoad(uLeft, at).x; turn = ownOf(left, turn); if (turn >= int(u_street_plan.z)) return DONE; nth = turn + 4096; }
+    gSeed = mixed(uvec3(at, nth)).x; vec2 in_ = vec2(rnd(), rnd()), size = max(floor(u_street_size.xy / 2.0), vec2(8.0)); if (gSmall) in_ = vec2(0.5);
+    v = viewRay(((vec2(at) + in_) / low - 0.5) * vec2(1.0, size.y / size.x) * WIDER); v.y = -v.y;
+    if (v.y > -0.02) {
+        float t0 = v.y > 1e-3 ? (u_street_eye.y + 0.02) / v.y : 60.0; o = u_street_eye.xyz * vec3(1.0, -1.0, 1.0) + v * max(t0, 0.0); id = SKY;
+        if (t0 < 60.0) { bool met = march(o, v, 120.0, t, id); vec3 light; if (!met) id = NOTHING; else if (gSmall && pastMirror(o + v * t, light) > 0.999) id = SHOWN; }      // the copy's own will stand here (``concrete_past.carry_mirror_text``)
+    } else id = DARK;
+    if (!gSmall) { imageStore(uLeft, at, vec4(leftOf(gLeft > 0.0 ? turn : turn + 1, gLeft))); if (gLeft > 0.0) return DONE; }
+    return id;
+}
+""" + _ENDED
+
+
+def stuff_text() -> str:
+    """What is there, in all its grain, where the eye's rays of both have ended."""
+    return VERSION + LOCAL + BLOCK + STREET_GLSL + HITS_GLSL % (1, "") + """
+void main() {
+    vec4 way = imageLoad(uHits, hit(1)); int id = int(way.w); if (id == DONE || id < UNKNOWN) return;
+    vec4 from = imageLoad(uHits, hit(0)), last = imageLoad(uHits, hit(5)); Stuff s = stuffAt(from.xyz + way.xyz * from.w, id, from.w);
+    imageStore(uHits, hit(1), vec4(way.xyz, float(id))); imageStore(uHits, hit(2), vec4(s.colour, s.rough)); imageStore(uHits, hit(3), vec4(s.normal, s.f0)); imageStore(uHits, hit(4), vec4(s.glow, s.film)); imageStore(uHits, hit(5), vec4(s.soak, gPane, last.zw));
+}
+"""
+
+
+def street_text() -> str:
+    """The light at every place of the band (or of the small picture), mixed into what is there."""
+    return VERSION + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 5 + SEEN_GLSL + "layout(binding = 9) uniform sampler3D uPast;\n" + PAST_GLSL + STREET_GLSL + HITS_GLSL % (10, "readonly") + TRACE_GLSL + SHINES_GLSL + _PLACED + "".join(
+        _MIX % pair for pair in ((1, "", "uStreet"), (2, "", "uSkin"), (3, "", "uReachA"), (4, "", "uReachB"))) + _SMALL % 8 + """
+void main() {
+    vec4 way = imageLoad(uHits, hit(1)), from; int id = int(way.w), turn, layer; if (id == DONE) return;
+    ivec2 at; vec2 low; placed(at, turn, low, layer); turn = sampled(); from = imageLoad(uHits, hit(0)); vec3 eye = from.xyz, v = way.xyz;
+    gTurn = ((gSmall ? 4096 + int(state(9).z) : turn) + int(mixed(uvec3(at, 5)).x & 3u)) & 3;
+    vec3 c = trace(eye, v, from.w, id); if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
     vec4 light = vec4(c, gLive), a = vec4(gReach[0], gReach[1], gReach[2], gReach[3]), b = vec4(gReach[4], gReach[5], gReach[6], gReach[7]), was, wasSkin, wasA, wasB;
     vec3 there = eye + v * (gSkin.w < 100.0 ? gSkin.w : 1000.0);
     if (gSmall) {
-        float many = 8.0; if (gKnown) { light = gOld[0]; light.a = liveOf(light.a); gSkin = gOld[1]; a = gOld[2]; b = gOld[3]; }
-        else {      // with what the small pictures before this one gathered here; not the sky: it needs no gathering
-            many = 1.0; gEye = state(6); gAim = state(7); vec2 uv, old = state(8).xy; float far;
-            if (gSkin.w < 100.0 && gEye.w > 0.0 && placeOf(there, gAim.z, 1.0, uv, far)) {
-                ivec2 to = min(ivec2(uv * old), ivec2(old) - 1); int from = 4 * int(gAim.w + 0.5);
-                if (sameAs(imageLoad(uSmall, ivec3(to, from + 1)), rayOf(to, old, gAim.z), there, far) > 0.3) {
-                    was = imageLoad(uSmall, ivec3(to, from)); many = min(worthOf(was.a) + 1.0, FULL); was.a = liveOf(was.a); if (!aired(there, was.rgb)) many = 1.0;
-                    light = mix(was, light, 1.0 / many); a = mix(imageLoad(uSmall, ivec3(to, from + 2)), a, 1.0 / many); b = mix(imageLoad(uSmall, ivec3(to, from + 3)), b, 1.0 / many);
-                }
+        float many = 1.0; gEye = state(6); gAim = state(7); vec2 uv, old = state(8).xy; float far;      // with what the small pictures before this one gathered here; not the sky: it needs no gathering
+        if (gSkin.w < 100.0 && gEye.w > 0.0 && placeOf(there, gAim.z, 1.0, uv, far)) {
+            ivec2 to = min(ivec2(uv * old), ivec2(old) - 1); int from = 4 * int(gAim.w + 0.5);
+            if (sameAs(imageLoad(uSmall, ivec3(to, from + 1)), rayOf(to, old, gAim.z), there, far) > 0.3) {
+                was = imageLoad(uSmall, ivec3(to, from)); many = min(worthOf(was.a) + 1.0, FULL); was.a = liveOf(was.a); if (!aired(there, was.rgb)) many = 1.0;
+                light = mix(was, light, 1.0 / many); a = mix(imageLoad(uSmall, ivec3(to, from + 2)), a, 1.0 / many); b = mix(imageLoad(uSmall, ivec3(to, from + 3)), b, 1.0 / many);
             }
         }
         light.a = valued(light.a, many); imageStore(uSmall, ivec3(at, layer), light); imageStore(uSmall, ivec3(at, layer + 1), gSkin); imageStore(uSmall, ivec3(at, layer + 2), a); imageStore(uSmall, ivec3(at, layer + 3), b); return;
@@ -873,49 +969,36 @@ void main() {
     }
     float worth = worthOf(was.a); if (turn == 0) worth = min(worth, 2.0 * WORTH - 1.0); was.a = liveOf(was.a);
     light = mix(was, light, lights); light.a = valued(light.a, worth + 1.0); a = mix(wasA, a, share); b = mix(wasB, b, share);
-    imageStore(uLeft, at, vec4(leftOf(turn + 1, 0.0))); imageStore(uStreet, at, light); imageStore(uReachA, at, a); imageStore(uReachB, at, b);
+    imageStore(uStreet, at, light); imageStore(uReachA, at, a); imageStore(uReachB, at, b);
 }
 """
 
 
 def mirror_text() -> str:
     """What flat water would show, a little wider than the view; alpha how far away it is."""
-    return VERSION + "#define STREET_MIRROR\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 2 + SEEN_GLSL + "layout(binding = 8) uniform sampler2D uPastMirror;\nbool gSmall = false;\n" + PAST_MIRROR_GLSL + STREET_GLSL + _OWN + _MIX % (1, "uMirror") + f"""
-layout(rgba16f, binding = 3) uniform image3D uSmall;
-layout(r32f, binding = 4) uniform image2D uLeft;
-void main() {{
-    int first = 0, turn = 0, nth; vec4 did = state(9); bool small = gSmall = did.x > 0.5; if (!small && !due(first, turn)) return;
-    ivec2 size = imageSize(uMirror), at = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, first / 2); vec2 low = vec2(size); nth = turn + 4096;
-    if (small) {{      // as the street's: a band's groups, laid out as the whole of it
-        low = lowOf(state(5).xy); ivec2 grid = ivec2(low) / 8; int group = int(gl_WorkGroupID.y) * ((int(u_street_size.x) + 15) / 16) + int(gl_WorkGroupID.x); if (group >= grid.x * grid.y) return;
-        at = ivec2(group % grid.x, group / grid.x) * 8 + ivec2(gl_LocalInvocationID.xy); nth = 8192 + int(did.z);
-    }} else if (at.y >= (first + int(u_street_plan.y)) / 2 || any(greaterThanEqual(at, size))) return;
-    float left = 0.0; if (small) gMost = -12;      // half as many places a side, and water over them
-    else {{ left = imageLoad(uLeft, at).x; turn = ownOf(left, turn); if (turn >= int(u_street_plan.z)) return; nth = turn + 4096; }}
-    gSeed = mixed(uvec3(at, nth)).x; gTurn = (nth + int(mixed(uvec3(at, 6)).x & 3u)) & 3; gNoLamps = true;
-    vec2 in_ = vec2(rnd(), rnd()); if (small) in_ = vec2(0.5);
-    vec3 v = viewRay(((vec2(at) + in_) / low - 0.5) * vec2(1.0, float(size.y) / float(size.x)) * {MIRROR_WIDER!r}); v.y = -v.y;
-    vec3 eye = u_street_eye.xyz * vec3(1.0, -1.0, 1.0), c = vec3(0.0); float away = 120.0;
-    if (v.y > -0.02) {{
-        float t0 = v.y > 1e-3 ? (u_street_eye.y + 0.02) / v.y : 60.0; vec3 o = eye + v * max(t0, 0.0);
-        if (t0 < 60.0) {{ c = trace(o, v); if (!small && gLeft > 0.0) {{ imageStore(uLeft, at, vec4(leftOf(turn, gLeft))); return; }} away = gSkin.w; }} else c = sky(v);
-    }}
+    return VERSION + "#define STREET_MIRROR\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 2 + SEEN_GLSL + "layout(binding = 8) uniform sampler2D uPastMirror;\n" + PAST_MIRROR_GLSL + STREET_GLSL + HITS_GLSL % (4, "readonly") + TRACE_GLSL + _PLACED_MIRROR + (
+        _MIX % (1, "", "uMirror")) + _SMALL % 3 + """
+void main() {
+    vec4 way = imageLoad(uHits, hit(1)), from; int id = int(way.w), turn, layer; if (id == DONE) return;
+    ivec2 at; vec2 low; placed(at, turn, low, layer); turn = sampled(); from = imageLoad(uHits, hit(0)); vec3 v = way.xyz, eye = u_street_eye.xyz * vec3(1.0, -1.0, 1.0), c = vec3(0.0); float away = 120.0;
+    gTurn = ((gSmall ? 8192 + int(state(9).z) : turn + 4096) + int(mixed(uvec3(at, 6)).x & 3u)) & 3; gNoLamps = true;
+    if (id == SKY) c = sky(v); else if (id == SHOWN) { pastMirror(from.xyz + v * from.w, c); away = from.w; } else if (id != DARK) { c = trace(from.xyz, v, from.w, id); away = gSkin.w; }
     if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
     // Held down: a lamp's own hood would lie on the road as one smooth blob.
     vec4 light = vec4(tame(c, 1.1), away);
-    if (small) {{      // with what the one before it showed there, or the copy if its eye stood nearer: where the road shows itself, that is another thing to each eye
-        gEye = state(6); gAim = state(7); bool copy = state(1).w > 0.0 && distance(state(1).xyz, u_street_eye.xyz) <= distance(gEye.xyz, u_street_eye.xyz); if (copy) {{ gEye = state(1); gAim = state(2); }}
+    if (gSmall) {      // with what the one before it showed there, or the copy if its eye stood nearer: where the road shows itself, that is another thing to each eye
+        gEye = state(6); gAim = state(7); bool copy = state(1).w > 0.0 && distance(state(1).xyz, u_street_eye.xyz) <= distance(gEye.xyz, u_street_eye.xyz); if (copy) { gEye = state(1); gAim = state(2); }
         vec2 uv; float far, run = fromOf(v, u_street_eye.y) + min(away, 100.0); bool road = eye.y + v.y * run < 0.3;      // the far road shows what stands behind it, about so far off: that is what stays in its place
         vec3 p = (eye + v * (road ? max(run, 26.0) : run)) * vec3(1.0, -1.0, 1.0);
-        if (gEye.w > 0.0 && placeOf(p, gAim.z, {MIRROR_WIDER!r}, uv, far)) {{
+        if (gEye.w > 0.0 && placeOf(p, gAim.z, WIDER, uv, far)) {
             vec4 was = copy ? textureLod(uPastMirror, uv, 0.0) : imageLoad(uSmall, ivec3(ivec2(uv * lowOf(state(8).xy)), 8 + int(gAim.w + 0.5))); vec3 to = normalize(p - gEye.xyz);
             if (road ? abs(was.a - away) < 0.3 * run : abs(fromOf(-to, gEye.y) + min(was.a, 100.0) - far) < 0.15 * far) light.rgb = mix(was.rgb, light.rgb, 0.12);
-        }}
-        imageStore(uSmall, ivec3(at, 8 + int(state(4).w + 0.5)), light); return;
-    }}
-    imageStore(uLeft, at, vec4(leftOf(turn + 1, 0.0))); imageStore(uMirror, at, mix(imageLoad(uMirror, at), light, shareOf(turn, 3.0)));
-}}
+        }
+        imageStore(uSmall, ivec3(at, layer), light); return;
+    }
+    imageStore(uMirror, at, mix(imageLoad(uMirror, at), light, shareOf(turn, 3.0)));
+}
 """
 
 
-__all__ = ["FAR", "HASH_GLSL", "HUNG_GLSL", "LAMPS", "LAMPS_GLSL", "LIGHT_GLSL", "LIVE_GLSL", "MARCH_GLSL", "MIRROR_WIDER", "NEAR", "NOISE_DEEP", "NOISE_FLAT", "NOISE_GLSL", "NOISE_SAMPLERS", "NUMBERS_GLSL", "STREET_GLSL", "VIEW_GLSL", "VIEW_MEMBERS", "mirror_text", "noise_text", "street_text", "volume_text"]
+__all__ = ["FAR", "HASH_GLSL", "HITS", "HITS_LAYERS", "HUNG_GLSL", "LAMPS", "LAMPS_GLSL", "LIGHT_GLSL", "LIVE_GLSL", "MARCH_GLSL", "MIRROR_WIDER", "NEAR", "NOISE_DEEP", "NOISE_FLAT", "NOISE_GLSL", "NOISE_SAMPLERS", "NUMBERS_GLSL", "STREET_GLSL", "VIEW_GLSL", "VIEW_MEMBERS", "mirror_text", "noise_text", "rays_mirror_text", "rays_text", "street_text", "stuff_text", "volume_text"]
