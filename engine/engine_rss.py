@@ -243,10 +243,10 @@ def load_rss_images_async(engine: ScreensaverEngine) -> None:
                     cached = cached[:rotating]
                 to_merge.extend(cached)
         to_merge.extend(new_images)
+        # The replacements are on disk: the images they replace leave the queue first, or a full one would refuse them.
+        drop_retired_rss_images(engine, coordinator, queue)
         merge_rss_images_from_refresh(engine, to_merge, shuffle=False, retire_stale=False,
                                       coordinator=coordinator, queue=queue)
-        # Replacements are in: the images they replace leave the queue.
-        drop_retired_rss_images(engine, coordinator, queue)
         if was_empty:
             _publish_startup_completion()
 
@@ -347,10 +347,9 @@ def background_refresh_rss(engine: ScreensaverEngine) -> None:
             if getattr(m, 'source_type', None) == ImageSourceType.RSS
         )
 
-        if current_rss >= cap:
-            return
-
         if not engine.rss_coordinator.source_count:
+            return
+        if current_rss >= cap and not engine.rss_coordinator.has_replacements_due:
             return
         logger.debug("Background RSS refresh: next bounded source opportunity")
 
@@ -369,8 +368,9 @@ def background_refresh_rss(engine: ScreensaverEngine) -> None:
                 # must drain cache writes AND merges before source replacement.
                 # The job's own coordinator and queue, re-checked under the merge lock at the point of adding (an
                 # in-place source rebuild has no drain barrier: L3-c audit M1).
-                merge_rss_images_from_refresh(engine, images, coordinator=coordinator, queue=queue)
+                # The replaced ones leave first: a full queue takes nothing.
                 drop_retired_rss_images(engine, coordinator, queue)
+                merge_rss_images_from_refresh(engine, images, coordinator=coordinator, queue=queue)
             except Exception as e:
                 logger.warning(f"[FALLBACK] Background RSS refresh failed: {e}")
 
@@ -389,6 +389,35 @@ def background_refresh_rss(engine: ScreensaverEngine) -> None:
 # ------------------------------------------------------------------
 # Merge refreshed images into queue
 # ------------------------------------------------------------------
+
+def _make_room(engine: ScreensaverEngine, queue: Any, images: List[ImageMetadata], wanted: int) -> int:
+    """Take at most *wanted* RSS images past their time out of a full queue, never one of its recent history.
+
+    Only for room: an image that leaves without another in its place would leave the queue with less to choose from."""
+    stale_minutes = get_rss_stale_minutes(engine)
+    if stale_minutes <= 0:
+        return 0
+    cutoff = datetime.utcnow() - timedelta(minutes=stale_minutes)
+    try:
+        recent = set(queue.get_history(queue.history_size))
+    except Exception as e:
+        logger.debug("[ENGINE] Exception suppressed: %s", e)
+        recent = set()
+    removed = 0
+    for m in images:
+        if removed >= wanted:
+            break
+        path = str(m.local_path) if getattr(m, "local_path", None) else None
+        fetched = getattr(m, "fetched_date", None) or getattr(m, "created_date", None)
+        if (getattr(m, "source_type", None) != ImageSourceType.RSS or not path or path in recent
+                or not isinstance(fetched, datetime) or fetched >= cutoff):
+            continue
+        try:
+            removed += bool(queue.remove_image(path))
+        except Exception as e:
+            logger.debug("[ENGINE] Exception suppressed: %s", e)
+    return removed
+
 
 def merge_rss_images_from_refresh(
     engine: ScreensaverEngine,
@@ -437,10 +466,6 @@ def merge_rss_images_from_refresh(
                 logger.debug("[ENGINE] Exception suppressed: %s", _e)
                 continue
 
-        remaining = cap - current_rss
-        if remaining <= 0:
-            return
-
         new_items: List[ImageMetadata] = []
         for m in images:
             try:
@@ -464,6 +489,11 @@ def merge_rss_images_from_refresh(
             except Exception as e:
                 logger.debug(f"{TAG_RSS} Failed to shuffle new items: %s", e)
 
+        remaining = cap - current_rss
+        removed_stale = 0
+        if retire_stale and len(new_items) > remaining:
+            removed_stale = _make_room(engine, queue, existing, len(new_items) - max(0, remaining))
+            remaining += removed_stale
         to_add = new_items[: max(0, remaining)]
         if not to_add:
             return
@@ -474,51 +504,6 @@ def merge_rss_images_from_refresh(
         except Exception as e:
             logger.debug(f"Background RSS queue add failed: {e}")
             return
-
-        removed_stale = 0
-        if added > 0 and retire_stale:
-            stale_minutes = get_rss_stale_minutes(engine)
-            if stale_minutes > 0:
-                cutoff = datetime.utcnow() - timedelta(minutes=stale_minutes)
-
-                try:
-                    snapshot = queue.get_all_images()
-                except Exception as e:
-                    logger.debug("[ENGINE] Exception suppressed: %s", e)
-                    snapshot = []
-
-                try:
-                    history_paths = set(queue.get_history(queue.history_size))
-                except Exception as e:
-                    logger.debug("[ENGINE] Exception suppressed: %s", e)
-                    history_paths = set()
-
-                stale_paths: List[str] = []
-                for m in snapshot:
-                    try:
-                        if getattr(m, 'source_type', None) != ImageSourceType.RSS:
-                            continue
-                        lp = str(m.local_path) if m.local_path else None
-                        if not lp or lp in history_paths:
-                            continue
-                        ts = getattr(m, 'fetched_date', None) or getattr(m, 'created_date', None)
-                        if ts is None or not isinstance(ts, datetime):
-                            continue
-                        if ts < cutoff:
-                            stale_paths.append(lp)
-                    except Exception as e:
-                        logger.debug("[ENGINE] Exception suppressed: %s", e)
-                        continue
-
-                if stale_paths:
-                    max_remove = min(len(stale_paths), added)
-                    for path in stale_paths[:max_remove]:
-                        try:
-                            if queue.remove_image(path):
-                                removed_stale += 1
-                        except Exception as e:
-                            logger.debug("[ENGINE] Exception suppressed: %s", e)
-                            continue
 
         logger.info(
             "Background RSS refresh merged %d new images (cap=%d, removed_stale=%d)",

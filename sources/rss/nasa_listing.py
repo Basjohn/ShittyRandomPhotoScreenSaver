@@ -35,7 +35,7 @@ def nasa_image_listing(payload: bytes, source_url: str, max_items: int) -> FeedD
             # The documented manifest endpoint uses the returned ID. Original
             # file paths are taken only from that manifest, never constructed.
             items.append(FeedItem(nasa_id, title, "https://images-api.nasa.gov/asset/" + quote(nasa_id, safe="")))
-        return FeedDocument("NASA Images search", source_url, "nasa-search", tuple(items)) if items else None
+        return FeedDocument("NASA Images search", source_url, "nasa-search", tuple(items)) if items or not rows else None
     if not urlparse(source_url).path.startswith("/asset/"):
         return None
     for row in rows:

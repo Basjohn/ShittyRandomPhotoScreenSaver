@@ -181,4 +181,18 @@ def safe_pool_image_listing(payload: bytes, source_url: str, max_items: int, *, 
     # Policy follows the configured pool, never a remote redirect's hostname.
     # An unknown provider is a programming/admission error, not generic parsing.
     field, required = safety[provider]
-    return json_image_listing(payload, source_url, max_items, row_filter=lambda row: row.get(field) == required)
+    document = json_image_listing(payload, source_url, max_items, row_filter=lambda row: row.get(field) == required)
+    return document if document is not None else _empty_listing(payload, source_url)
+
+
+def _empty_listing(payload: bytes, source_url: str) -> FeedDocument | None:
+    """The site's answer when it has no such picture (a page past the last, a short window): sound, and empty."""
+    try:
+        data = json.loads(bytes(payload).decode("utf-8-sig"))
+    except (UnicodeDecodeError, ValueError, RecursionError):
+        return None
+    rows = data.get("data") if isinstance(data, dict) else data
+    if not isinstance(rows, list) or rows:
+        return None
+    return FeedDocument(title=urlparse(source_url).hostname or "listing", home_url=urljoin(source_url, "/"),
+                        format="json-listing", items=())

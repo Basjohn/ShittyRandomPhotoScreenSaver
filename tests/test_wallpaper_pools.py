@@ -1,13 +1,15 @@
 """Pool admission uses the existing source/cache/pass owners, never a scheduler."""
+from collections import Counter
 from dataclasses import replace
 import json
+import random
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 
 from sources.rss.pools import (
-    DISCOVERY_ORDERS, WALLPAPER_POOLS, WallpaperPoolRotation,
-    WallpaperPoolSelection, migrate_legacy_curated_sources, pool_endpoint,
+    DISCOVERY_ORDERS, WALLPAPER_POOLS, WallpaperPoolSelection, WallpaperSourceDraw, listing_pages,
+    migrate_legacy_curated_sources, ordered_sources, pool_endpoint, shares,
 )
 
 
@@ -18,7 +20,7 @@ def test_wallhaven_maps_global_order_and_never_combines_themes(order):
     params = parse_qs(urlparse(endpoint.url).query)
     assert params["q"] == [pool.query]
     assert params["purity"] == ["100"]
-    assert params["page"] == ["2"]
+    assert params["page"] == [str(1 + 4 % listing_pages(pool.pool_id, order))]
     if order == "random":
         assert params["sorting"] == ["random"] and params["seed"] == ["abc123"]
     elif order in {"latest", "popular"}:
@@ -29,18 +31,70 @@ def test_wallhaven_maps_global_order_and_never_combines_themes(order):
         assert params["topRange"] == [{"today": "1d", "week": "1w", "month": "1M", "year": "1y"}[order]]
 
 
-def test_rotation_bounds_documents_before_fetch_and_is_fair_to_custom_sources():
-    custom = [f"https://custom.test/{n}" for n in range(5)]
-    selected = tuple(pool.pool_id for pool in WALLPAPER_POOLS)
-    rotation = WallpaperPoolRotation(custom, WallpaperPoolSelection(True, selected, "random"), seed="a")
-    seen = set()
-    for _ in range(len(custom) + len(selected)):
-        endpoints = rotation.next_endpoints()
-        assert sum(2 if e.pool_id == "nasa.space" else 1 for e in endpoints) <= 2
-        assert len({e.url for e in endpoints}) == len(endpoints)
-        seen.update(e.pool_id or e.url for e in endpoints)
-    assert set(custom) | set(selected) == seen
-    assert WallpaperPoolRotation([], WallpaperPoolSelection(False, selected, "latest"), seed="a").next_endpoints() == ()
+def test_a_source_is_likelier_the_higher_it_stands_and_none_is_shut_out():
+    assert shares(1) == (1.0,) and shares(0) == ()
+    assert shares(2)[0] == pytest.approx(0.6)
+    for count in range(2, 30):
+        row = shares(count)
+        assert sum(row) == pytest.approx(1.0) and row[0] <= 0.6 + 1e-9 and row[-1] > 0.0
+        assert all(higher > lower for higher, lower in zip(row, row[1:]))
+
+
+def test_the_next_picture_is_drawn_by_the_shares_however_the_draws_are_cut_into_passes():
+    sources = tuple(f"https://custom.test/{n}" for n in range(4))
+    draw = WallpaperSourceDraw(sources, WallpaperPoolSelection(False, (), "random"), chance=random.Random(7))
+    seen = Counter()
+    for number in range(20_000):
+        key = draw.draw()
+        if number % 3 == 0:          # a pass that could not pay for it: the next one begins with it
+            draw.put_back(key)
+            assert draw.draw() == key
+        seen[key] += 1
+    for source, share in zip(sources, shares(4)):
+        assert seen[source] / 20_000 == pytest.approx(share, abs=0.015)
+    assert draw.draw(without=sources[1:]) == sources[0] and draw.draw(without=sources) is None
+
+
+def test_the_users_order_holds_new_feeds_come_first_and_new_pools_last():
+    feeds, pools = ["https://a.test", "https://b.test"], ("wallhaven.space", "wallhaven.nature")
+    catalogue = tuple(pool.pool_id for pool in WALLPAPER_POOLS if pool.pool_id in pools)
+    assert ordered_sources(feeds, pools, ()) == (*feeds, *catalogue)
+    order = ["wallhaven.space", "https://b.test", "wallhaven.gone", "https://removed.test"]
+    assert ordered_sources(feeds, pools, order) == ("https://a.test", "wallhaven.space", "https://b.test", "wallhaven.nature")
+
+
+def test_a_listing_is_asked_for_pictures_that_fill_the_displays():
+    def asked(pool_id, size):
+        return parse_qs(urlparse(pool_endpoint(pool_id, "latest", size=size).url).query)
+    assert asked("wallhaven.nature", (3840, 2160))["atleast"] == ["3840x2160"]
+    assert asked("wallhaven.nature", (3840, 2160))["ratios"] == ["landscape"]
+    assert asked("wallhaven.nature", (1440, 2560))["ratios"] == ["portrait"]
+    for board in ("konachan.safe", "yandere.safe", "safebooru.general"):
+        assert "width:>=3840 height:>=2160" in asked(board, (3840, 2160))["tags"][0]
+
+
+@pytest.mark.parametrize("order", [key for key, _ in DISCOVERY_ORDERS if key != "today"])
+def test_two_starts_do_not_read_the_same_page_first(order):
+    selection = WallpaperPoolSelection(True, ("wallhaven.nature",), order)
+    first = {WallpaperSourceDraw(selection.selected, selection, chance=random.Random(start)).next_listing("wallhaven.nature").url
+             for start in range(12)}
+    assert len(first) > 1
+
+
+def test_an_empty_listing_leads_to_a_page_that_exists_then_to_a_longer_time():
+    selection = WallpaperPoolSelection(True, ("wallhaven.nature", "bing.daily"), "week")
+    draw = WallpaperSourceDraw(selection.selected, selection, chance=random.Random(3))
+    asked = []
+    while draw.was_empty("wallhaven.nature"):
+        params = parse_qs(urlparse(draw.next_listing("wallhaven.nature").url).query)
+        asked.append(params.get("topRange", params["sorting"])[0])
+    assert asked[0] == "1w" and asked[-1] == "favorites" and len(asked) < 25
+    assert not draw.was_empty("https://custom.test")
+
+
+def test_a_theme_that_is_a_whole_category_asks_for_it():
+    params = parse_qs(urlparse(pool_endpoint("wallhaven.anime_all", "latest").url).query)
+    assert params["categories"] == ["010"] and params["purity"] == ["100"]
 
 
 @pytest.mark.parametrize("order", [key for key, _ in DISCOVERY_ORDERS])
@@ -53,10 +107,19 @@ def test_native_order_providers_never_invent_ranking(order):
 
 
 def test_nasa_space_rotates_four_subject_groups_without_bursting_solar_bodies():
-    rotation = WallpaperPoolRotation([], WallpaperPoolSelection(True, ("nasa.space",), "latest"), seed="a")
-    subjects = [parse_qs(urlparse(rotation.next_endpoints()[0].url).query)["title"][0] for _ in range(32)]
-    assert all(subjects[index::4] == [subject] * 8 for index, subject in enumerate(("Galaxy", "Mars", "Sun")))
-    assert len(set(subjects[3::4])) == 8
+    selection = WallpaperPoolSelection(True, ("nasa.space",), "latest")
+    draw = WallpaperSourceDraw(selection.selected, selection, chance=random.Random(1))
+    subjects = [parse_qs(urlparse(draw.next_listing("nasa.space").url).query)["title"][0] for _ in range(32)]
+    assert Counter(subjects)["Galaxy"] == Counter(subjects)["Mars"] == Counter(subjects)["Sun"] == 8
+    assert len(set(subjects) - {"Galaxy", "Mars", "Sun"}) == 8
+
+
+@pytest.mark.parametrize("provider,payload", [("wallhaven", b'{"data":[],"meta":{"total":0}}'), ("konachan", b"[]")])
+def test_a_page_past_the_last_is_an_empty_listing_and_not_a_failure(provider, payload):
+    from sources.rss.json_listing import safe_pool_image_listing
+    assert safe_pool_image_listing(payload, "https://site.test/x", 50, provider=provider).items == ()
+    for wrong in (b"", b"<html>", b'{"error":"no"}', b'{"data":[{"id":1,"path":"https://c.test/1.jpg","purity":"nsfw"}]}'):
+        assert safe_pool_image_listing(wrong, "https://site.test/x", 50, provider=provider) is None
 
 
 def test_legacy_migration_promotes_only_exact_curated_urls_preserving_custom_mixtures():

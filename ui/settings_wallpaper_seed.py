@@ -10,7 +10,7 @@ from core.logging.logger import get_logger
 from core.threading.manager import ThreadManager
 from sources.rss.coordinator import RSSCoordinator
 from sources.rss.display_size import wallpaper_required_size
-from sources.rss.pools import read_pool_selection
+from sources.rss.pools import read_online_order, read_pool_selection
 
 logger = get_logger(__name__)
 SEED_TOTAL_IMAGES = 5
@@ -68,9 +68,10 @@ class SettingsWallpaperSeed(QObject):
         self._stop.clear()
         stop, owner = self._stop, weakref.ref(self)
         generation = dialog._runtime_generation
+        order = read_online_order(dialog._settings)
 
         def task():
-            coordinator = RSSCoordinator(feed_urls=list(feeds), pool_selection=pools,
+            coordinator = RSSCoordinator(feed_urls=list(feeds), pool_selection=pools, source_order=order,
                                          target_total_images=SEED_TOTAL_IMAGES, required_size=required,
                                          save_to_disk=save, save_directory=Path(save_dir) if save_dir else None,
                                          shutdown_check=lambda: not stop.is_set())

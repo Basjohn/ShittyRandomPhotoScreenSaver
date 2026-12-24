@@ -35,6 +35,7 @@ def build_defaults_snapshot(application: str | None = None) -> Dict[str, Any]:
         raise TypeError("Canonical defaults are missing the sources mapping")
     sources["folders"] = []
     sources["rss_feeds"] = []
+    sources["online_order"] = []
 
     widgets = defaults.get("widgets")
     if not isinstance(widgets, dict):

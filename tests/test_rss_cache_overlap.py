@@ -20,7 +20,7 @@ def test_retired_pass_and_successor_preserve_both_progress_sets(tmp_path, monkey
     old._cache.remember_rejected(old_url, None)
     successor = None
 
-    def acquire(_feeds, _wanted, *, attempts=None):
+    def acquire(_draw, _wanted, **_kwargs):
         nonlocal successor
         old.request_stop()
         successor = RSSCache(cache_dir=tmp_path)

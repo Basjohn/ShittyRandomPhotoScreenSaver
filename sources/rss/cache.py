@@ -9,6 +9,7 @@ Responsibilities:
       history loses its file.
     - Rejected-URL memory: image URLs that cannot fill the displays (with the
       size they had) are not fetched again while that still holds.
+    - Shown memory: an image that has left the pool is not the next to come back.
 
 State lives under ``state/`` so the pool's eviction sweep never touches it.
 Writes commit instance-local changes under a bounded OS lock and atomically
@@ -35,8 +36,10 @@ from sources.rss.constants import (
     DEFAULT_MAX_CACHE_SIZE_MB,
     MAX_CACHED_IMAGES_TO_LOAD,
     MAX_REJECTED_URLS,
+    MAX_SHOWN_URLS,
     MIN_CACHE_BEFORE_CLEANUP,
     REJECTED_URL_TTL_DAYS,
+    SHOWN_URL_TTL_DAYS,
 )
 from core.logging.logger import get_logger
 
@@ -62,6 +65,7 @@ class PoolEntry:
     width: Optional[int]
     height: Optional[int]
     fetched_at: float
+    origin: str = ""  # the pool id or custom feed it came from; "" for images from before this was kept
 
     @property
     def path(self) -> Path:
@@ -89,6 +93,7 @@ class RSSCache:
         self._index: Dict[str, dict] = {}
         self._retired: Set[str] = set()
         self._rejected: Dict[str, list] = {}
+        self._shown: Dict[str, float] = {}
         self._saved_inputs = self._state_inputs()
         self._resource_id: Optional[str] = None
         if resource_manager is not None:
@@ -201,18 +206,19 @@ class RSSCache:
             file_size=file_size,
             format=path.suffix[1:].upper(),
         )
-        return PoolEntry(metadata, width, height, fetched)
+        return PoolEntry(metadata, width, height, fetched, str(row.get("origin") or ""))
 
     # ------------------------------------------------------------------
     # Pool writes (IO worker)
     # ------------------------------------------------------------------
 
     def add(self, path: Path, *, width: int, height: int, url: str, source: str, title: str,
-            fetched_at: Optional[float] = None) -> PoolEntry:
+            fetched_at: Optional[float] = None, origin: str = "") -> PoolEntry:
         stamp = time.time() if fetched_at is None else float(fetched_at)
+        self._retired.discard(path.name)  # back in the pool, so not deleted at the next session start
         self._index[path.name] = {"w": int(width), "h": int(height), "fetched": stamp,
                                   "url": str(url)[:4096], "source": str(source)[:4096],
-                                  "title": str(title)[:300]}
+                                  "title": str(title)[:300], "origin": str(origin)[:4096]}
         entry = self._entry_for(path, path.stat().st_size)
         self._entries = [*self._entries, entry]
         return entry
@@ -232,7 +238,17 @@ class RSSCache:
             return []
         self._retired |= names
         self._entries = [e for e in self._entries if e.path.name not in names]
+        for name in names:
+            self._remember_shown(name)
         return [str(self.cache_dir / name) for name in sorted(names)]
+
+    def _remember_shown(self, file_name: str) -> None:
+        self._shown[Path(file_name).stem] = time.time()  # the stem is the URL's key (``url_key``)
+
+    def was_shown(self, image_url: str) -> bool:
+        """It was in the pool and has left it, not long ago."""
+        stamp = self._shown.get(url_key(image_url))
+        return stamp is not None and time.time() - stamp <= SHOWN_URL_TTL_DAYS * 86400
 
     def remember_rejected(self, image_url: str, size: Optional[Tuple[int, int]]) -> None:
         self._rejected[url_key(image_url)] = [
@@ -288,6 +304,7 @@ class RSSCache:
                     self._entries = [e for e in self._entries if e.path.name != path.name]
                 self._unlink(path)
                 self._index.pop(path.name, None)
+                self._remember_shown(path.name)
                 removed += 1
                 total -= size
             if removed:
@@ -319,28 +336,28 @@ class RSSCache:
 
     def _read_state(self) -> None:
         try:
-            self._index, self._retired, self._rejected = self._load_state_inputs()
+            self._index, self._retired, self._rejected, self._shown = self._load_state_inputs()
         except OSError:
             logger.warning("[RSS_CACHE] Unreadable pool index replaced")
-            self._index, self._retired, self._rejected = {}, set(), {}
+            self._index, self._retired, self._rejected, self._shown = {}, set(), {}, {}
         self._saved_inputs = self._state_inputs()
 
-    def _load_state_inputs(self, *, for_commit: bool = False) -> tuple[dict, set, dict] | None:
+    def _load_state_inputs(self, *, for_commit: bool = False) -> tuple[dict, set, dict, dict] | None:
         try:
             payload = json.loads(self._state_file.read_text(encoding="utf-8"))
         except FileNotFoundError:
-            return {}, set(), {}
+            return {}, set(), {}, {}
         except ValueError:
             if for_commit:
                 logger.warning("[RSS_CACHE] Rebuilding unreadable pool index from retained metadata")
                 return None
             logger.warning("[RSS_CACHE] Unreadable pool index replaced")
-            return {}, set(), {}
+            return {}, set(), {}, {}
         if not isinstance(payload, dict) or payload.get("version") != _STATE_VERSION:
             if for_commit:
                 logger.warning("[RSS_CACHE] Rebuilding unsupported pool index from retained metadata")
                 return None
-            return {}, set(), {}
+            return {}, set(), {}, {}
         index = payload.get("entries")
         index = {str(k): v for k, v in index.items() if isinstance(v, dict)} if isinstance(index, dict) else {}
         retired = payload.get("retired")
@@ -349,10 +366,12 @@ class RSSCache:
         rejected = payload.get("rejected")
         rejected = {str(k): list(v) for k, v in rejected.items()
                     if isinstance(v, list) and len(v) == 3} if isinstance(rejected, dict) else {}
-        return index, retired, rejected
+        shown = payload.get("shown")
+        shown = {str(k): float(v) for k, v in shown.items() if type(v) in {int, float}} if isinstance(shown, dict) else {}
+        return index, retired, rejected, shown
 
-    def _state_inputs(self) -> tuple[dict, set, dict]:
-        return deepcopy(self._index), set(self._retired), deepcopy(self._rejected)
+    def _state_inputs(self) -> tuple[dict, set, dict, dict]:
+        return deepcopy(self._index), set(self._retired), deepcopy(self._rejected), dict(self._shown)
 
     @contextmanager
     def _index_file_lock(self):
@@ -422,8 +441,12 @@ class RSSCache:
                 if len(rejected) > MAX_REJECTED_URLS:
                     keep = sorted(rejected, key=lambda key: rejected[key][2], reverse=True)[:MAX_REJECTED_URLS]
                     rejected = {key: rejected[key] for key in keep}
+                shown = self._merge_changes(self._saved_inputs[3], local[3], latest[3])
+                oldest = time.time() - SHOWN_URL_TTL_DAYS * 86400
+                shown = {key: shown[key] for key in sorted(shown, key=shown.get, reverse=True)[:MAX_SHOWN_URLS]
+                         if shown[key] >= oldest}
                 payload = {"version": _STATE_VERSION, "entries": index,
-                           "retired": sorted(retired), "rejected": rejected}
+                           "retired": sorted(retired), "rejected": rejected, "shown": shown}
                 self.state_dir.mkdir(parents=True, exist_ok=True)
                 # One exclusive unique create: no tempfile permission retry loop.
                 temp = self.state_dir / f".pool.{uuid.uuid4().hex}.tmp"

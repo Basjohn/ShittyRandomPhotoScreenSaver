@@ -85,6 +85,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
              'wallpaper_pools': {'enabled': False,
                                  'selected': ['wallhaven.nature', 'wallhaven.space'],
                                  'discovery_order': 'random'},
+             'online_order': [],
              'rss_refresh_minutes': 10,
              'rss_rotating_cache_size': 20,
              'rss_save_directory': '',
