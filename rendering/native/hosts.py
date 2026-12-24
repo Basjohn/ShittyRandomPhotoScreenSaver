@@ -21,11 +21,16 @@ from __future__ import annotations
 
 import atexit
 import json
+import logging
+import os
+import sys
 import weakref
 from contextlib import suppress
 from dataclasses import dataclass, field
 from types import ModuleType
 from typing import Any, Mapping
+
+from core.logging.logger import get_logger
 
 #: The probe pass's options (``ProbeConfig`` in ``probe_pass.h``); anything but the defaults is a negative control.
 PROBE_OPTIONS = ("width", "height", "correction", "front_face", "fragment_flip", "ndc_flip")
@@ -180,6 +185,9 @@ class Host:
 
 _OPEN_HIDDEN: "weakref.WeakSet[HiddenHost]" = weakref.WeakSet()
 _EXIT_CLOSE_REGISTERED = False
+_WEDGED: list[str] = []
+#: What a process returns that ends itself because a hidden host's render thread never came back.
+WEDGED_EXIT_CODE = 3
 
 
 def _open_hidden_hosts(host: "HiddenHost") -> None:
@@ -187,7 +195,7 @@ def _open_hidden_hosts(host: "HiddenHost") -> None:
     last-registered first): the hosts close while the application and their render threads still live."""
     global _EXIT_CLOSE_REGISTERED
     if not _EXIT_CLOSE_REGISTERED:
-        atexit.register(_close_open_hidden_hosts)
+        atexit.register(_at_exit)
         _EXIT_CLOSE_REGISTERED = True
     _OPEN_HIDDEN.add(host)
 
@@ -198,6 +206,30 @@ def _close_open_hidden_hosts() -> None:
     for host in list(_OPEN_HIDDEN):
         with suppress(RuntimeError, KeyError):   # a failed close at exit leaves nothing to report it to
             host.close()
+
+
+def wedged_hosts() -> tuple[str, ...]:
+    """Why each hidden host closed wedged: its render thread, window and device are still that frame's, so nothing may
+    destroy them (a window of its own among the application's)."""
+    return tuple(_WEDGED)
+
+
+def _at_exit() -> None:
+    """The interpreter's exit, after everything the program had to report. A process that let go of a wedged host ends
+    here: its render thread is still inside the graphics driver, and a process that unloads the driver under it ends
+    with an access violation instead (the Watchlist's of 23 Dec)."""
+    _close_open_hidden_hosts()
+    if not _WEDGED:
+        return
+    get_logger(__name__).critical("[NATIVE] This process ends here, its graphics driver not unloaded: %s",
+                                  "; ".join(_WEDGED))
+    logging.shutdown()
+    for stream in (sys.stdout, sys.stderr):
+        with suppress(Exception):
+            stream.flush()
+    if sys.platform == "win32":
+        os.kill(os.getpid(), WEDGED_EXIT_CODE)       # TerminateProcess: ``os._exit`` still unloads every library
+    os._exit(WEDGED_EXIT_CODE)
 
 
 class WindowHost(Host):
@@ -224,6 +256,13 @@ class HiddenHost(Host):
     def __init__(self, module: ModuleType, handle: int) -> None:
         super().__init__(module, handle)
         _open_hidden_hosts(self)
+
+    def close(self) -> dict:
+        first = not self.closed
+        record = super().close()
+        if first and record.get("wedged"):
+            _WEDGED.append(str(record["wedged"]))
+        return record
 
     def set_content(self, item: Any | None) -> None:
         """The Qt Quick item it renders (parented to its window and sized to it; never owned). None removes it."""

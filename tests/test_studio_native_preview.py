@@ -67,47 +67,39 @@ def test_a_late_first_frame_fades_in_on_the_screensaver_and_never_in_the_studio_
     assert issubclass(capture_route_type(), NativeVisualizerRoute)
 
 
-def test_default_capture_prepares_after_publication_and_rebinding(monkeypatch):
+def test_a_capture_makes_a_build_in_one_record_only_once_the_core_has_compiled_it(monkeypatch):
+    """24 Dec (the drawing core's audit, finding 5): asked for at the publication, the first record compiled the whole
+    program in its one hidden frame. Every build is treated so, a second program of the same mode as well."""
     from rendering.quick.visualizer import native_route
     from rendering.quick.visualizer.native_capture import capture_route_type
 
-    calls = []
-    item = SimpleNamespace(warm=False)
-    def prepare(enabled):
-        item.warm = enabled
-        calls.append(enabled)
-    item.diagnostic_warm_all = prepare
-
-    def sync(route, *, identity, published, rebind=False):
-        if rebind:
-            item.warm = False  # binding retires the previous source and its policy
-        route._identity = identity
-        route._content = SimpleNamespace(item=item)
-        return published
-
-    def unbind(route):
-        route._identity = None
-
-    monkeypatch.setattr(native_route.NativeVisualizerRoute, "sync", sync)
-    monkeypatch.setattr(native_route.NativeVisualizerRoute, "unbind", unbind)
-    capture = object.__new__(capture_route_type())
-    generic = SimpleNamespace(mode_id="extruded_spectrum")
-    assert not capture.sync(identity=generic, published=False, rebind=True)
-    assert not calls
-    assert capture.sync(identity=generic, published=True, rebind=True)
-    assert item.warm and calls == [True]
-    capture.sync(identity=generic, published=True)
-    assert calls == [True]
-    capture.unbind()
-    capture.sync(identity=generic, published=True, rebind=True)
-    assert item.warm and calls == [True, True]
-    capture.sync(identity=SimpleNamespace(mode_id="sphere"), published=True, rebind=True)
-    assert item.warm and calls == [True, True, True]
-    capture.sync(identity=SimpleNamespace(mode_id="spectrum"), published=True, rebind=True)
-    assert not item.warm and calls == [True, True, True]
-    live = object.__new__(native_route.NativeVisualizerRoute)
-    live.sync(identity=generic, published=True, rebind=True)
-    assert not item.warm and calls == [True, True, True]
+    calls, status = [], SimpleNamespace(warm_pending=0, prime_unfinished=0)
+    item = SimpleNamespace(diagnostic_warm_all=calls.append)
+    monkeypatch.setattr(native_route.NativeVisualizerRoute, "sync", lambda self, *, published=True: published)
+    capture, live = (object.__new__(kind) for kind in (capture_route_type(), native_route.NativeVisualizerRoute))
+    capture._content = None
+    assert not capture.sync(published=False)                              # nothing bound yet
+    for route in (capture, live):
+        route._content = SimpleNamespace(item=item, composite=SimpleNamespace(content_status=lambda: status))
+    for _program in range(2):
+        del calls[:]
+        assert capture.sync() and calls == []                             # the next record is the build's
+        status.warm_pending, status.prime_unfinished = 9, 9
+        for left in (9, 5, 1):                                            # compiling on the core's own threads
+            status.prime_unfinished = left
+            capture.sync()
+            assert calls == []
+        status.prime_unfinished = 0
+        live.sync()
+        assert calls == []                                                # a live card keeps its small records
+        capture.sync()
+        capture.sync()
+        assert calls == [True]
+        status.warm_pending = 0                                           # that record made them all
+        capture.sync()
+        assert calls == [True, False]
+    status = None
+    capture.sync()                                                        # the content draws no mode
 
 
 def test_a_mode_frame_alone_is_carried_as_one_present_instant():
