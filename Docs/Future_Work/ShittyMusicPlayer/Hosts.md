@@ -96,13 +96,13 @@ player's panel alive. The answers, and the rule for every later step:
 changes with a mode. A *capability* says what is built in and may run: displays, player, desktop window, pictures. A
 *mode* says which of them shows now. Profiles keep the products' settings apart well, but alone they are not enough:
 
-- [~] **Code asks for the thing it means, not for the product** (audit A5; built 24 Dec, to be accepted).
+- [x] **Code asks for the thing it means, not for the product** (audit A5; in main since 24 Dec, audited).
   `core/product.py` describes each product once ([Contracts](../../Contracts.md), "Products"), and a test refuses a
   product's name in a comparison anywhere else. The player is one entry there, `main_player.py`, and its entry in the
   generated profile defaults. Until the entry stands, that main file is refused; it does not run as the Screensaver. Its
   Settings tabs answer `available(product)` by something the player can do, so the entry gets a field for that.
-- [~] **What outlives the displays has an owner that is not the screensaver engine** (audit F3; built 24 Dec, to be
-      accepted): the application kernel, `engine/application_kernel.py`. It starts, runs and ends without an engine and
+- [x] **What outlives the displays has an owner that is not the screensaver engine** (audit F3; in main since 24 Dec,
+      audited): the application kernel, `engine/application_kernel.py`. It starts, runs and ends without an engine and
       without a display ([Application_Kernel.md](../../Architecture/Application_Kernel.md)); SMP Mode and the player
       give it what they show.
 - [ ] **Who knows that music plays goes along into SMP Mode** (audit A3, second step). Since 24 Dec the Visualizer hears
