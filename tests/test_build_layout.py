@@ -383,6 +383,7 @@ def test_qml_bloat_prune_contract_is_shared_by_every_product_worker() -> None:
     assert "--noinclude-data-files=pytz/**" in shared
     assert "--nofollow-import-to=tzdata" in shared
     assert "--noinclude-data-files=tzdata/**" in shared
+    assert "--nofollow-import-to=smp" in shared              # core/smp.py names the music player in development
 
     scripts = (
         REPO_ROOT / "scripts" / "venv" / "build_nuitka.ps1",
@@ -427,6 +428,7 @@ def test_qml_prune_arguments_keep_authored_qtquick_effects_and_drop_unused_famil
     assert "--noinclude-data-files=pytz/**" in prune
     assert "--nofollow-import-to=tzdata" in prune
     assert "--noinclude-data-files=tzdata/**" in prune
+    assert "--nofollow-import-to=smp" in prune
     assert "PySide6/qml/QtQuick/Effects/**" not in prune
     assert "PySide6/qml/QtQuick/**" not in prune
 

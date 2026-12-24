@@ -186,7 +186,7 @@ def test_queued_worker_start_installs_geometry_before_multiple_ticks_without_gui
     if not ordered:
         monkeypatch.setattr(link,'send_view',lambda **_:False)
     try:
-        link.start(True)
+        link.start(True, ring=None)
         for (message,_),payload in zip(supervisor.sent,supervisor.payloads):
             if message == MessageType.VIS_SET_VIEW:
                 session.set_view(**payload)

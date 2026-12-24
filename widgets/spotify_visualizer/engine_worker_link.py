@@ -580,21 +580,28 @@ class EngineWorkerLink:
         if channel is not None:
             channel.release_sender()
 
-    def start(self, playing: bool, *, on_failed: Callable[[EngineWorkerFailure], None] | None = None) -> None:
-        """``VIS_START``: the host binding's play edge and the owner's ``start`` (the worker's cadence)."""
+    def start(self, playing: bool, *, ring: str | None,
+              on_failed: Callable[[EngineWorkerFailure], None] | None = None) -> None:
+        """``VIS_START``: the host binding's play edge and the owner's ``start`` (the worker's cadence). ``ring``: whose
+        sound is heard, the player's by the name of its ring, or None, the system's."""
         from core.process.types import MessageType
 
         # The exact first presentation geometry is already resolved by bind.
         # Both requests use the same ordered transport/outbox; no wait or tick
         # can intervene before the session receives its initial view.
         self.send_view(force=True)
-        self._send(MessageType.VIS_START, {"playing": bool(playing)}, on_failed=on_failed)
+        self._send(MessageType.VIS_START, self._play_edge(playing, ring), on_failed=on_failed)
 
-    def set_playing(self, playing: bool, *, on_reply: Callable[[dict], None] | None = None) -> None:
-        """``VIS_SET_PLAYING``: Media's playback truth (Media stays the one owner of "playing")."""
+    def set_playing(self, playing: bool, *, ring: str | None,
+                    on_reply: Callable[[dict], None] | None = None) -> None:
+        """``VIS_SET_PLAYING``: Media's playback truth (Media stays the one owner of "playing"), and whose sound it is."""
         from core.process.types import MessageType
 
-        self._send(MessageType.VIS_SET_PLAYING, {"playing": bool(playing)}, on_reply=on_reply)
+        self._send(MessageType.VIS_SET_PLAYING, self._play_edge(playing, ring), on_reply=on_reply)
+
+    @staticmethod
+    def _play_edge(playing: bool, ring: str | None) -> dict:
+        return {"playing": bool(playing)} if ring is None else {"playing": bool(playing), "ring": ring}
 
     def set_display_power(self, on: bool, *, on_reply: Callable[[dict], None] | None = None) -> None:
         """``VIS_SET_DISPLAY_POWER``: its reply follows the worker's park or unpark (and the worker's last pre-park

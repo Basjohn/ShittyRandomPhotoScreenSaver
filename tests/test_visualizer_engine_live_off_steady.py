@@ -368,14 +368,16 @@ def test_a_recorded_session_refuses_an_audio_device_in_any_process(qt_app, super
         assert first.device_refused and second.device_refused
         assert audio_worker.create_audio_capture is device
         production = audio_worker.SpotifyVisualizerAudioWorker()
-        assert production._capture_factory() is device and not production.devices_refused
+        assert production._sound_source is audio_worker.SYSTEM_SOUND and not production.devices_refused
+        assert production._capture_factory() is audio_worker.SYSTEM_SOUND.open
         for session in (first, second):
             worker = session._engine._audio_worker
+            recording = worker._sound_source
             assert worker._capture_factory() == session._open_capture   # the recorded source seam
-            worker._capture_backend_factory = None                       # without it, the device path refuses
+            worker.set_sound_source(audio_worker.SYSTEM_SOUND)          # without it, the device path refuses
             with pytest.raises(RuntimeError, match="never opens an audio device"):
                 worker._capture_factory()(None)
-            worker._capture_backend_factory = session._open_capture
+            worker.set_sound_source(recording)
         first.close()
         assert audio_worker.create_audio_capture is device and second.device_refused
     finally:
@@ -395,9 +397,9 @@ def test_a_recorded_session_refuses_an_audio_device_in_any_process(qt_app, super
 
 @pytest.mark.qt
 def test_an_installed_capture_source_is_used_whatever_its_truth_value(qt_app):
-    # A3-L5: the device is the source only when no factory is installed (``is None``), never when an installed one is
-    # falsy (a source object with ``__len__`` or ``__bool__``). Control: the former ``factory or device`` lookup sends
-    # such a source to the device.
+    # A3-L5: what opens an installed source may be falsy (an object with ``__len__`` or ``__bool__``) and is used all the
+    # same, also by a worker that refuses devices. Control: a ``source or device`` lookup sends it to the device.
+    from utils.audio_capture import SoundSource
     from widgets.spotify_visualizer import audio_worker
 
     class EmptySource:
@@ -409,7 +411,8 @@ def test_an_installed_capture_source_is_used_whatever_its_truth_value(qt_app):
 
     source = EmptySource()
     worker = audio_worker.SpotifyVisualizerAudioWorker()
-    worker.set_capture_backend_factory(source)
+    worker.refuse_devices()
+    worker.set_sound_source(SoundSource("empty", source))
     with worker._capture_lock:
         assert worker._capture_factory() is source
     assert (source or audio_worker.create_audio_capture) is audio_worker.create_audio_capture

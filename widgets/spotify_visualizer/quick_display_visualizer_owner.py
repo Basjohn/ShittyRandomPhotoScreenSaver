@@ -40,6 +40,7 @@ from widgets.spotify_visualizer.logical_edges import (
     admit_engine_start,
     apply_logical_configuration,
     apply_playback_edge,
+    apply_sound_source,
     commit_logical_activation,
     configure_logical_controller,
     mode_runtime_factory,
@@ -654,6 +655,19 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                             getattr(neighbour[0], "screen_index", "?"))
             else:
                 neighbour[1].feed_visualizer_prewarm(self._controller.render_bridge.peek())
+
+    def hear(self, ring: str | None) -> None:
+        """Whose sound the Visualizer hears from now on: the music player's own, by the name of its ring
+        (``core.smp.player_sound``), or None, the system's. It holds for every later session of this owner."""
+        controller = self._controller
+        if self._retired or ring == controller.ring:
+            return
+        if self._worker is None and not self._renew_on_worker:
+            apply_sound_source(controller, ring)
+            return
+        controller.ring = ring              # the session hears of it with the play edge, or with its start
+        if self._worker is not None and self._started:
+            self._worker_set_playing(bool(controller.playing), None)
 
     def set_playing(
         self,
@@ -2410,7 +2424,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 return              # the session ended for a park before the start (6B-1): the renewal starts its own
             try:
                 # Sent, never awaited; a failed start leaves this activation in process (logged once, an event).
-                link.start(bool(controller.playing),
+                link.start(bool(controller.playing), ring=controller.ring,
                            on_failed=lambda failure, _link=link: self._on_worker_start_failed(_link, failure))
             except Exception as exc:
                 self._on_worker_start_failed(link, exc)
@@ -2633,7 +2647,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                              max(0.0, (authored_now() - sent_ts) * 1000.0))
 
         try:
-            link.set_playing(active, on_reply=applied)
+            link.set_playing(active, ring=self._controller.ring, on_reply=applied)
         except Exception as exc:
             self._on_engine_worker_failed(f"play edge: {exc}")
 
@@ -2887,7 +2901,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 if not self._unparked:
                     replacement.set_display_power(False)
                 if self._started:
-                    replacement.start(bool(self._controller.playing))
+                    replacement.start(bool(self._controller.playing), ring=self._controller.ring)
             except Exception as exc:
                 self._fall_back_in_process(f"reconfigure failed: {exc}")
             return
@@ -2985,7 +2999,10 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             refresh_presentation=self._refresh_backdrop,
             **self._configure_services,
         )
-        # Media's state, as the host binding commits it before ``start`` (the engine is not started yet).
+        # Whose sound it is and Media's state, as the host binding commits them before ``start`` (the engine is new and not
+        # started yet).
+        ring, controller.ring = controller.ring, None
+        apply_sound_source(controller, ring)
         apply_playback_edge(controller, playing, started=False)
         if not self._unparked:
             park_logical_side(controller, engine_acquired=False, clear_reader=controller.logical_mailbox.clear)
