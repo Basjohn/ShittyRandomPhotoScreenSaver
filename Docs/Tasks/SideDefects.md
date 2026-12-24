@@ -145,14 +145,18 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       - [~] Neon Lake's clouds, their threads and the nebula: each octave of the shared sky's noise asks the clock for
         its own share of the way (`scene3d_sky.py`, `tests/test_scene3d_sky.py`). About 0.04 ms a frame for a nebula
         at 1920x1080.
-      - [ ] The struck water's count of steps (`core/surface_field.steps_due`) leaves whole numbers' range after 207
-        days; the record is then refused (`INT_LIMIT`). Extruded Bubble's splash sheet shares its text: do it with that
-        mode.
+      - [~] The struck water's count of steps (Neon Lake's rain; no other mode has it) left whole numbers' range after
+        207 days, and the record was then refused. It goes round after 194 days with the clock, and shader and
+        processor compare two counts over that seam (`tests/test_surface_field.py`,
+        `native/core/python/surface_field_check.py --rounds seam`).
       - [ ] Extruded Bubble: the climbing beads, snow and specks (`uBeadTravel`, `uSnowDrift`, `uSpeckTravel`: metres
         gone since the start, about 1.5 pixels a step after three days), then `uTime` and `uSurfaceTravel`. After the
         ice, whose builder holds these files.
       - Looked at and sound: Waveform (its counts start over with each sweep; only a slow fog drift uses the time),
         Sphere, Spectrum, Oscilloscope, DevCurve and Bubble (worked out in Python's 64-bit numbers).
+- [~] **Neon Lake's rain, after a frame longer than 33 ms** (found with the clocks): the steps left out kept the
+      splashes of two seconds before in their places, which stood up a second time, after a longer gap all at once in
+      the middle of their lives. The places are emptied (`surface_field.strike_text`; round `gap`).
 - [ ] **A few hard orange specks beside the corner's smeared far lamps (23 Dec, in main too).** At 1920x1080 about x
       1480 to 1720, y 150 to 330: the smear of what is far (`SMEAR`, `concrete_water.py`) picks up single bright pixels
       of the lamps' cores. Owner: Concrete Rain, with its next picture pass.

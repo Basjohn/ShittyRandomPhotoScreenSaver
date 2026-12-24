@@ -90,7 +90,7 @@ def test_neon_lake_never_works_anything_out_from_a_float_of_seconds():
 @pytest.mark.parametrize("start", (5.0, 86400.0, 60 * 86400.0, AROUND - 0.2))
 def test_a_splash_grows_older_evenly_whatever_side_of_a_step_a_frame_falls(qt_app, start):
     """Its age is whole steps from the record and what the clock is past the newest: together they are the time."""
-    from core.surface_field import STEPS_PER_SECOND, steps_due
+    from core.surface_field import STEPS_PER_SECOND, steps_due, steps_since
     from rendering.gl_programs import neon_rain
     from tests.test_scene3d_glsl_mirrors import _GlslProbe
 
@@ -105,7 +105,7 @@ def test_a_splash_grows_older_evenly_whatever_side_of_a_step_a_frame_falls(qt_ap
                         rows, STEADY_CLOCK_GLSL + neon_rain._HEAD.replace("#version 460 core\n", ""))[:, 0]
     finally:
         probe.close()
-    age = np.array([steps_due(t) - steps_due(times[0]) for t in times]) + now.astype(float)
+    age = np.array([steps_since(steps_due(times[0]), steps_due(t)) for t in times]) + now.astype(float)
     assert np.abs((age - age[0]) - (np.array(times) - times[0]) * STEPS_PER_SECOND).max() < 0.01
 
 

@@ -25,10 +25,10 @@ The native compute declarations live in `rendering/native/mode.py` and `native/c
   `rendering/gl_programs/surface_field.py` the compute entries any mode with water can use. Height and velocity in every
   cell, two substeps of 1/240 s a step, 120 steps a second on the logical clock. Python sends only counters: the core
   rolls the strikes from a seed and the step's number, and the few that are asked for (a beat) ride in the record. A
-  frame makes up at most four steps (0.033 s); a longer gap is left out, and a clock that goes back starts again.
-  Nothing crosses onto land and a shore gives a wave back; the outer edge swallows. The spread of the spread is the
-  water's skin, which makes short waves run ahead: that is what draws one drop out into rings within rings. A drop also
-  echoes three times as its hollow closes.
+  frame makes up at most four steps (0.033 s); a longer gap is left out, and a clock that goes back starts again. The
+  count of steps goes round with the clock (194 days). Nothing crosses onto land and a shore gives a wave back; the
+  outer edge swallows. The spread of the spread is the water's skin, which makes short waves run ahead: that is what
+  draws one drop out into rings within rings. A drop also echoes three times as its hollow closes.
 - [~] **Checked against the reference** by `native/core/python/surface_field_check.py`, on Vulkan with validation and on
   OpenGL: the same field cell for cell, the same steps however frames split them, a gap, hits put in once, bounded
   energy and no leak onto land. Evidence `.artifacts/evidence/native_core/surface_field/`. `tests/test_surface_field.py`
