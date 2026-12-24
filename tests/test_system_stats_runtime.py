@@ -310,3 +310,24 @@ def test_a_card_that_fails_does_not_end_the_sampling_for_the_others():
     assert len(told) == 2
     assert [delay for delay, _ in harness.scheduled] == [SAMPLE_INTERVAL_MS]
     assert all(service.is_running() for service in services)
+
+
+def test_after_a_refused_delivery_the_last_display_that_shows_it_still_ends_the_sampling():
+    harness, sources, accepts = _Harness(), [], [False]
+    harness.ui_dispatch = lambda callback: accepts[0] and harness_dispatch(callback)
+    harness_dispatch = _Harness.ui_dispatch
+    manager = object()
+    consumers = [_Consumer(manager, 61), _Consumer(manager, 61)]
+    covered, shown = (_lease(consumer, harness, sources) for consumer in consumers)
+    assert covered.start()
+    harness.fire_next_timer()
+    harness.finish_next()
+    assert not covered.is_running()
+
+    accepts[0] = True
+    covered.stop()
+    assert shown.start() and shown.is_running()
+    shown.stop()
+
+    assert not shown.shared_owner.is_running()
+    assert [source.closed for source in sources] == [1, 1]

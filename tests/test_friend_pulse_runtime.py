@@ -820,3 +820,24 @@ def test_a_card_that_fails_does_not_end_the_refresh_of_the_others():
 
     assert [snapshot.entries[0].game_name for snapshot in told] == ["cached", "cached", "fresh", "fresh"]
     assert len(deadlines) == 1
+
+
+def test_after_a_refused_delivery_the_last_display_that_shows_it_still_ends_the_refresh():
+    manager, accepts = _Manager(), [False]
+
+    def dispatch(callback):
+        return accepts[0] and callback() is None
+
+    covered, _covered_consumer = _running_lease(manager, ui_dispatch=dispatch)
+    shown = _service(manager, ui_dispatch=dispatch)
+    shown_consumer = _Consumer(9, manager)
+    shown.attach_consumer(shown_consumer)
+    manager.complete(0, _snapshot())
+    assert not covered.is_running()
+
+    accepts[0] = True
+    covered.stop()
+    assert shown.start() and shown.is_running()
+    shown.stop()
+
+    assert not shown.shared_owner.is_running()

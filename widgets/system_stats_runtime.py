@@ -368,6 +368,7 @@ class _SharedSystemStatsOwner:
         self._snapshot = None
         for lease in list(self._active_leases):
             lease._running = False
+        self._active_leases.clear()
 
     def _complete_sample(self, result: Any, owner_generation: int, token: int) -> None:
         if (
