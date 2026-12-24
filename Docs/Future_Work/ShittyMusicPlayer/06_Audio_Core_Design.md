@@ -660,6 +660,7 @@ analysis behind it is today's, unchanged.
 | A change of source | the wish takes 0.1 ms; the first bars of the player's sound come 6 ms later (12.5 at most), those of a device when it has opened |
 | Every other source | 61 186 frames of the running engine in every mode, with pauses, re-entries and changes of mode, are the same bit for bit before and after |
 | A song of exactly -18 LUFS that was measured | the same as one nobody knows, bit for bit |
+| The same recordings mastered at -8.5 LUFS and measured | at 48 kHz the samples are at most 0.00000006 apart, and every bar, band and onset is the same; at the other rates as far apart as above |
 
 `tools/visualizer_replay/player_sound_gate.py` measures all of it on the recordings;
 `tests/test_smp_visualizer_sound.py` holds it with a control for each promise.
