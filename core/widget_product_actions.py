@@ -62,6 +62,27 @@ def update_clock_display_mode_override(
     return result, True
 
 
+def admitted_link(url: object) -> str:
+    """*url* as a card may open it, or "" when it may not.
+
+    Exactly two targets are admitted: an HTTP(S) page, and a BitTorrent magnet link that passes ``core.feeds.magnet``
+    (opened by the user's registered torrent client). Cards show what a provider sent and Qt hands any scheme to the
+    shell, so no other one ever reaches an opener. An HTTP(S) ``.torrent`` link opens in the browser like any page.
+    """
+    from urllib.parse import urlsplit
+
+    normalized = str(url or "").strip()
+    try:
+        parsed = urlsplit(normalized)
+    except ValueError:
+        return ""
+    scheme = parsed.scheme.casefold()
+    if scheme == "magnet":
+        from core.feeds.magnet import admitted_magnet_uri
+        return normalized if admitted_magnet_uri(normalized) else ""
+    return normalized if scheme in {"http", "https"} and parsed.hostname else ""
+
+
 def dispatch_reddit_url_product_action(
     url: str,
     *,
@@ -69,18 +90,16 @@ def dispatch_reddit_url_product_action(
     request_saver_exit: Callable[[], None],
     interactive_build: bool,
 ) -> bool:
-    """Execute an already-admitted Reddit URL consequence exactly once.
+    """Execute a Reddit URL consequence exactly once.
 
-    URL trust/admission happens in ``RedditPresentationModel`` before this seam.
+    ``RedditPresentationModel`` admits only addresses its card shows; ``admitted_link`` only those a card may open.
     The injected opener owns direct-vs-secure-handoff policy.  A successful
     ordinary-saver handoff requests normal saver exit; Dashboard/diagnostic interactive
     builds remain running.  Helper readiness is deliberately not represented.
     """
 
-    normalized_url = str(url or "").strip()
-    if not normalized_url:
-        return False
-    if not bool(opener(normalized_url)):
+    admitted = admitted_link(url)
+    if not admitted or not bool(opener(admitted)):
         return False
     if not bool(interactive_build):
         request_saver_exit()
@@ -94,30 +113,9 @@ def dispatch_feed_url_product_action(
     request_saver_exit: Callable[[], None],
     interactive_build: bool,
 ) -> bool:
-    """Execute one already-admitted Feed item action.
-
-    Exactly two targets are admitted: an HTTP(S) page, and a BitTorrent magnet
-    link that passes ``core.feeds.magnet`` (opened by the user's registered
-    torrent client). No other scheme is ever handed to the opener. Managed
-    ``.torrent`` downloads are not an action here; an HTTP(S) ``.torrent`` link
-    opens in the browser like any page.
-    """
-    normalized_url = str(url or "").strip()
-    if not normalized_url:
-        return False
-    from urllib.parse import urlsplit
-    try:
-        parsed = urlsplit(normalized_url)
-    except ValueError:
-        return False
-    scheme = parsed.scheme.casefold()
-    if scheme == "magnet":
-        from core.feeds.magnet import admitted_magnet_uri
-        if not admitted_magnet_uri(normalized_url):
-            return False
-    elif scheme not in {"http", "https"} or not parsed.hostname:
-        return False
-    if not bool(opener(normalized_url)):
+    """Execute one already-admitted Feed item action (``admitted_link``)."""
+    admitted = admitted_link(url)
+    if not admitted or not bool(opener(admitted)):
         return False
     if not bool(interactive_build):
         request_saver_exit()
@@ -143,6 +141,7 @@ def dispatch_steam_link_product_action(
 
 
 __all__ = [
+    "admitted_link",
     "dispatch_feed_url_product_action",
     "dispatch_reddit_url_product_action",
     "dispatch_steam_link_product_action",

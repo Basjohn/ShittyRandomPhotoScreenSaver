@@ -199,8 +199,9 @@ def test_steam_opens_only_addresses_it_can_vouch_for(product, cards, card, kind,
 
 @pytest.mark.parametrize("address", ["", "   ", "file:///C:/Windows/notepad.exe", "ms-settings:privacy",
                                      "javascript:alert(1)", "https:///no-host", "magnet:?dn=x"])
-@pytest.mark.parametrize("name, card", [("feed_open_requested", "feeds_custom_1")])
+@pytest.mark.parametrize("name, card", [("feed_open_requested", "feeds_custom_1"), ("reddit_open_requested", "reddit")])
 def test_a_card_opens_only_web_pages_and_sound_magnets(product, cards, name, card, address) -> None:
+    """Both cards show what a provider sent, and Qt hands any scheme to the shell."""
     product.become(DASHBOARD)
     assert cards.call(name, card, address) is False
     assert (product.opened, product.browser) == ([], [])
