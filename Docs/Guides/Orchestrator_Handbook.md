@@ -332,8 +332,10 @@ one audit; docs, tests and tooling merges get none (the lead's own check below s
 Agents can stop at any moment, and **an agent of an earlier session cannot be resumed** (SendMessage fails with
 "no transcript"). Their branch, their uncommitted files and their journal are what survive.
 
-- **The week that ends 25 Dec 2026, 23:00:** no brake before 98 % (operator, 24 Dec: extra usage was granted, "an
-  exception"). After that the marks below hold again.
+- **The week that ends 25 Dec 2026, 23:00** (operator, 24 Dec, an exception): at 97 % every helper that is neither
+  auditing nor fixing writes its journal, commits and retires, so a successor can take it up; audits and fixes go on to
+  100 %, and an audit is not interrupted unless it must be. Merges that are ready come in when freshly audited or
+  trusted. After that the marks below hold again.
 - **Read the plan limits every turn** (`mcp__ccd_session_mgmt__get_usage`: the 5-hour, weekly and per-model windows,
   percent used and reset time; operator, 13 Nov).
   - **At 85 % of the 5-hour or weekly window:**

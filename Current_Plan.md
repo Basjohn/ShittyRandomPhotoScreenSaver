@@ -144,11 +144,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - [~] A process whose render thread never came back from the driver crashed as it closed
     ([R-314](Docs/Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)); mended, with its
     tests.
-  - [ ] The motion of Concrete Rain, Extruded Bubble and Waveform grows coarse after a day of running ([cure and
+  - [ ] The motion of Concrete Rain, Neon Lake and Extruded Bubble grows coarse after a day of running ([cure and
     proof](Docs/Tasks/SideDefects.md)): a Dashboard stays open that long.
 
-  Any later build waits for the operator's word again. Native core and audio module builds go on as the work needs
-  them.
+  "Only request a non-module build when we've closed the worst offenders and do not settle for cheap bandages, we root
+  cause or problems come back bigger later" (operator, 24 Dec). Any later build waits for the operator's word again.
+  Native core and audio module builds go on as the work needs them.
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.

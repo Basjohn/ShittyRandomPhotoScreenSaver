@@ -13,6 +13,7 @@ from functools import lru_cache
 from typing import Any
 
 from core.settings.concrete_rain_streets import HEARD_SAMPLES, LAMPS, STREETS, WAVE_LINES, WAVE_ROUND, Street
+from rendering.gl_programs.steady_clock import steady
 
 #: 3D Detail: how much of the view one step marches (Mpx: low enough that no frame of the music is late for it) and how many samples a place gets.
 DETAIL = {"High": (0.125, 96), "Balanced": (0.09, 80), "Performance": (0.06, 64), "KAK": (0.03, 48)}
@@ -147,14 +148,14 @@ def water_values(state: Any) -> dict[str, Any]:
     strong = (*state.waves, *(0.0,) * (len(past) // 3 - len(state.waves)))
     heard = [v for n in range(0, len(past), 3) for v in (waves * past[n], bends * past[n + 1], stirs * past[n + 2], strong[n // 3])]
     sparks, lit = float(read["concrete_rain_flares"]), float(read["concrete_rain_window_beat"]) * state.window
-    return {"u_water": (state.weather, rain, stir * STIR_RESTS, haze * (HAZE_RESTS + HAZE_RAINS * slow)),
+    return {"u_water": (hard, rain, stir * STIR_RESTS, haze * (HAZE_RESTS + HAZE_RAINS * slow)),
             # the pipe and the air follow the rain's own slow tail, and the grate steams most as the rain falls off
             "u_pour": (*((pour, STEAM * (1.0 - STEAM_LOSES * rain)) if street_of(read).pours else (0.0, 0.0)),
                        float(read["concrete_rain_glitter"]) * state.glitter, haze * (HAZE_RESTS + HAZE_RAINS * rests)),
-            "u_clock": (state.time, state.fall, state.past_age, hard),
+            "u_clock": (*steady(state.time), *steady(state.fall)),
             "u_lamp_light": lamp_light(state), "u_flare": tuple(sparks * v for v in state.flares) or (0.0,) * LAMPS,
             "u_strikes": (*strikes, *(0.0,) * (4 * CONCRETE_RAIN_STRIKES - len(strikes))),
-            "u_heard": (*heard, *(0.0,) * (4 * HEARD_SAMPLES - len(heard))), "u_waves": (math.fmod(state.time * WAVE_LINES, WAVE_ROUND), 0.0, 0.0, 0.0),
+            "u_heard": (*heard, *(0.0,) * (4 * HEARD_SAMPLES - len(heard))), "u_waves": (math.fmod(state.time * WAVE_LINES, WAVE_ROUND), state.past_age, *steady(state.weather)),
             "u_windows": (street_of(read).window * lit, OTHER_WINDOWS * lit, 0.0, 0.0),
             "u_leaves": (float(read["concrete_rain_leaves"]), float(read["concrete_rain_leaf_drift"]), *window_values(state)),
             "u_show": (*SHOW, 0.0, 0.0)}

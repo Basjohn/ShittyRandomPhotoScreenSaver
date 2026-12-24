@@ -69,8 +69,8 @@ LAMPS_GLSL = """
 struct Lamp { vec3 at; float size; vec3 light; };   // light: power over the ball's own disc
 const int LAMPS = 8;
 const vec3 AMBER = vec3(1.0, 0.27, 0.036), COOL = vec3(0.07, 0.46, 1.0);
-#ifndef SPRAY_CLOCK
-#define SPRAY_CLOCK 0.0
+#ifndef SPRAY
+#define SPRAY(pace) ((pace) * 0.0)
 #endif
 #ifndef LIT
 #define LIT(i) LAMP[i].light      // a frame's own passes put the lamps' colours of the moment in here
@@ -621,14 +621,14 @@ vec3 ground(vec3 o, vec3 v, float t) {      // rain breaks to spray on the road 
 vec3 spray(vec3 o, vec3 v, float t) {
     float far = min(t, 95.0); if (far < 12.0) return vec3(0.0); vec3 sum = vec3(0.0); float dt = (far - 12.0) / 5.0;
     for (int i = 0; i < 5; ++i) { vec3 p = o + v * (12.0 + dt * (float(i) + 0.75)); float high = max(p.y, 0.0), thick = exp(-0.95 * high) + 0.10 * exp(-0.16 * high); if (thick < 0.02) continue;
-        vec2 q = p.xz * 0.16 + vec2(0.05, 0.02) * SPRAY_CLOCK; thick *= 0.25 + 1.6 * smoothstep(0.25, 0.80, 0.62 * vnoise3(vec3(q, 0.35 * high + 0.05 * SPRAY_CLOCK)) + 0.38 * vnoise3(vec3(q * 2.7 + 5.0, 0.8 * high)));
+        vec2 q = p.xz * 0.16, blows = vec2(0.05, 0.02); thick *= 0.25 + 1.6 * smoothstep(0.25, 0.80, 0.62 * vnoise3(vec3(q + SPRAY(blows), 0.35 * high + SPRAY(0.05))) + 0.38 * vnoise3(vec3(q * 2.7 + 5.0 + SPRAY(blows * 2.7), 0.8 * high)));
         vec3 light = mix(vec3(0.0110, 0.0112, 0.0118), vec3(0.0085, 0.0200, 0.0275), cool(o, v)); for (int k = 0; k < 7; ++k) { if (k == 5) continue; vec3 to = LAMP[k].at - p; float d2 = dot(to, to) + 6.0; light += LIT(k) * LAMP[k].size * LAMP[k].size * (k == 3 || k == 6 ? 0.055 : k == 0 ? 0.0085 : 0.0135) / d2; }
         sum += light * thick * (1.0 - exp(-0.060 * dt)) * exp(-0.010 * float(i) * dt); }
     return sum;
 }
 vec3 banks(vec3 o, vec3 v, float t) {
     const float ROW[4] = float[4](27.0, 41.0, 57.0, 78.0); vec3 sum = vec3(0.0); if (v.z < 0.05) return sum;
-    for (int i = 0; i < 4; ++i) { float d = ROW[i] / v.z; if (d > t) break; vec3 p = o + v * d; float high = max(p.y, 0.0); vec2 q = vec2(p.x * 0.085 + 0.022 * float(i + 1) * SPRAY_CLOCK + 9.0 * float(i), p.y * 0.17); float thick = smoothstep(0.22, 0.78, 0.62 * vnoise(q) + 0.38 * vnoise(q * 2.7 + 4.0)) * (exp(-0.13 * high) + 0.55 * exp(-0.55 * high));
+    for (int i = 0; i < 4; ++i) { float d = ROW[i] / v.z; if (d > t) break; vec3 p = o + v * d; float high = max(p.y, 0.0); vec2 q = vec2(p.x * 0.085 + 9.0 * float(i), p.y * 0.17), blows = vec2(0.022 * float(i + 1), 0.0); float thick = smoothstep(0.22, 0.78, 0.62 * vnoise(q + SPRAY(blows)) + 0.38 * vnoise(q * 2.7 + 4.0 + SPRAY(blows * 2.7))) * (exp(-0.13 * high) + 0.55 * exp(-0.55 * high));
         vec3 light = mix(vec3(0.0058, 0.0064, 0.0072), vec3(0.0030, 0.0078, 0.0112), cool(o, v)); for (int k = 0; k < 7; ++k) { if (k == 5) continue; vec3 to = LAMP[k].at - p; float d2 = dot(to, to); light += LIT(k) * LAMP[k].size * LAMP[k].size * (k == 3 || k == 6 ? 0.020 : 0.0032) / (d2 + 9.0); } sum += light * thick; }
     return sum;
 }

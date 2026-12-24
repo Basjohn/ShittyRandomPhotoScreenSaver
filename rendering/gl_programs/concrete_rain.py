@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from rendering.gl_programs import concrete_splash as splash
 from rendering.gl_programs.concrete_street import LAMPS, LIVE_GLSL, STREET_GLSL, VIEW_GLSL, VIEW_MEMBERS
-from rendering.gl_programs.concrete_water import PLACES_GLSL, STRIKE_GLSL, STRIKES, WATER_MEMBERS
+from rendering.gl_programs.concrete_water import CLOCKS_GLSL, PLACES_GLSL, STRIKE_GLSL, STRIKES, WATER_MEMBERS
 
 #: Streaks at the hardest rain; splashes at a time, and the parts of one (its veil of spray, then its drops). Each of the
 #: music's strikes has a splash of its own, the first ones: a heavy drop's crown.
@@ -23,12 +23,22 @@ GREAT = 9
 KICK_LEAST = 0.77
 DRAWS = {"streaks": STREAKS, "splashes": (SPLASHES + POUR_SPLASHES + STRIKES * STRIKE_SPLASHES) * PARTS}
 SAMPLERS = ("uSkin", "uStreet", "uReachA", "uReachB")
-MEMBERS = "layout(std140, binding = 0) uniform ConcreteRain { mat4 uMatrix; vec2 u_resolution; " + VIEW_MEMBERS + " " + WATER_MEMBERS + " };\n"
+MEMBERS = "layout(std140, binding = 0) uniform ConcreteRain { mat4 uMatrix; vec2 u_resolution; " + VIEW_MEMBERS + " " + WATER_MEMBERS + " };\n" + CLOCKS_GLSL
 BLOCK = (MEMBERS + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SAMPLERS)))
+#: The street's noise worked out, gone round where the kept table goes round (``clockRuns``): the same numbers within 512 of 0.
+#: ``BORN``: where something that ran with the clock was when what is now ``age`` old began.
+ROUND_NOISE_GLSL = """
+#define BORN(pace) (clockRuns(SECONDS, pace) - (pace) * age)
+int roundCell(int c) { return ((c + 512) & 1023) - 512; }
+float roundNoise(vec2 p) { ivec2 c = ivec2(floor(p)); vec2 f = p - vec2(c); f = f * f * (3.0 - 2.0 * f); float r = 0.0;
+    for (int i = 0; i < 4; ++i) { ivec2 o = ivec2(i & 1, i >> 1); vec2 w = mix(1.0 - f, f, vec2(o)); r += w.x * w.y * h3(ivec3(roundCell(c.x + o.x), roundCell(c.y + o.y), 7)).x; } return r; }
+float roundNoise3(vec3 p) { ivec3 c = ivec3(floor(p)); vec3 f = p - vec3(c); f = f * f * (3.0 - 2.0 * f); float r = 0.0;
+    for (int i = 0; i < 8; ++i) { ivec3 o = ivec3(i & 1, (i >> 1) & 1, i >> 2), at = c + o; vec3 w = mix(1.0 - f, f, vec3(o)); r += w.x * w.y * w.z * h3(ivec3(roundCell(at.x), roundCell(at.y), roundCell(at.z))).x; } return r; }
+"""
 #: What every vertex stage of the falling water begins with.
 VERTEX_HEAD = ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + BLOCK
            + f"const int PARTS = {PARTS}, STRIKES = {STRIKES}, STRIKE_SPLASHES = {STRIKE_SPLASHES}, POUR_SPLASHES = {POUR_SPLASHES}, GREAT = {GREAT};\nconst float KICK_LEAST = {KICK_LEAST!r}, STREAKS = {float(STREAKS)!r}, SPLASHES = {float(SPLASHES)!r};\n" + STRIKE_GLSL
-           + VIEW_GLSL + LIVE_GLSL + STREET_GLSL + PLACES_GLSL + """
+           + VIEW_GLSL + LIVE_GLSL + STREET_GLSL + ROUND_NOISE_GLSL + PLACES_GLSL + """
 layout(location = 0) out vec3 vPlace;      // across, along (-1 .. 1), what it is: 0 a streak, .3 a thrown drop, 1 a veil of spray
 layout(location = 1) flat out vec4 vLight;      // its light, how far away it is
 layout(location = 2) out vec2 vPixel;      // where on the view
@@ -48,7 +58,7 @@ float heavyAs(vec4 one) { return min(one.z * clamp(pow(length(one.xy - u_street_
 // How far the rain is past an ordinary one: a loud passage's.
 float downpour() { return smoothstep(0.35, 0.95, u_water.y); }
 // And how far it is a drizzle: fine short threads that fall evenly, none much bolder than the next, and no heavy drop among them.
-float drizzle() { return smoothstep(0.36, 0.16, u_clock.w); }
+float drizzle() { return smoothstep(0.36, 0.16, HARD); }
 void hide() { vPixel = vec2(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
 // A soft stroke from a to b (pixels), so wide to each side; what is thinner than a pixel is drawn a pixel wide and fainter.
 float stroke(vec2 a, vec2 b, float wide) {
@@ -58,7 +68,7 @@ float stroke(vec2 a, vec2 b, float wide) {
 }
 """)
 #: And every fragment stage that lights something itself.
-LIT_GLSL = VIEW_GLSL + LIVE_GLSL + STREET_GLSL
+LIT_GLSL = VIEW_GLSL + LIVE_GLSL + STREET_GLSL + ROUND_NOISE_GLSL
 HEAD = "#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n" + MEMBERS
 FRAGMENT_HEAD = HEAD + BLOCK[len(MEMBERS):] + LIT_GLSL
 _STREAKS = """
@@ -66,11 +76,11 @@ void main() {
     int n = gl_InstanceIndex; vBody = 0.0; vPlace = vec3(0.0); vLight = vec4(0.0);
     float shown = clamp(pow(u_water.y, 0.85) * STREAKS - float(n), 0.0, 60.0) / 60.0; if (shown <= 0.0) { hide(); return; }
     vec3 own = roll(n, 0, 91), way_ = roll(n, 1, 91); float away = mix(0.9, 26.0, pow(own.x, 1.15)), tall = away * u_street_size.y / u_street_size.x / u_street_eye.w * 1.25 + 0.5, pace = mix(6.5, 9.0, own.y);
-    float turn = u_clock.y * pace / tall + 17.0 * own.z; vec3 r = roll(n, int(mod(floor(turn), 65536.0)), 92);
+    float turn = clockTurns(FALLING, pace / tall, 17.0 * own.z); vec3 r = roll(n, int(mod(floor(turn), 65536.0)), 92);
     float c = cos(u_street_aim.x), s = sin(u_street_aim.x); vec3 ahead = vec3(s, 0.0, c), side = vec3(c, 0.0, -s);
     vec3 p = u_street_eye.xyz + ahead * away + side * (r.x - 0.5) * away / u_street_eye.w * 1.2; p.y += -away * tan(u_street_aim.y) + tall * (0.5 - fract(turn));
     if (p.y < 0.02) { hide(); return; }
-    vec2 gust = p.xz * 0.35 + vec2(0.5, 0.2) * u_water.x; float curtain = mix(smoothstep(0.25, 0.75, 0.65 * vnoise(gust) + 0.35 * vnoise(gust * 2.7 + 9.0)), 0.6, drizzle());      // rain comes in curtains
+    vec2 gust = p.xz * 0.35, blows = vec2(0.5, 0.2); float curtain = mix(smoothstep(0.25, 0.75, 0.65 * roundNoise(gust + clockRuns(WEATHER, blows)) + 0.35 * roundNoise(gust * 2.7 + 9.0 + clockRuns(WEATHER, blows * 2.7))), 0.6, drizzle());      // rain comes in curtains
     float bold = mix(0.16, BOLD.y, pow(way_.x, mix(BOLD.x, 3.0, drizzle()))) * mix(BOLD.z, 1.0, smoothstep(3.0, 8.0, away)) * mix(0.46, 0.44, smoothstep(1.5, 6.0, away)) * mix(1.0, 0.30, smoothstep(7.0, 20.0, away)) * smoothstep(0.5, 6.0, away + 1.5) * mix(0.45, 1.25, curtain);
     vec3 way = normalize(vec3(0.012 + 0.03 * (curtain - 0.5) + 0.060 * (way_.y - 0.5), -1.0, 0.01 + 0.03 * (way_.z - 0.5))), q = p - way * pace * mix(0.014, 0.040, r.z * r.z) * RAIN.y * (1.0 + 0.4 * downpour() - 0.3 * drizzle()) * clamp(away / 5.0, 0.30, 1.6), v = p - u_street_eye.xyz; float far = length(v); v /= far; if (STANDING > 0.0) q = p - way * min(length(p - q), 0.052 * away);
     float thin = stroke(pixelOf(q), pixelOf(p), mix(0.00040, 0.00085, r.y) * RAIN.x * mix(3.2, 2.0, smoothstep(1.5, 6.0, away)) * (1.0 + 0.10 * far) / far * u_street_eye.w * u_street_size.x);
@@ -91,12 +101,12 @@ void main() {
              // a hit's water stands in more light than the drizzle's
     } else if (whole < first + POUR_SPLASHES) {
         vec3 own = roll(whole, 0, 85); shown = clamp(u_pour.x * float(POUR_SPLASHES) - float(whole - first), 0.0, 1.0); if (shown <= 0.0) { hide(); return; }
-        float every = mix(0.16, 0.34, own.x), now = u_clock.x / every + 13.0 * own.y; turn = int(mod(floor(now), 65536.0)); age = fract(now) * every;
+        float every = mix(0.16, 0.34, own.x), now = clockTurns(SECONDS, 1.0 / every, 13.0 * own.y); turn = int(mod(floor(now), 65536.0)); age = fract(now) * every;
         vec3 r = roll(whole, turn, 86); float th = 6.2832 * r.x, out_ = 0.17 * sqrt(r.y) * (0.5 + 0.5 * min(u_pour.x, 1.5)); at = pourFoot(u_pour.x) + vec2(cos(th), sin(th)) * out_ + LIP_WAY.xz * out_ * 0.6; if (whole % 5 < 2) { vec2 g = vec2(0.505 + 0.10 * r.x, 2.95 + 0.85 * (r.y - 0.5)); at = g * mat2(0.9848, 0.1736, -0.1736, 0.9848); }      // and where it falls over the kerb into the grate
         strong = mix(0.35, 1.7, r.z * r.z * r.z) * (0.6 + 0.4 * u_pour.x); lit = 1.5;
     } else {
         float n = float(whole - first - POUR_SPLASHES); shown = clamp(u_water.y * SPLASHES - n, 0.0, 12.0) / 12.0; if (shown <= 0.0) { hide(); return; }
-        vec3 own = roll(whole, 0, 82); float every = mix(0.45, 1.1, own.x), now = u_clock.x / every + 13.0 * own.y; turn = int(mod(floor(now), 65536.0)); age = fract(now) * every;
+        vec3 own = roll(whole, 0, 82); float every = mix(0.45, 1.1, own.x), now = clockTurns(SECONDS, 1.0 / every, 13.0 * own.y); turn = int(mod(floor(now), 65536.0)); age = fract(now) * every;
         vec3 r = roll(whole, turn, 83); float away = mix(1.0, 10.0, pow(r.x, 0.8)), c = cos(u_street_aim.x), s = sin(u_street_aim.x);
         at = u_street_eye.xz + vec2(s, c) * away + vec2(c, -s) * (r.y - 0.5) * away / u_street_eye.w * 1.15; strong = mix(0.25, 2.1, pow(r.z, 5.0)) * mix(1.2, 0.8, r.x) * (1.0 + 0.45 * downpour()) * SPLASH.w; strong = min(strong, mix(9.0, 0.55, drizzle())); lit = SPLASH.x;
     }
