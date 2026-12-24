@@ -107,8 +107,9 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       hears the state, not a card's text; the route through the card's model is gone. It moves without a Media card too,
       which was the one fault. Before and after with the same recorded states: the same edges and the same calls to the
       capture. An edge comes 0.025 ms after the state is accepted, where it took 1.2 to 2.5 ms (medians of 200), for the
-      Visualizer is told before the cards and had waited for one or two of them.
-      What the second step needs is written where it will be built: [Hosts
+      Visualizer is told before the cards and had waited for one or two of them. Two faults of the full display's Now
+      Playing went with it: a Save in Edit that closed its Media card left it on the closed one, and any display that
+      could not be shown took the card off it. What the second step needs is written where it will be built: [Hosts
       8.0](../Future_Work/ShittyMusicPlayer/Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-2026).
 
 ## Index

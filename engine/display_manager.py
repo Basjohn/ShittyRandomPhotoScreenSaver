@@ -3287,6 +3287,8 @@ class DisplayManager(QObject):
         if not isinstance(widgets, Mapping):
             raise TypeError("CUSTOM live config commit requires a mapping")
         self._widgets_config_snapshot = deepcopy(dict(widgets))
+        if self._quick_visualizer_unit is not None:         # the Save may have closed the Media card it showed
+            self._bind_now_playing_media(self._quick_visualizer_unit)
 
     def _commit_quick_visualizer_presence(self, enabled: bool) -> bool:
         """Reconcile the single Visualizer owner without replacing DisplayManager.
@@ -5404,8 +5406,12 @@ class DisplayManager(QObject):
         """The Media card whose state the full-display Now Playing on *unit* shows; without a card it shows nothing.
         Whether music plays the Visualizer hears itself (``follow_playback``)."""
 
-        model = self._quick_visualizer_media_model = self._resolve_quick_visualizer_media_model(unit)
-        if model is not None and _takeover_coordinator(self) is not None:
+        model = self._resolve_quick_visualizer_media_model(unit)
+        if model is None:
+            self._release_now_playing_media()
+            return
+        self._quick_visualizer_media_model = model
+        if _takeover_coordinator(self) is not None:
             self._publish_expanded_overlay_media(model)
 
     def _release_now_playing_media(self) -> None:
@@ -5820,6 +5826,8 @@ class DisplayManager(QObject):
                 self._release_quick_visualizer_routes(display)
                 if display in self.displays:
                     self.displays.remove(display)
+                if self._quick_visualizer_unit is not None:         # on another display, which goes on
+                    self._bind_now_playing_media(self._quick_visualizer_unit)
             if startup_generation is not None and startup_generation == self._display_startup_generation:
                 expected = self._display_startup_ready_expected
                 was_pending = id(display) in expected

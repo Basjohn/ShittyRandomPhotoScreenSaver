@@ -183,3 +183,32 @@ def test_with_the_media_family_off_there_is_neither_a_visualizer_nor_a_runtime(s
     rig.manager.replace_widgets_snapshots()
     rig.manager.renew_live_presentation(SETTINGS_EXIT)
     assert rig.owner is None and shared_media_owner_count() == 0
+
+
+def test_now_playing_shows_a_media_card_that_is_there(stage):
+    """A Save in Edit that closed the card it showed left it on the retired one until the displays were rebuilt."""
+    rig = stage(card="ALL")
+    manager = rig.manager
+    models = [card.model for card in rig.cards()]
+    assert manager._quick_visualizer_media_model is models[0]
+    for unit, then in zip(tuple(manager.displays), (models[1], None)):
+        assert unit.presenter.retire_live_custom_layout_item("media")
+        manager._commit_quick_custom_layout_config_snapshot(manager._widgets_config_snapshot)
+        assert manager._quick_visualizer_media_model is then
+
+
+def test_a_display_that_cannot_show_takes_nothing_from_the_other(stage, monkeypatch):
+    """Any display that failed took the card off Now Playing, and the Visualizer on another one stood still with it."""
+    rig = stage(card="ALL")
+    stays, fails = rig.manager.displays
+    model = rig.cards()[0].model
+
+    def refuse(_unit):
+        raise RuntimeError("no surface")
+
+    monkeypatch.setattr(type(fails), "show_on_screen", refuse)
+    assert rig.manager._show_display_widget(fails) is False
+    assert rig.manager.displays == [stays]
+    assert rig.manager._quick_visualizer_media_model is model
+    rig.say(_track(PLAYING))
+    assert rig.hears_playing
