@@ -5,49 +5,27 @@ passes (``rendering/gl_programs/ribbon.py``): the caller draws ``body`` inside `
 ``light`` afterwards inside ``emission_writes`` with additive blending on colour. Both need the world view matrix,
 which is rebased with the packet origin exactly as the MVP is, so no shader mixes local and absolute space.
 """
-import math
 import weakref
 from contextlib import contextmanager
 
-import numpy as np
 from OpenGL import GL as gl
-from rendering.quick.scene3d.ribbon_values import (
-    GRADE_OFF,
-    GRADE_STOPS,
-    RibbonValues,
-    STRAY_SEGMENTS,
-    _FRAGMENTS,
-    _continuation_draw_ranges,
-    _floor_contact,
-    _floor_give_values,
-    _pulse_rim_values,
-    _sweep_axis,
-    ribbon_grade,
-)
+from rendering.quick.scene3d.ribbon_values import (RibbonValues, STRAY_SEGMENTS, _FRAGMENTS, _continuation_draw_ranges,
+                                                   _sweep_axis)
 from PySide6.QtGui import QOpenGLContext
 
 from core.ribbon_style import RibbonMaterial, RibbonSparks, RibbonStrays
-from core.ribbon_packet import MAX_PACKET_BYTES, MAX_RIBBONS, RIBBON_BYTES, KNOT_ROWS, RibbonPacket
-from core.ribbon_frames import MAX_STRIP_STATIONS
-from rendering.gl_programs.ribbon import (RIBBON_BODY_FRAGMENT, RIBBON_FRAGMENT, RIBBON_LIGHT_FRAGMENT,
-                                          RIBBON_SPARK_FRAGMENT, RIBBON_SPARK_VERTEX, RIBBON_STRAY_FRAGMENT,
-                                          RIBBON_STRAY_VERTEX, RIBBON_VERTEX, RIBBON_CONTINUOUS_VERTEX)
+from core.ribbon_packet import MAX_PACKET_BYTES, MAX_RIBBONS, RIBBON_BYTES, RibbonPacket
+from rendering.gl_programs.ribbon import (RIBBON_BODY_FRAGMENT, RIBBON_LIGHT_FRAGMENT, RIBBON_SPARK_FRAGMENT,
+                                          RIBBON_SPARK_VERTEX, RIBBON_STRAY_FRAGMENT, RIBBON_STRAY_VERTEX,
+                                          RIBBON_VERTEX, RIBBON_CONTINUOUS_VERTEX)
 from rendering.gl_programs.ribbon import RIBBON_COHORT_STRAY_VERTEX,RIBBON_COHORT_STRAY_FRAGMENT
 from rendering.gl_programs.ribbon import (RIBBON_BLOCK, RIBBON_COHORT_STRAY_BLOCK, RIBBON_FLOOR_GIVE_UNIT,
                                           RIBBON_SPARK_BLOCK, RIBBON_STRAY_BLOCK)
 from rendering.gl_programs.portable import pack_block
-from core.ribbon_strand_cohorts import COHORT_BYTES,COHORT_ROWS
-from core.ribbon_geometry import MAX_PATH_SAMPLES
-from rendering.gl_programs.mist import FOG_OFF
+from core.ribbon_strand_cohorts import COHORT_BYTES
 from tools.gl_reference import gl_query
 from tools.gl_reference.resources import MeshResources, warm_programs
 from tools.gl_reference.stream import StreamRing
-
-_MATERIAL_UNIFORMS = ('uViewZ', 'uEye', 'uStrands', 'uRim', 'uBody', 'uFill', 'uGlint', 'uEnds',
-                      'uMist', 'uMistShape', 'uMistOrigin', 'uTone',
-                      'uViewport', 'uFogVolume', 'uFogView', 'uFogLens', 'uFogRange', 'uGradeStops', 'uGrade', 'uFloorContact', 'uGlow',
-                      'uLattice', 'uLatticeTone', 'uWeave')
-
 
 # Texture unit of the yielding floor's field (``floor_give.py``), the programs' sampler binding
 # (``rendering.gl_programs.ribbon``); a plain constant there so the primitive stays free of any scene owner.

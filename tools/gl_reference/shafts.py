@@ -17,21 +17,12 @@ is allocated per frame, and a target without shafts draws exactly as before.
 from __future__ import annotations
 
 import ctypes
-from dataclasses import dataclass
 
 from OpenGL import GL as gl
 
-from rendering.gl_programs.scene3d_shafts import (
-    SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS, SHAFT_TAPS, ShaftLight, fine_reach,
-    DOWNSAMPLE_FRAGMENT as _DOWNSAMPLE_FRAGMENT,
-    DOWNSAMPLE_SAMPLES_FRAGMENT as _DOWNSAMPLE_SAMPLES_FRAGMENT,
-    DOWNSAMPLE_SAMPLES_BLOCK as _DOWNSAMPLE_SAMPLES_BLOCK,
-    GATHER_FRAGMENT as _GATHER_FRAGMENT,
-    GATHER_BLOCK as _GATHER_BLOCK,
-)
-
-from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
-from rendering.gl_programs.portable import portable_program
+from rendering.gl_programs.scene3d_shafts import (SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS, ShaftLight, fine_reach,
+                                                  DOWNSAMPLE_SAMPLES_BLOCK as _DOWNSAMPLE_SAMPLES_BLOCK,
+                                                  GATHER_FRAGMENT as _GATHER_FRAGMENT, GATHER_BLOCK as _GATHER_BLOCK)
 
 from rendering.quick.scene3d.post import FULLSCREEN_VERTEX_SOURCE
 from tools.gl_reference.uniforms import PassBlocks

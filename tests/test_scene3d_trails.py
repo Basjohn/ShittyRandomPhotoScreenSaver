@@ -1,33 +1,10 @@
-"""Motion trails: faint, fading, light outlines of where pieces just were, offered only where
-they help, never on a piece that is (nearly) still, and dropped with the run.
-
-GPU checks render offscreen through the transition capture harness; no window is shown.
-"""
+"""Motion trails: faint, fading, light outlines of where pieces just were, never on a piece that is (nearly) still."""
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
 from rendering.gl_programs import scene3d as lib
-from rendering.quick.transitions.implementations import (
-    block_spins,
-    crumble,
-    exploding_tiles,
-    glass_shatter,
-    pixel_accretion,
-)
-
-_TRAILED = (("block_spins", "left", "blockspin", 0.45), ("exploding_tiles", "center_out", "exploding_tiles", 0.3),
-            ("glass_shatter", "left", "glass_shatter", 0.4), ("crumble", None, "crumble", 0.65),
-            ("pixel_accretion", "left", "pixel_accretion", 0.4))
-_TRAIL_MODULES = {
-    "block_spins": (block_spins, 1),
-    "exploding_tiles": (exploding_tiles, 1),
-    "glass_shatter": (glass_shatter, 1),
-    "crumble": (crumble, 2),   # chunks and optional debris are distinct programs.
-    "pixel_accretion": (pixel_accretion, 1),
-}
-
 
 def test_ghosts_trail_the_moment_at_a_fixed_real_time_oldest_and_faintest_first():
     ghosts = lib.scene3d_trail_ghosts(0.5, 8000)
@@ -54,36 +31,3 @@ def test_the_ghost_transform_keeps_the_shader_and_writes_only_the_fade_of_moving
         lib.scene3d_ghost_fragment(fragment)
     with pytest.raises(ValueError):
         lib.scene3d_ghost_fragment("#version 460 core\nout vec4 Colour;\nvoid main() {}\n")
-
-
-def test_each_ghost_draws_with_its_own_copy_of_its_pass_block():
-    # N1.6: a ghost pass binds one scope; every ghost's draw reads the pass's values, its own moment and its own fade.
-    from contextlib import contextmanager
-    from types import SimpleNamespace
-
-    from tools.gl_reference.motion import set_motion_values
-    from tools.gl_reference.trails import draw_ghosts
-
-    block = lib.Scene3DBlockLayout.of("Ghosts", (("uProgress", "float"), ("uProgressBefore", "float"),
-                                                 ("uViewport", "vec2"), ("uGhostFade", "float"), ("uDepth", "float")))
-    events = []
-
-    class Blocks:
-        @contextmanager
-        def bound(self, data):
-            events.append(("bind", data))
-            yield lambda again: events.append(("rebind", again))
-
-    values = {"uDepth": 0.5}
-    set_motion_values(values, SimpleNamespace(viewport=(0, 0, 640, 360)), 0.4)
-    ghosts = ((0.1, 0.2), (0.2, 0.4), (0.3, 0.6))
-    drawn = []
-    draw_ghosts(Blocks(), block, values, iter(ghosts), lambda time: {"uProgress": time},
-                lambda: drawn.append(events[-1][1]))
-    assert [kind for kind, _data in events] == ["bind", "rebind", "rebind"]
-    assert drawn == [block.pack({"uProgress": time, "uProgressBefore": 0.4, "uViewport": (640.0, 360.0),
-                                 "uGhostFade": fade, "uDepth": 0.5}) for time, fade in ghosts]
-    events.clear()
-    draw_ghosts(Blocks(), block, values, (), lambda time: {"uProgress": time}, lambda: drawn.append(None))
-    assert not events and len(drawn) == len(ghosts)
-

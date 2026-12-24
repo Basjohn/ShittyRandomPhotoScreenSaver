@@ -78,7 +78,8 @@ from rendering.quick.scene3d.motion import MOTION_BLUR_PROGRAMS
 from tools.gl_reference.motion import MotionBlur
 from tools.gl_reference.post import BLOOM_PROGRAMS, BloomChain
 from rendering.quick.scene3d.post import FULLSCREEN_VERTEX_SOURCE
-from tools.gl_reference.shafts import SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS, LightShafts, ShaftLight
+from rendering.gl_programs.scene3d_shafts import SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS, ShaftLight
+from tools.gl_reference.shafts import LightShafts
 from tools.gl_reference.uniforms import PASS_BLOCK_BINDING, PassBlocks
 
 SCENE_TARGET_BUCKET = 64

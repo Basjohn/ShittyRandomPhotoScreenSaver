@@ -9,7 +9,6 @@ from rendering.gl_programs.waveform_atmosphere import FIELD_RIBBONS
 from rendering.gl_programs.waveform_floor_give import (FLOOR_GIVE_SECTION_COMPUTE,FLOOR_GIVE_BLUR_COMPUTE,
                                                        FLOOR_GIVE_ROWS,FLOOR_GIVE_SECTION_BLOCK,
                                                        FLOOR_GIVE_BLUR_BLOCK)
-from rendering.gl_programs.ribbon import RIBBON_GRADE_STOPS
 
 # Texture unit the yielding floor's field is bound to for the floor and ribbon passes (clear of the floor's 0-4, the
 # mist's 8-12 and 15 and the world field's 14).

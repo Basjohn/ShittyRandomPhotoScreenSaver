@@ -1,6 +1,5 @@
 """Retained waveform scene composed over shared Scene3D owners; no window, context or clock."""
 from __future__ import annotations
-import struct
 from pathlib import Path
 from dataclasses import replace
 from contextlib import contextmanager, nullcontext
@@ -10,8 +9,7 @@ from rendering.quick.scene3d.waveform_values import (colour_grade, gradient_at)
 from PySide6.QtGui import QOpenGLContext
 from tools.gl_reference import gl_query
 from core.ribbon_packet import KNOT_ROWS
-from core.ribbon_continuation import continuation_bounds, frustum_axial_span
-from core.waveform_ribbon_scene import Floor, Recipe, SPEC, FLOOR_CONTACT
+from core.waveform_ribbon_scene import Floor, FLOOR_CONTACT
 from rendering.gl_programs.waveform_ribbon import (FLOOR_BLOCK, FLOOR_PATHS_BINDING, FLOOR_VERTEX, FLOOR_FRAGMENT,
                                                    FLAT)
 from rendering.gl_programs.waveform_atmosphere import (BODY_FIELD_UNIT, MEDIUM_BLOCK, MEDIUM_INJECT_SOURCE, SKY_BLOCK,
@@ -20,13 +18,12 @@ from rendering.gl_programs.portable import pack_block
 from rendering.gl_programs.mist import FOG_OFF
 from rendering.gl_programs.mip_chain import MIP_BOX_TEXTS, mip_levels
 from tools.gl_reference.mip_chain import dispatch_mip_chain
-from rendering.gl_programs.reflection import mirror_view
 from tools.gl_reference.fog_volume import FogVolume
 from tools.gl_reference.floor_give import FloorGiveField, FLOOR_GIVE_UNIT
 from tools.gl_reference.pulse_rim import PulseRimField
 from tools.gl_reference.reflection import PlanarReflection
 from tools.gl_reference.resources import MeshResources
-from tools.gl_reference.ribbon import GRADE_STOPS, RibbonPrimitive, ribbon_grade
+from tools.gl_reference.ribbon import RibbonPrimitive
 from tools.gl_reference.ribbon_bursts import RibbonBurstRenderer
 from tools.gl_reference.waveform_field import WaveformField
 from tools.gl_reference.target import SceneTarget
@@ -46,8 +43,8 @@ OWNED = dict(restore=False)
 from rendering.quick.scene3d.waveform_plan import (capped, field_receiver_values, floor_prepass,  # noqa: E402,F401
                                                    floor_images, floor_light_pass, floor_values, fog_focus, fog_grid,
                                                    frame_geometry, history_mist, history_mvp, medium_values,
-                                                   reflection_size, sky_values, slope_pixels)
-from tools.gl_reference.pulse_rim import pulse_rim_values  # noqa: E402
+                                                   reflection_size, sky_values)
+from rendering.quick.scene3d.waveform_values import pulse_rim_values  # noqa: E402
 from tools.gl_reference.floor_give import floor_give_values  # noqa: E402
 
 
@@ -105,19 +102,6 @@ def _map_texture(pixels: np.ndarray, size: tuple[int, int], fmt: str, chains: di
     for wrap in (gl.GL_TEXTURE_WRAP_S,gl.GL_TEXTURE_WRAP_T):
         gl.glTextureParameteri(texture,wrap,gl.GL_REPEAT)
     return texture
-
-
-def _slope_texture(height: np.ndarray) -> int:
-    """The slope map of a height map (``waveform_plan.slope_pixels``) as the floor reads it, its chain by a box-kernel
-    program made for the call (``tools/compute_pass_identity.py``'s slope pass)."""
-    from tools.gl_reference.gl_resources import compile_compute_program, delete_program
-
-    program = compile_compute_program(MIP_BOX_TEXTS["rgba16f"], label="waveform slope chain")
-    try:
-        return _map_texture(slope_pixels(height), (int(height.shape[1]), int(height.shape[0])), "rgba16f",
-                            {"rgba16f": program})
-    finally:
-        delete_program(program)
 
 
 class WaveformScene:

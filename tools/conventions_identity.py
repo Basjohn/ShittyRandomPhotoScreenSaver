@@ -1,5 +1,5 @@
 """Conventions identity (N1.4): every transition and every Visualizer mode drawn through its production renderer, in
-a hidden offscreen context, frame by frame: a hash of each frame's pixels and the GL calls the renderers made for it.
+a hidden offscreen context, frame by frame: a hash of each frame's pixels.
 
 N1.4 routes the shaders' OpenGL assumptions (``gl_FragCoord`` as a texel or uv, the hand-written ``ndc * 0.5 + 0.5``,
 the winding choice) through one include whose OpenGL values make every function an identity of today's arithmetic.
@@ -18,8 +18,7 @@ That is proved here, bitwise: record before the change, record after, compare.
 
 Every scene target is opened single-sampled for the run (``single_sample_scene_targets``): a multisampled target is
 not bit-reproducible draw to draw on this GPU (``owner_render_parity``'s measurement), a single-sampled one is. Each
-item records its frame hashes, its GL calls per frame (the render modules' ``OpenGL.GL`` calls, counted as
-``compute_pass_identity.counting`` counts them) and one PNG still from the middle of the run.
+item records its frame hashes and one PNG still from the middle of the run.
 
     python tools/conventions_identity.py record --out .artifacts/evidence/native_core/<topic>/<YYYYMMDD>_<label>
         [--part transitions|modes|all] [--only NAME ...]
@@ -30,10 +29,8 @@ No window: offscreen targets and the hidden Quick host. Writes only into the evi
 from __future__ import annotations
 
 import argparse
-import contextlib
 import hashlib
 import json
-import pkgutil
 import re
 import sys
 import time
@@ -47,20 +44,6 @@ from tools import artifact_paths, evidence_media  # noqa: E402
 
 TRANSITION_SIZE = (640, 360)
 FRAMES = 12          # progress points per transition run, 0 to 1 in order
-
-
-def _import_render_modules() -> None:
-    """Every ``rendering`` module imported before counting starts (counting swaps the ``gl`` of loaded modules)."""
-    import importlib
-
-    import rendering
-    for info in pkgutil.walk_packages(rendering.__path__, "rendering."):
-        with contextlib.suppress(Exception):
-            importlib.import_module(info.name)
-
-
-def _frame_calls(counter: dict) -> int:
-    return sum(counter.values())
 
 
 def _check_conventions_binding(tally: dict) -> None:
@@ -111,7 +94,7 @@ def transition_cases():
 
 def record_transitions(out: Path, only, summary: dict) -> None:
     """Every transition case drawn by the native core as the product draws it (``NativeTransitionCapture``). Only the
-    frames' hashes and one still are recorded: the native frame's GL calls are the core's own, not Python's. On OpenGL
+    frames' hashes and one still are recorded. On OpenGL
     a multisampled scene is not bit-reproducible run to run (the two-run noise floor decided for the core), so a
     transition whose hashes differ between two recordings of the same code is judged by that floor, not as a change."""
     import numpy as np
@@ -170,7 +153,6 @@ def record_modes(out: Path, only, summary: dict, offers: bool = False) -> None:
     from PIL import Image
 
     import tools.expanded_visualizer_evidence as evidence
-    from tools.compute_pass_identity import counting
     from tools.visualizer_replay import owner_render_parity as parity
     from tools.visualizer_replay import owner_worker_gate as gate
     from widgets.spotify_visualizer import engine_worker_link
@@ -181,28 +163,24 @@ def record_modes(out: Path, only, summary: dict, offers: bool = False) -> None:
             continue
         for suffix, settings in mode_runs(mode, offers):
             _record_mode_run(out, summary, mode, suffix, settings, clip, parity, gate, engine_worker_link,
-                             counting, np, Image, zlib)
+                             np, Image, zlib)
 
 
-def _record_mode_run(out, summary, mode, suffix, settings, clip, parity, gate, engine_worker_link, counting, np,
-                     Image, zlib) -> None:
+def _record_mode_run(out, summary, mode, suffix, settings, clip, parity, gate, engine_worker_link, np, Image,
+                     zlib) -> None:
     """One run of ``mode`` at ``settings``, recorded as ``mode:<id><suffix>``."""
     engine_worker_link.reset_run_state_for_testing()
     script = parity.parity_script(clip.frames, mode)
-    counter: dict = {}
-    calls: list[int] = []
     binding = {"held": 0, "lost": 0}
 
-    class CountedMirror(parity.SceneMirror):
+    class CheckedMirror(parity.SceneMirror):
         def frame(self, index):
-            before = _frame_calls(counter)
             record = super().frame(index)
-            calls.append(_frame_calls(counter) - before)
             _check_conventions_binding(binding)
             return record
 
-    mirror = CountedMirror()
-    with parity.single_sample_scene_targets(), counting(counter):
+    mirror = CheckedMirror()
+    with parity.single_sample_scene_targets():
         report = gate.identity_run(mode, script, worker=False, supervisor=None, namespace=None,
                                    settings=settings, scene_mirror=mirror)
     hashes = [record["hash"] for record in report["pixels"]]
@@ -213,12 +191,11 @@ def _record_mode_run(out, summary, mode, suffix, settings, clip, parity, gate, e
         Image.fromarray(pixels[..., :3], "RGB").save(
             out / f"mode_{mode}{suffix.replace(':', '_').replace('=', '-')}.png")
     key = f"mode:{mode}{suffix}"
-    summary["items"][key] = {"hashes": hashes, "gl_calls": calls, "final_mode": report.get("final_mode"),
-                             "gl_calls_by_name": dict(sorted(counter.items())),
+    summary["items"][key] = {"hashes": hashes, "final_mode": report.get("final_mode"),
                              "conventions_binding": binding}
     if binding["lost"]:
         print(f"{key}: the conventions block's binding was lost on {binding['lost']} frames", flush=True)
-    print(f"{key}: {len(set(hashes))} distinct of {len(hashes)} frames, GL calls total {sum(calls)}", flush=True)
+    print(f"{key}: {len(set(hashes))} distinct of {len(hashes)} frames", flush=True)
 
 
 def record(out: Path, part: str, only, offers: bool = False) -> int:
@@ -230,7 +207,6 @@ def record(out: Path, part: str, only, offers: bool = False) -> int:
     from PySide6.QtWidgets import QApplication
 
     app = QApplication.instance() or QApplication(["conventions-identity"])
-    _import_render_modules()
     summary: dict = {"qt": QtCore.qVersion(), "part": part, "items": {}}
     started = time.perf_counter()
     try:
@@ -753,13 +729,8 @@ def pairs(out: Path, ref: str) -> int:
     return 0
 
 
-def _median(values):
-    ordered = sorted(values)
-    return ordered[len(ordered) // 2] if ordered else 0
-
-
 def compare(before: Path, after: Path) -> int:
-    """Each item's frames bit for bit, and its GL calls per frame (median and total)."""
+    """Each item's frames bit for bit."""
     def load(folder):
         items = {}
         for path in sorted(folder.glob("summary_*.json")):
@@ -780,20 +751,12 @@ def compare(before: Path, after: Path) -> int:
         differing = [i for i, (p, q) in enumerate(zip(x["hashes"], y["hashes"])) if p != q]
         same = not differing and len(x["hashes"]) == len(y["hashes"])
         identical &= same
-        if "gl_calls" in x and "gl_calls" in y:
-            calls = (f"GL calls/frame median {_median(x['gl_calls'])} -> {_median(y['gl_calls'])}, "
-                     f"total {sum(x['gl_calls'])} -> {sum(y['gl_calls'])}")
-            changed = {name: (x["gl_calls_by_name"].get(name, 0), y["gl_calls_by_name"].get(name, 0))
-                       for name in set(x["gl_calls_by_name"]) | set(y["gl_calls_by_name"])
-                       if x["gl_calls_by_name"].get(name, 0) != y["gl_calls_by_name"].get(name, 0)}
-        else:                                       # a native transition records its frames' hashes only
-            calls, changed = "frames only", {}
         held = y.get("conventions_binding")
         if held and held["lost"]:
             identical = False
         binding = f"; conventions binding held {held['held']}/lost {held['lost']} frames" if held else ""
         print(f"{key}: {'IDENTICAL' if same else f'DIFFERENT at frames {differing[:8]}'} "
-              f"({len(x['hashes'])} frames); {calls}{binding}{'; by name ' + json.dumps(changed) if changed else ''}")
+              f"({len(x['hashes'])} frames){binding}")
     print("ALL IDENTICAL" if identical else "DIFFERENCES FOUND")
     return 0
 
@@ -801,7 +764,7 @@ def compare(before: Path, after: Path) -> int:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    rec = commands.add_parser("record", help="draw every transition and mode; record frame hashes and GL calls")
+    rec = commands.add_parser("record", help="draw every transition and mode; record frame hashes")
     rec.add_argument("--out", type=artifact_paths.evidence_arg, required=True)
     rec.add_argument("--part", choices=("transitions", "modes", "all"), default="all")
     rec.add_argument("--only", nargs="*", default=(), help="transition identities, case names or mode ids")

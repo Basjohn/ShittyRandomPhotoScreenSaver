@@ -203,7 +203,7 @@ defocus and HDR now exist). Kept as the 2026-10-17 starting point.*
 | Multisampled overlay target, emission, bloom | `SceneTarget`, `BloomChain` | Depth is a renderbuffer: nothing can sample scene depth (T3 compositing, T4 defocus, soft intersections) |
 | God rays | `LightShafts` + `SceneTarget.shaft_writes` | None (a water-surface source is the consumer's) |
 | Per-frame instance data | `StreamRing`, `UniformBlock`, std430 `Scene3DStorageLayout` | None |
-| Large populations | `CompactedPopulation`, compute seam | None for thousands of micro-bubbles |
+| Large populations | Compacted population, compute seam | None for thousands of micro-bubbles |
 | Camera-facing sprites/streaks | `particles.py` (additive, no depth) | Additive light only: cannot draw depth-correct transparent shells |
 | Materials | GGX/Smith/Schlick, environment BRDF (`scene3d.py`); thin-layer refraction/dispersion (`refraction.py`, `spectral.py`) | No sphere-shell thin-film interference; refraction samples a photograph, not the rendered scene behind |
 | Environment light | The photo copy (N4.j) | No procedural underwater environment (surface, window, caustics, depth falloff) |

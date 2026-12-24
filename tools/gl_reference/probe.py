@@ -29,12 +29,7 @@ import ctypes
 import math
 
 from OpenGL import GL as gl
-from rendering.gl_programs.scene3d_probe import (
-    _FACES,
-    _cross,
-    scene3d_probe_face_rotation,
-    scene3d_probe_projection,
-)
+from rendering.gl_programs.scene3d_probe import scene3d_probe_face_rotation, scene3d_probe_projection
 
 from rendering.gl_programs.scene3d_probe import SCENE3D_PROBE_GLSL
 

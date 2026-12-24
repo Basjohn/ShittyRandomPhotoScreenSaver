@@ -7,7 +7,8 @@ import pytest
 from OpenGL import GL as gl
 
 from tools.gl_reference.gl_resources import compile_program, delete_program
-from tools.gl_reference.defocus import SCENE_DEFOCUS_GLSL, DefocusLayer
+from rendering.gl_programs.scene3d_defocus import SCENE_DEFOCUS_GLSL
+from tools.gl_reference.defocus import DefocusLayer
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt

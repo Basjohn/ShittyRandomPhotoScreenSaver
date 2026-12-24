@@ -23,25 +23,26 @@ decisions.
 ## Scope and status
 
 **Scope:** everything the Usu Moonscape vertical still needs from **Blender** (model, materials, rig, clips, export
-preparation), in order, with what "done" means. The vertical's behaviour, runtime architecture (S19–S27) and gates live in
-[`Usu_Moonscape.md`](Usu_Moonscape.md); this file is its authoring companion and owns no runtime decisions. The
+preparation), in order, with what "done" means. The vertical's behaviour, runtime architecture (S19–S27) and gates live
+in [`Usu_Moonscape.md`](Usu_Moonscape.md); this file is its authoring companion and owns no runtime decisions. The
 Windows-local `assets/usu/README.md` records the asset's detailed history (never in Godzips). Authored 2026-10-10.
 
-**Not Blender work.** The moon, craters, starscape, dust and lighting are runtime-procedural (S25–S27, `Usu_Moonscape.md`
-§4): an analytic sphere with seeded craters in the shader, instanced stars, `CompactedPopulation` dust. No moon mesh is
-modelled. Fur is never simulated or groomed (hair particles were tried: ~10 min a frame, nothing to bake); fuzz is sheen
-now and S24 shells at runtime. Blender may optionally serve the moon as a look-development concept render (B7).
+**Not Blender work.** The moon, craters, starscape, dust and lighting are runtime-procedural (S25–S27,
+`Usu_Moonscape.md` §4): an analytic sphere with seeded craters in the shader, instanced stars, compacted-population
+dust. No moon mesh is modelled. Fur is never simulated or groomed (hair particles were tried: ~10 min a frame, nothing
+to bake); fuzz is sheen now and S24 shells at runtime. Blender may optionally serve the moon as a look-development
+concept render (B7).
 
 ---
 
 ## 1. Previewing Usu yourself (no Blender experience needed)
 
 1. Open `assets/usu/Usu_Rig.blend` with Blender 5.2 (`F:\Programming\Blender\blender.exe`, or double-click the file).
-2. Blender shows a yellow bar: *"For security reasons, automatic execution of Python scripts in this file was disabled"*.
-   Click **Allow Execution**. This switches on the small **Usu** preview panel stored in the file (text block
-   `USU_PREVIEW.py`, source `assets/usu/source/usu_preview_panel.py`). It only chooses what plays; it never edits the clips.
-   If you clicked Ignore: open the **Scripting** tab at the top, pick `USU_PREVIEW.py` in the text editor, press
-   **Run Script**, and go back to the **Layout** tab.
+2. Blender shows a yellow bar: *"For security reasons, automatic execution of Python scripts in this file was
+   disabled"*. Click **Allow Execution**. This switches on the small **Usu** preview panel stored in the file (text
+   block `USU_PREVIEW.py`, source `assets/usu/source/usu_preview_panel.py`). It only chooses what plays; it never edits
+   the clips. If you clicked Ignore: open the **Scripting** tab at the top, pick `USU_PREVIEW.py` in the text editor,
+   press **Run Script**, and go back to the **Layout** tab.
 3. Over the big 3D view, press **N** to open the sidebar and click its **Usu** tab.
 4. **Clip:** choose a clip, then **Play** (it repeats until **Pause**); the arrows step to the previous/next clip.
 5. **Camera:** Front, 3/4, Side, Back, High look through the review cameras. **Free** lets you look around yourself:
@@ -70,14 +71,14 @@ EEVEE from the 3/4 camera, are in `assets/usu/review/clips_webp/` (open them in 
 
 ## 3. Remaining work, in order
 
-Each item ends with its check. Visual checks are judged from rendered previews (clip WebPs, pose sheets), not by asking the
-operator; the operator accepts milestones.
+Each item ends with its check. Visual checks are judged from rendered previews (clip WebPs, pose sheets), not by asking
+the operator; the operator accepts milestones.
 
 ### B1–B4 — done for the rough stage (2026-10-10)
 
 - **Ground and in place** (`USU_GROUND.py`): only the root is re-keyed per frame from the evaluated meshes; contact
-  frames sit exactly on the floor (worst sink had been 1.87 units), flight phases only lift, root-rotating clips keep the
-  pelvis horizontally at rest; additive overlays are never grounded.
+  frames sit exactly on the floor (worst sink had been 1.87 units), flight phases only lift, root-rotating clips keep
+  the pelvis horizontally at rest; additive overlays are never grounded.
 - **Ear clearance:** ears flare outward with their swing and bend along the ear (`ears(..., clear=True)`), and
   `USU_EARS.py` searches mirrored ear.01 corrections on any frame where an ear still touches an arm, the body or a foot
   (per-ear only where no mirrored turn clears), smoothed, with clip ends pinned so hand-offs and loop seams stay exact.
@@ -104,11 +105,11 @@ operator; the operator accepts milestones.
 
 - **Bake UVs:** a non-overlapping, packed UV layer (the current `Longitudinal_UV` mirrors, which a bake cannot use for
   unique stains).
-- **Texture bake:** felt to albedo (crease dirt and stains included), normal (from the relief bump), roughness/sheen and a
-  fuzz mask for S24, at 2K with 1K for lower tiers; eyes as small textures or constants. The procedural graph stays the
-  source; the bake is regenerated by script.
-- **Runtime mesh:** subdivision applied at a fixed level per LOD (control cages total ~13k vertices); stitches either kept
-  as skinned strips at LOD0 or baked into albedo/normal at lower LODs (decided by S19/S20 measurements).
+- **Texture bake:** felt to albedo (crease dirt and stains included), normal (from the relief bump), roughness/sheen and
+  a fuzz mask for S24, at 2K with 1K for lower tiers; eyes as small textures or constants. The procedural graph stays
+  the source; the bake is regenerated by script.
+- **Runtime mesh:** subdivision applied at a fixed level per LOD (control cages total ~13k vertices); stitches either
+  kept as skinned strips at LOD0 or baked into albedo/normal at lower LODs (decided by S19/S20 measurements).
 - **Animation:** blink drivers baked to keys; IK baked to FK; only deform bones exported; clip names and marker names
   frozen.
 - **Check:** a test export reloaded in Blender matches the source poses and materials within tolerance.

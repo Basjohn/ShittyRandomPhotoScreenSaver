@@ -386,7 +386,7 @@ def test_the_defocus_read_level_cap_is_the_layers_chain_and_admits_every_level_p
     import post_stages
     from core.settings.framed_camera import FOV_RANGE, effective_aperture_scale
     from rendering.native.scene_targets import bucket_pixels
-    from tools.gl_reference.defocus import DEFOCUS_TAPS
+    from rendering.gl_programs.scene3d_defocus import DEFOCUS_TAPS
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
 
     for size in ((640, 384), (64, 64), (3840, 2176), (1, 1), (65, 3)):

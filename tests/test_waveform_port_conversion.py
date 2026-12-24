@@ -187,7 +187,8 @@ def test_the_pulse_field_is_read_linearly_with_its_edges_held(qt_app):
 
     from rendering.gl_programs.ribbon import PULSE_RIM_BINDING, PULSE_RIM_GLSL
     from tools.gl_reference.gl_resources import compile_compute_program, delete_program
-    from tools.gl_reference.pulse_rim import FIRST, LAST, SAMPLES, STEP, PulseRimField
+    from rendering.quick.scene3d.waveform_values import FIRST, LAST, SAMPLES, STEP
+    from tools.gl_reference.pulse_rim import PulseRimField
     from tools.labs.render_target import OffscreenRenderTarget
 
     rng = np.random.default_rng(385)

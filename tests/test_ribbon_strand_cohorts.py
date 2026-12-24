@@ -130,7 +130,8 @@ def test_actual_strand_shader_holds_birth_look_before_its_authored_gentle_eol(qt
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
     from tools.gl_reference.offscreen_target import OffscreenRenderTarget
-    from tools.gl_reference.ribbon import RibbonPrimitive, RibbonStrays, RibbonMaterial
+    from core.ribbon_style import RibbonStrays, RibbonMaterial
+    from tools.gl_reference.ribbon import RibbonPrimitive
     from tests.test_ribbon_gpu import parallel_mvp
     target=OffscreenRenderTarget(240,160);primitive=RibbonPrimitive();p=packet()
     births=np.zeros((1,256,COHORT_ROWS,4),np.float32);births[:,:,0,0]=1.;births[:,:,0,2]=2.
@@ -194,7 +195,8 @@ def test_repeat_pulse_temporarily_extends_actual_strands_and_adds_glow(qt_app):
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
     from tools.gl_reference.offscreen_target import OffscreenRenderTarget
-    from tools.gl_reference.ribbon import RibbonPrimitive, RibbonStrays, RibbonMaterial
+    from core.ribbon_style import RibbonStrays, RibbonMaterial
+    from tools.gl_reference.ribbon import RibbonPrimitive
     from tests.test_ribbon_gpu import parallel_mvp
     p=packet();target=OffscreenRenderTarget(360,200);primitive=RibbonPrimitive()
     births=np.zeros((1,256,COHORT_ROWS,4),np.float32)

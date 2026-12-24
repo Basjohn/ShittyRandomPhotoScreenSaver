@@ -2,19 +2,16 @@
 from __future__ import annotations
 from types import SimpleNamespace
 import weakref
-import numpy as np
 from OpenGL import GL as gl
 from rendering.quick.scene3d.ribbon_values import (burst_values)
 from PySide6.QtGui import QOpenGLContext
 from core.ribbon_bursts import CAPACITY, STRIDE
 from rendering.gl_programs.portable import pack_block
 from rendering.gl_programs.ribbon_bursts import BURSTS_BLOCK, VERTEX, FRAGMENT
-from rendering.gl_programs.mist import FOG_OFF
 from tools.gl_reference import gl_query
 from tools.gl_reference.resources import MeshResources, warm_programs
 from tools.gl_reference.stream import StreamRing
 from tools.gl_reference.particles import draw_particles
-from tools.gl_reference.ribbon import GRADE_OFF
 from tools.gl_reference.uniforms import PassBlocks
 
 

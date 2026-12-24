@@ -1,12 +1,10 @@
 """One fixed-world cloth field, reduced once per frame on GPU without readback or camera inputs."""
-import numpy as np
 from OpenGL import GL as gl
 from rendering.quick.scene3d.waveform_values import (field_values)
 from PySide6.QtGui import QOpenGLContext
 from tools.gl_reference import gl_query
 from tools.gl_reference.compute import DispatchBlocks, bound_image, dispatch
 from tools.gl_reference.resources import MeshResources, warm_programs
-from tools.gl_reference.ribbon import ribbon_grade
 from rendering.gl_programs.waveform_atmosphere import FIELD_BLOCK,FIELD_COMPUTE,FIELD_ROWS,FIELD_RIBBONS
 
 

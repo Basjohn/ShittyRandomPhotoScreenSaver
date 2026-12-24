@@ -132,11 +132,3 @@ class MotionBlur:
                 errors.append(str(exc))
         if errors:
             raise RuntimeError(f"{self.label} motion blur cleanup incomplete: {' | '.join(errors)}")
-
-
-def set_motion_values(values: dict, frame, before: float, time_uniform: str = "uProgress") -> None:
-    """A motion-writing variant's own inputs (``scene3d_motion_vertex`` / ``scene3d_motion_fragment``) into its pass
-    block's ``values`` (``MeshResources.values``): the time input one shutter ago (``<time_uniform>Before``) and the
-    viewport the motion is measured in."""
-    values[f"{time_uniform}Before"] = float(before)
-    values["uViewport"] = (float(frame.viewport[2]), float(frame.viewport[3]))

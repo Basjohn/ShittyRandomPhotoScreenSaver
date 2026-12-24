@@ -76,7 +76,7 @@ def test_culled_draws_keep_exact_old_pixels_and_vertex_ids(qt_app,monkeypatch,as
 
 
 def test_ring_wrap_culling_uses_original_station_indices():
-    from tools.gl_reference.ribbon import _continuation_draw_ranges
+    from rendering.quick.scene3d.ribbon_values import _continuation_draw_ranges
     ring=RibbonRing(1,capacity=32)
     for i in range(100):ring.append(i/6,[(i*.25,2.,0.)],[.5])
     packet=ring.packet()

@@ -515,7 +515,7 @@ def test_the_wrap_guard_fails_on_the_old_nearest_repeat_sampler(capture, monkeyp
 
 def test_light_shafts_are_one_transform_of_the_overlay_composite_and_warm_with_the_target():
     from tools.gl_reference import target as module
-    from tools.gl_reference.shafts import SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS
+    from rendering.gl_programs.scene3d_shafts import SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS
     for plain, shafted in ((module._COMPOSITE_OVERLAY_BLOOM_FRAGMENT, module._COMPOSITE_OVERLAY_SHAFTS_FRAGMENT),
                            (module._COMPOSITE_OVERLAY_BLOOM_SAMPLES_FRAGMENT,
                             module._COMPOSITE_OVERLAY_SHAFTS_SAMPLES_FRAGMENT)):

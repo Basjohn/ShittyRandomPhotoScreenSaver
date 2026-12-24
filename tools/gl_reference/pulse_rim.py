@@ -6,19 +6,9 @@ here, so the brightening lies exactly where the published pulse is, in every Rea
 the light pass reads linearly (``PULSE_RIM_GLSL``, N5.4: the native core's form, a storage stream, not a float texture).
 """
 from OpenGL import GL as gl
-from rendering.quick.scene3d.waveform_values import (
-    CEILING,
-    FIRST,
-    LAST,
-    REFERENCE,
-    SAMPLES,
-    SPREAD,
-    STEP,
-    pulse_rim_values,
-)
+from rendering.quick.scene3d.waveform_values import SAMPLES, pulse_rim_values
 from PySide6.QtGui import QOpenGLContext
 import numpy as np
-from core.waveform_ribbon_dynamics import PULSE_GRID
 
 
 class PulseRimField:

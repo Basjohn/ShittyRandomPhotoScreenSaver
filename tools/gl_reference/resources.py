@@ -1,7 +1,6 @@
 """Context-local programs, meshes, underlay and depth clear for the reference scenes."""
 from __future__ import annotations
 
-from array import array
 
 from OpenGL import GL as gl
 

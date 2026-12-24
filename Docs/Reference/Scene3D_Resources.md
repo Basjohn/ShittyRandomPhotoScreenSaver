@@ -276,9 +276,7 @@ frame that uses it. A compute program has no loose uniforms (Vulkan GLSL, N1.2):
 `DispatchBlocks` (a small stream ring, warmed as one step of the owner's `warm`, left unbound after each scope; `rebind`
 gives a later dispatch in the same scope its own values). Every resource in a compute source has its own binding number
 (samplers, images, storage and the block share one namespace on Vulkan); in OpenGL the texture or image unit is that
-number. `tools/compute_pass_identity.py` records each converted pass's outputs on fixed inputs, its GL calls and its
-textures' memory, and compares two records bit by bit; `paired` times a git revision's owner against the working tree's
-in one process. Storage-image formats are the shipped backends' (SPIR-V, GLSL 430, HLSL 5.0, MSL 1.2): a scalar
+number. Storage-image formats are the shipped backends' (SPIR-V, GLSL 430, HLSL 5.0, MSL 1.2): a scalar
 half-float image is `r16f` (the edge field's luma, blur and strength images, the fog's steady share); GLSL ES is not a
 target.
 
@@ -316,9 +314,10 @@ recorded dispatch -> barrier(texture fetch) -> gather order rather than a pixel 
 
 ## Compacted GPU populations (S16/S18)
 
-`CompactedPopulation` (`population.py`) holds a large deterministic pool whose live members change every frame. A
-consumer supplies two GLSL hooks over a member id, `populationActive` and `populationState` (one `vec4` per live
-member), reading its own uniforms. Each frame, three dispatches run:
+A compacted population (`population.py`'s texts, `rendering/quick/transitions/native_scene.py`'s passes) holds a large
+deterministic pool whose live members change every frame. A consumer supplies two GLSL hooks over a member id,
+`populationActive` and `populationState` (one `vec4` per live member), reading its own uniforms. Each frame, three
+dispatches run:
 
 - **count:** each 256-member workgroup counts its live members.
 - **scan:** one 1024-invocation workgroup turns the counts into each group's first slot and writes the indirect command
@@ -331,15 +330,11 @@ Properties:
 - **No readback:** the live count never returns to the CPU.
 - **Stable order:** slots follow id order (no atomic append), so membership changes never reorder survivors and
   order-dependent blending is identical every frame and on every GPU.
-- **Writer-owned barriers:** each dispatch issues the barrier its reader needs: storage reads for the next pass, and
-  storage plus command reads for the draw.
+- **Barriers:** the native core places them from each pass's declared access.
 - **Fixed capacity:** five immutable buffers (counts, offsets, command, ids, 16-byte states) per allocation. A larger
   population is a loud error.
-- **Bindings restored:** `bound` binds the five storage points from 3 and the indirect buffer with one multi-bind, and
-  restores them, querying a point's range only when something is bound to it.
-- **Uniforms:** the population's own uniforms are set only when they change; the consumer's frame values stay its own
+- **Uniforms:** the population has its own dispatch block; the consumer's frame values stay its own
   (Disintegrate streams them as one uniform block).
-- **Dormancy:** nothing is allocated before a consumer warms it; consumers release it at `park()`.
 
 **First consumer: Disintegrate** (up to 600,000 grains). The alternative that already-shipped effects use is to draw
 the whole pool and evaluate each grain in the vertex shader, culling dead ones. The comparison below alternated that
@@ -381,9 +376,9 @@ sources over a consumer's GLSL cost function (`propagationCost`): a seed stage (
 192 relaxation passes over a 16-neighbour stencil, each reading one arrival field and writing the other (ping-pong, so
 the result is bit-repeatable; relaxing in place read texels other workgroups were writing, R-203) and a one-workgroup
 reduction to the largest arrival in a 1x1 texture consumers read with `texelFetch`. Four R32F textures, three of them
-256 px on the longer side (about 0.44 MB at 16:9), allocated and built by the consumer's gradual warm-up in bounded
-steps (48 passes per step) because the cost depends only on the run's seed and the render's aspect, and dropped at its
-`park()`; nothing exists otherwise. `propagation_reference` is the CPU mirror. First consumer: Capillary Bloom.
+256 px on the longer side (about 0.44 MB at 16:9). The native core runs it as one field recipe (`native_fields.py`
+`propagation_recipe`): an async job on Vulkan, in the frame on OpenGL. The CPU mirror is `propagation_reference` in
+`tests/test_propagation_field.py`. First consumer: Capillary Bloom.
 
 ## Sphere impostors
 
@@ -558,9 +553,8 @@ summed blending. Off, the program declares no such pass: no target, texture or b
 - `test_transition_warmup.py`: counts ring allocation as a warm-up unit, so a run's first frame cannot allocate it;
   it counts compute compiles too (leaving the tile-max program out of warm-up fails ten motion-blur cases).
 - `test_scene3d_population.py`: live ids, slots, states and the indirect count equal a CPU reference exactly from 1 to
-  300,000 members (a broken scan fails), survivors keep their order when membership changes, the indirect draw draws
-  exactly the live members, barrier order and bits, fixed loud capacity with bindings restored, a dormant pool makes no
-  GL call, release/rebuild.
+  300,000 members, survivors keep their order when membership changes: the transitions' own three texts and values on
+  the tests' small compute rig (`tests/_gl_compute_rig.py`).
 - `test_scene3d_compute.py`: the compute tile max equals the column-then-row reference exactly on random, tied,
   single-texel and still fields with partial edge tiles (a non-strict tie rule fails it); the dispatch is followed by a
   texture-fetch barrier before the gather; dispatches name groups and barriers; image units come back (bound or unbound,

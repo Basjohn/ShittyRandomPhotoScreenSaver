@@ -12,7 +12,8 @@ from tests.test_ribbon_gpu import parallel_mvp
 from rendering.gl_programs.portable import pack_block
 from rendering.gl_programs.ribbon import RIBBON_BLOCK
 from tools.gl_reference.resources import MeshResources
-from tools.gl_reference.ribbon import RibbonMaterial, RibbonPrimitive
+from core.ribbon_style import RibbonMaterial
+from tools.gl_reference.ribbon import RibbonPrimitive
 from tools.gl_reference.target import SceneTarget
 from tools.labs.render_target import OffscreenRenderTarget
 

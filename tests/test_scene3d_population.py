@@ -37,7 +37,8 @@ def rig(qt_app):
 def _run(rig, members: int, threshold: float, seed: int, live: int):
     """(command, ids, states) of one frame of the population, ``live`` members read back."""
     gl = rig.gl
-    pool = NativeScenePopulation("probe", population_count_source(_HOOKS), population_scatter_source(_HOOKS))
+    pool = NativeScenePopulation("probe", _HOOKS, "", "", population_count_source(_HOOKS),
+                                 population_scatter_source(_HOOKS))
     values = population_values(pool, members, 4)
     groups = values[pool.resource("groups")]
     sizes = {_COUNTS: values[pool.resource("group_bytes")], _OFFSETS: values[pool.resource("group_bytes")], _COMMAND: 16,

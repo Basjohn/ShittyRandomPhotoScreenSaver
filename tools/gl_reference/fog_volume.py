@@ -115,15 +115,6 @@ class FogVolume:
         self._allocate(grid)
         return False
 
-    def prepare_program(self) -> bool:
-        """Compile one hidden-frame unit with legal ownership even if reveal is cancelled before update (then the
-        dispatch blocks, one more unit)."""
-        self._check_context(admit=True)
-        if self._integrate_program:
-            return self._blocks.warm()
-        self._integrate_program=compile_compute_program(FOG_INTEGRATE_COMPUTE,label=f'{self.label} integrate')
-        return False
-
     def update(self, inject_program: int, *, view, lens, depth_range, grid, inject_block, focus_depth=0.,
                restore: bool = True) -> None:
         """Evaluate and integrate the medium for one camera. ``view``: world->view (4x4, numpy row-major);

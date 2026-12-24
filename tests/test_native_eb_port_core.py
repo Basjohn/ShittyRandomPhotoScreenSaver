@@ -75,7 +75,7 @@ def _rotation(forward, up):
 
 
 def faces_match_probe(cpp: str) -> bool:
-    from tools.gl_reference.probe import scene3d_probe_face_rotation
+    from rendering.gl_programs.scene3d_probe import scene3d_probe_face_rotation
     faces = _core_faces(cpp)
     return len(faces) == 6 and all(
         tuple(_rotation(*faces[f])) == tuple(scene3d_probe_face_rotation(f)) for f in range(6))

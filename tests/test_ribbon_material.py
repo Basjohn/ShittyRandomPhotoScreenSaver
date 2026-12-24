@@ -1,4 +1,5 @@
 """Native proof of the ribbon filament material through the Visualizer-shaped scene scope (offscreen)."""
+import math
 from types import SimpleNamespace
 
 import numpy as np
@@ -8,9 +9,11 @@ from tools.gl_error_policy import disable_per_call_gl_error_checking
 disable_per_call_gl_error_checking()
 from OpenGL import GL as gl
 from core.ribbon_ring import RibbonRing
+from core.settings.framed_camera import perspective_matrix
 from tests.test_ribbon_gpu import parallel_mvp
 from tools.gl_reference.resources import MeshResources
-from tools.gl_reference.ribbon import RibbonMaterial, RibbonPrimitive
+from core.ribbon_style import RibbonMaterial
+from tools.gl_reference.ribbon import RibbonPrimitive
 from tools.gl_reference.target import SceneTarget
 from tools.labs.render_target import OffscreenRenderTarget
 
@@ -122,7 +125,7 @@ def test_material_programs_compile_only_when_used_and_inputs_are_validated(scene
                 dict(cross_curve=1.1), dict(strand_variation=1.1)):
         with pytest.raises(ValueError):
             RibbonMaterial(**bad)
-    from tools.gl_reference.ribbon import _sweep_axis
+    from rendering.quick.scene3d.ribbon_values import _sweep_axis
     assert _sweep_axis((1e308,0.,0.)) == (1.,0.,0.)
     np.testing.assert_allclose(_sweep_axis((1.7e308,1.7e308,0.)), (2**-.5,2**-.5,0.))
     for axis in ((0.,0.,0.), (1.,2.), (1.,float('nan'),0.)):
@@ -164,16 +167,71 @@ void main() {
 
 
 
+_FLOWS = {'low': dict(width=.11, width_pulse=.04, twist=1.1, emission=.9, spread=.32, amplitude=.55),
+          'high': dict(width=.42, width_pulse=.14, twist=2.4, emission=1.25, spread=.8, amplitude=.65)}
+
+
+def _flowing_ribbons(state, aspect):
+    """(packet, mvp, view) of three ribbons whose history drifts left behind a synthetic head: 256 knots at 20 a second."""
+    s, speed, rate, alpha = _FLOWS[state], 1.6, 20., 1 - math.exp(-1/20./.45)
+    palette = (((.08, .62, 1., 1.), (.15, .42, 1., 1.)), ((.2, .28, 1., 1.), (.42, .24, 1., 1.)),
+               ((.62, .2, 1., 1.), (.95, .2, .85, 1.)))
+    ring = RibbonRing(3, colours=[c[0] for c in palette], edge_colours=[c[1] for c in palette], period=.5)
+    stages = [[0., 0.] for _ in range(3)]
+    for i in range(256):
+        t = i/rate
+        positions, widths, twists, light = [], [], [], []
+        for r in range(3):
+            phase = 2*math.pi*.4*t + r*1.1
+            section = 1. if math.sin(2*math.pi*.3*t + r*2.) > .2 else 0.
+            stages[r][0] += (section - stages[r][0])*alpha
+            stages[r][1] += (stages[r][0] - stages[r][1])*alpha
+            swell = stages[r][1]
+            positions.append((speed*t, 2. + s['amplitude']*math.sin(phase) + (r-1)*s['spread']*math.cos(.37*phase),
+                              (r-1)*.5 + .35*math.cos(phase*.8)))
+            widths.append(s['width'] + s['width_pulse']*swell)
+            twists.append(s['twist']*math.sin(2*math.pi*.07*t + r*2.))
+            light.append(s['emission']*(.85 + .3*swell))
+        ring.append(t, positions, widths, twists, light)
+    # Fifteen degrees down on the pivot from 30 units away, the head a little inside the right edge.
+    half, pitch = 4.975, math.radians(15.)
+    view = np.identity(4)
+    view[1, 1:3], view[2, 1:3] = (math.cos(pitch), -math.sin(pitch)), (math.sin(pitch), math.cos(pitch))
+    view[:3, 3] = -view[:3, :3] @ (np.array((0., 2., 0.)) + 30*np.array((0., math.sin(pitch), math.cos(pitch))))
+    model = np.identity(4)
+    model[0, 3] = half*aspect + 1.5 - speed*255/rate
+    view = view @ model
+    projection = np.asarray(perspective_matrix((half*aspect/30., half/30.), .1, 80.)).reshape(4, 4, order='F')
+    return ring.packet(), tuple((projection @ view).flatten(order='F')), tuple(view.flatten(order='F'))
+
+
 def test_edge_on_slivers_cannot_overflow_into_the_bloom(qt_app):
-    # The probe's high scene folds sheets edge-on: MSAA shades sliver pixels at centres far outside the triangle.
-    # Unclamped across-width inputs there overflowed exp() to infinity and the bloom spread solid colour blocks.
-    from tools.labs import ribbon_material_probe as probe
+    # Three flowing, twisting ribbons fold their sheets edge-on: MSAA shades sliver pixels at centres far outside the
+    # triangle. Unclamped across-width inputs there overflowed exp() to infinity and the bloom spread solid colour blocks.
     target = OffscreenRenderTarget(640, 709)
     primitive, resources, scene = RibbonPrimitive(), MeshResources('sliver test'), SceneTarget('sliver test')
     try:
-        for state in probe.STATES:  # without the clamp the low scene showed 4862 garbage pixels, high none
-            pixels, _ = probe.render(primitive, target, resources, scene, probe.card_frame(target, 640, 709),
-                                     (640, 709), state, RibbonMaterial())
+        card = SimpleNamespace(viewport=(0, 0, 640, 709), logical_size=(640., 709.), quad_vao=target.vao,
+                               matrix_values=(2/640, 0, 0, 0, 0, -2/709, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1))
+        for state in _FLOWS:  # without the clamp the low scene showed 4862 garbage pixels, high none
+            packet, mvp, view = _flowing_ribbons(state, 640/709)
+            target.bind(clear=(0., 0., 0., 0.))
+            with scene.scope(card, 4, resources, overlay=1.0, bloom=.55, oit=True, hdr=1.0):
+                gl.glViewport(0, 0, 640, 709)
+                gl.glClearBufferfv(gl.GL_COLOR, 0, (.012, .016, .035, 1.))
+                gl.glEnable(gl.GL_DEPTH_TEST)
+                gl.glDepthFunc(gl.GL_LESS)
+                with scene.transparent_writes(card, resources):
+                    primitive.draw(packet, mvp, shading='body', view=view, material=RibbonMaterial())
+                with scene.emission_writes():
+                    gl.glEnablei(gl.GL_BLEND, 0)
+                    gl.glBlendEquationSeparatei(0, gl.GL_FUNC_ADD, gl.GL_FUNC_ADD)
+                    gl.glBlendFuncSeparatei(0, gl.GL_ONE, gl.GL_ONE, gl.GL_ZERO, gl.GL_ONE)
+                    gl.glDepthMask(gl.GL_FALSE)
+                    primitive.draw(packet, mvp, shading='light', view=view, material=RibbonMaterial())
+                    gl.glDepthMask(gl.GL_TRUE)
+                    gl.glDisablei(gl.GL_BLEND, 0)
+            pixels = target.read_rgba()
             rgb = pixels[:, :, :3].astype(int)
             garbage = (rgb.max(2) >= 250) & (np.sort(rgb, axis=2)[:, :, 1] < 20)  # a saturated pure primary/secondary
             assert rgb.max() > 200 and not garbage.any(), state
@@ -188,7 +246,7 @@ def test_edge_on_slivers_cannot_overflow_into_the_bloom(qt_app):
 def test_history_sparks_cover_the_whole_ribbon_statelessly(scene):
     # Sparks re-emit for as long as their knot lives (knots are born far off view at a flowing head), are gated by
     # per-knot sparkle, and are a pure function of the packet and the clock: no state, nothing per tick.
-    from tools.gl_reference.ribbon import RibbonSparks
+    from core.ribbon_style import RibbonSparks
     sparks = RibbonSparks(light=40., lifetime=2., per_knot=12, rise=0.)
 
     def draw(sparkle, now):
@@ -476,7 +534,7 @@ def test_floor_contact_deforms_a_sheet_onto_the_floor_instead_of_through_it(scen
 
 
 def test_grade_nodes_colour_the_sheet_across_world_x(scene):
-    from tools.gl_reference.ribbon import ribbon_grade
+    from rendering.quick.scene3d.ribbon_values import ribbon_grade
     nodes = ((0., (1., 0., 0.)), (.5, (0., 1., 0.)), (1., (0., 0., 1.)))
     image = _light_only(scene, strip(0., -10., (1., 1., 1., 1.)), grade=ribbon_grade(nodes, (-2., 2.), 1.))
     lit = image[..., :3].max(axis=2) > 20
@@ -489,7 +547,7 @@ def test_grade_nodes_colour_the_sheet_across_world_x(scene):
 
 
 def test_free_strands_follow_sparkle_and_leave_the_sheet(scene):
-    from tools.gl_reference.ribbon import RibbonStrays
+    from core.ribbon_style import RibbonStrays
 
     def sheet(sparkle):
         ring = RibbonRing(1, colours=[(1., .5, .1, 1.)])

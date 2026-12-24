@@ -169,9 +169,8 @@ def population_packs(hooks: str, frame_block: str) -> tuple[str, str]:
 
 
 def population_values(population: NativeScenePopulation, members: int, vertices: int) -> dict[str, object]:
-    """One frame's values of ``population`` over ``members`` (its owner: ``CompactedPopulation.update``'s dispatch block
-    and allocation): the dispatch block's members (the scan writes ``uVertices`` into the command) and the settings that
-    size its storage and dispatches."""
+    """One frame's values of ``population`` over ``members`` (``population.py``): the dispatch block's members (the scan
+    writes ``uVertices`` into the command) and the settings that size its storage and dispatches."""
     from rendering.quick.scene3d.population import POPULATION_GROUP
 
     if members < 1:
@@ -288,7 +287,7 @@ def motion_geometry(pixels: tuple[int, int]) -> MotionGeometry:
 
 
 def motion_post_values(scene: NativeScene, pixels: tuple[int, int]) -> dict[str, object]:
-    """The post passes' values (Python's own: ``MotionBlur.apply``'s and ``MotionTrails.draw``'s blocks)."""
+    """The post passes' values (``motion.py``'s and ``trails.py``'s blocks)."""
     from rendering.quick.scene3d.trails import TRAIL_STRENGTH, trail_line
 
     geometry = motion_geometry(pixels)
@@ -310,7 +309,7 @@ def ghost_pass_name(name: str, age: int) -> str:
 def ghost_values(name: str, ghosts, time_uniform: str, at, now: float) -> dict[str, object]:
     """Each ghost pass's own values (``<member>@<pass>``, ABI 37): its moment (``at(time)``: the members that place the
     piece then), the piece now (``<time_uniform>Before``: ``scene3d_ghost_fragment``'s distance test) and its fade
-    (``draw_ghosts``'s, oldest first)."""
+    (oldest first)."""
     values: dict[str, object] = {}
     for age, (time, fade) in enumerate(ghosts):
         scope = ghost_pass_name(name, age)

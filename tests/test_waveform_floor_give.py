@@ -121,7 +121,7 @@ def test_yielding_floor_hit_keeps_coverage_ray_and_depth(qt_app):
     gl = _gl()
     from tools.gl_reference.offscreen_target import OffscreenRenderTarget
     from tools.gl_reference.resources import MeshResources
-    from tools.gl_reference.waveform import floor_vertices
+    from rendering.quick.scene3d.waveform_plan import floor_vertices
     from rendering.gl_programs.waveform_ribbon import FLOOR_WORLD_GLSL
     from tests.test_waveform_infinite_floor import probe_floor_vertex
     width, height = 160, 120

@@ -74,7 +74,7 @@ class QuickEdgeBloomRenderer(NativeFragmentPass):
 
     def native_fields(self, run, pixels: tuple[int, int]) -> tuple[NativeFieldRequest, ...]:
         """N5.2g: the run's two edge fields as field recipes: the new picture's and the old picture's, each over its own
-        photograph (``EdgeField._build``'s dispatches at the render's device ``pixels``)."""
+        photograph at the render's device ``pixels``."""
         from rendering.quick.scene3d.native_fields import edge_field_recipe
 
         _color, _source, _glow, detail, _seed = edge_bloom_parameters(run.request.parameter_dict())

@@ -296,7 +296,7 @@ investigation non-blocking, with consumer-specific proof required. Port rules an
 tile max (one workgroup per K x K tile, K = target height / 40) and a bounded 3 x 3 neighbourhood gather; Off compiles
 and dispatches nothing. Consumers: Block Spins, Crumble, Glass Shatter, Pixel Accretion (all import `scene3d.motion`
 directly); Exploding Tiles also measured with it (`Scene3D_Resources.md:323-325`; no direct import). Tests:
-`test_scene3d_compute.py`, `test_scene3d_target.py`, `tools/compute_pass_identity.py`. Native: **N4.i** ("five
+`test_scene3d_compute.py`, `test_scene3d_target.py`. Native: **N4.i** ("five
 transitions", N4.i's box), N5.2d. Notes: it was the first compute consumer because it removed passes (Scene3D_Resources
 "Compute seam", tile max: -14 GL calls per frame with motion blur, byte-identical output); the barrier order is tested,
 not pixels (NVIDIA hid a missing barrier, Lessons line 232-233); a target needing tiles over about 10,000 px high is a
@@ -305,11 +305,11 @@ loud error. Native status: built (N5.2d). Port rules and proof:
 
 <a id="e6"></a>
 ### E6. Motion trails
-`rendering/quick/scene3d/trails.py` (`MotionTrails`, `trail_program`). Ghost silhouettes at earlier moments, edge
-filtered into fading light lines laid under the pieces. Consumers: Block Spins, Crumble, Exploding Tiles, Glass
+`rendering/quick/scene3d/trails.py` (`trail_program`, the line passes' texts). Ghost silhouettes at earlier moments,
+edge filtered into fading light lines laid under the pieces. Consumers: Block Spins, Crumble, Exploding Tiles, Glass
 Shatter, Pixel Accretion. Test: `test_scene3d_trails.py`. Native: **N4.i**. Notes: a ghost decides from its own motion
-whether to draw (Lessons line 190-192).
-Native status: built (N5.2d). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e5).
+whether to draw (Lessons line 190-192). Native status: built (N5.2d). Port rules and proof:
+[playbook](../Guides/Native_Port_Playbook.md#pb-e5).
 
 <a id="e7"></a>
 ### E7. Photo and backdrop environments
@@ -351,20 +351,21 @@ built as the block arena (D15 point 3). Port rules and proof: [playbook](../Guid
 ### E10. Compute seam and blend scopes
 `tools/gl_reference/compute.py` (`dispatch(groups, barriers)`, `bound_image`, `DispatchBlocks`,
 `COMPUTE_BLOCK_BINDING = 16`) and `tools/gl_reference/passes.py` (`blend_scope`). The writer issues the barrier its
-reader needs; image units are scoped and handed back; no queue, scheduler, worker, readback or polling. Consumers: Edge
-Field, Fog Volume, Floor Give and Waveform Field, Motion, Population, Propagation Field, the drift solver. Tests:
-`test_scene3d_compute.py`, `tools/compute_pass_identity.py` (`record`, `compare`, `paired`). Native: **N3.3** (D16,
-`native/core/src/compute_passes.*`, ABI 19: compute entries in a program's pass list, each its own QRhi compute pass
-under a `frame` or record-field trigger; storage buffers and 2D/3D images shared with draws; barriers from the bindings'
-declared access, checked against `qsb`'s reflection; no product readback but D4's pair self-check) and D9 where a job is
-admitted. Notes: compute earns a stage only where it removes passes, targets or calls (Lessons lines 225-227);
-storage-image formats are the shipped backends' (SPIR-V, GLSL 430, HLSL 5.0, MSL 1.2: a scalar half-float image is
-`r16f`); `blend_scope` is used by Bloom, Trails, Particles, Shadows, Disintegrate, Jigsaw and Volumetric Dissolve.
-Native status: built (D16, N3.3, ABI 19). Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e10).
+reader needs; image units are scoped and handed back; no queue, scheduler, worker, readback or polling. Consumers of the
+reference form: Fog Volume, Floor Give, Waveform Field, Motion; the product's compute passes are the native core's.
+Tests: `test_scene3d_compute.py`. Native: **N3.3** (D16, `native/core/src/compute_passes.*`, ABI 19: compute entries in
+a program's pass list, each its own QRhi compute pass under a `frame` or record-field trigger; storage buffers and 2D/3D
+images shared with draws; barriers from the bindings' declared access, checked against `qsb`'s reflection; no product
+readback but D4's pair self-check) and D9 where a job is admitted. Notes: compute earns a stage only where it removes
+passes, targets or calls (Lessons lines 225-227); storage-image formats are the shipped backends' (SPIR-V, GLSL 430,
+HLSL 5.0, MSL 1.2: a scalar half-float image is `r16f`); `blend_scope` is used by Bloom, Trails, Particles, Shadows,
+Disintegrate, Jigsaw and Volumetric Dissolve. Native status: built (D16, N3.3, ABI 19). Port rules and proof:
+[playbook](../Guides/Native_Port_Playbook.md#pb-e10).
 
 <a id="e11"></a>
 ### E11. Compacted populations
-`rendering/quick/scene3d/population.py` (`CompactedPopulation`). Three dispatches (count, scan, scatter) and one
+`rendering/quick/scene3d/population.py` (the three texts; `NativeScenePopulation` in
+`rendering/quick/transitions/native_scene.py` runs them). Three dispatches (count, scan, scatter) and one
 `glDrawArraysIndirect`; no readback; slots follow id order (prefix sum, not atomic append), so blending order is stable;
 fixed capacity, five immutable buffers. Consumers: **Disintegrate and Volumetric Dissolve only**. Test:
 `test_scene3d_population.py` (exact against a CPU reference from 1 to 300,000 members). Native: **N4.c, high potential,
@@ -379,19 +380,19 @@ fixed cost of about 0.1 ms CPU submit (about 20 calls); the two paths are close 
 
 <a id="e12"></a>
 ### E12. Ribbon, strip and event sparks
-`tools/gl_reference/ribbon.py` (`RibbonPrimitive`, `ribbon_grade`), `ribbon_bursts.py` (`RibbonBurstRenderer`),
-with `core/ribbon_geometry.py`, `core/ribbon_frames.py`, `core/ribbon_packet.py` (bounded absolute-coordinate history,
+`tools/gl_reference/ribbon.py` (`RibbonPrimitive`, `ribbon_grade`), `ribbon_bursts.py` (`RibbonBurstRenderer`), with
+`core/ribbon_geometry.py`, `core/ribbon_frames.py`, `core/ribbon_packet.py` (bounded absolute-coordinate history,
 centripetal interpolation, camera-facing width) and the GLSL in `rendering/gl_programs/ribbon.py`. An oriented SSBO
 strip with a body pass (inside `transparent_writes`) and a light pass (inside `emission_writes`), strays, cohorts and
 sparks. Consumer: Waveform Ribbon (through `tools/gl_reference/waveform.py`). Tests: `test_ribbon_gpu.py`,
-`test_ribbon_material.py`, `test_ribbon_bursts.py`, `test_ribbon_continuation*.py`,
-`tools/labs/ribbon_material_probe.py`. Native: **N4.b** (S3D-1; N4.b's box), ported with Waveform Ribbon (N5.4). No
-class stated. Notes: OIT, defocus, broader normal and precision proof and scene composition "remain open" in
-`Scene3D_Resources.md:611-619`; history carried shape needs band-limiting and monotone-cubic knot interpolation (Lessons
-lines 264-268); thin emissive sheets scale light by path length and widen sub-pixel stretches (lines 271-275); clamp
-interpolants before `exp` (lines 261-263); hash per-object constants only through `flat` varyings (lines 276-278). Path
-reference: `Docs/Reference/Ribbon_Path.md`. Native status: built as program data in Waveform Ribbon's port (N5.4), with
-no stage of its own. Port rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e12).
+`test_ribbon_material.py`, `test_ribbon_bursts.py`, `test_ribbon_continuation*.py`. Native: **N4.b** (S3D-1; N4.b's
+box), ported with Waveform Ribbon (N5.4). No class stated. Notes: OIT, defocus, broader normal and precision proof and
+scene composition "remain open" in `Scene3D_Resources.md:611-619`; history carried shape needs band-limiting and
+monotone-cubic knot interpolation (Lessons lines 264-268); thin emissive sheets scale light by path length and widen
+sub-pixel stretches (lines 271-275); clamp interpolants before `exp` (lines 261-263); hash per-object constants only
+through `flat` varyings (lines 276-278). Path reference: `Docs/Reference/Ribbon_Path.md`. Native status: built as
+program data in Waveform Ribbon's port (N5.4), with no stage of its own. Port rules and proof:
+[playbook](../Guides/Native_Port_Playbook.md#pb-e12).
 
 <a id="e13"></a>
 ### E13. Planar reflection and rough receivers
@@ -425,7 +426,7 @@ Native status: built (N5.6 box 1, ABI 42). Port rules and proof: [playbook](../G
 `FogVolume`: a camera's coarse froxel grid evaluated from a consumer's `fogMedium` compute source into an RGBA16F 3D
 texture (plus an R16F steady share) that the mist functions sample. `FogMarch`: a reduced-resolution detail march that
 erodes the non-steady coverage with a baked 3D noise. Consumers: `FogVolume`: Waveform Ribbon; **`FogMarch` has no
-production consumer** (only `tools/compute_pass_identity.py:484`, `tests/test_scene3d_fog_volume.py` use it), as the
+production consumer** (only `tests/test_scene3d_fog_volume.py` uses it), as the
 plan says (N4.f2's box). Test: `test_scene3d_fog_volume.py`. Native: **N4.f1** (the fog volume port, before N5.4) and
 **N4.f2** (reduced-resolution volumes and mixed-resolution soft layers, "after N5.6, before Expanded Visualizer M6";
 N4.f1 and N4.f2's boxes) and the base of **N6.3**. Notes: the march is "too costly at full size in the Python path" (0.4
@@ -438,10 +439,11 @@ and 40) and Extruded Bubble's shafts (N5.6); the fog march and N4.f2 not built. 
 
 <a id="e16"></a>
 ### E16. Edge field
-`rendering/quick/scene3d/edge_field.py` (the texts; `EdgeField` in `tools/gl_reference/`). Per run and photograph:
+`rendering/quick/scene3d/edge_field.py` (the texts; `edge_field_recipe` in
+`native_fields.py` runs them). Per run and photograph:
 luma copy, binomial blurs, Sobel ridges with non-maximum suppression, jump flooding, resolve; a distance-and-strength
 field; seven dispatches plus one per flood step; six textures at 768 px on the longer side (about 14.6 MiB at 16:9).
-Consumer: Edge Bloom only (`edge_bloom.py:16`). Tests: `test_qtquick_edge_bloom.py`, `tools/compute_pass_identity.py`.
+Consumer: Edge Bloom only (`edge_bloom.py:16`). Test: `test_qtquick_edge_bloom.py`.
 Native: **N4.g** (Edge Bloom and Capillary Bloom only), N5.2g, and the heavy job of D9's proof (the 4K build is 20 to
 31 ms on Qt's queue in the frame, 0 late frames as a job; Decisions lines 578-584). No class stated. Notes: seeded
 differently it could serve organic fills (`Scene3D_Resources.md:391-392`); the flood buffers were widened from RG32F
@@ -451,10 +453,10 @@ on OpenGL (`native_fields.py` `edge_field_recipe`; playbook [E16 and E17](../Gui
 
 <a id="e17"></a>
 ### E17. Propagation field
-`rendering/quick/scene3d/propagation_field.py` (the texts; `PropagationField` and its CPU mirror
-`propagation_reference` in `tools/gl_reference/`). Cheapest cost-weighted
-arrival from a few sources over a consumer's `propagationCost`; 192 in-place relaxation passes on a 16-neighbour
-stencil and a reduction; three R32F textures at 256 px. Consumer: Capillary Bloom only. Test:
+`rendering/quick/scene3d/propagation_field.py` (the texts; `propagation_recipe` in `native_fields.py`
+runs them; the CPU mirror is in the test). Cheapest cost-weighted
+arrival from a few sources over a consumer's `propagationCost`; 192 ping-pong relaxation passes on a 16-neighbour
+stencil and a reduction; four R32F textures, three at 256 px. Consumer: Capillary Bloom only. Test:
 `test_propagation_field.py`. Native: **N4.g**, N5.2g (the first transition preparation run as an async job, D9
 consumer class a, N5.2g's box). No class stated. Notes: fingering needs the true cheapest way, a geodesic arrival map,
 not a point or line average (Lessons lines 366-368).
