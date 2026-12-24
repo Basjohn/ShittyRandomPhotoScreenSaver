@@ -333,6 +333,34 @@ def test_the_owner_replay_rig_resolves_activation_as_the_product_does_so_kelp_is
     assert section["extruded_bubble_kelp"] is True                              # the stored section is not changed
 
 
+def test_an_upscaler_unanswered_when_its_display_goes_is_asked_of_the_next(monkeypatch):
+    """Every display can go within the probe's two seconds (a monitor asleep, a changed layout). The next one was never
+    asked, so a card without DLSS counted as having it for the whole run."""
+    from core.settings.graphics_abilities import DLSS, FSR
+
+    class Host:
+        def __init__(self, handle, answer):
+            self.handle, self.answer = handle, answer
+
+        def state(self):
+            return {"device": {"mesh_shader": {"available": True}, "dlss": self.answer, "fsr": self.answer}}
+
+        def close(self):
+            pass
+
+    owner = bootstrap._BackendOwner()
+    monkeypatch.setattr(bootstrap, "_owner", owner)
+    owner.backend = bootstrap.QuickBackend("vulkan", "vulkan")
+    displays = [Host(1, {"available": False, "why": "", "pending": True}), Host(2, {"available": False, "why": "none here"})]
+    for host in displays:
+        owner.window_hosts[host.handle] = host
+        bootstrap._learn_device_abilities(host)
+        if host is displays[0]:
+            assert {DLSS, FSR} <= bootstrap.quick_backend_abilities()          # pending: not missing
+            bootstrap._close_window_host(host.handle)
+    assert not {DLSS, FSR} & bootstrap.quick_backend_abilities() and not owner.upscalers_pending
+
+
 def test_an_upscaler_pending_counts_as_present_until_its_probe_answers(monkeypatch):
     """ABI 76, 79: the core asks NGX and FFX on a thread of its own from the device's start, so the first state may say
     pending; an upscaler is not missing then, and the abilities ask again until it answers (here: DLSS no, FSR yes)."""

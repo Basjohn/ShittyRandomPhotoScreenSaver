@@ -378,6 +378,10 @@ deleted rather than taught to import `tools/gl_reference`.
 - **What changes:** a small entry with the probe's answer alone. And if every display goes before the answer came, the
   next one should be asked; now a card without DLSS counts as having it for that run. **Gain:** a little GUI time in the
   start's busiest seconds. **Risk:** very low. **Size:** S. **Collides:** nothing.
+- **Built in part, 24 Dec:** the next display is asked. The small entry needs a build of the core: no entry of today's
+  gives the answer alone (`vulkan_device_facts` has none, `upscale_state` knows only devices asked to start,
+  `upscaler_facts` runs the whole probe while the caller waits), so it is a step of [order
+  2](../Tasks/NativeCoreOneBuild.md).
 
 ### 18. Small ones, for when the file is open
 
