@@ -2184,6 +2184,21 @@ PyObject *upscale_state(PyObject *, PyObject *)
     return pyJson(srpss_core::upscaleStateJson());
 }
 
+// ABI 89, harness: the upscale step's rule alone (scene_upscale.h UpscaleRule), no GPU and no device.
+PyObject *upscale_steps(PyObject *, PyObject *args)
+{
+    const char *json = "";
+    Py_ssize_t length = 0;
+    if (!PyArg_ParseTuple(args, "s#", &json, &length))
+        return nullptr;
+    const QJsonDocument document = QJsonDocument::fromJson(QByteArray(json, qsizetype(length)));
+    if (!document.isArray()) {
+        PyErr_SetString(PyExc_ValueError, "upscale_steps: a JSON list of records");
+        return nullptr;
+    }
+    return pyJson(QJsonDocument(srpss_core::upscaleSteps(document.array())).toJson(QJsonDocument::Compact));
+}
+
 // The upscalers' GPU bench (19 Dec; upscalers.h): on a core device (its VkDevice handle), every built-in upscaler at
 // every quality mode upscaling synthetic inputs to width x height, the evaluate GPU-timed over `frames` evaluations.
 // On the device's job queue when it has one (index 1 of Qt's family), else Qt's: a harness on an idle hidden host.
@@ -2912,6 +2927,8 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setUpscaleWaitReady(value);
     else if (control == "upscale_lift_only")      // ABI 74 (P3): DLSS treated as unavailable (the lift's proof)
         srpss_core::setUpscaleLiftOnly(value);
+    else if (control == "upscale_refuse_feature") // ABI 89: no feature and no context is made (the refusal's proof)
+        srpss_core::setUpscaleRefuseFeature(value);
     else if (control == "time_defocus_draws")
         srpss_core::setTimeDefocusDraws(value);
     else if (control == "flush_defocus_draws")
@@ -4165,7 +4182,11 @@ PyMethodDef methods[] = {
       "(method='dlss') -> None: the method ('dlss' or 'fsr') initialising on every core device, now and as each is made "
       "(ABI 75, 79; a mode drawing with it)." },
     { "upscale_state", upscale_state, METH_NOARGS,
-      "() -> dict: each device's NGX hold and the upscale steps' lifted and evaluated frames (ABI 74)." },
+      "() -> dict: each device's NGX hold and the upscale steps' lifted and evaluated frames (ABI 74); the features made "
+      "and the last refused ones, each with its method, sizes and reason (ABI 89)." },
+    { "upscale_steps", upscale_steps, METH_VARARGS,
+      "(records_json) -> str: ABI 89, harness: what an upscaled card shows over a list of records, by the core's rule "
+      "alone (scene_upscale.h upscaleSteps)." },
     { "upscaler_facts", upscaler_facts, METH_VARARGS,
       "(vk_device_handle, module_dir) -> dict: DLSS and FSR built in and available on a core device (19 Dec)." },
     { "vulkan_device_facts", vulkan_device_facts, METH_VARARGS,

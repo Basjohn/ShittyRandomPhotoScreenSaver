@@ -1,0 +1,25 @@
+#version 440
+// ABI 89: the upscaler takes over from the plainly enlarged scene (scene_upscale.h). A card whose size changed shows
+// its scaled scene enlarged until the size has settled; then the method draws again, and over its first records this
+// mixes its picture with the enlarged one, so edges and glints sharpen instead of jumping. u_card holds the method's
+// picture and takes the mix. The method's scene is jittered, the enlarged one is not: read at the jitter's place, it
+// stands still.
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+layout(binding = 0) uniform sampler2D u_scene;           // the scaled scene, linear, its content the whole image
+layout(binding = 1, rgba16f) uniform image2D u_card;
+
+layout(std140, binding = 2) uniform UpscaleFade {
+    ivec4 u_rect;    // the card's first pixel in u_card, its size
+    vec4 u_jitter;   // xy: this record's jitter in the scene's uv (rows as stored)
+    vec4 u_share;    // x: the method's share, 0..1
+};
+
+void main()
+{
+    ivec2 at = ivec2(gl_GlobalInvocationID.xy);
+    if (at.x >= u_rect.z || at.y >= u_rect.w)
+        return;
+    ivec2 pixel = u_rect.xy + at;
+    vec2 uv = (vec2(at) + 0.5) / vec2(u_rect.zw) + u_jitter.xy;
+    imageStore(u_card, pixel, mix(textureLod(u_scene, uv, 0.0), imageLoad(u_card, pixel), u_share.x));
+}

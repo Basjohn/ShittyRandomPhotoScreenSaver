@@ -94,11 +94,18 @@ bool upscaleDeviceRelease(quint64 device);                     // true when NGX 
 bool upscaleCallsIdle(UpscaleMethod method);
 // The harness controls (stage_control): upscale_wait_ready (a request waits for the initialisation: a take's frames
 // are DLSS's from its first, as before ABI 74) and upscale_lift_only (DLSS treated as unavailable: the lift's proof).
+// ABI 89: upscale_refuse_feature (no feature and no context is made: the refusal's proof).
 void setUpscaleWaitReady(bool wait);
+bool upscaleWaitReady();
 void setUpscaleLiftOnly(bool lift);
 bool upscaleLiftOnly();
-// The upscale steps' frames, process-wide (lifted: no DLSS that frame; evaluated) and every device's hold.
+void setUpscaleRefuseFeature(bool refuse);
+// The upscale steps' frames, process-wide (lifted: no DLSS that frame; evaluated) and every device's hold. ABI 89: the
+// features and contexts made, and the refusals (the last kUpscaleRefusalsKept with their sizes and reason).
 void noteUpscaleFrame(bool evaluated);
+void noteUpscaleMade();
+constexpr int kUpscaleRefusalsKept = 8;
+void noteUpscaleRefusal(UpscaleMethod method, const QSize &render, const QSize &card, const QString &why);
 QJsonObject upscaleStateJson();
 // A feature from `render` to `out` at `quality` (HDR colour, low-resolution motion, auto-exposure), recorded into `commandBuffer`
 // (a VkCommandBuffer of the frame); null with the NGX result. The caller holds an UpscaleCallScope (DLSS). Released by

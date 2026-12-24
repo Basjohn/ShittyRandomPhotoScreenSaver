@@ -49,7 +49,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 88  # a closed window's device rests for the next window (23 Dec).
+EXPECTED_ABI = 89  # an upscaler's feature is made once a card's size has settled (24 Dec).
 HOST_KINDS = ("window", "hidden")
 
 

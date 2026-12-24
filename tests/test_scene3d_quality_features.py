@@ -367,6 +367,14 @@ def test_an_upscaler_that_does_not_start_is_said_and_its_mode_draws_native(monke
     (_, line), = said()
     assert "900" in line and "7" in line
 
+    owner.missing_abilities = frozenset()
+    state["refused"] = [{"method": "dlss", "render": [20, 12], "card": [30, 18], "why": "NGX 0xbad00005"}]
+    bootstrap.report_upscalers()
+    bootstrap.report_upscalers()
+    (level, line), = said()                                 # one size, once, and DLSS stays for the other cards
+    assert level == "WARNING" and "30 x 18" in line and "NGX 0xbad00005" in line
+    assert DLSS in bootstrap.quick_backend_abilities()
+
     owner.core.module.upscale_state = staticmethod(lambda: "not JSON")
     bootstrap.report_upscalers(frames=True)                 # a teardown's report: said, never raised
     (level, _), = said()

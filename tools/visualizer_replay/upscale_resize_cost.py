@@ -89,8 +89,9 @@ class Player:
         self.evaluator.select(self.evaluator.fixtures()[0].id)
         self.count = 0
 
-    def frame(self, size: tuple[int, int], shown: list | None = None) -> float:
-        """Draws the next frame on a card of ``size``; the hidden frame's milliseconds. ``shown`` takes its picture."""
+    def frame(self, size: tuple[int, int], shown: list | None = None, rest: float = 0.0) -> float:
+        """Draws the next frame on a card of ``size``; the hidden frame's milliseconds. ``shown`` takes its picture.
+        ``rest``: seconds of hidden frames after it with nothing published, as a paused card has them."""
         from ui.studio.adapter import fill_extent
         from ui.studio.native_viewport import studio_presentation, studio_snapshot
         from widgets.spotify_visualizer.presentation_geometry import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
@@ -109,6 +110,8 @@ class Player:
         started = time.perf_counter()
         capture._host.frames(1)
         ms = (time.perf_counter() - started) * 1000.0
+        while time.perf_counter() - started < rest:
+            capture._host.frames(1)
         if shown is not None:                        # before the end hides the scene: the read draws it once more
             shown.append(capture._host.read())
         capture._end()
@@ -116,7 +119,7 @@ class Player:
 
     def counts(self) -> dict:
         state = json.loads(self.core.module.upscale_state())
-        return {key: int(state[key]) for key in ("evaluated", "lifted", "made") if key in state}
+        return {key: int(state[key]) for key in ("evaluated", "lifted", "made", "refusals") if key in state}
 
     def reason(self) -> str:
         composite = self.capture.route.trace_composite

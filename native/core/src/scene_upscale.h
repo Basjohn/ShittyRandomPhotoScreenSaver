@@ -9,6 +9,8 @@
 // retired as a feature is. ABI 85: the inputs fill their images (a scaled target's allocation is exact) and any other
 // size is refused: DLSS goes wrong on inputs that start below their image's first row, whatever base it is told. FFX
 // writes from the first row, so where the card sits lower in the out's allocation (bucketed) it is copied there after.
+// ABI 89: a feature costs about 32 ms of the frame that makes it (FSR's context 17), so a card whose size still changes
+// shows its scene lifted and gets one feature once the size has held (UpscaleRule). The method then takes over in a fade.
 #pragma once
 
 #include "rhi_owned.h"
@@ -16,17 +18,83 @@
 
 #include <memory>
 
+#include <QtCore/QElapsedTimer>
+#include <QtCore/QJsonArray>
 #include <QtCore/QPoint>
 #include <QtCore/QPointF>
 #include <QtCore/QSize>
 #include <QtCore/QString>
 
 class QRhi;
+class QRhiBuffer;
 class QRhiCommandBuffer;
+class QRhiComputePipeline;
+class QRhiSampler;
+class QRhiShaderResourceBindings;
 class QRhiTexture;
 class QVulkanDeviceFunctions;
 
 namespace srpss_core {
+
+// What a feature or a context is made for.
+struct UpscaleAsk
+{
+    UpscaleMethod method = UpscaleMethod::Dlss;
+    int quality = 2;
+    QSize render;
+    QSize card;
+    bool operator==(const UpscaleAsk &other) const
+    {
+        return method == other.method && quality == other.quality && render == other.render && card == other.card;
+    }
+};
+
+// The jitter's phases, a drawn frame each: after as many a method's history holds every edge whole.
+int upscaleJitterPhases(const QSize &render, const QSize &card);
+
+enum class UpscaleStep
+{
+    Method,     // the method draws the frame; its feature is made where it is missing
+    LiftForNow, // the scene is lifted and the method follows: it is starting, or the card's size still changes
+    Lift,       // the scene is lifted: the method refused this size, or it cannot run
+};
+
+// Which picture an upscaled card shows, record by record (ABI 89). No GPU and no clock of its own, so `upscale_steps`
+// runs it alone. A size change waits for kUpscaleSettleNs without another one: a time and not a count of records,
+// because a wheel's notches come 50 to 200 ms apart. The method then takes over within kUpscaleFadeRecords records, its
+// jitter growing with its share: a lifted scene holds still, and its stepped edges must not change places in one frame.
+constexpr qint64 kUpscaleSettleNs = 250000000;
+constexpr int kUpscaleFadeRecords = 12;
+class UpscaleRule
+{
+public:
+    // The frame's step, before its jitter is packed. `waitReady`: a take's frames are the method's at every size.
+    UpscaleStep next(const UpscaleAsk &ask, UpscaleHold hold, bool waitReady, qint64 nowNs);
+    // The method makes nothing for this ask: it is asked again only once the ask changes.
+    void refuse() { m_refused = true; }
+    // The method drew the record. `share` before it: how much of the picture is the method's (1: all).
+    void drew();
+    float share() const;
+    // The scene was lifted, by `step` (Method: another thread held the method's lock).
+    void lifted(UpscaleStep step);
+    // The method's history is gone with its feature (a program change): it starts again, without a fade.
+    void restart();
+    // Whether a card without a next frame of its own (paused) has to record again to end sharp.
+    bool asksRecord() const;
+
+private:
+    UpscaleAsk m_ask;
+    bool m_asked = false;
+    bool m_refused = false;
+    bool m_fading = false;
+    UpscaleStep m_step = UpscaleStep::Lift;
+    qint64 m_settledNs = 0; // from here on m_ask's feature may be made
+    int m_drawn = 0;        // the method's records since it last started
+};
+// Harness: the rule over a list of records, each {"ms", "render": [w, h], "card": [w, h], "hold"?: "ready", "pending"
+// or "failed", "wait_ready"?, "busy"?: the method's lock is taken, "refuse"?}; each answer {"step", "draws", "makes",
+// "refused": a feature was asked for and not made, "share", "asks"}.
+QJsonArray upscaleSteps(const QJsonArray &records);
 
 struct SceneUpscaleFrame
 {
@@ -37,6 +105,7 @@ struct SceneUpscaleFrame
     QSize render;                   // the scaled content's pixels
     QSize card;                     // the out's content pixels
     QPointF jitter;                 // this frame's, in render pixels as NGX reads it
+    QPointF shift;                  // ABI 89: how far it moves the scene, in render pixels (right, down)
     int quality = 2;                // NVSDK_NGX_PerfQuality_Value (MaxQuality 2, Balanced 1; ABI 75)
     float frameTimeMs = 1000.0f / 90.0f;
     UpscaleMethod method = UpscaleMethod::Dlss; // ABI 79
@@ -70,8 +139,13 @@ public:
     // ABI 75: the frame's choice, before its jitter is packed (ModeContent::pack): NGX requested on the device, and
     // DLSS draws this frame when it is ready there and no other thread holds NGX's lock; else the frame is lifted and
     // drawn unjittered. The record follows it (a frame that finds the lock taken since is lifted).
-    // ABI 79: `method`'s hold (DLSS's or FSR's).
-    bool decide(QRhi *rhi, UpscaleMethod method);
+    // ABI 79: `ask`'s method's hold (DLSS's or FSR's). ABI 89: and the size has held (UpscaleRule).
+    bool decide(QRhi *rhi, const UpscaleAsk &ask);
+    // ABI 89: a card that rests has to record again: its size settles, or the method's history is not whole yet. Never
+    // after a record whose step drew nothing (no inputs): nothing would end the asking.
+    bool asksRecord() const { return m_drewStep && m_rule.asksRecord(); }
+    // ABI 89: the method's share of the frame decide() just gave it; the frame's jitter is that much of a whole one.
+    float share() const { return m_rule.share(); }
 
 private:
     struct View
@@ -89,6 +163,13 @@ private:
     // at `size` (made again at a change; the old one released after the frames in flight).
     bool recordFsr(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, qint64 edge, QString *error);
     bool ensureScratch(QRhi *rhi, const QSize &size, QString *error);
+    // ABI 89: no feature for this size: kept in the rule and in upscale_state().
+    void refuse(const SceneUpscaleFrame &f, const QString &why);
+    // ABI 89: the lifted scene mixed into the out the method just wrote, `share` of it the method's
+    // (shaders/upscale_fade.comp). False with the reason: the method's picture stands alone.
+    bool fade(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, float share, QString *error);
+    bool ensureFade(QRhi *rhi, const SceneUpscaleFrame &f, QString *error);
+    void releaseFade();
 
     quint64 m_device = 0;
     QVulkanDeviceFunctions *m_functions = nullptr;
@@ -100,12 +181,24 @@ private:
     int m_evaluations = 0;
     int m_lifted = 0;
     bool m_methodFrame = false;          // decide's: the method draws this frame
+    UpscaleRule m_rule;                  // ABI 89
+    UpscaleStep m_step = UpscaleStep::Lift; // decide's answer for this frame
+    bool m_drewStep = false;             // record() got as far as a picture since decide()
+    quint64 m_ruleDevice = 0;            // another device may make what this one refused
+    QElapsedTimer m_clock;
     UpscaleMethod m_method = UpscaleMethod::Dlss; // the method m_feature or m_fsr belongs to
     View m_views[4]; // colour, depth, motion, out
     void *m_fsr = nullptr;               // ABI 79: FSR's context, from at most m_fsrMaxRender to at most m_fsrMaxOut
     QSize m_fsrMaxRender;
     QSize m_fsrMaxOut;
     RhiOwned<QRhiTexture> m_scratch; // FSR's out at (0, 0), where the card is not
+    // ABI 89: the fade's kernel, made at the first one, and the textures its bindings name.
+    RhiOwned<QRhiBuffer> m_fadeBlock;
+    RhiOwned<QRhiSampler> m_fadeSampler;
+    RhiOwned<QRhiShaderResourceBindings> m_fadeBindings;
+    RhiOwned<QRhiComputePipeline> m_fadePipeline;
+    QRhiTexture *m_fadeScene = nullptr;
+    QRhiTexture *m_fadeOut = nullptr;
 };
 
 } // namespace srpss_core

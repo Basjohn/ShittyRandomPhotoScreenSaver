@@ -495,4 +495,10 @@
 //    each with a queue on which nothing is submitted: the graphics family's, or another family's where that one has none
 //    to spare (AMD's and Intel's usually has one in all; their uploads stay in the frame). "prime_queues" and
 //    "prime_queue_family" in a device's facts; stage_control's device_with_one_graphics_queue (harness only).
-#define SRPSS_NATIVE_CORE_ABI 88
+// 89 (Docs/Tasks/NativeCoreOneBuild.md step 1, 24 Dec): an upscaler's feature (FSR's context) is made once the card's
+//    size has held for 250 ms, not at every step of a resize; until then the scene is lifted, and the method takes over
+//    in a fade of 12 records (shaders/upscale_fade.comp, Vulkan only). One that was refused is not asked for again at
+//    that size. A card that rests records again until its upscaled picture is whole. upscale_state()'s "made",
+//    "refusals" and "refused"; upscale_steps() and stage_control's upscale_refuse_feature (harness only). Backward
+//    compatible: a program without an upscale step draws exactly as before.
+#define SRPSS_NATIVE_CORE_ABI 89

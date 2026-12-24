@@ -75,56 +75,53 @@ looked into here.
 
 ## Step 1. A feature once the size has settled, and never twice for a refusal (findings 1 and 9)
 
-**State**, all in `SceneUpscale` (`scene_upscale.h`), render thread only:
+**Built on 24 December, not yet run: the proofs below wait for the module of ABI 89.**
 
-- `struct Ask { UpscaleMethod method; int quality; QSize render; QSize card; }` with `==`.
-- `Ask m_ask` and `QElapsedTimer m_askedSince`: what the last record wanted, and since when it wants the same.
-- `bool m_madeOnce`: this content has made a feature or a context. The first one is made at once, as today.
-- `std::optional<Ask> m_refused` and `QString m_refusal`: the one that could not be made.
+**1a. The rule** is a class without a GPU, `UpscaleRule` (`scene_upscale.h`). It says for each record whether the method
+draws (`Method`), the scene is lifted and the method follows (`LiftForNow`), or it is lifted for good (`Lift`):
 
-**1a. The rule is a function without a GPU**, beside `gpuSlotUse`'s precedent:
-`UpscaleStep upscaleStep(bool made, bool madeOnce, bool refused, qint64 sameForNs, bool waitReady)` answers `Method`,
-`LiftAndAsk` or `Lift`:
+- a new size waits for `kUpscaleSettleNs`, 250 ms without another one. A clock and not a count of records, because a
+  wheel's notches come 50 to 200 ms apart: a few records would make a feature between two of them;
+- a content's first size waits for nothing, nor does another method at the size the card has, nor a take
+  (`upscale_wait_ready`: its frames are the method's from the first);
+- a drag that passes its first size on the way stays lifted, so no single sharp frame flashes in it. Where it stops
+  there, the feature that is still held is used again;
+- a refused size stays lifted until the method, its quality or a size changes (1c).
 
-- refused for this ask: `Lift`;
-- made for this ask (`m_feature` or `m_fsr` with `m_render`, `m_card`, `m_quality` the same): `Method`. A drag that
-  comes back to its first size needs no new feature;
-- nothing made yet, or `waitReady` (the takes' harness control, which promises frames of the method from the first):
-  `Method`;
-- the ask is younger than `kUpscaleSettleNs` = 250 ms: `LiftAndAsk`, otherwise `Method`.
+**1b. How the method takes over.** Measured before anything was written, one card at one size, the lifted frame against
+the method's first: no jump in brightness (0.4 % at most), none in place, but the edges change at once. On Kelp
+Cathedral 3 % of the pixels change by more than 8 of 255 levels, on Concrete Rain's wet street 0.4 % by more than 32,
+and the method's first frame has stepped edges too: its history is one frame long. So it takes over in 12 records: a
+small kernel (`native/core/shaders/upscale_fade.comp`) mixes the lifted scene with the method's picture, whose share
+grows by a thirteenth each record, and the jitter grows with it. The same fade follows the method's own start.
 
-A clock and not a count of records, because the wheel's notches come 50 to 200 ms apart: a count of a few records would
-make a feature between two of them.
+**A card that rests** (paused) has no next frame to settle or to sharpen with. It asks for its next record itself,
+through `askWarmRecord`, which a warming build uses too, until the method's history holds one whole round of the jitter,
+18 records at Quality after the 12 of the fade. A playing stream asks for nothing: its cadence is its own.
 
-**1b. Where it is asked.** `decide()` (`scene_upscale.cpp:281`) gains `quality`, `render` and `card`, which its caller
-has just set (`mode_content.cpp:7024` to `:7038`), and answers from 1a after today's own checks. It has to be there and
-not in `recordDlss`: `pack()` leaves out the jitter of a lifted frame by its answer. On `LiftAndAsk` the caller also
-calls `m_source->askWarmRecord()` (`:5615`, the coalesced `item->update()`), or a paused card would stay lifted until
-the music goes on. `recordDlss:190` and `recordFsr:398` keep their own test of the sizes: they make what `decide`
-allowed. The old feature stays until then (its memory is held today as well).
+`decide()` asks the rule, because `pack()` packs the jitter by its answer. The old feature is held until the new one is
+made, as before.
 
-**1c. A refusal.** Where `dlssCreateFeature` (`:203`) or `fsrCreateContext` (`:409`) gives nothing, `m_refused = m_ask`,
-`m_refusal = *error`, and `noteUpscaleRefusal(device, ask, why)`. `upscaleStateJson()` (`upscalers.cpp:1530`) gains
-`"made"` (a count) and `"refused"` (the last 8: method, render, card, why). A refusal is forgotten when the ask changes
-and in `release()` (another program, another method, another device), at no time by itself.
-`rendering/quick/bootstrap.py::_report_upscaler_state` logs each refusal once, as a warning that names the sizes, the
-reason and what is shown ("enlarged plainly at this size"). It does not take the method out of the run's abilities: a
-smaller card may still have it.
+**1c. A refusal.** Where the method gives no feature or context, the rule remembers it, and `upscale_state()` carries
+the count and the last eight with method, sizes and reason (`"refusals"`, `"refused"`), beside the features made
+(`"made"`). `bootstrap.report_upscalers` logs each size once as a warning. The method stays in the run's abilities:
+another card may still have it.
 
 **1d.** Fell away by step 0: the scaled targets keep their exact allocation, a lifted step is as cheap as Native's.
 
-**Proof:**
+**Proof, when the module is back:**
 
-- A new test in `tests/test_native_upscale_step.py` (all of it runs without a GPU), through a new module entry
-  `upscale_steps(asks_json)` that runs 1a over a list of (ms, render, card, refused): a drag of 40 steps 16 ms apart
-  makes nothing and one after it; 8 notches 120 ms apart likewise one; the first is made at once; back at the first size
-  none is made; a refused one is asked for once until the size changes. Control: `kUpscaleSettleNs` as 0 in the
-  simulated rule gives 40.
-- `tests/test_eb_whole_scene_upscale.py`, on the card: three sizes in a row within 250 ms, then the last one held. The
-  frame shows the scene throughout (the brightness test that is there), `made` rises by one, the last frame is
-  evaluated. With `stage_control("upscale_refuse_feature", True)` (new, harness only): 30 records, one ask, one refusal
-  in the state, the picture lifted and not black. Control: the core before the change, `made` rises by three.
-- Step 0's script again, both runs side by side.
+- [ ] `tests/test_native_upscale_step.py`, without a GPU, through the module's `upscale_steps`: a drag and two speeds of
+  the wheel make one feature each, after they stopped; back at the first size none; a refused size is asked for once;
+  the share grows in small steps; a resting card asks for records until it is sharp, then no more. Tried already on a
+  copy of the rule in Python, with six controls that each break one line and fail.
+- [ ] `tests/test_eb_whole_scene_upscale.py`, on the card, DLSS and FSR: a resize makes one feature and no frame is
+  darker or brighter than the one before by 3 %; a resting card ends with the method's picture and then rests; a refused
+  size (`stage_control("upscale_refuse_feature", True)`) is asked for once and shows its scene. Control: the core before
+  the change.
+- [ ] Step 0's script again, both cores side by side.
+- [ ] The takeover's frames, before and after, looked at.
+- [ ] One short store compare of Extruded Bubble.
 
 **Beside it, not in this build:**
 

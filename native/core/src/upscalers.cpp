@@ -1049,8 +1049,13 @@ namespace {
 QMutex *const g_upscaleCalls = new QMutex[kUpscaleMethodCount];
 QAtomicInteger<int> g_upscaleWaitReady { 0 };      // stage_control upscale_wait_ready
 QAtomicInteger<int> g_upscaleLiftOnly { 0 };       // stage_control upscale_lift_only
+QAtomicInteger<int> g_upscaleRefuse { 0 };         // stage_control upscale_refuse_feature (ABI 89)
 QAtomicInteger<qint64> g_upscaleLifted { 0 };
 QAtomicInteger<qint64> g_upscaleEvaluated { 0 };
+QAtomicInteger<qint64> g_upscaleMade { 0 };        // ABI 89: features and contexts made
+QAtomicInteger<qint64> g_upscaleRefusals { 0 };
+QMutex g_refusedMutex;
+QJsonArray g_refused;                              // the last kUpscaleRefusalsKept, the newest last
 
 #if defined(SRPSS_HAS_FSR)
 // P4: FFX's loader, loaded once from the module's folder and kept for the process (its contexts live in it).
@@ -1516,8 +1521,10 @@ bool upscaleDeviceRelease(quint64 device)
 }
 
 void setUpscaleWaitReady(bool wait) { g_upscaleWaitReady.storeRelease(wait ? 1 : 0); }
+bool upscaleWaitReady() { return g_upscaleWaitReady.loadAcquire() != 0; }
 void setUpscaleLiftOnly(bool lift) { g_upscaleLiftOnly.storeRelease(lift ? 1 : 0); }
 bool upscaleLiftOnly() { return g_upscaleLiftOnly.loadAcquire() != 0; }
+void setUpscaleRefuseFeature(bool refuse) { g_upscaleRefuse.storeRelease(refuse ? 1 : 0); }
 
 void noteUpscaleFrame(bool evaluated)
 {
@@ -1527,8 +1534,27 @@ void noteUpscaleFrame(bool evaluated)
         g_upscaleLifted.fetchAndAddRelaxed(1);
 }
 
+void noteUpscaleMade() { g_upscaleMade.fetchAndAddRelaxed(1); }
+
+void noteUpscaleRefusal(UpscaleMethod method, const QSize &render, const QSize &card, const QString &why)
+{
+    g_upscaleRefusals.fetchAndAddRelaxed(1);
+    QMutexLocker lock(&g_refusedMutex);
+    while (g_refused.size() >= kUpscaleRefusalsKept)
+        g_refused.removeFirst();
+    g_refused.append(QJsonObject { { QStringLiteral("method"), upscaleMethodName(method) },
+                                   { QStringLiteral("render"), QJsonArray { render.width(), render.height() } },
+                                   { QStringLiteral("card"), QJsonArray { card.width(), card.height() } },
+                                   { QStringLiteral("why"), why } });
+}
+
 QJsonObject upscaleStateJson()
 {
+    QJsonArray refused;
+    {
+        QMutexLocker lock(&g_refusedMutex);
+        refused = g_refused;
+    }
     QJsonArray devices;
     {
         QMutexLocker lock(&g_heldMutex);
@@ -1544,6 +1570,9 @@ QJsonObject upscaleStateJson()
                          { QStringLiteral("device_extension_questions"), g_deviceExtensionQuestions.loadAcquire() },
                          { QStringLiteral("lifted"), double(g_upscaleLifted.loadRelaxed()) },
                          { QStringLiteral("evaluated"), double(g_upscaleEvaluated.loadRelaxed()) },
+                         { QStringLiteral("made"), double(g_upscaleMade.loadRelaxed()) },
+                         { QStringLiteral("refusals"), double(g_upscaleRefusals.loadRelaxed()) },
+                         { QStringLiteral("refused"), refused },
                          { QStringLiteral("wait_ready"), g_upscaleWaitReady.loadAcquire() != 0 },
                          { QStringLiteral("lift_only"), upscaleLiftOnly() } };
 }
@@ -1567,7 +1596,7 @@ void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render
 {
 #if defined(SRPSS_HAS_DLSS)
     const Bridge &b = bridge();
-    if (!b.create || render.isEmpty() || out.isEmpty())
+    if (!b.create || render.isEmpty() || out.isEmpty() || g_upscaleRefuse.loadAcquire() != 0)
         return nullptr;
     return b.create(reinterpret_cast<void *>(quintptr(device)), commandBuffer, unsigned(render.width()),
                     unsigned(render.height()), unsigned(out.width()), unsigned(out.height()), quality,
@@ -1629,6 +1658,10 @@ void *fsrCreateContext(quint64 physicalDevice, quint64 device, void *getDevicePr
                        const QSize &maxOut, QString *why)
 {
 #if defined(SRPSS_HAS_FSR)
+    if (g_upscaleRefuse.loadAcquire() != 0) {
+        *why = QStringLiteral("refused (stage_control upscale_refuse_feature)");
+        return nullptr;
+    }
     return makeFsrContext(physicalDevice, device, getDeviceProcAddr, maxRender, maxOut, why);
 #else
     Q_UNUSED(physicalDevice) Q_UNUSED(device) Q_UNUSED(getDeviceProcAddr) Q_UNUSED(maxRender) Q_UNUSED(maxOut)
