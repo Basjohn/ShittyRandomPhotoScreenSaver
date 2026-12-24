@@ -344,7 +344,7 @@ TEST(every_format_is_measured_as_it_is_played_and_known_again_with_other_tags)
             wanted.add(heard.data(), heard.size());
             CHECK(found.packets == wanted.finish());
         }
-        CHECK(measured(kind.make(makeSound(48000, 2, 16, 60000, 2), {})).packets != found.packets);
+        CHECK(measured(kind.make(makeSound(48000, 2, 16, 60001, 2), {})).packets != found.packets);
         all.push_back(found.packets);
     }
     note(std::to_string(all.size()) + " formats measured");

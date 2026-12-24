@@ -2418,7 +2418,7 @@
     "name": "ring: a song's level is told when it changes on the way",
     "file": "src/engine/mixer.cpp",
     "code": "!saysOf(last, piece.name) ||",
-    "without": "piece.name.deck != last.deck ||",
+    "without": "(!saysOf(last, piece.name) && piece.name.deck != last.deck) ||",
     "test": "a_number_that_comes_late_is_seen_from_there_on_and_never_heard"
   },
   {
@@ -2726,7 +2726,7 @@
     "name": "measured: a file's own loudness wins over a measured one of the album",
     "file": "src/base/loudness.h",
     "code": "if (silent)\n                into->note",
-    "without": "into->note",
+    "without": "if (silent || true)\n                into->note",
     "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
   },
   {

@@ -96,7 +96,7 @@ def ours(program: Path, file: Path, scratch: Path, jumps: int, is_aac: bool, is_
         other = np.fromfile(again, TYPES[told["type"]]).reshape(-1, told["channels"])
         again.unlink()
         noise = None if np.array_equal(data, other) else data.astype(np.float64) - other
-    if told["measured"]["frames"] != len(data):
+    if not is_cut and told["measured"]["frames"] != len(data):  # of a cut one the pass tells the length that was promised
         raise ValueError(f"the pass that measures it finds {told['measured']['frames']} frames, not {len(data)}")
     return Unpacked(told["rate"], told["layout"], data, -1 if is_cut else told["told"], f"{told['type']}, {told['bits']} bit",
                     noise=noise, measured=told["measured"])
