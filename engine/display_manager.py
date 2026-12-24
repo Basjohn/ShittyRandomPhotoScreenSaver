@@ -1266,9 +1266,10 @@ class DisplayManager(QObject):
     def _quick_window_policy(self) -> QuickWindowPolicy:
         """Resolve the production top-level role without importing QWidget policy."""
 
-        from core.dashboard import is_dashboard_build
+        from core.product import current_product
 
-        if not is_dashboard_build():
+        product = current_product()
+        if not product.has_tool_windows:
             return QuickWindowPolicy()
         from core.diagnostics.experiment_flags import dashboard_window_splash_admitted
 
@@ -1276,11 +1277,9 @@ class DisplayManager(QObject):
         if self.settings_manager is not None:
             always_on_top = self.settings_manager.get_bool("dashboard.always_on_top")
         else:
-            from core.settings.default_contract import DASHBOARD_PROFILE, require_canonical_default
+            from core.settings.default_contract import require_canonical_default
 
-            always_on_top = bool(
-                require_canonical_default("dashboard.always_on_top", DASHBOARD_PROFILE)
-            )
+            always_on_top = bool(require_canonical_default("dashboard.always_on_top", product.name))
         return QuickWindowPolicy(
             role=(
                 QuickWindowRole.DASHBOARD_SPLASH
@@ -1291,7 +1290,7 @@ class DisplayManager(QObject):
         )
 
     def _interaction_mode_enabled(self) -> bool:
-        from core.dashboard import effective_interaction_mode
+        from core.product import effective_interaction_mode
 
         manager = self.settings_manager
         return effective_interaction_mode(manager is not None and manager.get_bool("input.interaction_mode"))
@@ -2612,7 +2611,7 @@ class DisplayManager(QObject):
                 self._refresh_all_quick_context_menus()
                 return True
             if action == "toggle_interaction":
-                from core.dashboard import effective_interaction_mode
+                from core.product import effective_interaction_mode
 
                 persisted = effective_interaction_mode(enabled)
                 settings.set("input.interaction_mode", persisted)

@@ -7,6 +7,7 @@ import uuid
 from ui.tabs.display_tab import DisplayTab
 from core.settings import SettingsManager
 from core.settings.default_contract import require_canonical_default
+from tests._products import DASHBOARD, run_as
 
 
 @pytest.fixture
@@ -210,8 +211,7 @@ class TestDisplayTab:
 
     def test_dashboard_profile_forces_interaction_mode_enabled_and_disabled(self, qt_app, tmp_path, monkeypatch):
         """Dashboard profile should present Interaction Mode as locked on."""
-        import core.dashboard
-        monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: True)
+        run_as(monkeypatch, DASHBOARD)
         settings = SettingsManager(
             organization="Test",
             application="Dashboard",
@@ -228,8 +228,7 @@ class TestDisplayTab:
 
     def test_dashboard_profile_save_keeps_interaction_mode_true(self, qt_app, tmp_path, monkeypatch):
         """Dashboard profile save path should persist true even if settings were stale."""
-        import core.dashboard
-        monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: True)
+        run_as(monkeypatch, DASHBOARD)
         settings = SettingsManager(
             organization="Test",
             application="Dashboard",

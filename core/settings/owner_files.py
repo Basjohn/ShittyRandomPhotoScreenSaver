@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any, Mapping, Optional
 
 from core.logging.logger import get_logger
+from core.product import product_named
 from core.settings.change_set import (
     CARVED_LEAVES,
     MAIN_OWNER,
@@ -67,15 +68,13 @@ OWNERS: tuple[str, ...] = (MAIN_OWNER, VISUALIZER_OWNER, TERRAIN_OWNER)
 
 _LEGACY_ONE_FILE_NAME = "settings_v2.json"
 _CURRENT_MAIN_NAME = "settings_v3.json"
-# Earlier names a one-file profile carries in its ``profile`` field: the Dashboard profile was written as
-# ``Screensaver_MC`` (the operator's real Dashboard file still says so), so it is the same profile, not another.
-_LEGACY_PROFILE_NAMES = {"Dashboard": ("Screensaver_MC",)}
 
 
 def _one_file_profile_matches(payload: Mapping, profile: str) -> bool:
-    """Whether a one-file profile's ``profile`` field names ``profile`` (absent, equal, or an earlier name of it)."""
-    stored = payload.get("profile", profile)
-    return stored == profile or stored in _LEGACY_PROFILE_NAMES.get(profile, ())
+    """Whether a one-file profile's ``profile`` field names ``profile`` (absent, equal, or an earlier name of the
+    product: the operator's real Dashboard file still says ``Screensaver_MC``, which is the same profile)."""
+    stored, product = payload.get("profile", profile), product_named(profile)
+    return stored == profile or product is not None and stored in product.earlier_names
 
 
 # ---------------------------------------------------------------------------------------------------------- paths

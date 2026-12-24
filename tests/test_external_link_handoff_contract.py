@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
+from tests._products import DASHBOARD, SCREENSAVER, run_as
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -132,6 +133,6 @@ def test_only_dashboard_and_diagnostic_keep_running_after_a_link_and_never_on_a_
             (False, True, False, True), (False, False, True, True), (False, False, False, False),
             (True, False, True, False), (True, False, False, False)):
         monkeypatch.setattr(secure_url_launcher, "on_secure_desktop", lambda v=on_secure: v)
-        monkeypatch.setattr(secure_url_launcher, "is_dashboard_build", lambda v=is_dashboard: v)
+        run_as(monkeypatch, DASHBOARD if is_dashboard else SCREENSAVER)
         monkeypatch.setattr(secure_url_launcher, "is_diagnostic_build", lambda v=is_diagnostic: v)
         assert secure_url_launcher.stays_after_link() is stays

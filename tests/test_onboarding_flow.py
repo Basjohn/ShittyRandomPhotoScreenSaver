@@ -10,6 +10,7 @@ from core.settings.defaults import get_default_settings
 from core.sources.readiness import has_image_sources
 from ui.onboarding.basic_pages import SourcesPage, DisplaysPage, InteractionPage
 from core.settings.stored_values import thaw
+from tests._products import DASHBOARD, run_as
 
 
 class Settings:
@@ -231,8 +232,7 @@ def test_curated_action_shared_and_both_followups(qapp, settings, monkeypatch, c
 
 
 def test_media_center_keeps_interaction_on_and_greys_the_other_choice(qapp, settings, monkeypatch):
-    import core.dashboard
-    monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: True)
+    run_as(monkeypatch, DASHBOARD)
     page = InteractionPage(settings)
     try:
         assert page.group.button(1).isChecked()
@@ -348,8 +348,7 @@ def test_cancelling_guided_setup_discards_the_borderless_choice(qapp, settings, 
 
 
 def test_borderless_choice_is_independent_of_the_media_center_interaction_rule(qapp, settings, monkeypatch):
-    import core.dashboard
-    monkeypatch.setattr(core.dashboard, "is_dashboard_build", lambda: True)
+    run_as(monkeypatch, DASHBOARD)
     page = InteractionPage(settings)
     try:
         assert all(button.isEnabled() for button in page.border_group.buttons())

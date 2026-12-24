@@ -8,7 +8,8 @@ Product defaults have one authority:
 
 * ``default_settings.DEFAULT_SETTINGS`` for the Normal/Screensaver profile;
 * ``default_profile_overrides.PROFILE_DEFAULT_OVERRIDES`` for genuine profile
-  differences such as Dashboard always-on-top behavior.
+  differences such as Dashboard always-on-top behavior, one entry for each
+  product (``core.product``).
 
 No reader should invent a second persisted product default in a call-site
 literal.  Defensive reads may ask this module for the canonical value instead.
@@ -19,19 +20,24 @@ from copy import deepcopy
 from functools import lru_cache
 from typing import Any, Mapping
 
+from core.product import DASHBOARD, PRODUCTS, SCREENSAVER
+
 from .default_profile_overrides import PROFILE_DEFAULT_OVERRIDES
 from .default_settings import DEFAULT_SETTINGS
 
-NORMAL_PROFILE = "Screensaver"
-DASHBOARD_PROFILE = "Dashboard"
+NORMAL_PROFILE, DASHBOARD_PROFILE = SCREENSAVER.name, DASHBOARD.name
 MISSING_DEFAULT = object()
 
-
-def _resolve_profile(application: str | None) -> str:
-    return DASHBOARD_PROFILE if application == DASHBOARD_PROFILE else NORMAL_PROFILE
+_PRODUCTS_PROFILES = frozenset(product.name for product in PRODUCTS)
 
 
-@lru_cache(maxsize=2)
+def defaults_profile(application: str | None) -> str:
+    """Whose defaults a settings profile has: a product's its own; without a name, and for a profile that is no product's
+    (a test's, the theme preview's: ``core.product``), the Screensaver's."""
+    return application if application in _PRODUCTS_PROFILES else NORMAL_PROFILE
+
+
+@lru_cache(maxsize=None)            # one tree for each product
 def _canonical_defaults_readonly(profile: str) -> dict[str, Any]:
     """Cached, read-only canonical tree for a profile.
 
@@ -43,13 +49,7 @@ def _canonical_defaults_readonly(profile: str) -> dict[str, Any]:
     defaults tree on every ``SettingsManager.get()`` (that per-call full-tree copy
     was ~0.5ms, enough to stall hot paths that read settings per frame/event).
     """
-    defaults = deepcopy(DEFAULT_SETTINGS)
-    if profile == DASHBOARD_PROFILE:
-        defaults = merge_default_overrides(
-            defaults,
-            PROFILE_DEFAULT_OVERRIDES.get(DASHBOARD_PROFILE, {}),
-        )
-    return defaults
+    return merge_default_overrides(DEFAULT_SETTINGS, PROFILE_DEFAULT_OVERRIDES[profile])
 
 
 def merge_default_overrides(
@@ -77,14 +77,7 @@ def get_raw_default_settings(application: str | None = None) -> dict[str, Any]:
     create a cycle.
     """
 
-    profile = DASHBOARD_PROFILE if application == DASHBOARD_PROFILE else NORMAL_PROFILE
-    defaults = deepcopy(DEFAULT_SETTINGS)
-    if profile == DASHBOARD_PROFILE:
-        defaults = merge_default_overrides(
-            defaults,
-            PROFILE_DEFAULT_OVERRIDES.get(DASHBOARD_PROFILE, {}),
-        )
-    return defaults
+    return deepcopy(_canonical_defaults_readonly(defaults_profile(application)))
 
 
 def get_canonical_default(
@@ -101,7 +94,7 @@ def get_canonical_default(
     contain dots.
     """
 
-    profile, path = _resolve_profile(application), str(key or "").strip()
+    profile, path = defaults_profile(application), str(key or "").strip()
     value = _canonical_leaf(profile, path)
     if value is MISSING_DEFAULT:
         return missing
@@ -130,7 +123,7 @@ def frozen_canonical_default(
 ) -> Any:
     """One canonical default, read-only and shared (``stored_values.freeze``, once per key): what a settings read hands
     out, with no copy, where ``get_canonical_default`` hands out the caller's own copy (proposal 3)."""
-    profile, path = _resolve_profile(application), str(key or "").strip()
+    profile, path = defaults_profile(application), str(key or "").strip()
     if _canonical_leaf(profile, path) is MISSING_DEFAULT:
         return missing
     return _frozen_canonical_leaf(profile, path)

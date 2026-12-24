@@ -123,7 +123,7 @@ replaces the one SMP tab with a pill per page; the pills listed under **Pills** 
 | Visualizers, 3D Quality | yes | yes, the same page | yes |
 | Accessibility, Themes, About | yes | - (they belong to the window) | yes |
 
-- [ ] A tab is declared once, in `SETTINGS_TAB_DESCRIPTORS`, with the sides it stands on beside `available(profile)`. A
+- [ ] A tab is declared once, in `SETTINGS_TAB_DESCRIPTORS`, with the sides it stands on beside `available(product)`. A
       tab on both sides is one page with one state, never two. The window keeps its one list of keys and its one stack;
       a side only chooses which buttons the column shows. The player's tabs are in the Dashboard's list from the start
       as empty places, so turning the Library on adds nothing to an open window.
@@ -189,7 +189,7 @@ the player's side with its first tab in step 7, and the standalone player's Sett
 
 - [ ] **Declaration** (since 23 Dec one descriptor per tab of the player's side, §14.0; the condition below holds for
   each): one `SettingsTabDescriptor` (P1 / AC-01) with key `smp`, label `SMP`, a lazy builder, `pill_of(view_state)`
-  returning the remembered pill, and `available(profile) = is_smp_enabled() and music_workspace family activated` (the
+  returning the remembered pill, and `available(product) = is_smp_enabled() and music_workspace family activated` (the
   "Library Widget ON" condition reads the family activation in `capability_activation`, not the pane's visibility).
   Position: after Widgets in Dashboard; first in the SMP profile (§9 priority order). The tab is absent (not hidden)
   when unavailable, and the remembered tab index maps through keys, so its absence never shifts another tab.
@@ -204,7 +204,7 @@ the player's side with its first tab in step 7, and the standalone player's Sett
   tooltips for the rest; Title Case controls, ALL CAPS short tags; the theme's material and connector rails; no
   hidden value-owner widgets (values in the section-lazy cache, AC-01); no backend, COM, SQLite or device touched by
   opening the tab (lazy body admission, §9); every control a canonical default and a Reset per bucket.
-- [ ] **SMP-only build: what is hidden and how.** Hiding is declarative, by `available(profile)` on each descriptor
+- [ ] **SMP-only build: what is hidden and how.** Hiding is declarative, by `available(product)` on each descriptor
   and by family availability in the catalog, never `QWidget.hide()` or a build-time file prune:
   - tabs present, in order (operator-approved, 13 Dec; since 23 Dec the pages of `SMP` are tabs of their own, §14.0):
     `Visualizers` (unchanged bodies and Studios), `3D Quality` (`scene3d`), `Themes`, `Accessibility`, `About`;

@@ -362,7 +362,7 @@ Admitted optional flags are `--debug`/`-d`, `--verbose`/`-v`, `--perf`, `--usage
 clears product log files at startup; completed snapshots in evidence subdirectories remain preserved. Arbitrary values
 and caller-supplied `--exit-after` are rejected.
 
-The Dashboard build runs with Interaction Mode on whatever is stored (`core/dashboard.py`), so its ordinary RUN route is
+The Dashboard runs with Interaction Mode on whatever is stored (`core/product.py`), so its ordinary RUN route is
 less disruptive; explicit `main.py` exercises the ordinary screensaver entrypoint. The
 coordinator itself never writes settings or supplies an environment override. `main_diagnostic.py` is excluded because
 it resolves a different per-user diagnostic log root. Choose a new dedicated evidence directory inside the evidence

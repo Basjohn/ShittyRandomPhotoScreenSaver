@@ -96,10 +96,11 @@ player's panel alive. The answers, and the rule for every later step:
 changes with a mode. A *capability* says what is built in and may run: displays, player, desktop window, pictures. A
 *mode* says which of them shows now. Profiles keep the products' settings apart well, but alone they are not enough:
 
-- [ ] **Code asks for the product where it means a capability.** About a dozen places ask "is this the Dashboard?"
-  (`core/dashboard.py::is_dashboard_build` and its callers), and whatever is not the Dashboard counts as the
-  screensaver. A third product would silently behave as one. Each becomes a question for what it means before a third
-  profile exists; a test refuses a new comparison with a product's name outside the profile's own module.
+- [~] **Code asks for the thing it means, not for the product** (audit A5; built 24 Dec, to be accepted).
+  `core/product.py` describes each product once ([Contracts](../../Contracts.md), "Products"), and a test refuses a
+  product's name in a comparison anywhere else. The player is one entry there, `main_player.py`, and its entry in the
+  generated profile defaults. Until the entry stands, that main file is refused; it does not run as the Screensaver. Its
+  Settings tabs answer `available(product)` by something the player can do, so the entry gets a field for that.
 - [~] **What outlives the displays has an owner that is not the screensaver engine** (audit F3; built 24 Dec, to be
       accepted): the application kernel, `engine/application_kernel.py`. It starts, runs and ends without an engine and
       without a display ([Application_Kernel.md](../../Architecture/Application_Kernel.md)); SMP Mode and the player
@@ -121,8 +122,10 @@ changes with a mode. A *capability* says what is built in and may run: displays,
       4. *The hold of its heartbeat* (`set_media_reconcile_held`) and the wake from idle speak to that one owner, not to
          a list of displays (`DisplayManager.wake_media_runtime`).
       5. *Our own player as a second source.* It answers the same four calls (`attach_consumer`, `start`,
-         `wake_from_idle`, `retire`), and says besides whose sound is heard (`hear`). Which of the two the Visualizer
-         follows is [Media's question](Media.md#42-source-and-media-provider-arbitration).
+         `wake_from_idle`, `retire`), and says besides whose sound is heard (`hear`). A lease says what it needs: the
+         player's window and the Library card set `shows_artwork` as a Media card does, the Visualizer does not, and
+         without a lease that shows the cover none is read. Which of the two the Visualizer follows is [Media's
+         question](Media.md#42-source-and-media-provider-arbitration).
       6. *Proof:* the displays go and the player's window comes while a song plays, and the Visualizer that moves over
          hears no pause between them.
 
@@ -190,11 +193,10 @@ How the switch goes:
 
 ### 8.1 Profile + settings/storage + packaging
 
-- [ ] Introduce explicit SMP profile resolver/identity through existing side-effect-free startup policy. Update
-      `core/settings/storage_paths.py` canonical data-root set, `core/settings/json_store.py::determine_storage_path`
-      explicit settings directory mapping, **and** `core/settings/default_contract.py::_resolve_profile` (Dashboard or
-      Normal today, and the default caches there and in `defaults.py` hold two profiles) with the profile overrides.
-      Otherwise SMP silently receives Normal defaults or isolated test-profile storage.
+- [ ] Describe SMP in `core/product.py` (8.0) and give it its entry in the generated profile defaults: its settings
+      folder, the shared data root, its defaults and their caches all follow from the entry. Without one it would get
+      the Screensaver's defaults and a storage of its own like a test's; its main file is refused, so that cannot pass
+      unseen.
 - [ ] Settings profile, runtime host and frozen build flavour are three independent axes. New entrypoint calls shared
       core initialisation/service registration but **never** starts/screensaver engine just to paint a music library. No
       `--dev` env special case, no separate defaults file hardcoded by UI, no duplicate SettingsManager. The entrypoint

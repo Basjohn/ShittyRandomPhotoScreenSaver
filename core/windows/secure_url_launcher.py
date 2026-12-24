@@ -17,11 +17,11 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication
 from core import platform_paths
 from core.build_profile import is_diagnostic_build
 from core.logging.logger import get_logger
+from core.product import current_product
 from core.steam.links import SteamLinkTarget
 from core.windows import reddit_helper_bridge
 from core.windows import reddit_helper_runtime
 from core.windows.desktop_context import is_interactive_user_desktop
-from core.dashboard import is_dashboard_build
 
 logger = get_logger(__name__)
 
@@ -49,7 +49,7 @@ def on_secure_desktop() -> bool:
 def stays_after_link() -> bool:
     """The Dashboard and the Diagnostic build keep running when a card's link opens; the saver leaves, on Linux too. On a
     secure desktop every build leaves: there the link opens only once the app is gone."""
-    return bool(is_dashboard_build() or is_diagnostic_build()) and not on_secure_desktop()
+    return bool(current_product().stays_after_link or is_diagnostic_build()) and not on_secure_desktop()
 
 
 def _runs_on_user_desktop() -> bool:

@@ -2,12 +2,11 @@
 
 ``SettingsDialog`` derives everything tab-shaped from this tuple: the tab keys (and so the content-stack positions),
 the lazy builders, the background-warm list, the sidebar labels, the editing-path pill both bucket projections use
-(construction and reload), and the tabs a Settings reload refreshes. A tab that exists only in some product profile
-declares it with ``available(profile)``; an unavailable tab is absent from the sidebar, the content stack and the
-persisted-tab mapping. The persisted tab is a key (``ui.last_tab_key``), never a position, so hiding a tab cannot
-shift a remembered one.
+(construction and reload), and the tabs a Settings reload refreshes. A tab that exists only in some products says so
+with ``available(product)``, by something the product can do (``core.product``), never by its name; an unavailable tab is
+absent from the sidebar, the content stack and the persisted-tab mapping. The persisted tab is a key
+(``ui.last_tab_key``), never a position, so hiding a tab cannot shift a remembered one.
 
-The profile is answered by the one product-identity predicate (``core/dashboard.py``); never add a second resolver here.
 A new tab adds one descriptor; it builds lazily, owns its own pill vocabulary through ``pill_of`` and must not keep
 hidden value-owner widgets (Studio-owned values live in a value cache, see ``ui/tabs/media/spec_mode_builder.py``).
 
@@ -19,27 +18,17 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Callable, Mapping, Optional
 
+from core.product import Product
+
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QWidget
-
-
-@dataclass(frozen=True)
-class SettingsProfile:
-    """The product identity Settings is opened in. ``dashboard``: the Dashboard build."""
-
-    dashboard: bool = False
-
-    @classmethod
-    def current(cls) -> "SettingsProfile":
-        from core import dashboard
-        return cls(dashboard=bool(dashboard.is_dashboard_build()))
 
 
 def _no_pill(_view_state: Mapping[str, Any]) -> str:
     return ""
 
 
-def _always(_profile: SettingsProfile) -> bool:
+def _always(_product: Product) -> bool:
     return True
 
 
@@ -58,7 +47,7 @@ class SettingsTabDescriptor:
     label: str
     build: Callable[[Any], "QWidget"]
     pill_of: Callable[[Mapping[str, Any]], str] = _no_pill
-    available: Callable[[SettingsProfile], bool] = _always
+    available: Callable[[Product], bool] = _always
     warm_in_background: bool = False
     reloads_with_settings: bool = False
     pinned_bottom: bool = False
@@ -169,13 +158,13 @@ SETTINGS_TAB_DESCRIPTORS: tuple[SettingsTabDescriptor, ...] = (
 )
 
 
-def settings_tab_descriptors(profile: SettingsProfile) -> tuple[SettingsTabDescriptor, ...]:
-    """The tabs available in ``profile``, in sidebar order."""
-    return tuple(descriptor for descriptor in SETTINGS_TAB_DESCRIPTORS if descriptor.available(profile))
+def settings_tab_descriptors(product: Product) -> tuple[SettingsTabDescriptor, ...]:
+    """The tabs available in ``product``, in sidebar order."""
+    return tuple(descriptor for descriptor in SETTINGS_TAB_DESCRIPTORS if descriptor.available(product))
 
 
 def settings_tab_descriptor(key: str) -> Optional[SettingsTabDescriptor]:
-    """The descriptor of ``key`` whatever the profile, or None for an unknown key."""
+    """The descriptor of ``key`` whatever the product, or None for an unknown key."""
     return next((descriptor for descriptor in SETTINGS_TAB_DESCRIPTORS if descriptor.key == key), None)
 
 
@@ -189,7 +178,6 @@ def settings_tab_pill(key: str, view_state: object) -> str:
 
 __all__ = [
     "SETTINGS_TAB_DESCRIPTORS",
-    "SettingsProfile",
     "SettingsTabDescriptor",
     "settings_tab_descriptor",
     "settings_tab_descriptors",

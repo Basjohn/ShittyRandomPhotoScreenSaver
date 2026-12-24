@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 import main
+from tests._products import DASHBOARD, SCREENSAVER, run_as
 
 # Session-helper scheduling is the Windows SCR contract; Linux has its own test below.
 pytestmark = pytest.mark.usefixtures("windows_platform")
@@ -43,7 +44,7 @@ def test_schedule_runtime_reddit_helper_session_starts_keepalive(monkeypatch):
 
     monkeypatch.setattr(main, "is_script_mode", lambda: False)
     monkeypatch.setattr(main, "is_diagnostic_build", lambda: False)
-    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: False)
+    run_as(monkeypatch, SCREENSAVER)
     monkeypatch.setattr(
         "core.windows.reddit_helper_installer._log_helper_event",
         lambda msg: breadcrumb_calls.append(msg),
@@ -83,7 +84,7 @@ def test_schedule_runtime_reddit_helper_session_skips_script_mode(monkeypatch):
 
     monkeypatch.setattr(main, "is_script_mode", lambda: True)
     monkeypatch.setattr(main, "is_diagnostic_build", lambda: False)
-    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: False)
+    run_as(monkeypatch, SCREENSAVER)
     monkeypatch.setattr(
         "core.windows.reddit_helper_installer._log_helper_event",
         lambda msg: breadcrumb_calls.append(msg),
@@ -98,7 +99,7 @@ def test_schedule_runtime_reddit_helper_session_skips_script_mode(monkeypatch):
 
     assert main._schedule_runtime_reddit_helper_session(_FakeEngine()) is False
     assert breadcrumb_calls == [
-        "session helper skipped script=1 dashboard=0 argv0=main.py exe=python.exe"
+        "session helper skipped script=1 needed=1 argv0=main.py exe=python.exe"
     ]
 
 
@@ -107,7 +108,7 @@ def test_schedule_runtime_reddit_helper_session_skips_diagnostic_build(monkeypat
 
     monkeypatch.setattr(main, "is_script_mode", lambda: False)
     monkeypatch.setattr(main, "is_diagnostic_build", lambda: True)
-    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: False)
+    run_as(monkeypatch, SCREENSAVER)
     monkeypatch.setattr(
         "core.windows.reddit_helper_installer._log_helper_event",
         lambda _msg: helper_calls.append("breadcrumb"),
@@ -135,6 +136,24 @@ def test_schedule_runtime_reddit_helper_session_skips_diagnostic_build(monkeypat
     assert helper_calls == []
 
 
+def test_the_dashboard_schedules_no_session_helper(monkeypatch):
+    """It opens its links itself, so nothing keeps a helper ready for it."""
+    calls: list[str] = []
+    monkeypatch.setattr(main, "is_script_mode", lambda: False)
+    monkeypatch.setattr(main, "is_diagnostic_build", lambda: False)
+    run_as(monkeypatch, DASHBOARD)
+    monkeypatch.setattr("core.windows.reddit_helper_installer._log_helper_event", lambda _msg: None)
+    for name in ("refresh_session_ticket", "ensure_helper_runtime"):
+        monkeypatch.setattr(f"core.windows.reddit_helper_runtime.{name}", lambda _name=name, **_kwargs: calls.append(_name))
+
+    class _FakeEngine:
+        _reddit_helper_session_timer = None
+        thread_manager = object()
+
+    assert main._schedule_runtime_reddit_helper_session(_FakeEngine()) is False
+    assert calls == []
+
+
 def test_schedule_runtime_reddit_helper_session_skips_without_thread_manager(monkeypatch):
     breadcrumb_calls: list[str] = []
 
@@ -147,7 +166,7 @@ def test_schedule_runtime_reddit_helper_session_skips_without_thread_manager(mon
 
     monkeypatch.setattr(main, "is_script_mode", lambda: False)
     monkeypatch.setattr(main, "is_diagnostic_build", lambda: False)
-    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: False)
+    run_as(monkeypatch, SCREENSAVER)
     monkeypatch.setattr(
         "core.windows.reddit_helper_installer._log_helper_event",
         lambda msg: breadcrumb_calls.append(msg),

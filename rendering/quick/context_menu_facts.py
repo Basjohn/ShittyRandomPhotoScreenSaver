@@ -69,7 +69,7 @@ def visualizer_menu_modes(mode_activation: Any) -> tuple[tuple[str, str], ...]:
 
 def stored_menu_facts(settings: Any) -> dict[str, Any]:
     """The composition's arguments the settings alone answer (``None``: the product defaults)."""
-    from core.dashboard import effective_interaction_mode, interaction_mode_forced
+    from core.product import current_product, effective_interaction_mode
     from core.settings.capability_activation import get_activated_transition_names
     from core.settings.default_contract import require_canonical_default
     from rendering.transition_registry import is_transition_available_on_backend
@@ -86,7 +86,7 @@ def stored_menu_facts(settings: Any) -> dict[str, Any]:
         "random_selectable": random_selectable,
         "dimming_enabled": flag("accessibility.dimming.enabled"),
         "interaction_mode_enabled": effective_interaction_mode(flag("input.interaction_mode")),
-        "interaction_mode_locked": interaction_mode_forced(),
+        "interaction_mode_locked": current_product().interaction_mode_forced,
         "hidden_rows": hidden_context_menu_rows(settings.get(HIDDEN_ROWS_KEY)) if settings is not None else frozenset(),
     }
 

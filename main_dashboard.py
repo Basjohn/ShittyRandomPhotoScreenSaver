@@ -36,7 +36,7 @@ def main() -> int:
         return core_main(entrypoint="main_dashboard")
     _inject_run_mode_arg()
     parse_screensaver_args()
-    # Interaction Mode needs nothing stored here: ``core.dashboard.effective_interaction_mode`` keeps it on in this
+    # Interaction Mode needs nothing stored here: ``core.product.effective_interaction_mode`` keeps it on in this
     # build whatever Settings holds.
     return core_main(entrypoint="main_dashboard")
 

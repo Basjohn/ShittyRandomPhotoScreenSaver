@@ -1152,7 +1152,6 @@ def test_both_products_convert_in_either_order_and_share_the_users_themes(pack, 
     from core.settings import storage_paths
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
     monkeypatch.setattr(storage_paths, "_resolved_base", None)
-    monkeypatch.setattr("core.settings.storage_paths.detect_current_profile", lambda default="Screensaver": default)
     older = {"Screensaver": pack.older_settings(ALPHA, BETA), "Dashboard": pack.older_settings(ALPHA, BETA, custom=pack.custom_payload(BETA, 8))}
     managers = {}
     for application in order:
