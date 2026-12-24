@@ -24,6 +24,11 @@ public:
     uint64_t id() const { return id_; }
     const Opener &opener() const { return opener_; }
 
+    // What somebody has measured of it: for the picture as soon as it is known, for the ear only as long as nothing of the
+    // song has been heard. From then on its gain stays what it is. These are the engine's control thread's alone.
+    Loudness measured {}, heeded {};
+    bool begun = false; // something of it has been heard
+
     // What the track that plays a part knows by now. True: that is news.
     bool learn(uint64_t part, const Track &track);
     // This part cannot be played, so the song ends before it, and that is why.

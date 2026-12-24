@@ -5,7 +5,7 @@ from __future__ import annotations
 import struct
 from collections import namedtuple
 
-RING_ABI = 1
+RING_ABI = 2
 MAGIC = b"SRPSSRNG"
 NOW_AT = 64
 LANES_AT = 192

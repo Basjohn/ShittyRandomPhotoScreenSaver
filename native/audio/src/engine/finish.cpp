@@ -17,8 +17,8 @@ int64_t mostKept(uint32_t rate) { return int64_t((Equalizer::kMostWarmSeconds + 
 Finish::Finish(const Format &stream, int64_t ahead)
     : stream_(stream), room_(mostKept(stream.rate) + kNoted + ahead + stream.rate / 5 + 2 * kStep),
       limiter_(stream.rate, stream.channels),
-      kept_(size_t(room_) * stream.channels), seen_(kept_.size()), depths_(size_t(room_)), own_(size_t(room_)),
-      levels_(size_t(room_)), work_(size_t(kStep) * stream.channels), changed_(size_t(kStep))
+      kept_(size_t(room_) * stream.channels), seen_(kept_.size()), shares_(size_t(room_), 1.0), depths_(size_t(room_)),
+      own_(size_t(room_)), levels_(size_t(room_)), work_(size_t(kStep) * stream.channels), changed_(size_t(kStep))
 {
 }
 
@@ -106,7 +106,8 @@ void Finish::pull(int64_t until)
 {
     while (held_ < until) {
         const int64_t at = held_ % room_;
-        const Reel::Piece piece = reel_->mix(kept_.data() + size_t(at) * stream_.channels, std::min({ until - held_, room_ - at, kStep }));
+        const Reel::Piece piece = reel_->mix(kept_.data() + size_t(at) * stream_.channels, shares_.data() + at,
+                                             std::min({ until - held_, room_ - at, kStep }));
         if (piece.frames == 0)
             return;
         std::fill_n(depths_.data() + at, piece.frames, piece.depth);
@@ -132,8 +133,11 @@ int64_t Finish::feed(int64_t most, bool first)
     if (treatment_.equalizer)
         treatment_.equalizer->pass(memory_.data(), work_.data(), count, stream_.channels);
     // A frame that comes by here a second time brings the same numbers again.
-    std::transform(work_.data(), work_.data() + size_t(count) * stream_.channels, seen_.data() + size_t(at) * stream_.channels,
-                   [](double value) { return float(value); });
+    float *seen = seen_.data() + size_t(at) * stream_.channels;
+    const double *from = work_.data();
+    for (int64_t i = 0; i < count; ++i)
+        for (uint32_t c = 0; c < stream_.channels; ++c)
+            *seen++ = float(*from++ * shares_[size_t(at + i)]);
     if (stage_)
         stage_->pass(memory_.data() + ofEqualizer_, work_.data(), own_.data() + at, count, fed_);
     if (!memory_.empty() && (fed_ + count) % kNoted == 0)

@@ -390,13 +390,25 @@ def test_the_player_and_the_recording_give_every_mode_the_same(song, qt_app, mon
     less apart than the same recording heard half a block later. Control: a ring without its constant level."""
     modes = ("spectrum", "extruded_bubble", "waveform_ribbon")
     found = song.gate.both_ways(song.pcm, rate, modes, 5.0, song.folder)
-    assert song.gate.problems(found, rate) == []
+    assert song.gate.problems(found) == []
     assert all(row["ring"]["onsets"]["all"] > 5 for row in found["modes"].values())
     if rate == RATE:
         assert all(look["same"] for look in found["looks"].values())
         heard = visualizer_sound.player_sound
         monkeypatch.setattr(song.gate.visualizer_sound, "player_sound", lambda name: _Loud(heard(name)))
-        assert song.gate.problems(song.gate.both_ways(song.pcm, rate, modes[:1], 5.0, song.folder), rate)
+        assert song.gate.problems(song.gate.both_ways(song.pcm, rate, modes[:1], 5.0, song.folder))
+
+
+@needs_module
+def test_a_song_of_any_known_loudness_gives_every_mode_the_same(song, qt_app):
+    """The same clip as a loud master, and as one that is just right. At -18 LUFS the modes read the very same numbers as when
+    nobody knows anything. Control: the loud one, of which nobody has told the player."""
+    modes = ("spectrum", "extruded_bubble", "waveform_ribbon")
+    right = song.gate.both_ways(song.pcm, RATE, modes, 5.0, song.folder, song.gate.RING_LUFS)
+    assert song.gate.problems(right) == [] and all(look["same"] for look in right["looks"].values())
+    loud = song.gate.both_ways(song.pcm, RATE, modes, 5.0, song.folder, -8.5)
+    assert song.gate.problems(loud) == [] and all(look["most apart"] < 1e-6 for look in loud["looks"].values())
+    assert song.gate.problems(song.gate.both_ways(song.pcm, RATE, modes[:1], 5.0, song.folder, -8.5, told=False))
 
 
 class _Loud:

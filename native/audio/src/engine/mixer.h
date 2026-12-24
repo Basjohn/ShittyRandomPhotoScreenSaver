@@ -91,6 +91,7 @@ private:
     void silence(Lane &lane, int64_t until);
     void fadeOut(Lane &lane);
     void mark(Lane &lane, const Reel::Name &name, int64_t place);
+    void mark(Lane &lane, Segment is);
     void publish(const Lane &lane);
     void show();
     void tell();

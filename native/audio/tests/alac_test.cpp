@@ -4,7 +4,10 @@
 #include <aglib.h>
 #include <dplib.h>
 
+#include <atomic>
+
 #include "../src/base/bytes.h"
+#include "../src/measure.h"
 #include "mp4.h"
 
 using namespace srpss_audio;
@@ -315,6 +318,23 @@ TEST(mp4_tables_of_every_shape)
     prove(sound, makeMp4(packed, sound, { .perChunk = 1000 }));
     prove(sound, makeMp4(packed, sound, { .units = 600 })); // too coarse to say where a packet begins
     proveExact(makeMp4(packed, sound, { .tablesFirst = true, .skipped = 5000 }), formatOf(sound), slice(sound.stored(), 4, 5000, 70001));
+}
+
+TEST(the_hash_of_a_song_is_of_all_its_packets_whatever_is_left_out_of_it)
+{
+    const Sound sound = makeSound(44100, 2, 16, 70001);
+    const Packed packed = encode(sound);
+    Digest all;
+    for (const Bytes &packet : packed.packets)
+        all.add(packet.data(), packet.size());
+    const Digest::Value wanted = all.finish();
+    const std::atomic<bool> goOn { false };
+    for (const Shape &shape : { Shape { .tablesFirst = true }, Shape { .skipped = 5000 }, Shape { .skipped = 1000, .kept = 20000, .clock = 44100 } }) {
+        MemoryReader reader(makeMp4(packed, sound, shape));
+        const auto found = measure(reader, 10, goOn);
+        CHECK(found && found->packets == wanted);
+        CHECK_SAME(found->frames, shape.kept ? shape.kept : sound.frames() - shape.skipped);
+    }
 }
 
 TEST(mp4_says_in_a_box_how_loud_it_is)

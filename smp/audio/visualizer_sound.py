@@ -22,8 +22,9 @@ from utils.audio_capture import AudioCaptureBackend, AudioCaptureConfig, SoundSo
 from widgets.spotify_visualizer.raw_audio_scale import ANALYSIS_SAMPLE_RATE as RATE
 
 #: What the ring's numbers are multiplied by. The modes are tuned to the recordings of the system's sound, which are
-#: -19.8 LUFS loud (the middle one of ten, played on both sides). A song that is brought to one loudness has -18 in the
-#: ring. One number for ever: a louder song is seen louder, and nothing here follows the music.
+#: -19.8 LUFS loud (the middle one of ten, played on both sides). In the ring every song has -18, if anybody knows how loud
+#: it is: the core sees to it, with one number for the whole song. So this is one number for ever, and nothing here follows
+#: the music.
 LEVEL = 0.8
 
 #: The newest sound that is analysed is the one that will be heard this many seconds later. A block ends up to one block

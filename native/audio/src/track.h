@@ -3,6 +3,7 @@
 #include <memory>
 #include <vector>
 
+#include "base/digest.h"
 #include "codecs/codec.h"
 #include "containers/container.h"
 #include "io/reader.h"
@@ -55,6 +56,11 @@ public:
     // enough is there.
     bool readAhead();
 
+    // For whoever reads all of a track and wants to know its packets again: each goes into `digest` as it comes from the
+    // file. Once the track has ended, skim() takes one more that gives no sound any more. False: there is none.
+    void digest(Digest *digest) { digest_ = digest; }
+    bool skim();
+
 private:
     explicit Track(std::unique_ptr<Reader> reader) : reader_(std::move(reader)) { }
     int64_t mostLost() const;
@@ -93,6 +99,7 @@ private:
     bool missed_ = false, guessed_ = false;
     uint64_t spent_ = 0; // bytes that gave no sound
     std::vector<Gap> gaps_;
+    Digest *digest_ = nullptr;
 };
 
 } // namespace srpss_audio

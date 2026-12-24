@@ -127,9 +127,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md), the
   layout slots' previews, layout loads that keep the windows ([QoL](Docs/Tasks/QoL.md)), the Settings pages' alignment,
   Extruded Spectrum's shadow and Sphere's fragments. **Products of 23 Dec**, from `b4df0f279`, are in the release gate
-  `[~]`; what main gained after that commit is not in them. **The next product build waits for the operator's own word**
-  (23 Dec: "when I am genuinely satisfied with current code"): nobody schedules or starts one before. Native core and
-  audio module builds go on as the work needs them.
+  `[~]`; what main gained after that commit is not in them. **The next product build** (operator, 24 Dec: "After that
+  concrete rain finally lands do a full github build as well"): the hour hand-in 2 of Concrete Rain is in main, from
+  that commit, every job of Build Runner's GitHub tab ("I means everything in the github tab"):
+  `tools/build_runner.py --run --select screensaver dashboard reddit_helper screensaver_installer dashboard_installer linux_dashboard native_module native_module_linux`.
+  The Reddit helper and the two installers are made on this PC, all else on GitHub. Then the [release
+  gate](Docs/Tasks/Watchlist.md#frozen-release-gate-operator-scheduled) and what the Watchlist wants seen on it. One
+  build; any later one waits for the operator's word again. Native core and audio module builds go on as the work needs
+  them.
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
@@ -225,8 +230,10 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     shrink back to 2 Extras + Auditor/Runner when I next respond"). The
     [report](Docs/Audits/Code_Audit_Python_2026-12-24.md) is in main with the lead's order of building; batch 1 (slow
     tests, dead modules, tabs that change at once) and [the application kernel](Docs/Architecture/Application_Kernel.md)
-    (A1, A2, audited) are in main. Next: batch 2, then 3 before the player's cards. The native side waits until Concrete
-    Rain's frame cost is in main.
+    (A1, A2, audited) are in main. Since the morning of 24 Dec the extra slot is open again for code and audit work, on
+    one condition of the operator: no 3D tests and no captures in it, because those are what loads the computer. Batch
+    3, the duplicates (B4, B1, B2, B3, B6), is being built there and merged piece by piece; what draws in 3D the lead
+    runs. Batch 2 comes after it. The native side waits until Concrete Rain's frame cost is in main.
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc

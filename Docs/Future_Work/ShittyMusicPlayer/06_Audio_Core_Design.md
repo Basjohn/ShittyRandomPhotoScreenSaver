@@ -23,6 +23,7 @@ do.
   - [Gains: the format's and the host's](#gains-the-formats-and-the-hosts)
 - [3. Sample formats](#3-sample-formats)
   - [Loudness](#loudness)
+  - [Measuring a song](#measuring-a-song)
   - [The limiter](#the-limiter)
 - [4. Three clocks](#4-three-clocks)
 - [5. The ring for the Visualizers](#5-the-ring-for-the-visualizers)
@@ -62,7 +63,8 @@ that are worked in; `[~]` until it is built.
 
 Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, stop, change of format, volume, mute),
 the containers and codecs of the table below, HE-AAC excepted, what a running stream needs (our own resampler, speaker
-maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), the
+maps and dither), [ReplayGain](#loudness), the [one pass that measures a song](#measuring-a-song), [gapless joins and
+fades](#from-one-track-to-the-next), the
 [equalizer](#the-equalizer), the [speakers with upmixing and crossfeed](#the-speakers-one-stage-behind-the-ring), the
 [limiter](#the-limiter), the [ring for the Visualizers](#5-the-ring-for-the-visualizers) with its Python reader, the
 [event that wakes Python](#how-python-is-woken), and the outputs of Windows and Linux: everything they decide is proven
@@ -120,7 +122,7 @@ nothing in C++.
 | Reading, unpacking, jumping, every join and fade | Which song comes next: queue, shuffle, repeat, sleep timer |
 | Everything done to the sound: ReplayGain, equalizer and its filters' numbers, upmixing and downmixing, each speaker's level, delay and bass, balance, mono, crossfeed, quiet evenings, limiter, resampler, volume, dither | Which of it is on and how far, the presets, what is remembered per device |
 | Devices: open, follow, lose, recover | What to do about it: pause on unplugged headphones, the message a user reads |
-| Loudness and true peak, the seek bar's peaks, the content hash, all while a song is unpacked anyway | Keeping them in the library's database |
+| Loudness and true peak, the seek bar's peaks, the content hash, all in [one pass over the song](#measuring-a-song) | When a song is measured, and keeping what was found in the library's database |
 | Tags, embedded covers, length and format of a file, thumbnails, many files at a time | Which folders, what changed, search, playlists, looking things up online |
 | The ring for the Visualizers, and what a level meter shows | Media keys, the pipe to the windows, Settings |
 | A stream's bytes and its buffer, when radio comes: a slow Python must not be heard | The list of stations and podcasts |
@@ -339,8 +341,8 @@ the container passes it on, and only the host decides whether the mixer uses it 
   for it. If the sum could pass full scale, all of it is made quieter alike: 5.1 on two speakers by 7.7 dB, so nothing
   is ever cut off. One channel plays from both sides, and this map makes nothing up for speakers the track knows nothing
   of: that is [upmixing](#the-speakers-one-stage-behind-the-ring), a stage of its own and off by default. **The 7.7 dB
-  stay.** A song in 5.1 is quieter on two speakers because of them, and the cure is not to let it clip: loudness
-  handling (ReplayGain's step) may give such a song its level back, because it knows the song's true peak.
+  stay** for a song nobody has measured. The cure is not to let it clip: once [the pass over the
+  song](#measuring-a-song) has found how high its mixture really goes, it gets back all that has room.
 - **A float that is no number** (not a number, endless, or a million times full scale) becomes silence where the mixer
   takes it. One of them would otherwise silence every filter behind it for good.
 - **The format description** is one record, used for files, engine, outputs and ring: rate (up to 768 kHz), channels (up
@@ -369,11 +371,87 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
   it asks for, what is done, and whether the highest sample held it back or is not known.
 - **5.1 on two speakers** begins 7.7 dB down, so that no mixture can be cut off (section 3). What a loudness gain takes
   away is taken from those 7.7 dB first: a song that is to be 8 dB quieter gets exactly those 8 dB, not 15.7. More than
-  that no tag allows, because none says how high the *mixture* of six channels goes, only how high one channel does.
+  that no tag allows, because none says how high the *mixture* of six channels goes, only how high one channel does. A
+  measured song says it: then the rule gives way to the real number, with levelling and without it.
 - **A step between two songs of an album** (per track) would click where the music goes on: the level goes over in the
   last 30 ms of the song before. Per album there is no step.
-- *Keeps open:* our own measurement of songs without tags and of a mixture's true height, done once by the library and
-  handed in with the track.
+- **What we have measured ourselves counts as a tag does, below every one of them** (source `measured` in the state).
+  Where a file has any loudness of its own, that one holds; its missing highest sample is filled in from the
+  measurement. A song that names only its own loudness is not levelled by a measured album's.
+- **A song keeps its gain from its first sound to its last.** Numbers that come before anything of it was heard count
+  as if they had come with it. Numbers that come later count for the ear when it is played again, and
+  [for the Visualizers](#what-the-visualizers-hear) at once.
+
+### Measuring a song
+
+Built `[~]` (`native/audio/src/measure.cpp`, `src/sound/meter.cpp`). `Measure(path, places).run()` goes through a song
+once and gives everything there is to know of its sound. It runs on the thread that calls it, without Python's lock,
+without an engine or a device, and `stop()` ends it between two packets.
+
+| It gives | How |
+| --- | --- |
+| `loudness` | of the whole song, in LUFS: ITU-R BS.1770 and EBU R 128, with both gates. None if no part is loud enough, or the song is shorter than the 0.4 s that the standard weighs |
+| `peak` | the highest value, between the samples too: at four times the rate below 80 kHz, twice below 160, else the samples |
+| `mixture` | how high the song goes on two speakers when every channel has its full weight. The same as `peak` in stereo |
+| `waveform` | the lowest and highest value at so many places, 1000 if nothing is said, in 127ths of the peak |
+| `hash` | BLAKE2b, 128 bits, of all packets as they lie in the file. Another name or other tags change nothing of it |
+| `blocks` | how many pieces of 0.4 s were how loud, in 1000 steps of 0.1 LU: 4000 bytes, most of them 0 |
+| `frames`, `format`, `codec`, `gaps`, `fault`, `reason` | as the engine's state has them |
+
+- **It hears what is played:** the core's own decoders, all [parts of a song](#a-song-of-several-parts), without the
+  encoder's delay and padding, silence where the file is damaged. Of a song that breaks off it measures what is there,
+  and the rest of the waveform is silent. It knows no ranges inside a file, because the core has none yet; a cue sheet's
+  tracks will need it to begin and end at a frame.
+- **An album's loudness** is `album_loudness([blocks, ...])`, from the songs' `blocks`, without unpacking anything
+  again. All pieces of all songs together, as the standard counts them, within 0.05 LU of the exact sum.
+- **One channel counts from both sides,** 3 LU more than the channel alone, because that is how it is played. FFmpeg
+  says "dual mono" to it.
+- **Low rates:** the standard gives its two filters for 48 kHz only. Ours are the same analogue filters made for the
+  song's own rate, within 0.06 dB from 16 kHz on. At 11 and 8 kHz they are up to 0.2 dB off near the end of the band.
+- *Keeps open:* the range of loudness (LRA) needs pieces of 3 s, a second histogram beside this one.
+
+**What it takes,** a song of four minutes in stereo on one core of GitHub's machines, Linux and Windows. It reads the
+file once from end to end, and nothing twice:
+
+| Format | 44.1 kHz, 16 bit | read | 96 kHz, 24 bit | read |
+| --- | --- | --- | --- | --- |
+| WAV | 0.3 and 0.5 s | 42 MB | 0.5 and 0.8 s | 138 MB |
+| FLAC | 0.4 and 0.7 s | 18 MB | 0.8 and 1.4 s | 72 MB |
+| WavPack | 0.5 and 0.9 s | 19 MB | 1.0 and 1.7 s | 80 MB |
+| ALAC | 0.6 and 1.3 s | 18 MB | 1.2 and 2.4 s | 80 MB |
+| Monkey's Audio, High | 1.1 and 1.8 s | 16 MB | 2.4 and 3.6 s | 66 MB |
+| Monkey's Audio, Insane | 3.3 and 5.2 s | 15 MB | 7.5 and 10.2 s | 65 MB |
+| MP3, 320 kbit/s | 0.4 and 0.6 s | 10 MB | | |
+| AAC, 256 kbit/s | 0.6 and 1.4 s | 7 MB | 0.8 and 1.6 s | 7 MB |
+| Vorbis | 0.5 and 0.8 s | 4 MB | 0.8 and 1.2 s | 7 MB |
+| Opus, 160 kbit/s, 48 kHz | 0.7 and 1.1 s | 5 MB | | |
+
+The measuring itself is 0.3 to 0.5 s of it at 44.1 kHz, the rest is unpacking. Six channels take 1 to 2 s. The
+operator's computer is as fast as the first figure: 0.4 s for WAV at 44.1 kHz, 0.7 s at 96 kHz, and what it read was the
+size of the file, in pieces of 256 KB. A slow disk that gives 100 MB a second needs less than a second for all but the
+largest, so the processor decides.
+
+**What the host does with it** (step 5):
+
+- **The next song of the queue** is measured as soon as it is known to be the next one. The slowest kind takes ten
+  seconds, so its numbers are there long before its turn, and it comes at the right loudness from its first sound.
+- **A song chosen cold** starts at once, and its measurement with it. Nobody waits for it: a click must be heard.
+  - The ear gets it at its own level this one time, to its end. Chosen while the player stands, or not heard yet for
+    another reason, it gets the number.
+  - The picture gets it at its own level for one to two seconds: as long as the measurement takes,
+    and the half second the core is ahead. Then it goes over to the right one, once.
+  - From the next time on the library knows it.
+  - *If the first time disturbs somebody* who has all songs levelled: a loud master is some 9 dB louder than its
+    neighbours then. The host could hold `track` back until the number is there, at most 0.7 s, while the old song goes
+    on. That is a delay of every first click against one song at the wrong loudness; not built, and the lead's to
+    decide.
+- **One measurement at a time,** on one thread of its own at normal priority, below the sound's. When the listener goes
+  on to another song before it is done, it is stopped, so clicking through twenty songs does not read twenty files.
+- **Never a pass over the whole library.** What nobody plays is not read
+  ([drives](Verification.md#0a5a-the-operators-sound-and-drives)).
+- **Playing beside it** stays whole: songs measured one behind the other as fast as they go, 15 to 25 of 20 s each
+  second on one core, and no late frame, no wait and no breach on the render thread while another one plays by the
+  clock.
 
 ### The limiter
 
@@ -436,9 +514,10 @@ Shared memory, one writer (the mixer), any number of readers. The layout is plai
 - **What is in it:** the sound as float32, every channel, at the stream's rate, after ReplayGain, equalizer and
   crossfade and **before the [speakers](#the-speakers-one-stage-behind-the-ring)**, quiet evenings, the limiter, the
   player's volume, mute and the play and pause fade. So a song gives the same picture on every device and with every
-  setting of the speakers. Each block also says which track,
-  where in the track, the gain in force, the song's loudness when it is known, and whether a seek, a new track or a gap
-  begins here.
+  setting of the speakers. Each block also says which track, where in the track, what its numbers are multiplied by, the
+  song's loudness when it is known, and whether a seek, a new track or a gap begins here.
+- **Every song whose loudness is known is at -18 LUFS in it,** whatever the listener's gain is
+  ([why here](#what-the-visualizers-hear)). It is the one thing that differs from what the ear gets before the speakers.
 - **Blocks of 4096 bytes** (512 stereo frames), 2048 of them, about 8.5 MB. That is 21 s of stereo at 48 kHz, 5 s at
   192 kHz and 1.3 s of eight channels at 192 kHz, past and future together. A stream with more data than that gets
   larger blocks, so past and lead always fit. The header states the block size; no reader assumes it.
@@ -462,7 +541,7 @@ Shared memory, one writer (the mixer), any number of readers. The layout is plai
 - **Room for more lanes:** the header lists lanes, each with its format and place. Version 1 has one. This replaces the
   audit's F2 format, not its other rules. The reader's own conversion keeps today's reaction, so
   [no second lane at 48 kHz is needed](#what-the-visualizers-hear).
-- **The fixed level constant** of audit F2 belongs to the reader. The ring carries the true level.
+- **The fixed level constant** of audit F2 belongs to the reader, and it is one number for ever.
 - **The name is random** and handed out by the media host. Only the same user can open it, readers read-only. It is
   written only while somebody wants it.
 - **Another stream** counts its frames from 0 again, and a number says so (`epoch`). It stays in the same memory if its
@@ -505,7 +584,7 @@ Shared memory, one writer (the mixer), any number of readers. The layout is plai
 | How old the clock is that a reader computes from | at most 21 ms on a real sound server |
 | The place it gives, against the ear | within 0.3 ms on pretended devices |
 | How far ahead the sound lies | at least 490 ms while a user with quick hands changes everything |
-| What is seen against what is heard | the same numbers; -150.5 dB where 32 bit floats fade over |
+| What is seen against what is heard, for a song at its own level | the same numbers; -150.5 dB where 32 bit floats fade over |
 | Silent after a pause | 91 ms after the wish on a real sound server, the fade and the server's own delay in it |
 
 **What the analysis does with other rates,** when a sound device has one. It meets them and does not correct for them:
@@ -530,7 +609,7 @@ analysis behind it is today's, unchanged.
 | Rate | the device's own, nearly always 48 kHz | 48 kHz, whatever the song has |
 | Block | the mode's own: 128, 256 or 512 frames, or the device's 10 ms | the same |
 | How often | the newest block at each step of the engine, at most 90 a second | the same |
-| Level | after every program's volume; the ten recordings are -19.8 LUFS in the middle | the ring's own times 0.8, never after a volume |
+| Level | after every program's volume; the ten recordings are -19.8 LUFS in the middle | every song at -18 LUFS, times 0.8, never after a volume |
 | How late | 8 to 10 ms from delivery to analysis, and up to one block | a block ends between 4.7 ms ahead of the ear and 5.6 ms behind it |
 
 - **One source at a time,** the system's, a recording's or the player's. A change while the Visualizer runs is one step
@@ -538,9 +617,24 @@ analysis behind it is today's, unchanged.
   envelopes and the onsets begin anew with the new source's first block, once, and in the analysis' own copy, so no mode
   ever reads an empty engine. Activation, preset and fade stay; the bars go over from where they stand.
 - **The level is one constant, 0.8.** The modes are tuned to the recordings of the system's sound. Played on both sides
-  they are -16.1 to -22.5 LUFS loud, -19.8 in the middle. A song brought to one loudness is -18 in the ring. That is
-  1.8 dB, so 0.81 (0.78 by the mean). *What follows from it:* a loud master that nothing has levelled, about -9 LUFS,
-  arrives some 9 dB hotter than today's recordings, until songs without tags are measured.
+  they are -16.1 to -22.5 LUFS loud, -19.8 in the middle. Every song is -18 in the ring. That is 1.8 dB, so 0.81 (0.78
+  by the mean).
+- **Every song at one loudness, by one number per song.** A loud master at -9 LUFS would arrive 9 dB hotter than what
+  every mode is tuned to and pin it, also when the file says how loud it is and the listener has levelling off. So the
+  core multiplies the picture's copy of the sound by what brings the *song* to -18 LUFS, by its tag or by [our
+  measurement](#measuring-a-song), and not by the listener's gain. The number is that of the whole song. **Nothing here
+  ever follows the music:** no window, no running level, no adaptation. A quiet verse stays quiet beside its chorus. A
+  song nobody knows is seen as it is heard.
+- **It is done in the core and not in the reader.** Only there are both songs' numbers known for every frame of a join:
+  they go over to the next song's in the last 30 ms, or, where two songs lie over each other, the picture gets the one
+  factor that makes both together as strong as if each had its own level. A reader knows one number per block and would
+  step in the middle of a crossfade. It also costs the reader nothing, and every later one gets it for free.
+- **A number that comes late** counts from there on, once. The picture goes over to it in 30 ms, at the place that is
+  mixed next, so it shows about half a second later. Nothing is mixed again for it, and the ear's numbers stay the same
+  bit for bit.
+- **The equalizer is seen.** The song's loudness is that of the file, before the curve.
+- **The numbers may pass 1.** A song with much between its quiet and its loudest places has peaks above full scale at
+  -18 LUFS. Floats hold them, and no mode cuts them off before its analysis.
 - **The reader makes 48 kHz itself,** and the core writes no second lane. The ring lies half a second ahead, so the 16
   frames behind a place that a good filter needs are there already and nothing is late by it. At 48 kHz nothing is
   converted. A second lane would cost every listener its memory and its work, and could give no better numbers.
@@ -565,6 +659,8 @@ analysis behind it is today's, unchanged.
 | One look, of one core | 0.06 to 0.12 ms at 48 kHz, 0.13 to 0.37 ms at the other rates: 0.5 to 1 % and 1 to 3 % at 90 looks a second |
 | A change of source | the wish takes 0.1 ms; the first bars of the player's sound come 6 ms later (12.5 at most), those of a device when it has opened |
 | Every other source | 61 186 frames of the running engine in every mode, with pauses, re-entries and changes of mode, are the same bit for bit before and after |
+| A song of exactly -18 LUFS that was measured | the same as one nobody knows, bit for bit |
+| The same recordings mastered at -8.5 LUFS and measured | at 48 kHz the samples are at most 0.00000006 apart, and every bar, band and onset is the same; at the other rates as far apart as above |
 
 `tools/visualizer_replay/player_sound_gate.py` measures all of it on the recordings;
 `tests/test_smp_visualizer_sound.py` holds it with a control for each promise.
@@ -644,7 +740,8 @@ the reel joins it. Built `[~]`.
 - **One queue of commands,** each a flat record of named plain values with a number that only rises. Inside the process
   it is a Python dict, over the pipe the host sends the same dict as JSON. There is no second way in.
 - **First commands:** track, next, play, pause, stop, seek, volume, mute, sound (the whole equalizer, the speakers,
-  ReplayGain and fade setup as one record), output, ring on or off, close. `next` names the track it follows, and what
+  ReplayGain and fade setup as one record), output, ring on or off, measured, close. `track` and `next` take what was
+  [measured](#measuring-a-song) of the song, `measured` says it later. `next` names the track it follows, and what
   followed that one before is forgotten; it is refused once that track is over. So one that comes too late changes
   nothing, and `track` with the number of a next one jumps to it with what is unpacked already. `seek` may name the
   track it means, too.
@@ -849,7 +946,20 @@ The user has one of two wishes: "follow the system" or "this device".
   named test must fail.
 - **Scratch** goes to `D:/Temp/Scratch/SRPSS/audio_core/`; what fits is compared in memory.
 - **Outside code** is a pinned release with its hash, fetched by the build, its licence text read there and carried into
-  the notices. Loudness is measured by our own code; libebur128 is a reference in the tests only.
+  the notices.
+- **Loudness is measured by our own code** and judged three times. The signals that EBU Tech 3341 and 3342 describe are
+  made in the C++ tests, at rates from 32 to 192 kHz, and must come out within the standard's 0.1 LU; their peaks
+  between the samples within its +0.2 and -0.4 dB. A second computation in Python (`tests/test_smp_measure.py`) weighs
+  whole songs by their spectrum instead of by filters. And FFmpeg's `ebur128` measures every whole file of the judge's
+  set on GitHub's machines (`native/audio/judge_loudness.py`). Allowed are 0.1 LU, and 0.6 dB for the peak because its
+  filter between the samples is another one; the judge has to notice a changed number, too. **Measured: 249 files, none
+  further apart than 0.00 LU and 0.10 dB.** The judge gates FFmpeg's pieces itself, because of three habits of it, and
+  leaves one thing out:
+  - FFmpeg is a little off at every rate but 48 kHz (0.02 dB too quiet at 96 kHz, 0.21 too loud at
+    8 kHz): it keeps a number of its second filter that is right at 48 kHz only. That is computed and taken off.
+  - Where a rate has no whole tenth of a second (11 025 Hz) it leaves out the first 0.4 s, so silence goes before them.
+  - A piece within 0.2 LU of the gate may count for one and not for the other. Then the judge allows both results.
+  - Left out is what FFmpeg weighs otherwise: a single speaker behind, and sides and back together.
 
 How far two correct decoders may be apart, full scale being 1 (one step of 16 bit sound is 0.00003):
 
@@ -1134,6 +1244,9 @@ the stored loudness may change (chained Ogg has comments in every recording).
   stream's rate, as the equalizer and the limiter do.
   One that is kept per deck begins anew at every part.
 - A setting per song has to hold for all its parts: `Engine::cue` is where every deck gets its own.
+- What was measured is one number for all parts and lies with the song (`Song::measured`); a part's own tags lie with
+  its deck and win. What the ear gets of the measured ones is settled when the song's first frame is heard
+  (`Song::begun`).
 - `Contents::next` is all a container has to say about it. A new format that cannot change on the way leaves it alone.
 
 ### Traps
@@ -1250,6 +1363,12 @@ through them, and one record, `Treatment`, says what is done there. It travels f
 both out for the same place. What works on the sound behind that point is therefore not seen, and nothing has to be done
 for it. A song in stereo on eight speakers has six silent channels there; every block says which channels have any sound
 in it (`heard`), so a reader can leave the others out.
+
+**Every song has two levels** (`Cue::level` for the ear, `Cue::seen` for the picture). The reel mixes with the first one
+and says for every frame what it takes to turn it into the second (`Reel::share`); `Finish` multiplies `seen_` with
+that, behind the equalizer. A stage that asks how loud a song is, as the quiet evenings may, reads `Cue::seen.loudness`,
+which is the song's own and never the listener's. A cue that differs in nothing but `seen` is mixed no second time
+(`Cue::soundsAs`).
 
 **Quiet evenings** come behind the speakers' stage and before the limiter, as one more pointer in `Treatment`. Do it as
 the others do:

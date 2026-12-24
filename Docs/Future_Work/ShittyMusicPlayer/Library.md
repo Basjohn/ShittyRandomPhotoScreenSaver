@@ -96,6 +96,11 @@ TagLib is the writer, linked into the same core.
 - [ ] Portable personal groups are DB-first. Optional explicit export/import via safe namespaced custom format
       tags/sidecar where supported; never reinterpret standard `GENRE`/`COMMENT`/`GROUPING` by default, and never
       rewrite thousands of files upon group rename. A comments fallback requires deliberate warning/choice.
+- [ ] **What the core finds out about a song's sound is kept once,** with size and time of the file:
+  [`Measure`](06_Audio_Core_Design.md#measuring-a-song) gives loudness, highest value, height on two speakers, the seek
+  bar's waveform (2 bytes a place), the histogram for an album's loudness (4000 bytes, nearly all zeros, so it packs to
+  a few hundred) and the hash of the sound's packets. The hash is the identity of a moved, renamed or retagged file: its
+  groups, plays and measured numbers go with it. It is not that of another encoding of the same song.
 - [ ] Optional duplicate discovery distinguishes identical bytes, probable recording matches/different encodes and
       similar names; background hashes/fingerprints bounded, no automatic delete, never conflate live/remaster versions.
       User can retain, ignore or explicitly remove after confirmation.

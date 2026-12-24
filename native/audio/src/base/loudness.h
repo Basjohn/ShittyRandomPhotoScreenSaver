@@ -2,13 +2,15 @@
 
 #include <cmath>
 #include <cstdint>
+#include <utility>
 
 namespace srpss_audio {
 
-// What a file says about its loudness. None of it belongs to unpacking: whether it is used is the listener's wish.
+// What is known of a song's loudness, by what its file says and by what was measured. None of it belongs to unpacking:
+// whether it is used is the listener's wish.
 struct Loudness {
-    // Who says it, the least believed first.
-    enum class Source : uint8_t { None, Lame, SoundCheck, Box, Broadcast, Volume, ReplayGain, R128 };
+    // Who says it, the least believed first. Measured: we ourselves (measure.h), and it counts as a tag would.
+    enum class Source : uint8_t { None, Measured, Lame, SoundCheck, Box, Broadcast, Volume, ReplayGain, R128 };
 
     struct Level {
         Source source = Source::None;
@@ -36,12 +38,27 @@ struct Loudness {
         bool operator==(const Level &) const = default;
     };
     Level track, album;
+    double mixture = 0.0; // as `peak`, of a song with more channels when they are mixed to two. No file says it
 
     void add(const Loudness &other)
     {
         track.add(other.track);
         album.add(other.album);
     }
+    // What was measured fills what the file leaves open. Where the file has any loudness of its own, that one holds: a song
+    // that names only its own is not levelled by a measured album's.
+    void fill(const Loudness &measured)
+    {
+        const bool silent = track.source == Source::None && album.source == Source::None;
+        for (const auto &[into, from] : { std::pair { &track, &measured.track }, std::pair { &album, &measured.album } }) {
+            if (silent)
+                into->note(from->source, from->gain);
+            into->notePeak(from->peak);
+        }
+        mixture = measured.mixture;
+    }
+    // The song's own, or else its album's.
+    const Level &own() const { return track.source != Source::None ? track : album; }
     bool operator==(const Loudness &) const = default;
 };
 
