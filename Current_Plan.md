@@ -150,8 +150,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     proof](Docs/Tasks/SideDefects.md)). Concrete Rain is cured and in main (`995627fcd`); Neon Lake too
     (`05e84c8a3`), its clouds, nebula and count of steps included (`4c387afd9`). Extruded Bubble: beads, snow and specks
     stand on the builder's branch; surface, kelp and trails follow.
-  - [ ] Waveform draws nothing on OpenGL (24 Dec, found by a hidden capture): one pass added on 22 December does not
-    link there. The core's builder mends it and asks every mode whether it draws on OpenGL.
+  - [x] Waveform drew nothing on OpenGL (24 Dec): one pass of 22 December did not link there
+    ([R-255](Docs/Historical_Bugs.md)). Mended and in main; every mode OpenGL has draws there, looks and presets, and a
+    test links their programs.
   - [x] The whole suite (operator, 24 Dec), on `995627fcd`: 25,648 passed, 90 skipped, 14 failed. Mended and passing on
     today's code: Concrete Rain's division by zero (the one real bug), the slot preview's key inset, five stale or too
     strict checks. Three wanted song recordings and two a second display. The paced session of Extruded Bubble, known
