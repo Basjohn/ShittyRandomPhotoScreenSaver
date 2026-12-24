@@ -58,7 +58,6 @@ it, and the frozen release gate is the only box.
     to…](#installed-builds-as-an-ordinary-windows-user-no-such-account-or-fresh-install-exists-to-test-on)
   - [Frozen release gate (operator scheduled)](#frozen-release-gate-operator-scheduled)
   - [Extruded Bubble's first-draw import stall](#extruded-bubbles-first-draw-import-stall)
-  - [Card captures of Waveform under the OpenGL pin](#card-captures-of-waveform-under-the-opengl-pin)
   - [A window's end held by the driver's compiles (R-312)](#a-windows-end-held-by-the-drivers-compiles-r-312)
   - [Conditional evidence only](#conditional-evidence-only)
 
@@ -390,12 +389,6 @@ it; the Extruded Bubble load box in Performance owns the 45-64 ms stalls.
 - Reopen only if the operator notices it (operator, 14 Dec). The 13 Dec soak's first Extruded Bubble draw imported
   its modules on the GUI thread, a 59.6 ms stall at 03:40:34 (the R-287 pattern). The fix would import them in the
   idle warm-up.
-
-#### Card captures of Waveform under the OpenGL pin
-
-- `tools/card_surface_capture.py` (`render_visualizer_bars`) fails for `waveform_ribbon` with "native content's build
-  failed" when the capture pins OpenGL (found 22 Dec by the theme work; the product draws Waveform on OpenGL). Trace it
-  when a card capture next needs Waveform.
 
 #### A window's end held by the driver's compiles (R-312)
 

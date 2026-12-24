@@ -4,7 +4,8 @@ The capture asked the core to make its whole program in the first record, so the
 inside one hidden frame while the core's own compile threads worked on the same ones. After a bake of a heavy mode that
 frame outlived its 60 s, the process's one hidden host was wedged, every later capture refused, and the process ended
 under the driver (Concrete Rain's tests, 23 Dec). Now the first record queues the compiles and the program is made once
-they are done.
+they are done, a record's budget at a time and never all in one: where the core has no compile threads that one record
+compiled everything itself (a plain script's capture on Direct3D, 24 Dec).
 
 Cold without touching a cache: Bubble's own fragment, baked with a number no driver has seen. Control: the capture
 before the change, where the render thread's longest create is as long as the compile itself.
@@ -15,6 +16,7 @@ import os
 import secrets
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
@@ -42,6 +44,7 @@ def _compiled_ms(core) -> float:
 @pytest.mark.qt
 def test_a_cold_program_is_compiled_beside_the_captures_frames_not_in_them(native_core, monkeypatch, tmp_path):
     from rendering.native import program_values, shader_packs
+    from rendering.native.hosts import HiddenHost
     from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
     from tests.test_native_bubble import _logical
     from ui.studio.native_viewport import studio_presentation, studio_snapshot
@@ -54,7 +57,14 @@ def test_a_cold_program_is_compiled_beside_the_captures_frames_not_in_them(nativ
 
     size, capture = (520, 280), NativeFrameCapture()
     snapshot = studio_snapshot(_logical(ambient=False), studio_presentation("bubble", size, None, (), dpr=1.0), 1)
-    before = _compiled_ms(native_core)
+    before, all_at_once, frames = _compiled_ms(native_core), [], HiddenHost.frames
+
+    def watched(host, *args, **kwargs):
+        if capture.route is not None and capture.route.trace_composite is not None:
+            all_at_once.append(bool(capture.route._content.item.state()["diagnostic_warm_all"]))
+        return frames(host, *args, **kwargs)
+
+    monkeypatch.setattr(HiddenHost, "frames", watched)
     try:
         rows = capture.capture(snapshot, CaptureIdentity("bubble"), size)
         status = capture.route.trace_composite.content_status()
@@ -66,3 +76,40 @@ def test_a_cold_program_is_compiled_beside_the_captures_frames_not_in_them(nativ
     assert rows.any() and status.warm_pending == 0
     assert compiled > 20.0, compiled                                  # the salt made the driver work
     assert longest < 0.25 * compiled, (longest, compiled)
+    assert all_at_once and not any(all_at_once)                       # a slow unit is one frame's, never the whole build
+
+
+def test_a_capture_waits_as_long_as_the_core_makes_units_and_no_longer(monkeypatch):
+    """Without a compile thread each record makes its units itself, however long the driver takes for them."""
+    from rendering.quick import bootstrap
+    from rendering.quick.visualizer import native_capture
+
+    monkeypatch.setattr(bootstrap, "native_core", lambda: SimpleNamespace(wait_jobs_idle=lambda _ms: None))
+
+    def seconds(units, *, draws):
+        """How long a capture took whose every hidden frame lasts 20 s and makes one of ``units``."""
+        clock, made = [0.0], [0]
+        monkeypatch.setattr(native_capture, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+        capture = object.__new__(native_capture.NativeFrameCapture)
+        capture._pending_begin = capture._short = None
+        capture._frames = SimpleNamespace(identity=lambda one: one)
+        capture._route = SimpleNamespace(renderer_preparation_running=lambda _identity: False,
+                                         renderer_preparation_progress=lambda _identity: made[0])
+        capture._job = (None, SimpleNamespace(mode_id="bubble"))
+        capture.begin, capture._end = lambda *_args, **_kwargs: None, lambda: None
+
+        def step():
+            clock[0] += 20.0
+            made[0] = min(units, made[0] + 1)
+            return "rows" if draws and clock[0] > 20.0 * units else None
+
+        capture.step = step
+        if draws:
+            assert capture.capture(None, capture._job[1], (8, 8)) == "rows"
+        else:
+            with pytest.raises(RuntimeError, match="did not finish"):
+                capture.capture(None, capture._job[1], (8, 8))
+        return clock[0]
+
+    assert seconds(10, draws=True) == 220.0                           # seven times the limit, and drawn
+    assert seconds(3, draws=False) == 60.0 + 40.0                     # nothing new for more than the limit: it fails

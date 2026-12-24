@@ -66,7 +66,6 @@ def _child() -> dict:
     capture = open_capture(SIZE, 1.0)
     before = drawn(capture, first, 2)
     item = capture._route._content.item
-    item.diagnostic_warm_all(False)                                     # the product's way: an upload job
     switched = drawn(capture, second, 12)
     jobs = item.state()["texture_jobs"]
     capture.close()

@@ -67,41 +67,6 @@ def test_a_late_first_frame_fades_in_on_the_screensaver_and_never_in_the_studio_
     assert issubclass(capture_route_type(), NativeVisualizerRoute)
 
 
-def test_a_capture_makes_a_build_in_one_record_only_once_the_core_has_compiled_it(monkeypatch):
-    """24 Dec (the drawing core's audit, finding 5): asked for at the publication, the first record compiled the whole
-    program in its one hidden frame. Every build is treated so, a second program of the same mode as well."""
-    from rendering.quick.visualizer import native_route
-    from rendering.quick.visualizer.native_capture import capture_route_type
-
-    calls, status = [], SimpleNamespace(warm_pending=0, prime_unfinished=0)
-    item = SimpleNamespace(diagnostic_warm_all=calls.append)
-    monkeypatch.setattr(native_route.NativeVisualizerRoute, "sync", lambda self, *, published=True: published)
-    capture, live = (object.__new__(kind) for kind in (capture_route_type(), native_route.NativeVisualizerRoute))
-    capture._content = None
-    assert not capture.sync(published=False)                              # nothing bound yet
-    for route in (capture, live):
-        route._content = SimpleNamespace(item=item, composite=SimpleNamespace(content_status=lambda: status))
-    for _program in range(2):
-        del calls[:]
-        assert capture.sync() and calls == []                             # the next record is the build's
-        status.warm_pending, status.prime_unfinished = 9, 9
-        for left in (9, 5, 1):                                            # compiling on the core's own threads
-            status.prime_unfinished = left
-            capture.sync()
-            assert calls == []
-        status.prime_unfinished = 0
-        live.sync()
-        assert calls == []                                                # a live card keeps its small records
-        capture.sync()
-        capture.sync()
-        assert calls == [True]
-        status.warm_pending = 0                                           # that record made them all
-        capture.sync()
-        assert calls == [True, False]
-    status = None
-    capture.sync()                                                        # the content draws no mode
-
-
 def test_a_mode_frame_alone_is_carried_as_one_present_instant():
     from ui.studio.native_viewport import studio_presentation, studio_snapshot
     from widgets.spotify_visualizer.render_state import OscilloscopeFrame, VisualizerLogicalFrame

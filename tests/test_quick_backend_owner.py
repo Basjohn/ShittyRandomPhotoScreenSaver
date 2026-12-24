@@ -580,6 +580,41 @@ def test_the_default_path_without_a_module_runs_the_degraded_display(tmp_path):
     assert [record["state"] for record in report["records"]] == ["failed"]
 
 
+_PLAIN_START = r'''
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQuick import QQuickWindow
+
+app = QGuiApplication(sys.argv)
+report = {"before": QQuickWindow.graphicsApi().name}
+early = QQuickWindow() if step == "a_window_first" else None
+try:
+    report["backend"] = bootstrap.start_quick_backend().api
+except RuntimeError as exc:
+    emit(dict(report, refused=str(exc)))
+report["windows"] = QQuickWindow.graphicsApi().name
+hidden = bootstrap.native_hidden_host(64, 64)
+hidden.frames(1)
+report["host"] = hidden.state().get("graphics_api")
+bootstrap.close_native_hidden_host()
+emit(report)
+'''
+
+
+@needs_module
+def test_a_start_nobody_configured_draws_on_the_api_the_owner_reports(tmp_path):
+    """R-314: a script that never called configure_quick_graphics had an owner on Vulkan and Qt's windows on Direct3D,
+    where the core has no compile threads: Concrete Rain's capture compiled the whole mode in one hidden frame."""
+    report = _probe(_PRELUDE + _PLAIN_START, tmp_path)
+    assert report["before"] != "Vulkan"                               # Qt's own choice, or this proves nothing
+    assert (report["backend"], report["windows"], report["host"]) == ("vulkan", "Vulkan", "vulkan")
+
+
+@needs_module
+def test_a_start_after_a_window_on_another_api_is_refused_not_left_on_it(tmp_path):
+    report = _probe(_PRELUDE + _PLAIN_START, tmp_path, step="a_window_first")
+    assert report["before"] in report["refused"] and "before the Vulkan start" in report["refused"]
+
+
 @needs_module
 @windows_fallback
 def test_a_module_that_cannot_load_falls_back_to_opengl_before_any_window(tmp_path):

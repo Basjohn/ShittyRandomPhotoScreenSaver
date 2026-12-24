@@ -130,6 +130,26 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **A graphics chip with one queue in all still compiles in the frame (23 Dec).** ABI 88 needs a second queue for
       its background compiles; some old integrated chips have none. Owner: the lead, with [shaders that prepare
       themselves](QoL.md), whose separate process covers those chips too.
+- [ ] **Waveform draws nothing on OpenGL, with its default settings too (24 Dec, traced from the Watchlist's entry of 22
+      Dec).** Whoever chose OpenGL as the Graphics Backend, or fell back to it, should see an empty card. The pass
+      `cloth_mirror` (Reflection Style, 22 Dec) is part of every look's program, and OpenGL refuses to link it: "struct
+      type mismatch between shaders for uniform (named _19)". That is
+      [R-255](../Historical_Bugs/R-255_Extruded_Bubble_Native_OpenGL_Uniform_Block_Name_Collision.md) again: the baker
+      numbers a block without an instance name, and both stages came to `_19`. Seen in a capture on the hidden OpenGL
+      host, not in a running saver. Cure: give every block of Waveform's packs its instance name, as the other modes do
+      (`rendering/native/extruded_bubble_shaders.py`, `instance_name`), and bake them again; then R-255's test over the
+      baked texts for this mode too, which has none. Owner: Waveform, with its next bake.
+- [ ] **The pipeline of the Waveform's stones is compiled in the window's frame (24 Dec, found with R-314).** A mesh
+      pipeline is no recipe for the core's compile threads (`native/core/src/mode_content.cpp`, `queuePrimes`), and it
+      is created without a pipeline cache (`mesh_shader_pass.cpp:546`). With a shader the driver had never seen, one
+      frame took 378 ms; with a known one, 1.5 ms. So the first start of the Waveform with stones after a new driver or
+      a new version may hold its window that long once. Cure in C++: prime it beside the others and hand it the core's
+      cache. Owner: the core's next build ([its plan](NativeCoreOneBuild.md)).
+- [ ] **The replay tools still ask for a whole build in one record (24 Dec, found with R-314).** They want it, so that
+      their hashes do not follow the cache (`tools/visualizer_replay/native_stream_adapters.py`, `prepare`;
+      `owner_render_parity.py`, `_ParityRoute`), but with shaders new to the driver that one frame compiles all of them
+      and can pass its 60 s, as the captures did. Cure: play the first frame until nothing is left to compile, then ask.
+      Owner: the lead, with the stores' next capture.
 - [ ] **Qt Quick's own shader file is still written whole at each close (23 Dec).** `qqpc_vulkan`, capped at 64 MB since
       ABI 88; the core's own files are written only when something new was compiled. Owner: with [shaders that prepare
       themselves](QoL.md).

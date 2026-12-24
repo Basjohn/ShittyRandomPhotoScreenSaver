@@ -405,26 +405,14 @@ _CAPTURE_ROUTE: list = []
 
 def capture_route_type() -> type:
     """The screensaver's route as a capture draws it: a captured frame is shown as it is, never faded in because the
-    hidden window's framebuffer came after it (``late_first_frame_fades``). A capture waits for one snapshot rather than
-    a live stream, so what a build still has to make is made in one record; but only once the core's own threads have
-    compiled it (24 Dec). Asked for from the first record on, a driver new to a heavy mode compiled all of it inside
-    that one hidden frame, past the frame's deadline."""
+    hidden window's framebuffer came after it (``late_first_frame_fades``). A build is made a record's budget at a time,
+    as everywhere: ``step`` offers the frame until it draws. Asked for in one record, whatever no thread of the core had
+    compiled was compiled inside that one hidden frame, past its deadline (R-314)."""
     if not _CAPTURE_ROUTE:
         from rendering.quick.visualizer.native_route import NativeVisualizerRoute
 
         class CaptureRoute(NativeVisualizerRoute):
             late_first_frame_fades = False
-            _in_one_record = False
-
-            def sync(self, **kwargs: Any) -> bool:
-                published = super().sync(**kwargs)
-                composite = self.trace_composite
-                status = None if composite is None else composite.content_status()
-                compiled = status is not None and status.warm_pending > 0 and status.prime_unfinished == 0
-                if status is not None and compiled != self._in_one_record:   # off again for the next build's compiles
-                    self._content.item.diagnostic_warm_all(compiled)
-                    self._in_one_record = compiled
-                return published
 
         _CAPTURE_ROUTE.append(CaptureRoute)
     return _CAPTURE_ROUTE[0]
@@ -650,6 +638,12 @@ class NativeFrameCapture:
         job = self._job
         return job is not None and bool(self._route.renderer_preparation_running(self._frames.identity(job[1])))
 
+    @property
+    def _built(self) -> int:
+        """How much of the captured program the core has made so far; rises with every unit."""
+        job = self._job
+        return 0 if job is None else int(self._route.renderer_preparation_progress(self._frames.identity(job[1])))
+
     def _finish(self, width: int, height: int) -> Any:
         import numpy
 
@@ -680,15 +674,17 @@ class NativeFrameCapture:
         if self._pending_begin is not None:
             self._end()
             raise RuntimeError("hidden host is busy; finish the active capture before synchronous capture")
-        deadline = time.monotonic() + CAPTURE_SECONDS
+        deadline, built = time.monotonic() + CAPTURE_SECONDS, 0
         core = bootstrap.native_core()
         while True:
             rows = self.step()
             if rows is not None:
                 return rows
             core.wait_jobs_idle(2000)
-            # The kept picture advances by itself: its count is the bound. A build ends by itself, made or failed.
-            if self._short or self.building:
+            # The kept picture advances by itself: its count is the bound. A build ends by itself, made or failed, and
+            # where no thread compiles for it, each unit a record makes counts.
+            before, built = built, self._built
+            if self._short or self.building or built != before:
                 deadline = time.monotonic() + CAPTURE_SECONDS
             if time.monotonic() > deadline:
                 self._end()
