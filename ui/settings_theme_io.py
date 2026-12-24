@@ -1,13 +1,11 @@
 """Strict file I/O for semantic Settings GUI themes.
 
 A ``.srtheme`` file is an optional serialized override. It is never required
-for Settings to render: :data:`DEFAULT_DARK_SETTINGS_THEME` remains compiled
-into Python and is the unconditional safe fallback.
+for Settings to render: ``DEFAULT_DARK_SETTINGS_THEME`` remains compiled into
+Python and is the unconditional safe fallback.
 
-The strict loader rejects incomplete or mistyped semantic role sets rather
-than silently merging them. The safe loader converts every file/read/parse/
-schema/validation failure into the built-in Default Dark ThemeSpec plus an
-error string suitable for a future Themes UI.
+The loader is strict: it rejects incomplete or mistyped semantic role sets
+rather than silently merging them.
 
 What a theme may hold is decided in one place, the Appearance Theme's Settings scope (``ui/appearance_theme.py``):
 this module reads the older file into that scope and draws its projection.
@@ -15,24 +13,21 @@ this module reads the older file into that scope and draws its projection.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
-import tempfile
 from typing import Any
 
 from ui.appearance_projection import project_settings_scope, settings_scope_of
 from ui.appearance_theme import (
     ThemeFileError as SettingsThemeFileError, decode_theme_json, expect_exact_keys, expect_int, expect_mapping,
-    expect_text, settings_scope_from_payload, settings_scope_to_payload,
+    expect_text, settings_scope_from_payload, settings_scope_to_payload, theme_files_in, write_theme_text,
 )
 from ui.settings_theme_input_compat import (
     LegacySettingsThemeInputError,
     promote_legacy_settings_theme_payload,
 )
 from ui.settings_theme_spec import (
-    DEFAULT_DARK_SETTINGS_THEME,
     SETTINGS_THEME_SCHEMA_VERSION,
     SettingsThemeSpec,
 )
@@ -53,20 +48,6 @@ _TOP_LEVEL_KEYS = frozenset(
         "gradients",
     }
 )
-
-
-@dataclass(frozen=True, slots=True)
-class SettingsThemeLoadResult:
-    """Outcome returned by the non-throwing safe loader."""
-
-    theme: SettingsThemeSpec
-    source_path: Path | None
-    loaded_from_file: bool
-    error: str | None = None
-
-    @property
-    def used_fallback(self) -> bool:
-        return not self.loaded_from_file
 
 
 def settings_theme_to_payload(theme: SettingsThemeSpec) -> dict[str, Any]:
@@ -139,113 +120,24 @@ def load_settings_theme_file(path: str | os.PathLike[str]) -> SettingsThemeSpec:
     return settings_theme_from_json(text)
 
 
-def load_settings_theme_or_default(
-    path: str | os.PathLike[str] | None,
-) -> SettingsThemeLoadResult:
-    """Load one theme without ever returning an invalid Settings theme.
-
-    ``None`` means no file-backed override was requested. Any file/read/parse/
-    schema/semantic validation failure returns the compiled-in Default Dark
-    ThemeSpec instead.
-    """
-
-    if path is None:
-        return SettingsThemeLoadResult(
-            theme=DEFAULT_DARK_SETTINGS_THEME,
-            source_path=None,
-            loaded_from_file=False,
-            error=None,
-        )
-
-    source = Path(path)
-    try:
-        theme = load_settings_theme_file(source)
-    except (OSError, SettingsThemeFileError, TypeError, ValueError) as exc:
-        return SettingsThemeLoadResult(
-            theme=DEFAULT_DARK_SETTINGS_THEME,
-            source_path=source,
-            loaded_from_file=False,
-            error=str(exc),
-        )
-
-    return SettingsThemeLoadResult(
-        theme=theme,
-        source_path=source,
-        loaded_from_file=True,
-        error=None,
-    )
-
-
-def save_settings_theme_file(
-    theme: SettingsThemeSpec,
-    path: str | os.PathLike[str],
-) -> Path:
+def save_settings_theme_file(theme: SettingsThemeSpec, path: str | os.PathLike[str]) -> Path:
     """Atomically write one complete canonical ``.srtheme`` file."""
 
-    target = Path(path)
-    if target.suffix.lower() != SETTINGS_THEME_FILE_EXTENSION:
-        raise ValueError(
-            f"Settings theme files must use {SETTINGS_THEME_FILE_EXTENSION}"
-        )
-
-    target.parent.mkdir(parents=True, exist_ok=True)
-    text = settings_theme_to_json(theme)
-
-    temp_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            "w",
-            encoding="utf-8",
-            newline="\n",
-            dir=target.parent,
-            prefix=f".{target.name}.",
-            suffix=".tmp",
-            delete=False,
-        ) as handle:
-            temp_path = Path(handle.name)
-            handle.write(text)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temp_path, target)
-    finally:
-        if temp_path is not None and temp_path.exists():
-            try:
-                temp_path.unlink()
-            except OSError:
-                pass
-
-    return target
+    return write_theme_text(path, settings_theme_to_json(theme), SETTINGS_THEME_FILE_EXTENSION)
 
 
-def discover_settings_theme_files(
-    directory: str | os.PathLike[str],
-) -> tuple[Path, ...]:
+def discover_settings_theme_files(directory: str | os.PathLike[str]) -> tuple[Path, ...]:
     """Return deterministic ``.srtheme`` candidates without loading them."""
 
-    root = Path(directory)
-    if not root.is_dir():
-        return ()
-    return tuple(
-        sorted(
-            (
-                path
-                for path in root.iterdir()
-                if path.is_file()
-                and path.suffix.lower() == SETTINGS_THEME_FILE_EXTENSION
-            ),
-            key=lambda path: (path.name.casefold(), path.name),
-        )
-    )
+    return theme_files_in(directory, SETTINGS_THEME_FILE_EXTENSION)
 
 
 __all__ = [
     "SETTINGS_THEME_FILE_EXTENSION",
     "SETTINGS_THEME_FILE_FORMAT",
     "SettingsThemeFileError",
-    "SettingsThemeLoadResult",
     "discover_settings_theme_files",
     "load_settings_theme_file",
-    "load_settings_theme_or_default",
     "save_settings_theme_file",
     "settings_theme_from_json",
     "settings_theme_from_payload",

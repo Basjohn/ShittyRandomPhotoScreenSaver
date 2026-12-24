@@ -488,6 +488,71 @@ def follow_checked_state(widget: QWidget) -> None:
         helper._apply()
 
 
+class _HardShadowHelper(QObject):
+    """Track a widget with a sibling that paints its hard shadow; the widget itself stays untouched."""
+
+    owner = WeakWidgetSlot()
+    _OVERLAY: Type[QWidget]
+    #: What moves, shows or restyles the shadow with its widget.
+    _FOLLOWED = (
+        QEvent.Type.Move,
+        QEvent.Type.Resize,
+        QEvent.Type.Show,
+        QEvent.Type.Hide,
+        QEvent.Type.EnabledChange,
+        QEvent.Type.StyleChange,
+    )
+
+    def __init__(self, owner: QWidget, config: ShadowConfig) -> None:
+        super().__init__(owner)
+        self.owner = owner
+        self.config = config
+        self.overlay: QWidget | None = None
+        owner.installEventFilter(self)
+        self._sync()
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # type: ignore[override]
+        if watched is self.owner:
+            etype = event.type()
+            if etype in self._FOLLOWED:
+                self._sync()
+            elif etype == QEvent.Type.Destroy:
+                if self.overlay is not None:
+                    self.overlay.deleteLater()
+                    self.overlay = None
+        return super().eventFilter(watched, event)
+
+    def _ensure_overlay_parent(self, owner: QWidget) -> None:
+        parent = owner.parentWidget()
+        if parent is None:
+            if self.overlay is not None:
+                self.overlay.hide()
+            return
+        if self.overlay is None:
+            self.overlay = self._OVERLAY(self, parent)
+        elif self.overlay.parentWidget() is not parent:
+            self.overlay.setParent(parent)
+
+    def _sync(self) -> None:
+        owner = self.owner
+        if owner is None:
+            return
+        self._ensure_overlay_parent(owner)
+        overlay = self.overlay
+        if overlay is None:
+            return
+        offset = self.config.offset
+        pad_x = max(2, int(math.ceil(max(0.0, float(offset.x())))) + 2)
+        pad_y = max(2, int(math.ceil(max(0.0, float(offset.y())))) + 2)
+        geom = owner.geometry()
+        overlay.setGeometry(geom.x(), geom.y(), geom.width() + pad_x, geom.height() + pad_y)
+        overlay.setVisible(not owner.isHidden())
+        # Keep the shadow behind the source even when a hidden/lazy widget is
+        # shown and Qt rebuilds child z-order.
+        overlay.stackUnder(owner)
+        overlay.update()
+
+
 class _TextShadowOverlay(QWidget):
     """Paint one hard antialiased text shadow without rasterizing the source QLabel."""
 
@@ -547,71 +612,20 @@ class _TextShadowOverlay(QWidget):
         painter.end()
 
 
-class _TextShadowHelper(QObject):
-    """Track a QLabel with a sibling-painted hard shadow and untouched source glyphs."""
+class _TextShadowHelper(_HardShadowHelper):
+    """A QLabel's shadow: the overlay paints the text again, so a change of its text or font is followed too."""
 
-    owner = WeakWidgetSlot()
-
-    def __init__(self, owner: QLabel, config: ShadowConfig) -> None:
-        super().__init__(owner)
-        self.owner = owner
-        self.config = config
-        self.overlay: _TextShadowOverlay | None = None
-        owner.installEventFilter(self)
-        self._sync()
-
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # type: ignore[override]
-        if watched is self.owner:
-            etype = event.type()
-            if etype in (
-                QEvent.Type.Move,
-                QEvent.Type.Resize,
-                QEvent.Type.Show,
-                QEvent.Type.Hide,
-                QEvent.Type.EnabledChange,
-                QEvent.Type.StyleChange,
-                QEvent.Type.FontChange,
-                QEvent.Type.PaletteChange,
-                QEvent.Type.UpdateRequest,
-            ):
-                self._sync()
-            elif etype == QEvent.Type.Destroy:
-                if self.overlay is not None:
-                    self.overlay.deleteLater()
-                    self.overlay = None
-        return super().eventFilter(watched, event)
+    _OVERLAY = _TextShadowOverlay
+    _FOLLOWED = (
+        *_HardShadowHelper._FOLLOWED,
+        QEvent.Type.FontChange,
+        QEvent.Type.PaletteChange,
+        QEvent.Type.UpdateRequest,
+    )
 
     def reconfigure(self, config: ShadowConfig) -> None:
         self.config = config
         self._sync()
-
-    def _ensure_overlay_parent(self, owner: QWidget) -> None:
-        parent = owner.parentWidget()
-        if parent is None:
-            if self.overlay is not None:
-                self.overlay.hide()
-            return
-        if self.overlay is None:
-            self.overlay = _TextShadowOverlay(self, parent)
-        elif self.overlay.parentWidget() is not parent:
-            self.overlay.setParent(parent)
-
-    def _sync(self) -> None:
-        owner = self.owner
-        if owner is None:
-            return
-        self._ensure_overlay_parent(owner)
-        overlay = self.overlay
-        if overlay is None:
-            return
-        offset = self.config.offset
-        pad_x = max(2, int(math.ceil(max(0.0, float(offset.x())))) + 2)
-        pad_y = max(2, int(math.ceil(max(0.0, float(offset.y())))) + 2)
-        geom = owner.geometry()
-        overlay.setGeometry(geom.x(), geom.y(), geom.width() + pad_x, geom.height() + pad_y)
-        overlay.setVisible(not owner.isHidden())
-        overlay.stackUnder(owner)
-        overlay.update()
 
 
 def attach_text_shadow(
@@ -685,10 +699,15 @@ class _CastShadowOverlay(QWidget):
         painter.end()
 
 
-class _CastShadowHelper(QObject):
-    """Track a widget with an independent outside-only hard shadow sibling."""
+class _CastShadowHelper(_HardShadowHelper):
+    """A widget's outside-only cast: it is a sibling in the parent's stack, so a new parent or order is followed too."""
 
-    owner = WeakWidgetSlot()
+    _OVERLAY = _CastShadowOverlay
+    _FOLLOWED = (
+        *_HardShadowHelper._FOLLOWED,
+        QEvent.Type.ParentChange,
+        QEvent.Type.ZOrderChange,
+    )
 
     def __init__(
         self,
@@ -699,38 +718,10 @@ class _CastShadowHelper(QObject):
         insets: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0),
         group_box_frame: bool = False,
     ) -> None:
-        super().__init__(owner)
-        self.owner = owner
-        self.config = config
         self.radius = float(radius)
         self.insets = tuple(float(value) for value in insets)
         self.group_box_frame = bool(group_box_frame)
-        parent = owner.parentWidget()
-        self.overlay: _CastShadowOverlay | None = None
-        if parent is not None:
-            self.overlay = _CastShadowOverlay(self, parent)
-        owner.installEventFilter(self)
-        self._sync()
-
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # type: ignore[override]
-        if watched is self.owner:
-            etype = event.type()
-            if etype in (
-                QEvent.Type.Move,
-                QEvent.Type.Resize,
-                QEvent.Type.Show,
-                QEvent.Type.Hide,
-                QEvent.Type.EnabledChange,
-                QEvent.Type.StyleChange,
-                QEvent.Type.ParentChange,
-                QEvent.Type.ZOrderChange,
-            ):
-                self._sync()
-            elif etype == QEvent.Type.Destroy:
-                if self.overlay is not None:
-                    self.overlay.deleteLater()
-                    self.overlay = None
-        return super().eventFilter(watched, event)
+        super().__init__(owner, config)
 
     def base_rect(self) -> QRectF:
         owner = self.owner
@@ -761,37 +752,6 @@ class _CastShadowHelper(QObject):
         self.insets = tuple(float(value) for value in insets)
         self.group_box_frame = bool(group_box_frame)
         self._sync()
-
-    def _ensure_overlay_parent(self, owner: QWidget) -> None:
-        parent = owner.parentWidget()
-        if parent is None:
-            if self.overlay is not None:
-                self.overlay.hide()
-            return
-        if self.overlay is None:
-            self.overlay = _CastShadowOverlay(self, parent)
-        elif self.overlay.parentWidget() is not parent:
-            self.overlay.setParent(parent)
-
-    def _sync(self) -> None:
-        owner = self.owner
-        if owner is None:
-            return
-        self._ensure_overlay_parent(owner)
-        overlay = self.overlay
-        if overlay is None:
-            return
-
-        offset = self.config.offset
-        pad_x = max(2, int(math.ceil(max(0.0, float(offset.x())))) + 2)
-        pad_y = max(2, int(math.ceil(max(0.0, float(offset.y())))) + 2)
-        geom = owner.geometry()
-        overlay.setGeometry(geom.x(), geom.y(), geom.width() + pad_x, geom.height() + pad_y)
-        overlay.setVisible(not owner.isHidden())
-        # Keep the cast behind the source even when a hidden/lazy widget is
-        # shown and Qt rebuilds child z-order.
-        overlay.stackUnder(owner)
-        overlay.update()
 
 
 def _layout_containing_widget(layout, widget: QWidget):

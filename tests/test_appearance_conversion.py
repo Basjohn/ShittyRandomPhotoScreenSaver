@@ -444,7 +444,7 @@ def two_builds(request, pack, tmp_path, monkeypatch):
     if request.param == "the checkout":
         monkeypatch.setattr("ui.settings_theme_paths._installed_themes_directory", lambda: other.root)
         return pack, other
-    monkeypatch.setattr("ui.settings_theme_paths._is_frozen_runtime", lambda: True)
+    monkeypatch.setattr("ui.settings_theme_paths.is_installed_runtime", lambda: True)
     monkeypatch.setattr("ui.settings_theme_paths._installed_themes_directory", lambda: pack.root)
     monkeypatch.setattr("ui.settings_theme_paths._source_themes_directory", lambda: other.root)
     return pack, other
@@ -551,12 +551,12 @@ def checkout(pack, tmp_path, monkeypatch):
     """The installed build runs; the checkout's folder, with a theme of its user's, is not seen before ``appear()``."""
     other = Pack(tmp_path / "checkout" / "themes")
     other.mine = other.add_pair("My Own [Smoked]", 123, shipped=False)
-    monkeypatch.setattr("ui.settings_theme_paths._is_frozen_runtime", lambda: True)
+    monkeypatch.setattr("ui.settings_theme_paths.is_installed_runtime", lambda: True)
     monkeypatch.setattr("ui.settings_theme_paths._installed_themes_directory", lambda: pack.root)
     monkeypatch.setattr("ui.settings_theme_paths._source_themes_directory", lambda: tmp_path / "nowhere")
 
     def appear():
-        monkeypatch.setattr("ui.settings_theme_paths._is_frozen_runtime", lambda: False)
+        monkeypatch.setattr("ui.settings_theme_paths.is_installed_runtime", lambda: False)
         monkeypatch.setattr("ui.settings_theme_paths._source_themes_directory", lambda: other.root)
 
     other.appear = appear

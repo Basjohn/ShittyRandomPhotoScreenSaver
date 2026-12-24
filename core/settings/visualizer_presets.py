@@ -24,10 +24,10 @@ import contextlib
 import json
 import re
 from pathlib import Path
-import sys
 import threading
 from typing import Any, Dict, List, Mapping, TYPE_CHECKING
 
+from core.build_profile import is_installed_runtime
 from core.logging.logger import get_logger
 from core.visualizer_preset_tree import replace_curated_visualizer_preset_tree
 from core.settings.disk_owner import DISK_OWNER
@@ -386,7 +386,7 @@ def _presets_root() -> Path:
     """
     bundled_root = _bundled_presets_root()
     shared_root = _shared_presets_root()
-    frozen_like_runtime = _is_frozen_build() or _looks_like_onefile_extraction_path(bundled_root)
+    frozen_like_runtime = is_installed_runtime() or _looks_like_onefile_extraction_path(bundled_root)
     if not frozen_like_runtime:
         return bundled_root
 
@@ -439,30 +439,9 @@ def _snapshot_presets_root() -> Path:
     ProgramData override folder so repair/import flows are not split by build.
     """
     bundled_overrides_root = _bundled_snapshot_overrides_root()
-    if _is_frozen_build() or _looks_like_onefile_extraction_path(bundled_overrides_root):
+    if is_installed_runtime() or _looks_like_onefile_extraction_path(bundled_overrides_root):
         return _shared_presets_base_dir() / "visualizer_mode_overrides"
     return bundled_overrides_root
-
-
-def _is_frozen_build() -> bool:
-    if bool(getattr(sys, "frozen", False)):
-        return True
-    if globals().get("__compiled__", False):
-        return True
-    if bool(getattr(builtins, "__compiled__", False)):
-        return True
-    main_mod = sys.modules.get("__main__")
-    if main_mod is not None and bool(getattr(main_mod, "__compiled__", False)):
-        return True
-    argv0 = Path(str(sys.argv[0]) if sys.argv else "").suffix.lower()
-    if argv0 in (".exe", ".scr"):
-        return True
-    exe_path = Path(getattr(sys, "executable", "") or "")
-    exe_name = exe_path.name.lower()
-    if exe_name and exe_name not in ("python.exe", "pythonw.exe"):
-        if exe_name.startswith("srpss") or exe_name.endswith(".scr"):
-            return True
-    return False
 
 
 # The repository (or bundle) root, resolved once at import: a resolve per lookup was a disk call on every preset read.

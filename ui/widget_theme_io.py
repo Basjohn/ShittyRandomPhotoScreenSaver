@@ -2,12 +2,11 @@
 
 Mirrors ``ui/settings_theme_io.py``: a ``.srwtheme`` file is an optional
 serialized override, never required for the runtime to render. The compiled
-:data:`DEFAULT_DARK_WIDGET_THEME` is the unconditional safe fallback. The strict
+``DEFAULT_DARK_WIDGET_THEME`` is the unconditional safe fallback. The strict
 loader requires the complete core card/context role set and rejects unknown/mistyped
 roles whole. Schema-v3 specialized semantic roles are intentionally sparse: omitted
 optional roles inherit at runtime through ``ui.widget_visual_roles`` rather than being
-partially merged here. The safe loader converts every failure into Default Dark plus
-an error string. What a theme may hold is decided in one place, the Appearance
+partially merged here. What a theme may hold is decided in one place, the Appearance
 Theme's Widget scope (``ui/appearance_theme.py``): this module reads the older file into
 that scope and draws its projection.
 
@@ -18,20 +17,17 @@ export/authoring, which is what :func:`save_widget_theme_file` serves.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
-import tempfile
 from typing import Any
 
 from ui.appearance_projection import project_widget_scope, widget_scope_of
 from ui.appearance_theme import (
     ThemeFileError as WidgetThemeFileError, WidgetScope, colors_from_payload, decode_theme_json, expect_exact_keys,
-    expect_int, expect_mapping, expect_text,
+    expect_int, expect_mapping, expect_text, theme_files_in, write_theme_text,
 )
 from ui.widget_theme_spec import (
-    DEFAULT_DARK_WIDGET_THEME,
     WIDGET_THEME_SCHEMA_VERSION,
     WidgetThemeSpec,
 )
@@ -60,20 +56,6 @@ _OPTIONAL_TOP_LEVEL_KEYS = frozenset({"surface_material"})
 # ``system_stats.metric.surface`` 22 Dec 2026: nothing drew it (the tile is a wash of the text colour).
 # A retired role is never also declared (core or optional).
 RETIRED_WIDGET_THEME_COLOR_ROLES = frozenset({"context.menu.arrow", "system_stats.metric.surface"})
-
-
-@dataclass(frozen=True, slots=True)
-class WidgetThemeLoadResult:
-    """Outcome returned by the non-throwing safe loader."""
-
-    theme: WidgetThemeSpec
-    source_path: Path | None
-    loaded_from_file: bool
-    error: str | None = None
-
-    @property
-    def used_fallback(self) -> bool:
-        return not self.loaded_from_file
 
 
 def widget_theme_to_payload(theme: WidgetThemeSpec) -> dict[str, Any]:
@@ -159,92 +141,16 @@ def load_widget_theme_file(path: str | os.PathLike[str]) -> WidgetThemeSpec:
     return widget_theme_from_json(Path(path).read_text(encoding="utf-8"))
 
 
-def load_widget_theme_or_default(
-    path: str | os.PathLike[str] | None,
-) -> WidgetThemeLoadResult:
-    """Load one Widget theme without ever returning an invalid theme."""
+def save_widget_theme_file(theme: WidgetThemeSpec, path: str | os.PathLike[str]) -> Path:
+    """Atomically write one complete canonical ``.srwtheme`` file."""
 
-    if path is None:
-        return WidgetThemeLoadResult(
-            theme=DEFAULT_DARK_WIDGET_THEME,
-            source_path=None,
-            loaded_from_file=False,
-            error=None,
-        )
-    source = Path(path)
-    try:
-        theme = load_widget_theme_file(source)
-    except (OSError, WidgetThemeFileError, TypeError, ValueError) as exc:
-        return WidgetThemeLoadResult(
-            theme=DEFAULT_DARK_WIDGET_THEME,
-            source_path=source,
-            loaded_from_file=False,
-            error=str(exc),
-        )
-    return WidgetThemeLoadResult(
-        theme=theme,
-        source_path=source,
-        loaded_from_file=True,
-        error=None,
-    )
+    return write_theme_text(path, widget_theme_to_json(theme), WIDGET_THEME_FILE_EXTENSION)
 
 
-def save_widget_theme_file(
-    theme: WidgetThemeSpec,
-    path: str | os.PathLike[str],
-) -> Path:
-    """Atomically write one complete canonical ``.srwtheme`` file (explicit export)."""
-
-    target = Path(path)
-    if target.suffix.lower() != WIDGET_THEME_FILE_EXTENSION:
-        raise ValueError(f"Widget theme files must use {WIDGET_THEME_FILE_EXTENSION}")
-
-    target.parent.mkdir(parents=True, exist_ok=True)
-    text = widget_theme_to_json(theme)
-
-    temp_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            "w",
-            encoding="utf-8",
-            newline="\n",
-            dir=target.parent,
-            prefix=f".{target.name}.",
-            suffix=".tmp",
-            delete=False,
-        ) as handle:
-            temp_path = Path(handle.name)
-            handle.write(text)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temp_path, target)
-    finally:
-        if temp_path is not None and temp_path.exists():
-            try:
-                temp_path.unlink()
-            except OSError:
-                pass
-    return target
-
-
-def discover_widget_theme_files(
-    directory: str | os.PathLike[str],
-) -> tuple[Path, ...]:
+def discover_widget_theme_files(directory: str | os.PathLike[str]) -> tuple[Path, ...]:
     """Return deterministic ``.srwtheme`` candidates without loading them."""
 
-    root = Path(directory)
-    if not root.is_dir():
-        return ()
-    return tuple(
-        sorted(
-            (
-                path
-                for path in root.iterdir()
-                if path.is_file() and path.suffix.lower() == WIDGET_THEME_FILE_EXTENSION
-            ),
-            key=lambda path: (path.name.casefold(), path.name),
-        )
-    )
+    return theme_files_in(directory, WIDGET_THEME_FILE_EXTENSION)
 
 
 __all__ = [
@@ -252,10 +158,8 @@ __all__ = [
     "WIDGET_THEME_FILE_EXTENSION",
     "WIDGET_THEME_FILE_FORMAT",
     "WidgetThemeFileError",
-    "WidgetThemeLoadResult",
     "discover_widget_theme_files",
     "load_widget_theme_file",
-    "load_widget_theme_or_default",
     "save_widget_theme_file",
     "widget_theme_from_json",
     "widget_theme_from_payload",

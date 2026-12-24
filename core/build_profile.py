@@ -44,6 +44,19 @@ def is_compiled_runtime() -> bool:
     return bool(main_mod is not None and getattr(main_mod, "__compiled__", False))
 
 
+def is_installed_runtime() -> bool:
+    """A compiled runtime, or one the launched file's name gives away: what decides between the installed and the
+    checkout's presets and themes, where a missed build would read an extraction folder."""
+
+    if is_compiled_runtime():
+        return True
+    launched = sys.argv[0] if sys.argv else ""
+    if os.path.splitext(str(launched))[1].lower() in (".exe", ".scr"):
+        return True
+    executable = os.path.basename(getattr(sys, "executable", "") or "").lower()
+    return executable.startswith("srpss") or executable.endswith(".scr")
+
+
 def _long_path(path: str) -> str:
     """``path`` with any 8.3 short components expanded (Windows stores screensavers by short path)."""
     if sys.platform != "win32" or not path:

@@ -40,7 +40,7 @@ def test_frozen_runtime_duplicate_slots_never_delete_or_select_by_mtime(tmp_path
     import os
     os.utime(a, (2000000000, 2000000000))  # Alpha is newer; runtime's existing lexical warning wins.
     before = contents(tmp_path)
-    monkeypatch.setattr(vp, '_is_frozen_build', lambda: True)
+    monkeypatch.setattr(vp, 'is_installed_runtime', lambda: True)
     monkeypatch.setattr(vp, '_presets_root', lambda: tmp_path)
     monkeypatch.setattr(vp, '_snapshot_presets_root', lambda: tmp_path / 'no_overrides')
     catalogue = vp._build_presets_for_mode('spectrum')

@@ -521,7 +521,7 @@ def test_frozen_explicit_save_targets_shared_programdata_and_never_bundle(
     bundle_before = {p.name: p.read_bytes() for p in (bundled / MODE).glob("*.json")}
     for name in ('_PRESETS','_PRESET_SOURCE_PATHS','_PRESET_SOURCE_SLOTS','_LOADED_SOURCE_PATHS'):
         monkeypatch.setattr(vp, name, dict(getattr(vp, name)))
-    monkeypatch.setattr(vp, "_is_frozen_build", lambda: True)
+    monkeypatch.setattr(vp, "is_installed_runtime", lambda: True)
     monkeypatch.setattr(vp, "_bundled_presets_root", lambda: bundled)
     monkeypatch.setattr(vp, "_shared_presets_root", lambda: shared)
     monkeypatch.setattr(vp, "_snapshot_presets_root", lambda: tmp_path / "overrides")

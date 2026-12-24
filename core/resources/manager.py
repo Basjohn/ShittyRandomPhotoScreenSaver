@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import atexit
 from dataclasses import dataclass
+from functools import partial
 import sys
 import uuid
 import weakref
@@ -32,33 +33,20 @@ except ImportError:  # pragma: no cover - used by non-Qt maintenance tools
     _is_valid_qobject = None
 
 
-def _freeze_snapshot_value(value):
-    """Detach mutable metadata before exposing an immutable snapshot."""
+def freeze_snapshot_value(value, leaf: Callable[[Any], Any] = repr):
+    """Detach mutable metadata before exposing an immutable snapshot; ``leaf`` answers for any other object."""
     if value is None or isinstance(value, (str, int, float, bool, bytes)):
         return value
     if isinstance(value, dict):
-        return MappingProxyType({
-            key: _freeze_snapshot_value(item) for key, item in value.items()
-        })
+        return MappingProxyType({key: freeze_snapshot_value(item, leaf) for key, item in value.items()})
     if isinstance(value, (list, tuple, set, frozenset)):
-        return tuple(_freeze_snapshot_value(item) for item in value)
-    return repr(value)
+        return tuple(freeze_snapshot_value(item, leaf) for item in value)
+    return leaf(value)
 
 
-def _freeze_worker_snapshot_value(value):
-    """Detach metadata without invoking arbitrary object ``repr`` methods."""
-    if value is None or isinstance(value, (str, int, float, bool, bytes)):
-        return value
-    if isinstance(value, dict):
-        return MappingProxyType({
-            key: _freeze_worker_snapshot_value(item) for key, item in value.items()
-        })
-    if isinstance(value, (list, tuple, set, frozenset)):
-        return tuple(_freeze_worker_snapshot_value(item) for item in value)
-    return MappingProxyType({
-        "type": type(value).__name__,
-        "identity": id(value),
-    })
+def _type_and_identity(value: Any) -> MappingProxyType:
+    """An object from a worker's snapshot: its ``repr`` could be anyone's code, so it is not called."""
+    return MappingProxyType({"type": type(value).__name__, "identity": id(value)})
 
 
 @dataclass(frozen=True)
@@ -451,11 +439,8 @@ class ResourceManager:
         """Build one detached diagnostic record while the registry lock is held."""
         metadata = dict(info.metadata)
         details = self._registration_details.get(info.resource_id, {})
-        freeze_value = (
-            _freeze_snapshot_value
-            if inspect_live_resource
-            else _freeze_worker_snapshot_value
-        )
+        freeze_value = freeze_snapshot_value if inspect_live_resource else partial(
+            freeze_snapshot_value, leaf=_type_and_identity)
         tracked_bytes = metadata.get("tracked_bytes")
         if not (
             isinstance(tracked_bytes, int)

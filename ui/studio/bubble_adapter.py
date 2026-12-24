@@ -32,6 +32,7 @@ from ui.studio.pages import Group, Layout, Page, Panel
 from ui.studio.schema import StudioSchema
 from ui.studio.technical import (RAINBOW_GROUP, TECHNICAL_GROUP, admit_rainbow, admit_technical, rainbow_properties,
                                  technical_properties)
+from ui.studio.fixture_inputs import RecordedTicks, beats
 
 MODE = "bubble"
 PREFIX = "bubble_"
@@ -166,14 +167,8 @@ class TickInput:
 # three typed events Bubble's step consumes once each.
 _BEAT_SHAPE = {"kick": ((1.0, .25, .05), .22, .12, 0), "snare": ((.2, 1.0, .35), .16, .1, 1),
                "vocal_swell": ((.1, .35, 1.0), .14, .4, 1)}
-_ACCENTS = (1.0, .55, .8, .45)
 # Held Bubble-lane bodies (bass, mid, high): a soft, an ordinary and a hot passage.
 _QUIET, _MID, _PEAK = (.22, .18, .12), (.5, .42, .3), (.86, .74, .55)
-
-
-def _beats(period: float, start: float, end: float, kind: str, strength: float, offset: int = 0):
-    count = int((end - start) / period) + 1
-    return [(start + i * period, kind, strength * _ACCENTS[(i + offset) % len(_ACCENTS)]) for i in range(count)]
 
 
 def _groove(body, beats, *, level=lambda _t: 1.0, lanes=(1., 1., 1.)):
@@ -194,13 +189,13 @@ def _groove(body, beats, *, level=lambda _t: 1.0, lanes=(1., 1., 1.)):
 
 def _synthetic_table():
     duration = DURATION
-    quiet_beats = _beats(1.0, .3, duration, "kick", .5)
-    mid_beats = _beats(.5, .1, duration, "kick", 1.4) + _beats(1.0, .35, duration, "snare", 1.0, 1)
-    peak_beats = (_beats(.45, .05, duration, "kick", 2.4) + _beats(.9, .275, duration, "snare", 1.8, 2)
-                  + _beats(1.8, .6, duration, "vocal_swell", 1.2))
-    bass_beats = _beats(.6, 0., duration, "kick", 1.8)
+    quiet_beats = beats(1.0, .3, duration, "kick", .5)
+    mid_beats = beats(.5, .1, duration, "kick", 1.4) + beats(1.0, .35, duration, "snare", 1.0, 1)
+    peak_beats = (beats(.45, .05, duration, "kick", 2.4) + beats(.9, .275, duration, "snare", 1.8, 2)
+                  + beats(1.8, .6, duration, "vocal_swell", 1.2))
+    bass_beats = beats(.6, 0., duration, "kick", 1.8)
     hits = [(3., "kick", 2.6), (6.5, "snare", 2.4)]
-    decay_beats = _beats(.5, .1, 2., "kick", 2.0)
+    decay_beats = beats(.5, .1, 2., "kick", 2.0)
 
     def decaying(t):
         return 1. if t < 2. else math.exp(-(t - 2.) / 1.5)
@@ -253,25 +248,8 @@ class SyntheticInputs:
                             authoritative=max(1e-3, t))
 
 
-class RecordedInputs:
+class RecordedInputs(RecordedTicks):
     """Ticks extracted from a recording by the production replay (``ui.studio.bubble_recorded_inputs``)."""
-
-    def __init__(self, fixture: StudioFixture, steps: tuple[TickInput, ...], origin: float, period: float = 0.0) -> None:
-        self.fixture = fixture
-        self._steps = steps
-        self._origin = origin
-        self.period = float(period)        # > 0: a seamless loop (``ui/studio/clip_loop.py``)
-
-    def shifted(self, tick, cycle: int):
-        """``tick`` ``cycle`` whole passes on."""
-        return clip_loop.shift_clock_tick(tick, cycle * self.period)
-
-    def steps(self, until: float) -> Iterable[TickInput]:
-        limit = self._origin + until + 1e-9
-        for step in self._steps:
-            if step.now > limit:
-                return
-            yield step
 
 
 # ----------------------------------------------------------------------- engine side
@@ -593,18 +571,9 @@ class BubbleStudioAdapter(StudioModeAdapter):
         from ui.studio.bubble_recorded_inputs import to_inputs
         from ui.studio.technical import clip_analysis_key
         from ui.studio import engine_answers
-        from ui.studio.waveform_recorded_inputs import ClipLoadJob
         key = clip_analysis_key(clip, MODE, values)
-        cached = engine_answers.analysed(MODE, key)
-        if cached is not None:
-            finished(cached, "")
-            return None
-
-        def remember(result, error=""):
-            if result is not None and not error:
-                engine_answers.remember(MODE, result, key)   # the bounded per-mode store
-            finished(result, error)
-        return ClipLoadJob(clip, values, remember, module="ui.studio.bubble_recorded_inputs", convert=to_inputs)
+        return engine_answers.load_clip_once(MODE, key, clip, values, finished,
+                                             module="ui.studio.bubble_recorded_inputs", convert=to_inputs)
 
 
 __all__ = [

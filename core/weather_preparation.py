@@ -12,7 +12,6 @@ import json
 import os
 from pathlib import Path
 import tempfile
-import threading
 from typing import Any, Mapping
 
 from core.logging.logger import get_logger
@@ -21,32 +20,17 @@ from core.settings.storage_paths import (
     get_weather_cache_file,
     get_weather_widget_cache_file,
 )
+from core.utils.file_locks import path_lock
 
 
 logger = get_logger(__name__, families=LOG_FAMILY_CACHE)
 
-_CACHE_LOCKS_GUARD = threading.Lock()
-_CACHE_LOCKS: dict[str, threading.RLock] = {}
 
 
 def normalize_weather_location_key(value: Any) -> str:
     """Return the persisted-cache identity used by the Weather widget."""
 
     return " ".join(str(value or "").split()).casefold()
-
-
-def _normalized_path_key(path: Path) -> str:
-    return os.path.normcase(os.path.abspath(str(path)))
-
-
-def _cache_lock(path: Path) -> threading.RLock:
-    key = _normalized_path_key(path)
-    with _CACHE_LOCKS_GUARD:
-        lock = _CACHE_LOCKS.get(key)
-        if lock is None:
-            lock = threading.RLock()
-            _CACHE_LOCKS[key] = lock
-        return lock
 
 
 def resolve_weather_widget_cache_path(path_override: Path | None = None) -> Path:
@@ -239,7 +223,7 @@ def prepare_weather_sample(
 
 def _read_json_mapping(path: Path) -> Mapping[str, Any] | None:
     try:
-        with _cache_lock(path):
+        with path_lock(path):
             if not path.exists():
                 return None
             with path.open("r", encoding="utf-8") as handle:
@@ -407,7 +391,7 @@ def write_weather_widget_cache(
     path = resolve_weather_widget_cache_path(cache_path_override)
     temp_path: Path | None = None
     try:
-        with _cache_lock(path):
+        with path_lock(path):
             existing = _read_json_mapping(path)
             if existing:
                 existing_timestamp = existing.get("timestamp")
@@ -467,7 +451,7 @@ def write_weather_provider_cache(
     path = resolve_weather_provider_cache_path(cache_path_override)
     temp_path: Path | None = None
     try:
-        with _cache_lock(path):
+        with path_lock(path):
             existing = _read_json_mapping(path)
             merged: dict[str, Any] = dict(existing or {})
             prior = merged.get(sample.location)

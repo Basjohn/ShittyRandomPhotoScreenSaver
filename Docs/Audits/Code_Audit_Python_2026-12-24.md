@@ -104,6 +104,20 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       Linux, which reads the Windows lists (24 Dec). It stays in `requirements.txt` for tools and tests. Still owed: a
       frozen run on OpenGL and one on Vulkan with the next build worth making.
 
+- [x] **B7, the small copies:** joined, each pair read first (24 Dec). What the copies hid, and what stays:
+      - the log filters stand on one class. The image cache's list of logger names decided nothing: with or without a
+        name on it only the tag in the text counted, so the list is gone.
+      - `build_profile.is_installed_runtime` answers for presets and themes. It is wider than `is_compiled_runtime` (it
+        also believes the launched file's name) and stays its own question.
+      - `file_locks.path_lock` is the one lock of a file for Gmail, Reddit and Weather. How each writes its cache stays
+        its own: only Gmail's flushes to the disk.
+      - the two hard shadows of the Settings pages follow different changes (a font; a new parent), named in each.
+      - the older theme files write and list through `ui/appearance_theme.py`. Their two loaders that fell back to
+        Default Dark, and `activate_settings_theme_file`, had no caller in the app and are gone.
+      - `ui/studio/fixture_inputs.py` holds the beats and the recorded steps of the Studio adapters, and
+        `engine_answers.load_clip_once` the kept analysis. Extruded Bubble's adapter keeps its copies until its own
+        builder is done with these files; `rendering/native/` as before.
+
 ### Batch 3, built
 
 - [x] **B4, one route for links:** `engine/link_routes.py` decides for every card; the display manager keeps one line a

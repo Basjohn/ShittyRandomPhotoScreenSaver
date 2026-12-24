@@ -20,7 +20,6 @@ from ui.settings_theme_io import load_settings_theme_file
 from ui.widget_theme_io import (
     RETIRED_WIDGET_THEME_COLOR_ROLES,
     load_widget_theme_file,
-    load_widget_theme_or_default,
     widget_theme_from_payload,
     widget_theme_to_json,
 )
@@ -41,9 +40,7 @@ def test_a_theme_file_carrying_a_retired_role_loads_and_drops_it() -> None:
     carried = set(raw) & RETIRED_WIDGET_THEME_COLOR_ROLES
     assert carried, "the fixture is the old file shape: it must carry a retired role"
 
-    result = load_widget_theme_or_default(FIXTURE)
-    assert result.loaded_from_file and result.error is None
-    theme = result.theme
+    theme = load_widget_theme_file(FIXTURE)
     assert not set(theme.colors) & RETIRED_WIDGET_THEME_COLOR_ROLES
     # Every other role is kept exactly.
     assert {role: color.as_list() for role, color in theme.colors.items()} == {
