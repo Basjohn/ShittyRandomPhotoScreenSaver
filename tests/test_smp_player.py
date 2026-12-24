@@ -6,6 +6,7 @@ import array
 import importlib.util
 import math
 import sys
+import time
 import wave
 from pathlib import Path
 from types import SimpleNamespace
@@ -52,8 +53,9 @@ def player(monkeypatch, qt_app):
     monkeypatch.setattr(sys, "argv", ["smp_player.py", gate.SMP_FLAG])
     now = [0.0]
     monkeypatch.setattr(smp_player, "time", SimpleNamespace(monotonic=lambda: now[0]))
-    engine = _Heard(loader.load(name=loader.LISTENER_NAME).module.Engine(rate=smp_player.MEMORY_RATE))
-    window = smp_player.PlayerWindow(engine, memory=True)
+    module = loader.load(name=loader.LISTENER_NAME).module
+    engine = _Heard(module.Engine(rate=smp_player.MEMORY_RATE))
+    window = smp_player.PlayerWindow(engine, module.Measure, memory=True)
     window.timer.stop()
 
     def wait(seconds: float) -> dict:
@@ -233,6 +235,35 @@ def test_it_says_what_the_core_read_and_what_is_wrong_with_a_file(player, tmp_pa
     lines = window.notes.text().splitlines()
     assert [line.split(": ")[0] for line in lines] == [damaged.name, broken.name, gone.name]
     assert all(len(line.split(": ", 1)[1]) > 10 for line in lines)
+
+
+@needs_module
+def test_a_song_that_follows_is_played_at_the_loudness_that_was_measured(player, tmp_path):
+    """Two loud tones without a tag. The first one is heard at once and keeps its loudness, the second one's is known in time."""
+    window, sound = player.window, player.engine.sound
+    songs = [tmp_path / name for name in ("first.wav", "second.wav")]
+    tone = array.array("h", (round(20000 * math.sin(i * math.tau / 48)) for i in range(3 * 48000))).tobytes()
+    for file in songs:
+        with wave.open(str(file), "wb") as song:
+            song.setnchannels(1)
+            song.setsampwidth(2)
+            song.setframerate(48000)
+            song.writeframes(tone)
+    window.open(songs)
+    window.play_button.click()
+    player.wait(1.0)
+    until = time.monotonic() + 30
+    while len(window.songs.measured) < 2 and time.monotonic() < until:
+        window.songs.read()
+    first = player.wait(1.0)
+    before = max(map(abs, sound[-4800:]))
+    assert first["track"] == 1 and "LUFS" in window.facts.text()
+    second = player.wait(2.0)
+    assert second["track"] == 2 and second["gain"]["source"] == "measured" and "Measured" in window.facts.text()
+    loudness = window.songs.measured[2]["loudness"]
+    assert second["gain"]["given"] == pytest.approx(-18 - loudness) and second["gain"]["given"] < -5
+    assert 20 * math.log10(max(map(abs, sound[-4800:])) / before) == pytest.approx(
+        second["gain"]["given"] - first["gain"]["given"], abs=0.05)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows' desktops")
