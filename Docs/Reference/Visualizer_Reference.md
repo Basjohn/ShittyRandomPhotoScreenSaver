@@ -490,6 +490,14 @@ Capture opens the authored block once: positive values are exact and Auto uses t
 `0`. Rejected opens are loud failures, not admission to a sequence of alternative block sizes. The shared BeatEngine
 registry retains the actual owner graph while capture is opening, draining or holding failed-release resources.
 
+Exactly one source of sound is heard at a time (`SoundSource` in `utils/audio_capture.py`; `set_sound_source` of the
+engine and its audio worker): the system's sound in every product, a recording in the gates, and in a run from source
+with `--smp` the music player's own sound. A change while capture runs is one step on that same lane: the old source is
+fenced at once and closed before the new one opens. With the new one's first block the noise floor, the envelopes and
+the onsets begin anew, once; activation, preset and fade stay, and the bars go over from where they stand. A source also
+says whether it delivers by itself. Only one that does is taken for dead when nothing comes, and opened again.
+[Figures](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-the-visualizers-hear).
+
 Configuration follows the consuming owner. Values used by authored logical evolution or mode-owned frame runtimes are
 presentation-neutral resolved configuration; renderer-only style/chrome is presentation-owned. Legacy widget attribute
 location and Settings subsection are not ownership rules.

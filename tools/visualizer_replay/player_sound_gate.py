@@ -12,8 +12,8 @@ clock, and then stands.
     python tools/visualizer_replay/player_sound_gate.py --smp --out <report.json> [--recording NAME ...]
         [--rates 48000 44100 96000] [--seconds 30] [--modes ...] [--worker]
 
-Exit 1 when the blocks at 48 kHz are not the recording's own, a mode hears another rate worse than half as well as
-another phase, or the worker shows no bars.
+Exit 1 when the blocks at 48 kHz are not the recording's own, another rate is more than a fifth as far away as
+another phase for any mode, or the worker shows no bars.
 """
 from __future__ import annotations
 
@@ -272,7 +272,7 @@ def problems(found: dict, rate: int) -> list[str]:
             chance = row["another phase"][name]
             if name == "onsets":
                 value, chance = (part["missing"] + part["new"] for part in (value, chance))
-            if value > (0.0 if rate == RATE else max(chance / 2, 1e-4)):
+            if value > (0.0 if rate == RATE else max(chance / 5, 1e-4)):
                 said.append(f"{mode}, {name}: {value} apart, another phase {chance}")
     return said
 
