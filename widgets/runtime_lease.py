@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import weakref
 from collections.abc import Callable, Iterator
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, Protocol, TypeVar
 
 from core.logging.logger import get_logger
 
@@ -90,22 +90,32 @@ class SharedRuntimeOwner:
         raise NotImplementedError
 
 
+class _Retirable(Protocol):
+    def is_retired(self) -> bool: ...
+
+    def retire(self) -> None: ...
+
+
+HeldT = TypeVar("HeldT", bound=_Retirable)
 OwnerT = TypeVar("OwnerT", bound=SharedRuntimeOwner)
 
 
-class SharedOwners(Generic[OwnerT]):
-    """The living owners of one service, at most one per display generation."""
+class SharedOwners(Generic[HeldT]):
+    """The living owners of one service, at most one per display generation.
+
+    Feeds and Games You Follow use only this: their leases find the owner when they start, not when a card attaches.
+    """
 
     def __init__(self) -> None:
-        self._owners: dict[tuple[str, object], OwnerT] = {}
+        self._owners: dict[tuple[str, object], HeldT] = {}
 
     def __len__(self) -> int:
         return len(self._owners)
 
-    def __iter__(self) -> Iterator[OwnerT]:
+    def __iter__(self) -> Iterator[HeldT]:
         return iter(tuple(self._owners.values()))
 
-    def join(self, runtime_generation: Any, thread_manager: Any, make: Callable[[], OwnerT]) -> tuple[OwnerT, bool]:
+    def join(self, runtime_generation: Any, thread_manager: Any, make: Callable[[], HeldT]) -> tuple[HeldT, bool]:
         """The owner of this generation, and whether it was made just now. Without a generation (tests, previews) the
         ThreadManager stands for it."""
         key = (("runtime", runtime_generation) if runtime_generation is not None
@@ -116,7 +126,7 @@ class SharedOwners(Generic[OwnerT]):
         owner = self._owners[key] = make()
         return owner, True
 
-    def drop(self, owner: OwnerT) -> None:
+    def drop(self, owner: HeldT) -> None:
         """Forget *owner*, and never a younger one that stands in its place."""
         for key, held in tuple(self._owners.items()):
             if held is owner:

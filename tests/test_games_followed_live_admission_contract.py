@@ -62,7 +62,7 @@ def test_disabled_card_keeps_stable_qml_and_no_separate_source_or_action_path():
     assert len([n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "FollowedStoryRows"]) == 1
     for forbidden in ("Timer {", "MouseArea {", "Qt.openUrlExternally", "XMLHttpRequest", "http://", "https://"):
         assert forbidden not in qml
-    assert '_SHARED: dict[' in code
+    assert 'owners: SharedOwners[' in code
     assert 'self._submit(cache_only=True)' in code
     assert 'if self._retired or self._manager is None or self._consumer_ref is None:' in code
 

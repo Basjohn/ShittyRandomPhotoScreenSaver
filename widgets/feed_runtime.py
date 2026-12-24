@@ -21,6 +21,7 @@ from core.task_control import ExpectedTaskCancellation
 from core.feeds.news import NewsFeedConfig, NewsProvider, merge_news_results
 from core.logging.logger import get_logger, is_perf_metrics_enabled
 from core.logging.tags import PERF_NOTICE_EXTRA
+from widgets.runtime_lease import SharedOwners
 
 _logger = get_logger(__name__)
 
@@ -81,11 +82,8 @@ class _SourceState:
     last_from_cache: bool = False
 
 
-_SHARED: dict[tuple[str, object], "_FeedFamilyOwner"] = {}
-
-
 def shared_feed_owner_count() -> int:
-    return len(_SHARED)
+    return len(_FeedFamilyOwner.owners)
 
 
 # Remote FEEDS work is intentionally serialized across the family.  The old
@@ -106,10 +104,11 @@ def _default_schedule(delay_ms: int, callback: Callable[[], None]) -> Callable[[
 
 
 class _FeedFamilyOwner:
+    owners: SharedOwners[_FeedFamilyOwner] = SharedOwners()
+
     def __init__(
         self,
         *,
-        key: tuple[str, object],
         generation: object,
         manager: Any,
         ui_dispatch: Callable[[Callable[[], None]], object],
@@ -117,7 +116,6 @@ class _FeedFamilyOwner:
         task_priority: object,
         now: Callable[[], float] = time.time,
     ) -> None:
-        self._key = key
         self._generation = generation
         self._manager = manager
         self._ui_dispatch = ui_dispatch
@@ -205,7 +203,6 @@ class _FeedFamilyOwner:
             uri for state in self._states.values() if state.last_result is not None
             for _item_id, uri in state.last_result.local_artwork_by_item)
 
-    @property
     def is_retired(self) -> bool:
         return self._retired
 
@@ -407,8 +404,7 @@ class _FeedFamilyOwner:
             lease._running = False
         self._active.clear()
         self._leases.clear()
-        if _SHARED.get(self._key) is self:
-            del _SHARED[self._key]
+        self.owners.drop(self)
 
     def _cancel_deadline(self) -> None:
         cancel, self._deadline_cancel = self._deadline_cancel, None
@@ -1186,22 +1182,14 @@ class FeedRuntimeLease:
                 if task_priority is None:
                     task_priority = TaskPriority.LOW
 
-            key = (
-                ("runtime", self._generation)
-                if self._generation is not None
-                else ("thread_manager", id(self._manager))
-            )
-            owner = _SHARED.get(key)
-            if owner is None or owner.is_retired:
-                owner = _FeedFamilyOwner(
-                    key=key,
+            owner, _made = _FeedFamilyOwner.owners.join(
+                self._generation, self._manager, lambda: _FeedFamilyOwner(
                     generation=self._generation,
                     manager=self._manager,
                     ui_dispatch=ui_dispatch,
                     schedule=self._schedule or _default_schedule,
                     task_priority=task_priority,
-                )
-                _SHARED[key] = owner
+                ))
             self._owner = owner
             owner.attach(self)
         self._running = True
@@ -1225,7 +1213,7 @@ class FeedRuntimeLease:
     @property
     def presentation_settled(self) -> bool:
         owner = self._owner
-        if self._retired or not self._running or owner is None or owner.is_retired:
+        if self._retired or not self._running or owner is None or owner.is_retired():
             return False
         state = owner._states.get(self.config.source_spec.cache_key)
         return bool(state is not None and state.presentation_settled and not state.in_flight
@@ -1529,6 +1517,4 @@ class NewsRuntimeService:
 
 
 def reset_shared_feed_runtime_for_tests() -> None:
-    for owner in tuple(_SHARED.values()):
-        owner.retire()
-    _SHARED.clear()
+    _FeedFamilyOwner.owners.retire_all_for_tests()
