@@ -1054,8 +1054,8 @@ QAtomicInteger<qint64> g_upscaleLifted { 0 };
 QAtomicInteger<qint64> g_upscaleEvaluated { 0 };
 QAtomicInteger<qint64> g_upscaleMade { 0 };        // ABI 89: features and contexts made
 QAtomicInteger<qint64> g_upscaleRefusals { 0 };
-QMutex g_refusedMutex;
-QJsonArray g_refused;                              // the last kUpscaleRefusalsKept, the newest last
+QMutex &g_refusedMutex = *new QMutex;
+QJsonArray &g_refused = *new QJsonArray;           // under g_refusedMutex: the last kUpscaleRefusalsKept, the newest last
 
 #if defined(SRPSS_HAS_FSR)
 // P4: FFX's loader, loaded once from the module's folder and kept for the process (its contexts live in it).

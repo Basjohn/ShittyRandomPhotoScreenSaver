@@ -10348,6 +10348,8 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         streamWriteNs = recordTimer.nsecsElapsed() - writesFrom;
     }
     recordPasses(rhi, cb, target, updates, draw, readback);
+    if (draw)
+        m_storage.geometryRecorded();     // ABI 42 (D3): a frame using every current key recorded
     if (draw && !m_upscaleRender.isEmpty() && m_upscale.asksRecord()
         && warmAsksNextRecord(m_source->drawnStill(), freshFrame, m_source->framePlaying())) {
         // ABI 89: a card that rests (paused) has no frame of its own to settle its new size with, nor to fill the
@@ -10355,8 +10357,6 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         // nothing, as a warming one: the Visualizer's cadence is unchanged.
         m_source->askWarmRecord();
     }
-    if (draw)
-        m_storage.geometryRecorded();     // ABI 42 (D3): a frame using every current key recorded
     noteMeshBuffers();                        // N3.2 audit 4: a draw refused at its edge in this record (else nothing)
     if (draw && !m_source->drawnStill())
         countRecordTime(recordTimer.nsecsElapsed(), streamWriteNs); // D15 point 7: the stream ring's CPU axis
