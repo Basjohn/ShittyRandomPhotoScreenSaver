@@ -114,7 +114,11 @@ Three things at the same moment, all in `rendering/quick/render/native_backgroun
   `background_layer_program` (`:107`) read their packs with `read_bytes()` on the GUI thread at each run. The modes
   stopped doing that after a stall of 109 ms on the operator's machine (18 Dec): `shader_packs.read_pack` keeps a pack
   while its file is unchanged. The transitions never got it. `next_warm_unit` could also read the next transition's
-  packs ahead; on Vulkan it only imports modules today.
+  packs ahead; on Vulkan it only imports modules today. **Built, 24 Dec:** every pack of a run, its fields' too, comes
+  through `read_pack`, and the warm-up reads the next transition's ahead, four programs a unit. A first run after the
+  warm-up and every later run open no file (`tests/test_transition_warm_units.py`, counted by the interpreter's own
+  audit event). For Crumble's 19 packs that is 5.5 ms to 0.9 on the GUI thread of a busy machine whose system already
+  held the files; what it saves on a cold disk was not measured.
 - **Photos (M).** `_start_run` hands the new photo over (`:702`) and the core copies it on the GUI thread, 33 MB at 4K,
   and again for each field that reads it (`:740`). `PresentationImage.rgba8` is a `bytes` object that never changes, so
   the core could hold a reference (given back on the GUI thread through the item's notifier) and let the upload job read

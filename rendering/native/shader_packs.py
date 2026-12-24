@@ -36,9 +36,15 @@ def read_pack(path: Path, missing: str) -> bytes:
     return data
 
 
+def kept(path: Path) -> bool:
+    """Whether ``path`` was read before (a warm-up's question: no file is touched)."""
+    with _LOCK:
+        return path in _PACKS
+
+
 def folder_pack(folder: tuple[str, ...], name: str, missing: str) -> bytes:
     """``<name>.qsb`` of a pack folder under ``ROOT`` (``read_pack``)."""
     return read_pack(ROOT.joinpath(*folder, f"{name}.qsb"), missing)
 
 
-__all__ = ["ROOT", "folder_pack", "read_pack"]
+__all__ = ["ROOT", "folder_pack", "kept", "read_pack"]

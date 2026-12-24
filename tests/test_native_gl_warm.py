@@ -179,12 +179,35 @@ def test_on_opengl_the_warm_up_queues_the_runs_programs_before_a_run(transition_
 def test_control_no_warmer_unit_on_vulkan_or_an_earlier_build(backend, warmer, monkeypatch):
     """The controls: Vulkan (its job QRhi and pipeline cache file) and a core built before the warmer queue nothing,
     and the warm-up ends one unit earlier."""
-    _warm_all(_Core(), "crumble", "opengl", monkeypatch)               # the run modules imported first
+    _warm_all(_Core(), "crumble", "opengl", monkeypatch)               # the run modules and packs read first
     warmed = _Core()
     assert _warm_all(warmed, "crumble", "opengl", monkeypatch) == 2 and len(warmed.queued) == 1   # resolve, warmer
     core = _Core(warmer)
     assert _warm_all(core, "crumble", backend, monkeypatch) == 1                                   # the resolve alone
     assert core.queued == []
+
+
+def test_the_warm_up_reads_every_pack_of_a_run_once_a_process(monkeypatch):
+    """24 Dec (the drawing core's audit, finding 3): the units read them, on Vulkan too; a second display's layer
+    finds them kept and reads none. A missing pack is one unit that raises, never a unit asked for again."""
+    from rendering.native import shader_packs
+    from rendering.quick import bootstrap
+    from rendering.quick.render import native_background as nb
+
+    monkeypatch.setattr(shader_packs, "_PACKS", {})
+    _warm_all(_Core(), "crumble", "vulkan", monkeypatch)
+    sets = nb.run_pack_sets(nb.native_transition_renderer("crumble"))
+    assert len(sets) > 1 and all(shader_packs.kept(path) for paths in sets for path in paths)
+    assert _warm_all(_Core(), "crumble", "vulkan", monkeypatch) == 1                               # the resolve alone
+
+    absent = nb.shared_pack_path("absent", ".frag")
+    monkeypatch.setattr(nb, "run_pack_sets", lambda _renderer: [(absent,)])
+    monkeypatch.setattr(bootstrap, "quick_backend_api", lambda: "vulkan")
+    layer = nb.NativeBackgroundLayer(_Core(), _Item())
+    layer.next_warm_unit("crumble")()
+    with pytest.raises(FileNotFoundError):
+        layer.next_warm_unit("crumble")()
+    assert layer.next_warm_unit("crumble") is None
 
 
 # The core's sources whose programs a mode program links only when it first uses them; the startup's own (backdrop,
@@ -397,6 +420,6 @@ def test_control_the_warmer_without_built_ins_misses_them():
     one_short = source.replace("    SRPSS_WARM_ON(mode_vert, scene_clear2_frag),\n", "", 1)
     assert one_short != source
     assert _on_demand_shaders() - _warmed_built_ins(one_short) - vulkan_only == {"scene_clear2_frag"}
-    unlisted = source.replace("// Vulkan only (no OpenGL run links them, so not warmed): defocus_cull_comp\n", "", 1)
+    unlisted = source.replace("not warmed): defocus_cull_comp, ", "not warmed): ", 1)
     assert unlisted != source and _on_demand_shaders() - _warmed_built_ins(unlisted) - _vulkan_only(unlisted) == {
         "defocus_cull_comp"}

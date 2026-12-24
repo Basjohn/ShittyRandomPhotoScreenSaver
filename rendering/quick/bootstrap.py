@@ -363,8 +363,10 @@ def validate_or_quit_current_opengl_context(
         raise
 
 
+@lru_cache(maxsize=1)
 def quick_qml_root() -> Path:
-    """Return the package-owned root for runtime QML data and imports."""
+    """Return the package-owned root for runtime QML data and imports (resolved once: a ``realpath`` is a disk call, and
+    a transition's run names each of its packs under it)."""
 
     return Path(__file__).resolve().parent / "qml"
 

@@ -91,6 +91,14 @@ def _fade_ms() -> int:
     return round(ACTIVATION_SCENE_FADE_DURATION_S * 1000.0)
 
 
+def _read(*paths: Path) -> tuple[bytes, ...]:
+    """The packs' bytes, from memory after their first read while their files stay the same (``shader_packs``): a run's
+    start and end read no file on the GUI thread."""
+    from rendering.native.shader_packs import read_pack
+
+    return tuple(read_pack(path, "run tools/regen_qrc.py --shaders") for path in paths)
+
+
 def background_layer_pack_path() -> Path:
     """The pass's fragment pack, baked beside its source by ``tools/regen_qrc.py --shaders`` (the frozen build ships the
     folder with the QML)."""
@@ -104,7 +112,7 @@ def background_layer_program(pack: bytes | None = None, texture: str = TEXTURE) 
     is opaque), sampled linearly with no mips and clamped, as the retained image node samples it."""
     from rendering.native.mode import ModePass, PassSampler
 
-    data = background_layer_pack_path().read_bytes() if pack is None else bytes(pack)
+    data = _read(background_layer_pack_path())[0] if pack is None else bytes(pack)
     return [ModePass(PASS_NAME, data, "replace", (PassSampler(SAMPLER, texture, "linear", "clamp", "none"),))]
 
 
@@ -162,37 +170,43 @@ def native_transition_renderer(transition_id: str) -> Any:
     return renderer if shipped else None
 
 
-def gl_warm_sets(renderer: Any) -> list[tuple[bytes, ...]]:
-    """N5.2h Fix 7: every program a run of ``renderer`` (``native_transition_renderer``'s) may link on OpenGL, as the
-    core's warmer takes them (``NativeCore.gl_shader_warm``): a fragment pass drawn by the core's triangle as its
-    fragment pack alone, a pass with its own vertex stage as (vertex, fragment), a compute entry as its pack alone. From
-    the renderer's run-free pass lists (every scene variant's passes, populations and the shared post passes; a fragment
-    renderer's own pack, its instanced passes and its fields' compute packs), so no run is needed; the core's own
-    built-ins (clear, capture, resolves, bloom, composite, environment) are shared by every program and linked once."""
+def run_pack_sets(renderer: Any) -> list[tuple[Path, ...]]:
+    """Every pack a run of ``renderer`` (``native_transition_renderer``'s) may read, a program a set: a fragment pass
+    drawn by the core's triangle as its fragment pack alone, a pass with its own vertex stage as (vertex, fragment), a
+    compute entry as its pack alone. From the renderer's run-free pass lists (every scene variant's passes, populations
+    and the shared post passes; a fragment renderer's own pack, its instanced passes and its fields' compute packs), so
+    no run is needed."""
     from rendering.quick.transitions.native_scene import NativeScenePasses
 
-    sets: list[tuple[bytes, ...]] = []
+    sets: list[tuple[Path, ...]] = []
     if isinstance(renderer, NativeScenePasses):
         transition_id = renderer.transition_id
         for p in renderer.native_scene_passes():
             if getattr(p, "core_triangle", False):
-                sets.append((shared_pack_path(p.name, ".frag").read_bytes(),))
+                sets.append((shared_pack_path(p.name, ".frag"),))
             else:
-                sets.append(tuple(path.read_bytes() for path in scene_pack_paths(transition_id, p.name)))
+                sets.append(scene_pack_paths(transition_id, p.name))
         for population in renderer.native_scene_populations():
-            sets.extend((path.read_bytes(),) for path in population_pack_paths(transition_id, population))
+            sets.extend((path,) for path in population_pack_paths(transition_id, population))
         for name in _motion_post_names():
             stem, suffix = name.rsplit(".", 1)
-            sets.append((shared_pack_path(stem, "." + suffix).read_bytes(),))
+            sets.append((shared_pack_path(stem, "." + suffix),))
         return sets
     transition_id = renderer.transition_id
-    sets.append((transition_pack_path(transition_id).read_bytes(),))
-    sets.extend(tuple(path.read_bytes() for path in instanced_pack_paths(p.name)) for p in renderer.instanced_passes)
+    sets.append((transition_pack_path(transition_id),))
+    sets.extend(instanced_pack_paths(p.name) for p in renderer.instanced_passes)
     field_sources = getattr(renderer, "native_field_sources", None)
     if field_sources is not None:
         folder = transition_pack_path(transition_id).parent
-        sets.extend(((folder / f"{name}.qsb").read_bytes(),) for name in field_sources())
+        sets.extend((folder / f"{name}.qsb",) for name in field_sources())
     return sets
+
+
+def gl_warm_sets(renderer: Any) -> list[tuple[bytes, ...]]:
+    """N5.2h Fix 7: every program a run of ``renderer`` may link on OpenGL (``run_pack_sets``), as the core's warmer takes
+    them (``NativeCore.gl_shader_warm``). The core's own built-ins (clear, capture, resolves, bloom, composite,
+    environment) are shared by every program and linked once."""
+    return [_read(*paths) for paths in run_pack_sets(renderer)]
 
 
 def scene_program(renderer: Any, scene: Any, old: str, new: str, destination_size: tuple[int, int],
@@ -250,11 +264,11 @@ def scene_program(renderer: Any, scene: Any, old: str, new: str, destination_siz
         if motion and target == "scene":
             outputs = (PassOutput(True), PassOutput(bool(getattr(p, "moves", False))))
         if getattr(p, "core_triangle", False):
-            fragment = shared_pack_path(p.name, ".frag").read_bytes()
+            (fragment,) = _read(shared_pack_path(p.name, ".frag"))
             passes.append(ModePass(p.name, fragment, blend, samplers, target=SCENE_TARGET, outputs=outputs,
                                    viewport=getattr(p, "viewport", "content")))
             continue
-        vertex, fragment = (path.read_bytes() for path in scene_pack_paths(renderer.transition_id, p.name))
+        vertex, fragment = _read(*scene_pack_paths(renderer.transition_id, p.name))
         mesh = BUILTIN_QUAD_MESH if p.mesh == QUAD_MESH else p.mesh
         if p.name in populations:
             # N5.2f (N4.c): the live members, from the command the scan wrote, each reading its id and state.
@@ -295,11 +309,11 @@ def scene_program(renderer: Any, scene: Any, old: str, new: str, destination_siz
         geometry = motion_geometry(pixels if pixels is not None else destination_size)
         images.append(StorageImage(SCENE_MOTION_TILES, geometry.tiles, "rgba16f"))
         velocity = (PassSampler("uVelocity", f"{SCENE_TARGET}.velocity", "nearest"),)
-        passes.append(ComputePass(MOTION_TILE_MAX, shared_pack_path(MOTION_TILE_MAX, ".comp").read_bytes(),
+        passes.append(ComputePass(MOTION_TILE_MAX, *_read(shared_pack_path(MOTION_TILE_MAX, ".comp")),
                                   (ComputeBinding("uTiles", SCENE_MOTION_TILES, "image", "write"),),
                                   groups=(geometry.tiles[0], geometry.tiles[1], 1), trigger="draw", samplers=velocity))
         # N5.2e: with bloom the gather covers the allocation (Python's), whose margin the bloom chain reads.
-        passes.append(ModePass(MOTION_GATHER, shared_pack_path(MOTION_GATHER, ".frag").read_bytes(), "replace",
+        passes.append(ModePass(MOTION_GATHER, *_read(shared_pack_path(MOTION_GATHER, ".frag")), "replace",
                                (PassSampler("uScene", scene_texture, "nearest"), *velocity,
                                 PassSampler("uTiles", SCENE_MOTION_TILES, "nearest")), target=SCENE_BLURRED,
                                viewport="allocation" if bloom > 0.0 else "content"))
@@ -337,10 +351,10 @@ def population_compute(renderer: Any, population: Any) -> list:
 
     bindings = tuple(ComputeBinding(block, population.resource(suffix), "buffer", "read_write")
                      for block, suffix in POPULATION_BLOCKS)
-    count, scatter = (path.read_bytes() for path in population_pack_paths(renderer.transition_id, population))
+    count, scatter = _read(*population_pack_paths(renderer.transition_id, population))
     groups = (population.resource("groups"), 1, 1)
     return [ComputePass(population.resource("count"), count, bindings, groups=groups, trigger="draw"),
-            ComputePass(population.resource("scan"), shared_pack_path(POPULATION_SCAN, ".comp").read_bytes(), bindings,
+            ComputePass(population.resource("scan"), *_read(shared_pack_path(POPULATION_SCAN, ".comp")), bindings,
                         groups=(1, 1, 1), trigger="draw"),
             ComputePass(population.resource("scatter"), scatter, bindings, groups=groups, trigger="draw")]
 
@@ -419,13 +433,13 @@ def transition_program(transition_id: str, old: str, new: str, pack: bytes | Non
     ``native_samplers``: (shader name, item texture, filter)), its fields' outputs, clamped, no mips."""
     from rendering.native.mode import BUILTIN_QUAD_MESH, ModePass, PassGeometry, PassSampler
 
-    data = transition_pack_path(transition_id).read_bytes() if pack is None else bytes(pack)
+    data = _read(transition_pack_path(transition_id))[0] if pack is None else bytes(pack)
     extra = tuple(PassSampler(name, texture, filter_, "clamp", "none") for name, texture, filter_ in samplers)
     passes = [ModePass(transition_id, data, "replace",
                        (PassSampler(OLD_SAMPLER, old, "linear", "clamp", "none"),
                         PassSampler(NEW_SAMPLER, new, "linear", "clamp", "none"), *extra))]
     for extra in instanced:
-        vertex, fragment = (path.read_bytes() for path in instanced_pack_paths(extra.name))
+        vertex, fragment = _read(*instanced_pack_paths(extra.name))
         passes.append(ModePass(extra.name, fragment, extra.blend,
                                geometry=PassGeometry(vertex, topology="triangle_strip", mesh=BUILTIN_QUAD_MESH,
                                                      vertices="mesh", instances=int(extra.instances))))
@@ -475,6 +489,9 @@ _RUN_MODULES = ("rendering.gl_programs.scene3d", "rendering.native.mode", "rende
                 "rendering.gl_programs.mip_chain", "rendering.quick.scene3d.environment", "rendering.quick.transitions.native_scene",
                 "rendering.quick.transitions.fullscreen_pass", "rendering.quick.scene3d.motion",
                 "rendering.quick.scene3d.trails")
+#: How many programs' packs one unit of the warm-up reads (up to eight packs, 0.3 to 0.5 ms each):
+#: Crumble's fourteen take four units, not fourteen spaced frames.
+_PACK_SETS_A_UNIT = 4
 
 
 def _gl_warm_wanted(core: Any) -> bool:
@@ -546,7 +563,8 @@ class NativeBackgroundLayer:
         self._fields_pending: set[str] = set()
         self._clock_offset_ns = 0
         self._field_program: Any = None
-        self._resolved: set[str] = set()     # the hitch rows (22 Nov): transition ids the warm-up resolved
+        # The hitch rows (22 Nov): the transitions the warm-up resolved, each with the packs of its run still to be read.
+        self._resolved: dict[str, list[tuple[Path, ...]]] = {}
         self._gl_warmed: set[str] = set()    # N5.2h Fix 7: transition ids whose programs went to the OpenGL warmer
         self.runs = 0                    # runs the core drew
         self._waiting_kept_seen = 0      # the core's waiting_kept at the last traced run's end (--frame-trace only)
@@ -626,28 +644,41 @@ class NativeBackgroundLayer:
         """The layer's next warm-up unit for ``transition_id`` after its renderer module's (None: nothing left, or the
         layer is closed or drawing a run, which prepares whatever is left itself): one of ``_RUN_MODULES`` not yet
         imported, else the run's first resolve (``native_transition_renderer``: the registry, the fragment and scene
-        owners, the shared post passes' sources, the packs shipped). The caller runs it at a rendered frame; the resolve
-        counts as done once run, even if it raised (a failed optional preparation never strands the warm-up)."""
+        owners, the shared post passes' sources, the packs shipped), else the packs of a few of its programs not yet in
+        memory (``shader_packs``: the process's, so a second display reads none again). The caller runs it at a rendered
+        frame; the resolve and each read count as done once run, even if they raised (a failed optional preparation never
+        strands the warm-up)."""
         if self.closed or self._run is not None:
             return None
         name = next((name for name in _RUN_MODULES if name not in sys.modules), None)
         if name is not None:
-            from importlib import import_module
-
-            return lambda: import_module(name)
+            # As an import statement runs it: PySide's import hook reads a module's source at the first statement that
+            # names it, and ``importlib.import_module`` would leave that read to the run.
+            return lambda: __import__(name, fromlist=("__name__",))
         key = str(transition_id)
         if key not in self._resolved:
             def unit() -> None:
-                self._resolved.add(key)
-                native_transition_renderer(key)
+                self._resolved[key] = []
+                renderer = native_transition_renderer(key)
+                if renderer is not None:
+                    self._resolved[key] = run_pack_sets(renderer)
 
             return unit
+        from rendering.native.shader_packs import kept
+
+        unread = self._resolved[key] = [paths for paths in self._resolved[key] if not all(map(kept, paths))]
+        if unread:
+            def read() -> None:
+                self._resolved[key] = unread[_PACK_SETS_A_UNIT:]
+                _read(*(path for paths in unread[:_PACK_SETS_A_UNIT] for path in paths))
+
+            return read
         if key in self._gl_warmed or not _gl_warm_wanted(self._core):
             return None
 
         def gl_unit() -> None:
             # N5.2h Fix 7: on OpenGL the run's programs, linked on the core's warmer thread (the first frame's stall
-            # was their link on the render thread); this unit only reads the packs and queues them.
+            # was their link on the render thread); this unit only queues the packs read before it.
             self._gl_warmed.add(key)
             renderer = native_transition_renderer(key)
             if renderer is not None:
