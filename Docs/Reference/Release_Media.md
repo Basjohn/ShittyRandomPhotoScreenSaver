@@ -108,12 +108,12 @@ whole picture, `--close-in PART` keeps the frame's shape and lets the mode take 
 ## The showcase that makes itself
 
 A release's top picture (stills of the whole saver, cross-faded, bordered, under 10 MB) and the close-ups of its new
-Visualizer presets come from Border Studio's **Showcase** page (operator, 23 Dec: "I still have to do the captures and
-arrangements and cycling"). `PY tools/srpss_border_studio.py`, Showcase: it proposes more slides than the show needs;
-the operator keeps, orders and changes them, then presses **Make the show**. The finished WebP and a ready `<img>` line
-come out; nothing is uploaded. Each slide fades into the next, and the last into the first, in two pictures of 100 ms as
-in the published ones: more of them cost the width at which the cards can be read. The same without a window:
-`PY tools/showcase_core.py propose`, `make --webp`, `webp`.
+Visualizer presets come from Border Studio's **Showcase** page (Godzip Foundry's card "Showcase Maker"; operator, 23
+Dec: "I still have to do the captures and arrangements and cycling"). `PY tools/srpss_border_studio.py`, Showcase: it
+proposes more slides than the show needs; the operator keeps, orders and changes them, then presses **Make the show**.
+The finished WebP and a ready `<img>` line come out; nothing is uploaded. Each slide fades into the next, and the last
+into the first, in two pictures of 100 ms as in the published ones: more of them cost the width at which the cards can
+be read. The same without a window: `PY tools/showcase_core.py propose`, `make --webp`, `webp`.
 
 - **The stills are the saver itself.** One run of `tools/d1_run.py --private-desktop --showcase-session` shows every
   slide in turn (`tools/showcase_session.py`): theme, preset and arrangement go through the product's own owners, the
