@@ -239,8 +239,15 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     one condition of the operator: no 3D tests and no captures in it, because those are what loads the computer; what
     draws in 3D the lead runs. Batch 2 is being built there: the old Python and OpenGL stage out of the product, then
     the members nobody calls. A3 (the Visualizer hears from the media runtime itself, with or without a Media card) is
-    audited and in main; three small corrections come with A5. The native side can follow now that Concrete Rain's frame
-    cost is in main.
+    audited and in main; three small corrections come with A5. **The native side is being read since 24 Dec, 11:25**
+    (operator: "let's get that C++ Audit done and documented, Audits don't use many system resources and it could expose
+    more valuable items"), by two readers who wrote none of it, reading only:
+    - the drawing core: `native/core`, `native/spike_p1`, `rendering/native`, the shaders. Its report becomes
+      `Docs/Audits/Code_Audit_Native_Core_2026-12-24.md`. It also settles what the Python side left to it: the native
+      checks' old reference halves and a count of passes, draws and uploads per frame from the core itself.
+    - the audio core: `native/audio` and its Python side. Its report becomes
+      `Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md`. First what a damaged or hostile file can do, then the thread
+      that feeds the device, then the seams the player needs.
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc
