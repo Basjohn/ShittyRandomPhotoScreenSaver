@@ -52,8 +52,8 @@ Provide a quiet glanceable card for the user-selected subset of exactly these ad
 - system uptime;
 - aggregate network receive/transmit throughput.
 
-GPU/VRAM and other hardware telemetry are not pending System Stats work. The preserved S0 GPU/VRAM probe is historical
-evidence for why the product stops at the four metrics above unless the operator explicitly opens a new scope later.
+The product has the four metrics above. The operator asked for the GPU on 24 Dec 2026: it is a box in
+[the quality of life list](../Tasks/QoL.md), not built yet. Other hardware telemetry is not pending.
 
 This is not Task Manager and not SRPSS diagnostics.
 
@@ -144,11 +144,11 @@ Read one aggregate OS network byte-counter snapshot on the existing pulse. The f
 subsequent receive/transmit rates are deltas divided by actual monotonic elapsed time. This performs no network request,
 per-process enumeration or adapter rediscovery and owns no second cadence.
 
-### 4.5 GPU/VRAM — rejected candidate
+### 4.5 GPU — Windows counters rejected, the driver's library planned
 
-The S0 Windows PDH candidate was too costly/fragile for this product and remains rejected. There is no pending GPU/VRAM
-implementation phase, fallback provider or hardware-driver work in System Stats. Reconsideration requires an explicit new
-operator request rather than this document acting as a dormant invitation.
+The S0 Windows PDH candidate was too costly/fragile for this product and remains rejected. The driver's own library is
+another way and cheap (24 Dec 2026, RTX 4090: 23 ms once, 0.04 ms a reading); the operator asked for it that day, and
+[the quality of life list](../Tasks/QoL.md) holds the work.
 
 ## 5. Sampler owner
 

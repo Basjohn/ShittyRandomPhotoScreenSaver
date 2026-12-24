@@ -428,6 +428,17 @@ Guided Setup follow-ups and a theme catalogue release question.
       - Check: one mode at the clocks the card picks by itself, quiet and busy. Ms x clock stays about the same; the
         plain % does not. The card's clock and power limits are never set by us or by a test without the operator's yes
         for that one run (24 Dec).
+- [ ] **The System Stats card shows the GPU (operator, 24 Dec; first asked long ago and turned down as too costly).**
+      The refusal of September was right about the way tried (Windows' own counters: a query error and 363 ms to set up)
+      and wrong as a last word. Measured 24 Dec on the operator's RTX 4090 through the driver's own library
+      (`core/performance/nvml_clock.py`): 23 ms once, then 0.04 ms a reading of clock, load and power (60 readings,
+      longest 0.47 ms), less than the card's processor and memory reading costs.
+      - [ ] NVIDIA first, Windows and Linux: load at full clock (the driver's % x clock / the card's highest clock) as
+        the number, the clock and the watts beside it. Same sampler pulse, off the GUI thread, dormant without a card.
+        The reader moves to a place both the card and `--usage` own.
+      - [ ] AMD and Intel by their driver's own way, each measured first (Linux AMD: the kernel's `gpu_busy_percent`).
+        Where nothing cheap answers, the GPU row is not there: no empty row, no Windows counters.
+      - Settings as the card's other rows have them ([Settings architecture](../Architecture/Settings_Architecture.md)).
 - [ ] **Looking through the Visualizers in Settings does not change the one that is open (operator, 24 Dec; early):**
   "Right now you can fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when
   you come back." Decided by the lead from the operator's two ways: the open one changes **only when Settings closes
