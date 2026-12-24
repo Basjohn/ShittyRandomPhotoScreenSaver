@@ -25,9 +25,9 @@
                 "shockwave_grid_celestial_glow_strength": 1.4,
                 "shockwave_grid_celestial_rim_vertices": true,
                 "shockwave_grid_cloud_color": [
-                    96,
-                    122,
-                    134,
+                    67,
+                    85,
+                    94,
                     255
                 ],
                 "shockwave_grid_cloud_coverage": 0.8,
@@ -63,7 +63,7 @@
                     44,
                     104,
                     116,
-                    255
+                    179
                 ],
                 "shockwave_grid_horizon_thickness": 1.6,
                 "shockwave_grid_idle": 0.05,
@@ -191,9 +191,9 @@
                     255
                 ],
                 "shockwave_grid_sky_color": [
-                    4,
-                    24,
-                    32,
+                    3,
+                    17,
+                    22,
                     255
                 ],
                 "shockwave_grid_sky_enabled": true,
