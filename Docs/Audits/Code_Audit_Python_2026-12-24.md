@@ -96,6 +96,10 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       display after 3D fullscreen. Save's own reload request is held by `test_qtquick_retained_lifecycle_integrity.py`.
 - [x] **`AnimationManager`:** gone, with its hand-through in the engine, `main.py`, Settings, the Studio's theme preview
       and 57 test files (24 Dec). Settings only stored it. `ease` and `EasingCurve` stay: the transitions use them.
+- [x] **The ways out nobody took:** `ScreensaverEngine.cleanup`, `engine_lifecycle.cleanup`,
+      `ApplicationKernel.cleanup` and `stop_listening`, and `AutoPause.close` (24 Dec). A run ends by `stop` and the
+      kernel's `end`; so does a test now (`tests/_engine_end.py`). With them went the old presentation host in
+      `WidgetRuntimeManager`: the bound host and its life cycle for the widgets.
 - [x] **C1, the build line:** no build includes PyOpenGL and the start check no longer asks for it, on Windows and on
       Linux, which reads the Windows lists (24 Dec). It stays in `requirements.txt` for tools and tests. Still owed: a
       frozen run on OpenGL and one on Vulkan with the next build worth making.

@@ -5,9 +5,7 @@ Covers the presentation-neutral runtime owner:
 - capability *admission* authority (dependency-aware; activation + required-family
   satisfaction, not shared-provider consumer counting), including compatibility
   defaults for missing keys;
-- presentation-neutral runtime *lifecycle routing* over the host registry,
-  preserving the E2.7 confirmed-retirement contract (explicit ``cleanup_widget``
-  bool) and failing closed once the host edge is released.
+- one owned runtime service per widget id, retired once.
 
 These cross the real production seam: one ``WidgetRuntimeManager`` is owned by
 each Quick display runtime generation.
@@ -15,8 +13,6 @@ each Quick display runtime generation.
 from __future__ import annotations
 
 import inspect
-
-import pytest
 
 from rendering import widget_runtime_manager
 from rendering.widget_runtime_manager import WidgetRuntimeManager
@@ -33,39 +29,11 @@ def test_runtime_owner_has_no_legacy_widget_setup_bridge() -> None:
     assert "multi_monitor_coordinator" not in source
 
 
-class _Host:
-    """Minimal host exposing the widget registry the owner routes over."""
-
-    def __init__(self, widgets=None):
-        self._widgets = widgets or {}
-
-    def get_runtime_widget_registry(self):
-        return self._widgets
-
-
-class _LifecycleWidget:
-    def __init__(self, state="ACTIVE"):
-        self.calls: list[str] = []
-        self._lifecycle_state = type("S", (), {"name": state})()
-
-    def initialize(self):
-        self.calls.append("initialize")
-
-    def activate(self):
-        self.calls.append("activate")
-
-    def deactivate(self):
-        self.calls.append("deactivate")
-
-    def cleanup(self):
-        self.calls.append("cleanup")
-
-
 # --------------------------------------------------------------------------- #
 # Capability admission authority                                              #
 # --------------------------------------------------------------------------- #
 def test_family_for_widget_resolves_members_and_unknown():
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     assert owner.family_for_widget("clock") == "clocks"
     assert owner.family_for_widget("media") == "media"
     assert owner.family_for_widget("spotify_visualizer") == "visualizers"
@@ -74,7 +42,7 @@ def test_family_for_widget_resolves_members_and_unknown():
 
 
 def test_is_family_activated_missing_keys_resolve_compatibly():
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     # Missing activation state -> activated (pre-Quick installs keep features).
     assert owner.is_family_activated({}, "clocks") is True
     assert owner.is_family_activated({"family_activation": {}}, "media") is True
@@ -83,7 +51,7 @@ def test_is_family_activated_missing_keys_resolve_compatibly():
 
 
 def test_is_family_effective_honors_media_dependency():
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     assert owner.is_family_effective(ACTIVE, "visualizers") is True
     # Media off -> visualizers cannot be effective (dependency satisfaction).
     assert owner.is_family_effective(MEDIA_OFF, "visualizers") is False
@@ -93,7 +61,7 @@ def test_is_family_effective_honors_media_dependency():
 
 
 def test_admits_widget_family_gate():
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     # Ungoverned widget is always admitted.
     assert owner.admits_widget_family("not_a_widget", {"family_activation": {}}) is True
     # Governed + activated -> admitted; governed + deactivated -> denied.
@@ -105,90 +73,11 @@ def test_admits_widget_family_gate():
     assert owner.admits_widget_family("spotify_visualizer", MEDIA_OFF) is True
 
 
-# --------------------------------------------------------------------------- #
-# Runtime lifecycle routing                                                   #
-# --------------------------------------------------------------------------- #
-def test_lifecycle_routing_calls_widget_hooks():
-    w = _LifecycleWidget()
-    owner = WidgetRuntimeManager(_Host({"a": w}))
-
-    assert owner.initialize_widget("a") is True
-    assert owner.activate_widget("a") is True
-    assert owner.deactivate_widget("a") is True
-    assert owner.cleanup_widget("a") is True
-    assert w.calls == ["initialize", "activate", "deactivate", "cleanup"]
-
-
-def test_lifecycle_routing_missing_widget_returns_false():
-    owner = WidgetRuntimeManager(_Host({}))
-    assert owner.initialize_widget("missing") is False
-    assert owner.cleanup_widget("missing") is False
-    assert owner.get_widget_lifecycle_state("missing") is None
-
-
-def test_cleanup_widget_returns_explicit_bool_for_e2_7():
-    class _Explodes:
-        def cleanup(self):
-            raise RuntimeError("boom")
-
-    owner = WidgetRuntimeManager(_Host({"a": _Explodes()}))
-    # A failed cleanup must report False so the E2.7 confirmed-retirement contract
-    # can retain the live-owner record rather than orphan it.
-    assert owner.cleanup_widget("a") is False
-
-
-def test_all_variants_count_and_states():
-    a, b = _LifecycleWidget("A"), _LifecycleWidget("B")
-    owner = WidgetRuntimeManager(_Host({"a": a, "b": b}))
-
-    assert owner.initialize_all_widgets() == 2
-    assert owner.deactivate_all_widgets() == 2
-    assert owner.get_all_lifecycle_states() == {"a": "A", "b": "B"}
-
-
-def test_cleanup_releases_host_and_fails_closed():
-    owner = WidgetRuntimeManager(_Host({"a": _LifecycleWidget()}))
-    owner.cleanup()
-    # Host edge released -> registry empty -> routing fails closed, no crash.
-    assert owner.initialize_widget("a") is False
-    assert owner.initialize_all_widgets() == 0
-    assert owner.get_all_lifecycle_states() == {}
-
-
-def test_host_binding_is_explicit_transferable_and_single_owner():
-    first = _Host({"a": _LifecycleWidget()})
-    second = _Host({"b": _LifecycleWidget()})
+def test_terminal_cleanup_prevents_service_recreation():
     owner = WidgetRuntimeManager()
-
-    assert owner.bind_host(first) is True
-    assert owner.bind_host(first) is False
-    with pytest.raises(RuntimeError, match="already has a bound host"):
-        owner.bind_host(second)
-
-    assert owner.detach_host(first) is True
-    assert owner.bind_host(second) is True
-    assert owner.initialize_widget("b") is True
-
-
-def test_host_binding_rejects_invalid_or_mismatched_hosts():
-    owner = WidgetRuntimeManager()
-    with pytest.raises(TypeError, match="get_runtime_widget_registry"):
-        owner.bind_host(object())
-
-    first = _Host()
-    second = _Host()
-    owner.bind_host(first)
-    with pytest.raises(RuntimeError, match="different"):
-        owner.detach_host(second)
-
-
-def test_terminal_cleanup_prevents_rebind_and_service_recreation():
-    owner = WidgetRuntimeManager(_Host())
     owner.cleanup()
 
     assert owner.is_retired is True
-    with pytest.raises(RuntimeError, match="retired"):
-        owner.bind_host(_Host())
     assert owner.ensure_widget_service("reddit", _ProviderConsumer(), {}) is None
 
 
@@ -258,7 +147,7 @@ class _GmailConsumer:
 def test_ensure_widget_service_builds_owns_and_injects_reddit_runtime():
     # The complete provider/cache/cadence/fetch owner exists independently of
     # QWidget pixel ownership and is inert until its consumer activates it.
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     consumer = _ProviderConsumer()
     service = owner.ensure_widget_service(
         "reddit", consumer, {"reddit": {"provider": "public_json"}}
@@ -283,7 +172,7 @@ def test_ensure_widget_service_builds_and_injects_inert_weather_owner(monkeypatc
             AssertionError("provider constructed during service build")
         ),
     )
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     consumer = _WeatherConsumer()
 
     service = owner.ensure_widget_service(
@@ -300,7 +189,7 @@ def test_ensure_widget_service_builds_and_injects_inert_weather_owner(monkeypatc
 
 
 def test_ensure_widget_service_builds_abandonment_without_generic_steam_owner():
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     consumer = _WeatherConsumer()
 
     service = owner.ensure_widget_service(
@@ -329,7 +218,7 @@ def test_friend_pulse_and_system_stats_services_are_inert_until_presenter_activa
     from widgets.friend_pulse_runtime import shared_friend_pulse_owner_count
     from widgets.system_stats_runtime import shared_system_stats_owner_count
 
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     friend_consumer = _WeatherConsumer()
     stats_consumer = _WeatherConsumer()
 
@@ -366,7 +255,7 @@ def test_friend_pulse_and_system_stats_services_are_inert_until_presenter_activa
 def test_ensure_widget_service_builds_inert_shared_media_lease() -> None:
     from widgets.media_runtime import shared_media_owner_count
 
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     consumer = _MediaConsumer()
 
     service = owner.ensure_widget_service(
@@ -402,7 +291,7 @@ def test_ensure_widget_service_builds_inert_shared_gmail_lease(monkeypatch) -> N
         classmethod(lambda _cls: backend),
     )
     reset_shared_gmail_runtime_for_tests()
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     consumer = _GmailConsumer()
 
     service = owner.ensure_widget_service(
@@ -432,7 +321,7 @@ def test_ensure_widget_service_builds_inert_shared_gmail_lease(monkeypatch) -> N
 
 
 def test_ensure_widget_service_none_for_unregistered_widget():
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     assert owner.ensure_widget_service("clock", _ProviderConsumer(), {}) is None
     assert owner.get_widget_service("clock") is None
 
@@ -468,7 +357,7 @@ def _install_counting_spec(monkeypatch):
 
 def test_ensure_widget_service_idempotent_retires_prior_before_reowning(monkeypatch):
     calls = _install_counting_spec(monkeypatch)
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
 
     first = owner.ensure_widget_service("svc", _Taker(), {})
     second = owner.ensure_widget_service("svc", _Taker(), {})
@@ -482,7 +371,7 @@ def test_ensure_widget_service_idempotent_retires_prior_before_reowning(monkeypa
 
 def test_retire_and_cleanup_release_service_exactly_once(monkeypatch):
     calls = _install_counting_spec(monkeypatch)
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     owner.ensure_widget_service("svc", _Taker(), {})
 
     assert owner.retire_widget_service("svc") is True
@@ -507,14 +396,14 @@ def test_ensure_widget_service_build_failure_fails_closed(monkeypatch):
     monkeypatch.setattr(
         wrs, "get_runtime_service_spec", lambda wid: spec if wid == "svc" else None
     )
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     assert owner.ensure_widget_service("svc", _Taker(), {}) is None
     assert owner.get_widget_service("svc") is None
 
 
 def test_a_widget_that_does_not_take_its_service_leaves_none_owned(monkeypatch):
     calls = _install_counting_spec(monkeypatch)
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
 
     class _Refuses:
         def set_counted_service(self, service):
@@ -528,36 +417,10 @@ def test_a_widget_that_does_not_take_its_service_leaves_none_owned(monkeypatch):
 
 
 def test_a_service_that_fails_to_retire_is_still_let_go(monkeypatch):
-    owner, consumer = WidgetRuntimeManager(_Host()), _Taker()
+    owner, consumer = WidgetRuntimeManager(), _Taker()
     _install_counting_spec(monkeypatch)
     service = owner.ensure_widget_service("svc", consumer, {})
     assert consumer.injected is service
     monkeypatch.setattr(service, "retire", lambda: 1 / 0, raising=False)
     assert owner.retire_widget_service("svc") is True
     assert owner.get_widget_service("svc") is None
-
-
-def test_confirmed_widget_cleanup_retires_owned_service(monkeypatch):
-    calls = _install_counting_spec(monkeypatch)
-    widget = _LifecycleWidget()
-    owner = WidgetRuntimeManager(_Host({"svc": widget}))
-    owner.ensure_widget_service("svc", _Taker(), {})
-
-    assert owner.cleanup_widget("svc") is True
-    assert calls["retire"] == 1
-    assert owner.get_widget_service("svc") is None
-
-
-def test_failed_widget_cleanup_retains_owned_service(monkeypatch):
-    class _Explodes:
-        def cleanup(self):
-            raise RuntimeError("cleanup failed")
-
-    calls = _install_counting_spec(monkeypatch)
-    widget = _Explodes()
-    owner = WidgetRuntimeManager(_Host({"svc": widget}))
-    service = owner.ensure_widget_service("svc", _Taker(), {})
-
-    assert owner.cleanup_widget("svc") is False
-    assert calls["retire"] == 0
-    assert owner.get_widget_service("svc") is service

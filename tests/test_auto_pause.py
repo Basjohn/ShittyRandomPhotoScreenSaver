@@ -726,7 +726,7 @@ def test_negative_control_a_key_press_is_not_a_pointer_move(frig):
 
 
 # ------------------------------------------------------------------------------ the delta audit's follow-ups
-def test_the_store_change_connection_is_dropped_at_cleanup_and_a_late_signal_changes_nothing(qt_app):
+def test_a_changed_setting_reaches_auto_pause_through_the_stores_own_signal(qt_app):
     from PySide6.QtCore import QObject, Signal
 
     class _Store(QObject):
@@ -741,11 +741,6 @@ def test_the_store_change_connection_is_dropped_at_cleanup_and_a_late_signal_cha
     kernel._bridge_settings()
     store.settings_changed.emit("accessibility.pause.auto_time_enabled", False)   # the real signal clears it live
     assert PAUSE_AUTO_TIME not in rig.owner.reasons
-    rig.owner.set_reason(PAUSE_AUTO_TIME, True)
-    kernel.stop_listening()
-    store.settings_changed.emit("accessibility.pause.auto_time_enabled", False)   # a late signal after cleanup
-    assert PAUSE_AUTO_TIME in rig.owner.reasons
-    kernel.stop_listening()                                                       # idempotent
 
 
 def test_a_settings_session_shorter_than_the_interval_does_not_leave_a_stale_idle_stamp():
@@ -963,37 +958,6 @@ def test_negative_control_a_per_move_rearm_would_cost_one_arm_per_move(monkeypat
     for _ in range(50):
         rig.auto.note_move()
     assert len(rig.arms) > 50
-
-
-def test_close_stops_the_timer_and_nothing_arms_again():
-    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=5)
-    assert rig.armed
-    rig.auto.close()
-    assert not rig.armed
-    rig.auto.on_setting_changed("accessibility.pause.auto_idle_minutes", 3)
-    rig.owner.set_reason("settings_session", True)
-    rig.owner.set_reason("settings_session", False)
-    assert not rig.armed                                                    # a closed AUTO-PAUSE never arms again
-    rig.tick(60)
-    assert PAUSE_AUTO_IDLE not in rig.owner.reasons
-
-
-def test_negative_control_without_close_the_timer_fires():
-    rig = _Rig(auto_enabled=True, auto_idle_enabled=True, auto_idle_minutes=5)
-    rig.tick(5.1)
-    assert PAUSE_AUTO_IDLE in rig.owner.reasons
-
-
-def test_the_engines_cleanup_first_lets_go_of_the_settings_and_the_auto_pause_timer():
-    from engine.engine_lifecycle import cleanup
-
-    calls: list[str] = []
-    engine = SimpleNamespace(kernel=SimpleNamespace(stop_listening=lambda: calls.append("stop_listening")))
-    try:
-        cleanup(engine)
-    except Exception:
-        pass                                                                    # the rest needs a live engine
-    assert calls == ["stop_listening"]
 
 
 def test_the_engines_scheduler_is_a_single_shot_in_whole_milliseconds_and_none_without_a_thread_manager():

@@ -263,8 +263,7 @@ _LIFECYCLE = (
     ("rendering.quick.widgets.family_binder", "OrdinaryFamilyPresentationBinder",
      ("bind", "retire_widget", "retire_all", "transfer_presentation_to")),
     ("rendering.widget_runtime_manager", "WidgetRuntimeManager",
-     ("ensure_widget_service", "retire_widget_service", "retire_all_services", "transfer_widget_service_to",
-      "activate_widget", "deactivate_widget", "cleanup_widget")),
+     ("ensure_widget_service", "retire_widget_service", "retire_all_services", "transfer_widget_service_to")),
     ("rendering.quick.display_presenter", "QuickDisplayPresenter",
      ("bind_families", "retire_live_custom_layout_item", "transfer_live_custom_layout_item_to", "retire")),
 )

@@ -180,8 +180,15 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **About lists five keys and leaves out the rest (24 Dec).** Missing: Z and X (image), C (transition), P (pause)
   and the number keys (layout slots), which the menu's own rows name (`core/settings/context_menu_rows.py`,
   `ui/settings_about_tab.py`). Cure: one table both read. Owner: the lead.
-- [ ] **`WidgetRuntimeManager` still carries the old presentation host's life cycle (24 Dec).** The bound host and
+- [x] **`WidgetRuntimeManager` still carries the old presentation host's life cycle (24 Dec).** The bound host and
       `initialize_widget`, `activate_widget`, `deactivate_widget`, `cleanup_widget` with their `_all` forms and the
       state queries (`rendering/widget_runtime_manager.py`, about 190 lines) are called only by
       `tests/test_widget_runtime_manager.py` and test hosts; the product only writes `has_bound_host`, always false,
-      into the runtime's diagnostics (`rendering/quick/runtime.py`). Cure: delete them with their tests.
+      into the runtime's diagnostics (`rendering/quick/runtime.py`). Deleted with their tests the same day.
+- [ ] **The Reddit helper is packed with 918 of our own files (24 Dec).** The packer's analysis follows a late import
+      out of what the helper needs into most of the product, so its exe is 14 MB; it also carried PyOpenGL's DLLs until
+      that left the product. Cure: find the import that leads out and name it as excluded, or move what the helper needs
+      out of its module. Owner: the lead.
+- [ ] **An old folder stays on disk (24 Dec).** Nothing writes or clears `<LOCALAPPDATA>/SRPSS/gl_program_cache/` since
+      the product compiles no OpenGL program of its own; it holds up to 64 MB. Cure: one removal at a start or by the
+      installer. Owner: the lead.

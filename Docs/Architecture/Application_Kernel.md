@@ -46,9 +46,8 @@ up, and a service may still need the threads when it is retired.
 | Failed start | the sign that a Screensaver runs, so that a waiting Dashboard goes on; then Settings alone opens. The rest goes with the process |
 
 After the event loop and the end: memory policy, event-loop recorder. The settings bridge, AUTO-PAUSE and the resources
-are not ended by a run: they go with the process. `ScreensaverEngine.cleanup()`, which no run calls, ends them too:
-bridge and AUTO-PAUSE first, then displays, display power, running apps, services, threads, resources. Without an engine
-`ApplicationKernel.cleanup()` does the same for a caller that goes on living.
+are not ended by a run: they go with the process. There is no other way out: a test that builds an engine ends it with
+`stop` and `end` too (`tests/_engine_end.py`).
 
 ## Who else gives what
 

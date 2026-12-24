@@ -253,9 +253,10 @@ def test_in_any_order_of_events_it_only_ever_ends_what_auto_pause_holds_alone():
                    and rig.values["auto_resume_enabled"] and rig.values["auto_resume_activity_enabled"])
             assert watch.listening == may, (event, reasons)
         held = rig.owner.reasons
-        rig.auto.close()                            # whatever was still owed goes with it
+        rig.owner.set_reason(PAUSE_SETTINGS_SESSION, True)      # Settings opens: whatever was still owed goes with it
         rig.tick(60)
-        assert not watch.listening and watch.started == watch.ended and rig.owner.reasons == held
+        assert not watch.listening and watch.started == watch.ended
+        assert rig.owner.reasons == held | {PAUSE_SETTINGS_SESSION}
     assert straddled > 20                           # the walk did put events between an input and its resume
 
 

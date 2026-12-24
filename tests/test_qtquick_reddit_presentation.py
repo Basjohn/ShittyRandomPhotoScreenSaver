@@ -199,12 +199,7 @@ def test_reddit_model_keeps_one_row_model_and_coherent_ready_cached_error_state(
 
 
 def test_runtime_manager_injects_complete_owner_into_retained_reddit_model() -> None:
-    class _Host:
-        @staticmethod
-        def get_runtime_widget_registry():
-            return {}
-
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     model = _model()
     service = owner.ensure_widget_service(
         "reddit",
@@ -269,11 +264,6 @@ def test_real_reddit_runtime_drives_current_scene_host_actions_and_geometry_in_p
                 callback(outcome)
             return "task"
 
-    class _Host:
-        @staticmethod
-        def get_runtime_widget_registry():
-            return {}
-
     provider = _Provider()
     monkeypatch.setattr(
         provider_module, "build_reddit_post_provider", lambda _provider_id: provider
@@ -299,7 +289,7 @@ def test_real_reddit_runtime_drives_current_scene_host_actions_and_geometry_in_p
     )
     factory = QuickSceneFactory()
     controller = QuickSceneController(window=window, factory=factory)
-    owner = WidgetRuntimeManager(_Host())
+    owner = WidgetRuntimeManager()
     model = _model(limit=3)
     service = owner.ensure_widget_service(
         "reddit",

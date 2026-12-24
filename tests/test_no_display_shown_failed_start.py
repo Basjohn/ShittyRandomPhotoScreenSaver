@@ -14,6 +14,7 @@ import sys
 import uuid
 
 import pytest
+from tests._engine_end import end_engine
 
 
 def _display_guard() -> dict:
@@ -60,9 +61,7 @@ def two_monitor_engine(qt_app, tmp_path, monkeypatch):
     try:
         yield engine, stops, quits
     finally:
-        if engine._running:
-            engine.stop(exit_app=False)
-        engine.cleanup()
+        end_engine(engine)
         for _ in range(4):
             QCoreApplication.processEvents()
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
