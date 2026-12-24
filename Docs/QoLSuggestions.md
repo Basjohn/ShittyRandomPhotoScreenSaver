@@ -27,7 +27,7 @@ receipts rather than making a second readiness database. This would make selecti
 avoid confusing a successful compilation with a tested installer.
 Area: Build Foundry summary and existing artifact receipts.
 
-- [ ] Accept
+- [x] Accept
 - [ ] Reject
 
 ### 2. Separate actionable build failures from infrastructure notices
@@ -37,7 +37,7 @@ while keeping the original logs reachable. Offer the existing exact-run recovery
 is uncertain so agents do not accidentally queue a duplicate build.
 Area: Build Foundry result presentation; reuse the existing dispatch identity owner.
 
-- [ ] Accept
+- [x] Accept
 - [ ] Reject
 
 ### 3. Say why a Settings Undo or Redo did nothing
@@ -48,6 +48,6 @@ few seconds saying why, in the Settings style.
 Area: `ui/settings_undo.py` (`SettingsUndo._step`'s three refusals).
 
 - [ ] Accept
-- [ ] Reject
+- [x] Reject
 
 Comment (optional):
