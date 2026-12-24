@@ -414,8 +414,6 @@ Guided Setup follow-ups and a theme catalogue release question.
   one. Bar: `test_a_close_settles_the_stored_theme_while_the_dialog_lives_and_no_revert_runs_after`
   (`tests/test_settings_session_l2d_revert.py`, the real dialog; it fails without either step).
 
-#### Accepted 24 Dec (operator: "I accept all those new QoL Suggestions from you")
-
 - [ ] **Looking through the Visualizers in Settings does not change the one that is open (operator, 24 Dec; early):**
   "Right now you can fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when
   you come back." Decided by the lead from the operator's two ways: the open one changes **only when Settings closes
@@ -434,6 +432,9 @@ Guided Setup follow-ups and a theme catalogue release question.
     (`entry_view_state`). The pill of the one that is open says so, quietly, in the house's style.
   - [ ] Read [Settings architecture](../Architecture/Settings_Architecture.md) first; its guards and cost contracts
     stay. Test with a control that puts the fault back; audit by someone who did not build it.
+
+#### Accepted 24 Dec (operator: "I accept all those new QoL Suggestions from you")
+
 - [ ] **Steam, public data on the cards.** Abandonment Issues says how many people play the game right now (operator:
   "a solid idea"); Games You Follow says "Out in 12 days", "35 % off until 3 January" and the review score; Achievement
   Pulse how rare each achievement is. Game numbers only, no key, no account (tried 24 Dec). Players now and rarity:
