@@ -416,6 +416,7 @@ float gFrom = 0.001;      // where a march may start (the eye's ray knows from t
 const float CLOSE = 0.02;      // nearer than this to what the volumes keep free, the street itself is asked
 int gMost = 16; const int SMALL_LOOKS = 72; float gLeft = 0.0;      // how often a march may ask it; where one stands that had to stop there (0: it ended). Below 0: so often, and then the volume decides
 float gOnPlane = 0.0, gBack = 0.0;      // above 0: the march starts on the plane its place lies in, met as steeply as this; and where it starts if that is not so
+float gTry = 0.0;      // above 0: where the ray most likely ends; the march asks there first, and starts as ever if it does not
 // How far an eye's ray may run before anything of the street can be near it, and whether it is on the road by then.
 float runs(vec3 o, vec3 v, float reach, out bool road) {
     float along = roadAlong(o, v, gFrom), last = min(reach, along), t = gFrom;
@@ -428,13 +429,15 @@ float runs(vec3 o, vec3 v, float reach, out bool road) {
 // All that a record marches waits for its longest ray, so none asks the street more than ``gMost`` times; a small picture's ends
 // there if it would soon have met something, else it goes on by the volume alone, which knows a face it brushes along from one it meets.
 bool march(vec3 o, vec3 v, float reach, out float t, out int id) {
-    float road = roadAlong(o, v, gFrom), last = min(reach, road), held = 0.0, went = 0.0, grows = -1.0; vec2 then = vec2(0.0, -1.0); t = gFrom; id = -1; gRoadless = true; gLeft = 0.0; bool met = true; int i = 0, asked = 0, looks = 0;
+    float road = roadAlong(o, v, gFrom), last = min(reach, road), held = 0.0, went = 0.0, grows = -1.0; vec2 then = vec2(0.0, -1.0); t = gTry > 0.0 ? gTry : gFrom; id = -1; gRoadless = true; gLeft = 0.0; bool met = true; int i = 0, asked = 0, looks = 0;
     for (; i < 160; ++i) {
         vec3 p = o + v * t; float d = clearOf(p), met_ = 0.0004 + 0.00025 * t; bool here = false;
+        if (gTry > 0.0 && d >= CLOSE) { gTry = 0.0; t = gFrom; continue; }
         if (d < CLOSE) {
             if (asked++ < abs(gMost)) {
                 if (asked == abs(gMost) - 8) then = vec2(t - went, held);
                 d = map(p, id);
+                if (gTry > 0.0) { gTry = 0.0; if (abs(d) < 0.002 + 0.0009 * t) break; t = gFrom; continue; }
                 if (gOnPlane > 0.0 && d < 0.3 * met_) { t += (d - met_) / gOnPlane; if (++looks == 3 || d < -8.0 * met_) { t = gBack; gOnPlane = 0.0; } continue; }
                 here = d < met_; d *= 0.82;
             } else if (gMost > 0) { i = 160; break; }
@@ -690,7 +693,7 @@ vec3 trace(vec3 o, vec3 v) {
 #ifdef STREET_PAST      // the small picture of a view that moves: what the copy shows there needs no march to it and no light of its own. The sky has it at once, and the copy's has a lamp's edge in it.
         if (hop == 0 && gSmall) {
             bool road; gFrom = runs(o, v, 120.0, road); float at = gFrom;
-            if (gFrom < 120.0 && (road || pastAlong(o, v, gFrom, gFrom < 9.0 ? 0.3 : 1.5, at))) { gKnown = remembered(o + v * at, gOld[0], gOld[1], gOld[2], gOld[3]); gOld[1].w = at; if (gKnown && (gThere || gSure > 0.9)) return sum; }
+            if (gFrom < 120.0 && (road || pastAlong(o, v, gFrom, gFrom < 9.0 ? 0.3 : 1.5, at))) { gKnown = remembered(o + v * at, gOld[0], gOld[1], gOld[2], gOld[3]); gOld[1].w = at; if (gKnown && road) return sum; if (gKnown && (gThere || gSure > 0.9)) gTry = at; }
         }
 #endif
         if (hop == 0) { gCoarse = false; met = march(o, v, 120.0, t, id); if (gLeft > 0.0) return sum; gFar = met ? t : 120.0; } else { int gid; float tg = groundOn(o, v, gid); met = seek(o, v, min(120.0, tg), t); if (met) id = -1; else if (tg < 120.0) { met = true; t = tg; id = gid; } } if (!met) t = 120.0;
