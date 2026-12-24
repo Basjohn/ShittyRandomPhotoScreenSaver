@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs.neon_swell import SWELL_GLSL, SWELL_RING_APART, SWELL_RING_LIFE, SWELL_RINGS
+from rendering.gl_programs.steady_clock import steady
 from tests.test_scene3d_glsl_mirrors import probe  # noqa: F401  (module-scoped GL probe)
 from widgets.spotify_visualizer.neon_swell_runtime import LONGEST_STEP, WaterSwellState, ring_place, sea_level
 from widgets.spotify_visualizer.transient_bus import MusicalOnset
@@ -218,14 +219,14 @@ def test_off_nothing_is_heard_and_on_again_starts_calm():
 
 #: The swell's text with its uniforms as plain globals, so each sample can have its own.
 _GLOBALS = SWELL_GLSL.replace("uniform ", "")
-_SET = "uSwell = arg(0); uSwellRings[0] = arg(1); uSwellFronts[0] = arg(2).x; float at = arg(2).y, fine = arg(2).z; vec2 p = arg(3).xy; vec4 ring; vec3 lamp;"
+_SET = "uSwell = arg(0); uSwellRings[0] = arg(1); uSwellFronts[0] = arg(2).x; float fine = arg(2).y; vec2 p = arg(3).xy, at = arg(3).zw; vec4 ring; vec3 lamp;"
 
 
 def _swell(probe, points, *, sea=0.0, chop=0.0, ring=None, front=0.0, on=1.0, time=3.7, finest=0.0,  # noqa: F811
            says="vec4(s.xyz + ring.xyz, s.w)"):
     """At each of ``points``: the running waves' height and slope with the rings' added, and how much of a crest is here."""
     rings, times = 1.0 if ring else 0.0, np.broadcast_to(time, len(points))
-    rows = [[(sea, chop, rings, on), ring or (0.0,) * 4, (front, float(t), finest), tuple(p)] for p, t in zip(points, times)]
+    rows = [[(sea, chop, rings, on), ring or (0.0,) * 4, (front, finest), (*p, *steady(t))] for p, t in zip(points, times)]
     return probe.run(_SET + f"vec4 s = basinSwell(p, fine, at, ring, lamp); FragColor = {says};", rows, _GLOBALS)
 
 
@@ -370,7 +371,7 @@ def test_the_record_carries_the_lakes_own_clock_only_under_the_swell():
         record = schema.decode(schema.encode_drawn(replace(snapshot, logical=replace(snapshot.logical, mode_state=state))))
         return record[member_name("basin", "uWaterTime")], record[member_name("basin", "uTime")]
 
-    assert times(0.0)[0] == times(0.0)[1] and times(0.8)[0] == pytest.approx(7.0)
+    assert times(0.0)[0] == times(0.0)[1] and times(0.0)[1] == steady(40.0) and times(0.8)[0] == steady(7.0)
 
 
 def test_sea_level_is_zero_in_silence_and_never_falls_with_loudness():

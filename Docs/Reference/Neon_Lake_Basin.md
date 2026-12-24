@@ -867,8 +867,10 @@ the lake waves of its own that the music drives. Shape: `rendering/gl_programs/n
 - **No hump comes back.** How high a crest stands along its length, and how it bows, is the crest's own and moves on
   from each to the next. Tied to the place, the same hump stood at the same spot all through a loud passage. The lake
   also begins at another water every time (`LAKE_STARTS`, told by the capture clock, so a replay is the same).
-- **The lake has its own clock.** At rest it runs on slowly (`IDLE_PACE`), and a loud passage runs it faster than a
-  quiet one (`PACE`), so where the waves stand is the song's own. A stall or a park moves no water.
+- **The lake has its own clock.** It reaches the shaders as whole ticks (`steady_clock.py`), as the scene's does: ask it
+  for a pace (`clockSwings`, `clockRuns`, `clockTurns`), never for the time, and send noise that runs through
+  `basinRound`. At rest it runs on slowly (`IDLE_PACE`), and a loud passage runs it faster than a quiet one (`PACE`), so
+  where the waves stand is the song's own. A stall or a park moves no water.
 - Waves and rings are seen only by the light on their slopes; nothing about them glows by itself. Near the viewer a
   lit slope is drawn as the thin crossing lines of its ripples (`basinGlintLines`), which the path is made of too. The
   lines' rows are unevenly spaced, long and thick: evenly they were a window blind.

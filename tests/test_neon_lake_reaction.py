@@ -93,6 +93,7 @@ class _SurfaceProbe:
         # Terrain Reaction: ``movement`` is its strength (0 = off), ``level`` every lane's drive.
         from core.settings.default_contract import require_canonical_default
         from rendering.gl_programs.neon_terrain_reaction import REACTION_SAMPLES, bake_terrain_shaper
+        from rendering.gl_programs.steady_clock import steady
         tables = bake_terrain_shaper(
             shaper or require_canonical_default("widgets.spotify_visualizer.shockwave_grid_terrain_shaper"))
         gl.glUniform4f(uniform("uReaction"), movement, *amounts)
@@ -107,7 +108,7 @@ class _SurfaceProbe:
         gl.glUniform3f(uniform("uReactionDrives"), *drives, 0.0)      # no hit: Spire Glow lights, never moves
         gl.glUniform2f(uniform("uGrowthPlace"), *place)       # Growth's cell scale and region (the usual: 1, 0)
         gl.glUniform3f(uniform("uEye"), *eye)                  # far from the probed land unless a test places it
-        gl.glUniform1f(uniform("uTime"), time)
+        gl.glUniform2f(uniform("uTime"), *steady(time))
         gl.glUniform1f(uniform("uWaterDetail"), water_detail)
         gl.glUniform4f(uniform("uProbeUvRect"), *uv_rect)
         records = [{"age": age, "x": x, "z": z, "strength": strength} for age, x, z, strength in events]

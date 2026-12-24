@@ -87,8 +87,8 @@ def test_no_frame_state_reaches_the_settings():
 
 
 def test_control_a_state_member_taken_as_a_setting_is_seen():
-    misplaced = {**values.STATE_MEMBERS, "basin": values.STATE_MEMBERS["basin"] - {"uScroll"}}
-    with pytest.raises(AssertionError, match="uScroll"):
+    misplaced = {**values.STATE_MEMBERS, "basin": values.STATE_MEMBERS["basin"] - {"uTime"}}
+    with pytest.raises(AssertionError, match="uTime"):
         _check_settings_frame_free(misplaced)
 
 
@@ -120,11 +120,11 @@ def test_control_a_non_finite_term_is_refused(monkeypatch):
 
     def poisoned(*args):
         members, fields = real(*args)
-        members["basin"]["uScroll"] = float("inf")
+        members["basin"]["uWaterReact"] = float("inf")
         return members, fields
 
     monkeypatch.setattr(values, "state_values", poisoned)
-    with pytest.raises(NativeSchemaError, match="basin_u_scroll is not 1 finite"):
+    with pytest.raises(NativeSchemaError, match="basin_u_water_react is not 1 finite"):
         schema.encode_drawn(_snapshot())
 
 

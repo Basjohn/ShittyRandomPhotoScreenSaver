@@ -140,8 +140,15 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       ticks, a shader asks how far something of a fixed pace has come, and that whole-number multiplication goes round
       by itself exactly where the picture repeats. Holds the ordered build.
       - [~] Concrete Rain: every reader (`tests/test_steady_clock.py`).
-      - [ ] Neon Lake: the rain and the struck water (`uTime`, `uWaterTime`; `neon_rain.py`, `neon_struck_water.py`,
-        `neon_lake_basin_program.py`).
+      - [~] Neon Lake: every reader of its two clocks (`uTime`, `uWaterTime`), with the water lines' Scroll and Separate
+        Beams, which had the same fault (`tests/test_steady_clock.py`).
+      - [ ] Neon Lake's clouds and nebula (`uCloudDrift`, `uNebulaDrift`): how far they have drifted is still one float.
+        At full Cloud Drift its step is a frame's own way after two to three days, about half a pixel, and two pixels
+        after twelve. Each octave of their noise needs its own share of the way (`scene3d_sky.py`), so it is a step of
+        its own.
+      - [ ] The struck water's count of steps (`core/surface_field.steps_due`) leaves whole numbers' range after 207
+        days; the record is then refused (`INT_LIMIT`). Extruded Bubble's splash sheet shares its text: do it with that
+        mode.
       - [ ] Extruded Bubble: the climbing beads, snow and specks (`uBeadTravel`, `uSnowDrift`, `uSpeckTravel`: metres
         gone since the start, about 1.5 pixels a step after three days), then `uTime` and `uSurfaceTravel`. After the
         ice, whose builder holds these files.

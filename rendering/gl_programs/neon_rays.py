@@ -21,6 +21,9 @@ BEAM_REACH = (0.34, 1.25)
 #: An eclipse's: past its dark side, and straight out of the middle of its lit edge.
 ECLIPSE_REACH = (0.30, 1.20)
 
+#: The drift goes round after so many sets (``rendering.native.shockwave_grid_values.shaft_drift``): a ring takes it at 1, 1.2,
+#: 1.3, 1.4 or 1.7 times its pace, and each has then come to the first of ``rayRing``'s 1024 again.
+BEAM_SETS = 10240
 BEAM_NOISE_GLSL = """
 // Whole-number noise: the same cell gives the same number whichever way it is reached.
 float rayNoise(int cell, int when, int salt) {
@@ -29,12 +32,13 @@ float rayNoise(int cell, int when, int salt) {
     return float((x ^ (x >> 16)) >> 8) / 16777215.0;
 }
 // One ring of soft gaps round the light, `cells` of them: angle in turns, periodic, each gap changing on its own.
+// drift: how many sets of gaps have come; after 1024 the first comes again.
 float rayRing(float turns, int cells, float drift, int salt) {
     float at = turns * float(cells), along = fract(at), part = smoothstep(0.0, 1.0, fract(drift));
     along = along * along * (3.0 - 2.0 * along);
-    int cell = int(floor(at)), when = int(floor(drift)), one = (cell % cells + cells) % cells, two = (one + 1) % cells;
+    int cell = int(floor(at)), when = int(floor(drift)) & 1023, then = (when + 1) & 1023, one = (cell % cells + cells) % cells, two = (one + 1) % cells;
     vec2 now = vec2(rayNoise(one, when, salt), rayNoise(two, when, salt));
-    vec2 next = vec2(rayNoise(one, when + 1, salt), rayNoise(two, when + 1, salt));
+    vec2 next = vec2(rayNoise(one, then, salt), rayNoise(two, then, salt));
     vec2 both = mix(now, next, part);
     return mix(both.x, both.y, along);
 }
@@ -117,4 +121,4 @@ void main() {{
 _, (NEON_RAYS_FRAGMENT,), NEON_RAYS_BLOCK = portable_program(None, (NEON_RAYS_FRAGMENT,), block="NeonRays",
                                                              samplers={"uSource": 0, "uStanding": 1})
 
-__all__ = ["BEAM_NOISE_GLSL", "BEAM_REACH", "ECLIPSE_BEAMS_GLSL", "ECLIPSE_REACH", "NEON_RAYS_BLOCK", "NEON_RAYS_FRAGMENT"]
+__all__ = ["BEAM_NOISE_GLSL", "BEAM_REACH", "BEAM_SETS", "ECLIPSE_BEAMS_GLSL", "ECLIPSE_REACH", "NEON_RAYS_BLOCK", "NEON_RAYS_FRAGMENT"]
