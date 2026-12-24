@@ -395,7 +395,7 @@ def in_a_worker(song: Path, rate: int, mode: str, *, seconds: float = 3.0) -> di
         started = ask(MessageType.VIS_START, {"playing": True, "ring": live.name})
         playing = bars(seconds)
         live.command("pause")
-        bars(1.0)                                                       # they fall in their own time
+        bars(1.5)      # they fall in their own time, down to the engine's dead zone of 0.008
         standing = bars(seconds / 2)
         live.command("play")
         bars(0.5)
