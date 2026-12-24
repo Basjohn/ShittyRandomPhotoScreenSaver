@@ -444,6 +444,18 @@ def release_engine_started_parked(engine: Any, *, display_on: bool, engine_acqui
     return True
 
 
+def load_what_a_mode_steps_with(mode: str) -> None:
+    """The modules one mode's steps import when they first need them (its registry entry says which)."""
+    from importlib import import_module
+
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+    entry = get_visualizer_mode_descriptor(mode)
+    for name in (entry.frame_runtime_module, entry.capture_module, *entry.first_step_modules):
+        if name:
+            import_module(name)
+
+
 def start_logical_cadence(
     controller: Any,
     *,
@@ -458,10 +470,13 @@ def start_logical_cadence(
 
     # Warm the first-publish import chain here, during activation and before the cadence thread starts, so the
     # first logical tick does not pay the one-shot cold import of the immutable frame-capture module (and its
-    # render-state / config-applier / frame-runtime deps) on the cadence thread's first step. This moves a one-shot
+    # render-state / config-applier / frame-runtime deps), nor of the mode's own modules (Extruded Bubble's took .23 s,
+    # in which the music's oldest .13 s were lost), on the cadence thread's first step. This moves a one-shot
     # activation cost off the first frame; it adds no per-frame work (the import is a no-op once cached) and does
     # not change the authored cadence.
-    from widgets.spotify_visualizer import logical_frame_capture  # noqa: F401
+    from widgets.spotify_visualizer import logical_frame_capture, tick_helpers  # noqa: F401
+
+    load_what_a_mode_steps_with(controller.mode_id)
 
     interval = float(interval_s) if interval_s is not None else 1.0 / max(15.0, DEFAULT_LOGICAL_HZ)
     if step is None:

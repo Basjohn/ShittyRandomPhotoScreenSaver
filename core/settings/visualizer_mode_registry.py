@@ -80,6 +80,9 @@ class VisualizerModeDescriptor:
     # disabled experiment must not instantiate or import its solver.
     capture_module: str = ""
     capture_factory: str = ""
+    # What else its steps import when they first need it. ``logical_edges.start_logical_cadence`` loads these and the two
+    # modules above before the cadence starts: a step that loads files stands still while the music plays on.
+    first_step_modules: tuple[str, ...] = ()
     technical_controls: bool = True
     # None owns the complete shared technical API; a subset owns only settings
     # the mode consumes. Unused worker outputs are configured at resolution.
@@ -281,6 +284,9 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ("bubble_",),
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.bubble_frame_runtime",
+        first_step_modules=("widgets.spotify_visualizer.bubble_simulation", "widgets.spotify_visualizer.bubble_ambient",
+                            "widgets.spotify_visualizer.bubble_hero_occlusion",
+                            "widgets.spotify_visualizer.bubble_ambient_geometry"),
         frame_runtime_class="BubbleFrameRuntime",
         animates_while_paused=True,
         reads_engine_frame=True,
@@ -465,6 +471,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
             content_rotation_capable=True,
         ),
         frame_runtime_module="widgets.spotify_visualizer.extruded_bubble_frame_runtime",
+        first_step_modules=("rendering.native.extruded_bubble_shelf", "rendering.gl_programs.extruded_bubble_shelf",
+                            "rendering.quick.visualizer.implementation_values"),
         frame_runtime_class="ExtrudedBubbleFrameRuntime",
         animates_while_paused=True,
         settings_intro="The light, the bubbles, the water and the camera are all edited live in the Studio.",
@@ -503,6 +511,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         VisualizerModePresentationPolicy(shell_policy=VisualizerShellPolicy.CARD,
             clip_policy=VisualizerClipPolicy.CARD_INTERIOR,viewport_resize_capable=True,content_rotation_capable=True),
         frame_runtime_module='widgets.spotify_visualizer.waveform_ribbon_frame_runtime',
+        first_step_modules=("widgets.spotify_visualizer.waveform_ribbon_parameters", "numpy.random"),
         frame_runtime_class='WaveformRibbonFrameRuntime',
         animates_while_paused=True,
         source_independent_scene=True, reads_engine_frame=True,

@@ -517,3 +517,26 @@ def test_a_worker_paced_session_in_the_worker_process_for_every_mode(qt_app, pcm
         assert not failing, failing
     finally:
         supervisor.shutdown()
+
+
+def test_no_mode_loads_a_module_inside_its_own_steps():
+    # A step that loads files stands still while the music plays on: Extruded Bubble's first took .23 s, and the oldest
+    # .13 s of sound were lost. Each mode in a process of its own, or the first would load for the others.
+    import subprocess
+    import sys
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+
+    probe = Path(__file__).with_name("_first_steps_probe.py")
+
+    def late(mode):
+        ran = subprocess.run([sys.executable, str(probe), mode], capture_output=True, text=True, timeout=120,
+                             cwd=probe.parents[1], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        assert ran.returncode == 0, ran.stderr[-2000:]
+        steps, *loads = ran.stdout.split("steps ", 1)[1].splitlines()
+        assert int(steps) > 0, mode
+        return [line for line in loads if line]
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        found = dict(zip(_modes(), pool.map(late, _modes())))
+    assert not any(found.values()), {mode: lines for mode, lines in found.items() if lines}

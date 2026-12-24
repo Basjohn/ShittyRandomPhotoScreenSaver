@@ -71,8 +71,10 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       among them, which is likely the cause and not proven. Until it is mended the store can neither pass nor fail a
       change to this mode. Fix: `--readmit-provenance` if every judged value is unchanged, else a capture
       ([the rule](../Guides/Fast_Reactivity_Baselines.md)). Owner: the lead, before Extruded Bubble's next acceptance.
-- [ ] **One test fails on main (22 Dec).** Extruded Bubble's paced worker session drops 0.05 to 0.17 s of audio
-      (`test_visualizer_engine_paced.py`, also alone; cause not looked for). (The two of
+- [x] **Extruded Bubble's paced session lost 0.05 to 0.17 s of audio (22 Dec, cured 24 Dec).** Its first step loaded 33
+      modules, shader texts among them, in .23 to .27 s while the music played on; the app's own sessions take the same
+      way. Bubble (30 ms) and Waveform (43 ms) did it too. Each mode's registry entry now names what its steps import
+      (`first_step_modules`), and it is loaded before the cadence starts: 17 ms, nothing lost. (The two of
       `test_vulkan_shader_readiness.py` pass again, 24 Dec; `native_lab.py`'s two were closed 22 Dec.)
 - [x] **No fault of the product: the owner refuses to leave Concrete Rain in the identity gate where the native core is
       missing (24 Dec).**
