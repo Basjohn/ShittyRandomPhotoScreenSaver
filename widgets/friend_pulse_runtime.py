@@ -805,6 +805,8 @@ class FriendPulseRuntimeService:
     def start(self) -> bool:
         if self._retired or self._owner is None:
             return False
+        # Before the owner activates: it hands a joining lease the accepted state from inside ``activate``.
+        self._running = True
         self._running = self._owner.activate(self)
         return self._running
 

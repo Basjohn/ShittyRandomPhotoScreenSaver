@@ -767,3 +767,37 @@ def test_a_renewed_lease_cancels_the_shared_owners_superseded_deadline():
     assert [h.cancelled for h in handles] == [True, False]
     fresh.retire()
     assert all(h.cancelled for h in handles)
+
+
+def _running_lease(manager, **options):
+    consumer = _Consumer(9, manager)
+    service = _service(manager, **options)
+    service.attach_consumer(consumer)
+    assert service.start() is True
+    return service, consumer
+
+
+def test_a_display_that_joins_a_running_owner_is_shown_the_friends_at_once():
+    manager = _Manager()
+    _first, first_consumer = _running_lease(manager)
+    manager.complete(0, _snapshot())
+    # A refresh that finds nothing new is told to nobody: a joining card can not wait for the next one.
+    manager.complete(1, _snapshot())
+
+    _second, second_consumer = _running_lease(manager)
+
+    assert [snapshot for snapshot, _ in second_consumer.received] == [first_consumer.received[-1][0]]
+
+
+def test_a_display_that_was_covered_catches_up_when_it_resumes_beside_another():
+    manager = _Manager()
+    _first, first_consumer = _running_lease(manager)
+    second, second_consumer = _running_lease(manager)
+    manager.complete(0, _snapshot(game="before"))
+    second.stop()
+    manager.complete(1, _snapshot(game="while covered"))
+
+    assert second.start() is True
+
+    assert second_consumer.received[-1][0] == first_consumer.received[-1][0]
+    assert second_consumer.received[-1][0].entries[0].game_name == "while covered"
