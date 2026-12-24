@@ -224,8 +224,9 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
   - Begun 24 Dec: the Python side, in an extra slot the operator opened for the night ("we'll safely checkpoint/handoff
     shrink back to 2 Extras + Auditor/Runner when I next respond"). The
     [report](Docs/Audits/Code_Audit_Python_2026-12-24.md) is in main with the lead's order of building; batch 1 (slow
-    tests, dead modules, tabs that change at once) is in main; now what must outlive the displays leaves the screensaver
-    engine (A1, A2). The native side waits until Concrete Rain's frame cost is in main.
+    tests, dead modules, tabs that change at once) and [the application kernel](Docs/Architecture/Application_Kernel.md)
+    (A1, A2, audited) are in main. Next: batch 2, then 3 before the player's cards. The native side waits until Concrete
+    Rain's frame cost is in main.
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc

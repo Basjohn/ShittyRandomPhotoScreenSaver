@@ -20,7 +20,7 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 | 1, built 24 Dec ([below](#batch-1-built)) | D2, D1; the wait at each tab click ([section 5](#5-found-on-the-way): the page changes at once); C3 with its guard; C4 without `move_visualizer_to_display`; C1's start line; A6, A7; D4's fifteen; D6 | Small, safe, and every later proof gets cheaper |
 | 2 | C2 steps 1 and 2, with C1's build line; the nine cases of `move_visualizer_to_display` on the living route | No product path draws the old stage |
 | 3, before SMP's cards | B4, B1, B2, B3, B6, in that order | Each new card would be one more copy |
-| 4, A1 and A2 built 24 Dec and to be accepted ([Application_Kernel.md](../Architecture/Application_Kernel.md)), before batches 2 and 3 because the player waits for them; by its own builder and with an auditor who did not build it | A1 and A2 (application kernel), A3, A5, A4 | What must outlive the displays; the order of the ends must stay |
+| 4, A1 and A2 in main since 24 Dec, audited by someone who did not build them ([Application_Kernel.md](../Architecture/Application_Kernel.md)); the rest before SMP steps 5 to 11, by its own builder and with such an auditor | A1 and A2 (application kernel), A3, A5, A4 | What must outlive the displays; the order of the ends must stay |
 | Player's builders | A8 with step 4, A9 | Audio modules |
 | Later, each on its own | C5 (stored settings, through the retired-keys way and the presets' repair tool), C2 steps 3 and 4 with the ice's builder and the native reader, D3, B5, B7 | Touches stored values, other builders or little gain |
 

@@ -55,8 +55,9 @@ bridge and AUTO-PAUSE first, then displays, display power, running apps, service
 What shows something, today the screensaver engine, hands the kernel its own part and keeps the rest: pictures,
 sources, rotation, image bans, transition history and layout pictures are the engine's.
 
-- `start(on_display_power=...)`: hears the displays' power first and passes it on with `apply_display_power`. Without
-  it the kernel applies it itself.
+- `start(on_display_power=...)`: hears the displays' power first and passes it on with `apply_display_power`, also in
+  the middle of a rebuild: the displays that come start in the state that holds then. Without it the kernel applies it
+  itself.
 - `pause_owner.bind(...)`: what a pause stops.
 - `start_usage_telemetry(resource_fields)`: what it holds, asked on a worker thread.
 - `show_tray(open_settings, stop, restore)`: its ways for the icon's three commands.
