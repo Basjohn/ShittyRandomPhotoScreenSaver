@@ -27,10 +27,10 @@ from core.feeds.news import NewsFeedConfig
 from core.feeds.projection import FeedDisplay, FeedDisplayRow, project_feed
 from core.settings.default_contract import require_canonical_default
 from core.settings.shadow_direction import resolve_directional_extensions, resolve_signed_offset
-from rendering.custom_child_geometry import CustomChildSize, child_role_map, clamp_child_geometry
-from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
+from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 
+from .card_scaffold import CustomChildren, custom_child_geometry
 from .card_values import bounded_int, with_alpha
 from .work_suspension import ProviderWorkSuspension
 from .host import (
@@ -559,14 +559,12 @@ class FeedRowsModel(QAbstractListModel):
         )
 
 
-_CHILD_ROLE_MAP = child_role_map(FEED_CUSTOM_CHILD_ROLES)
-
-
-class FeedPresentationModel(QObject):
+class FeedPresentationModel(CustomChildren, QObject):
     stateChanged = Signal()
     contentTransitionRequested = Signal()
     contentExtentChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
 
     def __init__(
         self,
@@ -610,7 +608,7 @@ class FeedPresentationModel(QObject):
         self._snapshot = None
         self._local_artwork_by_item: dict[str, str] = {}
         self._content_extent: tuple[float, float] | None = None
-        self._custom: dict[str, CustomChildSize] = {}
+        self._admit_custom_children(config.custom.widget_id)
         self._view_state = "loading" if config.custom.configured else "missing"
         self._status_text = ""
         self._refreshing = False
@@ -938,29 +936,6 @@ class FeedPresentationModel(QObject):
         self.contentExtentChanged.emit()
         return True
 
-    def set_custom_child_geometry(self, values: object) -> bool:
-        """Project only validated shared CUSTOM payloads; never rebuild rows or source."""
-        if self._retired:
-            return False
-        raw = values if isinstance(values, Mapping) else {}
-        next_geometry: dict[str, CustomChildSize] = {}
-        for name, descriptor in _CHILD_ROLE_MAP.items():
-            value = raw.get(name)
-            if not isinstance(value, Mapping):
-                continue
-            size = clamp_child_geometry(
-                descriptor, value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0), value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0), value.get("alignment"), value.get("anchor"),
-            )
-            if not size.is_authored:
-                next_geometry[name] = size
-        if next_geometry == self._custom:
-            return False
-        self._custom = next_geometry
-        self.customGeometryChanged.emit()
-        return True
-
     def apply_custom_layout_size_payload(self, payload: Mapping[str, object]) -> None:
         extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
         if isinstance(extent, (tuple, list)) and len(extent) == 2:
@@ -968,10 +943,6 @@ class FeedPresentationModel(QObject):
         else:
             self.set_content_extent(None, None)
         self.set_custom_child_geometry(payload.get("child_geometry") if isinstance(payload, Mapping) else None)
-
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {name: size.to_mapping() for name, size in self._custom.items()}
 
     @Property(float, constant=True)
     def basePreferredWidth(self) -> float:

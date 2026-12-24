@@ -12,7 +12,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from collections.abc import Callable
-from pathlib import Path
 from math import isfinite
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Property, Qt, Signal, QUrl
@@ -22,9 +21,6 @@ from core.settings.default_contract import require_canonical_default
 from core.steam.games_followed_projection import FollowedNewsDisplay, project_followed_news
 from core.steam.games_followed_source import FollowedNewsSnapshot
 from core.steam.links import news_article_target, news_hub_target
-from rendering.custom_child_geometry import (
-    CustomChildSize, clamp_child_geometry, child_role_map,
-)
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from widgets.steam_followed_layout import followed_news_layout
 from .work_suspension import ProviderWorkSuspension
@@ -34,6 +30,7 @@ from .theme_projection import (
     hide_borders, tile_wash, resolve_card_surface_colors, resolve_header_colors, resolve_primary_text_color,
 )
 from .logos import STEAM_LOGO
+from .card_scaffold import CustomChildren, custom_child_geometry
 from .card_values import as_bool, bounded_float, rgba
 from .steam_common import (
     SteamSemanticPalette,
@@ -43,7 +40,6 @@ from .steam_common import (
 )
 
 
-_CHILD_ROLE_MAP = child_role_map(FOLLOWED_CHILD_ROLES)
 _MAX_ROWS = 8
 
 
@@ -220,11 +216,12 @@ def followed_card_style(widgets: Mapping[str, object],
     return followed_visual_style(widgets, shadow_values).card_style
 
 
-class GamesYouFollowPresentationModel(QObject):
+class GamesYouFollowPresentationModel(CustomChildren, QObject):
     """Display-only accepted projection and CUSTOM preview; no backend authority."""
 
     contentExtentChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
     displayChanged = Signal()
     layoutChanged = Signal()
     artworkAvailabilityChanged = Signal()
@@ -270,7 +267,7 @@ class GamesYouFollowPresentationModel(QObject):
             self._palette = hide_borders(self._palette)
         self._display = project_followed_news(FollowedNewsSnapshot("unavailable"))
         self._extent:tuple[float, float] | None = None
-        self._custom: dict[str, CustomChildSize] = {}
+        self._admit_custom_children("steam_progress")
         self._layout = followed_news_layout(
             self.config.base_width, self.config.base_height, 0,
         )
@@ -476,10 +473,6 @@ class GamesYouFollowPresentationModel(QObject):
     def steamLogo(self) -> QUrl:
         return QUrl(STEAM_LOGO)
 
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {role: value.to_mapping() for role, value in self._custom.items()}
-
     def _update_layout(self) -> None:
         current = followed_news_layout(
             self.authoredWidth, self.authoredHeight, len(self._display.rows),
@@ -629,28 +622,6 @@ class GamesYouFollowPresentationModel(QObject):
         self._extent = extent
         self.contentExtentChanged.emit()
         self._update_layout()
-        return True
-
-    def set_custom_child_geometry(self, values: object) -> bool:
-        if self._retired:
-            return False
-        source = values if isinstance(values, Mapping) else {}
-        next_geometry: dict[str, CustomChildSize] = {}
-        for name, descriptor in _CHILD_ROLE_MAP.items():
-            value = source.get(name)
-            if not isinstance(value, Mapping):
-                continue
-            normalized = clamp_child_geometry(
-                descriptor, value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0), value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0), value.get("alignment"), value.get("anchor"),
-            )
-            if not normalized.is_authored:
-                next_geometry[name] = normalized
-        if next_geometry == self._custom:
-            return False
-        self._custom = next_geometry
-        self.customGeometryChanged.emit()
         return True
 
     def apply_custom_layout_size_payload(self, payload: Mapping[str, object]) -> None:

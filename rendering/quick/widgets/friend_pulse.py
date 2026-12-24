@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import (
@@ -30,12 +29,6 @@ from core.steam.friend_pulse import (
     FriendPulseSnapshot,
 )
 from core.steam.models import SteamResultStatus
-from rendering.custom_child_geometry import (
-    CustomChildSize,
-    child_role_map,
-    clamp_child_geometry,
-)
-from rendering.widget_descriptors import get_widget_runtime_descriptor
 
 from .work_suspension import ProviderWorkSuspension
 from .host import (
@@ -45,6 +38,7 @@ from .host import (
     RetainedOverlayWidget,
 )
 from .logos import STEAM_LOGO
+from .card_scaffold import CustomChildren, child_alignment, child_anchor, child_number
 from .card_values import as_bool, bounded_float, bounded_int, rgba
 from .steam_common import (
     SteamSemanticPalette,
@@ -484,7 +478,7 @@ class FriendPulseRowListModel(QAbstractListModel):
         return True
 
 
-class FriendPulsePresentationModel(QObject):
+class FriendPulsePresentationModel(CustomChildren, QObject):
     stateChanged = Signal()
     customGeometryChanged = Signal()
     friendChangePulseRequested = Signal(int)
@@ -539,24 +533,8 @@ class FriendPulsePresentationModel(QObject):
         # This is presentation-only session/layout state; it never mutates the
         # normalized ``visible_row_capacity``/``preferred_width`` settings.
         self._content_extent: tuple[int, int] | None = None
-        # CUSTOM child geometry is still persisted only by the shared layout
-        # session. Friend Pulse projects six descriptor-backed role records into
-        # retained presentation state. Repeated roles are deliberately *grouped*:
-        # every friend frame/avatar/username consumes the same record, so roster
-        # size never creates per-friend settings, I/O, or provider work.
-        self._custom_header_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        self._custom_header_alignment = "left"
-        self._custom_header_anchor = ""
-        self._custom_online_count_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        self._custom_online_count_alignment = "right"
-        self._custom_separator_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        self._custom_friend_frame_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        self._custom_avatar_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        self._custom_username_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        descriptor = get_widget_runtime_descriptor("friend_pulse")
-        if descriptor is None or not descriptor.custom_child_roles:
-            raise RuntimeError("Friend Pulse CUSTOM child-role descriptor is missing")
-        self._custom_child_roles = child_role_map(descriptor.custom_child_roles)
+        # Every friend's frame, picture and name share one child each, so the roster's size never makes settings.
+        self._admit_custom_children("friend_pulse")
 
     @property
     def is_active(self) -> bool:
@@ -890,76 +868,6 @@ class FriendPulsePresentationModel(QObject):
         self.customGeometryChanged.emit()
         return True
 
-    def set_custom_child_geometry(self, child_geometry: object) -> bool:
-        """Project grouped Friend Pulse CUSTOM child geometry.
-
-        The shared CUSTOM owner remains the only gesture/persistence authority.
-        Repeated roster primitives intentionally consume one role record each;
-        this method therefore stays O(role-count), independent of friend count,
-        and emits one narrow geometry signal for an applied payload.
-        """
-
-        raw = child_geometry if isinstance(child_geometry, Mapping) else {}
-
-        def _resolved(role_id: str) -> CustomChildSize:
-            role = self._custom_child_roles[role_id]
-            value = raw.get(role_id) if isinstance(raw, Mapping) else None
-            if not isinstance(value, Mapping):
-                return CustomChildSize()
-            return clamp_child_geometry(
-                role,
-                value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0),
-                value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0),
-                value.get("alignment"),
-                value.get("anchor"),
-            )
-
-        header = _resolved("header")
-        online_count = _resolved("online_count")
-        separator = _resolved("separator")
-        friend_frames = _resolved("friend_frames")
-        avatars = _resolved("avatars")
-        usernames = _resolved("usernames")
-        next_values = (
-            (header.width_scale, header.height_scale, header.x_offset, header.y_offset),
-            header.alignment or self._custom_child_roles["header"].authored_alignment,
-            str(header.anchor or ""),
-            (online_count.width_scale, online_count.height_scale, online_count.x_offset, online_count.y_offset),
-            online_count.alignment or self._custom_child_roles["online_count"].authored_alignment,
-            (separator.width_scale, separator.height_scale, separator.x_offset, separator.y_offset),
-            (friend_frames.width_scale, friend_frames.height_scale, friend_frames.x_offset, friend_frames.y_offset),
-            (avatars.width_scale, avatars.height_scale, avatars.x_offset, avatars.y_offset),
-            (usernames.width_scale, usernames.height_scale, usernames.x_offset, usernames.y_offset),
-        )
-        current_values = (
-            self._custom_header_geometry,
-            self._custom_header_alignment,
-            self._custom_header_anchor,
-            self._custom_online_count_geometry,
-            self._custom_online_count_alignment,
-            self._custom_separator_geometry,
-            self._custom_friend_frame_geometry,
-            self._custom_avatar_geometry,
-            self._custom_username_geometry,
-        )
-        if next_values == current_values:
-            return False
-        (
-            self._custom_header_geometry,
-            self._custom_header_alignment,
-            self._custom_header_anchor,
-            self._custom_online_count_geometry,
-            self._custom_online_count_alignment,
-            self._custom_separator_geometry,
-            self._custom_friend_frame_geometry,
-            self._custom_avatar_geometry,
-            self._custom_username_geometry,
-        ) = next_values
-        self.customGeometryChanged.emit()
-        return True
-
     def retire(self) -> None:
         if self._retired:
             return
@@ -1053,8 +961,8 @@ class FriendPulsePresentationModel(QObject):
             self.config.capacity,
             width,
             custom_horizontal_extent=custom_extent,
-            avatar_scale=float(self._custom_avatar_geometry[0]),
-            frame_width_scale=float(self._custom_friend_frame_geometry[0]),
+            avatar_scale=self.customAvatarScale,
+            frame_width_scale=self.customFriendFrameWidthScale,
             frame_baseline_width=base_tile_width,
         )
 
@@ -1068,101 +976,30 @@ class FriendPulsePresentationModel(QObject):
             frame_width_scale=1.0,
         )
 
-    @Property(float, notify=customGeometryChanged)
-    def customAvatarScale(self) -> float:
-        return float(self._custom_avatar_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customAvatarXOffset(self) -> float:
-        return float(self._custom_avatar_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customAvatarYOffset(self) -> float:
-        return float(self._custom_avatar_geometry[3])
-
-    @Property(float, notify=customGeometryChanged)
-    def customFriendFrameWidthScale(self) -> float:
-        return float(self._custom_friend_frame_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customFriendFrameHeightScale(self) -> float:
-        return float(self._custom_friend_frame_geometry[1])
-
-    @Property(float, notify=customGeometryChanged)
-    def customUsernameWidthScale(self) -> float:
-        return float(self._custom_username_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customUsernameHeightScale(self) -> float:
-        return float(self._custom_username_geometry[1])
-
-    @Property(float, notify=customGeometryChanged)
-    def customUsernameXOffset(self) -> float:
-        return float(self._custom_username_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customUsernameYOffset(self) -> float:
-        return float(self._custom_username_geometry[3])
-
-    @Property(float, notify=customGeometryChanged)
-    def customHeaderWidthScale(self) -> float:
-        return float(self._custom_header_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customHeaderHeightScale(self) -> float:
-        return float(self._custom_header_geometry[1])
-
-    @Property(float, notify=customGeometryChanged)
-    def customHeaderXOffset(self) -> float:
-        return float(self._custom_header_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customHeaderYOffset(self) -> float:
-        return float(self._custom_header_geometry[3])
-
-    @Property(str, notify=customGeometryChanged)
-    def customHeaderAlignment(self) -> str:
-        return self._custom_header_alignment
-
-    @Property(str, notify=customGeometryChanged)
-    def customHeaderAnchor(self) -> str:
-        return self._custom_header_anchor
-
-    @Property(float, notify=customGeometryChanged)
-    def customOnlineCountWidthScale(self) -> float:
-        return float(self._custom_online_count_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customOnlineCountHeightScale(self) -> float:
-        return float(self._custom_online_count_geometry[1])
-
-    @Property(float, notify=customGeometryChanged)
-    def customOnlineCountXOffset(self) -> float:
-        return float(self._custom_online_count_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customOnlineCountYOffset(self) -> float:
-        return float(self._custom_online_count_geometry[3])
-
-    @Property(str, notify=customGeometryChanged)
-    def customOnlineCountAlignment(self) -> str:
-        return self._custom_online_count_alignment
-
-    @Property(float, notify=customGeometryChanged)
-    def customSeparatorWidthScale(self) -> float:
-        return float(self._custom_separator_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customSeparatorHeightScale(self) -> float:
-        return float(self._custom_separator_geometry[1])
-
-    @Property(float, notify=customGeometryChanged)
-    def customSeparatorXOffset(self) -> float:
-        return float(self._custom_separator_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customSeparatorYOffset(self) -> float:
-        return float(self._custom_separator_geometry[3])
+    customAvatarScale = Property(float, child_number("avatars", "width_scale"), notify=customGeometryChanged)
+    customAvatarXOffset = Property(float, child_number("avatars", "x_offset"), notify=customGeometryChanged)
+    customAvatarYOffset = Property(float, child_number("avatars", "y_offset"), notify=customGeometryChanged)
+    customFriendFrameWidthScale = Property(float, child_number("friend_frames", "width_scale"), notify=customGeometryChanged)
+    customFriendFrameHeightScale = Property(float, child_number("friend_frames", "height_scale"), notify=customGeometryChanged)
+    customUsernameWidthScale = Property(float, child_number("usernames", "width_scale"), notify=customGeometryChanged)
+    customUsernameHeightScale = Property(float, child_number("usernames", "height_scale"), notify=customGeometryChanged)
+    customUsernameXOffset = Property(float, child_number("usernames", "x_offset"), notify=customGeometryChanged)
+    customUsernameYOffset = Property(float, child_number("usernames", "y_offset"), notify=customGeometryChanged)
+    customHeaderWidthScale = Property(float, child_number("header", "width_scale"), notify=customGeometryChanged)
+    customHeaderHeightScale = Property(float, child_number("header", "height_scale"), notify=customGeometryChanged)
+    customHeaderXOffset = Property(float, child_number("header", "x_offset"), notify=customGeometryChanged)
+    customHeaderYOffset = Property(float, child_number("header", "y_offset"), notify=customGeometryChanged)
+    customHeaderAlignment = Property(str, child_alignment("header"), notify=customGeometryChanged)
+    customHeaderAnchor = Property(str, child_anchor("header"), notify=customGeometryChanged)
+    customOnlineCountWidthScale = Property(float, child_number("online_count", "width_scale"), notify=customGeometryChanged)
+    customOnlineCountHeightScale = Property(float, child_number("online_count", "height_scale"), notify=customGeometryChanged)
+    customOnlineCountXOffset = Property(float, child_number("online_count", "x_offset"), notify=customGeometryChanged)
+    customOnlineCountYOffset = Property(float, child_number("online_count", "y_offset"), notify=customGeometryChanged)
+    customOnlineCountAlignment = Property(str, child_alignment("online_count"), notify=customGeometryChanged)
+    customSeparatorWidthScale = Property(float, child_number("separator", "width_scale"), notify=customGeometryChanged)
+    customSeparatorHeightScale = Property(float, child_number("separator", "height_scale"), notify=customGeometryChanged)
+    customSeparatorXOffset = Property(float, child_number("separator", "x_offset"), notify=customGeometryChanged)
+    customSeparatorYOffset = Property(float, child_number("separator", "y_offset"), notify=customGeometryChanged)
 
     @Property(int, constant=True)
     def visibleCapacity(self) -> int:

@@ -24,18 +24,13 @@ from core.settings.shadow_direction import (
 )
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 from rendering.quick.media_artwork import MediaArtworkImageProvider
-from rendering.custom_child_geometry import (
-    CustomChildSize,
-    child_role_map,
-    clamp_child_geometry,
-)
-from rendering.widget_descriptors import get_widget_runtime_descriptor
 
 if TYPE_CHECKING:
     from widgets.media_runtime import MediaRuntimeSnapshot
     from widgets.media_volume_runtime import MediaVolumeRuntimeSnapshot
     from widgets.system_mute_runtime import SystemMuteRuntimeSnapshot
 
+from .card_scaffold import CustomChildren, custom_child_geometry, child_number
 from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .logos import provider_logo
 from .theme_projection import (
@@ -514,11 +509,12 @@ class MediaPresentationSnapshot:
     system_muted: bool = False
 
 
-class MediaPresentationModel(QObject):
+class MediaPresentationModel(CustomChildren, QObject):
     """Stable coherent snapshot consumer for one retained Media card."""
 
     stateChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
     volumeTargetChanged = Signal(str, str)
 
     def __init__(
@@ -552,17 +548,7 @@ class MediaPresentationModel(QObject):
         # Settings remain the sole authority for font/artwork values; corner/
         # wheel resize continues to apply the retained root's uniform transform.
         self._content_extent: tuple[int, int] | None = None
-        # CUSTOM child geometry is presentation-only retained state. The shared
-        # session owns normalized persistence in size_payload.child_geometry;
-        # Media projects the descriptor map as one constant-size retained value,
-        # never one Python field/schema branch per newly admitted child role.
-        descriptor = get_widget_runtime_descriptor("media")
-        if descriptor is None or not descriptor.custom_child_roles:
-            raise RuntimeError("Media CUSTOM child-role descriptor is missing")
-        self._custom_child_roles = child_role_map(descriptor.custom_child_roles)
-        self._custom_child_geometry: dict[str, CustomChildSize] = {
-            role_id: CustomChildSize() for role_id in self._custom_child_roles
-        }
+        self._admit_custom_children("media")
         self._active = False
         self._retired = False
 
@@ -764,48 +750,6 @@ class MediaPresentationModel(QObject):
         self._content_extent = None
         self.stateChanged.emit()
         return True
-
-    def set_custom_child_geometry(self, child_geometry: object) -> bool:
-        """Project descriptor-normalized Media child geometry into retained state.
-
-        This is called only at CUSTOM hydration/edit payload boundaries. It does
-        not touch GSMTC, artwork decoding, volume ownership, mute ownership or
-        Settings. One narrow signal updates retained geometry consumers without
-        waking unrelated Media state bindings on every drag sample.
-        """
-
-        raw = child_geometry if isinstance(child_geometry, Mapping) else {}
-        resolved: dict[str, CustomChildSize] = {}
-        for role_id, role in self._custom_child_roles.items():
-            value = raw.get(role_id) if isinstance(raw, Mapping) else None
-            if not isinstance(value, Mapping):
-                resolved[role_id] = CustomChildSize()
-                continue
-            resolved[role_id] = clamp_child_geometry(
-                role,
-                value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0),
-                value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0),
-                value.get("alignment"),
-                value.get("anchor"),
-            )
-        if resolved == self._custom_child_geometry:
-            return False
-        self._custom_child_geometry = resolved
-        self.customGeometryChanged.emit()
-        return True
-
-    def _custom_geometry_for(self, role_id: str) -> CustomChildSize:
-        return self._custom_child_geometry.get(role_id, CustomChildSize())
-
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {
-            role_id: geometry.to_mapping()
-            for role_id, geometry in self._custom_child_geometry.items()
-            if not geometry.is_authored
-        }
 
     def request_transport(self, key: str) -> bool:
         """Route one admitted semantic transport action to the existing owner."""
@@ -1411,69 +1355,22 @@ class MediaPresentationModel(QObject):
     def roundedArtwork(self) -> bool:
         return self.config.rounded_artwork_border
 
-    @Property(float, notify=customGeometryChanged)
-    def customArtworkWidthScale(self) -> float:
-        return float(self._custom_geometry_for("artwork").width_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customArtworkHeightScale(self) -> float:
-        return float(self._custom_geometry_for("artwork").height_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customArtworkXOffset(self) -> float:
-        return float(self._custom_geometry_for("artwork").x_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customArtworkYOffset(self) -> float:
-        return float(self._custom_geometry_for("artwork").y_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customSeekWidthScale(self) -> float:
-        return float(self._custom_geometry_for("seek_bar").width_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customSeekHeightScale(self) -> float:
-        return float(self._custom_geometry_for("seek_bar").height_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customSeekXOffset(self) -> float:
-        return float(self._custom_geometry_for("seek_bar").x_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customSeekYOffset(self) -> float:
-        return float(self._custom_geometry_for("seek_bar").y_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customVolumeWidthScale(self) -> float:
-        return float(self._custom_geometry_for("volume_bar").width_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customVolumeHeightScale(self) -> float:
-        return float(self._custom_geometry_for("volume_bar").height_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customVolumeXOffset(self) -> float:
-        return float(self._custom_geometry_for("volume_bar").x_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customVolumeYOffset(self) -> float:
-        return float(self._custom_geometry_for("volume_bar").y_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customTransportWidthScale(self) -> float:
-        return float(self._custom_geometry_for("transport_controls").width_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customTransportHeightScale(self) -> float:
-        return float(self._custom_geometry_for("transport_controls").height_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customTransportXOffset(self) -> float:
-        return float(self._custom_geometry_for("transport_controls").x_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customTransportYOffset(self) -> float:
-        return float(self._custom_geometry_for("transport_controls").y_offset)
+    customArtworkWidthScale = Property(float, child_number("artwork", "width_scale"), notify=customGeometryChanged)
+    customArtworkHeightScale = Property(float, child_number("artwork", "height_scale"), notify=customGeometryChanged)
+    customArtworkXOffset = Property(float, child_number("artwork", "x_offset"), notify=customGeometryChanged)
+    customArtworkYOffset = Property(float, child_number("artwork", "y_offset"), notify=customGeometryChanged)
+    customSeekWidthScale = Property(float, child_number("seek_bar", "width_scale"), notify=customGeometryChanged)
+    customSeekHeightScale = Property(float, child_number("seek_bar", "height_scale"), notify=customGeometryChanged)
+    customSeekXOffset = Property(float, child_number("seek_bar", "x_offset"), notify=customGeometryChanged)
+    customSeekYOffset = Property(float, child_number("seek_bar", "y_offset"), notify=customGeometryChanged)
+    customVolumeWidthScale = Property(float, child_number("volume_bar", "width_scale"), notify=customGeometryChanged)
+    customVolumeHeightScale = Property(float, child_number("volume_bar", "height_scale"), notify=customGeometryChanged)
+    customVolumeXOffset = Property(float, child_number("volume_bar", "x_offset"), notify=customGeometryChanged)
+    customVolumeYOffset = Property(float, child_number("volume_bar", "y_offset"), notify=customGeometryChanged)
+    customTransportWidthScale = Property(float, child_number("transport_controls", "width_scale"), notify=customGeometryChanged)
+    customTransportHeightScale = Property(float, child_number("transport_controls", "height_scale"), notify=customGeometryChanged)
+    customTransportXOffset = Property(float, child_number("transport_controls", "x_offset"), notify=customGeometryChanged)
+    customTransportYOffset = Property(float, child_number("transport_controls", "y_offset"), notify=customGeometryChanged)
 
     @Property(QColor, notify=stateChanged)
     def artworkBorderColor(self) -> QColor:

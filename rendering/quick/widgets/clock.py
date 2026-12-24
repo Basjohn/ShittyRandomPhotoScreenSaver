@@ -23,12 +23,11 @@ from core.settings.shadow_direction import (
     resolve_signed_offset,
 )
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
-from rendering.custom_child_geometry import CustomChildSize, child_role_map, clamp_child_geometry
 from rendering.custom_layout_contract import saved_screen_signature_aliases
-from rendering.widget_descriptors import get_widget_runtime_descriptor
 from widgets.clock_ticker import GlobalClockTicker, get_global_clock_ticker
 from widgets.timezone_utils import resolve_timezone
 
+from .card_scaffold import CustomChildren, custom_child_geometry
 from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .theme_projection import (
     ReadsThemeColours,
@@ -504,7 +503,7 @@ def clock_config_with_size_payload(
     return replace(config, font_size=max(8, font_size))
 
 
-class ClockPresentationModel(ReadsThemeColours, QObject):
+class ClockPresentationModel(ReadsThemeColours, CustomChildren, QObject):
     """One stable presentation-oriented model per logical Clock instance.
 
     Two semantic notify epochs: ``timeChanged`` carries the once-per-second
@@ -518,6 +517,7 @@ class ClockPresentationModel(ReadsThemeColours, QObject):
     stateChanged = Signal()
     timeChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
 
     def __init__(
         self,
@@ -542,13 +542,7 @@ class ClockPresentationModel(ReadsThemeColours, QObject):
         # changes only the primary font; QML uses its ratio to keep authored
         # calendar/footer/face chrome proportional during CUSTOM wheel/corner.
         self._authored_font_size = max(8, int(config.font_size))
-        descriptor = get_widget_runtime_descriptor(config.widget_id)
-        if descriptor is None:
-            raise RuntimeError(f"Missing runtime descriptor for {config.widget_id!r}")
-        self._custom_child_roles = child_role_map(descriptor.custom_child_roles)
-        self._custom_child_geometry: dict[str, CustomChildSize] = {
-            role_id: CustomChildSize() for role_id in self._custom_child_roles
-        }
+        self._admit_custom_children(config.widget_id)
 
     @property
     def config(self) -> ClockPresentationConfig:
@@ -636,39 +630,6 @@ class ClockPresentationModel(ReadsThemeColours, QObject):
         return self.apply_config(
             replace(self._snapshot.config, display_mode=normalized)
         )
-
-    def set_custom_child_geometry(self, child_geometry: object) -> bool:
-        """Project variant-local Clock child geometry without touching ticker cadence."""
-
-        raw = child_geometry if isinstance(child_geometry, Mapping) else {}
-        resolved: dict[str, CustomChildSize] = {}
-        for role_id, role in self._custom_child_roles.items():
-            value = raw.get(role_id) if isinstance(raw, Mapping) else None
-            if not isinstance(value, Mapping):
-                resolved[role_id] = CustomChildSize()
-                continue
-            resolved[role_id] = clamp_child_geometry(
-                role,
-                value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0),
-                value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0),
-                value.get("alignment"),
-                value.get("anchor"),
-            )
-        if resolved == self._custom_child_geometry:
-            return False
-        self._custom_child_geometry = resolved
-        self.customGeometryChanged.emit()
-        return True
-
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {
-            role_id: geometry.to_mapping()
-            for role_id, geometry in self._custom_child_geometry.items()
-            if not geometry.is_authored
-        }
 
     def _publish_tick(self) -> None:
         next_snapshot = self._build_snapshot(

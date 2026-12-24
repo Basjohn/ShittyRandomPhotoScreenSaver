@@ -560,8 +560,7 @@ def test_friend_pulse_grouped_roles_reuse_shared_owner_without_per_friend_state(
         assert f'"roleId": "{role_id}"' in qml
     assert 'uniform_scale=True' in descriptors
     assert 'customGeometryChanged = Signal()' in model
-    assert 'def set_custom_child_geometry(self, child_geometry: object)' in model
-    assert 'frame_width_scale=float(self._custom_friend_frame_geometry[0])' in model
+    assert 'frame_width_scale=self.customFriendFrameWidthScale' in model
     assert 'objectName: "friendPulseCustomFriendFrameRoleTarget"' in qml
     assert 'objectName: "friendPulseCustomAvatarRoleTarget"' in qml
     assert 'objectName: "friendPulseCustomUsernameRoleTarget"' in qml
@@ -634,8 +633,7 @@ def test_abandonment_dense_child_editor_reuses_shared_roles_without_new_cadence(
     for role_id in ("backlog_block", "game_name", "flavour_text", "last_visit", "shelf_group"):
         assert f'"{role_id}"' in descriptors
     assert "freeform_artwork_child_role(" in descriptors
-    assert "self.customGeometryChanged.emit()" in model
-    assert "size_payload.child_geometry" in model
+    assert "class AbandonmentIssuesPresentationModel(CustomChildren, QObject)" in model
 
     # One grouped ledger target/factor pair, never one persisted record per shelf.
     assert '"roleId": "shelf_group"' in qml

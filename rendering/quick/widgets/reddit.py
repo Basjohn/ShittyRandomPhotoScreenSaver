@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from pathlib import Path
 import math
 import re
 import time
@@ -32,10 +31,9 @@ from core.settings.shadow_direction import (
     resolve_signed_offset,
 )
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
-from rendering.custom_child_geometry import CustomChildSize, child_role_map, clamp_child_geometry
 from rendering.quick.column_rails import normalize_column_rails
-from rendering.widget_descriptors import get_widget_runtime_descriptor
 
+from .card_scaffold import CustomChildren, custom_child_geometry
 from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .logos import REDDIT_LOGO
 from .theme_projection import (
@@ -419,12 +417,13 @@ class RedditPresentationSnapshot:
 _MAX_HELD_POSTS = 25
 
 
-class RedditPresentationModel(ReadsThemeColours, QObject):
+class RedditPresentationModel(ReadsThemeColours, CustomChildren, QObject):
     """Stable coherent state for one Reddit or Reddit2 retained card."""
 
     THEME_COLOURS = ("ageColor", "separatorColor")
     stateChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
     columnOrderChanged = Signal()  # Discrete rail reorder, independent of child/parent geometry.
 
     def __init__(
@@ -452,14 +451,8 @@ class RedditPresentationModel(ReadsThemeColours, QObject):
         # CUSTOM content-extent override (logical content box, pre-uniform-scale).
         # None on every non-CUSTOM path -> authored size + ``limit`` govern.
         self._content_extent: tuple[int, int] | None = None
-        descriptor = get_widget_runtime_descriptor(config.widget_id)
-        if descriptor is None:
-            raise RuntimeError(f"Missing runtime descriptor for {config.widget_id!r}")
-        self._custom_child_roles = child_role_map(descriptor.custom_child_roles)
+        self._admit_custom_children(config.widget_id)
         self._custom_column_order: tuple[str, ...] | None = None
-        self._custom_child_geometry: dict[str, CustomChildSize] = {
-            role_id: CustomChildSize() for role_id in self._custom_child_roles
-        }
 
     @property
     def config(self) -> RedditPresentationConfig:
@@ -716,31 +709,6 @@ class RedditPresentationModel(ReadsThemeColours, QObject):
         return self._row_model.replace_rows(self._held_rows[:materialized])
 
 
-    def set_custom_child_geometry(self, child_geometry: object) -> bool:
-        """Project shared Reddit child-role geometry without touching provider state."""
-
-        raw = child_geometry if isinstance(child_geometry, Mapping) else {}
-        resolved: dict[str, CustomChildSize] = {}
-        for role_id, role in self._custom_child_roles.items():
-            value = raw.get(role_id) if isinstance(raw, Mapping) else None
-            if not isinstance(value, Mapping):
-                resolved[role_id] = CustomChildSize()
-                continue
-            resolved[role_id] = clamp_child_geometry(
-                role,
-                value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0),
-                value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0),
-                value.get("alignment"),
-                value.get("anchor"),
-            )
-        if resolved == self._custom_child_geometry:
-            return False
-        self._custom_child_geometry = resolved
-        self.customGeometryChanged.emit()
-        return True
-
     def set_custom_column_order(self, order: object) -> bool:
         normalized = normalize_column_rails("reddit", order)
         if self._custom_column_order == normalized:
@@ -752,14 +720,6 @@ class RedditPresentationModel(ReadsThemeColours, QObject):
     @Property("QVariantList", notify=columnOrderChanged)
     def customColumnOrder(self) -> list[str]:
         return list(self._custom_column_order or ())
-
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {
-            role_id: geometry.to_mapping()
-            for role_id, geometry in self._custom_child_geometry.items()
-            if not geometry.is_authored
-        }
 
     def admit_url(self, url: object) -> bool:
         if not self.is_active or not self._snapshot.interaction_enabled:

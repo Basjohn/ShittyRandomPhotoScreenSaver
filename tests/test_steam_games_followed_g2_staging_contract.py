@@ -42,7 +42,7 @@ def test_g2_model_has_one_fixed_ordinal_row_model_and_grouped_roles():
     assert "CustomChildRoleDescriptor(" in descriptors
     assert "from rendering.custom_child_geometry import CustomChildRoleDescriptor" in descriptors
     assert "from PySide6" not in descriptors  # Descriptors may be shared before a Qt import.
-    assert "clamp_child_geometry(" in source
+    assert "class GamesYouFollowPresentationModel(CustomChildren, QObject)" in source
     assert "previous_arrangement=self._layout.arrangement" in source
     assert "project_followed_news(snapshot)" in source
     assert "set_content_extent" in source and "apply_custom_layout_size_payload" in source

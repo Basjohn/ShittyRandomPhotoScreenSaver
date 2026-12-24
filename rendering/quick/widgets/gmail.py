@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from pathlib import Path
 import math
 from typing import TYPE_CHECKING, Any
 
@@ -26,9 +25,7 @@ from core.settings.shadow_direction import (
     resolve_signed_offset,
 )
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
-from rendering.custom_child_geometry import CustomChildSize, child_role_map, clamp_child_geometry
 from rendering.quick.column_rails import normalize_column_rails
-from rendering.widget_descriptors import get_widget_runtime_descriptor
 from core.settings.widget_capacity_policy import LIST_WIDGET_MAX_CAPACITY
 from rendering.quick.widgets.theme_projection import (
     ReadsThemeColours,
@@ -51,6 +48,7 @@ from widgets.gmail_components import (
 if TYPE_CHECKING:
     from widgets.gmail_runtime import GmailRuntimeSnapshot
 
+from .card_scaffold import CustomChildren, custom_child_geometry
 from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .logos import GMAIL_LOGO
 from .work_suspension import ProviderWorkSuspension
@@ -441,10 +439,11 @@ class GmailPresentationSnapshot:
 _MAX_HELD_EMAILS = LIST_WIDGET_MAX_CAPACITY
 
 
-class GmailPresentationModel(ReadsThemeColours, QObject):
+class GmailPresentationModel(ReadsThemeColours, CustomChildren, QObject):
     THEME_COLOURS = ("senderColor", "readSenderColor", "readSubjectColor", "timestampColor")
     stateChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
     columnOrderChanged = Signal()  # Discrete rail reorder, independent of child/parent geometry.
 
     _ACTIONS = frozenset({"mark_read", "mark_unread", "archive", "spam", "trash"})
@@ -476,14 +475,8 @@ class GmailPresentationModel(ReadsThemeColours, QObject):
         # CUSTOM content-extent override (logical content box, pre-uniform-scale).
         # None on every non-CUSTOM path -> authored size + ``limit`` govern.
         self._content_extent: tuple[int, int] | None = None
-        descriptor = get_widget_runtime_descriptor("gmail")
-        if descriptor is None:
-            raise RuntimeError("Missing runtime descriptor for 'gmail'")
-        self._custom_child_roles = child_role_map(descriptor.custom_child_roles)
+        self._admit_custom_children("gmail")
         self._custom_column_order: tuple[str, ...] | None = None
-        self._custom_child_geometry: dict[str, CustomChildSize] = {
-            role_id: CustomChildSize() for role_id in self._custom_child_roles
-        }
 
     @property
     def config(self) -> GmailPresentationConfig:
@@ -760,31 +753,6 @@ class GmailPresentationModel(ReadsThemeColours, QObject):
         return self._row_model.replace_rows(self._held_rows[:materialized])
 
 
-    def set_custom_child_geometry(self, child_geometry: object) -> bool:
-        """Project shared Gmail child-role geometry without touching mail runtime state."""
-
-        raw = child_geometry if isinstance(child_geometry, Mapping) else {}
-        resolved: dict[str, CustomChildSize] = {}
-        for role_id, role in self._custom_child_roles.items():
-            value = raw.get(role_id) if isinstance(raw, Mapping) else None
-            if not isinstance(value, Mapping):
-                resolved[role_id] = CustomChildSize()
-                continue
-            resolved[role_id] = clamp_child_geometry(
-                role,
-                value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0),
-                value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0),
-                value.get("alignment"),
-                value.get("anchor"),
-            )
-        if resolved == self._custom_child_geometry:
-            return False
-        self._custom_child_geometry = resolved
-        self.customGeometryChanged.emit()
-        return True
-
     def set_custom_column_order(self, order: object) -> bool:
         normalized = normalize_column_rails("gmail", order)
         if self._custom_column_order == normalized:
@@ -796,14 +764,6 @@ class GmailPresentationModel(ReadsThemeColours, QObject):
     @Property("QVariantList", notify=columnOrderChanged)
     def customColumnOrder(self) -> list[str]:
         return list(self._custom_column_order or ())
-
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {
-            role_id: geometry.to_mapping()
-            for role_id, geometry in self._custom_child_geometry.items()
-            if not geometry.is_authored
-        }
 
     def retire(self) -> None:
         if self._retired:
