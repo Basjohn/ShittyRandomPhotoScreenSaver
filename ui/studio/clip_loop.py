@@ -22,10 +22,11 @@ This module owns the parts every evaluator shares:
 from __future__ import annotations
 
 import math
-import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable, Sequence
+
+from ui.studio.replay_engine import ONSET_CALL
 
 
 def loop_period(path: str | Path) -> float:
@@ -207,9 +208,6 @@ def shift_advance(step, seconds: float, serials: int):
                                 for o in step.onsets))
 
 
-_ONSET_CALL = re.compile(r"^get_onset_events\[\[(\d+)\], \[\]\]$")
-
-
 def _shift_onsets(value, seconds: float, serials: int):
     if isinstance(value, dict):
         if value.get("data") == "MusicalOnset":
@@ -235,7 +233,7 @@ def shift_answers(answers, seconds: float, serials: int) -> dict:
                 items[0] = items[0] + seconds
             value = {"tuple": items}
         else:
-            call = _ONSET_CALL.match(key)
+            call = ONSET_CALL.match(key)
             if call:
                 key = f"get_onset_events[[{int(call.group(1)) + serials}], []]"
                 value = _shift_onsets(value, seconds, serials)
@@ -261,7 +259,7 @@ def served_span(steps, origin: float = 0.0) -> int:
                 scan(item)
     for step in steps:
         for key, value in step.answers.items():
-            call = _ONSET_CALL.match(key)
+            call = ONSET_CALL.match(key)
             if call:
                 if base is None and step.now >= origin - 1e-9:
                     base = int(call.group(1))
