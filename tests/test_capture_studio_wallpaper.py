@@ -127,17 +127,89 @@ def test_the_capture_scene_shows_the_picture_and_refuses_one_that_does_not_load(
         engine.deleteLater()
 
 
-def test_the_window_offers_the_default_first_and_grey_only_by_choice(qt_app, monkeypatch):
+def open_studio(monkeypatch, memory: Path):
+    """The Studio's window class with an empty memory of its own: never the operator's last choices."""
     import sys
-    monkeypatch.syspath_prepend(str(core.ROOT / "tools"))
+    monkeypatch.syspath_prepend(str(Path(core.__file__).parent))
     monkeypatch.setitem(sys.modules, "visualizer_capture_core", core)
+    monkeypatch.setattr(core, "ROOT", memory)
     from tools import visualizer_capture_studio as studio
 
     monkeypatch.setattr(studio.MainWindow, "refresh_catalogue", lambda self: None)
-    window = studio.MainWindow()
+    return studio
+
+
+def test_the_window_offers_the_default_first_and_grey_only_by_choice(qt_app, monkeypatch, tmp_path):
+    window = open_studio(monkeypatch, tmp_path).MainWindow()
     try:
         assert window.wallpaper() == core.DEFAULT_WALLPAPER
         window.wallpaper_combo.setCurrentIndex(window.wallpaper_combo.findData(""))
         assert window.wallpaper() is None
     finally:
         window.deleteLater()
+
+
+def test_the_window_remembers_its_folder_and_choices_and_survives_a_folder_that_is_gone(qt_app, monkeypatch, tmp_path):
+    """Operator, 24 Dec: "that tool also needs to remember the location where it was last told to save captures"."""
+    studio = open_studio(monkeypatch, tmp_path / "memory")
+    chosen = tmp_path / "captures"
+    chosen.mkdir()
+    monkeypatch.setattr(studio.QFileDialog, "getExistingDirectory", lambda *_a, **_k: str(chosen))
+    windows = [studio.MainWindow()]
+    try:
+        first = windows[0]
+        assert first.output_folder == core.DEFAULT_OUTPUT and first.fill_scenes.isChecked()
+        first.choose_folder()
+        first.output_width.setValue(first.output_width.value() - 20)
+        first.fill_scenes.setChecked(False)
+        first._remember(**first._choices())
+        second = studio.MainWindow()
+        windows.append(second)
+        assert second.output_folder == chosen and str(chosen) in second.output_path.text()
+        assert second.output_width.value() == first.output_width.value() and not second.fill_scenes.isChecked()
+
+        chosen.rename(tmp_path / "away")                                # a drive that is not there just now
+        third = studio.MainWindow()
+        windows.append(third)
+        assert third.output_folder == core.DEFAULT_OUTPUT
+        (tmp_path / "away").rename(chosen)
+        fourth = studio.MainWindow()
+        windows.append(fourth)
+        assert fourth.output_folder == chosen
+    finally:
+        for window in windows:
+            window.deleteLater()
+
+
+def test_a_scene_is_told_from_a_figure_by_how_much_of_it_is_bare():
+    """A glassy ground or a dim sky still draws its picture; the air between bars does not. Seen over black and white."""
+    picture = np.full((90, 160, 3), 60, dtype=np.uint8)
+    over = {stage: picture.copy() for stage in (0, 255)}
+    assert release_media.bare_part(over[0], over[255]) == 0.0
+    over[255][60:] = 60 + 76                                            # a ground that lets 30 % through
+    assert release_media.bare_part(over[0], over[255]) == 0.0
+    bars = {stage: np.full((90, 160, 3), stage, dtype=np.uint8) for stage in (0, 255)}
+    for rows in bars.values():
+        rows[45:, ::2] = 200
+    assert release_media.bare_part(bars[0], bars[255]) == pytest.approx(0.75)
+
+
+@pytest.mark.parametrize("fills", [True, False])
+def test_the_renderer_is_told_to_let_a_scene_fill_the_picture(options, tmp_path, monkeypatch, fills):
+    commands = []
+
+    def start(command, **_kwargs):
+        commands.append(command)
+        raise OSError("stop here")
+    monkeypatch.setattr(core.subprocess, "Popen", start)
+    monkeypatch.setattr(core, "repo_python", lambda: Path("python"))
+    monkeypatch.setattr(core, "ROOT", tmp_path)
+    with pytest.raises(core.CaptureError, match="stop here"):
+        core.capture_webp(options(wallpaper=None, fill_scenes=fills))
+    assert ("--fill-scenes" in commands[0]) is fills
+
+
+def test_a_close_up_and_a_filled_picture_exclude_each_other(capsys):
+    with pytest.raises(SystemExit) as stopped:
+        release_media.main(["--kind", "visualizer", "--fill-scenes", "--close-in", "0.8", "--list"])
+    assert stopped.value.code and "choose one" in capsys.readouterr().err

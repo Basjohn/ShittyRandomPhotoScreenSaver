@@ -25,12 +25,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:                    # the GUI runs as a script of tools/
     sys.path.insert(0, str(ROOT))
 
-from tools import usu_scenes  # noqa: E402
+from tools import foundry_local_state, usu_scenes  # noqa: E402
 
 RELEASE_MEDIA = ROOT / "tools" / "release_media.py"
 RECORDINGS = ROOT / "logs" / "visualizer_recordings"
 DEFAULT_OUTPUT = ROOT / "assets" / "temp"
 DEFAULT_WALLPAPER = usu_scenes.UNDERWATER_LAB
+REMEMBERED = "visualizer_capture_studio"         # the window's file in ``foundry_local_state``
 _VALID_ID = re.compile(r"^[a-zA-Z0-9_]+$")
 
 
@@ -109,6 +110,19 @@ def available_recordings() -> list[Path]:
     )
 
 
+def remembered() -> dict:
+    """What the window was last told: at least the folder captures go to, when it is still there."""
+    held = foundry_local_state.load(ROOT, REMEMBERED)
+    folder = held.get("output_folder")
+    if not (isinstance(folder, str) and folder and Path(folder).is_dir()):
+        held["output_folder"] = str(DEFAULT_OUTPUT)
+    return held
+
+
+def remember(**choices) -> None:
+    foundry_local_state.save(ROOT, REMEMBERED, choices)
+
+
 def available_wallpapers() -> list[Path]:
     """The pictures offered behind a capture: the default first, there or not, then the operator's Usu scenes."""
     return [DEFAULT_WALLPAPER, *usu_scenes.scene_paths()]
@@ -132,6 +146,7 @@ class CaptureOptions:
     loop_ms: int = 0                # so much more is drawn and faded into the beginning; an orbit swings out and back,
                                     # to the other side below zero degrees
     edge_to_edge: bool = False      # the mode is the whole picture, no frame round it
+    fill_scenes: bool = False       # edge to edge for a look that is a whole scene of its own; any other keeps its frame
     close_in: float | None = None   # how much of the picture's width or height the mode takes, in the picture's shape
 
     def validate(self) -> None:
@@ -307,6 +322,8 @@ def capture_webp(options: CaptureOptions, *, notify: Callable[[str], None] | Non
             command += ["--loop-ms", str(options.loop_ms)]
         if options.edge_to_edge:
             command += ["--edge-to-edge"]
+        if options.fill_scenes:
+            command += ["--fill-scenes"]
         if options.close_in is not None:
             command += ["--close-in", str(options.close_in)]
         notify(f"Rendering {options.identity} / {options.variant} from {options.recording.name}")
@@ -372,7 +389,8 @@ def capture_webp(options: CaptureOptions, *, notify: Callable[[str], None] | Non
                 raise CaptureCancelled("Capture cancelled; no finished WebP published.")
             target = _publish_without_overwrite(source, options.destination.expanduser().resolve())
             notify(f"Published {target.name} ({verified['bytes']:,} bytes, {verified['duration_ms']} ms).")
-            return {**{key: entry[key] for key in ("loop_jump", "largest_step", "usual_step", "quality") if key in entry},
+            return {**{key: entry[key] for key in ("loop_jump", "largest_step", "usual_step", "quality", "edge_to_edge")
+                       if key in entry},
                     "output_path": str(target), "visualizer": options.identity,
                     "preset": options.variant, "recording": str(options.recording),
                     "wallpaper": str(options.wallpaper or ""), **verified}

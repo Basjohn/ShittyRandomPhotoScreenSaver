@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from visualizer_capture_core import (
     CaptureCancelled, CaptureError, CaptureOptions, DEFAULT_OUTPUT,
-    available_recordings, available_wallpapers, capture_webp, list_visualizer_cases,
+    available_recordings, available_wallpapers, capture_webp, list_visualizer_cases, remember, remembered,
 )
 
 
@@ -85,9 +85,11 @@ class MainWindow(QMainWindow):
         self._catalogue_worker: CatalogueLoader | None = None
         self._worker: CaptureWorker | None = None
         self._last_output: Path | None = None
+        self._remembered = remembered()
         self._make_ui()
         self._set_style()
         self.refresh_recordings()
+        self._recall()
         self.refresh_catalogue()
 
     @staticmethod
@@ -177,6 +179,13 @@ class MainWindow(QMainWindow):
         sg.addWidget(QLabel("Wallpaper"), 3, 0)
         sg.addWidget(self.wallpaper_combo, 3, 1)
         sg.addWidget(self.choose_wallpaper_btn, 3, 2)
+        self.fill_scenes = QCheckBox("A look with a scene of its own fills the picture")
+        self.fill_scenes.setChecked(True)
+        self.fill_scenes.setToolTip(
+            "On: a look that lets nothing behind it show through is drawn edge to edge, with no wallpaper round it. "
+            "It is drawn small first to find out. Bars, figures and other see-through looks keep the wallpaper.\n"
+            "Off: every look stands in the middle of the wallpaper.")
+        sg.addWidget(self.fill_scenes, 4, 1, 1, 2)
         sg.setColumnStretch(1, 1)
         left_layout.addWidget(source_group)
 
@@ -209,7 +218,7 @@ class MainWindow(QMainWindow):
 
         output_group = QGroupBox("3  ·  OUTPUT LOCATION")
         og = QVBoxLayout(output_group)
-        self.output_folder = DEFAULT_OUTPUT
+        self.output_folder = Path(self._remembered["output_folder"])
         self.output_path = QLabel(str(self.output_folder))
         self.output_path.setWordWrap(True)
         self.output_path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -319,6 +328,46 @@ class MainWindow(QMainWindow):
             QSplitter::handle { background: #2c3546; }
         """)
 
+    def _fields(self) -> dict:
+        """The numbers and ticks that are remembered from one start to the next, by name."""
+        return {name: getattr(self, name) for name in (
+            "start_seconds", "duration_seconds", "orbit_speed", "capture_width", "output_width", "fps", "max_megabytes",
+            "orbit", "fill_scenes", "allow_lower_fps")}
+
+    def _choices(self) -> dict:
+        numbers = {name: field.isChecked() if isinstance(field, QCheckBox) else field.value()
+                   for name, field in self._fields().items()}
+        return {**numbers, "mode": self.mode_combo.currentData(), "preset": self.preset_combo.currentData(),
+                "recording": self.recording_combo.currentData(), "wallpaper": self.wallpaper_combo.currentData()}
+
+    def _remember(self, **choices) -> None:
+        self._remembered.update(choices)
+        try:
+            remember(**choices)
+        except OSError as exc:
+            self.log.appendPlainText(f"Could not remember this choice: {exc}")
+
+    def _recall(self) -> None:
+        """The last capture's choices; the mode and preset follow once the catalogue is read (``_catalogue_ready``)."""
+        for name, field in self._fields().items():
+            value = self._remembered.get(name)
+            if isinstance(field, QCheckBox):
+                if isinstance(value, bool):
+                    field.setChecked(value)
+            elif isinstance(value, (int, float)) and not isinstance(value, bool):
+                field.setValue(type(field.value())(value))
+        self._choose(self.recording_combo, self._remembered.get("recording"))
+        wallpaper = self._remembered.get("wallpaper")
+        if wallpaper and self.wallpaper_combo.findData(wallpaper) < 0 and Path(wallpaper).is_file():
+            self._add_wallpaper(Path(wallpaper))
+        self._choose(self.wallpaper_combo, wallpaper)
+
+    @staticmethod
+    def _choose(combo: QComboBox, value) -> None:
+        index = combo.findData(value) if value is not None else -1
+        if index >= 0:
+            combo.setCurrentIndex(index)
+
     def _busy(self) -> bool:
         return self._worker is not None and self._worker.isRunning()
 
@@ -336,8 +385,8 @@ class MainWindow(QMainWindow):
         worker.start()
 
     def _catalogue_ready(self, cases: list[dict]) -> None:
-        previous_mode = self.mode_combo.currentData()
-        previous_preset = self.preset_combo.currentData()
+        previous_mode = self.mode_combo.currentData() or self._remembered.get("mode")
+        previous_preset = self.preset_combo.currentData() or self._remembered.get("preset")
         self._catalogue = cases
         by_mode: dict[str, str] = {}
         for case in cases:
@@ -346,16 +395,10 @@ class MainWindow(QMainWindow):
         self.mode_combo.clear()
         for mode, display in sorted(by_mode.items(), key=lambda item: item[1].casefold()):
             self.mode_combo.addItem(display, mode)
-        if previous_mode:
-            idx = self.mode_combo.findData(previous_mode)
-            if idx >= 0:
-                self.mode_combo.setCurrentIndex(idx)
+        self._choose(self.mode_combo, previous_mode)
         self.mode_combo.blockSignals(False)
         self._fill_presets()
-        if previous_preset:
-            idx = self.preset_combo.findData(previous_preset)
-            if idx >= 0:
-                self.preset_combo.setCurrentIndex(idx)
+        self._choose(self.preset_combo, previous_preset)
         self.capture_btn.setEnabled(bool(cases) and bool(self.recording_combo.count()) and not self._busy())
         self.log.appendPlainText(f"Found {len(by_mode)} visualizers and {len(cases)} curated presets.")
         self.statusBar().showMessage("Ready to render using the production offscreen renderer.")
@@ -394,10 +437,7 @@ class MainWindow(QMainWindow):
         for path in available_recordings():
             self.recording_combo.addItem(path.name, str(path))
             self.recording_combo.setItemData(self.recording_combo.count()-1, str(path), Qt.ItemDataRole.ToolTipRole)
-        if prior:
-            idx = self.recording_combo.findData(prior)
-            if idx >= 0:
-                self.recording_combo.setCurrentIndex(idx)
+        self._choose(self.recording_combo, prior)
         if not self.recording_combo.count():
             self.recording_combo.addItem("No recordings found in logs/visualizer_recordings", None)
         self.capture_btn.setEnabled(bool(self._catalogue) and bool(self.recording_combo.currentData()) and not self._busy())
@@ -425,6 +465,7 @@ class MainWindow(QMainWindow):
         if chosen:
             self.output_folder = Path(chosen)
             self.output_path.setText(str(self.output_folder))
+            self._remember(output_folder=str(self.output_folder))
 
     def open_folder(self) -> None:
         self.output_folder.mkdir(parents=True, exist_ok=True)
@@ -448,12 +489,13 @@ class MainWindow(QMainWindow):
                 max_bytes=self.max_megabytes.value() * 1_000_000,
                 destination=self.output_folder,
                 accept_reduced_fps=self.allow_lower_fps.isChecked(), wallpaper=self.wallpaper(),
-                orbit=self.orbit_degrees(),
+                orbit=self.orbit_degrees(), fill_scenes=self.fill_scenes.isChecked(),
             )
             options.validate()
         except (CaptureError, ValueError, OSError) as exc:
             QMessageBox.warning(self, "Capture settings", str(exc))
             return
+        self._remember(**self._choices())
         self.log.clear()
         self.log.appendPlainText(
             f"{mode} / {variant} · {Path(recording_path).name}\n"
@@ -488,6 +530,7 @@ class MainWindow(QMainWindow):
             f"\nSUCCESS: {self._last_output}\n"
             f"{result['frames']} frames · {result['duration_ms'] / 1000:.3f}s · "
             f"{result['fps']} fps · {result['bytes']:,} bytes.\n"
+            + ("A scene of its own: it fills the picture, no wallpaper.\n" if result.get("edge_to_edge") else "") +
             "All intermediate frames and manifests cleaned."
         )
         self.progress.setRange(0, 100)

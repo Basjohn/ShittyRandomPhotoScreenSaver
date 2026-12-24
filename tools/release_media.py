@@ -7,7 +7,7 @@ Generated files belong in an explicit release evidence directory, outside QRCs.
 from __future__ import annotations
 
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, replace
 import hashlib
 import io
@@ -488,16 +488,9 @@ def orbit_options(case: MediaCase, clip, start_seconds: float, degrees_per_secon
             **({"overrides": {speed: abs(degrees_per_second)}} if degrees_per_second else {})}
 
 
-def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
-                   duration_ms: int, clip=None, start_seconds: float = 0,
-                   wallpaper: Path | None = None, orbit: float | None = None,
-                   world: tuple[float, float] | None = None, quarter_turns: int = 0,
-                   loop_ms: int = 0, close_in: float | None = None) -> list[Path]:
-    """Capture with the selected mode's workerless arena and raw-PCM replay contexts.
-
-    ``world`` and ``quarter_turns`` (``showcase_presentation``): draw one saved card, edge to edge and uncropped.
-    ``loop_ms``: so much more is drawn and faded into the beginning (``close_loop``). ``close_in``: how much of the
-    frame's width or height the mode takes, 1 for all of it (``usual_box``), kept in the frame's own shape."""
+@contextmanager
+def replay_ground(case: MediaCase):
+    """What a mode's replay needs round it: its raw-PCM bands, Extruded Bubble's drift arena in this process."""
     with ExitStack() as scope:
         if case.kind == "visualizer":
             from widgets.spotify_visualizer.feature_replay import hears_raw_bands, offline_activation_request
@@ -510,6 +503,82 @@ def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], f
                 from tools.visualizer_replay.owner_render_parity import in_process_drift_arena
 
                 scope.enter_context(in_process_drift_arena())
+        yield
+
+
+def _drawn(capture, case: MediaCase, snapshot, index: int, presentation, backdrop, size: tuple[int, int], item_rect):
+    """One replayed snapshot as the native route draws it, RGBA rows from the top."""
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+    from rendering.quick.visualizer.native_capture import CaptureIdentity
+
+    if snapshot is None:
+        raise RuntimeError(f"production replay did not publish snapshot {index}")
+    reflects = get_visualizer_mode_descriptor(case.identity).backdrop_setting
+    snapshot = showcase_snapshot(snapshot, presentation, backdrop=backdrop if reflects else None)
+    _require_capture_ready(case.identity, snapshot, index)
+    logical = snapshot.logical
+    identity = CaptureIdentity(case.identity, int(logical.runtime_generation), int(logical.engine_generation),
+                               int(logical.activation_id))
+    return capture.capture(snapshot, identity, size, item_rect=item_rect, dpr=1.0, authority=True)
+
+
+#: A look is a scene of its own when no more than this part of its picture is bare. Measured over all 79 shipped
+#: presets (24 Dec): 43 scenes at 0 %, 36 bars, layers and figures at 49 % and more.
+SCENE_BARE = 0.05
+_PROBE_SIZE = (480, 270)
+
+
+def bare_part(black, white) -> float:
+    """How much of a picture is hardly drawn on: the part where more than half of what stands behind it shows, found from
+    the same picture over black and over white. A dim sky or a glassy ground is drawn on; the air between bars is not."""
+    import numpy as np
+
+    behind = (np.asarray(white, dtype=np.int16)[..., :3] - np.asarray(black, dtype=np.int16)[..., :3]).max(axis=2)
+    return float((behind > 127).mean())
+
+
+def scene_bare(case: MediaCase, clip, start_seconds: float, duration_ms: int) -> float:
+    """``bare_part`` of the look when it is the whole picture, at the start, the middle and the end of the capture:
+    drawn, not declared, so an edited preset or a new mode needs no list."""
+    from rendering.quick.visualizer.native_capture import NativeFrameCapture, reserve_hidden_host
+    from tools.native_transition_capture import _close_host_at_exit, ensure_application
+    from tools.transition_contact_sheet import fixture_images
+    from tools.visualizer_replay.driver import replay_clip
+    from widgets.spotify_visualizer.backdrop import VisualizerBackdrop
+
+    ensure_application()
+    _close_host_at_exit()
+    reserve_hidden_host(*_PROBE_SIZE)
+    presentation = showcase_presentation(case.identity, _PROBE_SIZE, world=whole_picture(_PROBE_SIZE))
+    indices = sample_indices(clip, start_seconds, duration_ms / 1000, 10)
+    indices = tuple(dict.fromkeys((indices[0], indices[len(indices) // 2], indices[-1])))
+    with replay_ground(case):
+        snapshots = replay_clip(clip, case.identity, preset=case.preset, snapshots_at=indices,
+                                viewport_extent=presentation.viewport_extent, framed_presentation=presentation)["snapshots"]
+        backdrop = VisualizerBackdrop(identity="release_scene_probe", size=_PROBE_SIZE, rgba=(
+            fixture_images(*_PROBE_SIZE)[0].convert("RGBA").resize(_PROBE_SIZE).tobytes()))
+        drawn = []
+        for stage in ((0, 0, 0), (255, 255, 255)):
+            capture = NativeFrameCapture(background=stage)
+            try:
+                drawn.append([_drawn(capture, case, snapshots.get(index), index, presentation, backdrop, _PROBE_SIZE,
+                                     (0.0, 0.0, *presentation.outer_rect[2:])).copy() for index in indices])
+            finally:
+                capture.close()
+    return max(bare_part(black, white) for black, white in zip(*drawn))
+
+
+def capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], fps: int,
+                   duration_ms: int, clip=None, start_seconds: float = 0,
+                   wallpaper: Path | None = None, orbit: float | None = None,
+                   world: tuple[float, float] | None = None, quarter_turns: int = 0,
+                   loop_ms: int = 0, close_in: float | None = None) -> list[Path]:
+    """Capture with the selected mode's workerless arena and raw-PCM replay contexts.
+
+    ``world`` and ``quarter_turns`` (``showcase_presentation``): draw one saved card, edge to edge and uncropped.
+    ``loop_ms``: so much more is drawn and faded into the beginning (``close_loop``). ``close_in``: how much of the
+    frame's width or height the mode takes, 1 for all of it (``usual_box``), kept in the frame's own shape."""
+    with replay_ground(case):
         return _capture_frames(case, directory, size=size, fps=fps, duration_ms=duration_ms,
                                clip=clip, start_seconds=start_seconds, wallpaper=wallpaper, orbit=orbit,
                                world=world, quarter_turns=quarter_turns, loop_ms=loop_ms, close_in=close_in)
@@ -557,8 +626,6 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
                 image.save(path)
                 frames.append(path)
         else:
-            from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
-            from rendering.quick.visualizer.native_capture import CaptureIdentity
             from widgets.spotify_visualizer.backdrop import VisualizerBackdrop
             from tools.visualizer_replay.driver import replay_clip
 
@@ -572,7 +639,6 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
                 options["quarter_turns"] = quarter_turns
             options.update(orbit_options(case, clip, start_seconds, orbit, duration_ms / 1000 if loop_ms else None))
             result = replay_clip(clip, case.identity, preset=case.preset, snapshots_at=indices, **options)
-            descriptor = get_visualizer_mode_descriptor(case.identity)
             backdrop = (wallpaper_backdrop(stage, wallpaper.name) if wallpaper is not None else VisualizerBackdrop(
                 identity="release_transition_fixture", size=size,
                 rgba=fixture_images(width, height)[0].convert("RGBA").resize(size).tobytes()))
@@ -584,16 +650,8 @@ def _capture_frames(case: MediaCase, directory: Path, *, size: tuple[int, int], 
             inset = 0.0 if world is not None else (1.0 - VISUALIZER_STAGE_FRACTION) / 2.0
             item_rect = (float(round(inset * width)), float(round(inset * height)), item_width, item_height)
             for ordinal, index in enumerate(indices):
-                snapshot = result["snapshots"].get(index)
-                if snapshot is None:
-                    raise RuntimeError(f"production replay did not publish snapshot {index}")
-                snapshot = showcase_snapshot(snapshot, presentation,
-                                             backdrop=backdrop if descriptor.backdrop_setting else None)
-                _require_capture_ready(case.identity, snapshot, index)
-                logical = snapshot.logical
-                identity = CaptureIdentity(case.identity, int(logical.runtime_generation),
-                                           int(logical.engine_generation), int(logical.activation_id))
-                rows = capture.capture(snapshot, identity, size, item_rect=item_rect, dpr=1.0, authority=True)
+                rows = _drawn(capture, case, result["snapshots"].get(index), index, presentation, backdrop, size,
+                              item_rect)
                 image = Image.fromarray(rows, "RGBA")
                 path = directory / f"{ordinal:06d}.png"
                 image.save(path)
@@ -790,6 +848,9 @@ def main(argv=None) -> int:
                              "speed: the mode's); only for modes that have one")
     parser.add_argument("--edge-to-edge", action="store_true",
                         help="Visualizers: the mode fills the whole picture, no frame round it")
+    parser.add_argument("--fill-scenes", action="store_true",
+                        help="Visualizers: --edge-to-edge for a look that is a whole scene of its own (drawn small first: "
+                             "no part of it is bare); any other keeps its frame")
     parser.add_argument("--close-in", type=float, metavar="PART",
                         help="over a wallpaper: how much of the picture's width or height the mode takes (default 0.8)")
     parser.add_argument("--loop-ms", type=int, default=0,
@@ -797,8 +858,11 @@ def main(argv=None) -> int:
                              "the film begins again; an orbit then swings out and back once. Encoded as a film: every "
                              "frame whole, the best quality --max-bytes allows")
     args = parser.parse_args(argv)
-    if (args.edge_to_edge or args.close_in is not None or args.loop_ms) and args.kind != "visualizer":
-        parser.error("--edge-to-edge, --close-in and --loop-ms are for Visualizers (--kind visualizer)")
+    if ((args.edge_to_edge or args.fill_scenes or args.close_in is not None or args.loop_ms)
+            and args.kind != "visualizer"):
+        parser.error("--edge-to-edge, --fill-scenes, --close-in and --loop-ms are for Visualizers (--kind visualizer)")
+    if args.fill_scenes and args.close_in is not None:
+        parser.error("--close-in frames the mode and --fill-scenes takes the frame away: choose one")
     if args.close_in is not None and not 0.2 <= args.close_in <= 3.0:
         parser.error("--close-in is a part between 0.2 and 3")
     if args.loop_ms < 0 or args.loop_ms and args.loop_ms / 1000 > (args.duration_seconds or 4.0) / 2:
@@ -899,8 +963,14 @@ def main(argv=None) -> int:
                 for name in ("orbit", "close_in"):
                     if getattr(args, name) is not None:
                         options[name] = getattr(args, name)
-                if args.edge_to_edge or args.loop_ms:
-                    options.update(edge_to_edge=args.edge_to_edge, loop_ms=args.loop_ms)
+                edge_to_edge = args.edge_to_edge
+                if args.fill_scenes and not edge_to_edge:
+                    bare = scene_bare(case, clip, args.start_seconds, duration_ms)
+                    edge_to_edge = bare <= SCENE_BARE
+                    print(f"{'FILLS THE PICTURE' if edge_to_edge else 'KEEPS ITS FRAME'} {case.key}: {bare:.0%} of it "
+                          "is bare", flush=True)
+                if edge_to_edge or args.loop_ms:
+                    options.update(edge_to_edge=edge_to_edge, loop_ms=args.loop_ms)
             digest = fingerprint(case, current_source, options, clip_hash)
             entry = manifest["entries"].get(case.key, {})
             target = output / case.filename
@@ -927,7 +997,7 @@ def main(argv=None) -> int:
                                             duration_ms=duration_ms, clip=clip, start_seconds=args.start_seconds,
                                             wallpaper=args.wallpaper, orbit=args.orbit, loop_ms=args.loop_ms,
                                             close_in=args.close_in,
-                                            world=whole_picture(capture_size) if args.edge_to_edge else None)
+                                            world=whole_picture(capture_size) if edge_to_edge else None)
                     if args.loop_ms:
                         metadata = encode_film(frames, encoded, duration_ms=duration_ms, max_bytes=max_bytes,
                                                width=width, fps=args.fps)
@@ -935,6 +1005,7 @@ def main(argv=None) -> int:
                         metadata = encode_webp(frames, encoded, duration_ms=duration_ms, max_bytes=max_bytes,
                                                width=width, fps=args.fps, hold_ms=hold_ms)
                     metadata["wallpaper"] = args.wallpaper.name if args.wallpaper is not None else None
+                    metadata["edge_to_edge"] = edge_to_edge
                 after_source = _source_attribution()
                 after_source["captured"] = "after_capture"
                 if after_source["unavailable"] or after_source.get("source_tree_sha256") != current_source.get("source_tree_sha256"):

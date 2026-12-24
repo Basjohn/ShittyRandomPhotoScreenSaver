@@ -129,13 +129,10 @@ def test_the_renderer_is_told_what_a_close_up_is(tmp_path, monkeypatch):
     assert asked(loop_ms=3000) == []                           # half of the film at most: refused before anything starts
 
 
-def test_the_window_offers_the_orbit_only_where_there_is_one(qt_app, monkeypatch):
-    import sys
-    monkeypatch.syspath_prepend(str(core.ROOT / "tools"))
-    monkeypatch.setitem(sys.modules, "visualizer_capture_core", core)
-    from tools import visualizer_capture_studio as studio
+def test_the_window_offers_the_orbit_only_where_there_is_one(qt_app, monkeypatch, tmp_path):
+    from tests.test_capture_studio_wallpaper import open_studio
 
-    monkeypatch.setattr(studio.MainWindow, "refresh_catalogue", lambda self: None)
+    studio = open_studio(monkeypatch, tmp_path)
     window = studio.MainWindow()
     try:
         window._catalogue_ready([

@@ -89,6 +89,13 @@ and stay on grey. The Visualizer Capture Studio (`tools/visualizer_capture_studi
 the Usu scenes). Its Wallpaper row also offers the Usu scenes, any picture, and Plain dark grey. A missing picture stops
 the capture with its path and what to do. Bar: `tests/test_capture_studio_wallpaper.py`.
 
+**A scene fills the picture** (operator, 24 Dec: the wallpaper round an opaque mode "adds an extra chunk ... like a
+massive border"): with `--fill-scenes`, on by default in the Capture Studio, a look that is a whole scene of its own is
+drawn edge to edge, without wallpaper. The look is drawn small over black and over white at three moments
+(`scene_bare`): where more than half of what stands behind shows, it is bare; up to 5 % bare is a scene. Nothing is
+declared per mode or preset, so an edited look is judged as it is. Measured over all 79 shipped presets: 43 scenes at 0
+%, 36 bars, layers and figures at 49 % and more.
+
 **A film that is played round and round** (23 Dec): `--loop-ms N` draws N ms more than are shown and fades them into the
 beginning (`close_loop`, light mixed as light): the first picture then is the natural next one after the last. With
 `--orbit` the camera swings out and back once in the film's length by the mode's own easing (`swing_auto_rotate`,
