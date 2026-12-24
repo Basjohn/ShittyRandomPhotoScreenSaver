@@ -56,6 +56,17 @@ relief and fronds; the threads of light; the size of the bubbles; how growth mov
 - *One large light over the cap.* The mock falls from white at the top to deep blue at the front. Ours is nearly even.
 - *The thin, broken, bright front.* The mock's edge is a crisp white line with twigs leaving it. Ours barely shows.
 
+**The round of 24 Dec** (step 1 of the order below), planned before it was built. Each point at its cause:
+
+- *Film.* The map lets the sheet close by how thick a noise says it is, up to .34 radians late: those are the dark
+  holes. It now closes by how far the nearest stem is, first along the stems and last midway, .1 at most. A veil's
+  brightness was the height of its twigs; it gets one of its own (large cloudy patches), and a vein is only what stands
+  over the mean of the rime round it.
+- *Light.* The glow was a sum of parts that every place has. One light instead: it gathers on the wall across from the
+  sun, white there and along the rim, and falls with the way from there.
+- *Front.* The line is drawn on the sheet's own edge, a pixel or two wide, in places; elsewhere the edge melts away.
+- The map's fourth channel is the distance to the nearest stem again, which the [crystals](N6_8_Crystals.md) need.
+
 **Tried, and what came of it.**
 
 | Tried | Outcome |
