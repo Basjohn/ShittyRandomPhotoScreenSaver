@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from urllib.parse import quote, urlsplit
 
@@ -142,6 +143,40 @@ def news_article_target(appid: object, gid: object, supplied_url: object) -> Ste
     return SteamLinkTarget(kind="news_article", steam_url=supplied_url, browser_url=supplied_url)
 
 
+_NEWS_HUB = re.compile(r"https://store\.steampowered\.com/news/app/([1-9][0-9]{0,9})/")
+# Where the address names no AppID (a vanity slug, a syndicated post) the card's own model has checked the association.
+_NEWS_ARTICLES = tuple(re.compile(pattern) for pattern in (
+    r"https://store\.steampowered\.com/news/app/(?P<app>[1-9][0-9]*)/view/(?P<post>[0-9]{1,32})",
+    r"https://steamcommunity\.com/app/(?P<app>[1-9][0-9]*)/announcements/detail/(?P<post>[0-9]{1,32})",
+    r"https://steamcommunity\.com/games/[A-Za-z0-9_-]{1,80}/announcements/detail/(?P<post>[0-9]{1,32})",
+    r"https://(?:steamstore-a\.akamaihd\.net|store\.steampowered\.com)/news/externalpost/"
+    r"[A-Za-z0-9_-]{1,80}(?:%20[A-Za-z0-9_-]+)*/(?P<post>[0-9]{1,32})",
+))
+
+
+def card_action_target(widget_id: str, kind: str, value: object) -> SteamLinkTarget | None:
+    """The target of what a Steam card asks to open, or None for anything it may not. News is for one card only."""
+    if kind == "friend_message":
+        return friend_message_target(value)
+    if kind == "friend_profile":
+        return friend_profile_target(value)
+    if kind == "store":
+        return store_target(value)
+    if widget_id == "steam_progress" and isinstance(value, str):
+        if kind == "news_hub":
+            # The exact, numeric app-bound index only, never an address the card supplies.
+            hub = _NEWS_HUB.fullmatch(value)
+            return news_hub_target(int(hub[1])) if hub else None
+        if kind == "news_article":
+            # The card's model verified which app the news is for; Steam's hosts and paths are checked again here. A
+            # /view/ event ID is never inferred from the API GID.
+            for pattern in _NEWS_ARTICLES:
+                found = pattern.fullmatch(value)
+                if found:
+                    return news_article_target(int(found.groupdict().get("app") or 1), found["post"], value)
+    return None
+
+
 def normalize_steam_id(value: object) -> str | None:
     text = str(value or "").strip()
     if not text.isascii() or not text.isdigit() or not 15 <= len(text) <= 20:
@@ -159,6 +194,7 @@ def normalize_appid(value: object) -> int | None:
 
 __all__ = [
     "SteamLinkTarget",
+    "card_action_target",
     "friend_message_target",
     "news_article_target",
     "news_hub_target",

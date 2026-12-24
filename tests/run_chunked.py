@@ -176,7 +176,7 @@ DESTINATION_PROFILE = (
     "test_settings_theme_lifetime_contract.py",
     "test_settings_theme_qobject_lifetime.py",
     "test_settings_dark_qss_retirement_contract.py",
-    "test_reddit_exit_logic.py::TestContextMenuClickThroughSuppression::test_menu_action_arms_pointer_guard_and_reddit_open_is_refused",
+    "test_card_link_routes.py",
     # Permanent Quick-runtime performance/freshness contracts. These are deliberately
     # phase-neutral: I/J must not regain green by weakening reaction cadence,
     # newest-state semantics, native-cursor ownership or viewport fidelity.
@@ -215,7 +215,7 @@ DESTINATION_PROFILE = (
     # and the permanent always-on Qt/QML capture baseline. Each runs in its own
     # isolated pytest process (per-target isolation), so their PySide/QML engine
     # setup cannot cross-contaminate the rest of the profile.
-    "test_qtquick_family_product_actions.py",
+    "test_clock_display_mode_override.py",
     "test_qtquick_clock_custom_variant_geometry.py",
     "test_qtquick_product_wiring_contract.py",
     "test_qtquick_startup_reveal.py",

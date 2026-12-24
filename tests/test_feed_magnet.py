@@ -221,21 +221,12 @@ def test_row_model_rejects_duplicate_article_identity_instead_of_resetting(qt_ap
     assert resets == []
 
 
-def test_feed_product_action_opens_a_valid_magnet_and_nothing_malformed():
-    from core.widget_product_actions import dispatch_feed_url_product_action
+def test_a_card_opens_a_valid_magnet_and_nothing_malformed():
+    from engine.link_routes import admitted_link
 
-    opened, exited = [], []
-    assert dispatch_feed_url_product_action(
-        VALID, opener=lambda url: opened.append(url) or True,
-        request_saver_exit=lambda: exited.append(True), interactive_build=False,
-    ) is True
-    assert opened == [VALID] and exited == [True]
+    assert admitted_link(VALID) == VALID
     for bad in (f'magnet:?xt=urn:btih:{HEX}&dn=a"b', "magnet:?dn=x", "ms-settings:privacy"):
-        assert dispatch_feed_url_product_action(
-            bad, opener=lambda url: opened.append(url) or True,
-            request_saver_exit=lambda: exited.append(True), interactive_build=False,
-        ) is False
-    assert opened == [VALID]
+        assert admitted_link(bad) == ""
 
 
 def test_secure_helper_admits_the_same_magnets_and_skips_browser_foreground():

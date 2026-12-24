@@ -46,17 +46,20 @@ def on_secure_desktop() -> bool:
     )
 
 
-def _runs_on_user_desktop() -> bool:
-    """Return True when this process opens links itself (the Dashboard route).
+def stays_after_link() -> bool:
+    """The Dashboard and the Diagnostic build keep running when a card's link opens; the saver leaves, on Linux too. On a
+    secure desktop every build leaves: there the link opens only once the app is gone."""
+    return bool(is_dashboard_build() or is_diagnostic_build()) and not on_secure_desktop()
 
-    Dashboard and the diagnostic product do, unless they run on a secure desktop: there
-    they take the saver's hand-off too. On Linux the saver is an ordinary
-    session application (there is no Winlogon secure desktop and no Windows
-    helper), so links open directly there too.
+
+def _runs_on_user_desktop() -> bool:
+    """Return True when this process opens links itself.
+
+    What stays does. On Linux the saver does too: it is an ordinary session application (there is no Winlogon secure
+    desktop and no Windows helper).
     """
 
-    return not platform_paths.IS_WINDOWS or (
-        bool(is_dashboard_build() or is_diagnostic_build()) and not on_secure_desktop())
+    return not platform_paths.IS_WINDOWS or stays_after_link()
 
 
 def _wake_helper(source: str) -> bool:
