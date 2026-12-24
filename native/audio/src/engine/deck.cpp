@@ -1,8 +1,9 @@
 #include "deck.h"
 
 #include <algorithm>
-#include <cmath>
 #include <exception>
+
+#include "../sound/widen.h"
 
 namespace srpss_audio {
 
@@ -11,25 +12,6 @@ namespace {
 constexpr size_t kStep = 4096; // frames unpacked at once
 constexpr size_t kSeconds = 6; // of room: four ahead of the mixer and two behind it
 constexpr size_t kMostBytes = 96 * 1024 * 1024; // so that a file with 32 channels at 768 kHz is only held for less long
-
-constexpr double kMostLevel = 1e6; // full scale is 1. What is beyond this, or no number at all, is no sound
-
-template <typename T>
-void widen(const uint8_t *from, double *to, size_t count, double scale)
-{
-    const T *samples = reinterpret_cast<const T *>(from);
-    for (size_t i = 0; i < count; ++i)
-        to[i] = double(samples[i]) * scale;
-}
-
-// Floats can hold anything. One "not a number" would silence every filter behind it for good.
-template <typename T>
-void widenFloats(const uint8_t *from, double *to, size_t count)
-{
-    const T *samples = reinterpret_cast<const T *>(from);
-    for (size_t i = 0; i < count; ++i)
-        to[i] = std::abs(double(samples[i])) <= kMostLevel ? double(samples[i]) : 0.0;
-}
 
 std::atomic<uint64_t> decks { 0 };
 
@@ -127,14 +109,7 @@ int64_t Deck::mix(double *to, int64_t wanted)
     }
     if (n == 0)
         return 0;
-    const uint8_t *bytes = ring_.data() + from * format_.frameBytes();
-    const size_t count = n * format_.channels;
-    switch (format_.type) {
-    case SampleType::S16: widen<int16_t>(bytes, to, count, 1.0 / 32768.0); break;
-    case SampleType::S32: widen<int32_t>(bytes, to, count, 1.0 / 2147483648.0); break;
-    case SampleType::F32: widenFloats<float>(bytes, to, count); break;
-    case SampleType::F64: widenFloats<double>(bytes, to, count); break;
-    }
+    widen(format_.type, ring_.data() + from * format_.frameBytes(), to, n * format_.channels);
     {
         std::lock_guard lock(mutex_);
         read_ = (read_ + n) % capacity_;

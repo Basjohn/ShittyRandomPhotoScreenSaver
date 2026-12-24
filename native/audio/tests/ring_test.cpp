@@ -137,6 +137,61 @@ Bytes telling(Bytes wav, const std::string &note)
     return wav;
 }
 
+Sound softly(uint32_t rate, uint32_t channels, double seconds, uint64_t seed)
+{
+    Sound sound = makeLoud(rate, channels, 16, int64_t(seconds * rate), seed);
+    for (int32_t &sample : sound.samples)
+        sample /= 4;
+    return sound;
+}
+
+Numbers numbersOf(const Sound &sound)
+{
+    Numbers all;
+    for (const int32_t sample : sound.samples)
+        all.push_back(double(sample) / 32768.0);
+    return all;
+}
+
+double times(double dB) { return std::pow(10.0, dB / 20.0); }
+
+// All that a player gives to the ear and to the Visualizers from the first frame of its first song on.
+struct Shown {
+    Player player { kStereo };
+    std::unique_ptr<View> view;
+    std::vector<float> heard, seen;
+
+    explicit Shown(const Wishes &wishes = {}) { player.sound(wishes); }
+    void run(int64_t frames)
+    {
+        if (!view) {
+            player.ring(true);
+            player.send(Kind::Play);
+            player.settle();
+            view = std::make_unique<View>(player.state().ring);
+        }
+        for (; frames > 0; frames -= kPeriod) {
+            const Bytes now = player.run(kPeriod);
+            const size_t had = heard.size();
+            heard.resize(had + now.size() / 4);
+            std::memcpy(heard.data() + had, now.data(), now.size());
+            const size_t before = seen.size();
+            seen.resize(heard.size());
+            CHECK(view->copy(view->header(), int64_t(before / 2), int64_t((seen.size() - before) / 2), seen.data() + before));
+        }
+    }
+};
+
+// The frames [first, last) of the picture are this sound's from its frame `from` on, all at one level.
+void checkSeen(const std::vector<float> &seen, const Numbers &sound, double level, int64_t first, int64_t last, int64_t from = 0, double most = 1e-6)
+{
+    CHECK(size_t(last) * 2 <= seen.size() && size_t(last - first + from) * 2 <= sound.size());
+    for (int64_t i = first * 2; i < last * 2; ++i)
+        if (std::abs(double(seen[size_t(i)]) - sound[size_t(i - first * 2 + from * 2)] * level) > most)
+            fail("the picture", 0, "frame " + std::to_string(i / 2) + " is " + std::to_string(seen[size_t(i)]) + " and not "
+                     + std::to_string(sound[size_t(i - first * 2 + from * 2)] * level));
+}
+
 } // namespace
 
 TEST(what_lies_in_the_ring_for_this_moment_is_what_is_heard)
@@ -308,14 +363,10 @@ TEST(every_block_says_which_song_it_is_from_where_in_it_and_what_begins)
     const View view(player.state().ring);
     std::vector<uint32_t> begun;
     int64_t next = 0; // block
-    double wanted = -7.0;
     for (int i = 0; i < 60; ++i) {
-        if (i == 15) { // on the way, and without a jump
+        if (i == 15) { // for the ear alone
             wishes.more = -3.0;
             player.sound(wishes);
-            player.run(2400); // it is heard after a moment
-            next = view.header().place(player.output.now()) / view.header().lane.frames + 1;
-            wanted = -10.0;
         }
         if (i == 45)
             player.send(Kind::Seek, 200000);
@@ -334,7 +385,7 @@ TEST(every_block_says_which_song_it_is_from_where_in_it_and_what_begins)
             CHECK_SAME(block.heard, 3u);
             if (block.track == 11) {
                 CHECK_SAME(block.loudness, -11.0f);
-                CHECK_SAME(block.level, float(std::pow(10.0, wanted / 20.0)));
+                CHECK_SAME(block.level, float(times(-7.0)));
             } else
                 CHECK(block.level == 1.0f && std::isnan(block.loudness)); // nobody has said how loud it is
             if (block.begins) {
@@ -346,6 +397,162 @@ TEST(every_block_says_which_song_it_is_from_where_in_it_and_what_begins)
     }
     CHECK((begun == std::vector<uint32_t> { ring::kNewTrack, ring::kNewTrack, ring::kJump }));
     player.clean();
+}
+
+TEST(every_song_is_seen_at_one_loudness_whatever_the_ear_gets)
+{
+    const Sound sound = softly(48000, 2, 1, 3);
+    const Numbers all = numbersOf(sound);
+    struct Way {
+        const char *what;
+        const char *tag;
+        Loudness measured;
+        Wishes wishes;
+        double seen, heard; // dB
+        double loudness;    // 0: nobody knows
+    };
+    const Wishes leveled { Leveling::Track, 0.0 };
+    for (const Way &way : { Way { "nobody knows it", nullptr, {}, {}, 0, 0, 0 },
+                            Way { "nobody knows it, and it was to be levelled", nullptr, {}, { Leveling::Track, -5.0 }, 0, 0, 0 },
+                            Way { "a tag", "REPLAYGAIN_TRACK_GAIN=-9 dB", {}, {}, -9, 0, -9 },
+                            Way { "a tag, and all of it softer", "REPLAYGAIN_TRACK_GAIN=-9 dB", {}, { Leveling::Track, -3.0 }, -9, -12, -9 },
+                            Way { "a tag for its album", "REPLAYGAIN_ALBUM_GAIN=-4 dB", {}, {}, -4, 0, -14 },
+                            Way { "measured", nullptr, measuredAs(-8), {}, -10, 0, -8 },
+                            Way { "measured and levelled", nullptr, measuredAs(-8), leveled, -10, -10, -8 },
+                            Way { "soft, and there is no room for more", nullptr, measuredAs(-24, 0.95), leveled, 6, 0, -24 },
+                            Way { "a tag and measured", "REPLAYGAIN_TRACK_GAIN=-3 dB", measuredAs(-8), leveled, -3, -3, -15 },
+                            Way { "as loud as it should be", nullptr, measuredAs(-18), leveled, 0, 0, -18 } }) {
+        const Case at(way.what);
+        Shown shown(way.wishes);
+        shown.player.volume(0.5);
+        shown.player.track(way.tag ? telling(makeWav(sound), way.tag) : makeWav(sound), 1, 0, way.measured);
+        shown.run(kSecond / 2);
+        checkSeen(shown.seen, all, times(way.seen), 0, kSecond / 2, 0, way.seen == 0 ? 0.0 : 1e-6); // at that level bit for bit
+        checkSeen(shown.heard, all, 0.5 * times(way.heard), 0, kSecond / 2);
+        const View::Header header = shown.view->header();
+        const ring::Block block = shown.view->block(header, header.place(shown.player.output.now()));
+        CHECK(std::abs(block.level - times(way.seen)) < 1e-6);
+        CHECK(way.loudness == 0 ? std::isnan(block.loudness) : std::abs(block.loudness - way.loudness) < 1e-5);
+        shown.player.clean();
+    }
+
+    // The listener's own curve is seen, at that level.
+    Wishes curved;
+    curved.equalizer = drawn({ 6, 6, 3, 0, 0, 0, 0, 0, -6, -9 }, 0.0);
+    Shown unknown(curved), known(curved);
+    unknown.player.track(makeWav(sound), 1);
+    known.player.track(makeWav(sound), 1, 0, measuredAs(-8));
+    unknown.run(kSecond / 2);
+    known.run(kSecond / 2);
+    checkSeen(known.seen, { unknown.seen.begin(), unknown.seen.end() }, times(-10), 0, kSecond / 2);
+    double most = 0;
+    for (size_t i = 0; i < unknown.seen.size(); ++i)
+        most = std::max(most, std::abs(unknown.seen[i] - all[i]));
+    CHECK(most > 0.02);
+    CHECK(unknown.heard == known.heard);
+}
+
+TEST(a_number_that_comes_late_is_seen_from_there_on_and_never_heard)
+{
+    const Sound sound = softly(48000, 2, 5, 3);
+    const Numbers all = numbersOf(sound);
+    for (const Leveling leveling : { Leveling::Off, Leveling::Track }) {
+        const Case at(leveling == Leveling::Off ? "not levelled" : "levelled");
+        Shown plain({ leveling, 0.0 }), told({ leveling, 0.0 });
+        for (Shown *one : { &plain, &told }) {
+            one->player.track(makeWav(sound), 1);
+            one->run(kSecond);
+        }
+        const uint32_t revision = told.view->header().now.revision;
+        told.player.measured(1, measuredAs(-10, 0.3));
+        for (Shown *one : { &plain, &told })
+            one->run(kSecond);
+        told.player.measured(1, measuredAs(-10, 0.3)); // once more is nothing new
+        for (Shown *one : { &plain, &told })
+            one->run(kSecond);
+
+        // The ear gets the same numbers as if nobody had said anything, and nothing was mixed anew for it.
+        CHECK(told.heard == plain.heard);
+        CHECK(told.player.state().gain == plain.player.state().gain && told.player.state().pure);
+        CHECK_SAME(told.view->header().now.revision, revision);
+        size_t from = 0;
+        while (told.seen[from] == plain.seen[from])
+            ++from;
+        const auto first = int64_t(from / 2) - 1;
+        CHECK(first >= kSecond && first < kSecond + kSecond * 6 / 10);
+        double level = 1.0;
+        for (int64_t i = first; i < first + 1440; ++i)
+            if (const double was = all[size_t(i) * 2]; std::abs(was) > 0.02) {
+                const double is = told.seen[size_t(i) * 2] / was;
+                CHECK(is <= level + 1e-4 && level - is < 0.05);
+                level = is;
+            }
+        checkSeen(told.seen, all, times(-8), first + 1440, 3 * kSecond, first + 1440);
+        const View::Header header = told.view->header();
+        CHECK_SAME(told.view->block(header, header.place(told.player.output.now())).loudness, -10.0f);
+
+        // Whoever plays it anew hears it, too.
+        told.player.track(makeWav(sound), 2, 0, measuredAs(-10, 0.3));
+        told.player.run(kSecond);
+        const Gain gain = told.player.state().gain;
+        CHECK(gain.source == (leveling == Leveling::Off ? Loudness::Source::None : Loudness::Source::Measured));
+        CHECK(std::abs(gain.given - (leveling == Leveling::Off ? 0.0 : -8.0)) < 1e-9);
+        told.player.clean();
+    }
+}
+
+TEST(from_song_to_song_the_picture_keeps_to_each_ones_own_level)
+{
+    // One is loud and one is soft. What is seen of them is the same whether the ear gets them levelled or as they are.
+    for (const uint32_t rate : { 48000u, 44100u }) {
+        const Case at(std::to_string(rate) + " Hz");
+        const Sound first = softly(rate, 2, 2, 3), second = softly(rate, 2, 2, 4);
+        Shown plain, leveled({ Leveling::Track, 0.0 });
+        for (Shown *one : { &plain, &leveled }) {
+            one->player.track(makeWav(first), 1, 0, measuredAs(-8, 0.2));
+            one->player.next(makeWav(second), 2, 1, false, measuredAs(-22, 0.2));
+            one->run(3 * kSecond);
+            one->player.clean();
+        }
+        checkSeen(leveled.seen, { plain.seen.begin(), plain.seen.end() }, 1.0, 0, 3 * kSecond, 0, rate == 48000 ? 1e-6 : 2e-3);
+        CHECK(plain.heard != leveled.heard);
+        if (rate == 48000) { // for the ear they are untouched, and the picture goes from one to the other in the last 30 ms
+            checkSeen(plain.heard, numbersOf(first), 1.0, 0, 2 * kSecond, 0, 0.0);
+            checkSeen(plain.seen, numbersOf(first), times(-10), 0, 2 * kSecond - 1440);
+            checkSeen(plain.seen, numbersOf(second), times(4), 2 * kSecond, 3 * kSecond);
+            const Numbers all = numbersOf(first);
+            for (int64_t i = 2 * kSecond - 1440; i < 2 * kSecond; ++i) {
+                const double level = times(4) + (times(-10) - times(4)) * double(2 * kSecond - i) / 1440.0;
+                CHECK(std::abs(plain.seen[size_t(i) * 2] - all[size_t(i) * 2] * level) < 1e-6);
+            }
+        }
+    }
+
+    // Noise, so that the two know nothing of each other. The second one is four times as strong. Each at its own level, and
+    // both together while they lie over each other, they are as strong as one.
+    const auto noise = [](double height, uint64_t seed) {
+        Sound sound { 48000, 2, 16, {} };
+        Random random(seed);
+        for (int64_t i = 0; i < 4 * 48000 * 2; ++i)
+            sound.samples.push_back(int32_t(32768.0 * height * (2.0 * random.unit() - 1.0)));
+        return sound;
+    };
+    for (const auto &[one, two] : { std::pair { 0.1, 0.4 }, std::pair { 0.4, 0.1 } })
+        for (const Leveling leveling : { Leveling::Off, Leveling::Track }) {
+            const Case at(shown(one) + " and " + shown(two) + (leveling == Leveling::Off ? "" : ", levelled"));
+            Shown over({ leveling, 0.0, Join::Kind::Crossfade, 2.0 });
+            over.player.track(makeWav(noise(one, 5)), 1, 0, measuredAs(-18 + decibels(one / 0.2)));
+            over.player.next(makeWav(noise(two, 6)), 2, 1, false, measuredAs(-18 + decibels(two / 0.2)));
+            over.run(5 * kSecond);
+            const double wanted = 0.2 * 0.2 / 3.0;
+            for (size_t from = 0; from + 4800 <= over.seen.size(); from += 4800) {
+                double power = 0;
+                for (size_t i = from; i < from + 4800; ++i)
+                    power += double(over.seen[i]) * over.seen[i] / 4800.0;
+                const Case moment("at " + shown(double(from) / 96000.0, 2) + " s, " + shown(10.0 * std::log10(power / wanted), 2) + " dB off");
+                CHECK(std::abs(10.0 * std::log10(power / wanted)) < 0.5);
+            }
+        }
 }
 
 TEST(a_wait_for_the_disk_is_seen_as_a_gap)

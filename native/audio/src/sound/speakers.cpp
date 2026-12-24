@@ -59,6 +59,7 @@ SpeakerMap::SpeakerMap(const Format &from, const Format &to, uint32_t there)
     const uint32_t theirs = arrangement(from), all = arrangement(to), ours = all & there;
     nothing_ = from_ == to_ && ((theirs == all && ours == all) || !theirs || !all);
     own_ = theirs ? theirs != FrontCenter && (theirs & ~(kFront | LowFrequency)) : from_ > 2;
+    toPair_ = ours == kFront;
     if (nothing_ || !theirs || !all) {
         for (uint32_t c = 0; c < std::min(from_, to_); ++c)
             weight(c, c) = 1.0;

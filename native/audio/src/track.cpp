@@ -165,6 +165,17 @@ void Track::take()
     failure_ = {};
     step_ = container_->next(packet_, failure_);
     packet_.fresh = packet_.fresh || missed_;
+    if (digest_ && step_ == Step::Packet)
+        digest_->add(packet_.data.data(), packet_.data.size());
+}
+
+bool Track::skim()
+{
+    if (ending_.failed())
+        return false;
+    take();
+    taken_ = false;
+    return step_ == Step::Packet;
 }
 
 // Unpacks packets until it is known what follows the sound that is ready.

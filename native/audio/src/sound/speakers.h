@@ -23,6 +23,7 @@ public:
     bool moves() const { return moves_; }     // every number stays what it is, at most in another place, and none is lost
     double quieter() const { return quieter_; } // what every number is divided by, so that no sum is cut off
     bool own() const { return own_; }         // the track has sound for more than the front pair
+    bool toPair() const { return toPair_; }   // it all goes to the front pair, as if there were no other speakers
     void apply(const double *from, double *to, int64_t frames) const;
     bool operator==(const SpeakerMap &) const = default;
 
@@ -32,7 +33,7 @@ private:
 
     uint32_t from_, to_;
     std::vector<double> weights_;
-    bool nothing_ = false, moves_ = true, own_ = false;
+    bool nothing_ = false, moves_ = true, own_ = false, toPair_ = false;
     double quieter_ = 1.0;
 };
 

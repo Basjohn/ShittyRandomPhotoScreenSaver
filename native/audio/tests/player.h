@@ -11,6 +11,16 @@ namespace test {
 
 using Kind = srpss_audio::Command::Kind;
 
+// What somebody has measured of a song: its loudness in LUFS, its highest value, and that of its mixture to two speakers.
+inline srpss_audio::Loudness measuredAs(double loudness, double peak = 0.0, double mixture = 0.0)
+{
+    srpss_audio::Loudness is;
+    is.track.note(srpss_audio::Loudness::Source::Measured, -18.0 - loudness);
+    is.track.notePeak(peak);
+    is.mixture = mixture;
+    return is;
+}
+
 // An engine with its output and everything a test tells it.
 template <typename Out>
 struct PlayerOf {
@@ -35,20 +45,27 @@ struct PlayerOf {
     void send(Kind kind, int64_t frame = 0) { engine.command({ ++number, kind, 0, frame, nullptr, 1.0, false, {} }); }
     void volume(double level) { engine.command({ ++number, Kind::Volume, 0, 0, nullptr, level, false, {} }); }
     void mute(bool on) { engine.command({ ++number, Kind::Mute, 0, 0, nullptr, 1.0, on, {} }); }
-    void track(const Bytes &file, uint64_t id, int64_t frame = 0)
+    void track(const Bytes &file, uint64_t id, int64_t frame = 0, const srpss_audio::Loudness &measured = {})
     {
-        engine.command({ ++number, Kind::Track, id, frame, reading(file), 1.0, false, {} });
+        engine.command({ ++number, Kind::Track, id, frame, reading(file), 1.0, false, {}, 0, {}, measured });
+    }
+    void measured(uint64_t id, const srpss_audio::Loudness &is)
+    {
+        engine.command({ ++number, Kind::Measured, id, 0, nullptr, 1.0, false, {}, 0, {}, is });
     }
     static srpss_audio::Opener reading(const Bytes &file)
     {
         return [file](srpss_audio::Reason &) { return std::make_unique<MemoryReader>(file); };
     }
     // Another track behind the one with the number `after`. No opener: nothing follows it.
-    void next(srpss_audio::Opener opener, uint64_t id, uint64_t after, bool together = false)
+    void next(srpss_audio::Opener opener, uint64_t id, uint64_t after, bool together = false, const srpss_audio::Loudness &measured = {})
     {
-        engine.command({ ++number, Kind::Next, id, 0, std::move(opener), 1.0, together, {}, after });
+        engine.command({ ++number, Kind::Next, id, 0, std::move(opener), 1.0, together, {}, after, {}, measured });
     }
-    void next(const Bytes &file, uint64_t id, uint64_t after, bool together = false) { next(reading(file), id, after, together); }
+    void next(const Bytes &file, uint64_t id, uint64_t after, bool together = false, const srpss_audio::Loudness &measured = {})
+    {
+        next(reading(file), id, after, together, measured);
+    }
     void sound(const srpss_audio::Wishes &wishes) { engine.command({ ++number, Kind::Sound, 0, 0, nullptr, 1.0, false, {}, 0, wishes }); }
     void ring(bool on) { engine.command({ ++number, Kind::Ring, 0, 0, nullptr, 1.0, on, {} }); }
     void jump(uint64_t id) { engine.command({ ++number, Kind::Track, id, 0, nullptr, 1.0, false, {} }); }

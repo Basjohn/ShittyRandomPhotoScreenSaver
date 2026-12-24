@@ -9,6 +9,7 @@
 #include "python_engine.h"
 
 #include "abi.h"
+#include "python_measure.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -106,6 +107,7 @@ PyObject *runtime_info(PyObject *, PyObject *)
 PyMethodDef methods[] = {
     { "runtime_info", runtime_info, METH_NOARGS,
       "() -> dict: what this module is: its version, ABI, Python API, system, compiler and file." },
+    { "album_loudness", srpss_audio::albumLoudness, METH_O, srpss_audio::kAlbumLoudnessDoc },
     { nullptr, nullptr, 0, nullptr }
 };
 
@@ -120,7 +122,7 @@ PyModuleDef moduleDef = {
 PyMODINIT_FUNC SRPSS_ENTRY(SRPSS_AUDIO_MODULE)(void)
 {
     PyObject *module = PyModule_Create(&moduleDef);
-    if (module && !srpss_audio::addEngine(module, kRoad))
+    if (module && !(srpss_audio::addEngine(module, kRoad) && srpss_audio::addMeasure(module)))
         Py_CLEAR(module);
     return module;
 }

@@ -248,6 +248,15 @@ TEST(a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did)
     check(gainOf({ { Source::ReplayGain, -8.0, 0.9 }, {} }, Leveling::Track, 0.0, quieter), Source::ReplayGain, false, -8.0, -8.0, Limit::None);
     check(gainOf({ { Source::ReplayGain, -2.0, 1.0 }, {} }, Leveling::Track, 0.0, quieter), Source::ReplayGain, false, -2.0, -7.656, Limit::Speakers);
 
+    // Whoever has measured how high that mixture goes gets back all that has room.
+    const Loudness tagged { { Source::ReplayGain, -2.0, 1.0 }, {} }, soft { { Source::Measured, 9.0, 0.4 }, {} };
+    check(gainOf(none, Leveling::Track, 0.0, quieter, 0.9), Source::None, false, 0.0, 0.0, Limit::None);
+    check(gainOf(none, Leveling::Off, 0.0, quieter, 1.3), Source::None, false, 0.0, -2.279, Limit::Speakers);
+    check(gainOf(tagged, Leveling::Track, 0.0, quieter, 0.95), Source::ReplayGain, false, -2.0, -2.0, Limit::None);
+    check(gainOf(tagged, Leveling::Track, 0.0, quieter, 2.0), Source::ReplayGain, false, -2.0, -6.021, Limit::Speakers);
+    check(gainOf(soft, Leveling::Track, 0.0, quieter, 0.5), Source::Measured, false, 9.0, 5.021, Limit::Speakers); // to 1 dB below full scale
+    check(gainOf(soft, Leveling::Track, 0.0, 1.0, 5.0), Source::Measured, false, 9.0, 6.959, Limit::Peak); // where nothing is mixed it says nothing
+
     // Whatever is asked for: the highest sample stays where it may be.
     Random random(4);
     for (int i = 0; i < 20000; ++i) {
@@ -256,6 +265,81 @@ TEST(a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did)
         CHECK(peak * gain.level <= 1.0 + 1e-12);
         CHECK(gain.given <= gain.asked + 1e-9);
         CHECK((gain.limit == Limit::None) == (gain.given > gain.asked - 1e-9));
+        const double mixture = 3.0 * random.unit() + 0.01;
+        const Gain measured = gainOf({ { Source::ReplayGain, 40.0 * random.unit() - 20.0, peak }, {} }, i % 2 ? Leveling::Track : Leveling::Off, more, 2.0, mixture);
+        CHECK(mixture / 2.0 * measured.level <= 1.0 + 1e-12);
+    }
+}
+
+TEST(what_was_measured_counts_as_a_tag_would_and_below_every_one)
+{
+    const Loudness::Level own { Source::Measured, -6.0, 0.7 }, album { Source::Measured, -4.0, 0.8 };
+    const Loudness measured { own, album, 1.5 };
+    const auto filled = [&measured](Loudness said) {
+        said.fill(measured);
+        return said;
+    };
+    CHECK(filled({}) == measured);
+    const Loudness::Level lame { Source::Lame, -2.0, 0.0 }, tag { Source::ReplayGain, 3.0, 0.9 };
+    CHECK(filled({ lame, {} }) == (Loudness { { Source::Lame, -2.0, 0.7 }, { Source::None, 0.0, 0.8 }, 1.5 })); // the peak is a fact
+    CHECK(filled({ {}, tag }) == (Loudness { { Source::None, 0.0, 0.7 }, tag, 1.5 }));
+    CHECK(filled({ tag, tag }) == (Loudness { tag, tag, 1.5 }));
+
+    // Played: with the numbers from the beginning, with those of the song that follows, and with some that come before
+    // anything was heard.
+    const Sound sound = loud(1);
+    const Numbers all = samples(sound);
+    const auto check = [&all](const Numbers &got, size_t from, double level) {
+        for (size_t i = 0; i < size_t(kSecond / 2) * 2; ++i)
+            CHECK(std::abs(got[from + i] - all[i] * level) < 1e-12);
+    };
+    Player player(stream(SampleType::F64));
+    player.sound({ Leveling::Track, 0.0 });
+    player.track(makeWav(sound), 1);
+    player.next(makeWav(sound), 2, 1, false, measuredAs(-10));
+    player.next(song(sound, -3.0), 3, 2, false, measuredAs(-10));
+    player.next(makeWav(sound), 4, 3);
+    player.settle();
+    player.measured(1, measuredAs(-13));
+    player.settle();
+    CHECK(player.state().gain.source == Source::Measured && player.state().gain.asked == -5.0);
+    player.send(Kind::Play);
+    player.measured(4, measuredAs(-14));
+    player.measured(77, measuredAs(-14));
+    const Numbers got = numbers(player.run(4 * kSecond), SampleType::F64);
+    check(got, 0, times(-5));
+    check(got, size_t(kSecond) * 2, times(-8));
+    check(got, size_t(2 * kSecond) * 2, times(-3)); // its own tag
+    check(got, size_t(3 * kSecond) * 2, times(-4));
+    const State state = player.state();
+    size_t refused = 0;
+    for (const Result &result : state.results)
+        refused += result.kind == Result::Kind::Refused;
+    CHECK_SAME(refused, size_t(1)); // there is no 77
+    player.clean();
+}
+
+TEST(a_song_in_six_channels_is_as_loud_as_its_measured_mixture_allows)
+{
+    Sound sound { 48000, 6, 16, std::vector<int32_t>(size_t(kSecond) * 6) };
+    const Sound left = makeLoud(48000, 1, 16, kSecond);
+    for (size_t i = 0; i < left.samples.size(); ++i)
+        sound.samples[i * 6] = left.samples[i];
+    for (const auto &[leveling, mixture, layout, level, limit] : { std::tuple { Leveling::Off, 0.9, 0x3u, 1.0, Limit::None },
+                                                                   std::tuple { Leveling::Off, 1.25, 0x3u, 0.8, Limit::Speakers },
+                                                                   std::tuple { Leveling::Track, 0.9, 0x3u, times(-3), Limit::None },
+                                                                   std::tuple { Leveling::Off, 0.9, 0x33u, times(-4.6452), Limit::Speakers } }) { // four speakers: another mixture
+        const Case at("mixture " + std::to_string(mixture) + ", speakers " + std::to_string(layout));
+        const uint32_t channels = layout == 0x3u ? 2 : 4;
+        Player player({ 48000, channels, layout, SampleType::F64, 64, false });
+        player.sound({ leveling, 0.0 });
+        player.track(makeWav(sound), 1, 0, measuredAs(-15, 0.9, mixture));
+        player.send(Kind::Play);
+        const Numbers got = numbers(player.run(kSecond), SampleType::F64);
+        for (size_t i = 0; i < left.samples.size(); ++i)
+            CHECK(std::abs(got[i * channels] - left.samples[i] / 32768.0 * level) < 1e-4);
+        CHECK(player.state().gain.limit == limit);
+        player.clean();
     }
 }
 
