@@ -13,6 +13,7 @@ import pytest
 from OpenGL import GL as gl
 
 from core.settings.default_contract import require_canonical_default
+from rendering.gl_programs.steady_clock import steady
 from rendering.gl_programs import extruded_bubble_habitat as kelp
 from rendering.native import extruded_bubble_values as values
 from tools.gl_reference.gl_resources import delete_program
@@ -102,8 +103,8 @@ class _Habitat:
         gl.glBindBufferBase(gl.GL_UNIFORM_BUFFER, kelp.COMPUTE_BLOCK_BINDING, self.buffers["block"])
 
     def _seen(self, eye, density: float, blurs: bool = False) -> None:
-        self._block(struct.pack("<16f", 0.0, 0.0, 0.0, 0.0, 0.94, 0.342, density, 1.0,
-                                *eye, 0.0, *_PLACE, float(blurs)))
+        self._block(struct.pack("<16f", 0.0, 0.0, 0.0, density, 0.94, 0.342, 0.0, 0.0,
+                                *eye, 1.0, *_PLACE, float(blurs)))
 
     def stalks(self, eye, *, blurs: bool) -> np.ndarray:
         """Each stalk as that eye finds it: (foot and height, crown and how far it stands from the eye's way)."""
@@ -148,10 +149,12 @@ class _Habitat:
                 self._read("plants", (kelp.STEMS + kelp.TUFTS, kelp.PLANT_ROWS, 4)))
 
     def bend(self, current, *, density: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
-        """(the stalks' points, root to tip; where a leaf growing at each point starts)."""
+        """(the stalks' points, root to tip; where a leaf growing at each point starts). ``current``: the sway's phase, the
+        lean, the sway's width, the flutter."""
         program = self.programs["probe"]
         gl.glUseProgram(program)
-        gl.glUniform4f(gl.glGetUniformLocation(program, "uKelpCurrent"), *current)
+        gl.glUniform2f(gl.glGetUniformLocation(program, "uKelpSway"), *steady(current[0]))
+        gl.glUniform3f(gl.glGetUniformLocation(program, "uKelpCurrent"), *current[1:])
         gl.glUniform2f(gl.glGetUniformLocation(program, "uKelpAlong"), 0.94, 0.342)
         gl.glUniform1f(gl.glGetUniformLocation(program, "uKelpDensity"), density)
         gl.glDispatchCompute(-(-_SAMPLES * kelp.STEMS // 64), 1, 1)
@@ -355,8 +358,8 @@ def test_a_held_passage_leans_the_kelp_and_a_hit_shakes_the_leaves():
         return values.kelp_current(_ON, SimpleNamespace(**{"motion_phase": 4.0, "sustain": 0.0, "flash": 0.0, **state}))
 
     quiet, held, hit = current(), current(sustain=1.0), current(flash=1.0)
-    assert held[1] > quiet[1] and held[0] == quiet[0] and held[3] == quiet[3]
-    assert hit[3] > quiet[3] == 0.0 and hit[:3] == quiet[:3]
+    assert held[0] > quiet[0] and held[1:] == quiet[1:]
+    assert hit[2] > quiet[2] == 0.0 and hit[:2] == quiet[:2]
 
 
 def _light_place(**parameters):

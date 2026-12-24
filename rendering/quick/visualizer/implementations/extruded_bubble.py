@@ -14,6 +14,7 @@ from core.constants.extruded_bubble_world import SNOW_FULL
 from core.settings.framed_camera import effective_aperture_scale
 from rendering.gl_programs.extruded_bubble_scene import SURFACE_Y
 from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
+from rendering.gl_programs.steady_clock import steady
 from widgets.spotify_visualizer.extruded_bubble_simulation import MAX_BUBBLES, idle_activity as _idle_activity
 from widgets.spotify_visualizer.extruded_bubble_material_paths import CHAINS_PER_STEP
 from widgets.spotify_visualizer.extruded_bubble_geometry import WORLD_CENTER, WORLD_HALF, WORLD_UNIT
@@ -86,7 +87,7 @@ def _common(knobs, *, view_to_world, tan, time, surface_travel, rays, streak, ey
     exposure = float(knobs["exposure"])
     values = {
         "uViewToWorld": _floats(view_to_world), "uEye": _floats(eye), "uTan": _floats(tan), "uTime": float(time),
-        "uSurfaceTravel": float(surface_travel),
+        "uSurfaceTravel": steady(surface_travel),
         "uSun": _floats(knobs["sun"]), "uSunBelow": _floats(knobs["sun_below"]),
         "uLightSource": _floats(knobs["light_source"]), "uLightEnd": _floats(knobs["light_end"]),
         "uWisps": 0.0, "uVeils": float(knobs.get("veils", 0.0)),

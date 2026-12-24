@@ -18,18 +18,21 @@ MOTION_SAMPLERS = {**EB_SAMPLERS, "uSceneDepth": 4}
 #: The two grounds' kelp, by their packs' names.
 GROUNDS = ("kelp", "shelf")
 
-_CURRENT = "uniform vec4 uKelpCurrent;"
+_CURRENT = ("uniform vec2 uKelpSway;", "uniform vec3 uKelpCurrent;")
 _LAST = """
-uniform vec4 prev_habitat_u_kelp_current;
+uniform vec2 prev_habitat_u_kelp_sway;
+uniform vec3 prev_habitat_u_kelp_current;
 uniform mat4 prev_habitat_u_projection;
 uniform mat3 prev_habitat_u_world_to_view;
 uniform vec3 prev_habitat_u_eye;
 out vec3 vClip;      // where it is drawn, and where it was (clip x, y, w)
 out vec3 vWas;
 void main() {
+    swayNow = prev_habitat_u_kelp_sway;
     kelpNow = prev_habitat_u_kelp_current;
     kelpMain();
     vWas = (prev_habitat_u_projection * vec4(prev_habitat_u_world_to_view * (vWorld - prev_habitat_u_eye), 1.0)).xyw;
+    swayNow = uKelpSway;
     kelpNow = uKelpCurrent;
     kelpMain();
     vClip = gl_Position.xyw;
@@ -41,13 +44,15 @@ def moving(text: str) -> str:
     """A stalk's or leaf's vertex text that says where its point is and where it was. ``prev_`` members are the core's:
     last frame's values, never jittered."""
     text = re.sub(r"^out (?=\w+ v[A-Z])", "", text, flags=re.M)
-    if text.count(_CURRENT) != 1 or text.count("void main() {") != 1:
+    if any(text.count(one) != 1 for one in _CURRENT) or text.count("void main() {") != 1:
         raise ValueError("a kelp vertex text declares the current and its main once")
-    text = text.replace(_CURRENT, "").replace("uKelpCurrent.", "kelpNow.")
-    if "uKelpCurrent" in text:
+    for one in _CURRENT:
+        text = text.replace(one, "")
+    text = text.replace("uKelpCurrent.", "kelpNow.").replace("(uKelpSway,", "(swayNow,")
+    if "uKelpCurrent" in text or "uKelpSway" in text:
         raise ValueError("the kelp's bend reads the current by its parts")
     head = "#version 460 core\n"
-    return text.replace(head, f"{head}vec4 kelpNow;\n{_CURRENT}\n", 1).replace("void main() {", "void kelpMain() {") + _LAST
+    return text.replace(head, f"{head}vec2 swayNow;\nvec3 kelpNow;\n" + "\n".join(_CURRENT) + "\n", 1).replace("void main() {", "void kelpMain() {") + _LAST
 
 
 _MOVE_FRAGMENT = """#version 460 core

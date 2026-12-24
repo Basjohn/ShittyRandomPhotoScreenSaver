@@ -53,7 +53,7 @@ STATE_MEMBERS: dict[str, frozenset] = {
         "uStreamAcross", "uSpeckTravel", "uSceneFaces"},
     "trails": _COMMON_STATE | _VIEW_POSE | {"uTrailTime"},
     # The Kelp Habitat's three draws (one name for all): the pose, the light in the water and the current's numbers.
-    HABITAT: frozenset({"uEye", "uWorldToView", "uSunBelow", "uRays", "uSurfaceTravel", "uKelpCurrent"}),
+    HABITAT: frozenset({"uEye", "uWorldToView", "uSunBelow", "uRays", "uSurfaceTravel", "uKelpSway", "uKelpCurrent"}),
 }
 #: Abyssal Lanterns' record fields (``core.abyssal_lanterns``): what of the frame is there, how loud each part is held,
 #: and each part's hits by age and strength, two vec4 a part.
@@ -344,13 +344,20 @@ def kelp_layout(parameters) -> int:
     return 1 + zlib.crc32(repr(from_).encode()) % (2 ** 31 - 2)
 
 
-def kelp_current(parameters, state: Any) -> tuple[float, float, float, float]:
-    """The current as the bend reads it: (the sway's phase, the lean, the sway's width, the flutter). The phase is the
-    scene's own (music-owned, still in silence but for Idle); the lean follows the held passages, the flutter the hits."""
+def kelp_sway(state: Any) -> tuple[float, float]:
+    """The sway's phase as a clock: the scene's own (music-owned, still in silence but for Idle). One pace whatever the
+    current: a pace of its own would throw it, long run up, at each move of the slider."""
+    from rendering.gl_programs.steady_clock import steady
+
+    return steady(float(state.motion_phase) * 0.6)
+
+
+def kelp_current(parameters, state: Any) -> tuple[float, float, float]:
+    """The current as the bend reads it: (the lean, the sway's width, the flutter). The lean follows the held passages, the
+    flutter the hits."""
     current = float(_kelp(parameters, "_current"))
     lean = 0.10 * current + 0.16 * float(_kelp(parameters, "_bend")) * max(0.0, min(1.0, float(state.sustain)))
-    # One pace whatever the current: a pace of its own would throw the phase, long run up, at each move of the slider.
-    return (float(state.motion_phase) * 0.6, lean, 0.05 * current,
+    return (lean, 0.05 * current,
             float(_kelp(parameters, "_flutter")) * max(0.0, min(1.0, float(state.flash))))
 
 
@@ -524,7 +531,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     flicker, reach = ray_motion(parameters, state.rays, state.sustain)
     stream = floats(state.stream)
     dust_across, _depth = stream_basis(stream)
-    common = {"uTime": float(state.motion_phase), "uSurfaceTravel": surface_travel(parameters, state),
+    common = {"uTime": float(state.motion_phase), "uSurfaceTravel": steady(surface_travel(parameters, state)),
               "uRays": float(ray_strength(parameters, state.rays)) * float(knobs["light_strength"]),
               "uFanReach": float(float(knobs.get("fan_reach", 0.6)) * reach), "uStreak": floats(screen_streak(state.stream)),
               "uDustAlong": stream, "uDustAcross": dust_across}
@@ -568,7 +575,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         mine.update({"shafts": shafts, "beads": bead_values, "specks": {**speck_pose, **speck_values},
                      "trails": {"uTrailTime": float(state.motion_phase)}}.get(program, {}))
         values[program] = {m: v for m, v in mine.items() if m in members and m in STATE_MEMBERS[program]}
-    habitat = {**common, **view_pose, "uKelpCurrent": kelp_current(parameters, state)}
+    habitat = {**common, **view_pose, "uKelpSway": kelp_sway(state), "uKelpCurrent": kelp_current(parameters, state)}
     values[HABITAT] = {m: habitat[m] for m in STATE_MEMBERS[HABITAT]}
 
     counts: dict[str, Any] = {

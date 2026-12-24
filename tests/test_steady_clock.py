@@ -88,7 +88,7 @@ def test_neon_lake_never_works_anything_out_from_a_float_of_seconds():
 
 
 #: Extruded Bubble's clocks: each a way gone or a time, summed in Python and handed over whole.
-EB_CLOCKS = ("uBeadTravel", "uSnowDrift", "uSpeckTravel")
+EB_CLOCKS = ("uBeadTravel", "uSnowDrift", "uSpeckTravel", "uSurfaceTravel", "uKelpSway")
 
 
 def test_extruded_bubble_hands_its_clocks_on_whole():
@@ -106,7 +106,7 @@ def test_extruded_bubble_hands_its_clocks_on_whole():
     values = (ROOT / "rendering/native/extruded_bubble_values.py").read_text(encoding="utf-8")
     for name in EB_CLOCKS:
         given = re.findall(rf'"{name}": (\w+)\(', values)
-        assert given and set(given) == {"steady"}, name
+        assert given and set(given) <= {"steady", "kelp_sway"}, name
 
 
 @pytest.mark.parametrize("start", (5.0, 86400.0, 60 * 86400.0, AROUND - 0.2))
@@ -129,6 +129,22 @@ def test_a_splash_grows_older_evenly_whatever_side_of_a_step_a_frame_falls(qt_ap
         probe.close()
     age = np.array([steps_since(steps_due(times[0]), steps_due(t)) for t in times]) + now.astype(float)
     assert np.abs((age - age[0]) - (np.array(times) - times[0]) * STEPS_PER_SECOND).max() < 0.01
+
+
+def test_a_round_of_its_own_is_as_fine_in_the_last_as_in_the_first(qt_app):
+    from rendering.gl_programs.steady_clock import STEADY_ROUNDS_GLSL
+    from tests.test_scene3d_glsl_mirrors import _GlslProbe
+
+    probe = _GlslProbe()
+    try:
+        for start in (0.0, 86400.0, 60 * 86400.0, AROUND - 0.5):
+            seen = probe.run("FragColor = vec4(clockFract(arg(0).xy, 0.23), clockAngle(arg(0).xy, 1.7), clockFract(arg(0).xy, vec2(-0.4, 6.1)));",
+                             [[steady(start + n / 90.0)] for n in range(90)], STEADY_ROUNDS_GLSL).astype(float)
+            for column, pace, whole in ((0, 0.23, 1.0), (1, 1.7, 2.0 * math.pi), (2, -0.4, 1.0), (3, 6.1, 1.0)):
+                steps = (np.diff(seen[:, column]) + whole / 2) % whole - whole / 2
+                assert np.abs(steps - pace / 90.0).max() < 0.01 * abs(pace) / 90.0, (start, pace)
+    finally:
+        probe.close()
 
 
 def test_the_beams_come_round_to_the_first_and_their_drift_never_grows(qt_app):

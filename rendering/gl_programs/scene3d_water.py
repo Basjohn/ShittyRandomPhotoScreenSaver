@@ -48,8 +48,9 @@ _GOLDEN = 2.39996322972865332
 WATER_IOR = 1.33
 
 from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL, sky_fbm2, sky_noise2  # noqa: E402  (lattice noise)
+from rendering.gl_programs.steady_clock import STEADY_ROUNDS_GLSL  # noqa: E402
 
-SCENE3D_WATER_GLSL = SCENE3D_HASH_GLSL + SCENE3D_SKY_GLSL + """
+SCENE3D_WATER_GLSL = SCENE3D_HASH_GLSL + SCENE3D_SKY_GLSL + STEADY_ROUNDS_GLSL + """
 #ifndef SCENE3D_WATER_GLSL
 #define SCENE3D_WATER_GLSL
 vec3 waterWaves(vec2 p, float t, float choppiness) {
@@ -124,6 +125,30 @@ float waterCellEdge(vec2 p, float t, uint seed) {
 float waterCaustics(vec2 p, float t) {
     float coarse = exp(-waterCellEdge(p * 1.0, t * 0.9, 61u) * 9.0);
     float fine = exp(-waterCellEdge(p * 2.3 + vec2(3.7, 1.1), t * 1.4, 67u) * 11.0);
+    return clamp(0.65 * coarse + 0.45 * fine * (0.4 + 0.6 * coarse), 0.0, 1.0);
+}
+// The same net as it runs: pace, its seconds a unit of clock (a steady_clock's), and where it starts.
+vec2 waterCellPoint(ivec2 cell, vec2 clock, float pace, float starts, uint seed) {
+    uint key = (uint(cell.x) * 0x8da6b343u) ^ (uint(cell.y) * 0xd8163841u);
+    vec2 base = vec2(sceneRandom(key, 2u, seed), sceneRandom(key, 3u, seed));
+    float speed = 0.6 + 0.8 * sceneRandom(key, 4u, seed);
+    float turn = 6.28318530718 * sceneRandom(key, 5u, seed);
+    return vec2(cell) + 0.5 + 0.38 * vec2(sin(clockAngle(clock, pace * speed) + starts * speed + turn + base.x * 6.28318530718),
+                                          cos(clockAngle(clock, pace * speed * 0.83) + starts * speed * 0.83 + turn + base.y * 6.28318530718));
+}
+float waterCellEdge(vec2 p, vec2 clock, float pace, float starts, uint seed) {
+    ivec2 cell = ivec2(floor(p));
+    float f1 = 9.0, f2 = 9.0;
+    for (int y = -1; y <= 1; ++y)
+        for (int x = -1; x <= 1; ++x) {
+            float d = distance(p, waterCellPoint(cell + ivec2(x, y), clock, pace, starts, seed));
+            if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }
+        }
+    return f2 - f1;
+}
+float waterCaustics(vec2 p, vec2 clock, float pace, float starts) {
+    float coarse = exp(-waterCellEdge(p * 1.0, clock, pace * 0.9, starts * 0.9, 61u) * 9.0);
+    float fine = exp(-waterCellEdge(p * 2.3 + vec2(3.7, 1.1), clock, pace * 1.4, starts * 1.4, 67u) * 11.0);
     return clamp(0.65 * coarse + 0.45 * fine * (0.4 + 0.6 * coarse), 0.0, 1.0);
 }
 vec3 waterSurfaceFromBelow(vec3 ray, vec3 normal, vec3 sun, vec3 sky, vec3 deep, float sunPower) {

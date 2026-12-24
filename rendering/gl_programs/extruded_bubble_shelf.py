@@ -203,7 +203,7 @@ _POINT_GLSL = _POINT + """
     vec3 at = t * vec3(0.1127017, 0.5, 0.8872983), turned = l.rise - l.curl * at * sqrt(at);
     vec2 arc = t * l.length_ * vec2(dot(cos(turned), vec3(5.0, 8.0, 5.0)), dot(sin(turned), vec3(5.0, 8.0, 5.0))) / 18.0;
     vec3 outward = vec3(l.out_.x, 0.0, l.out_.y), side = vec3(-l.out_.y, 0.0, l.out_.x);
-    float phase = uKelpCurrent.x * 1.6 + 17.0 * l.seed, start = 23.0 * l.seed, wind = 6.2 + 2.6 * fract(l.seed * 5.3);
+    float phase = 17.0 * l.seed, start = 23.0 * l.seed, wind = 6.2 + 2.6 * fract(l.seed * 5.3);
     vec3 middle = l.base + outward * arc.x + vec3(0.0, arc.y, 0.0), over = outward * -sin(a) + vec3(0.0, cos(a), 0.0);
     // It turns over and over as it climbs, half a turn at a time: a ribbon in one long twist, its middle winding with it.
     // At the foot its face lies between the sun's side and the open ledge.
@@ -215,15 +215,15 @@ _POINT_GLSL = _POINT + """
     vec3 across = side * cos(roll) + over * sin(roll), up = over * cos(roll) - side * sin(roll);
     // Narrow where it leaves the stalk, long at its full width, drawn out to a fine tip.
     float width = l.width * 1.45 * smoothstep(-0.02, 0.20, t) * pow(max(1.0 - t, 0.0), 0.38) + 0.018 * (1.0 - smoothstep(0.0, 0.10, t)), waves = l.length_ / l.width * 0.13;
-    float ruffle = v * v * 0.09 * (sin(t * waves * 6.2831853 + 31.0 * l.seed + (v > 0.0 ? 0.0 : 2.1) - phase * 0.5)
+    float ruffle = v * v * 0.09 * (sin(t * waves * 6.2831853 + 31.0 * l.seed + (v > 0.0 ? 0.0 : 2.1) - phase * 0.5 - clockAngle(uKelpSway, 0.8))
                                    + 0.5 * sin(t * waves * 9.3 + 11.0 * l.seed + v));
     vec3 p = middle + across * v * width + up * width * (ruffle - 0.50 * v * v);
     // Under the surface it lies along it.
     float high = max(p.y - 8.2, 0.0);
     p.y -= high - 0.35 * (1.0 - exp(-high / 0.35));
     // A slow wave runs down the blade toward its tip; a hit shakes it.
-    p += side * l.length_ * t * t * (0.10 * uKelpCurrent.z * 8.0 * sin(phase - 3.0 * t)
-                                     + 0.07 * uKelpCurrent.w * sin(phase * 5.0 - 7.0 * t));
+    p += side * l.length_ * t * t * (0.10 * uKelpCurrent.y * 8.0 * sin(phase + clockAngle(uKelpSway, 1.6) - 3.0 * t)
+                                     + 0.07 * uKelpCurrent.z * sin(phase * 5.0 + clockAngle(uKelpSway, 8.0) - 7.0 * t));
     return p;
 }
 """
@@ -368,8 +368,9 @@ _WINDOW = "float habitatLight(vec3 p, float gather, out vec3 toward) {"
 _SUN_GLSL = _LIGHT_UNIFORMS_GLSL + """
 uniform vec3 shelf_stone;    // the ledge's own colour
 uniform vec3 shelf_look;     // how dark a shadow lies; the caustics' strength; how many of the net's squares a unit holds
-// Where the light at a place came through the surface, moving with it.
-vec2 shelfLean(vec3 p) { return p.xz - shelf_sun.xz / max(shelf_sun.y, 0.2) * p.y - """ + f"{NET_PACE:.2f}" + """ * uSurfaceTravel * uKelpAlong; }
+// Where the light at a place came through the surface; it moves with it, so fast (units a unit of its travel).
+vec2 shelfLean(vec3 p) { return p.xz - shelf_sun.xz / max(shelf_sun.y, 0.2) * p.y; }
+vec2 shelfPace() { return -""" + f"{NET_PACE:.2f}" + """ * uKelpAlong; }
 """ + "/*SHADOW*/" + _WINDOW + """
     toward = shelf_sun.xyz;
     habitatArrives = mix(1.0, shelfPast(p), 0.65 * shelf_look.x);      // a thin blade lets some of it by
@@ -386,10 +387,10 @@ _CLEAR = "mix(0.38, 0.80, smoothstep(12.0, 46.0, distance(p, uEye)))"
 # A thin blade in open sun: an even light through it, the surface's own net soft on it, and yellow where a deep forest's
 # leaf is green.
 _BLADE_LOOK = (
-    ("float strand = 1.0 - abs(2.0 * skyNoise2(k.drawn + vec2(0.10, -0.07) * uSurfaceTravel, 761u) - 1.0), cross_ = 1.0 - abs(2.0 * skyNoise2(k.drawn * 1.7 - 0.09 * uSurfaceTravel + 13.0, 769u) - 1.0);\n    float net = pow(strand, 7.0) + 0.6 * pow(cross_, 9.0);",
-     "vec2 net_at = shelfLean(p) * shelf_look.z;\n    float net = netRead(net_at * 0.7, dFdx(net_at), dFdy(net_at), 0.6, 2.4);"),
+    ("float strand = 1.0 - abs(2.0 * skyNoise2(k.drawn, vec2(0.10, -0.07), uSurfaceTravel, 761u) - 1.0), cross_ = 1.0 - abs(2.0 * skyNoise2(k.drawn * 1.7 + 13.0, vec2(-0.09), uSurfaceTravel, 769u) - 1.0);\n    float net = pow(strand, 7.0) + 0.6 * pow(cross_, 9.0);",
+     "vec2 net_at = shelfLean(p) * shelf_look.z;\n    float net = netRead(net_at * 0.7 + clockFract(uSurfaceTravel, shelfPace() * shelf_look.z * 0.7), dFdx(net_at), dFdy(net_at), 0.6, 2.4);"),
     ("light *= 0.36 + 2.1 * net * (1.0 - smoothstep(0.02, 0.10, look.net) * 0.8);",
-     "light *= mix(0.52, 1.12, smoothstep(0.34, 0.64, skyNoise2(vec2(t * 11.0 + 37.0 * seed, 1.5 * v + 0.12 * uKelpCurrent.x), 889u))) + 0.32 * shelf_look.y * (net - 0.75);"),
+     "light *= mix(0.52, 1.12, smoothstep(0.34, 0.64, skyNoise2(vec2(t * 11.0 + 37.0 * seed, 1.5 * v), vec2(0.0, 0.12), uKelpSway, 889u))) + 0.32 * shelf_look.y * (net - 0.75);"),
     ("float thin = clamp(mix(0.42, k.blade.z, 0.70) * (0.60 + 0.8 * broad) * (0.75 + 0.5 * t), 0.0, 1.4);",
      "float rib = exp(-v * v * 260.0) * (1.0 - t), thin = clamp(mix(0.66, k.blade.z, 0.30) * (0.62 + 0.75 * broad) * (0.85 + 0.4 * t), 0.0, 1.4) * (1.0 - 0.55 * rib);"),
     ("+ outward * up * k.blade.y) * 1.25);", "+ outward * up * k.blade.y) * 0.45);"),
@@ -420,7 +421,7 @@ def _sunlit(text: str, shadow: str) -> str:
     for old, new in _BLADE_LOOK if "vec3 leafLight(" in text else _STALK_LOOK if "vec3 stemLight(" in text else ():
         text = _swapped(text, old, new)
     if "vec3 leafLight(" in text:
-        text = _swapped(text, _LEAF_HEAD, NET_READ_GLSL + "uniform vec4 uKelpCurrent;\n" + _LEAF_HEAD)
+        text = _swapped(text, _LEAF_HEAD, NET_READ_GLSL + "uniform vec2 uKelpSway;\n" + _LEAF_HEAD)
     return text
 
 
@@ -487,19 +488,21 @@ void main() {
     vec3 stone = shelf_stone * mix(0.86, 1.06, smoothstep(0.30, 0.70, patch_)) * mix(0.82, 1.14, grain) * (1.0 - 0.16 * min(pits, 1.0))
                * mix(vec3(1.0), vec3(0.84, 0.77, 0.66), 0.40 * silt) * mix(vec3(0.94, 0.91, 0.87), vec3(1.0), smoothstep(0.1, 0.7, open_));
     // The surface gathers the sun into a net (``extruded_bubble_shelf_net``) that slides over the rock with it.
-    vec2 lean = shelfLean(vWorld), net_at = lean * shelf_look.z, net_x = dFdx(net_at), net_y = dFdy(net_at);
+    vec2 lean = shelfLean(vWorld), pace = shelfPace(), net_at = lean * shelf_look.z, goes = pace * shelf_look.z, net_x = dFdx(net_at), net_y = dFdy(net_at);
     float sunlight = 1.0;
     if (shelf_look.y > 0.0) {
         // How deep the water gathered it changes from place to place: here bright threads, there soft cells of light. The
         // square is bent and read a second time, larger and turned, for its bunches: it never shows that it repeats.
-        vec2 warp = vec2(skyFbm2(lean * 0.16, 2, 859u), skyFbm2(lean * 0.16 + 7.7, 2, 863u)) - 0.5;
-        float deep = smoothstep(0.36, 0.60, skyFbm2(lean * 0.21 + vec2(0.0, 3.1), 2, 865u));
-        vec2 bent = net_at + 0.16 * warp;
-        float net = netRead(bent, net_x, net_y, 0.25 + 0.75 * deep, 1.1);
+        vec2 warp = vec2(skyFbm2(lean * 0.16, pace * 0.16, uSurfaceTravel, 2, 859u), skyFbm2(lean * 0.16 + 7.7, pace * 0.16, uSurfaceTravel, 2, 863u)) - 0.5;
+        float deep = smoothstep(0.36, 0.60, skyFbm2(lean * 0.21 + vec2(0.0, 3.1), pace * 0.21, uSurfaceTravel, 2, 865u));
+        vec2 bent = net_at + 0.16 * warp, runs = clockFract(uSurfaceTravel, goes);
+        float net = netRead(bent + runs, net_x, net_y, 0.25 + 0.75 * deep, 1.1);
         // The chop's own smaller net between the threads, and the light they shed round them in the water.
-        net = 0.62 * net + 0.24 * netRead(vec2(0.28 * bent.x - 0.96 * bent.y, 0.96 * bent.x + 0.28 * bent.y) * 1.9, net_x * 1.9, net_y * 1.9, 0.9, 1.1)
-            + 0.20 * netSoft(bent, 1.0, 4.4);
-        float bunch = netSoft(vec2(0.8 * net_at.x - 0.6 * net_at.y, 0.6 * net_at.x + 0.8 * net_at.y) * 0.37 + 0.3, 0.0, 4.6);
+        net = 0.62 * net + 0.24 * netRead(vec2(0.28 * bent.x - 0.96 * bent.y, 0.96 * bent.x + 0.28 * bent.y) * 1.9
+                                     + clockFract(uSurfaceTravel, vec2(0.28 * goes.x - 0.96 * goes.y, 0.96 * goes.x + 0.28 * goes.y) * 1.9), net_x * 1.9, net_y * 1.9, 0.9, 1.1)
+            + 0.20 * netSoft(bent + runs, 1.0, 4.4);
+        float bunch = netSoft(vec2(0.8 * net_at.x - 0.6 * net_at.y, 0.6 * net_at.x + 0.8 * net_at.y) * 0.37 + 0.3
+                              + clockFract(uSurfaceTravel, vec2(0.8 * goes.x - 0.6 * goes.y, 0.6 * goes.x + 0.8 * goes.y) * 0.37), 0.0, 4.6);
         net *= mix(0.55, 1.45, smoothstep(0.75, 1.30, bunch));
         // On an upright side the leaning light draws it out into streaks: there it is an even light.
         net = mix(1.0, net, smoothstep(0.25, 0.70, lie.y));
@@ -582,7 +585,7 @@ def with_surface(text: str) -> str:
 # broken by its waves, down to a last line of light far out.
 _SHELF_WATER_GLSL = """
 // Its waves: long calm swells with a little chop on them; ``calm``: the same with less of the chop.
-vec3 shelfSwell(vec2 p, float t, float footprint, out vec3 calm) {
+vec3 shelfSwell(vec2 p, vec2 t, float footprint, out vec3 calm) {
     vec2 rise = vec2(0.0), swell = vec2(0.0);
     float amplitude = 0.56, wave = 3.0, turn = 1.35;
     for (int i = 0; i < 7; ++i) {
@@ -592,7 +595,7 @@ vec3 shelfSwell(vec2 p, float t, float footprint, out vec3 calm) {
         if (keep <= 0.0) break;
         mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
         vec2 stretch = vec2(1.0, 0.62) / wave;
-        vec3 w = placedWave((m * (p + SURFACE_WAY * t * (0.6 + 0.25 * float(i)))) * stretch + 5.7 * float(i), 947u + uint(i));
+        vec3 w = placedWave((m * p) * stretch + 5.7 * float(i), (m * SURFACE_WAY) * (0.6 + 0.25 * float(i)) * stretch, t, 947u + uint(i));
         vec2 slope = high * keep * ((w.yz * stretch) * m);
         rise += slope;
         swell += slope * (i < 2 ? 1.0 : 0.42);

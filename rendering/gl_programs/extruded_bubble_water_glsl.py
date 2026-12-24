@@ -34,10 +34,10 @@ SURFACE_WAY = (0.9, 0.35)
 SURFACE_WAY_GLSL = f"#define SURFACE_WAY vec2({SURFACE_WAY[0]}, {SURFACE_WAY[1]})"
 
 
-#: How the wavelets under a light with a place drift: sizes in turn one way and back.
-_PLACED_DRIFT = "(m * hit) * stretch + vec2(0.31, 0.17) * t * (i % 2 == 0 ? 1.0 : -0.8) / sqrt(wave)"
+#: How fast the wavelets under a light with a place drift: sizes in turn one way and back.
+_PLACED_DRIFT = "vec2(0.31, 0.17) * (i % 2 == 0 ? 1.0 : -0.8) / sqrt(wave)"
 #: The same waves at the same paces, all down the current (0.44: how far that drift carries a wave one unit long).
-_CURRENT_DRIFT = "(m * (hit + uSurfaceWay * t * 0.44 * sqrt(wave) * (i % 2 == 0 ? 1.0 : 0.8))) * stretch"
+_CURRENT_DRIFT = "(m * (uSurfaceWay * 0.44 * sqrt(wave) * (i % 2 == 0 ? 1.0 : 0.8))) * stretch"
 
 
 def current_surface(text: str) -> str:
@@ -60,7 +60,7 @@ uniform vec3 uEye;         // translated camera origin in the fixed world
 uniform vec2 uTan;
 uniform vec2 uLensShift;
 uniform float uTime;
-uniform float uSurfaceTravel;
+uniform vec2 uSurfaceTravel;    // how far the surface has gone, as a clock
 uniform vec2 uSurfaceWay;       // SURFACE_WAY where kelp stands in the scene: down the current it leans with (``current_surface``)
 uniform vec3 uSun;
 uniform vec3 uSunBelow;
@@ -122,20 +122,20 @@ vec3 equirectDirection(vec2 uv) {
 }
 // Wind ripples: drifting lattice-noise octaves, stretched across the wind, each faded out as it shrinks toward
 // the pixel's footprint; the normal from central differences.
-float rippleHeight(vec2 p, float t, float footprint) {
+float rippleHeight(vec2 p, vec2 t, float footprint) {
     float h = 0.0, amplitude = 0.5, wavelength = 3.0;
     vec2 q = p;
     for (int i = 0; i < 6; ++i) {
         float fade = 1.0 - smoothstep(0.35, 0.8, footprint / wavelength);
-        vec2 drift = SURFACE_WAY * t * (0.6 + 0.25 * float(i));
-        h += amplitude * fade * (skyNoise2((q + drift) / wavelength * vec2(1.0, 1.7), 90u + uint(i)) - 0.5);
+        vec2 drift = SURFACE_WAY * (0.6 + 0.25 * float(i)), stretch = vec2(1.0, 1.7) / wavelength;
+        h += amplitude * fade * (skyNoise2(q * stretch, drift * stretch, t, 90u + uint(i)) - 0.5);
         amplitude *= 0.55;
         wavelength *= 0.52;
         q = mat2(0.8, 0.6, -0.6, 0.8) * q;
     }
     return h;
 }
-vec3 rippleNormal(vec2 p, float t, float footprint) {
+vec3 rippleNormal(vec2 p, vec2 t, float footprint) {
     float e = max(footprint * 0.5, 0.02);
     float dx = rippleHeight(p + vec2(e, 0.0), t, footprint) - rippleHeight(p - vec2(e, 0.0), t, footprint);
     float dz = rippleHeight(p + vec2(0.0, e), t, footprint) - rippleHeight(p - vec2(0.0, e), t, footprint);
@@ -151,11 +151,15 @@ vec3 basinSky(vec3 dir) {
 // Wavelets under a light with a place: the surface from below round its opening. Smooth long waves, seen in perspective; a wave's
 // face is white where it leans toward the opening, so the light gathers hot over its place and thins to single
 // glints far out, over soft dark and lighter water everywhere else.
-vec3 placedWave(vec2 p, uint seed) {        // a smooth noise and how it rises (x, z): even in its slopes, no lattice
+// A smooth noise and how it rises (x, z): even in its slopes, no lattice. It runs as skyNoise2 does, pace on clock.
+vec3 placedWave(vec2 p, vec2 pace, vec2 clock, uint seed) {
+    vec2 rest;
+    ivec2 whole = ivec2(clockCells(clock, pace.x, rest.x), clockCells(clock, pace.y, rest.y));
+    p += rest;
     vec2 cell = floor(p), f = p - cell, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
-    ivec2 c = ivec2(cell);
-    float v00 = skyLattice2(c, seed), v10 = skyLattice2(c + ivec2(1, 0), seed);
-    float v01 = skyLattice2(c + ivec2(0, 1), seed), v11 = skyLattice2(c + ivec2(1, 1), seed);
+    ivec2 a = skyRound(ivec2(cell) + whole), b = skyRound(a + 1);
+    float v00 = skyLattice2(a, seed), v10 = skyLattice2(ivec2(b.x, a.y), seed);
+    float v01 = skyLattice2(ivec2(a.x, b.y), seed), v11 = skyLattice2(b, seed);
     float k = v00 - v10 - v01 + v11;
     return vec3(mix(mix(v00, v10, u.x), mix(v01, v11, u.x), u.y), du * (vec2(v10 - v00, v01 - v00) + k * u.yx));
 }
@@ -165,19 +169,19 @@ vec3 waveletSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
     float patch_ = 8.64 * pow(uLightPlace.w / 3.6, 0.35), area = patch_ * patch_;
     float broad_ = 1.0 - 3.6 / max(uLightPlace.w, 3.6);                      // a broad light leaves soft edges
     // Its light takes the longer waves with it, where a near one picks out the short.
-    float longer = mix(1.0, 3.2, broad_), t = uSurfaceTravel, amplitude = 0.25 * longer, wave = 0.46 * longer, turn = 0.35, swell = 0.0, curve = 0.0;
+    float longer = mix(1.0, 3.2, broad_), amplitude = 0.25 * longer, wave = 0.46 * longer, turn = 0.35, swell = 0.0, curve = 0.0;
     for (int i = 0; i < 4; ++i) {
         float keep = 1.0 - smoothstep(0.22, 0.60, footprint / wave);
         if (keep <= 0.0) break;
         mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
         vec2 stretch = vec2(1.0, 0.54) / wave;                 // its crests run long across its way
-        vec3 w = placedWave((m * hit) * stretch + vec2(0.31, 0.17) * t * (i % 2 == 0 ? 1.0 : -0.8) / sqrt(wave) + 7.3 * float(i), 907u + uint(i));
+        vec3 w = placedWave((m * hit) * stretch + 7.3 * float(i), vec2(0.31, 0.17) * (i % 2 == 0 ? 1.0 : -0.8) / sqrt(wave), uSurfaceTravel, 907u + uint(i));
         rise += keep * amplitude * ((w.yz * stretch) * m);
         swell += keep * amplitude * (w.x - 0.5);
         curve += keep * amplitude * 2.2 / (wave * wave);
         amplitude *= i == 0 ? 0.46 : 0.36; wave *= 0.54; turn = 0.35 + (0.62 + 0.75 * broad_) * (i % 2 == 0 ? -1.0 : 1.0) * (1.0 + 0.35 * float(i));
     }
-    float near_ = dot(off, off) / area, w0 = skyNoise2(hit * 0.9 + 0.2 * t, 919u);
+    float near_ = dot(off, off) / area, w0 = skyNoise2(hit * 0.9, vec2(0.2), uSurfaceTravel, 919u);
     vec2 seen = off * 0.78 + rise * 5.6;
     float open_ = dot(seen, seen) / (0.020 * area), apart = 5.0 * curve * footprint / patch_;   // a pixel's change
     // A wavelet is lit or it is not: crisp edges, the brightest faces blown out.
@@ -195,7 +199,7 @@ vec3 waveletSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {
 }
 // Wavelets under the far sun: the ripples' own sizes and steepness, with smooth slopes known exactly (the ripples' come
 // from differences of a coarser noise, and broke into dashes), every size turned its own way.
-vec3 waveletNormal(vec2 p, float t, float footprint) {
+vec3 waveletNormal(vec2 p, vec2 t, float footprint) {
     vec2 rise = vec2(0.0);
     float amplitude = 0.5, wave = 3.0, turn = 0.35;
     for (int i = 0; i < 7; ++i) {
@@ -203,7 +207,7 @@ vec3 waveletNormal(vec2 p, float t, float footprint) {
         if (keep <= 0.0) break;
         mat2 m = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
         vec2 stretch = vec2(1.0, 1.35) / wave;
-        vec3 w = placedWave((m * (p + SURFACE_WAY * t * (0.6 + 0.25 * float(i)))) * stretch + 5.7 * float(i), 941u + uint(i));
+        vec3 w = placedWave((m * p) * stretch + 5.7 * float(i), (m * SURFACE_WAY) * (0.6 + 0.25 * float(i)) * stretch, t, 941u + uint(i));
         rise += amplitude * keep * ((w.yz * stretch) * m);
         amplitude *= 0.55; wave *= 0.52; turn += 0.9;
     }
@@ -413,7 +417,7 @@ void main() {
             vec2 along = normalize(uStreak + vec2(1e-4));
             q = vec2(dot(q, along) * 0.45, dot(q, vec2(-along.y, along.x)) * 1.6);
             vec2 warp = vec2(skyFbm2(q * 0.4 + vec2(uTime * 0.02, 0.0), 3, 211u), skyFbm2(q * 0.4 + vec2(3.3, uTime * 0.015), 3, 223u));
-            float c = waterCaustics(q + (warp - 0.5) * 1.6, uSurfaceTravel * 0.3);
+            float c = waterCaustics(q + (warp - 0.5) * 1.6, uSurfaceTravel, 0.3, 0.0);
             float patches = smoothstep(0.3, 0.7, skyFbm2(q * 0.18 + vec2(float(i) * 2.9), 3, 227u));
             // Thin bright threads in a soft glow of their own light.
             web += (pow(c, 6.0) + pow(c, 2.0) * 0.12) * patches * exp(-d * 0.07);
@@ -432,7 +436,7 @@ void main() {
             // Warped, as light focused through a moving surface falls: organic threads, never a cell grid.
             vec2 warp = vec2(skyFbm2(q * 0.12 + vec2(uTime * 0.01, 0.0), 3, 311u),
                              skyFbm2(q * 0.12 + vec2(5.2, uTime * 0.008), 3, 313u));
-            float c = waterCaustics(q * 0.32 + (warp - 0.5) * 2.4, uSurfaceTravel * 0.3);
+            float c = waterCaustics(q * 0.32 + (warp - 0.5) * 2.4, uSurfaceTravel, 0.3, 0.0);
             // Murky, not a lit tiling: the net shows only where broad patches of light fall (slowly drifting), soft
             // pools glow where it gathers, and the dark bed between threads stays dark.
             float patches = smoothstep(0.3, 0.75, skyFbm2(q * 0.05 + vec2(uTime * 0.006, -uTime * 0.004), 3, 317u));

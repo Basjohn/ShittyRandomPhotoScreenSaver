@@ -14,7 +14,7 @@ from rendering.gl_programs.framed_camera import FRAMED_CAMERA_GLSL
 from rendering.gl_programs.scene3d_optics import SCENE3D_OPTICS_GLSL
 from rendering.gl_programs.scene3d_spheres import SCENE3D_SPHERES_GLSL, SCENE3D_SPHERES_VERTEX_GLSL
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
-from rendering.gl_programs.steady_clock import STEADY_CELLS_GLSL
+from rendering.gl_programs.steady_clock import STEADY_ROUNDS_GLSL
 from widgets.spotify_visualizer.extruded_bubble_material_paths import CHAIN_FADE_BAND, PATH_NODES, SCENE_CYCLE_FLOOR
 
 
@@ -196,9 +196,7 @@ vec3 trailWater(int owner, float c) {
     return wakeSpline(p0, p1, p2, p3, t);
 }
 """
-_DRIFT_PATH_GLSL = STEADY_CELLS_GLSL + """
-// How far along its round something is that goes round ``pace`` times a unit of ``way`` (metres gone, a steady_clock's).
-float wayRound(vec2 way, float pace) { float rest; clockCells(way, pace, rest); return rest; }
+_DRIFT_PATH_GLSL = STEADY_ROUNDS_GLSL + """
 layout(std430, binding=6) readonly buffer EbMaterialDrift { vec4 ebMaterialDrift[]; };
 uniform int uChainDriftEnabled;
 uniform int uSnowDriftOffset;
@@ -300,12 +298,12 @@ void beadInstance() {
         slot += uStreamWander * 0.045 * sin(18.8495559 * slot + 6.2832 * beadRandom(chain, 46u));      // bunched
         if (uBirthFloor.w > 0.0) slot += 2.6 * (beadRandom(chain * 977 + k, 53u) - 0.5) / float(uBeadsPerChain);
 #endif
-        float progress = fract(slot + wayRound(uBeadTravel, scale * mix(0.7, 1.3, beadRandom(chain, 5u)) / cycle)
+        float progress = fract(slot + clockFract(uBeadTravel, scale * mix(0.7, 1.3, beadRandom(chain, 5u)) / cycle)
                                + chainMaterialPhase(chain));
         float s = progress * cycle;
         float phase = 6.2832 * beadRandom(chain, 6u);
         // The same free-chain shape, but travel now follows the authored finite Source -> End.
-        float arc = sin(s / scale * 0.23 + phase + clockSwings(uBeadTravel, 0.025)) * 0.09
+        float arc = sin(s / scale * 0.23 + phase + clockAngle(uBeadTravel, 0.025)) * 0.09
                   + sin(s / scale * 0.45 + phase * 1.7) * 0.01;
         float pathWidth = min(uWorldHalf.x, uWorldHalf.z) * 0.28 * uParticleSpread;
         vec3 sourceLine = uSceneEmission == 1 ? sceneEntry.xyz + along * s
@@ -340,7 +338,7 @@ void beadInstance() {
         {
             // Long slow bends a whole lane shares, and a shorter one each chain adds.
             float lanePhase = 6.2832 * beadRandom(int(beadRandom(chain, 41u) * uLaneCount), 47u);
-            vec2 bend = vec2(0.75 * sin(0.43 * s + lanePhase + clockSwings(uBeadTravel, 0.03)) + 0.16 * sin(1.30 * s + phase),
+            vec2 bend = vec2(0.75 * sin(0.43 * s + lanePhase + clockAngle(uBeadTravel, 0.03)) + 0.16 * sin(1.30 * s + phase),
                              0.55 * cos(0.37 * s + 1.7 * lanePhase) + 0.14 * cos(1.10 * s + 1.3 * phase));
             p += uStreamWander * (across * bend.x + depthAxis * bend.y);
         }
@@ -360,14 +358,14 @@ void beadInstance() {
                        + side * (COLUMN[column] * spread + (beadRandom(chain, 44u) - 0.5) * 0.45 + (beadRandom(column, 54u) - 0.5) * 0.16 * (at - 0.5 * whole))   // no two lean alike
                        + deep * ((beadRandom(column, 43u) * 2.0 - 1.0) * spread * 0.6 + (beadRandom(chain, 45u) - 0.5) * 0.45)
                        + across * (1.15 * (arc + (beadRandom(chain * 977 + k, 7u) - 0.5) * 0.035)
-                                   + uStreamWander * (0.75 * sin(0.43 * at + turn + clockSwings(uBeadTravel, 0.03)) + 0.16 * sin(1.30 * s + phase)))
+                                   + uStreamWander * (0.75 * sin(0.43 * at + turn + clockAngle(uBeadTravel, 0.03)) + 0.16 * sin(1.30 * s + phase)))
                        + depthAxis * ((beadRandom(chain * 977 + k, 8u) - 0.5) * 0.1
                                       + uStreamWander * (0.55 * cos(0.37 * at + 1.7 * turn) + 0.14 * cos(1.10 * s + 1.3 * phase)));
             p = mix(p, there, uStreamLanes);
             drifts = column;
             float gaps = mix(2.6, 5.6, beadRandom(column, 56u));
             gap = smoothstep(0.30, 0.46, beadRandom(chain * 977 + k / 6, 52u))
-                * mix(0.10, 1.0, smoothstep(0.05, 0.34, 0.5 + 0.5 * sin(6.2832 * (at / gaps - wayRound(uBeadTravel, 1.0 / gaps) + beadRandom(column, 55u)))));
+                * mix(0.10, 1.0, smoothstep(0.05, 0.34, 0.5 + 0.5 * sin(6.2832 * (at / gaps - clockFract(uBeadTravel, 1.0 / gaps) + beadRandom(column, 55u)))));
         }
         if (uBeadScatter > 0.0) {
             // A plume: each bead's own (Gaussian) place across and in depth, widening as the chain rises. Stable per
@@ -381,7 +379,7 @@ void beadInstance() {
         p += chainDisplacement(drifts, run);
         // A whole-chain lifetime, independent for each stable seed; both population changes and
         // cycling cohorts fade in and out, not jump through integer chain draw-count changes.
-        float life = fract(wayRound(uBeadTravel, 0.035) + beadRandom(chain, 24u));
+        float life = fract(clockFract(uBeadTravel, 0.035) + beadRandom(chain, 24u));
         float lifetimeFade = smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.82, 1.0, life));
         // The population's edge fades across a band of chains (chain_opacity in extruded_bubble_material_paths).
         float band = clamp(2.0 * uChainFill, 1.0, CHAIN_FADE_BAND);
@@ -448,7 +446,7 @@ void beadInstance() {
         float population = 1.0 - smoothstep(0.30 + 0.65 * share, 0.40 + 0.65 * share, beadRandom(seed, 18u));
         // Parent reaction moves the attachment point, not the whole trail's size/shape.
         float reach = nominalRadius * 9.0;
-        float along_ = pow(fract(beadRandom(seed, 19u) + wayRound(uBeadTravel, 0.05 / max(reach, 1e-3))), 0.7) * reach;
+        float along_ = pow(fract(beadRandom(seed, 19u) + clockFract(uBeadTravel, 0.05 / max(reach, 1e-3))), 0.7) * reach;
         float spread = nominalRadius * (0.15 + along_ / reach * 0.8);
         vec2 g = sqrt(-2.0 * log(max(beadRandom(seed, 20u), 1e-6))) * vec2(cos(6.2832 * beadRandom(seed, 21u)),
                                                                          sin(6.2832 * beadRandom(seed, 21u)));
@@ -518,14 +516,14 @@ void beadInstance() {
     if (uSceneEmission == 1) {
         vec4 sceneEntry = sceneInlet(beadRandom(i, 34u), seed.xz, along, uWorldCenter, uWorldHalf, uSceneFaces);
         float cycle = sceneCycle(sceneEntry.w);
-        float progress = cloudProgress(uSnowDriftOffset, material, fract(seed.y + wayRound(uSnowDrift, 1.0 / cycle)));
+        float progress = cloudProgress(uSnowDriftOffset, material, fract(seed.y + clockFract(uSnowDrift, 1.0 / cycle)));
         p = sceneEntry.xyz + along * (progress * cycle);
         vec3 undrifted = p;
         p += material.xyz;
         vOpacity *= scenePathFade(p, uWorldCenter, uWorldHalf, progress * cycle, sceneEntry.w, 0.005)
                   * driftWallFade(p, undrifted, uWorldCenter, uWorldHalf);
     } else if (pathEnabled) {
-        float progress = cloudProgress(uSnowDriftOffset, material, fract(seed.y + wayRound(uSnowDrift, 1.0 / pathLength)));
+        float progress = cloudProgress(uSnowDriftOffset, material, fract(seed.y + clockFract(uSnowDrift, 1.0 / pathLength)));
         float width = min(uWorldHalf.x, uWorldHalf.z) * 0.46 * uParticleSpread;
         p = mix(uStreamSource, uStreamEnd, progress)
           + across * (seed.x * 2.0 - 1.0) * width
@@ -536,7 +534,7 @@ void beadInstance() {
     } else {
         // Retains the original contract for old native bead diagnostic tests.
         vec3 pace = along / (2.0 * uWorldHalf);
-        vec3 at = fract(seed + vec3(wayRound(uSnowDrift, pace.x), wayRound(uSnowDrift, pace.y), wayRound(uSnowDrift, pace.z)));
+        vec3 at = fract(seed + vec3(clockFract(uSnowDrift, pace.x), clockFract(uSnowDrift, pace.y), clockFract(uSnowDrift, pace.z)));
         p = uWorldCenter + (at * 2.0 - 1.0) * uWorldHalf;
     }
     if (uSceneEmission != 1) {
@@ -610,7 +608,7 @@ void speckInstance() {
                                   uWorldCenter, uWorldHalf, uSceneFaces);
     vec4 material=cloudMaterial(uSpeckDriftOffset,i);
     float cycle = uSceneEmission == 1 ? sceneCycle(sceneEntry.w) : lengthPath;
-    float progress = cloudProgress(uSpeckDriftOffset, material, fract(seed.y + wayRound(uSpeckTravel, 1.0 / cycle)));
+    float progress = cloudProgress(uSpeckDriftOffset, material, fract(seed.y + clockFract(uSpeckTravel, 1.0 / cycle)));
     float sideWidth = min(uWorldHalf.x, uWorldHalf.z) * 0.52 * uParticleSpread;
     vec3 p = uSceneEmission == 1 ? sceneEntry.xyz + pathDir * (progress * cycle)
              : mix(uSpeckSource, uSpeckEnd, progress)
