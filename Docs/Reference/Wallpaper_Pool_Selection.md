@@ -88,10 +88,12 @@ Each pass, the first of an empty cache included, may ask for **six documents** (
 and ordinary pools cost one, NASA two (search plus exactly ONE manifest, for one picture). One page of a pool gives at
 most three pictures (`MAX_IMAGES_PER_LISTING`), taken in chance order; the next ones come from another page. A custom
 feed is read once per pass, newest entry first. One draw looks at no more than eight pictures, a pass at forty; a source
-that has nothing (more) to give is left out for the rest of the pass and its draws go to the others. An empty cache's
-startup keeps its twenty-second cooperative deadline. In-flight reads retain the existing transport timeouts (ordinary
-silent listing waits up to three seconds, image reads five), so the deadline is not a hard process deadline. Queue
-construction keeps its existing synchronous disk-cache warm preload but performs no synchronous network acquisition.
+that has nothing (more) to give is left out for the rest of the pass and its draws go to the others. A picture that
+could not be fetched is left alone for a while (`remember_rejected`: seven days when it is gone, an hour when the site
+was only busy), so dead entries at the top of a feed do not hold up those below. An empty cache's startup keeps its
+twenty-second cooperative deadline. In-flight reads retain the existing transport timeouts (ordinary silent listing
+waits up to three seconds, image reads five), so the deadline is not a hard process deadline. Queue construction keeps
+its existing synchronous disk-cache warm preload but performs no synchronous network acquisition.
 
 **Which page** a pool shows is drawn too, within the pages that a pool of that kind is known to fill
 (`listing_pages`), so two starts do not begin with the same 24 pictures. Wallhaven and the boards are asked for pictures
@@ -103,7 +105,10 @@ of the source: the depth halves, then the time window widens (today, week, month
 background passes go on with. Due are, first, pictures of a source the user no longer has (after six hours), then stale
 ones, oldest first. An old picture is retired only after its replacement is on disk. The cache remembers for 60 days
 which pictures it has shown and retired (`pool.json`, `shown`); such a picture comes back only to fill an empty place,
-and only when its source has nothing else.
+and only when its source has nothing else. When nobody had anything new for what is due, the next question waits two
+hours (`ASK_AGAIN_HOURS`). A retired picture's file stays until the app ends or a day has gone by
+(`_delete_long_retired`), since a display may still show it; one that another process retired stays if this one has
+fetched it again.
 
 The single IO completion merges through the existing queue-cap/dedup owner and posts one coordinator/queue/runtime-
 fenced GUI continuation to foreground image admission. Startup hydration does not add playback randomization or retire

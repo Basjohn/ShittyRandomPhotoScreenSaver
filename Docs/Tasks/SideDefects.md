@@ -23,6 +23,10 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
+- [ ] **Porcelain Cobalt shows two chosen things too faintly (24 Dec, seen on the wallpaper sources' page).** The dot of
+      a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
+      Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
+      in all light themes and give them the contrast the other themes have. Owner: the next theme round.
 - [ ] **A bubble before the lens may cover half the view on a loud beat (23 Dec, slide 8 of the first full show).**
       R-219 lets the solo shell nearest to the lens fade once it takes more than 0.30 of the view (gone at 0.52), but
       `ebLens` (`rendering/gl_programs/extruded_bubble_shade_glsl.py`) measures the steady radius while the shell is
