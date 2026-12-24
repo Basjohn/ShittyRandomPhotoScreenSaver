@@ -58,6 +58,12 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       `extruded_bubble_shade_glsl.py` (`embers`, `glimmer`), which a single shell draws with `glassRound` at 1. Left
       alone, for its cure moves every lit preset's points: lay them out across the view ray, as `clearGlass` does
       its glints. Owner: Extruded Bubble's glass, with its next pass.
+- [ ] **A dashed dark line one pixel wide inside a fused pair with ice (24 Dec, on main as well).** Where the nearer
+      shell's outline crosses the other's rime, every few pixels one shows the dark water ((224 to 232, 430 to 530) of
+      the ice proof's scene, 3840x2160, 9.5 s of `1985_loud1`). Seen in the picture; the cause is not proven: probably
+      `frostOver` (`rendering/gl_programs/extruded_bubble_frost.py`), which lets the rime go by nearly half at the very
+      outline so that the glass keeps its hairline, also where the outline is one of the pair's inner ones. Cure to try:
+      ask there whether water or the other shell lies behind. Owner: the ice's builder, with the crystals.
 - [ ] **Extruded Bubble's stored reactivity check refuses before it replays (23 Dec, found on main).**
       `native_record_identity --mode extruded_bubble --store compare --layers L` stops with "missing or stale material
       provenance" for all 13 stored runs: their `settings_sha256` is no longer the mode's. The recordings and the
