@@ -436,8 +436,22 @@ Guided Setup follow-ups and a theme catalogue release question.
       - [ ] NVIDIA first, Windows and Linux: load at full clock (the driver's % x clock / the card's highest clock) as
         the number, the clock and the watts beside it. Same sampler pulse, off the GUI thread, dormant without a card.
         The reader moves to a place both the card and `--usage` own.
-      - [ ] AMD and Intel by their driver's own way, each measured first (Linux AMD: the kernel's `gpu_busy_percent`).
-        Where nothing cheap answers, the GPU row is not there: no empty row, no Windows counters.
+      - [ ] AMD and Intel, best effort (operator, 24 Dec: "it could just gently fail and not show a section then for
+        that hardware if something goes wrong"). **One rule for all makers:** the row shows only while load, clock and
+        highest clock all read well; watts may be missing. Anything else (no library, a call that fails, a number out of
+        range) takes the row away, with one line in the log, and the card closes up. Never a zero, a guess or Windows'
+        counters. We have no such card, so the log line and the page say "not tried on real hardware" until a user's log
+        shows one. What the makers' own pages say (read 24 Dec):
+        - AMD on Windows, ADLX (C is supported): `IADLXPerformanceMonitoringServices::GetCurrentGPUMetrics`, then
+          `GPUUsage`, `GPUClockSpeed` in MHz, `GPUTotalBoardPower` in W; highest clock from
+          `IADLXGPUMetricsSupport::GetGPUClockSpeedRange`. The library's name is `ADLX_DLL_NAME` in the SDK's header.
+        - AMD on Linux, files of the kernel's `amdgpu`: `gpu_busy_percent`, `freq1_input` in Hz, `power1_average` or
+          `power1_input` in microwatts, highest clock from the last line of `pp_dpm_sclk`.
+        - Intel on Windows, IGCL: comes with the driver, 64-bit programs only. Its telemetry call and fields are **not
+          confirmed yet** (the header is too long for one reading): look at `ctlPowerTelemetryGet` first.
+        - Intel on Linux: the clock is in the kernel's files, a cheap load figure was not found.
+      - [ ] Tests with a made-up library for each maker: good, absent, failing halfway, nonsense numbers; and one that
+        fails for good after a good start.
       - Settings as the card's other rows have them ([Settings architecture](../Architecture/Settings_Architecture.md)).
 - [ ] **Looking through the Visualizers in Settings does not change the one that is open (operator, 24 Dec; early):**
   "Right now you can fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when
