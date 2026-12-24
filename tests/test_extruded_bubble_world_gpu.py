@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 import pytest
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 from rendering.gl_programs.extruded_bubble_program import EB_LENS_FADE
 
 
@@ -39,7 +39,7 @@ def sphere_pixels(qt_app, request):
         NEAR_FRAGMENT, NEAR_CLUSTER_FRAGMENT,
     )
     from rendering.gl_programs.extruded_bubble_scene import camera
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from rendering.quick.visualizer.implementations.extruded_bubble import _near_spread
     from tools.pass_block_gl import PassBlockGL
     from tools.labs.render_target import OffscreenRenderTarget
@@ -84,7 +84,7 @@ def sphere_pixels(qt_app, request):
         def draw(kind,centre=(0.,0.,-6.),radius=.6,alpha=1.,second=None,alphas=None,diag=5,
                  circle=False,composite=False,orientation=None,extra=(.3,0.),
                  depth=False,occluder_depth=1.,blend=0.,**uniforms):
-            from rendering.quick.scene3d.defocus import DefocusLayer
+            from tools.gl_reference.defocus import DefocusLayer
             span=tan
             projection_matrix=projection
             budget=_near_spread(height)

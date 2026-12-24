@@ -599,9 +599,9 @@ Small glass spheres that run down the ribbons (operator, 16 Dec).
   strength.
 - Floor contact (sheets deform onto the floor) is a rule, not a control.
 - **Floor Give** (opt-in, 0 = the rigid floor, drawn exactly as before): where a lower edge comes down onto the floor
-  the wet floor yields in a soft dent and the ribbon dips in instead of being flattened along the plane. Owner:
-  `rendering/quick/scene3d/floor_give.py` reduces the published packet once per frame on GPU (two small compute
-  passes, `rendering/gl_programs/waveform_floor_give.py`) to a bounded field: per world x and ribbon the dent depth (the
+  the wet floor yields in a soft dent and the ribbon dips in instead of being flattened along the plane. The
+  published packet is reduced once per frame on GPU (two small compute passes,
+  `rendering/gl_programs/waveform_floor_give.py`) to a bounded field: per world x and ribbon the dent depth (the
   Give share of the edge's softplus reach below floor + gap), its z centre and z radius (reach-weighted over the exact
   cambered section, so the dent follows a turning sheet continuously), blurred along x. `FLOOR_GIVE_GLSL` sums the
   Gaussian dents and soft-caps them (`Floor.give_depth`): no crease, no hole. The floor's ray marches then bisects to
@@ -900,7 +900,7 @@ Taken from the guide (§3, §5, §7, §8, §12, §13A-C) and the lab plan's WR-0
 
 ## 5. Current implementation and admission work
 
-The retained scene is `rendering/quick/scene3d/waveform.py:WaveformScene`; production supplies the existing Quick
+The retained scene is `tools/gl_reference/waveform.py:WaveformScene`; production supplies the existing Quick
 frame/context, while the lab supplies explicit diagnostic time/camera. Plain scene inputs live in
 `core/waveform_ribbon_scene.py`, appearance values in `core/ribbon_style.py`. No production owner imports the lab.
 Retirement stays context-owned, attempts independent cleanup and retains failed handles for retry.

@@ -20,7 +20,6 @@ from ui.widget_theme_spec import (
 from ui.widget_theme_io import (
     WIDGET_THEME_FILE_EXTENSION,
     WidgetThemeFileError,
-    load_widget_theme_or_default,
     load_widget_theme_file,
     save_widget_theme_file,
     widget_theme_from_json,
@@ -78,17 +77,11 @@ def test_wrong_format_or_schema_rejects_whole_theme():
         widget_theme_from_json(json.dumps(payload))
 
 
-def test_safe_loader_falls_back_to_default_dark(tmp_path):
-    # None means no override requested.
-    assert load_widget_theme_or_default(None).theme == DEFAULT_DARK_WIDGET_THEME
-    assert load_widget_theme_or_default(None).used_fallback is True
-    # An invalid file falls back rather than raising.
+def test_a_broken_file_is_refused_whole(tmp_path):
     bad = tmp_path / "broken.srwtheme"
     bad.write_text("{ not json", encoding="utf-8")
-    result = load_widget_theme_or_default(bad)
-    assert result.theme == DEFAULT_DARK_WIDGET_THEME
-    assert result.used_fallback is True
-    assert result.error
+    with pytest.raises(WidgetThemeFileError):
+        load_widget_theme_file(bad)
 
 
 def test_save_round_trips_a_real_file(tmp_path):
@@ -100,4 +93,4 @@ def test_save_round_trips_a_real_file(tmp_path):
     )
     path = tmp_path / f"Ocean{WIDGET_THEME_FILE_EXTENSION}"
     save_widget_theme_file(edited, path)
-    assert load_widget_theme_or_default(path).theme == edited
+    assert load_widget_theme_file(path) == edited

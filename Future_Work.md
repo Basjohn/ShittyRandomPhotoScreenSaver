@@ -260,8 +260,6 @@ Ideas and no-consumer items taken out of `Current_Plan.md`. Admit one back only 
   render scale for the other modes.
 - Studio shape instrument extras (operator's call): a pop-out larger canvas; Spline Curve's layer nodes and Voxel
   Sphere's zone boundaries on the same instrument; Shift axis lock, snapping and double-click reset.
-- Production never calls `engine_lifecycle.cleanup` (the terminal path is `stop(exit_app=True)` and its barrier
-  finalization); only tests reach it. A change to one terminal path must check the other.
 - Dead evidence references (`tools/artifact_migration.py refs` lists them): `logs/evidence_chest/08_*` in
   Historical_Bugs R-53 to R-62 and several `.artifacts/evidence` folders cited by the Ribbon docs. Prune or mark
   historical.

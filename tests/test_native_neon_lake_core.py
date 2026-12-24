@@ -330,7 +330,7 @@ def test_the_shafts_shaders_are_overlay_glow_but_for_the_shafts_lines_in_their_p
 def _python_term() -> str:
     """Python's shafts term (target.py ``_with_shafts``) in the core's names: its uv the glow's, its colour the
     block's ``u_shaft_colour``, its read at level 0."""
-    from rendering.quick.scene3d import target
+    from tools.gl_reference import target
 
     (line,) = [ln.strip() for ln in target._COMPOSITE_OVERLAY_SHAFTS_FRAGMENT.splitlines() if "uShafts," in ln]
     return (line.replace("texture(uShafts, (vec2(texel) + 0.5) * uBloomScale)", "textureLod(uShafts, glowUv, 0.0)")
@@ -338,7 +338,7 @@ def _python_term() -> str:
 
 
 def test_the_core_term_is_python_s_shafts_term_and_python_adds_it_where_the_core_does():
-    from rendering.quick.scene3d import target
+    from tools.gl_reference import target
 
     assert _python_term() == SHAFT_ADD
     assert SHAFT_ALONE == SHAFT_ADD.replace("glow += ", "vec3 glow = ")

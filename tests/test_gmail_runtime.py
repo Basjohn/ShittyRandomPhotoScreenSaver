@@ -389,8 +389,7 @@ def test_family_adapter_carries_generation_into_shared_owner(monkeypatch, genera
     # Substitute only retained pixels; use the production adapter/model/service
     # admission path that previously lost generation before timer registration.
     monkeypatch.setattr(gmail, "RetainedGmailPresentation", lambda **kwargs: SimpleNamespace(**kwargs))
-    host = SimpleNamespace(get_runtime_widget_registry=lambda: {})
-    runtime = WidgetRuntimeManager(host)
+    runtime = WidgetRuntimeManager()
     bounds = OverlayWidgetGeometry(0, 0, 1920, 1080)
     presentation = GmailFamilyAdapter().build(
         widget_id="gmail", widgets_config={"gmail": {"enabled": True}},

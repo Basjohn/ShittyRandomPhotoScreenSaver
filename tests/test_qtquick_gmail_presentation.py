@@ -614,11 +614,6 @@ def test_gmail_open_is_refused_during_action_menu_gesture_suppression() -> None:
 def test_real_gmail_runtime_drives_registered_scene_host_actions_and_state_in_place(
     qt_app, monkeypatch
 ) -> None:
-    class _Host:
-        @staticmethod
-        def get_runtime_widget_registry():
-            return {}
-
     reset_shared_gmail_runtime_for_tests()
     cached = (
         _email("one", subject="cached first message"),
@@ -674,7 +669,7 @@ def test_real_gmail_runtime_drives_registered_scene_host_actions_and_state_in_pl
     )
     factory = QuickSceneFactory()
     controller = QuickSceneController(window=window, factory=factory)
-    runtime_owner = WidgetRuntimeManager(_Host())
+    runtime_owner = WidgetRuntimeManager()
     config = _config(limit=2, group_threads=False)
     model = GmailPresentationModel(config, _style(config), runtime_generation=72, parent=window)
     service = runtime_owner.ensure_widget_service(

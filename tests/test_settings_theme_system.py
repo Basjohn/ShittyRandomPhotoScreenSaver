@@ -65,7 +65,7 @@ def test_theme_directory_resolution_precedence(monkeypatch, tmp_path, windows_pl
     explicit = tmp_path / "explicit"
 
     # Explicit injection always wins, independent of frozen/installed state.
-    monkeypatch.setattr(theme_paths, "_is_frozen_runtime", lambda: True)
+    monkeypatch.setattr(theme_paths, "is_installed_runtime", lambda: True)
     assert theme_paths.resolve_settings_themes_directory(explicit) == explicit
 
     # A frozen/installed runtime resolves the curated machine-wide ProgramData
@@ -77,7 +77,7 @@ def test_theme_directory_resolution_precedence(monkeypatch, tmp_path, windows_pl
     )
 
     # Script/dev (non-frozen) falls back to the bundled source ``themes`` root.
-    monkeypatch.setattr(theme_paths, "_is_frozen_runtime", lambda: False)
+    monkeypatch.setattr(theme_paths, "is_installed_runtime", lambda: False)
     fallback = theme_paths.resolve_settings_themes_directory()
     assert fallback.name == "themes"
     assert fallback.parent == Path(theme_paths.__file__).resolve().parent.parent

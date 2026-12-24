@@ -91,7 +91,7 @@ PULSE_ORIGIN = 44.          # world x of the edge origins: just beyond the view 
 # 44 a swell reached a +-16 view ~2 s after its beat with 5% of its fresh strength. Centre Out (born in view) and the
 # other modes (wider envelopes that already reach the view) are untouched; without a supplied span nothing changes.
 VIEW_MARGIN = 2.5
-# Pulse Rim reads the published field against one reference level (rendering/quick/scene3d/pulse_rim.REFERENCE), set
+# Pulse Rim reads the published field against one reference level (rendering/quick/scene3d/waveform_values.REFERENCE), set
 # where a swell carries HALF the injected energy, as each Centre Out swell does (pulse_sources splits a release between
 # its sources). An edge swell carries all of it, and once seen at full strength its in-view field is twice Centre Out's
 # (6 Nov, recorded continuous play at +-16: peak p50 .42 vs .21, median .19 vs .10), which lit the rims at their ceiling

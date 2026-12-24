@@ -669,14 +669,14 @@ class _Reference:
     into R32F attachments in an offscreen OpenGL context."""
 
     def __init__(self) -> None:
-        from rendering.quick.offscreen_target import OffscreenRenderTarget
+        from tools.gl_reference.offscreen_target import OffscreenRenderTarget
 
         self.context = OffscreenRenderTarget(4, 4, label="n55-float-reference")
         self.programs: dict[str, int] = {}
         self.deletes: list = []
 
     def program(self, vertex: str, fragment: str) -> int:
-        from rendering.quick.render.gl_resources import compile_program
+        from tools.gl_reference.gl_resources import compile_program
 
         key = vertex + fragment
         if key not in self.programs:
@@ -762,7 +762,7 @@ class _Reference:
             gl.glDeleteTextures(planes, textures)
 
     def close(self) -> None:
-        from rendering.quick.render.gl_resources import delete_program
+        from tools.gl_reference.gl_resources import delete_program
 
         with self.context.current():
             for program in self.programs.values():
@@ -773,7 +773,7 @@ class _Reference:
 def round_reference(out) -> dict:
     """The Python side (``mesh_buffer_check``'s reference child): every format and size, the frames saved."""
     import numpy as np
-    from rendering.quick.scene3d.heightfield import HeightfieldTexture
+    from tools.gl_reference.heightfield import HeightfieldTexture
 
     arrays, checks = {}, {}
     reference = _Reference()

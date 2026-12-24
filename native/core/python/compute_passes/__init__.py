@@ -375,7 +375,7 @@ void main()
 
 def population_shaders() -> dict[str, str]:
     """The product's three population programs for the harness hooks (``population.py``), verbatim."""
-    from rendering.quick.scene3d.population import population_programs
+    from tools.gl_reference.population import population_programs
 
     (_count_key, count), (_scan_key, scan), (_scatter_key, scatter) = population_programs("n33", POPULATION_HOOKS)
     return {"population_count.comp": count, "population_scan.comp": scan, "population_scatter.comp": scatter}

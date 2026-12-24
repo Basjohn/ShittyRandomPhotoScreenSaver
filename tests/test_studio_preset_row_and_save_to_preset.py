@@ -18,7 +18,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QAbstractButton
 
-from core.animation import AnimationManager
 from core.settings import visualizer_presets as vp
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.default_contract import require_canonical_default
@@ -57,7 +56,7 @@ def real_dialog(qt_app, tmp_path):
 
     def make(mode=MODE, modes=(MODE,)):
         manager = _manager(tmp_path, mode, modes)
-        dialog = SettingsDialog(manager, AnimationManager())
+        dialog = SettingsDialog(manager)
         QCoreApplication.processEvents()
         dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
         built.append((dialog, manager))
@@ -522,7 +521,7 @@ def test_frozen_explicit_save_targets_shared_programdata_and_never_bundle(
     bundle_before = {p.name: p.read_bytes() for p in (bundled / MODE).glob("*.json")}
     for name in ('_PRESETS','_PRESET_SOURCE_PATHS','_PRESET_SOURCE_SLOTS','_LOADED_SOURCE_PATHS'):
         monkeypatch.setattr(vp, name, dict(getattr(vp, name)))
-    monkeypatch.setattr(vp, "_is_frozen_build", lambda: True)
+    monkeypatch.setattr(vp, "is_installed_runtime", lambda: True)
     monkeypatch.setattr(vp, "_bundled_presets_root", lambda: bundled)
     monkeypatch.setattr(vp, "_shared_presets_root", lambda: shared)
     monkeypatch.setattr(vp, "_snapshot_presets_root", lambda: tmp_path / "overrides")

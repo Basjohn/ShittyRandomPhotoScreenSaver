@@ -98,7 +98,6 @@ def main(argv=None) -> int:
     app = QApplication.instance() or QApplication([])
     if QGuiApplication.platformName() != "offscreen":
         raise RuntimeError("refusing to run: the Qt platform is not offscreen")
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from tools.settings_border_experiment import pick_themes
     from ui.settings_dialog import SettingsDialog
@@ -305,7 +304,7 @@ def main(argv=None) -> int:
         settings.set("sources.folders", [str(profile)])
         settings.set("ui.last_tab_key", "themes")
         settings.set("appearance.selected_id", entry.theme_id)
-        dialog = SettingsDialog(settings, AnimationManager(owner="settings:borderless-capture"),
+        dialog = SettingsDialog(settings,
                                 themes_directory=root / "themes")
         try:
             dialog.resize(W, H)

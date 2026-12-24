@@ -53,13 +53,11 @@ def test_the_catcher_records_an_unparented_widget_made_visible(top_level_shows):
 
 
 def test_building_every_settings_tab_shows_no_window_of_its_own(top_level_shows, tmp_path):
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
 
     settings = SettingsManager(application="test_transient_windows", storage_base_dir=tmp_path)
-    animations = AnimationManager()
-    dialog = SettingsDialog(settings, animations)
+    dialog = SettingsDialog(settings)
     try:
         for index in range(len(dialog._tab_keys)):
             dialog._ensure_tab_built(index)
@@ -68,5 +66,4 @@ def test_building_every_settings_tab_shows_no_window_of_its_own(top_level_shows,
     finally:
         dialog.close()
         dialog.deleteLater()
-        animations.stop()
         QApplication.processEvents()

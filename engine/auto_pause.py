@@ -107,7 +107,6 @@ class AutoPause:
         self._time_fired = False
         self._idle_fired = False
         self._handle: Any = None
-        self._closed = False
         owner.observe(self._on_reason_edge)
 
     # ------------------------------------------------------------------------------------------------ reading
@@ -126,7 +125,7 @@ class AutoPause:
     # ------------------------------------------------------------------------------------------------ the deadline
     def _may_run(self) -> bool:
         state = self._owner.state
-        return (not self._closed and state.display_power_on and PAUSE_SETTINGS_SESSION not in state.reasons
+        return (state.display_power_on and PAUSE_SETTINGS_SESSION not in state.reasons
                 and self._on("auto_enabled"))
 
     def _deadline(self) -> float | None:
@@ -166,13 +165,6 @@ class AutoPause:
             self._started = self._last_move = self._clock()
         self.rearm()
 
-    def close(self) -> None:
-        """Cleanup: the timers stop and nothing arms again."""
-        self._closed = True
-        self._cancel()
-        self._forget_lost()
-        self._sync_listening()
-
     def _on_deadline(self) -> None:
         self._handle = None
         if not self._may_run():
@@ -187,7 +179,7 @@ class AutoPause:
         somebody woke the displays. With Auto-Resume On Display Wake what came due in the dark never pauses, and a
         pause already held ends once the displays have settled (``on_wake_settled``)."""
         state = self._owner.state
-        if (self._closed or state.display_power_on or PAUSE_SETTINGS_SESSION in state.reasons
+        if (state.display_power_on or PAUSE_SETTINGS_SESSION in state.reasons
                 or not self._on("auto_enabled")):
             return
         if self._resumes_on("auto_resume_display_enabled"):
@@ -229,14 +221,14 @@ class AutoPause:
     def _auto_resume(self, cause: str) -> bool:
         """The manual resume, made by the saver: only while nothing but AUTO-PAUSE holds the pause. Whether it ended
         one."""
-        if self._closed or not self._only_auto_holds():
+        if not self._only_auto_holds():
             return False
         logger.info("[AUTO_PAUSE] resume: %s", cause)
         return self._owner.manual_resume()
 
     def _sync_listening(self) -> None:
         """Listen for activity exactly while AUTO-PAUSE alone holds the pause and Resume On Activity is on."""
-        wanted = (not self._closed and self._only_auto_holds() and self._resumes_on("auto_resume_activity_enabled"))
+        wanted = self._only_auto_holds() and self._resumes_on("auto_resume_activity_enabled")
         if wanted == self._listening:
             return
         self._listening = wanted
@@ -293,7 +285,7 @@ class AutoPause:
 
     def on_wake_settled(self) -> None:
         """The settle ran its length on live displays: what it owes ends the pause now, by today's settings."""
-        if self._closed or not self._unsettled or not self._owner.state.display_power_on:
+        if not self._unsettled or not self._owner.state.display_power_on:
             return
         self._unsettled = False
         wakes = self._resumes_on("auto_resume_display_enabled")
@@ -398,7 +390,7 @@ class AutoPause:
         The first loss arms the one grace; a loss while the grace runs or the pause holds joins the displays waited
         for. Auto-Resume On Display Wake waits for its return whether or not the loss pauses. One lost while the
         displays settle begins that again now: its topology change is told only some 250 ms later."""
-        if self._closed or not self._follows_lost():
+        if not self._follows_lost():
             return
         self._lost.add(str(key))
         self._back.discard(str(key))    # back and gone again: no return
@@ -431,8 +423,6 @@ class AutoPause:
     def _on_display_grace(self) -> None:
         """The grace's end: one look at the screen list. A display back gives no pause; one still gone pauses."""
         self._grace = None
-        if self._closed:
-            return
         self._lost = {key for key in self._lost if not self._is_present(key)}
         if not self._lost:
             logger.info("[AUTO_PAUSE] display back within the grace: no pause")
@@ -451,7 +441,7 @@ class AutoPause:
         a wake does: one that never returns holds nothing up. Once every one is back a pending grace ends, and a held
         ``auto_display`` clears with the settle (the resume glow plays). A different display does nothing, but any
         change while the displays settle begins that again."""
-        back = set() if self._closed else {key for key in self._lost if self._is_present(key)}
+        back = {key for key in self._lost if self._is_present(key)}
         if back:
             logger.info("[AUTO_PAUSE] display back keys=%s, still lost=%s", ",".join(sorted(back)),
                         ",".join(sorted(self._lost - back)) or "-")
@@ -460,7 +450,7 @@ class AutoPause:
             if not self._lost:
                 self._forget_lost()
                 self._loss_over = True
-        if (back or self._unsettled) and self._owner.state.display_power_on and not self._closed:
+        if (back or self._unsettled) and self._owner.state.display_power_on:
             self._begin_settle()
 
     def _is_present(self, key: str) -> bool:

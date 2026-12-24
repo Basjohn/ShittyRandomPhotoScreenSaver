@@ -359,12 +359,11 @@ Evidence: `.artifacts/evidence/native_core/linux_compatibility/20261202_elf/` (`
 
 ## Build dependency inventory input
 
-The source-only packaging audit is retained in `.artifacts/handover/reactivity_windows/BUILD_DEPENDENCY_AUDIT.md`.
-`main.py` loads no PyOpenGL any more (24 Dec); portable Nuitka declarations still include the package.
-Trace remaining runtime consumers before removal; tests/tools and shipped payload needs can differ. This is not
-permission to drop the supported OpenGL backend. Qt platform/multimedia/QML plugins, RCC/QSB/assets, Pulse utilities,
-D-Bus services and host driver/loader dependencies need actual frozen inventory and missing-dependency controls
-before deriving DEB Depends/Recommends and AppImage bundled libraries. `Linux_Plan.md` §2D owns the live tasks.
+The source-only packaging audit is retained in `.artifacts/handover/reactivity_windows/BUILD_DEPENDENCY_AUDIT.md`. No
+product module imports PyOpenGL and no build includes it (24 Dec); it stays a development dependency of tools and tests.
+The OpenGL backend is Qt's and the core's own and needs none of it. Qt platform/multimedia/QML plugins, RCC/QSB/assets,
+Pulse utilities, D-Bus services and host driver/loader dependencies need actual frozen inventory and missing-dependency
+controls before deriving DEB Depends/Recommends and AppImage bundled libraries. `Linux_Plan.md` §2D owns the live tasks.
 
 ## Admitted pre-import dependency validation
 
@@ -669,14 +668,9 @@ capability-bound, not passed. A future real probe needs a private Pulse socket/n
 and generated silence, and a private D-Bus session with a test-owned MPRIS player. Do not use the operator's
 session/default sink or imply that fake transport proves actual services. No additional provisioning was performed.
 
-PyOpenGL remains product-reachable (`main.py`'s own import went on 24 Dec):
-`rendering/quick/bootstrap.py::validate_current_opengl_context` queries actual GL/GLSL/vendor/renderer and required
-entry points. Native Waveform value generation still imports GL-owning `scene3d` modules, including
-floor/fog/ribbon/bursts/waveform; native Extruded Bubble uses `scene3d/defocus.py` and `probe.py`. Native route also
-reads `ribbon_bursts.BURST_QUAD`. These are migration seams, not grounds for deleting the dependency immediately. Move
-context validation to existing Qt/native ownership while preserving explicit GL capability refusal, then extract shared
-pure values from GL renderer modules with affected-mode parity/import-blocker checks. Independent GL reference tools
-remain valid development consumers. Only exclude the frozen dependency after both profiles/backends pass without it.
+PyOpenGL left the product on 24 Dec: the context check asks Qt, the shared values stand apart from the classes that drew
+(`tools/gl_reference/`), and neither the Windows nor the Linux build names the package. A frozen run on both backends
+still has to show it.
 
 The shared diagnostic passes source execution with the actual Windows and Debian accepted modules, including unshown
 host attach. Reports: `.artifacts/evidence/native_core/frozen_probe/20261203/{windows_source,linux_source}.json`.

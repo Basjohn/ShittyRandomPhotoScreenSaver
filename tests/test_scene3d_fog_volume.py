@@ -10,8 +10,8 @@ from tools.gl_error_policy import disable_per_call_gl_error_checking
 disable_per_call_gl_error_checking()
 from OpenGL import GL as gl
 from rendering.gl_programs.fog_volume import fog_inject_source
-from rendering.quick.render.gl_resources import compile_compute_program, delete_program
-from rendering.quick.scene3d.fog_volume import FogMarch, FogVolume
+from tools.gl_reference.gl_resources import compile_compute_program, delete_program
+from tools.gl_reference.fog_volume import FogMarch, FogVolume
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt

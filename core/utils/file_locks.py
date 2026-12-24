@@ -1,6 +1,9 @@
-"""Bounded advisory file locking (Linux flock has no timeout argument)."""
+"""File locking: one lock a file among this process's threads, and a bounded advisory lock against other processes
+(Linux flock has no timeout argument)."""
 from __future__ import annotations
 
+import os
+import threading
 import time
 
 #: Longest a credential operation waits for another saver/Dashboard/worker.
@@ -27,3 +30,18 @@ def flock_exclusive(fd: int, wait: float = LOCK_WAIT_SECONDS) -> None:
             if time.monotonic() >= deadline:
                 raise TimeoutError("file lock is busy") from None
             time.sleep(_RETRY_SECONDS)
+
+
+_PATH_LOCKS_GUARD = threading.Lock()
+_PATH_LOCKS: dict[str, threading.RLock] = {}
+
+
+def path_key(path: str | os.PathLike[str]) -> str:
+    """One spelling for a file, however it was named."""
+    return os.path.normcase(os.path.abspath(str(path)))
+
+
+def path_lock(path: str | os.PathLike[str]) -> threading.RLock:
+    """The one lock of a file in this process: who reads, merges and writes it holds it meanwhile."""
+    with _PATH_LOCKS_GUARD:
+        return _PATH_LOCKS.setdefault(path_key(path), threading.RLock())

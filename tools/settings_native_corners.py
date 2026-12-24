@@ -375,7 +375,6 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
     from PySide6.QtCore import QCoreApplication, QEvent, QRect, QRectF, Qt
     from PySide6.QtGui import QColor, QCursor, QImage, QPainter, QPalette
     from PySide6.QtWidgets import QApplication, QLabel, QWidget
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
     from ui.appearance_selection import activate_persisted_appearance, resolve_stored_appearance
@@ -534,14 +533,12 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
                     raise RuntimeError("the selected native capture theme was not admitted")
                 edge_state["extra"] = widths[0]
                 edge_state["region"] = {}
-                animations = None
                 window_rect = QRect(placement[0], placement[1], *WINDOW_LOGICAL_SIZE)
                 margin = math.ceil((CAPTURE_PAD + BACKGROUND_MARGIN) / dpr_screen)
                 # Build the measured window first (not shown): the background goes up only right before it.
                 deferred_show = []
                 if window == "settings":
-                    animations = AnimationManager(owner="settings:native-corner-evidence")
-                    measured = SettingsDialog(settings, animations)
+                    measured = SettingsDialog(settings)
                     measured.resize(*WINDOW_LOGICAL_SIZE)
                     measured.move(window_rect.topLeft())
                     measured.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
@@ -634,8 +631,6 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
                                                        "foreground": int(user32.GetForegroundWindow() or 0)})
                     print(f"{base_name}: occluded by {blocking}; retrying later", flush=True)
                     close_shown()
-                    if animations is not None:
-                        animations.stop()
                     pending.append((tone, theme_path, background_tone, rgb))
                     time.sleep(retry_wait_s)
                     continue
@@ -686,8 +681,6 @@ def capture(label, material, dark_theme=None, light_theme=None, text_evidence=Fa
                     background_info = {"mode": "solid", "rgb": rgb}
                 report.setdefault("on_screen_seconds", []).append(round(time.monotonic() - on_screen_since, 3))
                 close_shown()
-                if animations is not None:
-                    animations.stop()
                 settings.flush(timeout=5.0)
                 if late_background:
                     # Something of another process covered the background: its pixels are not ours to keep.

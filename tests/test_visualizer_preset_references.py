@@ -225,7 +225,6 @@ def popups(monkeypatch):
 def test_settings_and_studio_open_on_the_followed_preset_with_no_error(qt_app, tmp_path, monkeypatch, popups,
                                                                         case):
     from PySide6.QtCore import QCoreApplication, QEvent
-    from core.animation import AnimationManager
     from core.settings.capability_activation import set_widget_family_activated
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
     from core.settings.visualizer_preset_indices import get_missing_preset_fallback_index
@@ -262,7 +261,7 @@ def test_settings_and_studio_open_on_the_followed_preset_with_no_error(qt_app, t
     # The catalogue on disk changed after this process loaded it (an install, another process's save).
     after_disk = _disk_identities(mode, tree.folder)
     profile = _manager(tmp_path, case)
-    dialog = SettingsDialog(profile, AnimationManager())
+    dialog = SettingsDialog(profile)
     try:
         QCoreApplication.processEvents()
         dialog._switch_tab(dialog._tab_index_for_key("visualizers"))

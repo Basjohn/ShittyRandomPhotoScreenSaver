@@ -21,6 +21,7 @@ from typing import Iterable, Mapping
 
 from core.logging.logger import get_logger
 from core.logging.tags import LOG_FAMILY_CACHE
+from core.utils.file_locks import path_key, path_lock
 
 
 logger = get_logger(__name__, families=LOG_FAMILY_CACHE)
@@ -32,36 +33,20 @@ RESERVOIR_SCHEMA = 2
 # would grow it past this size.
 REDDIT_RESERVOIR_CAPACITY = 1000
 _RESERVOIR_SLUG_RE = re.compile(r"[^a-z0-9_+-]")
-_CACHE_LOCKS_GUARD = threading.Lock()
-_CACHE_LOCKS: dict[str, threading.RLock] = {}
 _TIMESTAMP_REGISTRY_GUARD = threading.Lock()
 _TIMESTAMP_REGISTRY: dict[str, datetime | None] = {}
 
 
-def _normalized_path_key(cache_path: Path) -> str:
-    return os.path.normcase(os.path.abspath(str(cache_path)))
-
-
-def _cache_lock(cache_path: Path) -> threading.RLock:
-    key = _normalized_path_key(cache_path)
-    with _CACHE_LOCKS_GUARD:
-        lock = _CACHE_LOCKS.get(key)
-        if lock is None:
-            lock = threading.RLock()
-            _CACHE_LOCKS[key] = lock
-        return lock
-
-
 def _record_cached_timestamp(cache_path: Path, timestamp: datetime | None) -> None:
     with _TIMESTAMP_REGISTRY_GUARD:
-        _TIMESTAMP_REGISTRY[_normalized_path_key(cache_path)] = timestamp
+        _TIMESTAMP_REGISTRY[path_key(cache_path)] = timestamp
 
 
 def get_reddit_cached_timestamp(cache_path: Path) -> datetime | None:
     """Return process-cached file metadata without touching the filesystem."""
 
     with _TIMESTAMP_REGISTRY_GUARD:
-        return _TIMESTAMP_REGISTRY.get(_normalized_path_key(cache_path))
+        return _TIMESTAMP_REGISTRY.get(path_key(cache_path))
 
 
 def refresh_reddit_cached_timestamp(cache_path: Path) -> datetime | None:
@@ -233,7 +218,7 @@ def read_reddit_post_cache(cache_path: Path, subreddit: object) -> tuple[RedditP
     path = Path(cache_path)
     identity = subreddit_identity(subreddit)
     try:
-        with _cache_lock(path):
+        with path_lock(path):
             if not path.exists():
                 return ()
             with path.open("r", encoding="utf-8") as handle:
@@ -270,7 +255,7 @@ def write_reddit_post_cache(
         return False
     temp_path: Path | None = None
     try:
-        with _cache_lock(path):
+        with path_lock(path):
             path.parent.mkdir(parents=True, exist_ok=True)
             data = {
                 "schema": RESERVOIR_SCHEMA,
@@ -327,7 +312,7 @@ def touch_reddit_marker(marker_path: Path, marker_text: str) -> datetime | None:
 
     path = Path(marker_path)
     try:
-        with _cache_lock(path):
+        with path_lock(path):
             path.parent.mkdir(parents=True, exist_ok=True)
             if not path.exists():
                 path.write_text(str(marker_text), encoding="utf-8")
@@ -375,7 +360,7 @@ def prepare_reddit_feed(
 
     limit = max(1, int(candidate_limit))
     path = Path(cache_path) if cache_path is not None else None
-    cache_guard = _cache_lock(path) if path is not None else nullcontext()
+    cache_guard = path_lock(path) if path is not None else nullcontext()
     with cache_guard:
         persisted = read_reddit_post_cache(path, subreddit) if path is not None else ()
         retained = dedupe_reddit_candidates((*persisted, *tuple(current_candidates)))

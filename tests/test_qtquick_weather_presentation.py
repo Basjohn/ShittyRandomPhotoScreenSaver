@@ -103,11 +103,6 @@ class _FakeWeatherRuntime:
             self.consumer.on_weather_error(error)
 
 
-class _RuntimeRegistryHost:
-    def get_runtime_widget_registry(self):
-        return {}
-
-
 def _weather_values(**overrides):
     values = {
         "location": "Cape Town",
@@ -368,7 +363,7 @@ def test_weather_real_runtime_owner_injects_model_through_current_scene_host(
     )
     factory = QuickSceneFactory()
     controller = QuickSceneController(window=window, factory=factory)
-    owner = WidgetRuntimeManager(_RuntimeRegistryHost())
+    owner = WidgetRuntimeManager()
     config = WeatherPresentationConfig.from_mapping(_weather_values())
     style = WeatherPresentationStyle.project(config, _shadow_values())
     model = WeatherPresentationModel(config, style)

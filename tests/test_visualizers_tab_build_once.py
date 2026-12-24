@@ -15,7 +15,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtWidgets import QApplication, QScrollArea
 
-from core.animation import AnimationManager
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
@@ -51,7 +50,7 @@ def manager(tmp_path, monkeypatch):
 def _dialog(manager):
     from ui.settings_dialog import SettingsDialog
 
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     assert "visualizers_tab" not in dialog.__dict__, "the visit below must be the tab's build"
     return dialog

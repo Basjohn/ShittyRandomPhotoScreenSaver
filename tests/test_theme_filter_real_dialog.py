@@ -47,7 +47,6 @@ def _write_user_theme(folder: Path) -> None:
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     QApplication.instance() or QApplication([])
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
     from ui.appearance_catalog import appearance_folders
@@ -57,7 +56,7 @@ def env(tmp_path, monkeypatch):
     manager = SettingsManager(application="theme_filter_dialog", storage_base_dir=tmp_path / "profile")
     manager.set("sources.folders", [str(tmp_path)])
     _write_user_theme(appearance_folders(manager).user)
-    dialog = SettingsDialog(manager, AnimationManager(), themes_directory=REPO_THEMES)
+    dialog = SettingsDialog(manager, themes_directory=REPO_THEMES)
     QCoreApplication.processEvents()
     tab = dialog._get_tab_instance("themes")
     try:

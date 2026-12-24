@@ -26,7 +26,7 @@ from rendering.gl_programs.conventions import (
     front_face_clockwise,
 )
 from rendering.gl_programs.scene3d import SCENE3D_COMPUTE_BLOCK_BINDING, SCENE3D_CONVENTIONS_BLOCK_BINDING
-from rendering.quick.scene3d.uniforms import SCENE3D_UNIFORM_BINDING
+from tools.gl_reference.uniforms import SCENE3D_UNIFORM_BINDING
 
 _QUICK_MATRIX = (2 / 640, 0, 0, 0, 0, -2 / 360, 0, 0, 0, 0, 1, 0, -1, 1, 0, 1)   # Quick's item matrix: Y down
 _MIRRORED = (-2 / 640, 0, 0, 0, 0, -2 / 360, 0, 0, 0, 0, 1, 0, 1, 1, 0, 1)
@@ -190,7 +190,7 @@ def _draw(program: int, vao: int, size: tuple[int, int], flip: bool = False,
 
 @pytest.mark.qt
 def test_on_opengl_every_function_is_the_arithmetic_it_replaced_and_the_flip_is_read_from_the_block(qt_app):
-    from rendering.quick.render.gl_resources import compile_program, delete_program
+    from tools.gl_reference.gl_resources import compile_program, delete_program
 
     context = _Context()
     size = (37, 23)                 # odd and non-square: a width/height mix-up or an off-by-one shows
@@ -268,7 +268,7 @@ class _QtOwnedContext:
 
 
 def _held_by(key: int) -> list[int]:
-    from rendering.quick.render import gl_resources
+    from tools.gl_reference import gl_resources
 
     return sorted(program for context, program in gl_resources._convention_programs if context == key)
 
@@ -277,7 +277,7 @@ def _held_by(key: int) -> list[int]:
 def test_one_buffer_per_context_held_by_the_programs_that_declare_it(qt_app):
     from OpenGL import GL as gl
 
-    from rendering.quick.render.gl_resources import compile_program, delete_program
+    from tools.gl_reference.gl_resources import compile_program, delete_program
 
     context = _QtOwnedContext()
     plain_fragment = "#version 460 core\nout vec4 C;\nvoid main() { C = vec4(1.0); }\n"
@@ -313,8 +313,8 @@ def test_a_context_qt_owns_has_one_entry_one_buffer_and_every_hold_with_no_wrapp
     all of them left after the deletes."""
     from OpenGL import GL as gl
 
-    from rendering.quick.render import gl_resources
-    from rendering.quick.render.gl_resources import compile_program, delete_program
+    from tools.gl_reference import gl_resources
+    from tools.gl_reference.gl_resources import compile_program, delete_program
 
     count = 6
     context = _QtOwnedContext()
@@ -353,8 +353,8 @@ def test_two_sharing_contexts_each_bind_their_own_buffer_and_a_foreign_delete_is
     from OpenGL import GL as gl
     from PySide6.QtGui import QOpenGLContext
 
-    from rendering.quick.render import gl_resources
-    from rendering.quick.render.gl_resources import compile_program, delete_program
+    from tools.gl_reference import gl_resources
+    from tools.gl_reference.gl_resources import compile_program, delete_program
 
     first = _QtOwnedContext()
     second = QOpenGLContext()
@@ -391,8 +391,8 @@ def test_a_destroyed_context_leaves_no_entry(qt_app):
     context at the same native address starts clean."""
     import gc
 
-    from rendering.quick.render import gl_resources
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference import gl_resources
+    from tools.gl_reference.gl_resources import compile_program
 
     context = _Context()
     key = _native(context.context)
@@ -413,8 +413,8 @@ def test_every_program_that_includes_the_conventions_holds_the_block_and_no_othe
     whose text names the block but does not include the conventions (the name in a comment) takes no hold. (A std140
     block a program declares counts as active even if unread, so the linked program says "declares", truthfully.)"""
     from rendering.gl_programs.fog_volume import FOG_COMPOSITE_FRAGMENT, FOG_FULLSCREEN_VERTEX, fog_march_source
-    from rendering.quick.render import gl_resources
-    from rendering.quick.render.gl_resources import compile_program, delete_program
+    from tools.gl_reference import gl_resources
+    from tools.gl_reference.gl_resources import compile_program, delete_program
 
     mapping_only = ("#version 460 core\nout vec4 C;\n" + SRPSS_CONVENTIONS_GLSL
                     + "void main() { C = vec4(ndcToUv(vec2(0.25)), 0.0, 1.0); }\n")
@@ -446,7 +446,7 @@ def test_every_program_that_includes_the_conventions_holds_the_block_and_no_othe
 def test_the_native_cores_mapping_reads_the_clip_ndc_flip_from_the_block(qt_app):
     """With ``NATIVE_CORE_DEFINE`` the mapping negates Y when the block's y is set (D3D11, D3D12, Metal) and is the plain
     arithmetic when it is 0; without the define (this renderer) y is never read."""
-    from rendering.quick.render.gl_resources import compile_program, delete_program
+    from tools.gl_reference.gl_resources import compile_program, delete_program
 
     body = ("layout(location = 0) out vec4 Texel;\nlayout(location = 1) out vec4 Uv;\n"
             "layout(std140, binding = 0) uniform Size { vec2 uSize; };\n" + SRPSS_CONVENTIONS_FRAGMENT_GLSL
@@ -473,7 +473,7 @@ def test_the_native_cores_mapping_reads_the_clip_ndc_flip_from_the_block(qt_app)
 # The files that may name ``glDeleteProgram`` in code: the owner itself, and a Mesa/EGL link gate that binds its own GL
 # entry points through ctypes on a context no Qt or PyOpenGL code ever sees (it imports neither, by design).
 _RAW_PROGRAM_DELETE_ALLOWED = frozenset({
-    "rendering/quick/render/gl_resources.py",
+    "tools/gl_reference/gl_resources.py",
     "tools/visualizer_replay/eb_shaft_mesa_compile.py",
 })
 

@@ -45,7 +45,6 @@ $NuitkaArgs = @(
     '--include-qt-plugins=qml',
     '--include-data-dir=rendering/quick/qml=rendering/quick/qml',
     '--include-package=rendering.quick',
-    '--include-package=OpenGL',
     '--include-module=PySide6.QtQuick',
     '--include-module=PySide6.QtQml',
     '--noinclude-default-mode=error',

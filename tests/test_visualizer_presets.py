@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import uuid
 from pathlib import Path
 
@@ -106,7 +107,7 @@ def test_get_visualizer_presets_dir_uses_shared_programdata_tree_for_frozen_buil
     shared_root = tmp_path / "ProgramData" / "SRPSS" / "presets" / "visualizer_modes"
     (shared_root / "spectrum").mkdir(parents=True)
 
-    monkeypatch.setattr(vp, "_is_frozen_build", lambda: True)
+    monkeypatch.setattr(vp, "is_installed_runtime", lambda: True)
     monkeypatch.setattr(vp, "_bundled_presets_root", lambda: bundled_root)
     monkeypatch.setattr(vp, "_shared_presets_root", lambda: shared_root)
 
@@ -126,7 +127,7 @@ def test_diagnostic_frozen_curated_and_override_roots_share_programdata(tmp_path
     (bundled_root / "sphere" / "preset_1_stale.json").write_text('{"preset_index": 0}')
 
     monkeypatch.setattr(build_profile, "is_diagnostic_build", lambda: True)
-    monkeypatch.setattr(vp, "_is_frozen_build", lambda: True)
+    monkeypatch.setattr(vp, "is_installed_runtime", lambda: True)
     monkeypatch.setattr(vp, "_bundled_presets_root", lambda: bundled_root)
     monkeypatch.setattr(vp, "_shared_presets_root", lambda: shared_root)
     monkeypatch.setattr(vp, "_bundled_snapshot_overrides_root", lambda: bundled_overrides)
@@ -148,7 +149,7 @@ def test_frozen_presets_root_bootstraps_shared_programdata_tree_from_bundled_cop
         encoding="utf-8",
     )
 
-    monkeypatch.setattr(vp, "_is_frozen_build", lambda: True)
+    monkeypatch.setattr(vp, "is_installed_runtime", lambda: True)
     monkeypatch.setattr(vp, "_bundled_presets_root", lambda: bundled_root)
     monkeypatch.setattr(vp, "_shared_presets_root", lambda: shared_root)
 
@@ -163,7 +164,7 @@ def test_frozen_presets_root_never_falls_back_to_bundled_when_bootstrap_fails(tm
     shared_root = tmp_path / "ProgramData" / "SRPSS" / "presets" / "visualizer_modes"
     bundled_root.mkdir(parents=True)
 
-    monkeypatch.setattr(vp, "_is_frozen_build", lambda: True)
+    monkeypatch.setattr(vp, "is_installed_runtime", lambda: True)
     monkeypatch.setattr(vp, "_bundled_presets_root", lambda: bundled_root)
     monkeypatch.setattr(vp, "_shared_presets_root", lambda: shared_root)
 
@@ -181,7 +182,7 @@ def test_frozen_presets_root_stays_on_shared_path_even_without_bundled_tree(tmp_
     bundled_root = tmp_path / "onefile" / "presets" / "visualizer_modes"
     shared_root = tmp_path / "ProgramData" / "SRPSS" / "presets" / "visualizer_modes"
 
-    monkeypatch.setattr(vp, "_is_frozen_build", lambda: True)
+    monkeypatch.setattr(vp, "is_installed_runtime", lambda: True)
     monkeypatch.setattr(vp, "_bundled_presets_root", lambda: bundled_root)
     monkeypatch.setattr(vp, "_shared_presets_root", lambda: shared_root)
 
@@ -195,7 +196,7 @@ def test_onefile_like_runtime_uses_shared_programdata_even_when_not_marked_froze
     shared_root = tmp_path / "ProgramData" / "SRPSS" / "presets" / "visualizer_modes"
     (shared_root / "bubble").mkdir(parents=True)
 
-    monkeypatch.setattr(vp, "_is_frozen_build", lambda: False)
+    monkeypatch.setattr(vp, "is_installed_runtime", lambda: False)
     monkeypatch.setattr(vp, "_bundled_presets_root", lambda: bundled_root)
     monkeypatch.setattr(vp, "_shared_presets_root", lambda: shared_root)
 
@@ -207,7 +208,7 @@ def test_onefile_prefixed_runtime_path_uses_shared_programdata(tmp_path, monkeyp
     shared_root = tmp_path / "ProgramData" / "SRPSS" / "presets" / "visualizer_modes"
     (shared_root / "bubble").mkdir(parents=True)
 
-    monkeypatch.setattr(vp, "_is_frozen_build", lambda: False)
+    monkeypatch.setattr(vp, "is_installed_runtime", lambda: False)
     monkeypatch.setattr(vp, "_bundled_presets_root", lambda: bundled_root)
     monkeypatch.setattr(vp, "_shared_presets_root", lambda: shared_root)
 
@@ -224,7 +225,7 @@ def test_onefile_like_runtime_bootstraps_shared_programdata_from_bundled(tmp_pat
         encoding="utf-8",
     )
 
-    monkeypatch.setattr(vp, "_is_frozen_build", lambda: False)
+    monkeypatch.setattr(vp, "is_installed_runtime", lambda: False)
     monkeypatch.setattr(vp, "_bundled_presets_root", lambda: bundled_root)
     monkeypatch.setattr(vp, "_shared_presets_root", lambda: shared_root)
 
@@ -234,36 +235,36 @@ def test_onefile_like_runtime_bootstraps_shared_programdata_from_bundled(tmp_pat
     assert (shared_root / "bubble" / "preset_1_demo.json").exists()
 
 
-def test_is_frozen_build_treats_srpss_executable_name_as_frozen(monkeypatch):
-    monkeypatch.setattr(vp.sys, "frozen", False, raising=False)
+def test_an_installed_build_treats_srpss_executable_name_as_frozen(monkeypatch):
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
     monkeypatch.setattr("builtins.__compiled__", False, raising=False)
-    monkeypatch.setattr(vp.sys, "executable", str(Path(r"C:\Program Files\SRPSS\SRPSS_Screensaver.scr")))
+    monkeypatch.setattr(sys, "executable", str(Path(r"C:\Program Files\SRPSS\SRPSS_Screensaver.scr")))
 
-    assert vp._is_frozen_build() is True
+    assert vp.is_installed_runtime() is True
 
 
-def test_is_frozen_build_keeps_python_interpreter_as_script(monkeypatch):
-    monkeypatch.setattr(vp.sys, "frozen", False, raising=False)
+def test_an_installed_build_keeps_python_interpreter_as_script(monkeypatch):
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
     monkeypatch.setattr("builtins.__compiled__", False, raising=False)
-    monkeypatch.setattr(vp.sys, "executable", str(Path(r"C:\Python311\python.exe")))
-    monkeypatch.setattr(vp.sys, "argv", [r"F:\Programming\Apps\ShittyRandomPhotoScreenSaver\main.py"])
+    monkeypatch.setattr(sys, "executable", str(Path(r"C:\Python311\python.exe")))
+    monkeypatch.setattr(sys, "argv", [r"F:\Programming\Apps\ShittyRandomPhotoScreenSaver\main.py"])
 
-    assert vp._is_frozen_build() is False
+    assert vp.is_installed_runtime() is False
 
 
-def test_is_frozen_build_treats_exe_argv0_as_frozen(monkeypatch):
-    monkeypatch.setattr(vp.sys, "frozen", False, raising=False)
+def test_an_installed_build_treats_exe_argv0_as_frozen(monkeypatch):
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
     monkeypatch.setattr("builtins.__compiled__", False, raising=False)
-    monkeypatch.setattr(vp.sys, "executable", str(Path(r"C:\Python311\python.exe")))
-    monkeypatch.setattr(vp.sys, "argv", [r"C:\Program Files\SRPSS\main.exe"])
+    monkeypatch.setattr(sys, "executable", str(Path(r"C:\Python311\python.exe")))
+    monkeypatch.setattr(sys, "argv", [r"C:\Program Files\SRPSS\main.exe"])
 
-    assert vp._is_frozen_build() is True
+    assert vp.is_installed_runtime() is True
 
 
 def test_snapshot_presets_root_uses_shared_for_onefile_like_runtime(tmp_path, monkeypatch):
     bundled_overrides_root = tmp_path / "LocalAppData" / "SRPSS" / "onefile" / "presets" / "visualizer_mode_overrides"
     shared_base = tmp_path / "ProgramData" / "SRPSS" / "presets"
-    monkeypatch.setattr(vp, "_is_frozen_build", lambda: False)
+    monkeypatch.setattr(vp, "is_installed_runtime", lambda: False)
     monkeypatch.setattr(vp, "_bundled_snapshot_overrides_root", lambda: bundled_overrides_root)
     monkeypatch.setattr(vp, "_shared_presets_base_dir", lambda: shared_base)
 

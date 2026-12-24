@@ -21,7 +21,7 @@ def _configuration(**updates):
 
 def test_one_code_owned_program_uses_real_capture_compiler_and_registered_predicate(monkeypatch):
     from core.waveform_ribbon_scene import Recipe
-    from rendering.quick.scene3d.waveform import SCENE_SAMPLES
+    from rendering.quick.scene3d.waveform_plan import SCENE_SAMPLES
     from rendering.quick.visualizer import native_route as route
     from widgets.spotify_visualizer.waveform_ribbon_frame_runtime import WaveformRibbonFrameRuntime
 

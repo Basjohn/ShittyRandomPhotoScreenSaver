@@ -1,4 +1,4 @@
-"""The scene defocus pass's GLSL library and its tap count (moved from ``rendering.quick.scene3d.defocus`` 8 Dec,
+"""The scene defocus pass's GLSL library and its tap count (moved from the OpenGL stage 8 Dec,
 step 6): GL-free, so the native programs and Extruded Bubble's values never load PyOpenGL (that module's
 ``DefocusLayer`` imports them back)."""
 from __future__ import annotations

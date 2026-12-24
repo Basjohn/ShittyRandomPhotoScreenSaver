@@ -14,6 +14,7 @@ from PySide6.QtCore import SIGNAL, QCoreApplication, QObject, QTimer, Signal
 from PySide6.QtWidgets import QApplication
 
 import main
+from tests._engine_end import end_engine
 
 SERVICE = "stub.player"
 
@@ -209,7 +210,6 @@ class _Run:
         patch(system_tray, "ScreensaverTrayIcon", _Tray)
 
         # ended
-        told(AutoPause, "close", "-auto-pause")
         told(beat_engine.BeatEngineRegistry, "clear", "-sound analysis")
         told(UsageTelemetryService, "stop", "-telemetry", instead=lambda *_a: None)
         told(DisplayPowerAuthority, "retire", "-display power")
@@ -218,7 +218,6 @@ class _Run:
         told(bounded_dns, "close_network_admission", "-network", instead=lambda: None)
         told(ApplicationServices, "retire_all", "-services")
         told(ThreadManager, "shutdown", "-threads")
-        told(ResourceManager, "cleanup_all", "-resources")
         told(RuntimeGCPolicy, "stop", "-memory policy")
         told(EventLoopStallRecorder, "stop", "-loop recorder")
         quit_loop = destruction.request_application_quit
@@ -325,10 +324,7 @@ def run(monkeypatch, tmp_path, qt_app):
     for engine in made.engines:                             # what a failed start leaves to the interpreter's end
         engine._terminal_shutdown_requested = True
         if engine.thread_manager is not None:
-            engine.cleanup()
-        barrier = engine._pending_runtime_destruction_barrier
-        if barrier is not None:                             # its continuation would quit the next test's loop
-            barrier.cancel_for_terminal_shutdown()
+            end_engine(engine)
     QCoreApplication.processEvents()
     gc.enable() if enabled[0] else gc.disable()
     gc.set_threshold(*enabled[1])
@@ -371,7 +367,14 @@ def _exit_paused(r) -> None:
 
 
 def _teardown_fails(r) -> None:
-    r.monkeypatch.setattr(type(r.engine.display_manager), "cleanup", _never("no teardown"))
+    manager = type(r.engine.display_manager)
+    whole = manager.cleanup
+
+    def refuses_once(_self) -> None:            # the engine the test then gives up takes its displays down
+        r.monkeypatch.setattr(manager, "cleanup", whole)
+        raise AssertionError("no teardown")
+
+    r.monkeypatch.setattr(manager, "cleanup", refuses_once)
     _displays_change(r)
 
 
@@ -444,13 +447,6 @@ def test_a_failed_settings_teardown_gives_the_services_up_before_the_loop_ends(r
     assert run(lambda r: _exit_after_lifecycle_failure(r.engine, "settings_teardown_failed")) == 1
     ended = [word for word in END if word != "-a service"]
     assert run.ended == ["-services", "-a service", "exit 1", "loop over", *ended, *AFTER]
-
-
-def test_cleanup_ends_the_settings_bridge_and_auto_pause_too(run):
-    """``engine.cleanup()``: the way out of a caller without a loop. The stop it began finds everything ended."""
-    assert run(lambda r: r.engine.cleanup()) == 0
-    assert run.ended[:9] == ["-settings bridge", "-auto-pause", "-displays", "-display power", "-running apps",
-                             "-services", "-a service", "-threads", "-resources"]
 
 
 @pytest.mark.parametrize("fails", ["initialize", "start"])

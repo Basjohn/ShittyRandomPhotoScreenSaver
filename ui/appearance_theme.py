@@ -327,11 +327,25 @@ def load_appearance_file(path: str | os.PathLike[str]) -> AppearanceTheme:
 
 def save_appearance_file(theme: AppearanceTheme, path: str | os.PathLike[str]) -> Path:
     """Atomically write one document, flushed to the disk: a reader sees the old file or the new one."""
+    return write_theme_text(path, appearance_to_json(theme), APPEARANCE_FILE_EXTENSION)
+
+
+def write_theme_text(path: str | os.PathLike[str], text: str, extension: str) -> Path:
+    """One theme document of any of the three kinds, whole and flushed to the disk, under its kind's extension."""
     target = Path(path)
-    if target.suffix.lower() != APPEARANCE_FILE_EXTENSION:
-        raise ValueError(f"Appearance theme files must use {APPEARANCE_FILE_EXTENSION}")
-    atomic_write_bytes(target, appearance_to_json(theme).encode("utf-8"), durable=True)
+    if target.suffix.lower() != extension:
+        raise ValueError(f"this kind of theme file must use {extension}")
+    atomic_write_bytes(target, text.encode("utf-8"), durable=True)
     return target
+
+
+def theme_files_in(directory: str | os.PathLike[str], extension: str) -> tuple[Path, ...]:
+    """The files of one kind in a folder, in one order whatever the disk gives, none of them read."""
+    root = Path(directory)
+    if not root.is_dir():
+        return ()
+    return tuple(sorted((path for path in root.iterdir() if path.is_file() and path.suffix.lower() == extension),
+                        key=lambda path: (path.name.casefold(), path.name)))
 
 
 __all__ = [

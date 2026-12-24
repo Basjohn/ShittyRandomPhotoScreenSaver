@@ -10,7 +10,7 @@ out, revealing the new picture beneath. Every grain is gone by 0.97 of the run, 
 ends on the new picture exactly; at release a grain covers its own cell exactly, so the
 front has no seam.
 
-The grains are a ``CompactedPopulation``: only live grains are evaluated (once each, in a
+The grains are a compacted population: only live grains are evaluated (once each, in a
 compute pass, instead of once per vertex) and drawn, with one indirect draw, in id order,
 blended over each other deterministically. The CPU mirrors below define the same schedule
 and flight for tests.

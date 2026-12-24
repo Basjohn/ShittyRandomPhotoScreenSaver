@@ -13,7 +13,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.settings.settings_manager import SettingsManager
 
 pytestmark = pytest.mark.qt
@@ -39,7 +38,7 @@ def manager(tmp_path, monkeypatch):
 
 def _dialog(manager):
     from ui.settings_dialog import SettingsDialog
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     return dialog
 

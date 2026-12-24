@@ -219,7 +219,7 @@ def test_settings_round_trip_keeps_the_service_and_fences_the_retired_generation
     assert engine.application_services.lease(STUB, generation=old_generation) is None
     assert engine.application_services.lease(STUB, generation=dialog_leases[0].generation) is None
 
-    # Terminal cleanup retires the service exactly once: after the display teardown, before the ThreadManager.
+    # The exiting stop retires the service exactly once: after the display teardown, before the ThreadManager.
     terminal_quits: list = []
     engine.thread_manager = SimpleNamespace(
         shutdown=lambda *_a, **_k: events.append("thread_manager_shutdown") or True,
@@ -228,9 +228,9 @@ def test_settings_round_trip_keeps_the_service_and_fences_the_retired_generation
         "core.network.bounded_dns.close_network_admission", lambda: events.append("network_fence"),
     )
     monkeypatch.setattr(runtime_destruction, "request_application_quit", lambda reason: terminal_quits.append(reason))
-    engine.cleanup()
+    engine.stop()
     _drain_until(qtbot, lambda: bool(terminal_quits))
-    engine.cleanup()
+    engine.stop()
 
     assert service.retire_calls == 1
     assert events.count("service_retire") == 1
@@ -271,7 +271,7 @@ def test_standard_profile_start_registers_and_creates_no_service(monkeypatch):
     assert services is not None
     assert services.registered_names() == ()
     assert services.describe()["live"] == ()
-    engine.cleanup()
+    engine.stop()
     assert services.is_retired
 
 
@@ -322,7 +322,6 @@ def test_terminal_stop_retires_services_after_the_network_fence_and_before_the_p
     monkeypatch.setattr(runtime_destruction, "request_application_quit", lambda reason: events.append("quit"))
 
     engine.stop(exit_app=True)
-    engine.cleanup()
 
     assert service.retire_calls == 1
     assert events.index("network_fence") < events.index("service_retire") < events.index("thread_manager_shutdown")

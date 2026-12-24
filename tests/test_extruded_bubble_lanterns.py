@@ -133,7 +133,7 @@ _LENS = np.array([[1.0 / _HALF_WIDE, 0, 0, 0], [0, 1.0 / _HALF_TALL, 0, 0], [0, 
 
 class _Entry:
     def __init__(self) -> None:
-        from rendering.quick.render.gl_resources import compile_compute_program
+        from tools.gl_reference.gl_resources import compile_compute_program
         from tools.labs.render_target import OffscreenRenderTarget
 
         self.capture = OffscreenRenderTarget(16, 16)
@@ -196,7 +196,7 @@ class _Entry:
         return found[:_FACE * _FACE, :3].reshape(_FACE, _FACE, 3), found[_FACE * _FACE:]
 
     def close(self) -> None:
-        from rendering.quick.render.gl_resources import delete_program
+        from tools.gl_reference.gl_resources import delete_program
 
         for program in (self.program, self.glass):
             delete_program(program)

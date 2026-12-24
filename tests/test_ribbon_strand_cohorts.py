@@ -129,8 +129,9 @@ def test_actual_strand_shader_holds_birth_look_before_its_authored_gentle_eol(qt
     from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.scene3d.ribbon import RibbonPrimitive,RibbonStrays,RibbonMaterial
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from core.ribbon_style import RibbonStrays, RibbonMaterial
+    from tools.gl_reference.ribbon import RibbonPrimitive
     from tests.test_ribbon_gpu import parallel_mvp
     target=OffscreenRenderTarget(240,160);primitive=RibbonPrimitive();p=packet()
     births=np.zeros((1,256,COHORT_ROWS,4),np.float32);births[:,:,0,0]=1.;births[:,:,0,2]=2.
@@ -164,8 +165,8 @@ def test_actual_strand_shader_holds_birth_look_before_its_authored_gentle_eol(qt
 
 @pytest.mark.qt
 def test_production_tip_fade_is_broad_slow_and_reaches_roots_last(qt_app):
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.scene3d.resources import MeshResources
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference.resources import MeshResources
     from rendering.gl_programs.fog_volume import FOG_FULLSCREEN_VERTEX
     from rendering.gl_programs.ribbon import STRAND_LIFE_GLSL
     from OpenGL import GL as gl
@@ -193,8 +194,9 @@ def test_repeat_pulse_temporarily_extends_actual_strands_and_adds_glow(qt_app):
     from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.scene3d.ribbon import RibbonPrimitive,RibbonStrays,RibbonMaterial
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from core.ribbon_style import RibbonStrays, RibbonMaterial
+    from tools.gl_reference.ribbon import RibbonPrimitive
     from tests.test_ribbon_gpu import parallel_mvp
     p=packet();target=OffscreenRenderTarget(360,200);primitive=RibbonPrimitive()
     births=np.zeros((1,256,COHORT_ROWS,4),np.float32)

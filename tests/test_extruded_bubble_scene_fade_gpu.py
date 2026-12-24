@@ -1,7 +1,7 @@
 """SCENE's physical fades must not erase valid thin in-tank regions."""
 import numpy as np
 import pytest
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 
 @pytest.mark.qt
@@ -9,7 +9,7 @@ from rendering.quick.render.gl_resources import delete_program
 def test_scene_particles_keep_near_wall_interior_but_fade_at_real_entry_exit_and_containment(qt_app,population,radius_share):
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import GLASS_BLOCK,PARTICLE_BLOCK,SPECK_VERTEX,BEAD_VERTEX
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.pass_block_gl import PassBlockGL
     from tools.labs.render_target import OffscreenRenderTarget
     gl=PassBlockGL(GL)          # the generators' values are their pass block (N1.6), set by name as before

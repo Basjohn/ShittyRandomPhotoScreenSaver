@@ -1,17 +1,12 @@
 """Abstract base class for per-transition GL shader programs.
 
 Each concrete program helper holds its GLSL vertex/fragment source as properties
-(create_program() compiles and links them). The Quick transitions draw with the
-sources themselves (rendering/quick/transitions); the helpers own no GL context,
-texture, draw call or animation timing.
+and nothing else: the native core draws with the sources (rendering/quick/transitions).
 """
 
 from __future__ import annotations
 
-import logging
 from abc import ABC, abstractmethod
-
-logger = logging.getLogger(__name__)
 
 
 class BaseGLProgram(ABC):
@@ -46,17 +41,3 @@ void main() {
     def fragment_source(self) -> str:
         """GLSL fragment shader source."""
         pass
-
-    def create_program(self) -> int:
-        """Compile and link shader program, return program ID.
-
-        Links through the one program link owner (``gl_resources.compile_program``: the program binary cache
-        included). Raises RuntimeError on compilation/link failure.
-        """
-        if gl is None:
-            raise RuntimeError("PyOpenGL not available")
-        from rendering.quick.render.gl_resources import compile_program
-
-        program = compile_program(self.vertex_source, self.fragment_source, label=self.name)
-        logger.debug("[GL PROGRAM] %s shader program created: %d", self.name, program)
-        return int(program)

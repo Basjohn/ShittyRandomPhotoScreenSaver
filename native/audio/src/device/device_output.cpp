@@ -259,7 +259,7 @@ void DeviceOutput::give(const void *frames, uint32_t count)
     const Format &format = setup_.format;
     const size_t samples = size_t(count) * format.channels;
     const void *bytes = frames;
-    if (consent_) {
+    if (consent_ || format.type == SampleType::F32 || format.type == SampleType::F64) { // whole numbers end at full scale
         std::memcpy(bytes_.data(), frames, size_t(count) * format.frameBytes());
         quiet(bytes_.data(), count);
         bytes = bytes_.data();
@@ -279,7 +279,8 @@ void DeviceOutput::give(const void *frames, uint32_t count)
         trouble_.store(answer);
 }
 
-// The last guard before a device that somebody hears: whatever may be wrong above, no sample is louder than was agreed.
+// The last guard before a device that somebody hears: whatever may be wrong above, no sample is louder than was agreed,
+// and where nothing was, none is louder than full scale.
 void DeviceOutput::quiet(uint8_t *bytes, uint32_t count) const
 {
     const size_t samples = size_t(count) * setup_.format.channels;

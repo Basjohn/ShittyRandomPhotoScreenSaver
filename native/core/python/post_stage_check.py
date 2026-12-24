@@ -976,7 +976,7 @@ def stage_accounting_verdict(actual: dict, baseline: dict, expected: dict) -> di
 
 
 def _stage_accounting_expected(stage: str, state: dict, values: dict, *, vulkan: bool = False) -> dict:
-    from rendering.quick.scene3d.post import BLOOM_LEVELS
+    from tools.gl_reference.post import BLOOM_LEVELS
 
     expected = dict.fromkeys(ACCOUNTING_KEYS, 0)
     name = "scene" if stage == "bloom" else "near"
@@ -1753,9 +1753,9 @@ def python_defocus_steps(core, packs: dict, size, samples: int, frames: int) -> 
 
     from OpenGL import GL as gl
 
-    from rendering.quick.scene3d import defocus as dm
-    from rendering.quick.scene3d.resources import MeshResources
-    from rendering.quick.scene3d.target import SceneTarget
+    from tools.gl_reference import defocus as dm
+    from tools.gl_reference.resources import MeshResources
+    from tools.gl_reference.target import SceneTarget
 
     ps = _ps()
     w, h = size
@@ -1923,7 +1923,7 @@ class GLReference:
         self.buffers: list[int] = []
 
     def program(self, name: str) -> int:
-        from rendering.quick.render.gl_resources import compile_program
+        from tools.gl_reference.gl_resources import compile_program
 
         if name not in self.programs:
             self.programs[name] = compile_program(REFERENCE_VERTEX, _ps().texts()[name], label=f"n34 {name}")
@@ -1948,7 +1948,7 @@ class GLReference:
     def release(self) -> None:
         from OpenGL import GL as gl
 
-        from rendering.quick.render.gl_resources import delete_program
+        from tools.gl_reference.gl_resources import delete_program
 
         for buffer in self.buffers:
             gl.glDeleteBuffers(1, [buffer])
@@ -2084,9 +2084,9 @@ def reference_case(core, packs: dict, case: Case, bloom_source: str = "designed"
 
     from OpenGL import GL as gl
 
-    from rendering.quick.scene3d.defocus import DefocusLayer
-    from rendering.quick.scene3d.resources import MeshResources
-    from rendering.quick.scene3d.target import SceneTarget
+    from tools.gl_reference.defocus import DefocusLayer
+    from tools.gl_reference.resources import MeshResources
+    from tools.gl_reference.target import SceneTarget
 
     ps = _ps()
     w, h = case.card
@@ -2307,9 +2307,9 @@ def python_cost(core, packs: dict, size, samples: int, variant: str, frames: int
 
     from OpenGL import GL as gl
 
-    from rendering.quick.scene3d.defocus import DefocusLayer
-    from rendering.quick.scene3d.resources import MeshResources
-    from rendering.quick.scene3d.target import SceneTarget
+    from tools.gl_reference.defocus import DefocusLayer
+    from tools.gl_reference.resources import MeshResources
+    from tools.gl_reference.target import SceneTarget
 
     ps = _ps()
     w, h = size

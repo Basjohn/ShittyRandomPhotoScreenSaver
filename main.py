@@ -66,7 +66,6 @@ if not importing_parents_main(__name__):
         flush_and_close_settings_persistence,
         terminal_settings_durability_state,
     )
-    from core.animation import AnimationManager
     from engine.application_kernel import ApplicationKernel
     from engine.screensaver_engine import ScreensaverEngine
     from versioning import APP_VERSION, APP_EXE_NAME
@@ -507,7 +506,6 @@ def _run_missing_sources_onboarding(app: QApplication, settings: SettingsManager
     """
     logger.info("Opening source onboarding Settings for interrupted RUN launch")
 
-    animations = AnimationManager(owner="settings:run_source_onboarding")
     previous_quit_on_last_window = app.quitOnLastWindowClosed()
     # Settings is the only top-level window during onboarding.  Do not let its
     # close schedule QApplication termination before RUN can create runtime
@@ -515,7 +513,7 @@ def _run_missing_sources_onboarding(app: QApplication, settings: SettingsManager
     app.setQuitOnLastWindowClosed(False)
 
     try:
-        dialog = _settings_dialog_class()(settings, animations)
+        dialog = _settings_dialog_class()(settings)
         dialog.exec()
     except Exception as exc:
         logger.exception("Failed to open source onboarding Settings: %s", exc)
@@ -526,10 +524,6 @@ def _run_missing_sources_onboarding(app: QApplication, settings: SettingsManager
         )
         return False
     finally:
-        try:
-            animations.stop()
-        except Exception:
-            logger.debug("Failed to stop onboarding AnimationManager", exc_info=True)
         app.setQuitOnLastWindowClosed(previous_quit_on_last_window)
 
     from core.sources.readiness import has_image_sources
@@ -729,9 +723,8 @@ def run_config_session(app: QApplication) -> tuple[int, bool]:
     """
     logger.info("Opening configuration dialog")
     settings = SettingsManager()
-    animations = AnimationManager(owner="settings:config")
     try:
-        dialog = _settings_dialog_class()(settings, animations)
+        dialog = _settings_dialog_class()(settings)
         dialog.show()
         logger.info("Configuration dialog opened - entering event loop")
         exit_code = app.exec()
@@ -746,10 +739,6 @@ def run_config_session(app: QApplication) -> tuple[int, bool]:
     run_requested = bool(getattr(dialog, "run_requested", False))
     if run_requested:
         # The runtime must not keep the closed Settings tree alive.
-        try:
-            animations.stop()
-        except Exception:
-            logger.debug("Failed to stop config AnimationManager", exc_info=True)
         dialog.deleteLater()
         app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         logger.info("Settings requested Finish & Run; continuing in RUN mode")

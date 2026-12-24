@@ -270,6 +270,14 @@ Every format skips the damaged place, counts it and plays on (the lead's rule, 2
 for the sound itself. AAC notices what its bits betray: a packet whose sound does not end where the packet does, and
 sound far louder than any music.
 
+**No damage is louder than music** (24 Dec 2026, from the audit of the audio core). In an MP3 one wrong bit makes a
+frame up to thousands of times louder, and until then the limiter only held that at full scale for its 26 ms. MP3 and
+AAC share one bound now, 16 times full scale (`kLoudest` in `codecs/codec.h`): a packet beyond it is a damaged one.
+Below it a wrong packet is at most as loud as loud music. A WAV file says three times how wide its samples are. If the
+frame's size and the bytes a second both speak against the bits, the samples lie in the upper bytes of wider numbers, or
+the file is refused; read by the bits alone it was loud noise from start to end. And the last guard before the device
+holds every number without an end at full scale, also where the listener's own press opened it.
+
 ### AAC: a decoder of our own
 
 The operator asked on 23 Dec 2026: "could we not use FFMpeg as a matching bar for known formats and cover parity that

@@ -194,7 +194,7 @@ from rendering.quick.bootstrap import configure_quick_graphics
 configure_quick_graphics(backend="opengl", reason="band-shader-regression")
 from PySide6.QtGui import QGuiApplication, QOffscreenSurface, QOpenGLContext, QSurfaceFormat
 from OpenGL import GL as gl
-from rendering.quick.render.gl_resources import compile_program, delete_program
+from tools.gl_reference.gl_resources import compile_program, delete_program
 from rendering.gl_programs.blinds_program import blinds_program
 app = QGuiApplication([])
 context = QOpenGLContext()

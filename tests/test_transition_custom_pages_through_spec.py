@@ -17,7 +17,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
 
@@ -52,7 +51,7 @@ def transitions_tab(tmp_path, monkeypatch):
     activation = dict(manager.get("transitions.activation") or {})
     activation.update({"Particle": True, "Blinds": True, "Burn": True})
     manager.set("transitions.activation", activation)
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     tab = dialog._get_tab_instance("transitions")
     for name in ("Particle", "Blinds", "Burn"):

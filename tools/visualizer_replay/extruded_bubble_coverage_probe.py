@@ -15,7 +15,7 @@ if not disable_per_call_gl_error_checking():
 from OpenGL import GL as gl
 from tools.labs.render_target import OffscreenRenderTarget
 from tools.transition_contact_sheet import fixture_images
-from rendering.quick.render.gl_resources import compile_program, delete_program
+from tools.gl_reference.gl_resources import compile_program, delete_program
 from rendering.gl_programs.extruded_bubble_program import (
     BUBBLE_VERTEX, BUBBLE_FRAGMENT, CLUSTER_VERTEX, CLUSTER_FRAGMENT, EB_SAMPLERS, GLASS_BLOCK,
 )

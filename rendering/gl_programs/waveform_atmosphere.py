@@ -216,7 +216,7 @@ Emission=vec4(0.0);}
 
 # N1.6 (``portable_program``): the sky's values in one std140 pass block, the mist volume at its unit; the medium's own
 # values (the world field's and the atmosphere's) in one pass block beside the fog volume's dispatch block, the body
-# field at unit 14, so the composed inject program bakes. The owner (``rendering.quick.scene3d.waveform``) packs both.
+# field at unit 14, so the composed inject program bakes. The owner (``rendering.quick.scene3d.waveform_plan``) packs both.
 from rendering.gl_programs.fog_volume import fog_inject_source  # noqa: E402
 from rendering.gl_programs.mist import FOG_TEXTURE_UNIT as _FOG_UNIT  # noqa: E402
 from rendering.gl_programs.portable import portable_program  # noqa: E402

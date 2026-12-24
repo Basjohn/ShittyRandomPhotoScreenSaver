@@ -28,8 +28,6 @@ anything.
   `native/core/src/geometry_arena.h` layout); release the arena on the worker path while EB isn't the active mode;
   fade the drift out on a failed compute key instead of holding it; name `core/threading/listener_threads.py` as a
   sanctioned ThreadManager exception in the threading guardrail, or fold it into ThreadManager.
-- [ ] Dead `rendering/quick/scene3d` code that transitions no longer use (PhotoEnvironment, MotionTrails, the trails
-  code). The modes are native now: check each use, then delete what nothing reads.
 - [ ] Cold OpenGL driver shader cache (lead, 28 Nov): the driver's own first-use compile, once per machine or driver
   update, is not covered by the warmer; a warmer that draws once per pipeline with matching state would cover it.
   Proof needs a cleared driver cache.

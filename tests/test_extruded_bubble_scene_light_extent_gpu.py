@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 import pytest
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 pytestmark = pytest.mark.qt
 
@@ -19,7 +19,7 @@ SURFACE = 8.0
 def support(qt_app):
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import FULLSCREEN_BLOCK, FULLSCREEN_DEFAULTS, SHAFT_FRAGMENT
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.pass_block_gl import PassBlockGL
     from tools.labs.render_target import OffscreenRenderTarget
 
@@ -120,7 +120,7 @@ def test_sunlit_scene_shafts_stay_visible_from_the_side(qt_app):
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import (FULL_VERTEX, FULLSCREEN_BLOCK, FULLSCREEN_DEFAULTS,
                                                                SHAFT_FRAGMENT)
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.pass_block_gl import PassBlockGL
     from tools.labs.render_target import OffscreenRenderTarget
 

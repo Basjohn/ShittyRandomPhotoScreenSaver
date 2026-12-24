@@ -13,7 +13,7 @@ import pytest
 from OpenGL import GL as gl
 
 from rendering.gl_programs import scene3d as lib
-from rendering.quick.scene3d.resources import MeshResources
+from tools.gl_reference.resources import MeshResources
 from tools.labs.render_target import OffscreenRenderTarget
 
 WIDTH, HEIGHT = 320, 180

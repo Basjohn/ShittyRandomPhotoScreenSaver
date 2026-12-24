@@ -780,7 +780,6 @@ def test_scene_colours_never_follow_the_studio_theme(qt_app, dialog_tab, no_gl_c
 # ---------------------------------------------------------------------- Save To <Preset> (real SettingsDialog)
 @pytest.fixture
 def real_dialog(qt_app, tmp_path):
-    from core.animation import AnimationManager
     from core.settings.capability_activation import set_widget_family_activated
     from core.settings.settings_manager import SettingsManager
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
@@ -800,7 +799,7 @@ def real_dialog(qt_app, tmp_path):
         for family in ("media", "visualizers"):
             widgets = set_widget_family_activated(widgets, family, True)
         manager.set("widgets", widgets)
-        dialog = SettingsDialog(manager, AnimationManager())
+        dialog = SettingsDialog(manager)
         QCoreApplication.processEvents()
         dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
         built.append((dialog, manager))

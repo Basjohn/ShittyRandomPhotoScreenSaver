@@ -11,11 +11,12 @@ import numpy as np
 import pytest
 from OpenGL import GL as gl
 
-from rendering.quick.scene3d import compute as compute_module
-from rendering.quick.scene3d.compute import bound_image, dispatch
-from rendering.quick.scene3d.motion import MOTION_BLUR_MAX_TILE, MotionBlur, motion_blur_tile
-from rendering.quick.scene3d.resources import MeshResources
-from rendering.quick import gl_query
+from tools.gl_reference import compute as compute_module
+from tools.gl_reference.compute import bound_image, dispatch
+from rendering.quick.scene3d.motion import MOTION_BLUR_MAX_TILE, motion_blur_tile
+from tools.gl_reference.motion import MotionBlur
+from tools.gl_reference.resources import MeshResources
+from tools.gl_reference import gl_query
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt

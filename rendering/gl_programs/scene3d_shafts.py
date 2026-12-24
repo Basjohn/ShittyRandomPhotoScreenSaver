@@ -1,5 +1,5 @@
 """The light shafts' source description, GLSL and program declarations (moved from
-``rendering.quick.scene3d.shafts`` 8 Dec, step 6): GL-free, so Neon Lake's native program and values never load
+the OpenGL stage 8 Dec, step 6): GL-free, so Neon Lake's native program and values never load
 PyOpenGL (that module's ``LightShafts`` imports them back)."""
 from __future__ import annotations
 

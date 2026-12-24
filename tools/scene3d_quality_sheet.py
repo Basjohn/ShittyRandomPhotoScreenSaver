@@ -77,7 +77,6 @@ def main(argv=None) -> int:
 
         drawn_for = frozenset(a.strip() for a in args.run_abilities.split(",") if a.strip())
         graphics_abilities._run_abilities = lambda: drawn_for
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
     from ui.settings_dialog import SettingsDialog
@@ -176,7 +175,7 @@ def main(argv=None) -> int:
         config.update(mode="extruded_bubble", enabled=True, visualizers_enabled=True,
                       mode_activation=build_visualizer_mode_activation(["extruded_bubble"]))
         settings.set("widgets.spotify_visualizer", config)
-        dialog = SettingsDialog(settings, AnimationManager(owner="settings:scene3d-quality-sheet"),
+        dialog = SettingsDialog(settings,
                                 themes_directory=root / "themes")
         report["themes"].append({"tone": tone, "name": entry.name})
         try:

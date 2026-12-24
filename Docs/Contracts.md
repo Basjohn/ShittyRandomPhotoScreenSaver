@@ -1324,7 +1324,7 @@ parameters and activation-relative time share the existing Visualizer clock; gen
 sources own section fragmentation, size pulse, tracer articulation and bounded intake/outtake cohorts. One static cube
 mesh and stepped-shell instance buffer supply the hero and projected voxel-shadow transforms. Fill/Edge/Tracer RGBA,
 lighting, depth/cel shading, partial-spectrum Rainbow and tier-gated wallpaper Mirror Cubes remain presentation values
-rather than audio-authored palette changes. Shared SceneTarget, MeshResources and BackdropEnvironment resources belong
+rather than audio-authored palette changes. The native core's scene target and wallpaper copy belong
 to their Quick window/context and retire through one-shot render events on admission changes, independently of whether
 the replacement mode obtains a frame. Sync and pointer movement create no cleanup polling or repeated frame requests.
 Sphere owns only the descriptor-declared technical inputs its analysis consumes, plus the two selected frequency splits.

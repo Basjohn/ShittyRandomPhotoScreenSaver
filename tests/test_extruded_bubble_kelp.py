@@ -15,7 +15,7 @@ from OpenGL import GL as gl
 from core.settings.default_contract import require_canonical_default
 from rendering.gl_programs import extruded_bubble_habitat as kelp
 from rendering.native import extruded_bubble_values as values
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 _PROBE = "#version 460 core\n" + kelp.SCENE3D_HASH_GLSL + kelp._GRID_GLSL + kelp._STEM_UNIFORMS_GLSL + kelp._STEM_GLSL + kelp._LEAF_GLSL + """
 layout(local_size_x = 64) in;
@@ -70,7 +70,7 @@ class _Habitat:
     """Its entries run for one layout, read back; and the bend worked out for any current."""
 
     def __init__(self) -> None:
-        from rendering.quick.render.gl_resources import compile_compute_program
+        from tools.gl_reference.gl_resources import compile_compute_program
         from tools.labs.render_target import OffscreenRenderTarget
 
         self.capture = OffscreenRenderTarget(16, 16)
@@ -271,7 +271,7 @@ def test_what_stands_in_the_light_leaves_less_of_it_and_never_gives_any_back(hab
 def relief(habitat):
     """Every relief copy as the one entry writes it, by the image's name."""
     from rendering.gl_programs.extruded_bubble_relief import RELIEF_BINDING, RELIEF_COMPUTE, RELIEF_COPIES
-    from rendering.quick.render.gl_resources import compile_compute_program
+    from tools.gl_reference.gl_resources import compile_compute_program
 
     text = RELIEF_COMPUTE
     for i in range(len(RELIEF_COPIES)):

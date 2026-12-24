@@ -1,24 +1,16 @@
-"""Shared 3D scene GL helpers for Quick renderers.
+"""What the 3D scenes' passes are made of: shader texts, block layouts, sizes and per-frame values. Nothing here draws.
 
-Transitions use them today; a Visualizer mode may opt in (see
-``Docs/Reference/Visualizer_Reference.md`` -> 3D scene foundation). The GLSL
-library and its CPU mirrors live in ``rendering.gl_programs.scene3d``.
+The native core draws every scene (``rendering.native``); the transitions and the 3D Visualizer modes read these modules
+for the texts and values they hand it. The GLSL library and its CPU mirrors live in ``rendering.gl_programs.scene3d``.
 
-* ``frame`` -- the item-quad vertex source, the frame protocol and pixel rects (pure);
-* ``resources`` -- context-local programs, meshes, image underlay, depth clear;
-* ``target`` -- the multisampled ``SceneTarget`` for any pixel rect;
-* ``post`` -- bloom on emitted light (``BloomChain``);
-* ``motion`` -- motion blur along each surface's screen motion (``MotionBlur``);
-* ``particles`` -- the shared additive particle pass and its tier budget;
-* ``shadows`` -- the shared MIN-blended planar shadow pass;
-* ``grid`` -- the bendable grid surface (drawn around an effect's displacement);
-* ``environment`` -- photo reflections: per-run, renderer-owned mipmapped photo copies;
-* ``trails`` -- motion trails: fading outlines of where pieces just were;
-* ``uniforms`` -- per-frame uniform blocks;
-* ``stream`` -- the fenced persistently mapped ring per-frame buffer bytes travel through;
-* ``compute`` -- compute dispatch with explicit groups and writer-owned barriers, scoped image units;
-* ``passes`` -- blend scopes.
+* ``frame`` -- the frame protocol, the content's quarter turn and pixel rects;
+* ``resources`` -- the image underlay's program, vertex packing;
+* ``post`` -- the full-screen vertex stage;
+* ``motion``, ``trails`` -- motion blur along each surface's screen motion, fading outlines of where pieces just were;
+* ``population``, ``edge_field``, ``propagation_field`` -- compute texts; ``native_fields`` makes the core's recipes of
+  the two fields;
+* ``particles``, ``environment`` -- a tier's particle budget; the size of a photograph's copy for reflections;
+* ``ribbon_values``, ``waveform_values``, ``waveform_plan``, ``waveform_prefetch`` -- Waveform Ribbon's scene.
 
-Nothing here owns a clock, state or Settings; every GL handle belongs to the
-consuming renderer and its legal render thread.
+The OpenGL renderer that once drew them stands in ``tools/gl_reference``, for the labs and the native core's checks.
 """

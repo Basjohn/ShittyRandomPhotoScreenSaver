@@ -16,7 +16,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.settings.settings_manager import SettingsManager
 from ui.settings_dialog import SettingsDialog
 from ui.appearance_active import get_active_appearance
@@ -63,7 +62,7 @@ def _theme_objects() -> Counter:
 
 
 def _open_and_close(manager, themes_dir, while_open: list | None = None) -> int:
-    dialog = SettingsDialog(manager, AnimationManager(), themes_directory=themes_dir)
+    dialog = SettingsDialog(manager, themes_directory=themes_dir)
     QCoreApplication.processEvents()
     entries = len(get_current_appearance_catalog().entries)
     if while_open is not None:

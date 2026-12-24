@@ -47,7 +47,7 @@ def _longest_run(row) -> int:
 
 @pytest.mark.qt
 def test_a_slow_gradient_keeps_its_level_without_contour_bands(qt_app):
-    from rendering.quick.render.gl_resources import compile_program, delete_program
+    from tools.gl_reference.gl_resources import compile_program, delete_program
     from tools.labs.render_target import OffscreenRenderTarget
 
     capture = OffscreenRenderTarget(WIDTH, HEIGHT)
@@ -89,7 +89,7 @@ def test_a_slow_gradient_keeps_its_level_without_contour_bands(qt_app):
 
 
 def test_every_overlay_glow_composite_dithers_its_smooth_light_and_nothing_else():
-    from rendering.quick.scene3d import target
+    from tools.gl_reference import target
 
     sources = [target._COMPOSITE_OVERLAY_BLOOM_FRAGMENT, target._COMPOSITE_OVERLAY_BLOOM_SAMPLES_FRAGMENT,
                target._COMPOSITE_OVERLAY_SHAFTS_FRAGMENT, target._COMPOSITE_OVERLAY_SHAFTS_SAMPLES_FRAGMENT]

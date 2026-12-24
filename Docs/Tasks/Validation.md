@@ -129,7 +129,9 @@ Other lead runs:
   `native_schema_check.py`, `check_ui_parity.py`, the three `tools/labs/ribbon_*_probe.py`, the
   `settings_migration_audit.py` CLI (keep `resolvable_key_gaps`).
 - [ ] Trim the dead record-mode branches of `backdrop_pyramid_check.py`, `transition_route_check.py` and
-  `fullscreen_pass_check.py` (they import deleted modules); keep `transition_references.py` (the frozen oracle).
+  `fullscreen_pass_check.py` (they import deleted modules); keep `transition_references.py` (the frozen oracle)
+  until the [native audit](../Audits/Code_Audit_Native_Core_2026-12-24.md#12-the-checks-reference-halves)'s finding 12
+  ends the reference halves, and its pictures with them.
 
 ### 1B.15 Housekeeping the lead decided (engineering choices, not operator decisions)
 

@@ -966,24 +966,19 @@ removed 5 Nov 2026); every mode keeps its positive clipping.
 - **GLSL:** include `SCENE3D_GLSL` from `rendering/gl_programs/scene3d.py` (camera with a real near plane, lighting,
   planar shadows, streaks, integer hash, impulse and departure helpers). Every function has a CPU mirror in the same
   module, checked on the GPU by `tests/test_scene3d_glsl_mirrors.py`.
-- **GL helpers:** `rendering/quick/scene3d/`: `MeshResources` (programs, meshes, depth clear), `SceneTarget`
-  (multisampled target sized to the card's pixel rect), `blend_scope`, the shared particle and planar-shadow passes,
-  and the bendable grid (`grid.py`: a Spectrum Terrain or Waveform Ribbon writes only its `sceneDisplace`). Draw inside
-  `with target.scope(frame, samples, resources): ...` in the mode's `render`; the clip host already wraps that call,
-  so the composite stays inside the card clip.
+- **Drawing:** the mode's native program (`rendering/native/<mode>_program.py`) asks the core for a multisampled scene
+  target sized to the card's pixel rect, its blending, shadows and post passes; the shared texts and values they are
+  made of are in `rendering/quick/scene3d/`. The composite stays inside the card clip.
 - **Time:** only the snapshot's logical time. Never real seconds and never a new clock (one authored clock, R-69).
-- **Resources:** owned by the mode renderer, reused while the card fits its 64 px allocation bucket (a CUSTOM resize
-  drag does not reallocate per frame), released in the renderer's `release_resources` when the mode retires or is
-  disabled. Nothing is allocated per frame.
+- **Resources:** owned by the core for the mode, reused while the card fits its 64 px allocation bucket (a CUSTOM resize
+  drag does not reallocate per frame), released when the mode retires or is disabled. Nothing is allocated per frame.
 - **Cost / quality:** continuous Visualizers and one-shot transitions retain separate internal budget tables because
   their sustainable cost differs, while the current shared 3D Quality surface uses one vocabulary: **Auto / High /
   Balanced / Performance / KAK** plus explicit per-feature disable/override controls. `Auto` resolves before admission,
   never per frame; `KAK` is the minimum-viable base effect with optional expensive facilities off. Each mode may still
-  own artistic parameters and explicit overrides. Per-frame Python GL calls remain the primary CPU hazard.
-- **Motion blur:** a mode may pass `motion_blur=True` to `scope` and write its screen motion inside
-  `velocity_writes()`, evaluating its points at the snapshot's logical t and t - shutter (never real time).
-- **Fence:** the Visualizer fence is unchanged (CHK26-protected hot path; modes that do not use a target pay nothing);
-  `SceneTarget.scope` itself restores framebuffers, viewport and scissor, including when the scene raises.
+  own artistic parameters and explicit overrides.
+- **Motion blur:** a mode writes its screen motion beside its colour, evaluating its points at the snapshot's logical t
+  and t - shutter (never real time).
 
 ## 16B. Neon Lake (`shockwave_grid`)
 
@@ -1095,7 +1090,7 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   side, ~1.3 ms on the GUI thread at 4K) by the Visualizer's owner, only while the mode reflects (the descriptor's
   `backdrop_setting` above zero on a tier with reflections; the scene tells the owner when the photograph changes),
   carried in the mode's parameters (`backdrop`, immutable bytes) and uploaded once into the renderer's own mipmapped
-  texture (`BackdropEnvironment`); a face shows it where the pixel sits, displaced by the reflected ray toward a near
+  texture (the native core's); a face shows it where the pixel sits, displaced by the reflected ray toward a near
   virtual eye (so it varies across the row and slides as the view turns), sharper with Gloss. It replaced reading back
   the target being drawn every 6th frame (a ~0.55 ms GPU stall each): at a full 2560x1440 card GPU median (p90) is now
   0.097 (0.098) ms with Mirror Faces on, against 0.10 (0.60) before. No GL texture is shared with the background, so
@@ -1105,7 +1100,7 @@ GLSL and CPU mirrors in `rendering/gl_programs/extruded_spectrum_program.py`).
   changes with the transition: the runtime announces the destination photograph and duration at the transition's start
   (`scene_controller.incoming_image`), the owner makes its copy then (~1-1.5 ms on the GUI thread at 1440p-4K, only
   while a mode reflects) and the reflection crossfades over the transition's duration, so it has finished when the scene
-  adopts the photograph; otherwise over `BackdropEnvironment.BLEND_S` (2 s) of logical time. With Mirror Faces at 0, or
+  adopts the photograph; otherwise over `BACKDROP_BLEND_S` (2 s) of logical time. With Mirror Faces at 0, or
   no reflections, nothing is made or held. A new activation starts this history from nothing (the drawn item's
   `forget_history` at the route's bind; 7 Dec, the operator): a Settings generation, a preset cycle or a mode switched
   to again fades the reflection in afresh and sends the wallpaper again. Flipping the Visualizer between displays keeps

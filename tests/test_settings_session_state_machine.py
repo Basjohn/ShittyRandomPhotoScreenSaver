@@ -114,21 +114,6 @@ class _QDialog(QObject):
             _HOOKS["close"](self)
 
 
-class _Animations:
-    instances: list = []
-
-    def __init__(self, *_a, **_k):
-        self.cleaned = 0
-        self.deleted = 0
-        _Animations.instances.append(self)
-
-    def cleanup(self):
-        self.cleaned += 1
-
-    def deleteLater(self):
-        self.deleted += 1
-
-
 class _Rig:
     def __init__(self, monkeypatch, observes: bool = True):
         self.calls = []
@@ -145,7 +130,6 @@ class _Rig:
         self.dialog = None
         rig = self
         _HOOKS["show"] = _HOOKS["close"] = None
-        _Animations.instances = []
         _Dialog.built = 0
 
         def observe(cb):
@@ -195,7 +179,6 @@ class _Rig:
         monkeypatch.setattr(s, "QCoreApplication", SimpleNamespace(instance=lambda: object()))
         monkeypatch.setattr(h, "_settings_dialog_class", lambda: make_dialog)
         monkeypatch.setattr(s, "_display_owner_window", lambda manager: "display-window")   # so "owner None" is a clear
-        monkeypatch.setattr(h, "AnimationManager", _Animations)
         monkeypatch.setattr(h, "_record_diagnostic_stage", lambda *a, **k: None)
         monkeypatch.setattr(h, "_retire_settings_service_leases", lambda eng, gen: rig.calls.append(("leases", gen)))
         # The real signature (``single_shot(delay_ms, func, *args, **kwargs)``): a shot with arguments queues them bound.
@@ -317,7 +300,6 @@ def test_a_dialog_constructor_that_raises_leaves_nothing_behind(rig):
     rig.dialog_hook = boom
     rig.open()
     _assert_fully_ended(rig, [True, False])  # parked before the build (the PAUSED fade runs first), then the abandon unpark
-    assert _Animations.instances[0].cleaned == 1   # H: `_retire_animations(session)` in _abandon_open
 
 
 def test_a_failure_after_the_park_unparks_and_closes_the_dialog(rig):
@@ -327,7 +309,6 @@ def test_a_failure_after_the_park_unparks_and_closes_the_dialog(rig):
     rig.open()
     _assert_fully_ended(rig, [True, False])         # parked once, then the abandon unpark
     assert rig.dialog.closed >= 1 and rig.dialog.deleted >= 1
-    assert _Animations.instances[0].cleaned == 1
 
 
 def test_a_dialog_that_finishes_while_opening_ends_the_session(rig):
@@ -410,7 +391,6 @@ def test_close_without_a_runtime_key_unparks_once_and_keeps_the_runtime(rig):
     _assert_fully_ended(rig, [True, False])         # the pause owner's unpause in _after_dialog_destroyed
     assert rig.collected == 1 and rig.stops == []
     assert rig.engine._sources_changed_during_settings is False     # the keep path leaves the flag as legacy does
-    assert _Animations.instances[0].cleaned == 1    # once: _finish_close retires it, nothing retires it twice
 
 
 def test_the_displays_leave_the_topmost_band_before_settings_is_owned_and_return_at_the_close(rig):
@@ -571,7 +551,7 @@ def test_a_source_change_landing_during_the_destruction_wait_rebuilds(rig, qtbot
 
 # --- abort ---------------------------------------------------------------------------------------------------------
 
-def test_abort_removes_the_observer_clears_the_owner_cancels_the_callbacks_and_retires_the_animations(rig):
+def test_abort_removes_the_observer_clears_the_owner_and_cancels_the_callbacks(rig):
     rig.open()
     generation = rig.engine._settings_session.dialog_generation
     rig.engine._deferred_monitor_count = 4
@@ -581,7 +561,6 @@ def test_abort_removes_the_observer_clears_the_owner_cancels_the_callbacks_and_r
     assert rig.owner_cleared()                       # `settings_owner.set_owner_window(None)`
     assert ("cancel", generation) in rig.calls       # `cancel_scheduled_single_shots(session.dialog_generation)`
     assert ("leases", generation) in rig.calls
-    assert _Animations.instances[0].cleaned == 1     # H: `_retire_animations(session)` in abort_session
     assert rig.engine._deferred_monitor_count is None
     rig.dialog.finished.emit(0)                      # a late `finished` after the abort does nothing
     rig.drain()

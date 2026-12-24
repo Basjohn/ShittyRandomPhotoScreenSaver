@@ -1,11 +1,10 @@
-"""Presentation-neutral widget capability, lifecycle and service owner.
+"""Presentation-neutral widget capability and service owner.
 
 ``WidgetRuntimeManager`` owns application-level widget-family capability
 admission and presentation-neutral runtime service lifetimes. It deliberately
-does **not** create or own QWidget/Quick instances or pixels. The retained
-presentation host supplies the small runtime-widget registry surface; this
-manager admits families, routes lifecycle/capability reactions, and owns
-provider/model service lifetimes on behalf of admitted runtime widgets.
+does **not** create or own QWidget/Quick instances or pixels: it admits
+families and owns provider/model service lifetimes on behalf of admitted
+runtime widgets.
 
 Module-level imports stay presentation-neutral. Family-specific runtime-service
 specs resolve lazily at their call sites so this owner does not become a
@@ -14,7 +13,7 @@ Current ownership is summarized in ``Docs/Contracts.md`` and ``Spec.md``.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping, Optional, Protocol
+from typing import Any, Dict, Mapping, Optional
 
 from core.logging.logger import get_logger
 from core.settings.capability_activation import (
@@ -26,62 +25,17 @@ from core.settings.widget_family_catalog import get_family_id_for_widget
 logger = get_logger(__name__)
 
 
-class RuntimeWidgetRegistryHost(Protocol):
-    """Minimal presenter registry surface consumed by the neutral owner."""
-
-    def get_runtime_widget_registry(self) -> Mapping[str, Any]: ...
-
-
 class WidgetRuntimeManager:
-    """Presentation-neutral capability-admission, lifecycle and service owner."""
+    """Presentation-neutral capability-admission and service owner."""
 
-    def __init__(self, host: RuntimeWidgetRegistryHost | None = None) -> None:
-        self._host: RuntimeWidgetRegistryHost | None = None
+    def __init__(self) -> None:
         self._retired = False
         #: The runtime services (provider, cache, cadence) owned for the widgets, by widget id; each is retired once.
         self._services: Dict[str, Any] = {}
-        if host is not None:
-            self.bind_host(host)
 
     @property
     def is_retired(self) -> bool:
         return self._retired
-
-    @property
-    def has_bound_host(self) -> bool:
-        return self._host is not None
-
-    def bind_host(self, host: RuntimeWidgetRegistryHost) -> bool:
-        """Bind one current presenter registry without transferring ownership."""
-
-        if self._retired:
-            raise RuntimeError("cannot bind a retired WidgetRuntimeManager")
-        if host is None:
-            raise TypeError("runtime widget registry host is required")
-        if self._host is host:
-            return False
-        if self._host is not None:
-            raise RuntimeError("WidgetRuntimeManager already has a bound host")
-        provider = getattr(host, "get_runtime_widget_registry", None)
-        if not callable(provider):
-            raise TypeError(
-                "runtime widget registry host must expose get_runtime_widget_registry"
-            )
-        registry = provider()
-        if not isinstance(registry, Mapping):
-            raise TypeError("runtime widget registry host returned a non-mapping")
-        self._host = host
-        return True
-
-    def detach_host(self, host: RuntimeWidgetRegistryHost) -> bool:
-        """Detach the current presenter while retaining neutral service ownership."""
-
-        if self._host is None:
-            return False
-        if self._host is not host:
-            raise RuntimeError("cannot detach a different runtime widget registry host")
-        self._host = None
-        return True
 
     # ------------------------------------------------------------------ #
     # Capability admission authority (activation + dependency satisfaction) #
@@ -245,152 +199,9 @@ class WidgetRuntimeManager:
         for widget_id in list(self._services.keys()):
             self.retire_widget_service(widget_id)
 
-    # ------------------------------------------------------------------ #
-    # Runtime lifecycle routing (presentation-neutral)                   #
-    # ------------------------------------------------------------------ #
-    def _registry(self) -> Mapping[str, Any]:
-        host = self._host
-        if host is None:
-            return {}
-        provider = getattr(host, "get_runtime_widget_registry", None)
-        if not callable(provider):
-            return {}
-        try:
-            registry = provider()
-        except Exception:
-            logger.debug(
-                "[WIDGET_RUNTIME] Runtime widget registry lookup failed",
-                exc_info=True,
-            )
-            return {}
-        return registry if isinstance(registry, Mapping) else {}
-
-    def initialize_widget(self, name: str) -> bool:
-        """Initialize a widget using the lifecycle system."""
-        widget = self._registry().get(name)
-        if widget is None:
-            return False
-        try:
-            if hasattr(widget, "initialize") and callable(widget.initialize):
-                widget.initialize()
-                logger.debug("[LIFECYCLE] Widget %s initialized via WidgetRuntimeManager", name)
-                return True
-        except Exception:
-            logger.debug("[LIFECYCLE] Failed to initialize %s", name, exc_info=True)
-        return False
-
-    def activate_widget(self, name: str) -> bool:
-        """Activate a widget using the lifecycle system."""
-        widget = self._registry().get(name)
-        if widget is None:
-            return False
-        try:
-            if hasattr(widget, "activate") and callable(widget.activate):
-                widget.activate()
-                logger.debug("[LIFECYCLE] Widget %s activated via WidgetRuntimeManager", name)
-                return True
-        except Exception:
-            logger.debug("[LIFECYCLE] Failed to activate %s", name, exc_info=True)
-        return False
-
-    def deactivate_widget(self, name: str) -> bool:
-        """Deactivate a widget using the lifecycle system."""
-        widget = self._registry().get(name)
-        if widget is None:
-            return False
-        try:
-            if hasattr(widget, "deactivate") and callable(widget.deactivate):
-                widget.deactivate()
-                logger.debug("[LIFECYCLE] Widget %s deactivated via WidgetRuntimeManager", name)
-                return True
-        except Exception:
-            logger.debug("[LIFECYCLE] Failed to deactivate %s", name, exc_info=True)
-        return False
-
-    def cleanup_widget(self, name: str) -> bool:
-        """Cleanup a widget using the lifecycle system.
-
-        Returns an explicit success bool. The confirmed-retirement contract
-        depends on this: a caller may only discard a live-owner record when
-        cleanup is confirmed.
-        """
-        widget = self._registry().get(name)
-        if widget is None:
-            return False
-        try:
-            if hasattr(widget, "cleanup") and callable(widget.cleanup):
-                widget.cleanup()
-                # A confirmed terminal widget cleanup also retires any neutral
-                # service owned for that widget id. Failed cleanup retains the
-                # service and therefore fails closed rather than orphaning a live
-                # provider/timer owner.
-                self.retire_widget_service(name)
-                logger.debug("[LIFECYCLE] Widget %s cleaned up via WidgetRuntimeManager", name)
-                return True
-        except Exception:
-            logger.debug("[LIFECYCLE] Failed to cleanup %s", name, exc_info=True)
-        return False
-
-    def initialize_all_widgets(self) -> int:
-        """Initialize all managed widgets using the lifecycle system."""
-        count = 0
-        for name in list(self._registry().keys()):
-            if self.initialize_widget(name):
-                count += 1
-        logger.debug("[LIFECYCLE] Initialized %d widgets", count)
-        return count
-
-    def activate_all_widgets(self) -> int:
-        """Activate all managed widgets using the lifecycle system.
-
-        DORMANT as of Jan 2026: the legacy start() system is used instead (see
-        setup_all_widgets). Lifecycle methods exist in all widgets but are not
-        called on this path; kept to reduce regression risk.
-        """
-        count = 0
-        for name in list(self._registry().keys()):
-            if self.activate_widget(name):
-                count += 1
-        logger.debug("[LIFECYCLE] Activated %d widgets", count)
-        return count
-
-    def deactivate_all_widgets(self) -> int:
-        """Deactivate all managed widgets using the lifecycle system."""
-        count = 0
-        for name in list(self._registry().keys()):
-            if self.deactivate_widget(name):
-                count += 1
-        logger.debug("[LIFECYCLE] Deactivated %d widgets", count)
-        return count
-
-    def get_widget_lifecycle_state(self, name: str) -> Optional[str]:
-        """Return the lifecycle state name of a widget, or None."""
-        widget = self._registry().get(name)
-        if widget is None:
-            return None
-        try:
-            if hasattr(widget, "_lifecycle_state"):
-                state = widget._lifecycle_state
-                if hasattr(state, "name"):
-                    return state.name
-                return str(state)
-        except Exception as e:
-            logger.debug("[WIDGET_RUNTIME] Exception suppressed: %s", e)
-        return None
-
-    def get_all_lifecycle_states(self) -> Dict[str, str]:
-        """Return a dict mapping widget name to lifecycle state name."""
-        states: Dict[str, str] = {}
-        for name in self._registry().keys():
-            state = self.get_widget_lifecycle_state(name)
-            if state is not None:
-                states[name] = state
-        return states
-
     def cleanup(self) -> None:
-        """Retire owned services and release the host edge; terminal."""
+        """Retire the owned services; terminal."""
         if self._retired:
             return
         self.retire_all_services()
-        self._host = None
         self._retired = True

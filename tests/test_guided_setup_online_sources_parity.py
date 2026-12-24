@@ -13,7 +13,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.feeds.cache import FeedCacheStore
 from core.feeds.models import FeedCacheRecord, FeedHealth
 from core.feeds.normalization import endpoint_fingerprint
@@ -76,7 +75,7 @@ def _rows(list_widget):
 
 
 def _open(manager):
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     dialog._switch_tab(dialog._tab_index_for_key("sources"))
     tab = dialog._get_tab_instance("sources")

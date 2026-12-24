@@ -863,7 +863,6 @@ def popups(monkeypatch):
 def real_dialog(qt_app, tmp_path, monkeypatch, no_gl_checks):
     """The real SettingsDialog on DevCurve; its Open Studio click opens this adapter on the hidden surface."""
     from PySide6.QtCore import QCoreApplication, QEvent
-    from core.animation import AnimationManager
     from core.settings.capability_activation import set_widget_family_activated
     from core.settings.settings_manager import SettingsManager
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
@@ -889,7 +888,7 @@ def real_dialog(qt_app, tmp_path, monkeypatch, no_gl_checks):
         opened.append(controller)
         return controller
     monkeypatch.setattr(settings_link, "open_mode_studio", launch)
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
     tab = dialog.visualizers_tab

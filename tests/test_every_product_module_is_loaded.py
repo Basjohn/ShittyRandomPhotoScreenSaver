@@ -22,15 +22,6 @@ PRODUCT = ("core", "engine", "helpers", "rendering", "smp", "sources", "ui", "ut
 
 #: Modules that no entry point loads and that stay, by reason.
 KEPT: dict[str, tuple[str, ...]] = {
-    "the drawing kit's Python stages, which only tools and tests run: batch 2 of the code audit (C2) moves them": (
-        "rendering.quick.offscreen_target",
-        "rendering.quick.scene3d.defocus", "rendering.quick.scene3d.floor_give", "rendering.quick.scene3d.fog_volume",
-        "rendering.quick.scene3d.grid", "rendering.quick.scene3d.heightfield", "rendering.quick.scene3d.probe",
-        "rendering.quick.scene3d.pulse_rim", "rendering.quick.scene3d.reflection", "rendering.quick.scene3d.ribbon",
-        "rendering.quick.scene3d.ribbon_bursts", "rendering.quick.scene3d.shadows", "rendering.quick.scene3d.shafts",
-        "rendering.quick.scene3d.target", "rendering.quick.scene3d.waveform",
-        "rendering.quick.scene3d.waveform_field",
-    ),
     "a tool or a build step runs it by name": (
         "core.build_qml_contract", "core.scene_geometry", "core.settings.defaults_authority_audit",
         "core.settings.defaults_snapshot_builder", "core.steam.games_followed_news_probe",

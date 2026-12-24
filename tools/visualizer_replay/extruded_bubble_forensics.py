@@ -70,7 +70,7 @@ def run(args):
         'rendering/gl_programs/extruded_bubble_scene.py',
         'rendering/gl_programs/scene3d_spheres.py',
         'rendering/gl_programs/scene3d_optics.py',
-        'rendering/quick/scene3d/defocus.py',
+        'rendering/gl_programs/scene3d_defocus.py',
         'rendering/quick/visualizer/implementations/extruded_bubble.py',
         'tools/visualizer_replay/driver.py',
         'tools/visualizer_replay/extruded_bubble_forensics.py')]

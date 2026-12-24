@@ -13,10 +13,10 @@ import pytest
 from OpenGL import GL as gl
 
 from rendering.quick.scene3d.frame import item_pixel_rect
-from rendering.quick.scene3d.resources import MeshResources
-from rendering.quick.scene3d.target import SceneTarget
+from tools.gl_reference.resources import MeshResources
+from tools.gl_reference.target import SceneTarget
 from tools.labs.render_target import OffscreenRenderTarget
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 pytestmark = pytest.mark.qt
 
@@ -157,7 +157,7 @@ def test_a_failing_scene_hands_quick_back_its_state(capture):
 @pytest.mark.parametrize("samples,bloom", ((1, 0.0), (4, 0.0), (1, 1.0), (4, 1.0)))
 def test_the_target_resolves_in_shaders_never_through_a_blit(capture, monkeypatch, samples, bloom):
     """A blit resolve of drawn content cost ~0.5 ms at 1440p (see the 3D foundation lessons)."""
-    import rendering.quick.scene3d.target as target_module
+    import tools.gl_reference.target as target_module
 
     def blit(*_args):
         raise AssertionError("scene target resolved through glBlitFramebuffer")
@@ -219,7 +219,7 @@ def test_motion_blur_smears_a_moving_surface_along_its_motion_only(capture, samp
     from rendering.gl_programs.item_quad import item_quad_program
     from rendering.gl_programs.portable import pack_block
     from rendering.quick.scene3d.motion import motion_blur_tile
-    from rendering.quick.scene3d.resources import bind_frame
+    from tools.gl_reference.resources import bind_frame
 
     vertex, fragment, block = item_quad_program(_MOVING_FRAGMENT, block="MovingProbe", samplers={})
     resources, target = MeshResources("target test"), SceneTarget("target test")
@@ -305,7 +305,7 @@ def test_an_overlay_lays_the_scene_over_what_is_drawn(capture, samples):
         assert np.abs(half[..., :3][drawn] - expected[drawn]).max() <= 1
         assert np.array_equal(half[~drawn], direct[~drawn])
         assert int(gl.glGetIntegerv(gl.GL_DRAW_FRAMEBUFFER_BINDING)) == capture.fbo
-        programs = {key for key, *_ in __import__("rendering.quick.scene3d.target", fromlist=["x"])
+        programs = {key for key, *_ in __import__("tools.gl_reference.target", fromlist=["x"])
                     .scene_target_programs(samples, False, False, overlay=True)}
         assert programs <= set(resources._programs)        # the warm-up list covers what it draws
     finally:
@@ -315,7 +315,7 @@ def test_an_overlay_lays_the_scene_over_what_is_drawn(capture, samples):
 
 
 def test_an_overlays_smoothed_edges_blend_without_a_dark_fringe(capture):
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
 
     program = compile_program("#version 460 core\nvoid main() {\n"
                               "    vec2 p[3] = vec2[](vec2(-0.6, -0.8), vec2(0.7, -0.5), vec2(-0.2, 0.9));\n"
@@ -344,7 +344,7 @@ def test_an_overlays_smoothed_edges_blend_without_a_dark_fringe(capture):
 
 
 def test_an_overlay_refuses_motion_blur(capture):
-    from rendering.quick.scene3d.target import scene_target_programs
+    from tools.gl_reference.target import scene_target_programs
 
     resources, target = MeshResources("target test"), SceneTarget("target test")
     try:
@@ -364,7 +364,7 @@ def test_the_warm_up_list_of_a_turned_motion_blurred_scene_lists_every_program(s
     """A scene turned on its output (rotation) with motion blur lists the motion programs (one of them a compute
     entry, with no fragment) and the turned composite, rather than failing on the compute entry."""
     from rendering.quick.scene3d.motion import MOTION_BLUR_PROGRAMS
-    from rendering.quick.scene3d.target import scene_target_programs
+    from tools.gl_reference.target import scene_target_programs
 
     keys = [key for key, *_ in scene_target_programs(samples, False, True, rotation=1)]
     assert {key for key, *_ in MOTION_BLUR_PROGRAMS} <= set(keys)
@@ -373,8 +373,8 @@ def test_the_warm_up_list_of_a_turned_motion_blurred_scene_lists_every_program(s
 
 def _emitting_program(emit: bool):
     """A quad over the middle of the card: dim grey, emitting warm light into location 1."""
-    from rendering.quick.render.gl_resources import compile_program
-    from rendering.quick.scene3d.target import SCENE_EMISSION_GLSL
+    from tools.gl_reference.gl_resources import compile_program
+    from rendering.gl_programs.scene3d import SCENE_EMISSION_GLSL
 
     vertex = ("#version 460 core\nvoid main() {\n"
               "    vec2 p[4] = vec2[](vec2(-0.2, -0.2), vec2(0.2, -0.2), vec2(-0.2, 0.2), vec2(0.2, 0.2));\n"
@@ -397,7 +397,7 @@ def test_an_overlays_bloom_glows_only_from_emitted_light_and_never_darkens(captu
     """With bloom an overlay's emitted light (written in emission_writes()) glows over what is
     drawn: additively, so nothing gets darker; without emission writes the bloom changes
     nothing; the caller's blend state comes back; the warm-up list covers what it draws."""
-    from rendering.quick.scene3d.target import scene_target_programs
+    from tools.gl_reference.target import scene_target_programs
 
     resources, target = MeshResources("target test"), SceneTarget("target test")
     emitting, plain = _emitting_program(True), _emitting_program(False)
@@ -450,8 +450,8 @@ def test_an_overlays_bloom_glows_only_from_emitted_light_and_never_darkens(captu
 
 def _edge_emitter(left: bool):
     """A strip hugging the card's left or right edge, emitting hard into location 1."""
-    from rendering.quick.render.gl_resources import compile_program
-    from rendering.quick.scene3d.target import SCENE_EMISSION_GLSL
+    from tools.gl_reference.gl_resources import compile_program
+    from rendering.gl_programs.scene3d import SCENE_EMISSION_GLSL
 
     x0, x1 = (-1.0, -0.9) if left else (0.9, 1.0)
     vertex = ("#version 460 core\nvoid main() {\n"
@@ -507,15 +507,15 @@ def test_bloom_light_never_wraps_in_from_the_opposite_edge(capture, samples, lef
 def test_the_wrap_guard_fails_on_the_old_nearest_repeat_sampler(capture, monkeypatch, samples):
     """Negative control: with the bloom source back on the default NEAREST/REPEAT state the same probe sees the
     wrapped light, so the guard above can fail."""
-    from rendering.quick.scene3d import target as module
+    from tools.gl_reference import target as module
 
     monkeypatch.setattr(module, "_BLOOM_SOURCE_KEYS", frozenset())
     assert _opposite_edge_light(capture, samples, left=True) > 1.0
 
 
 def test_light_shafts_are_one_transform_of_the_overlay_composite_and_warm_with_the_target():
-    from rendering.quick.scene3d import target as module
-    from rendering.quick.scene3d.shafts import SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS
+    from tools.gl_reference import target as module
+    from rendering.gl_programs.scene3d_shafts import SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS
     for plain, shafted in ((module._COMPOSITE_OVERLAY_BLOOM_FRAGMENT, module._COMPOSITE_OVERLAY_SHAFTS_FRAGMENT),
                            (module._COMPOSITE_OVERLAY_BLOOM_SAMPLES_FRAGMENT,
                             module._COMPOSITE_OVERLAY_SHAFTS_SAMPLES_FRAGMENT)):
@@ -566,7 +566,7 @@ def _rect(program, rect, depth, colour=None):
 
 @pytest.mark.parametrize("samples", (1, 4))
 def test_a_depth_texture_target_draws_the_same_and_its_background_holds_colour_and_nearest_depth(capture, samples):
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     resources, target = MeshResources("target test"), SceneTarget("target test")
     flat = compile_program(_RECT_VERTEX, _FLAT_FRAGMENT, label="flat")
     read_back = compile_program(_RECT_VERTEX, _READ_BACK_FRAGMENT, label="read back")
@@ -645,7 +645,7 @@ def test_targets_that_ask_for_neither_allocate_no_depth_texture_or_background(ca
 _TRANSPARENT_FRAGMENT = """#version 460 core
 uniform vec4 uColour;     // straight colour and alpha
 uniform float uViewDepth; // scene units from the eye
-""" + __import__("rendering.quick.scene3d.target", fromlist=["SCENE_OIT_GLSL"]).SCENE_OIT_GLSL + """
+""" + __import__("tools.gl_reference.target", fromlist=["SCENE_OIT_GLSL"]).SCENE_OIT_GLSL + """
 void main() { sceneTransparent(uColour.rgb * uColour.a, uColour.a, uViewDepth); }
 """
 
@@ -667,7 +667,7 @@ def _transparent(program, rect, depth, colour, view_depth):
 
 @pytest.mark.parametrize("samples", (1, 4))
 def test_transparent_layers_give_the_same_picture_in_either_order_and_respect_opaque_depth(capture, samples):
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     resources, target = MeshResources("target test"), SceneTarget("target test")
     flat = compile_program(_RECT_VERTEX, _FLAT_FRAGMENT, label="flat")
     glass = compile_program(_RECT_VERTEX, _TRANSPARENT_FRAGMENT, label="glass")
@@ -744,7 +744,7 @@ def test_transparency_allocates_nothing_unless_asked_and_needs_its_scope(capture
 
 @pytest.mark.parametrize("samples", (1, 4))
 def test_an_hdr_target_keeps_light_brighter_than_white_and_tone_maps_it_once(capture, samples):
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     resources, target = MeshResources("target test"), SceneTarget("target test")
     flat = compile_program(_RECT_VERTEX, _FLAT_FRAGMENT, label="flat")
     try:
@@ -822,7 +822,7 @@ def test_every_optional_attachment_follows_a_resize_and_is_gone_after_release(ca
 def test_bright_transparent_layers_at_the_near_plane_stay_finite_and_order_independent(capture, samples):
     """Layers right at the eye (near giants crossing the near plane) carry the largest weight; bright (HDR) light
     stacked there must not overflow the half-float accumulation into infinity / NaN (a black hole)."""
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     resources, target = MeshResources("target test"), SceneTarget("target test")
     flat = compile_program(_RECT_VERTEX, _FLAT_FRAGMENT, label="flat")
     glass = compile_program(_RECT_VERTEX, _TRANSPARENT_EMITTING_FRAGMENT, label="glass")
@@ -851,7 +851,7 @@ def test_bright_transparent_layers_at_the_near_plane_stay_finite_and_order_indep
         assert int(forward[HEIGHT // 2, WIDTH // 2, 0]) > 200      # shown bright, not a black hole
         assert np.abs(forward - backward).max() <= 2
         # The warm-up list for this setup is exactly what these frames compiled (background, transparency, HDR).
-        from rendering.quick.scene3d.target import scene_target_programs
+        from tools.gl_reference.target import scene_target_programs
         assert set(resources._programs) == {key for key, *_ in scene_target_programs(
             samples, True, False, overlay=True, background=True, oit=True, hdr=True)}
     finally:

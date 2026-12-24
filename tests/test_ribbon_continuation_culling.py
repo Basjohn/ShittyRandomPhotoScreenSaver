@@ -32,8 +32,8 @@ def test_culled_draws_keep_exact_old_pixels_and_vertex_ids(qt_app,monkeypatch,as
     from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.scene3d import ribbon as owner
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference import ribbon as owner
     packet=full_packet();target=OffscreenRenderTarget(192,144);primitive=owner.RibbonPrimitive()
     material=RibbonMaterial(cross_curve=.7)
     view,projection,_,_=physical_view(camera(turn=turn,camera_position=position),aspect)
@@ -76,7 +76,7 @@ def test_culled_draws_keep_exact_old_pixels_and_vertex_ids(qt_app,monkeypatch,as
 
 
 def test_ring_wrap_culling_uses_original_station_indices():
-    from rendering.quick.scene3d.ribbon import _continuation_draw_ranges
+    from rendering.quick.scene3d.ribbon_values import _continuation_draw_ranges
     ring=RibbonRing(1,capacity=32)
     for i in range(100):ring.append(i/6,[(i*.25,2.,0.)],[.5])
     packet=ring.packet()

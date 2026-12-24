@@ -118,7 +118,7 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
   - **Proof economy:** the proof guide's section 5, "Proof economy for a mode port".
   - N4.l as written (one primitive for both modes) is needed by neither: Extruded Spectrum's cast shadow is one pass of
     strips on its floor (22 Dec, `Visualizer_Reference.md` 16A) and Sphere's silhouette is ordinary passes of one
-    program with the depth clears. N4.j for both is the two-slot `BackdropEnvironment` on two mode textures.
+    program with the depth clears. N4.j for both is the two-slot `Reflection` on two mode textures.
   - [ ] The glow and shafts composite paths at `fade="none"` have never been drawn on hardware; prove them at their
     first consumer.
   - [ ] Sphere's three outtake overlay draws run every frame with every fragment discarded unless the record u32

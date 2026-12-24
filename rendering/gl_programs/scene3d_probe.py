@@ -1,5 +1,5 @@
 """The scene probe's cube lookup GLSL library and its faces' rotation and projection (moved from
-``rendering.quick.scene3d.probe`` 8 Dec, step 6): GL-free, so the native programs and Extruded Bubble's values never
+the OpenGL stage 8 Dec, step 6): GL-free, so the native programs and Extruded Bubble's values never
 load PyOpenGL (that module's ``SceneProbe`` imports them back)."""
 from __future__ import annotations
 

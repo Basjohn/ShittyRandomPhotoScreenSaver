@@ -915,6 +915,38 @@ TEST(the_door_to_the_devices_lets_nobody_through_before_the_press_and_nobody_alo
     CHECK_SAME(world->wrong(), std::string());
 }
 
+TEST(without_a_consent_the_last_guard_holds_at_full_scale_and_changes_nothing_below)
+{
+    for (const SampleType type : { SampleType::F32, SampleType::S16 }) {
+        const bool real = type == SampleType::F32;
+        const Case at(real ? "numbers without an end" : "whole numbers");
+        const auto world = computer();
+        world->units["a"].takes = [type](const Setup &one) { return one.format.type == type; };
+        DeviceOutput output(pretended(world));
+        CHECK(!output.route({ "a", true }).failed());
+        Format given;
+        CHECK(!output.open(kSong, given).failed());
+        const uint32_t frames = output.wait(), least = 8 / given.channels + 1;
+        CHECK(frames >= least && given.type == type);
+        const float floats[] = { 1.0f, -1.0f, 400.0f, -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN(), 0.7f, -0.3f };
+        const double held[] = { 1, -1, 1, -1, 0, double(0.7f), double(-0.3f) };
+        const int16_t whole[] = { INT16_MAX, INT16_MIN, 5, -5, 0, 1, -1 };
+        Bytes bytes(size_t(frames) * given.frameBytes());
+        for (size_t i = 0; i < size_t(frames) * given.channels; ++i)
+            std::memcpy(bytes.data() + i * sampleBytes(type), real ? static_cast<const void *>(&floats[i % 7]) : &whole[i % 7], sampleBytes(type));
+        output.give(bytes.data(), frames);
+        Unit heard;
+        heard.setup = world->units["a"].setup;
+        heard.played = world->held();
+        const Numbers got = heardFrom(heard);
+        CHECK_SAME(got.size(), size_t(frames) * given.channels);
+        for (size_t i = 0; i < got.size(); ++i)
+            CHECK(got[i] == (real ? held[i % 7] : double(whole[i % 7]) / 32768.0));
+        output.close();
+        CHECK_SAME(world->wrong(), std::string());
+    }
+}
+
 TEST(the_last_guard_holds_whatever_is_wrong_above_it)
 {
     // The output alone, given full scale and worse, in every way to store a number.

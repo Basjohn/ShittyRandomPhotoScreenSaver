@@ -8,7 +8,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.settings_manager import SettingsManager
 from ui.settings_dialog import SettingsDialog
@@ -44,7 +43,7 @@ def dialog(tmp_path):
     for family in ("gmail", "steam"):
         widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     yield dialog
     dialog.close()

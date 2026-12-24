@@ -190,8 +190,8 @@ def test_authored_glow_draws_a_halo_outside_the_particle_core(qt_app):
     from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.scene3d.ribbon_bursts import RibbonBurstRenderer
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference.ribbon_bursts import RibbonBurstRenderer
     from rendering.gl_programs.mist import FOG_OFF
     renderer=RibbonBurstRenderer();target=OffscreenRenderTarget(160,120)
     record=np.zeros((CAPACITY,16),np.float32)

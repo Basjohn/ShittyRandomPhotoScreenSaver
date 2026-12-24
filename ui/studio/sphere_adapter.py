@@ -26,6 +26,7 @@ from ui.studio.replay_engine import EngineTick, fixture_engine_type, offline_con
 from ui.studio.pages import Group, Layout, Page, Panel
 from ui.studio.schema import SCALAR, StudioProperty, StudioSchema
 from ui.studio.technical import TECHNICAL_GROUP, admit_technical, technical_properties
+from ui.studio.fixture_inputs import RecordedTicks, beats
 
 MODE = "sphere"
 PREFIX = "sphere_"
@@ -172,16 +173,10 @@ def build_schema() -> StudioSchema:
 # Sphere's runtime consumes once each.
 _BEAT_SHAPE = {"kick": ((1.0, .25, .05), .22, .12), "snare": ((.2, 1.0, .35), .16, .1),
                "vocal_swell": ((.1, .35, 1.0), .14, .4)}
-_ACCENTS = (1.0, .55, .8, .45)
 # (body bass/mid/high on the 0..1 lanes, loudness on the musical scale, presence, intensity).
 _QUIET, _MID, _PEAK = ((.22, .18, .12), 4.0, .55, .25), ((.5, .42, .3), 8.5, .95, .55), ((.86, .74, .55), 13.0,
                                                                                          1.4, .9)
 _BINS = 35                     # the production pre-AGC analysis spectrum's bin count
-
-
-def _beats(period: float, start: float, end: float, kind: str, strength: float, offset: int = 0):
-    count = int((end - start) / period) + 1
-    return [(start + i * period, kind, strength * _ACCENTS[(i + offset) % len(_ACCENTS)]) for i in range(count)]
 
 
 def _groove(passage, beats, *, level=lambda _t: 1.0):
@@ -216,12 +211,12 @@ def _groove(passage, beats, *, level=lambda _t: 1.0):
 
 def _synthetic_table():
     duration = DURATION
-    quiet_beats = _beats(1.0, .3, duration, "kick", .5)
-    mid_beats = _beats(.5, .1, duration, "kick", 1.4) + _beats(1.0, .35, duration, "snare", 1.0, 1)
-    peak_beats = (_beats(.45, .05, duration, "kick", 2.4) + _beats(.9, .275, duration, "snare", 1.8, 2)
-                  + _beats(1.8, .6, duration, "vocal_swell", 1.2))
+    quiet_beats = beats(1.0, .3, duration, "kick", .5)
+    mid_beats = beats(.5, .1, duration, "kick", 1.4) + beats(1.0, .35, duration, "snare", 1.0, 1)
+    peak_beats = (beats(.45, .05, duration, "kick", 2.4) + beats(.9, .275, duration, "snare", 1.8, 2)
+                  + beats(1.8, .6, duration, "vocal_swell", 1.2))
     hits = [(3., "kick", 2.6), (6.5, "snare", 2.4)]
-    decay_beats = _beats(.5, .1, 2., "kick", 2.0)
+    decay_beats = beats(.5, .1, 2., "kick", 2.0)
 
     def decaying(t):
         return 1. if t < 2. else math.exp(-(t - 2.) / 1.5)
@@ -271,25 +266,8 @@ class SyntheticInputs:
                              events=tuple(events), authoritative=max(1e-3, t), **answers)
 
 
-class RecordedInputs:
+class RecordedInputs(RecordedTicks):
     """Ticks extracted from a recording by the production replay (``ui.studio.sphere_recorded_inputs``)."""
-
-    def __init__(self, fixture: StudioFixture, steps: tuple[EngineTick, ...], origin: float, period: float = 0.0) -> None:
-        self.fixture = fixture
-        self._steps = steps
-        self._origin = origin
-        self.period = float(period)        # > 0: a seamless loop (``ui/studio/clip_loop.py``)
-
-    def shifted(self, tick, cycle: int):
-        """``tick`` ``cycle`` whole passes on."""
-        return clip_loop.shift_clock_tick(tick, cycle * self.period)
-
-    def steps(self, until: float) -> Iterable[EngineTick]:
-        limit = self._origin + until + 1e-9
-        for step in self._steps:
-            if step.now > limit:
-                return
-            yield step
 
 
 def resolved_settings(values: Mapping[str, Any]) -> dict:
@@ -514,18 +492,9 @@ class SphereStudioAdapter(StudioModeAdapter):
         from ui.studio.sphere_recorded_inputs import to_inputs
         from ui.studio.technical import clip_analysis_key
         from ui.studio import engine_answers
-        from ui.studio.waveform_recorded_inputs import ClipLoadJob
         key = clip_analysis_key(clip, MODE, values)
-        cached = engine_answers.analysed(MODE, key)
-        if cached is not None:
-            finished(cached, "")
-            return None
-
-        def remember(result, error=""):
-            if result is not None and not error:
-                engine_answers.remember(MODE, result, key)   # the bounded per-mode store
-            finished(result, error)
-        return ClipLoadJob(clip, values, remember, module="ui.studio.sphere_recorded_inputs", convert=to_inputs)
+        return engine_answers.load_clip_once(MODE, key, clip, values, finished,
+                                             module="ui.studio.sphere_recorded_inputs", convert=to_inputs)
 
 
 __all__ = [

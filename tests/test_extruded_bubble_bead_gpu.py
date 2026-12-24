@@ -2,14 +2,14 @@
 from core.constants.extruded_bubble_world import WAKE_STRIDE
 import numpy as np
 import pytest
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 
 @pytest.mark.qt
 def test_attached_beads_keep_nominal_size_and_stay_below_every_reacted_parent(qt_app):
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import BEAD_VERTEX, GLASS_BLOCK
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.labs.render_target import OffscreenRenderTarget
     from tools.pass_block_gl import PassBlockGL
 
@@ -126,7 +126,7 @@ void main() {
 def test_glowing_specks_follow_authored_finite_stream_without_camera_dependent_world_positions(qt_app):
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import PARTICLE_BLOCK, SPECK_VERTEX
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.pass_block_gl import PassBlockGL
     from tools.labs.render_target import OffscreenRenderTarget
     gl=PassBlockGL(GL)          # the specks' values are their pass block (N1.6), set by name as before
@@ -178,7 +178,7 @@ def test_snow_fragment_honours_fractional_population_opacity(qt_app):
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import BUBBLE_VERTEX, BUBBLE_FRAGMENT, GLASS_BLOCK
     from rendering.gl_programs.extruded_bubble_scene import camera
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.labs.render_target import OffscreenRenderTarget
     from tools.pass_block_gl import PassBlockGL
 
@@ -241,7 +241,7 @@ def test_snow_fragment_honours_fractional_population_opacity(qt_app):
 def test_procedural_world_positions_and_radii_do_not_follow_camera_or_pixel_size(qt_app):
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import BEAD_VERTEX, GLASS_BLOCK
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.labs.render_target import OffscreenRenderTarget
     from tools.pass_block_gl import PassBlockGL
 
@@ -302,7 +302,7 @@ def test_free_chain_population_band_on_gpu_matches_its_cpu_mirror(qt_app):
     """The bead shader's population edge is chain_opacity (the renderer sizes the draw by its CPU mirror)."""
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import BEAD_VERTEX, GLASS_BLOCK
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.labs.render_target import OffscreenRenderTarget
     from widgets.spotify_visualizer.extruded_bubble_material_paths import chain_opacity
     from tools.pass_block_gl import PassBlockGL
@@ -375,7 +375,7 @@ def test_a_bubble_facing_its_light_exactly_is_never_a_black_pixel(qt_app):
     carry the two unit vectors' dot product past 1, and that power is then not a number (22 Dec: lone black pixels)."""
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_shade_glsl import EB_LEAN_GLSL
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.labs.render_target import OffscreenRenderTarget
 
     side = 512

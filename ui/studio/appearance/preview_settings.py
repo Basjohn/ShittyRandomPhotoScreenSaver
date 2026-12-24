@@ -82,13 +82,10 @@ class SettingsPreview:
     COMES_IN_SLOWLY: Final = False
 
     def __init__(self, settings: Any, themes_directory: Any) -> None:
-        from core.animation.animator import AnimationManager
         from core.settings.window_motion import FADE_KEY, SLIDE_KEY
 
         settings.set_many({FADE_KEY: False, SLIDE_KEY: False})      # it opens where it is put, at once
-        self._animations = AnimationManager()
-        dialog = _PreviewDialog(settings, self._animations, themes_directory=themes_directory)
-        self._animations.setParent(dialog)
+        dialog = _PreviewDialog(settings, themes_directory=themes_directory)
         dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
         dialog.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         dialog.show()

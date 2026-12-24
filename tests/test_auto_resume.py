@@ -16,8 +16,8 @@ from PySide6.QtCore import Qt
 
 from engine.auto_pause import ACTIVITY_RESUME_DELAY_S, DISPLAY_LOSS_GRACE_S
 from engine.pause_owner import (
-    AUTO_PAUSE_REASONS, PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PAUSE_MINIMIZED, PAUSE_REASONS, PAUSE_SAVER,
-    PAUSE_SETTINGS_SESSION, PAUSE_USER,
+    AUTO_PAUSE_REASONS, MANUAL_RESUME_REASONS, PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PAUSE_MINIMIZED,
+    PAUSE_REASONS, PAUSE_SAVER, PAUSE_SETTINGS_SESSION, PAUSE_USER,
 )
 from tests._display_manager_doubles import step_fade
 from tests.test_auto_pause import SETTLE_S, _Rig
@@ -253,9 +253,10 @@ def test_in_any_order_of_events_it_only_ever_ends_what_auto_pause_holds_alone():
                    and rig.values["auto_resume_enabled"] and rig.values["auto_resume_activity_enabled"])
             assert watch.listening == may, (event, reasons)
         held = rig.owner.reasons
-        rig.auto.close()                            # whatever was still owed goes with it
+        rig.owner.set_reason(PAUSE_SETTINGS_SESSION, True)      # Settings opens: whatever was still owed goes with it
         rig.tick(60)
-        assert not watch.listening and watch.started == watch.ended and rig.owner.reasons == held
+        assert not watch.listening and watch.started == watch.ended
+        assert rig.owner.reasons == held - set(MANUAL_RESUME_REASONS) | {PAUSE_SETTINGS_SESSION}
     assert straddled > 20                           # the walk did put events between an input and its resume
 
 

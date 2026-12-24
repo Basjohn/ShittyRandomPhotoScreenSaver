@@ -514,7 +514,7 @@ void main() {
 FLAT = {'ribbon': (1., 0., 1.)}
 
 # N1.6: the floor's values in one std140 pass block (``portable_program``), each sampler at the unit its owner binds
-# (``rendering.quick.scene3d.waveform``): albedo 0, slope 1, reflection 2, roughness 3, the specular pre-pass 4, the
+# (``rendering.quick.scene3d.waveform_plan``): albedo 0, slope 1, reflection 2, roughness 3, the specular pre-pass 4, the
 # mist volume FOG_TEXTURE_UNIT, the floor cache 9-12 (8.W: the native core's only; the Python renderer leaves
 # uFloorCache 0 and never reads them), the yielding floor 13, the world body field 14, the key light's map 6 (N4.h: the
 # core's only, in the shadowed floor's pack alone), the ribbons' mirror image 7 (the core's only, the scene's floor).

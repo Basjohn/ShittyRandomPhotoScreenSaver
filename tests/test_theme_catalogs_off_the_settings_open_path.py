@@ -17,7 +17,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.settings.settings_manager import SettingsManager
 import ui.appearance_catalog as catalogs
 from ui.appearance_catalog import AppearanceFolders, build_appearance_catalog, get_current_appearance_catalog
@@ -77,7 +76,7 @@ def test_the_constructor_reads_only_the_selected_theme(manager, themes_root, sel
 
     full = build_appearance_catalog(AppearanceFolders(themes_root))
     reads.clear()
-    dialog = SettingsDialog(manager, AnimationManager(), themes_directory=themes_root)
+    dialog = SettingsDialog(manager, themes_directory=themes_root)
     assert reads == [catalogs.appearance_filename(selected.theme_id)], "the selected theme's file and no other"
     assert get_active_appearance() == selected, "the selected theme is active before the first widget"
     # The first reader gets the whole catalogue, the same one a full build gives, each file read once.
@@ -91,7 +90,7 @@ def test_settings_idle_reads_the_rest_of_the_catalogue_in_slices(manager, themes
     from ui.settings_dialog import SettingsDialog
 
     full = build_appearance_catalog(AppearanceFolders(themes_root))
-    dialog = SettingsDialog(manager, AnimationManager(), themes_directory=themes_root)
+    dialog = SettingsDialog(manager, themes_directory=themes_root)
     pending = []
     monkeypatch.setattr(settings_dialog_module.ThreadManager, "single_shot",
                         staticmethod(lambda delay, callback: pending.append(callback)))

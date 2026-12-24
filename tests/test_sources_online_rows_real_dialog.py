@@ -14,7 +14,6 @@ from PySide6.QtCore import QCoreApplication, QEvent, QModelIndex, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.feeds.cache import FeedCacheStore
 from core.feeds.models import FeedCacheRecord, FeedHealth
 from core.feeds.normalization import endpoint_fingerprint
@@ -85,7 +84,7 @@ def manager(tmp_path):
 
 
 def _sources_tab(manager):
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     dialog._switch_tab(dialog._tab_index_for_key("sources"))
     return dialog, dialog._get_tab_instance("sources")

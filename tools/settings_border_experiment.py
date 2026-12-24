@@ -175,7 +175,6 @@ def run_controls(args, root) -> int:
     from PySide6.QtGui import QGuiApplication
     if QGuiApplication.platformName() != "offscreen":
         raise RuntimeError("refusing to run: the Qt platform is not offscreen")
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
     from ui.widgets.continuous_border import BucketToggle
@@ -203,7 +202,7 @@ def run_controls(args, root) -> int:
     from tools.shipped_themes import shipped_themes
     entry = pick_themes(shipped_themes(root / "themes"), 1)[0]   # a dark opaque one, by look
     settings.set("appearance.selected_id", entry.theme_id)
-    dialog = SettingsDialog(settings, AnimationManager(owner="settings:control-alignment"), themes_directory=root / "themes")
+    dialog = SettingsDialog(settings, themes_directory=root / "themes")
     dialog.resize(W, H)
     dialog.show()
     pump(0.8)
@@ -338,7 +337,6 @@ def main(argv=None) -> int:
     if QGuiApplication.platformName() != "offscreen":
         raise RuntimeError("refusing to run: the Qt platform is not offscreen")
 
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
     from tools.shipped_themes import shipped_themes
@@ -397,7 +395,7 @@ def main(argv=None) -> int:
         settings.set("ui.last_tab_key", PAGE_TAB)
         settings.set("appearance.selected_id", entry.theme_id)
         observer.seen.clear()
-        dialog = SettingsDialog(settings, AnimationManager(owner="settings:border-experiment"),
+        dialog = SettingsDialog(settings,
                                 themes_directory=variant_dir)
         try:
             from ui.settings_theme_runtime import get_active_settings_theme

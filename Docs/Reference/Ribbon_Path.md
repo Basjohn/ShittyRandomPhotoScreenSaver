@@ -100,9 +100,9 @@ These are CPU-projected wire cards, not GL/native scene images or material/light
 ## WR-02a oriented GPU prototype and input contract
 
 `core/ribbon_packet.py` owns immutable std430 packet admission. `rendering/gl_programs/ribbon.py` expands
-centripetal centre-line knots into independent oriented triangles. `rendering/quick/scene3d/ribbon.py` owns
+centripetal centre-line knots into independent oriented triangles. `tools/gl_reference/ribbon.py` owns
 only its context-local program/VAO and shared `StreamRing`; it does not own camera/target/depth/blend, a mode,
-clock, simulation or material authority. The standalone consumer is `tools/labs/ribbon_strip_probe.py`.
+clock, simulation or material authority. Its standalone probe did its work and is gone (24 Dec).
 No runtime mode imports this prototype; EB and all existing modes receive no work or appearance changes.
 
 - At most 8 admitted paths, 256 knots/path and 1–8 subdivisions/interval. Bounds apply before GL admission;
@@ -208,10 +208,9 @@ a rebase. Rejected knots leave everything untouched.
 
 ### Native proof and cost boundary
 
-Run `.venv\Scripts\python.exe tools/labs/ribbon_strip_probe.py --output .artifacts/evidence/ribbon_strip/<new-run>`
-under the bounded process-tree launcher. The receipt records driver/viewport, 90 warm frames/case, packet/draw
-caps, GPU draw query median/p90, CPU submit median/p90, and full reference packet-build CPU measurements.
-Current receipt: `.artifacts/evidence/waveform_ribbon/wr02a_native_final/receipt.json`.
+The probe that measured this is gone (24 Dec: the native core draws the strip). Its receipt records driver/viewport, 90
+warm frames/case, packet/draw caps, GPU draw query median/p90, CPU submit median/p90, and full reference packet-build
+CPU measurements: `.artifacts/evidence/waveform_ribbon/wr02a_native_final/receipt.json`.
 
 On RTX 4090 at 640x384: draw medians about 0.004ms (one 32-knot path) and 0.0195ms (eight 256-knot paths), CPU
 submit medians about 0.12–0.16ms; both projections tested. Draw timing excludes packing and upload; submit timing
@@ -374,11 +373,12 @@ Proof (`tests/test_ribbon_material.py`, through overlay + bloom + OIT + HDR, 4x 
 identical in either draw order (max difference 1) and brighter than either alone. An opaque strip in front hides
 the body and light behind it, matching the wall drawn alone; negative control: with depth testing off for the
 light pass the test fails. Eight overlapping ribbons at emission 64 with maximal light and body stay finite
-(saturated white, no NaN holes). The probe's low and high scenes render no overflow garbage; negative control:
+(saturated white, no NaN holes). The test's low and high scenes render no overflow garbage; negative control:
 without the clamp the low scene had 4,862 garbage pixels and the test fails.
 
-Cards: `tools/labs/ribbon_material_probe.py` renders three flowing-history ribbons (labelled synthetic head, no music)
-with the WR-00 proposed camera, beside the mock's low/high crops, plus a wide card. Evidence:
+Cards: a probe (gone since 24 Dec; `test_ribbon_material.py` keeps its scene) rendered three flowing-history ribbons
+(labelled synthetic head, no music) with the WR-00 proposed camera, beside the mock's low/high crops, plus a wide card.
+Evidence:
 `.artifacts/evidence/visualizers/waveform_ribbon/ribbon_material/20261107_ribbon_material/s3d1_filament_material_v4/`
 (`mock_vs_material.png`). Warm GPU at 960x540 with both passes is about 0.1-0.25 ms (absolute figures swing about 2x
 with GPU clocks). The probe's synthetic head band-limits its shape controls (Lab Plan section 4A); raw steps drew lumps.

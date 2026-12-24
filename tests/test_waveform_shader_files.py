@@ -136,7 +136,7 @@ def test_every_pass_program_compiles_and_keeps_the_python_texts_offsets(qt_app):
 
     disable_per_call_gl_error_checking()
     from rendering.gl_programs.waveform_shader_files import PASS_FILES, _bodies
-    from rendering.quick.render.gl_resources import compile_compute_program, compile_program, delete_program
+    from tools.gl_reference.gl_resources import compile_compute_program, compile_program, delete_program
     from tools.labs.render_target import OffscreenRenderTarget
     from widgets.spotify_visualizer.shaders import compose_shader_source
 
@@ -179,7 +179,7 @@ def test_only_the_cache_mesh_clips_when_the_floor_will_not_read_it(qt_app):
     from OpenGL import GL as gl
     from rendering.gl_programs.scene3d import SCENE3D_CONVENTIONS_BLOCK_BINDING, SCENE3D_PASS_BLOCK_BINDING
     from rendering.gl_programs.waveform_ribbon import FLOOR_BLOCK
-    from rendering.quick.scene3d.resources import MeshResources
+    from tools.gl_reference.resources import MeshResources
     from tools.labs.render_target import OffscreenRenderTarget
     from widgets.spotify_visualizer.shaders import compose_shader_source
 

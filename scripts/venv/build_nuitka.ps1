@@ -407,7 +407,6 @@ $argsList = @(
     "--include-package=widgets.spotify_visualizer",
     "--include-package=core.visualizer_engine",
     "--include-package=rendering.gl_programs",
-    "--include-package=OpenGL",
     "--include-package=pyaudiowpatch",
     "--include-package=sounddevice",
     "--include-qt-plugins=multimedia",

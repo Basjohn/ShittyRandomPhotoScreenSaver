@@ -23,9 +23,9 @@ class GroundProbe:
         from tools.gl_error_policy import disable_per_call_gl_error_checking
         disable_per_call_gl_error_checking()
         from OpenGL import GL as gl
-        from rendering.quick.offscreen_target import OffscreenRenderTarget
-        from rendering.quick.scene3d.resources import MeshResources
-        from rendering.quick.scene3d.waveform import floor_vertices
+        from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+        from tools.gl_reference.resources import MeshResources
+        from rendering.quick.scene3d.waveform_plan import floor_vertices
         from rendering.gl_programs.waveform_ribbon import FLOOR_WORLD_GLSL
         self.gl=gl;self.target=OffscreenRenderTarget(width,height);self.resources=MeshResources('infinite ground probe')
         fragment='#version 460 core\n'+FLOOR_WORLD_GLSL+'''

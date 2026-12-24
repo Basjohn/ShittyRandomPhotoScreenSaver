@@ -1687,11 +1687,6 @@ class ScreensaverEngine(QObject):
                 ("displays_kept", auto.on_displays_changed),
                 ("wake_settled", auto.on_wake_settled))
 
-    def cleanup(self) -> None:
-        """Delegates to engine.engine_lifecycle."""
-        from engine.engine_lifecycle import cleanup
-        cleanup(self)
-
     def _show_next_image(self, *, origin: str = "unspecified", _gate_reserved: bool = False) -> bool:
         """Load and display next image from queue with passive admission tracing."""
         if self._display_selection_suspended():

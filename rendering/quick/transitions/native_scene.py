@@ -2,7 +2,7 @@
 
 A ``NativeScenePasses`` renderer draws its run as a few passes into one scene target (colour, depth, the run's samples)
 over meshes it builds once per run, with N4.j's photo environment, then composites the scene opaque: the Python
-renderer's own shape (``rendering/quick/scene3d/target.py``'s opaque scope, or Quick's framebuffer with 0 samples,
+renderer's own shape (``tools/gl_reference/target.py``'s opaque scope, or Quick's framebuffer with 0 samples,
 which the core draws as a one-sample target copied exactly). It gives the native core three things, each read by its
 own Python renderer too, so there is one owner of each:
 
@@ -28,8 +28,8 @@ from .fullscreen_pass import SHOW_EFFECT, SHOW_NEW, SHOW_OLD
 
 #: What a sampler of a scene pass reads: the run's old picture, its new one, the photo environment's mipped copy, (N5.2d)
 #: a run texture the scene sends (``NativeSceneTexture``: Crumble's motion table, sampled nearest) or the trails'
-#: ghost buffer (``ghosts``); N5.2f: the old picture's environment (``source_environment``: Python's
-#: ``PhotoEnvironment`` role "source", Volumetric Dissolve's ``uOldCopy``).
+#: ghost buffer (``ghosts``); N5.2f: the old picture's environment (``source_environment``:
+#: Volumetric Dissolve's ``uOldCopy``).
 SCENE_TEXTURES = ("old", "new", "environment", "motion", "ghosts", "source_environment")
 #: The built-in mesh: the item quad's four corners (``aPosition``, 0..1), drawn as a strip.
 QUAD_MESH = "quad"
@@ -169,9 +169,8 @@ def population_packs(hooks: str, frame_block: str) -> tuple[str, str]:
 
 
 def population_values(population: NativeScenePopulation, members: int, vertices: int) -> dict[str, object]:
-    """One frame's values of ``population`` over ``members`` (its owner: ``CompactedPopulation.update``'s dispatch block
-    and allocation): the dispatch block's members (the scan writes ``uVertices`` into the command) and the settings that
-    size its storage and dispatches."""
+    """One frame's values of ``population`` over ``members`` (``population.py``): the dispatch block's members (the scan
+    writes ``uVertices`` into the command) and the settings that size its storage and dispatches."""
     from rendering.quick.scene3d.population import POPULATION_GROUP
 
     if members < 1:
@@ -281,14 +280,14 @@ def motion_geometry(pixels: tuple[int, int]) -> MotionGeometry:
     from rendering.native.scene_targets import bucket_pixels
     from rendering.quick.scene3d.motion import motion_blur_tile
 
-    # The native owner of SceneTarget's bucket rule (``scene3d.target`` loads PyOpenGL: 8 Dec, step 6's split).
+    # The native owner of SceneTarget's bucket rule (8 Dec, step 6's split).
     width, height = bucket_pixels(int(pixels[0])), bucket_pixels(int(pixels[1]))
     tile = motion_blur_tile(height)
     return MotionGeometry((width, height), tile, (-(-width // tile), -(-height // tile)))
 
 
 def motion_post_values(scene: NativeScene, pixels: tuple[int, int]) -> dict[str, object]:
-    """The post passes' values (Python's own: ``MotionBlur.apply``'s and ``MotionTrails.draw``'s blocks)."""
+    """The post passes' values (``motion.py``'s and ``trails.py``'s blocks)."""
     from rendering.quick.scene3d.trails import TRAIL_STRENGTH, trail_line
 
     geometry = motion_geometry(pixels)
@@ -310,7 +309,7 @@ def ghost_pass_name(name: str, age: int) -> str:
 def ghost_values(name: str, ghosts, time_uniform: str, at, now: float) -> dict[str, object]:
     """Each ghost pass's own values (``<member>@<pass>``, ABI 37): its moment (``at(time)``: the members that place the
     piece then), the piece now (``<time_uniform>Before``: ``scene3d_ghost_fragment``'s distance test) and its fade
-    (``draw_ghosts``'s, oldest first)."""
+    (oldest first)."""
     values: dict[str, object] = {}
     for age, (time, fade) in enumerate(ghosts):
         scope = ghost_pass_name(name, age)

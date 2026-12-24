@@ -553,7 +553,6 @@ _SETTINGS_DIALOG_PROFILE_PATCHES.update(
 def _build_settings_dialog(profile: str = "full") -> QDialog:
     """Build a real SettingsDialog, optionally patching constructor phases."""
     from core.settings.settings_manager import SettingsManager
-    from core.animation import AnimationManager
     from ui import settings_dialog as settings_dialog_mod
 
     patches = _SETTINGS_DIALOG_PROFILE_PATCHES.get(profile)
@@ -561,7 +560,6 @@ def _build_settings_dialog(profile: str = "full") -> QDialog:
         raise ValueError(f"Unknown SettingsDialog profile: {profile}")
 
     settings = SettingsManager()
-    animations = AnimationManager()
     dialog_cls = settings_dialog_mod.SettingsDialog
 
     originals: Dict[str, Callable[..., Any]] = {}
@@ -571,7 +569,7 @@ def _build_settings_dialog(profile: str = "full") -> QDialog:
                 raise AttributeError(f"SettingsDialog has no method '{method_name}'")
             originals[method_name] = getattr(dialog_cls, method_name)
             setattr(dialog_cls, method_name, replacement)
-        dialog = dialog_cls(settings, animations)
+        dialog = dialog_cls(settings)
     finally:
         for method_name, original in originals.items():
             setattr(dialog_cls, method_name, original)

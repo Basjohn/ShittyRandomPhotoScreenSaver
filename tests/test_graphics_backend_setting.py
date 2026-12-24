@@ -204,10 +204,9 @@ def test_preflip_rows_without_a_backend_token_stay_on_opengl():
 
 
 def _dialog(manager):
-    from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
 
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     dialog.isVisible = lambda: False
     QCoreApplication.processEvents()
     dialog._switch_tab(dialog._tab_index_for_key("display"))

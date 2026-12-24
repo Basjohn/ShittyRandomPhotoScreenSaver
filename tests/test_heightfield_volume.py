@@ -13,9 +13,9 @@ from rendering.gl_programs.heightfield_volume_glsl import (
     HEIGHTFIELD_VOLUME_MAX_STEPS,
     HEIGHTFIELD_VOLUME_QUALITY_STEPS,
 )
-from rendering.quick.scene3d.heightfield import HeightfieldTexture
+from tools.gl_reference.heightfield import HeightfieldTexture
 from tools.labs.render_target import OffscreenRenderTarget
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 
 pytestmark = pytest.mark.qt
@@ -97,7 +97,7 @@ def test_cpu_four_tap_occlusion_uses_land_and_leaves_exact_zero_water_open():
 def test_gl_volume_is_premultiplied_bounded_and_occluded_by_raised_land(qt_app):
     capture = OffscreenRenderTarget(16, 16)
     texture = HeightfieldTexture("heightfield volume probe", components=2)
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
 
     program = compile_program(_VERTEX, _volume_probe_fragment(), label="heightfield volume probe")
     vao = int(gl.glGenVertexArrays(1))

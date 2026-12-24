@@ -21,7 +21,7 @@ its ``outtake`` (0 while nothing is drawn). Every draw is depth tested ``less``,
 (``front_face``) and blends straight alpha over (SRC_ALPHA, ONE_MINUS_SRC_ALPHA; alpha ONE, ONE_MINUS_SRC_ALPHA: the
 core's ``alpha``). The soft layer's outtake draw writes depth, as Python's does (its depth mask is still on there).
 
-Mirror Cubes reads the wallpaper from two item textures (``backdrop``, ``backdrop_previous``: ``BackdropEnvironment``'s
+Mirror Cubes reads the wallpaper from two item textures (``backdrop``, ``backdrop_previous``: ``Reflection``'s
 two slots, the units Python binds), mipmapped, linear, clamped; both hold a 1x1 placeholder until the first wallpaper
 (the fragment reads them only while ``sphere_u_mirror`` is above 0). Their sender (``resources_held``) follows the
 drawn item's ``extruded_spectrum_values.Reflection``, as Extruded Spectrum's does.

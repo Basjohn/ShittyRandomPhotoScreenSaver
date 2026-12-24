@@ -74,7 +74,6 @@ class StandInLink(QObject):
 @pytest.fixture
 def themes(qt_app, tmp_path, monkeypatch):
     """The Themes page of a real, never shown Settings dialog; the native calls of its window; every stored key."""
-    from core.animation import AnimationManager
     from core.windows import dwm_blur
     from ui.settings_dialog import SettingsDialog
     from ui.studio import presence
@@ -94,7 +93,7 @@ def themes(qt_app, tmp_path, monkeypatch):
     monkeypatch.setattr(StyledPopup, "exec", lambda popup: popups.append(popup) or 0)
     manager = SettingsManager(application=f"theme_studio_{tmp_path.name}", storage_base_dir=tmp_path / "profile")
     manager.set_many({"sources.folders": [str(tmp_path)]})
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     dialog.isVisible = lambda: True
     for name in ("raise_", "activateWindow", "repaint"):
         setattr(dialog, name, lambda *_a: None)

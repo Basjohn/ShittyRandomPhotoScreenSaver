@@ -55,7 +55,7 @@ def oriented_scene_geometry(matrix, logical_size, viewport, quarters):
 
 def scene_from_window(quarters: int, viewport) -> list[float]:
     """The window's pixel (Quick's framebuffer, y up, continuous) -> the oriented virtual viewport's, rows x and y:
-    the oriented composite's ``sceneTexel`` before ``uOrigin`` (``rendering/quick/scene3d/target.py``: the output
+    the oriented composite's ``sceneTexel`` before ``uOrigin`` (the output
     viewport ``viewport`` turned back by ``quarters``), exact. The native card's ``scene_from_window`` (ABI 35)."""
     vx, vy, vw, vh = (float(v) for v in viewport)
     if quarters == 1:
@@ -70,7 +70,7 @@ def scene_from_window(quarters: int, viewport) -> list[float]:
 def orient_visualizer_scene_frame(frame):
     """Render Scene3D in the quarter-turn's logical world; q0 is exactly the original frame.
 
-    The virtual viewport is the physical viewport turned back by the content quarter-turn. The existing target
+    The virtual viewport is the physical viewport turned back by the content quarter-turn. The scene target's
     composite turns its integer texels forward again. No pixel is stretched and no camera/world field is rewritten.
     """
     quarters = frame.content_rotation_quarters
@@ -84,16 +84,6 @@ def orient_visualizer_scene_frame(frame):
     return replace(frame, snapshot=replace(frame.snapshot, presentation=oriented), viewport=viewport,
                    logical_size=size, matrix_values=turned, scene_output_rotation=quarters,
                    scene_output_viewport=frame.viewport)
-
-
-def scene_output_frame(frame):
-    """The same quad placed back in Quick's physical window for the existing target composite."""
-    quarters = getattr(frame, "scene_output_rotation", 0)
-    if not quarters:
-        return frame
-    return SimpleNamespace(viewport=frame.scene_output_viewport, logical_size=frame.logical_size,
-                           matrix_values=_clip_turn(frame.matrix_values, 4 - quarters), quad_vao=frame.quad_vao,
-                           scene_output_rotation=quarters, scene_output_viewport=frame.scene_output_viewport)
 
 
 def _stable_pixel_boundary(value: float, uncertainty: float):

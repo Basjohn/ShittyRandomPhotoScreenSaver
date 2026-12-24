@@ -14,7 +14,6 @@ from PySide6.QtCore import QObject, QPoint, QRectF, QUrl, Signal, Qt, SIGNAL
 from PySide6.QtGui import QColor
 from PySide6.QtQml import QQmlComponent, QQmlContext, QQmlEngine
 from PySide6.QtQuick import QQuickItem
-from shiboken6 import isValid as _is_valid_qobject
 
 from core.performance.frame_trace import FrameTraceEvent, current_frame_trace
 from core.logging.logger import get_logger, is_perf_metrics_enabled
@@ -76,7 +75,7 @@ from .state import QuickInputState, QuickSceneReadiness
 from .surface_backdrop_owner import SurfaceBackdropOwner, backdrop_available
 from .transitions.state import TransitionRun
 from .visualizer.item import VisualizerRenderItem
-from .widgets.host import OrdinaryWidgetPresentationHost, OverlayWidgetGeometry
+from .widgets.host import OrdinaryWidgetPresentationHost, OverlayWidgetGeometry, _qobject_is_alive
 from .widgets.registry import (
     ORDINARY_WIDGET_FAMILY_COMPONENTS,
     ordinary_widget_family_component,
@@ -96,15 +95,6 @@ def _scene_device_pixel_ratio(window: object) -> float:
     except (TypeError, ValueError, RuntimeError):
         ratio = 1.0
     return ratio if math.isfinite(ratio) and ratio > 0.0 else 1.0
-
-
-def _qobject_is_alive(value: object) -> bool:
-    if not isinstance(value, QObject):
-        return False
-    try:
-        return bool(_is_valid_qobject(value))
-    except (RuntimeError, TypeError):
-        return False
 
 
 def _projected_pixel_shift(state: QuickAuxiliaryState | None, window: Any, suspended: bool) -> tuple[float, float]:

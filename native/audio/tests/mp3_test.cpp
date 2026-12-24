@@ -475,6 +475,42 @@ TEST(mp3_a_damaged_frame_is_silent_as_long_as_it_was_and_the_song_goes_on)
     }
 }
 
+TEST(mp3_a_wrong_bit_in_what_a_frame_says_of_its_loudness_frightens_nobody)
+{
+    // A frame of two channels has four parts, and each says in 8 bits how loud it is; four more are twice as loud.
+    const Bytes file = encode(makeLoud(44100, 2, 16, 59628), { .kbps = 128, .mode = STEREO }), all = whole(file);
+    const std::vector<Mark> marks = marksOf(file, true);
+    int tried = 0;
+    for (const int part : { 0, 1, 2, 3 })
+        for (const int wrong : { 0x40, 0x20, 0xFF }) {
+            Bytes broken = file;
+            uint8_t *const at = broken.data() + marks[20].at + 4;
+            const int first = 9 + 3 + 8 + 59 * part + 12 + 9; // of its bits, behind the header
+            const auto bitOf = [at](int bit) { return (at[bit / 8] >> (7 - bit % 8)) & 1; };
+            int said = 0;
+            for (int bit = 0; bit < 8; ++bit)
+                said = said << 1 | bitOf(first + bit);
+            // Of the later parts only the beginning lies in this frame.
+            if ((said | wrong) - said < (part < 2 ? 32 : 48))
+                continue;
+            for (int bit = 0; bit < 8; ++bit)
+                if (wrong >> (7 - bit) & 1)
+                    at[(first + bit) / 8] |= uint8_t(0x80 >> (first + bit) % 8);
+            const Case where("part " + std::to_string(part) + ", " + std::to_string(said) + " with " + std::to_string(wrong));
+            Reason reason;
+            const auto track = openTrack(broken, reason);
+            CHECK(track != nullptr);
+            const Bytes got = readOn(*track);
+            checkBridged(*track, got, all, { 2 * 1152 });
+            CHECK_SAME(got.size(), all.size());
+            CHECK_SAME(track->gaps().size(), size_t(1));
+            CHECK(track->gaps()[0].exact && track->gaps()[0].frame == marks[20].frame);
+            CHECK_SAME(track->gaps()[0].frames, 1152 + marks[20].lean);
+            ++tried;
+        }
+    CHECK(tried >= 4);
+}
+
 TEST(mp3_where_nobody_knows_how_much_is_missing_the_song_closes_up_and_says_so)
 {
     const Bytes file = encode(makeSound(44100, 2, 16, 59628), { .variable = true, .notes = false }), all = whole(file);

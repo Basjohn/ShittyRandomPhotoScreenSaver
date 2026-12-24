@@ -177,7 +177,7 @@ def test_rule_a_single_samples_the_routes_scene_as_pythons():
     """Rule (a) judges a multisampled scene by its single-sampled form (D8 point 1): inside the owner's
     ``single_sample_scene_targets`` the route's Waveform program declares one sample, as the Python scene target then
     takes; outside it, and after it, the product's four (P's first run compared a 4x route scene with Python's one)."""
-    from rendering.quick.scene3d import waveform
+    from tools.gl_reference import waveform
     from rendering.quick.visualizer import native_route as route
     from tools.visualizer_replay import owner_render_parity as parity
 
@@ -305,32 +305,6 @@ def test_the_route_sends_the_floor_once_and_each_size_to_its_kind(monkeypatch):
     content._resources_for("waveform_ribbon", _snapshot(floor=replace(snapshot.logical.mode_state.scene.floor,
                                                                         albedo="other.png")))
     assert len(sent) == 3
-
-
-def test_waveforms_first_entry_never_imports_the_gl_renderer():
-    """Step 6 (D1 8 Dec: Waveform's entry stalled the GUI ~0.7 s importing PyOpenGL and the GL programs): the route's
-    Waveform program and resources import only the GL-free plan, never ``scene3d.waveform``, ``scene3d.ribbon_bursts``
-    or PyOpenGL. Run in a fresh interpreter, so modules other tests loaded do not hide an import."""
-    import subprocess
-    import sys
-
-    probe = (
-        "import sys\n"
-        "from rendering.quick.visualizer import native_route as r\n"
-        "r.waveform_program(((0.0, 0.0, 0.0), False, False))\n"
-        "from rendering.quick.scene3d.waveform_plan import BURST_QUAD, SCENE_SAMPLES, floor_vertices\n"
-        "bad = [m for m in ('OpenGL.GL', 'rendering.quick.scene3d.waveform', 'rendering.quick.scene3d.ribbon_bursts')"
-        " if m in sys.modules]\n"
-        "print('BAD', bad)\n")
-    result = subprocess.run([sys.executable, "-c", probe], capture_output=True, text=True, timeout=300)
-    assert result.returncode == 0, result.stderr[-2000:]
-    assert "BAD []" in result.stdout, result.stdout
-    # The GL renderer's modules read the same values from their owner.
-    from rendering.quick.scene3d import ribbon_bursts, waveform, waveform_plan
-
-    assert waveform.SCENE_SAMPLES == waveform_plan.SCENE_SAMPLES == 2
-    assert waveform.floor_vertices() == waveform_plan.floor_vertices()
-    assert ribbon_bursts.BURST_QUAD == waveform_plan.BURST_QUAD
 
 
 class _HeldPool:

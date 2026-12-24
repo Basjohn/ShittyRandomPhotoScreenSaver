@@ -542,9 +542,8 @@ def dialog_manager(tmp_path):
 
 
 def _open_dialog(manager):
-    from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     return dialog
 

@@ -17,6 +17,7 @@ import threading
 import uuid
 
 import pytest
+from tests._engine_end import end_engine
 
 
 def _non_daemon_threads() -> set:
@@ -57,7 +58,7 @@ def test_reaching_the_display_window_guard_leaves_no_non_daemon_thread(qt_app, t
         # Measured before cleanup: the runtime that reached the guard must already be retired.
         left = sorted(t.name for t in _non_daemon_threads() - before)
     finally:
-        engine.cleanup()
+        end_engine(engine)
         for _ in range(4):
             QCoreApplication.processEvents()
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)

@@ -18,7 +18,7 @@ height) in the oriented frame's pixels: the native fragment reaches the window's
 The arithmetic is the renderer's own: its ``_scene`` (the layout, the view and the fit) is called on the card's frame,
 and its module's helpers are called, never copied.
 
-Mirror Faces' wallpaper environment (``BackdropEnvironment``: two slots, the new wallpaper crossfading from the old
+Mirror Faces' wallpaper environment (``Reflection``: two slots, the new wallpaper crossfading from the old
 over the bringing transition's duration or 2 s on the logical clock, the first fading in from no reflection) has a
 history, held per drawn item as Python's renderer holds it (``Reflection``), stepped on the frames Python's would draw.
 """
@@ -165,11 +165,11 @@ def backdrop_pixels(backdrop: Any) -> tuple[bytes, tuple[int, int]]:
 
 
 class Reflection:
-    """Mirror Faces' wallpaper environment for one drawn item, as ``BackdropEnvironment`` keeps its two slots: a new
-    wallpaper goes into the other slot and the reflection crossfades from the old one over ``blend_s`` (the bringing
-    transition's duration, else ``BLEND_S``) on the logical clock; the first (into an empty environment) fades in from
-    no reflection. ``step`` is ``textures`` without the pixels: (blend, the previous wallpaper while it still shows
-    or None). ``reset`` is ``release``. Stepping the same frame again changes nothing."""
+    """Mirror Faces' wallpaper environment for one drawn item, in two slots: a new wallpaper goes into the other slot
+    and the reflection crossfades from the old one over ``blend_s`` (the bringing transition's duration, else
+    ``BACKDROP_BLEND_S``) on the logical clock; the first (into an empty environment) fades in from no reflection.
+    ``step`` gives (blend, the previous wallpaper while it still shows or None). Stepping the same frame again changes
+    nothing."""
 
     __slots__ = ("current", "previous", "changed_at", "blend_s", "has_previous")
 
@@ -178,9 +178,9 @@ class Reflection:
 
     @staticmethod
     def blend_default() -> float:
-        from rendering.quick.scene3d.environment import BackdropEnvironment
+        from rendering.quick.scene3d.environment import BACKDROP_BLEND_S
 
-        return float(BackdropEnvironment.BLEND_S)
+        return BACKDROP_BLEND_S
 
     def reset(self) -> None:
         self.current: Any = None

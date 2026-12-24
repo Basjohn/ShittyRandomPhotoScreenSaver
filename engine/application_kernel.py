@@ -51,7 +51,6 @@ class ApplicationKernel:
         self.display_power: DisplayPowerAuthority | None = None
         self.running_apps: RunningApps | None = None
         self.application_services: application_services.ApplicationServices | None = None
-        self._settings_bridge = None            # (signal, slot) of the store's change connection, to disconnect it
         self.ended = False
         self.usage_telemetry = None
         self.event_loop_recorder = None
@@ -109,7 +108,6 @@ class ApplicationKernel:
                 self.event_system.publish("settings.changed", {"key": key, "value": value})
 
         self.settings_manager.settings_changed.connect(on_changed)
-        self._settings_bridge = (self.settings_manager.settings_changed, on_changed)
 
     def _start_display_power(self, hear: Callable[[bool, int], None]) -> None:
         authority = DisplayPowerAuthority()
@@ -305,17 +303,6 @@ class ApplicationKernel:
             recorder.stop()
 
     # ended ------------------------------------------------------------------------------------------------------------
-    def stop_listening(self) -> None:
-        """A changed setting and AUTO-PAUSE's timers reach nothing any more (once; both began with ``start``)."""
-        bridge, self._settings_bridge = self._settings_bridge, None
-        if bridge is None:
-            return
-        try:
-            bridge[0].disconnect(bridge[1])
-        except (RuntimeError, TypeError):
-            pass
-        self.auto_pause.close()
-
     def end(self, *, reason: str) -> bool:
         """The run is over: end what outlived the displays, in one fixed order and once. Whether this call did it.
 
@@ -368,23 +355,6 @@ class ApplicationKernel:
                 logger.warning("ThreadManager shutdown failed", exc_info=True)
         logger.info("[LIFECYCLE] Application kernel ended")
         return True
-
-    def cleanup(self) -> None:
-        """The other way out: for a caller without an event loop, that goes on living without the kernel."""
-        self.stop_listening()
-        self._retire_display_power()
-        self.retire_running_apps()
-        self.retire_application_services(reason="cleanup")
-        if self.thread_manager is not None:
-            try:
-                self.thread_manager.shutdown()
-            except Exception:
-                logger.warning("ThreadManager.shutdown() failed during cleanup", exc_info=True)
-        if self.resource_manager is not None:
-            try:
-                self.resource_manager.cleanup_all()
-            except Exception:
-                logger.warning("ResourceManager.cleanup_all() failed during cleanup", exc_info=True)
 
     def _retire_display_power(self) -> None:
         """Before the threads: its Linux listener is one of them."""

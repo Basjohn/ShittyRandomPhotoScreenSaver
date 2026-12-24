@@ -157,3 +157,19 @@ Added by the lead on 22 Dec from the Visual Auditor's findings, low priority, af
   moving one and is drawn whole.
 - [ ] **12. The digital clock's distance from its frame** (Visual Auditor, 23 Dec): on a card as large as a feed its
       text stands 8-11 px from the frame, far closer than any other card's.
+- [ ] **13. Extruded Bubble: a bubble dissolves into the surface from its top down** (operator, 24 Dec: "I do like our
+  default fade but I'm wondering if there's a cheap dissolve style fade that looks better and basically fades from the
+  part reaching the surface down? If this is expensive don't worry about getting it"). In the visual slot after the
+  ice's correction round, before the crystals, by a fresh builder.
+  - *Today:* a bubble rises until its middle reaches the water's surface (`WATER_SURFACE_Y`), then all of it fades
+    evenly in 0.9 s (`FADE_OUT_SECONDS`) while it goes on rising. Its upper half stands above the surface until then.
+  - *Wanted:* what is above the surface is gone, and once the bubble leaves, the edge runs on down to its bottom. The
+    glass shader knows the height of each place already, so this is a comparison for each pixel of the glass and no
+    pass, texture, buffer or number from the simulation: `edge = mix(bottom, min(top, surface), alpha)`. When a bubble
+    leaves, how long it takes and every reaction stay as they are. Fading in, popping and leaving at a side or an end
+    plane keep the even fade; so do the scenes without a surface.
+  - The edge is uneven by the noise the shader has, with a thin bright line of wet film on it that thins as it runs. A
+    formation has one edge for all its members (its highest top, its lowest bottom), because it leaves as one body. The
+    ice goes with the glass under it, last of all, for it hangs below.
+  - All twelve presets share this glass, so the operator sees a film of before and after first (Night Water, Canopy Cut
+    and one with ice), and the even fade stays until they have chosen. Cost against main at 4K, on both backends.

@@ -10,7 +10,7 @@ from rendering.gl_programs.light_view_glsl import LIGHT_VIEW_GLSL
 from rendering.gl_programs.portable import pack_block
 from rendering.gl_programs.ribbon import RIBBON_BLOCK, RIBBON_LIGHT_FRAGMENT
 from rendering.gl_programs.waveform_cloth_mirror import RIBBON_MIRROR_GLSL
-from rendering.quick.scene3d.ribbon import RibbonMaterial, RibbonStrays
+from core.ribbon_style import RibbonMaterial, RibbonStrays
 from tests.test_ribbon_lattice import H, SURFACE_VERTEX, W, scene  # noqa: F401  (the fixture)
 
 pytestmark = pytest.mark.qt

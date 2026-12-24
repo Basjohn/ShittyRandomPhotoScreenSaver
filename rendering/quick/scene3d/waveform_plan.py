@@ -1,7 +1,7 @@
 """Waveform Ribbon's frame plan: every per-frame value its passes draw with, GL-free (Current_Plan.md N5.4).
 
 Why it exists: the native core draws Waveform from a record and settings filled by name, while the Python renderer
-(``rendering.quick.scene3d.waveform.WaveformScene``) computed its values inside its GL calls. This module is the one
+(``tools.gl_reference.waveform.WaveformScene``) computed its values inside its GL calls. This module is the one
 owner of that arithmetic, and both read it: the Python scene draws with these values, and the native record and
 settings are packed from them, so the two renderers draw from the same numbers.
 
@@ -30,7 +30,7 @@ from rendering.gl_programs.mist import FOG_OFF
 from rendering.gl_programs.scene3d import scene_samples
 from rendering.gl_programs.reflection import mirror_view
 from rendering.quick.scene3d import waveform_prefetch
-from rendering.quick.scene3d.ribbon_values import ribbon_grade   # GL-free (scene3d.ribbon loads PyOpenGL)
+from rendering.quick.scene3d.ribbon_values import ribbon_grade
 
 # Travel Direction's x mirror from the history axis into the world: one read-only constant, not rebuilt every frame.
 HISTORY_X_MIRROR = np.diag((-1., 1., 1., 1.))

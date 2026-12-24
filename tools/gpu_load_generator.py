@@ -191,7 +191,7 @@ def main() -> int:
     import numpy as np
     from OpenGL import GL as gl
     from OpenGL.raw.GL.VERSION import GL_3_3 as raw33
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.labs.render_target import OffscreenRenderTarget
 
     width, height = 3840, 2160

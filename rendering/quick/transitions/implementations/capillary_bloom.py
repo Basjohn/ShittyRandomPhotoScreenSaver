@@ -63,8 +63,7 @@ class QuickCapillaryBloomRenderer(NativeFragmentPass):
         return propagation_sources("capillary", CAPILLARY_COST_GLSL)
 
     def native_fields(self, run, pixels: tuple[int, int]) -> tuple[NativeFieldRequest, ...]:
-        """N5.2g: the run's arrival field and extent as one field recipe (``PropagationField``'s dispatches), sampling
-        no picture."""
+        """N5.2g: the run's arrival field and extent as one field recipe, sampling no picture."""
         from rendering.quick.scene3d.native_fields import propagation_recipe
 
         count, fibres, seed = capillary_bloom_parameters(run.request.parameter_dict())
