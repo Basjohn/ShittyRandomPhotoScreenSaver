@@ -138,6 +138,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       after 48 hours .016, so slow water would move in small jumps. Cure: let the runtime take them round at a whole
       number of turns of whatever reads them, or carry a fraction beside the count. Owner: Concrete Rain, with its next
       picture pass (6e did not touch the clocks).
+- [ ] **Every step of a resize is dear with Concrete Rain, whatever the Render Method (24 Dec, seen while R-315 was
+      proved).** In a drag at 1440 x 810 a frame takes 23 to 31 ms at Native (95th percentile 74 to 77), 20 to 32 with
+      DLSS and 20 to 28 with FSR; Extruded Bubble takes 3 to 4 at Native in the same drag. The cause was not looked for;
+      first suspect: the wet street, which is marched again for each new size (`core/kept_street.py`). Owner: Concrete
+      Rain, with its next pass.
 - [ ] **A few hard orange specks beside the corner's smeared far lamps (23 Dec, in main too).** At 1920x1080 about x
       1480 to 1720, y 150 to 330: the smear of what is far (`SMEAR`, `concrete_water.py`) picks up single bright pixels
       of the lamps' cores. Owner: Concrete Rain, with its next picture pass.

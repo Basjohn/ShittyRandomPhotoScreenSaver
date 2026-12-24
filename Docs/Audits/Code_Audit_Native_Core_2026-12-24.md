@@ -77,11 +77,11 @@ player will need.
 - **What changes:** while the size still changes, the picture is lifted, as it is today while DLSS starts: that way
   exists and is accepted. The feature is made once the card has kept its size for a quarter of a second.
 - **Gain:** a resize as smooth as without DLSS. SMP's Small to Full is the same case, a size change of the same item.
-  **Measured** (24 December, `tools/visualizer_replay/upscale_resize_cost.py`, four interleaved rounds): a drag's
-  frame costs 36 to 39 ms with DLSS, 22 to 27 with FSR, 7 to 8 with Native, and 6 to 7 lifted. **Done** the same
-  day with ABI 89 ([R-315](../Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)): a drag's
-  frame costs no more than Native's of the same round. **Risk:** low: edges of the opaque scene are rougher while the
-  hand moves. **Size:** S to M. **Collides:** nothing.
+  **Measured** (24 December, `tools/visualizer_replay/upscale_resize_cost.py`, four interleaved rounds): a drag's frame
+  costs 36 to 39 ms with DLSS, 22 to 27 with FSR, 7 to 8 with Native, and 6 to 7 lifted. **Done** the same day with ABI
+  89 ([R-315](../Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)): a drag makes no feature,
+  and a frame of this drag costs no more than Native's of the same round; in smaller steps 1.1 to 1.6 ms more. **Risk:**
+  low: edges of the opaque scene are rougher while the hand moves. **Size:** S to M. **Collides:** nothing.
 
 ### 2. A third of every mode and transition pack is for backends the product does not have
 

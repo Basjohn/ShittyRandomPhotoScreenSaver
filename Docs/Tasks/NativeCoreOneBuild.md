@@ -69,15 +69,14 @@ DLSS Quality.
 | Lift only is itself well above Native | The cost is the exact-size targets made again at each step (ABI 85): also 1d |
 
 **Decided: the second row.** Every step of a resize pays the whole of a new feature, about 32 ms with DLSS and 17 with
-FSR: nothing is reused. Lifted, a step costs no more than Native's, so step 1 is built as written and 1d falls away.
-Native's own steps cost 6 ms more than its frames at rest, in every method alike; that is not the upscaler's and is not
-looked into here.
+FSR: nothing is reused. Lifted, a step of this drag costs no more than Native's, so step 1 is built as written and 1d
+waits (a drag of smaller steps showed later that it is worth something, see there). Native's own steps cost 6 ms more
+than its frames at rest, in every method alike; that is not the upscaler's and is not looked into here.
 
 ## Step 1. A feature once the size has settled, and never twice for a refusal (findings 1 and 9)
 
 **Built and proved on 24 December
-([R-315](../Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)), [~] until the second module
-has run: the first broke the checks below.**
+([R-315](../Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)), [~] until it is accepted.**
 
 **1a. The rule** is a class without a GPU, `UpscaleRule` (`scene_upscale.h`). It says for each record whether the method
 draws (`Method`), the scene is lifted and the method follows (`LiftForNow`), or it is lifted for good (`Lift`):
@@ -109,7 +108,8 @@ the count and the last eight with method, sizes and reason (`"refusals"`, `"refu
 (`"made"`). `bootstrap.report_upscalers` logs each size once as a warning. The method stays in the run's abilities:
 another card may still have it.
 
-**1d.** Fell away by step 0: the scaled targets keep their exact allocation, a lifted step is as cheap as Native's.
+**1d.** Not in this build, by step 0: the scaled targets keep their exact allocation. What that costs is in the open box
+below.
 
 **Proof, on the module of ABI 89:**
 
@@ -121,17 +121,25 @@ another card may still have it.
   darker or brighter than the one before by 3 %; a resting card ends with the method's picture and then rests; a refused
   size (`stage_control("upscale_refuse_feature", True)`) is asked for once and shows its scene. Control: the core before
   the change, where all six fail (the refusal's two only for want of the count).
-- [x] Step 0's script again (`20261224_resize_134539`): a drag's median is 0.86 to 0.96 of Native's in the same round
-  with DLSS (4.6 to 5.5 times before) and 0.77 to 0.95 with FSR (3.2 to 3.4).
+- [x] Step 0's script again (`20261224_resize_134539`, a drag of 1 % a step): a drag's median is 0.86 to 0.96 of
+  Native's in the same round with DLSS (4.6 to 5.5 times before) and 0.77 to 0.95 with FSR (3.2 to 3.4).
 - [x] The takeover's frames, before and after, measured and looked at (`20261224_takeover_abi89`): no jump, never dark,
       sharp at the end.
-- [ ] One short store compare of Extruded Bubble.
-- [ ] **The source checks the first module broke,** three, in `test_native_core_host.py`, `test_native_eb_port_core.py`
-  and `test_native_warm_units.py`: mended in the source (R-315, its last section). On the second module: the core's test
-  files, the resize and the resting card, one short look at each method's takeover.
+- [x] One short store compare of Extruded Bubble: asked on both layers, it refuses before it replays (the stale store
+  in [the side defects](SideDefects.md)), so it proves nothing. In its place the same frames on both cores: 12 looks at
+  Native and FSR are the same to the bit.
+- [x] **The source checks the first module broke,** three, in `test_native_core_host.py`, `test_native_eb_port_core.py`
+  and `test_native_warm_units.py`: mended in the source (R-315, its last section). On the second module the core's test
+  files, the resize and the resting card pass (367 tests), and each method's takeover is as it was
+  (`20261224_second_module`).
 
 **Beside it, not in this build:**
 
+- [ ] **1d, a drag of small steps.** At 6 x 3 pixels a step a frame costs 1.1 to 1.6 ms more than Native's with DLSS and
+  FSR, 1.4 to 1.6 times (R-315). Likely the scaled targets, made again at each step because their allocation is exact,
+  while Native's change every 64 pixels. Test it first: Native with the harness's `one_pixel_bucket` has to rise as
+  much. The exact size itself stays (ABI 85: DLSS goes wrong on inputs that do not fill their image), so the cure would
+  be to lift from targets kept in buckets while the size changes.
 - [ ] The one frame that makes the settled feature stays on the render thread. By step 0 it is worth about 32 ms once
   after each resize with DLSS and 17 with FSR, three frames and two at 90 Hz; measured on ABI 89 as the longest frame
   after the resize, 35 to 45 ms and 11 to 14 (one DLSS frame of step 0 took 211 ms with other work on the machine).

@@ -1,9 +1,9 @@
 # R-315: every step of a resize made a new upscaler feature (2026-12-24)
 
-**Status:** [~] built and measured with ABI 89, the module with the last correction is not run yet
-(`native/core/src/scene_upscale.{h,cpp}`, `mode_content.cpp`, `native/core/shaders/upscale_fade.comp`,
-`rendering/quick/bootstrap.py::report_upscalers`). Regression: `tests/test_native_upscale_step.py` (the rule, without a
-GPU) and `tests/test_eb_whole_scene_upscale.py` (on the card).
+**Status:** [~] built and proved with ABI 89, not accepted yet (`native/core/src/scene_upscale.{h,cpp}`,
+`mode_content.cpp`, `native/core/shaders/upscale_fade.comp`, `rendering/quick/bootstrap.py::report_upscalers`).
+Regression: `tests/test_native_upscale_step.py` (the rule, without a GPU) and `tests/test_eb_whole_scene_upscale.py` (on
+the card).
 
 ## What was seen
 
@@ -44,14 +44,21 @@ second run, so only the ratio inside a round counts (evidence `performance/upsca
 | Features made in a drag of 40 steps and a wheel of 8 notches | one a step, by its code | none |
 | The one frame that makes the settled feature | (every step) | DLSS 35 to 45 ms, FSR 11 to 14 |
 
+**That drag grows the card by 1 % a step, up to 3811 x 2144. In a drag of small steps DLSS and FSR still cost more than
+Native.** Kelp Cathedral, 6 x 3 pixels a step, out and back, four interleaved rounds from 1440 x 810 and four from 2560
+x 1440 (second module, evidence `20261224_second_module/drag_rest.txt`): Native 2.4 to 3.1 ms a frame, DLSS 1.1 to 1.4
+ms more (1.37 to 1.53 times), FSR 1.2 to 1.6 ms more (1.41 to 1.61 times). No feature is made in it; see "Open".
+
 **The moment the method takes over**, a paused scene, 1440 x 810 dragged to 1600 x 898, the default look, Kelp Cathedral
 and Concrete Rain; every frame measured, five of each run looked at, 4x (evidence `20261224_takeover_abi89`):
 
-- The frame before against the first one of the method: brightness at most 0.06 % apart, under 0.1 % of the pixels by
+- The frame before against the first one of the method: brightness at most 0.06 % apart, about 0.1 % of the pixels by
   more than 8 levels with Extruded Bubble. No frame dark, no dark edge, nothing moves by more than 0.02 px there.
 - Over the fade the stepped edges of leaves and stems turn smooth without a step to be seen. While the hand moves they
   are rough: that is the lift.
-- Three seconds of dragging make no feature (31 to 86 sizes); released and grabbed again after 0.15 and 0.2 s, none.
+- Three seconds of dragging make no feature (31 to 164 sizes); released and grabbed again after 0.15 and 0.2 s, none.
+  One run of the second module counted one with FSR. Its script may have begun before the card had settled: eight drags
+  begun at a settled card, every record looked at, made none.
 - A paused card records for 0.3 to 0.5 s, 30 times with the method, then nothing in the rest of four seconds. With
   Extruded Bubble it ends as near to its settled picture as two settled frames are to each other.
 - Concrete Rain's wet street changes its glints after a resize whatever the method: it is marched again for the new
@@ -59,7 +66,13 @@ and Concrete Rain; every frame measured, five of each run looked at, 4x (evidenc
 
 **Without a resize nothing changed:** 12 looks of Extruded Bubble at Native, 48 frames each, are the same to the bit on
 both cores, and so are 40 with FSR. DLSS does not give the same bits twice on one core, so it cannot be compared so; its
-brightness is the same. The stored reactivity check of the mode has not been asked yet.
+brightness is the same. The stored reactivity check of the mode was asked and refuses before it replays ("missing or
+stale material provenance", a [known side defect](../Tasks/SideDefects.md)), so it says nothing here; the frames of the
+two cores stand in for it. They were taken with the first module.
+
+**The second module** (the corrections under "Open"): the core's test files, the resize and the resting card pass, 367
+tests, and each method's takeover was measured and looked at once more on Kelp Cathedral, with the same result (evidence
+`20261224_second_module`).
 
 **Controls:** on the core of ABI 88 the drag test makes six features in six steps and the resting card records once
 instead of 18 times or more. The refusal test fails there only because that core counts no refusals; its own control is
@@ -74,10 +87,14 @@ the rule with that line broken.
   made with `*new` now. (2) The resting card's ask for its next record stood between the drawn record and the line that
   retires old geometry (`test_native_eb_port_core.py`); it stands after both now. (3) That ask is the second one a
   record can make, and `test_native_warm_units.py` allowed one: it now names both and wants each behind the rule that
-  keeps a playing stream's cadence its own (`warmAsksNextRecord`), and fails for one that is not. Everything above was
-  measured on the first module; the second is not run yet.
+  keeps a playing stream's cadence its own (`warmAsksNextRecord`), and fails for one that is not. On the second module
+  all three pass.
 - The one frame that makes the settled feature is still on the render thread
   ([the plan](../Tasks/NativeCoreOneBuild.md), beside step 1).
-- In the drag of three seconds single frames took 65 to 81 ms with Kelp Cathedral and 75 to 79 with Concrete Rain. No
-  feature was made in them; they are not compared with Native yet.
+- A drag of small steps costs 1.1 to 1.6 ms a frame more than Native's (above). Likely cause, not tested: the scaled
+  scene's targets have the exact size and are made again at each step, where Native's keep an allocation in steps of 64
+  pixels ([the plan](../Tasks/NativeCoreOneBuild.md), 1d).
+- Single long frames in the drag of three seconds. Concrete Rain's 75 to 79 ms are the scene's own: Native has them too
+  (its 95th percentile is 74 to 77 ms, [side defect](../Tasks/SideDefects.md)). Kelp Cathedral's 65 to 81 ms did not
+  come back in twelve drags, where the longest was 18; their cause is not known.
 - FSR and DLSS were seen on this machine's card alone.
