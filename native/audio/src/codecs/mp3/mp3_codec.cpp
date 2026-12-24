@@ -5,7 +5,6 @@
 #include <minimp3.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstring>
 
 #include "../codec.h"
@@ -43,12 +42,7 @@ public:
         const int got = mp3dec_decode_frame(&decoder_, packet.data.data(), int(packet.data.size()), sound_, &info);
         const auto frames = uint32_t(packet.frames);
         block.hollow = got != int(frames);
-        // A frame carries no proof that it is whole, and what it says about its loudness is one number.
-        const bool broken = !block.hollow && std::any_of(sound_, sound_ + size_t(frames) * size_t(info.channels),
-                                                         [](float value) { return !(std::abs(value) <= kLoudest); });
-        float *to = block.room<float>(block.hollow || broken ? 0 : frames, channels_);
-        if (broken)
-            return damagedHere();
+        float *to = block.room<float>(block.hollow ? 0 : frames, channels_);
         if (block.hollow)
             return {};
         if (uint32_t(info.channels) == channels_) {

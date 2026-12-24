@@ -929,20 +929,16 @@ TEST(aac_what_would_be_far_too_loud_is_damaged)
 {
     for (const double level : { 3e4, 3e8 }) {
         const Song song = makeSong(44100, kArrangements[1], 12, 6, { .level = level });
-        Contents contents;
-        contents.setup = joined({ Writer().be(0, 1).be(song.description.size(), 2).data, song.description });
-        const auto codec = makeCodec(CodecId::Aac);
-        CHECK(!codec->open(contents).failed());
-        int broken = 0;
-        for (const Bytes &data : song.packets) {
-            Packet packet;
-            packet.data = data;
-            Block block;
-            const bool failed = codec->decode(packet, block).fault == Fault::Damaged;
-            CHECK_SAME(block.frames, failed ? 0u : 1024u);
-            broken += failed;
-        }
-        CHECK(level > 1e6 ? broken > 6 : broken == 0); // some have next to nothing in them
+        Reason reason;
+        const auto track = openTrack(song.mp4(), reason);
+        CHECK(track != nullptr);
+        const Bytes got = readOn(*track);
+        int64_t lost = track->frames() - int64_t(got.size() / track->format().frameBytes());
+        for (const Gap &gap : track->gaps())
+            lost += gap.frames;
+        CHECK(level > 1e6 ? lost > 6 * 1024 : lost == 0); // some packets have next to nothing in them
+        for (size_t i = 0; i < got.size() / 4; ++i)
+            CHECK(std::abs(valueAt(got, SampleType::F32, i)) <= 16);
     }
 }
 

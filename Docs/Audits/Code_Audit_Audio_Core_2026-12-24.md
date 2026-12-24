@@ -68,7 +68,8 @@ and that is where somebody listens.
   count of the frames follow from it, for the newer form of the description as well.
 - **The last guard.** It changes no number within full scale, so what was exact to the bit stays so.
 
-**What it leaves, by worth:**
+**What it leaves, by worth.** Built since `[~]`: 2, 3 and 4, and of 1 the lasting harm (A4). The width of a WAV file's
+samples is now read off the samples themselves wherever the fields disagree.
 
 1. **Bit 4 lives below the bound.** One wrong bit there makes a frame up to 15.7 times too loud (measured: 10 of 35
    frames came out above 4, none above 16), and some cases of bit 5 as well. The burst is held at full scale; the
@@ -139,6 +140,10 @@ Asked by the lead: where else can one wrong bit become loud without being told?
 | Float WAV that counts to 32,768 instead of 1 | The whole song at full scale through the limiter: 69.6 LUFS, and no levelling, for that is beyond 64 dB | measured; whether such files are about, from memory only |
 | WAV and AIFF of whole numbers, and "MP4 with PCM" | One sample, at most full scale, and nobody could tell it from music. PCM in MP4 is refused | read |
 | FLAC, APE | No: a checksum over the whole frame or its finished sound | read |
+
+**Built** `[~]`: (1) and (3). `Track::weigh` looks at every block of floats. The bound is 16 for lossy formats and 256
+where a file holds the floats themselves. There up to eight wrong frames in a packet cost only themselves, more of them
+the packet. A file that counts to 32,768 is not refused when it is opened, but it gives no sound and ends as damaged.
 
 **What changes.** (1) *One rule in one place:* `Track::advance`, behind `codec_->decode` (213), looks at the block of
 every lossy format, AAC, MP3, Vorbis, Opus and later HE-AAC, and the copies in the codecs go. That closes the roads that

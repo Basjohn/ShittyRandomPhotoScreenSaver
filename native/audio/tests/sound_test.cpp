@@ -614,6 +614,55 @@ TEST(only_what_does_not_fit_is_dithered)
     player.clean();
 }
 
+TEST(floats_that_are_no_sound_cost_themselves_or_their_packet)
+{
+    // A WAV file's packets have 4096 frames.
+    Random random(12);
+    std::vector<float> clean;
+    for (int64_t i = 0; i < 2 * 40000; ++i)
+        clean.push_back(float(random.unit() - 0.5));
+    const auto opened = [](const std::vector<float> &samples) {
+        Reason reason;
+        auto track = openTrack(floatWav(48000, 2, samples), reason);
+        CHECK(track != nullptr);
+        return track;
+    };
+    const Bytes whole = readOn(*opened(clean));
+    CHECK_SAME(whole.size(), clean.size() * 4);
+
+    // A few of them, two side by side, one at each end of the song: each is told, and what is around them stays. 200 is
+    // far beyond full scale, and still sound.
+    std::vector<float> few = clean;
+    few[0] = few[2 * 5000 + 1] = -1000.0f;
+    few[2 * 5001] = std::numeric_limits<float>::infinity();
+    few[2 * 39999] = std::numeric_limits<float>::quiet_NaN();
+    few[2 * 7000] = 200.0f;
+    const auto track = opened(few);
+    Bytes wanted(few.size() * 4);
+    std::memcpy(wanted.data(), few.data(), wanted.size());
+    checkBytes(readOn(*track), wanted, 8, "the file's own numbers");
+    CHECK(!track->ending().failed());
+    CHECK(track->gaps() == std::vector<Gap>({ { 0, 1, true }, { 5000, 2, true }, { 39999, 1, true } }));
+
+    // Many in one packet: nothing of it is believed.
+    std::vector<float> many = clean;
+    for (size_t i = 0; i < 9; ++i)
+        many[2 * (3 * 4096 + 50 * i)] = 1e10f;
+    const auto other = opened(many);
+    const Bytes got = readOn(*other);
+    checkBridged(*other, got, whole);
+    CHECK(other->gaps() == std::vector<Gap>({ { 3 * 4096, 4096, true } }));
+    proveGapsAgain(floatWav(48000, 2, many), got, whole, other->gaps());
+
+    // All of them, as in a file that counts to 32768: there is no song.
+    std::vector<float> all = clean;
+    for (float &sample : all)
+        sample *= 32768.0f;
+    const auto none = opened(all);
+    CHECK(readOn(*none).empty());
+    CHECK(none->ending().fault == Fault::Damaged);
+}
+
 TEST(floats_that_are_no_numbers_are_silence)
 {
     Random random(11);
@@ -623,7 +672,7 @@ TEST(floats_that_are_no_numbers_are_silence)
     for (int64_t i = 0; i < 44100; ++i) {
         const float value = float(random.unit() - 0.5);
         const bool broken = i % 1000 == 500;
-        samples.push_back(!broken ? value : i % 3000 == 500 ? kNone : i % 3000 == 1500 ? -kEndless : 1e30f);
+        samples.push_back(!broken ? value : i % 4000 == 500 ? kNone : i % 4000 == 1500 ? -kEndless : i % 4000 == 2500 ? 1e30f : 257.0f);
         clean.push_back(broken ? 0.0 : double(value));
     }
     const Bytes song = floatWav(44100, 1, samples);

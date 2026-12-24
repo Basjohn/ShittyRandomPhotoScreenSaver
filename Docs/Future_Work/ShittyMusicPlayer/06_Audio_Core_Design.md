@@ -264,19 +264,30 @@ Every format skips the damaged place, counts it and plays on (the lead's rule, 2
 | MP4 | its table says it. A wrong place in the table costs that one packet. In AAC every packet leans on the one before it, so the packet behind a lost one is silent too |
 | AAC in a file of its own | the frame's header says it. Not exact when the header itself is damaged |
 | MP3 | at a constant rate the size of the hole says it, otherwise the encoder's notes. Not exact when several places of a file with a variable rate are damaged and more frames than places are missing, or when it has no notes. Behind a hole the next frames may lean on the lost one and stay silent too, more of them the lower the bit rate |
-| WAV, AIFF | nothing is ever missing inside |
+| WAV, AIFF | nothing is ever missing inside. A packet of floats that are no sound (below) is silent for its own length |
 
 **What nobody can notice:** a bit that only makes a number wrong, in WAV, AIFF, MP3, ALAC and AAC. They have no checksum
 for the sound itself. AAC notices what its bits betray: a packet whose sound does not end where the packet does, and
 sound far louder than any music.
 
 **No damage is louder than music** (24 Dec 2026, from the audit of the audio core). In an MP3 one wrong bit makes a
-frame up to thousands of times louder, and until then the limiter only held that at full scale for its 26 ms. MP3 and
-AAC share one bound now, 16 times full scale (`kLoudest` in `codecs/codec.h`): a packet beyond it is a damaged one.
-Below it a wrong packet is at most as loud as loud music. A WAV file says three times how wide its samples are. If the
+frame up to thousands of times louder, and until then the limiter only held that at full scale for its 26 ms. All
+lossy formats share one bound now, 16 times full scale, in the one place that every packet passes (`Track::weigh`): a
+packet beyond it is a damaged one. Below it the limiter holds a wrong packet at full scale, and it makes no song
+softer ([loudness](#loudness)). A WAV file says three times how wide its samples are. If the
 frame's size and the bytes a second both speak against the bits, the samples lie in the upper bytes of wider numbers, or
 the file is refused; read by the bits alone it was loud noise from start to end. And the last guard before the device
 holds every number without an end at full scale, also where the listener's own press opened it.
+
+- **The samples have the last word on their width** `[~]`. Where a WAV file's frames are larger than its bits need, the
+  lower bytes are looked at in sixteen places. Empty: whole numbers in the upper bytes, also if one of the other fields
+  is wrong. In use: floats that call themselves whole numbers, as old programs are said to have written them, or
+  numbers that lie closely. The first are refused, the second are played as they lie.
+- **Floats that a file holds as they are** (WAV, AIFF, WavPack) `[~]`: beyond 256 times full scale nothing is sound.
+  Up to eight such frames in a packet become silence one by one, and each is told as a gap of its own. More of them
+  make it a damaged packet, silent as a whole and faded on both sides. So a lost sector is a pause of 93 ms, and a
+  song that counts to 32,768 instead of 1 is not played. Monkey's Audio has a checksum of its floats: there they are
+  what went in, and only what is no sound is silent.
 
 **A drive that goes away ends the song in plain words** (24 Dec 2026 `[~]`). What is in memory still plays, up to 32 MB
 of the file; then the song ends with "The file cannot be read." A piece that cannot be read *ahead* ends nothing: it is
@@ -414,8 +425,9 @@ the container passes it on, and only the host decides whether the mixer uses it 
   of: that is [upmixing](#the-speakers-one-stage-behind-the-ring), a stage of its own and off by default. **The 7.7 dB
   stay** for a song nobody has measured. The cure is not to let it clip: once [the pass over the
   song](#measuring-a-song) has found how high its mixture really goes, it gets back all that has room.
-- **A float that is no number** (not a number, endless, or a million times full scale) becomes silence where the mixer
-  takes it. One of them would otherwise silence every filter behind it for good.
+- **A float that is no sound** (not a number, endless, or more than 256 times full scale) becomes silence where the
+  mixer takes it. One of them would otherwise silence every filter behind it for good. The render thread looks once
+  more, for not a number alone: nothing is known to make one, but in 32 bits it would be full scale.
 - **The format description** is one record, used for files, engine, outputs and ring: rate (up to 768 kHz), channels (up
   to 32), layout (the Windows speaker mask, or "no layout"), kind of number, bits that count, bits it is stored in, and
   one mark: *must not be altered*.

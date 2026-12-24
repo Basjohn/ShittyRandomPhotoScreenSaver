@@ -159,8 +159,7 @@ private:
             if (Reason reason = readElements(in, (uint64_t(packet.frame) + part + 1) << 8); reason.failed())
                 return reason;
             head = in.bytes() + (checked && parts > 1 ? 2 : 0);
-            if (!play(block, part, parts))
-                return damagedHere();
+            play(block, part, parts);
         }
         const bool whole = head <= size && Bits(p + head, size - head).done(); // nothing is left over
         return whole || !exact_ ? Reason {} : damagedHere();
@@ -384,21 +383,18 @@ private:
         return false;
     }
 
-    // Spectra become sound. False: it is so loud that it cannot be right.
-    bool play(Block &block, uint32_t part, uint32_t parts)
+    // Spectra become sound.
+    void play(Block &block, uint32_t part, uint32_t parts)
     {
         const auto count = uint32_t(channels_.size());
         float *const to = block.room<float>(parts * kAacFrames, count) + size_t(part) * kAacFrames * count;
-        double sound[kAacFrames], loudest = 0;
+        double sound[kAacFrames];
         for (uint32_t c = 0; c < count; ++c) {
             const AacWindows &windows = channels_[c].windows;
             banks_[c].run(channels_[c].spectrum, windows.blocks, windows.kbd, sound);
-            for (uint32_t i = 0; i < kAacFrames; ++i) {
-                loudest = std::max(loudest, std::abs(sound[i]));
+            for (uint32_t i = 0; i < kAacFrames; ++i)
                 to[size_t(i) * count + c] = float(sound[i]);
-            }
         }
-        return loudest <= kLoudest;
     }
 
     bool framed_ = false; // the packets have headers

@@ -66,6 +66,7 @@ private:
     int64_t mostLost() const;
     void take();
     void advance();
+    Reason weigh();
     void append();
     void fadeOut();
     void finish(Reason reason);

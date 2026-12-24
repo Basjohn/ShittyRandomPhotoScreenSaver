@@ -315,7 +315,10 @@ bool Render::holds(uint8_t depth) const
 void Render::convert(uint32_t frames)
 {
     const size_t count = size_t(frames) * format_.channels;
-    const double *from = work_.data();
+    double *const from = work_.data();
+    for (size_t i = 0; i < count; ++i)
+        if (std::isnan(from[i])) // nothing is known to make one. A whole number would make full scale of it
+            from[i] = 0.0;
     if (format_.type == SampleType::F64) {
         std::memcpy(bytes_.data(), from, count * sizeof(double));
     } else if (format_.type == SampleType::F32) {

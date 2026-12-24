@@ -38,6 +38,25 @@ namespace {
 
 constexpr size_t kMostGaps = 1000; // that are told: a file with more of them needs no longer list
 
+// How many times full scale a packet of a lossy format may reach. Loud music that was packed small comes to 2. Far beyond
+// it one wrong bit has made a packet thousands of times louder, and nobody shall hear that: it is damaged.
+constexpr double kLoudest = 16;
+// So many frames of a packet of stored floats may be no sound before the rest of it is not believed either. A wrong bit
+// makes one of them, a lost sector of a disk some dozens.
+constexpr size_t kMostWrong = 8;
+
+// The frames of a block in which a float lies further from 0 than that, or is no number.
+template <typename T>
+std::vector<uint32_t> wrongFrames(const Block &block, uint32_t channels, double most)
+{
+    const T *frame = reinterpret_cast<const T *>(block.bytes.data());
+    std::vector<uint32_t> found;
+    for (uint32_t i = 0; i < block.frames; ++i, frame += channels)
+        if (!std::all_of(frame, frame + channels, [most](T value) { return std::abs(double(value)) <= most; }))
+            found.push_back(i);
+    return found;
+}
+
 // Frames at a level that moves in a straight line: step `first` of `edge`, then one step up or down with every frame.
 template <typename T>
 void scale(uint8_t *bytes, size_t frames, size_t channels, double first, double step, size_t edge)
@@ -215,6 +234,8 @@ void Track::advance()
             reason = codec_->decode(packet_, block_);
             if (!reason.failed() && !block_.hollow && packet_.frames && block_.frames != packet_.frames)
                 reason = damagedHere();
+            if (!reason.failed() && !block_.hollow)
+                reason = weigh();
             if (reason.failed() && packet_.cut)
                 reason = cutShort();
         }
@@ -254,6 +275,30 @@ void Track::advance()
         if (after > wanted)
             return;
     }
+}
+
+// Hardly a format can prove that its floats are right, and what a packet says of its loudness is often a single number.
+// Where a file holds the floats themselves, a few wrong ones cost nothing else: they are silent (sound/widen.h), and told.
+Reason Track::weigh()
+{
+    const Format &format = contents_.format;
+    const bool wide = format.type == SampleType::F64;
+    if ((format.type != SampleType::F32 && !wide) || contents_.codec == CodecId::Ape) // that one has a checksum of them
+        return {};
+    const bool stored = contents_.codec == CodecId::Pcm || contents_.codec == CodecId::WavPack;
+    const double most = stored ? kMostSound : kLoudest;
+    const std::vector<uint32_t> wrong
+        = wide ? wrongFrames<double>(block_, format.channels, most) : wrongFrames<float>(block_, format.channels, most);
+    if (wrong.size() > (stored ? kMostWrong : 0)) {
+        codec_->reset(); // what it remembers of this packet is wrong too
+        return damagedHere();
+    }
+    for (const uint32_t i : wrong) {
+        const int64_t frame = packet_.frame + i - contents_.delay;
+        if (frame >= 0 && (contents_.frames < 0 || frame < contents_.frames)) // it is part of the song
+            remember({ frame, 1, true });
+    }
+    return {};
 }
 
 // Puts the wanted part of the block behind what is ready.

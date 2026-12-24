@@ -194,6 +194,19 @@ TEST(opus_the_gain_of_the_file_is_applied)
         CHECK(std::abs(double(got[i]) - gain * double(plain.wanted[i])) < 1e-4);
 }
 
+// The file's own gain does it here, for a wrong bit does not get past the checksum of its page.
+TEST(opus_what_would_be_far_too_loud_is_damaged)
+{
+    const Packed packed = encode(makeLoud(48000, 2, 16, 96000), { .gain = 40 * 256 });
+    Reason reason;
+    const auto track = openTrack(packed.file, reason);
+    CHECK(track != nullptr);
+    const std::vector<float> got = floatsOf(readOn(*track));
+    CHECK(std::all_of(got.begin(), got.end(), [](float value) { return std::abs(value) <= 16; }));
+    CHECK(got.size() < packed.wanted.size() / 4);
+    CHECK(track->ending().fault == Fault::Damaged);
+}
+
 TEST(opus_a_recording_cut_out_of_a_stream_begins_at_its_first_sound)
 {
     const Sound sound = makeSound(48000, 2, 16, 40000);

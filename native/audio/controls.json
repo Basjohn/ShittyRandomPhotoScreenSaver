@@ -119,6 +119,13 @@
     "test": "played_untouched_every_number_comes_out_as_it_went_in"
   },
   {
+    "name": "render: what is no number is silence",
+    "file": "src/engine/render.cpp",
+    "code": "if (std::isnan(from[i]))",
+    "without": "if (std::isnan(from[i]) && count == 0)",
+    "test": "what_is_no_number_leaves_the_core_as_silence"
+  },
+  {
     "name": "render: a track that stood at its beginning is not faded in",
     "file": "src/engine/render.cpp",
     "code": "const bool untouched = next && next->fresh && next->begins == position;",
@@ -994,10 +1001,10 @@
     "test": "aac_a_packet_that_does_not_end_where_its_sound_ends_is_damaged"
   },
   {
-    "name": "aac: far too loud is damage",
-    "file": "src/codecs/aac/aac_codec.cpp",
-    "code": "return loudest <= kLoudest;",
-    "without": "return loudest >= 0;",
+    "name": "track: far too loud is damage, in AAC",
+    "file": "src/track.cpp",
+    "code": "const double most = stored ? kMostSound : kLoudest;",
+    "without": "const double most = stored ? kMostSound : 1e30 * kLoudest;",
     "test": "aac_what_would_be_far_too_loud_is_damaged"
   },
   {
@@ -1199,8 +1206,15 @@
   {
     "name": "deck: a float that is no number is silence",
     "file": "src/sound/widen.h",
-    "code": "<= kMostLevel ? double(samples[i]) : 0.0;",
-    "without": "<= kMostLevel ? double(samples[i]) : double(samples[i]);",
+    "code": "<= kMostSound ? double(samples[i]) : 0.0;",
+    "without": "<= kMostSound ? double(samples[i]) : double(samples[i]);",
+    "test": "floats_that_are_no_numbers_are_silence"
+  },
+  {
+    "name": "deck: nor is one that no sound comes near",
+    "file": "src/base/format.h",
+    "code": "constexpr double kMostSound = 256;",
+    "without": "constexpr double kMostSound = 1e6;",
     "test": "floats_that_are_no_numbers_are_silence"
   },
   {
@@ -3066,31 +3080,101 @@
     "test": "from_song_to_song_the_picture_keeps_to_each_ones_own_level"
   },
   {
-    "name": "mp3: far too loud is damage",
-    "file": "src/codecs/mp3/mp3_codec.cpp",
-    "code": "return !(std::abs(value) <= kLoudest);",
-    "without": "return !(std::abs(value) <= 1e30 * kLoudest);",
+    "name": "track: far too loud is damage, in MP3",
+    "file": "src/track.cpp",
+    "code": "constexpr double kLoudest = 16;",
+    "without": "constexpr double kLoudest = 1e30;",
     "test": "mp3_a_wrong_bit_in_what_a_frame_says_of_its_loudness_frightens_nobody"
+  },
+  {
+    "name": "track: far too loud is damage, whatever the format says",
+    "file": "src/track.cpp",
+    "code": "const bool stored = contents_.codec == CodecId::Pcm || contents_.codec == CodecId::WavPack;",
+    "without": "const bool stored = contents_.codec != CodecId::Mp3 && contents_.codec != CodecId::Aac;",
+    "test": "opus_what_would_be_far_too_loud_is_damaged"
+  },
+  {
+    "name": "track: WavPack's floats may be high",
+    "file": "src/track.cpp",
+    "code": " || contents_.codec == CodecId::WavPack;",
+    "without": ";",
+    "test": "wavpack_floats_keep_every_bit"
+  },
+  {
+    "name": "track: a checksum is proof enough",
+    "file": "src/track.cpp",
+    "code": " || contents_.codec == CodecId::Ape)",
+    "without": ")",
+    "test": "ape_floats_keep_every_bit"
+  },
+  {
+    "name": "track: a wrong float is told",
+    "file": "src/track.cpp",
+    "code": "            remember({ frame, 1, true });\n",
+    "without": "            (void)frame;\n",
+    "test": "floats_that_are_no_sound_cost_themselves_or_their_packet"
+  },
+  {
+    "name": "track: many of them cost their packet",
+    "file": "src/track.cpp",
+    "code": "constexpr size_t kMostWrong = 8;",
+    "without": "constexpr size_t kMostWrong = 9;",
+    "test": "floats_that_are_no_sound_cost_themselves_or_their_packet"
+  },
+  {
+    "name": "track: a few do not",
+    "file": "src/track.cpp",
+    "code": "wrong.size() > (stored ? kMostWrong : 0)",
+    "without": "wrong.size() > 0",
+    "test": "floats_that_are_no_sound_cost_themselves_or_their_packet"
   },
   {
     "name": "wav: numbers may lie in more bytes than they need",
     "file": "src/containers/pcm_file.cpp",
-    "code": "                ++layout.bytes;\n",
+    "code": "                ++wider_;\n",
     "without": "                break;\n",
     "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
   },
   {
     "name": "wav: one field alone overrules nobody",
     "file": "src/containers/pcm_file.cpp",
-    "code": "le32(p + 8) != uint64_t(format.rate) * closely) {",
-    "without": "le32(p + 8) != ~uint64_t(0)) {",
+    "code": "surely_ = le32(p + 8) != uint64_t(format.rate) * closely;",
+    "without": "surely_ = le32(p + 8) != ~uint64_t(0);",
     "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
   },
   {
     "name": "wav: two that fit nothing are refused",
     "file": "src/containers/pcm_file.cpp",
-    "code": "            if (layout.bytes * format.channels != block)\n",
-    "without": "            if (layout.bytes == 0)\n",
+    "code": "            if (surely_ && wider_ == 0)\n",
+    "without": "            if (surely_ && wider_ == 9)\n",
+    "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
+  },
+  {
+    "name": "wav: floats that call themselves whole numbers are refused",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "if (below == Below::Used && surely_)",
+    "without": "if (below == Below::Used && surely_ && dataBytes == 0)",
+    "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
+  },
+  {
+    "name": "wav: and found behind a silence",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "constexpr uint64_t kPlaces = 16;",
+    "without": "constexpr uint64_t kPlaces = 1;",
+    "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
+  },
+  {
+    "name": "wav: the samples decide between two fields",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "if (below == Below::Empty || ",
+    "without": "if ((below == Below::Empty && surely_) || ",
+    "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
+  },
+  {
+    "name": "wav: and silence leaves it to the fields",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "(below == Below::Unknown && surely_)",
+    "without": "below == Below::Unknown",
     "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
   },
   {

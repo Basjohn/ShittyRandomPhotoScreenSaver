@@ -1,5 +1,6 @@
 // The engine from command to finished sound, played into memory on a clock the test moves.
 #include <chrono>
+#include <limits>
 #include <thread>
 
 #include "player.h"
@@ -588,6 +589,36 @@ TEST(hurried_seeks_end_at_the_last_place)
     const int64_t from = player.state().where(state.clock.at(player.output.now())).frame;
     checkBytes(player.run(kSecond / 2), slice(sound.stored(), kFrame, from, kSecond / 2), kFrame, "after the last seek");
     CHECK_SAME(state.breaches, uint64_t(0));
+}
+
+TEST(what_is_no_number_leaves_the_core_as_silence)
+{
+    // The render thread alone: nothing before it is known to make one.
+    for (const auto &[type, bits] : { std::pair { SampleType::S16, 16u }, std::pair { SampleType::S32, 24u }, std::pair { SampleType::S32, 32u },
+                                      std::pair { SampleType::F32, 32u }, std::pair { SampleType::F64, 64u } }) {
+        const Case at(std::to_string(int(type)) + ", " + std::to_string(bits) + " bits");
+        MemoryOutput output;
+        Bell mixer, control;
+        Render render(output, mixer, control);
+        Take take(1, 24000, 0, nullptr, 1, true);
+        for (int64_t i = 0; i < 24000; ++i) {
+            *take.at(i) = i % 3 == 1 ? std::numeric_limits<double>::quiet_NaN() : 0.25;
+            *take.depth(i) = 16;
+        }
+        take.released.store(24000);
+        Format given;
+        CHECK(!output.open({ 48000, 1, 4, type, bits, false }, given).failed());
+        render.offer(&take);
+        render.want(Want::Play);
+        render.start(given, 1);
+        output.start();
+        output.advance(960);
+        const Bytes got = output.taken();
+        CHECK_SAME(got.size(), size_t(960) * sampleBytes(type));
+        for (size_t i = 0; i < 960; ++i)
+            CHECK_SAME(valueAt(got, type, i), i % 3 == 1 ? 0.0 : 0.25);
+        render.end();
+    }
 }
 
 TEST(the_render_thread_takes_over_only_what_still_fits)

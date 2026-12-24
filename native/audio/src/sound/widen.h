@@ -10,8 +10,6 @@ namespace srpss_audio {
 
 namespace widening {
 
-constexpr double kMostLevel = 1e6; // full scale is 1. What is beyond this, or no number at all, is no sound
-
 template <typename T>
 void whole(const uint8_t *from, double *to, size_t count, double scale)
 {
@@ -26,7 +24,7 @@ void floating(const uint8_t *from, double *to, size_t count)
 {
     const T *samples = reinterpret_cast<const T *>(from);
     for (size_t i = 0; i < count; ++i)
-        to[i] = std::abs(double(samples[i])) <= kMostLevel ? double(samples[i]) : 0.0;
+        to[i] = std::abs(double(samples[i])) <= kMostSound ? double(samples[i]) : 0.0;
 }
 
 } // namespace widening

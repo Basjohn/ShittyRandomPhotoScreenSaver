@@ -189,6 +189,29 @@ TEST(wav_numbers_in_more_bytes_than_they_need_are_no_noise)
         std::fill_n(silent.begin() + 28, 6, uint8_t(0));
         proveExact(silent, sound.format(), sound.stored());
 
+        // The size of a frame says four bytes, the bytes a second say three: the samples decide.
+        const auto put = [](Bytes file, size_t place, uint32_t value, int bytes) {
+            for (int i = 0; i < bytes; ++i)
+                file[place + size_t(i)] = uint8_t(value >> (8 * i));
+            return file;
+        };
+        const Bytes four = wav(sound, { PcmKind::Signed, 4 }, { .said = 24 });
+        proveExact(put(four, 28, 48000 * 3 * channels, 4), sound.format(), sound.stored());
+        proveExact(put(plain, 32, 4 * channels, 2), sound.format(), sound.stored());
+        // Silence does not, and then two against one do.
+        Sound nothing = sound;
+        std::fill(nothing.samples.begin(), nothing.samples.end(), 0);
+        proveExact(wav(nothing, { PcmKind::Signed, 4 }, { .said = 24 }), sound.format(), nothing.stored());
+        proveExact(put(wav(nothing, { PcmKind::Signed, 3 }), 32, 4 * channels, 2), sound.format(), nothing.stored());
+        // Floats that call themselves whole numbers, behind a silence.
+        for (const int64_t quiet : { int64_t(0), int64_t(6000) }) {
+            Sound late = makeLoud(48000, channels, 24, 9000);
+            std::fill_n(late.samples.begin(), size_t(quiet) * channels, 0);
+            Reason reason;
+            CHECK(openTrack(put(wav(late, { PcmKind::Float, 4 }, { .said = 24 }), 20, 1, 2), reason) == nullptr);
+            CHECK(reason.fault == Fault::Unsupported);
+        }
+
         // Both are, and nothing fits them.
         for (const PcmLayout &layout : { PcmLayout { PcmKind::Signed, 3 }, PcmLayout { PcmKind::Unsigned, 1 }, PcmLayout { PcmKind::Float, 4 } }) {
             Bytes odd = wav(layout.bytes == 1 ? makeSound(48000, channels, 8, 900) : sound, layout);
