@@ -12,7 +12,6 @@ from PySide6.QtCore import QSize
 from engine.image_pipeline import (
     _build_scaled_cache_key,
     _cache_trace,
-    _describe_prefetcher_state,
     ImageProcessingInfrastructureError,
     _process_display_image_candidate,
     _process_display_with_replacements,
@@ -841,20 +840,6 @@ def test_cache_trace_can_emit_loud_fallback_records(monkeypatch, caplog):
 
     assert any(record.levelno == logging.WARNING for record in caplog.records)
     assert "[CACHE] [FALLBACK] Worker fallback reason=scaled_miss" in caplog.text
-
-
-def test_cache_fallback_diagnostics_include_prefetcher_state():
-    prefetcher = SimpleNamespace(
-        snapshot_state=lambda: {
-            "scaled_inflight": 2,
-            "scaled_pending": 3,
-        }
-    )
-    engine = SimpleNamespace(_prefetcher=prefetcher)
-
-    assert _describe_prefetcher_state(engine) == (
-        "prefetch_state=scaled_inflight:2,scaled_pending:3"
-    )
 
 
 def test_legacy_cached_pixmap_variant_api_is_absent() -> None:

@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from core.events.event_system import EventSystem
 from core.steam.assets import (
     SteamAssetRecord,
     cache_asset_from_bytes,
@@ -18,9 +17,7 @@ from core.steam.assets import (
     prune_asset_cache,
     steam_app_artwork_variant_order,
 )
-from core.steam.events import STEAM_DATA_READY_EVENT, publish_steam_data_ready
-from core.steam.mock_backend import SteamFixtureBackend
-from core.steam.models import SteamResult, SteamResultStatus, SteamSourceId
+from core.steam.models import SteamResult, SteamResultStatus
 from core.steam.profile_state import (
     SteamProfilePolicyState,
     read_profile_state,
@@ -241,49 +238,6 @@ def test_avatar_helper_is_allowlisted_and_reuses_local_cache(tmp_path: Path) -> 
     assert calls == [url]
     assert isinstance(rejected, SteamResult)
     assert rejected.status == SteamResultStatus.ASSET_INVALID
-
-
-def test_fixture_backend_reads_checked_in_payload_without_network() -> None:
-    fixture = Path("tests/fixtures/steam/recently_played.json")
-    backend = SteamFixtureBackend({SteamSourceId.RECENTLY_PLAYED: fixture})
-
-    result = backend.fetch(SteamSourceId.RECENTLY_PLAYED)
-
-    assert result.status == SteamResultStatus.SUCCESS
-    assert result.payload is not None
-    assert result.payload["response"]["games"][0]["appid"] == 730
-    assert backend.requests == [SteamSourceId.RECENTLY_PLAYED]
-
-
-def test_steam_data_ready_event_uses_non_secret_payload() -> None:
-    events = EventSystem()
-    received = []
-    events.subscribe(STEAM_DATA_READY_EVENT, lambda event: received.append(event.data))
-
-    publish_steam_data_ready(
-        events,
-        source_id=SteamSourceId.APP_NEWS,
-        profile_key="profile_opaque",
-        cache_key="steam_progress_news_730",
-        result=SteamResult(
-            status=SteamResultStatus.SUCCESS,
-            source_id=SteamSourceId.APP_NEWS,
-            payload={"secret_should_not_publish": "payload is intentionally omitted"},
-            attempted_sources=(SteamSourceId.APP_NEWS,),
-            from_cache=True,
-        ),
-    )
-
-    assert received == [
-        {
-            "source_id": "app_news",
-            "profile_key": "profile_opaque",
-            "cache_key": "steam_progress_news_730",
-            "status": "success",
-            "from_cache": True,
-            "attempted_sources": ["app_news"],
-        }
-    ]
 
 
 def test_wide_steam_artwork_prefers_hero_and_uses_one_bounded_header_fallback(tmp_path: Path) -> None:

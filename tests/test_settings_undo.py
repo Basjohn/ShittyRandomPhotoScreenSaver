@@ -43,7 +43,7 @@ def dialog(tmp_path):
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
     index = dialog._tab_index_for_key("visualizers")
-    dialog._switch_tab(index, animate=False)
+    dialog._switch_tab(index)
     QCoreApplication.processEvents()
     yield dialog, manager, dialog.content_stack.widget(index)
     dialog.close()
@@ -59,7 +59,7 @@ def _first_on_some_page(dialog, find):
     its slider buckets only when opened), so the test asks the real dialog instead of naming one; a dialog without
     any is a failure, never a skip."""
     for index in range(dialog.content_stack.count()):
-        dialog._switch_tab(index, animate=False)
+        dialog._switch_tab(index)
         QCoreApplication.processEvents()
         page = dialog.content_stack.widget(index)
         control = None if page is None else find(page)

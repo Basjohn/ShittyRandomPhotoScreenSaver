@@ -276,7 +276,7 @@ def light_adapter(mode: str):
 @pytest.fixture
 def studio_on(qt_app, settings_manager):
     from PySide6.QtWidgets import QDialog, QVBoxLayout
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.settings_link import open_mode_studio
     from ui.studio.surface import HiddenStudioSurface

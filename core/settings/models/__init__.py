@@ -60,7 +60,3 @@ from core.settings.models._widget_settings import (  # noqa: F401
     RedditWidgetSettings,
     WeatherWidgetSettings,
 )
-
-from core.settings.models._app import (  # noqa: F401
-    AppSettings,
-)

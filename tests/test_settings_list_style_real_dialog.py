@@ -79,7 +79,7 @@ def dialog(tmp_path, monkeypatch, no_network):
 
 
 def _tab(dialog, key):
-    dialog._switch_tab(dialog._tab_index_for_key(key), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key(key))
     QCoreApplication.processEvents()
     return dialog._get_tab_instance(key)
 

@@ -27,7 +27,6 @@ from rendering.custom_layout_contract import (
     resolve_snap_local_rect_for_edit,
     resolve_uniform_scale_snap,
     should_transfer_rect_to_screen,
-    snap_local_rect_for_edit,
     set_screen_layout_entry,
 )
 
@@ -202,34 +201,34 @@ def test_a_copy_held_outside_the_session_counts_as_its_session_item_would(close_
     assert "screen:b" not in held.get("custom_layout", {}).get("displays", {})
 
 
-def test_snap_local_rect_for_edit_snaps_to_display_edges_and_grid():
+def test_snap_for_edit_snaps_to_display_edges_and_grid():
     display_size = QSize(1000, 600)
 
-    edge_rect = snap_local_rect_for_edit(QRect(8, 9, 180, 90), display_size)
+    edge_rect = resolve_snap_local_rect_for_edit(QRect(8, 9, 180, 90), display_size).rect
     assert edge_rect.topLeft() == QPoint(12, 12)
 
-    far_edge_rect = snap_local_rect_for_edit(QRect(813, 507, 180, 90), display_size)
+    far_edge_rect = resolve_snap_local_rect_for_edit(QRect(813, 507, 180, 90), display_size).rect
     assert far_edge_rect.left() == 816
     assert far_edge_rect.top() == 510  # semantic bottom-edge snag beats nearby grid
 
 
-def test_snap_local_rect_for_edit_snaps_to_peer_edges_and_grid():
+def test_snap_for_edit_snaps_to_peer_edges_and_grid():
     display_size = QSize(1000, 600)
     peer = QRect(300, 200, 180, 90)
 
-    flush_right = snap_local_rect_for_edit(
+    flush_right = resolve_snap_local_rect_for_edit(
         QRect(474, 204, 140, 70),
         display_size,
         peer_rects=[peer],
-    )
+    ).rect
     assert flush_right.left() == 480
     assert flush_right.top() == 204
 
-    flush_left = snap_local_rect_for_edit(
+    flush_left = resolve_snap_local_rect_for_edit(
         QRect(148, 284, 140, 70),
         display_size,
         peer_rects=[peer],
-    )
+    ).rect
     assert flush_left.left() == 144
     assert flush_left.top() == 290  # peer edge receives the intentional alignment bias
 

@@ -696,13 +696,53 @@ def _reopen_network_admission():
         module._admission_closed.clear()
 
 
+#: The operating system's own flush, before any test can replace it.
+_REAL_FSYNC = os.fsync
+
+
+def _fsync_that_only_checks_the_descriptor(fd) -> None:
+    """``os.fsync`` for a test: a file that is not open is refused as ever, and nothing waits for the disk. The bytes
+    are read back through the system's cache, so only a power cut could tell; a flush costs 10 to 40 ms and a Settings
+    dialog's test makes dozens. A test about the flush itself says so: ``@pytest.mark.real_fsync``."""
+    os.fstat(fd if isinstance(fd, int) else fd.fileno())
+
+
+@pytest.fixture(autouse=True)
+def _no_flush_waits_for_the_disk(request):
+    """Set by hand and not through ``monkeypatch``: a test that undoes its own patches keeps this one."""
+    held = os.fsync
+    os.fsync = _REAL_FSYNC if request.node.get_closest_marker("real_fsync") else _fsync_that_only_checks_the_descriptor
+    yield
+    os.fsync = held
+
+
+def _living_settings_dialogs() -> list:
+    dialog_type = getattr(sys.modules.get("ui.settings_dialog"), "SettingsDialog", None)
+    if not isinstance(dialog_type, type) or QApplication.instance() is None:
+        return []
+    return [widget for widget in QApplication.topLevelWidgets() if isinstance(widget, dialog_type)]
+
+
 @pytest.fixture(autouse=True)
 def _forget_active_theme():
     """The active theme (``ui.appearance_active``, its two projections) is one process-local authority: a test that
     builds Settings, starts an engine or applies a theme selection leaves its theme active for every later test in
     the process, whose colours then resolve through it (a System Audio OSD track read another theme's role). Each
-    test starts on the default theme. Restored through the owners, so live subscribers hear it like any change."""
+    test starts on the default theme. Restored through the owners, so live subscribers hear it like any change.
+
+    The Settings dialogs the test built end first. pytest runs no event loop, so a dialog a test closed or dropped
+    lived on, and every reset restyled all of them: 4 to 7 s of teardown for one test (24 Dec). Only deleted, never
+    closed here: closing asks and saves. A dialog older than the test (a module's own) stays."""
+    before = _living_settings_dialogs()
     yield
+    left = [dialog for dialog in _living_settings_dialogs() if not any(dialog is held for held in before)]
+    if left:
+        from PySide6.QtCore import QCoreApplication, QEvent
+
+        for dialog in left:
+            dialog.deleteLater()
+        del dialog, left
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     module = sys.modules.get("ui.widget_theme_active")
     if module is not None:
         module.reset_active_widget_theme()

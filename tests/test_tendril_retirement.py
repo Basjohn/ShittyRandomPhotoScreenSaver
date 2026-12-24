@@ -36,14 +36,6 @@ def test_tendril_has_no_product_registry_runtime_or_source_admission():
     assert not (ROOT / "rendering/gl_programs/tendril_reveal_program.py").exists()
 
 
-def test_defaults_have_no_tendril_capability_or_settings_section():
-    transitions = get_default_settings()["transitions"]
-    assert "Tendril Reveal" not in transitions["activation"]
-    assert "Tendril Reveal" not in transitions["pool"]
-    assert "Tendril Reveal" not in transitions["durations"]
-    assert "tendril_reveal" not in transitions
-
-
 def test_old_tendril_state_is_generically_pruned_by_canonical_normalization():
     transitions = deepcopy(get_default_settings()["transitions"]
     )

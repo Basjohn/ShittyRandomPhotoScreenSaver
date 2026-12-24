@@ -54,7 +54,7 @@ def dialog(tmp_path):
 
 
 def _widget_page(dialog, section):
-    dialog._switch_tab(dialog._tab_index_for_key("widgets"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("widgets"))
     tab = dialog.widgets_tab
     index = tab._widget_section_index(section)
     tab._subtab_group.button(index).setChecked(True)
@@ -64,7 +64,7 @@ def _widget_page(dialog, section):
 
 
 def _arrange_move_and_apply(dialog, widget_id):
-    dialog._switch_tab(dialog._tab_index_for_key("layout"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("layout"))
     layout = dialog.layout_tab
     layout.arrange_toggle.setChecked(True)
     arrange = layout.arrange
@@ -125,7 +125,7 @@ def test_reset_widget_layouts_leaves_custom_on_the_built_page(dialog, monkeypatc
     assert _is_custom(tab.media_position.currentText())
 
     _always(monkeypatch, "yes")
-    dialog._switch_tab(dialog._tab_index_for_key("layout"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("layout"))
     dialog.layout_tab.reset_layouts()
     widgets = dialog._settings.get("widgets")
     assert not _is_custom(widgets["media"]["position"])

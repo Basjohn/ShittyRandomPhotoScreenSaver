@@ -374,7 +374,7 @@ class StudioSessionDriver:
         self.event("stage_begin")
         try:
             dialog = self.dialog
-            dialog._switch_tab(dialog._tab_index_for_key("themes" if self.themes else "visualizers"), animate=False)
+            dialog._switch_tab(dialog._tab_index_for_key("themes" if self.themes else "visualizers"))
             if self.themes:
                 button = dialog.themes_tab.studio_btn
             else:

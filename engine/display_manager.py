@@ -6285,19 +6285,6 @@ class DisplayManager(QObject):
         logger.info("[DISPLAY] Startup generation ready for image replay generation=%s", generation)
         self.displays_ready.emit(generation)
 
-    def _cleanup_excess_displays(self) -> None:
-        """Clean up displays for screens that no longer exist."""
-        screen_count = len(QGuiApplication.screens())
-        
-        while len(self.displays) > screen_count:
-            display = self.displays.pop()
-            if not isinstance(display, QuickDisplayUnit):
-                raise RuntimeError("display collection member is not a Quick display unit")
-            self._disconnect_quick_visualizer_media_route()
-            self._begin_quick_unit_retirement(display)
-            self._release_quick_visualizer_routes(display)
-            logger.info("Removed excess display runtime")
-    
     def _on_exit_requested(self) -> None:
         """Handle exit request from any display."""
         logger.info("Exit requested from display widget")
@@ -7324,17 +7311,7 @@ class DisplayManager(QObject):
         """
         self.display_mode = mode
         logger.info(f"Display mode changed to {mode} for all screens")
-    
-    def set_same_image_mode(self, enabled: bool) -> None:
-        """
-        Enable/disable same image mode.
-        
-        Args:
-            enabled: True = same image on all screens, False = different images
-        """
-        self.same_image_mode = enabled
-        logger.info(f"Same image mode: {enabled}")
-    
+
     def set_dimming_all_displays(self, enabled: bool, opacity: float) -> None:
         """
         Update dimming on ALL displays.

@@ -1,5 +1,6 @@
 """Static guard for release-time Settings slider persistence."""
 
+import re
 from pathlib import Path
 
 
@@ -18,7 +19,8 @@ def _function_block(source: str, name: str, next_name: str) -> str:
 
 def test_shared_slider_exposes_event_driven_release_commit_without_timer() -> None:
     source = _source("ui/tabs/shared_styles.py")
-    block = source[source.index("class NoWheelSlider"):source.index("class RecommendedMarkSlider")]
+    block = source[source.index("class NoWheelSlider"):]
+    block = re.split(r"\n(?=\S)", block, maxsplit=1)[0]                  # up to the next line at the margin
     assert "valueCommitted = Signal(int)" in block
     assert "sliderPressed.connect(self._begin_commit_drag)" in block
     assert "sliderReleased.connect(self._finish_commit_drag)" in block

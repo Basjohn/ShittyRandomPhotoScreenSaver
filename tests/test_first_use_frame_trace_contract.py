@@ -16,17 +16,15 @@ def test_first_use_event_ids_extend_the_binary_v1_enum_without_reusing_ids():
     assert len(entries.values()) == len(set(entries.values()))
     assert entries["PREFETCH_HANDOFF_END"] == 65
     assert [entries[n] for n in (
-        "BACKGROUND_GL_SETUP_BEGIN", "BACKGROUND_GL_SETUP_READY",
         "NATIVE_TEXTURE_CHANGE_BEGIN", "NATIVE_TEXTURE_CHANGE_READY",
         "TRANSITION_FIRST_RENDER_BEGIN", "TRANSITION_FIRST_RENDER_READY",
         "RETAINED_NODE_CREATE_BEGIN", "RETAINED_NODE_CREATE_READY",
-    )] == list(range(66, 74))
+    )] == list(range(68, 74))
     assert '_RECORD = struct.Struct("<QHhqqq")' in TRACE.read_text()
     assert '_VERSION: Final[int] = 1' in TRACE.read_text()
 
 
-def test_offline_report_exposes_first_use_attribution_and_missing_background(tmp_path):
-    """Keep the R142 silent-empty-background failure visible in future logs."""
+def test_offline_report_exposes_first_use_attribution(tmp_path):
     import struct
     import subprocess
     import sys
@@ -50,4 +48,3 @@ def test_offline_report_exposes_first_use_attribution_and_missing_background(tmp
     assert "first_use=retained_node_create n=1" in result.stdout
     assert "first_use=native_texture_change n=1" in result.stdout
     assert "native_texture adopted=0 uploaded=1" in result.stdout
-    assert "zero background render events" in result.stdout

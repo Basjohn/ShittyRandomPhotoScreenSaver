@@ -26,7 +26,8 @@ lazy builder, `pill_of(view_state)`, `available(profile)`, `warm_in_background`,
 builders, the sidebar, the background-warm list, the tabs a reload refreshes, and the editing-path pill. Construction
 and `_reload_all_tab_settings` take the pill from the same `pill_of`, so both hand
 `project_settings_bucket_context` the same (tab, pill) for the same view state. A new tab adds one descriptor and owns
-its pill vocabulary there; nothing else in the dialog names it.
+its pill vocabulary there; nothing else in the dialog names it. A builder imports its own tab, so a tab that is hidden
+or not yet built has loaded nothing.
 
 - **Profile gating:** `available(profile)` reads `SettingsProfile.current()`, which asks the one product-identity
   predicate (`core/dashboard.py`); a new product profile extends that predicate, never a second resolver. An unavailable

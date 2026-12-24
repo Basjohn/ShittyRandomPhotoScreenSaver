@@ -145,7 +145,7 @@ def test_standalone_expanded_diagnostic_updates_motion_on_actual_route_edges(mon
     class Host:
         def __init__(self,*_,**__):
             self.pixels=(1800,1200)
-            self.scene=SimpleNamespace(visualizer_item=SimpleNamespace(presentation=None),
+            self.scene=SimpleNamespace(visualizer_item=SimpleNamespace(presentation=None,native_route=None),
                 set_visualizer_render_source=lambda *_:None,request_visualizer_present=lambda:None)
             self.scene.apply_visualizer_presentation=lambda record,**_:setattr(self.scene.visualizer_item,'presentation',record)
         def render(self):pass

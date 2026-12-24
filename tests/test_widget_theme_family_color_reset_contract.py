@@ -23,19 +23,6 @@ def test_media_show_header_returns_to_normal_appearance_bucket() -> None:
     assert 'header_layout.insertWidget' not in source
 
 
-def test_header_family_swatch_controls_are_retired() -> None:
-    for relative in (
-        "ui/tabs/widgets_tab_media.py",
-        "ui/tabs/widgets_tab_gmail.py",
-        "ui/tabs/widgets_tab_reddit.py",
-        "ui/tabs/widgets_tab_steam.py",
-    ):
-        source = _text(relative)
-        assert '_header_fill_color_btn = ColorSwatchButton' not in source, relative
-        assert '_header_text_color_btn = ColorSwatchButton' not in source, relative
-        assert '_header_border_color_btn = ColorSwatchButton' not in source, relative
-
-
 def test_retired_header_swatches_have_no_phantom_runtime_expectations() -> None:
     # Persistence colour *values* intentionally survive the compatibility horizon;
     # GUI button/control names do not. A stale descriptor/finalize/load reference

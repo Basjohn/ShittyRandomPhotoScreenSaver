@@ -210,7 +210,7 @@ def _dialog(manager):
     dialog = SettingsDialog(manager, AnimationManager())
     dialog.isVisible = lambda: False
     QCoreApplication.processEvents()
-    dialog._switch_tab(dialog._tab_index_for_key("display"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("display"))
     QCoreApplication.processEvents()
     return dialog
 

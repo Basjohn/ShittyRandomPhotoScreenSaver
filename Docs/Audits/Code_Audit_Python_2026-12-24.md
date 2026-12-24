@@ -17,12 +17,57 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 
 | Batch | What | Why here |
 | --- | --- | --- |
-| 1, now | D2, D1; the wait at each tab click ([section 5](#5-found-on-the-way): the page changes at once); C3 with its guard; C4 without `move_visualizer_to_display`; C1's start line; A6, A7; D4's fifteen; D6 | Small, safe, and every later proof gets cheaper |
+| 1, built 24 Dec ([below](#batch-1-built)) | D2, D1; the wait at each tab click ([section 5](#5-found-on-the-way): the page changes at once); C3 with its guard; C4 without `move_visualizer_to_display`; C1's start line; A6, A7; D4's fifteen; D6 | Small, safe, and every later proof gets cheaper |
 | 2 | C2 steps 1 and 2, with C1's build line; the nine cases of `move_visualizer_to_display` on the living route | No product path draws the old stage |
 | 3, before SMP's cards | B4, B1, B2, B3, B6, in that order | Each new card would be one more copy |
-| 4, before SMP steps 5 to 11, by its own builder and with an auditor who did not build it | A1 and A2 (application kernel), A3, A5, A4 | What must outlive the displays; the order of the ends must stay |
+| 4, A1 and A2 under way since 24 Dec, before batches 2 and 3 because the player waits for them; by its own builder and with an auditor who did not build it | A1 and A2 (application kernel), A3, A5, A4 | What must outlive the displays; the order of the ends must stay |
 | Player's builders | A8 with step 4, A9 | Audio modules |
 | Later, each on its own | C5 (stored settings, through the retired-keys way and the presets' repair tool), C2 steps 3 and 4 with the ice's builder and the native reader, D3, B5, B7 | Touches stored values, other builders or little gain |
+
+### Batch 1, built
+
+- [x] **The tab click (section 5):** a page changes before the click returns; the fade Qt never drew, its .15 s and its
+      late write to a closed dialog are gone (24 Dec).
+- [x] **D2, the slow tests:** `tests/conftest.py` ends a test's Settings dialogs before it resets the theme, and
+      `os.fsync` only checks the descriptor unless a test is marked `real_fsync` (24 Dec). `test_settings_dialog.py` 166
+      to 16 s, `test_appearance_conversion.py` 210 to 35 s; eight files 471 to 124 s. With the settings file's flush
+      taken out, `test_settings_slice4_audit.py` turns red.
+- [x] **D1, the five Arrange tests:** the test lays the saver's cards out before it reads them, as the meter does; 16
+      pass (24 Dec). With Weather 20 px higher in the meter alone, all five are red again, and the shown card's test
+      with them.
+- [x] **C3, the modules nobody loads:** 21 modules with eleven test files, two tests and one fixture are deleted, and
+      `rendering/native/streams.py` stands in `tests/_native_arena_layout.py` (24 Dec). Besides the table,
+      `ui/tabs/settings_binding.py` and `core/steam/mock_backend.py` helped only their own tests.
+      `tests/test_every_product_module_is_loaded.py` names a new one (5 s; a planted module turns it red).
+- [x] **C4, the dead members:** about 3,250 lines (24 Dec): the table's members with the tests that called only them,
+      and what they left behind (`rendering/gl_programs/lighting.py` and `core/animation/frame_interpolator.py` whole).
+      `DisplayManager.move_visualizer_to_display` stays, as decided; `SteamCardViewModel.content_fingerprint`,
+      `request_session_helper_shutdown` and three members of `settings_manager.py` stay because their use is not
+      settled. Found beside the table and not touched: thirteen `WidgetsTab._choose_*_color` methods and
+      `widgets_changed`, `shared_styles.render_circle_checkbox_style`, five memory delegates of the engine and the
+      display manager, `REDDIT_FLUSH_LOGGING`, `OpenMeteoProvider.clear_cache`, and `AnimationManager` itself: since the
+      tab click nothing in the product animates with it, it is only handed from `main.py` through the engine to Settings
+      and about 60 tests.
+- [x] **C1, the start line only:** `main.py` loads no PyOpenGL any more; the switch for its error checks stands in
+      `tools/gl_error_policy.py` (24 Dec). The gain is not there: `import main` took 1,459 ms before and 1,462 ms after
+      (median of 15 fresh processes each, warm), though PyOpenGL alone takes 74 ms, most of it modules the start loads
+      anyway. The build line stays for batch 2.
+- [x] **A6, the Dashboard's write at every start:** gone (24 Dec). The tray asks `effective_interaction_mode`, as every
+      other reader did, and `main.py` hands its settings manager to the engine: one manager a start instead of three.
+- [x] **A7, the tabs' imports:** each tab is imported when it is built (24 Dec). Importing the registry loads one of our
+      modules instead of 271, 52 ms instead of 1,335 (median of 7 fresh processes, warm). The order of the background
+      warm-up is unchanged.
+- [x] **D4, tests that prove nothing:** fourteen of the fifteen are gone (24 Dec);
+      `test_pytest_never_pins_a_shared_basetemp` stays, for it guards a fault that can come back. In
+      `test_settings_dialog.py` two more of the kind went, and the four that read the source for warming, closing,
+      import and reset now act: with the call taken out of the show event, the queue left standing at close, or the
+      import building its tab, each turns red.
+- [x] **D6, what no longer measures:** events 19 to 23, 66 and 67 are gone from the trace, its report, the cadence tool
+      and the transition session, whose windows and transition column now follow the native layer's ticks; the format
+      guard reads `widgets/` too, with a planted shader in each folder; 56 stored baselines nobody cites are deleted (24
+      Dec).
+- [x] **D6, left:** `tools/preflip_pack.py` and its three tests stay. The audit overlooked that [the table after the
+      flip](../Tasks/NativeModes.md) is still open and is measured with it; the tool goes with that table.
 
 ## Index
 

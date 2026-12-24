@@ -39,7 +39,7 @@ def _count_queries(monkeypatch):
 
 @pytest.mark.qt
 def test_owned_storage_and_image_bindings_are_left_unbound_without_reads(qt_app, monkeypatch):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
     from rendering.quick import gl_query

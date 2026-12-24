@@ -2,7 +2,7 @@
 Tests for ImageWorker process.
 
 Tests cover:
-- Image decode correctness
+- Decode refusals (the cap, a missing file, a missing path)
 - Prescale with different display modes (fill, fit, shrink)
 - Cache key strategy preservation
 - Error handling for missing/invalid files
@@ -75,8 +75,12 @@ def large_test_image_path(tmp_path):
     return str(path)
 
 
+#: A complete prescale request but for its picture.
+_PRESCALE = {"target_width": 80, "target_height": 60, "mode": "fill", "resample_filter": "smooth", "sharpen": False}
+
+
 class TestImageWorkerDecode:
-    """Tests for image decode functionality."""
+    """What a picture that cannot be decoded answers."""
     
     def test_decode_over_the_cap_is_undecodable_and_closes_the_file(self, worker, test_image_path, monkeypatch):
         # Audit, 14 Dec: the broad except turned the cap's DecodeRefused into "Decode failed" with no undecodable
@@ -88,45 +92,22 @@ class TestImageWorkerDecode:
         monkeypatch.setattr(image_decode, "DECODE_CAP_MB", 0.01)    # 100x100 RGBA is 0.04 MB
         w, req_q, resp_q = worker
         response = w.handle_message(WorkerMessage(
-            msg_type=MessageType.IMAGE_DECODE, seq_no=1, correlation_id="test-cap",
-            payload={"path": test_image_path}, worker_type=WorkerType.IMAGE,
+            msg_type=MessageType.IMAGE_PRESCALE, seq_no=1, correlation_id="test-cap",
+            payload={"path": test_image_path, **_PRESCALE}, worker_type=WorkerType.IMAGE,
         ))
         assert response.success is False and response.payload == {"undecodable": True}
         assert "cap" in response.error
         Path(test_image_path).unlink()                                # no handle left open (Windows refuses otherwise)
 
-    def test_decode_success(self, worker, test_image_path):
-        """Test successful image decode."""
-        w, req_q, resp_q = worker
-        
-        msg = WorkerMessage(
-            msg_type=MessageType.IMAGE_DECODE,
-            seq_no=1,
-            correlation_id="test-001",
-            payload={"path": test_image_path},
-            worker_type=WorkerType.IMAGE,
-        )
-        
-        response = w.handle_message(msg)
-        
-        assert response is not None
-        assert response.success is True
-        assert response.msg_type == MessageType.IMAGE_RESULT
-        assert response.payload["width"] == 100
-        assert response.payload["height"] == 100
-        assert response.payload["format"] == "RGBA"
-        assert "rgba_data" in response.payload
-        assert len(response.payload["rgba_data"]) == 100 * 100 * 4  # RGBA
-    
     def test_decode_missing_file(self, worker):
         """Test decode with missing file."""
         w, req_q, resp_q = worker
         
         msg = WorkerMessage(
-            msg_type=MessageType.IMAGE_DECODE,
+            msg_type=MessageType.IMAGE_PRESCALE,
             seq_no=1,
             correlation_id="test-002",
-            payload={"path": "/nonexistent/path/image.jpg"},
+            payload={"path": "/nonexistent/path/image.jpg", **_PRESCALE},
             worker_type=WorkerType.IMAGE,
         )
         
@@ -141,10 +122,10 @@ class TestImageWorkerDecode:
         w, req_q, resp_q = worker
         
         msg = WorkerMessage(
-            msg_type=MessageType.IMAGE_DECODE,
+            msg_type=MessageType.IMAGE_PRESCALE,
             seq_no=1,
             correlation_id="test-003",
-            payload={},
+            payload=dict(_PRESCALE),
             worker_type=WorkerType.IMAGE,
         )
         
@@ -298,24 +279,7 @@ class TestImageWorkerPrescale:
 
 class TestImageWorkerCacheKey:
     """Tests for cache key strategy preservation."""
-    
-    def test_cache_key_format_decode(self, worker, test_image_path):
-        """Test cache key format for decode (path only)."""
-        w, req_q, resp_q = worker
-        
-        msg = WorkerMessage(
-            msg_type=MessageType.IMAGE_DECODE,
-            seq_no=1,
-            correlation_id="test-cache-001",
-            payload={"path": test_image_path},
-            worker_type=WorkerType.IMAGE,
-        )
-        
-        response = w.handle_message(msg)
-        
-        assert response.success is True
-        assert response.payload["cache_key"] == test_image_path
-    
+
     def test_cache_key_format_prescale(self, worker, test_image_path):
         """Test cache key format for prescale (path|scaled:WxH)."""
         w, req_q, resp_q = worker

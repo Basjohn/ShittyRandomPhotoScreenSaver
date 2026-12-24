@@ -54,13 +54,6 @@ def test_onboarding_preview_preset_comes_from_the_run_then_the_record_then_the_d
             foundry._preview_preset_index("some_mode")
 
 
-def test_onboarding_preview_names_no_preset_in_code():
-    """The foundry keeps no table of preset names (negative control: the removed ``_PREVIEW_PRESETS``)."""
-    from tools import onboarding_preview_foundry as foundry
-
-    assert not hasattr(foundry, "_PREVIEW_PRESETS")
-
-
 def test_recorded_runs_are_the_options_of_a_real_run_and_rebuild_by_default(tmp_path, monkeypatch):
     """Each recorded run reads back as the command-line options it stands for, and a run without
     ``--visualizer-mode`` renders the recorded modes as well as the rendered set."""

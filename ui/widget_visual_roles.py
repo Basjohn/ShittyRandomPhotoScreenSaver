@@ -333,38 +333,6 @@ def materialize_theme_owned_optional_colors(
             frozen[requested] = themed
     return frozen
 
-def materialize_widget_theme_colors(
-    theme: WidgetThemeSpec,
-    *,
-    core_roles: Mapping[str, Rgba],
-    optional_fallbacks: Mapping[str, Rgba] | None = None,
-) -> dict[str, Rgba]:
-    """Materialize a sparse theme for a user-owned Custom snapshot/export.
-
-    Theme files are intentionally allowed to omit specialized roles.  A Custom
-    snapshot, however, must freeze the currently resolved appearance so a later
-    parent-theme edit cannot silently alter it.  Optional roles without a supplied
-    concrete fallback are left sparse; callers that own presentation-specific
-    fallbacks can pass them when they need a complete export.
-    """
-
-    resolved = dict(core_roles)
-    resolved.update(theme.colors)
-    fallbacks = dict(optional_fallbacks or {})
-    for role in WIDGET_THEME_OPTIONAL_COLOR_ROLES:
-        if role in resolved:
-            continue
-        fallback = fallbacks.get(role)
-        if fallback is None:
-            continue
-        resolved[role] = resolve_widget_visual_color(
-            theme,
-            role,
-            local_roles=None,
-            fallback=fallback,
-        ).color
-    return resolved
-
 
 __all__ = [
     "ResolvedWidgetVisualColor",
@@ -372,6 +340,5 @@ __all__ = [
     "WIDGET_VISUAL_ROLE_PARENTS",
     "is_known_widget_theme_color_role",
     "materialize_theme_owned_optional_colors",
-    "materialize_widget_theme_colors",
     "resolve_widget_visual_color",
 ]

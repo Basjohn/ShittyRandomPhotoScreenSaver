@@ -71,39 +71,16 @@ None open (AC-11 landed 7 Nov: `Docs/Reference/Visualizer_Reference.md` → Live
     (`tests/test_thread_manager_shutdown_scope.py`, with the terminal negative control). The items above remain.
 
 - [ ] **AC-14 Dead code and dead settings sweep** (A-16 + A-17 + A-18 + unrelated defect 4). Severity low, reward low,
-  effort S. **Confirmed by a production-import scan (7 Nov):** no production module imports `core/lifecycle.py`,
-  `core/threading/thread_stall_detector.py`, `ui/widgets/edit_history.py`,
-  `utils/image_loader.py`, `utils/profiler.py` (only tests/tools or nothing). `utils/text_utils.py` left this list: the
-  setup pages and the Expanded Visualizer's overlays use it now (22 Dec).
-  `ImageWorker._handle_decode` (`IMAGE_DECODE`) has no production sender either; it returns a whole RGBA source through
-  the queue (13 Dec: now under the decode cap; 14 Dec: a refusal reports `undecodable` like the live handlers, and the
-  file is closed on every path). **Used only by tests or tools** (production-dead):
-  `core/presentation_image_coherence.py`, `core/process/tuning.py`, `core/steam/events.py`, `core/utils/decorators.py`,
-  `widgets/spotify_visualizer/startup_contract.py` and `rendering/dwm_timing.py` (tests only; its paint-boundary sampler
-  has no caller); `rendering/gl_programs/photo_surface.py` and `vortex_flow.py` (tests only; retired transitions,
-  `Docs/Reference/Transitions.md`); `rendering/gl_programs/lighting.py` (a test and `tools/labs/ribbon_lighting.py`);
-  `core/steam/mock_backend.py` (a test fixture, `Docs/Reference/Steam_Source_Contracts.md`);
-  `core/steam/games_followed_news_probe.py` (a test and `tools/steam_followed_g0_probe.py`);
-  `ui/settings_dialog_cache.py` (a test and `tools/flicker_test.py`); `ui/tabs/settings_binding.py` (2 tests). **Tool
-  infrastructure, kept:** `core/build_qml_contract.py`, `core/settings/defaults_authority_audit.py`,
-  `core/settings/defaults_snapshot_builder.py`. **Live through `python -m` workers, kept:**
-  `ui/studio/{devcurve,extruded_spectrum,spectrum}_recorded_inputs.py` (`engine_answers.py`). The scan under-reports
-  (string edges were included). `core/resources/manager.py`'s GL-handle registration and QImage pool APIs (`:503-640`,
-  `:962-1031`) have only `tests/test_resource_manager.py` as a caller; the `register_gl_handle` docstring misleads about
-  where GL lifetime is accounted (render-thread owners). `core/settings/default_settings.py:275` declares
-  `ui.visualizer_bucket_states` leaves for retired builder buckets, read only as an existence check
-  (`spec_mode_builder.py:68-69`; `normalize_single_open_bucket_states` keeps old profiles loading).
-  - **Fix:** delete the dead group (check whether the operator runs `verify_compile.py` by hand first); move true
-    fixtures (`core/steam/mock_backend.py`) under `tests/`; delete the rest with their tests on caller proof
-    (`Docs/Guides/Documentation_Maintenance.md`); keep the tool infrastructure; delete the ResourceManager APIs and
-    state in `Docs/Reference/Scene3D_Resources.md` that render-thread owners own and account for GL; drop the
-    retired bucket leaves from the canonical default (check `Docs/Architecture/Persisted_Input_Compatibility.md`
-    first). The frozen build includes whole packages (`tools/build_layout.ps1:970-972`), so dead modules ship until
-    deleted.
-  - **Regression bar:** a test runs the reachability scan (entry points plus `python -m` workers, string edges
-    included) with an explicit tool-infrastructure allowlist and fails on a new production module reachable from
-    nothing; canonical `visualizer_bucket_states` keys equal the buckets a live builder constructs, derived from the
-    registry.
+  effort S. **Landed 24 Dec** (batch 1 of the [Python code audit](../Audits/Code_Audit_Python_2026-12-24.md), C3 and
+  C4): the modules nobody loads went with their tests, and `tests/test_every_product_module_is_loaded.py` runs the
+  reachability scan (entry points, imports inside functions, modules named as strings) and names a new one; its `KEPT`
+  list says which stay and why. The dead members of living modules went too, `ImageWorker`'s whole-image decode and
+  `ResourceManager`'s GL-handle registration and image pool among them.
+  - **Left:** `core/settings/default_settings.py` declares `ui.visualizer_bucket_states` leaves for retired builder
+    buckets, read only as an existence check (`normalize_single_open_bucket_states` keeps old profiles loading): the
+    audit's C5. Check `Docs/Architecture/Persisted_Input_Compatibility.md` first.
+  - **Regression bar:** canonical `visualizer_bucket_states` keys equal the buckets a live builder constructs, derived
+    from the registry.
 
 - [x] **AC-16 The flat-ribbon packet copy per frame** (unrelated defect 3): closed 23 Dec without a change. The native
   core draws Waveform; the pass that copied is reached only by `tools/labs/waveform_ribbon_lab.py` and tests.

@@ -94,17 +94,3 @@ def test_track_and_fill_outline_vertical_regions_do_not_overlap() -> None:
             bottom = (fill_bottom, height)
             assert top[1] == fill[0] and fill[1] == bottom[0]
             assert sum(b-a for a,b in (top, fill, bottom)) == height
-
-
-def test_removed_visual_experiment_has_no_settings_or_shader_binding() -> None:
-    paths=("core/settings/default_settings.py", "ui/tabs/widgets_tab_defaults.py",
-           "rendering/quick/widgets/surface_material.py",
-           "rendering/quick/widgets/host.py", "rendering/quick/qml/OverlayCard.qml",
-           "rendering/quick/qml/VisualizerPresentation.qml", "rendering/quick/qml/MaterialSurface.qml",
-           "rendering/quick/qml/shaders/surface_material.frag",
-           "rendering/quick/scene_controller.py", "engine/display_manager.py")
-    for path in paths:
-        content=read(path)
-        assert "borderRimHighlight" not in content, path
-        assert "border_rim_highlight" not in content, path
-

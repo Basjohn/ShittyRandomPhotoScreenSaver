@@ -34,7 +34,7 @@ FIRST, SECOND = "spectrum", "sphere"        # the operator's switch; spectrum ca
 
 @pytest.fixture
 def no_gl_checks():
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
 
 
@@ -64,7 +64,7 @@ def settings_tab(qt_app, tmp_path, monkeypatch):
     manager.set("widgets", widgets)
     dialog = SettingsDialog(manager, AnimationManager())
     QCoreApplication.processEvents()
-    dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
     tab = dialog.visualizers_tab
     tab._select_mode_page(FIRST)
     dialog.isVisible = lambda: True                 # the presence's view of a shown Settings; never really shown

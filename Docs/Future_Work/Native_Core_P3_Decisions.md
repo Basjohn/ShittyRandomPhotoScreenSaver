@@ -2080,8 +2080,9 @@ choices the build made where D15 left room:
 meshes (`ModeMeshes`), the streams, the arena and the batched commands (`ModeStreams`), the counts and the harness
 controls; `mode_content.*` holds the pass model (its own vertex stage, geometry, the front-face pipeline pair, full
 blends), the arena's plan and fill, and the draws. The Python face is `rendering/native/mode.py` (`PassGeometry`,
-`ModeStream`, `RecordLayout`, `BlendState`, `NativeMode.mesh`), `rendering/native/streams.py` (`arena_layout`, the
-core's plan mirrored) and the geometry include (`srpss_geometry.glsl`, `SRPSS_GEOMETRY_GLSL`). Beyond the points above:
+`ModeStream`, `RecordLayout`, `BlendState`, `NativeMode.mesh`) and the geometry include (`srpss_geometry.glsl`,
+`SRPSS_GEOMETRY_GLSL`); `tests/_native_arena_layout.py` mirrors the core's plan (`arena_layout`, moved there 24 Dec
+2026). Beyond the points above:
 - *Accepted as built (the lead, 15 Nov):* the meshes and the streams share one file pair, `mesh_buffers.{h,cpp}` (the
   plan named `meshes.*` and `streams.*`); and the proof does not count shader-resource-bindings objects (the core
   reports no such count), so "one bindings object for sixteen draws" stands on the construction (one per pass, given

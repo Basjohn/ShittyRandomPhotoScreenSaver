@@ -59,7 +59,7 @@ def real_dialog(qt_app, tmp_path):
         manager = _manager(tmp_path, mode, modes)
         dialog = SettingsDialog(manager, AnimationManager())
         QCoreApplication.processEvents()
-        dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
         built.append((dialog, manager))
         tab = dialog.visualizers_tab
         tab._select_mode_page(mode)                # mode bodies are lazy: build the one the test starts on
@@ -130,7 +130,7 @@ def _quiet_adapter():
 @pytest.fixture
 def offscreen_launch(monkeypatch):
     """The launcher's own click path, with the Studio on the hidden offscreen surface (never a window)."""
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio import settings_link
     from ui.studio.surface import HiddenStudioSurface
     disable_per_call_gl_error_checking()

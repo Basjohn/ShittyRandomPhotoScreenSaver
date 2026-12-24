@@ -58,7 +58,7 @@ def _dialog(manager):
 
 
 def _visit(dialog):
-    dialog._switch_tab(dialog._tab_index_for_key("visualizers"), animate=False)
+    dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
     QCoreApplication.processEvents()
     return dialog.visualizers_tab
 

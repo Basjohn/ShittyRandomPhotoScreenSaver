@@ -365,23 +365,6 @@ def _bump_cache_runtime_stat(engine: ScreensaverEngine, key: str, amount: int = 
     stats[key] = int(stats.get(key, 0)) + amount
 
 
-def _probe_cache(
-    engine: ScreensaverEngine,
-    cache_key: str,
-    *,
-    bucket: str,
-) -> Optional[QImage]:
-    cache = getattr(engine, "_image_cache", None)
-    if cache is None or not cache_key:
-        return None
-    cached = cache.get(cache_key)
-    if cached is None:
-        _bump_cache_runtime_stat(engine, f"{bucket}_misses")
-    else:
-        _bump_cache_runtime_stat(engine, f"{bucket}_hits")
-    return cached
-
-
 def _get_display_quality_settings(engine: ScreensaverEngine) -> tuple[str, bool]:
     settings = getattr(engine, "settings_manager", None)
     application = settings.get_application_name() if settings is not None else None
@@ -397,36 +380,6 @@ def _get_display_quality_settings(engine: ScreensaverEngine) -> tuple[str, bool]
         settings.get("display.resample_filter"),
         settings.get_bool("display.sharpen_downscale"),
     )
-
-
-def _get_prefetch_target_specs(engine: ScreensaverEngine) -> List[Dict[str, Any]]:
-    specs: List[Dict[str, Any]] = []
-    display_manager = getattr(engine, "display_manager", None)
-    seen: set[tuple[int, int, str, float]] = set()
-    for descriptor in _snapshot_display_processing_targets(display_manager):
-        try:
-            dpr = _normalize_device_pixel_ratio(descriptor.device_pixel_ratio)
-            target_size = descriptor.target_size
-            width = int(target_size.width())
-            height = int(target_size.height())
-            if width <= 0 or height <= 0:
-                continue
-            mode = _normalize_display_mode(descriptor.display_mode)
-            signature = (width, height, mode.value, dpr)
-            if signature in seen:
-                continue
-            seen.add(signature)
-            specs.append(
-                {
-                    "width": width,
-                    "height": height,
-                    "display_mode": mode,
-                    "device_pixel_ratio": dpr,
-                }
-            )
-        except Exception as e:
-            logger.debug("[PREFETCH] Failed to inspect display target size: %s", e)
-    return specs
 
 
 def _get_prefetch_target_specs_in_display_order(
@@ -617,25 +570,6 @@ def _build_immediate_prefetch_protected_keys(
             seen.add(key)
             keys.append(key)
     return keys
-
-
-def _describe_prefetcher_state(engine: ScreensaverEngine) -> str:
-    prefetcher = getattr(engine, "_prefetcher", None)
-    snapshot = None
-    if prefetcher is not None:
-        snapshot_state = getattr(prefetcher, "snapshot_state", None)
-        if callable(snapshot_state):
-            try:
-                snapshot = snapshot_state()
-            except Exception as exc:
-                logger.debug("[CACHE] Failed to snapshot prefetcher state: %s", exc)
-    if not isinstance(snapshot, dict):
-        return "prefetch_state=unavailable"
-    return (
-        "prefetch_state="
-        f"scaled_inflight:{int(snapshot.get('scaled_inflight', 0))},"
-        f"scaled_pending:{int(snapshot.get('scaled_pending', 0))}"
-    )
 
 
 # ------------------------------------------------------------------

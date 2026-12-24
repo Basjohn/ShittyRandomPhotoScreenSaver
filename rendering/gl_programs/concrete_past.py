@@ -24,8 +24,11 @@ SETTLES, FIRST = 6, 16
 FADES = 45
 #: What is carried over is worth so many samples at most: a new one weighs one part in this many of it.
 WORTH = 6
-#: The sample counts after which a copy is made.
-COPIES = (1, 2, 4, 8, 16, 32, 64, 96)
+#: Rounds of a view's bands for each sample it wants: a place whose ray had to go on in the next round (``concrete_street``'s
+#: ``march``) is a sample behind, and catches up in those past the last.
+LATE = (4, 3)
+#: The rounds after which a copy is made.
+COPIES = (1, 2, 4, 8, 16, 32, 64, 96, 128)
 #: ``progress``'s texels. 0: the view, records of it so far, how many of them are small, how far the first picture of all has
 #: faded in. The copy's eye (1) and its aim, shape and samples (2). The small picture's eye (3), aim, shape and which layers
 #: (4), size (5); the one before's (6 to 8). 9: whether this record draws small, whether it copies, small pictures so far.
@@ -74,6 +77,7 @@ float inPast(vec3 p) {      // whether it shows it at all, by the nearest texel 
     vec2 uv; float far; if (gEye.w <= 0.0 || !placeOf(p, gAim.z, 1.0, uv, far)) return 0.0;
     ivec2 to = min(ivec2(uv * PAST), ivec2(PAST) - 1); return sameAs(texelFetch(uPast, ivec3(to, 1), 0), rayOf(to, PAST, gAim.z), p, far);
 }
+float gSure;      // how much of what lies round it there is the place too: 1 all of it
 bool remembered(vec3 p, out vec4 light, out vec4 skin, out vec4 ra, out vec4 rb) {
     light = skin = ra = rb = vec4(0.0); gEye = state(1); gAim = state(2); vec2 uv; float far, all = 0.0, worth = 0.0; if (gEye.w <= 0.0 || !placeOf(p, gAim.z, 1.0, uv, far)) return false;
     vec2 at = uv * PAST - 0.5, f = fract(at); ivec2 c = ivec2(floor(at));
@@ -82,8 +86,32 @@ bool remembered(vec3 p, out vec4 light, out vec4 skin, out vec4 ra, out vec4 rb)
         float w = ((i & 1) == 0 ? 1.0 - f.x : f.x) * ((i >> 1) == 0 ? 1.0 - f.y : f.y) * sameAs(one, rayOf(to, PAST, gAim.z), p, far); if (w <= 0.0) continue;
         l = texelFetch(uPast, ivec3(to, 0), 0); if (worthOf(l.a) < 1.0) continue; worth += w * worthOf(l.a); l.a = liveOf(l.a); light += w * l; skin += w * one; ra += w * texelFetch(uPast, ivec3(to, 2), 0); rb += w * texelFetch(uPast, ivec3(to, 3), 0); all += w;
     }
-    if (all < 0.08) return false;
+    gSure = all; if (all < 0.08) return false;
     light /= all; light.a = valued(light.a, worth / all + 0.5); skin /= all; ra /= all; rb /= all; return aired(p, light.rgb);
+}
+// How far along v from o the copy's own surface lies, near ``from`` (at most ``most`` away); false where it shows none there. It may
+// be past that surface's edge, where only its tangent goes on: so ask ``gThere``, whether it is as far from the copy's eye as what the
+// copy has there, or ``remembered`` and ``gSure``.
+bool gThere;
+bool pastAlong(vec3 o, vec3 v, float from, float most, out float t) {
+    gEye = state(1); gAim = state(2); t = from; if (gEye.w <= 0.0) return false;
+    for (int i = 0; i < 3; ++i) {      // the plane the copy has at this place, met by the ray; then what it has there
+        vec3 p = o + v * t; vec2 uv; float far; if (!placeOf(p, gAim.z, 1.0, uv, far)) return false;
+        ivec2 to = min(ivec2(uv * PAST), ivec2(PAST) - 1); vec4 skin = texelFetch(uPast, ivec3(to, 1), 0); if (skin.w > 100.0) return false;
+        vec3 n = vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y); float down = dot(v, n); if (abs(down) < 0.02) return false;
+        t += dot(gEye.xyz + rayOf(to, PAST, gAim.z) * skin.w - p, n) / down; if (abs(t - from) > most) return false;
+    }
+    vec2 uv; float far; if (!placeOf(o + v * t, gAim.z, 1.0, uv, far)) return false;
+    gThere = abs(texelFetch(uPast, ivec3(min(ivec2(uv * PAST), ivec2(PAST) - 1), 1), 0).w - far) < 0.01 + 0.01 * far; return true;
+}
+"""
+#: What the copy's picture from under the road shows of a place (as high above the road as it is mirrored below it), and how
+#: surely (x of 1): never where the road shows itself, far off and flat: that is another thing to each eye.
+PAST_MIRROR_GLSL = f"const float WIDER = {MIRROR_WIDER!r};\n" + """
+float pastMirror(vec3 p, out vec3 light) {
+    light = vec3(0.0); gEye = state(1); gAim = state(2); vec2 to; float far; vec3 under = p * vec3(1.0, -1.0, 1.0); if (gEye.w <= 0.0 || !placeOf(under, gAim.z, WIDER, to, far)) return 0.0;
+    vec4 old = textureLod(uPastMirror, to, 0.0); vec2 in_ = min(to, 1.0 - to); light = old.rgb;
+    return smoothstep(0.0, 0.02, min(in_.x, in_.y)) * smoothstep(0.15, 0.45, p.y) * (1.0 - smoothstep(0.10 * far, 0.25 * far, abs(fromOf(-normalize(under - gEye.xyz), gEye.y) + min(old.a, 100.0) - far)));
 }
 """
 
@@ -195,32 +223,27 @@ def carry_mirror_text() -> str:
     """The picture from under the road for the new view, by the distances of its small one: from the copy's where that shows
     the same thing, else the small one's own; and always that where the road shows itself, far off and flat: such a place
     mirrors on, another thing to each eye."""
-    return VERSION + LOCAL + BLOCK + VIEW_GLSL + f"""
+    return VERSION + LOCAL + BLOCK + VIEW_GLSL + """
 layout(rgba16f, binding = 1) writeonly uniform image2D uMirror;
 layout(rgba32f, binding = 2) readonly uniform image2D uProgress;
 layout(binding = 3) uniform sampler2D uPastMirror;
 layout(binding = 4) uniform sampler3D uSmall;
-const float WIDER = {MIRROR_WIDER!r};
-""" + STATE_GLSL + SEEN_GLSL + """
+""" + STATE_GLSL + SEEN_GLSL + PAST_MIRROR_GLSL + """
 void main() {
     if (state(9).x < 0.5) return;
     ivec2 at = ivec2(gl_GlobalInvocationID.xy), size = imageSize(uMirror); if (any(greaterThanEqual(at, size))) return;
     vec2 whole = vec2(1.0, float(size.y) / float(size.x)), uv = (vec2(at) + 0.5) / vec2(size), low = lowOf(state(5).xy), s = uv * low - 0.5; int layer = 8 + int(state(4).w + 0.5);
-    vec3 v = viewRay((uv - 0.5) * whole * WIDER), eye = u_street_eye.xyz; float start = fromOf(-v, eye.y), held = 0.0; ivec2 mid = ivec2(round(s));      // the world upside down, seen from the eye itself
-    vec4 light = vec4(0.0), old = vec4(0.0); float all = 0.0, own = texelFetch(uSmall, ivec3(clamp(mid, ivec2(0), ivec2(low) - 1), layer), 0).a;
+    vec3 v = viewRay((uv - 0.5) * whole * WIDER), eye = u_street_eye.xyz, old; float start = fromOf(-v, eye.y); ivec2 mid = ivec2(round(s));      // the world upside down, seen from the eye itself
+    vec4 light = vec4(0.0); float all = 0.0, own = texelFetch(uSmall, ivec3(clamp(mid, ivec2(0), ivec2(low) - 1), layer), 0).a;
     for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
         vec4 one = texelFetch(uSmall, ivec3(clamp(mid + ivec2(x, y), ivec2(0), ivec2(low) - 1), layer), 0); vec2 off = vec2(mid + ivec2(x, y)) - s;
         float w = exp(-1.2 * dot(off, off)) * (abs(one.a - own) < 0.25 * (own + start) ? 1.0 : 0.05); light += w * one; all += w;
     }
-    light /= all; gEye = state(1); gAim = state(2); vec2 to; float far;
-    if (gEye.w > 0.0 && placeOf(eye + v * (start + min(light.a, 100.0)), gAim.z, WIDER, to, far)) {
-        vec3 way = normalize(eye + v * (start + min(light.a, 100.0)) - gEye.xyz); old = textureLod(uPastMirror, to, 0.0); vec2 in_ = min(to, 1.0 - to);
-        held = smoothstep(0.0, 0.02, min(in_.x, in_.y)) * smoothstep(0.15, 0.45, -eye.y - v.y * (start + min(light.a, 100.0))) * (1.0 - smoothstep(0.10 * far, 0.25 * far, abs(fromOf(-way, gEye.y) + min(old.a, 100.0) - far)));
-    }
-    imageStore(uMirror, at, vec4(mix(light.rgb, old.rgb, held), light.a));
+    light /= all; float held = pastMirror((eye + v * (start + min(light.a, 100.0))) * vec3(1.0, -1.0, 1.0), old);
+    imageStore(uMirror, at, vec4(mix(light.rgb, old, held), light.a));
 }
 """
 
 
-__all__ = ["COPIES", "FADES", "FIRST", "PAST", "PAST_GLSL", "PAST_MIRROR", "ROW", "SEEN_GLSL", "SETTLES", "SHINES_GLSL", "SMALL", "STATE_GLSL", "WORTH", "carry_mirror_text", "carry_text",
+__all__ = ["COPIES", "FADES", "FIRST", "LATE", "PAST", "PAST_GLSL", "PAST_MIRROR", "PAST_MIRROR_GLSL", "ROW", "SEEN_GLSL", "SETTLES", "SHINES_GLSL", "SMALL", "STATE_GLSL", "WORTH", "carry_mirror_text", "carry_text",
            "keep_text", "progress_text"]

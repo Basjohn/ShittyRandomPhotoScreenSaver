@@ -41,7 +41,6 @@ from ui.settings_tabs import (
     settings_tab_descriptors,
     settings_tab_pill,
 )
-from ui.tabs.themes_tab import ThemesTab
 from ui.styled_popup import StyledPopup
 from ui.tabs import shared_styles
 from ui.widgets.control_shadow import (
@@ -612,7 +611,7 @@ class SettingsDialog(QDialog):
     - Custom title bar (frameless)
     - Drop shadow
     - Resizable
-    - Animated tab switching
+    - Tabs whose pages change at once
     - Dark theme
     - Sidebar tabs including Themes between Accessibility and About
     """
@@ -1263,6 +1262,7 @@ class SettingsDialog(QDialog):
         return page
 
     def _create_themes_tab(self) -> QWidget:
+        from ui.tabs.themes_tab import ThemesTab
         page = ThemesTab(self._settings, parent=self.content_stack)
         page.style_overrides.widgetsWritten.connect(self._reload_widgets_tab_after_write)
         return page
@@ -1599,9 +1599,9 @@ class SettingsDialog(QDialog):
         self._settings.settings_changed.connect(self._on_settings_capability_changed)
         
 
-    def _switch_tab(self, index: int, animate: bool = True, *, remember: bool = True) -> None:
+    def _switch_tab(self, index: int, *, remember: bool = True) -> None:
         """
-        Switch to tab with animation.
+        Switch to a tab: its page stands before this returns.
 
         Args:
             index: Tab index
@@ -1632,7 +1632,7 @@ class SettingsDialog(QDialog):
             return
         # Build the admitted target before mutating the current editing context:
         # a failed lazy builder must not discard the user's remembered bucket.
-        # The switch restores the page itself (``_after_switch``).
+        # The switch restores the page itself, below.
         self._ensure_tab_built(index, visit=True)
         previous_index = self.content_stack.currentIndex()
         if previous_index >= 0:
@@ -1655,53 +1655,23 @@ class SettingsDialog(QDialog):
         # Check selected button
         self.tab_buttons[index].setChecked(True)
         
-        # Get widgets
-        old_widget = self.content_stack.currentWidget()
-        def _after_switch():
-            current_widget = self.content_stack.currentWidget()
-            about_idx = self._tab_index_for_key("about")
-            if index == about_idx:
-                try:
-                    self._about_last_card_width = 0
-                except Exception:
-                    logger.debug("[SETTINGS] Exception suppressed")
-                try:
-                    self._update_about_header_images()
-                except Exception:
-                    logger.debug("[SETTINGS] Exception suppressed")
-            self._restore_tab_view_state(index, current_widget, entering=True)
-            self._reset_scroll_for_tab(index, current_widget)
-            self._style_tab_widget(current_widget)
-            if remember:
-                self._save_last_tab(index)
-            logger.debug(f"Switched to tab {index}")
-        if animate and old_widget is not None:
-            def fade_out_complete():
-                self.content_stack.setCurrentIndex(index)
-                # Fade in new widget
-                new_widget = self.content_stack.currentWidget()
-                self._animations.animate_property(
-                    target=new_widget,
-                    property_name='windowOpacity',
-                    start_value=0.0,
-                    end_value=1.0,
-                    duration=0.15
-                )
-                self._animations.start()
-                _after_switch()
-
-            self._animations.animate_property(
-                target=old_widget,
-                property_name='windowOpacity',
-                start_value=1.0,
-                end_value=0.0,
-                duration=0.15,
-                on_complete=fade_out_complete
-            )
-            self._animations.start()
-        else:
-            self.content_stack.setCurrentIndex(index)
-            _after_switch()
+        self.content_stack.setCurrentIndex(index)
+        current_widget = self.content_stack.currentWidget()
+        if index == self._tab_index_for_key("about"):
+            try:
+                self._about_last_card_width = 0
+            except Exception:
+                logger.debug("[SETTINGS] Exception suppressed")
+            try:
+                self._update_about_header_images()
+            except Exception:
+                logger.debug("[SETTINGS] Exception suppressed")
+        self._restore_tab_view_state(index, current_widget, entering=True)
+        self._reset_scroll_for_tab(index, current_widget)
+        self._style_tab_widget(current_widget)
+        if remember:
+            self._save_last_tab(index)
+        logger.debug(f"Switched to tab {index}")
 
     def _apply_application_font(self) -> None:
         font = QFont("Jost", 11)
@@ -1860,7 +1830,7 @@ class SettingsDialog(QDialog):
         previous = self._launch_target
         self._launch_target = target
         try:
-            self._switch_tab(index, animate=False)
+            self._switch_tab(index)
             if self.content_stack.currentIndex() != index:
                 self._launch_target = previous
                 return False
@@ -1941,7 +1911,6 @@ class SettingsDialog(QDialog):
         # A remembered tab this profile does not show keeps its memory.
         self._switch_tab(
             index,
-            animate=False,
             remember=self._persisted_tab_key() in self._tab_keys,
         )
 

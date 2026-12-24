@@ -187,7 +187,7 @@ def test_sparks_off_builds_no_admission_owner_and_publishes_nothing():
 
 
 def test_authored_glow_draws_a_halo_outside_the_particle_core(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
     from rendering.quick.offscreen_target import OffscreenRenderTarget

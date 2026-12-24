@@ -17,7 +17,7 @@ MODE = "sphere"
 
 
 def _open(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from ui.settings_theme_runtime import get_active_settings_theme
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter

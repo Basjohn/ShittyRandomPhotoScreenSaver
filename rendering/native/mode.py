@@ -45,7 +45,7 @@ indirect or batched draw); an item holds meshes (:meth:`NativeMode.mesh`: interl
 :class:`RecordLayout`, uploaded once; the built-in ``quad`` is the item quad's four vertices, ``aPosition``); a program
 declares streams (:class:`ModeStream`: a record field each, read as per-instance attributes, storage or indirect
 commands); a blend may be a full declaration (:class:`BlendState`). Every block lives in one arena at aligned offsets
-(``rendering.native.streams.arena_layout`` mirrors the core's plan); ``firstInstance`` is always 0.
+(``tests/_native_arena_layout.py`` mirrors the core's plan); ``firstInstance`` is always 0.
 Compute passes (N3.3, decision D16; ``native/core/src/compute_passes.h``): a program may declare storage buffers
 (:class:`StorageBuffer`) and images (:class:`StorageImage`, 2D or 3D) and compute entries in its pass list
 (:class:`ComputePass`: one compute pack, its trigger, groups and bindings, each with its access); each entry is its own

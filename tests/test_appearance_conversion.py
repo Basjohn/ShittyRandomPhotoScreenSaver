@@ -394,7 +394,7 @@ def test_the_themes_page_says_why_the_older_themes_wait_and_later_that_they_came
 
     def page_of(settings):
         dialog = SettingsDialog(settings, AnimationManager())
-        dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("themes"))
         page = dialog._get_tab_instance("themes")
         said = page.theme_status.text(), page.theme_list.currentItem()
         said = said[0], None if said[1] is None else said[1].text()

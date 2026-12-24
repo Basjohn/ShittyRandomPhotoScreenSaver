@@ -16,9 +16,8 @@ except Exception:  # pragma: no cover - PySide test/import fallback
     Shiboken = None  # type: ignore[assignment]
 
 from PySide6.QtCore import QEvent, QSignalBlocker, QSize, Signal, Qt
-from PySide6.QtGui import QColor, QPainter, QPalette, QPen
+from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
-    QApplication,
     QCheckBox,
     QGridLayout,
     QLabel,
@@ -28,8 +27,6 @@ from PySide6.QtWidgets import (
     QWidget,
     QHBoxLayout,
     QVBoxLayout,
-    QStyle,
-    QStyleOptionSlider,
 )
 
 from ui.settings_theme_runtime import (
@@ -42,7 +39,6 @@ from ui.settings_theme_qss import render_qss_color, render_qss_rgba255
 from ui.font_registration import ensure_custom_fonts
 
 _LIVE_GROUP_BOXES: weakref.WeakSet = weakref.WeakSet()
-_LIVE_RECOMMENDED_SLIDERS: weakref.WeakSet = weakref.WeakSet()
 _LIVE_STYLED_LABELS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 _LIVE_STYLE_BUNDLES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 _LIVE_BUCKET_TOGGLES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
@@ -825,92 +821,6 @@ def mark_last_moved_control(widget) -> None:
         NoWheelSlider._set_last_moved_state(widget, True)
         _last_moved_slider = weakref.ref(widget)
 
-
-class RecommendedMarkSlider(NoWheelSlider):
-    """Slider with a subtle recommended-position marker painted on the groove."""
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._recommended_value: int | None = None
-        self._recommended_color_uses_theme = True
-        self._recommended_color = _theme_qcolor("slider.recommended_mark")
-        _LIVE_RECOMMENDED_SLIDERS.add(self)
-
-    def set_recommended_value(self, value: int | None) -> None:
-        target = None if value is None else int(value)
-        if self._recommended_value == target:
-            return
-        self._recommended_value = target
-        self.update()
-
-    def recommended_value(self) -> int | None:
-        return self._recommended_value
-
-    def set_recommended_color(self, color: QColor) -> None:
-        next_color = QColor(color)
-        self._recommended_color_uses_theme = False
-        if next_color == self._recommended_color:
-            return
-        self._recommended_color = next_color
-        self.update()
-
-    def _refresh_theme_marker(self, theme: SettingsThemeSpec) -> None:
-        if not self._recommended_color_uses_theme:
-            return
-        next_color = _theme_qcolor("slider.recommended_mark", theme)
-        if next_color == self._recommended_color:
-            return
-        self._recommended_color = next_color
-        self.update()
-
-    def paintEvent(self, event):  # type: ignore[override]
-        super().paintEvent(event)
-        if self._recommended_value is None:
-            return
-        if self.orientation() != Qt.Orientation.Horizontal:
-            return
-        minimum = int(self.minimum())
-        maximum = int(self.maximum())
-        if maximum <= minimum:
-            return
-
-        option = QStyleOptionSlider()
-        self.initStyleOption(option)
-        groove = self.style().subControlRect(
-            QStyle.ComplexControl.CC_Slider,
-            option,
-            QStyle.SubControl.SC_SliderGroove,
-            self,
-        )
-        handle = self.style().subControlRect(
-            QStyle.ComplexControl.CC_Slider,
-            option,
-            QStyle.SubControl.SC_SliderHandle,
-            self,
-        )
-        if groove.isNull() or handle.isNull():
-            return
-
-        span = max(1, groove.width() - handle.width())
-        ratio = (self._recommended_value - minimum) / float(maximum - minimum)
-        ratio = max(0.0, min(1.0, ratio))
-        center_x = groove.left() + handle.width() * 0.5 + span * ratio
-        groove_mid_y = groove.center().y()
-        marker_height = max(5.0, groove.height() + 8.0)
-
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        pen = QPen(self._recommended_color)
-        pen.setWidthF(1.6)
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        painter.setPen(pen)
-        painter.drawLine(
-            int(round(center_x)),
-            int(round(groove_mid_y - marker_height * 0.5)),
-            int(round(center_x)),
-            int(round(groove_mid_y + marker_height * 0.5)),
-        )
-        painter.end()
 
 def _build_spinbox_style(theme: SettingsThemeSpec | None = None) -> str:
     return _theme_qss("""
@@ -2144,9 +2054,9 @@ def _refresh_live_shared_widgets(theme: SettingsThemeSpec) -> None:
 
     _install_theme_styles(theme)
     if _PAGES_APART:
-        _restyle_live_widgets(theme, lambda widget: widget.window() not in _PAGES_APART)
+        _restyle_live_widgets(lambda widget: widget.window() not in _PAGES_APART)
     else:
-        _restyle_live_widgets(theme, lambda _widget: True)
+        _restyle_live_widgets(lambda _widget: True)
 
 
 #: Pages that were taken out of their window, each now a window of its own that nobody sees.
@@ -2162,10 +2072,10 @@ def bring_page_back(page: QWidget) -> None:
     """Style a page that was set apart for the theme that is active now; call it before it is in a window again."""
     if page in _PAGES_APART:
         _PAGES_APART.discard(page)
-        _restyle_live_widgets(_SETTINGS_THEME, lambda widget: widget.window() is page)
+        _restyle_live_widgets(lambda widget: widget.window() is page)
 
 
-def _restyle_live_widgets(theme: SettingsThemeSpec, wanted: Callable[[QWidget], bool]) -> None:
+def _restyle_live_widgets(wanted: Callable[[QWidget], bool]) -> None:
     for label, role in tuple(_LIVE_STYLED_LABELS.items()):
         if _is_live_qobject(label) and wanted(label):
             style_sheet = globals().get(role)
@@ -2180,10 +2090,6 @@ def _restyle_live_widgets(theme: SettingsThemeSpec, wanted: Callable[[QWidget], 
     for box in tuple(_LIVE_GROUP_BOXES):
         if _is_live_qobject(box) and wanted(box):
             style_group_box(box)
-
-    for slider in tuple(_LIVE_RECOMMENDED_SLIDERS):
-        if _is_live_qobject(slider) and wanted(slider):
-            slider._refresh_theme_marker(theme)
 
     # Shared visual controls (range slider, triangle and direction mappers) paint from the theme's tokens.
     from ui.widgets.visual_controls import LIVE_THEMED_PAINTERS

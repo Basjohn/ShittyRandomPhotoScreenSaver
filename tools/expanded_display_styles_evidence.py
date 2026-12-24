@@ -226,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
     from tools import artifact_paths
 
     artifact_paths.repository_root(args.repo)
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
 
     disable_per_call_gl_error_checking()
     from rendering.quick.bootstrap import configure_quick_graphics

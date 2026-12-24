@@ -202,7 +202,7 @@ class _Presence:
 @pytest.fixture
 def card_studio(qt_app):
     """A Studio on the wide TV card (in-memory store, offscreen surface, a no-op renderer)."""
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.surface import HiddenStudioSurface
     from ui.studio.waveform_adapter import WaveformStudioAdapter

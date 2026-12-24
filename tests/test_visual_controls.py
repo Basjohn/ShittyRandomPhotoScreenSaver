@@ -13,65 +13,9 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from core.settings.visualizer_mode_settings import Bucket, Direction, ModeSettings, Range, Triangle
-from ui.widgets.visual_controls import DirectionMapper, RangeSlider, TriangleMapper
+from ui.widgets.visual_controls import DirectionMapper, RangeSlider
 
 pytestmark = pytest.mark.qt
-
-
-def test_gradient_mapper_has_independent_nodes_and_one_commit_per_edit(qt_app):
-    from ui.widgets.visual_controls import GradientMapper
-
-    mapper = GradientMapper(aspect=2.)
-    mapper.resize(mapper.sizeHint())
-    mapper.setValue((.2, .8, .8, .2))
-    record = _Recorder(mapper)
-    before = mapper.value()
-    start = _point(mapper.node_point(0))
-    QTest.mousePress(mapper, Qt.MouseButton.LeftButton, pos=start)
-    QTest.mouseMove(mapper, start + QPoint(20, -8))
-    assert not record.committed
-    QTest.mouseRelease(mapper, Qt.MouseButton.LeftButton)
-    moved = mapper.value()
-    assert moved[:2] != before[:2] and moved[2:] == before[2:]
-    assert len(record.committed) == 1
-    QTest.keyClick(mapper, Qt.Key.Key_Tab)
-    QTest.keyClick(mapper, Qt.Key.Key_Right)
-    assert mapper.value()[:2] == moved[:2] and mapper.value()[2] > moved[2]
-    assert len(record.committed) == 2
-    with pytest.raises(ValueError, match="minimum span"):
-        mapper.setValue((.5, .5, .5, .5))
-
-
-def test_gradient_tab_visits_both_nodes_then_leaves_the_form_control(qt_app):
-    from PySide6.QtWidgets import QLineEdit
-    from ui.widgets.visual_controls import GradientMapper
-
-    form = QWidget()
-    layout = QVBoxLayout(form)
-    before, mapper, after = QLineEdit(), GradientMapper(), QLineEdit()
-    for widget in (before, mapper, after):
-        layout.addWidget(widget)
-    # Focus traversal works on a hidden native widget tree without showing a window.
-    before.setFocus()
-    QTest.keyClick(before, Qt.Key.Key_Tab)
-    assert form.focusWidget() == mapper and mapper._active == 0
-    QTest.keyClick(mapper, Qt.Key.Key_Tab)
-    assert form.focusWidget() == mapper and mapper._active == 1
-    QTest.keyClick(mapper, Qt.Key.Key_Tab)
-    assert form.focusWidget() == after
-    QTest.keyClick(after, Qt.Key.Key_Backtab)
-    assert form.focusWidget() == mapper
-    # Hidden widgets defer FocusIn delivery until shown; deliver its real reason
-    # here without disturbing the desktop to prove reverse entry semantics too.
-    from PySide6.QtGui import QFocusEvent
-    from PySide6.QtCore import QEvent
-    qt_app.sendEvent(mapper, QFocusEvent(QEvent.Type.FocusIn, Qt.FocusReason.BacktabFocusReason))
-    assert mapper._active == 1
-    QTest.keyClick(mapper, Qt.Key.Key_Backtab)
-    assert form.focusWidget() == mapper and mapper._active == 0
-    QTest.keyClick(mapper, Qt.Key.Key_Backtab)
-    assert form.focusWidget() == before
-    form.deleteLater()
 
 
 # --- spec admission -------------------------------------------------------------------------------------------
@@ -139,26 +83,6 @@ def test_range_slider_keyboard_moves_the_active_handle_tab_switches_and_wheel_do
                         Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
     slider.wheelEvent(wheel)
     assert slider.value() == (21, 90) and not wheel.isAccepted()
-
-
-def test_triangle_mapper_places_shares_snaps_to_corners_and_clamps_outside(qt_app):
-    mapper = TriangleMapper(("Fuse", "Pop", "Bounce"))
-    mapper.resize(mapper.sizeHint())
-    record = _Recorder(mapper)
-    top, left, right = mapper.vertices()
-    QTest.mousePress(mapper, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _point(top) + QPoint(2, 3))
-    assert mapper.value() == (1.0, 0.0, 0.0)                      # near a corner: all of it
-    QTest.mouseMove(mapper, QPoint(2, 2))                         # far outside: the nearest edge point
-    QTest.mouseRelease(mapper, Qt.MouseButton.LeftButton)
-    shares = mapper.value()
-    assert all(s >= 0.0 for s in shares) and sum(shares) == pytest.approx(1.0) and shares[2] == pytest.approx(0.0)
-    assert len(record.committed) == 1
-    mid = QPointF((top.x() + left.x() + right.x()) / 3, (top.y() + left.y() + right.y()) / 3)
-    mapper.setValue((0.2, 0.2, 0.6))
-    QTest.mouseClick(mapper, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, _point(mid))
-    assert mapper.value() == pytest.approx((1 / 3, 1 / 3, 1 / 3))  # snaps to the even mix
-    QTest.keyClick(mapper, Qt.Key.Key_Right)
-    assert mapper.value()[2] > 1 / 3 and len(record.committed) == 3
 
 
 def test_direction_mapper_reads_around_from_the_angle_and_height_from_the_radius(qt_app):

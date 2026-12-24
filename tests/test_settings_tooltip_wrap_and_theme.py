@@ -54,7 +54,7 @@ for light in (False, True):
     settings.set("appearance.selected_id", entry.theme_id)
     dialog = SettingsDialog(settings, AnimationManager(), themes_directory=root / "themes")
     dialog.resize(1280, 760); dialog.show(); pump()
-    dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False); pump()
+    dialog._switch_tab(dialog._tab_index_for_key("themes")); pump()
     button = dialog.themes_tab.settings_borders_btn
     if len(sys.argv) > 3:   # the control: the same words as plain text
         import html, re

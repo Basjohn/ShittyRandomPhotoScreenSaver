@@ -27,7 +27,7 @@ class _SentinelSnapshot:
 
 @pytest.fixture
 def studio(qt_app, monkeypatch):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from rendering.quick.visualizer.render_contract import QuickVisualizerRenderFrame
     from ui.studio import native_viewport
     from ui.studio.controller import StudioBridge, StudioController

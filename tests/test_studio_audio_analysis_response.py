@@ -176,7 +176,7 @@ def _in_process(convert, extract):
 
 def _studio(mode, *, reanalyse=True):
     from core.settings.default_contract import require_canonical_default
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.registry import create_adapter
     from ui.studio.surface import HiddenStudioSurface

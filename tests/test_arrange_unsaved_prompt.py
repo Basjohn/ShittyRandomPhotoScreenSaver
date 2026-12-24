@@ -106,7 +106,7 @@ def dialog(tmp_path):
 
 def _layout_with_draft(dialog):
     index = dialog._tab_index_for_key("layout")
-    dialog._switch_tab(index, animate=False)
+    dialog._switch_tab(index)
     layout = dialog.layout_tab
     layout.arrange_toggle.setChecked(True)
     arrange = layout.arrange
@@ -121,7 +121,7 @@ def test_layout_draft_asks_before_another_tab_and_before_closing(dialog, monkeyp
     asked = []
 
     _answer(monkeypatch, ["stay"], asked)
-    dialog._switch_tab(0, animate=False)
+    dialog._switch_tab(0)
     assert len(asked) == 1
     assert dialog.content_stack.currentIndex() == index  # stayed on Layout
     assert dialog.tab_buttons[index].isChecked()
@@ -132,7 +132,7 @@ def test_layout_draft_asks_before_another_tab_and_before_closing(dialog, monkeyp
     assert len(asked) == 2 and arrange.model.pending
 
     _answer(monkeypatch, ["discard"], asked)
-    dialog._switch_tab(0, animate=False)
+    dialog._switch_tab(0)
     assert len(asked) == 3
     assert dialog.content_stack.currentIndex() == 0
     assert not arrange.model.pending
@@ -173,18 +173,18 @@ def test_layout_is_the_only_arrange_owner_and_quick_start_never_asks(dialog, mon
     asked = []
     _answer(monkeypatch, ["stay"], asked)
     quick_index = dialog._tab_index_for_key("quick_start")
-    dialog._switch_tab(quick_index, animate=False)
+    dialog._switch_tab(quick_index)
     quick_start = dialog.quick_start_tab
     assert not hasattr(quick_start, "arrange") and not hasattr(quick_start, "resolve_pending_arrange")
     from ui.onboarding.arrange import ArrangePage
     assert not quick_start.findChildren(ArrangePage)
-    dialog._switch_tab(0, animate=False)
+    dialog._switch_tab(0)
     assert asked == [] and dialog.content_stack.currentIndex() == 0
 
     layout_index = dialog._tab_index_for_key("layout")
-    dialog._switch_tab(layout_index, animate=False)
+    dialog._switch_tab(layout_index)
     assert dialog.layout_tab.arrange is None  # lazy until its bucket opens
     dialog.layout_tab.arrange_toggle.setChecked(True)
     assert len(dialog.layout_tab.findChildren(ArrangePage)) == 1
-    dialog._switch_tab(0, animate=False)  # no draft: nothing to ask
+    dialog._switch_tab(0)  # no draft: nothing to ask
     assert asked == [] and dialog.content_stack.currentIndex() == 0

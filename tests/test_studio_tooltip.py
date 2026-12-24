@@ -120,7 +120,7 @@ def _check(controller, surface):
 
 
 def test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme(qt_app):
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     fills = []
     for light in (False, True):              # the second Studio reuses the engine's shared tooltip instance

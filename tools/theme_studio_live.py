@@ -80,7 +80,7 @@ class Session:
         dialog = self.dialog
         dialog.show()
         yield lambda: dialog.isVisible() and dialog.windowOpacity() > 0.99
-        dialog._switch_tab(dialog._tab_index_for_key("themes"), animate=False)
+        dialog._switch_tab(dialog._tab_index_for_key("themes"))
         page = dialog.themes_tab
         page.theme_list.verticalScrollBar().setValue(page.theme_list.verticalScrollBar().maximum() // 3)
         bar = page._scroll_area.verticalScrollBar()

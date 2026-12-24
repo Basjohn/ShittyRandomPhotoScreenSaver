@@ -396,19 +396,18 @@ no stage of its own. Port rules and proof: [playbook](../Guides/Native_Port_Play
 <a id="e13"></a>
 ### E13. Planar reflection and rough receivers
 `rendering/quick/scene3d/reflection.py` (`PlanarReflection`) with `rendering/gl_programs/reflection.py` (`mirror_view`,
-anisotropic receiver sampling, contact hardening). One lazily allocated mipmapped RGBA16F target and depth renderbuffer;
-the receiver integrates a roughness footprint (long streaks split into up to eight abutting Gaussian-weighted segments);
-emitters opt in by writing luminance times world height into alpha. Consumer: Waveform Ribbon (floor). Test:
-`test_scene3d_reflection.py`. Native: **N4.d, planar reflections and rough receivers, wet-surface masks (the plan calls
-the item "high potential", N4.d's box)**. Notes: the primitive does **not** yet clip geometry crossing the plane; it is
-"a bounded directional filter, not a full microfacet ray-traced reflection"; the lab measured 0.162 to 0.222 ms median
-for the wet floor draw at 820 x 718 on an RTX 4090 with an unexplained spiky p90; consumer inclusion, clipping, resize,
-failure-path and whole-scene cost remain open in the Waveform lab plan (`Scene3D_Resources.md:197-205`). Neon Lake's
-water reflection is analytic in its own basin shader and needs none of this (N4.d's box). Native status: partly built:
-the planar reflection as program data for Waveform's floor (N5.4, ABI 33), and a mirror image of its cloth (21 Dec:
-`rendering/gl_programs/waveform_cloth_mirror.py`, dark things as well as light); wet-surface masks and the clipping,
-resize and failure-path boxes not built (N4.d). Port rules and proof:
-[playbook](../Guides/Native_Port_Playbook.md#pb-e13).
+the receiver's declarations). One lazily allocated mipmapped RGBA16F target and depth renderbuffer; the receiver samples
+it itself (Waveform's floor with its own column taps; the shared receiver function had no caller left and went on 24
+Dec); emitters opt in to contact hardening by writing luminance times world height into alpha. Consumer: Waveform Ribbon
+(floor). Test: `test_scene3d_reflection.py`. Native: **N4.d, planar reflections and rough receivers, wet-surface masks
+(the plan calls the item "high potential", N4.d's box)**. Notes: the primitive does **not** yet clip geometry crossing
+the plane; the lab measured 0.162 to 0.222 ms median for the wet floor draw at 820 x 718 on an RTX 4090 with an
+unexplained spiky p90; consumer inclusion, clipping, resize, failure-path and whole-scene cost remain open in the
+Waveform lab plan (`Scene3D_Resources.md:197-205`). Neon Lake's water reflection is analytic in its own basin shader and
+needs none of this (N4.d's box). Native status: partly built: the planar reflection as program data for Waveform's floor
+(N5.4, ABI 33), and a mirror image of its cloth (21 Dec: `rendering/gl_programs/waveform_cloth_mirror.py`, dark things
+as well as light); wet-surface masks and the clipping, resize and failure-path boxes not built (N4.d). Port rules and
+proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e13).
 
 <a id="e14"></a>
 ### E14. Scene probe
@@ -552,17 +551,12 @@ rules and proof: [playbook](../Guides/Native_Port_Playbook.md#pb-e24).
 
 <a id="e25"></a>
 ### E25. Soft-light array
-`rendering/gl_programs/lighting.py` (`MAX_SOFT_LIGHTS = 96`, `SOFT_LIGHT_GLSL`). Bounded unshadowed soft-source
-irradiance from caller-supplied positions, radii and flux, no resources. Consumers: **none in production** (the only
-importers are `tools/labs/ribbon_lighting.py:11` and `tests/test_scene3d_lighting.py:8`), matching the plan ("written,
-tested, used by a lab only"). Test: `test_scene3d_lighting.py`, `test_ribbon_lighting.py`. Native: **N4.m, high
-potential, built without a consumer** (N4.m's box). Notes: it uses loose `uLightCount` / `uLightPosition[96]` /
-`uLightFlux[96]` uniforms, so it needs an N1.6 conversion before it can be baked, into the storage buffer its sheet
-plans (**unverified** whether the conversion is scheduled; N1.6's group list item 8b, N1.6 does not name it); it is "a
-low-frequency lighting approximation, not area-light visibility or specular reflection". Native status: `[~]` built for
-Extruded Bubble's Abyssal Lanterns in a form of its own (22 Dec, `rendering/gl_programs/extruded_bubble_lanterns.py`):
-18 lights in one storage buffer a compute entry writes, this irradiance on specks, rock and kelp, and a reflection on
-glass. The 96-light uniform array itself still has no product consumer.
+Bounded unshadowed soft-source irradiance from positions, radii and flux (squared soft radius, integrated flux): "a
+low-frequency lighting approximation, not area-light visibility or specular reflection". Its one form is Extruded
+Bubble's Abyssal Lanterns (22 Dec, `rendering/gl_programs/extruded_bubble_lanterns.py`, `IRRADIANCE_GLSL`): 18 lights in
+one storage buffer a compute entry writes, on specks, rock and kelp, and a reflection on glass. The older 96-light
+uniform array never had a product consumer and went on 24 Dec; the Waveform lab keeps its limit
+(`tools/labs/ribbon_lighting.py`). Native: **N4.m** (N4.m's box), status `[~]`.
 
 <a id="e26"></a>
 ### E26. Waveform's own fields (borderline: mode code in a shared folder)
@@ -1048,7 +1042,7 @@ Per-pass attribution on the native side needs the N2.6 timer.
 ## 7. Important to note
 
 ### Cross-cutting lessons (binding; Lessons section line 149 onward)
-- **Measure the right thing**: production runs PyOpenGL with error checking off (`rendering/gl_error_policy.py`);
+- **Measure the right thing**: a tool that measures turns PyOpenGL's error checking off (`tools/gl_error_policy.py`);
   harnesses default to on. Count GL calls per frame; every PyOpenGL call also runs `glGetError` (about 4 microseconds).
   A raw setter costs the same as a checked one; cut calls instead.
 - **No `glBlitFramebuffer` resolves**; render into texture attachments and resolve in the reading shader.
@@ -1125,6 +1119,6 @@ drift). One is still open, and the flip it waited for is done:
   dynamic registries (transition discovery) could be missed.
 - Test names beyond those grepped or globbed; test coverage of N4.g's edge field is by `test_qtquick_edge_bloom.py`
   only (no dedicated `test_scene3d_edge_field*` file exists in `tests/`).
-- Whether `rendering/gl_programs/lighting.py` is scheduled into an N1.6 group (it carries loose uniforms).
+
 - SMP consumers of any primitive; the plan names only N6.1's "SMP surfaces".
 - Every figure copied from `Scene3D_Resources.md` and the Decisions was not re-measured.

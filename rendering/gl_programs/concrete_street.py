@@ -9,10 +9,11 @@ place from under the road, half size, without the lamps' discs. All stop when th
 from __future__ import annotations
 
 from core.settings.concrete_rain_streets import LAMPS
-from rendering.gl_programs.concrete_past import PAST_GLSL, SEEN_GLSL, SHINES_GLSL, STATE_GLSL, WORTH
+from rendering.gl_programs.concrete_past import LATE, PAST_GLSL, PAST_MIRROR_GLSL, SEEN_GLSL, SHINES_GLSL, STATE_GLSL, WORTH
 from rendering.gl_programs.concrete_view import BLOCK, HASH_GLSL, LIVE_GLSL, LOCAL, MIRROR_WIDER, VERSION, VIEW_GLSL, VIEW_MEMBERS
 
-#: The volumes: a corner, their size in metres and their cells (5 cm near, 32 cm for the rest).
+#: The volumes: a corner, their size in metres and their cells (5 cm near, 32 cm for the rest). Each holds the street twice, one
+#: behind the other: as every later ray sees it, and with all that the eye's own can meet but the road (``clearOf``).
 NEAR = ((-5.0, -0.5, -6.0), (14.0, 6.0, 16.0), (280, 120, 320))
 FAR = ((-45.0, -1.0, -8.0), (115.0, 28.0, 124.0), (360, 90, 384))
 #: What every place is told in: numbers and noise, shapes; how a ray finds it; how light falls. A place itself (what stands where, of
@@ -22,7 +23,15 @@ const float PI = 3.14159265;
 // ---- numbers
 uint gSeed;
 float rnd() { gSeed = gSeed * 747796405u + 2891336453u; uint v = ((gSeed >> ((gSeed >> 28u) + 4u)) ^ gSeed) * 277803737u; return float((v >> 22u) ^ v) / 4294967296.0; }
-""" + HASH_GLSL + """bool gCoarse = false; float gPane = 0.0;      // rays that are not the eye's see the street without its fine grain; how much of a voice what was just met takes: a lit window, not the street's own (``stuffAt``)
+""" + HASH_GLSL + """bool gCoarse = false, gRoadless = false; float gPane = 0.0;      // rays that are not the eye's see the street without its fine grain; how much of a voice what was just met takes: a lit window, not the street's own (``stuffAt``)
+// How far the nearest thing can be at most, where a volume has said so: what is farther than that is not asked for (``map``).
+float gNear = 1e3;
+// The street asks for some things only from near by. The volume the eye's rays run through may not: they would run past them.
+#ifdef STREET_VOLUME
+#define ALL_OF_IT gRoadless
+#else
+#define ALL_OF_IT false
+#endif
 #ifdef NOISE_KEPT      // what every frame draws reads the noise's corners from tables (``noise_text``), four to a texel
 float vnoise(vec2 p) { if (gCoarse) return 0.5; ivec2 c = ivec2(floor(p)); vec2 f = p - vec2(c); f = f * f * (3.0 - 2.0 * f); vec4 h = texelFetch(uNoise, (c + NOISE_FLAT / 2) & (NOISE_FLAT - 1), 0);
     h.xy = mix(h.xz, h.yw, f.x); return mix(h.x, h.y, f.y); }
@@ -125,11 +134,25 @@ float roadHeight(vec2 p, float edge) {
     float dip = 0.016 * exp(-dot(g * vec2(1.6, 1.0), g * vec2(1.6, 1.0)) * 2.2) + 0.010 * smoothstep(0.34, 0.26, edge);
     return crown + 0.010 * (fbm(p * 0.8) - 0.5) - dip;
 }
+const vec3 PIT_AT = vec3(0.86, -0.2, 2.95), PIT = vec3(0.29, 0.26, 0.40);      // the grate's
+// How far a ray goes to the road, just above it as a march would end (1e3: never); down the grate to the road's cut side. One that
+// rises meets it only if it starts under its crown, as the picture from under the road does: there the water shows the road itself.
+float roadAlong(vec3 o, vec3 v, float from) {
+    vec3 r; float t = from;
+    if (v.y > -1e-4) {
+        for (int i = 0; i < 40; ++i) { r = o + v * t; if (r.y > 0.07) break; float high = r.y - roadHeight(r.xz, pavement(r.xz).x); r.xz = TURN * r.xz; high = max(high, -box(r - PIT_AT, PIT, 0.01)); if (high < 0.0004 + 0.00025 * t) return t; if (v.y > 0.09) break; t += high / (0.10 - v.y); }      // the road rises less than one in ten
+        return 1e3;
+    }
+    t = max((0.05 - o.y) / v.y, 0.0); float over = 1.0 + 0.5 * max(v.y, -1.0);
+    for (int i = 0; i < 4; ++i) { vec2 at = o.xz + v.xz * t; t = max((roadHeight(at, pavement(at).x) + over * (0.0004 + 0.00025 * t) - o.y) / v.y, 0.0); }
+    r = o + v * t; r.xz = TURN * r.xz; r -= PIT_AT; if (box(r, PIT, 0.01) >= 0.0) return t;
+    vec3 w = v; w.xz = TURN * w.xz; w = (sign(w) * PIT - r) / (w + vec3(lessThan(abs(w), vec3(1e-6))) * 1e-6); return t + max(min(w.x, min(w.y, w.z)) - 0.0004 - 0.00025 * t, 0.0);
+}
 float mapGround(vec3 p, out int id) {
     vec2 edge = pavement(p.xz);
-    float d = gCoarse ? 1e3 : p.y - roadHeight(p.xz, edge.x);      // the coarse street has no road: seek() knows it as a plane
+    float d = gCoarse || gRoadless ? 1e3 : p.y - roadHeight(p.xz, edge.x);      // the coarse street has no road: seek() knows it as a plane, march() goes to it by itself
     id = ROAD;
-    if (edge.x < 0.4 && p.y < 0.6) {
+    if (ALL_OF_IT || edge.x < 0.4 && p.y < 0.6 && max(edge.x - 0.03, p.y - 0.20) < gNear) {
         // kerbstones
         float stone = edge.y / 0.92, k = floor(stone), seam = (0.5 - abs(stone - k - 0.5)) * 0.92;
         vec3 h = h3(ivec3(int(k), 5, 1));
@@ -155,9 +178,9 @@ float mapGround(vec3 p, out int id) {
         if (slab < d) { d = slab; id = SLAB; }
     }
     // the grate: a pit in the gutter with iron bars over it
-    vec3 r = p; r.xz = TURN * p.xz; r -= vec3(0.86, 0.0, 2.95);
-    float pit = box(r - vec3(0, -0.2, 0), vec3(0.29, 0.26, 0.40), 0.01);
-    if (pit < 0.3) {
+    vec3 r = p; r.xz = TURN * p.xz; r -= vec3(PIT_AT.x, 0.0, PIT_AT.z);
+    float pit = box(r - vec3(0, PIT_AT.y, 0), PIT, 0.01);
+    if (ALL_OF_IT || pit < 0.3 && pit - 0.02 < gNear) {
         if (id == ROAD) d = max(d, -pit);
         float shell = max(abs(pit + 0.012) - 0.02, r.y + 0.008 + 0.004 * vnoise3(p * 7.0));
         vec3 a = r; a.z -= 0.128 * clamp(round(a.z / 0.128), -3.0, 3.0);
@@ -201,7 +224,7 @@ float mapNear(vec3 p, inout int id, float d) {
     // the wall at the left with its plinth
     vec3 q = p - vec3(-2.36, 0.0, 3.95); q.x += 0.52 * (p.z - 3.2);
     float wall = box(q - vec3(0, 4.0, 0), vec3(2.0, 4.2, 0.75), 0.02) * 0.88;
-    if (wall < 0.5) {
+    if (ALL_OF_IT || wall < 0.5 && wall - 0.20 < gNear) {
         float blocks = abs(fract(p.x / 0.9 + 0.3) - 0.5) * 0.9;
         float chips = smoothstep(0.60, 0.74, fbm3(p * vec3(4.0, 5.0, 4.0) + 7.0)) * smoothstep(0.10, 0.0, abs(p.y - 0.87));
         float pits = 0.0010 * smoothstep(0.82, 0.94, vnoise3(p * 110.0)) + 0.0016 * smoothstep(0.93, 0.98, vnoise3(p * 40.0 + 5.0));
@@ -214,7 +237,7 @@ float mapNear(vec3 p, inout int id, float d) {
     vec3 a = p - PIPE;
     float near = length(a.xz) - 0.9;
     if (near > 0.3) { if (near < d) d = min(d, near); }
-    else {
+    else if (near + 0.5 < gNear) {
         const vec3 OUT = vec3(0.864, 0.0, -0.503);
         float t = capsule(a, vec3(0, 0.70, 0), vec3(0, 9.0, 0), 0.064);
         vec3 lip = OUT * 0.22 + vec3(0, 0.42, 0), dir = normalize(OUT * 0.20 - vec3(0, 0.13, 0)), start = vec3(0, 0.64, 0), turn_ = lip - dir * 0.19, was = start;
@@ -234,7 +257,7 @@ float mapNear(vec3 p, inout int id, float d) {
     if (gCoarse) return d;
     for (int i = 0; i < 4; ++i) {      // grass where nobody treads: at the wall's foot and in the seams
         const vec4 TUFTS[4] = vec4[4](vec4(-0.33, 0.150, 3.02, 0.135), vec4(-1.02, 0.155, 2.72, 0.13), vec4(-0.27, 0.155, 3.06, 0.11), vec4(0.62, 0.150, 3.62, 0.06));
-        vec4 l = TUFTS[i]; vec3 u = p - l.xyz; float far = length(u - vec3(0.0, 0.4 * l.w, 0.0)) - 1.05 * l.w; if (far > 0.05) { d = min(d, far); continue; }
+        vec4 l = TUFTS[i]; vec3 u = p - l.xyz; float far = length(u - vec3(0.0, 0.4 * l.w, 0.0)) - 1.05 * l.w; if (far > min(0.05, gNear)) { d = min(d, far); continue; }
         for (int k = 0; k < 26; ++k) {
             vec3 h = h3(ivec3(i, k, 55)), g = h3(ivec3(i, k, 56)); float th = 6.283 * h.x, tall = l.w * mix(0.45, 1.0, h.y), y = clamp(u.y / tall, 0.0, 1.0);
             vec2 at = vec2(cos(6.283 * g.x), sin(6.283 * g.x)) * 0.022 * sqrt(g.y) + vec2(cos(th), sin(th)) * tall * (0.10 * y + mix(0.12, 0.55, h.z) * y * y);
@@ -261,7 +284,7 @@ void towerWindow(int which, vec2 at, out vec2 grid, out ivec2 cell, out vec2 f, 
     half_ = vec2(0.44 + 0.14 * h3(ivec3(3, which, 9)).x, 0.72 + 0.20 * h3(ivec3(cell.y, which, 19)).y); if (cell.y == 0) half_ = vec2(0.40 * grid.x, 1.05);      // the ground floor has shops
 }
 float tower(vec3 q, vec3 b, int which) {
-    float d = box(q - vec3(0, 0.5 * b.y, 0), vec3(b.x, 0.5 * b.y, b.z), 0.04); if (gCoarse || d > 0.8 + 5.0 * step(b.y - 0.5, q.y)) return d;
+    float d = box(q - vec3(0, 0.5 * b.y, 0), vec3(b.x, 0.5 * b.y, b.z), 0.04); float over_ = 5.0 * step(b.y - 0.5, q.y); if (gCoarse || !ALL_OF_IT && (d > 0.8 + over_ || d - 0.55 - 1.2 * over_ > gNear)) return d;
     vec2 over = abs(q.xz) - b.xz, grid, f, half_; ivec2 cell; float wall = d, u = over.y > over.x ? q.x : q.z; towerWindow(which, vec2(u, q.y), grid, cell, f, half_);
     d = max(d, -max(max(abs(f.x) - half_.x, abs(f.y) - half_.y), -wall - 0.24));
     float bar = min(max(abs(f.x) - 0.035, abs(f.y) - half_.y), max(abs(f.x) - half_.x, abs(f.y - 0.35 * half_.y) - 0.035)); d = min(d, max(bar, abs(wall + 0.17) - 0.035));
@@ -269,7 +292,7 @@ float tower(vec3 q, vec3 b, int which) {
     float storey = abs(q.y - grid.y * round(q.y / grid.y)); d = min(d, max(storey - (q.y < 1.5 * grid.y ? 0.16 : 0.07), wall - 0.08));
     d = min(d, box(q - vec3(0, b.y, 0), vec3(b.x + 0.35, 0.20, b.z + 0.35), 0.03));
     d = min(d, tube(q - vec3(-0.62 * b.x, 0.5 * b.y, -b.z - 0.10), 0.06, 0.5 * b.y));
-    if (q.y > b.y - 1.0) {      // roofs: a slope, chimneys, a tank
+    if (ALL_OF_IT || q.y > b.y - 1.0) {      // roofs: a slope, chimneys, a tank
         float w = float(which); d = min(d, max(dot(vec2(abs(q.z) - b.z, q.y - b.y), vec2(0.707)), max(abs(q.x) - b.x, b.y - q.y)));
         vec3 c = q - vec3(b.x * (0.25 + 0.4 * fract(w * 0.71)), b.y + 1.6, 0.0); c.x += 0.9 * b.x * step(c.x, -0.45 * b.x); d = min(d, box(c, vec3(0.42, 1.7, 0.55), 0.03)); vec3 e = q - vec3(b.x * (0.55 - 0.9 * fract(w * 0.39)), b.y + 1.0, -0.4 * b.z); d = min(d, box(e, vec3(0.26 * b.x, 1.0 + 0.9 * fract(w * 0.83), 0.45 * b.z), 0.03)); d = min(d, tube(e - vec3(0.12 * b.x, 2.6, 0.0), 0.06, 2.4));      // a stair head with its mast
     }
@@ -279,7 +302,7 @@ float mapFar(vec3 p, inout int id, float d) {
     vec3 q = houseSpace(p);
     float house = box(q - vec3(-10.0, 5.0, 3.3), vec3(10.0, 6.0, 3.3), 0.05);
     ivec2 which_; vec3 ww = windowAt(q, which_), e = q - DOOR;
-    if (house < 0.7) {
+    if (ALL_OF_IT || house < 0.7 && (house - 0.25) * OFF < gNear) {
         float wall = house, corner = max(-q.x, q.z);
         house = min(house, box(q - vec3(-10.0, 0.34, 3.3), vec3(10.07, 0.36, 3.37), 0.03));
         house = min(house, box(q - vec3(-10.0, 4.30, 3.3), vec3(10.10, 0.07, 3.40), 0.02)); house = min(house, box(q - vec3(-10.0, 4.42, 3.3), vec3(10.17, 0.05, 3.47), 0.015));
@@ -287,17 +310,22 @@ float mapFar(vec3 p, inout int id, float d) {
         if (corner < 0.34 && q.y > 0.7 && q.y < 4.2) house = min(house, max(wall - 0.070, 0.008 - abs(fract(q.y / 0.52) - 0.5) * 0.52));
         house = min(house, tube(q - vec3(0.105, 2.15, 0.30), 0.085, 2.12)); house = min(house, tube(q - vec3(0.105, 3.55, 0.30), 0.112, 0.045)); house = min(house, tube(q - vec3(0.105, 1.25, 0.30), 0.112, 0.045));
         house += 0.002 * fbm3(q * 14.0);
+        if (box(ww, vec3(0.90, 1.15, 0.30), 0.0) * OFF < gNear) {
         house = min(house, max(box(ww, vec3(0.74, 1.00, 0.035), 0.010), -box(ww, vec3(0.63, 0.89, 0.3), 0.01)));
         house = min(house, box(ww - vec3(0, -1.03, -0.05), vec3(0.82, 0.045, 0.12), 0.01));
         house = max(house, -box(ww, vec3(0.62, 0.88, 0.22), 0.01));
+        }
+        if (box(e, vec3(0.45, 2.15, 1.20), 0.0) * OFF < gNear) {
         house = max(house, -box(e, vec3(0.34, 1.82, 0.86), 0.01));
         house = min(house, max(box(e - vec3(0.03, 0.08, 0.0), vec3(0.08, 2.02, 1.10), 0.02), -box(e, vec3(0.34, 1.83, 0.87), 0.01)));
         house = min(house, max(box(e - vec3(-0.27, -0.28, 0.0), vec3(0.03, 1.52, 0.86), 0.01), -box(vec3(e.x + 0.24, abs(e.y + 0.32) - 0.62, abs(e.z) - 0.43), vec3(0.03, 0.48, 0.30), 0.01)));
         house = min(house, box(e - vec3(0.14, -1.72, 0.0), vec3(0.26, 0.09, 1.04), 0.01));
+        }
         house = min(house, tube(q - vec3(-3.05, 5.0, -0.07), 0.042, 5.0)); house = min(house, tube(q - vec3(-3.05, 1.7, -0.07), 0.058, 0.03)); house = min(house, tube(q - vec3(-3.05, 3.4, -0.07), 0.058, 0.03));
     }
     if (house < d / OFF) { d = house * OFF; id = HOUSE; }
     float pave = box(q - vec3(-9.35, 0.0, 3.3), vec3(10.75, 0.090, 4.7), 0.02) * OFF; if (pave < d) { d = pave; id = PAVE; }
+    if (box(ww, vec3(0.75, 1.00, 0.35), 0.0) * OFF < gNear) {
     vec3 g = ww; g.z -= 0.10;
     float pane = box(g - vec3(0, 0, 0.10), vec3(0.62, 0.88, 0.02), 0.0) * OFF;
     if (pane < d) { d = pane; id = GLOW; }
@@ -306,15 +334,18 @@ float mapFar(vec3 p, inout int id, float d) {
     bars = min(bars, min(box(a - vec3(0.20, 0, 0), vec3(0.018, 0.88, 0.025), 0.004), box(g - vec3(0, 0.30, 0), vec3(0.62, 0.035, 0.035), 0.006)));
     a = g; a.y = abs(a.y + 0.30); bars = min(bars, box(a, vec3(0.62, 0.015, 0.022), 0.004));
     if (bars * OFF < d) { d = bars * OFF; id = FRAME; }
+    }
     // what stands about: bollards at the corner, two bins by the door
+    if (box(q - vec3(0.7, 0.4, 2.3), vec3(0.9, 0.6, 3.9), 0.0) * OFF < gNear) {
     vec3 b = q - vec3(0.85, 0.36, -1.0); float one_ = clamp(round(b.z / 2.3), 0.0, 1.0); b.z -= 2.3 * one_; b.x += (one_ - 0.35) * 0.10 * (b.y + 0.36); b.y += 0.07 * one_; float thing = tube(b, 0.045, 0.30) - 0.01; thing = min(thing, tube(b - vec3(0, 0.20, 0), 0.058, 0.02));
     b = q - vec3(0.34, 0.42, 5.2); b.z -= 0.52 * clamp(round(b.z / 0.52), 0.0, 1.0); thing = min(thing, box(b, vec3(0.20 + 0.05 * b.y, 0.36, 0.20 + 0.05 * b.y), 0.03)); thing = min(thing, box(b - vec3(0.02, 0.38, 0), vec3(0.26, 0.025, 0.24), 0.02));
     if (thing * OFF < d) { d = thing * OFF; id = POST; }
+    }
     for (int i = 0; i < TOWERS; ++i) { float far = tower(p - vec3(TOWER_AT[i].x, 0.0, TOWER_AT[i].y), TOWER_SIZE[i], i); if (far < d) { d = far; id = HOUSE; } }
-    if (!gCoarse) { const vec2 FAR_POST[6] = vec2[6](vec2(33.6, 66.0), vec2(35.6, 84.0), vec2(43.5, 90.0), vec2(-19.0, 68.0), vec2(28.5, 66.2), vec2(36.7, 65.2)); for (int i = 0; i < 6; ++i) { vec2 at = FAR_POST[i] + vec2(-0.9, 0.0); float far = tube(p - vec3(at.x, 2.5, at.y), 0.15, 2.6); far = min(far, capsule(p, vec3(at.x, 5.1, at.y), vec3(FAR_POST[i].x, 5.2, at.y), 0.045)); if (i < 3) far = min(far, length(p - vec3(FAR_POST[i].x, 5.10, at.y)) - 0.17); if (far < d) { d = far; id = POST; } } }
+    if (!gCoarse && p.z + gNear > 64.0) { const vec2 FAR_POST[6] = vec2[6](vec2(33.6, 66.0), vec2(35.6, 84.0), vec2(43.5, 90.0), vec2(-19.0, 68.0), vec2(28.5, 66.2), vec2(36.7, 65.2)); for (int i = 0; i < 6; ++i) { vec2 at = FAR_POST[i] + vec2(-0.9, 0.0); if (length(p.xz - at) - 1.2 > gNear) continue; float far = tube(p - vec3(at.x, 2.5, at.y), 0.15, 2.6); far = min(far, capsule(p, vec3(at.x, 5.1, at.y), vec3(FAR_POST[i].x, 5.2, at.y), 0.045)); if (i < 3) far = min(far, length(p - vec3(FAR_POST[i].x, 5.10, at.y)) - 0.17); if (far < d) { d = far; id = POST; } } }
     // lamp posts with their arms and hoods; the signal's mast
     for (int i = 0; i < 5; ++i) {
-        vec3 l = LAMP[i].at; bool signal = i == 3; float side = i == 2 ? 1.0 : -1.0;
+        vec3 l = LAMP[i].at; if (length(p.xz - l.xz) - 1.7 > gNear) continue; bool signal = i == 3; float side = i == 2 ? 1.0 : -1.0;
         vec3 foot = vec3(l.x + (signal ? 0.0 : side * 1.35), 0.0, l.z + (signal ? 0.28 : 0.0)); float post;
         if (signal) { post = capsule(p, foot, vec3(foot.x, l.y + 0.7, foot.z), 0.075); post = min(post, box(p - vec3(l.x, l.y + 0.32, l.z + 0.16), vec3(0.24, 0.68, 0.14), 0.04)); }
         else {
@@ -335,15 +366,25 @@ float map(vec3 p, out int id) {
     else d = min(d, abs(p.z - (p.z > 0.0 ? 7.5 : -2.0)));
     if (p.z > 15.0) d = mapFar(p, id, d);
     else d = min(d, 16.0 - p.z);
-    return d;
+    return min(d, gNear);
 }
-float mapWhole(vec3 p) { gCoarse = true; int id; float d = mapGround(p, id); d = mapNear(p, id, d); return mapFar(p, id, d); }
+float mapWhole(vec3 p) { int id; float d = mapGround(p, id); d = mapNear(p, id, d); return mapFar(p, id, d); }
 """
 MARCH_GLSL = """
 const vec3 NEAR_AT = vec3(-5.0, -0.5, -6.0), NEAR_SIZE = vec3(14.0, 6.0, 16.0), FAR_AT = vec3(-45.0, -1.0, -8.0), FAR_SIZE = vec3(115.0, 28.0, 124.0);
 #ifndef STREET_VOLUME
 layout(binding = 6) uniform sampler3D uNear;
 layout(binding = 7) uniform sampler3D uFar;
+// How far from p nothing of the street can be, the road apart (gCoarse: as the later rays see it), and in ``gNear`` where the
+// nearest thing is at the latest: what a volume says there, less and more what lies between its cells' corners (half a cell's
+// diagonal, and the grain's own depth: ``gOff``). Outside the volumes nothing stands.
+float gOff = 0.065;
+float clearOf(vec3 p) {
+    vec3 q = (p - NEAR_AT) / NEAR_SIZE; float d; gOff = 0.065; bool fine = !gCoarse;
+    if (all(greaterThan(q, vec3(0.01))) && all(lessThan(q, vec3(0.99)))) d = textureLod(uNear, vec3(q.xy, 0.5 * (q.z + float(fine))), 0.0).x;
+    else { q = (p - FAR_AT) / FAR_SIZE; if (any(lessThan(q, vec3(0.002))) || any(greaterThan(q, vec3(0.998)))) { gNear = 1e3; return 1e3; } d = textureLod(uFar, vec3(q.xy, 0.5 * (q.z + float(fine))), 0.0).x; gOff = 0.34; }
+    gNear = max(d, 0.0) + gOff + 0.05; return d - gOff;
+}
 // Whether and where a ray that is not the eye's meets the street: exact for its first centimetres, then through the volumes.
 float groundOn(vec3 o, vec3 v, out int id) {      // where a falling ray meets the pavement or the road
     id = SLAB; if (v.y > -1e-4) return 1e3;
@@ -353,41 +394,76 @@ float groundOn(vec3 o, vec3 v, out int id) {      // where a falling ray meets t
 bool seek(vec3 o, vec3 v, float reach, out float t) {
     t = 0.004;
     bool close = all(greaterThan(o, NEAR_AT + 0.3)) && all(lessThan(o, NEAR_AT + NEAR_SIZE - 0.3)); float sure = close ? 0.10 : 0.60;      // as far as the volume here could be wrong
-    for (int i = 0; i < 9 && t < sure; ++i) { int id; float d = map(o + v * t, id); if (d < 0.0005) return true; t += max(d * 0.9, close ? 0.006 : 0.02); }
+    clearOf(o); float around = gNear;
+    for (int i = 0; i < 9 && t < sure; ++i) { int id; gNear = around + t; float d = map(o + v * t, id); if (d < 0.0005) { gNear = 1e3; return true; } t += max(d * 0.9, close ? 0.006 : 0.02); }
+    gNear = 1e3;
     for (int i = 0; i < 90; ++i) {
         vec3 p = o + v * t, q = (p - NEAR_AT) / NEAR_SIZE; float d, e;
-        if (all(greaterThan(q, vec3(0.01))) && all(lessThan(q, vec3(0.99)))) { d = textureLod(uNear, q, 0.0).x; e = 0.006; }
-        else { q = (p - FAR_AT) / FAR_SIZE; if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) { t = reach + 1.0; return false; } d = textureLod(uFar, q, 0.0).x; e = 0.03; }
+        if (all(greaterThan(q, vec3(0.01))) && all(lessThan(q, vec3(0.99)))) { d = textureLod(uNear, vec3(q.xy, 0.5 * q.z), 0.0).x; e = 0.006; }
+        else { q = (p - FAR_AT) / FAR_SIZE; if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) { t = reach + 1.0; return false; } d = textureLod(uFar, vec3(q.xy, 0.5 * min(q.z, 0.998)), 0.0).x; e = 0.03; }
         if (d < e) return true;
         t += max(d, e); if (t > reach) return false;
     }
     return true;
 }
 #else
+float gOff = 0.0;
+float clearOf(vec3 p) { return 0.0; }
 bool seek(vec3 o, vec3 v, float reach, out float t) { t = 0.0; return false; }
 float groundOn(vec3 o, vec3 v, out int id) { id = 0; return 1e3; }
 #endif
 float gFrom = 0.001;      // where a march may start (the eye's ray knows from the sample before)
+const float CLOSE = 0.02;      // nearer than this to what the volumes keep free, the street itself is asked
+int gMost = 16; const int SMALL_LOOKS = 72; float gLeft = 0.0;      // how often a march may ask it; where one stands that had to stop there (0: it ended). Below 0: so often, and then the volume decides
+float gOnPlane = 0.0, gBack = 0.0;      // above 0: the march starts on the plane its place lies in, met as steeply as this; and where it starts if that is not so
+float gTry = 0.0;      // above 0: where the ray most likely ends; the march asks there first, and starts as ever if it does not
+// How far an eye's ray may run before anything of the street can be near it, and whether it is on the road by then.
+float runs(vec3 o, vec3 v, float reach, out bool road) {
+    float along = roadAlong(o, v, gFrom), last = min(reach, along), t = gFrom;
+    for (int i = 0; i < 80; ++i) { float d = clearOf(o + v * t); if (d < CLOSE) { road = false; return t; } t += d; if (t > last) break; }
+    road = along <= reach; return min(t, last);
+}
+// By the volumes while nothing can be near, by the street itself for the last centimetres; to the road in one step. A ray that
+// brushes past an edge would creep: each step is as long as the free space here and that expected at its end reach together
+// (``grows``: by how much it grows along the ray); where they do not meet, something may stand between, and it is taken back.
+// All that a record marches waits for its longest ray, so none asks the street more than ``gMost`` times; a small picture's ends
+// there if it would soon have met something, else it goes on by the volume alone, which knows a face it brushes along from one it meets.
 bool march(vec3 o, vec3 v, float reach, out float t, out int id) {
-    t = gFrom;
-    for (int i = 0; i < 260; ++i) {
-        vec3 p = o + v * t;
-        float d = map(p, id);
-        if (d < 0.0004 + 0.00025 * t) return true;
-        t += d * 0.82;
-        if (t > reach || p.y > ROOF) return false;
+    float road = roadAlong(o, v, gFrom), last = min(reach, road), held = 0.0, went = 0.0, grows = -1.0; vec2 then = vec2(0.0, -1.0); t = gTry > 0.0 ? gTry : gFrom; id = -1; gRoadless = true; gLeft = 0.0; bool met = true; int i = 0, asked = 0, looks = 0;
+    for (; i < 160; ++i) {
+        vec3 p = o + v * t; float d = clearOf(p), met_ = 0.0004 + 0.00025 * t; bool here = false;
+        if (gTry > 0.0 && d >= CLOSE) { gTry = 0.0; t = gFrom; continue; }
+        if (d < CLOSE) {
+            if (asked++ < abs(gMost)) {
+                if (asked == abs(gMost) - 8) then = vec2(t - went, held);
+                d = map(p, id);
+                if (gTry > 0.0) { gTry = 0.0; if (abs(d) < 0.002 + 0.0009 * t) break; t = gFrom; continue; }
+                if (gOnPlane > 0.0 && d < 0.3 * met_) { t += (d - met_) / gOnPlane; if (++looks == 3 || d < -8.0 * met_) { t = gBack; gOnPlane = 0.0; } continue; }
+                here = d < met_; d *= 0.82;
+            } else if (gMost > 0) { i = 160; break; }
+            else if (then.y >= 0.0 && (then.y - held) * (0.02 + 0.015 * t) > held * (t - went - then.x)) { t += held - went; went = held; i = 160; break; }      // nearer with every look, and soon there: a surface seen flat
+            else { then.y = -1.0; d += gOff; here = d < -0.08 * gOff; id = -1; d = max(d, 0.15 * gOff + 0.003 * t); }
+        }
+        gOnPlane = 0.0;
+        if (went > held + max(d, 0.0)) { t += held - went; went = held; grows = -1.0; continue; }
+        if (here) break;
+        if (t >= last || p.y > ROOF) { met = false; break; }
+        if (went > 0.0) grows = mix(grows, clamp((d - held) / went, -1.0, 0.9), 0.6);
+        went = min(d * max(1.9 / (1.0 - grows), 1.0), max(last - t, 0.0) + 1e-4); held = d; t += went;
     }
-    return true;
+    gRoadless = false; gNear = 1e3; if (i >= 160) { t -= max(went - held, 0.0); if (gMost > 0) gLeft = max(t, 0.001); }
+    if (!met && road <= reach) { t = road; id = ROAD; met = true; }
+    return met;
 }
 // How the nearest thing lies at p, and which it is when that is not known yet (id below 0). One place in the text asks for the
 // distance, in a loop no compiler can lay out flat: laid out, the whole street stood in this shader thirteen times (17 s).
 vec3 normalAt(vec3 p, float e, inout int id) {
-    vec3 n = vec3(0.0); int none = min(0, int(u_street_ground.x)), first = id < 0 ? -1 : 0;
+    vec3 n = vec3(0.0); int none = min(0, int(u_street_ground.x)), first = id < 0 ? -1 : 0; clearOf(p); gNear += 2.0 * e;
     for (int i = first + none; i < 4; ++i) {
         vec3 k = i < 0 ? vec3(0.0) : vec3(float(((i + 3) >> 1) & 1), float((i >> 1) & 1), float(i & 1)) * 2.0 - 1.0; int which; float d = map(p + k * e, which);
         if (i < 0) id = which; else n += k * d;
     }
-    return normalize(n);
+    gNear = 1e3; return normalize(n);
 }
 // ---- what things are made of
 struct Stuff { float soak; vec3 colour; float rough; float f0; vec3 normal; vec3 glow; float film; };   // film: how smooth the water on it lies
@@ -613,8 +689,18 @@ vec3 trace(vec3 o, vec3 v) {
     for (int i = 0; i < LAMPS; ++i) gReach[i] = 0.0; gLive = 0.0;
     gSkin = vec4(0.0, 0.0, 0.0, 120.0); vec3 sum = vec3(0.0), through = vec3(1.0); float from = 0.0;     // the pdf of the way here (0: the eye's own ray)
     for (int hop = 0; hop < HOPS; ++hop) {
-        float t; int id; bool met; if (hop == 0) { gCoarse = false; met = march(o, v, 120.0, t, id); gFar = met ? t : 120.0; } else { int gid; float tg = groundOn(o, v, gid); met = seek(o, v, min(120.0, tg), t); if (met) id = -1; else if (tg < 120.0) { met = true; t = tg; id = gid; } } if (!met) t = 120.0;
-#ifdef STREET_PAST      // the small picture of a view that moves: what the copy shows there needs no light of its own. The sky has it at once, and the copy's has a lamp's edge in it.
+        float t; int id; bool met;
+#ifdef STREET_PAST      // the small picture of a view that moves: what the copy shows there needs no march to it and no light of its own. The sky has it at once, and the copy's has a lamp's edge in it.
+        if (hop == 0 && gSmall) {
+            bool road; gFrom = runs(o, v, 120.0, road); float at = gFrom;
+            if (gFrom < 120.0 && (road || pastAlong(o, v, gFrom, gFrom < 9.0 ? 0.3 : 1.5, at))) { gKnown = remembered(o + v * at, gOld[0], gOld[1], gOld[2], gOld[3]); gOld[1].w = at; if (gKnown && road) return sum; if (gKnown && (gThere || gSure > 0.9)) gTry = at; }
+        }
+#endif
+        if (hop == 0) { gCoarse = false; met = march(o, v, 120.0, t, id); if (gLeft > 0.0) return sum; gFar = met ? t : 120.0; } else { int gid; float tg = groundOn(o, v, gid); met = seek(o, v, min(120.0, tg), t); if (met) id = -1; else if (tg < 120.0) { met = true; t = tg; id = gid; } } if (!met) t = 120.0;
+#ifdef STREET_MIRROR
+        if (hop == 0 && gSmall && met) { vec3 light; if (pastMirror(o + v * t, light) > 0.999) { gSkin.w = t; return light; } }      // the copy's own will stand here (``concrete_past.carry_mirror_text``)
+#endif
+#ifdef STREET_PAST
         if (hop == 0 && gSmall && met) { gKnown = remembered(o + v * t, gOld[0], gOld[1], gOld[2], gOld[3]); gOld[1].w = t; if (gKnown) return sum; }
 #endif
         vec3 got = air(o, v, t) * (hop == 0 ? 1.0 : 0.8);
@@ -680,21 +766,33 @@ layout(rgba32f, binding = %d) readonly uniform image2D uProgress;
 // The band to march now: its first row, which sample it is; false while the view is drawn small, and once every row has them all.
 bool due(out int first, out int turn) {
     vec4 is = state(0); int count = int(is.y - is.z), rows = int(u_street_plan.y), bands = (int(u_street_size.y) + rows - 1) / rows;
-    first = (count - bands * (count / bands)) * rows; turn = count / bands; return count >= 0 && turn < int(u_street_plan.z);
+    first = (count - bands * (count / bands)) * rows; turn = count / bands; return count >= 0 && turn < int(u_street_plan.z) * @LATE@;
 }
 const float WORTH = @WORTH@;
 // What a new sample weighs in what is there, itself worth so many: no view starts from one raw sample (concrete_past).
 float shareOf(int turn, float worth) { return 1.0 / max(min(worth + 1.0, WORTH), float(turn + 1)); }
-""".replace("@WORTH@", f"{WORTH}.0")
+""".replace("@WORTH@", f"{WORTH}.0").replace("@LATE@", f"{LATE[0]} / {LATE[1]}")
+_OWN = """
+// Every place has a count of its own: which sample it is at, and where that one's ray stands if it had to stop (``march``) and how
+// often it has; the eighth time it ends as in a small picture. In bits: seven, three, and nineteen for the way, a quarter of a
+// millimetre each; the exponent they reach into is always an ordinary number's.
+int gStops = 0;
+int ownOf(inout float left, int turn) {
+    uint is = turn == 0 ? 0u : floatBitsToUint(left) - (64u << 23); gStops = int((is >> 19) & 7u); left = float(is & 0x7ffffu) / 4096.0;
+    if (gStops == 7) gMost = -gMost; if (left > 0.0) gFrom = max(left - 0.0005, 0.001); return int(is >> 22);
+}
+float leftOf(int own, float t) { return uintBitsToFloat((64u << 23) + (uint(own) << 22) + (t > 0.0 ? (uint(gStops + 1) << 19) + uint(clamp(t, 0.001, 127.9) * 4096.0) : 0u)); }
+"""
 
 
 def volume_text(near: bool) -> str:
-    """The distance to the coarse street in every cell of one volume, made once."""
+    """The distance to the coarse street in every cell of one volume, and behind it to all its grain but the road; made once."""
     at, size, _cells = NEAR if near else FAR
     return (VERSION + "#define STREET_VOLUME\nlayout(local_size_x = 4, local_size_y = 4, local_size_z = 4) in;\nconst vec4 u_street_ground = vec4(1.0);\n" + STREET_GLSL
             + "layout(r16f, binding = 1) writeonly uniform image3D uVolume;\nvoid main() {\n"
               "    ivec3 at = ivec3(gl_GlobalInvocationID), n = imageSize(uVolume); if (any(greaterThanEqual(at, n))) return;\n"
-              f"    imageStore(uVolume, at, vec4(mapWhole(vec3{at} + (vec3(at) + 0.5) / vec3(n) * vec3{size})));\n}}\n")
+              "    n.z /= 2; gRoadless = at.z >= n.z; gCoarse = !gRoadless;\n"
+              f"    imageStore(uVolume, at, vec4(mapWhole(vec3{at} + (vec3(at.xy, at.z % n.z) + 0.5) / vec3(n) * vec3{size})));\n}}\n")
 
 
 #: The noise's tables: how many corners a side before it repeats (a power of two), and the samplers that read them.
@@ -717,9 +815,12 @@ def noise_text(deep: bool) -> str:
 
 def street_text() -> str:
     """A band of the view, one more sample; or, while the view moves, all of it small (``concrete_past``)."""
-    return VERSION + "#define STREET_PAST\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 5 + SEEN_GLSL + "layout(binding = 9) uniform sampler3D uPast;\n" + PAST_GLSL + "bool gSmall = false, gKnown = false; vec4 gOld[4];\n" + STREET_GLSL + SHINES_GLSL + "".join(
+    return VERSION + "#define STREET_PAST\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 5 + SEEN_GLSL + "layout(binding = 9) uniform sampler3D uPast;\n" + PAST_GLSL + "bool gSmall = false, gKnown = false; vec4 gOld[4];\n" + STREET_GLSL + _OWN + SHINES_GLSL + "".join(
         _MIX % pair for pair in ((1, "uStreet"), (2, "uSkin"), (3, "uReachA"), (4, "uReachB"))) + """
 layout(rgba16f, binding = 8) uniform image3D uSmall;
+layout(r32f, binding = 10) uniform image2D uLeft;
+// What the first sample met at a pixel, from the eye.
+vec3 shown(ivec2 at, ivec2 size) { at = clamp(at, ivec2(0), size - 1); return viewRay((vec2(at) + 0.5 - 0.5 * vec2(size)) / float(size.x)) * imageLoad(uSkin, at).w; }
 void main() {
     int first = 0, turn = 0, layer = 0, nth; vec4 did = state(9); gSmall = did.x > 0.5; if (!gSmall && !due(first, turn)) return;
     ivec2 size = ivec2(u_street_size.xy), at = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, first); vec2 low = vec2(1.0); nth = turn;
@@ -727,6 +828,7 @@ void main() {
         low = state(5).xy; ivec2 grid = ivec2(low) / 8; int group = int(gl_WorkGroupID.y) * ((size.x + 7) / 8) + int(gl_WorkGroupID.x); if (group >= grid.x * grid.y) return;
         at = ivec2(group % grid.x, group / grid.x) * 8 + ivec2(gl_LocalInvocationID.xy); layer = 4 * int(state(4).w + 0.5); nth = 4096 + int(did.z);
     } else if (at.y >= first + int(u_street_plan.y) || any(greaterThanEqual(at, size))) return;
+    float left = 0.0; if (gSmall) gMost = -SMALL_LOOKS; else { left = imageLoad(uLeft, at).x; nth = turn = ownOf(left, turn); if (turn >= int(u_street_plan.z)) return; }
     gSeed = mixed(uvec3(at, nth)).x; gTurn = (nth + int(mixed(uvec3(at, 5)).x & 3u)) & 3;
     vec2 in_ = vec2(rnd(), rnd()); if (turn == 0) in_ = vec2(0.5);      // the first sample is the pixel's middle: what the water lies on
     else if (!gSmall) {      // a bright line as thin as a pixel climbs in steps while each pixel gathers inside its own edges only
@@ -738,11 +840,16 @@ void main() {
     float deep = turn == 0 ? 1.0 : imageLoad(uSkin, at).w; off *= 1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep); off *= deep > 20.0 && LENS == 1.0 ? pow(length(off) / max(0.0035 * (1.0 + 2.3 * smoothstep(11.0, 22.0, deep) + 3.8 * smoothstep(26.0, 48.0, deep) + 8.5 * smoothstep(52.0, 92.0, deep)), 1e-6), 0.6) : 1.0;
     if (LENS != 1.0) off = (side * cos(q) + over * sin(q)) * r * (1.0 + LENS * smoothstep(11.0, 40.0, deep));
     vec3 aim = v * (clamp(deep, 1.0, 6.0) / max(dot(v, viewRay(vec2(0.0))), 0.1)), eye = u_street_eye.xyz + off; v = normalize(aim - off);
-    if (turn > 0) {      // the eye's ray starts where the nearest thing round this pixel was
-        float near = 1e9; for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) near = min(near, imageLoad(uSkin, clamp(at + ivec2(x, y), ivec2(0), size - 1)).w);
+    if (left <= 0.0 && turn > 0) {      // the eye's ray starts where the nearest thing round this pixel was
+        float near = 1e9; vec3 of[9]; for (int i = 0; i < 9; ++i) { of[i] = shown(at + ivec2(i % 3 - 1, i / 3 - 1), size); near = min(near, length(of[i])); }
         gFrom = max(0.001, near * 0.985 - 0.03);
+        vec3 n = normalize(cross(of[5] - of[3], of[7] - of[1])); float down = dot(n, v), t = dot(of[4] - off, n) / down, most = 0.0005 + 0.0006 * t; bool plane = near < 100.0 && abs(down) > 0.01 && abs(down) < 0.25 && t > 0.0;
+        for (int i = 0; i < 9 && plane; ++i) plane = abs(dot(of[i] - of[4], n)) < most;      // seen flat, a march to it would be the longest of all: where all round it lies in one plane, the ray starts there
+        vec2 away = viewPlace(off + v * t) * float(size.x) + 0.5 * vec2(size) - vec2(at) - 0.5;      // where the lens has it meet that plane, and what lies on the way there
+        if (dot(away, away) > 1.0) for (int i = 0; i < 8 && plane; ++i) { vec2 to = vec2(at) + 0.5 + (i < 4 ? away * float(i + 1) * 0.25 : away + vec2(float(i & 1), float((i >> 1) & 1)) * 3.0 - 1.5); plane = abs(dot(shown(ivec2(floor(to)), size) - of[4], n)) < most; }
+        if (plane) { gBack = gFrom; gOnPlane = abs(down); gFrom = max(t - max(max(most, 0.02) * clamp(6.0 * gOnPlane - 0.3, 0.0, 1.0) / gOnPlane, 0.03 + 0.005 * t), gBack); }      // above whatever may stand out of it, unless it is seen so flat that this would be far
     }
-    vec3 c = trace(eye, v); if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
+    vec3 c = trace(eye, v); if (!gSmall && gLeft > 0.0) { imageStore(uLeft, at, vec4(leftOf(turn, gLeft))); return; } if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
     vec4 light = vec4(c, gLive), a = vec4(gReach[0], gReach[1], gReach[2], gReach[3]), b = vec4(gReach[4], gReach[5], gReach[6], gReach[7]), was, wasSkin, wasA, wasB;
     vec3 there = eye + v * (gSkin.w < 100.0 ? gSkin.w : 1000.0);
     if (gSmall) {
@@ -766,30 +873,32 @@ void main() {
     }
     float worth = worthOf(was.a); if (turn == 0) worth = min(worth, 2.0 * WORTH - 1.0); was.a = liveOf(was.a);
     light = mix(was, light, lights); light.a = valued(light.a, worth + 1.0); a = mix(wasA, a, share); b = mix(wasB, b, share);
-    imageStore(uStreet, at, light); imageStore(uReachA, at, a); imageStore(uReachB, at, b);
+    imageStore(uLeft, at, vec4(leftOf(turn + 1, 0.0))); imageStore(uStreet, at, light); imageStore(uReachA, at, a); imageStore(uReachB, at, b);
 }
 """
 
 
 def mirror_text() -> str:
     """What flat water would show, a little wider than the view; alpha how far away it is."""
-    return VERSION + "#define STREET_MIRROR\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 2 + SEEN_GLSL + STREET_GLSL + _MIX % (1, "uMirror") + f"""
+    return VERSION + "#define STREET_MIRROR\n" + LOCAL + BLOCK + VIEW_GLSL + _PLAN % 2 + SEEN_GLSL + "layout(binding = 8) uniform sampler2D uPastMirror;\nbool gSmall = false;\n" + PAST_MIRROR_GLSL + STREET_GLSL + _OWN + _MIX % (1, "uMirror") + f"""
 layout(rgba16f, binding = 3) uniform image3D uSmall;
-layout(binding = 8) uniform sampler2D uPastMirror;
+layout(r32f, binding = 4) uniform image2D uLeft;
 void main() {{
-    int first = 0, turn = 0, nth; vec4 did = state(9); bool small = did.x > 0.5; if (!small && !due(first, turn)) return;
+    int first = 0, turn = 0, nth; vec4 did = state(9); bool small = gSmall = did.x > 0.5; if (!small && !due(first, turn)) return;
     ivec2 size = imageSize(uMirror), at = ivec2(gl_GlobalInvocationID.xy) + ivec2(0, first / 2); vec2 low = vec2(size); nth = turn + 4096;
     if (small) {{      // as the street's: a band's groups, laid out as the whole of it
         low = lowOf(state(5).xy); ivec2 grid = ivec2(low) / 8; int group = int(gl_WorkGroupID.y) * ((int(u_street_size.x) + 15) / 16) + int(gl_WorkGroupID.x); if (group >= grid.x * grid.y) return;
         at = ivec2(group % grid.x, group / grid.x) * 8 + ivec2(gl_LocalInvocationID.xy); nth = 8192 + int(did.z);
     }} else if (at.y >= (first + int(u_street_plan.y)) / 2 || any(greaterThanEqual(at, size))) return;
+    float left = 0.0; if (small) gMost = -24;      // half as many places a side, and water over them
+    else {{ left = imageLoad(uLeft, at).x; turn = ownOf(left, turn); if (turn >= int(u_street_plan.z)) return; nth = turn + 4096; }}
     gSeed = mixed(uvec3(at, nth)).x; gTurn = (nth + int(mixed(uvec3(at, 6)).x & 3u)) & 3; gNoLamps = true;
     vec2 in_ = vec2(rnd(), rnd()); if (small) in_ = vec2(0.5);
     vec3 v = viewRay(((vec2(at) + in_) / low - 0.5) * vec2(1.0, float(size.y) / float(size.x)) * {MIRROR_WIDER!r}); v.y = -v.y;
     vec3 eye = u_street_eye.xyz * vec3(1.0, -1.0, 1.0), c = vec3(0.0); float away = 120.0;
     if (v.y > -0.02) {{
         float t0 = v.y > 1e-3 ? (u_street_eye.y + 0.02) / v.y : 60.0; vec3 o = eye + v * max(t0, 0.0);
-        if (t0 < 60.0) {{ c = trace(o, v); away = gSkin.w; }} else c = sky(v);
+        if (t0 < 60.0) {{ c = trace(o, v); if (!small && gLeft > 0.0) {{ imageStore(uLeft, at, vec4(leftOf(turn, gLeft))); return; }} away = gSkin.w; }} else c = sky(v);
     }}
     if (any(isnan(c)) || any(isinf(c))) c = vec3(0.0);
     // Held down: a lamp's own hood would lie on the road as one smooth blob.
@@ -804,7 +913,7 @@ void main() {{
         }}
         imageStore(uSmall, ivec3(at, 8 + int(state(4).w + 0.5)), light); return;
     }}
-    imageStore(uMirror, at, mix(imageLoad(uMirror, at), light, shareOf(turn, 3.0)));
+    imageStore(uLeft, at, vec4(leftOf(turn + 1, 0.0))); imageStore(uMirror, at, mix(imageLoad(uMirror, at), light, shareOf(turn, 3.0)));
 }}
 """
 

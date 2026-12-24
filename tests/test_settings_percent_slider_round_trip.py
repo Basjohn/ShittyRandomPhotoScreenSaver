@@ -75,22 +75,6 @@ def test_spec_slider_positions_are_nearest_and_round_trip():
                 assert control.position(control.position(value) / control.scale) == control.position(value)
 
 
-def test_slider_binding_reloads_the_stored_hundredth(qt_app):
-    from PySide6.QtWidgets import QSlider
-    from ui.tabs.settings_binding import SliderBinding
-
-    class Tab:
-        pass
-    tab = Tab()
-    tab.opacity = QSlider()
-    tab.opacity.setRange(0, 100)
-    binding = SliderBinding("opacity", scale=100, default=1.0)
-    for value in AWKWARD:
-        binding.load(tab, {"opacity": value})
-        assert tab.opacity.value() == round(value * 100)
-        assert binding.save(tab)[1] == pytest.approx(value)
-
-
 # -------------------------------------------------------------------------------------------- source guard
 def _truncating_conversions(source: str) -> list[str]:
     """``int(x * 100)``, ``int(x * 1000)`` and ``int(x * self.scale)``: a scaled slider value truncated."""

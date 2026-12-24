@@ -157,7 +157,7 @@ def test_no_settings_spin_box_is_pinned_under_its_hint_or_split_from_its_column(
     dialog = SettingsDialog(manager, AnimationManager())
     try:
         for key in dialog._tab_keys:
-            dialog._switch_tab(dialog._tab_index_for_key(key), animate=False)
+            dialog._switch_tab(dialog._tab_index_for_key(key))
             _pump(app, 8)
         spins = dialog.findChildren(QAbstractSpinBox)
         assert spins

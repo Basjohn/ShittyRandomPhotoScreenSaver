@@ -1,43 +1,7 @@
 """
-Tests for ResourceManager object pooling efficiency.
-
-Tests cover:
-- QImage pool management
-- Pool statistics tracking
-- Pool size limits and eviction
+Tests for ResourceManager's registration, retrieval and resource types.
 """
 import pytest
-
-
-class TestImagePoolManagement:
-    """Tests for QImage pool management in ResourceManager."""
-    
-    def test_image_pool_initialization(self):
-        """Test image pool starts empty."""
-        from core.resources.manager import ResourceManager
-        
-        rm = ResourceManager()
-        assert len(rm._image_pool) == 0
-    
-    def test_image_pool_max_size_constant(self):
-        """Test IMAGE_POOL_MAX_SIZE is reasonable."""
-        from core.resources.manager import ResourceManager
-        
-        assert ResourceManager.IMAGE_POOL_MAX_SIZE >= 4
-        assert ResourceManager.IMAGE_POOL_MAX_SIZE <= 32
-
-
-class TestPoolLocking:
-    """Tests for pool thread safety."""
-    
-    def test_pool_lock_exists(self):
-        """Test pool lock is initialized."""
-        from core.resources.manager import ResourceManager
-        import threading
-        
-        rm = ResourceManager()
-        assert hasattr(rm, '_pool_lock')
-        assert isinstance(rm._pool_lock, type(threading.Lock()))
 
 
 class TestResourceManagerLifecycle:
@@ -120,27 +84,6 @@ class TestResourceRegistration:
         
         assert rid is not None
         assert len(rid) > 0
-    
-    def test_register_temp_file_returns_id(self):
-        """Test register_temp_file returns a resource ID."""
-        from core.resources.manager import ResourceManager
-        import tempfile
-        import os
-        
-        rm = ResourceManager()
-        
-        # Create a temp file
-        fd, path = tempfile.mkstemp()
-        os.close(fd)
-        
-        try:
-            rid = rm.register_temp_file(path, description="Test temp file")
-            assert rid is not None
-            assert len(rid) > 0
-        finally:
-            # Clean up
-            if os.path.exists(path):
-                os.remove(path)
 
 
 class TestResourceRetrieval:

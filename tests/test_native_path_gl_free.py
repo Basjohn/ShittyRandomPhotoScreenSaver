@@ -69,8 +69,7 @@ def _gl_loading(trees: dict[str, tuple[ast.Module, bool]]) -> set[str]:
     """Modules that load PyOpenGL when imported: an ``OpenGL`` import that runs at import time (``if``/``try`` blocks
     included), or such an import of such a module (to a fixed point)."""
     top = {name: _imports(tree, name, package, load_time_only=True) for name, (tree, package) in trees.items()}
-    loading = {name for name, found in top.items() if "OpenGL" in found
-               and name != "rendering.gl_error_policy"}       # imports the bare package only, to set its flags
+    loading = {name for name, found in top.items() if "OpenGL" in found}
     changed = True
     while changed:
         changed = False

@@ -348,7 +348,7 @@ def main() -> int:
             if args.tab:
                 dialog._resolve_leaving_widget_page = lambda: True
                 recorder.phase = f"open{index}:tab:{args.tab}"
-                dialog._switch_tab(dialog._tab_keys.index(args.tab), animate=False)
+                dialog._switch_tab(dialog._tab_keys.index(args.tab))
                 _pump(app, 600)
             if args.open_bucket:
                 recorder.phase = f"open{index}:open-bucket"
@@ -358,7 +358,7 @@ def main() -> int:
                 for tab_index, key in enumerate(dialog._tab_keys):
                     recorder.phase = f"open{index}:tab:{key}"
                     print(f"[probe] {recorder.phase}", flush=True)
-                    dialog._switch_tab(tab_index, animate=False)
+                    dialog._switch_tab(tab_index)
                     _pump(app, 600)
             recorder.phase = f"open{index}:close"
             dialog.close()

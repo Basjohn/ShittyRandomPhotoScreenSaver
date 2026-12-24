@@ -144,7 +144,7 @@ def opened(qt_app, settings_manager, monkeypatch):
     from PySide6.QtWidgets import QDialog, QVBoxLayout
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
     from core.settings.visualizer_presets import get_custom_preset_index
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
+    from tools.gl_error_policy import disable_per_call_gl_error_checking
     from ui.studio.controller import StudioController
     from ui.studio.settings_link import open_mode_studio
     from ui.studio.surface import HiddenStudioSurface

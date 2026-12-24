@@ -34,12 +34,6 @@ configure_native_thread_pools()
 from core.spawn_child import importing_parents_main
 
 if not importing_parents_main(__name__):
-    # Before anything imports OpenGL.GL: GL errors are checked once per rendered frame, not after
-    # every GL call (rendering/gl_error_policy.py: 45-60% of render-thread CPU).
-    from rendering.gl_error_policy import disable_per_call_gl_error_checking
-
-    disable_per_call_gl_error_checking()
-
     from rendering.quick.bootstrap import (
         configure_quick_environment,
         configure_quick_graphics,
@@ -629,7 +623,9 @@ def run_screensaver(
     # RUN launch resumed from Settings uses the values the user just committed.
     interaction_mode_enabled = False
     try:
-        interaction_mode_enabled = settings.get_bool('input.interaction_mode')
+        from core.dashboard import effective_interaction_mode
+
+        interaction_mode_enabled = effective_interaction_mode(settings.get_bool('input.interaction_mode'))
     except Exception as e:
         logger.debug("[MAIN] Exception suppressed: %s", e)
         interaction_mode_enabled = False
@@ -639,6 +635,7 @@ def run_screensaver(
 
     try:
         engine = ScreensaverEngine()
+        engine.settings_manager = settings      # one manager a run: a second would migrate and repair the same store
         if not engine.initialize():
             logger.error("Failed to initialize screensaver engine")
             retire_running_apps(engine)         # nothing is on the screen: no Dashboard waits for this Settings to close

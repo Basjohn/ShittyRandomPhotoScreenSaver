@@ -96,82 +96,6 @@ def test_property_animation(animation_manager, test_widget):
     assert opacity_effect.opacity() > 0.8  # Should be close to 1.0
 
 
-def test_custom_animation(animation_manager, qt_app):
-    """Test custom animation with update callback."""
-    progress_values = []
-    completed = []
-    
-    def update_callback(progress):
-        progress_values.append(progress)
-    
-    def on_complete():
-        completed.append(True)
-    
-    anim_id = animation_manager.animate_custom(
-        duration=0.1,
-        update_callback=update_callback,
-        easing=EasingCurve.LINEAR,
-        on_complete=on_complete
-    )
-    
-    assert animation_manager.is_running(anim_id)
-    
-    # Process events and wait for animation
-    from PySide6.QtCore import QCoreApplication
-    for _ in range(20):  # Process events multiple times
-        QCoreApplication.processEvents()
-        time.sleep(0.01)
-    
-    # Should have received multiple progress updates
-    assert len(progress_values) > 0
-    # Progress should go from 0 to 1
-    assert progress_values[0] >= 0.0
-    assert max(progress_values) >= 0.9
-
-
-def test_animation_pause_resume(animation_manager, test_widget):
-    """Test pausing and resuming animations."""
-    widget, opacity_effect = test_widget
-    from PySide6.QtCore import QCoreApplication
-    
-    anim_id = animation_manager.animate_property(
-        target=opacity_effect,
-        property_name='opacity',
-        start_value=0.0,
-        end_value=1.0,
-        duration=0.5,
-        easing=EasingCurve.LINEAR
-    )
-    
-    # Let it run a bit
-    for _ in range(10):
-        QCoreApplication.processEvents()
-        time.sleep(0.01)
-    
-    # Pause
-    assert animation_manager.pause_animation(anim_id)
-    progress_at_pause = animation_manager.get_progress(anim_id)
-    
-    # Wait while paused
-    for _ in range(10):
-        QCoreApplication.processEvents()
-        time.sleep(0.01)
-    
-    # Progress should not have advanced much
-    progress_after_pause = animation_manager.get_progress(anim_id)
-    assert abs(progress_at_pause - progress_after_pause) < 0.15  # Should be similar
-    
-    # Resume
-    assert animation_manager.resume_animation(anim_id)
-    for _ in range(10):
-        QCoreApplication.processEvents()
-        time.sleep(0.01)
-    
-    # Progress should have advanced
-    progress_after_resume = animation_manager.get_progress(anim_id)
-    assert progress_after_resume > progress_at_pause
-
-
 def test_animation_cancel(animation_manager, test_widget):
     """Test canceling animations."""
     widget, opacity_effect = test_widget
@@ -245,20 +169,18 @@ def test_easing_curves(animation_manager):
 
 def test_animation_with_delay(animation_manager, qt_app):
     """Test animation with delay."""
-    started = []
     progress_values = []
-    from PySide6.QtCore import QCoreApplication
-    
-    def on_start():
-        started.append(time.time())
-    
-    def update_callback(progress):
-        progress_values.append(progress)
-    
-    animation_manager.animate_custom(
+    from PySide6.QtCore import QCoreApplication, QObject
+
+    target = QObject()
+    target.level = 0.0
+    animation_manager.animate_property(
+        target=target,
+        property_name='level',
+        start_value=0.0,
+        end_value=1.0,
         duration=0.1,
-        update_callback=update_callback,
-        on_start=on_start,
+        on_update=progress_values.append,
         delay=0.1  # 100ms delay
     )
     
@@ -386,86 +308,3 @@ def test_animation_manager_emits_perf_metrics(qt_app, caplog):
 
     messages = [r.message for r in caplog.records]
     assert any("[PERF] [ANIM] AnimationManager metrics" in m for m in messages)
-
-
-def test_animation_manager_set_target_fps_updates_timer_interval(qt_app):
-    """Changing target FPS should update the underlying timer interval."""
-    am = AnimationManager(fps=60)
-    try:
-        assert am.fps == 60
-        before_interval = am._timer.interval()
-        assert before_interval in (16, 17)
-
-        am.set_target_fps(120)
-        assert am.fps == 120
-        after_interval = am._timer.interval()
-        assert after_interval in (8, 9)
-
-        anim_id = am.animate_custom(
-            duration=0.05,
-            easing=EasingCurve.LINEAR,
-            update_callback=lambda progress: progress,
-        )
-
-        start = time.time()
-        from PySide6.QtCore import QCoreApplication
-
-        while am.get_active_count() > 0 and (time.time() - start) < 1.0:
-            QCoreApplication.processEvents()
-            time.sleep(0.005)
-
-        assert am.get_active_count() == 0
-        assert not am.is_running(anim_id)
-    finally:
-        am.cleanup()
-
-
-def test_custom_animator_bypasses_progress_signal_connection(qt_app):
-    from core.animation.animator import CustomAnimator
-    from core.animation.types import CustomAnimationConfig
-
-    progress_values = []
-
-    animator = CustomAnimator(
-        "custom-test",
-        CustomAnimationConfig(
-            duration=0.1,
-            easing=EasingCurve.LINEAR,
-            update_callback=lambda progress: progress_values.append(progress),
-        ),
-    )
-
-    assert animator.receivers("2progress_changed(double)") == 0
-
-    animator.start()
-    still_running = animator.update(0.05)
-
-    assert still_running is True
-    assert progress_values
-    assert 0.0 < progress_values[-1] < 1.0
-
-
-def test_custom_animator_still_emits_progress_signal_for_external_listeners(qt_app):
-    from core.animation.animator import CustomAnimator
-    from core.animation.types import CustomAnimationConfig
-
-    callback_values = []
-    signal_values = []
-
-    animator = CustomAnimator(
-        "custom-signal-test",
-        CustomAnimationConfig(
-            duration=0.1,
-            easing=EasingCurve.LINEAR,
-            update_callback=lambda progress: callback_values.append(progress),
-        ),
-    )
-    animator.progress_changed.connect(lambda progress: signal_values.append(progress))
-
-    animator.start()
-    still_running = animator.update(0.05)
-
-    assert still_running is True
-    assert callback_values
-    assert signal_values
-    assert signal_values[-1] == callback_values[-1]

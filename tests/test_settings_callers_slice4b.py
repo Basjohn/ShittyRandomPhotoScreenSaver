@@ -158,10 +158,6 @@ def test_a_tool_reads_the_operators_settings_through_a_scratch_copy_and_never_ch
     assert files() == real_files
 
 
-def test_backup_settings_is_gone(manager):
-    assert not hasattr(manager, "backup_settings")
-
-
 def test_migration_backup_goes_through_the_atomic_helper_and_leaves_no_partial_file(manager, monkeypatch):
     import core.settings.persistence as persistence
     backups = manager._storage_path.parent / "backups"

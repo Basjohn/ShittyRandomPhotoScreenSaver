@@ -2,9 +2,9 @@
 
 ## Summary
 
-Written on 23 Dec by the builder of 6g, for whoever takes 6e: how music, lamps and water are wired, 6e step by step with
-everything known so far, the lab's commands, the traps, and what the last audit left open. What the mode must be, its
-budget and its boxes stay in [the construction plan](Concrete_Rain.md); its owners in [Visualizer
+Written on 23 Dec by the builder of 6g and kept by the builder of 6e: how music, lamps and water are wired, 6e step by
+step with what is done and what is known, the lab's commands, the traps, and what the last audit left open. What the
+mode must be, its budget and its boxes stay in [the construction plan](Concrete_Rain.md); its owners in [Visualizer
 Reference](../../Reference/Visualizer_Reference.md), section 16F. "Read in the code" and "expected" below mean: not
 measured.
 
@@ -14,8 +14,7 @@ measured.
 - [How it is wired](#how-it-is-wired)
   - [A moving view](#a-moving-view)
 - [6e, step by step](#6e-step-by-step)
-  - [Before the first change](#before-the-first-change)
-  - [1. The 73 seconds of building](#1-the-73-seconds-of-building)
+  - [1. A frame while the street is built or the view moves](#1-a-frame-while-the-street-is-built-or-the-view-moves)
   - [2. The first compile](#2-the-first-compile)
 - [The lab](#the-lab)
 - [Traps](#traps)
@@ -121,74 +120,62 @@ It takes 91 MB on the card, whatever the card's size. Look at stills of a turn b
 (`motion.py film --moves ... --finished
 ...`): the light of the whole picture stays at 1.0 even when the road is missing.
 
-**Its cost is open.** At 4K, medians: a turning frame takes 16.0 ms in the corner and 9.8 in the alley, against 4.2 and
-4.1 standing and 6.7 and 7.5 while a step is marched. The corner's small picture is 8.4 of that (its first rays march
-the exact street from the eye on), the one from under the road 2.4. The bar is 1.5 ms over a standing frame. Tried and
-put aside: first rays that go by the distance volumes, and no light of its own where the copy shows the picture under
-the road. That brought the corner to some 7.4 ms, but **the volumes know no road** (`mapGround` leaves it out for the
-coarse street, `seek` knows it as a plane): rays fell through it. With the ground as a plane, as every later ray has it,
-the road was back but for a black hole round the grate, where the ray is to go exactly: there it must stop going by the
-volumes before it reaches the ground. Part of the 7.4 ms was the road that was not drawn, so measure again. The patch:
-`live_faults/20261223_turned_camera/moving_frame_cheaper_unfinished.patch`.
+**What it costs** is in [6e's table](#1-a-frame-while-the-street-is-built-or-the-view-moves).
 
 ## 6e, step by step
 
-### Before the first change
+### 1. A frame while the street is built or the view moves
 
-1. Run `cost.py --marching` for both presets with `run_turn.py --alone`, so your "before" is your own. Known, 4K, on top
-   of a standing frame:
+At 4K, High, in ms over a standing frame (2.1 in the corner, 1.9 in the alley), the least of three passes over the same
+frames; median, one frame in twenty, most (24 Dec, card at 2745 to 2760 MHz, both states one after the other):
 
-   | A step of 32 rows | Median | One in twenty | Most |
-   |---|---|---|---|
-   | Corner | 4.2 ms | 7.0 | 8.5 |
-   | Alley | 2.3 ms | 4.5 | 5.8 |
+| | Before | Now `[~]` |
+|---|---|---|
+| Corner, turning | 8.2 / 12.4 / 13.3 | 4.3 / 5.1 / 5.8 |
+| Corner, building | 4.2 / 6.7 / 9.4 | 1.8 / 2.6 / 3.9 |
+| Alley, turning | 5.0 / 5.6 / 5.9 | 2.7 / 2.9 / 3.1 |
+| Alley, building | 2.3 / 4.3 / 6.1 | 1.7 / 2.4 / 3.9 |
 
-   Half the rows cost 84 % of that in the corner and 64 % in the alley. So some 2.8 of the corner's 4.2 ms do not depend
-   on the rows: a group waits for its longest ray, and a step for its slowest group. What counts is the longest ray in a
-   band, not the mean.
-2. Keep a finished picture of both streets at rest, 3840x2160 and 1920x1080. The random numbers come from the pixel and
-   the round alone, so an unchanged text gives the same picture again and a difference picture shows only your change.
+The bar stays 1.5 ms over standing at one frame in twenty. The picture is the one from before; the last rounds come a
+third later (97 s at 90 a second, not 73; after round 16, some 12 s, no grain is seen in either).
 
 What a step is: `DETAIL` at High asks for .125 megapixels, which at 4K is 32 rows (`band_rows`); 68 bands make a round,
-96 rounds the picture: 6,528 steps, one a drawn record, 73 s at 90 a second. After round 1 (.75 s) the street is there,
-after round 16 (12 s) no grain is seen; the other 60 s only refine.
+96 samples the picture, in up to 128 rounds (`concrete_past.LATE`), a step a drawn record.
 
-### 1. The 73 seconds of building
+**A step lasts as long as its single longest ray from the eye**, and that ray as long as it looks at the exact street
+(`map`; some .03 ms a look). So everything that was done makes such rays look less often (`concrete_street.py`):
 
-It comes first (lead, 23 Dec): most likely what the operator saw as 61 to 78 frames a second. Measure after each part.
+- **The volumes hold the street twice** along z: coarse, for the later rays, and exact but for the road, for the eye's
+  (`clearOf`: how far nothing can be; `ALL_OF_IT` opens the street's own short cuts while they are made). A ray runs
+  through them and asks the exact street for the last centimetres only. The road is met by a formula (`roadAlong`).
+- **`map` asks only for what can be nearest** (`gNear`, from the volumes).
+- **Sixteen looks a record** (`gMost`). A ray that is not done says where it stands (`left`, and `left_mirror` for the
+  picture under the road: samples of its own, stops, the way, packed in bits by `leftOf`) and goes on in the next round.
+  So every place has a count of its own, and the rounds past the 96th are for the late ones. After seven stops a ray
+  ends where it was about to meet something, or goes on by the volume alone.
+- **Where all round a pixel lies in one plane, seen flat, the ray starts just above that plane** (`gOnPlane`): slabs and
+  walls seen flat were the late places before.
+- **A moving view** asks the copy where a ray should end, and the street once whether it does (`gTry`); only a ray that
+  finds nothing there marches, 72 looks at most (`SMALL_LOOKS`).
 
-- **Find the long rays.** A lab build of the street's text that writes how many steps each kind of ray took in place of
-  light: a picture a street, and the slowest band by time beside it. Three places to look first, read in the code:
-  - `seek` (rays to a lamp, and every bounce) goes at least `e` a step, 6 mm in the near volume and 30 mm in the far
-    one, for 90 steps. A ray that runs flat along a wall, the kerb or the grate's bars creeps some half a metre that way
-    and is then counted as having met something: dear, and a wrong shadow as well.
-  - `mirror_text` starts every ray of every round at the road (`gFrom` stays .001). `street_text` starts each at the
-    distance the round before found. The mirror keeps its distance too (alpha), but as a mean of its rounds, and the
-    water reads it: take the least of the neighbours and a margin, and leave what alpha holds. This picture costs up to
-    5 ms in a few rows of the corner and nearly nothing in the rest.
-  - `march` (the eye's ray) takes up to 260 steps of .82 of the distance and counts the cap as met. From the second
-    round on it starts near its end, so it should be dear only in round 1 and at the edges of things.
-- **End them.** How near counts as arrived grows with the distance (a pixel's own width there); a later ray starts past
-  its own surface (`startsPast` does it for lamps already); a ray that leaves the street's box upwards or sideways ends
-  at once; what is still under way at the cap takes the haze's light, never black. Then the finished picture against
-  your "before" and the approved renders, place by place.
-- **Spread the rest.** Rounds 1 to 16 at a step a record as now, then one every third record, from round 48 on every
-  sixth: a rate in `next_step`, no shader in it. The step simply stands still in between. The street and the picture
-  under the road take turns, never both in one record; that needs a trigger and a progress of its own for `mirror`.
-  **Mind the stills:** snapshots, preset tiles and a paused Studio offer their frame again as often as
-  `KeptStreet.records_short` says. They must go on taking a step a record, or every snapshot takes several times as
-  long.
-- **Keep what is built:** done ([a moving view](#a-moving-view)). Open of it: what a moving frame costs.
-- **Done when**, in both streets at 4K: no frame while building costs more than 1.5 ms over a standing one, one in
-  twenty included; a drag of the card's edge never shows a dark or grainy street; the finished picture is the approved
-  one. The live frame rate is the lead's to look at.
+Counted at 4K, places with all 96 samples: corner 99.5 %, alley 99.0 %, none under 8. The picture under the road (half
+size): 99.1 and 92.5 %.
+
+What was tried and dropped: 24 looks in a moving view (the fire escape's post and the kerb's edge went; 48 nearly); the
+slope of the distance to tell a ray that brushes past from one that arrives (rays went through walls); starting right on
+the plane (a chip's ridge was leapt over); no step past what counts as met (four times as many late places).
+
+**Left, by size:** in a turn the small picture's 72 looks (corner 2.3 ms), the picture under the road (.9), laying both
+out (`carry`, .7); while building the street's step (1.35) and the one under the road (.3). Not one pixel would change
+if the two entries ran at the same time: they share only `small`, and the core ends the compute pass after every entry.
 
 ### 2. The first compile
 
 It comes second (lead, 23 Dec): the two big compiles freeze nothing any more, they only delay the first picture, by some
 40 s ([R-312](../../Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)).
 
-On a cold cache a driver takes 16 s each for `street.comp` and `mirror.comp`, the water 2.9 s (22 Dec, the corner:
+On a cold cache a driver takes 20 s for `street.comp`, 14 for `mirror.comp` and 2 for the volumes (24 Dec, the corner,
+on top of the lab's own start; the part of 6e before this one made it some 4 s longer), the water 2.9 s (22 Dec:
 `native_lab.py --cold street.comp`). It runs in the background and the old picture plays on; a still waits for it
 (`native_capture.py`, `CAPTURE_FRAMES`).
 
@@ -242,7 +229,10 @@ native_lab.py --place alley --size 3840x2160 --cold street.comp --parts --out <e
   showed few. Look at the picture too.
 - **What a big fragment carries costs every pixel, asked for or not.** An early question saved nothing. Rare things get
   a pass of their own. The sparks went from .3 ms to nearly nothing that way.
-- **Smaller steps are a bad trade:** 16 rows cost 3.5 ms where 32 cost 4.2, for twice the time.
+- **Smaller steps are a bad trade:** half the rows cost .73 of a step, for twice the time.
+- **A fault of a moving view hides in the finished picture.** Film the same turn in both states, take the blocks that
+  differ most for a moment, and follow such a place through ten frames: a post had a blob of light beside it for a
+  quarter of a second that no still and no mean showed.
 - **After a change of the street's text the first capture looks hung** for a minute: the driver compiles. Wait.
 - **Texts are Python f-strings:** a lone `}` stops everything after it has waited for its turn. Import
   `rendering.native.concrete_rain_shaders` and call `shader_files()` first; that takes a second and no card.
@@ -277,6 +267,10 @@ From the auditor's last list and my own eyes, places at 1920x1080. None blocks 6
       1260); comb lines behind the sign's pole (800 to 870, 800 to 815); a thin dotted orange line at the kerb's foot
       (1194, 1162 to 1106, 1303). `softAt` in the street's text is the tool: it spreads a sample over two pixels where a
       street asks for it. Best after 6e, whose shorter rays touch the same place.
+- [ ] In a turn the corner's far pavement breaks into dark dashes, and two orange glows hang above it that the finished
+      view does not have (1920x1080, some (440 to 640, 360 to 440), at the end of the turn to the right). Seen 24 Dec in
+      the state before 6e as well; expected: the small picture's own light for far lamps, one sample a record. With 6e's
+      next part.
 - Settled, not open: in the alley the rain's own crowns are flat and faint beside the render of 22 Dec. They stay (lead,
   23 Dec; a brighter rim and more heavy drops were tried). Only the operator reopens it.
 - [ ] The mode's clocks grow coarse after a day without a restart ([side defect](../SideDefects.md)).
