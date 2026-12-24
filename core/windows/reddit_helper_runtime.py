@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import subprocess
 import sys
 import time
@@ -312,35 +311,35 @@ def _process_alive(pid: int) -> bool:
     return True
 
 
-def _terminate_process(pid: int) -> bool:
-    if pid <= 0:
+def _terminate_helper(pid: int) -> bool:
+    """End the process ``pid`` if it is the link helper. Windows gives a dead helper's number out again, and its last
+    heartbeat may be days old: whoever has the number now is told apart by its program, on the very handle that ends it."""
+    if pid <= 0 or os.name != "nt":
         return False
-    if os.name == "nt":
-        PROCESS_TERMINATE = 0x0001
-        handle = None
-        try:
-            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-            handle = kernel32.OpenProcess(PROCESS_TERMINATE, False, pid)
-            if not handle:
-                raise OSError(f"OpenProcess failed for pid={pid}")
-            if not kernel32.TerminateProcess(handle, 1):
-                raise OSError(f"TerminateProcess failed for pid={pid}")
-            return True
-        except Exception as exc:
-            logger.warning("[REDDIT-HELPER] Failed to terminate stale helper pid=%s: %s", pid, exc, exc_info=True)
-            return False
-        finally:
-            if handle:
-                try:
-                    ctypes.windll.kernel32.CloseHandle(handle)  # type: ignore[attr-defined]
-                except Exception:
-                    pass
+    PROCESS_TERMINATE, PROCESS_QUERY_LIMITED_INFORMATION = 0x0001, 0x1000
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    kernel32.QueryFullProcessImageNameW.argtypes = (ctypes.c_void_p, ctypes.c_ulong, ctypes.c_wchar_p, ctypes.c_void_p)
+    kernel32.TerminateProcess.argtypes = (ctypes.c_void_p, ctypes.c_uint)
+    kernel32.CloseHandle.argtypes = (ctypes.c_void_p,)
+    handle = kernel32.OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        logger.info("[REDDIT-HELPER] pid=%s of the last heartbeat may not be ended: %s", pid,
+                    ctypes.WinError(ctypes.get_last_error()))
+        return False
     try:
-        os.kill(pid, signal.SIGTERM)
+        name, size = ctypes.create_unicode_buffer(32768), ctypes.c_ulong(32768)
+        known = kernel32.QueryFullProcessImageNameW(handle, 0, name, ctypes.byref(size))
+        if not known or Path(name.value).name.lower() != HELPER_EXE_NAME.lower():
+            logger.info("[REDDIT-HELPER] pid=%s of the last heartbeat is no helper any more; left alone", pid)
+            return False
+        if not kernel32.TerminateProcess(handle, 1):
+            logger.warning("[REDDIT-HELPER] Failed to terminate stale helper pid=%s: %s", pid,
+                           ctypes.WinError(ctypes.get_last_error()))
+            return False
         return True
-    except Exception as exc:
-        logger.warning("[REDDIT-HELPER] Failed to terminate stale helper pid=%s: %s", pid, exc, exc_info=True)
-        return False
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 def reap_stale_helper() -> bool:
@@ -353,7 +352,7 @@ def reap_stale_helper() -> bool:
     if pid <= 0 or not _process_alive(pid):
         return False
 
-    terminated = _terminate_process(pid)
+    terminated = _terminate_helper(pid)
     if terminated:
         logger.warning("[REDDIT-HELPER] Terminated stale helper watcher pid=%s", pid)
     return terminated
