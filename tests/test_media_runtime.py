@@ -125,6 +125,7 @@ class _Controller:
         self.runtime_generation = None
         self.query_calls: list[tuple[str, ...]] = []
         self.reuse_identities: list[tuple | None] = []
+        self.artwork_asked: list[bool] = []
         self.thumbnail_reads = 0
         self.play_pause_calls = 0
         self.play_pause_states: list[MediaPlaybackState | None] = []
@@ -181,18 +182,19 @@ class _Controller:
     def retire(self) -> None:
         self.retire_calls += 1
 
-    def get_current_track_from_io_worker(self, fallback_providers=(), *, reuse_artwork_identity=None):
+    def get_current_track_from_io_worker(self, fallback_providers=(), *, reuse_artwork_identity=None,
+                                         read_artwork=True):
         self.query_calls.append(tuple(fallback_providers))
         self.reuse_identities.append(reuse_artwork_identity)
+        self.artwork_asked.append(read_artwork)
         selected = self.selected_provider
         if selected is None and self.info is not None:
             selected = "spotify"
         info = self.info
         # Mirror the WinRT controller: a matching identity skips the thumbnail.
-        if (
-            info is not None
-            and reuse_artwork_identity is not None
-            and media_track_identity(info) == reuse_artwork_identity
+        if info is not None and (
+            not read_artwork
+            or (reuse_artwork_identity is not None and media_track_identity(info) == reuse_artwork_identity)
         ):
             return selected, replace(info, artwork=None)
         if info is not None and info.artwork is not None:
@@ -1079,12 +1081,23 @@ def test_the_visualizer_hears_the_state_itself_and_only_playing_is_playing() -> 
     assert shared_media_owner_count() == 0
 
 
+def test_a_failed_delivery_names_the_visualizer(caplog) -> None:
+    tm = _ThreadManager()
+    visualizer = _Visualizer(tm)
+    lease = _playback(visualizer, _ControllerFactory({"spotify": _track()}))
+    visualizer.set_playing = lambda *_args, **_when: 1 / 0
+    assert lease.start()
+    tm.complete()
+    (record,) = [record for record in caplog.records if record.levelname == "ERROR"]
+    assert "Visualizer" in record.getMessage() and "card" not in record.getMessage()
+
+
 def test_a_new_player_is_silent_until_it_says_otherwise() -> None:
     tm = _ThreadManager()
     factory = _ControllerFactory({"spotify": _track(), "musicbee": _track()})
     visualizer, card = _Visualizer(tm), _Consumer(tm)
     lease, service = _playback(visualizer, factory), _lease(card, factory)
-    assert lease.start() and service.start()
+    assert service.start() and lease.start()                # as the displays do it: the cards first
     tm.complete()
     assert visualizer.heard == [True]
     assert service.set_provider_runtime("musicbee") is True
@@ -1377,6 +1390,100 @@ def test_timeline_edge_without_held_artwork_keeps_reading(monkeypatch) -> None:
 
     assert controller.reuse_identities[-1] is None
     assert owner._current_info.artwork is not None
+
+
+def _unshown_artwork(monkeypatch):
+    """The Visualizer alone, during a song that has a cover."""
+    tm = _ThreadManager()
+    factory = _ControllerFactory({"spotify": _track(title="One", artwork=b"\x89PNG" + b"a" * 5000)})
+    visualizer = _Visualizer(tm)
+    visualizer.lease = _playback(visualizer, factory)
+    decodes: list[int] = []
+    monkeypatch.setattr(media_runtime, "decode_media_artwork", lambda payload: decodes.append(len(payload or b"")))
+    assert visualizer.lease.start()
+    return tm, factory, visualizer, factory.controllers[0][1], decodes
+
+
+def test_a_cover_nobody_shows_is_neither_read_nor_decoded(monkeypatch) -> None:
+    tm, _factory, visualizer, controller, decodes = _unshown_artwork(monkeypatch)
+    tm.complete()
+    for number, reason in enumerate(("media_properties", "timeline", "playback")):
+        controller.info = _track(title=f"Song {number}", artwork=b"\x89PNG" + bytes([number]) * 5000)
+        visualizer.lease.shared_owner._last_timeline_refresh_monotonic = 0.0
+        controller.fire_dirty(reason)
+        tm.complete()
+    assert controller.artwork_asked == [False] * 4 and controller.thumbnail_reads == 0 and decodes == []
+    assert visualizer.lease.current_snapshot().info.artwork is None
+    assert visualizer.heard[-1] is True and tm.jobs == []
+
+
+def test_a_held_answer_of_the_player_brings_no_cover_either(monkeypatch) -> None:
+    """A controller answers from what it holds when the player does not speak in time."""
+    tm, _factory, visualizer, controller, decodes = _unshown_artwork(monkeypatch)
+    controller.get_current_track_from_io_worker = lambda _fallbacks=(), **_scope: ("spotify", controller.info)
+    tm.complete()
+    assert visualizer.lease.current_snapshot().info.artwork is None and decodes == []
+
+
+@pytest.mark.parametrize("while_a_query_runs", [False, True])
+def test_the_first_card_that_comes_during_a_song_gets_its_cover_at_once(monkeypatch, while_a_query_runs) -> None:
+    tm, factory, _visualizer, controller, decodes = _unshown_artwork(monkeypatch)
+    if not while_a_query_runs:
+        tm.complete()
+    first, second = _Consumer(tm), _Consumer(tm)
+    services = [_lease(first, factory)]
+    assert services[0].start()
+    if while_a_query_runs:
+        assert len(tm.jobs) == 1                    # one query at a time
+        tm.complete()
+    assert len(tm.jobs) == 1                        # no event of the player was needed
+    tm.complete()
+    assert controller.artwork_asked == [False, True] and decodes == [len(controller.info.artwork)]
+    assert first.snapshots[-1].info.artwork == controller.info.artwork
+    assert first.snapshots[-1].artwork.key == media_runtime.compute_media_artwork_key(controller.info.artwork)
+
+    services.append(_lease(second, factory))
+    assert services[1].start()
+    assert tm.jobs == []                            # the second card takes the cover that is there
+    assert second.snapshots[-1].info.artwork == controller.info.artwork
+
+
+def test_when_the_last_card_goes_the_covers_end_and_no_event_counts_as_missed(monkeypatch) -> None:
+    tm, factory, visualizer, controller, decodes = _unshown_artwork(monkeypatch)
+    card = _Consumer(tm)
+    service = _lease(card, factory)
+    assert service.start()
+    tm.complete()
+    tm.complete()
+    owner = visualizer.lease.shared_owner
+    assert decodes == [len(controller.info.artwork)] and controller.thumbnail_reads == 1
+
+    service.retire()
+    owner._reconcile()
+    tm.complete()
+    assert controller.thumbnail_reads == 1 and owner.current_info().artwork is None
+    assert owner.event_telemetry()["missed_events"] == 0
+
+    again = _lease(card, factory)
+    assert again.start()
+    tm.complete()                                   # for the cover
+    owner._reconcile()
+    tm.complete()
+    assert controller.thumbnail_reads == 3 and owner.event_telemetry()["missed_events"] == 0
+    controller.info = _track(title="Unannounced", artwork=controller.info.artwork)
+    owner._reconcile()
+    tm.complete()
+    assert owner.event_telemetry()["missed_events"] == 1            # the watchdog still sees one
+
+
+def test_a_query_for_the_cover_that_fails_is_not_repeated_by_itself(monkeypatch) -> None:
+    tm, factory, _visualizer, _controller, _decodes = _unshown_artwork(monkeypatch)
+    tm.complete()
+    card = _Consumer(tm)
+    service = _lease(card, factory)
+    assert service.start()
+    tm.complete(success=False)
+    assert tm.jobs == []
 
 
 def test_collapsed_pending_edge_is_full_when_any_non_timeline_edge_joined(monkeypatch) -> None:

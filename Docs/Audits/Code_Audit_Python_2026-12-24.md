@@ -110,14 +110,19 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 
 ### Batch 4, the rest
 
-- [~] **A3, the first step** (24 Dec, waits for its audit): the Visualizer holds a lease on the Media runtime itself and
-      hears the state, not a card's text; the route through the card's model is gone. It moves without a Media card too,
-      which was the one fault. Before and after with the same recorded states: the same edges and the same calls to the
-      capture. An edge comes 0.025 ms after the state is accepted, where it took 1.2 to 2.5 ms (medians of 200), for the
-      Visualizer is told before the cards and had waited for one or two of them. Two faults of the full display's Now
-      Playing went with it: a Save in Edit that closed its Media card left it on the closed one, and any display that
-      could not be shown took the card off it. What the second step needs is written where it will be built: [Hosts
+- [x] **A3, the first step** (24 Dec): the Visualizer holds a lease on the Media runtime itself and hears the state, not
+      a card's text; the route through the card's model is gone. It moves without a Media card too, which was the one
+      fault. Before and after with the same recorded states: the same edges and the same calls to the capture. An edge
+      comes 0.025 ms after the state is accepted, where it took 1.2 to 2.5 ms (medians of 200), for the Visualizer is
+      told before the cards and had waited for one or two of them. Two faults of the full display's Now Playing went
+      with it: a Save in Edit that closed its Media card left it on the closed one, and any display that could not be
+      shown took the card off it. What the second step needs is written where it will be built: [Hosts
       8.0](../Future_Work/ShittyMusicPlayer/Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-2026).
+- [~] **A3, what its audit found** (24 Dec): a Visualizer that asked before the Media runtime could start stood still
+      for good; now every lease of the six services that waits joins when its owner starts for another. Without a Media
+      card the cover was read and decoded at every track change for nobody; now a lease says whether it shows the cover
+      (`shows_artwork`), and the first that does gets it at once. A Visualizer whose thread does not join yet holds no
+      Media runtime: that was so, and has its test now.
 
 ## Index
 

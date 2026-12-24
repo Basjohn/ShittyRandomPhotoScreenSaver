@@ -121,8 +121,10 @@ changes with a mode. A *capability* says what is built in and may run: displays,
       4. *The hold of its heartbeat* (`set_media_reconcile_held`) and the wake from idle speak to that one owner, not to
          a list of displays (`DisplayManager.wake_media_runtime`).
       5. *Our own player as a second source.* It answers the same four calls (`attach_consumer`, `start`,
-         `wake_from_idle`, `retire`), and says besides whose sound is heard (`hear`). Which of the two the Visualizer
-         follows is [Media's question](Media.md#42-source-and-media-provider-arbitration).
+         `wake_from_idle`, `retire`), and says besides whose sound is heard (`hear`). A lease says what it needs: the
+         player's window and the Library card set `shows_artwork` as a Media card does, the Visualizer does not, and
+         without a lease that shows the cover none is read. Which of the two the Visualizer follows is [Media's
+         question](Media.md#42-source-and-media-provider-arbitration).
       6. *Proof:* the displays go and the player's window comes while a song plays, and the Visualizer that moves over
          hears no pause between them.
 

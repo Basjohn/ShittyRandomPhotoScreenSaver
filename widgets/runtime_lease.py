@@ -61,6 +61,13 @@ class SharedRuntimeOwner:
         elif thread_manager is not None and thread_manager is not self._thread_manager:
             raise RuntimeError(f"shared {self.name} leases must use one ThreadManager")
 
+    def admit_waiting(self) -> None:
+        """The owner runs: each lease that had asked while it could not start joins now, if its consumer still listens.
+        Whoever starts the owner, nobody asks twice and nothing polls."""
+        for lease in list(self._leases):
+            if lease._waits and lease._consumer_alive():
+                lease.start()
+
     def detach(self, lease: Any) -> None:
         self.deactivate(lease)
         self._leases.discard(lease)
@@ -68,9 +75,10 @@ class SharedRuntimeOwner:
             self.retire()
 
     def end_active_leases(self) -> None:
-        """The owner ended by itself, on an error: no lease runs any more, and each may start again."""
+        """The owner ended by itself, on an error: no lease runs any more. Each may start again, and all that still
+        listen join when one does (``admit_waiting``)."""
         for lease in list(self._active_leases):
-            lease._running = False
+            lease._running, lease._waits = False, True
         self._active_leases.clear()
 
     def current_snapshot(self) -> Any:
@@ -147,6 +155,8 @@ class RuntimeLease(Generic[OwnerT]):
     consumer_probe: str
     #: The card's method that takes a snapshot; a service whose card takes more writes its ``_deliver_snapshot``.
     consumer_sink: str
+    #: What messages call the consumer.
+    consumer_name = "card"
 
     def __init__(self, *, runtime_generation: Any = None) -> None:
         self._runtime_generation = runtime_generation
@@ -154,6 +164,7 @@ class RuntimeLease(Generic[OwnerT]):
         self._consumer_ref: weakref.ReferenceType | None = None
         self._owner: OwnerT | None = None
         self._running = False
+        self._waits = False                 # asked to start while the owner could not (``admit_waiting``)
         self._retired = False
 
     def _make_owner(self) -> OwnerT:
@@ -220,23 +231,29 @@ class RuntimeLease(Generic[OwnerT]):
             self._owner.detach(self)
         self._owner = None
         self._consumer_ref = None
-        self._running = False
+        self._running = self._waits = False
 
     def start(self) -> bool:
-        if self._retired or self._owner is None:
+        """Begin to be told. False: the owner did not start; the lease waits, and joins when it starts for another."""
+        owner = self._owner
+        if self._retired or owner is None:
             return False
         if self._running:
             return True
         # Before the owner activates: it hands a joining lease the current state from inside ``activate``.
         self._running = True
         try:
-            self._running = bool(self._owner.activate(self))
+            self._running = bool(owner.activate(self))
         except Exception:
             self._log_error("Lease activation failed closed")
             self._running = False
+        self._waits = not self._running
+        if self._running:
+            owner.admit_waiting()
         return self._running
 
     def stop(self) -> None:
+        self._waits = False
         if not self._running:
             return
         self._running = False
@@ -274,7 +291,7 @@ class RuntimeLease(Generic[OwnerT]):
             tell(consumer)
         except Exception:
             # The card stays as it was (busy, for one) and the owner goes on for the others: never quiet.
-            self._log_error("Delivery to the card failed")
+            self._log_error(f"Delivery to the {self.consumer_name} failed")
 
     def _log_error(self, message: str) -> None:
         """An error with its traceback, in the service's own log and under its own tag."""

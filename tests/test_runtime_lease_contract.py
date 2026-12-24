@@ -300,6 +300,36 @@ def test_a_card_that_shows_nothing_or_was_stopped_is_told_nothing(family):
     assert card.told == []
 
 
+def test_who_asked_before_the_owner_could_start_joins_when_it_starts_for_another(family, monkeypatch):
+    """The Visualizer asked once and stood still for good when the Media runtime could not start just then."""
+    threads, cards = _Threads(), [_card(family) for _ in range(5)]
+    waits, stopped, silent, left, starts = leases = [_lease(family, card, threads) for card in cards]
+    owner = waits.shared_owner
+    with monkeypatch.context() as broken:
+        broken.setattr(owner, "activate", lambda _lease: False)
+        assert not any(lease.start() for lease in leases)
+    stopped.stop()
+    setattr(cards[2], family.probe, lambda: False)
+    left.detach_consumer(cards[3])
+
+    assert starts.start()
+
+    assert waits.is_running() and starts.is_running()
+    assert not stopped.is_running() and not silent.is_running() and not left.is_running()
+
+
+def test_an_owner_that_ended_by_itself_takes_all_its_cards_back_when_one_starts_it(family):
+    threads, cards = _Threads(), (_card(family), _card(family))
+    first, second = (_lease(family, card, threads) for card in cards)
+    assert first.start() and second.start()
+    first.shared_owner.end_active_leases()
+    assert not first.is_running() and not second.is_running()
+
+    assert first.start()
+
+    assert second.is_running()
+
+
 def test_a_card_that_fails_is_an_error_in_the_log_and_nobody_elses_matter(family, caplog):
     """The card stays as it was (Gmail's stuck on busy, 7 November): that is never quiet."""
     threads, cards = _Threads(), (_card(family), _card(family))

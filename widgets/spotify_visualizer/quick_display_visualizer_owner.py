@@ -676,7 +676,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._playback_lease = lease
         lease.attach_consumer(self)
         if not lease.start():
-            logger.error("[SPOTIFY_VIS] Nothing tells the Visualizer whether music plays; it stands still")
+            logger.error("[SPOTIFY_VIS] Nothing tells the Visualizer yet whether music plays; it stands still until "
+                         "what knows it has started")
 
     def is_media_consumer_alive(self) -> bool:
         return not (self._retired or self._retiring)

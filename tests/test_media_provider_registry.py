@@ -5,6 +5,7 @@ import asyncio
 import ctypes
 import gc
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -272,7 +273,13 @@ def test_io_worker_failover_runs_one_inline_gsmtc_query_without_nested_submit() 
         artist = "Artist"
         album_title = "Album"
         album_artist = ""
-        thumbnail = None
+
+        class thumbnail:
+            opened = 0
+
+            @classmethod
+            async def open_read_async(cls):
+                cls.opened += 1
 
     class _BrowserSession(_Session):
         timeline_reads = 0
@@ -348,6 +355,11 @@ def test_io_worker_failover_runs_one_inline_gsmtc_query_without_nested_submit() 
     )
     assert provider2 == "spotify_browser"
     assert info2 is not None and info2.title == "Browser Track"
+    if sys.platform == "win32":
+        assert _Properties.thumbnail.opened == 2                # each of the two asked for the cover
+    opened = _Properties.thumbnail.opened
+    _provider3, info3 = controller.get_current_track_from_io_worker(("spotify_browser",), read_artwork=False)
+    assert info3 is not None and info3.title == "Browser Track" and _Properties.thumbnail.opened == opened
     assert controller._work_loop is retained_loop
     assert _MediaManager.requests == 1
     assert controller.close_work_context() is True
