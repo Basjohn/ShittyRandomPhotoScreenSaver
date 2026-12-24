@@ -127,6 +127,9 @@ def test_cache_maintenance_targets_the_data_root_not_the_settings_folder(real_pr
     )
 
 
+_OWN_SHARED_DATA = Path(__file__).resolve().parents[1] / "tests_tmp_shareddata"
+
+
 def test_no_test_reaches_the_operators_link_queue_or_starts_his_helper() -> None:
     """``tests/conftest.py`` keeps them away. Compared before anything is called: with the guard gone, this test must not
     be the one that queues a link or runs the scheduled task."""
@@ -134,7 +137,7 @@ def test_no_test_reaches_the_operators_link_queue_or_starts_his_helper() -> None
 
     from core.windows import reddit_helper_bridge as bridge, reddit_helper_runtime as runtime
 
-    own = Path(__file__).resolve().parents[1] / "tests_tmp_shareddata"
+    own = _OWN_SHARED_DATA
     for folder in (bridge.get_base_dir(), bridge.get_queue_dir(), bridge.get_signal_dir()):
         assert folder.is_relative_to(own)
     assert runtime.session_ticket_path().is_relative_to(own)
@@ -142,3 +145,21 @@ def test_no_test_reaches_the_operators_link_queue_or_starts_his_helper() -> None
 
     assert runtime._run_helper_scheduled_task(source="test") is False
     assert runtime._launch_helper(["helper.exe"]) is False
+
+
+def test_a_process_that_a_test_starts_keeps_to_the_tests_own_shared_folder() -> None:
+    """The conftest's guards stay in the test's process; a child has only what it inherits. It says where it would queue
+    a link and look for themes, and does neither."""
+    import json
+    import subprocess
+    import sys
+
+    asked = ("import json\n"
+             "from core.windows import reddit_helper_bridge as bridge\n"
+             "from ui import settings_theme_paths as themes\n"
+             "print(json.dumps([str(bridge.get_queue_dir()), str(themes._installed_themes_directory())]))\n")
+    done = subprocess.run([sys.executable, "-c", asked], capture_output=True, text=True, timeout=120,
+                          cwd=_OWN_SHARED_DATA.parent, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert done.returncode == 0, done.stderr
+    folders = json.loads(done.stdout.splitlines()[-1])
+    assert all(Path(folder).is_relative_to(_OWN_SHARED_DATA) for folder in folders), folders

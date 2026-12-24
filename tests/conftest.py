@@ -15,19 +15,22 @@ import uuid
 from pathlib import Path
 
 # The data roots are the tests' own before anything can resolve them (the Quick bootstrap below included): no test
-# run reads or writes the operator's %APPDATA%\SRPSS (its settings, caches or state, e.g. the Vulkan start records).
+# run reads or writes the operator's %APPDATA%\SRPSS (its settings, caches or state, e.g. the Vulkan start records),
+# nor the installed product's %ProgramData%\SRPSS (his themes and presets; a link queued there opens in his browser when
+# the helper next runs: 24 Dec). A process that a test starts inherits all three.
 ROOT = Path(__file__).resolve().parents[1]
 TEST_APPDATA = ROOT / "tests_tmp_appdata"
 TEST_LOCALAPPDATA = ROOT / "tests_tmp_localappdata"
+TEST_SHARED_DATA = ROOT / "tests_tmp_shareddata"
 TEST_APPDATA.mkdir(parents=True, exist_ok=True)
 TEST_LOCALAPPDATA.mkdir(parents=True, exist_ok=True)
+TEST_SHARED_DATA.mkdir(parents=True, exist_ok=True)
 os.environ["APPDATA"] = str(TEST_APPDATA)
 os.environ["LOCALAPPDATA"] = str(TEST_LOCALAPPDATA)
+os.environ["PROGRAMDATA"] = str(TEST_SHARED_DATA)
 # Linux resolves the same roots from XDG base directories (core/platform_paths.py);
 # isolate them identically so no test run touches the real ~/.config or ~/.local.
 if not sys.platform.startswith("win"):
-    TEST_SHARED_DATA = ROOT / "tests_tmp_shareddata"
-    TEST_SHARED_DATA.mkdir(parents=True, exist_ok=True)
     os.environ["XDG_CONFIG_HOME"] = str(TEST_APPDATA)
     os.environ["XDG_STATE_HOME"] = str(TEST_LOCALAPPDATA)
     os.environ["XDG_DATA_HOME"] = str(TEST_SHARED_DATA)
@@ -286,25 +289,6 @@ def _install_popup_guard(module) -> None:
     popup.exec = guarded_exec
 
 
-# The installed product's theme folder (%ProgramData%\SRPSS\themes) holds whatever this machine's user put there, and
-# the conversion of older themes reads every theme root there is. A test sees an empty one unless it names its own.
-_MACHINE_SHARED = os.environ.get("PROGRAMDATA")
-
-
-def _install_theme_root_guard(module) -> None:
-    original = module._installed_themes_directory
-    if getattr(original, "_srpss_guard", False):
-        return
-
-    def installed_themes_directory():
-        if sys.platform.startswith("win") and os.environ.get("PROGRAMDATA") == _MACHINE_SHARED:
-            return ROOT / "tests_tmp_shareddata" / "SRPSS" / "themes"
-        return original()
-
-    installed_themes_directory._srpss_guard = True
-    module._installed_themes_directory = installed_themes_directory
-
-
 class _OwnClipboard:
     """A test's clipboard. Windows has one for the whole session, the test desktop included: a Studio's copied frame and
     a copied Steam id replaced what the operator had copied while he worked (23 Dec)."""
@@ -327,14 +311,8 @@ class _OwnClipboard:
         return self._held.get("image", QImage())
 
 
-# A link queued in %ProgramData%\SRPSS opens in the operator's browser when his helper next runs. 24 Dec: a control that put
-# a fault back queued a made-up page there and asked for his scheduled task, and an ordinary test wrote the launch record
-# the saver reads before it wakes the helper. The queue is the tests' own, and no test starts a helper.
-def _install_link_queue_guard(module) -> None:
-    base = ROOT / "tests_tmp_shareddata" / "SRPSS"
-    module._BASE_DIR, module._QUEUE_DIR, module._SIGNAL_DIR = base, base / "url_queue", base / "helper_signals"
-
-
+# The link helper is the operator's scheduled task and program, whatever folder a test's links lie in: no test starts it
+# (24 Dec: a control that put a fault back asked for the task).
 def _install_link_helper_guard(module) -> None:
     from types import SimpleNamespace
 
@@ -352,10 +330,8 @@ def _install_own_clipboard() -> None:
 
 
 _install_own_clipboard()
-_guard_on_import("ui.settings_theme_paths", _install_theme_root_guard)
 _guard_on_import("rendering.quick.window", _install_display_window_guard)
 _guard_on_import("ui.styled_popup", _install_popup_guard)
-_guard_on_import("core.windows.reddit_helper_bridge", _install_link_queue_guard)
 _guard_on_import("core.windows.reddit_helper_runtime", _install_link_helper_guard)
 
 
