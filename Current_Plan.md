@@ -130,14 +130,25 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   `[~]`: all three Windows builds passed `tools/built_product_run.py`; the installers and the Linux packages were not
   run. **One more build is ordered** (operator, 24 Dec: "Another build the next safe checkpoint after Theme cleaning
   lands. Minimal testing of the frozen results on that one (just the changes and most likely problem areas)"). The order
-  is: the code audit's batch 2 (in main), then [the older theme pairs](Docs/Tasks/Appearance.md) (being taken out), then
+  is: the code audit's batch 2 (in main), then [the older theme pairs](Docs/Tasks/Appearance.md) (gone, in main), then
   every job of Build Runner's GitHub tab:
   `tools/build_runner.py --run --select screensaver dashboard reddit_helper screensaver_installer dashboard_installer linux_dashboard native_module native_module_linux`.
   The Reddit helper and the two installers are made on this PC, all else on GitHub. Looked at on it: each product starts
   and draws, on OpenGL too (the first package without PyOpenGL and the old drawing stage); the theme list, the Theme
   Studio and an older profile's theme files; the Visualizer without a Media card, the Steam switch, the two opaque Neon
-  Lake looks. Any later build waits for the operator's word again. Native core and audio module builds go on as the work
-  needs them.
+  Lake looks. **Held** (operator, 24 Dec: "Fix those bugs before a build"; the
+  [rule](Docs/Guides/Orchestrator_Handbook.md)): started at 13:00 and stopped. It starts again when these are closed and
+  in main:
+  - [ ] Resizing a Visualizer card with DLSS or FSR on makes the upscaler anew at every step
+    ([step 1 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md)); needs a build of the core.
+  - [~] A process whose render thread never came back from the driver crashed as it closed
+    ([R-314](Docs/Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)); mended, with its
+    tests.
+  - [ ] Concrete Rain's motion grows coarse after a day of running ([side defects](Docs/Tasks/SideDefects.md)): a
+    Dashboard stays open that long.
+
+  Any later build waits for the operator's word again. Native core and audio module builds go on as the work needs
+  them.
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.

@@ -465,6 +465,13 @@ defaults, the installer script) are committed and pushed at once, silently.
   build.** GitHub compiles no installer, so the Build Runner compiles the two of a product run here when its products
   have arrived: that is part of the run it was asked for, and nothing else is compiled on this machine. The Reddit
   Helper's local build stays the operator's own.
+- **No product build while a significant bug is open** (operator, 24 Dec: "if there are ever any significant bugs delay
+  your next non-module build until they are closed. We don't like shipping huge bugs"), an ordered build included.
+  Significant is a crash, a hang or a freeze a user notices, lost settings or data, sound that is too loud, and anything
+  in ordinary use that does not work or visibly breaks or stutters. Before a build the lead reads `SideDefects.md`, the
+  open audits and what the builders reported last, and writes what holds the build into the plan's build entry, each
+  with what closes it. While one is open nothing is dispatched, and the operator hears which it is. A bug found while a
+  build runs stops that build. Core module builds go on: they are how such bugs are closed.
 - Linux remains bounded best effort, with Debian WSL2 available for actual local tests. The former native-port
   global gate is complete; follow `Linux_Plan.md` only for residual Linux-specific work and
   `Docs/Guardrails/Linux_Compatibility.md` for the Windows continuity/isolation contract. Lead owns WSL lane
