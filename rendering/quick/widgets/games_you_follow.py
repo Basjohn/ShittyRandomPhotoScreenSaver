@@ -12,7 +12,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from collections.abc import Callable
-from pathlib import Path
 from math import isfinite
 
 from PySide6.QtCore import QAbstractListModel, QModelIndex, QObject, Property, Qt, Signal, QUrl
@@ -22,25 +21,25 @@ from core.settings.default_contract import require_canonical_default
 from core.steam.games_followed_projection import FollowedNewsDisplay, project_followed_news
 from core.steam.games_followed_source import FollowedNewsSnapshot
 from core.steam.links import news_article_target, news_hub_target
-from rendering.custom_child_geometry import (
-    CustomChildSize, clamp_child_geometry, child_role_map,
-)
 from rendering.games_followed_child_roles import FOLLOWED_CHILD_ROLES
 from widgets.steam_followed_layout import followed_news_layout
 from .work_suspension import ProviderWorkSuspension
-from .host import OrdinaryWidgetPresentationHost, OverlayCardStyle, OverlayWidgetGeometry, RetainedOverlayWidget
+from .host import OrdinaryWidgetPresentationHost, OverlayCardStyle, OverlayWidgetGeometry
 from .theme_projection import (
     drawn_borderless, drawn_card_border_width_px,
     hide_borders, tile_wash, resolve_card_surface_colors, resolve_header_colors, resolve_primary_text_color,
 )
 from .logos import STEAM_LOGO
+from .card_scaffold import CustomChildren, RetainedCard, custom_child_geometry
+from .card_values import as_bool, bounded_float, rgba
 from .steam_common import (
-    SteamSemanticPalette, SteamCardStyleProjection, project_steam_semantic_palette,
-    project_steam_card_style, as_bool, bounded_float, rgba as steam_rgba,
+    SteamSemanticPalette,
+    SteamCardStyleProjection,
+    project_steam_semantic_palette,
+    project_steam_card_style,
 )
 
 
-_CHILD_ROLE_MAP = child_role_map(FOLLOWED_CHILD_ROLES)
 _MAX_ROWS = 8
 
 
@@ -195,9 +194,9 @@ def followed_visual_style(
         values = {}
     background, border = resolve_card_surface_colors(
         values=values, defaults=defaults,
-        background_color=steam_rgba(values.get("bg_color"), tuple(defaults["bg_color"])),
+        background_color=rgba(values.get("bg_color"), tuple(defaults["bg_color"])),
         background_opacity=bounded_float(values.get("bg_opacity"), defaults["bg_opacity"], 0.0, 1.0),
-        border_color=steam_rgba(values.get("border_color"), tuple(defaults["border_color"])),
+        border_color=rgba(values.get("border_color"), tuple(defaults["border_color"])),
         border_opacity=bounded_float(values.get("border_opacity"), defaults["border_opacity"], 0.0, 1.0),
     )
     width = drawn_card_border_width_px(widgets, "steam_progress")
@@ -217,11 +216,12 @@ def followed_card_style(widgets: Mapping[str, object],
     return followed_visual_style(widgets, shadow_values).card_style
 
 
-class GamesYouFollowPresentationModel(QObject):
+class GamesYouFollowPresentationModel(CustomChildren, QObject):
     """Display-only accepted projection and CUSTOM preview; no backend authority."""
 
     contentExtentChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
     displayChanged = Signal()
     layoutChanged = Signal()
     artworkAvailabilityChanged = Signal()
@@ -241,13 +241,13 @@ class GamesYouFollowPresentationModel(QObject):
             card_values = {}
         self._header_fill, self._header_border, self._header_text = resolve_header_colors(
             "steam_progress", values=card_values, defaults=defaults,
-            fill=steam_rgba(defaults["bg_color"], (35, 35, 35, 255)),
-            border=steam_rgba(defaults["border_color"], (255, 255, 255, 255)),
-            text=steam_rgba(defaults["color"], (255, 255, 255, 230)),
+            fill=rgba(defaults["bg_color"], (35, 35, 35, 255)),
+            border=rgba(defaults["border_color"], (255, 255, 255, 255)),
+            text=rgba(defaults["color"], (255, 255, 255, 230)),
         )
         self._body_text = resolve_primary_text_color(
             values=card_values, defaults=defaults,
-            text_color=steam_rgba(defaults["color"], (255, 255, 255, 230)),
+            text_color=rgba(defaults["color"], (255, 255, 255, 230)),
         )
         self._runtime_generation = runtime_generation
         self._runtime_service: object | None = None
@@ -267,7 +267,7 @@ class GamesYouFollowPresentationModel(QObject):
             self._palette = hide_borders(self._palette)
         self._display = project_followed_news(FollowedNewsSnapshot("unavailable"))
         self._extent:tuple[float, float] | None = None
-        self._custom: dict[str, CustomChildSize] = {}
+        self._admit_custom_children("steam_progress")
         self._layout = followed_news_layout(
             self.config.base_width, self.config.base_height, 0,
         )
@@ -473,10 +473,6 @@ class GamesYouFollowPresentationModel(QObject):
     def steamLogo(self) -> QUrl:
         return QUrl(STEAM_LOGO)
 
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {role: value.to_mapping() for role, value in self._custom.items()}
-
     def _update_layout(self) -> None:
         current = followed_news_layout(
             self.authoredWidth, self.authoredHeight, len(self._display.rows),
@@ -628,36 +624,6 @@ class GamesYouFollowPresentationModel(QObject):
         self._update_layout()
         return True
 
-    def set_custom_child_geometry(self, values: object) -> bool:
-        if self._retired:
-            return False
-        source = values if isinstance(values, Mapping) else {}
-        next_geometry: dict[str, CustomChildSize] = {}
-        for name, descriptor in _CHILD_ROLE_MAP.items():
-            value = source.get(name)
-            if not isinstance(value, Mapping):
-                continue
-            normalized = clamp_child_geometry(
-                descriptor, value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0), value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0), value.get("alignment"), value.get("anchor"),
-            )
-            if not normalized.is_authored:
-                next_geometry[name] = normalized
-        if next_geometry == self._custom:
-            return False
-        self._custom = next_geometry
-        self.customGeometryChanged.emit()
-        return True
-
-    def apply_custom_layout_size_payload(self, payload: Mapping[str, object]) -> None:
-        extent = payload.get("content_extent")
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self.set_content_extent(extent[0], extent[1])
-        else:
-            self.set_content_extent(None, None)
-        self.set_custom_child_geometry(payload.get("child_geometry"))
-
     def retire(self) -> None:
         if self._retired:
             return
@@ -673,7 +639,7 @@ class GamesYouFollowPresentationModel(QObject):
             self._runtime_service = None
 
 
-class RetainedGamesYouFollowPresentation:
+class RetainedGamesYouFollowPresentation(RetainedCard[GamesYouFollowPresentationModel]):
     """Host-owned card; all editing, placement and retirement remain shared."""
 
     def __init__(
@@ -683,44 +649,17 @@ class RetainedGamesYouFollowPresentation:
         card_style: OverlayCardStyle,
         on_steam_action_requested: Callable[[str, str], bool] | None = None,
     ) -> None:
-        self._model = model
         model.set_article_action(on_steam_action_requested)
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "steam_progress", initial_properties={"followedModel": model},
-            object_name="steam_progress", model_identity="steam_progress",
+        self._place(
+            host, model, "steam_progress", qml_property="followedModel", widget_id="steam_progress",
             geometry=geometry, card_style=card_style,
         )
         for name, handler in (("refreshRequested", model.request_manual_refresh),
                               ("articleRequested", model.open_story)):
-            signal = getattr(self._retained.item, name, None)
-            if signal is not None and hasattr(signal, "connect"):
-                signal.connect(handler)
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            model.apply_custom_layout_size_payload
-        )
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> GamesYouFollowPresentationModel:
-        return self._model
+            self._connect(name, handler)
 
     def activate(self, thread_manager: object | None = None) -> bool:
         return self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

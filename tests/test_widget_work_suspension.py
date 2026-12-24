@@ -142,12 +142,11 @@ def test_negative_control_without_the_suspension_the_cadence_fetches_while_nobod
 
 @pytest.mark.parametrize("family", SUSPENDED_FAMILIES)
 def test_each_provider_backed_family_binds_its_model_to_the_suspension_edge(family):
-    """The family's retained presentation binds ``model.set_presentation_covered`` as its cover handler, and the
-    model method hands its own runtime service to ``ProviderWorkSuspension``."""
+    """The family's retained presentation is a ``RetainedCard``, which binds ``set_presentation_covered`` of its model
+    (tests/test_card_scaffold.py), and the model hands its own runtime service to ``ProviderWorkSuspension``."""
     tree = ast.parse((ROOT / "rendering" / "quick" / "widgets" / f"{family}.py").read_text(encoding="utf-8"))
-    binds = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
-             and getattr(node.func, "attr", "") == "set_cover_handler"
-             and ast.unparse(node.args[0]) == "model.set_presentation_covered"]
+    binds = [node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)
+             and any(ast.unparse(base).startswith(("RetainedCard[", "InteractiveCard[")) for base in node.bases)]
     methods = [node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
                and node.name == "set_presentation_covered"
                and f"self._work_suspension.apply(covered, self.{_SERVICE_ATTR.get(family, '_runtime_service')}" in ast.unparse(node)]

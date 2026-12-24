@@ -22,9 +22,9 @@ from core.settings.shadow_direction import (
     resolve_signed_offset,
 )
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
-from rendering.custom_child_geometry import CustomChildSize, child_role_map, clamp_child_geometry
-from rendering.widget_descriptors import get_widget_runtime_descriptor
 
+from .card_scaffold import CustomChildren, RetainedCard, custom_child_geometry
+from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .theme_projection import (
     ReadsThemeColours,
     drawn_card_corners,
@@ -41,7 +41,6 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
 
 
@@ -76,60 +75,6 @@ _DETAIL_ICON_FILES = {
     "humidity": "detail/humidity.png",
     "wind": "detail/wind.png",
 }
-
-
-def _bounded_float(value: object, default: float, low: float, high: float) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        parsed = float(default)
-    return max(low, min(high, parsed))
-
-
-def _bounded_int(value: object, default: int, low: int, high: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = int(default)
-    return max(low, min(high, parsed))
-
-
-def _as_bool(value: object, default: bool) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off"}:
-            return False
-    if value is None:
-        return default
-    return bool(value)
-
-
-def _rgba(value: object, default: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
-    if isinstance(value, QColor):
-        color = QColor(value)
-    elif isinstance(value, (tuple, list)) and len(value) in {3, 4}:
-        channels = list(value)
-        if len(channels) == 3:
-            channels.append(255)
-        try:
-            color = QColor(*(max(0, min(255, int(channel))) for channel in channels))
-        except (TypeError, ValueError):
-            color = QColor(*default)
-    else:
-        color = QColor(str(value)) if value is not None else QColor()
-    if not color.isValid():
-        color = QColor(*default)
-    return color.red(), color.green(), color.blue(), color.alpha()
-
-
-def _with_alpha(rgba: tuple[int, int, int, int], scale: float) -> QColor:
-    color = QColor(*rgba)
-    color.setAlpha(max(0, min(255, int(round(color.alpha() * float(scale))))))
-    return color
 
 
 def _optional_float(value: object) -> float | None:
@@ -233,20 +178,20 @@ class WeatherPresentationConfig:
             widget_id=str(widget_id or "weather"),
             location=str(merged["location"] or defaults["location"]).strip(),
             font_family=str(merged["font_family"] or defaults["font_family"]),
-            font_size=_bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 256),
-            text_color=_rgba(merged["color"], tuple(defaults["color"])),
-            show_background=_as_bool(merged["show_background"], bool(defaults["show_background"])),
-            background_color=_rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            background_opacity=_bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
-            border_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            border_opacity=_bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
-            show_forecast=_as_bool(merged["show_forecast"], bool(defaults["show_forecast"])),
-            show_five_day_forecast=_as_bool(merged["show_five_day_forecast"], bool(defaults["show_five_day_forecast"])),
-            show_condition_icon=_as_bool(merged["show_condition_icon"], bool(defaults["show_condition_icon"])),
+            font_size=bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 256),
+            text_color=rgba(merged["color"], tuple(defaults["color"])),
+            show_background=as_bool(merged["show_background"], bool(defaults["show_background"])),
+            background_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
+            background_opacity=bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
+            border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            border_opacity=bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
+            show_forecast=as_bool(merged["show_forecast"], bool(defaults["show_forecast"])),
+            show_five_day_forecast=as_bool(merged["show_five_day_forecast"], bool(defaults["show_five_day_forecast"])),
+            show_condition_icon=as_bool(merged["show_condition_icon"], bool(defaults["show_condition_icon"])),
             icon_alignment=alignment,
-            icon_size=_bounded_int(merged["icon_size"], int(defaults["icon_size"]), 32, 256),
-            show_details_row=_as_bool(merged["show_details_row"], bool(defaults["show_details_row"])),
-            detail_icon_size=_bounded_int(merged["detail_icon_size"], int(defaults["detail_icon_size"]), 8, 96),
+            icon_size=bounded_int(merged["icon_size"], int(defaults["icon_size"]), 32, 256),
+            show_details_row=as_bool(merged["show_details_row"], bool(defaults["show_details_row"])),
+            detail_icon_size=bounded_int(merged["detail_icon_size"], int(defaults["detail_icon_size"]), 8, 96),
         )
 
     @classmethod
@@ -321,10 +266,10 @@ class WeatherPresentationStyle:
         return cls(
             card_style=OverlayCardStyle(
                 shell_enabled=config.show_background,
-                background_color=_with_alpha(
+                background_color=with_alpha(
                     config.background_color, config.background_opacity
                 ),
-                border_color=_with_alpha(config.border_color, config.border_opacity),
+                border_color=with_alpha(config.border_color, config.border_opacity),
                 border_width=max(0.0, float(border_width)),
                 **drawn_card_corners("weather"),
                 padding=14.0,
@@ -332,7 +277,7 @@ class WeatherPresentationStyle:
                     config.show_background
                     and shadow.enabled
                 ),
-                shadow_color=_with_alpha(shadow_rgba, frame_opacity),
+                shadow_color=with_alpha(shadow_rgba, frame_opacity),
                 shadow_blur=min(80.0, shadow.blur_radius),
                 shadow_offset_x=card_offset[0],
                 shadow_offset_y=card_offset[1],
@@ -344,7 +289,7 @@ class WeatherPresentationStyle:
             text_shadow_enabled=shadow.text_enabled,
             text_shadow_soft=resolve_soft_text_shadow(
                 shadow, bare_ink=None if config.show_background else config.text_color),
-            text_shadow_color=_with_alpha(shadow_rgba, text_opacity),
+            text_shadow_color=with_alpha(shadow_rgba, text_opacity),
             text_shadow_offset_x=text_offset[0],
             text_shadow_offset_y=text_offset[1],
         )
@@ -407,7 +352,7 @@ def _initial_snapshot(
     )
 
 
-class WeatherPresentationModel(ReadsThemeColours, QObject):
+class WeatherPresentationModel(ReadsThemeColours, CustomChildren, QObject):
     """Stable Weather runtime consumer and QML-facing state model."""
 
     THEME_COLOURS = ("separatorColor",)
@@ -416,6 +361,7 @@ class WeatherPresentationModel(ReadsThemeColours, QObject):
     # settings change during live editing; refresh the Repeater only on data.
     forecastDaysChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
 
     def __init__(
         self,
@@ -432,13 +378,7 @@ class WeatherPresentationModel(ReadsThemeColours, QObject):
         self._retired = False
         self._work_suspension = ProviderWorkSuspension("Weather")
         self._content_extent: tuple[int, int] | None = None
-        descriptor = get_widget_runtime_descriptor(config.widget_id)
-        if descriptor is None:
-            raise RuntimeError(f"Missing runtime descriptor for {config.widget_id!r}")
-        self._custom_child_roles = child_role_map(descriptor.custom_child_roles)
-        self._custom_child_geometry: dict[str, CustomChildSize] = {
-            role_id: CustomChildSize() for role_id in self._custom_child_roles
-        }
+        self._admit_custom_children(config.widget_id)
 
     def set_runtime_service(self, runtime_service: Any) -> None:
         """Accept the neutral owner injected by ``WidgetRuntimeManager``."""
@@ -578,39 +518,6 @@ class WeatherPresentationModel(ReadsThemeColours, QObject):
         self._content_extent = None
         self.stateChanged.emit()
         return True
-
-    def set_custom_child_geometry(self, child_geometry: object) -> bool:
-        """Project persisted Weather child geometry into retained presentation state."""
-
-        raw = child_geometry if isinstance(child_geometry, Mapping) else {}
-        resolved: dict[str, CustomChildSize] = {}
-        for role_id, role in self._custom_child_roles.items():
-            value = raw.get(role_id) if isinstance(raw, Mapping) else None
-            if not isinstance(value, Mapping):
-                resolved[role_id] = CustomChildSize()
-                continue
-            resolved[role_id] = clamp_child_geometry(
-                role,
-                value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0),
-                value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0),
-                value.get("alignment"),
-                value.get("anchor"),
-            )
-        if resolved == self._custom_child_geometry:
-            return False
-        self._custom_child_geometry = resolved
-        self.customGeometryChanged.emit()
-        return True
-
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {
-            role_id: geometry.to_mapping()
-            for role_id, geometry in self._custom_child_geometry.items()
-            if not geometry.is_authored
-        }
 
     @Property(bool, notify=stateChanged)
     def contentExtentActive(self) -> bool:
@@ -950,7 +857,7 @@ class WeatherPresentationModel(ReadsThemeColours, QObject):
         return QColor(*resolved)
 
 
-class RetainedWeatherPresentation:
+class RetainedWeatherPresentation(RetainedCard[WeatherPresentationModel]):
     """One retained Weather item bound to one neutral runtime service."""
 
     def __init__(
@@ -962,60 +869,16 @@ class RetainedWeatherPresentation:
         fade_opacity: float = 1.0,
         on_settings_requested: Callable[[str], None] | None = None,
     ) -> None:
-        self._model = model
         self._on_settings_requested = on_settings_requested
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "weather",
-            initial_properties={"weatherModel": model},
-            object_name=model.config.widget_id,
-            model_identity=model.config.widget_id,
-            geometry=geometry,
-            fade_opacity=fade_opacity,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "weather", qml_property="weatherModel", widget_id=model.config.widget_id,
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=fade_opacity,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-        signal = getattr(self._retained.item, "settingsRequested", None)
-        if signal is not None and hasattr(signal, "connect"):
-            signal.connect(self._handle_settings_requested)
-        refresh_signal = getattr(self._retained.item, "refreshRequested", None)
-        if refresh_signal is not None and hasattr(refresh_signal, "connect"):
-            refresh_signal.connect(self._model.request_refresh)
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> WeatherPresentationModel:
-        return self._model
+        self._connect("settingsRequested", self._handle_settings_requested)
+        self._connect("refreshRequested", self._model.request_refresh)
 
     def activate(self, thread_manager: Any) -> None:
         self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def _apply_custom_layout_size_payload(
-        self,
-        payload: Mapping[str, object],
-    ) -> None:
-        # Side handles may carry one logical content box. Current-format older
-        # per-value size keys stay ignored so Settings retains authored values.
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self._model.set_content_extent(extent[0], extent[1])
-        else:
-            self._model.clear_content_extent()
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
 
     def apply_config(
         self,
@@ -1036,9 +899,6 @@ class RetainedWeatherPresentation:
     def _handle_settings_requested(self, target: str) -> None:
         if self._on_settings_requested is not None:
             self._on_settings_requested(str(target))
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

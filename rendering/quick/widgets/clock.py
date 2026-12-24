@@ -23,12 +23,12 @@ from core.settings.shadow_direction import (
     resolve_signed_offset,
 )
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
-from rendering.custom_child_geometry import CustomChildSize, child_role_map, clamp_child_geometry
 from rendering.custom_layout_contract import saved_screen_signature_aliases
-from rendering.widget_descriptors import get_widget_runtime_descriptor
 from widgets.clock_ticker import GlobalClockTicker, get_global_clock_ticker
 from widgets.timezone_utils import resolve_timezone
 
+from .card_scaffold import CustomChildren, RetainedCard, custom_child_geometry
+from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .theme_projection import (
     ReadsThemeColours,
     drawn_card_corners,
@@ -60,65 +60,6 @@ _WEEKDAYS = (
 _ANALOG_RING_SHADOW_BASE = (3.0, 3.0)
 _ANALOG_HAND_SHADOW_BASE = (4.0, 4.0)
 _ANALOG_NUMERAL_CONTACT_BASE = (1.0, 1.0)
-
-
-def _bounded_float(value: object, default: float, low: float, high: float) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        parsed = float(default)
-    return max(low, min(high, parsed))
-
-
-def _bounded_int(value: object, default: int, low: int, high: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = int(default)
-    return max(low, min(high, parsed))
-
-
-def _as_bool(value: object, default: bool) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off"}:
-            return False
-    if value is None:
-        return default
-    return bool(value)
-
-
-def _rgba(value: object, default: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
-    if isinstance(value, QColor):
-        color = QColor(value)
-    elif isinstance(value, (tuple, list)) and len(value) in {3, 4}:
-        channels = list(value)
-        if len(channels) == 3:
-            channels.append(255)
-        try:
-            color = QColor(*(max(0, min(255, int(channel))) for channel in channels))
-        except (TypeError, ValueError):
-            color = QColor(*default)
-    else:
-        color = QColor(str(value)) if value is not None else QColor()
-    if not color.isValid():
-        color = QColor(*default)
-    return color.red(), color.green(), color.blue(), color.alpha()
-
-
-def _with_alpha(
-    rgba: tuple[int, int, int, int],
-    alpha_scale: float,
-) -> QColor:
-    color = QColor(*rgba)
-    color.setAlpha(
-        max(0, min(255, int(round(color.alpha() * float(alpha_scale)))))
-    )
-    return color
 
 
 def normalize_clock_display_mode(value: object) -> str:
@@ -202,38 +143,38 @@ class ClockPresentationConfig:
         return cls(
             widget_id=normalized_id,
             time_format=time_format,
-            show_seconds=_as_bool(resolved("show_seconds"), bool(canonical.get("show_seconds", base_canonical["show_seconds"]))),
+            show_seconds=as_bool(resolved("show_seconds"), bool(canonical.get("show_seconds", base_canonical["show_seconds"]))),
             timezone_name=str(resolved("timezone") or canonical.get("timezone", base_canonical["timezone"])),
-            show_timezone=_as_bool(resolved("show_timezone"), bool(canonical.get("show_timezone", base_canonical["show_timezone"]))),
-            show_day_of_week=_as_bool(resolved("show_day_of_week"), bool(base_canonical["show_day_of_week"])),
-            show_date=_as_bool(resolved("show_date"), bool(base_canonical["show_date"])),
-            show_separator=_as_bool(resolved("show_separator"), bool(base_canonical["show_separator"])),
-            separator_thickness=_bounded_float(
+            show_timezone=as_bool(resolved("show_timezone"), bool(canonical.get("show_timezone", base_canonical["show_timezone"]))),
+            show_day_of_week=as_bool(resolved("show_day_of_week"), bool(base_canonical["show_day_of_week"])),
+            show_date=as_bool(resolved("show_date"), bool(base_canonical["show_date"])),
+            show_separator=as_bool(resolved("show_separator"), bool(base_canonical["show_separator"])),
+            separator_thickness=bounded_float(
                 resolved("separator_thickness"), float(base_canonical["separator_thickness"]), 1.0, 8.0
             ),
             calendar_layout=calendar_layout,
-            calendar_font_size=_bounded_int(
+            calendar_font_size=bounded_int(
                 resolved("calendar_font_size"), int(base_canonical["calendar_font_size"]), 8, 256
             ),
             font_family=str(resolved("font_family") or canonical.get("font_family", base_canonical["font_family"])),
-            font_size=_bounded_int(
+            font_size=bounded_int(
                 resolved("font_size"), int(canonical.get("font_size", base_canonical["font_size"])), 8, 512
             ),
-            text_color=_rgba(
+            text_color=rgba(
                 resolved("color"), tuple(canonical.get("color", base_canonical["color"]))
             ),
-            show_background=_as_bool(resolved("show_background"), bool(base_canonical["show_background"])),
-            background_color=_rgba(resolved("bg_color"), tuple(base_canonical["bg_color"])),
-            background_opacity=_bounded_float(
+            show_background=as_bool(resolved("show_background"), bool(base_canonical["show_background"])),
+            background_color=rgba(resolved("bg_color"), tuple(base_canonical["bg_color"])),
+            background_opacity=bounded_float(
                 resolved("bg_opacity"), float(base_canonical["bg_opacity"]), 0.0, 1.0
             ),
-            border_color=_rgba(resolved("border_color"), tuple(base_canonical["border_color"])),
-            border_opacity=_bounded_float(
+            border_color=rgba(resolved("border_color"), tuple(base_canonical["border_color"])),
+            border_opacity=bounded_float(
                 resolved("border_opacity"), float(base_canonical["border_opacity"]), 0.0, 1.0
             ),
             display_mode=display_mode,
-            show_numerals=_as_bool(resolved("show_numerals"), bool(canonical.get("show_numerals", base_canonical["show_numerals"]))),
-            analog_face_shadow=_as_bool(resolved("analog_face_shadow"), bool(base_canonical["analog_face_shadow"])),
+            show_numerals=as_bool(resolved("show_numerals"), bool(canonical.get("show_numerals", base_canonical["show_numerals"]))),
+            analog_face_shadow=as_bool(resolved("analog_face_shadow"), bool(base_canonical["analog_face_shadow"])),
         )
 
     @classmethod
@@ -406,10 +347,10 @@ class ClockPresentationStyle:
         return cls(
             card_style=OverlayCardStyle(
                 shell_enabled=config.show_background,
-                background_color=_with_alpha(
+                background_color=with_alpha(
                     config.background_color, config.background_opacity
                 ),
-                border_color=_with_alpha(
+                border_color=with_alpha(
                     config.border_color, config.border_opacity
                 ),
                 border_width=max(0.0, float(border_width)),
@@ -418,7 +359,7 @@ class ClockPresentationStyle:
                 shadow_enabled=(
                     config.show_background and frame_shadow_enabled
                 ),
-                shadow_color=_with_alpha(shadow_rgba, frame_opacity),
+                shadow_color=with_alpha(shadow_rgba, frame_opacity),
                 shadow_blur=min(80.0, shadow.blur_radius),
                 shadow_offset_x=card_offset[0],
                 shadow_offset_y=card_offset[1],
@@ -431,7 +372,7 @@ class ClockPresentationStyle:
             text_shadow_enabled=text_shadow_enabled,
             text_shadow_soft=resolve_soft_text_shadow(
                 shadow, bare_ink=None if config.show_background else config.text_color),
-            text_shadow_color=_with_alpha(shadow_rgba, text_opacity),
+            text_shadow_color=with_alpha(shadow_rgba, text_opacity),
             text_shadow_offset_x=text_offset[0],
             text_shadow_offset_y=text_offset[1],
             # Analogue depth is family-authored; General Card/Text opacity and
@@ -562,7 +503,7 @@ def clock_config_with_size_payload(
     return replace(config, font_size=max(8, font_size))
 
 
-class ClockPresentationModel(ReadsThemeColours, QObject):
+class ClockPresentationModel(ReadsThemeColours, CustomChildren, QObject):
     """One stable presentation-oriented model per logical Clock instance.
 
     Two semantic notify epochs: ``timeChanged`` carries the once-per-second
@@ -576,6 +517,7 @@ class ClockPresentationModel(ReadsThemeColours, QObject):
     stateChanged = Signal()
     timeChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
 
     def __init__(
         self,
@@ -600,13 +542,7 @@ class ClockPresentationModel(ReadsThemeColours, QObject):
         # changes only the primary font; QML uses its ratio to keep authored
         # calendar/footer/face chrome proportional during CUSTOM wheel/corner.
         self._authored_font_size = max(8, int(config.font_size))
-        descriptor = get_widget_runtime_descriptor(config.widget_id)
-        if descriptor is None:
-            raise RuntimeError(f"Missing runtime descriptor for {config.widget_id!r}")
-        self._custom_child_roles = child_role_map(descriptor.custom_child_roles)
-        self._custom_child_geometry: dict[str, CustomChildSize] = {
-            role_id: CustomChildSize() for role_id in self._custom_child_roles
-        }
+        self._admit_custom_children(config.widget_id)
 
     @property
     def config(self) -> ClockPresentationConfig:
@@ -694,39 +630,6 @@ class ClockPresentationModel(ReadsThemeColours, QObject):
         return self.apply_config(
             replace(self._snapshot.config, display_mode=normalized)
         )
-
-    def set_custom_child_geometry(self, child_geometry: object) -> bool:
-        """Project variant-local Clock child geometry without touching ticker cadence."""
-
-        raw = child_geometry if isinstance(child_geometry, Mapping) else {}
-        resolved: dict[str, CustomChildSize] = {}
-        for role_id, role in self._custom_child_roles.items():
-            value = raw.get(role_id) if isinstance(raw, Mapping) else None
-            if not isinstance(value, Mapping):
-                resolved[role_id] = CustomChildSize()
-                continue
-            resolved[role_id] = clamp_child_geometry(
-                role,
-                value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0),
-                value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0),
-                value.get("alignment"),
-                value.get("anchor"),
-            )
-        if resolved == self._custom_child_geometry:
-            return False
-        self._custom_child_geometry = resolved
-        self.customGeometryChanged.emit()
-        return True
-
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {
-            role_id: geometry.to_mapping()
-            for role_id, geometry in self._custom_child_geometry.items()
-            if not geometry.is_authored
-        }
 
     def _publish_tick(self) -> None:
         next_snapshot = self._build_snapshot(
@@ -1069,7 +972,7 @@ def derive_clock_variant_geometry(
     return OverlayWidgetGeometry(x, y, width, height)
 
 
-class RetainedClockPresentation:
+class RetainedClockPresentation(RetainedCard[ClockPresentationModel]):
     """One retained Clock item, stable model, and exact variant geometry owner."""
 
     def __init__(
@@ -1086,7 +989,6 @@ class RetainedClockPresentation:
             [str, OverlayWidgetGeometry, Mapping[str, object]], None
         ] | None = None,
     ) -> None:
-        self._model = model
         self._display_bounds = display_bounds
         self._display_identity = str(display_identity)
         self._geometry_store = geometry_store or ClockGeometryVariantStore()
@@ -1094,14 +996,9 @@ class RetainedClockPresentation:
         self._geometry_commit_handler: (
             Callable[[OverlayWidgetGeometry], object] | None
         ) = None
-        self._retained = host.create_family_widget(
-            "clocks",
-            initial_properties={"clockModel": model},
-            object_name=model.config.widget_id,
-            model_identity=model.config.widget_id,
-            geometry=geometry,
-            fade_opacity=fade_opacity,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "clocks", qml_property="clockModel", widget_id=model.config.widget_id,
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=fade_opacity,
         )
         self._geometry_store.remember(
             model.config.widget_id,
@@ -1110,23 +1007,7 @@ class RetainedClockPresentation:
             geometry,
             font_size=model.config.font_size,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # The Expanded Visualizer cover pauses the tick (presentation only) and resumes it on uncover.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-        toggle_signal = getattr(self._retained.item, "toggleModeRequested", None)
-        if toggle_signal is not None and hasattr(toggle_signal, "connect"):
-            toggle_signal.connect(self.toggle_display_mode)
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> ClockPresentationModel:
-        return self._model
+        self._connect("toggleModeRequested", self.toggle_display_mode)
 
     @property
     def geometry(self) -> OverlayWidgetGeometry:
@@ -1136,11 +1017,8 @@ class RetainedClockPresentation:
     def activate(self, thread_manager: Any) -> None:
         self._model.activate(thread_manager)
 
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
     def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
+        super().set_geometry(geometry)
         self._geometry_store.remember(
             self._model.config.widget_id,
             self._display_identity,
@@ -1149,10 +1027,7 @@ class RetainedClockPresentation:
             font_size=self._model.config.font_size,
         )
 
-    def _apply_custom_layout_size_payload(
-        self,
-        payload: Mapping[str, object],
-    ) -> None:
+    def _apply_custom_layout_size_payload(self, payload: Mapping[str, object]) -> None:
         if self._model.apply_config(
             clock_config_with_size_payload(self._model.config, payload)
         ):
@@ -1163,8 +1038,7 @@ class RetainedClockPresentation:
                 self.geometry,
                 font_size=self._model.config.font_size,
             )
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
+        self._model.set_custom_child_geometry(payload.get("child_geometry"))
 
     @property
     def display_identity(self) -> str:
@@ -1297,7 +1171,7 @@ class RetainedClockPresentation:
 
     def retire(self) -> bool:
         self._geometry_commit_handler = None
-        return self._retained.retire()
+        return super().retire()
 
 
 __all__ = [

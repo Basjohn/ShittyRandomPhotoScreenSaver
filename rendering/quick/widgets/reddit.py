@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from pathlib import Path
 import math
 import re
 import time
@@ -32,10 +31,10 @@ from core.settings.shadow_direction import (
     resolve_signed_offset,
 )
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
-from rendering.custom_child_geometry import CustomChildSize, child_role_map, clamp_child_geometry
 from rendering.quick.column_rails import normalize_column_rails
-from rendering.widget_descriptors import get_widget_runtime_descriptor
 
+from .card_scaffold import CustomChildren, InteractiveCard, custom_child_geometry
+from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .logos import REDDIT_LOGO
 from .theme_projection import (
     ReadsThemeColours,
@@ -54,7 +53,6 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
 
 
@@ -75,60 +73,6 @@ _STYLE_KEYS = frozenset(
         "border_opacity",
     }
 )
-
-
-def _bounded_float(value: object, default: float, low: float, high: float) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        parsed = float(default)
-    return max(low, min(high, parsed))
-
-
-def _bounded_int(value: object, default: int, low: int, high: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = int(default)
-    return max(low, min(high, parsed))
-
-
-def _as_bool(value: object, default: bool) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off"}:
-            return False
-    if value is None:
-        return default
-    return bool(value)
-
-
-def _rgba(value: object, default: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
-    if isinstance(value, QColor):
-        color = QColor(value)
-    elif isinstance(value, (tuple, list)) and len(value) in {3, 4}:
-        channels = list(value)
-        if len(channels) == 3:
-            channels.append(255)
-        try:
-            color = QColor(*(max(0, min(255, int(channel))) for channel in channels))
-        except (TypeError, ValueError):
-            color = QColor(*default)
-    else:
-        color = QColor(str(value)) if value is not None else QColor()
-    if not color.isValid():
-        color = QColor(*default)
-    return color.red(), color.green(), color.blue(), color.alpha()
-
-
-def _with_alpha(rgba: tuple[int, int, int, int], scale: float) -> QColor:
-    color = QColor(*rgba)
-    color.setAlpha(max(0, min(255, int(round(color.alpha() * float(scale))))))
-    return color
 
 
 def _display_title(value: object) -> str:
@@ -215,20 +159,20 @@ class RedditPresentationConfig:
         return cls(
             widget_id=normalized_id,
             subreddit=subreddit_slug(merged["subreddit"] or canonical["subreddit"]),
-            limit=_bounded_int(merged["limit"], int(canonical["limit"]), 1, 25),
+            limit=bounded_int(merged["limit"], int(canonical["limit"]), 1, 25),
             font_family=str(merged["font_family"] or base["font_family"]),
-            font_size=_bounded_int(merged["font_size"], int(base["font_size"]), 8, 96),
-            text_color=_rgba(merged["color"], tuple(base["color"])),
-            show_background=_as_bool(merged["show_background"], bool(base["show_background"])),
-            background_color=_rgba(merged["bg_color"], tuple(base["bg_color"])),
-            background_opacity=_bounded_float(merged["bg_opacity"], float(base["bg_opacity"]), 0.0, 1.0),
-            border_color=_rgba(merged["border_color"], tuple(base["border_color"])),
-            border_opacity=_bounded_float(merged["border_opacity"], float(base["border_opacity"]), 0.0, 1.0),
-            header_fill_color=_rgba(merged["header_fill_color"], tuple(base["header_fill_color"])),
-            header_border_color=_rgba(merged["header_border_color"], tuple(base["header_border_color"])),
-            header_text_color=_rgba(merged["header_text_color"], tuple(base["header_text_color"])),
-            show_separators=_as_bool(merged["show_separators"], bool(base["show_separators"])),
-            show_refresh_spiral=_as_bool(merged["show_refresh_spiral"], bool(base["show_refresh_spiral"])),
+            font_size=bounded_int(merged["font_size"], int(base["font_size"]), 8, 96),
+            text_color=rgba(merged["color"], tuple(base["color"])),
+            show_background=as_bool(merged["show_background"], bool(base["show_background"])),
+            background_color=rgba(merged["bg_color"], tuple(base["bg_color"])),
+            background_opacity=bounded_float(merged["bg_opacity"], float(base["bg_opacity"]), 0.0, 1.0),
+            border_color=rgba(merged["border_color"], tuple(base["border_color"])),
+            border_opacity=bounded_float(merged["border_opacity"], float(base["border_opacity"]), 0.0, 1.0),
+            header_fill_color=rgba(merged["header_fill_color"], tuple(base["header_fill_color"])),
+            header_border_color=rgba(merged["header_border_color"], tuple(base["header_border_color"])),
+            header_text_color=rgba(merged["header_text_color"], tuple(base["header_text_color"])),
+            show_separators=as_bool(merged["show_separators"], bool(base["show_separators"])),
+            show_refresh_spiral=as_bool(merged["show_refresh_spiral"], bool(base["show_refresh_spiral"])),
         )
 
     @classmethod
@@ -331,10 +275,10 @@ class RedditPresentationStyle:
         return cls(
             card_style=OverlayCardStyle(
                 shell_enabled=config.show_background,
-                background_color=_with_alpha(
+                background_color=with_alpha(
                     config.background_color, config.background_opacity
                 ),
-                border_color=_with_alpha(config.border_color, config.border_opacity),
+                border_color=with_alpha(config.border_color, config.border_opacity),
                 border_width=max(0.0, float(border_width)),
                 **drawn_card_corners("reddit"),
                 padding=14.0,
@@ -342,7 +286,7 @@ class RedditPresentationStyle:
                     config.show_background
                     and shadow.enabled
                 ),
-                shadow_color=_with_alpha(
+                shadow_color=with_alpha(
                     shadow_rgba,
                     shadow.frame_opacity,
                 ),
@@ -357,7 +301,7 @@ class RedditPresentationStyle:
             text_shadow_enabled=shadow.text_enabled,
             text_shadow_soft=resolve_soft_text_shadow(
                 shadow, bare_ink=None if config.show_background else config.text_color),
-            text_shadow_color=_with_alpha(
+            text_shadow_color=with_alpha(
                 shadow_rgba,
                 shadow.text_opacity,
             ),
@@ -472,12 +416,13 @@ class RedditPresentationSnapshot:
 _MAX_HELD_POSTS = 25
 
 
-class RedditPresentationModel(ReadsThemeColours, QObject):
+class RedditPresentationModel(ReadsThemeColours, CustomChildren, QObject):
     """Stable coherent state for one Reddit or Reddit2 retained card."""
 
     THEME_COLOURS = ("ageColor", "separatorColor")
     stateChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
     columnOrderChanged = Signal()  # Discrete rail reorder, independent of child/parent geometry.
 
     def __init__(
@@ -505,14 +450,8 @@ class RedditPresentationModel(ReadsThemeColours, QObject):
         # CUSTOM content-extent override (logical content box, pre-uniform-scale).
         # None on every non-CUSTOM path -> authored size + ``limit`` govern.
         self._content_extent: tuple[int, int] | None = None
-        descriptor = get_widget_runtime_descriptor(config.widget_id)
-        if descriptor is None:
-            raise RuntimeError(f"Missing runtime descriptor for {config.widget_id!r}")
-        self._custom_child_roles = child_role_map(descriptor.custom_child_roles)
+        self._admit_custom_children(config.widget_id)
         self._custom_column_order: tuple[str, ...] | None = None
-        self._custom_child_geometry: dict[str, CustomChildSize] = {
-            role_id: CustomChildSize() for role_id in self._custom_child_roles
-        }
 
     @property
     def config(self) -> RedditPresentationConfig:
@@ -769,31 +708,6 @@ class RedditPresentationModel(ReadsThemeColours, QObject):
         return self._row_model.replace_rows(self._held_rows[:materialized])
 
 
-    def set_custom_child_geometry(self, child_geometry: object) -> bool:
-        """Project shared Reddit child-role geometry without touching provider state."""
-
-        raw = child_geometry if isinstance(child_geometry, Mapping) else {}
-        resolved: dict[str, CustomChildSize] = {}
-        for role_id, role in self._custom_child_roles.items():
-            value = raw.get(role_id) if isinstance(raw, Mapping) else None
-            if not isinstance(value, Mapping):
-                resolved[role_id] = CustomChildSize()
-                continue
-            resolved[role_id] = clamp_child_geometry(
-                role,
-                value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0),
-                value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0),
-                value.get("alignment"),
-                value.get("anchor"),
-            )
-        if resolved == self._custom_child_geometry:
-            return False
-        self._custom_child_geometry = resolved
-        self.customGeometryChanged.emit()
-        return True
-
     def set_custom_column_order(self, order: object) -> bool:
         normalized = normalize_column_rails("reddit", order)
         if self._custom_column_order == normalized:
@@ -805,14 +719,6 @@ class RedditPresentationModel(ReadsThemeColours, QObject):
     @Property("QVariantList", notify=columnOrderChanged)
     def customColumnOrder(self) -> list[str]:
         return list(self._custom_column_order or ())
-
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {
-            role_id: geometry.to_mapping()
-            for role_id, geometry in self._custom_child_geometry.items()
-            if not geometry.is_authored
-        }
 
     def admit_url(self, url: object) -> bool:
         if not self.is_active or not self._snapshot.interaction_enabled:
@@ -974,7 +880,7 @@ class RedditPresentationModel(ReadsThemeColours, QObject):
         return self.style.text_shadow_offset_y
 
 
-class RetainedRedditPresentation:
+class RetainedRedditPresentation(InteractiveCard[RedditPresentationModel]):
     """One retained family item for either Reddit member."""
 
     def __init__(
@@ -987,90 +893,21 @@ class RetainedRedditPresentation:
         on_open_requested: Callable[[str], Any] | None = None,
         on_refresh_requested: Callable[[], Any] | None = None,
     ) -> None:
-        self._model = model
         self._on_open_requested = on_open_requested
         self._on_refresh_requested = on_refresh_requested
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "reddit",
-            initial_properties={"redditModel": model},
-            object_name=model.config.widget_id,
-            model_identity=model.config.widget_id,
-            geometry=geometry,
-            fade_opacity=fade_opacity,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "reddit", qml_property="redditModel", widget_id=model.config.widget_id,
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=fade_opacity,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-        host.set_widget_input_state_handler(self._retained, self.apply_input_state)
-        open_signal = getattr(self._retained.item, "openPostRequested", None)
-        if open_signal is not None and hasattr(open_signal, "connect"):
-            open_signal.connect(self._handle_open_requested)
-        refresh_signal = getattr(self._retained.item, "refreshRequested", None)
-        if refresh_signal is not None and hasattr(refresh_signal, "connect"):
-            refresh_signal.connect(self._handle_refresh_requested)
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> RedditPresentationModel:
-        return self._model
+        self._connect("openPostRequested", self._handle_open_requested)
+        self._connect("refreshRequested", self._handle_refresh_requested)
 
     def activate(self, thread_manager: Any | None = None) -> None:
         self._model.activate(thread_manager)
 
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def _apply_custom_layout_size_payload(
-        self,
-        payload: Mapping[str, object],
-    ) -> None:
-        # H9: the uniform CUSTOM scale is still derived from the outer rect, so a
-        # stale scaled ``font_size`` from a pre-H9 committed layout is ignored.
-        # The one key honoured is ``content_extent`` (the CUSTOM-scoped side-resize
-        # box): vertical drives the effective visible count + row/separator spread,
-        # horizontal relaxes width truncation. Its absence clears any override so
-        # the card returns to its ``limit``/authored size. Runs for both live edit
-        # and committed replay, so a saved extent restores on load + slot.
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self._model.set_content_extent(extent[0], extent[1])
-        else:
-            self._model.clear_content_extent()
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
-        order = payload.get("column_rails") if isinstance(payload, Mapping) else None
-        self._model.set_custom_column_order(order)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def set_interaction_enabled(self, enabled: bool) -> bool:
-        return self._model.set_interaction_enabled(enabled)
-
-    def apply_input_state(self, input_state: object) -> bool:
-        """Resolve primitive display input facts into pointer admission."""
-
-        if isinstance(input_state, Mapping):
-            value = input_state.get
-        else:
-            def value(name, default):
-                return getattr(input_state, name, default)
-        enabled = (
-            bool(value("admission_open", True))
-            and not bool(value("exiting", False))
-            and (
-                bool(value("interaction_mode_enabled", False))
-                or bool(value("ctrl_held", False))
-            )
-        )
-        return self._model.set_interaction_enabled(enabled)
+    def _apply_custom_layout_size_payload(self, payload: Mapping[str, object]) -> None:
+        super()._apply_custom_layout_size_payload(payload)
+        self._model.set_custom_column_order(payload.get("column_rails"))
 
     def apply_config(
         self,
@@ -1100,9 +937,6 @@ class RetainedRedditPresentation:
         if self._on_refresh_requested is not None:
             return bool(self._on_refresh_requested())
         return self._model.request_refresh()
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

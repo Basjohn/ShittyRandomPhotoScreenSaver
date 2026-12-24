@@ -639,7 +639,7 @@ def test_followed_news_real_host_admission_and_grouped_custom_lifecycle(qt_app, 
         })
         payload = {"content_extent": [650.0, 460.0],
                    "child_geometry": {"header": {"x_offset": 0.025}}}
-        model.apply_custom_layout_size_payload(payload)
+        host.presentation_for_model_identity("steam_progress").apply_custom_layout_size_payload(payload)
         assert model.authoredWidth == 650 and model.authoredHeight == 460
         assert "header" in model.customChildGeometry
         assert "story_tiles" not in model.customChildGeometry

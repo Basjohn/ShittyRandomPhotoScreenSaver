@@ -22,6 +22,7 @@ from core.steam.credentials import (
     read_credential_metadata,
 )
 from core.steam.friend_pulse import (
+    FriendPulseProjection,
     FriendPulseSnapshot,
     project_friend_pulse,
 )
@@ -35,6 +36,7 @@ from core.steam.friend_pulse_cache import (
     refresh_friend_pulse_cache,
 )
 from core.threading.manager import TaskPriority, ThreadManager
+from widgets.runtime_lease import RuntimeLease, SharedOwners, SharedRuntimeOwner
 
 
 _DEFAULT_REFRESH_MINUTES = int(require_canonical_default("widgets.steam.refresh_minutes"))
@@ -78,35 +80,18 @@ class _FriendPulseWorkResult:
     pins: frozenset[str] | None = None
 
 
-_SHARED_OWNERS: dict[tuple[str, object], "_SharedFriendPulseOwner"] = {}
+class _SharedFriendPulseOwner(SharedRuntimeOwner):
+    """One runtime generation's friend list, pins and avatars."""
 
+    name = "Friend Pulse"
+    owners: SharedOwners[_SharedFriendPulseOwner] = SharedOwners()
 
-def _owner_key(runtime_generation: Any, thread_manager: Any) -> tuple[str, object]:
-    return (
-        ("runtime", runtime_generation)
-        if runtime_generation is not None
-        else ("thread_manager", id(thread_manager))
-    )
-
-
-def shared_friend_pulse_owner_count() -> int:
-    return len(_SHARED_OWNERS)
-
-
-def reset_shared_friend_pulse_runtime_for_tests() -> None:
-    for owner in tuple(_SHARED_OWNERS.values()):
-        owner.retire()
-    _SHARED_OWNERS.clear()
-
-
-class _SharedFriendPulseOwner:
     def __init__(
         self,
         *,
         config: FriendPulseRuntimeConfig,
         thread_manager: Any,
         runtime_generation: Any,
-        registry_key: tuple[str, object],
         cache_loader: Callable = load_friend_pulse_cache_snapshot,
         refresh_loader: Callable = refresh_friend_pulse_cache,
         credentials_loader: Callable = load_credentials,
@@ -118,10 +103,8 @@ class _SharedFriendPulseOwner:
         pin_loader: Callable = load_friend_pulse_pins,
         pin_saver: Callable = save_friend_pulse_pins,
     ) -> None:
+        super().__init__(thread_manager=thread_manager, runtime_generation=runtime_generation)
         self._config = config.normalized()
-        self._thread_manager = thread_manager
-        self._runtime_generation = runtime_generation
-        self._registry_key = registry_key
         self._cache_loader, self._refresh_loader = cache_loader, refresh_loader
         self._credentials_loader, self._metadata_loader = (
             credentials_loader,
@@ -135,9 +118,6 @@ class _SharedFriendPulseOwner:
             lambda profile_key: get_steam_cache_dir(profile_key=profile_key)
             / "friend_pulse_avatars"
         )
-        self._leases: weakref.WeakSet[FriendPulseRuntimeService] = weakref.WeakSet()
-        self._active: weakref.WeakSet[FriendPulseRuntimeService] = weakref.WeakSet()
-        self._running = self._retired = False
         self._owner_generation = self._request_id = self._schedule_token = 0
         self._due_cancel: Callable[[], object] | None = None
         self._in_flight = False
@@ -151,24 +131,15 @@ class _SharedFriendPulseOwner:
         self._profile_key: str | None = None
         self._pinned_fingerprints: frozenset[str] = frozenset()
 
-    def is_running(self) -> bool:
-        return self._running and not self._retired
-
-    def is_retired(self) -> bool:
-        return self._retired
-
     @property
     def owner_generation(self) -> int:
         return self._owner_generation
 
-    @property
-    def snapshot(self) -> FriendPulseSnapshot | None:
+    def current_snapshot(self) -> FriendPulseSnapshot | None:
         return self._snapshot
 
     def attach(self, lease: "FriendPulseRuntimeService") -> None:
-        if self._retired:
-            raise RuntimeError("cannot attach to retired Friend Pulse owner")
-        self._leases.add(lease)
+        super().attach(lease)
         self.configure_refresh_minutes(lease.config.refresh_minutes)
 
     def configure_refresh_minutes(self, refresh_minutes: int) -> None:
@@ -192,19 +163,13 @@ class _SharedFriendPulseOwner:
         if not self._in_flight:
             self._schedule_next()
 
-    def detach(self, lease: "FriendPulseRuntimeService") -> None:
-        self.deactivate(lease)
-        self._leases.discard(lease)
-        if not self._leases:
-            self.retire()
-
     def activate(self, lease: "FriendPulseRuntimeService") -> bool:
         if self._retired or lease not in self._leases or self._thread_manager is None:
             return False
-        self._active.add(lease)
+        self._active_leases.add(lease)
         if self._running:
             if self._snapshot is not None:
-                lease._deliver(self._snapshot)
+                lease._deliver_snapshot(self._snapshot)
                 self.request_avatar_hydration()
             return True
         self._running = True
@@ -214,8 +179,8 @@ class _SharedFriendPulseOwner:
         return True
 
     def deactivate(self, lease: "FriendPulseRuntimeService") -> None:
-        self._active.discard(lease)
-        if self._active or not self._running:
+        self._active_leases.discard(lease)
+        if self._active_leases or not self._running:
             return
         self._running = False
         self._owner_generation += 1
@@ -248,10 +213,9 @@ class _SharedFriendPulseOwner:
         self._avatar_source_urls.clear()
         self._friend_steam_ids.clear()
         self._pinned_fingerprints = frozenset()
-        self._active.clear()
+        self._active_leases.clear()
         self._leases.clear()
-        if _SHARED_OWNERS.get(self._registry_key) is self:
-            _SHARED_OWNERS.pop(self._registry_key, None)
+        self.owners.drop(self)
 
     def refresh(self) -> bool:
         if self._retired or not self._running or self._in_flight:
@@ -421,13 +385,13 @@ class _SharedFriendPulseOwner:
                 self._snapshot = snapshot
                 self._snapshot_revision += 1
                 self._avatar_epoch += 1
-            for lease in tuple(self._active):
-                lease._deliver(snapshot)
+            for lease in tuple(self._active_leases):
+                lease._deliver_snapshot(snapshot)
             if snapshot_changed:
                 self.request_avatar_hydration()
         elif pins_changed and self._snapshot is not None:
-            for lease in tuple(self._active):
-                lease._deliver(self._snapshot)
+            for lease in tuple(self._active_leases):
+                lease._deliver_snapshot(self._snapshot)
         if completed_refresh:
             self._schedule_next()
         elif self._running:
@@ -449,7 +413,7 @@ class _SharedFriendPulseOwner:
         ):
             return
         wanted: list[tuple[str, str]] = []
-        for lease in tuple(self._active):
+        for lease in tuple(self._active_leases):
             if not lease._wants_rich_avatars():
                 continue
             for entry in lease._visible_avatar_entries(snapshot):
@@ -572,9 +536,9 @@ class _SharedFriendPulseOwner:
             {key: current_urls[key] for key in changed if key in current_urls}
         )
         if self._snapshot is not None:
-            for lease in tuple(self._active):
+            for lease in tuple(self._active_leases):
                 if lease._wants_rich_avatars():
-                    lease._deliver(self._snapshot)
+                    lease._deliver_snapshot(self._snapshot)
 
     def _fail_closed_ui_dispatch(
         self,
@@ -609,8 +573,7 @@ class _SharedFriendPulseOwner:
         self._avatar_source_urls.clear()
         self._friend_steam_ids.clear()
         self._pinned_fingerprints = frozenset()
-        for lease in tuple(self._active):
-            lease._running = False
+        self.end_active_leases()
 
     def _cancel_due(self) -> None:
         """Cancelled, never only fenced: a fenced deadline stays pending (a QTimer below the application holding its
@@ -621,7 +584,7 @@ class _SharedFriendPulseOwner:
             cancel()
 
     def _schedule_next(self) -> None:
-        if self._retired or not self._running or not self._active:
+        if self._retired or not self._running or not self._active_leases:
             return
         self._cancel_due()
         self._schedule_token += 1
@@ -669,8 +632,8 @@ class _SharedFriendPulseOwner:
             pins.add(fingerprint)
         self._pinned_fingerprints = frozenset(pins)
         if self._snapshot is not None:
-            for lease in tuple(self._active):
-                lease._deliver(self._snapshot)
+            for lease in tuple(self._active_leases):
+                lease._deliver_snapshot(self._snapshot)
 
         profile_key = self._profile_key
         persisted = self._pinned_fingerprints
@@ -692,8 +655,11 @@ class _SharedFriendPulseOwner:
         return True
 
 
-class FriendPulseRuntimeService:
+class FriendPulseRuntimeService(RuntimeLease[_SharedFriendPulseOwner]):
     """Per-display lease joining one generation-scoped neutral owner."""
+
+    owner_type = _SharedFriendPulseOwner
+    consumer_probe = "is_friend_pulse_consumer_alive"
 
     def __init__(
         self,
@@ -711,114 +677,29 @@ class FriendPulseRuntimeService:
         pin_loader: Callable = load_friend_pulse_pins,
         pin_saver: Callable = save_friend_pulse_pins,
     ) -> None:
+        super().__init__(runtime_generation=runtime_generation)
         self._config = (config or FriendPulseRuntimeConfig()).normalized()
-        self._runtime_generation = runtime_generation
-        self._thread_manager: Any = None
-        self._consumer_ref: weakref.ReferenceType | None = None
-        self._owner: _SharedFriendPulseOwner | None = None
-        self._running = self._retired = False
         self._visible_row_indices = tuple(range(self._config.capacity))
-        self._seams = (
-            cache_loader,
-            refresh_loader,
-            credentials_loader,
-            metadata_loader,
-            ui_dispatch,
-            scheduler,
-            avatar_fetcher,
-            avatar_cache_dir_resolver,
-            pin_loader,
-            pin_saver,
+        self._seams = {
+            "cache_loader": cache_loader,
+            "refresh_loader": refresh_loader,
+            "credentials_loader": credentials_loader,
+            "metadata_loader": metadata_loader,
+            "ui_dispatch": ui_dispatch,
+            "scheduler": scheduler,
+            "avatar_fetcher": avatar_fetcher,
+            "avatar_cache_dir_resolver": avatar_cache_dir_resolver,
+            "pin_loader": pin_loader,
+            "pin_saver": pin_saver,
+        }
+
+    def _make_owner(self) -> _SharedFriendPulseOwner:
+        return _SharedFriendPulseOwner(
+            config=self._config,
+            thread_manager=self._thread_manager,
+            runtime_generation=self._runtime_generation,
+            **self._seams,
         )
-
-    @property
-    def shared_owner(self) -> _SharedFriendPulseOwner | None:
-        return self._owner
-
-    @property
-    def runtime_generation(self) -> Any:
-        return self._runtime_generation
-
-    def is_retired(self) -> bool:
-        return self._retired
-
-    def is_running(self) -> bool:
-        return self._running and self._owner is not None and self._owner.is_running()
-
-    def current_snapshot(self) -> FriendPulseSnapshot | None:
-        return self._owner.snapshot if self._owner else None
-
-    def set_thread_manager(self, thread_manager: Any) -> None:
-        self._thread_manager = thread_manager
-
-    def attach_consumer(self, consumer: Any) -> None:
-        if self._retired:
-            raise RuntimeError("cannot attach to retired Friend Pulse lease")
-        current = self._consumer_ref() if self._consumer_ref is not None else None
-        if current is not None and current is not consumer:
-            raise RuntimeError("Friend Pulse lease already belongs to another consumer")
-        if self._owner is not None:
-            return
-        self._consumer_ref = weakref.ref(consumer)
-        if self._runtime_generation is None:
-            self._runtime_generation = getattr(consumer, "_runtime_generation", None)
-        if self._thread_manager is None:
-            self._thread_manager = getattr(consumer, "_thread_manager", None)
-        if self._runtime_generation is None and self._thread_manager is None:
-            raise RuntimeError(
-                "Friend Pulse lease requires runtime generation or ThreadManager"
-            )
-        key = _owner_key(self._runtime_generation, self._thread_manager)
-        owner = _SHARED_OWNERS.get(key)
-        if owner is None or owner.is_retired():
-            owner = _SharedFriendPulseOwner(
-                config=self._config,
-                thread_manager=self._thread_manager,
-                runtime_generation=self._runtime_generation,
-                registry_key=key,
-                cache_loader=self._seams[0],
-                refresh_loader=self._seams[1],
-                credentials_loader=self._seams[2],
-                metadata_loader=self._seams[3],
-                ui_dispatch=self._seams[4],
-                scheduler=self._seams[5],
-                avatar_fetcher=self._seams[6],
-                avatar_cache_dir_resolver=self._seams[7],
-                pin_loader=self._seams[8],
-                pin_saver=self._seams[9],
-            )
-            _SHARED_OWNERS[key] = owner
-        self._owner = owner
-        owner.attach(self)
-
-    def detach_consumer(self, consumer: Any = None) -> None:
-        current = self._consumer_ref() if self._consumer_ref is not None else None
-        if consumer is not None and current is not consumer:
-            return
-        owner = self._owner
-        if owner is not None:
-            owner.detach(self)
-        self._owner = None
-        self._consumer_ref = None
-        self._running = False
-
-    def start(self) -> bool:
-        if self._retired or self._owner is None:
-            return False
-        self._running = self._owner.activate(self)
-        return self._running
-
-    def stop(self) -> None:
-        self._running = False
-        if self._owner:
-            self._owner.deactivate(self)
-
-    def retire(self) -> None:
-        if self._retired:
-            return
-        self._retired = True
-        self.detach_consumer()
-        self._thread_manager = None
 
     def refresh(self) -> bool:
         return bool(self._owner and self._owner.refresh())
@@ -899,7 +780,7 @@ class FriendPulseRuntimeService:
             self._owner.configure_refresh_minutes(self._config.refresh_minutes)
         snapshot = self.current_snapshot()
         if snapshot is not None:
-            self._deliver(snapshot)
+            self._deliver_snapshot(snapshot)
         if self._owner is not None:
             if self._config.capacity != prior_capacity:
                 self._owner.avatar_view_changed()
@@ -913,29 +794,29 @@ class FriendPulseRuntimeService:
     def _wants_rich_avatars(self) -> bool:
         return self._config.privacy_mode == "Rich"
 
-    def _consumer_alive(self) -> bool:
-        consumer = self._consumer_ref() if self._consumer_ref else None
-        return bool(
-            consumer
-            and getattr(consumer, "is_friend_pulse_consumer_alive", lambda: False)()
+    def _deliver_snapshot(self, snapshot: FriendPulseSnapshot) -> None:
+        self._deliver(lambda card: card.on_friend_pulse_runtime_snapshot(snapshot, self._projection(snapshot)))
+
+    def _projection(self, snapshot: FriendPulseSnapshot) -> FriendPulseProjection:
+        """The friends as this display's own settings show them."""
+        owner = self._owner
+        return project_friend_pulse(
+            snapshot,
+            privacy_mode=self._config.privacy_mode,
+            capacity=self._config.capacity,
+            avatar_sources=owner._avatar_sources,
+            friend_action_identities=owner._friend_steam_ids.keys(),
+            pinned_identities=owner._pinned_fingerprints,
         )
 
-    def _deliver(self, snapshot: FriendPulseSnapshot) -> None:
-        consumer = self._consumer_ref() if self._consumer_ref else None
-        if not self._running or not self._consumer_alive() or consumer is None:
-            return
-        consumer.on_friend_pulse_runtime_snapshot(
-            snapshot,
-            project_friend_pulse(
-                snapshot,
-                privacy_mode=self._config.privacy_mode,
-                capacity=self._config.capacity,
-                avatar_sources=(self._owner._avatar_sources if self._owner else {}),
-                friend_action_identities=(
-                    self._owner._friend_steam_ids.keys() if self._owner else ()
-                ),
-                pinned_identities=(
-                    self._owner._pinned_fingerprints if self._owner else ()
-                ),
-            ),
-        )
+
+def shared_friend_pulse_owner_count() -> int:
+    """The living Friend Pulse owners, for cardinality tests."""
+
+    return len(_SharedFriendPulseOwner.owners)
+
+
+def reset_shared_friend_pulse_runtime_for_tests() -> None:
+    """Retire every shared Friend Pulse owner (test isolation only)."""
+
+    _SharedFriendPulseOwner.owners.retire_all_for_tests()

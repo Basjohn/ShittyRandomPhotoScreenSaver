@@ -64,9 +64,7 @@ def test_media_model_consumes_custom_extent_without_mutating_settings() -> None:
     assert "def contentExtentActive" in source
     assert "def contentExtentWidth" in source
     assert "def contentExtentHeight" in source
-    assert 'payload.get("content_extent")' in source
-    assert "self._model.set_content_extent(extent[0], extent[1])" in source
-    assert "self._model.clear_content_extent()" in source
+    assert "class RetainedMediaPresentation(InteractiveCard[MediaPresentationModel])" in source
 
 
 def test_media_vertical_compaction_sheds_lower_priority_metadata() -> None:
@@ -359,11 +357,7 @@ def test_media_custom_child_geometry_stays_on_retained_payload_owner_and_narrow_
     descriptors = _text("rendering/widget_descriptors.py")
 
     assert "customGeometryChanged = Signal()" in source
-    assert "def set_custom_child_geometry(" in source
-    assert "self._custom_child_geometry: dict[str, CustomChildSize]" in source
-    assert "def customChildGeometry" in source
-    assert 'payload.get("child_geometry")' in source
-    assert "self._model.set_custom_child_geometry(child_geometry)" in source
+    assert "class MediaPresentationModel(CustomChildren, QObject)" in source
     for prop in (
         "customArtworkWidthScale",
         "customArtworkHeightScale",
@@ -382,7 +376,7 @@ def test_media_custom_child_geometry_stays_on_retained_payload_owner_and_narrow_
         "customTransportXOffset",
         "customTransportYOffset",
     ):
-        assert f"def {prop}" in source
+        assert f"{prop} = Property(float, child_number(" in source
     media_descriptor = descriptors.split('widget_id="media"', 1)[1].split(
         'widget_id="reddit"', 1
     )[0]

@@ -145,6 +145,31 @@ class FollowedLeaseTests(unittest.TestCase):
             callback()
         self.assertEqual(self.manager.submissions, count)
 
+    def test_a_card_that_fails_ends_neither_the_refresh_nor_the_other_cards(self):
+        cards, told = (_Consumer(), _Consumer()), []
+
+        def fails(state):
+            told.append(state)
+            raise RuntimeError("card failed")
+
+        for card in cards:
+            card.on_games_followed_runtime_snapshot = fails
+        leases = [self._lease(card) for card in cards]
+        with self.assertLogs(level="ERROR"):
+            self.assertTrue(all(lease.start() for lease in leases))
+            self._complete()
+            self._complete()
+        self.assertEqual(told, [_snapshot(), _snapshot(), _snapshot(1), _snapshot(1)])
+        self.assertEqual(len(self.deadlines), 1)
+
+        for card in cards:
+            card.on_games_followed_runtime_refreshing = fails
+        with self.assertLogs(level="ERROR"):
+            self.assertTrue(leases[0].request_refresh())
+            self._complete()
+        self.assertEqual(told[4:], [True, True, False, False, _snapshot(2), _snapshot(2)])
+        self.assertEqual(len(self.deadlines), 2)
+
     def test_busy_state_fans_out_from_one_shared_owner_without_per_display_work(self):
         a, b = _Consumer(), _Consumer()
         first, second = self._lease(a), self._lease(b)

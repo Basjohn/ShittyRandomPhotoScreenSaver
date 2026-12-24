@@ -247,14 +247,8 @@ def _lease(
     consumer: _Consumer,
     *,
     config: GmailRuntimeConfig | None = None,
-    shared: bool = True,
-    backend: _Backend | None = None,
 ) -> GmailRuntimeService:
-    service = GmailRuntimeService(
-        config=config,
-        shared=shared,
-        backend=backend,
-    )
+    service = GmailRuntimeService(config=config)
     if consumer._thread_manager is not None:
         service.set_thread_manager(consumer._thread_manager)
     service.attach_consumer(consumer)
@@ -486,15 +480,6 @@ def test_every_shared_lease_reads_the_canonical_owner_config(
     assert second.config.filter_label == "CATEGORY_UPDATES"
 
 
-def test_standalone_services_never_join_production_owner(_isolated_runtime) -> None:
-    backend, _tmp_path = _isolated_runtime
-    manager = _QueuedIoManager()
-    first = _lease(_Consumer(manager), shared=False, backend=backend)
-    second = _lease(_Consumer(manager), shared=False, backend=backend)
-    assert first.shared_owner is not second.shared_owner
-    assert shared_gmail_owner_count() == 0
-
-
 def test_timer_creation_failure_rolls_back_activation(_isolated_runtime) -> None:
     _backend, _tmp_path = _isolated_runtime
     manager = _QueuedIoManager()
@@ -531,7 +516,7 @@ def test_noupdates_keeps_cache_startup_and_manual_refresh_but_no_timer_or_auto_f
 
 def test_missing_thread_manager_admits_no_work(_isolated_runtime) -> None:
     backend, _tmp_path = _isolated_runtime
-    service = _lease(_Consumer(None), shared=False, backend=backend)
+    service = _lease(_Consumer(None))
     assert service.start() is False
     assert backend.ensure_calls == 0
 
@@ -1067,5 +1052,5 @@ def test_a_failed_snapshot_delivery_is_logged_as_an_error(caplog) -> None:
     service._running = True
     with caplog.at_level(logging.DEBUG):
         service._deliver_snapshot(object())
-    failures = [record for record in caplog.records if "Snapshot delivery failed" in record.getMessage()]
+    failures = [record for record in caplog.records if "Delivery to the card failed" in record.getMessage()]
     assert failures and failures[0].levelno >= logging.ERROR

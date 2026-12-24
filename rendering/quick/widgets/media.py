@@ -24,18 +24,14 @@ from core.settings.shadow_direction import (
 )
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 from rendering.quick.media_artwork import MediaArtworkImageProvider
-from rendering.custom_child_geometry import (
-    CustomChildSize,
-    child_role_map,
-    clamp_child_geometry,
-)
-from rendering.widget_descriptors import get_widget_runtime_descriptor
 
 if TYPE_CHECKING:
     from widgets.media_runtime import MediaRuntimeSnapshot
     from widgets.media_volume_runtime import MediaVolumeRuntimeSnapshot
     from widgets.system_mute_runtime import SystemMuteRuntimeSnapshot
 
+from .card_scaffold import CustomChildren, InteractiveCard, child_number, custom_child_geometry
+from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .logos import provider_logo
 from .theme_projection import (
     drawn_card_corners,
@@ -54,62 +50,7 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
-
-
-def _bounded_float(value: object, default: float, low: float, high: float) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        parsed = float(default)
-    return max(low, min(high, parsed))
-
-
-def _bounded_int(value: object, default: int, low: int, high: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = int(default)
-    return max(low, min(high, parsed))
-
-
-def _as_bool(value: object, default: bool) -> bool:
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off"}:
-            return False
-    return default if value is None else bool(value)
-
-
-def _rgba(
-    value: object, default: tuple[int, int, int, int]
-) -> tuple[int, int, int, int]:
-    if isinstance(value, QColor):
-        color = QColor(value)
-    elif isinstance(value, (tuple, list)) and len(value) in {3, 4}:
-        channels = list(value)
-        if len(channels) == 3:
-            channels.append(255)
-        try:
-            color = QColor(*(max(0, min(255, int(channel))) for channel in channels))
-        except (TypeError, ValueError):
-            color = QColor(*default)
-    else:
-        color = QColor(str(value)) if value is not None else QColor()
-    if not color.isValid():
-        color = QColor(*default)
-    return color.red(), color.green(), color.blue(), color.alpha()
-
-
-def _with_alpha(rgba: tuple[int, int, int, int], scale: float) -> QColor:
-    color = QColor(*rgba)
-    color.setAlpha(max(0, min(255, int(round(color.alpha() * scale)))))
-    return color
 
 
 _TITLE_CASE_WORD_RE = re.compile(r"[^\W_]+(?:['’][^\W_]+)*", re.UNICODE)
@@ -216,75 +157,75 @@ class MediaPresentationConfig:
             widget_id=str(widget_id or "media"),
             provider=preserve_provider_setting(merged["provider"] or defaults["provider"]),
             font_family=str(merged["font_family"] or defaults["font_family"]),
-            font_size=_bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 256),
-            text_color=_rgba(merged["color"], tuple(defaults["color"])),
-            show_background=_as_bool(merged["show_background"], bool(defaults["show_background"])),
-            background_color=_rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            background_opacity=_bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
-            border_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            border_opacity=_bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
-            header_fill_color=_rgba(merged["header_fill_color"], tuple(defaults["header_fill_color"])),
-            header_border_color=_rgba(merged["header_border_color"], tuple(defaults["header_border_color"])),
-            header_text_color=_rgba(merged["header_text_color"], tuple(defaults["header_text_color"])),
-            show_header_frame=_as_bool(merged["show_header_frame"], bool(defaults["show_header_frame"])),
-            show_album=_as_bool(merged["show_album"], bool(defaults["show_album"])),
-            show_playback_state=_as_bool(merged["show_playback_state"], bool(defaults["show_playback_state"])),
-            artwork_size=_bounded_int(merged["artwork_size"], int(defaults["artwork_size"]), 48, 512),
-            rounded_artwork_border=_as_bool(merged["rounded_artwork_border"], bool(defaults["rounded_artwork_border"])),
-            show_controls=_as_bool(merged["show_controls"], bool(defaults["show_controls"])),
-            playback_progress_enabled=_as_bool(
+            font_size=bounded_int(merged["font_size"], int(defaults["font_size"]), 8, 256),
+            text_color=rgba(merged["color"], tuple(defaults["color"])),
+            show_background=as_bool(merged["show_background"], bool(defaults["show_background"])),
+            background_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
+            background_opacity=bounded_float(merged["bg_opacity"], float(defaults["bg_opacity"]), 0.0, 1.0),
+            border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            border_opacity=bounded_float(merged["border_opacity"], float(defaults["border_opacity"]), 0.0, 1.0),
+            header_fill_color=rgba(merged["header_fill_color"], tuple(defaults["header_fill_color"])),
+            header_border_color=rgba(merged["header_border_color"], tuple(defaults["header_border_color"])),
+            header_text_color=rgba(merged["header_text_color"], tuple(defaults["header_text_color"])),
+            show_header_frame=as_bool(merged["show_header_frame"], bool(defaults["show_header_frame"])),
+            show_album=as_bool(merged["show_album"], bool(defaults["show_album"])),
+            show_playback_state=as_bool(merged["show_playback_state"], bool(defaults["show_playback_state"])),
+            artwork_size=bounded_int(merged["artwork_size"], int(defaults["artwork_size"]), 48, 512),
+            rounded_artwork_border=as_bool(merged["rounded_artwork_border"], bool(defaults["rounded_artwork_border"])),
+            show_controls=as_bool(merged["show_controls"], bool(defaults["show_controls"])),
+            playback_progress_enabled=as_bool(
                 merged["playback_progress_enabled"], bool(defaults["playback_progress_enabled"])
             ),
-            playback_progress_height=_bounded_int(
+            playback_progress_height=bounded_int(
                 merged["playback_progress_height"], int(defaults["playback_progress_height"]), 3, 18
             ),
-            playback_progress_fill_color=_rgba(
+            playback_progress_fill_color=rgba(
                 merged["playback_progress_fill_color"], tuple(defaults["playback_progress_fill_color"])
             ),
-            playback_progress_track_color=_rgba(
+            playback_progress_track_color=rgba(
                 merged["playback_progress_track_color"], tuple(defaults["playback_progress_track_color"])
             ),
-            playback_progress_shadow_color=_rgba(
+            playback_progress_shadow_color=rgba(
                 merged["playback_progress_shadow_color"], tuple(defaults["playback_progress_shadow_color"])
             ),
-            playback_progress_shadow_enabled=_as_bool(
+            playback_progress_shadow_enabled=as_bool(
                 merged["playback_progress_shadow_enabled"], bool(defaults["playback_progress_shadow_enabled"])
             ),
-            playback_progress_glow_enabled=_as_bool(
+            playback_progress_glow_enabled=as_bool(
                 merged["playback_progress_glow_enabled"], bool(defaults["playback_progress_glow_enabled"])
             ),
-            playback_progress_glow_color=_rgba(
+            playback_progress_glow_color=rgba(
                 merged["playback_progress_glow_color"], tuple(defaults["playback_progress_glow_color"])
             ),
-            app_volume_enabled=_as_bool(
+            app_volume_enabled=as_bool(
                 merged["spotify_volume_enabled"], bool(defaults["spotify_volume_enabled"])
             ),
-            app_volume_fill_color=_rgba(
+            app_volume_fill_color=rgba(
                 merged["spotify_volume_fill_color"], tuple(defaults["spotify_volume_fill_color"])
             ),
-            app_volume_border_color=_rgba(
+            app_volume_border_color=rgba(
                 merged["spotify_volume_border_color"], tuple(defaults["spotify_volume_border_color"])
             ),
-            app_volume_border_width_px=_bounded_float(
+            app_volume_border_width_px=bounded_float(
                 merged["spotify_volume_border_width_px"],
                 float(defaults["spotify_volume_border_width_px"]), 0.0, 8.0
             ),
-            app_volume_track_color=_rgba(
+            app_volume_track_color=rgba(
                 merged["spotify_volume_track_color"], tuple(defaults["spotify_volume_track_color"])
             ),
-            system_mute_enabled=_as_bool(
+            system_mute_enabled=as_bool(
                 merged["mute_button_enabled"], bool(defaults["mute_button_enabled"])
             ),
-            controls_surface_color=_rgba(merged["bg_color"], tuple(defaults["bg_color"])),
+            controls_surface_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
             controls_surface_material=transport_material,
-            controls_border_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            controls_separator_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            controls_icon_color=_rgba(merged["color"], tuple(defaults["color"])),
-            system_mute_background_color=_rgba(merged["bg_color"], tuple(defaults["bg_color"])),
-            system_mute_border_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            system_mute_inner_border_color=_rgba(merged["border_color"], tuple(defaults["border_color"])),
-            system_mute_icon_color=_rgba(merged["color"], tuple(defaults["color"])),
-            system_mute_muted_icon_color=_rgba(merged["color"], tuple(defaults["color"])),
+            controls_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            controls_separator_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            controls_icon_color=rgba(merged["color"], tuple(defaults["color"])),
+            system_mute_background_color=rgba(merged["bg_color"], tuple(defaults["bg_color"])),
+            system_mute_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            system_mute_inner_border_color=rgba(merged["border_color"], tuple(defaults["border_color"])),
+            system_mute_icon_color=rgba(merged["color"], tuple(defaults["color"])),
+            system_mute_muted_icon_color=rgba(merged["color"], tuple(defaults["color"])),
         )
 
     @classmethod
@@ -493,10 +434,10 @@ class MediaPresentationStyle:
         return cls(
             card_style=OverlayCardStyle(
                 shell_enabled=config.show_background,
-                background_color=_with_alpha(
+                background_color=with_alpha(
                     config.background_color, config.background_opacity
                 ),
-                border_color=_with_alpha(config.border_color, config.border_opacity),
+                border_color=with_alpha(config.border_color, config.border_opacity),
                 border_width=max(0.0, float(border_width)),
                 **drawn_card_corners("media"),
                 padding=20.0,
@@ -504,7 +445,7 @@ class MediaPresentationStyle:
                     config.show_background
                     and shadow.enabled
                 ),
-                shadow_color=_with_alpha(
+                shadow_color=with_alpha(
                     shadow_rgba,
                     shadow.frame_opacity,
                 ),
@@ -519,14 +460,14 @@ class MediaPresentationStyle:
             text_shadow_enabled=shadow.text_enabled,
             text_shadow_soft=resolve_soft_text_shadow(
                 shadow, bare_ink=None if config.show_background else config.text_color),
-            text_shadow_color=_with_alpha(
+            text_shadow_color=with_alpha(
                 shadow_rgba,
                 shadow.text_opacity,
             ),
             text_shadow_offset_x=float(text_offset[0]),
             text_shadow_offset_y=float(text_offset[1]),
             surface_shadow_enabled=shadow.enabled,
-            surface_shadow_color=_with_alpha(
+            surface_shadow_color=with_alpha(
                 shadow_rgba,
                 shadow.frame_opacity * 0.45,
             ),
@@ -567,11 +508,12 @@ class MediaPresentationSnapshot:
     system_muted: bool = False
 
 
-class MediaPresentationModel(QObject):
+class MediaPresentationModel(CustomChildren, QObject):
     """Stable coherent snapshot consumer for one retained Media card."""
 
     stateChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
     volumeTargetChanged = Signal(str, str)
 
     def __init__(
@@ -605,17 +547,7 @@ class MediaPresentationModel(QObject):
         # Settings remain the sole authority for font/artwork values; corner/
         # wheel resize continues to apply the retained root's uniform transform.
         self._content_extent: tuple[int, int] | None = None
-        # CUSTOM child geometry is presentation-only retained state. The shared
-        # session owns normalized persistence in size_payload.child_geometry;
-        # Media projects the descriptor map as one constant-size retained value,
-        # never one Python field/schema branch per newly admitted child role.
-        descriptor = get_widget_runtime_descriptor("media")
-        if descriptor is None or not descriptor.custom_child_roles:
-            raise RuntimeError("Media CUSTOM child-role descriptor is missing")
-        self._custom_child_roles = child_role_map(descriptor.custom_child_roles)
-        self._custom_child_geometry: dict[str, CustomChildSize] = {
-            role_id: CustomChildSize() for role_id in self._custom_child_roles
-        }
+        self._admit_custom_children("media")
         self._active = False
         self._retired = False
 
@@ -817,48 +749,6 @@ class MediaPresentationModel(QObject):
         self._content_extent = None
         self.stateChanged.emit()
         return True
-
-    def set_custom_child_geometry(self, child_geometry: object) -> bool:
-        """Project descriptor-normalized Media child geometry into retained state.
-
-        This is called only at CUSTOM hydration/edit payload boundaries. It does
-        not touch GSMTC, artwork decoding, volume ownership, mute ownership or
-        Settings. One narrow signal updates retained geometry consumers without
-        waking unrelated Media state bindings on every drag sample.
-        """
-
-        raw = child_geometry if isinstance(child_geometry, Mapping) else {}
-        resolved: dict[str, CustomChildSize] = {}
-        for role_id, role in self._custom_child_roles.items():
-            value = raw.get(role_id) if isinstance(raw, Mapping) else None
-            if not isinstance(value, Mapping):
-                resolved[role_id] = CustomChildSize()
-                continue
-            resolved[role_id] = clamp_child_geometry(
-                role,
-                value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0),
-                value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0),
-                value.get("alignment"),
-                value.get("anchor"),
-            )
-        if resolved == self._custom_child_geometry:
-            return False
-        self._custom_child_geometry = resolved
-        self.customGeometryChanged.emit()
-        return True
-
-    def _custom_geometry_for(self, role_id: str) -> CustomChildSize:
-        return self._custom_child_geometry.get(role_id, CustomChildSize())
-
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {
-            role_id: geometry.to_mapping()
-            for role_id, geometry in self._custom_child_geometry.items()
-            if not geometry.is_authored
-        }
 
     def request_transport(self, key: str) -> bool:
         """Route one admitted semantic transport action to the existing owner."""
@@ -1464,69 +1354,22 @@ class MediaPresentationModel(QObject):
     def roundedArtwork(self) -> bool:
         return self.config.rounded_artwork_border
 
-    @Property(float, notify=customGeometryChanged)
-    def customArtworkWidthScale(self) -> float:
-        return float(self._custom_geometry_for("artwork").width_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customArtworkHeightScale(self) -> float:
-        return float(self._custom_geometry_for("artwork").height_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customArtworkXOffset(self) -> float:
-        return float(self._custom_geometry_for("artwork").x_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customArtworkYOffset(self) -> float:
-        return float(self._custom_geometry_for("artwork").y_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customSeekWidthScale(self) -> float:
-        return float(self._custom_geometry_for("seek_bar").width_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customSeekHeightScale(self) -> float:
-        return float(self._custom_geometry_for("seek_bar").height_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customSeekXOffset(self) -> float:
-        return float(self._custom_geometry_for("seek_bar").x_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customSeekYOffset(self) -> float:
-        return float(self._custom_geometry_for("seek_bar").y_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customVolumeWidthScale(self) -> float:
-        return float(self._custom_geometry_for("volume_bar").width_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customVolumeHeightScale(self) -> float:
-        return float(self._custom_geometry_for("volume_bar").height_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customVolumeXOffset(self) -> float:
-        return float(self._custom_geometry_for("volume_bar").x_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customVolumeYOffset(self) -> float:
-        return float(self._custom_geometry_for("volume_bar").y_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customTransportWidthScale(self) -> float:
-        return float(self._custom_geometry_for("transport_controls").width_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customTransportHeightScale(self) -> float:
-        return float(self._custom_geometry_for("transport_controls").height_scale)
-
-    @Property(float, notify=customGeometryChanged)
-    def customTransportXOffset(self) -> float:
-        return float(self._custom_geometry_for("transport_controls").x_offset)
-
-    @Property(float, notify=customGeometryChanged)
-    def customTransportYOffset(self) -> float:
-        return float(self._custom_geometry_for("transport_controls").y_offset)
+    customArtworkWidthScale = Property(float, child_number("artwork", "width_scale"), notify=customGeometryChanged)
+    customArtworkHeightScale = Property(float, child_number("artwork", "height_scale"), notify=customGeometryChanged)
+    customArtworkXOffset = Property(float, child_number("artwork", "x_offset"), notify=customGeometryChanged)
+    customArtworkYOffset = Property(float, child_number("artwork", "y_offset"), notify=customGeometryChanged)
+    customSeekWidthScale = Property(float, child_number("seek_bar", "width_scale"), notify=customGeometryChanged)
+    customSeekHeightScale = Property(float, child_number("seek_bar", "height_scale"), notify=customGeometryChanged)
+    customSeekXOffset = Property(float, child_number("seek_bar", "x_offset"), notify=customGeometryChanged)
+    customSeekYOffset = Property(float, child_number("seek_bar", "y_offset"), notify=customGeometryChanged)
+    customVolumeWidthScale = Property(float, child_number("volume_bar", "width_scale"), notify=customGeometryChanged)
+    customVolumeHeightScale = Property(float, child_number("volume_bar", "height_scale"), notify=customGeometryChanged)
+    customVolumeXOffset = Property(float, child_number("volume_bar", "x_offset"), notify=customGeometryChanged)
+    customVolumeYOffset = Property(float, child_number("volume_bar", "y_offset"), notify=customGeometryChanged)
+    customTransportWidthScale = Property(float, child_number("transport_controls", "width_scale"), notify=customGeometryChanged)
+    customTransportHeightScale = Property(float, child_number("transport_controls", "height_scale"), notify=customGeometryChanged)
+    customTransportXOffset = Property(float, child_number("transport_controls", "x_offset"), notify=customGeometryChanged)
+    customTransportYOffset = Property(float, child_number("transport_controls", "y_offset"), notify=customGeometryChanged)
 
     @Property(QColor, notify=stateChanged)
     def artworkBorderColor(self) -> QColor:
@@ -1697,7 +1540,7 @@ class MediaPresentationModel(QObject):
         }, sort_keys=True)
 
 
-class RetainedMediaPresentation:
+class RetainedMediaPresentation(InteractiveCard[MediaPresentationModel]):
     def __init__(
         self,
         *,
@@ -1706,101 +1549,24 @@ class RetainedMediaPresentation:
         geometry: OverlayWidgetGeometry,
         fade_opacity: float = 1.0,
     ) -> None:
-        self._model = model
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "media",
-            initial_properties={"mediaModel": model},
-            object_name=model.config.widget_id,
-            model_identity=model.config.widget_id,
-            geometry=geometry,
-            fade_opacity=fade_opacity,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "media", qml_property="mediaModel", widget_id=model.config.widget_id,
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=fade_opacity,
         )
-        self._retained.add_retirement_callback(model.retire)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-        host.set_widget_input_state_handler(self._retained, self.apply_input_state)
-        refresh = getattr(self._retained.item, "refreshRequested", None)
-        if refresh is not None and hasattr(refresh, "connect"):
-            refresh.connect(model.request_refresh)
+        self._connect("refreshRequested", model.request_refresh)
         for signal_name, key in (
             ("playPauseRequested", "play"),
             ("previousRequested", "previous"),
             ("nextRequested", "next"),
         ):
-            signal = getattr(self._retained.item, signal_name, None)
-            if signal is not None and hasattr(signal, "connect"):
-                signal.connect(
-                    lambda _key=key: self._handle_transport_requested(_key)
-                )
-        volume = getattr(self._retained.item, "appVolumeLevelRequested", None)
-        if volume is not None and hasattr(volume, "connect"):
-            volume.connect(self._handle_app_volume_requested)
-        volume_step = getattr(self._retained.item, "appVolumeStepRequested", None)
-        if volume_step is not None and hasattr(volume_step, "connect"):
-            volume_step.connect(self._handle_app_volume_step_requested)
-        mute = getattr(self._retained.item, "systemMuteToggleRequested", None)
-        if mute is not None and hasattr(mute, "connect"):
-            mute.connect(self._handle_system_mute_requested)
-        seek = getattr(self._retained.item, "seekFractionRequested", None)
-        if seek is not None and hasattr(seek, "connect"):
-            seek.connect(self._handle_seek_requested)
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> MediaPresentationModel:
-        return self._model
+            self._connect(signal_name, lambda _key=key: self._handle_transport_requested(_key))
+        self._connect("appVolumeLevelRequested", self._handle_app_volume_requested)
+        self._connect("appVolumeStepRequested", self._handle_app_volume_step_requested)
+        self._connect("systemMuteToggleRequested", self._handle_system_mute_requested)
+        self._connect("seekFractionRequested", self._handle_seek_requested)
 
     def activate(self, thread_manager: Any) -> None:
         self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def _apply_custom_layout_size_payload(
-        self,
-        payload: Mapping[str, object],
-    ) -> None:
-        # Media keeps H9's one uniform retained transform for corner/wheel
-        # resize, while side handles may additionally carry one CUSTOM-only
-        # logical content box. Admitted child geometry is nested in the same
-        # size_payload authority; stale pre-H9 per-value font/artwork payloads
-        # remain ignored rather than becoming a second Settings owner.
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self._model.set_content_extent(extent[0], extent[1])
-        else:
-            self._model.clear_content_extent()
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def set_interaction_enabled(self, enabled: bool) -> bool:
-        return self._model.set_interaction_enabled(enabled)
-
-    def apply_input_state(self, input_state: object) -> bool:
-        """Resolve primitive display input facts into pointer-action admission."""
-
-        if isinstance(input_state, Mapping):
-            value = input_state.get
-        else:
-            def value(name: str, default: object) -> object:
-                return getattr(input_state, name, default)
-        enabled = (
-            bool(value("admission_open", True))
-            and not bool(value("exiting", False))
-            and (
-                bool(value("interaction_mode_enabled", False))
-                or bool(value("ctrl_held", False))
-            )
-        )
-        return self._model.set_interaction_enabled(enabled)
 
     def apply_config(
         self,
@@ -1874,9 +1640,6 @@ class RetainedMediaPresentation:
         self, *, force: bool = False, source: str = "refresh"
     ) -> bool:
         return self._model.request_system_mute_refresh(force=force, source=source)
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

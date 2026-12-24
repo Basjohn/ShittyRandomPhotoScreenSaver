@@ -145,7 +145,6 @@ def test_media_refresh_starts_while_network_stalls_the_io_pool(qt_app, saturated
     consumer = _Consumer()
     service = MediaRuntimeService(
         provider="spotify",
-        shared=True,
         controller_factory=lambda **_kwargs: _Controller(),
     )
     service.set_thread_manager(saturated_io_pool)

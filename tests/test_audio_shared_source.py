@@ -139,7 +139,7 @@ def test_media_generation_overlap_and_other_display_share_one_native_subscriptio
             self.snapshots.append(snapshot)
 
     def lease(consumer):
-        service = SystemMuteRuntimeService(shared=True)
+        service = SystemMuteRuntimeService()
         service.set_thread_manager(consumer._thread_manager)
         service.attach_consumer(consumer)
         assert service.start()

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QObject, Property, Signal
@@ -21,13 +20,7 @@ from core.settings.shadow_direction import (
     resolve_signed_offset,
 )
 from core.system_stats.source import CpuRamSample
-from rendering.custom_child_geometry import (
-    CustomChildSize,
-    child_role_map,
-    clamp_child_geometry,
-)
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
-from rendering.widget_descriptors import get_widget_runtime_descriptor
 
 from .work_suspension import ProviderWorkSuspension
 from .host import (
@@ -36,10 +29,10 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
 from .logos import SYSTEM_STATS_ICON
-from .steam_common import as_bool, bounded_float, bounded_int, rgba, with_alpha
+from .card_scaffold import CustomChildren, RetainedCard, custom_child_geometry
+from .card_values import as_bool, bounded_float, bounded_int, rgba, with_alpha
 from .theme_projection import (
     drawn_card_corners,
     resolve_soft_text_shadow,
@@ -312,7 +305,7 @@ def _format_uptime(seconds: float | None) -> str:
     return f"{minutes}m"
 
 
-class SystemStatsPresentationModel(QObject):
+class SystemStatsPresentationModel(CustomChildren, QObject):
     # Dynamic samples are a high-frequency (10 s minimum) presentation edge.
     # Keep them separate from layout/style/config invalidation so one CPU/RAM
     # update does not make QML reevaluate the entire retained card.
@@ -322,6 +315,7 @@ class SystemStatsPresentationModel(QObject):
     contentExtentChanged = Signal()
     sampleChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
 
     def __init__(
         self,
@@ -340,15 +334,7 @@ class SystemStatsPresentationModel(QObject):
         self._thread_manager: Any | None = None
         self._sample = CpuRamSample("warming", None, "warming", None, None)
         self._content_extent: tuple[int, int] | None = None
-        descriptor = get_widget_runtime_descriptor("system_stats")
-        if descriptor is None or not descriptor.custom_child_roles:
-            raise RuntimeError("System Stats CUSTOM child-role descriptor is missing")
-        self._custom_child_roles = child_role_map(descriptor.custom_child_roles)
-        # Three descriptor-normalized records: header, separator, metric stack.
-        # The count never depends on enabled metrics or runtime samples.
-        self._custom_child_geometry: dict[str, CustomChildSize] = {
-            role_id: CustomChildSize() for role_id in self._custom_child_roles
-        }
+        self._admit_custom_children("system_stats")
         self._revision = 0
         self._active = False
         self._retired = False
@@ -463,46 +449,6 @@ class SystemStatsPresentationModel(QObject):
         self._content_extent = None
         self.contentExtentChanged.emit()
         return True
-
-    def set_custom_child_geometry(self, child_geometry: object) -> bool:
-        """Project shared System Stats child geometry into retained state.
-
-        Geometry is supplied only by the global CUSTOM layout owner. Every
-        enabled metric panel consumes the same `metric_panels` record, while
-        its internal QML layout remains family-authored. CPU/RAM/Uptime/Network
-        identities are never persistence keys. The narrow signal keeps sparse
-        edit traffic separate from 10 s sampling and broad config state.
-        """
-
-        raw = child_geometry if isinstance(child_geometry, Mapping) else {}
-        resolved: dict[str, CustomChildSize] = {}
-        for role_id, role in self._custom_child_roles.items():
-            value = raw.get(role_id) if isinstance(raw, Mapping) else None
-            if not isinstance(value, Mapping):
-                resolved[role_id] = CustomChildSize()
-                continue
-            resolved[role_id] = clamp_child_geometry(
-                role,
-                value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0),
-                value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0),
-                value.get("alignment"),
-                value.get("anchor"),
-            )
-        if resolved == self._custom_child_geometry:
-            return False
-        self._custom_child_geometry = resolved
-        self.customGeometryChanged.emit()
-        return True
-
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {
-            role_id: geometry.to_mapping()
-            for role_id, geometry in self._custom_child_geometry.items()
-            if not geometry.is_authored
-        }
 
     def retire(self) -> None:
         if self._retired:
@@ -730,7 +676,7 @@ class SystemStatsPresentationModel(QObject):
         return float(self.config.authored_height)
 
 
-class RetainedSystemStatsPresentation:
+class RetainedSystemStatsPresentation(RetainedCard[SystemStatsPresentationModel]):
     def __init__(
         self,
         *,
@@ -738,51 +684,13 @@ class RetainedSystemStatsPresentation:
         model: SystemStatsPresentationModel,
         geometry: OverlayWidgetGeometry,
     ) -> None:
-        self._model = model
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "system_stats",
-            initial_properties={"systemStatsModel": model},
-            object_name="system_stats",
-            model_identity="system_stats",
-            geometry=geometry,
-            fade_opacity=1.0,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "system_stats", qml_property="systemStatsModel", widget_id="system_stats",
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=1.0,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-
-    def _apply_custom_layout_size_payload(self, payload: Mapping[str, Any]) -> None:
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self._model.set_content_extent(extent[0], extent[1])
-        else:
-            self._model.clear_content_extent()
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
-
-    @property
-    def item(self) -> Any:
-        return self._retained.item
-
-    @property
-    def model(self) -> SystemStatsPresentationModel:
-        return self._model
 
     def activate(self, thread_manager: Any | None = None) -> bool:
         return self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

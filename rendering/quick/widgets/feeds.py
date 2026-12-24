@@ -27,10 +27,11 @@ from core.feeds.news import NewsFeedConfig
 from core.feeds.projection import FeedDisplay, FeedDisplayRow, project_feed
 from core.settings.default_contract import require_canonical_default
 from core.settings.shadow_direction import resolve_directional_extensions, resolve_signed_offset
-from rendering.custom_child_geometry import CustomChildSize, child_role_map, clamp_child_geometry
-from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM, FEED_CUSTOM_CHILD_ROLES
+from rendering.feed_child_roles import FEED_CONTENT_EXTENT_MINIMUM
 from rendering.quick.shadow_snapshot import QuickShadowSnapshot
 
+from .card_scaffold import CustomChildren, InteractiveCard, custom_child_geometry
+from .card_values import bounded_int, with_alpha
 from .work_suspension import ProviderWorkSuspension
 from .host import (
     ORDINARY_CARD_SHADOW_BASE,
@@ -38,7 +39,6 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
 from .theme_projection import (
     drawn_card_corners,
@@ -49,15 +49,8 @@ from .theme_projection import (
 )
 
 
-def _bounded_int(value: object, default: int, low: int, high: int) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = int(default)
-    return max(low, min(high, parsed))
-
-
 def _coerce_bool(value: object, default: bool) -> bool:
+    """As ``card_values.as_bool``, but a word that is neither yes nor no is the default."""
     if isinstance(value, bool):
         return value
     if isinstance(value, str):
@@ -72,15 +65,8 @@ def _coerce_bool(value: object, default: bool) -> bool:
     return bool(value)
 
 
-def _bounded_float(value: object, default: float, low: float, high: float) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        parsed = float(default)
-    return max(low, min(high, parsed))
-
-
 def _rgba(value: object, fallback: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    """As ``card_values.rgba``, but only channels: a colour's name or hex text is the fallback."""
     if isinstance(value, (tuple, list)) and len(value) in {3, 4}:
         channels = list(value)
         if len(channels) == 3:
@@ -94,14 +80,6 @@ def _rgba(value: object, fallback: tuple[int, int, int, int]) -> tuple[int, int,
 
 def _qcolor(value: tuple[int, int, int, int]) -> QColor:
     return QColor(*value)
-
-
-def _with_alpha(value: tuple[int, int, int, int], scale: float) -> QColor:
-    color = QColor(*value)
-    color.setAlpha(max(0, min(255, int(round(color.alpha() * float(scale))))))
-    return color
-
-
 
 
 @lru_cache(maxsize=64)
@@ -315,7 +293,7 @@ class FeedPresentationConfig:
         return cls(
             custom=custom,
             font_family=str(values.get("font_family") or canonical["font_family"]),
-            font_size=_bounded_int(values.get("font_size"), int(canonical["font_size"]), 8, 48),
+            font_size=bounded_int(values.get("font_size"), int(canonical["font_size"]), 8, 48),
             text_color=text,
             show_background=_coerce_bool(
                 values.get("show_background", canonical["show_background"]),
@@ -328,8 +306,8 @@ class FeedPresentationConfig:
             header_fill_color=header_fill,
             header_border_color=header_border,
             header_text_color=header_text,
-            preferred_width=_bounded_int(values.get("preferred_width"), int(canonical["preferred_width"]), 320, 1600),
-            preferred_height=_bounded_int(values.get("preferred_height"), int(canonical["preferred_height"]), 180, 1800),
+            preferred_width=bounded_int(values.get("preferred_width"), int(canonical["preferred_width"]), 320, 1600),
+            preferred_height=bounded_int(values.get("preferred_height"), int(canonical["preferred_height"]), 180, 1800),
             monogram_ordinal=_monogram_ordinal(widgets, widget_id),
         )
 
@@ -398,13 +376,13 @@ class FeedPresentationStyle:
         return cls(
             card_style=OverlayCardStyle(
                 shell_enabled=config.show_background,
-                background_color=_with_alpha(config.background_color, config.background_opacity),
-                border_color=_with_alpha(config.border_color, config.border_opacity),
+                background_color=with_alpha(config.background_color, config.background_opacity),
+                border_color=with_alpha(config.border_color, config.border_opacity),
                 border_width=max(0.0, float(border_width)),
                 **drawn_card_corners("feeds"),
                 padding=14.0,
                 shadow_enabled=config.show_background and shadow.enabled,
-                shadow_color=_with_alpha(shadow.color, shadow.frame_opacity),
+                shadow_color=with_alpha(shadow.color, shadow.frame_opacity),
                 shadow_blur=min(80.0, shadow.blur_radius),
                 shadow_offset_x=card_offset[0],
                 shadow_offset_y=card_offset[1],
@@ -416,7 +394,7 @@ class FeedPresentationStyle:
             text_shadow_enabled=shadow.text_enabled,
             text_shadow_soft=resolve_soft_text_shadow(
                 shadow, bare_ink=None if config.show_background else config.text_color),
-            text_shadow_color=_with_alpha(shadow.color, shadow.text_opacity),
+            text_shadow_color=with_alpha(shadow.color, shadow.text_opacity),
             text_shadow_offset_x=text_offset[0],
             text_shadow_offset_y=text_offset[1],
         )
@@ -580,14 +558,12 @@ class FeedRowsModel(QAbstractListModel):
         )
 
 
-_CHILD_ROLE_MAP = child_role_map(FEED_CUSTOM_CHILD_ROLES)
-
-
-class FeedPresentationModel(QObject):
+class FeedPresentationModel(CustomChildren, QObject):
     stateChanged = Signal()
     contentTransitionRequested = Signal()
     contentExtentChanged = Signal()
     customGeometryChanged = Signal()
+    customChildGeometry = Property("QVariantMap", custom_child_geometry, notify=customGeometryChanged)
 
     def __init__(
         self,
@@ -631,7 +607,7 @@ class FeedPresentationModel(QObject):
         self._snapshot = None
         self._local_artwork_by_item: dict[str, str] = {}
         self._content_extent: tuple[float, float] | None = None
-        self._custom: dict[str, CustomChildSize] = {}
+        self._admit_custom_children(config.custom.widget_id)
         self._view_state = "loading" if config.custom.configured else "missing"
         self._status_text = ""
         self._refreshing = False
@@ -959,41 +935,6 @@ class FeedPresentationModel(QObject):
         self.contentExtentChanged.emit()
         return True
 
-    def set_custom_child_geometry(self, values: object) -> bool:
-        """Project only validated shared CUSTOM payloads; never rebuild rows or source."""
-        if self._retired:
-            return False
-        raw = values if isinstance(values, Mapping) else {}
-        next_geometry: dict[str, CustomChildSize] = {}
-        for name, descriptor in _CHILD_ROLE_MAP.items():
-            value = raw.get(name)
-            if not isinstance(value, Mapping):
-                continue
-            size = clamp_child_geometry(
-                descriptor, value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0), value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0), value.get("alignment"), value.get("anchor"),
-            )
-            if not size.is_authored:
-                next_geometry[name] = size
-        if next_geometry == self._custom:
-            return False
-        self._custom = next_geometry
-        self.customGeometryChanged.emit()
-        return True
-
-    def apply_custom_layout_size_payload(self, payload: Mapping[str, object]) -> None:
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self.set_content_extent(extent[0], extent[1])
-        else:
-            self.set_content_extent(None, None)
-        self.set_custom_child_geometry(payload.get("child_geometry") if isinstance(payload, Mapping) else None)
-
-    @Property("QVariantMap", notify=customGeometryChanged)
-    def customChildGeometry(self) -> dict[str, dict[str, object]]:
-        return {name: size.to_mapping() for name, size in self._custom.items()}
-
     @Property(float, constant=True)
     def basePreferredWidth(self) -> float:
         return float(self.config.preferred_width)
@@ -1144,7 +1085,7 @@ class FeedPresentationModel(QObject):
         return float(self._content_extent[1]) if self._content_extent is not None else 0.0
 
 
-class RetainedFeedPresentation:
+class RetainedFeedPresentation(InteractiveCard[FeedPresentationModel]):
     def __init__(
         self,
         *,
@@ -1153,61 +1094,17 @@ class RetainedFeedPresentation:
         geometry: OverlayWidgetGeometry,
         on_open_requested: Callable[[str], Any] | None = None,
     ) -> None:
-        self._model = model
         self._on_open_requested = on_open_requested
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "feeds",
-            initial_properties={"feedModel": model},
-            object_name=model.config.custom.widget_id,
-            model_identity=model.config.custom.widget_id,
-            geometry=geometry,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "feeds", qml_property="feedModel", widget_id=model.config.custom.widget_id,
+            geometry=geometry, card_style=model.style.card_style,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(model.apply_custom_layout_size_payload)
-        host.set_widget_input_state_handler(self._retained, self.apply_input_state)
-        open_signal = getattr(self._retained.item, "openItemRequested", None)
-        if open_signal is not None and hasattr(open_signal, "connect"):
-            open_signal.connect(self._handle_open_requested)
-        refresh_signal = getattr(self._retained.item, "refreshRequested", None)
-        if refresh_signal is not None and hasattr(refresh_signal, "connect"):
-            refresh_signal.connect(self._handle_refresh_requested)
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> FeedPresentationModel:
-        return self._model
+        self._connect("openItemRequested", self._handle_open_requested)
+        self._connect("refreshRequested", self._handle_refresh_requested)
 
     def activate(self, thread_manager: object | None = None) -> None:
         if thread_manager is not None:
             self._model.activate(thread_manager)
-
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def apply_input_state(self, input_state: object) -> bool:
-        if isinstance(input_state, Mapping):
-            value = input_state.get
-        else:
-            def value(name, default):
-                return getattr(input_state, name, default)
-        enabled = (
-            bool(value("admission_open", True))
-            and not bool(value("exiting", False))
-            and (
-                bool(value("interaction_mode_enabled", False))
-                or bool(value("ctrl_held", False))
-            )
-        )
-        return self._model.set_interaction_enabled(enabled)
 
     def _handle_open_requested(self, url: str) -> bool:
         if not self._model.admit_url(url) or self._on_open_requested is None:
@@ -1218,9 +1115,6 @@ class RetainedFeedPresentation:
         if not self._model.interactionEnabled:
             return False
         return self._model.request_refresh()
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

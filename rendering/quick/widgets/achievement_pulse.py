@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
-from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import (
@@ -24,12 +23,6 @@ from PySide6.QtGui import QColor
 
 from core.settings.default_contract import require_canonical_default
 from core.steam.achievement_pulse import AchievementPulseSelection
-from rendering.custom_child_geometry import (
-    CustomChildSize,
-    child_role_map,
-    clamp_child_geometry,
-)
-from rendering.widget_descriptors import get_widget_runtime_descriptor
 from widgets.steam_achievement_preparation import (
     AchievementPulsePreparedPresentation,
     AchievementPulseRuntimeConfig,
@@ -52,7 +45,6 @@ from .host import (
     OrdinaryWidgetPresentationHost,
     OverlayCardStyle,
     OverlayWidgetGeometry,
-    RetainedOverlayWidget,
 )
 from .theme_projection import (
     configured_rgba_override,
@@ -63,17 +55,15 @@ from .theme_projection import (
 )
 from .surface_material import normalize_pulse_child_surface_mode
 from .logos import STEAM_LOGO
+from .card_scaffold import CustomChildren, InteractiveCard, child_alignment, child_anchor, child_number
+from .card_values import as_bool, bounded_float, bounded_int, rgba
 from .steam_common import (
     SteamCardFieldListModel,
     SteamSemanticPalette,
     accepted_local_image_source,
-    as_bool as _as_bool,
-    bounded_float as _bounded_float,
-    bounded_int as _bounded_int,
     optional_appid as _optional_appid,
     project_steam_card_style,
     project_steam_semantic_palette,
-    rgba as _rgba,
 )
 
 
@@ -166,7 +156,7 @@ class AchievementPulsePresentationConfig:
         field_visibility = tuple(
             (
                 field_id,
-                _as_bool(
+                as_bool(
                     merged_card.get(f"show_{field_id}"),
                     bool(default_card[f"show_{field_id}"]),
                 ),
@@ -177,49 +167,49 @@ class AchievementPulsePresentationConfig:
             font_family=str(
                 merged_card.get("font_family") or default_card["font_family"]
             ),
-            font_size=_bounded_int(
+            font_size=bounded_int(
                 merged_card.get("font_size"),
                 int(default_card["font_size"]),
                 8,
                 96,
             ),
-            text_color=_rgba(
+            text_color=rgba(
                 merged_card.get("color"),
                 tuple(default_card["color"]),
             ),
-            show_background=_as_bool(
+            show_background=as_bool(
                 merged_card.get("show_background"),
                 bool(default_card["show_background"]),
             ),
-            background_color=_rgba(
+            background_color=rgba(
                 merged_card.get("bg_color"),
                 tuple(default_card["bg_color"]),
             ),
-            background_opacity=_bounded_float(
+            background_opacity=bounded_float(
                 merged_card.get("bg_opacity"),
                 float(default_card["bg_opacity"]),
                 0.0,
                 1.0,
             ),
-            border_color=_rgba(
+            border_color=rgba(
                 merged_card.get("border_color"),
                 tuple(default_card["border_color"]),
             ),
-            border_opacity=_bounded_float(
+            border_opacity=bounded_float(
                 merged_card.get("border_opacity"),
                 float(default_card["border_opacity"]),
                 0.0,
                 1.0,
             ),
-            header_fill_color=_rgba(
+            header_fill_color=rgba(
                 merged_card.get("header_fill_color"),
                 tuple(default_card["header_fill_color"]),
             ),
-            header_border_color=_rgba(
+            header_border_color=rgba(
                 merged_card.get("header_border_color"),
                 tuple(default_card["header_border_color"]),
             ),
-            header_text_color=_rgba(
+            header_text_color=rgba(
                 merged_card.get("header_text_color"),
                 tuple(default_card["header_text_color"]),
             ),
@@ -228,17 +218,17 @@ class AchievementPulsePresentationConfig:
             ),
             custom_appid=_optional_appid(merged_card.get("custom_appid")),
             field_visibility=field_visibility,
-            latest_unlock_count=_bounded_int(
+            latest_unlock_count=bounded_int(
                 merged_card.get("latest_unlock_count"),
                 int(default_card["latest_unlock_count"]),
                 1,
                 5,
             ),
-            show_latest_artwork=_as_bool(
+            show_latest_artwork=as_bool(
                 merged_card.get("show_latest_achievement_artwork"),
                 bool(default_card["show_latest_achievement_artwork"]),
             ),
-            show_artwork=_as_bool(
+            show_artwork=as_bool(
                 merged_card.get("show_artwork"),
                 bool(default_card["show_artwork"]),
             ),
@@ -251,15 +241,15 @@ class AchievementPulsePresentationConfig:
                     default_card["square_artwork_size"],
                 )
             ),
-            double_capsules=_as_bool(
+            double_capsules=as_bool(
                 merged_card.get("double_capsules"),
                 bool(default_card["double_capsules"]),
             ),
-            progress_pulse=_as_bool(
+            progress_pulse=as_bool(
                 merged_card.get("progress_pulse"),
                 bool(default_card["progress_pulse"]),
             ),
-            progress_circle_material=_as_bool(
+            progress_circle_material=as_bool(
                 merged_card.get("progress_circle_material"),
                 bool(default_card["progress_circle_material"]),
             ),
@@ -269,7 +259,7 @@ class AchievementPulsePresentationConfig:
             progress_circle_surface_material=normalize_pulse_child_surface_mode(
                 merged_card.get("progress_circle_surface_material")
             ),
-            shelf_style=_as_bool(
+            shelf_style=as_bool(
                 merged_card.get("shelf_style"),
                 bool(default_card["shelf_style"]),
             ),
@@ -279,11 +269,11 @@ class AchievementPulsePresentationConfig:
                     default_card["capsule_font_size"],
                 )
             ),
-            capsule_fill_color=_rgba(
+            capsule_fill_color=rgba(
                 merged_card.get("capsule_fill_color"),
                 tuple(default_card["capsule_fill_color"]),
             ),
-            capsule_border_color=_rgba(
+            capsule_border_color=rgba(
                 merged_card.get("capsule_border_color"),
                 tuple(default_card["capsule_border_color"]),
             ),
@@ -291,14 +281,14 @@ class AchievementPulsePresentationConfig:
             # used only when the optional material progress-disc is admitted.
             progress_disc_material_color=tuple(default_card["capsule_border_color"]),
             progress_ring_color=tuple(default_card["capsule_border_color"]),
-            refresh_minutes=_bounded_int(
+            refresh_minutes=bounded_int(
                 merged_shared.get("refresh_minutes"),
                 int(default_shared["refresh_minutes"]),
                 5,
                 1440,
             ),
             semantic_palette=SteamSemanticPalette(),
-            show_connection_info_icon=_as_bool(
+            show_connection_info_icon=as_bool(
                 merged_shared.get("show_connection_info_icon"),
                 bool(default_shared["show_connection_info_icon"]),
             ),
@@ -564,7 +554,7 @@ class AchievementPulsePresentationSnapshot:
     interaction_enabled: bool = False
 
 
-class AchievementPulsePresentationModel(QObject):
+class AchievementPulsePresentationModel(CustomChildren, QObject):
     """Stable retained state for one Achievement Pulse card."""
 
     stateChanged = Signal()
@@ -598,28 +588,8 @@ class AchievementPulsePresentationModel(QObject):
         # CUSTOM-only logical content box used by side-axis reflow.  The
         # authored config remains immutable Settings truth underneath.
         self._content_extent: tuple[int, int] | None = None
-        # CUSTOM editable-child factors remain presentation-local while the
-        # parent session owns persistence. Keep all admitted child roles in one
-        # retained model state so one payload application emits at most one
-        # geometry-only notification during active editing.
-        self._custom_header_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        self._custom_header_alignment = "left"
-        self._custom_header_anchor = ""
-        self._custom_artwork_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        self._custom_badge_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        self._custom_progress_circle_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        self._custom_game_name_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        self._custom_game_name_alignment = "left"
-        self._custom_first_achievement_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        self._custom_first_achievement_alignment = "left"
-        self._custom_achievement_list_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
-        self._custom_achievement_list_alignment = "left"
-        self._custom_field_group_geometry: tuple[float, float, float, float] = (1.0, 1.0, 0.0, 0.0)
         self._work_suspension = ProviderWorkSuspension("Achievement Pulse")
-        descriptor = get_widget_runtime_descriptor("achievement_pulse")
-        if descriptor is None or not descriptor.custom_child_roles:
-            raise RuntimeError("Achievement Pulse CUSTOM child-role descriptor is missing")
-        self._custom_child_roles = child_role_map(descriptor.custom_child_roles)
+        self._admit_custom_children("achievement_pulse")
 
     @property
     def config(self) -> AchievementPulsePresentationConfig:
@@ -839,7 +809,7 @@ class AchievementPulsePresentationModel(QObject):
         # semantically reversed. The retained QML exposes measured *left* paint
         # clearance for that orientation; unflipped geometry must not silently
         # replay a stale narrow box against its full authored canvas.
-        width_floor = 48 if self._custom_header_alignment == "right" else int(round(base_width))
+        width_floor = 48 if self.customHeaderAlignment == "right" else int(round(base_width))
         resolved_width = max(width_floor, min(4000, resolved_width))
         resolved_height = max(int(round(base_height)), min(4000, resolved_height))
         extent = (resolved_width, resolved_height)
@@ -854,90 +824,6 @@ class AchievementPulsePresentationModel(QObject):
             return False
         self._content_extent = None
         self.stateChanged.emit()
-        return True
-
-    def set_custom_child_geometry(self, child_geometry: object) -> bool:
-        """Project descriptor-normalized dense-card child geometry.
-
-        The shared CUSTOM owner remains authoritative for gesture math and
-        persistence. Achievement Pulse only projects the retained result, using
-        one geometry-only signal so pointer samples do not wake provider/state
-        bindings or create a family-local transaction path.
-        """
-
-        raw = child_geometry if isinstance(child_geometry, Mapping) else {}
-
-        def _resolved(role_id: str) -> CustomChildSize:
-            role = self._custom_child_roles[role_id]
-            value = raw.get(role_id) if isinstance(raw, Mapping) else None
-            if not isinstance(value, Mapping):
-                return CustomChildSize()
-            return clamp_child_geometry(
-                role,
-                value.get("width_scale", 1.0),
-                value.get("height_scale", 1.0),
-                value.get("x_offset", 0.0),
-                value.get("y_offset", 0.0),
-                value.get("alignment"),
-                value.get("anchor"),
-            )
-
-        header = _resolved("header")
-        artwork = _resolved("artwork")
-        badge = _resolved("badge")
-        progress = _resolved("progress_circle")
-        game_name = _resolved("game_name")
-        first_achievement = _resolved("first_achievement")
-        achievement_list = _resolved("achievement_list")
-        field_group = _resolved("field_group")
-        next_values = (
-            (header.width_scale, header.height_scale, header.x_offset, header.y_offset),
-            header.alignment or self._custom_child_roles["header"].authored_alignment,
-            str(header.anchor or ""),
-            (artwork.width_scale, artwork.height_scale, artwork.x_offset, artwork.y_offset),
-            (badge.width_scale, badge.height_scale, badge.x_offset, badge.y_offset),
-            (progress.width_scale, progress.height_scale, progress.x_offset, progress.y_offset),
-            (game_name.width_scale, game_name.height_scale, game_name.x_offset, game_name.y_offset),
-            game_name.alignment or self._custom_child_roles["game_name"].authored_alignment,
-            (first_achievement.width_scale, first_achievement.height_scale, first_achievement.x_offset, first_achievement.y_offset),
-            first_achievement.alignment or self._custom_child_roles["first_achievement"].authored_alignment,
-            (achievement_list.width_scale, achievement_list.height_scale, achievement_list.x_offset, achievement_list.y_offset),
-            achievement_list.alignment or self._custom_child_roles["achievement_list"].authored_alignment,
-            (field_group.width_scale, field_group.height_scale, field_group.x_offset, field_group.y_offset),
-        )
-        current_values = (
-            self._custom_header_geometry,
-            self._custom_header_alignment,
-            self._custom_header_anchor,
-            self._custom_artwork_geometry,
-            self._custom_badge_geometry,
-            self._custom_progress_circle_geometry,
-            self._custom_game_name_geometry,
-            self._custom_game_name_alignment,
-            self._custom_first_achievement_geometry,
-            self._custom_first_achievement_alignment,
-            self._custom_achievement_list_geometry,
-            self._custom_achievement_list_alignment,
-            self._custom_field_group_geometry,
-        )
-        if next_values == current_values:
-            return False
-        (
-            self._custom_header_geometry,
-            self._custom_header_alignment,
-            self._custom_header_anchor,
-            self._custom_artwork_geometry,
-            self._custom_badge_geometry,
-            self._custom_progress_circle_geometry,
-            self._custom_game_name_geometry,
-            self._custom_game_name_alignment,
-            self._custom_first_achievement_geometry,
-            self._custom_first_achievement_alignment,
-            self._custom_achievement_list_geometry,
-            self._custom_achievement_list_alignment,
-            self._custom_field_group_geometry,
-        ) = next_values
-        self.customGeometryChanged.emit()
         return True
 
     def apply_config(self, config: AchievementPulsePresentationConfig) -> bool:
@@ -1070,149 +956,42 @@ class AchievementPulsePresentationModel(QObject):
     def squareArtworkSize(self) -> float:
         return float(self.config.square_artwork_size)
 
-    @Property(float, notify=customGeometryChanged)
-    def customHeaderWidthScale(self) -> float:
-        return float(self._custom_header_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customHeaderHeightScale(self) -> float:
-        return float(self._custom_header_geometry[1])
-
-    @Property(float, notify=customGeometryChanged)
-    def customHeaderXOffset(self) -> float:
-        return float(self._custom_header_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customHeaderYOffset(self) -> float:
-        return float(self._custom_header_geometry[3])
-
-    @Property(str, notify=customGeometryChanged)
-    def customHeaderAlignment(self) -> str:
-        return self._custom_header_alignment
-
-    @Property(str, notify=customGeometryChanged)
-    def customHeaderAnchor(self) -> str:
-        return self._custom_header_anchor
-
-    @Property(float, notify=customGeometryChanged)
-    def customArtworkWidthScale(self) -> float:
-        return float(self._custom_artwork_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customArtworkHeightScale(self) -> float:
-        return float(self._custom_artwork_geometry[1])
-
-    @Property(float, notify=customGeometryChanged)
-    def customArtworkXOffset(self) -> float:
-        return float(self._custom_artwork_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customArtworkYOffset(self) -> float:
-        return float(self._custom_artwork_geometry[3])
-
-    @Property(float, notify=customGeometryChanged)
-    def customBadgeWidthScale(self) -> float:
-        return float(self._custom_badge_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customBadgeHeightScale(self) -> float:
-        return float(self._custom_badge_geometry[1])
-
-    @Property(float, notify=customGeometryChanged)
-    def customBadgeXOffset(self) -> float:
-        return float(self._custom_badge_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customBadgeYOffset(self) -> float:
-        return float(self._custom_badge_geometry[3])
-
-    @Property(float, notify=customGeometryChanged)
-    def customProgressCircleScale(self) -> float:
-        return float(self._custom_progress_circle_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customProgressCircleXOffset(self) -> float:
-        return float(self._custom_progress_circle_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customProgressCircleYOffset(self) -> float:
-        return float(self._custom_progress_circle_geometry[3])
-
-    @Property(float, notify=customGeometryChanged)
-    def customGameNameWidthScale(self) -> float:
-        return float(self._custom_game_name_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customGameNameHeightScale(self) -> float:
-        return float(self._custom_game_name_geometry[1])
-
-    @Property(float, notify=customGeometryChanged)
-    def customGameNameXOffset(self) -> float:
-        return float(self._custom_game_name_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customGameNameYOffset(self) -> float:
-        return float(self._custom_game_name_geometry[3])
-
-    @Property(str, notify=customGeometryChanged)
-    def customGameNameAlignment(self) -> str:
-        return self._custom_game_name_alignment
-
-    @Property(float, notify=customGeometryChanged)
-    def customFirstAchievementWidthScale(self) -> float:
-        return float(self._custom_first_achievement_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customFirstAchievementHeightScale(self) -> float:
-        return float(self._custom_first_achievement_geometry[1])
-
-    @Property(float, notify=customGeometryChanged)
-    def customFirstAchievementXOffset(self) -> float:
-        return float(self._custom_first_achievement_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customFirstAchievementYOffset(self) -> float:
-        return float(self._custom_first_achievement_geometry[3])
-
-    @Property(str, notify=customGeometryChanged)
-    def customFirstAchievementAlignment(self) -> str:
-        return self._custom_first_achievement_alignment
-
-    @Property(float, notify=customGeometryChanged)
-    def customAchievementListWidthScale(self) -> float:
-        return float(self._custom_achievement_list_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customAchievementListHeightScale(self) -> float:
-        return float(self._custom_achievement_list_geometry[1])
-
-    @Property(float, notify=customGeometryChanged)
-    def customAchievementListXOffset(self) -> float:
-        return float(self._custom_achievement_list_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customAchievementListYOffset(self) -> float:
-        return float(self._custom_achievement_list_geometry[3])
-
-    @Property(str, notify=customGeometryChanged)
-    def customAchievementListAlignment(self) -> str:
-        return self._custom_achievement_list_alignment
-
-    @Property(float, notify=customGeometryChanged)
-    def customFieldGroupWidthScale(self) -> float:
-        return float(self._custom_field_group_geometry[0])
-
-    @Property(float, notify=customGeometryChanged)
-    def customFieldGroupHeightScale(self) -> float:
-        return float(self._custom_field_group_geometry[1])
-
-    @Property(float, notify=customGeometryChanged)
-    def customFieldGroupXOffset(self) -> float:
-        return float(self._custom_field_group_geometry[2])
-
-    @Property(float, notify=customGeometryChanged)
-    def customFieldGroupYOffset(self) -> float:
-        return float(self._custom_field_group_geometry[3])
+    customHeaderWidthScale = Property(float, child_number("header", "width_scale"), notify=customGeometryChanged)
+    customHeaderHeightScale = Property(float, child_number("header", "height_scale"), notify=customGeometryChanged)
+    customHeaderXOffset = Property(float, child_number("header", "x_offset"), notify=customGeometryChanged)
+    customHeaderYOffset = Property(float, child_number("header", "y_offset"), notify=customGeometryChanged)
+    customHeaderAlignment = Property(str, child_alignment("header"), notify=customGeometryChanged)
+    customHeaderAnchor = Property(str, child_anchor("header"), notify=customGeometryChanged)
+    customArtworkWidthScale = Property(float, child_number("artwork", "width_scale"), notify=customGeometryChanged)
+    customArtworkHeightScale = Property(float, child_number("artwork", "height_scale"), notify=customGeometryChanged)
+    customArtworkXOffset = Property(float, child_number("artwork", "x_offset"), notify=customGeometryChanged)
+    customArtworkYOffset = Property(float, child_number("artwork", "y_offset"), notify=customGeometryChanged)
+    customBadgeWidthScale = Property(float, child_number("badge", "width_scale"), notify=customGeometryChanged)
+    customBadgeHeightScale = Property(float, child_number("badge", "height_scale"), notify=customGeometryChanged)
+    customBadgeXOffset = Property(float, child_number("badge", "x_offset"), notify=customGeometryChanged)
+    customBadgeYOffset = Property(float, child_number("badge", "y_offset"), notify=customGeometryChanged)
+    customProgressCircleScale = Property(float, child_number("progress_circle", "width_scale"), notify=customGeometryChanged)
+    customProgressCircleXOffset = Property(float, child_number("progress_circle", "x_offset"), notify=customGeometryChanged)
+    customProgressCircleYOffset = Property(float, child_number("progress_circle", "y_offset"), notify=customGeometryChanged)
+    customGameNameWidthScale = Property(float, child_number("game_name", "width_scale"), notify=customGeometryChanged)
+    customGameNameHeightScale = Property(float, child_number("game_name", "height_scale"), notify=customGeometryChanged)
+    customGameNameXOffset = Property(float, child_number("game_name", "x_offset"), notify=customGeometryChanged)
+    customGameNameYOffset = Property(float, child_number("game_name", "y_offset"), notify=customGeometryChanged)
+    customGameNameAlignment = Property(str, child_alignment("game_name"), notify=customGeometryChanged)
+    customFirstAchievementWidthScale = Property(float, child_number("first_achievement", "width_scale"), notify=customGeometryChanged)
+    customFirstAchievementHeightScale = Property(float, child_number("first_achievement", "height_scale"), notify=customGeometryChanged)
+    customFirstAchievementXOffset = Property(float, child_number("first_achievement", "x_offset"), notify=customGeometryChanged)
+    customFirstAchievementYOffset = Property(float, child_number("first_achievement", "y_offset"), notify=customGeometryChanged)
+    customFirstAchievementAlignment = Property(str, child_alignment("first_achievement"), notify=customGeometryChanged)
+    customAchievementListWidthScale = Property(float, child_number("achievement_list", "width_scale"), notify=customGeometryChanged)
+    customAchievementListHeightScale = Property(float, child_number("achievement_list", "height_scale"), notify=customGeometryChanged)
+    customAchievementListXOffset = Property(float, child_number("achievement_list", "x_offset"), notify=customGeometryChanged)
+    customAchievementListYOffset = Property(float, child_number("achievement_list", "y_offset"), notify=customGeometryChanged)
+    customAchievementListAlignment = Property(str, child_alignment("achievement_list"), notify=customGeometryChanged)
+    customFieldGroupWidthScale = Property(float, child_number("field_group", "width_scale"), notify=customGeometryChanged)
+    customFieldGroupHeightScale = Property(float, child_number("field_group", "height_scale"), notify=customGeometryChanged)
+    customFieldGroupXOffset = Property(float, child_number("field_group", "x_offset"), notify=customGeometryChanged)
+    customFieldGroupYOffset = Property(float, child_number("field_group", "y_offset"), notify=customGeometryChanged)
 
     @Property(bool, notify=stateChanged)
     def doubleCapsules(self) -> bool:
@@ -1402,7 +1181,7 @@ class AchievementPulsePresentationModel(QObject):
         )
 
 
-class RetainedAchievementPulsePresentation:
+class RetainedAchievementPulsePresentation(InteractiveCard[AchievementPulsePresentationModel]):
     """One retained Achievement Pulse item with semantic action routing."""
 
     def __init__(
@@ -1415,104 +1194,25 @@ class RetainedAchievementPulsePresentation:
         on_settings_requested: Callable[[str], Any] | None = None,
         on_steam_action_requested: Callable[[str, str], bool] | None = None,
     ) -> None:
-        self._model = model
         self._on_settings_requested = on_settings_requested
         self._on_steam_action_requested = on_steam_action_requested
-        self._retained: RetainedOverlayWidget = host.create_family_widget(
-            "achievement_pulse",
-            initial_properties={"achievementModel": model},
-            object_name="achievement_pulse",
-            model_identity="achievement_pulse",
-            geometry=geometry,
-            fade_opacity=fade_opacity,
-            card_style=model.style.card_style,
+        self._place(
+            host, model, "achievement_pulse", qml_property="achievementModel", widget_id="achievement_pulse",
+            geometry=geometry, card_style=model.style.card_style, fade_opacity=fade_opacity,
         )
-        self._retained.add_retirement_callback(model.retire)
-        # Suspended work (Expanded cover, or paused) stops the provider's cadence; nothing is retired.
-        self._retained.set_cover_handler(model.set_presentation_covered)
-        self._retained.set_custom_layout_size_payload_handler(
-            self._apply_custom_layout_size_payload
-        )
-        host.set_widget_input_state_handler(self._retained, self.apply_input_state)
         self._connect("refreshRequested", model.request_manual_refresh)
         self._connect("settingsRequested", self._handle_settings_requested)
         self._connect("storeRequested", self._handle_store_requested)
         model.fadeRequested.connect(self._handle_fade_requested)
 
-    def _connect(self, signal_name: str, callback: Callable[..., Any]) -> None:
-        signal = getattr(self._retained.item, signal_name, None)
-        if signal is not None and hasattr(signal, "connect"):
-            signal.connect(callback)
-
-    @property
-    def item(self):
-        return self._retained.item
-
-    @property
-    def model(self) -> AchievementPulsePresentationModel:
-        return self._model
-
     def activate(self, thread_manager: Any | None = None) -> bool:
         return self._model.activate(thread_manager)
 
-    def set_geometry(self, geometry: OverlayWidgetGeometry) -> None:
-        self._retained.set_geometry(geometry)
-
-    def set_fade_opacity(self, opacity: float) -> None:
-        self._retained.set_fade_opacity(opacity)
-
-    def set_interaction_enabled(self, enabled: bool) -> bool:
-        return self._model.set_interaction_enabled(enabled)
-
-    def _apply_custom_layout_size_payload(
-        self,
-        payload: Mapping[str, Any],
-    ) -> None:
-        # Side handles may carry one logical content box. Historical per-value
-        # artwork/font keys remain ignored. In CUSTOM the shared child_geometry
-        # payload owns admitted child rectangles while preserved Settings values
-        # remain the non-CUSTOM/reset baseline.
-        # A trimmed width is valid only when the saved Header is right-aligned.
-        # Hydrate that semantic state before validating the saved content box;
-        # the previous order silently restored a truncated CUSTOM parent with
-        # an untrimmed inner canvas on fresh generation construction.
-        child_geometry = payload.get("child_geometry") if isinstance(payload, Mapping) else None
-        self._model.set_custom_child_geometry(child_geometry)
-        extent = payload.get("content_extent") if isinstance(payload, Mapping) else None
-        if isinstance(extent, (tuple, list)) and len(extent) == 2:
-            self._model.set_content_extent(extent[0], extent[1])
-        else:
-            self._model.clear_content_extent()
-
-    def apply_input_state(self, input_state: object) -> bool:
-        if isinstance(input_state, Mapping):
-            value = input_state.get
-        else:
-            def value(name, default):
-                return getattr(input_state, name, default)
-        enabled = (
-            bool(value("admission_open", True))
-            and not bool(value("exiting", False))
-            and (
-                bool(value("interaction_mode_enabled", False))
-                or bool(value("ctrl_held", False))
-            )
-        )
-        return self._model.set_interaction_enabled(enabled)
-
-    def apply_style(
-        self,
-        shadow_values: Mapping[str, object],
-        *,
-        border_width: float = 4.0,
-    ) -> None:
-        style = AchievementPulsePresentationStyle.project(
-            self._model.config,
-            shadow_values,
-            border_width=border_width,
-        )
-        self._model.apply_style(style)
-        self._retained.set_card_style(style.card_style)
+    def _apply_custom_layout_size_payload(self, payload: Mapping[str, object]) -> None:
+        # The children first: a trimmed box is valid only once the saved Header is known to be on the right. The
+        # other way round restored a truncated card around an untrimmed canvas.
+        self._model.set_custom_child_geometry(payload.get("child_geometry"))
+        self._apply_content_extent(payload)
 
     def _handle_settings_requested(self, target: str) -> bool:
         normalized = str(target or "").strip()
@@ -1536,9 +1236,6 @@ class RetainedAchievementPulsePresentation:
             return
         self._retained.set_fade_opacity(1.0)
         self._model.notify_fade_complete()
-
-    def retire(self) -> bool:
-        return self._retained.retire()
 
 
 __all__ = [

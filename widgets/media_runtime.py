@@ -63,6 +63,7 @@ from widgets.media.runtime_state import (
     should_probe_provider_failover,
 )
 from widgets.overlay_timers import OverlayTimerHandle, create_overlay_timer
+from widgets.runtime_lease import RuntimeLease, SharedOwners, SharedRuntimeOwner
 
 logger = get_logger(__name__)
 
@@ -240,30 +241,8 @@ def _coalesce_partial_metadata(
         return info
 
 
-_SHARED_MEDIA_OWNERS: dict[tuple[str, object], "_SharedMediaRuntimeOwner"] = {}
 #: Paused or the displays off: the reconcile waits (``set_media_reconcile_held``).
 _RECONCILE_HELD = False
-
-
-def _shared_owner_key(runtime_generation: Any, thread_manager: Any) -> tuple[str, object]:
-    if runtime_generation is not None:
-        return ("runtime", runtime_generation)
-    # Standalone services never use this key.  This fallback keeps test/runtime
-    # hosts without an explicit generation scoped to their actual shared pool.
-    return ("thread_manager", id(thread_manager))
-
-
-def _drop_shared_owner(
-    key: tuple[str, object], owner: "_SharedMediaRuntimeOwner"
-) -> None:
-    if _SHARED_MEDIA_OWNERS.get(key) is owner:
-        _SHARED_MEDIA_OWNERS.pop(key, None)
-
-
-def shared_media_owner_count() -> int:
-    """Read-only diagnostic used by focused cardinality regressions."""
-
-    return len(_SHARED_MEDIA_OWNERS)
 
 
 def set_media_reconcile_held(held: bool) -> None:
@@ -277,22 +256,15 @@ def set_media_reconcile_held(held: bool) -> None:
         return
     _RECONCILE_HELD = held
     if not held:
-        for owner in list(_SHARED_MEDIA_OWNERS.values()):
+        for owner in _SharedMediaRuntimeOwner.owners:
             owner.catch_up_reconcile()
 
 
-def reset_shared_media_runtime_for_tests() -> None:
-    """Retire process-shared owners; intended only for isolated tests."""
-
-    global _RECONCILE_HELD
-    _RECONCILE_HELD = False
-    for owner in list(_SHARED_MEDIA_OWNERS.values()):
-        owner.retire()
-    _SHARED_MEDIA_OWNERS.clear()
-
-
-class _SharedMediaRuntimeOwner:
+class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
     """One runtime-generation Media controller/query/model authority."""
+
+    name = "Media"
+    owners: SharedOwners[_SharedMediaRuntimeOwner] = SharedOwners()
 
     _PLAYBACK_CONFIRMATION_REFRESH_DELAY_MS = 300
     _PLAYBACK_CONFIRMATION_TIMEOUT_SEC = 3.0
@@ -319,19 +291,11 @@ class _SharedMediaRuntimeOwner:
         runtime_generation: Any,
         controller: BaseMediaController | None = None,
         controller_factory: ControllerFactory = create_media_controller,
-        registry_key: tuple[str, object] | None = None,
     ) -> None:
+        super().__init__(thread_manager=thread_manager, runtime_generation=runtime_generation)
         self._provider = preserve_provider_setting(provider)
-        self._thread_manager = thread_manager
-        self._runtime_generation = runtime_generation
         self._controller_factory = controller_factory
         self._controller: BaseMediaController | None = controller
-        self._registry_key = registry_key
-
-        self._leases: weakref.WeakSet[MediaRuntimeService] = weakref.WeakSet()
-        self._active_leases: weakref.WeakSet[MediaRuntimeService] = weakref.WeakSet()
-        self._running = False
-        self._retired = False
         # PW-02: refresh queries and transport commands run on this owner's own
         # serial lane (a dedicated "media" worker), never behind network work in
         # the FIFO IO pool, and never on the WinRT observation worker.
@@ -463,18 +427,6 @@ class _SharedMediaRuntimeOwner:
             "missed_events": self._missed_event_count,
         }
 
-    def active_consumer_count(self) -> int:
-        return sum(1 for lease in list(self._active_leases) if lease._consumer_alive())
-
-    def attached_consumer_count(self) -> int:
-        return sum(1 for lease in list(self._leases) if lease._consumer_alive())
-
-    def is_running(self) -> bool:
-        return self._running and not self._retired
-
-    def is_retired(self) -> bool:
-        return self._retired
-
     def current_info(self) -> MediaTrackInfo | None:
         return _clone_track_info(self._current_info)
 
@@ -489,29 +441,13 @@ class _SharedMediaRuntimeOwner:
         )
 
     def attach(self, lease: "MediaRuntimeService") -> None:
-        if self._retired:
-            raise RuntimeError("cannot attach to a retired Media owner")
-        if self._thread_manager is None and lease._thread_manager is not None:
-            self._thread_manager = lease._thread_manager
-        elif (
-            lease._thread_manager is not None
-            and self._thread_manager is not None
-            and lease._thread_manager is not self._thread_manager
-        ):
-            raise RuntimeError("shared Media consumers must use one ThreadManager")
-        if (
-            self._runtime_generation is not None
-            and lease.runtime_generation is not None
-            and lease.runtime_generation != self._runtime_generation
-        ):
-            raise RuntimeError("shared Media consumer runtime generation mismatch")
-        self._leases.add(lease)
-
-    def detach(self, lease: "MediaRuntimeService") -> None:
-        self.deactivate(lease)
-        self._leases.discard(lease)
-        if not list(self._leases):
-            self.retire()
+        super().attach(lease)
+        if lease.configured_provider != self._provider:
+            logger.warning(
+                "[MEDIA_RUNTIME] Joining live shared provider %s with stale configured value %s",
+                self._provider,
+                lease.configured_provider,
+            )
 
     def activate(self, lease: "MediaRuntimeService") -> bool:
         if self._retired or lease not in self._leases:
@@ -1681,172 +1617,47 @@ class _SharedMediaRuntimeOwner:
         self._artwork = PreparedMediaArtwork((0, ""), None, 0.0)
         self._snapshot_requires_refresh = True
         self._thread_manager = None
-        if self._registry_key is not None:
-            _drop_shared_owner(self._registry_key, self)
+        self.owners.drop(self)
 
 
-class MediaRuntimeService:
+class MediaRuntimeService(RuntimeLease[_SharedMediaRuntimeOwner]):
     """Per-display neutral lease/projection to a Media family runtime owner."""
+
+    owner_type = _SharedMediaRuntimeOwner
+    consumer_probe = "is_media_consumer_alive"
+    consumer_sink = "on_media_runtime_snapshot"
 
     def __init__(
         self,
         *,
         provider: str = "spotify",
-        shared: bool = True,
-        controller: BaseMediaController | None = None,
         controller_factory: ControllerFactory = create_media_controller,
         runtime_generation: Any = None,
     ) -> None:
-        if shared and controller is not None:
-            raise ValueError("controller injection is isolated-standalone only")
+        super().__init__(runtime_generation=runtime_generation)
         self._configured_provider = preserve_provider_setting(provider)
-        self._shared = bool(shared)
-        self._controller = controller
         self._controller_factory = controller_factory
-        self._runtime_generation = runtime_generation
-        self._thread_manager: Any = None
-        self._consumer_ref: weakref.ReferenceType | None = None
-        self._owner: _SharedMediaRuntimeOwner | None = None
-        self._running = False
-        self._retired = False
+
+    def _make_owner(self) -> _SharedMediaRuntimeOwner:
+        return _SharedMediaRuntimeOwner(
+            provider=self._configured_provider,
+            thread_manager=self._thread_manager,
+            runtime_generation=self._runtime_generation,
+            controller_factory=self._controller_factory,
+        )
 
     @property
-    def runtime_generation(self) -> Any:
-        return self._runtime_generation
+    def configured_provider(self) -> str:
+        return self._configured_provider
 
     @property
     def provider(self) -> str:
         owner = self._owner
         return owner.provider if owner is not None else self._configured_provider
 
-    @property
-    def shared_owner(self) -> _SharedMediaRuntimeOwner | None:
-        return self._owner
-
     def current_info(self) -> MediaTrackInfo | None:
         owner = self._owner
         return owner.current_info() if owner is not None else None
-
-    def current_snapshot(self) -> MediaRuntimeSnapshot | None:
-        owner = self._owner
-        return owner.current_snapshot() if owner is not None else None
-
-    def is_running(self) -> bool:
-        return bool(
-            self._running
-            and not self._retired
-            and self._owner is not None
-            and self._owner.is_running()
-        )
-
-    def is_retired(self) -> bool:
-        return self._retired
-
-    def set_thread_manager(self, thread_manager: Any) -> None:
-        self._thread_manager = thread_manager
-        owner = self._owner
-        if owner is not None:
-            if owner._thread_manager is None:
-                owner._thread_manager = thread_manager
-            elif thread_manager is not None and owner._thread_manager is not thread_manager:
-                raise RuntimeError("shared Media lease cannot replace ThreadManager")
-
-    def attach_consumer(self, consumer: Any) -> None:
-        if self._retired:
-            raise RuntimeError("cannot attach consumer to retired Media service")
-        current_consumer = self._consumer()
-        if current_consumer is not None and current_consumer is not consumer:
-            raise RuntimeError("Media lease already belongs to another consumer")
-        if self._owner is not None:
-            if current_consumer is consumer:
-                return
-            raise RuntimeError("Media lease already has an owner")
-        self._consumer_ref = weakref.ref(consumer)
-        generation = getattr(consumer, "_runtime_generation", None)
-        if generation is None:
-            try:
-                generation = getattr(consumer.parent(), "_runtime_generation", None)
-            except Exception:
-                generation = None
-        if generation is not None:
-            self._runtime_generation = generation
-        if self._thread_manager is None:
-            self._thread_manager = getattr(consumer, "_thread_manager", None)
-
-        if self._shared:
-            if self._runtime_generation is None and self._thread_manager is None:
-                self._consumer_ref = None
-                raise RuntimeError(
-                    "shared Media lease requires runtime generation or ThreadManager"
-                )
-            key = _shared_owner_key(self._runtime_generation, self._thread_manager)
-            owner = _SHARED_MEDIA_OWNERS.get(key)
-            owner_created = False
-            if owner is None or owner.is_retired():
-                owner = _SharedMediaRuntimeOwner(
-                    provider=self._configured_provider,
-                    thread_manager=self._thread_manager,
-                    runtime_generation=self._runtime_generation,
-                    controller_factory=self._controller_factory,
-                    registry_key=key,
-                )
-                _SHARED_MEDIA_OWNERS[key] = owner
-                owner_created = True
-            elif owner.provider != self._configured_provider:
-                logger.warning(
-                    "[MEDIA_RUNTIME] Joining live shared provider %s with stale configured value %s",
-                    owner.provider,
-                    self._configured_provider,
-                )
-        else:
-            owner = _SharedMediaRuntimeOwner(
-                provider=self._configured_provider,
-                thread_manager=self._thread_manager,
-                runtime_generation=self._runtime_generation,
-                controller=self._controller,
-                controller_factory=self._controller_factory,
-            )
-            owner_created = True
-        try:
-            owner.attach(self)
-        except Exception:
-            self._consumer_ref = None
-            if owner_created:
-                owner.retire()
-            raise
-        self._owner = owner
-
-    def detach_consumer(self, consumer: Any = None) -> None:
-        current = self._consumer()
-        if consumer is not None and current is not consumer:
-            return
-        owner = self._owner
-        if owner is not None:
-            owner.detach(self)
-        self._owner = None
-        self._consumer_ref = None
-        self._running = False
-
-    def _consumer(self) -> Any:
-        return self._consumer_ref() if self._consumer_ref is not None else None
-
-    def _consumer_alive(self) -> bool:
-        consumer = self._consumer()
-        if consumer is None:
-            return False
-        try:
-            return bool(consumer.is_media_consumer_alive())
-        except Exception:
-            return False
-
-    def _deliver_snapshot(self, snapshot: MediaRuntimeSnapshot) -> None:
-        consumer = self._consumer()
-        if not self._running or consumer is None or not self._consumer_alive():
-            return
-        try:
-            consumer.on_media_runtime_snapshot(snapshot)
-        except Exception:
-            logger.debug("[MEDIA_RUNTIME] Snapshot delivery failed", exc_info=True)
 
     def _deliver_provider_changed(
         self,
@@ -1856,60 +1667,11 @@ class MediaRuntimeService:
         source: str,
         persist: bool,
     ) -> None:
-        consumer = self._consumer()
-        if not self._running or consumer is None or not self._consumer_alive():
-            return
-        try:
-            consumer.on_media_runtime_provider_changed(
-                old_provider,
-                provider,
-                source=source,
-                persist=persist,
-            )
-        except Exception:
-            logger.debug("[MEDIA_RUNTIME] Provider delivery failed", exc_info=True)
+        self._deliver(lambda card: card.on_media_runtime_provider_changed(
+            old_provider, provider, source=source, persist=persist))
 
     def _deliver_volume_target(self, provider: str, source_id: str) -> None:
-        consumer = self._consumer()
-        if not self._running or consumer is None or not self._consumer_alive():
-            return
-        try:
-            consumer.on_media_runtime_volume_target(provider, source_id)
-        except Exception:
-            logger.debug("[MEDIA_RUNTIME] Volume-target delivery failed", exc_info=True)
-
-    def start(self) -> bool:
-        if self._retired or self._owner is None:
-            return False
-        if self._running:
-            return True
-        self._running = True
-        try:
-            activated = self._owner.activate(self)
-        except Exception:
-            logger.error(
-                "[MEDIA_RUNTIME] Lease activation failed closed",
-                exc_info=True,
-            )
-            activated = False
-        if not activated:
-            self._running = False
-            return False
-        return True
-
-    def stop(self) -> None:
-        if not self._running:
-            return
-        self._running = False
-        if self._owner is not None:
-            self._owner.deactivate(self)
-
-    def retire(self) -> None:
-        if self._retired:
-            return
-        self._retired = True
-        self.detach_consumer()
-        self._thread_manager = None
+        self._deliver(lambda card: card.on_media_runtime_volume_target(provider, source_id))
 
     def set_provider_runtime(self, provider: object, *, source: str = "settings") -> bool:
         owner = self._owner
@@ -1948,3 +1710,17 @@ class MediaRuntimeService:
             owner is not None
             and owner.seek_fraction(fraction, execute=execute)
         )
+
+
+def shared_media_owner_count() -> int:
+    """The living Media owners, for cardinality tests."""
+
+    return len(_SharedMediaRuntimeOwner.owners)
+
+
+def reset_shared_media_runtime_for_tests() -> None:
+    """Retire every shared Media owner (test isolation only)."""
+
+    global _RECONCILE_HELD
+    _RECONCILE_HELD = False
+    _SharedMediaRuntimeOwner.owners.retire_all_for_tests()

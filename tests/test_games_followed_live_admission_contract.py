@@ -26,11 +26,9 @@ def test_one_canonical_live_family_reuses_the_existing_retained_scene_and_lease(
     assert adapter.enabled_instance_ids({"steam_progress": {"enabled": False}}) == ()
     assert '_attach_runtime_service(runtime_manager, widget_id, model, widgets_config)' in binder
     assert '"steam_progress": _FOLLOWED_SERVICE_SPEC' in services
-    assert 'host.create_family_widget(\n            "steam_progress"' in model
-    assert 'initial_properties={"followedModel": model}' in model
-    assert 'model.apply_custom_layout_size_payload' in model
+    assert 'host, model, "steam_progress", qml_property="followedModel", widget_id="steam_progress"' in model
     assert 'model.activate(thread_manager)' in model
-    assert 'model.retire' in model and 'return self._retained.retire()' in model
+    assert 'class RetainedGamesYouFollowPresentation(RetainedCard[GamesYouFollowPresentationModel])' in model
     assert not any(token in model for token in ('QTimer(', 'QThread(', 'time.sleep(', 'urlopen(', 'QQmlEngine('))
 
 
@@ -58,11 +56,11 @@ def test_disabled_card_keeps_stable_qml_and_no_separate_source_or_action_path():
     tree = ast.parse(_text("rendering/quick/widgets/games_you_follow.py"))
     assert 'model: followedModel.storyRows' in qml
     assert 'customEditableChildRoles: [' in qml
-    assert 'initial_properties={"followedModel": model}' in _text("rendering/quick/widgets/games_you_follow.py")
+    assert 'qml_property="followedModel"' in _text("rendering/quick/widgets/games_you_follow.py")
     assert len([n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "FollowedStoryRows"]) == 1
     for forbidden in ("Timer {", "MouseArea {", "Qt.openUrlExternally", "XMLHttpRequest", "http://", "https://"):
         assert forbidden not in qml
-    assert '_SHARED: dict[' in code
+    assert 'owners: SharedOwners[' in code
     assert 'self._submit(cache_only=True)' in code
     assert 'if self._retired or self._manager is None or self._consumer_ref is None:' in code
 
@@ -124,7 +122,6 @@ def test_card_reflow_and_flip_remain_four_stable_shared_custom_roles():
     assert 'followedModel.visibleStoryCount, columns * rowsFit' not in qml
     assert 'followedModel.omittedBySetting' in qml and 'def omittedBySetting(self)' in model
     assert "self._rows.apply_display(projected)" in model
-    assert "self.set_custom_child_geometry(payload.get(\"child_geometry\"))" in model
 
 
 def test_followed_header_and_action_hover_inherit_existing_widget_contracts():

@@ -14,9 +14,10 @@ from ui.widget_stack_predictor import WidgetType, build_widget_estimates
 def test_system_stats_settings_are_lazy_and_do_not_start_the_sampler(
     qt_app,
     settings_manager,
+    monkeypatch,
 ) -> None:
-    sys.modules.pop("ui.tabs.widgets_tab_system_stats", None)
-    sys.modules.pop("widgets.system_stats_runtime", None)
+    monkeypatch.delitem(sys.modules, "ui.tabs.widgets_tab_system_stats", raising=False)
+    monkeypatch.delitem(sys.modules, "widgets.system_stats_runtime", raising=False)
     tab = WidgetsTab(
         settings_manager,
         lazy_sections=True,
@@ -34,8 +35,9 @@ def test_system_stats_settings_are_lazy_and_do_not_start_the_sampler(
 def test_system_stats_settings_roundtrip_preserves_canonical_product_scope(
     qt_app,
     settings_manager,
+    monkeypatch,
 ) -> None:
-    sys.modules.pop("widgets.system_stats_runtime", None)
+    monkeypatch.delitem(sys.modules, "widgets.system_stats_runtime", raising=False)
     tab = WidgetsTab(
         settings_manager,
         lazy_sections=True,

@@ -17,7 +17,11 @@ from typing import Any
 import time
 import weakref
 
+from core.logging.logger import get_logger
 from core.steam.games_followed_source import FollowedNewsSnapshot
+from widgets.runtime_lease import SharedOwners
+
+logger = get_logger(__name__)
 
 
 @dataclass(frozen=True)
@@ -28,13 +32,8 @@ class FollowedRuntimeConfig:
         return FollowedRuntimeConfig(max(5, min(240, int(self.refresh_minutes))))
 
 
-# A runtime generation and its worker executor jointly identify the shared owner.
-# Never share snapshots across profiles, unrelated app instances or generations.
-_SHARED: dict[tuple[str, object], "_FollowedOwner"] = {}
-
-
 def shared_followed_owner_count() -> int:
-    return len(_SHARED)
+    return len(_FollowedOwner.owners)
 
 
 def _default_load() -> tuple[object, FollowedNewsSnapshot]:
@@ -80,16 +79,19 @@ def _default_refresh(source: object) -> tuple[object, FollowedNewsSnapshot]:
 class _FollowedOwner:
     """Single selected-source worker, latest accepted snapshot and refresh deadline."""
 
+    #: Never share snapshots across profiles, unrelated app instances or generations.
+    owners: SharedOwners[_FollowedOwner] = SharedOwners()
+
     def __init__(
         self,
-        *, key: tuple[str, object], generation: object, manager: Any,
+        *, generation: object, manager: Any,
         config: FollowedRuntimeConfig,
         load: Callable[[], tuple[object, FollowedNewsSnapshot]],
         refresh: Callable[[object], tuple[object, FollowedNewsSnapshot]],
         ui_dispatch: Callable[[Callable[[], None]], object],
         schedule: Callable[[int, Callable[[], None]], object],
     ) -> None:
-        self._key, self._generation, self._manager = key, generation, manager
+        self._generation, self._manager = generation, manager
         self._config = config.normalized()
         self._load, self._refresh = load, refresh
         self._ui_dispatch, self._schedule = ui_dispatch, schedule
@@ -105,7 +107,6 @@ class _FollowedOwner:
         # shares the GIL with an image transition (22 Nov: a 45-50 ms render gap inside native Exploding Tiles).
         self._gate_claim: tuple[Any, object, int] | None = None
 
-    @property
     def is_retired(self) -> bool:
         return self._retired
 
@@ -166,8 +167,7 @@ class _FollowedOwner:
             lease._running = False
         self._leases.clear()
         self._active.clear()
-        if _SHARED.get(self._key) is self:
-            del _SHARED[self._key]
+        self.owners.drop(self)
 
     def _cancel_deadline(self) -> None:
         cancel, self._deadline_cancel = self._deadline_cancel, None
@@ -394,20 +394,13 @@ class FollowedRuntimeLease:
             return True
         if self._owner is None:
             from core.threading.manager import ThreadManager
-            key = (
-                ("runtime", self._generation)
-                if self._generation is not None
-                else ("thread_manager", id(self._manager))
-            )
-            owner = _SHARED.get(key)
-            if owner is None or owner.is_retired:
-                owner = _FollowedOwner(
-                    key=key, generation=self._generation, manager=self._manager,
+            owner, _made = _FollowedOwner.owners.join(
+                self._generation, self._manager, lambda: _FollowedOwner(
+                    generation=self._generation, manager=self._manager,
                     config=self._config, load=self._load, refresh=self._refresh,
                     ui_dispatch=self._ui_dispatch or ThreadManager.run_on_ui_thread,
                     schedule=self._schedule or _default_schedule,
-                )
-                _SHARED[key] = owner
+                ))
             self._owner = owner
             owner.attach(self)
         # A joining lease can receive the retained snapshot synchronously from
@@ -418,24 +411,26 @@ class FollowedRuntimeLease:
         return self._running
 
     def _accept(self, snapshot: FollowedNewsSnapshot) -> None:
-        consumer = self._consumer_ref() if self._consumer_ref else None
-        if not self._retired and self._running and consumer is not None:
-            alive = getattr(consumer, "is_games_followed_consumer_alive", None)
-            if callable(alive) and not alive():
-                return
-            accept = getattr(consumer, "on_games_followed_runtime_snapshot", None)
-            if callable(accept):
-                accept(snapshot)
+        self._tell("on_games_followed_runtime_snapshot", snapshot)
 
     def _accept_refreshing(self, refreshing: bool) -> None:
+        self._tell("on_games_followed_runtime_refreshing", bool(refreshing))
+
+    def _tell(self, sink: str, value: object) -> None:
         consumer = self._consumer_ref() if self._consumer_ref else None
-        if not self._retired and self._running and consumer is not None:
-            alive = getattr(consumer, "is_games_followed_consumer_alive", None)
-            if callable(alive) and not alive():
-                return
-            accept = getattr(consumer, "on_games_followed_runtime_refreshing", None)
-            if callable(accept):
-                accept(bool(refreshing))
+        if self._retired or not self._running or consumer is None:
+            return
+        alive = getattr(consumer, "is_games_followed_consumer_alive", None)
+        if callable(alive) and not alive():
+            return
+        accept = getattr(consumer, sink, None)
+        if callable(accept):
+            try:
+                accept(value)
+            except Exception:
+                # One card's fault: the owner still tells the others, gives the refresh gate back and sets the next
+                # refresh.
+                logger.error("[STEAM] Games You Follow: delivery to the card failed", exc_info=True)
 
     def request_refresh(self) -> bool:
         return bool(self._running and self._owner and self._owner.request_refresh())
@@ -461,6 +456,4 @@ class FollowedRuntimeLease:
 
 
 def reset_shared_followed_runtime_for_tests() -> None:
-    for owner in tuple(_SHARED.values()):
-        owner.retire()
-    _SHARED.clear()
+    _FollowedOwner.owners.retire_all_for_tests()

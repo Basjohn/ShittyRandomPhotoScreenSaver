@@ -484,7 +484,6 @@ def _build_system_stats_service(
         return WholeSystemCpuRamSource(**metric_selection)
 
     return SystemStatsRuntimeService(
-        shared=True,
         source_factory=source_factory,
         sample_interval_seconds=interval,
     )
@@ -537,7 +536,7 @@ def _build_media_service(widget_id: str, widgets_config: Mapping[str, Any]) -> A
     model = MediaWidgetSettings.from_mapping(
         config if isinstance(config, Mapping) else {}
     )
-    return MediaRuntimeService(provider=model.provider, shared=True)
+    return MediaRuntimeService(provider=model.provider)
 
 
 def _inject_media_service(widget: Any, service: Any) -> None:
@@ -591,7 +590,7 @@ def _build_gmail_service(widget_id: str, widgets_config: Mapping[str, Any]) -> A
     model = GmailRuntimeConfig.from_mapping(
         config if isinstance(config, Mapping) else {}
     )
-    return GmailRuntimeService(config=model, shared=True)
+    return GmailRuntimeService(config=model)
 
 
 def _inject_gmail_service(widget: Any, service: Any) -> None:
@@ -642,7 +641,7 @@ def _build_media_volume_service(
     model = MediaWidgetSettings.from_mapping(
         config if isinstance(config, Mapping) else {}
     )
-    return MediaVolumeRuntimeService(provider=model.provider, shared=True)
+    return MediaVolumeRuntimeService(provider=model.provider)
 
 
 def _inject_media_volume_service(widget: Any, service: Any) -> None:
@@ -692,7 +691,7 @@ def _build_system_mute_service(
 ) -> Any:
     from widgets.system_mute_runtime import SystemMuteRuntimeService
 
-    return SystemMuteRuntimeService(shared=True)
+    return SystemMuteRuntimeService()
 
 
 def _inject_system_mute_service(widget: Any, service: Any) -> None:

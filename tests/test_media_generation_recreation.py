@@ -262,18 +262,18 @@ def _build_media_family(
 
     consumer = _MediaConsumer(thread_manager, generation)
     media = MediaRuntimeService(
-        provider="spotify", shared=True, controller_factory=media_factory
+        provider="spotify", controller_factory=media_factory
     )
     media.set_thread_manager(thread_manager)
     media.attach_consumer(consumer)
 
     volume = MediaVolumeRuntimeService(
-        provider="spotify", shared=True, controller_factory=volume_factory
+        provider="spotify", controller_factory=volume_factory
     )
     volume.set_thread_manager(thread_manager)
     volume.attach_consumer(consumer)
 
-    mute = SystemMuteRuntimeService(shared=True, backend_factory=mute_factory)
+    mute = SystemMuteRuntimeService(backend_factory=mute_factory)
     mute.set_thread_manager(thread_manager)
     mute.attach_consumer(consumer)
 

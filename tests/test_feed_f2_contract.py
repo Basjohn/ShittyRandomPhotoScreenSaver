@@ -152,8 +152,7 @@ def test_feed_custom_xy_resize_projects_content_extent_and_reflows_without_io():
     source = _text("rendering/quick/widgets/feeds.py")
     qml = _text("rendering/quick/qml/FeedPresentation.qml")
     assert "def set_content_extent(" in source
-    assert "def apply_custom_layout_size_payload(" in source
-    assert "set_custom_layout_size_payload_handler(model.apply_custom_layout_size_payload)" in source
+    assert "class RetainedFeedPresentation(InteractiveCard[FeedPresentationModel])" in source
     assert "self._content_extent" in source
     assert "preferredContentWidth: feedModel.preferredWidth" in qml
     assert "preferredContentHeight: feedModel.preferredHeight" in qml

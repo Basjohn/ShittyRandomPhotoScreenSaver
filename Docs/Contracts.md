@@ -558,6 +558,13 @@ card style; not provider, persistence, SettingsManager, network or cadence. Fami
 | System Stats | runtime-generation shared low-priority CPU/Memory/Uptime/Network sampler + display leases | retained model/QML |
 
 Presentation destruction does not automatically mean backend destruction; shared owners use real consumer cardinality.
+`widgets/runtime_lease.py` keeps the rule for every runtime-generation shared owner: a display's lease finds or makes
+the owner of its generation, all leases of an owner use one ThreadManager, and the last lease to leave retires it. A
+service writes only its owner and its commands. Feeds and Games You Follow use only its registry of owners: their leases
+find the owner at the start, not when a card attaches. Bar: `tests/test_runtime_lease_contract.py`.
+`rendering/quick/widgets/card_scaffold.py` keeps the rule for every card on its display: the model goes with its item,
+a card that can suspend its work is told of cover and pause, and a CUSTOM payload gives back to Settings what it does
+not name. Bar: `tests/test_card_scaffold.py`.
 
 **Reddit candidate reservoir:** each Reddit member keeps one persisted reservoir per subreddit identity
 (`<data root>/cache/reddit/<member>__<subreddit>_posts.json`, schema 2, recording its case-folded subreddit).
