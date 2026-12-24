@@ -52,9 +52,12 @@ public:
         handle_ = CreateFileW(wide.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                               OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
         LARGE_INTEGER size;
-        if (handle_ == INVALID_HANDLE_VALUE || GetFileType(handle_) != FILE_TYPE_DISK || !GetFileSizeEx(handle_, &size))
+        FILETIME changed;
+        if (handle_ == INVALID_HANDLE_VALUE || GetFileType(handle_) != FILE_TYPE_DISK || !GetFileSizeEx(handle_, &size)
+            || !GetFileTime(handle_, nullptr, nullptr, &changed))
             return false;
         size_ = uint64_t(size.QuadPart);
+        changed_ = int64_t((uint64_t(changed.dwHighDateTime) << 32) | changed.dwLowDateTime);
         return true;
     }
     void close()
@@ -88,6 +91,7 @@ private:
         if (file_ < 0 || fstat(file_, &info) != 0 || !S_ISREG(info.st_mode))
             return false;
         size_ = uint64_t(info.st_size);
+        changed_ = int64_t(info.st_mtim.tv_sec) * 1'000'000'000 + info.st_mtim.tv_nsec;
         return true;
     }
     void close()
@@ -116,16 +120,50 @@ private:
 public:
     uint64_t size() const { return size_; }
 
+    // Opens it once more: when a drive was away, the old way to its files leads nowhere, though it is there again. False:
+    // another file has its place now. If none can be opened there, the old way stays.
+    bool renew(const std::string &path)
+    {
+        SystemFile now;
+        if (!now.open(path))
+            return true;
+        if (now.size_ != size_ || now.changed_ != changed_)
+            return false;
+#ifdef _WIN32
+        std::swap(handle_, now.handle_);
+#else
+        std::swap(file_, now.file_);
+#endif
+        return true;
+    }
+
 private:
     uint64_t size_ = 0;
+    int64_t changed_ = 0; // when somebody last wrote to it, as the system counts
 };
 
 class FileReader final : public Reader {
 public:
+    explicit FileReader(const std::string &path) : path_(path) { }
+
     SystemFile file;
 
     uint64_t size() const override { return file.size(); }
     bool failed() const override { return failed_; }
+    bool canTry() const override { return tries_ < kTries; }
+
+    bool again() override
+    {
+        if (!canTry())
+            return false;
+        ++tries_;
+        if (!file.renew(path_)) {
+            tries_ = kTries;
+            return false;
+        }
+        failed_ = false;
+        return true;
+    }
 
     size_t read(uint64_t at, void *to, size_t n) override
     {
@@ -157,7 +195,7 @@ public:
             if (!pieces_.contains(index)) {
                 if (index != missed_ && held(index))
                     return true;
-                missed_ = index; // what is in memory plays on, and this is tried once more when it is wanted
+                missed_ = index; // what is in memory plays on, and this is tried again when it is wanted
                 return false;
             }
         return false;
@@ -181,6 +219,7 @@ private:
             Piece piece { std::make_unique_for_overwrite<uint8_t[]>(kPiece), 0 };
             if (!file.read(start, piece.bytes.get(), n))
                 return nullptr;
+            tries_ = 0;
             if (pieces_.size() >= kKept)
                 pieces_.erase(std::min_element(pieces_.begin(), pieces_.end(), [](const auto &a, const auto &b) {
                     return a.second.used < b.second.used;
@@ -191,17 +230,19 @@ private:
         return found->second.bytes.get();
     }
 
+    const std::string path_;
     std::unordered_map<uint64_t, Piece> pieces_;
     uint64_t uses_ = 0, place_ = 0;
     uint64_t missed_ = ~uint64_t(0); // the piece that could not be read ahead
     bool failed_ = false;
+    int tries_ = 0; // since something could be read
 };
 
 } // namespace
 
 std::unique_ptr<Reader> openFile(const std::string &path, Reason &reason)
 {
-    auto reader = std::make_unique<FileReader>();
+    auto reader = std::make_unique<FileReader>(path);
     if (path.empty() || path.find('\0') != std::string::npos || !reader->file.open(path)) {
         reason = { Fault::CannotRead, "The file cannot be opened." };
         return nullptr;

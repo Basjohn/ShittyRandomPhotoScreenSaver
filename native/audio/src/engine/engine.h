@@ -70,6 +70,7 @@ struct State {
     CodecId codec = CodecId::Pcm; // of the track, as long as its format is known
     Format format;       // of the track as it begins. Its frames are counted at this rate, whatever it may change to
     int64_t frames = -1; // its length, -1: unknown until its end
+    bool waiting = false; // the drive gives nothing just now and is tried again. What is unpacked already plays on
     bool open = false;   // the output is in use
     Format given;        // the output's format, or the last one it had. Where it is not the track's, the sound is converted
     OutputState output;

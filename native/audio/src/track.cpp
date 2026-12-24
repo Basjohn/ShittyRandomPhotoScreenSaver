@@ -88,16 +88,17 @@ std::unique_ptr<Track> Track::open(std::unique_ptr<Reader> reader, Reason &reaso
 {
     auto track = std::unique_ptr<Track>(new Track(std::move(reader)));
     track->container_ = openContainer(*track->reader_, part, track->contents_, reason);
-    if (!track->container_)
+    if (!track->container_) {
+        reason = track->why(std::move(reason));
         return nullptr;
+    }
     do {
         track->codec_ = makeCodec(track->contents_.codec);
         reason = track->codec_ ? track->codec_->open(track->contents_) : unsupported("This kind of sound is not supported yet.");
     } while (reason.fault == Fault::Damaged && track->container_->another(track->contents_));
     if (!reason.failed())
         reason = track->container_->measure(*track->codec_, track->contents_);
-    if (track->reader_->failed())
-        reason = cannotRead(); // whatever was made of the rest
+    reason = track->why(std::move(reason));
     if (!reason.failed() && !track->contents_.format.usable())
         reason = unsupported("The file's rate or number of channels is not supported.");
     track->edge_ = track->contents_.format.rate / 100;
@@ -148,13 +149,14 @@ void Track::seek(int64_t frame)
     closed_ = over_ = missed_ = guessed_ = false;
     ending_ = trouble_ = {};
     spent_ = 0;
+    reader_->anew();
     const int64_t wanted = contents_.delay + position_;
     if (taken_ && step_ == Step::Packet && wanted >= packet_.frame && wanted < packet_.frame + packet_.frames)
         return; // into the one that is begun
     taken_ = false;
     codec_->reset();
     if (Reason reason = container_->seek(wanted); reason.failed())
-        finish(std::move(reason));
+        finish(why(std::move(reason)));
 }
 
 bool Track::prepare(size_t wanted)
@@ -245,7 +247,7 @@ void Track::advance()
                 trouble_ = missed_ ? reason : damagedHere();
             spent_ += packet_.data.size() + 64;
             if (reason.fault == Fault::CannotRead || spent_ >= reach || (missed_ && !container_->skip(reach - spent_)))
-                return finish(reader_->failed() ? cannotRead() : trouble_);
+                return finish(why(trouble_));
             continue;
         }
 
@@ -272,6 +274,7 @@ void Track::advance()
         trouble_ = {};
         guessed_ = false;
         spent_ = 0;
+        reader_->anew();
         if (after > wanted)
             return;
     }
@@ -328,6 +331,12 @@ void Track::fadeOut()
     clean_ = at_ + ready_ + 1; // nobody goes back to before a gap or a sudden end without finding it again
     if (part > 0)
         scale(contents_.format, sound_.data() + (at_ + ready_ - part) * contents_.format.frameBytes(), part, double(part), -1, part);
+}
+
+// Where the file cannot be read, that is the reason, whatever was made of the rest.
+Reason Track::why(Reason made) const
+{
+    return reader_->failed() ? reader_->trouble() : std::move(made);
 }
 
 // Sound that breaks off before its end fades out.

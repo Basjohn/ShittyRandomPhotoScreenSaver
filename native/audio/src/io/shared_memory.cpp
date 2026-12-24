@@ -12,8 +12,11 @@
 #include <windows.h>
 #include <sddl.h>
 #else
-#include <filesystem>
+#include <climits>
+#include <cstdio>
+#include <cstring>
 
+#include <dirent.h>
 #include <fcntl.h>
 #include <sys/file.h>
 #include <sys/mman.h>
@@ -62,23 +65,33 @@ PSECURITY_DESCRIPTOR readable()
 
 #else
 
+// As the system wants to have a name. It takes no memory, for it is needed where nothing may fail.
+struct Path {
+    explicit Path(const char *name) { std::snprintf(text, sizeof text, "/%s", name); }
+    char text[NAME_MAX + 2];
+};
+
 // A program that was killed leaves its memory behind, and nothing but a restart of the computer would free it. Whoever still
-// lives holds a lock on its own; one that is only just made has no size yet.
+// lives holds a lock on its own; one that is only just made has no size yet. (The library's own way through a folder ends the
+// program when there is no memory for a name.)
 void sweep()
 {
-    std::error_code trouble;
-    for (std::filesystem::directory_iterator at("/dev/shm", trouble), end; !trouble && at != end; at.increment(trouble)) {
-        const std::string name = at->path().filename().string();
+    DIR *const folder = opendir("/dev/shm");
+    if (!folder)
+        return;
+    while (const dirent *const entry = readdir(folder)) {
         struct stat info = {};
-        if (name.compare(0, sizeof kPrefix - 1, kPrefix) != 0)
+        if (std::strncmp(entry->d_name, kPrefix, sizeof kPrefix - 1) != 0)
             continue;
-        const int file = shm_open(("/" + name).c_str(), O_RDONLY, 0);
+        const Path path(entry->d_name);
+        const int file = shm_open(path.text, O_RDONLY, 0);
         if (file < 0)
             continue;
         if (fstat(file, &info) == 0 && info.st_size > 0 && flock(file, LOCK_EX | LOCK_NB) == 0)
-            shm_unlink(("/" + name).c_str());
+            shm_unlink(path.text);
         ::close(file);
     }
+    closedir(folder);
 }
 
 #endif
@@ -100,7 +113,7 @@ std::unique_ptr<SharedMemory> SharedMemory::make(size_t size, Reason &why)
     }
 #else
     sweep();
-    memory->file_ = shm_open(("/" + memory->name_).c_str(), O_CREAT | O_EXCL | O_RDWR, S_IRUSR);
+    memory->file_ = shm_open(Path(memory->name_.c_str()).text, O_CREAT | O_EXCL | O_RDWR, S_IRUSR);
     // The memory is taken now: if there is too little, the first number written there would end the program.
     if (memory->file_ >= 0 && flock(memory->file_, LOCK_EX | LOCK_NB) == 0 && posix_fallocate(memory->file_, 0, off_t(size)) == 0) {
         void *const mapped = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, memory->file_, 0);
@@ -126,7 +139,7 @@ SharedMemory::~SharedMemory()
     if (data_)
         munmap(data_, bytes_);
     if (file_ >= 0) {
-        shm_unlink(("/" + name_).c_str());
+        shm_unlink(Path(name_.c_str()).text);
         ::close(file_);
     }
 #endif

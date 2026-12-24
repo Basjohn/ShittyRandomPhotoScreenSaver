@@ -218,8 +218,9 @@ def clock(seconds: float) -> str:
 def facts(state: dict[str, Any], measured: dict[str, Any] | None) -> str:
     """What the core read in the file, where it is in it, what it does to its loudness, and how loud it was measured."""
     form = state["format"]
+    waiting = ["waiting for the drive"] if state["waiting"] else []
     if not form["rate"]:
-        return "Opening…" if state["phase"] == "opening" else ""
+        return " · ".join(["Opening…"] + waiting) if state["phase"] == "opening" else ""
     channels = {1: "mono", 2: "stereo"}.get(form["channels"], f"{form['channels']} channels")
     parts = [CODECS.get(state["codec"], state["codec"]), f"{form['rate'] / 1000:g} kHz"]
     if state["codec"] not in LOSSY:
@@ -233,7 +234,7 @@ def facts(state: dict[str, Any], measured: dict[str, Any] | None) -> str:
                  + (f" ({LIMITS.get(gain['limit'], gain['limit'])})" if gain["limit"] else ""))
     if measured:
         parts.append("silent" if measured["loudness"] is None else f"{measured['loudness']:.1f} LUFS")
-    return " · ".join(parts)
+    return " · ".join(parts + waiting)
 
 
 class PlayerWindow(QWidget):

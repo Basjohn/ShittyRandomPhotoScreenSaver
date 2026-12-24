@@ -30,8 +30,13 @@ Deck::~Deck()
 
 void Deck::retire()
 {
-    if (!quit_.exchange(true))
-        bell_.ring();
+    if (quit_.exchange(true))
+        return;
+    {
+        std::lock_guard lock(mutex_);
+        leave_.store(true);
+    }
+    bell_.ring();
 }
 
 Deck::Stage Deck::stage()
@@ -74,6 +79,7 @@ void Deck::seek(int64_t frame)
             ++turn_;
             ended_ = false;
             ending_ = {};
+            leave_.store(true);
         }
     }
     bell_.ring();
@@ -109,6 +115,8 @@ int64_t Deck::mix(double *to, int64_t wanted)
         held_ -= n;
         behind_ += n;
         next_ += int64_t(n);
+        if (!ended_ && held_ < ahead_ / 2)
+            leave_.store(true);
     }
     bell_.ring();
     return int64_t(n);
@@ -119,7 +127,10 @@ void Deck::run()
     watch::role = watch::Role::Decoder;
     Reason reason;
     try {
-        track_ = song_->open(part_, quit_, reason);
+        track_ = song_->open(part_, { quit_, [this](bool waits) {
+                                         tries_.store(waits);
+                                         control_.ring();
+                                     } }, reason);
         if (track_ && !quit_.load()) {
             codec_ = track_->codec();
             format_ = track_->format();
@@ -156,10 +167,15 @@ bool Deck::lookAhead()
     try {
         if (track_->readAhead())
             return true;
-        if (!song_->explore(quit_))
+        if (!explores_ || !song_->explore(leave_))
             return false;
     } catch (const std::exception &) {
         return false; // no memory for more than is wanted now. The song goes on, and this is tried again
+    }
+    {
+        std::lock_guard lock(mutex_);
+        if (leave_.load() && place_ < 0) // the sound was running out, and so it would each time
+            explores_ = false;           // the part's own deck will find out how long it is
     }
     control_.ring();
     return true;
@@ -177,6 +193,7 @@ void Deck::unpack()
                 return;
             {
                 std::lock_guard lock(mutex_);
+                leave_.store(quit_.load());
                 std::swap(place, place_);
                 turn = turn_;
                 to = (read_ + held_) % capacity_;

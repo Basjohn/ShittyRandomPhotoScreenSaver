@@ -33,6 +33,7 @@ public:
     const Loudness &loudness() const { return loudness_; }
     int64_t frames();                                // of this part, -1: unknown until its end
     bool ready();                                    // its first tenth of a second is unpacked, so it can be joined to another
+    bool tries() const { return tries_.load(); }     // its drive gives nothing and is waited for. `control` is rung then too
     Reason ending();                                 // how the track ended, once all of it is unpacked, or why it has failed
 
     // The mixer's side. seek() throws away what is unpacked, unless the frame is there. place() is the frame that comes
@@ -68,6 +69,7 @@ private:
     Format format_;
     Loudness loudness_;
     size_t capacity_ = 0, ahead_ = 0; // frames of room, and how many of them are unpacked ahead
+    bool explores_ = true; // it looks at the song's further parts
 
     Mutex mutex_; // guards what follows
     Stage stage_ = Stage::Opening;
@@ -80,7 +82,8 @@ private:
     bool ended_ = false, ready_ = false;
     Reason ending_;
 
-    std::atomic<bool> gone_ { false };
+    std::atomic<bool> leave_ { false }; // the thread is wanted for the sound: set under the lock, read by what it does else
+    std::atomic<bool> tries_ { false }, gone_ { false };
     std::thread thread_;
 };
 

@@ -70,6 +70,7 @@ private:
     void append();
     void fadeOut();
     void finish(Reason reason);
+    Reason why(Reason made) const;
     void remember(Gap gap);
 
     std::unique_ptr<Reader> reader_;

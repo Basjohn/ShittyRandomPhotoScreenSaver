@@ -2676,7 +2676,7 @@
   {
     "name": "shared memory: what a killed player has left behind goes",
     "file": "src/io/shared_memory.cpp",
-    "code": "            shm_unlink((\"/\" + name).c_str());",
+    "code": "            shm_unlink(path.text);",
     "without": "            continue;",
     "test": "what_a_killed_player_has_left_behind_is_cleared_away"
   },
@@ -3194,8 +3194,8 @@
   {
     "name": "track: what cannot be read while it is opened is told",
     "file": "src/track.cpp",
-    "code": "    if (track->reader_->failed())\n        reason = cannotRead(); // whatever was made of the rest\n",
-    "without": "",
+    "code": "    reason = track->why(std::move(reason));\n    if (!reason.failed() && !track->contents_.format.usable())",
+    "without": "    if (!reason.failed() && !track->contents_.format.usable())",
     "test": "a_file_that_can_be_read_no_further_ends_its_song_and_says_so_in_every_format"
   },
   {
@@ -3203,34 +3203,34 @@
     "file": "src/io/file_reader.cpp",
     "code": "                missed_ = index;",
     "without": "                missed_ = index, failed_ = true;",
-    "test": "what_cannot_be_read_ahead_is_tried_once_more_when_it_is_wanted_and_then_never_again"
+    "test": "what_cannot_be_read_ahead_is_tried_when_it_is_wanted_and_then_not_before_somebody_says_so"
   },
   {
     "name": "reader: it is not tried again before it is wanted",
     "file": "src/io/file_reader.cpp",
     "code": "if (index != missed_ && held(index))",
     "without": "if (held(index))",
-    "test": "what_cannot_be_read_ahead_is_tried_once_more_when_it_is_wanted_and_then_never_again"
+    "test": "what_cannot_be_read_ahead_is_tried_when_it_is_wanted_and_then_not_before_somebody_says_so"
   },
   {
     "name": "reader: a disk that is gone is asked for nothing more",
     "file": "src/io/file_reader.cpp",
     "code": "            if (failed_)\n                return nullptr; //",
     "without": "            //",
-    "test": "what_cannot_be_read_ahead_is_tried_once_more_when_it_is_wanted_and_then_never_again"
+    "test": "what_cannot_be_read_ahead_is_tried_when_it_is_wanted_and_then_not_before_somebody_says_so"
   },
   {
     "name": "stop: whoever is stopped reads nothing more",
-    "file": "src/io/reader.h",
-    "code": "return stop_.load() ? 0 : inner_->read(at, to, n);",
-    "without": "return inner_->read(at, to, n);",
+    "file": "src/io/reader.cpp",
+    "code": "    if (reading_.stop.load() || isSpent())\n        return 0;\n",
+    "without": "    if (isSpent())\n        return 0;\n",
     "test": "a_song_nobody_wants_any_more_ends_in_the_middle_of_a_search"
   },
   {
     "name": "deck: its end is the end of what it reads",
     "file": "src/engine/deck.cpp",
-    "code": "song_->open(part_, quit_, reason)",
-    "without": "song_->open(part_, gone_, reason)",
+    "code": "song_->open(part_, { quit_, [this]",
+    "without": "song_->open(part_, { gone_, [this]",
     "test": "a_song_nobody_wants_any_more_ends_in_the_middle_of_a_search"
   },
   {
@@ -3325,6 +3325,202 @@
     "test": "no_place_where_there_is_no_memory_for_a_device_ends_the_engine"
   },
   {
+    "name": "shortage: what others have left is looked at without memory",
+    "file": "src/io/shared_memory.cpp",
+    "code": "    while (const dirent *const entry = readdir(folder)) {",
+    "without": "    const auto next = [folder]() noexcept { return std::string(40, ' ').empty() ? nullptr : readdir(folder); };\n    while (const dirent *const entry = next()) {",
+    "test": "no_place_where_the_control_thread_gets_no_memory_ends_the_engine"
+  },
+  {
+    "name": "shortage: and a name is given back without memory",
+    "file": "src/io/shared_memory.cpp",
+    "code": "shm_unlink(Path(name_.c_str()).text);",
+    "without": "shm_unlink((\"/\" + name_).c_str());",
+    "test": "no_place_where_the_mixer_gets_no_memory_ends_the_engine"
+  },
+  {
+    "name": "search: it may be given no more than so much",
+    "file": "src/io/reader.h",
+    "code": "return given_ > most_; }",
+    "without": "return false; }",
+    "test": "a_search_that_leads_nowhere_ends_and_the_file_is_damaged"
+  },
+  {
+    "name": "search: then the file is damaged, and not the drive",
+    "file": "src/io/reader.h",
+    "code": "return isSpent() ? damaged(\"Too much of the file is damaged.\") : inner_->trouble();",
+    "without": "return inner_->trouble();",
+    "test": "a_search_that_leads_nowhere_ends_and_the_file_is_damaged"
+  },
+  {
+    "name": "search: another one may be given as much again",
+    "file": "src/io/reader.h",
+    "code": "void anew() override { given_ = 0; }",
+    "without": "void anew() override { }",
+    "test": "each_jump_and_each_good_packet_begins_another_search"
+  },
+  {
+    "name": "search: a good packet ends it",
+    "file": "src/track.cpp",
+    "code": "        reader_->anew();\n        if (after > wanted)",
+    "without": "        if (after > wanted)",
+    "test": "each_jump_and_each_good_packet_begins_another_search"
+  },
+  {
+    "name": "search: a jump begins another one",
+    "file": "src/track.cpp",
+    "code": "    reader_->anew();\n    const int64_t wanted",
+    "without": "    const int64_t wanted",
+    "test": "each_jump_and_each_good_packet_begins_another_search"
+  },
+  {
+    "name": "search: a whole FLAC frame ends it, however small",
+    "file": "src/containers/flac_file.cpp",
+    "code": "                reader_.anew();\n                return true;",
+    "without": "                return true;",
+    "test": "a_long_silence_in_small_frames_is_no_search_that_leads_nowhere"
+  },
+  {
+    "name": "search: and while the place of a jump is looked for",
+    "file": "src/containers/flac_file.cpp",
+    "code": "            reader_.anew();\n            at_ += bytes.size();",
+    "without": "            at_ += bytes.size();",
+    "test": "a_long_silence_in_small_frames_is_no_search_that_leads_nowhere"
+  },
+  {
+    "name": "drive: what it does not give is tried again",
+    "file": "src/io/reader.cpp",
+    "code": "tries < kTries && inner_->failed()",
+    "without": "tries < 0 && inner_->failed()",
+    "test": "a_drive_that_is_back_at_once_costs_no_sound_in_any_format"
+  },
+  {
+    "name": "drive: for a measurement, too",
+    "file": "src/measure.cpp",
+    "code": "    bool canTry() const override { return reader_.canTry(); }\n",
+    "without": "",
+    "test": "a_drive_that_is_back_at_once_costs_no_sound_in_any_format"
+  },
+  {
+    "name": "drive: whoever waits for it says so",
+    "file": "src/io/reader.cpp",
+    "code": "                who(waits = true);",
+    "without": "                who(false);",
+    "test": "a_drive_that_is_back_after_a_moment_is_waited_for_and_it_is_said"
+  },
+  {
+    "name": "drive: and says when that is over",
+    "file": "src/io/reader.cpp",
+    "code": "                who(false);",
+    "without": "                who(true);",
+    "test": "a_drive_that_is_back_after_a_moment_is_waited_for_and_it_is_said"
+  },
+  {
+    "name": "drive: the state shows it",
+    "file": "src/engine/engine.cpp",
+    "code": "state_.waiting = deck_ && deck_->tries();",
+    "without": "state_.waiting = false;",
+    "test": "a_drive_that_is_back_after_a_moment_is_waited_for_and_it_is_said"
+  },
+  {
+    "name": "drive: and it is news",
+    "file": "src/engine/engine.cpp",
+    "code": "state.frames, state.waiting,",
+    "without": "state.frames,",
+    "test": "a_drive_that_is_back_after_a_moment_is_waited_for_and_it_is_said"
+  },
+  {
+    "name": "drive: whoever is stopped does not wait for it",
+    "file": "src/io/reader.cpp",
+    "code": "            if (reading_.stop.load())\n                return got;\n",
+    "without": "",
+    "test": "whoever_is_stopped_waits_for_no_drive"
+  },
+  {
+    "name": "reader: another try goes by the file's name",
+    "file": "src/io/file_reader.cpp",
+    "code": "        std::swap(file_, now.file_);\n",
+    "without": "",
+    "test": "a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not"
+  },
+  {
+    "name": "reader: another file in its place is not the song",
+    "file": "src/io/file_reader.cpp",
+    "code": "        if (now.size_ != size_ || now.changed_ != changed_)\n            return false;\n",
+    "without": "",
+    "test": "a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not"
+  },
+  {
+    "name": "reader: there are only so many tries",
+    "file": "src/io/file_reader.cpp",
+    "code": "return tries_ < kTries; }",
+    "without": "return true; }",
+    "test": "a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not"
+  },
+  {
+    "name": "reader: and as many again once something was read",
+    "file": "src/io/file_reader.cpp",
+    "code": "            tries_ = 0;\n",
+    "without": "",
+    "test": "a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not"
+  },
+  {
+    "name": "song: a look without memory was none",
+    "file": "src/engine/song.cpp",
+    "code": "        exploring_ = false;\n        throw;",
+    "without": "        throw;",
+    "test": "a_look_at_the_next_part_without_memory_says_nothing_against_it"
+  },
+  {
+    "name": "deck: a jump comes before a look at the next part",
+    "file": "src/engine/deck.cpp",
+    "code": "            ending_ = {};\n            leave_.store(true);\n",
+    "without": "            ending_ = {};\n",
+    "test": "the_song_that_is_heard_comes_before_a_look_at_its_next_part"
+  },
+  {
+    "name": "deck: and so does the sound that is running out",
+    "file": "src/engine/deck.cpp",
+    "code": "        if (!ended_ && held_ < ahead_ / 2)\n            leave_.store(true);\n",
+    "without": "",
+    "test": "the_song_that_is_heard_comes_before_a_look_at_its_next_part"
+  },
+  {
+    "name": "deck: a look that takes too long is not begun again",
+    "file": "src/engine/deck.cpp",
+    "code": "            explores_ = false;           //",
+    "without": "            explores_ = true;            //",
+    "test": "the_song_that_is_heard_comes_before_a_look_at_its_next_part"
+  },
+  {
+    "name": "deck: whoever goes looks at nothing any more",
+    "file": "src/engine/deck.cpp",
+    "code": "        std::lock_guard lock(mutex_);\n        leave_.store(true);\n    }\n    bell_.ring();\n}\n\nDeck::Stage",
+    "without": "        std::lock_guard lock(mutex_);\n    }\n    bell_.ring();\n}\n\nDeck::Stage",
+    "test": "the_song_that_is_heard_comes_before_a_look_at_its_next_part"
+  },
+  {
+    "name": "mp4: it has no more packets than bytes",
+    "file": "src/containers/mp4_file.cpp",
+    "code": "        if (oneSize) //",
+    "without": "        if (oneSize && !count) //",
+    "test": "an_mp4_has_no_more_packets_than_it_has_bytes"
+  },
+  {
+    "name": "vorbis: every book is counted",
+    "file": "src/codecs/vorbis_books.h",
+    "code": "            at += uint64_t(entries) * 5;\n",
+    "without": "",
+    "test": "vorbis_books_are_counted_before_anybody_takes_memory_for_them"
+  },
+  {
+    "name": "vorbis: too many words are refused",
+    "file": "src/codecs/vorbis/vorbis_codec.cpp",
+    "code": " > kMostWords)",
+    "without": " > 0 && kMostWords == 0)",
+    "test": "vorbis_with_far_too_many_words_is_refused"
+  },
+  {
     "name": "song: whoever is stopped has found out nothing about a part",
     "file": "src/engine/song.cpp",
     "code": "if (!track && !stop.load())",
@@ -3334,8 +3530,8 @@
   {
     "name": "measure: a stop ends the reading, too",
     "file": "src/measure.cpp",
-    "code": "song.open(part, stop, reason);",
-    "without": "song.open(part, std::atomic<bool> { false }, reason);",
+    "code": "song.open(part, { stop }, reason);",
+    "without": "song.open(part, { *new std::atomic<bool>(false) }, reason);",
     "test": "a_measurement_can_be_stopped_in_the_middle_of_a_search"
   },
   {

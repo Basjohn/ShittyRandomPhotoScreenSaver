@@ -289,12 +289,21 @@ holds every number without an end at full scale, also where the listener's own p
   song that counts to 32,768 instead of 1 is not played. Monkey's Audio has a checksum of its floats: there they are
   what went in, and only what is no sound is silent.
 
-**A drive that goes away ends the song in plain words** (24 Dec 2026 `[~]`). What is in memory still plays, up to 32 MB
-of the file; then the song ends with "The file cannot be read." A piece that cannot be read *ahead* ends nothing: it is
-tried once more when it is wanted, so a hiccup of the drive is not heard. If that fails too, the drive is asked for
-nothing more, because one that is gone may take seconds for each answer. Every search ends where the file cannot be
-read. MP3 and AAC went on byte by byte until then: 5 MB that another program had locked took 61 s. A file that cannot
-be read while it is opened is not opened at all, whatever could be made of the rest.
+**A drive that goes away is waited for, and then ends the song in plain words** (24 Dec 2026 `[~]`). What is in memory
+plays on, up to 32 MB of the file. A piece that cannot be read *ahead* ends nothing: it is left until it is wanted. If
+it cannot be read then, it is tried three times more: at once, after a second, and two and a half seconds later. That is
+less than the four seconds that are unpacked ahead, so a drive that is back by then is not heard. Each try opens the
+file by its name again, because the old way to it stays dead when a stick was pulled or a network drive slept. Another
+length or another time of change means another file, and that one is not read on. Meanwhile the state says `waiting`,
+and the player shows "waiting for the drive".
+
+After that the song ends with "The file cannot be read.", and the drive is asked for nothing more, because one that is
+gone may take seconds for each answer. Every search ends where the file cannot be read. MP3 and AAC went on byte by byte
+until then: 5 MB that another program had locked took 61 s. A file that cannot be read while it is opened is not opened
+at all, whatever could be made of the rest.
+
+- *A jump* that is asked for while a deck waits comes when that is over, 3.5 s later at most.
+- *Not built:* tries for a file that is not there when it is opened. It is told at once.
 
 **Whoever stops waits for one read at most** (24 Dec 2026 `[~]`). Everything that can take long reads, so the stop is
 asked for in one place: each deck and each measurement reads through a `Stoppable` (`io/reader.h`), and once it is
@@ -303,9 +312,25 @@ them has to ask by itself. The next song, a jump into another part, the end of t
 What was found out since then is thrown away, so no song gets shorter by it. The engine tells all its decks before it
 waits for one. Only a read that hangs inside the system, on a dead network drive, still takes its time.
 
-- *Not built:* a budget of bytes. A made file can be searched nearly for ever (512 KB of false FLAC heads: more than
-  75 s). The same stop ends that now for everybody who goes on or closes. If nobody does, the player still waits for
-  such a song when its turn comes. No such file comes about by itself; the audit's C1 has the numbers for a budget.
+**No search goes on for ever** (24 Dec 2026 `[~]`). A made file could be searched nearly without an end: 512 KB of false
+FLAC heads took more than 75 s, and the list waited for that song. `Stoppable` counts the bytes that one search is
+given, not its time, so a slow drive makes no good file bad. After 64 MB and 32 times the file's length it is told as
+"Too much of the file is damaged." What was found begins the count anew: an unpacked packet, a jump, a whole FLAC frame.
+The last one is needed because a frame of silence has 14 bytes and costs 16 KB to look at.
+
+**The song that is heard comes before a look at its next part** (24 Dec 2026 `[~]`). A deck with nothing else to do
+opens the part behind its own to learn how long it is. That could take longer than the sound that is ahead. Now a jump
+ends the look, and so does sound of which only half is left. In the second case this deck does not look again: the
+part's own deck will find out.
+
+**A small file cannot ask for much memory** (24 Dec 2026 `[~]`). An MP4 can say in twelve bytes that it has 8 million
+packets of one size. It is believed up to the file's own length. The code books of a Vorbis stream are counted
+(`codecs/vorbis_books.h`) before the library sees them: more than a million words together are refused, and encoders
+come to some ten thousand.
+
+- *Not built:* silence in Monkey's Audio in pieces. One packet of the longest kind holds 10 million frames and takes up
+  to 160 MB for a moment, silent or not. Pieces would change what a decoder and the track say to each other, for a made
+  file only.
 
 **One wrong bit in ALAC with one channel stays unnoticed** (24 Dec 2026). ALAC has no checksum. In a pair of channels
 a sample that leaves its range shows the damage; alone, a sample is wrapped into the range, as in Apple's own decoder,
@@ -962,6 +987,7 @@ The user has one of two wishes: "follow the system" or "this device".
 | Failure | What happens |
 | --- | --- |
 | A place in a file is damaged | [silence of its length, faded on both sides](#damage-inside-a-song), told in the state, and the song goes on |
+| A drive gives nothing `[~]` | three more tries within 3.5 s, and the state says `waiting`. What is unpacked plays on; back by then, nothing is heard of it |
 | A file cannot be opened, is cut off, or gives nothing for five seconds ([longer where packets are](#damage-inside-a-song)) | this track ends with its reason, what was good is played, the next one follows. No join is lost |
 | A decoder or disk is too slow | counted in frames. The last 10 ms fade out, the track waits and goes on where it stopped, nothing is skipped |
 | The render thread came too late for the device | counted apart, because the cause is another one. Nothing is skipped, and the clock finds back to the ear |

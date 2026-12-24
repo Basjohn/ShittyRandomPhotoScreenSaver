@@ -5,6 +5,7 @@
 
 #include "../../base/bytes.h"
 #include "../codec.h"
+#include "../vorbis_books.h"
 #include "../vorbis_order.h"
 
 namespace srpss_audio {
@@ -12,6 +13,7 @@ namespace srpss_audio {
 namespace {
 
 constexpr size_t kInfoBytes = 30; // the first header; the tables follow it in the setup
+constexpr uint64_t kMostWords = 1u << 20; // in all code books. Encoders come to some ten thousand
 
 class VorbisCodec final : public Codec {
 public:
@@ -35,6 +37,8 @@ public:
         // libvorbis wants the comments too, before the tables. They are none of its business: it gets empty ones.
         uint8_t comments[] = { 3, 'v', 'o', 'r', 'b', 'i', 's', 0, 0, 0, 0, 0, 0, 0, 0, 1 };
         std::vector<uint8_t> &setup = contents.setup;
+        if (setup.size() > kInfoBytes && vorbisWords(setup.data() + kInfoBytes, setup.size() - kInfoBytes) > kMostWords)
+            return unsupported("The file's tables are far larger than any encoder makes them.");
         if (setup.size() <= kInfoBytes || !header(setup.data(), kInfoBytes, 0) || !header(comments, sizeof comments, 1)
             || !header(setup.data() + kInfoBytes, setup.size() - kInfoBytes, 2))
             return damaged("The description of the sound is damaged.");

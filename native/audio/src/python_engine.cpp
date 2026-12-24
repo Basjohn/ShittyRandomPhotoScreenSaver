@@ -311,9 +311,10 @@ PyObject *state(PyObject *self, PyObject *)
         const State now = player.engine.state();
         const Segment here = now.where(now.clock.at(player.output->now()));
         return Py_BuildValue(
-            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d},s:s}", "phase",
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d},s:s}", "phase",
             kPhases[size_t(now.phase)], "track", static_cast<unsigned long long>(now.track), "format", formatOf(now.format),
-            "frames", static_cast<long long>(now.frames), "open", flag(now.open), "output", formatOf(now.given),
+            "frames", static_cast<long long>(now.frames), "waiting", flag(now.waiting), "open", flag(now.open), "output",
+            formatOf(now.given),
             "device", deviceOf(now.output), "volume",
             now.volume, "muted", flag(now.muted), "sound", wishesOf(now.wishes), "gain", gainOf(now.gain), "next",
             static_cast<unsigned long long>(now.next), "pure", flag(now.pure), "clock", clockOf(now.clock), "segments",

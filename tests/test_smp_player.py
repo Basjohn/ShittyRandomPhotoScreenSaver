@@ -264,6 +264,17 @@ def test_it_says_what_the_core_read_and_what_is_wrong_with_a_file(player, tmp_pa
     assert all(len(line.split(": ", 1)[1]) > 10 for line in lines)
 
 
+def test_it_says_that_it_waits_for_the_drive_while_it_opens_a_song_and_while_it_plays():
+    state = {"phase": "opening", "waiting": False, "format": {"rate": 0}}
+    opening = smp_player.facts(state, None)
+    assert smp_player.facts(state | {"waiting": True}, None) == f"{opening} · waiting for the drive"
+    state |= {"phase": "playing", "format": {"rate": 48000, "channels": 2, "bits": 16, "type": "s16"}, "codec": "PCM", "track": 1,
+              "at": (1, 48000), "frames": 480000, "gain": {"source": "none", "given": 0.0, "limit": ""}}
+    playing = smp_player.facts(state, None)
+    assert "waiting" not in playing
+    assert smp_player.facts(state | {"waiting": True}, None) == f"{playing} · waiting for the drive"
+
+
 @needs_module
 def test_a_song_that_follows_is_played_at_the_loudness_that_was_measured(player, tmp_path):
     """Two loud tones without a tag. The first one is heard at once and keeps its loudness, the second one's is known in time."""

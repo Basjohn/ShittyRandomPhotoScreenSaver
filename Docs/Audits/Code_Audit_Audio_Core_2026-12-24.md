@@ -13,9 +13,9 @@ everything else is **read**. The scripts that make the files are kept for the bu
 `.artifacts/handover/audio_audit/` (`hostile.py`, `bits.py`, `roads.py`, `wraps.py`; not in git), for each file is a
 ready test.
 
-**Built since,** the same day, on the lead's word, as candidates `[~]` until GitHub's machines have tested them: C1
-without its budget, and the first half of A4. Each stands under its finding. A5's bound for ALAC was measured and cannot
-be had.
+**Built since,** the same day, on the lead's word, as candidates `[~]` until GitHub's machines have tested them: A4,
+A5, B1, C1, C2, C3, C4 and D1. Each stands under its finding, with what was left out. A5's bound for ALAC was measured
+and cannot be had.
 
 **Sizes:** S up to half a day, M one to two days, L more. **Collides** names work under way in the same files. Only the
 branch `audio-loud-damage` touches `native/audio` now, so it is filled in where that or a later plan step meets it.
@@ -169,6 +169,10 @@ Each decoder thread catches too little memory (`deck.cpp` 141 and 200), so the s
 for a moment push everything else out to the disc of a computer that is short of memory, and the same moment can strike
 a thread that catches nothing ([C4](#c4-an-exception-on-two-threads-ends-the-program)).
 
+**Built** `[~]`, for MP4 and Vorbis. MP4: no more packets of one size than fit into the file. Vorbis: more than a
+million words in all code books together are refused. Not for APE: every honest file with packets of that length needs
+as much, and silence in pieces would change what each decoder and the track say to each other.
+
 **What changes.** MP4: no more packets than the sound's box has bytes (a packet of no bytes is damage), and
 `shrink_to_fit` behind the reading. Vorbis: our own look at the heads of the code books before the library gets them;
 real encoders stay below some 10,000 words a book (from memory; the judge's files show it). APE: silence is made in the
@@ -223,12 +227,12 @@ Such files do not come about by themselves.
 | The test window, later the library | `Songs.close` waits for the running measurement (`tools/smp_player.py` 150 to 152); Python itself waits for such a helper at its end, even if nobody asks it to |
 | Nobody else | The control, mixer and render threads never wait for a decoder. Each stuck one keeps its thread and up to 64 MB until the end |
 
-**Built:** items 1 (without the budget), 2, 3 and 5 below, and a file that fails while it is opened is not opened. The
-stop is `Stoppable` in `io/reader.h`, and `Song::open` is the one place that puts it in. In item 3 one thing is other
-than written here: a piece that could not be read *ahead* does not count as a failure, or a hiccup would end a song
-whose next minutes are in memory. It is tried once more when it is wanted; after that the drive is asked for nothing
-more. Items 4 and 6 and the budget are not built. So the made files end for whoever goes on or closes, and only the list
-that nobody touches still waits for one.
+**Built** `[~]`: items 1 to 5 below, and a file that fails while it is opened is not opened. The stop, the budget and
+the tries of C3 are `Stoppable` in `io/reader.h`, and `Song::open` is the one place that puts it in. In item 3 one thing
+is other than written here: a piece that could not be read *ahead* does not count as a failure, or a hiccup would end a
+song whose next minutes are in memory. The budget has the width that is proposed below. It is begun anew at a whole FLAC
+frame, too: silence has frames of 14 bytes, and 5,000 of them cost more than 64 MB. `explore` has no smaller budget.
+Instead it ends as soon as the sound is needed. Item 6 is not built.
 
 **Where the stop has to be asked for: at one place, the reader.** Everything that can take long reads. So:
 
@@ -286,6 +290,9 @@ a later try succeeds. The song ends as "cannot be read". A read that hangs (66 t
 needs long to wake and answers with an error once: the song is over and the next one begins. 32 MB are read ahead,
 usually minutes of sound, in which a second try costs nothing.
 
+**Built** `[~]`, with C1's budget in the same place. Every try opens the file anew, not only the last one: the old way
+to it stays dead when the drive comes back.
+
 **What changes.** Three tries within some seconds, the last one after opening the file anew, if its size and its time of
 change are the same. The state says "waiting for the drive". **Risk.** Low. **Size.** S to M. With what C1 has built, a
 drive that is back before the memory is used up is no longer noticed; one that comes back later still ends the song.
@@ -297,11 +304,13 @@ Linux (`pulse.cpp` 499). All ask for memory; `Engine::load` (320) also makes a t
 none left. What leaves a thread's function ends the whole process, without a fade and without a word. The decoder, the
 song and the measurement have such a barrier.
 
-**Built** `[~]`, for the control thread, the mixer and the decoder. What is heard and told then stands in
-[the design page's table](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#9-failures). More was wrong than the
-missing barrier: a step that broke off in its middle left things half done, so a next track could be told twice, a
-change of the row be forgotten, or a stream stay open that nobody feeds. The tests go through every place where memory
-is asked for. The watcher on Linux takes none of its own, so it was left as it is.
+**Built** `[~]`, for the control thread, the mixer and the decoder. What is heard and told then stands in [the design
+page's table](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#9-failures). More was wrong than the missing
+barrier: a step that broke off in its middle left things half done, so a next track could be told twice, a change of the
+row be forgotten, or a stream stay open that nobody feeds. The tests go through every place where memory is asked for.
+The watcher on Linux takes none of its own, so it was left as it is. One hole was left and is closed since: on Linux the
+core looks for rings that a killed player has left behind, and the standard library's way through a folder ends the
+program when it finds no memory. It uses the system's own calls now (`io/shared_memory.cpp`).
 
 **What changes.** Control: the pass is given up, the command is told as failed, the next pass begins. Mixer: the take
 ends with its short fade, and the engine says "too little memory". **Gain.** With the music in a process of its own it

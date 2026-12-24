@@ -22,6 +22,9 @@ public:
     uint64_t size() const override { return reader_.size(); }
     size_t read(uint64_t at, void *to, size_t n) override { return reader_.read(at, to, n); }
     bool failed() const override { return reader_.failed(); }
+    Reason trouble() const override { return reader_.trouble(); }
+    bool canTry() const override { return reader_.canTry(); }
+    bool again() override { return reader_.again(); }
 
 private:
     Reader &reader_;
@@ -120,7 +123,7 @@ bool walk(Song &song, const std::atomic<bool> &stop, Meter &meter, Waveform &wav
     uint64_t part = 0;
     do {
         Reason reason;
-        const std::unique_ptr<Track> track = song.open(part, stop, reason);
+        const std::unique_ptr<Track> track = song.open(part, { stop }, reason);
         if (stop.load())
             return false; // whatever was found out since then may be wrong
         if (!track) {

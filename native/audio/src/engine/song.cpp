@@ -22,10 +22,10 @@ int64_t convert(int64_t frames, uint32_t from, uint32_t to)
 
 Song::Song(uint64_t id, Opener opener) : id_(id), opener_(std::move(opener)), parts_(1) { count(); }
 
-std::unique_ptr<Track> Song::open(uint64_t part, const std::atomic<bool> &stop, Reason &reason) const
+std::unique_ptr<Track> Song::open(uint64_t part, const Reading &reading, Reason &reason) const
 {
     std::unique_ptr<Reader> reader = opener_(reason);
-    return reader ? Track::open(std::make_unique<Stoppable>(std::move(reader), stop), reason, part) : nullptr;
+    return reader ? Track::open(std::make_unique<Stoppable>(std::move(reader), reading), reason, part) : nullptr;
 }
 
 size_t Song::indexOf(uint64_t part) const
@@ -113,12 +113,13 @@ bool Song::explore(const std::atomic<bool> &stop)
     Reason reason;
     std::unique_ptr<Track> track;
     try {
-        track = open(part, stop, reason);
+        track = open(part, { stop }, reason);
         if (track && !stop.load())
             learn(part, *track);
-    } catch (const std::exception &) {
-        track.reset();
-        reason = noMemory();
+    } catch (const std::exception &) { // that says nothing about the part
+        std::lock_guard lock(mutex_);
+        exploring_ = false;
+        throw;
     }
     if (!track && !stop.load())
         lose(part, std::move(reason));

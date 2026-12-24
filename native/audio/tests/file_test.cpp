@@ -84,7 +84,7 @@ TEST(a_file_once_read_ahead_needs_no_disk_and_may_be_deleted)
     CHECK(all == data);
 }
 
-TEST(what_cannot_be_read_ahead_is_tried_once_more_when_it_is_wanted_and_then_never_again)
+TEST(what_cannot_be_read_ahead_is_tried_when_it_is_wanted_and_then_not_before_somebody_says_so)
 {
     constexpr size_t kPiece = 256 * 1024;
     const Bytes data = noise(8 * kPiece), begins(data.begin(), data.begin() + ptrdiff_t(2 * kPiece));
@@ -111,9 +111,61 @@ TEST(what_cannot_be_read_ahead_is_tried_once_more_when_it_is_wanted_and_then_nev
         CHECK_SAME(reader->failed(), !back);
         CHECK(std::equal(got.begin(), got.begin() + ptrdiff_t(all), data.begin()));
 
-        file.write(data); // too late: a disk that was gone when it was needed is asked for nothing more
+        file.write(data); // too late: a disk that was gone when it was needed is asked for nothing more of itself
         CHECK_SAME(reader->read(0, got.data(), got.size()), all);
         CHECK(!reader->readAhead());
+    }
+}
+
+TEST(a_file_that_is_there_again_is_read_on_and_another_one_in_its_place_is_not)
+{
+    constexpr size_t kPiece = 256 * 1024;
+    const Bytes data = noise(3 * kPiece);
+    enum class Then { Back, Other, Never };
+    for (const Then then : { Then::Back, Then::Other, Then::Never }) {
+        const Case at(then == Then::Back ? "it is there again" : then == Then::Other ? "another one is there" : "it stays away");
+        const RealFile file("away.bin", data), old("away, by the old way.bin", {});
+        const auto changed = std::filesystem::last_write_time(file.path);
+        // As when a drive is unplugged: there is no file, and the way to the one that was there leads nowhere.
+        const auto unplug = [&] {
+            std::filesystem::rename(file.path, old.path);
+            std::filesystem::resize_file(old.path, 0);
+        };
+        Reason reason;
+        const auto reader = openFile(utf8(file.path), reason);
+        CHECK(reader != nullptr);
+        Bytes got(data.size());
+        const auto piece = [&](size_t i) { return reader->read(i * kPiece, got.data() + i * kPiece, kPiece); };
+        CHECK_SAME(piece(0), kPiece);
+        unplug();
+        CHECK_SAME(piece(1), size_t(0));
+        for (int i = 0; i < kTries - (then != Then::Never); ++i) {
+            CHECK(reader->failed() && reader->canTry());
+            CHECK(reader->again());
+            CHECK(!reader->failed());
+            CHECK_SAME(piece(1), size_t(0));
+        }
+        CHECK(reader->failed());
+        CHECK_SAME(reader->canTry(), then != Then::Never);
+        if (then != Then::Never) {
+            file.write(data);
+            std::filesystem::last_write_time(file.path, then == Then::Back ? changed : changed + std::chrono::seconds(2));
+        }
+        CHECK_SAME(reader->again(), then == Then::Back);
+        CHECK_SAME(piece(1), then == Then::Back ? kPiece : size_t(0));
+        CHECK_SAME(reader->canTry(), then == Then::Back);
+        if (then != Then::Back)
+            continue;
+        CHECK(!reader->failed());
+        unplug(); // once more, and there are as many tries as before
+        for (int i = 0; i < kTries; ++i) {
+            CHECK_SAME(piece(2), size_t(0));
+            CHECK(reader->again());
+        }
+        CHECK_SAME(piece(2), size_t(0));
+        CHECK(!reader->again());
+        CHECK_SAME(piece(1), kPiece); // what is in memory is still there
+        CHECK(std::equal(got.begin(), got.begin() + ptrdiff_t(2 * kPiece), data.begin()));
     }
 }
 

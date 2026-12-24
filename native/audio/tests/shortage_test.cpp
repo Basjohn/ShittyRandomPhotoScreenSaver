@@ -2,6 +2,7 @@
 // long.
 #include <new>
 
+#include "../src/io/shared_memory.h"
 #include "player.h"
 #include "pretended.h"
 
@@ -111,6 +112,9 @@ void proveEveryPlace(Role role)
 {
     const Sound good = song(1, 3), another = makeLoud(44100, 1, 16, 44100, 2); // which needs another stream
     const Bytes first = makeWav(song(0.5)), other = makeWav(another), file = makeWav(good);
+    Reason why;
+    const auto neighbour = SharedMemory::make(4096, why); // another player's
+    CHECK(neighbour != nullptr);
     atEveryPlace([&](uint64_t spared) {
         Player player;
         bool struck = false;
@@ -136,6 +140,7 @@ void proveEveryPlace(Role role)
             player.jump(2);
             player.send(Kind::Play);
             player.run(2400);
+            player.ring(false);
             player.send(Kind::Stop);
             player.run(2400);
             struck = shortage.struck();

@@ -25,7 +25,7 @@ from core.smp import SMP_FLAG, is_smp_enabled
 MODULE_NAME = "_srpss_audio_core"
 LISTENER_NAME = "_srpss_audio_listener"
 #: The number Python and the module agree on: every change of what this package calls or reads raises both.
-EXPECTED_ABI = 11
+EXPECTED_ABI = 12
 
 _ROOT = Path(__file__).resolve().parents[2]
 _RELEASE, _SUFFIX = ("release", ".pyd") if sys.platform == "win32" else ("release/linux", ".so")

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <mutex>
 
@@ -20,6 +21,8 @@ inline void note()
     if (role == Role::Render)
         breaches.fetch_add(1, std::memory_order_relaxed);
 }
+
+inline thread_local size_t largest = 0; // for the tests: the most memory this thread has asked for in one piece
 
 // For the tests: from the time `begins` on that a thread of this kind asks for memory, up to the time `ends`, there is none.
 struct Shortage {

@@ -92,6 +92,7 @@ add_library(srpss_audio OBJECT
     src/engine/ring.cpp
     src/engine/song.cpp
     src/io/file_reader.cpp
+    src/io/reader.cpp
     src/io/shared_memory.cpp
     src/io/system_event.cpp
     src/measure.cpp
@@ -222,6 +223,7 @@ add_executable(srpss_audio_tests
     tests/pcm_test.cpp
     tests/pretended.cpp
     tests/ring_test.cpp
+    tests/patience_test.cpp
     tests/shortage_test.cpp
     tests/sound_test.cpp
     tests/staging_test.cpp
