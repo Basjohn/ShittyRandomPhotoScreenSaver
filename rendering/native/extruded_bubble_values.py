@@ -484,6 +484,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     from rendering.gl_programs.extruded_bubble_scene import (
         SPECKS_FULL, bubble_instances, cluster_instances, glint_proxies, ray_motion, ray_strength, screen_streak,
         speck_amount, wake_instances)
+    from rendering.gl_programs.steady_clock import steady
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
     from rendering.quick.visualizer.implementations.extruded_bubble_drift_solver import drift_layout
@@ -546,8 +547,8 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         "uBeadSize": float(parameter(parameters, "extruded_bubble_bead_size"))
         * (0.9 + 0.2 * max(0.0, min(1.0, float(state.level)))),
         "uChainFill": chain_fill, "uChainActivity": float(state.chain_activity), "uSnowFill": snow_fill,
-        "uFizzFill": fizz_fill, "uBeadTravel": eb._BEAD_CLIMB * float(state.microbubble_travel),
-        "uSnowDrift": eb._SNOW_CARRY * float(state.particle_travel), "uSnowCount": snow, "uFizzPer": fizz_per,
+        "uFizzFill": fizz_fill, "uBeadTravel": steady(eb._BEAD_CLIMB * float(state.microbubble_travel)),
+        "uSnowDrift": steady(eb._SNOW_CARRY * float(state.particle_travel)), "uSnowCount": snow, "uFizzPer": fizz_per,
         "uWakeCount": wake_count, "uTrailTime": float(state.motion_phase)}
     share, brightness = speck_amount(state.emission)
     glow_react = max(0.0, min(1.0, float(parameter(parameters, "extruded_bubble_particle_glow_reactivity"))))
@@ -556,7 +557,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     speck_values = {
         **drift, "uSpecks": brightness, "uSpeckBloom": float(knobs["speck_bloom"]) * glow,
         "uParticleActivity": idle, "uParticleRadiusShare": 0.25 + 0.75 * idle, "uStreamWorld": stream,
-        "uStreamAcross": across, "uSpeckTravel": eb._SPECK_CARRY * float(state.particle_travel), "uSceneFaces": faces}
+        "uStreamAcross": across, "uSpeckTravel": steady(eb._SPECK_CARRY * float(state.particle_travel)), "uSceneFaces": faces}
 
     values: dict[str, dict[str, Any]] = {}
     for program in PROGRAMS:

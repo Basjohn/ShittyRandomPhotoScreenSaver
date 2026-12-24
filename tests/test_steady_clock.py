@@ -87,6 +87,28 @@ def test_neon_lake_never_works_anything_out_from_a_float_of_seconds():
     assert read > 40
 
 
+#: Extruded Bubble's clocks: each a way gone or a time, summed in Python and handed over whole.
+EB_CLOCKS = ("uBeadTravel", "uSnowDrift", "uSpeckTravel")
+
+
+def test_extruded_bubble_hands_its_clocks_on_whole():
+    """Each is two numbers from ``steady`` and reaches nothing but a function that takes a clock."""
+    names, read = "|".join(map(re.escape, EB_CLOCKS)), 0
+    whole = rf"(?<=[(])({names})(?=,)|(?<=, )({names})(?=[,)])"
+    held = rf"uniform vec2 ({names});|\"({names})\"|^#define ({names}) \w+$|= ({names});"
+    for path in sorted((ROOT / "rendering/gl_programs").glob("extruded_bubble_*.py")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            code = line.split("//")[0]
+            read += len(re.findall(whole, code))
+            if not line.startswith(("#:", "# ")):
+                assert not re.search(rf"\b({names})\b", re.sub(whole, "", re.sub(held, "", code))), (path.name, line[:120])
+    assert read >= 3 * len(EB_CLOCKS)
+    values = (ROOT / "rendering/native/extruded_bubble_values.py").read_text(encoding="utf-8")
+    for name in EB_CLOCKS:
+        given = re.findall(rf'"{name}": (\w+)\(', values)
+        assert given and set(given) == {"steady"}, name
+
+
 @pytest.mark.parametrize("start", (5.0, 86400.0, 60 * 86400.0, AROUND - 0.2))
 def test_a_splash_grows_older_evenly_whatever_side_of_a_step_a_frame_falls(qt_app, start):
     """Its age is whole steps from the record and what the clock is past the newest: together they are the time."""

@@ -72,7 +72,7 @@ void main() {
         gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER, 7, wakes)
         ints = {'uBeadCount': 0, 'uSnowCount': 0, 'uFizzPer': _PER, 'uWakeCount': 1, 'uBeadsPerChain': 160,
                 'uSceneEmission': 0}
-        floats = {'uFizzFill': float(_PER), 'uTrailFizz': float(_PER), 'uBeadSize': 1.0, 'uBeadTravel': 0.0,
+        floats = {'uFizzFill': float(_PER), 'uTrailFizz': float(_PER), 'uBeadSize': 1.0,
                   'uPixel': 1e-4, 'uTrails': 1.0, 'uParticleSpread': 1.0}
         for key, value in ints.items():
             gl.glUniform1i(gl.glGetUniformLocation(program, key), value)

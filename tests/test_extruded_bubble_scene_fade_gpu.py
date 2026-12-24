@@ -41,7 +41,7 @@ void main(){'''+generated+'''gl_Position=vec4(0,0,0,1);}
         gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER,6,buffer)
         gl.glUseProgram(program);loc=lambda name:gl.glGetUniformLocation(program,name)
         for name,value in (('uWorldUnit',9.),('uSpeckSize',1.),('uParticleRadiusShare',radius_share),
-                           ('uSpeckTravel',0.),('uBandFreq',9.)):
+                           ('uBandFreq',9.)):
             gl.glUniform1f(loc(name),value)
         gl.glUniform1i(loc('uSceneEmission'),1)
         assert loc('uSceneEmission')>=0

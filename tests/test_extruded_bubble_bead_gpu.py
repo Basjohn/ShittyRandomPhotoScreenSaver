@@ -2,6 +2,7 @@
 from core.constants.extruded_bubble_world import WAKE_STRIDE
 import numpy as np
 import pytest
+from rendering.gl_programs.steady_clock import steady
 from tools.gl_reference.gl_resources import delete_program
 
 
@@ -44,8 +45,9 @@ void main() {
         gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER,7,wakes)
         for name,value in (('uBeadCount',0),('uSnowCount',0),('uFizzPer',64),('uWakeCount',1)):
             gl.glUniform1i(gl.glGetUniformLocation(program,name),value)
-        for name,value in (('uPixel',.001),('uBeadTravel',.2),('uFizzFill',64.)):
+        for name,value in (('uPixel',.001),('uFizzFill',64.)):
             gl.glUniform1f(gl.glGetUniformLocation(program,name),value)
+        gl.glUniform2f(gl.glGetUniformLocation(program,'uBeadTravel'),*steady(.2))
         gl.glUniform3f(gl.glGetUniformLocation(program,'uStreamWorld'),0,1,0)
         gl.glUniform3f(gl.glGetUniformLocation(program,'uStreamAcross'),1,0,0)
         gl.glUniform3f(gl.glGetUniformLocation(program,'uStreamDepth'),0,0,-1)
@@ -142,8 +144,9 @@ void main(){speckInstance();results[gl_InstanceID]=vec4(aPoint.xyz,aLook.x);gl_P
         names=np.empty(1,dtype='u4');gl.glCreateBuffers(1,names);buffer=int(names[0])
         gl.glNamedBufferData(buffer,2048*16,None,gl.GL_DYNAMIC_READ);gl.glBindBufferBase(gl.GL_SHADER_STORAGE_BUFFER,6,buffer)
         gl.glUseProgram(program);loc=lambda name:gl.glGetUniformLocation(program,name)
-        for name,value in (('uWorldUnit',9.),('uSpeckSize',1.),('uBandFreq',9.),('uSpeckTravel',.2)):
+        for name,value in (('uWorldUnit',9.),('uSpeckSize',1.),('uBandFreq',9.)):
             gl.glUniform1f(loc(name),value)
+        gl.glUniform2f(loc('uSpeckTravel'),*steady(.2))
         gl.glUniform3f(loc('uWorldCenter'),0,0,0);gl.glUniform3f(loc('uWorldHalf'),18,8,18)
         gl.glUniform3f(loc('uStreamWorld'),0,.58,.81);gl.glUniform3f(loc('uStreamAcross'),1,0,0)
         gl.glUniform3f(loc('uSpeckSource'),0,-8,-17)
@@ -265,8 +268,9 @@ void main(){vOpacity=1.0;beadInstance();results[gl_InstanceID]=aSphere;gl_Positi
         gl.glUseProgram(program);loc=lambda name:gl.glGetUniformLocation(program,name)
         for name,value in (('uBeadCount',160),('uBeadsPerChain',160),('uSnowCount',32),('uFizzPer',32),('uWakeCount',1)):
             gl.glUniform1i(loc(name),value)
-        for name,value in (('uBeadSize',1.),('uChainFill',1.),('uSnowFill',32.),('uFizzFill',32.),('uBeadTravel',.2),('uSnowDrift',.2)):
+        for name,value in (('uBeadSize',1.),('uChainFill',1.),('uSnowFill',32.),('uFizzFill',32.)):
             gl.glUniform1f(loc(name),value)
+        for name in ('uBeadTravel','uSnowDrift'):gl.glUniform2f(loc(name),*steady(.2))
         gl.glUniform3f(loc('uWorldCenter'),0,0,0);gl.glUniform3f(loc('uWorldHalf'),18,8,18)
         gl.glUniform3f(loc('uStreamWorld'),.6,.8,0)
         gl.glUniform3f(loc('uStreamAcross'),.8,-.6,0);gl.glUniform3f(loc('uStreamDepth'),0,0,-1)
@@ -334,8 +338,9 @@ void main() {
         for name, value in (('uBeadCount', chains * per), ('uBeadsPerChain', per), ('uSnowCount', 0), ('uFizzPer', 0),
                             ('uWakeCount', 0)):
             gl.glUniform1i(gl.glGetUniformLocation(program, name), value)
-        for name, value in (('uBeadTravel', .2), ('uBeadSize', 1.), ('uChainActivity', 1.), ('uParticleSpread', 1.)):
+        for name, value in (('uBeadSize', 1.), ('uChainActivity', 1.), ('uParticleSpread', 1.)):
             gl.glUniform1f(gl.glGetUniformLocation(program, name), value)
+        gl.glUniform2f(gl.glGetUniformLocation(program, 'uBeadTravel'), *steady(.2))
         gl.glUniform3f(gl.glGetUniformLocation(program, 'uStreamWorld'), 0, 1, 0)
         gl.glUniform3f(gl.glGetUniformLocation(program, 'uStreamAcross'), 1, 0, 0)
         gl.glUniform3f(gl.glGetUniformLocation(program, 'uStreamDepth'), 0, 0, -1)
