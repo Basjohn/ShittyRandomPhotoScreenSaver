@@ -1114,7 +1114,7 @@
   },
   {
     "name": "deck: a float that is no number is silence",
-    "file": "src/engine/deck.cpp",
+    "file": "src/sound/widen.h",
     "code": "<= kMostLevel ? double(samples[i]) : 0.0;",
     "without": "<= kMostLevel ? double(samples[i]) : double(samples[i]);",
     "test": "floats_that_are_no_numbers_are_silence"
@@ -2417,9 +2417,9 @@
   {
     "name": "ring: a song's level is told when it changes on the way",
     "file": "src/engine/mixer.cpp",
-    "code": "piece.name.level != last.level ||",
-    "without": "",
-    "test": "every_block_says_which_song_it_is_from_where_in_it_and_what_begins"
+    "code": "!saysOf(last, piece.name) ||",
+    "without": "piece.name.deck != last.deck ||",
+    "test": "a_number_that_comes_late_is_seen_from_there_on_and_never_heard"
   },
   {
     "name": "ring: another song is told from a jump",
@@ -2574,5 +2574,264 @@
     "code": "state.clock = render_.clock().kept();",
     "without": "state.clock = render_.clock();",
     "test": "on_a_real_clock_the_one_who_sleeps_shows_the_right_place"
+  },
+  {
+    "name": "measure: what is quieter than -70 LUFS counts nowhere",
+    "file": "src/sound/meter.cpp",
+    "code": " && all > toPower(kQuietest)",
+    "without": "",
+    "test": "what_is_quiet_or_short_does_not_count"
+  },
+  {
+    "name": "measure: what is 10 LU below the mean does not count",
+    "file": "src/sound/meter.cpp",
+    "code": "toLoudness(mean(all / 10.0))",
+    "without": "toLoudness(all)",
+    "test": "the_signals_of_ebu_tech_3341_have_the_loudness_it_says"
+  },
+  {
+    "name": "measure: a piece is 0.4 seconds long",
+    "file": "src/sound/meter.cpp",
+    "code": "++closed_ >= 4",
+    "without": "++closed_ >= 1",
+    "test": "what_is_quiet_or_short_does_not_count"
+  },
+  {
+    "name": "measure: speakers beside the listener count more",
+    "file": "src/sound/meter.cpp",
+    "code": "weights_[c] = 1.41;",
+    "without": "weights_[c] = 1.0;",
+    "test": "every_tone_and_every_speaker_counts_as_itu_r_bs_1770_says"
+  },
+  {
+    "name": "measure: the bass channel does not count",
+    "file": "src/sound/meter.cpp",
+    "code": "weights_[c] = 0.0;",
+    "without": "weights_[c] = 1.0;",
+    "test": "every_tone_and_every_speaker_counts_as_itu_r_bs_1770_says"
+  },
+  {
+    "name": "measure: one channel is played from both sides",
+    "file": "src/sound/meter.cpp",
+    "code": "channels == 1 ? 2.0 : 1.0",
+    "without": "1.0",
+    "test": "every_tone_and_every_speaker_counts_as_itu_r_bs_1770_says"
+  },
+  {
+    "name": "measure: the filters are the same ones at every rate",
+    "file": "src/sound/meter.cpp",
+    "code": "std::atan(here) * 48000.0 / rate",
+    "without": "std::atan(here)",
+    "test": "every_tone_and_every_speaker_counts_as_itu_r_bs_1770_says"
+  },
+  {
+    "name": "measure: a peak lies between the samples",
+    "file": "src/sound/meter.cpp",
+    "code": "rate < 80000 ? 4 : rate < 160000 ? 2 : 1",
+    "without": "rate < 1 ? 4 : 1",
+    "test": "the_highest_value_is_found_between_the_samples"
+  },
+  {
+    "name": "measure: the mixture has every channel at its full weight",
+    "file": "src/sound/meter.cpp",
+    "code": "both_.highest() * map_->quieter()",
+    "without": "both_.highest()",
+    "test": "the_mixture_of_many_channels_is_as_high_as_it_gets_on_two_speakers"
+  },
+  {
+    "name": "measure: a part in the same format goes on in the middle",
+    "file": "src/sound/meter.cpp",
+    "code": "if (format.rate == format_.rate && format.channels == format_.channels && arrangement(format) == arrangement(format_))\n        return;\n",
+    "without": "",
+    "test": "a_song_measures_the_same_however_its_packets_are_cut"
+  },
+  {
+    "name": "measure: an album is counted in tenths of an LU",
+    "file": "src/sound/meter.cpp",
+    "code": "(double(i) + 0.5) * kStep",
+    "without": "(double(i) + 1.5) * kStep",
+    "test": "an_album_is_as_loud_as_its_songs_in_a_row"
+  },
+  {
+    "name": "measure: the last bytes of a digest are mixed in their own way",
+    "file": "src/base/digest.h",
+    "code": "        v[14] ^= last ? ~uint64_t(0) : 0;\n",
+    "without": "        v[14] ^= last ? 1 : 0;\n",
+    "test": "a_digest_is_blake2b_however_the_bytes_come"
+  },
+  {
+    "name": "measure: the hash is of the packets",
+    "file": "src/measure.cpp",
+    "code": "        track->digest(&packets);\n",
+    "without": "",
+    "test": "every_format_is_measured_as_it_is_played_and_known_again_with_other_tags"
+  },
+  {
+    "name": "measure: the hash is of packets behind the end, too",
+    "file": "src/measure.cpp",
+    "code": "while (track->skim())",
+    "without": "while (part > 1000000 && track->skim())",
+    "test": "the_hash_of_a_song_is_of_all_its_packets_whatever_is_left_out_of_it"
+  },
+  {
+    "name": "measure: all parts of a song are gone through",
+    "file": "src/measure.cpp",
+    "code": "part = song.after(part);",
+    "without": "part = 0;",
+    "test": "a_song_measures_the_same_however_its_packets_are_cut"
+  },
+  {
+    "name": "measure: every part has its place in the waveform",
+    "file": "src/measure.cpp",
+    "code": "song.toSong(part, 0)",
+    "without": "0",
+    "test": "the_waveform_has_the_lowest_and_the_highest_value_of_every_place"
+  },
+  {
+    "name": "measure: the waveform is finer than its places",
+    "file": "src/measure.cpp",
+    "code": "kFiner = 16;",
+    "without": "kFiner = 1;",
+    "test": "the_waveform_has_the_lowest_and_the_highest_value_of_every_place"
+  },
+  {
+    "name": "measure: two places that become one keep the higher value",
+    "file": "src/measure.cpp",
+    "code": "joined(all_[2 * i], all_[2 * i + 1])",
+    "without": "all_[2 * i]",
+    "test": "the_waveform_has_the_lowest_and_the_highest_value_of_every_place"
+  },
+  {
+    "name": "measure: why a song breaks off is told",
+    "file": "src/measure.cpp",
+    "code": "song.note(track->ending());",
+    "without": "song.note({});",
+    "test": "the_waveform_has_the_lowest_and_the_highest_value_of_every_place"
+  },
+  {
+    "name": "measure: a part that cannot be played is told",
+    "file": "src/measure.cpp",
+    "code": "song.lose(part, std::move(reason));",
+    "without": "",
+    "test": "a_damaged_song_is_measured_as_it_is_heard"
+  },
+  {
+    "name": "measure: it stops between two packets",
+    "file": "src/measure.cpp",
+    "code": "            if (stop.load())\n                return false;\n            if (track->prepare(kFrames))",
+    "without": "            if (track->prepare(kFrames))",
+    "test": "a_measurement_can_be_stopped_between_two_packets"
+  },
+  {
+    "name": "measured: a file's own loudness wins over a measured one of the album",
+    "file": "src/base/loudness.h",
+    "code": "if (silent)\n                into->note",
+    "without": "into->note",
+    "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
+  },
+  {
+    "name": "measured: a height the file does not say is filled in",
+    "file": "src/base/loudness.h",
+    "code": "            into->notePeak(from->peak);\n",
+    "without": "",
+    "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
+  },
+  {
+    "name": "measured: a known mixture needs no caution",
+    "file": "src/sound/gain.h",
+    "code": "const double back = known ? quieter : 1.0;",
+    "without": "const double back = 1.0;",
+    "test": "a_song_in_six_channels_is_as_loud_as_its_measured_mixture_allows"
+  },
+  {
+    "name": "measured: a mixture that is too high is taken down",
+    "file": "src/sound/gain.h",
+    "code": "back / std::max(known ? mixture : 1.0, 1.0)",
+    "without": "back",
+    "test": "a_song_in_six_channels_is_as_loud_as_its_measured_mixture_allows"
+  },
+  {
+    "name": "measured: the mixture holds for two speakers only",
+    "file": "src/engine/engine.cpp",
+    "code": "map.toPair() ? said.mixture : 0.0",
+    "without": "said.mixture",
+    "test": "a_song_in_six_channels_is_as_loud_as_its_measured_mixture_allows"
+  },
+  {
+    "name": "measured: before a song is heard its numbers count for the ear",
+    "file": "src/engine/engine.cpp",
+    "code": "if (!song->begun)",
+    "without": "if (false)",
+    "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
+  },
+  {
+    "name": "measured: a song that is heard keeps its gain",
+    "file": "src/engine/engine.cpp",
+    "code": "if (!song->begun)",
+    "without": "if (true)",
+    "test": "a_number_that_comes_late_is_seen_from_there_on_and_never_heard"
+  },
+  {
+    "name": "measured: numbers for a song that is not there are refused",
+    "file": "src/engine/engine.cpp",
+    "code": "        if (!song) {\n            report(Result::Kind::Refused, command.number, unsupported(\"There is no such track.\"));\n            return;\n        }\n        song->measured",
+    "without": "        if (!song)\n            return;\n        song->measured",
+    "test": "what_was_measured_counts_as_a_tag_would_and_below_every_one"
+  },
+  {
+    "name": "seen: a song has its own loudness, not the ear's",
+    "file": "src/engine/engine.cpp",
+    "code": "said.own().source != Loudness::Source::None)",
+    "without": "said.own().source == Loudness::Source::None)",
+    "test": "every_song_is_seen_at_one_loudness_whatever_the_ear_gets"
+  },
+  {
+    "name": "seen: what the speakers' map took comes back",
+    "file": "src/engine/engine.cpp",
+    "code": "std::pow(10.0, said.own().gain / 20.0) * map.quieter()",
+    "without": "std::pow(10.0, said.own().gain / 20.0)",
+    "test": "a_song_in_six_channels_is_seen_at_its_loudness_with_every_channel_at_its_full_weight"
+  },
+  {
+    "name": "seen: every frame gets its factor behind the equalizer",
+    "file": "src/engine/finish.cpp",
+    "code": " * shares_[size_t(at + i)]",
+    "without": "",
+    "test": "every_song_is_seen_at_one_loudness_whatever_the_ear_gets"
+  },
+  {
+    "name": "seen: a late number goes over without a jump",
+    "file": "src/engine/reel.cpp",
+    "code": "left <= 0 ? part.cue.seen.level : between(",
+    "without": "true ? part.cue.seen.level : between(",
+    "test": "a_number_that_comes_late_is_seen_from_there_on_and_never_heard"
+  },
+  {
+    "name": "seen: a late number for this song mixes nothing again",
+    "file": "src/engine/reel.cpp",
+    "code": "!row_[i].soundsAs(part.cue))",
+    "without": "row_[i] != part.cue)",
+    "test": "a_late_number_of_the_song_that_follows_mixes_nothing_again"
+  },
+  {
+    "name": "seen: a late number for the next song mixes nothing again",
+    "file": "src/engine/reel.cpp",
+    "code": "return a.soundsAs(b); }",
+    "without": "return a == b; }",
+    "test": "a_late_number_of_the_song_that_follows_mixes_nothing_again"
+  },
+  {
+    "name": "seen: both levels go over to the next song's together",
+    "file": "src/engine/reel.cpp",
+    "code": "seen = between(seen, behind->seen.level, end - place, moves);",
+    "without": "",
+    "test": "from_song_to_song_the_picture_keeps_to_each_ones_own_level"
+  },
+  {
+    "name": "seen: songs that lie over each other are as strong as one",
+    "file": "src/engine/reel.cpp",
+    "code": "return is > 0.0 ? std::sqrt(wanted / is) : 1.0;",
+    "without": "return 1.0;",
+    "test": "from_song_to_song_the_picture_keeps_to_each_ones_own_level"
   }
 ]

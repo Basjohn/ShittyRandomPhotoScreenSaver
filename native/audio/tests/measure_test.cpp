@@ -1,6 +1,8 @@
 // One pass over a song: the signals by which the standards judge a loudness meter, made here from their descriptions, and
 // songs in every format, in parts and damaged, measured as they are played.
 #include <atomic>
+#include <chrono>
+#include <thread>
 
 #include "../src/measure.h"
 #include "../src/sound/widen.h"
@@ -337,6 +339,11 @@ TEST(every_format_is_measured_as_it_is_played_and_known_again_with_other_tags)
         CHECK(found.peak == meter.peak() && found.mixture == meter.mixture());
         checkAlike(again, found);
         CHECK(again.packets == found.packets);
+        if (std::string(kind.name) == "WAV") { // whose packets are the sound as it lies there
+            Digest wanted;
+            wanted.add(heard.data(), heard.size());
+            CHECK(found.packets == wanted.finish());
+        }
         CHECK(measured(kind.make(makeSound(48000, 2, 16, 60000, 2), {})).packets != found.packets);
         all.push_back(found.packets);
     }
@@ -427,6 +434,19 @@ TEST(the_waveform_has_the_lowest_and_the_highest_value_of_every_place)
             const Case at(shown(seconds, 3) + " s at " + std::to_string(rate) + " Hz");
             check(measured(wavOf(rate, 2, ramp(rate, 0, seconds, seconds)), kPlaces), seconds);
         }
+    // One frame in every place is all there is in it.
+    constexpr size_t kEach = 6400;
+    Numbers clicks(kEach * kPlaces * 2, 0.0);
+    for (size_t place = 0; place < kPlaces; ++place) {
+        const size_t frame = place * kEach + kEach / 4 + place * 1237 % (kEach / 2);
+        clicks[frame * 2] = 0.5, clicks[frame * 2 + 1] = -0.25;
+    }
+    const Measurement clicked = measured(wavOf(8000, 2, clicks), kPlaces);
+    for (size_t place = 0; place < kPlaces; ++place) {
+        const Case at("click " + std::to_string(place));
+        CHECK(std::abs(clicked.waveform[place * 2 + 1] / 127.0 * clicked.peak - 0.5) < 0.005);
+        CHECK(std::abs(clicked.waveform[place * 2] / 127.0 * clicked.peak + 0.25) < 0.005);
+    }
     // A song that changes its rate on the way has every part in its place.
     const auto whole = [&ramp](uint32_t rate, double from, double to) {
         Sound sound { rate, 2, 24, {} };
@@ -492,6 +512,35 @@ TEST(a_measurement_can_be_stopped_between_two_packets)
         opened = std::max(opened, most ? 0 : reader.given); // it had only been opened
         CHECK(opened < whole.given / 4 && reader.given <= std::max(most, opened) + 100000);
     }
+}
+
+TEST(a_song_plays_on_while_others_are_measured)
+{
+    const Bytes measured = makeWav(makeLoud(96000, 2, 24, 96000 * 20)), played = makeWav(makeLoud(48000, 2, 16, 48000 * 4));
+    std::atomic<bool> over { false };
+    int times = 0;
+    std::thread helper([&] {
+        while (!over) {
+            MemoryReader reader(measured);
+            times += measure(reader, 1000, over).has_value();
+        }
+    });
+    Player player({ 48000, 2, FrontLeft | FrontRight, SampleType::F32, 32, false });
+    player.track(played, 1);
+    player.send(Kind::Play);
+    player.settle();
+    // By the computer's clock, and without waiting for anybody, as a device asks.
+    const auto began = std::chrono::steady_clock::now();
+    for (int i = 1; i <= 200; ++i) {
+        std::this_thread::sleep_until(began + std::chrono::milliseconds(10) * i);
+        player.output.advance(480);
+    }
+    over = true;
+    helper.join();
+    const State state = player.state();
+    note("measured " + std::to_string(times) + " songs of 20 s in 2 s");
+    CHECK(state.late == 0 && state.stalls == 0 && state.breaches == 0);
+    CHECK_SAME(state.where(player.output.now()).track, uint64_t(1));
 }
 
 TEST(a_measurement_costs_little_more_than_unpacking)

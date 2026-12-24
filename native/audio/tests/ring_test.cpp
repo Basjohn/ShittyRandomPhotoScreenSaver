@@ -499,6 +499,79 @@ TEST(a_number_that_comes_late_is_seen_from_there_on_and_never_heard)
         CHECK(std::abs(gain.given - (leveling == Leveling::Off ? 0.0 : -8.0)) < 1e-9);
         told.player.clean();
     }
+
+    // One that is as loud as it should be changes no number in the picture, and is told all the same.
+    Shown shown;
+    shown.player.track(makeWav(sound), 1);
+    shown.run(kSecond / 2);
+    shown.player.measured(1, measuredAs(-18, 0.3));
+    shown.run(kSecond);
+    checkSeen(shown.seen, all, 1.0, 0, kSecond * 3 / 2, 0, 0.0);
+    const View::Header header = shown.view->header();
+    CHECK_SAME(shown.view->block(header, header.place(shown.player.output.now())).loudness, -18.0f);
+}
+
+TEST(a_late_number_of_the_song_that_follows_mixes_nothing_again)
+{
+    // It comes before anything of that song was mixed, or when its beginning lies there already.
+    const Sound first = softly(48000, 2, 2, 3), second = softly(48000, 2, 3, 4);
+    for (const int64_t when : { kSecond, kSecond * 18 / 10 }) {
+        const Case at("after " + std::to_string(when) + " frames");
+        Shown shown;
+        shown.player.track(makeWav(first), 1);
+        shown.player.next(makeWav(second), 2, 1);
+        shown.run(when);
+        const uint32_t revision = shown.view->header().now.revision;
+        shown.player.measured(2, measuredAs(-8, 0.3));
+        shown.run(4 * kSecond - when);
+        CHECK_SAME(shown.view->header().now.revision, revision);
+        checkSeen(shown.heard, numbersOf(first), 1.0, 0, 2 * kSecond, 0, 0.0);
+        checkSeen(shown.heard, numbersOf(second), 1.0, 2 * kSecond, 4 * kSecond, 0, 0.0);
+        checkSeen(shown.seen, numbersOf(first), 1.0, 0, 2 * kSecond - 1440, 0, 0.0);
+        const int64_t from = when == kSecond ? 0 : kSecond / 2; // so far the picture went over to it
+        checkSeen(shown.seen, numbersOf(second), times(-10), 2 * kSecond + from, 4 * kSecond, from);
+        shown.player.clean();
+    }
+
+    // Or shortly before it, when a filter that both go through may have read some of it. Numbers come all the time there,
+    // and the first song ends at many a place between two of them.
+    const Sound follows = softly(44100, 2, 1, 4);
+    for (int64_t longer = 0; longer < 441; longer += 44) {
+        const Case at(std::to_string(longer) + " frames longer");
+        Sound turned = softly(44100, 2, 1, 3);
+        turned.samples.resize(turned.samples.size() + size_t(longer) * 2, 0);
+        Shown shown;
+        shown.player.track(makeWav(turned), 1);
+        shown.player.next(makeWav(follows), 2, 1);
+        shown.run(kSecond * 4 / 10);
+        const uint32_t revision = shown.view->header().now.revision;
+        for (int i = 0; i < 20; ++i) {
+            shown.player.measured(2, measuredAs(-8 - i % 2));
+            shown.run(kSecond / 100);
+        }
+        CHECK_SAME(shown.view->header().now.revision, revision);
+        shown.player.clean();
+    }
+}
+
+TEST(a_song_in_six_channels_is_seen_at_its_loudness_with_every_channel_at_its_full_weight)
+{
+    const Sound left = softly(48000, 1, 1, 3);
+    Sound sound { 48000, 6, 16, std::vector<int32_t>(left.samples.size() * 6) };
+    Numbers wanted(left.samples.size() * 2, 0.0);
+    for (size_t i = 0; i < left.samples.size(); ++i) {
+        sound.samples[i * 6] = left.samples[i];
+        wanted[i * 2] = double(left.samples[i]) / 32768.0;
+    }
+    for (const Leveling leveling : { Leveling::Off, Leveling::Track }) {
+        Shown shown({ leveling, 0.0 });
+        shown.player.track(makeWav(sound), 1, 0, measuredAs(-13));
+        shown.run(kSecond / 2);
+        checkSeen(shown.seen, wanted, times(-5), 0, kSecond / 2);
+        const View::Header header = shown.view->header();
+        CHECK(std::abs(shown.view->block(header, header.place(shown.player.output.now())).level - times(-5)) < 1e-6);
+        shown.player.clean();
+    }
 }
 
 TEST(from_song_to_song_the_picture_keeps_to_each_ones_own_level)

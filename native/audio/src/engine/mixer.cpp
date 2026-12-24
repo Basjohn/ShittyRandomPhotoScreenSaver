@@ -20,6 +20,13 @@ constexpr int64_t kStep = 4096;
 // What a song's own numbers have been multiplied by for the Visualizers.
 float levelOf(const Reel::Name &name) { return float(name.seen.level / name.quieter); }
 
+// Whether the lane's last segment says all of this already.
+bool saysOf(const Segment &last, const Reel::Name &name)
+{
+    return name.deck == last.deck && levelOf(name) == last.level
+        && (name.seen.loudness ? *name.seen.loudness == last.loudness : std::isnan(last.loudness));
+}
+
 } // namespace
 
 Mixer::Mixer(Render &render, Bell &bell, Bell &control)
@@ -329,7 +336,7 @@ void Mixer::fill(Lane &lane, int64_t until)
         if (piece.frames == 0)
             break;
         const Segment &last = lane.segments.back();
-        if (piece.name.deck != last.deck || levelOf(piece.name) != last.level || last.rate == 0 || last.sound < lane.first)
+        if (!saysOf(last, piece.name) || last.rate == 0 || last.sound < lane.first)
             mark(lane, piece.name, piece.place);
         write(lane, piece.frames, piece.quieter);
         limited_.fetch_add(uint64_t(piece.limited));

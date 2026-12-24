@@ -16,7 +16,8 @@ AAC may tell of a band that it is noise, and how loud. Which noise is free, so t
 unpacks each file twice, with other noise the second time, and what differs then is noise. There FFmpeg's sound may be as far
 from the core's as the core's two are from each other, and must be as loud. Everywhere else it is held to the same tolerance.
 
-Files that change on the way or are wrong about themselves are judged in ``judge_outside.py``, part by part.
+Files that change on the way or are wrong about themselves are judged in ``judge_outside.py``, part by part. How loud and
+how high every whole file is, by the core's one pass over it, is judged in ``judge_loudness.py``.
 
     python native/audio/judge.py --program FILE --opus-compare FILE --work DIR --json FILE [--only WORD]
 """
@@ -35,6 +36,7 @@ import av
 import numpy as np
 
 import judge_files
+import judge_loudness
 import judge_outside
 
 TYPES = {"s16": np.int16, "s32": np.int32, "f32": np.float32, "f64": np.float64}
@@ -64,6 +66,7 @@ class Unpacked:
     said: str = ""
     speech: bool = False  # Opus: some of it is packed as speech
     noise: np.ndarray | None = None  # AAC: what changes when the core draws other noise, if anything does
+    measured: dict | None = None     # what the one pass over the file finds out
 
 
 def asked(program: Path, file: Path, scratch: Path, jumps: int = 0, again: Path | None = None, part: int = 0) -> dict:
@@ -93,8 +96,10 @@ def ours(program: Path, file: Path, scratch: Path, jumps: int, is_aac: bool, is_
         other = np.fromfile(again, TYPES[told["type"]]).reshape(-1, told["channels"])
         again.unlink()
         noise = None if np.array_equal(data, other) else data.astype(np.float64) - other
+    if told["measured"]["frames"] != len(data):
+        raise ValueError(f"the pass that measures it finds {told['measured']['frames']} frames, not {len(data)}")
     return Unpacked(told["rate"], told["layout"], data, -1 if is_cut else told["told"], f"{told['type']}, {told['bits']} bit",
-                    noise=noise)
+                    noise=noise, measured=told["measured"])
 
 
 def in_parts(program: Path, file: judge_files.File, scratch: Path) -> tuple[list[Unpacked], list[int]]:
@@ -354,6 +359,16 @@ def main() -> int:
                                       "wrong": [] if refused else [f"must be refused in plain words {file.says!r}, but: {told}"]}
                 print(f"{'refused' if refused else 'WRONG  '} {file.name}  [{file.encoder}]  {told['reason']}", flush=True)
                 continue
+            if file.judge == "long":
+                told = asked(program, file.path, scratch)
+                scratch.unlink(missing_ok=True)
+                took, seconds = told["measured"]["seconds"], told["measured"]["frames"] / told["rate"]
+                results[file.name] = {"encoder": file.encoder, "bytes": file.path.stat().st_size, "seconds to measure it": took,
+                                      "wrong": [] if 239 < seconds < 241 else [f"{seconds:.1f} s of sound are found"]}
+                print(f"{'WRONG ' if results[file.name]['wrong'] else 'took  '}  {file.name}  [{file.encoder}]  {took:.2f} s to measure "
+                      f"four minutes, {file.path.stat().st_size / 1e6:.1f} MB", flush=True)
+                file.path.unlink()
+                continue
             if file.judge in ("frames", "vectors"):
                 results[file.name] = figures = odd(program, file, scratch, spoiled)
                 told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest") if name in figures)
@@ -374,6 +389,10 @@ def main() -> int:
             figures = compared(file, mine, other)
             if opus and not other.speech and (verdict := opus_quality(compare, mine.data, theirs(file.path).data, scratch)):
                 figures["wrong"].append(verdict)
+            if heard := judge_loudness.judged(mine.measured, mine.data, mine.rate, mine.layout, scratch):
+                figures["wrong"] += heard.pop("wrong")
+                figures["wrong"] += [f"the judge would not notice: {name}" for name in heard.pop("unnoticed")]
+                figures["measured"] = heard
             kind = "aac with noise" if mine.noise is not None else kind_of(file)
             fit = mine.data.shape[1] > 1 if mine.noise is None else "louder" in figures
             fit = fit and (kind != "same" or bool(file.sha256))
@@ -384,6 +403,9 @@ def main() -> int:
             figures = {"encoder": file.encoder, "wrong": [f"{type(exc).__name__}: {exc}"]}
         results[file.name] = figures
         told = "".join(f"  {name} {figures[name]:.3g}" for name in ("mean", "furthest", "further", "louder") if name in figures)
+        if (heard := figures.get("measured")) and heard["loudness"] is not None:
+            told += f"  {heard['loudness']:.2f} LUFS ({heard['loudness'] - heard['loudness of FFmpeg']:+.2f}), {heard['peak']:.4f} high " \
+                    f"({20 * math.log10(heard['peak'] / heard['peak of FFmpeg']):+.2f} dB)"
         print(f"{'WRONG ' if figures['wrong'] else 'agrees'}  {file.name}  [{file.encoder}]{told}", flush=True)
         for problem in figures["wrong"]:
             print(f"        {problem}", flush=True)
@@ -392,13 +414,17 @@ def main() -> int:
     for figures in results.values():
         figures["agrees"] = not figures["wrong"]
     good = sum(figures["agrees"] for figures in results.values())
-    unproven = set() if args.only else ({kind_of(file) for file in maker.files} | {"aac with noise"}) - REFUSED - set(spoiled)
+    unproven = set() if args.only else ({kind_of(file) for file in maker.files} | {"aac with noise"}) - REFUSED - {"long"} - set(spoiled)
+    measured = sum("measured" in figures for figures in results.values())
+    if not measured and not args.only:
+        unproven.add("loudness")
     if unproven:
         print(f"NOT SHOWN  that the judge notices faults in {sorted(unproven)}")
     ok = bool(results) and good == len(results) and not maker.problems and not unproven
     args.json.write_text(json.dumps({"ok": ok, "versions": maker.versions, "problems": maker.problems, "files": results,
                                      "shown to notice faults in": sorted(spoiled)}, indent=2) + "\n", encoding="utf-8")
-    print(f"{good} of {len(results)} files agree, {len(maker.problems)} could not be made; faults noticed in {sorted(spoiled)}")
+    print(f"{good} of {len(results)} files agree, {measured} of them in how loud and how high they are, too; {len(maker.problems)} could "
+          f"not be made; faults noticed in {sorted(spoiled)}")
     print("\n".join(f"{name}: {version}" for name, version in maker.versions.items()))
     return 0 if ok else 1
 

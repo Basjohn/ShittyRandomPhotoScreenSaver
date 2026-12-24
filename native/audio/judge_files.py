@@ -39,8 +39,8 @@ class File:
     encoder: str
     judge: str        # "same": as FFmpeg and as the original; "like": as FFmpeg; "cut": as FFmpeg up to where the file breaks
                       # off, which is told; "published": as FFmpeg's project says of its newest version; "frames" and
-                      # "vectors": see judge_outside.py; or the lossy format, see TOLERANCES there; or what is refused, see
-                      # REFUSED there
+                      # "vectors": see judge_outside.py; "long": only how long the pass takes that measures it; or the lossy
+                      # format, see TOLERANCES there; or what is refused, see REFUSED there
     sha256: str = ""  # of what a lossless file must give, as the core holds it
     frames: int = -1  # the original's length, where a lossy file tells it
     rate: int = 0     # of the original, where the encoder may have chosen another one
@@ -409,6 +409,30 @@ def make_monkeys(maker: Maker, program: Path) -> None:
     add("monkeys_long.ape", 5000, music(44100, 1, 16, 30.0))  # longer than the longest packet
 
 
+def make_long(maker: Maker, program: Path) -> None:
+    """Songs of four minutes in every format: how long does the pass take that measures one?"""
+    def long(rate: int, bits: int) -> Music:
+        short = music(rate, 2, bits)
+        return Music(rate, bits, np.tile(short.data, (60, 1)))
+
+    cd, whole, deep = long(44100, 16), long(48000, 16), long(96000, 24)
+    for name, sound in (("cd", cd), ("deep", deep)):
+        maker.add(f"long_{name}.wav", "none", "long", sound, lambda path, sound=sound: write_wav(path, sound))
+        for ending, codec in (("flac", "flac"), ("wv", "wavpack")):
+            maker.ffmpeg(f"long_{name}.{ending}", codec, "long", sound)
+        maker.ffmpeg(f"long_{name}_alac.m4a", "alac", "long", sound, container="ipod")
+        for level in (3000, 5000):
+            def pack(path: Path, sound: Music = sound, level: int = level) -> None:
+                source = write_wav(maker.folder / "source.wav", sound)
+                subprocess.run([str(program), "--pack", str(source), "--to", str(path), "--level", str(level)], check=True,
+                               capture_output=True, text=True, errors="replace")
+            maker.add(f"long_{name}_{level}.ape", f"Monkey's Audio's SDK, level {level}", "long", sound, pack)
+        maker.ffmpeg(f"long_{name}_aac.m4a", "aac", "long", sound, bit_rate=256000)
+        maker.ffmpeg(f"long_{name}.ogg", "vorbis", "long", sound, options={"strict": "experimental"}, bit_rate=256000)
+    maker.ffmpeg("long_cd.mp3", "libmp3lame", "long", cd, bit_rate=320000)
+    maker.ffmpeg("long_48k.opus", "libopus", "long", whole, bit_rate=160000)
+
+
 def fetch_outside(maker: Maker) -> None:
     """Files of others, each exactly the one that is pinned."""
 
@@ -448,6 +472,7 @@ def make(folder: Path, only: str, program: Path) -> Maker:
     maker = Maker(folder, only)
     make_everywhere(maker)
     make_monkeys(maker, program)
+    make_long(maker, program)
     fetch_outside(maker)
     if sys.platform == "linux":
         make_with_programs(maker)
