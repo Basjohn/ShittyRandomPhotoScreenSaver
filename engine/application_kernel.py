@@ -9,14 +9,17 @@ This module stays light: no display, picture, source or transition is imported h
 """
 from __future__ import annotations
 
+import os
 import sys
-from typing import Callable
+from typing import Callable, Mapping
+
+from PySide6.QtCore import QTimer
 
 from core import application_services
 from core.dashboard import is_dashboard_build
 from core.display_power import DisplayPowerAuthority
 from core.events import EventSystem
-from core.logging.logger import get_logger
+from core.logging.logger import get_log_dir, get_logger, is_perf_metrics_enabled
 from core.process.supervisor import ProcessSupervisor
 from core.resources import ResourceManager
 from core.running_apps import SCREENSAVER, RunningApps
@@ -25,7 +28,7 @@ from core.settings.storage_paths import detect_current_profile
 from core.threading import ThreadManager
 from core.user_activity import system_idle_seconds, watch_user_activity
 from engine.auto_pause import AutoPause
-from engine.pause_owner import PAUSE_SAVER, PauseOwner
+from engine.pause_owner import PAUSE_MINIMIZED, PAUSE_SAVER, PauseOwner
 from rendering.runtime_input import note_auto_resume, note_display_power
 
 logger = get_logger(__name__)
@@ -53,7 +56,9 @@ class ApplicationKernel:
         self._settings_bridge = None            # (signal, slot) of the store's change connection, to disconnect it
         self.ended = False
         self.usage_telemetry = None
+        self.event_loop_recorder = None
         self.gc_policy = None
+        self.tray_icon = None
         # Every pause reason and the display power compose in the one owner; what is live on the screens is its sink.
         self.pause_owner = PauseOwner()
         # AUTO-PAUSE and Auto-Resume: the triggers enter through the owner, the counters end them as a click on Pause
@@ -161,6 +166,145 @@ class ApplicationKernel:
         fires a hair early still finds the deadline passed (or re-arms for the sliver)."""
         manager = self.thread_manager
         return None if manager is None else manager.single_shot(int(seconds * 1000) + 1, callback)
+
+    # a run ------------------------------------------------------------------------------------------------------------
+    def start_event_loop_recorder(self, app) -> None:
+        """``--perf``: how late the event loop turns, from here to its end."""
+        if not is_perf_metrics_enabled():
+            return
+        try:
+            from core.performance.event_loop_recorder import EventLoopStallRecorder
+
+            recorder = EventLoopStallRecorder(parent=app)
+            recorder.start()
+            self.event_loop_recorder = recorder
+        except Exception:
+            logger.exception("[PERF] Failed to start event-loop lateness recorder")
+
+    def start_usage_telemetry(self, resource_fields: Callable[[], Mapping[str, object]], *,
+                              handle_attribution: bool = False) -> None:
+        """``--usage``: the process's load, sampled seldom. ``resource_fields()``, asked on a worker thread, adds what the
+        one who shows something holds."""
+        def snapshot() -> dict[str, object]:
+            fields = dict(resource_fields())
+            supervisor = self.process_supervisor
+            if supervisor is not None:
+                fields.update(supervisor.get_image_worker_usage_snapshot())
+                # The engine worker's PID (no OS query): the sampler labels its CPU, memory and threads.
+                fields.update(supervisor.get_visualizer_worker_usage_snapshot())
+            return fields
+
+        try:
+            from core.build_profile import is_diagnostic_build
+            from core.performance.usage_sampler import UsageTelemetryService
+
+            handles = None
+            if handle_attribution and os.name == "nt":
+                from core.performance.windows_handle_attribution import WindowsHandleAttributionSidecar
+
+                # Diagnostic runs need enough type samples to explain a ~one-handle-per-image leak in minutes, not another
+                # soak.
+                handles = WindowsHandleAttributionSidecar(get_log_dir(),
+                                                          interval_s=30.0 if is_diagnostic_build() else 60.0)
+            if self.thread_manager is None:
+                raise RuntimeError("ThreadManager unavailable")
+            self.usage_telemetry = UsageTelemetryService(self.thread_manager, resource_snapshot_provider=snapshot,
+                                                         handle_attribution_sidecar=handles)
+            if not self.usage_telemetry.start():
+                raise RuntimeError("usage telemetry declined startup")
+        except Exception:
+            logger.exception("[USAGE] Failed to start whole-process telemetry")
+
+    def show_tray(self, app, *, open_settings: Callable[[], None], stop: Callable[[], None],
+                  restore: Callable[[], None]) -> None:
+        """The app's one tray icon. Its Exit is the run's own ``stop``, which leaves the loop once everything has retired;
+        Restore shows only while the ``minimized`` reason holds."""
+        def guarded(route: Callable[[], None], what: str) -> Callable[[], None]:
+            def call() -> None:
+                try:
+                    route()
+                except Exception:
+                    logger.exception("[TRAY] %s failed", what)
+            return call
+
+        def on_exit() -> None:
+            self._stop_or_quit(stop, "tray_exit_stop_failed")
+
+        def on_reason(reason: str, active: bool) -> None:
+            if reason == PAUSE_MINIMIZED:
+                tray.set_restorable(active)
+
+        try:
+            from ui.system_tray import ScreensaverTrayIcon
+
+            tray = ScreensaverTrayIcon(app, app.windowIcon())
+        except Exception:
+            logger.debug("Failed to create system tray icon", exc_info=True)
+            return
+        tray.settings_requested.connect(guarded(open_settings, "Settings"))
+        tray.exit_requested.connect(on_exit)
+        tray.restore_requested.connect(guarded(restore, "Restore"))
+        self.pause_owner.observe(on_reason)
+        self.tray_icon = tray
+
+    @staticmethod
+    def _stop_or_quit(stop: Callable[[], None], reason: str) -> None:
+        """A run's stop quits once its windows have retired; only a stop that fails is followed by a bare quit."""
+        try:
+            stop()
+        except Exception:
+            logger.exception("[LIFECYCLE] Stop failed; quitting reason=%s", reason)
+            from engine.runtime_destruction import request_application_quit
+
+            request_application_quit(reason)
+
+    def _arm_exit_after(self, seconds: float, stop: Callable[[], None]) -> None:
+        """``--exit-after``: ask for the run's normal stop once, ``seconds`` from now."""
+        def due() -> None:
+            logger.info("[AUTO_EXIT] Deadline reached after %.3f s; requesting normal terminal shutdown", float(seconds))
+            self._stop_or_quit(stop, "cli_exit_after_stop_failed")
+
+        QTimer.singleShot(int(round(float(seconds) * 1000.0)), due)
+        logger.info("[AUTO_EXIT] Armed normal terminal shutdown after %.3f s", float(seconds))
+
+    def run(self, app, *, stop: Callable[[], None], loop_left: Callable[[], object],
+            exit_after_seconds: float | None = None) -> int:
+        """The event loop; its exit code. ``stop()`` is the run's normal end, asked for after ``exit_after_seconds``.
+
+        However the loop is left, the kernel has ended when this returns. If no stop has ended it (a bare
+        ``QCoreApplication.exit``, Windows' end of the session), ``loop_left()`` first lets go of what still waited for
+        the loop."""
+        # Thresholds and watching only: Qt Quick owns the drawing, so nothing collects by the frame. The engine has the
+        # policy freeze each display generation at its reveal and thaw it before it goes.
+        from core.performance.gc_policy import RuntimeGCPolicy
+
+        self.gc_policy = RuntimeGCPolicy()
+        self.gc_policy.start()
+        if exit_after_seconds is not None:
+            self._arm_exit_after(exit_after_seconds, stop)
+        try:
+            return app.exec()
+        finally:
+            for what, step in (("end of the kernel", lambda: self._end_after_the_loop(loop_left)),
+                               ("memory policy", self.gc_policy.stop),
+                               ("event-loop recorder", self._stop_event_loop_recorder)):
+                try:
+                    step()
+                except Exception:
+                    logger.exception("[LIFECYCLE] After the event loop: %s failed", what)
+
+    def _end_after_the_loop(self, loop_left: Callable[[], object]) -> None:
+        if not self.ended:
+            logger.warning("[LIFECYCLE] Event loop ended without terminal finalization; ending the kernel")
+            try:
+                loop_left()
+            finally:
+                self.end(reason="event_loop_exit_backstop")
+
+    def _stop_event_loop_recorder(self) -> None:
+        recorder, self.event_loop_recorder = self.event_loop_recorder, None
+        if recorder is not None:
+            recorder.stop()
 
     # ended ------------------------------------------------------------------------------------------------------------
     def stop_listening(self) -> None:

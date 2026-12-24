@@ -9,8 +9,10 @@ process's real Qt loop.
 """
 from __future__ import annotations
 
+import time
+
 import pytest
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QEvent, QObject
 
 import main
 from core.application_services import ApplicationServices
@@ -83,7 +85,7 @@ def _run(monkeypatch, qt_app, loop):
     monkeypatch.setattr(main, "ScreensaverEngine", _engine)
     monkeypatch.setattr("core.sources.readiness.has_image_sources", lambda _settings: True)
     monkeypatch.setattr(main, "_schedule_runtime_reddit_helper_session", lambda _engine: None)
-    monkeypatch.setattr(main, "is_perf_metrics_enabled", lambda: False)
+    monkeypatch.setattr("engine.application_kernel.is_perf_metrics_enabled", lambda: False)
     monkeypatch.setattr("core.network.bounded_dns.close_network_admission", lambda: events.append("network_fence"))
     monkeypatch.setattr("engine.runtime_destruction.request_application_quit", lambda reason: events.append("quit"))
     code = main.run_screensaver(_App(), usage_enabled=False)
@@ -126,6 +128,33 @@ def test_a_bare_exit_from_a_replacement_barrier_timeout_retires_everything_once(
     assert events.index("service_retire") < events.index("thread_manager_shutdown")
     assert engine.application_services.is_retired
     assert engine._pending_runtime_destruction_barrier is None
+
+
+@pytest.mark.qt
+def test_a_rebuild_still_waiting_when_the_loop_ends_never_builds_displays(monkeypatch, qt_app):
+    """Windows ends the session while the old displays are still going."""
+    from engine.runtime_destruction import RuntimeDestructionBarrier
+
+    roots: list = [QObject()]
+    rebuilt: list = []
+
+    def _left_while_waiting(engine) -> int:
+        barrier = RuntimeDestructionBarrier(engine, reason="settings", retiring_generation=0, timeout_ms=5000)
+        barrier.watch_qobject(roots[0], label="OldDisplay")
+        engine._pending_runtime_destruction_barrier = barrier
+        barrier.then(lambda: rebuilt.append(True))
+        barrier.seal()
+        return 0
+
+    _code, events, engine = _run(monkeypatch, qt_app, _left_while_waiting)
+    assert engine._terminal_shutdown_requested
+    roots.pop().deleteLater()
+    deadline = time.monotonic() + 0.5
+    while time.monotonic() < deadline:
+        qt_app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        qt_app.processEvents()
+    assert rebuilt == []
+    assert events.count("thread_manager_shutdown") == 1
 
 
 @pytest.mark.qt

@@ -281,7 +281,7 @@ def test_main_keeps_widget_ui_lazy_and_runtime_font_registration_qtgui_only() ->
             )
     assert eager_ui_imports == []
     assert "from ui.settings_dialog import SettingsDialog" in main
-    assert "from ui.system_tray import ScreensaverTrayIcon" in main
+    assert "ui.system_tray" not in main       # the application kernel's, asked for only when a run has a tray icon
     assert "from ui.font_registration import ensure_custom_fonts" in main
     assert "from ui.tabs.shared_styles import ensure_custom_fonts" not in main
 

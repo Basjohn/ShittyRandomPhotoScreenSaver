@@ -100,7 +100,10 @@ changes with a mode. A *capability* says what is built in and may run: displays,
   (`core/dashboard.py::is_dashboard_build` and its callers), and whatever is not the Dashboard counts as the
   screensaver. A third product would silently behave as one. Each becomes a question for what it means before a third
   profile exists; a test refuses a new comparison with a product's name outside the profile's own module.
-- [ ] **What outlives the displays needs an owner that is not the screensaver engine** (audit F3), before SMP Mode.
+- [~] **What outlives the displays has an owner that is not the screensaver engine** (audit F3; built 24 Dec, to be
+      accepted): the application kernel, `engine/application_kernel.py`. It starts, runs and ends without an engine and
+      without a display ([Application_Kernel.md](../../Architecture/Application_Kernel.md)); SMP Mode and the player
+      give it what they show.
 
 ### One program on the screen, one for the music (lead, 23 Dec 2026)
 
@@ -170,10 +173,10 @@ How the switch goes:
       Otherwise SMP silently receives Normal defaults or isolated test-profile storage.
 - [ ] Settings profile, runtime host and frozen build flavour are three independent axes. New entrypoint calls shared
       core initialisation/service registration but **never** starts/screensaver engine just to paint a music library. No
-      `--dev` env special case, no separate defaults file hardcoded by UI, no duplicate SettingsManager. Today this
-      needs a step of its own first: settings, threads, events, workers, services, the pause owner and display power are
-      all created by `engine/screensaver_engine.py::ScreensaverEngine`, whose module imports the display manager,
-      picture queue and sources ([audit F3](../../Audits/SMP_Plan_Audit_2026-12-22.md)).
+      `--dev` env special case, no separate defaults file hardcoded by UI, no duplicate SettingsManager. The entrypoint
+      makes an `ApplicationKernel` ([Application_Kernel.md](../../Architecture/Application_Kernel.md)), never the
+      engine, whose module imports the display manager, picture queue and sources ([audit
+      F3](../../Audits/SMP_Plan_Audit_2026-12-22.md)).
 - [ ] Shared non-settings data root contains DB/artwork/theme/preset stores intentionally common to Dashboard/SMP, with
       atomic multi-process writes; separate SMP settings directory holds player-window position, pane arrangement,
       source preference, output device, display target, playlist selection and app theme/layout choices as decided. Keep

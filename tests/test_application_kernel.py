@@ -4,6 +4,7 @@ from __future__ import annotations
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -96,7 +97,11 @@ del told[:]
 """
 
 
-@pytest.mark.parametrize("leave, bridged", [("end(reason='test')", True), ("cleanup()", False)])
+@pytest.mark.parametrize("leave, bridged", [
+    ("end(reason='test')", True),
+    ("run(app, stop=app.quit, loop_left=lambda: None, exit_after_seconds=0.05)", True),
+    ("cleanup()", False),
+])
 def test_a_kernel_lives_and_ends_with_no_engine_and_no_display(tmp_path, leave, bridged):
     """Settings are events, a pause and the dark reach what shows, the service is retired once before the threads it may
     still ask, and no part of a screensaver is loaded for it."""
@@ -112,3 +117,18 @@ assert len(heard) == (2 if {bridged} else 1), heard
 print(loaded())
 """
     assert _printed_by(_ALONE + ended, str(tmp_path), half=SCREENSAVER) == "[]"
+
+
+def test_a_runs_telemetry_joins_the_workers_to_what_the_shown_side_holds(monkeypatch):
+    from core.performance import usage_sampler
+    from engine.application_kernel import ApplicationKernel
+
+    asked = []
+    monkeypatch.setattr(usage_sampler, "UsageTelemetryService", lambda _threads, *, resource_snapshot_provider, **_kwargs:
+                        asked.append(resource_snapshot_provider) or SimpleNamespace(start=lambda: True))
+    kernel = ApplicationKernel()
+    kernel.thread_manager = object()
+    kernel.process_supervisor = SimpleNamespace(get_image_worker_usage_snapshot=lambda: {"image": 1},
+                                                get_visualizer_worker_usage_snapshot=lambda: {"visualizer": 2})
+    kernel.start_usage_telemetry(lambda: {"displays": 3})
+    assert asked[0]() == {"displays": 3, "image": 1, "visualizer": 2}

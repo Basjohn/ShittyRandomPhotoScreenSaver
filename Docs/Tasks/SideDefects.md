@@ -154,3 +154,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       main (`6c777f769`), 595, 735, 729 and 612 ms with the previews. It is black in between. Cure to look at: keep the
       last frame on screen until the new generation is revealed, or change only what differs between the two layouts.
       Owner: the lead; nothing owed now.
+- [ ] **Two test files cannot share a process in this order (24 Dec, found on the application kernel; older than it).**
+  `tests/test_logging_config.py` before `tests/test_visualizer_engine_worker_lifetime.py`: the CUSTOM reload test there
+  reaches the real `QCoreApplication.exit(1)`, because the old display generation is never released and its barrier
+  times out. Alone, and after other files, it passes. Likely what the logging tests leave set up keeps a record that
+  refers to the generation. Cure: find what holds it (`gc.get_referrers` at the timeout) and have the logging tests put
+  it back. Owner: the lead; until then a chunk that draws this order fails there.

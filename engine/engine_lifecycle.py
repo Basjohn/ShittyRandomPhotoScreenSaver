@@ -333,7 +333,7 @@ def _run_stop_finalization(engine: ScreensaverEngine, exit_app: bool) -> None:
     """
     from engine.screensaver_engine import EngineState
 
-    # What outlives the displays ends once, here or in the post-loop backstop (finalize_after_event_loop).
+    # What outlives the displays ends once, here or after the loop (ApplicationKernel.run).
     if exit_app:
         engine.kernel.end(reason="application_exit")
 
@@ -422,30 +422,16 @@ def _run_stop_finalization(engine: ScreensaverEngine, exit_app: bool) -> None:
         request_application_quit("engine_stop")
 
 
-def finalize_after_event_loop(engine: ScreensaverEngine) -> bool:
-    """The RUN loop has returned: retire what terminal finalization has not, exactly once (UI thread).
-
-    The terminal stop retires the process-scoped resources in its finalization, after its barrier. A bare
-    ``QCoreApplication.exit(1)`` ends the loop without it: the replacement barrier's timeout
-    (``RuntimeDestructionBarrier._on_timeout``), the Settings single-shot cancellation failure, a terminal barrier
-    whose continuation never ran. ``main.run_screensaver`` calls this once ``app.exec()`` returns, so application
-    services, the ProcessSupervisor and the ThreadManager are retired on every exit; after a normal terminal stop it
-    does nothing. A still-pending barrier is disarmed first so its continuation can never run afterwards.
-    Returns whether the backstop had to retire anything.
-    """
-    if engine.kernel.ended:
-        return False
+def drop_pending_rebuild(engine: ScreensaverEngine) -> None:
+    """The run's loop ended without a terminal stop (``ApplicationKernel.run``): a barrier that still waits is disarmed,
+    so its continuation can never build displays on what ends now. UI thread."""
     engine._terminal_shutdown_requested = True
-    cancel_barrier = getattr(
-        getattr(engine, "_pending_runtime_destruction_barrier", None), "cancel_for_terminal_shutdown", None
-    )
+    cancel_barrier = getattr(engine._pending_runtime_destruction_barrier, "cancel_for_terminal_shutdown", None)
     if callable(cancel_barrier):
         try:
             cancel_barrier()
         except Exception:
             logger.debug("Pending barrier disarm failed after the event loop", exc_info=True)
-    logger.warning("[LIFECYCLE] Event loop ended without terminal finalization; retiring terminal resources")
-    return engine.kernel.end(reason="event_loop_exit_backstop")
 
 
 def stop(

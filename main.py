@@ -7,10 +7,8 @@ Windows screensaver application that displays photos with transitions.
 from __future__ import annotations
 
 import sys
-import os
 import ctypes
 import math
-import time
 from pathlib import Path
 from enum import Enum
 
@@ -44,7 +42,7 @@ if not importing_parents_main(__name__):
     configure_quick_environment()
 
     from PySide6.QtWidgets import QApplication
-    from PySide6.QtCore import QEvent, Qt, QTimer
+    from PySide6.QtCore import QEvent, Qt
     from core.logging.logger import (
         clear_logs_for_fresh_start,
         flush_and_close_logging,
@@ -53,7 +51,6 @@ if not importing_parents_main(__name__):
         set_forced_log_dir,
         get_logger,
         get_log_dir,
-        is_perf_metrics_enabled,
         resolve_logging_bootstrap_profile,
     )
     from core.build_profile import (
@@ -92,13 +89,6 @@ def _message_box_class():
 
     return QMessageBox
 
-
-def _screensaver_tray_icon_class():
-    """Resolve the optional QWidget system-tray helper only when enabled."""
-
-    from ui.system_tray import ScreensaverTrayIcon
-
-    return ScreensaverTrayIcon
 
 # Windows timer resolution management for smoother animations.
 # Default Windows timer resolution is ~15.6ms which causes timer coalescing
@@ -251,38 +241,6 @@ def _resolve_only_display(argv: list[str] | tuple[str, ...], screen_count: int) 
         present = f"screens 0..{count - 1}" if count else "no screens"
         raise ValueError(f"{ONLY_DISPLAY_FLAG} {index}: no such display ({count} present: {present})")
     return index
-
-
-def _arm_cli_exit_after(engine, seconds: float | None) -> bool:
-    """Arm one GUI-thread terminal shutdown request for an admitted RUN test.
-
-    This is intentionally a Qt one-shot rather than ThreadManager work: the
-    callback's only authority is the existing GUI-thread terminal
-    ``ScreensaverEngine.stop()`` path. No timer exists without the CLI switch.
-    """
-    if seconds is None:
-        return False
-    delay_ms = int(round(float(seconds) * 1000.0))
-
-    def _request_terminal_shutdown() -> None:
-        logger.info(
-            "[AUTO_EXIT] Deadline reached after %.3f s; requesting normal terminal shutdown",
-            float(seconds),
-        )
-        try:
-            engine.stop(reason="cli_exit_after")
-        except Exception:
-            logger.exception("[AUTO_EXIT] Engine terminal stop failed")
-            from engine.runtime_destruction import request_application_quit
-
-            request_application_quit("cli_exit_after_stop_failed")
-
-    QTimer.singleShot(delay_ms, _request_terminal_shutdown)
-    logger.info(
-        "[AUTO_EXIT] Armed normal terminal shutdown after %.3f s",
-        float(seconds),
-    )
-    return True
 
 
 class ScreensaverMode(Enum):
@@ -684,16 +642,8 @@ def run_screensaver(
         # queued completion callback can run.
         app.setQuitOnLastWindowClosed(False)
 
-        event_loop_recorder = None
-        if is_perf_metrics_enabled():
-            try:
-                from core.performance.event_loop_recorder import EventLoopStallRecorder
-
-                event_loop_recorder = EventLoopStallRecorder(parent=app)
-                event_loop_recorder.start()
-            except Exception:
-                event_loop_recorder = None
-                logger.exception("[PERF] Failed to start event-loop lateness recorder")
+        kernel = engine.kernel
+        kernel.start_event_loop_recorder(app)
 
         # Opt-in visualizer-switch A/B/C experiment driver. Installed only when
         # --abc-drive=<A|B|C> was admitted by the diagnostics resolver (activated
@@ -724,8 +674,8 @@ def run_screensaver(
                         layout_slot=_abc_slot,
                         reset_event_loop_window=(
                             None
-                            if event_loop_recorder is None
-                            else event_loop_recorder.reset_scoring_window
+                            if kernel.event_loop_recorder is None
+                            else kernel.event_loop_recorder.reset_scoring_window
                         ),
                     ),
                 )
@@ -733,140 +683,28 @@ def run_screensaver(
             logger.exception("[ABC] Failed to schedule A/B/C experiment driver")
 
         if usage_enabled:
-            try:
-                from core.performance.usage_sampler import UsageTelemetryService
-                from core.performance.resource_metrics import collect_resource_accounting
+            from core.performance.resource_metrics import collect_resource_accounting
 
-                handle_sidecar = None
-                if handle_attribution_enabled and os.name == "nt":
-                    from core.performance.windows_handle_attribution import (
-                        WindowsHandleAttributionSidecar,
-                    )
-
-                    handle_sidecar = WindowsHandleAttributionSidecar(
-                        get_log_dir(),
-                        # Diagnostic runs need enough type samples to explain a
-                        # ~one-handle-per-image leak in minutes, not another soak.
-                        interval_s=30.0 if is_diagnostic_build() else 60.0,
-                    )
-
-                if engine.thread_manager is None:
-                    raise RuntimeError("ThreadManager unavailable after engine start")
-
-                def _usage_resource_snapshot() -> dict[str, object]:
-                    fields: dict[str, object] = dict(
-                        collect_resource_accounting(
-                            engine,
-                            worker_safe=True,
-                        ).aggregate_fields()
-                    )
-                    supervisor = getattr(engine, "_process_supervisor", None)
-                    if supervisor is not None:
-                        fields.update(supervisor.get_image_worker_usage_snapshot())
-                        # The engine worker's PID (no OS query): the sampler labels its CPU/RSS/threads (slice 5.7).
-                        fields.update(supervisor.get_visualizer_worker_usage_snapshot())
-                    return fields
-
-                engine._usage_telemetry = UsageTelemetryService(
-                    engine.thread_manager,
-                    resource_snapshot_provider=_usage_resource_snapshot,
-                    handle_attribution_sidecar=handle_sidecar,
-                )
-                if not engine._usage_telemetry.start():
-                    raise RuntimeError("usage telemetry declined startup")
-            except Exception:
-                logger.exception("[USAGE] Failed to start whole-process telemetry")
-        
-        # Optional system tray presence in Interaction Mode.
-        tray_icon = None
-        if interaction_mode_enabled:
-            try:
-                tray_icon = _screensaver_tray_icon_class()(app, app.windowIcon())
-            except Exception:
-                logger.debug("Failed to create system tray icon", exc_info=True)
-
-            if tray_icon is not None:
-                # Delegate to the engine's existing S-key workflow so tray
-                # Settings behaves identically to pressing S.
-                def _on_tray_settings() -> None:
-                    try:
-                        # _on_settings_requested performs a full stop →
-                        # settings dialog → restart cycle.
-                        engine._on_settings_requested()  # type: ignore[attr-defined]
-                    except Exception:
-                        logger.exception("Failed to open settings from system tray")
-
-                def _on_tray_exit() -> None:
-                    # A terminal stop quits once Quick retirement has drained.
-                    # A direct app.quit() here closed the still-live Quick
-                    # windows synchronously with the GIL held (and ended the
-                    # loop before retirement finished).
-                    try:
-                        engine.stop()
-                    except Exception:
-                        logger.exception("Failed to stop engine from system tray")
-                        from engine.runtime_destruction import request_application_quit
-
-                        request_application_quit("tray_exit_stop_failed")
-
-                tray_icon.settings_requested.connect(_on_tray_settings)
-                tray_icon.exit_requested.connect(_on_tray_exit)
-
-                # The overlay's Minimize (decision 7) hides the displays to the tray; a double click on the icon or
-                # Restore brings them back. Restore shows only while the ``minimized`` reason holds.
-                def _on_tray_restore() -> None:
-                    try:
-                        engine.restore_from_minimized()
-                    except Exception:
-                        logger.exception("Failed to restore the displays from the system tray")
-
-                def _on_pause_reason(reason: str, active: bool, tray=tray_icon) -> None:
-                    from engine.pause_owner import PAUSE_MINIMIZED
-
-                    if reason == PAUSE_MINIMIZED:
-                        tray.set_restorable(active)
-
-                tray_icon.restore_requested.connect(_on_tray_restore)
-                engine.pause_owner.observe(_on_pause_reason)
+            kernel.start_usage_telemetry(
+                lambda: collect_resource_accounting(engine, worker_safe=True).aggregate_fields(),
+                handle_attribution=handle_attribution_enabled,
+            )
+        if interaction_mode_enabled:        # tray Settings is what S does; its Exit is the engine's terminal stop
+            kernel.show_tray(app, open_settings=engine._on_settings_requested, stop=engine.stop,
+                             restore=engine.restore_from_minimized)
 
         logger.info("Screensaver engine started - entering event loop")
         _schedule_runtime_reddit_helper_session(engine)
 
-        # Qt Quick owns the actual scene/render cadence, so the RUN GC policy
-        # deliberately owns only CPython thresholds + observation.  It does not
-        # disable collection around notional Python frames and never adds a
-        # recurring timer.
-        from core.performance.gc_policy import RuntimeGCPolicy
+        from engine.engine_lifecycle import drop_pending_rebuild
 
-        gc_policy = RuntimeGCPolicy()
-        gc_policy.start()
-        engine._gc_policy = gc_policy
-        # Every display generation is frozen at its coordinated reveal (the engine's warm-up end,
-        # ScreensaverEngine._freeze_revealed_generation) and thawed before it retires
-        # (engine_lifecycle.teardown_display_runtime), so the long-lived heap of whichever generation is live never
-        # enters a gen2 scan. Normal RUN exit restores the interpreter's policy.
-        _arm_cli_exit_after(engine, exit_after_seconds)
-        try:
-            return app.exec()
-        finally:
-            # Backstop: a bare QCoreApplication.exit (a replacement barrier timeout, a failed Settings cancellation)
-            # ends the loop without the terminal stop's finalization. Retire what it skipped, exactly once.
-            try:
-                from engine.engine_lifecycle import finalize_after_event_loop
+        return kernel.run(
+            app,
+            stop=lambda: engine.stop(reason="cli_exit_after"),
+            loop_left=lambda: drop_pending_rebuild(engine),
+            exit_after_seconds=exit_after_seconds,
+        )
 
-                finalize_after_event_loop(engine)
-            except Exception:
-                logger.exception("[LIFECYCLE] Post-loop terminal finalization failed")
-            try:
-                gc_policy.stop()
-            except Exception:
-                logger.debug("[GC_POLICY] restore failed", exc_info=True)
-            if event_loop_recorder is not None:
-                try:
-                    event_loop_recorder.stop()
-                except Exception:
-                    logger.debug("[PERF] Event-loop recorder stop failed", exc_info=True)
-        
     except Exception as e:
         logger.exception(f"Failed to start screensaver engine: {e}")
         _message_box_class().critical(
