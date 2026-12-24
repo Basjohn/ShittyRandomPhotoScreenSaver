@@ -88,13 +88,13 @@ def test_neon_lake_never_works_anything_out_from_a_float_of_seconds():
 
 
 #: Extruded Bubble's clocks: each a way gone or a time, summed in Python and handed over whole.
-EB_CLOCKS = ("uBeadTravel", "uSnowDrift", "uSpeckTravel", "uSurfaceTravel", "uKelpSway")
+EB_CLOCKS = ("uBeadTravel", "uSnowDrift", "uSpeckTravel", "uSurfaceTravel", "uKelpSway", "uTime", "uTrailTime", "uShimmer")
 
 
 def test_extruded_bubble_hands_its_clocks_on_whole():
     """Each is two numbers from ``steady`` and reaches nothing but a function that takes a clock."""
     names, read = "|".join(map(re.escape, EB_CLOCKS)), 0
-    whole = rf"(?<=[(])({names})(?=,)|(?<=, )({names})(?=[,)])"
+    whole = rf"(?<=[(,])({names})(?=[,)])|(?<=, )({names})(?=[,)])"
     held = rf"uniform vec2 ({names});|\"({names})\"|^#define ({names}) \w+$|= ({names});"
     for path in sorted((ROOT / "rendering/gl_programs").glob("extruded_bubble_*.py")):
         for line in path.read_text(encoding="utf-8").splitlines():

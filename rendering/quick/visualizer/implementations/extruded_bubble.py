@@ -86,7 +86,7 @@ def _common(knobs, *, view_to_world, tan, time, surface_travel, rays, streak, ey
     """What every scene program reads (``COMMON``), as the lab sets it from a scene's knobs."""
     exposure = float(knobs["exposure"])
     values = {
-        "uViewToWorld": _floats(view_to_world), "uEye": _floats(eye), "uTan": _floats(tan), "uTime": float(time),
+        "uViewToWorld": _floats(view_to_world), "uEye": _floats(eye), "uTan": _floats(tan), "uTime": steady(time),
         "uSurfaceTravel": steady(surface_travel),
         "uSun": _floats(knobs["sun"]), "uSunBelow": _floats(knobs["sun_below"]),
         "uLightSource": _floats(knobs["light_source"]), "uLightEnd": _floats(knobs["light_end"]),

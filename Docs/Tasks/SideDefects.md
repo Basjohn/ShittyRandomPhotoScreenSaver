@@ -153,7 +153,8 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
         `uSpeckTravel`) is a clock too, which every path asks for its own share (`tests/test_steady_clock.py`).
       - [~] Extruded Bubble's surface, its nets of light and the kelp (`uSurfaceTravel`, `uKelpSway`), in every scene
         and on the shelf; every speed and the lean they share as before (`tests/test_steady_clock.py`).
-      - [ ] Extruded Bubble's time, its wakes' and its rays' shimmer (`uTime`, `uTrailTime`, `uShimmer`).
+      - [~] Extruded Bubble's time, its wakes' and its rays' shimmer (`uTime`, `uTrailTime`, `uShimmer`): dust, embers,
+        haze, veils, the floor's light, beams, murk, the shelf's glare (`tests/test_steady_clock.py`).
       - [ ] Extruded Bubble's lanterns: how far their chains have swum.
       - Looked at and sound: Waveform (its counts start over with each sweep; only a slow fog drift uses the time),
         Sphere, Spectrum, Oscilloscope, DevCurve and Bubble (worked out in Python's 64-bit numbers).

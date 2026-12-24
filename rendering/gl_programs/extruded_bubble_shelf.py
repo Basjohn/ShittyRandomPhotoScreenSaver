@@ -610,12 +610,12 @@ vec3 shelfWater(vec3 ray, vec3 rayOrigin, float shafts) {
     vec3 white = mix(uLightColour, vec3(1.0), 0.5);
     // Beams stand out all round it, each its own length and breadth, slowly passing; Light Rays sets how strongly.
     vec3 side = normalize(cross(uSunBelow, vec3(0.0, 1.0, 0.0))), up = cross(side, uSunBelow);
-    float round_ = atan(dot(ray, side), dot(ray, up)), beams = 0.0, passing = 0.6 * uTime;
+    float round_ = atan(dot(ray, side), dot(ray, up)), beams = 0.0;
     for (int i = 0; i < 2; ++i) {                            // read twice, a turn apart, so it closes without a seam
         float at = round_ + 6.2831853 * float(i), share = i == 0 ? smoothstep(-3.1415927, -2.2, round_) : 1.0 - smoothstep(-3.1415927, -2.2, round_);
         if (share <= 0.0) continue;
-        float broad = skyNoise2(vec2(at * 4.3 + 0.05 * passing, 0.05 * passing), 881u), fine = skyNoise2(vec2(at * 13.0 - 0.09 * passing, 4.0), 883u);
-        beams += share * smoothstep(0.42, 0.80, 0.62 * broad + 0.38 * fine) * (0.5 + skyNoise2(vec2(at * 31.0, 0.12 * passing), 887u));
+        float broad = skyNoise2(vec2(at * 4.3, 0.0), vec2(0.03), uTime, 881u), fine = skyNoise2(vec2(at * 13.0, 4.0), vec2(-0.054, 0.0), uTime, 883u);
+        beams += share * smoothstep(0.42, 0.80, 0.62 * broad + 0.38 * fine) * (0.5 + skyNoise2(vec2(at * 31.0, 0.0), vec2(0.0, 0.072), uTime, 887u));
     }
     float near_ = exp(-away * 24.0);
     vec3 pale = mix(uShaftColour, uWater * 2.0, 0.45);

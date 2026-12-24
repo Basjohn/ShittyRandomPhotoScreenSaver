@@ -531,13 +531,13 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     flicker, reach = ray_motion(parameters, state.rays, state.sustain)
     stream = floats(state.stream)
     dust_across, _depth = stream_basis(stream)
-    common = {"uTime": float(state.motion_phase), "uSurfaceTravel": steady(surface_travel(parameters, state)),
+    common = {"uTime": steady(state.motion_phase), "uSurfaceTravel": steady(surface_travel(parameters, state)),
               "uRays": float(ray_strength(parameters, state.rays)) * float(knobs["light_strength"]),
               "uFanReach": float(float(knobs.get("fan_reach", 0.6)) * reach), "uStreak": floats(screen_streak(state.stream)),
               "uDustAlong": stream, "uDustAcross": dust_across}
     leaders = sorted((tuple(float(v) for v in row[:4]) for row in shells if row[3] > 0.0), key=lambda b: -b[3])[:4]
     leaders += [(0.0, 0.0, 0.0, 0.0)] * (4 - len(leaders))
-    shafts = {"uFlicker": flicker, "uShimmer": float(state.shimmer),
+    shafts = {"uFlicker": flicker, "uShimmer": steady(state.shimmer),
               "uParticleAtten": max(0.0, min(0.08, 0.08 * float(state.emission))),
               **{f"uBlock{i}": bubble for i, bubble in enumerate(leaders)}}
 
@@ -556,7 +556,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         "uChainFill": chain_fill, "uChainActivity": float(state.chain_activity), "uSnowFill": snow_fill,
         "uFizzFill": fizz_fill, "uBeadTravel": steady(eb._BEAD_CLIMB * float(state.microbubble_travel)),
         "uSnowDrift": steady(eb._SNOW_CARRY * float(state.particle_travel)), "uSnowCount": snow, "uFizzPer": fizz_per,
-        "uWakeCount": wake_count, "uTrailTime": float(state.motion_phase)}
+        "uWakeCount": wake_count, "uTrailTime": steady(state.motion_phase)}
     share, brightness = speck_amount(state.emission)
     glow_react = max(0.0, min(1.0, float(parameter(parameters, "extruded_bubble_particle_glow_reactivity"))))
     glow = 1.0 + glow_react * (0.50 * float(state.rays) + 0.20 * float(state.flash))
@@ -573,7 +573,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         if program in (*_GLASS, "trails"):
             mine.update(view_pose)
         mine.update({"shafts": shafts, "beads": bead_values, "specks": {**speck_pose, **speck_values},
-                     "trails": {"uTrailTime": float(state.motion_phase)}}.get(program, {}))
+                     "trails": {"uTrailTime": steady(state.motion_phase)}}.get(program, {}))
         values[program] = {m: v for m, v in mine.items() if m in members and m in STATE_MEMBERS[program]}
     habitat = {**common, **view_pose, "uKelpSway": kelp_sway(state), "uKelpCurrent": kelp_current(parameters, state)}
     values[HABITAT] = {m: habitat[m] for m in STATE_MEMBERS[HABITAT]}

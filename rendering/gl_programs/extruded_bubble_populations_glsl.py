@@ -146,7 +146,7 @@ const int WAKE_WATER = """ + str(WAKE_WATER) + """;
 const int WAKE_LEAD = """ + str(WAKE_LEAD) + """;
 const int WAKE_RADIUS = """ + str(WAKE_RADIUS) + """;
 uniform float uTrails;        // Wake Trails: 0 none .. 1 most bubbles trail a veil
-uniform float uTrailTime;     // the simulation's motion phase: the veil's inner light drifts with the water
+uniform vec2 uTrailTime;      // the simulation's motion phase, as a clock: the veil's inner light drifts with the water
 const float TRAIL_FADE = """ + str(TRAIL_FADE) + """;
 float trailHash(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
 // The trail's chain: the bubble itself (k = 0), then the water it passed through, newest first.
@@ -706,7 +706,7 @@ TRAIL_FRAGMENT_BODY = (SCENE3D_SPHERES_GLSL + SCENE3D_OPTICS_GLSL + SCENE3D_WATE
                        + SRPSS_CONVENTIONS_FRAGMENT_GLSL + """
 uniform sampler2D uBackground;
 uniform vec2 uTargetSize;
-uniform float uTrailTime;
+uniform vec2 uTrailTime;
 const float TRAIL_FADE = """ + str(TRAIL_FADE) + """;
 in vec2 vAcross;
 in float vDepth;
@@ -735,7 +735,7 @@ void main() {
     // Inside, the light the water focuses runs down it in fine strands (the caustic web drawn out along the flow):
     // they meander, fan apart down the trail, and come and go as the water carries them.
     vec2 q = vec2(x * (1.6 + 1.2 * s) + vShapeSeed * 9.0, vAlong * 0.16);
-    float web = waterCaustics(vec2(q.x * 2.2, q.y), uTrailTime * 0.12 + vShapeSeed * 5.0);
+    float web = waterCaustics(vec2(q.x * 2.2, q.y), uTrailTime, 0.12, vShapeSeed * 5.0);
     float strands = pow(web, 5.0) * body * sharp;
     float fine = 0.0;
     vec2 strand, strandWidth;

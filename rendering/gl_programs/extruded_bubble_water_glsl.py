@@ -59,7 +59,7 @@ uniform mat3 uViewToWorld;
 uniform vec3 uEye;         // translated camera origin in the fixed world
 uniform vec2 uTan;
 uniform vec2 uLensShift;
-uniform float uTime;
+uniform vec2 uTime;             // the scene's own time, as a clock (steady_clock)
 uniform vec2 uSurfaceTravel;    // how far the surface has gone, as a clock
 uniform vec2 uSurfaceWay;       // SURFACE_WAY where kelp stands in the scene: down the current it leans with (``current_surface``)
 uniform vec3 uSun;
@@ -289,27 +289,30 @@ vec2 dustAngles(float around, vec3 ray) {           // the view's angles turned 
 }
 vec2 dustNoise(float around, vec3 ray) {
     vec2 rotated = dustAngles(around, ray);
-    return vec2(skyFbm2(rotated * vec2(1.6, 6.5) + vec2(uTime * 0.02, 0.0), 5, 67u),
-                skyFbm2(rotated * vec2(3.5, 24.0) + vec2(uTime * 0.03, 0.0), 4, 71u));
+    return vec2(skyFbm2(rotated * vec2(1.6, 6.5), vec2(0.02, 0.0), uTime, 5, 67u),
+                skyFbm2(rotated * vec2(3.5, 24.0), vec2(0.03, 0.0), uTime, 4, 71u));
 }
 // Ember Grain's patterns at an angle round the scene: (strands, spark, torn, grit). Sized in the card's pixels (a few),
 // filaments run along the stream; all drift with the water. ``body`` is how thick the smoke is there.
 vec4 emberGrainAt(float around, vec3 ray, float body) {
     float pxPerRadian = uCardHeight / (2.0 * uTan.y);
-    vec2 px = dustAngles(around, ray) * pxPerRadian + vec2(uTime * 6.0, 0.0);
+    vec2 px = dustAngles(around, ray) * pxPerRadian;
+    const float RUNS = 6.0;                                  // px a second, along the stream
     // Wisps: thin smoke strands drawn out along the stream (tens of px long, a few px across).
-    float strands = smoothstep(0.48, 0.82, skyFbm2(px * vec2(0.011, 0.07), 4, 79u));
+    float strands = smoothstep(0.48, 0.82, skyFbm2(px * vec2(0.011, 0.07), vec2(RUNS * 0.011, 0.0), uTime, 4, 79u));
     // Sparks: sparse 1-2 px burning grains, gathered where the smoke is thick.
-    vec2 cell = floor(px / 5.0);
-    float h = sceneRandom(uint(int(cell.x) + 65536) * 0x8da6b343u ^ uint(int(cell.y) + 65536) * 0xd8163841u, 89u, 7u);
+    float rest;
+    int whole = clockCells(uTime, RUNS / 5.0, rest);
+    vec2 grains = px / 5.0 + vec2(rest, 0.0), cell = floor(grains);
+    float h = sceneRandom(uint(skyRound(ivec2(int(cell.x) + whole, 0)).x + 65536) * 0x8da6b343u ^ uint(int(cell.y) + 65536) * 0xd8163841u, 89u, 7u);
     vec2 centre = (cell + 0.2 + 0.6 * vec2(fract(h * 57.31), fract(h * 91.17))) * 5.0;
-    float d = distance(px, centre);
+    float d = distance(grains * 5.0, centre);
     float lit = step(1.0 - 0.55 * smoothstep(0.1, 0.9, body * (0.4 + strands)), fract(h * 7.91));
     float spark = lit * exp(-d * d / 0.9) * (0.4 + 0.6 * fract(h * 13.3));
     // Torn: the cloud's body breaks into ragged patches (tens of px) and inside them into grit of a few px,
     // so it reads as burning debris rather than as brush strokes along the stream.
-    float torn = smoothstep(0.40, 0.70, skyFbm2(px * vec2(0.022, 0.05) + vec2(0.0, uTime * 0.4), 4, 83u));
-    float grit = smoothstep(0.42, 0.80, skyFbm2(px * vec2(0.28, 0.40), 3, 97u));
+    float torn = smoothstep(0.40, 0.70, skyFbm2(px * vec2(0.022, 0.05), vec2(RUNS * 0.022, 0.4), uTime, 4, 83u));
+    float grit = smoothstep(0.42, 0.80, skyFbm2(px * vec2(0.28, 0.40), vec2(RUNS * 0.28, 0.0), uTime, 3, 97u));
     return vec4(strands, spark, torn, grit);
 }
 void main() {
@@ -329,9 +332,9 @@ void main() {
     vec3 colour = basinWater(ray, rayOrigin, 1.0, shafts);
     if (uMist > 0.0) {
         float haze = pow(max(1.0 - abs(ray.y), 0.0), 3.0);
-        float drift = skyFbm2(vec2(atan(ray.x, -ray.z) * 2.5, ray.y * 3.0) + vec2(uTime * 0.01, 0.0), 3, 61u);
+        float drift = skyFbm2(vec2(atan(ray.x, -ray.z) * 2.5, ray.y * 3.0), vec2(0.01, 0.0), uTime, 3, 61u);
         float behind = aroundBehind(ray);
-        if (behind > 0.0) drift = mix(drift, skyFbm2(vec2(aroundOn(ray) * 2.5, ray.y * 3.0) + vec2(uTime * 0.01, 0.0), 3, 61u), behind);
+        if (behind > 0.0) drift = mix(drift, skyFbm2(vec2(aroundOn(ray) * 2.5, ray.y * 3.0), vec2(0.01, 0.0), uTime, 3, 61u), behind);
         colour += uWater * 0.8 * uMist * haze * (0.35 + 0.9 * drift);
     }
     if (uDust > 0.0) {
@@ -416,7 +419,7 @@ void main() {
             // Drawn out along the stream (the filaments trail with the water), fine across it.
             vec2 along = normalize(uStreak + vec2(1e-4));
             q = vec2(dot(q, along) * 0.45, dot(q, vec2(-along.y, along.x)) * 1.6);
-            vec2 warp = vec2(skyFbm2(q * 0.4 + vec2(uTime * 0.02, 0.0), 3, 211u), skyFbm2(q * 0.4 + vec2(3.3, uTime * 0.015), 3, 223u));
+            vec2 warp = vec2(skyFbm2(q * 0.4, vec2(0.02, 0.0), uTime, 3, 211u), skyFbm2(q * 0.4 + vec2(3.3, 0.0), vec2(0.0, 0.015), uTime, 3, 223u));
             float c = waterCaustics(q + (warp - 0.5) * 1.6, uSurfaceTravel, 0.3, 0.0);
             float patches = smoothstep(0.3, 0.7, skyFbm2(q * 0.18 + vec2(float(i) * 2.9), 3, 227u));
             // Thin bright threads in a soft glow of their own light.
@@ -434,13 +437,13 @@ void main() {
             float rocks = skyFbm2(q * 0.09, 4, 301u);
             float stones = smoothstep(0.42, 0.7, skyFbm2(q * 0.3 + vec2(7.1, 2.3), 4, 307u));
             // Warped, as light focused through a moving surface falls: organic threads, never a cell grid.
-            vec2 warp = vec2(skyFbm2(q * 0.12 + vec2(uTime * 0.01, 0.0), 3, 311u),
-                             skyFbm2(q * 0.12 + vec2(5.2, uTime * 0.008), 3, 313u));
+            vec2 warp = vec2(skyFbm2(q * 0.12, vec2(0.01, 0.0), uTime, 3, 311u),
+                             skyFbm2(q * 0.12 + vec2(5.2, 0.0), vec2(0.0, 0.008), uTime, 3, 313u));
             float c = waterCaustics(q * 0.32 + (warp - 0.5) * 2.4, uSurfaceTravel, 0.3, 0.0);
             // Murky, not a lit tiling: the net shows only where broad patches of light fall (slowly drifting), soft
             // pools glow where it gathers, and the dark bed between threads stays dark.
-            float patches = smoothstep(0.3, 0.75, skyFbm2(q * 0.05 + vec2(uTime * 0.006, -uTime * 0.004), 3, 317u));
-            float pools = pow(smoothstep(0.5, 0.9, skyFbm2(q * 0.1 + vec2(-uTime * 0.01, 1.9), 3, 331u)), 1.6);
+            float patches = smoothstep(0.3, 0.75, skyFbm2(q * 0.05, vec2(0.006, -0.004), uTime, 3, 317u));
+            float pools = pow(smoothstep(0.5, 0.9, skyFbm2(q * 0.1 + vec2(0.0, 1.9), vec2(-0.01, 0.0), uTime, 3, 331u)), 1.6);
             float web = (pow(c, 6.0) + pow(c, 3.0) * 0.12) * (0.12 + 1.3 * patches) * (1.0 - 0.8 * stones);
             float glow = pools * (0.35 + 0.65 * patches) * (1.0 - 0.5 * stones);
             vec3 bed = uDeep * (0.22 + 0.45 * rocks) * (1.0 - 0.75 * stones);
@@ -492,7 +495,7 @@ uniform vec2 uFanMix;
 uniform float uSurfaceShaft;    // Light Type only: directional Surface1, positional Deep0
 uniform float uFanReach;        // angle (rad) over which the fan fades
 uniform float uFlicker;         // cosmetic shimmer depth (brightness modulation is independent)
-uniform float uShimmer;         // the shimmer's phase (the simulation's; faster on the hits)
+uniform vec2 uShimmer;          // the shimmer's phase (the simulation's; faster on the hits), as a clock
 uniform vec3 uRaySource;        // physical world-space beam segment start
 uniform vec3 uRayEnd;           // physical world-space beam segment end
 uniform vec4 uBlock0;           // up to four scene bubbles (xyz, physical radius; radius 0 = vacant)
@@ -509,6 +512,15 @@ uniform vec3 uLightTravel;
 uniform vec3 uLightAxis;
 uniform vec3 uLightReach;
 
+// Noise that runs along its second axis alone: the first keeps its place, however far out that is.
+float shaftRuns(float still, float runs, float pace, vec2 clock, uint seed) {
+    float rest;
+    int whole = clockCells(clock, pace, rest);
+    vec2 p = vec2(still, runs + rest), cell = floor(p), f = p - cell, u = f * f * (3.0 - 2.0 * f);
+    int x = int(cell.x), y = skyRound(ivec2(0, int(cell.y) + whole)).y, over = skyRound(ivec2(0, y + 1)).y;
+    return mix(mix(skyLattice2(ivec2(x, y), seed), skyLattice2(ivec2(x + 1, y), seed), u.x),
+               mix(skyLattice2(ivec2(x, over), seed), skyLattice2(ivec2(x + 1, over), seed), u.x), u.y);
+}
 float blockAttenuation(vec3 samplePoint, vec4 bubble, vec3 lightTravel) {
     if (bubble.w <= 0.0) return 1.0;
     if (uLightingScene > 0.5 && uPositionalLight > 0.5
@@ -547,7 +559,7 @@ float acceptedBeamExtent(vec3 p) {
     // Real authored physical start and end; soft exit to avoid a hard lighting sheet.
     return smoothstep(-1.8, 1.2, along) * (1.0 - smoothstep(lengthLine - 2.0, lengthLine + 1.5, along));
 }
-float beamShaftFan(vec3 ray, vec3 sunBelow, float t) {
+float beamShaftFan(vec3 ray, vec3 sunBelow, vec2 t) {
     // Azimuth round the sun axis, zero pointing down (the seam faces up, behind the sun).
     vec3 down = normalize(vec3(0.0, -1.0, 0.0) - sunBelow * -sunBelow.y + vec3(1e-4, 0.0, 0.0));
     vec3 side = cross(sunBelow, down);
@@ -555,28 +567,28 @@ float beamShaftFan(vec3 ray, vec3 sunBelow, float t) {
     float theta = acos(clamp(dot(ray, sunBelow), -1.0, 1.0));
     phi /= uLightingScene > 0.5 ? 1.0 : max(uBeamWidth,0.01);
     float x = phi * uFanRays;
-    float broad = skyNoise2(vec2(x + t * 0.04, 0.5), 83u);
-    float mid = skyNoise2(vec2(x * 2.7 - t * 0.07, 3.5), 89u);
-    float fine = skyNoise2(vec2(x * 7.3 + t * 0.1, 7.5), 97u);
+    float broad = skyNoise2(vec2(x, 0.5), vec2(0.04, 0.0), t, 83u);
+    float mid = skyNoise2(vec2(x * 2.7, 3.5), vec2(-0.07, 0.0), t, 89u);
+    float fine = skyNoise2(vec2(x * 7.3, 7.5), vec2(0.1, 0.0), t, 97u);
     // Many fine and medium rays packed side by side (mocks), never a few solid wedges: soft contrast over a floor.
     float n = broad * 0.3 + mid * 0.4 + fine * 0.3;
     float rays = (1.0 - uFanMix.x) * n + uFanMix.x * smoothstep(0.42, 0.78, n);
     // Ray Flicker: each ray brightens and dims on its own as the shimmer runs.
-    rays *= 1.0 + uFlicker * 1.6 * (skyNoise2(vec2(x * 1.9, uShimmer * 1.3), 107u) - 0.5);
+    rays *= 1.0 + uFlicker * 1.6 * (shaftRuns(x * 1.9, 0.0, 1.3, uShimmer, 107u) - 0.5);
     // Each ray reaches its own length; all fade with the angle from the sun, gone by about two thirds down.
     float reach = mix(uFanReach * 0.55, uFanReach * 1.25, skyNoise2(vec2(x * 1.3, 11.5), 101u));
     // The fan hangs below the sun: rays leaving sideways (toward the top corners) are faint (mocks).
     float spread = smoothstep(0.24, 0.1, abs(phi));
     return rays * spread * exp(-theta / reach) * smoothstep(0.02, 0.12, theta);
 }
-float shaftPattern(vec2 q, float t) {
+float shaftPattern(vec2 q, vec2 t) {
     q *= uShaftScale;
-    float a = skyNoise2(q * 2.1 + vec2(t * 0.12, -t * 0.07), 71u);
-    float b = skyNoise2(q * 5.3 + vec2(-t * 0.2, t * 0.15), 73u);
-    float slow = skyNoise2(q * 0.55 + vec2(t * 0.03, 0.0), 79u);
+    float a = skyNoise2(q * 2.1, vec2(0.12, -0.07), t, 71u);
+    float b = skyNoise2(q * 5.3, vec2(-0.2, 0.15), t, 73u);
+    float slow = skyNoise2(q * 0.55, vec2(0.03, 0.0), t, 79u);
     float n = a * 0.7 + b * 0.3;
     float lo = mix(0.58, 0.3, uShaftSoft), hi = mix(0.82, 0.95, uShaftSoft);
-    float flicker = 1.0 + uFlicker * 1.6 * (skyNoise2(q * 1.4 + vec2(uShimmer * 0.9, -uShimmer * 0.6), 109u) - 0.5);
+    float flicker = 1.0 + uFlicker * 1.6 * (skyNoise2(q * 1.4, vec2(0.9, -0.6), uShimmer, 109u) - 0.5);
     return smoothstep(lo, hi, n) * (0.45 + 0.9 * slow) * flicker;
 }
 // One four-noise world pattern; view-dependent phase changes gain, never placement.
@@ -638,18 +650,30 @@ float placedArrives(vec3 p) { return 1.0; }
 // The water is never clean: cloudier and clearer parts of it hang in the light, at four depths, each where it is in the
 // world (so they pass one another as the view turns), drawn out downward as the light falls and slowly drifting.
 // Under a wide light they follow its beams down and stay gentle: patches of their own way cut dark holes into broad light.
+// skyNoise2 as it runs, its lattice's round laid about ``home``: the four depths lie far apart in it.
+float murkNoise(vec2 p, vec2 pace, int home, uint seed) {
+    vec2 rest;
+    ivec2 whole = ivec2(clockCells(uTime, pace.x, rest.x), clockCells(uTime, pace.y, rest.y));
+    p += rest;
+    vec2 cell = floor(p), f = p - cell, u = f * f * (3.0 - 2.0 * f);
+    ivec2 a = skyRound(ivec2(cell) + whole - home), b = skyRound(a + 1) + home;
+    a += home;
+    return mix(mix(skyLattice2(a, seed), skyLattice2(ivec2(b.x, a.y), seed), u.x),
+               mix(skyLattice2(ivec2(a.x, b.y), seed), skyLattice2(b, seed), u.x), u.y);
+}
 float placedMurk(vec3 ray, vec3 rayOrigin) {
     float sum = 0.0, weight = 0.0, along = smoothstep(0.0, 0.4, 1.0 - 3.6 / max(uLightPlace.w, 3.6)), rise = uLightPlace.y - uShaftY;
     for (int i = 0; i < 4; ++i) {
         float s = 4.0 * pow(1.62, float(i)), lean = i % 2 == 0 ? 1.0 : -1.0, w = 1.0 - 0.14 * float(i);
         vec3 p = rayOrigin + ray * s;
-        vec2 q = p.xz + p.y * vec2(0.30, 0.24 * lean) + vec2(0.11, 0.07 * lean) * uTime + 31.0 * float(i);
-        q += 0.45 * vec2(skyNoise2(vec2(p.y * 0.9, q.x * 0.6), 139u), skyNoise2(vec2(q.y * 0.6, p.y * 0.8), 149u));
+        vec2 q = p.xz + p.y * vec2(0.30, 0.24 * lean) + 31.0 * float(i), pace = vec2(0.11, 0.07 * lean);
+        q += 0.45 * vec2(skyNoise2(vec2(p.y * 0.9, q.x * 0.6), vec2(0.0, pace.x * 0.6), uTime, 139u), skyNoise2(vec2(q.y * 0.6, p.y * 0.8), vec2(pace.y * 0.6, 0.0), uTime, 149u));
         if (along > 0.0) {       // where the beam through here entered the water
             vec2 entered = (p.xz - uLightPlace.xz) * rise / max(uLightPlace.y - p.y, 0.5);
-            q = mix(q, entered * 0.9 + 0.10 * p.y + vec2(0.07, 0.05 * lean) * uTime + 31.0 * float(i), along);
+            q = mix(q, entered * 0.9 + 0.10 * p.y + 31.0 * float(i), along);
+            pace = mix(pace, vec2(0.07, 0.05 * lean), along);
         }
-        float n = 0.46 * skyNoise2(q * 0.85, 151u) + 0.32 * skyNoise2(q * 2.1 + 3.7, 157u) + 0.22 * skyNoise2(q * 5.3 + 9.1, 163u);
+        float n = 0.46 * murkNoise(q * 0.85, pace * 0.85, 26 * i, 151u) + 0.32 * murkNoise(q * 2.1 + 3.7, pace * 2.1, 65 * i, 157u) + 0.22 * murkNoise(q * 5.3 + 9.1, pace * 5.3, 164 * i, 163u);
         sum += w * n; weight += w;
     }
     return mix(0.52, 0.72, along) + mix(1.02, 0.62, along) * smoothstep(mix(0.28, 0.20, along), mix(0.72, 0.80, along), sum / weight);
@@ -675,8 +699,8 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         float n = float(i), seedA = fract(n * 0.754877 + 0.31), seedB = fract(n * 0.569840 + 0.17), seedC = fract(n * 0.618034 + 0.53);
         // The gap this part falls through wanders slowly with the surface; the gaps fill the opening evenly.
         float ring = sqrt((n + 0.5) / float(PLACED_LINES)) * uLightPlace.w;
-        float turn = n * 2.39996323 + 0.22 * sin(uTime * (0.05 + 0.05 * seedA) + 6.2832 * seedB);
-        ring *= 1.0 + 0.10 * sin(uTime * (0.07 + 0.05 * seedB) + 6.2832 * seedA);
+        float turn = n * 2.39996323 + 0.22 * sin(clockAngle(uTime, 0.05 + 0.05 * seedA) + 6.2832 * seedB);
+        ring *= 1.0 + 0.10 * sin(clockAngle(uTime, 0.07 + 0.05 * seedB) + 6.2832 * seedA);
         vec3 along = normalize(vec3(cos(turn) * ring, -rise, sin(turn) * ring));
         float b = dot(ray, along), dRay = dot(ray, from), dAlong = dot(along, from), across = max(1.0 - b * b, 0.02);
         float s = max((b * dAlong - dRay) / across, 0.0), down = dot(from + ray * s, along);
@@ -690,17 +714,17 @@ float placedShafts(vec3 ray, vec3 rayOrigin) {
         float x = dot(away, cross(ray, along)) * inversesqrt(across) / width;
         // A few strong ones, many faint: each brightens and fades in its own time.
         // The threads come in lobes: side by side, bright together.
-        float lobe = smoothstep(0.30, 0.72, skyNoise2(vec2(turn * 1.15 + 9.0, ring * 1.7 + uTime * 0.013), 79u));
-        float own = mix(0.05 + 0.12 * lobe, 0.34, broad) + mix(0.66 * lobe, 0.46, broad) * seedC * seedC * (0.45 + 1.1 * skyNoise2(vec2(n * 3.7, uTime * 0.045), 83u));
-        own *= 1.0 + uFlicker * 1.6 * (skyNoise2(vec2(n * 1.9, uShimmer * 1.3), 107u) - 0.5);
+        float lobe = smoothstep(0.30, 0.72, shaftRuns(turn * 1.15 + 9.0, ring * 1.7, 0.013, uTime, 79u));
+        float own = mix(0.05 + 0.12 * lobe, 0.34, broad) + mix(0.66 * lobe, 0.46, broad) * seedC * seedC * (0.45 + 1.1 * shaftRuns(n * 3.7, 0.0, 0.045, uTime, 83u));
+        own *= 1.0 + uFlicker * 1.6 * (shaftRuns(n * 1.9, 0.0, 1.3, uShimmer, 107u) - 0.5);
         // Inside a part the light varies softly across, finer than itself, never to nothing.
-        float foot = pixel * s / width, run = down * 0.09 - uTime * 0.02;
-        float texture_ = 0.50 * skyNoise2(vec2(x * 2.4 + n * 17.0, run), 89u)
-                       + 0.38 * mix(0.5, skyNoise2(vec2(x * 6.5 + n * 31.0, run * 1.4), 97u), (1.0 - 0.6 * smooth_) * (1.0 - smoothstep(0.05, 0.15, foot)))
-                       + 0.22 * mix(0.5, skyNoise2(vec2(x * 15.0 + n * 43.0, run * 1.9), 101u), (1.0 - smooth_) * (1.0 - smoothstep(0.025, 0.07, foot)));
+        float foot = pixel * s / width, run = down * 0.09;
+        float texture_ = 0.50 * shaftRuns(x * 2.4 + n * 17.0, run, -0.02, uTime, 89u)
+                       + 0.38 * mix(0.5, shaftRuns(x * 6.5 + n * 31.0, run * 1.4, -0.028, uTime, 97u), (1.0 - 0.6 * smooth_) * (1.0 - smoothstep(0.05, 0.15, foot)))
+                       + 0.22 * mix(0.5, shaftRuns(x * 15.0 + n * 43.0, run * 1.9, -0.038, uTime, 101u), (1.0 - smooth_) * (1.0 - smoothstep(0.025, 0.07, foot)));
         texture_ *= texture_;
         // It gives out sooner than the body round it, and unevenly along its way.
-        own *= (0.45 + 1.1 * skyNoise2(vec2(down * 0.21 + n * 9.0, uTime * 0.03), 109u)) * exp(-0.8 * below / reach);
+        own *= (0.45 + 1.1 * shaftRuns(down * 0.21 + n * 9.0, 0.0, 0.03, uTime, 109u)) * exp(-0.8 * below / reach);
         sum += placedArrives(uLightPlace.xyz + along * down) * exp(-gone) * smoothstep(-0.6, 0.8, below) * smoothstep(0.8 + 2.0 * smooth_, 5.0 + 5.0 * smooth_, s) * exp(-s * 0.030 - below / reach)
              * own * (0.30 + 2.2 * texture_) * min(inversesqrt(across), 2.0) * mix(1.0, 0.55, broad) / sqrt(spread);
     }
@@ -732,7 +756,7 @@ float worldShafts(vec3 ray, vec3 rayOrigin, float jitter, out float contributing
     else if (support>0.0) contributingDistance = supportMoment/support;
     return sum*stepLength;
 }
-float beamShafts(vec3 ray, vec3 rayOrigin, float maxDistance, vec3 sunBelow, float surfaceY, float t, int samples, float jitter) {
+float beamShafts(vec3 ray, vec3 rayOrigin, float maxDistance, vec3 sunBelow, float surfaceY, vec2 t, int samples, float jitter) {
     float stepLength = maxDistance / float(samples);
     vec2 slope = sunBelow.xz / max(sunBelow.y, 0.2);
     float sum = 0.0;

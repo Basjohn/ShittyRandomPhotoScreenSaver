@@ -222,6 +222,13 @@ float waterWisps(vec2 p, float t) {
     float broken = smoothstep(0.45, 0.7, skyFbm2(p * 0.22 + vec2(t * 0.01), 2, 109u));
     return pow(ridge, 10.0) * broken;
 }
+float waterWisps(vec2 p, vec2 clock) {
+    vec2 warp = vec2(skyFbm2(p * 0.35, vec2(0.03, 0.0), clock, 3, 101u), skyFbm2(p * 0.35 + vec2(5.2, 0.0), vec2(0.0, 0.02), clock, 3, 103u));
+    float n = skyFbm2(p * vec2(0.5, 1.6) + (warp - 0.5) * 3.0, vec2(0.0, -0.05), clock, 4, 107u);
+    float ridge = 1.0 - abs(2.0 * n - 1.0);
+    float broken = smoothstep(0.45, 0.7, skyFbm2(p * 0.22, vec2(0.01), clock, 2, 109u));
+    return pow(ridge, 10.0) * broken;
+}
 vec3 waterMedium(vec3 colour, float distance_, vec3 absorption, vec3 scatter) {
     vec3 kept = exp(-absorption * max(distance_, 0.0));
     return colour * kept + scatter * (1.0 - dot(kept, vec3(1.0 / 3.0)));

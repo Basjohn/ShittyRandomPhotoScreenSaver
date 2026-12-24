@@ -347,8 +347,8 @@ def test_the_frame_moves_the_record_and_the_card_the_settings(qt_app):
 def test_control_a_record_that_ignores_the_phase_is_seen(qt_app):
     from rendering.native import extruded_bubble_values as values
 
-    frozen = _mutated(values, ('    common = {"uTime": float(state.motion_phase),', '    common = {"uTime": 0.0,'),
-                      ('"trails": {"uTrailTime": float(state.motion_phase)}', '"trails": {"uTrailTime": 0.0}'))
+    frozen = _mutated(values, ('    common = {"uTime": steady(state.motion_phase),', '    common = {"uTime": steady(0.0),'),
+                      ('"trails": {"uTrailTime": steady(state.motion_phase)}', '"trails": {"uTrailTime": steady(0.0)}'))
     with pytest.raises(AssertionError):
         _check_moves(frozen.state_values)
 
