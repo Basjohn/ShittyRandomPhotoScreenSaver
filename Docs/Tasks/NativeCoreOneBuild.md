@@ -1,4 +1,4 @@
-# One change of the native core, one ABI step
+# The native core's small changes, in two builds
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Paths start at the root, C++ files at
 `native/core/src/`. Line numbers are of 24 December 2026 (`d820f0a09`).
@@ -6,11 +6,12 @@
 ## Summary
 
 Order 2 of the [native core's audit](../Audits/Code_Audit_Native_Core_2026-12-24.md): everything small that waits for a
-build of the core, in one build. The upscaler's feature is made once a resize has stopped, not at each of its steps,
-and one that was refused is not asked for again; reports nobody reads are no longer written in every frame; Linux and
-Windows admit a device through one type; the limits Python repeats are named by the core; the upscaler probe's answer
-has a small entry. The resize is measured before anything is written, because the measurement decides how much of step 1
-is built. No picture changes, except an upscaled one while its card is being resized.
+build of the core. The resize goes first, in a build of its own; the rest follows in a second. The upscaler's feature is
+made once a resize has stopped, not at each of its steps, and one that was refused is not asked for again; reports
+nobody reads are no longer written in every frame; Linux and Windows admit a device through one type; the limits Python
+repeats are named by the core; the upscaler probe's answer has a small entry. The resize is measured before anything is
+written, because the measurement decides how much of step 1 is built. No picture changes, except an upscaled one while
+its card is being resized.
 
 ## Index
 
@@ -29,8 +30,9 @@ is built. No picture changes, except an upscaled one while its card is being res
 ## Order and rules
 
 1. Step 0's measurement, on the core that is in main. It needs no build.
-2. Steps 1 to 6 on one branch, a commit each. The ABI goes from 88 to 89 once, in the last of them: `abi.h` (one
-   entry that names all of it), `EXPECTED_ABI` in `rendering/native/loader.py`.
+2. Step 1 alone, with ABI 89 (`abi.h`, `EXPECTED_ABI` in `rendering/native/loader.py`): the operator wants the resize
+   right before the next product build, so it is built and proved by itself. Steps 2 to 6 follow in a second build, a
+   commit each, with one ABI step of their own in the last if they need one. They hold nothing up.
 3. The lead pushes the branch and runs the workflow, Windows and Linux ([handbook](../Guides/Orchestrator_Handbook.md),
    section 8). The builder never starts a build. The proofs then run on the module that came back.
 4. The comments that still name `native/spike_p1` (`host_adapter.cpp:767` and `:1518`, `job_service.h:3`,
@@ -42,21 +44,21 @@ DLSS Quality.
 
 ## Step 0. Measure the resize first
 
-- [ ] A script `tools/visualizer_replay/upscale_resize_cost.py` (listed in `Docs/Reference/Harness_Index.md`). One
-  child a method (Native, DLSS, FSR), hidden host, Vulkan, Extruded Bubble as
-  `tests/test_eb_whole_scene_upscale.py::test_each_upscaler_draws_the_whole_scene_at_a_size_off_the_bucket` draws it,
-  card 2560 x 1440. First until DLSS is ready (`upscale_state()`'s device says `ready`; never `upscale_wait_ready`),
-  then:
-  - 60 frames at one size (the ground);
-  - a drag: 40 frames, each 1 % wider than the one before;
-  - a wheel: 8 notches of 2.5 %, one every 8 frames;
-  - 60 frames at the last size.
+- [x] The script, `tools/visualizer_replay/upscale_resize_cost.py`. Extruded Bubble at its product settings on the
+  hidden Vulkan host, card 2560 x 1440, one route a method: Native, DLSS, DLSS lifted (`upscale_lift_only`: what step 1
+  can reach at best) and FSR. A round plays one script with each in turn, in another order each round: 40 frames at one
+  size; a drag of 40 frames, each 1 % wider than the one before; a wheel of 8 notches of 2.5 %, one every 8 frames; 60
+  frames at the last size. Per frame the wall time of the hidden frame (its GPU work included, nothing read back).
+- [x] Measured on 24 December in four interleaved rounds, the card at 2475 to 2775 MHz, other work on the machine
+  (`.artifacts/evidence/performance/upscalers/20261224_resize_130100/upscale_resize_cost.json`). Milliseconds, the
+  lowest and highest round:
 
-  For each frame the wall time of `host.frames(1)` (nothing read back) and the difference of `upscale_state()`'s
-  `evaluated` and `lifted`. Median, 95th percentile and longest of each part, as JSON under
-  `.artifacts/evidence/performance/upscalers/<date>_resize/`.
-- [ ] The same with `stage_control("upscale_lift_only", True)` for DLSS: what step 1 can reach at best, before it is
-  written.
+  | | Drag, median | Drag against Native | Drag, 95th percentile | Wheel, 95th percentile | At rest after, median |
+  | --- | --- | --- | --- | --- | --- |
+  | Native | 6.9 to 8.2 | 1 | 13.9 to 15.8 | 12.5 to 13.5 | 0.8 to 1.0 |
+  | DLSS | 36.2 to 39.0 | 4.6 to 5.5 | 41.5 to 45.7 | 35.4 to 42.1 | 0.9 to 1.3 |
+  | DLSS lifted | 6.3 to 6.5 | 0.8 to 0.9 | 10.5 to 11.6 | 7.2 to 9.5 | 0.9 to 1.4 |
+  | FSR | 22.3 to 26.5 | 3.2 to 3.4 | 28.2 to 33.4 | 15.1 to 16.3 | 0.9 to 1.6 |
 
 **What it decides:**
 
@@ -65,6 +67,11 @@ DLSS Quality.
 | DLSS's drag frames cost what Native's do, within 2 ms at the 95th percentile | Step 1 shrinks to the refusal (1c); finding 1 was wrong, say so in the audit |
 | Lift only is about Native, DLSS is far above it | Step 1 as written |
 | Lift only is itself well above Native | The cost is the exact-size targets made again at each step (ABI 85): also 1d |
+
+**Decided: the second row.** Every step of a resize pays the whole of a new feature, about 32 ms with DLSS and 17 with
+FSR: nothing is reused. Lifted, a step costs no more than Native's, so step 1 is built as written and 1d falls away.
+Native's own steps cost 6 ms more than its frames at rest, in every method alike; that is not the upscaler's and is not
+looked into here.
 
 ## Step 1. A feature once the size has settled, and never twice for a refusal (findings 1 and 9)
 
@@ -104,10 +111,7 @@ and in `release()` (another program, another method, another device), at no time
 reason and what is shown ("enlarged plainly at this size"). It does not take the method out of the run's abilities: a
 smaller card may still have it.
 
-**1d. Only if step 0 says so.** While `decide()` lifts for a size that still changes, the scaled targets are allocated
-at their 64-pixel bucket and only the settled record makes them exact. `ModeProgram::passTargetSizes` and
-`SceneTargets::sync` take the allocation from the declaration (`"allocation": "exact"`); it would become the frame's.
-The lift reads its content at the allocation's bottom left already (`lift()`), so nothing else follows.
+**1d.** Fell away by step 0: the scaled targets keep their exact allocation, a lifted step is as cheap as Native's.
 
 **Proof:**
 
@@ -122,10 +126,12 @@ The lift reads its content at the allocation's bottom left already (`lift()`), s
   in the state, the picture lifted and not black. Control: the core before the change, `made` rises by three.
 - Step 0's script again, both runs side by side.
 
-Not part of it, and named so nobody looks for it: the one frame that makes the settled feature still takes 26 to 76 ms
-on the render thread. `upscaler_benchmark` already makes features on the job service's queue; doing it there for the
-card, lifted meanwhile, would take that frame away too. That is a change of its own; step 0's figures say what it is
-worth.
+**Beside it, not in this build:**
+
+- [ ] The one frame that makes the settled feature stays on the render thread. By step 0 it is worth about 32 ms once
+  after each resize with DLSS and 17 with FSR, three frames and two at 90 Hz (the longest in the four rounds: 47 and
+  37; one DLSS frame took 211 ms with other work on the machine). `upscaler_benchmark` already makes features on the
+  job service's queue; doing that for the card, lifted meanwhile, would take the frame away.
 
 ## Step 2. Facts are plain fields, and `state()` makes the JSON (finding 8)
 
