@@ -9,7 +9,7 @@ water is bent, in an image read as smoothly as any other."""
 from __future__ import annotations
 
 from core.surface_field import (
-    ECHOES, HITS, HIT_DEPTH, HIT_WIDTH, KEPT_STEPS, LEVELS, SLOTS, STANDING, STANDING_SIZE, STEPS_PER_SECOND, STRIKES, SUBSTEP)
+    ECHOES, HITS, HIT_DEPTH, HIT_WIDTH, KEPT_STEPS, LEVELS, ROUND_STEPS, SLOTS, STANDING, STANDING_SIZE, STEPS_PER_SECOND, STRIKES, SUBSTEP)
 
 FIELD_BLOCK_GLSL = f"""
 const int FIELD_HITS = {HITS};
@@ -24,7 +24,7 @@ STRIKE_GLSL = """
 struct FieldStrike { vec4 place; vec4 birth; };
 """
 STRUCK_GLSL = f"""
-const int FIELD_SLOTS = {SLOTS}, FIELD_STRIKES = {STRIKES}, FIELD_KEPT = {KEPT_STEPS};
+const int FIELD_SLOTS = {SLOTS}, FIELD_STRIKES = {STRIKES}, FIELD_KEPT = {KEPT_STEPS}, FIELD_ROUND = {ROUND_STEPS};
 const float FIELD_SUBSTEP = {SUBSTEP!r}, FIELD_STEPS = {float(STEPS_PER_SECOND)!r}, FIELD_LEVELS = {LEVELS!r};
 const int FIELD_STANDING = {STANDING}, FIELD_ECHOES = {len(ECHOES)};
 const int FIELD_ECHO[{len(ECHOES)}] = int[{len(ECHOES)}]({", ".join(str(back) for back, _share in ECHOES)});
@@ -69,14 +69,18 @@ def strike_text(water: str, members: str = "") -> str:
     records a while, so none is lost between two frames; it is put in once, by its place, at the newest step."""
     return _head(water, "layout(local_size_x = 1) in;", block(members)) + _STRIKES % "" + """
 void main() {
-    int now = int(u_srpss_compute.x), first = max(now - FIELD_SLOTS + 1, 0);
+    int now = int(u_srpss_compute.x), since = now - int(u_srpss_compute.y);
+    if (since < 0) since += FIELD_ROUND;                             // the count began again
     // New storage, or a clock that went back: as after a gap.
-    bool on = u_srpss_compute.z == 0u && u_srpss_compute.y <= u_srpss_compute.x;
-    if (on) first = max(first, int(u_srpss_compute.y) + 1);
-    else for (int i = 0; i < FIELD_KEPT * FIELD_STRIKES; ++i) struck[i] = FieldStrike(vec4(0.0), vec4(-1.0, 0.0, 0.0, 0.0));
+    if (u_srpss_compute.z != 0u || since >= FIELD_ROUND / 2) since = FIELD_KEPT;
+    int first = max(now - min(since, FIELD_SLOTS) + 1, 0);
+    // Steps that were left out struck nothing: what stands in their places is two seconds old.
+    for (int i = (now - min(since, FIELD_KEPT) + 1 + FIELD_KEPT) * FIELD_STRIKES; i < (first + FIELD_KEPT) * FIELD_STRIKES; ++i)
+        struck[i % (FIELD_KEPT * FIELD_STRIKES)] = FieldStrike(vec4(0.0), vec4(-1.0, 0.0, 0.0, 0.0));
     due = ivec4(first, now, 0, 0);
     uint seed = uint(u_field_seed.x);
-    for (uint step_ = uint(first); step_ <= uint(now); ++step_) for (uint n = 0u; n < uint(FIELD_STRIKES); ++n) {
+    for (int made = first; made <= now; ++made) for (uint n = 0u; n < uint(FIELD_STRIKES); ++n) {
+        uint step_ = uint(made % FIELD_ROUND);
         FieldStrike one = FieldStrike(vec4(0.0), vec4(-1.0, 0.0, 0.0, 0.0));
         if (fieldUnit(seed, step_, n, 0u) < u_field_rain.z / (FIELD_STEPS * float(FIELD_STRIKES))) {
             vec2 across = (vec2(fieldUnit(seed, step_, n, 1u), fieldUnit(seed, step_, n, 2u)) - 0.5)
@@ -130,7 +134,7 @@ float fieldDent(vec2 at) {
 #ifdef FIELD_SLOT
     int step_ = fieldStep();
     for (int e = 0; e < FIELD_ECHOES; ++e) {
-        int began = step_ - FIELD_ECHO[e], first = (max(began, 0) % FIELD_KEPT) * FIELD_STRIKES;
+        int began = step_ - FIELD_ECHO[e], first = ((began + FIELD_KEPT) % FIELD_KEPT) * FIELD_STRIKES;
         for (int n = 0; n < FIELD_STRIKES; ++n) {
             vec4 one = struck[first + n].place;
             if (one.w <= 0.0 || struck[first + n].birth.x != float(began & 0xFFFFF)) continue;   // none, or one of a lap ago

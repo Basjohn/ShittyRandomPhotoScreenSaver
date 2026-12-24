@@ -24,6 +24,7 @@ from rendering.gl_programs.shockwave_grid_program import (
     shockwave_amplitude, shockwave_grid_cells, shockwave_idle, shockwave_wave_speed,
 )
 from rendering.gl_programs.scene3d_shafts import ShaftLight
+from rendering.gl_programs.steady_clock import steady
 from ..implementation_values import parameter, rgba
 
 
@@ -173,8 +174,10 @@ def bind_celestial(values,parameters,half_width,animation_time,view,drift_time):
                          for part in ("coverage","softness","scale")),
                        float(parameter(parameters,"shockwave_grid_cloud_opacity")) if clouds else 0.0)
     values["uCloudThreads"]=max(0.0,min(1.0,float(parameter(parameters,"shockwave_grid_cloud_threads"))))
-    # The clouds and the nebula drift on their own clock, the animation clock sped up by the music (``drift_time``).
-    drift=0.03*float(parameter(parameters,"shockwave_grid_cloud_drift"))*float(drift_time)
+    # The clouds and the nebula drift on their own clock, the animation clock sped up by the music (``drift_time``): the
+    # shaders get how fast each goes and the clock, never how far it has come (``steady_clock``).
+    values["uSkyClock"]=steady(drift_time)
+    drift=0.03*float(parameter(parameters,"shockwave_grid_cloud_drift"))
     values["uCloudDrift"]=(drift,0.37*drift)
     values["uNebula"]=(float(parameter(parameters,"shockwave_grid_nebula_intensity"))
                        if bool(parameter(parameters,"shockwave_grid_nebula_enabled")) else 0.0,
@@ -182,7 +185,7 @@ def bind_celestial(values,parameters,half_width,animation_time,view,drift_time):
                          for part in ("scale","filaments","dust")))
     values["uNebulaTurn"]=2.0*math.pi*float(parameter(parameters,"shockwave_grid_nebula_position"))
     # The gas streams along its band: at most two thirds of a degree of sky a second.
-    values["uNebulaDrift"]=NEBULA_STREAM*float(parameter(parameters,"shockwave_grid_nebula_drift"))*float(drift_time)
+    values["uNebulaDrift"]=NEBULA_STREAM*float(parameter(parameters,"shockwave_grid_nebula_drift"))
     return position,size
 
 

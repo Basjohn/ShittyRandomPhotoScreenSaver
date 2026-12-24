@@ -32,6 +32,39 @@ def test_a_gap_is_left_out_and_a_clock_that_goes_back_starts_again():
     assert _made([104, 10]) == [101, 102, 103, 104, 7, 8, 9, 10]
 
 
+AROUND = field.ROUND_STEPS / field.STEPS_PER_SECOND
+
+
+def test_the_count_of_steps_goes_round_and_nothing_notices():
+    """A record is never refused, however long the clock has run, and every step is made once over the seam."""
+    from core.visualizer_engine.shockwave_grid_native_schema import INT_LIMIT
+
+    counts = [field.steps_due(AROUND - .1 + n / 87.) for n in range(20)]
+    assert max(counts) > field.ROUND_STEPS > 40 > counts[-1]       # control: the seam is in there
+    made = _made(counts)
+    assert [step % field.ROUND_STEPS for step in made] == [(made[0] + n) % field.ROUND_STEPS for n in range(len(made))]
+    for days in (1., 207., 208., 5000.):
+        steps = field.steps_due(days * 86400.)
+        assert field.SLOTS <= steps < field.ROUND_STEPS + field.SLOTS < INT_LIMIT and all(0 < n < INT_LIMIT for n in field.slot_counts(steps))
+    assert field.steps_due(AROUND + 5.) == field.steps_due(5.)
+    # Over the seam a gap is a gap and a clock set back is one, as anywhere else.
+    late = field.ROUND_STEPS - 10
+    assert field.steps_since(late, 30) == 40 and _made([late, 30])[-4:] == [27, 28, 29, 30]
+    assert field.steps_since(30, late) is None and len(_made([30, late])) == 8
+
+
+def test_a_step_struck_before_the_count_went_round_echoes_after_it():
+    water, hit = np.ones((40, 48)), ((-.1, 0., 1.),)
+    left = []
+    for first in (100, field.ROUND_STEPS - 5):
+        reference = field.Reference(FIELD, water)
+        for turn in range(40):
+            reference.step((first + turn) % field.ROUND_STEPS, 0., .01, hit if turn == 0 else ())
+        left.append(reference.state)
+    assert np.array_equal(*left) and np.abs(left[0]).max() > 1e-4
+    assert field.strikes(FIELD, field.ROUND_STEPS + 3, 400., .01) == field.strikes(FIELD, 3, 400., .01)
+
+
 def test_each_due_step_runs_one_slot_and_no_more_run_than_there_are():
     for before in range(4, 20):
         for due in range(0, 9):

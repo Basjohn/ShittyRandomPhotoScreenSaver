@@ -152,11 +152,12 @@ uniform vec4 uBeatStarCells[24]; // panorama star-grid x/y, fade strength (three
 uniform vec4 uCloudColor;
 uniform vec4 uHorizonColor;
 uniform vec4 uClouds;      // volumetric clouds: coverage, softness, scale, opacity (opacity 0 = off)
-uniform vec2 uCloudDrift;  // their drift so far, on the scene's animation clock
+uniform vec2 uCloudDrift;  // their drift a second
+uniform vec2 uSkyClock;    // the drift's own clock (steady_clock): the scene's, sped up by the music
 uniform float uCloudThreads; // 0: billows; 1: the clouds drawn out into long fine threads
 uniform vec4 uNebula;      // intensity (0 = off), scale, filaments, dust
 uniform float uNebulaTurn; // its turn about the vertical: Nebula Position
-uniform float uNebulaDrift; // how far its gas has streamed, in radians of sky, on the animation clock
+uniform float uNebulaDrift; // how fast its gas streams, in radians of sky a second
 uniform vec4 uNebulaColorA;
 uniform vec4 uNebulaColorB;
 
@@ -652,7 +653,7 @@ float basinShaftSource(vec3 eye, vec3 view, vec3 ray) {      // the picture's ow
         vec2 at;
         float over;
         source *= 1.0 - uClouds.w * (1.0 - uCloudThreads) * clamp(uCloudColor.a, 0.0, 1.0) *
-                  skyCloudDensity(view, uClouds, uCloudDrift, 17u, 5, basinHorizonElevation(eye, view), at, over);
+                  skyCloudDensity(view, uClouds, uCloudDrift, uSkyClock, 17u, 5, basinHorizonElevation(eye, view), at, over);
     }
     return source;
 }
@@ -703,15 +704,16 @@ vec3 basinNebulaCore() { return max(uNebulaColorB.rgb, vec3(0.0)) * uNebulaColor
 vec4 basinSkyGas(vec3 ray, int octaves, out float region) {
     vec3 turned = vec3(ray.x * cos(uNebulaTurn) - ray.z * sin(uNebulaTurn), ray.y,
                        ray.x * sin(uNebulaTurn) + ray.z * cos(uNebulaTurn));
-    return skyNebula(turned, basinNebulaRim(), basinNebulaCore(), uNebula, vec3(0.0, 0.33, -0.944), uNebulaDrift, 29u, octaves,
-                     region);
+    return skyNebula(turned, basinNebulaRim(), basinNebulaCore(), uNebula, vec3(0.0, 0.33, -0.944), uNebulaDrift,
+                     uSkyClock, 29u, octaves, region);
 }
-// One sheaf of threads: long level strokes, tapered to both ends, that bend together. fine: threads to a radian of height.
-float basinThreadSheaf(vec2 at, float fine, float bend, uint seed) {
-    float bent = at.y + bend * (skyNoise2(vec2(at.x * 9.0, at.y * 14.0), seed) - 0.5)
-                      + 0.42 * bend * (skyNoise2(vec2(at.x * 23.0, at.y * 40.0), seed + 1u) - 0.5);
-    float thread = skyNoise2(vec2(at.x * 7.0 + 0.05 * fine * at.y, bent * fine), seed + 2u);
-    return smoothstep(0.45, 0.95, thread) * (0.35 + 0.65 * skyNoise2(vec2(at.x * 17.0, bent * 1.7 * fine), seed + 3u));
+// One sheaf of threads: long level strokes, tapered to both ends, that bend together. fine: threads to a radian of height;
+// pace: how fast they run along at.x.
+float basinThreadSheaf(vec2 at, float pace, float fine, float bend, uint seed) {
+    float bent = at.y + bend * (skyNoise2(vec2(at.x * 9.0, at.y * 14.0), vec2(9.0 * pace, 0.0), uSkyClock, seed) - 0.5)
+                      + 0.42 * bend * (skyNoise2(vec2(at.x * 23.0, at.y * 40.0), vec2(23.0 * pace, 0.0), uSkyClock, seed + 1u) - 0.5);
+    float thread = skyNoise2(vec2(at.x * 7.0 + 0.05 * fine * at.y, bent * fine), vec2(7.0 * pace, 0.0), uSkyClock, seed + 2u);
+    return smoothstep(0.45, 0.95, thread) * (0.35 + 0.65 * skyNoise2(vec2(at.x * 17.0, bent * 1.7 * fine), vec2(17.0 * pace, 0.0), uSkyClock, seed + 3u));
 }
 // Cloud Threads: high cloud the wind has drawn out into a few long banks, each a sheaf of fine threads that part, bend and
 // cross. How much cloud stands along the ray, 0..1. In the lake's mirror (mirrored) a bank is only its soft body: its
@@ -719,20 +721,20 @@ float basinThreadSheaf(vec2 at, float fine, float bend, uint seed) {
 float basinThreadedCloud(vec3 ray, float horizonDip, bool mirrored) {
     float up = ray.y - min(horizonDip, 0.0);
     if (up <= 0.0) return 0.0;
-    float along = atan(ray.x, -ray.z) * mix(0.6, 1.4, uClouds.z) + 0.35 * uCloudDrift.x;
+    float along = atan(ray.x, -ray.z) * mix(0.6, 1.4, uClouds.z), pace = 0.35 * uCloudDrift.x;
     // The banks climb and sink on their way, and thin out to both ends.
-    float height = up + 0.085 * (skyFbm2(vec2(along * 2.3, 3.1), 2, 61u) - 0.5);
-    float cover = mix(0.88, 0.36, uClouds.x), bank = skyNoise2(vec2(along * 1.5 + 5.3, height * 13.0), 62u);
+    float height = up + 0.085 * (skyFbm2(vec2(along * 2.3, 3.1), vec2(2.3 * pace, 0.0), uSkyClock, 2, 61u) - 0.5);
+    float cover = mix(0.88, 0.36, uClouds.x), bank = skyNoise2(vec2(along * 1.5 + 5.3, height * 13.0), vec2(1.5 * pace, 0.0), uSkyClock, 62u);
     // They lie low over the land; the sky above them is clear.
     bank = smoothstep(cover, cover + mix(0.12, 0.45, uClouds.y), bank) * (1.0 - smoothstep(0.125, 0.185, up));
     if (bank <= 0.0) return 0.0;
     // Thick here and there along a bank, where its threads crowd and catch the light.
-    float knot = 0.45 + 0.95 * smoothstep(0.35, 0.85, skyNoise2(vec2(along * 7.0 + 1.3, height * 8.0), 75u));
+    float knot = 0.45 + 0.95 * smoothstep(0.35, 0.85, skyNoise2(vec2(along * 7.0 + 1.3, height * 8.0), vec2(7.0 * pace, 0.0), uSkyClock, 75u));
     float body = bank * knot * smoothstep(0.0, 0.015, up);
     if (mirrored) return min(0.32 * body, 1.0);
     vec2 at = vec2(along, height);
-    float broad = basinThreadSheaf(at, 90.0, 0.034, 63u);
-    float slim = basinThreadSheaf(at + vec2(2.7, 0.0), 160.0, 0.046, 67u), hair = basinThreadSheaf(at + vec2(6.1, 0.0), 260.0, 0.040, 71u);
+    float broad = basinThreadSheaf(at, pace, 90.0, 0.034, 63u);
+    float slim = basinThreadSheaf(at + vec2(2.7, 0.0), pace, 160.0, 0.046, 67u), hair = basinThreadSheaf(at + vec2(6.1, 0.0), pace, 260.0, 0.040, 71u);
     return min(body * (0.07 + 0.70 * broad + 1.25 * slim + 1.10 * hair), 1.0);
 }
 // The volumetric clouds, in front of everything else in the sky; premultiplied.
@@ -747,7 +749,7 @@ vec4 basinSkyCloud(vec3 eye, vec3 ray, float horizonDip, bool mirrored) {
     vec3 shade = max(uSkyColor.rgb, vec3(0.0)) * 0.9 + uCloudColor.rgb * 0.12
                + max(uHorizonColor.rgb, vec3(0.0)) * clamp(uHorizonColor.a, 0.0, 1.0) * (0.15 + 0.55 * basinDusk(ray, horizonDip));
     float opacity = uClouds.w * clamp(uCloudColor.a, 0.0, 1.0);
-    vec4 cloud = uCloudThreads < 1.0 ? skyClouds(ray, toBody, vec4(uClouds.xyz, opacity * (1.0 - uCloudThreads)), uCloudDrift,
+    vec4 cloud = uCloudThreads < 1.0 ? skyClouds(ray, toBody, vec4(uClouds.xyz, opacity * (1.0 - uCloudThreads)), uCloudDrift, uSkyClock,
                                                  shade, lit, 17u, 5, horizonDip) : vec4(0.0);
     if (uCloudThreads > 0.0) {
         // Too thin to have a dark side: they are as light as the body stands near.

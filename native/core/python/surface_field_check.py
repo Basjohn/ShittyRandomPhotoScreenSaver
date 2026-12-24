@@ -7,7 +7,9 @@ Rounds:
               the CPU's within float32's reach, and land holds nothing.
   partition   the same steps split differently between frames leave the same field, bit for bit; the control (one strike
               fewer a second) does not.
-  gap         a long gap runs four steps and no more; a frame with no step due dispatches nothing.
+  gap         a long gap runs four steps and no more, and no splash of a lap ago stands in the steps left out; a frame
+              with no step due dispatches nothing.
+  seam        where the count of steps begins again (194 days) every cell is the CPU's, however the frames split it.
   hits        a strike asked for lands once though eight records ask for it, where and as deep as the CPU puts it, and
               stands in the list of those drawn; a clock set back starts clean.
   bounded     two seconds of the heaviest rain: nothing grows without end, nothing is not a number.
@@ -177,11 +179,33 @@ def round_gap(bench: Bench) -> dict:
         still = run.dispatches()-before
         run.run(60)
         got = run.cells()
+        run.run(*range(64, 304, 4), 360)
+        stood = [at//field.STRIKES for at in run.standing()]
     want = on_the_cpu(4, 6, 60)
+    ages = [(360-place) % field.KEPT_STEPS for place in stood]
     # The drawn picture is made again by every record; the field itself is not.
     return verdict({"a_frame_with_none_due_steps_nothing": still <= 1,
-                    "a_gap_makes_its_last_four": bool(np.abs(got[..., 0]-want[..., 0]).max() < 2e-4*np.abs(want[..., 0]).max())},
-                   {"still": still})
+                    "a_gap_makes_its_last_four": bool(np.abs(got[..., 0]-want[..., 0]).max() < 2e-4*np.abs(want[..., 0]).max()),
+                    "nothing_stands_in_a_gap": bool(ages) and not [age for age in ages if 4 <= age < 60],
+                    "control_what_fell_before_it_stands": any(age >= 60 for age in ages)},
+                   {"still": still, "ages": ages})
+
+
+def round_seam(bench: Bench) -> dict:
+    import numpy as np
+
+    late = field.ROUND_STEPS-20
+    round_ = lambda steps: field.SLOTS+(steps-field.SLOTS) % field.ROUND_STEPS
+    left = {}
+    for name, frames in (("fours", range(0, 57, 4)), ("ones", (0, *range(1, 57))), ("uneven", (0, 1, 4, 8, 11, 13, 17, 21, 22, 26, 28, 32, 35, 39, 42, 46, 50, 53, 56))):
+        with Field(bench) as run:
+            run.run(*(round_(late+n) for n in frames))
+            left[name] = run.cells()
+    want = on_the_cpu(*(round_(late+n) for n in range(0, 57, 4)))
+    off, size = (float(np.abs(v).max()) for v in (left["fours"][..., 0]-want[..., 0], want[..., 0]))
+    return verdict({"every_height_is_the_cpus": off < 2e-4*size, "there_are_waves": size > STRENGTH/50.,
+                    "ones_as_fours": bool(np.array_equal(left["ones"], left["fours"])),
+                    "uneven_as_fours": bool(np.array_equal(left["uneven"], left["fours"]))}, {"off": off, "largest": size})
 
 
 HIT = ((.62, -.8, 1.4), (-.15, -1.3, .6))
@@ -224,7 +248,8 @@ def round_bounded(bench: Bench) -> dict:
 
 HARNESS = round_harness.Harness(
     script=Path(__file__).resolve(), doc=__doc__, title="STRUCK WATER", evidence="surface_field", bake=bake,
-    rounds={"matches": (round_matches, APIS), "partition": (round_partition, APIS), "gap": (round_gap, APIS), "hits": (round_hits, APIS),
+    rounds={"matches": (round_matches, APIS), "partition": (round_partition, APIS), "gap": (round_gap, APIS), "seam": (round_seam, APIS),
+            "hits": (round_hits, APIS),
             "bounded": (round_bounded, APIS)})
 
 

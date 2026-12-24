@@ -46,6 +46,9 @@ Use this before changing visualizer runtime, geometry, rendering, CUSTOM behavio
       position; `when` shows a control only while a toggle holds a value). The model field, clamp, serializer, appliers,
       renderer parameter and the body come from it; only parts no control describes are `Custom`. New Visualizers start
       there. `tests/test_visualizer_mode_settings_spec.py` covers every spec'd mode at once.
+- [ ] No shader is handed the time, or how far something has come, as one float: after a day it moves in jumps. It gets
+      a clock and a pace (`rendering/gl_programs/steady_clock.py` says how; `tests/test_steady_clock.py` reads the
+      texts).
 - [ ] A new mode says on its registry entry what it does while paused, which source its frame answers for and the
       sentence of its Settings page (`core/settings/visualizer_mode_registry.py`); `mode_capabilities.py` reads them,
       and no list of mode names is kept elsewhere for it. It also lists its slice model

@@ -71,16 +71,17 @@ def test_concrete_rain_never_works_anything_out_from_a_float_of_seconds():
 
 
 def test_neon_lake_never_works_anything_out_from_a_float_of_seconds():
-    """The same for its two clocks: each is asked for a pace, or handed on whole to the text that asks."""
-    asked = r"clock(Runs|Turns|Swings)\((uTime|uWaterTime|time|clock),"
-    handed = r"(basinSwell(Height)?|sceneHeightfieldWaterCurveCoordinates)\([^;]*?\b(uTime|uWaterTime|time)[,)]|(uniform )?vec2 (uTime|uWaterTime|time|clock)[;,)]"
+    """The same for its clocks (the scene's, the lake's, the sky's): each is asked for a pace, or handed on whole to the text that asks."""
+    asked = r"clock(Runs|Turns|Swings|Cells)\((uTime|uWaterTime|time|clock),"
+    handed = r"(basinSwell(Height)?|sceneHeightfieldWaterCurveCoordinates)\([^;]*?\b(uTime|uWaterTime|time)[,)]|(uniform )?vec2 (uTime|uWaterTime|uSkyClock|time|clock)[;,)]"
+    whole = r"(?<=, )(uSkyClock|clock)(?=,)|^ +uSkyClock(?=,)"
     read = 0
-    for path in (*sorted((ROOT / "rendering/gl_programs").glob("neon_*.py")), ROOT / "rendering/gl_programs/heightfield_glsl.py"):
+    for path in (*sorted((ROOT / "rendering/gl_programs").glob("neon_*.py")), *(ROOT / f"rendering/gl_programs/{name}.py" for name in ("heightfield_glsl", "scene3d_sky"))):
         for line in path.read_text(encoding="utf-8").splitlines():
             code = line.split("//")[0]
             read += len(re.findall(asked, code))
-            bare = re.sub(handed, "", re.sub(asked, "", code))
-            assert not re.search(r"\b(uTime|uWaterTime)\b", bare), (path.name, line[:120])
+            bare = re.sub(handed, "", re.sub(asked, "", re.sub(whole, "", code)))
+            assert not re.search(r"\b(uTime|uWaterTime|uSkyClock)\b|\bclock *[-+*/.]|[-+*/] +clock\b", bare), (path.name, line[:120])
             if path.name == "neon_swell.py" and ";" in code:
                 assert not re.search(r"\btime\b", bare), (path.name, line[:120])
     assert read > 40
@@ -89,7 +90,7 @@ def test_neon_lake_never_works_anything_out_from_a_float_of_seconds():
 @pytest.mark.parametrize("start", (5.0, 86400.0, 60 * 86400.0, AROUND - 0.2))
 def test_a_splash_grows_older_evenly_whatever_side_of_a_step_a_frame_falls(qt_app, start):
     """Its age is whole steps from the record and what the clock is past the newest: together they are the time."""
-    from core.surface_field import STEPS_PER_SECOND, steps_due
+    from core.surface_field import STEPS_PER_SECOND, steps_due, steps_since
     from rendering.gl_programs import neon_rain
     from tests.test_scene3d_glsl_mirrors import _GlslProbe
 
@@ -104,7 +105,7 @@ def test_a_splash_grows_older_evenly_whatever_side_of_a_step_a_frame_falls(qt_ap
                         rows, STEADY_CLOCK_GLSL + neon_rain._HEAD.replace("#version 460 core\n", ""))[:, 0]
     finally:
         probe.close()
-    age = np.array([steps_due(t) - steps_due(times[0]) for t in times]) + now.astype(float)
+    age = np.array([steps_since(steps_due(times[0]), steps_due(t)) for t in times]) + now.astype(float)
     assert np.abs((age - age[0]) - (np.array(times) - times[0]) * STEPS_PER_SECOND).max() < 0.01
 
 
