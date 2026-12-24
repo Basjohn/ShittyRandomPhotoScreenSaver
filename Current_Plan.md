@@ -220,8 +220,9 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
       5 to 11. What the player needs of the app first is in
       [Hosts 8.0](Docs/Future_Work/ShittyMusicPlayer/Hosts.md).
   - Begun 24 Dec: the Python side, in an extra slot the operator opened for the night ("we'll safely checkpoint/handoff
-    shrink back to 2 Extras + Auditor/Runner when I next respond"). It reads first and reports; the lead says what is
-    built. The native side waits until Concrete Rain's frame cost is in main.
+    shrink back to 2 Extras + Auditor/Runner when I next respond"). The
+    [report](Docs/Audits/Code_Audit_Python_2026-12-24.md) is in main with the lead's order of building; batch 1 (slow
+    tests, dead modules, start costs) is under way. The native side waits until Concrete Rain's frame cost is in main.
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc

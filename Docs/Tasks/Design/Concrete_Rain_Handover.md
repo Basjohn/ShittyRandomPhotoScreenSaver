@@ -270,6 +270,13 @@ From the auditor's last list and my own eyes, places at 1920x1080. None blocks 6
 - [ ] Alley: its ground shows music only after some .6 s; the start's rain is seen at once.
 - [ ] Alley: the white column beside the door still dims to about .42 of what is round it, the street lamp's to .32 to
       .41 (as before 6g). In ragdoll at 19.0 s that column bends hard at its foot, x 1290 to 1340, y 1030.
+- [ ] Thin bright things that are still steps or dots at normal size with VRS on (auditor, 24 Dec, places at 2560x1440;
+      all older than the smooth edges of that day). Alley: the lamp pole's left edge is a hard speckled strip (2040 to
+      2065, 200 to 1130); the window sill above the lid is broken into white dashes (369 to 506, 640 to 674); the lid's
+      back edge is finely stepped (768 to 856, 809 to 843). Corner: the kerb's glints are blocky (1050 to 1100, 1180 to
+      1260); comb lines behind the sign's pole (800 to 870, 800 to 815); a thin dotted orange line at the kerb's foot
+      (1194, 1162 to 1106, 1303). `softAt` in the street's text is the tool: it spreads a sample over two pixels where a
+      street asks for it. Best after 6e, whose shorter rays touch the same place.
 - Settled, not open: in the alley the rain's own crowns are flat and faint beside the render of 22 Dec. They stay (lead,
   23 Dec; a brighter rim and more heavy drops were tried). Only the operator reopens it.
 - [ ] The mode's clocks grow coarse after a day without a restart ([side defect](../SideDefects.md)).
