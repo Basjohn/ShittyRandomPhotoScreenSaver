@@ -140,12 +140,17 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   [rule](Docs/Guides/Orchestrator_Handbook.md)): started at 13:00 and stopped. It starts again when these are closed and
   in main:
   - [ ] Resizing a Visualizer card with DLSS or FSR on makes the upscaler anew at every step
-    ([step 1 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md)); needs a build of the core.
+    ([step 1 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md)). Written as ABI 89 (`1eeef6e19`), being
+    compiled on GitHub; then its builder proves it on the module.
   - [~] A process whose render thread never came back from the driver crashed as it closed
-    ([R-314](Docs/Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)); mended, with its
-    tests.
+    ([R-314](Docs/Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)); mended and in
+    main. A cold capture of Concrete Rain from a bare script still stalls 60 s in the driver (24 Dec): with the core's
+    builder.
   - [ ] The motion of Concrete Rain, Neon Lake and Extruded Bubble grows coarse after a day of running ([cure and
-    proof](Docs/Tasks/SideDefects.md)): a Dashboard stays open that long.
+    proof](Docs/Tasks/SideDefects.md)). Concrete Rain is cured and in main (`995627fcd`); Neon Lake is being built;
+    Extruded Bubble after the ice.
+  - [ ] The whole suite (operator, 24 Dec), on `995627fcd` in `D:/Temp/Scratch/SRPSS/worktrees/full_suite`, log
+    `full_suite_run.log` beside it. New failures are mended first; the known ones stand in SideDefects.
 
   "Only request a non-module build when we've closed the worst offenders and do not settle for cheap bandages, we root
   cause or problems come back bigger later" (operator, 24 Dec). Any later build waits for the operator's word again.
