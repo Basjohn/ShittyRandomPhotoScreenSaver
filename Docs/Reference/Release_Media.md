@@ -21,10 +21,11 @@ separately from motion duration and included in the manifest's total animation d
 device, product run, environment override, timer or realtime cadence starts. The existing deterministic replay clock
 owns recorded-feature timing.
 
-The default native Visualizer capture route enables the core's existing diagnostic preparation policy after
-binding generic content. A single offered snapshot can then complete pipeline/resource preparation without
-waiting for the live stream's next record. This adds no material advancement or target-texture readback;
-Spectrum uses its dedicated route. Captured output does not measure live startup or pipeline-warming timing.
+The native Visualizer capture prepares a mode as the screensaver does, a record's budget at a time, and offers its one
+snapshot again until it draws. Asked for whole in one record, whatever the core's threads had not compiled was compiled
+inside that one hidden frame
+([R-314](../Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)). Captured output does
+not measure live startup or pipeline-warming timing.
 
 Workerless Extruded Bubble capture enters the existing private geometry-arena context and retires it after the
 native capture closes, including failure paths. Modes declaring raw musical signals enter current PCM reanalysis;

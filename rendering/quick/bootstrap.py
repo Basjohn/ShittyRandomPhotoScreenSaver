@@ -886,15 +886,36 @@ def _load_native_core() -> Any:
     return load(_native_module_dir())
 
 
-def _fall_back_before_any_window(reason: str) -> None:
+def _put_windows_on(api: str) -> bool:
+    """Qt Quick's windows drawn on ``api`` from now on; False when one exists already: Qt's choice is made with it."""
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQuick import QQuickWindow, QSGRendererInterface
 
     if any(isinstance(window, QQuickWindow) for window in QGuiApplication.allWindows()):
+        return False
+    QQuickWindow.setGraphicsApi(getattr(QSGRendererInterface.GraphicsApi, _QT_GRAPHICS_API_NAMES[api]))
+    return True
+
+
+def _hold_windows_to_vulkan() -> None:
+    """A process that never called ``configure_quick_graphics`` has the API Qt picks (Direct3D 11 on Windows) while this
+    owner says Vulkan. Its hidden host then drew on Direct3D, where the core has no compile threads (R-314)."""
+    from PySide6.QtQuick import QQuickWindow
+
+    found = QQuickWindow.graphicsApi().name
+    if found == _QT_GRAPHICS_API_NAMES["vulkan"]:
+        return
+    if not _put_windows_on("vulkan"):
+        raise RuntimeError(f"a Qt Quick window was made on {found} before the Vulkan start")
+    _logger().warning("[QUICK_BACKEND] Qt's windows were on %s: this process never called configure_quick_graphics(). "
+                      "They are on Vulkan now, like the backend", found)
+
+
+def _fall_back_before_any_window(reason: str) -> None:
+    if not _put_windows_on("opengl"):
         # Never a teardown from Vulkan to OpenGL in a running process (D6 point 5): too late to change.
         _record_failed_start(reason)
         raise RuntimeError(f"the Vulkan start failed after a Qt Quick window exists ({reason})")
-    QQuickWindow.setGraphicsApi(QSGRendererInterface.GraphicsApi.OpenGL)
     requested = _owner.backend.requested
     _owner.backend = QuickBackend("opengl", requested, f"the Vulkan start failed: {reason}",
                                   _owner.backend.requested_by)
@@ -964,6 +985,7 @@ def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
         if not created.get("ok"):
             detail = created.get("error") or dict(created.get("instance") or {}).get("error") or "no reason given"
             raise RuntimeError(f"the native core's Vulkan instance was not created: {detail}")
+        _hold_windows_to_vulkan()
         core.keep_window_devices(_KEPT_WINDOW_DEVICES)
     except Exception as exc:
         reason = str(getattr(exc, "reason", "") or exc)
