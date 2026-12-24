@@ -126,6 +126,13 @@ canonical capability/settings
 The presentation host creates/retires retained items and applies outer geometry, root fade and card style.
 It is not a provider, SettingsManager, cache owner or business controller.
 
+What every card does alike is in `rendering/quick/widgets/card_scaffold.py`; do not write it again. The wrapper inherits
+`RetainedCard`, or `InteractiveCard` when the card takes clicks, keeps its actions, calls `_place` and connects its
+item's signals. The model inherits `CustomChildren` beside `QObject` for its editable children and declares
+`customGeometryChanged` and `customChildGeometry` itself: PySide silently drops the notify of a Property whose signal
+belongs to a base class. Stored numbers, switches and colours are read by `card_values.py`. Bar:
+`tests/test_card_scaffold.py`, `tests/test_card_values.py`; a new card gets its line there.
+
 No extra accelerated widget window. No `QQuickWidget`.
 
 ### Current consumers of this guide

@@ -84,6 +84,14 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       was not shown the friends, one failing card ended the refresh of Friend Pulse, System Stats and Games You Follow
       on every display, and the System Stats sampler outlived its last card after a refused delivery. The lease without
       a shared owner served only tests and is gone.
+- [x] **B2, one scaffold for the cards:** `rendering/quick/widgets/card_scaffold.py` holds the editable children
+      (`CustomChildren`) and the card on its display (`RetainedCard`, and `InteractiveCard` for one that takes clicks);
+      `card_values.py` reads stored numbers, switches and colours. Eleven models and twelve wrappers stand on them,
+      1,789 lines fewer in all (24 Dec). A new card writes three lines for its children and one call that places it.
+      The audit was wrong about the base class: PySide drops the notify of a Property whose signal belongs to a base, so
+      each card declares those two lines itself. Kept by name: Achievement Pulse applies its children before its box,
+      the Clock has no box and remembers its places, Reddit and Gmail add their columns, Media and the volume display go
+      on under cover, and Feeds takes an unknown word or a colour's name for a damaged value.
 
 ## Index
 
