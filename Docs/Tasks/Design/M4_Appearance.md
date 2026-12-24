@@ -164,7 +164,8 @@ previous document is active again and its value is back in the store. A swatch e
 Undo, Revert and export already carry settings, and an edit must not write to the disk on the GUI thread.
 
 **The pack.** `tools/generate_appearance_themes.py` writes the shipped documents from today's linked pairs. The pairs
-stay the authored source until Theme Studio replaces the Foundries, and `--check` proves that both draw the same. No
+stay the authored source until the older pairs and their tools go ([planned](../Appearance.md), 24 Dec), and `--check`
+proves that both draw the same. No
 theme ships with another theme's half: a theme file without its partner is refused.
 
 **The fifteen Widget themes that had no Settings theme** got their own on 22 Dec, accepted by the lead as they are. The
