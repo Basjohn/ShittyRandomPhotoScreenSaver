@@ -130,14 +130,26 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   `[~]`: all three Windows builds passed `tools/built_product_run.py`; the installers and the Linux packages were not
   run. **One more build is ordered** (operator, 24 Dec: "Another build the next safe checkpoint after Theme cleaning
   lands. Minimal testing of the frozen results on that one (just the changes and most likely problem areas)"). The order
-  is: the code audit's batch 2 to its end, then [the older theme pairs](Docs/Tasks/Appearance.md), then every job of
-  Build Runner's GitHub tab:
+  is: the code audit's batch 2 (in main), then [the older theme pairs](Docs/Tasks/Appearance.md) (gone, in main), then
+  every job of Build Runner's GitHub tab:
   `tools/build_runner.py --run --select screensaver dashboard reddit_helper screensaver_installer dashboard_installer linux_dashboard native_module native_module_linux`.
   The Reddit helper and the two installers are made on this PC, all else on GitHub. Looked at on it: each product starts
   and draws, on OpenGL too (the first package without PyOpenGL and the old drawing stage); the theme list, the Theme
   Studio and an older profile's theme files; the Visualizer without a Media card, the Steam switch, the two opaque Neon
-  Lake looks. Any later build waits for the operator's word again. Native core and audio module builds go on as the work
-  needs them.
+  Lake looks. **Held** (operator, 24 Dec: "Fix those bugs before a build"; the
+  [rule](Docs/Guides/Orchestrator_Handbook.md)): started at 13:00 and stopped. It starts again when these are closed and
+  in main:
+  - [ ] Resizing a Visualizer card with DLSS or FSR on makes the upscaler anew at every step
+    ([step 1 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md)); needs a build of the core.
+  - [~] A process whose render thread never came back from the driver crashed as it closed
+    ([R-314](Docs/Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)); mended, with its
+    tests.
+  - [ ] The motion of Concrete Rain, Neon Lake and Extruded Bubble grows coarse after a day of running ([cure and
+    proof](Docs/Tasks/SideDefects.md)): a Dashboard stays open that long.
+
+  "Only request a non-module build when we've closed the worst offenders and do not settle for cheap bandages, we root
+  cause or problems come back bigger later" (operator, 24 Dec). Any later build waits for the operator's word again.
+  Native core and audio module builds go on as the work needs them.
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
@@ -154,9 +166,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) and
     [the Visualizers' ring](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)
     are in main, and the Visualizers hear it (step 4). One pass over a song that measures its loudness, its true height
-    and the seek bar's waveform is in main too (audio ABI 11). Now, by a fresh builder, the groundwork of the player's
-    own process: [A3, A5 and A4 of the code audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), each audited before it
-    lands; quiet evenings after that. [FFmpeg leaves all
+    and the seek bar's waveform is in main too (audio ABI 11). Now the groundwork of the player's own process: [A3 and
+    A5 of the code audit](Docs/Audits/Code_Audit_Python_2026-12-24.md) are in main, A4 is being built and is audited
+    before it lands; quiet evenings after that. [FFmpeg leaves all
     products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
     that.
   - *Visual and general:* one heavy visualizer job at a time (operator, 23 Dec: two at once "is not ideal"). Now
@@ -218,10 +230,11 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
 - [ ] **11 — Product fixes and QoL.** [Deliver the quality of life round](Docs/Tasks/QoL.md).
   Include overlay glyphs and theme roles. Keep 8.19 Decay wobble operator-gated after QoL and before new modes.
 - [~] **14 — Appearance.** The window corners, the Theme Studio, Style Overrides on the Themes page and Guided Setup's
-  theme choices are in main, waiting for the operator (23 Dec). [Verify material density
-  and borders](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md).
-  What is left there: the last proof across themes; the older theme pairs with both Foundries, the Theme Sorter and the
-  generators, which go after the code audit's batch 2; and the roles nothing draws, for the format's next version.
+  theme choices are in main, waiting for the operator (23 Dec). [Verify material density and
+  borders](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md). What
+  is left there: the last proof across themes; and the roles nothing draws, for the format's next version. The older
+  theme pairs, both Foundries, the Theme Sorter and the generators are gone (24 Dec, in main; closes with the ordered
+  build).
 - [ ] **12 — New mode.** [Finish Concrete Rain](Docs/Tasks/NewModes.md): the last or second-last Visualizer mode,
       "depending on our results" (operator, 22 Dec). Melt Pool is deferred: Concrete Rain already passed the fidelity it
       aimed for ("No reason to go backwards").
@@ -241,14 +254,15 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     draws in 3D the lead runs. Batch 2 is in main: the old Python and OpenGL stage is out of the product (what the
     native checks still read of it is `tools/gl_reference/`), the members nobody calls are gone, and nine sets of copies
     have one owner each. The older theme pairs are being taken out there now. A3 (the Visualizer hears from the media
-    runtime itself, with or without a Media card) is audited and in main; three small corrections come with A5. **The
-    native side is being read since 24 Dec, 11:25** (operator: "let's get that C++ Audit done and documented, Audits
-    don't use many system resources and it could expose more valuable items"), by two readers who wrote none of it,
-    reading only:
+    runtime itself, with or without a Media card) and A5 (each product described once, `core/product.py`) are audited
+    and in main; A4, the Visualizer's own host interface, is being built. **The native side is being read since 24 Dec,
+    11:25** (operator: "let's get that C++ Audit done and documented, Audits don't use many system resources and it
+    could expose more valuable items"), by two readers who wrote none of it, reading only:
     - the drawing core: [read, 24 Dec](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), eighteen findings and the
       lead's order of building. Nothing in it crashes or loses data for a user. First the shader packs' unused third,
-      the transitions' reads from disk and the capture's cold compile (extra slot, after the theme pairs); then one
-      change of the core for resizing with DLSS on and the small ones.
+      the transitions' reads from disk and the capture's cold compile (being built since 24 Dec by the one who read it;
+      the packs are baked once the ice's shaders rest); then one change of the core for resizing with DLSS on and the
+      small ones.
     - the audio core: `native/audio` and its Python side. Its report becomes
       `Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md`. First what a damaged or hostile file can do, then the thread
       that feeds the device, then the seams the player needs.

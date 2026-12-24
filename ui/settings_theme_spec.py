@@ -256,8 +256,8 @@ class SettingsThemeSpec:
     """Resolved semantic theme values consumed by Settings renderers.
 
     The maps use semantic keys rather than source-file identities. That is an
-    intentional break from Theme Foundry's old source-location-shaped token
-    discovery and allows a future selectable theme to change appearance without
+    intentional break from the first themes' source-location-shaped tokens
+    and allows a future selectable theme to change appearance without
     rewriting Python files.
     """
 

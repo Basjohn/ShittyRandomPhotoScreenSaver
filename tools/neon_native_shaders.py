@@ -32,9 +32,9 @@ def statuses(*, bake: bool, only: tuple[str, ...] = ()) -> list[tuple[str, bool,
     import subprocess
 
     from rendering.native.shockwave_grid_shaders import shader_files
-    from tools.regen_qrc import _bake_quick_shader, quick_shader_baker, quick_shader_targets
+    from tools.regen_qrc import _bake_quick_shader, mode_pack_targets, quick_shader_baker
 
-    qsb, targets = quick_shader_baker(sys.executable), quick_shader_targets()
+    qsb, targets = quick_shader_baker(sys.executable), mode_pack_targets("shockwave_grid")
     folder = pack_folder()
     files = shader_files()
     found = []

@@ -120,16 +120,15 @@ def _import_theme_only(dialog, path, monkeypatch):
 def test_a_snapshot_of_an_older_version_with_two_themes_applies_both_now(manager, tmp_path, monkeypatch, drawings):
     """The pair becomes one theme of the user's own: it is drawn at once, listed and selected."""
     from ui.appearance_active import get_active_appearance
-    from ui.appearance_older_themes import OlderThemes
+    from tools.shipped_themes import shipped_themes
     from ui.appearance_projection import project_appearance
     from ui.settings_theme_paths import resolve_settings_themes_directory
 
-    older = OlderThemes(resolve_settings_themes_directory())
     active_window, active_cards = project_appearance(get_active_appearance())
-    window = next(theme for theme in map(older.settings_theme, older.settings_paths)
-                  if not theme.theme.draws_like(active_window))
-    cards = next(theme for theme in older.widgets.values() if theme.theme.linked_settings_theme_id != window.theme_id
-                 and not theme.theme.draws_like(active_cards))
+    pairs = {shipped.name: project_appearance(shipped.document)
+             for shipped in shipped_themes(resolve_settings_themes_directory())}
+    window = next(name for name, pair in pairs.items() if not pair[0].draws_like(active_window))
+    cards = next(name for name, pair in pairs.items() if name != window and not pair[1].draws_like(active_cards))
     dialog = _dialog(manager)
     try:
         themes_tab = dialog._get_tab_instance("themes")
@@ -138,15 +137,15 @@ def test_a_snapshot_of_an_older_version_with_two_themes_applies_both_now(manager
         payload = json.loads(path.read_text(encoding="utf-8"))
         snapshot = payload["snapshot"]
         snapshot.pop("appearance")
-        snapshot.setdefault("ui", {})["settings_theme_selection"] = window.theme_id
-        snapshot["widget_theme"] = {"selected_id": cards.theme_id, "keep_synced": False, "custom": None}
+        snapshot.setdefault("ui", {})["settings_theme_selection"] = f"file:{window}.srtheme"
+        snapshot["widget_theme"] = {"selected_id": f"mirror:file:{cards}.srtheme", "keep_synced": False, "custom": None}
         path.write_text(json.dumps(payload), encoding="utf-8")
         drawings.clear()
 
         _import_theme_only(dialog, path, monkeypatch)
 
         drawn = project_appearance(get_active_appearance())
-        assert drawn[0].draws_like(window.theme) and drawn[1].draws_like(cards.theme)
+        assert drawn[0].draws_like(pairs[window][0]) and drawn[1].draws_like(pairs[cards][1])
         assert drawings == ["window", "widgets"]
         current = themes_tab.theme_list.currentItem()
         assert current.data(0x0100) == get_active_appearance().theme_id == manager.get("appearance.selected_id")

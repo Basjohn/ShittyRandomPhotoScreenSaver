@@ -43,7 +43,9 @@ class NativeFieldRecipe:
     outputs: tuple[str, ...] = field(default=())
 
     def pack_bytes(self, folder: Path) -> list[bytes]:
-        return [(Path(folder) / f"{stem}.comp.qsb").read_bytes() for stem in self.packs]
+        from rendering.native.shader_packs import read_pack
+
+        return [read_pack(Path(folder) / f"{stem}.comp.qsb", "run tools/regen_qrc.py --shaders") for stem in self.packs]
 
     def with_input(self, texture: str | None) -> "NativeFieldRecipe":
         """The same recipe sampling the item texture ``texture`` (a consumer names its photograph's slot late)."""

@@ -21,7 +21,7 @@ Two old defects, both silent:
   `afterRendering`, so it follows a frame the window rendered anyway. The owner's existing 200 ms spacing is kept.
 - Unit order, next-likely first: the shared scene modules (`SHARED_RENDERER_MODULES`), the transition module, its
   program pieces (`WARM_PIECES`, built lazily with `functools.cache`), the layer's run modules, then the renderer
-  resolve.
+  resolve, then (24 Dec) the run's shader packs, four programs a unit, kept for the process.
 - A run still builds whatever is left. Arming is refused during a run, and a cancel disarms the unit.
 - No unit costs more than 7.3 ms (largest 5.5-6.2 ms with bytecode cached). After the warm-up, the first run imports
   and builds nothing: 7.4 / 8.0 ms.
@@ -38,7 +38,8 @@ during timing runs" owns the rule.
   - after the warm-up, the first run imports and builds nothing;
   - the cold run and the old import-only warm-up are the controls;
   - the module import builds nothing, and each unit builds at most one piece and imports at most one module.
-- Evidence: `.artifacts/evidence/native_core/n5_2f/20261127_hitch_warm_units/` and `.../20261127_hitch_warm_units_split/`.
+- Evidence: `.artifacts/evidence/native_core/n5_2f/20261127_hitch_warm_units/` and
+  `.../20261127_hitch_warm_units_split/`.
 
 ## Open
 

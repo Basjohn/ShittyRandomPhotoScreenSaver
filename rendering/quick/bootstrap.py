@@ -363,8 +363,10 @@ def validate_or_quit_current_opengl_context(
         raise
 
 
+@lru_cache(maxsize=1)
 def quick_qml_root() -> Path:
-    """Return the package-owned root for runtime QML data and imports."""
+    """Return the package-owned root for runtime QML data and imports (resolved once: a ``realpath`` is a disk call, and
+    a transition's run names each of its packs under it)."""
 
     return Path(__file__).resolve().parent / "qml"
 
@@ -559,8 +561,13 @@ def quick_backend_abilities() -> frozenset[str]:
 
 
 def _learn_device_abilities(host: Any) -> None:
-    """What the device under ``host`` lacks, read from the core's own probe once a process (Vulkan only)."""
-    if _owner.missing_abilities is not None or _owner.backend.api != "vulkan":
+    """What the device under ``host`` lacks, read from the core's own probe once a process (Vulkan only). An upscaler
+    whose answer was still to come when the last display went is asked of this one."""
+    if _owner.backend.api != "vulkan":
+        return
+    if _owner.missing_abilities is not None:
+        if _owner.upscalers_pending and _owner.upscalers_host is None:
+            _owner.upscalers_host = host
         return
     from core.settings.graphics_abilities import MESH_SHADERS, UPSCALERS
 

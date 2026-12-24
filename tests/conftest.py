@@ -1047,6 +1047,7 @@ def _retire_the_sessions_quick_windows() -> None:
     from PySide6.QtGui import QGuiApplication
     from PySide6.QtQuick import QQuickWindow
 
+    from core import process_end
     from rendering.native import hosts
     from rendering.quick import bootstrap
 
@@ -1055,6 +1056,8 @@ def _retire_the_sessions_quick_windows() -> None:
     # The hidden hosts first: each owns its own window, which goes with its close.
     bootstrap.close_native_hidden_host()
     hosts._close_open_hidden_hosts()
+    if process_end.reason():
+        return                      # its window is still its render thread's; the process ends itself after its summary
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     for window in QGuiApplication.topLevelWindows():
         if isinstance(window, QQuickWindow) and shiboken6.isValid(window):

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._older_theme_files import settings_theme_to_payload
 from ui.settings_theme_input_compat import (
     ABOUT_ART_LIQUID_TOKEN,
     LEGACY_SETTINGS_THEME_SCHEMA_VERSION,
@@ -15,7 +16,6 @@ from ui.settings_theme_io import (
     SettingsThemeFileError,
     settings_theme_from_json,
     settings_theme_from_payload,
-    settings_theme_to_payload,
 )
 from ui.settings_theme_spec import (
     DEFAULT_DARK_SETTINGS_THEME,

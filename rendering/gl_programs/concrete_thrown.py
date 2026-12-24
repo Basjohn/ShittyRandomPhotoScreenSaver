@@ -24,7 +24,7 @@ void main() {
     vec2 out_ = normalize(LIP_WAY.xz), side = vec2(out_.y, -out_.x), foot = pourFoot(amount); float focal = u_street_eye.w * u_street_size.x;
     vec4 ra = vec4(0.8), rb = vec4(0.8);
     if (n < CHURNING) {      // it breaks and runs out: lumps and threads, low, most of them the way it came
-        float every = mix(0.16, 0.42, own.x), now = u_clock.x / every + 17.0 * own.y, t = fract(now), age = t * every; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 98), e = roll(n, turn, 99);
+        float every = mix(0.16, 0.42, own.x), now = clockTurns(SECONDS, 1.0 / every, 17.0 * own.y), t = fract(now), age = t * every; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 98), e = roll(n, turn, 99);
         if (e.z > 0.35 + 0.65 * min(amount, 1.0)) { hide(); return; }
         float th = 6.2832 * r.x, near = sqrt(r.y); vec2 way = normalize(vec2(cos(th), sin(th)) + out_ * 0.75), at = foot + (vec2(cos(th), sin(th)) * vec2(0.072) * near + out_ * 0.13 * r.z * r.z) * much; float fast = mix(0.20, 1.25, e.x * e.x) * (0.6 + 0.6 * dot(way, out_)) * much; bool lump = n % 5 != 0;
         float slow = age / (1.0 + 1.6 * age); vec2 g = at + way * fast * slow; float hop = lump ? mix(0.10, 0.75, e.y * e.y) * much : mix(0.0, 0.25, e.y * e.y), y = max(hop * age - 4.9 * age * age, 0.0) + 0.002; vec3 p = vec3(g.x, KERB_H + y, g.y), v = p - eye; float far = length(v); v /= far;
@@ -35,7 +35,7 @@ void main() {
     }
     n -= CHURNING;
     if (n < SPRAYING) {      // drops thrown clear, a few of them far
-        float every = mix(0.22, 0.50, own.x), now = u_clock.x / every + 19.0 * own.y, age = fract(now) * every; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 100), e = roll(n, turn, 101);
+        float every = mix(0.22, 0.50, own.x), now = clockTurns(SECONDS, 1.0 / every, 19.0 * own.y), age = fract(now) * every; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 100), e = roll(n, turn, 101);
         if (e.z > 0.25 + 0.75 * min(amount, 1.0)) { hide(); return; }
         float th = 6.2832 * r.x, go = mix(0.12, 1.55, pow(r.y, 2.2)) * much, rise = mix(0.25, 1.75, pow(r.z, 1.8)) * much; vec2 way = vec2(cos(th), sin(th)) + out_ * 0.45, at = foot + vec2(cos(th), sin(th)) * 0.05 * e.x * much; vec3 fly = vec3(way.x * go, rise, way.y * go);
         vec3 p = vec3(at.x, KERB_H, at.y) + fly * age - vec3(0.0, 4.9 * age * age, 0.0), q = p - (fly - vec3(0.0, 9.8 * age, 0.0)) * mix(0.001, 0.005, e.y * e.y), v = p - eye; float far = length(v); v /= far; if (p.y < KERB_H) { hide(); return; }
@@ -43,13 +43,13 @@ void main() {
     }
     n -= SPRAYING;
     if (n < SPILLING) {      // over the kerb it hangs in threads and beads, most of it before the grate
-        float every = mix(0.20, 0.30, own.x), now = u_clock.x / every + 23.0 * own.y, age = fract(now) * every; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 104), e = roll(n, turn, 105); float line = floor(own.z * 74.0), z = 2.05 + 2.6 * (line + 0.35 * (r.x - 0.5) + 0.8 * h3(ivec3(int(line), 9, 9)).x) / 74.0, much_ = 0.16 + 1.0 * exp(-pow((z - 2.86) / 0.42, 2.0)), left = u_clock.x - age;
-        if (vnoise(vec2(left * 5.0, line * 3.7)) > 0.25 + 0.62 * much_ * min(amount, 1.2)) { hide(); return; }
+        float every = mix(0.20, 0.30, own.x), now = clockTurns(SECONDS, 1.0 / every, 23.0 * own.y), age = fract(now) * every; int turn = int(mod(floor(now), 65536.0)); vec3 r = roll(n, turn, 104), e = roll(n, turn, 105); float line = floor(own.z * 74.0), z = 2.05 + 2.6 * (line + 0.35 * (r.x - 0.5) + 0.8 * h3(ivec3(int(line), 9, 9)).x) / 74.0, much_ = 0.16 + 1.0 * exp(-pow((z - 2.86) / 0.42, 2.0));
+        if (roundNoise(vec2(BORN(5.0), line * 3.7)) > 0.25 + 0.62 * much_ * min(amount, 1.2)) { hide(); return; }
         vec2 way = vec2(0.985, -0.172), at = vec2(0.457 + 0.176 * z - 0.030, z); float go = mix(0.16, 0.34, e.x) * (0.6 + 0.5 * much_), was = max(age - mix(0.012, 0.045, r.y), 0.0); vec3 lip = vec3(at.x, KERB_H - 0.004, at.y), fly = vec3(way.x * go, -0.10, way.y * go), p = lip + fly * age - vec3(0.0, 4.905 * age * age, 0.0), q = lip + fly * was - vec3(0.0, 4.905 * was * was, 0.0), v = p - eye; float far = length(v); v /= far; if (p.y < 0.0) { hide(); return; }
         float thin = stroke(pixelOf(q), pixelOf(p), mix(0.0006, 0.0022, r.z * r.z) * focal / far); vLight = vec4(around(p, v, ra, rb, 0.55) * thin * (0.10 + 2.2 * pow(e.y, 6.0)) * (0.5 + 0.8 * much_), far - 0.05); return;
     }
     n -= SPILLING;      // and the finest hangs over it
-    float every = mix(0.9, 1.6, own.x), now = u_clock.x / every + 7.0 * own.y, t = fract(now); vec3 r = roll(n, int(mod(floor(now), 65536.0)), 102); vec3 p = vec3(foot.x, KERB_H + 0.03, foot.y) + vec3(out_.x, 0.0, out_.y) * (0.05 + 0.22 * t * r.x) + vec3(r.x - 0.5, 0.10 * r.y + 0.10 * t, r.z - 0.5) * vec3(0.30, 1.0, 0.20), v = p - eye; float far = length(v); v /= far;
+    float every = mix(0.9, 1.6, own.x), now = clockTurns(SECONDS, 1.0 / every, 7.0 * own.y), t = fract(now); vec3 r = roll(n, int(mod(floor(now), 65536.0)), 102); vec3 p = vec3(foot.x, KERB_H + 0.03, foot.y) + vec3(out_.x, 0.0, out_.y) * (0.05 + 0.22 * t * r.x) + vec3(r.x - 0.5, 0.10 * r.y + 0.10 * t, r.z - 0.5) * vec3(0.30, 1.0, 0.20), v = p - eye; float far = length(v); v /= far;
     stroke(pixelOf(p), pixelOf(p) + vec2(0.5, 0.0), mix(0.05, 0.12, r.y) * focal / far); vPlace.z = 1.0; vLight = vec4(around(p, v, ra, rb, 0.7) * 0.010 * much * sin(3.1416 * t), far - 0.10);
 }
 """

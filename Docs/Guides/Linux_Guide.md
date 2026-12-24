@@ -287,15 +287,16 @@ Windows contract on any OS uses the `windows_platform` fixture or a stated skip
 
 ## 10. Debian WSL2 testing from the Windows agents
 
-Operator environment (1 Dec): Debian WSL2 is installed on the Windows development machine. This is a local
-test environment, not a required Windows product dependency and not a replacement for a native Linux
-desktop. An agent running locally may use `wsl.exe` in its existing Windows session if its
-execution sandbox permits it; there is no need to switch its default execution environment. Cloud agents
-cannot access this installation. The lead coordinates the lane and records its actual capabilities.
-Approved provisioning: gnome-keyring (48.0, operator's yes 7 Dec) for the native credential gate
-`tests/test_linux_secret_service_real.py`. D-Bus starts it on demand on the Debian user's own bus, and no test
-may reach that bus for credentials (Linux_Compatibility §7). The Debian user's login keyring (operator's yes,
-8 Dec) is created and unlocked by the Foundry's Linux RUN only (below), never by SRPSS or a test.
+Operator environment (1 Dec): Debian WSL2 is installed on the Windows development machine. This is a local test
+environment, not a required Windows product dependency and not a replacement for a native Linux desktop. An agent
+running locally may use `wsl.exe` in its existing Windows session if its execution sandbox permits it; there is no need
+to switch its default execution environment. Cloud agents cannot access this installation. The lead coordinates the lane
+and records its actual capabilities. Approved provisioning: gnome-keyring (48.0, operator's yes 7 Dec) for the native
+credential gate `tests/test_linux_secret_service_real.py`. D-Bus starts it on demand on the Debian user's own bus, and
+no test may reach that bus for credentials (Linux_Compatibility §7). The Debian user's login keyring (operator's yes, 8
+Dec) is created and unlocked by the Foundry's Linux RUN only (below), never by SRPSS or a test. Anything a test needs
+may be installed there without asking (operator, 24 Dec: "You can install anything you want on the debian tester"); that
+holds for the Debian machine only, never for Windows.
 
 ### Initial probe (PowerShell; each line independent)
 

@@ -259,14 +259,11 @@ def _app_version() -> str:
 INSTALL_SH = r"""#!/usr/bin/env bash
 # Install this SRPSS Linux build for the current user.
 #   ./install.sh            install to the product’s existing ~/.local/opt directory, create CLI links and menu entries
-#   ./install.sh --keep-themes       leave the older theme pairs as they are, replace presets
-#   ./install.sh --keep-presets      preserve existing presets, replace themes
-#   ./install.sh --keep-themes --keep-presets  preserve both catalogues
+#   ./install.sh --keep-presets      preserve the existing presets
 #   ./install.sh --uninstall
 #   ./install.sh --seed-missing-data   initialize missing shared data without installing the app
 # Curated presets/themes/sounds share ~/.local/share/SRPSS across Screensaver/Dashboard.
-# Replacement is the default for both independent catalogues, like Windows' checked
-# installer tasks. Preservation switches opt out without merging the catalogues.
+# Replacing the presets is the default, like Windows' checked installer task; the switch opts out without merging.
 # The Appearance Themes (*.srappearance) are the theme list, so they are always the bundled ones, as is the list of
 # older files that were ever shipped (shipped-older-themes.txt); what else is in the themes folder can be the user's own
 # and stays (the next launch carries it over).
@@ -285,30 +282,28 @@ PREFIX="$HOME/.local/opt/$INSTALL_ID"
 LEGACY_DASHBOARD="$HOME/.local/opt/srpss-mc"
 BIN="$HOME/.local/bin"
 APPS="$DATA/applications"
-REPLACE_THEMES=1
 REPLACE_PRESETS=1
 UNINSTALL=0
 SEED_ONLY=0
 for arg in "$@"; do
   case "$arg" in
-    --keep-themes) REPLACE_THEMES=0 ;;
     --keep-presets) REPLACE_PRESETS=0 ;;
     --uninstall) UNINSTALL=1 ;;
     --seed-missing-data) SEED_ONLY=1 ;;
     --help|-h)
-      echo "Usage: ./install.sh [--keep-themes] [--keep-presets] [--uninstall] | --seed-missing-data"
-      echo "  Default: replace both theme and preset catalogues."
+      echo "Usage: ./install.sh [--keep-presets] [--uninstall] | --seed-missing-data"
+      echo "  Default: replace the preset catalogue. The bundled themes are always the current ones."
       echo "  --seed-missing-data: initialize absent shared catalogues and sounds only."
       exit 0 ;;
     *) echo "[INSTALL] Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
-if (( SEED_ONLY && (UNINSTALL || !REPLACE_THEMES || !REPLACE_PRESETS) )); then
+if (( SEED_ONLY && (UNINSTALL || !REPLACE_PRESETS) )); then
   echo '[INSTALL] --seed-missing-data cannot be combined with install options' >&2
   exit 2
 fi
-if (( UNINSTALL && (!REPLACE_THEMES || !REPLACE_PRESETS) )); then
-  echo '[INSTALL] --uninstall cannot be combined with catalogue preservation switches' >&2
+if (( UNINSTALL && !REPLACE_PRESETS )); then
+  echo '[INSTALL] --uninstall cannot be combined with --keep-presets' >&2
   exit 2
 fi
 # Check the complete input before creating a lock or any user data for seed mode.
@@ -551,14 +546,7 @@ if [[ -d "$DATA/SRPSS/themes" ]]; then
   cp -a -- "$DATA/SRPSS/themes/." "$PREPARED/"
   rm -f -- "$PREPARED"/*.srappearance
 fi
-if (( REPLACE_THEMES )); then
-  cp -a -- "$HERE/themes/." "$PREPARED/"
-else
-  for document in "$HERE/themes"/*.srappearance "$HERE/themes/shipped-older-themes.txt"; do
-    [[ -f "$document" ]] || continue
-    cp -a -- "$document" "$PREPARED/"
-  done
-fi
+cp -a -- "$HERE/themes/." "$PREPARED/"
 for sound in tutuogg.ogg jedimodeyall.mp3; do
   prepare_target "$DATA/SRPSS/sounds/$sound"
   cp -a -- "$HERE/resources/$sound" "$PREPARED"

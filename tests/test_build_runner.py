@@ -328,8 +328,6 @@ def test_preflight_passes_a_complete_release_tree(
         tmp_path / "rendering" / "quick" / "qml" / "MaterialSurface.qml",
         tmp_path / "rendering" / "quick" / "qml" / "shaders" / "surface_material.vert.qsb",
         tmp_path / "rendering" / "quick" / "qml" / "shaders" / "surface_material.frag.qsb",
-        tmp_path / "themes" / "Default.srtheme",
-        tmp_path / "themes" / "widgets" / "Default.srwtheme",
         tmp_path / "presets" / "visualizer_modes" / "bubble" / "preset_1.json",
         tmp_path / "widgets" / "spotify_visualizer" / "shaders" / "bubble.frag",
         tmp_path / "themes" / "any.srappearance",

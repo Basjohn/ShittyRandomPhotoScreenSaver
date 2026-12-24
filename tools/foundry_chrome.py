@@ -12,12 +12,9 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QColorDialog,
     QComboBox,
     QDialog,
-    QDialogButtonBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -272,78 +269,6 @@ class FoundryAppearanceDialog(QDialog):
         theme_id = self.combo.currentData()
         if isinstance(theme_id, str) and theme_id:
             self._apply_theme(theme_id)
-
-
-def choose_foundry_qcolor(
-    owner: QWidget,
-    initial: QColor,
-    title: str,
-    *,
-    show_alpha: bool = True,
-) -> QColor | None:
-    """Show QColorDialog inside Foundry chrome instead of an unthemed native popup.
-
-    The picker is embedded as a widget in our own rounded shell.  Besides keeping
-    Widget/Theme Foundry popups on-theme, this avoids native child windows painting
-    across translucent rounded corners.
-    """
-
-    dialog = QDialog(owner)
-    dialog.setWindowTitle(title)
-    dialog.setObjectName("foundryPopup")
-    dialog.setWindowFlags(
-        Qt.WindowType.Tool
-        | Qt.WindowType.FramelessWindowHint
-        | Qt.WindowType.WindowStaysOnTopHint
-    )
-    dialog.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-    dialog.resize(720, 560)
-    dialog.setStyleSheet(owner.styleSheet())
-
-    outer = QVBoxLayout(dialog)
-    outer.setContentsMargins(2, 2, 2, 2)
-    outer.setSpacing(0)
-    shell = QFrame(dialog)
-    shell.setObjectName("foundryPopupShell")
-    shell_layout = QVBoxLayout(shell)
-    shell_layout.setContentsMargins(2, 2, 2, 2)
-    shell_layout.setSpacing(8)
-
-    title_bar = FoundryTitleBar(
-        title.upper(),
-        dialog,
-        compact=True,
-        allow_maximize=False,
-    )
-    shell_layout.addWidget(title_bar)
-
-    panel = QFrame(shell)
-    panel.setObjectName("foundryPopupPanel")
-    panel_layout = QVBoxLayout(panel)
-    panel_layout.setContentsMargins(12, 10, 12, 12)
-    panel_layout.setSpacing(10)
-
-    picker = QColorDialog(initial, dialog)
-    picker.setObjectName("foundryColorPicker")
-    picker.setWindowFlags(Qt.WindowType.Widget)
-    picker.setOption(QColorDialog.ColorDialogOption.DontUseNativeDialog, True)
-    picker.setOption(QColorDialog.ColorDialogOption.NoButtons, True)
-    picker.setOption(QColorDialog.ColorDialogOption.ShowAlphaChannel, bool(show_alpha))
-    panel_layout.addWidget(picker, 1)
-
-    buttons = QDialogButtonBox(
-        QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-    )
-    buttons.accepted.connect(dialog.accept)
-    buttons.rejected.connect(dialog.reject)
-    panel_layout.addWidget(buttons)
-    shell_layout.addWidget(panel, 1)
-    outer.addWidget(shell, 1)
-
-    if dialog.exec() != QDialog.DialogCode.Accepted:
-        return None
-    chosen = picker.currentColor()
-    return chosen if chosen.isValid() else None
 
 
 def apply_native_backdrop(window: QWidget, resolution: FoundryThemeResolution) -> bool:

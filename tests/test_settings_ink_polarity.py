@@ -3,12 +3,11 @@
 Tests the actual Settings projection rather than the immutable theme catalogue.
 Surface/blur calibration and feasible text corrections remain unchanged.
 """
-from pathlib import Path
-
 import pytest
 
+from tools.shipped_themes import theme_document
+from ui.appearance_projection import project_appearance
 from ui.settings_surface_composition import _correct_ink, project_settings_composition
-from ui.settings_theme_io import load_settings_theme_file
 from ui.settings_theme_spec import Rgba
 from ui.theme_semantics import composite_over, contrast_ratio
 
@@ -27,8 +26,7 @@ def test_competing_desktop_extremes_preserve_authored_polarity(foreground):
 
 @pytest.mark.parametrize("adjustment", [-0.75, 0.0, 0.65])
 def test_default_dark_glass_projection_keeps_active_labels_readable(adjustment):
-    path = Path(__file__).resolve().parents[1] / "themes" / "Default Dark [Single] [Glass].srtheme"
-    theme = load_settings_theme_file(path)
+    theme = project_appearance(theme_document("srpss:default-dark"))[0]
     assert theme.backdrop.mode == "glass"
     projected, native = project_settings_composition(theme, adjustment)
     assert native is None

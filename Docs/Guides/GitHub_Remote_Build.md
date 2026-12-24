@@ -237,8 +237,9 @@ F:\Programming\Apps\ShittyRandomPhotoScreenSaver\.venv\Scripts\python.exe <check
 `<checkout>` is the checkout whose
 `release\` should receive the module: the main checkout, or an agent's worktree (see below). The same runs are
 `python tools/github_remote_build.py run --target native_module` without the Build Runner pre-flight, or the tab's
-checkbox in the window. `native/spike_p1` remains historical evidence and has no build selection. Its remaining
-N0.6 proof belongs to `native/core/python/host_check.py` and `composite_check.py` (Harness Index).
+checkbox in the window. The first native build, the P1 spike, is history
+(`Docs/Historical_Work/Native_Core_P1_Spike.md`); its lasting proof is in
+`native/core/python/host_check.py` and `composite_check.py` (Harness Index).
 
 **What the runner does** (`windows-2025`, about the products' toolchain): checks out the exact pushed SHA and verifies
 it; resolves the source's target (`tools/github_remote_build.py native-target --source <folder>`, refused for a folder

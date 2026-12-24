@@ -474,7 +474,7 @@ theme's resolved card surface colour; its alpha moves the tint opacity within ea
 
 ## 4. Settings model and themes
 
-**Superseded decision (6 Nov 2026, evening).** The first version kept `.srwtheme` files colour-only: "themes still
+**Superseded decision (6 Nov 2026, evening).** The first version kept theme files colour-only: "themes still
 carry colours only; the old 'theme recommends a material' field stays rejected". The operator then asked for themes
 to carry a material once the cost proved low ("we should if cost is low"; it is, section 6), so a Widget Theme may
 now name one. What stays rejected is the Sep 2026 mechanism (the `default_card_material_mode` /
@@ -482,7 +482,7 @@ now name one. What stays rejected is the Sep 2026 mechanism (the `default_card_m
 layer and per-card Loader of that design), not the idea of a theme designed for a material.
 
 ```text
-<theme>.srwtheme  "surface_material"    optional: normal | acrylic | glass | frosted | mica | smoked (absent = none)
+<theme>.srappearance  widgets.roles "card.material"  normal | acrylic | glass | frosted | mica | smoked (absent = none)
 widgets.global.surface_material        Theme (default) | Normal | Acrylic | Glass | Frosted | Mica | Smoked
 widgets.<family>.surface_material       Inherit (default) | Normal | the five materials
 ```
@@ -492,42 +492,27 @@ widgets.<family>.surface_material       Inherit (default) | Normal | the five ma
   declared once in `ui/appearance_roles.py` with today's draw as the default. The Style Overrides below apply on top: an
   untouched one (`inherit`, or the canonical default) leaves the theme's value, a density offset adds once and is
   bounded after the sum. The shaders take `cornerRadii` (top left, top right, bottom right, bottom left); the card's
-  guard, the header's, the Context Menu's and the Media bar's and volume child's are separate inputs. The `.srwtheme`
-  format holds none of these; its writer refuses a theme that carries one ([the
-  design](../Tasks/Design/M4_Appearance.md#the-design)).
-- **Theme files.** `WidgetThemeSpec.surface_material` (`ui/widget_theme_spec.py`) is optional within schema v3:
-  the strict loader (`ui/widget_theme_io.py`) accepts the key or its absence and rejects anything but a real
-  material; the writer emits it only when set, so every older theme round-trips byte for byte. The Foundry editor
-  (`tools/widget_theme_foundry.py`) shows and saves it; the Custom theme (a `replace` of the active spec) keeps it.
-- **A pair's material has one owner: the mirror (AC-17, operator 7 Nov 2026: "[Glass]" and "[Acrylic]" themes give Glass
-  and Acrylic cards).** A linked Widget mirror carries its Settings theme's backdrop material:
-  `widget_counterpart_for_settings_theme` (`tools/generate_widget_theme_mirrors.py`, the one authority pack generation,
-  the Theme Foundry and the Theme Sorter call) projects `backdrop.mode` once (each material to the same card material,
-  `off` -> none; since 8 Nov 2026 the Settings window also takes Frosted, Mica and Smoked, so a pair keeps one material
-  for the window and the cards) through `surface_material_for_settings_theme`. The runtime resolver never reads the
-  Settings half; since 22 Dec 2026 the pair is one document whose `card.material` role names the material, and
-  `resolve_global_surface_material` / `theme_surface_material` read it as for any theme. So the canonical default pair
-  (`Default Dark [Single] [Glass]`) draws Glass cards on a fresh profile (accepted), and Style Overrides
-  set to anything but Theme still win. The shipped mirrors got the key by a **one-key fill**
-  (`python tools/generate_widget_theme_mirrors.py --fill-materials`, like the preset repair fill), never by
-  regeneration: ten mirrors carry hand-authored colour roles (for example `media.volume.fill`) that the wholesale
-  generator would erase, and it would also delete every theme without a partner (so it now refuses both unless a
-  flag names each intent; with no arguments the script changes nothing). The fill refuses a file the canonical writer
-  would not reproduce byte for byte. Two pairs name none: `Matte Graphite [Single]` (backdrop `off`) and the built-in
-  Default Dark, whose Widget half is the compiled `DEFAULT_DARK_WIDGET_THEME`: the unconditional fallback and the
-  process's initial active theme, kept Normal so the error path and an un-themed start stay dormant (its Settings half
-  draws an Acrylic window, but its name carries no tag). The Themes tab tags a Widget theme's list label with its
-  material (`Name [Glass]`); file names and stored ids are unchanged. Regression bar:
-  `tests/test_theme_pair_surface_material.py`.
+  guard, the header's, the Context Menu's and the Media bar's and volume child's are separate inputs ([the
+  design](../Tasks/Design/M4_Appearance.md#the-design-of-section-3)).
+- **Theme files.** The document's `card.material` role is `WidgetThemeSpec.surface_material` when it is drawn. The older
+  `.srwtheme` files, read only to convert them, name it as `surface_material`; anything but a real material is refused.
+- **A theme's cards have its window's material (AC-17, operator 7 Nov 2026: "[Glass]" and "[Acrylic]" themes give Glass
+  and Acrylic cards).** Every shipped theme names one material for both; since 8 Nov 2026 the Settings window also takes
+  Frosted, Mica and Smoked. `tools/ship_theme.py` refuses a theme whose cards and window differ; a user's own theme may
+  have two. `resolve_global_surface_material` / `theme_surface_material` read the `card.material` role and never the
+  Settings half's `backdrop.mode`. So the canonical default (`Default Dark [Single] [Glass]`) draws Glass cards on a
+  fresh profile (accepted), and Style Overrides set to anything but Theme still win. Two themes name none: `Matte
+  Graphite [Single]` (backdrop `off`) and the built-in Default Dark, whose widget half is the compiled
+  `DEFAULT_DARK_WIDGET_THEME`: the unconditional fallback and the process's initial active theme, kept Normal so the
+  error path and an un-themed start stay dormant (its Settings half draws an Acrylic window, but its name carries no
+  tag). Regression bars: `tests/test_theme_pair_surface_material.py`, `tests/test_ship_theme.py`.
 - **Material themes.** Fifteen material themes (6 Nov, `theme_id` `widget:material:*`) cover the hues the first 100
   rarely use (chartreuse, green, yellow, violet, blue and magenta borders/accents; light cards; green/magenta,
   yellow/blue, violet/gold, blue/lime pairings). They had no Settings theme until 22 Dec, when each got one made from
   its own card colours ([how](../Tasks/Design/M4_Appearance.md#the-design-of-section-3)). Three per material, except
   that Lilac Frost moved from Glass to Frosted with its window: a light theme needs a tinted material. Themes are
-  authored content: tests check structure and that each of these material themes' own text roles reads at 4.5:1 on its
-  own surface, never its values. The linked mirrors are not held to that authoring bar (their colours are their Settings
-  theme's projection); 18 of the 98 material mirrors sit under it, mostly `widget.accent` on `widget.panel`
-  (`Docs/Tasks/Materials.md`).
+  authored content: tests check that every shipped theme's card text reads at 4.5:1 on its own surface
+  (`tests/test_ship_theme.py`), never its values.
 - **Baseline.** `Themes -> Style Overrides`, row Cards, column Surface, sets the baseline; its first option, **Theme**
   (the new default), follows the active Widget Theme's material and is Normal when the theme names none
   (`resolve_global_surface_material` / `theme_surface_material` in `rendering/quick/widgets/surface_material.py`). The

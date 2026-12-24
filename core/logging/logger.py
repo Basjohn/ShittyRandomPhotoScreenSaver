@@ -19,6 +19,8 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+# First of ours, above every exit handler of ours (this module's own is at its end): the last act runs after them all.
+from core import process_end  # noqa: F401
 from core.build_profile import is_compiled_runtime, is_diagnostic_build
 from core.logging.tags import (
     KNOWN_LOG_FAMILIES,

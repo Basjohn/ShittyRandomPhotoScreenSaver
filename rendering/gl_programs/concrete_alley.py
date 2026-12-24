@@ -12,8 +12,8 @@ _LAMPS = """
 struct Lamp { vec3 at; float size; vec3 light; };   // light: power over the ball's own disc
 const int LAMPS = 8;
 const vec3 WHITE = vec3(0.80, 0.94, 1.0), WARM = vec3(1.0, 0.56, 0.21), COOL = vec3(0.62, 0.84, 1.0);
-#ifndef SPRAY_CLOCK
-#define SPRAY_CLOCK 0.0
+#ifndef SPRAY
+#define SPRAY(pace) ((pace) * 0.0)
 #endif
 #ifndef LIT
 #define LIT(i) LAMP[i].light
@@ -276,16 +276,18 @@ vec3 sky(vec3 v) { float up = max(v.y, 0.0);      // what lights the alley where
     return vec3(0.110, 0.160, 0.190) * (0.35 + 0.65 * up) + vec3(0.070, 0.104, 0.122) * max(v.z, 0.0) * (1.0 - up);
 #endif
 }
+vec2 blownOn(vec2 v) { return mat2(0.8, 0.6, -0.6, 0.8) * v * 2.03; }
+float fbmBlown(vec2 p, vec2 pace) { if (gCoarse) return 0.48; float s = 0.0, a = 0.5; for (int i = 0; i < 5; ++i) { s += a * vnoise(p + SPRAY(pace)); p = blownOn(p) + 17.3; pace = blownOn(pace); a *= 0.5; } return s; }      // ``fbm`` of what goes by at this pace
 vec3 mist(vec3 o, vec3 v, float t) {      // it hangs everywhere, and thickens and brightens towards the lights at the end; banks of it drift
     float far = max(min(t, 90.0) - 6.0, 0.0), flat_ = max(length(v.xz), 1e-3), side = v.x / max(v.z, 0.05) - 0.03, up = v.y / flat_; if (v.z <= 0.0) return vec3(0.0);
-    vec2 q = vec2(v.x / max(v.z, 0.05), up); float torn = fbm(q * vec2(7.0, 4.5) + vec2(0.020 * SPRAY_CLOCK, 3.0 - 0.010 * SPRAY_CLOCK)) + 0.5 * fbm(q * vec2(19.0, 8.0) + vec2(-0.03 * SPRAY_CLOCK, 9.0)), bank = 0.30 + 1.30 * smoothstep(0.42, 1.05, torn);
+    vec2 q = vec2(v.x / max(v.z, 0.05), up); float torn = fbmBlown(q * vec2(7.0, 4.5) + vec2(0.0, 3.0), vec2(0.020, -0.010)) + 0.5 * fbmBlown(q * vec2(19.0, 8.0) + vec2(0.0, 9.0), vec2(-0.03, 0.0)), bank = 0.30 + 1.30 * smoothstep(0.42, 1.05, torn);
     float here = exp(-(side + 0.02) * (side + 0.02) / 0.020) * (0.30 + 0.70 * exp(-max(up - 0.05, 0.0) * 2.6)), hang = 1.0 - exp(-far * 0.022 - far * far * 0.0022), deep = smoothstep(12.0, 21.0, far);      // it hangs at the end, behind the bin
     return vec3(0.0032, 0.0047, 0.0056) * (0.5 + 0.7 * bank) * hang * mix(0.75, 1.0, smoothstep(14.0, 22.0, far)) + vec3(0.0100, 0.0162, 0.0196) * here * bank * deep;
 }
 vec3 ground(vec3 o, vec3 v, float t) { return vec3(0.0); }
 vec3 spray(vec3 o, vec3 v, float t) {      // the far half of the alley stands in lit spray
     float far = min(t, 45.0); if (far < 7.0) return vec3(0.0); vec3 sum = vec3(0.0); float dt = (far - 7.0) / 5.0;
-    for (int i = 0; i < 5; ++i) { vec3 p = o + v * (7.0 + dt * (float(i) + 0.6)); float high = max(p.y, 0.0), thick = 0.25 + exp(-0.45 * high); vec2 q = p.xz * 0.21 + vec2(0.05, 0.03) * SPRAY_CLOCK; thick *= 0.35 + 1.3 * smoothstep(0.25, 0.80, 0.62 * vnoise3(vec3(q, 0.30 * high + 0.05 * SPRAY_CLOCK)) + 0.38 * vnoise3(vec3(q * 2.7 + 5.0, 0.8 * high)));
+    for (int i = 0; i < 5; ++i) { vec3 p = o + v * (7.0 + dt * (float(i) + 0.6)); float high = max(p.y, 0.0), thick = 0.25 + exp(-0.45 * high); vec2 q = p.xz * 0.21, blows = vec2(0.05, 0.03); thick *= 0.35 + 1.3 * smoothstep(0.25, 0.80, 0.62 * vnoise3(vec3(q + SPRAY(blows), 0.30 * high + SPRAY(0.05))) + 0.38 * vnoise3(vec3(q * 2.7 + 5.0 + SPRAY(blows * 2.7), 0.8 * high)));
         vec3 light = vec3(0.0024, 0.0032, 0.0038); for (int k = 0; k < 5; ++k) { if (k == 2) continue; vec3 to = LAMP[k].at - p; float d2 = dot(to, to) + 2.0; light += LIT(k) * LAMP[k].size * LAMP[k].size * (k == 0 ? 0.022 : 0.040) / d2; } sum += light * thick * (1.0 - exp(-0.075 * dt)); }
     return sum;
 }
@@ -293,7 +295,7 @@ vec3 banks(vec3 o, vec3 v, float t) { return vec3(0.0); }
 """ + _HUNG + """vec3 air(vec3 o, vec3 v, float t) {
     vec3 sum = vec3(0.0);
     { vec3 p = o + v * t; float lay = 0.11 / max(abs(v.y), 0.022) * exp(-max(p.y, 0.0) / 0.11) * smoothstep(6.0, 12.0, t); vec3 light = vec3(0.0); if (lay > 0.001) { for (int k = 0; k < 4; ++k) { if (k == 2) continue; vec3 to = LAMP[k].at - p; light += LIT(k) * LAMP[k].size * LAMP[k].size / (dot(to, to) + 3.0); }
-        sum += light * lay * 55.0 * (0.25 + 1.5 * smoothstep(0.35, 0.75, 0.6 * vnoise(p.xz * vec2(1.6, 0.9) + vec2(0.3, 0.1) * SPRAY_CLOCK) + 0.4 * vnoise(p.xz * vec2(5.0, 2.0) - 0.5 * SPRAY_CLOCK))); } }
+        sum += light * lay * 55.0 * (0.25 + 1.5 * smoothstep(0.35, 0.75, 0.6 * vnoise(p.xz * vec2(1.6, 0.9) + SPRAY(vec2(0.3, 0.1))) + 0.4 * vnoise(p.xz * vec2(5.0, 2.0) - SPRAY(0.5)))); } }
     float held = airHeld(v, t);
     return vec3(0.00390, 0.00565, 0.00660) * (1.0 - exp(-0.17 * max(t - 12.0, 0.0))) * (1.0 - 0.85 * smoothstep(20.0, 30.0, t)) + 0.50 * roofs(o, v, t) * night(v) + hung(o, v, t) + held * sum * AIR_TINT + held * (0.95 * mist(o, v, t) + 0.36 * mix(0.55, 1.0, smoothstep(19.0, 26.0, t)) * spray(o, v, t)) * vec3(0.78, 0.97, 1.06);
 }
@@ -328,7 +330,7 @@ float gWide = 1.0;
 float holds_(float side) { return mix(0.40, 1.0, smoothstep(-0.128, -0.088, side)) * mix(1.0, 0.62, smoothstep(0.08, 0.16, side)); }      // the walls keep the light at the end from the air before them
 vec3 litRain(vec3 p, vec3 w) {      // low, at the alley's end; and under each lamp, a shaft from its hood to the ground
     float up = max(w.y, 0.0); vec2 way = w.xz / max(length(w.xz), 1e-3); vec3 sum = vec3(0.028, 0.041, 0.049) * exp(-up * up / 0.030) * exp(-pow((way.x + 0.02) / 0.42, 2.0)) * step(0.0, way.y) * mix(holds_(way.x), 1.0, 0.25);
-    for (int i = 0; i < 4; ++i) { if (i == 2) continue; vec3 to = (i == 0 ? vec3(2.20, 4.29, 10.1) : LAMP[i].at) - p; float far = length(to.xz), off = way.x * to.z - way.y * to.x + (i == 0 ? 0.22 * (vnoise(vec2(p.z * 2.3, 0.3 * SPRAY_CLOCK)) - 0.5) + 0.12 * (vnoise(p.xz * vec2(3.0, 9.0) + 0.4 * SPRAY_CLOCK) - 0.5) : 0.0), ahead = dot(way, to.xz); if (ahead < 0.3) continue;
+    for (int i = 0; i < 4; ++i) { if (i == 2) continue; vec3 to = (i == 0 ? vec3(2.20, 4.29, 10.1) : LAMP[i].at) - p; float far = length(to.xz), off = way.x * to.z - way.y * to.x + (i == 0 ? 0.22 * (vnoise(vec2(p.z * 2.3, SPRAY(0.3))) - 0.5) + 0.12 * (vnoise(p.xz * vec2(3.0, 9.0) + SPRAY(0.4)) - 0.5) : 0.0), ahead = dot(way, to.xz); if (ahead < 0.3) continue;
         float high = p.y + up / max(length(w.xz), 1e-3) * ahead, top = LAMP[i].at.y, wide = i == 0 ? 0.030 + 0.006 * far + 0.012 * max(top - high, 0.0) : 0.13 + 0.05 * max(top - high, 0.0); sum += LIT(i) * FLARED(i) * LAMP[i].size * LAMP[i].size * (i == 0 ? 0.30 * smoothstep(0.3, 4.0, ahead) * mix(0.45, 1.25, vnoise(p.xz * vec2(2.0, 1.6) + 4.0)) : i == 1 ? 0.034 : 0.30) * exp(-off * off / (wide * wide * gWide * gWide)) * smoothstep(top + 0.5, top - 1.5, high) * exp(-0.35 * max(top - high, 0.0)); }
     for (int i = 0; i < 3; ++i) { float off = (way.x - (i == 0 ? -0.1298 : i == 1 ? 0.0480 : -0.0060)) / (i == 2 ? 0.0130 : 0.0100); sum += (i == 2 ? vec3(0.62, 0.84, 1.0) * 1.15 : vec3(1.0, 0.74, 0.48) * (i == 0 ? 0.25 : 0.13)) * exp(-off * off) * exp(-up * up / 0.05) * step(0.0, way.y) * smoothstep(3.6, 5.5, length(p.xz)); }      // the lit windows of the tall house, the lit doorway
     { vec2 e = vec2(2.585, 7.36) - p.xz; float al = dot(way, e), of = way.x * e.y - way.y * e.x, high = p.y + up / max(length(w.xz), 1e-3) * al; if (al > 0.15) sum += mix(vec3(0.62, 0.76, 0.90) * 0.16, vec3(1.0, 0.95, 0.87) * 0.42, smoothstep(0.6, 3.2, high)) * smoothstep(4.5, 4.1, high) * exp(-of * of / (0.0012 + 0.0010 * al)); }      // the post's lit edge

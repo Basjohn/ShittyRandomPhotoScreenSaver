@@ -6,14 +6,14 @@ script). ``.github/workflows/native-module.yml`` runs it on GitHub's Windows run
 it locally only to *download* (builds happen only through GitHub workflows, operator 12 Nov 2026).
 
 The Qt version is one value: the ``PySide6==x.y.z`` pin in ``requirements.txt`` (``pinned_qt_version``). The
-workflow reads it from here (``--print-qt-version``), ``native/spike_p1/CMakeLists.txt`` reads the same pin for its
+workflow reads it from here (``--print-qt-version``), ``native/core/CMakeLists.txt`` reads the same pin for its
 guard, and the build manifest is checked against it. Each Qt version's archive names, sizes and sha256 values, and
 the selected Vulkan-Headers release, are one entry in the target's SDK table; a pin with no entry is refused. A Qt
 upgrade (the lead's, between stages) is: add the version's entry, change the PySide6 pins in ``requirements.txt``.
-The selected Vulkan-Headers 1.4.341 match the loader version recorded on the P1 reference machine on 7 Nov 2026
-(``native/spike_p1/README.md``, toolchain section); this does not establish Qt's own build headers.
+The selected Vulkan-Headers 1.4.341 match the loader version the NVIDIA driver of the reference machine brought on
+7 Nov 2026 (the first native build; no Vulkan SDK); this does not establish Qt's own build headers.
 
-Layout under ``--prefix`` (the one ``native/spike_p1/build.cmd`` reads; no version in any path):
+Layout under ``--prefix`` (the one ``native/core/build.cmd`` reads; no version in any path):
 
     qt/                      Qt prefix (qtbase; qtdeclarative extracts into the same prefix)
     vulkan_headers/include   the Vulkan-Headers release's include/ (its top folder stripped)
@@ -93,7 +93,7 @@ class VulkanHeaders:
 
 
 VULKAN_HEADERS: dict[str, VulkanHeaders] = {
-    # Recorded in native/spike_p1/README.md when the P1 spike fetched it (7 Nov 2026).
+    # Recorded when the first native build fetched it (7 Nov 2026).
     "1.4.341": VulkanHeaders("c3b074a30b5bce4cf32a41d234fa559ff458513b7314d69cd0b336a01b53bb78", 3_092_442),
 }
 
@@ -102,8 +102,7 @@ VULKAN_HEADERS: dict[str, VulkanHeaders] = {
 class QtSdk:
     """One target and Qt version's archives in Qt's online repository (where they are and what they must hash to;
     ``None``: only Qt's published ``.sha256`` is checked) and the selected Vulkan-Headers release. Version 1.4.341
-    matches the historical P1 reference machine loader, not a verified Qt build-header version
-    (``native/spike_p1/README.md``, toolchain section)."""
+    matches the loader the reference machine had on 7 Nov 2026, not a verified Qt build-header version."""
 
     repository: str
     stamp: str
@@ -120,7 +119,7 @@ _QT_TAIL_WIN11_MSVC2022 = "-Windows-Windows_11_24H2-MSVC2022-Windows-Windows_11_
 
 # aqtinstall 3.3.0 cannot read this repository layout, so the archives are named here. Older entries stay as history.
 QT_SDKS: dict[str, QtSdk] = {
-    # Recorded in native/spike_p1/README.md when the P1 spike fetched them (7 Nov 2026).
+    # Recorded when the first native build fetched them (7 Nov 2026; qtdeclarative's published .sha256 only).
     "6.11.2": QtSdk(
         f"{_QT_ONLINE}/qt6_6112/qt6_6112_msvc2022_64/qt.qt6.6112.win64_msvc2022_64",
         "6.11.2-0-202608131017", _QT_TAIL_WIN11_MSVC2022, "1.4.341",

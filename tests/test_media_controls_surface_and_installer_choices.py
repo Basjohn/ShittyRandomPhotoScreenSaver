@@ -12,26 +12,24 @@ def source(path: str) -> str:
     return (ROOT / path).read_text(encoding="utf-8")
 
 
-def test_installers_replace_themes_and_presets_only_when_respective_default_checked_task_selected() -> None:
+def test_installers_always_bring_the_themes_and_replace_presets_only_by_their_default_checked_task() -> None:
     for path in ("scripts/SRPSS_Screensaver_Installer.iss", "scripts/SRPSS_Dashboard_Installer.iss"):
         installer = source(path)
         tasks = installer.split("[Tasks]", 1)[1].split("[Files]", 1)[0]
         files = installer.split("[Files]", 1)[1].split("[Dirs]", 1)[0]
         deletes = installer.split("[InstallDelete]", 1)[1].split("[", 1)[0]
-        for task, folder, cleared in (("replacethemes", r"\SRPSS\themes", False),
-                                      ("replacevispresets", r"\SRPSS\presets\visualizer_modes", True)):
-            task_line = next(l for l in tasks.splitlines() if f'Name: "{task}"' in l)
-            assert "Flags: unchecked" not in task_line
-            assert "Description:" in task_line
-            assert any(folder in l and f"Tasks: {task}" in l for l in files.splitlines())
-            assert any(folder in l and f"Tasks: {task}" in l for l in deletes.splitlines()) is cleared
-        # The Appearance Themes are the theme list: always the bundled ones, whatever the task says. The rest of the
-        # folder can hold themes the user made, so nothing deletes it.
-        documents = [l for l in files.splitlines() if l.startswith("Source:") and r"themes\*.srappearance" in l]
-        assert len(documents) == 1 and "Tasks:" not in documents[0]
-        # So is the list that tells the user's files from old copies of shipped ones.
-        listed = [l for l in files.splitlines() if l.startswith("Source:") and r"themes\shipped-older-themes.txt" in l]
-        assert len(listed) == 1 and "Tasks:" not in listed[0] and r"\SRPSS\themes" in listed[0]
+        task, folder = "replacevispresets", r"\SRPSS\presets\visualizer_modes"
+        task_line = next(l for l in tasks.splitlines() if f'Name: "{task}"' in l)
+        assert "Flags: unchecked" not in task_line
+        assert "Description:" in task_line
+        assert any(folder in l and f"Tasks: {task}" in l for l in files.splitlines())
+        assert any(folder in l and f"Tasks: {task}" in l for l in deletes.splitlines())
+        # The themes are always the bundled ones, whatever the task says, and with them the list that tells the user's
+        # older files from old copies of shipped ones. The rest of the folder can hold themes the user made, so nothing
+        # writes or deletes it.
+        themes = [l for l in files.splitlines() if l.startswith("Source:") and "themes" in l]
+        assert [l.split('"')[1].rpartition("themes\\")[2] for l in themes] == ["*.srappearance", "shipped-older-themes.txt"]
+        assert all("Tasks:" not in l and r"\SRPSS\themes" in l for l in themes)
         assert [l for l in deletes.splitlines() if l.startswith("Type:") and r"\SRPSS\themes" in l] == [
             r'Type: files; Name: "{commonappdata}\SRPSS\themes\*.srappearance"']
         if path.endswith("SRPSS_Screensaver_Installer.iss"):
@@ -119,7 +117,7 @@ def test_transport_material_uses_volume_semantic_colour_and_shared_material_path
     assert 'property bool legibilityPanel:' in material
 
 
-def test_linux_installers_have_independent_opt_outs_with_replacement_as_default() -> None:
+def test_the_linux_installer_always_brings_the_themes_and_has_an_opt_out_for_the_presets() -> None:
     import shutil
     import subprocess
     from tools.linux_build import install_script
@@ -127,23 +125,19 @@ def test_linux_installers_have_independent_opt_outs_with_replacement_as_default(
     for executable in ("srpss-dashboard",):
         script = install_script()
         assert f'APP="{executable}"' in script
-        assert 'REPLACE_THEMES=1' in script
         assert 'REPLACE_PRESETS=1' in script
-        assert '--keep-themes) REPLACE_THEMES=0' in script
         assert '--keep-presets) REPLACE_PRESETS=0' in script
         assert 'if (( REPLACE_PRESETS )); then' in script
-        assert 'if (( REPLACE_THEMES )); then' in script
         presets = script.split('if (( REPLACE_PRESETS )); then', 1)[1].split('\nfi', 1)[0]
-        themes = script.split('if (( REPLACE_THEMES )); then', 1)[1].split('\nfi', 1)[0]
         # Upgrades are transactional (24037571c): each replaced target is staged beside itself, then swapped in.
         # What an install does to the themes folder is run in tests/test_linux_dashboard_install_migration.py.
         assert 'prepare_target "$DATA/SRPSS/presets/visualizer_modes"' in presets
         assert 'cp -a -- "$HERE/presets/visualizer_modes" "$PREPARED"' in presets
-        assert 'cp -a -- "$HERE/themes/." "$PREPARED/"' in themes
+        assert '\ncp -a -- "$HERE/themes/." "$PREPARED/"\n' in script
         assert 'APP="__APP_BINARY__"' not in script  # The product is substituted.
         assert '[[ -f "$HERE/$APP" && -d "$HERE/themes" && -d "$HERE/presets/visualizer_modes" && -f "$HERE/resources/tutuogg.ogg" && -f "$HERE/resources/jedimodeyall.mp3" ]]' in script
         assert 'Unknown option:' in script
-        assert 'cannot be combined with catalogue preservation switches' in script
+        assert 'cannot be combined with --keep-presets' in script
         if shutil.which("bash"):
             # Bytes, not text mode: Windows text-mode stdin would turn every LF into CRLF before bash reads it.
             syntax = subprocess.run(["bash", "-n"], input=script.encode("utf-8"), capture_output=True, check=False)
@@ -156,8 +150,8 @@ def test_linux_installers_have_independent_opt_outs_with_replacement_as_default(
                 return done.returncode, done.stdout.decode("utf-8", "replace"), done.stderr.decode("utf-8", "replace")
 
             code, out, _err = run("--help")
-            assert code == 0 and "--keep-themes" in out
+            assert code == 0 and "--keep-presets" in out
             code, _out, err = run("--unknown")
             assert code == 2 and "Unknown option" in err
-            code, _out, err = run("--keep-themes", "--uninstall")
+            code, _out, err = run("--keep-presets", "--uninstall")
             assert code == 2 and "cannot be combined" in err

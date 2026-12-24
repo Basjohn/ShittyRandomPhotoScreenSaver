@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import pytest
 
+from tests._older_theme_files import widget_theme_to_payload
 from ui.settings_theme_spec import Rgba
-from ui.widget_theme_io import widget_theme_from_payload, widget_theme_to_payload
+from ui.widget_theme_io import widget_theme_from_payload
 from ui.widget_theme_spec import (
     DEFAULT_DARK_WIDGET_THEME,
     WIDGET_THEME_CORE_COLOR_ROLES,

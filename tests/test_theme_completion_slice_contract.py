@@ -56,42 +56,6 @@ def test_context_submenu_has_event_driven_pointer_corridor_without_timer_owner()
     assert "Timer {" not in menu
 
 
-def test_foundry_widget_export_uses_shared_counterpart_authority() -> None:
-    foundry = _text("tools/theme_foundry.py")
-    generator = _text("tools/generate_widget_theme_mirrors.py")
-
-    assert "def save_widget_counterpart(self) -> None:" in foundry
-    assert "widget_counterpart_for_settings_theme(" in foundry
-    assert "save_widget_theme_file(widget_theme, path)" in foundry
-    assert "load_widget_theme_file(path)" in foundry
-    assert "def widget_counterpart_for_settings_theme(" in generator
-    assert generator.count("widget_counterpart_for_settings_theme(") >= 3
-
-
-def test_widget_counterparts_materialize_mature_media_and_backlog_roles() -> None:
-    generator = _text("tools/generate_widget_theme_mirrors.py")
-    for role in (
-        "media.transport.surface",
-        "media.transport.border",
-        "media.transport.separator",
-        "media.transport.icon",
-        "media.mute.surface",
-        "media.mute.border",
-        "media.mute.inner_border",
-        "media.mute.icon",
-        "media.mute.muted_icon",
-        "media.volume.track",
-        "media.volume.fill",
-        "media.volume.outline",
-        "media.progress.track",
-        "media.progress.fill",
-        "media.progress.glow",
-        "media.progress.shadow",
-        "abandonment_issues.accent",
-    ):
-        assert f'"{role}"' in generator
-
-
 def test_settings_theme_switch_has_event_driven_listener_timing_diagnostics() -> None:
     source = _text(ROOT / "ui" / "settings_theme_runtime.py")
     assert "perf_counter_ns" in source

@@ -332,8 +332,10 @@ one audit; docs, tests and tooling merges get none (the lead's own check below s
 Agents can stop at any moment, and **an agent of an earlier session cannot be resumed** (SendMessage fails with
 "no transcript"). Their branch, their uncommitted files and their journal are what survive.
 
-- **The week that ends 25 Dec 2026, 23:00:** no brake before 98 % (operator, 24 Dec: extra usage was granted, "an
-  exception"). After that the marks below hold again.
+- **The week that ends 25 Dec 2026, 23:00** (operator, 24 Dec, an exception): at 97 % every helper that is neither
+  auditing nor fixing writes its journal, commits and retires, so a successor can take it up; audits and fixes go on to
+  100 %, and an audit is not interrupted unless it must be. Merges that are ready come in when freshly audited or
+  trusted. After that the marks below hold again.
 - **Read the plan limits every turn** (`mcp__ccd_session_mgmt__get_usage`: the 5-hour, weekly and per-model windows,
   percent used and reset time; operator, 13 Nov).
   - **At 85 % of the 5-hour or weekly window:**
@@ -465,6 +467,13 @@ defaults, the installer script) are committed and pushed at once, silently.
   build.** GitHub compiles no installer, so the Build Runner compiles the two of a product run here when its products
   have arrived: that is part of the run it was asked for, and nothing else is compiled on this machine. The Reddit
   Helper's local build stays the operator's own.
+- **No product build while a significant bug is open** (operator, 24 Dec: "if there are ever any significant bugs delay
+  your next non-module build until they are closed. We don't like shipping huge bugs"), an ordered build included.
+  Significant is a crash, a hang or a freeze a user notices, lost settings or data, sound that is too loud, and anything
+  in ordinary use that does not work or visibly breaks or stutters. Before a build the lead reads `SideDefects.md`, the
+  open audits and what the builders reported last, and writes what holds the build into the plan's build entry, each
+  with what closes it. While one is open nothing is dispatched, and the operator hears which it is. A bug found while a
+  build runs stops that build. Core module builds go on: they are how such bugs are closed.
 - Linux remains bounded best effort, with Debian WSL2 available for actual local tests. The former native-port
   global gate is complete; follow `Linux_Plan.md` only for residual Linux-specific work and
   `Docs/Guardrails/Linux_Compatibility.md` for the Windows continuity/isolation contract. Lead owns WSL lane
@@ -596,6 +605,7 @@ still never shows a window.
 
 The `native_spike` selection is retired. Build the product core only with
 `tools/build_runner.py --mode github --run --select native_module`; the workflow accepts `native/core` only.
-`native/spike_p1/` remains historical source evidence. Its useful remaining device/translucency proof now belongs to
+Its sources left the tree on 24 Dec (`Docs/Historical_Work/Native_Core_P1_Spike.md` says where they are). Its device and
+translucency proof belongs to
 `native/core/python/host_check.py` and `composite_check.py`; the maintained commands and visible-proof limits are in
-`Docs/Reference/Harness_Index.md`. The external validation-layer directory keeps its existing name.
+`Docs/Reference/Harness_Index.md`. The validation layers are in `D:/SRPSS_Keep/vulkan_validation_layers`.

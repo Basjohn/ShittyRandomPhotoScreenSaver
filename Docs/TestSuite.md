@@ -944,7 +944,7 @@ Protect:
 - read-oriented defaults/manifest validation and runtime preset catalogue loading must not rewrite shipped Visualizer
   preset artifacts; explicit regeneration is the source-tree write authority and no-op manifest writes must remain
   byte-stable across host newline conventions;
-- Theme Foundry and Defaults tooling consume canonical schema rather than inventing parallel fields;
+- Defaults tooling consumes the canonical schema rather than inventing parallel fields;
 - collapsible-bucket identities stay canonical while persisted state remains sparse/local-scope;
 - every descriptor with Technical controls has canonical outer/leaf UI-state identities, and every statically authored
   Visualizer builder bucket is represented in the canonical bucket map; lazy page construction must never discover
@@ -970,7 +970,7 @@ Protect:
   retired runtime-card material schema, and current Widget Theme runtime/file I/O stay schema v3 with only the
   optional `surface_material` (`tests/test_widget_theme_surface_material.py`).
 - Settings Theme authoring/runtime remains schema v6; supported schema-v5 `.srtheme` files may be named only by the
-  explicit file-input compatibility owner, and tests must keep Foundry/current export assertions separate from
+  explicit file-input compatibility owner, and tests must keep current assertions separate from
   historical v5 migration assertions. A v5 fixture must remain distinguishing and incomplete old themes must still fail
   whole rather than default-merge.
 - Canonical storage-path tests target current `core.settings.storage_paths` and engine startup only. The retired
@@ -987,7 +987,8 @@ Primary coverage includes `test_defaults_schema_authority.py`, `test_storage_pat
 resolution, compositor contract, dormancy and parking, GL state restore, Normal pixel identity, a material following a
 running transition, the shared surface shader block, a small text run that only its legibility plate brings to 4.5:1,
 the per-family Surface Material row round trip), Settings manager/persistence/binding/default parity, descriptor suites,
-Theme Foundry, default-settings-editor, bucket-state and Settings-theme lifetime tests.
+`test_ship_theme.py` (what every shipped theme holds), default-settings-editor, bucket-state and Settings-theme lifetime
+tests.
 
 ### 6.4 Visualizers
 

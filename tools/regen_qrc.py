@@ -8,9 +8,9 @@ of escaped resource bytes in generated Python source.
 
 ``--shaders`` bakes the Qt Quick shader packs instead (``rendering/quick/qml/shaders``:
 every ``.vert``/``.frag`` there, discovered, its ``.qsb`` beside it, committed) with the
-same toolchain's ``qsb``, for every target the product ships: SPIR-V (Vulkan), the GLSL
-of the product's OpenGL 4.6 context, and the shipped targets of
-``tools/vulkan_shader_readiness.py`` (GLSL 430, HLSL 5.0, MSL 1.2). ``--shaders --check``
+same toolchain's ``qsb``: SPIR-V (Vulkan) and, for the packs Qt Quick reads itself, the
+GLSL of the product's OpenGL 4.6 context and the targets of ``tools/vulkan_shader_readiness.py``
+(GLSL 430, HLSL 5.0, MSL 1.2); what the core's packs carry is ``pack_targets``. ``--shaders --check``
 fails when a committed pack is not what its source bakes to. The fullscreen transitions' fragments (their Python
 renderers' own text, N5.2a) are baked the same way into ``rendering/quick/qml/shaders/transitions/<id>.frag.qsb``.
 It covers every shader the product ships: Waveform's files are first written from their texts, and the modes that bake
@@ -24,12 +24,14 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
-from typing import Callable, Sequence
+from typing import Callable, Collection, Sequence
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -551,6 +553,15 @@ def transition_shader_sources() -> dict[str, str]:
     return sources
 
 
+def transition_pack_targets() -> tuple[str, ...]:
+    """``pack_targets`` of the transitions' packs: every backend a transition is drawn on (they share packs)."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from rendering.transition_registry import iter_transition_descriptors
+
+    return pack_targets({backend for one in iter_transition_descriptors() for backend in one.renderer_backends})
+
+
 def transition_pack_path(transition_id: str, repo_root: Path = ROOT) -> Path:
     return transition_shader_dir(repo_root) / f"{transition_id}.frag.qsb"
 
@@ -622,6 +633,46 @@ def quick_shader_targets() -> tuple[str, ...]:
     return tuple(targets)
 
 
+#: Finding 2 of the native core's audit (24 Dec): until the packs are baked by it, every pack carries every target. To
+#: switch over, delete this name and its use in ``pack_targets``, then run ``tools/regen_qrc.py --shaders`` once.
+PACKS_BY_BACKEND = False
+
+
+def pack_targets(backends: Collection[str] | None) -> tuple[str, ...]:
+    """The ``qsb`` target arguments of a pack the native core draws on ``backends`` (a mode's or a transition's
+    ``renderer_backends``): OpenGL's GLSL where OpenGL draws it, nothing beside SPIR-V where only Vulkan does. Qt
+    unpacks a pack whole, on the GUI thread, so a language nothing reads is paid at every mode change. ``None``: a pack
+    Qt Quick reads itself, every target."""
+    targets = quick_shader_targets()
+    if backends is None or not PACKS_BY_BACKEND:
+        return targets
+    at = targets.index("--glsl")
+    return targets[at:at + 2] if "opengl" in backends else ()
+
+
+def mode_pack_targets(mode_id: str) -> tuple[str, ...]:
+    """``pack_targets`` of a Visualizer mode's own packs."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+    return pack_targets(get_visualizer_mode_descriptor(mode_id).renderer_backends)
+
+
+@lru_cache(maxsize=1)
+def qt_quick_pack_names() -> frozenset[str]:
+    """The packs a QML file of the product names (``<source>.qsb``): Qt Quick reads those; the core reads all others."""
+    named = re.compile(r"(\w+\.(?:vert|frag)\.qsb)")
+    return frozenset(name for folder in ("rendering", "ui") for path in (ROOT / folder).rglob("*.qml")
+                     for name in named.findall(path.read_text(encoding="utf-8")))
+
+
+def source_targets(source: Path) -> tuple[str, ...]:
+    """``pack_targets`` of a shader file (``quick_shader_sources``): the modes that keep theirs as files, and the
+    background layer, are drawn on both backends."""
+    return pack_targets(None if f"{source.name}.qsb" in qt_quick_pack_names() else ("opengl", "vulkan"))
+
+
 def quick_shader_baker(
     python_executable: Path | str,
     run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
@@ -682,12 +733,11 @@ def quick_shader_status(
     """Whether each committed pack is exactly what its source bakes to (qsb is deterministic)."""
     import tempfile
 
-    targets = tuple(quick_shader_targets() if targets is None else targets)
     with tempfile.TemporaryDirectory(prefix="srpss_qsb_") as folder:
         def status(source: Path) -> QuickShaderStatus:
             pack = source.with_name(source.name + ".qsb")
             fresh = Path(folder) / pack.name
-            _bake_quick_shader(qsb, source, fresh, targets, run)
+            _bake_quick_shader(qsb, source, fresh, source_targets(source) if targets is None else targets, run)
             if not pack.is_file():
                 return QuickShaderStatus(source, pack, False, "the pack is missing")
             if pack.read_bytes() != fresh.read_bytes():
@@ -696,7 +746,8 @@ def quick_shader_status(
 
         statuses = _in_parallel(status, quick_shader_sources(shader_dir))
     if shader_dir is None:
-        statuses += _transition_shader_status(qsb, targets, run, bake=False)
+        statuses += _transition_shader_status(qsb, transition_pack_targets() if targets is None else targets, run,
+                                              bake=False)
     return tuple(statuses)
 
 
@@ -708,15 +759,15 @@ def bake_quick_shaders(
     run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
 ) -> tuple[QuickShaderStatus, ...]:
     """Bake every stale pack beside its source (a temporary file replaced into place); returns the final status."""
-    targets = tuple(quick_shader_targets() if targets is None else targets)
     if shader_dir is None:
-        _transition_shader_status(qsb, targets, run, bake=True)
+        _transition_shader_status(qsb, transition_pack_targets() if targets is None else targets, run, bake=True)
     for status in quick_shader_status(qsb=qsb, shader_dir=shader_dir, targets=targets, run=run):
         if status.current or not status.source.is_file():
             continue
         temporary = status.pack.with_name(f".{status.pack.name}.{os.getpid()}.tmp")
         try:
-            _bake_quick_shader(qsb, status.source, temporary, targets, run)
+            _bake_quick_shader(qsb, status.source, temporary,
+                               source_targets(status.source) if targets is None else targets, run)
             temporary.replace(status.pack)
         finally:
             temporary.unlink(missing_ok=True)
@@ -796,8 +847,8 @@ def _main_shaders(args: argparse.Namespace) -> int:
         print("\n".join((*stale, "run tools/regen_qrc.py --shaders" if args.check else "the bake left these")),
               file=sys.stderr)
         return 1
-    print(f"Quick shader packs are current for {' '.join(quick_shader_targets())} (and SPIR-V); "
-          f"{len(statuses)} packs, {len(modes)} of the modes' own and {len(meshes)} mesh stages")
+    print(f"The shader packs are current: {len(statuses)} packs, {len(modes)} of the modes' own and {len(meshes)} mesh "
+          "stages")
     return 0
 
 

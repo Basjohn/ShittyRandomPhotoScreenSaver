@@ -226,7 +226,7 @@ def main() -> int:
     parser.add_argument("--compare", type=Path, default=None,
                         help="A production capture PNG to place beside the Studio's presented frame")
     parser.add_argument("--framing", default="", help="Viewport framing id (default: the mode's own default)")
-    parser.add_argument("--theme", type=Path, default=None, help="A .srtheme to activate for this capture")
+    parser.add_argument("--theme", default="", help="A theme for this capture: a shipped one by name, or a .srappearance file")
     parser.add_argument("--transparent", action="store_true", help="Keep the existing hidden surface alpha for wallpaper composition evidence; no DWM")
     parser.add_argument("--tag", default="", help="Suffix for output names")
     parser.add_argument("--set", action="append", default=[], metavar="KEY=JSON",
@@ -273,10 +273,11 @@ def main() -> int:
     from core.settings.visualizer_mode_settings import mode_settings
     from ui.studio.registry import create_adapter
 
-    if args.theme is not None:
-        from ui.settings_theme_io import load_settings_theme_file
+    if args.theme:
+        from tools.shipped_themes import theme_document
+        from ui.appearance_projection import project_appearance
         from ui.settings_theme_runtime import set_active_settings_theme
-        set_active_settings_theme(load_settings_theme_file(args.theme))
+        set_active_settings_theme(project_appearance(theme_document(args.theme))[0])
     mode = args.mode
     activation = resolve_visualizer_activation_payload({"mode": mode, f"preset_{mode}": args.preset - 1}, mode=mode)
     if args.card_extent == "live":

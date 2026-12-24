@@ -1212,7 +1212,7 @@ def test_a_leaf_the_wind_keeps_crosses_the_picture_and_never_lands_and_about_eve
     probe, first, lands, passes = _GlslProbe(), leaves.LYING + leaves.FLOATING, 0, 0
     try:
         for n in range(first, first + leaves.FLYING):
-            seen = probe.run("which_ = int(arg(0).x); u_water.x = arg(0).y; leaf(); FragColor = vec4(vAt.y, vOwn.w, vShown, vPixel.x / u_street_size.x);",
+            seen = probe.run("which_ = int(arg(0).x); u_waves.zw = vec2(floor(arg(0).y / 256.0), mod(arg(0).y, 256.0) * 256.0); leaf(); FragColor = vec4(vAt.y, vOwn.w, vShown, vPixel.x / u_street_size.x);",
                              [[(n, at)] for at in np.arange(0.0, 240.0, 0.125)], "int which_; vec4 place_;\n" + text)
             begins = np.flatnonzero((seen[1:, 0] - seen[:-1, 0] > 1.0) | (seen[1:, 2] < 0.05) & (seen[:-1, 2] >= 0.05)) + 1
             for flight in np.split(seen, begins)[1:-1]:                                     # whole ones: neither the first nor the last

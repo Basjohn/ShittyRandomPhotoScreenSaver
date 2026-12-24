@@ -304,7 +304,9 @@ from window and display lifetime.
       command.
 - [ ] Queue order is independent from library sort/filter and playlist order. A playback queue can be made from a
       playlist snapshot, then independently re-ordered without silently rewriting the saved playlist. Repeat one/all,
-      shuffle with stable history, previous, seek and end-of-queue have exact tests.
+      shuffle with stable history, previous, seek and end-of-queue have exact tests. The saved queue names its source,
+      a kind and a value, and a shuffled order is a starting number and a place in it:
+      [Shuffle By](Library.md#54-shuffle-by) stands on both and says why now.
 - [ ] Manual user command and Windows media-key ingress share one command queue; command completion/error is observed,
       not assumed on worker submission. Replaying a click should not double-advance a track.
 - [ ] **Playing Tracks is the Playlist widget, compact (full-player mock R10):** the queue view of the Playlist pane

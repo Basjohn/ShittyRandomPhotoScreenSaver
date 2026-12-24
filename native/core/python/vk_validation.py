@@ -4,9 +4,8 @@ The module's messenger (``native/core/src/vulkan_context.cpp``) keeps every Vulk
 phase, thread and the caller's stack. A message is clean only when it is none of these; remaining recorded Qt
 defects are excused by their id, text and Qt caller, each only where the harness cannot avoid it
 (``Docs/Future_Work/Native_Core_N06_N07_Qt_Facts.md`` section I has the record and the owners). This is the rule's
-one source (``QT_DEFECTS``, ``classify_group``, ``excused``): the N0.6 harness it came from
-(``native/spike_p1/python/run_n06.py``, evidence only, never imported here) imports it from here. A is retained for
-diagnosis but is not excused under Qt 6.12.1.
+one source (``QT_DEFECTS``, ``classify_group``, ``excused``). A is retained for diagnosis but is not excused under
+Qt 6.12.1.
 
 Also the environment rule: no variable that changes what Qt or the Vulkan loader does may be set, except
 ``VK_ADD_LAYER_PATH`` when the lead passes ``--layer-path`` (the validation layer is installed outside the registry).

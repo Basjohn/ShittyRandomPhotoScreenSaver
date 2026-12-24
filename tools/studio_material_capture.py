@@ -62,7 +62,7 @@ def main() -> int:
     from core import platform_paths
     platform_paths.IS_WINDOWS = True
     from tests.test_studio_header_layout import Store
-    from ui.settings_theme_io import load_settings_theme_file
+    from tools.shipped_themes import shipped_themes
     from ui.studio.chrome import register_chrome_types
     from ui.studio.controller import StudioBridge, StudioController
     from ui.studio.registry import create_adapter
@@ -76,10 +76,9 @@ def main() -> int:
     else:
         from ui.studio import theme as theme_module
     chosen = {}
-    for path in sorted((repo / "themes").glob("*.srtheme")):
-        theme = load_settings_theme_file(path)
-        if theme.backdrop.mode != "off":
-            chosen.setdefault(settings_theme_is_light(theme), theme)
+    for shipped in shipped_themes(repo / "themes"):
+        if shipped.theme.backdrop.mode != "off":
+            chosen.setdefault(settings_theme_is_light(shipped.theme), shipped.theme)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     register_chrome_types()

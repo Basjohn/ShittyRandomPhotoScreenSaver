@@ -4,6 +4,8 @@ GUI-thread unit per spaced, already-rendered frame, so its first run pays no mod
 - A run's first start and first frames on the native background import and build nothing once the product's warm-up
   has run (a fresh interpreter each: imports are process-wide). Controls run here: with no warm-up, and with the
   module's import alone (the warm-up before this fix), the first run still imports or builds.
+- A run's packs are read from disk once a process (24 Dec, the drawing core's audit, finding 3): by the warm-up ahead of
+  the first run, and by no later run. Control: with no warm-up the first run opens them, the second none.
 - Each unit is bounded: the renderer module's import builds no shader text (its texts are pieces built on first use),
   and every later unit builds at most one piece and imports at most one module.
 - The idle owner's edge imports nothing itself; the item runs one unit only when the window has rendered a frame (the
@@ -69,6 +71,17 @@ def test_after_the_warm_up_a_first_run_imports_and_builds_nothing(transition_id)
     warmed = _first_run(transition_id, "product")
     assert warmed["drawn"] and len(warmed["units"]) >= 2
     assert warmed["imported"] == [] and warmed["built"] == 0
+    assert warmed["opened"] == [] and warmed["reopened"] == []
+
+
+@pytest.mark.parametrize("transition_id", TRANSITIONS)
+def test_a_second_run_opens_no_file(transition_id):
+    """With nothing warmed the first run opens its packs (the control: what is counted is really counted), the second
+    run and both runs' ends none."""
+    cold = _first_run(transition_id, "none")
+    assert cold["drawn"] and cold["drawn_again"]
+    assert [name for name in cold["opened"] if name.endswith(".qsb")]
+    assert cold["reopened"] == []
 
 
 @pytest.mark.parametrize("transition_id", TRANSITIONS)

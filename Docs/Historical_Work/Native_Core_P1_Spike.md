@@ -17,7 +17,9 @@ current ones are in `Docs/Future_Work/Native_Core_P3_Decisions.md`.
 ## What was done
 
 - The spike (`6217969ed`) and its second part, a C++ item inside Qt Quick, with the OpenGL teardown fix (`fb4fb55c9`).
-- Its sources and commands stay in `native/spike_p1/`. Its full report is at
+- Its sources and commands left the tree on 24 December 2026; the last commit that has them is
+  `git show d820f0a09:native/spike_p1/README.md` (51 files; its N0.3, N0.6 and N0.7 harnesses with it). Its full
+  report is at
   `git show 5aef6ee6d:Docs/Future_Work/Native_Core_P1_Spike.md`.
 - Its condition for production, a guard on the MSVC runtime, is `rendering/native/runtime_check.py`.
 

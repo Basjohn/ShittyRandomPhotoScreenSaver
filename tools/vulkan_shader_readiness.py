@@ -61,8 +61,9 @@ from tools import artifact_paths  # noqa: E402
 
 # Where product shader sources live (tools, tests and labs are not the product).
 SOURCE_PACKAGES = ("core", "engine", "rendering", "ui", "widgets")
-# The shipped backends' targets: SPIR-V always (Vulkan), then GLSL 430 (OpenGL), HLSL SM 5.0 (D3D) and MSL 1.2
-# (Metal). GLSL ES is left out on purpose: nothing loads it.
+# What every product shader has to compile for: SPIR-V always (Vulkan), then GLSL 430 (OpenGL), HLSL SM 5.0 (D3D) and
+# MSL 1.2 (Metal). Which of them a pack carries is ``tools/regen_qrc.py``'s ``pack_targets``: the product draws on Vulkan
+# and OpenGL. GLSL ES is left out on purpose: nothing loads it.
 QSB_TARGETS = ("--glsl", "430", "--hlsl", "50", "--msl", "12")
 MESH_STAGES = ("mesh", "task")
 SHADER_SUFFIXES = (".vert", ".frag", ".geom", ".comp", *(f".{stage}" for stage in MESH_STAGES))

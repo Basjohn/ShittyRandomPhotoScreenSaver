@@ -26,7 +26,7 @@ from ui.studio.registry import studio_modes
 
 pytestmark = pytest.mark.usefixtures("native_core")
 
-THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srtheme"))
+THEMES = sorted((Path(__file__).resolve().parents[1] / "themes").glob("*.srappearance"))
 
 
 class _Store:
@@ -65,9 +65,9 @@ def _viewport_luminance(theme) -> float:
 @pytest.fixture(scope="module")
 def dark_and_light():
     """The shipped themes whose viewport chrome lies furthest apart (a dark and a light theme)."""
-    from ui.settings_theme_io import load_settings_theme_file
+    from tools.shipped_themes import load_window_theme
     from ui.theme_semantics import settings_theme_is_light
-    themes = [load_settings_theme_file(path) for path in THEMES]
+    themes = [load_window_theme(path) for path in THEMES]
     dark = [t for t in themes if not settings_theme_is_light(t)]
     light = [t for t in themes if settings_theme_is_light(t)]
     if not dark or not light:

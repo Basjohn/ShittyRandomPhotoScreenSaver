@@ -25,16 +25,13 @@ window's look and the widgets' look, chosen, stored and drawn together ([Setting
 Architecture](../Architecture/Settings_Theme_Architecture.md#one-appearance-theme)). "Widget Theme" in this guide is its
 widget half.
 
-The Foundries still author `.srtheme`/`.srwtheme` pairs; `tools/generate_appearance_themes.py --write` makes the
-documents the product lists. The `.srwtheme` sources are **schema-v3 colour bundles that may name one card surface
-material** (optional `surface_material`, 6 Nov 2026; this supersedes the earlier colour-only rule, see
-`Docs/Architecture/Card_Surface_Materials.md` section 4). Style Overrides' Surface Material defaults to Theme (the
-theme's material, Normal when it names none); an explicit material there or per widget beats it. The Sep 2026 material
-keys (`default_card_material_mode`, `card_material_override`) stay retired. A Settings theme's `[Glass]`/`[Acrylic]` tag
-names its backdrop, and its linked Widget mirror carries the same material as `surface_material` (AC-17, operator 7 Nov
-2026: cards follow the theme), projected once by `widget_counterpart_for_settings_theme`. Widget counterpart names/files
-omit the suffix (the Themes tab shows the material as a list tag) while `linked_settings_theme_id` still points to the
-exact Settings-theme identity.
+The shipped documents are their own source: make a theme in the Theme Studio, export it, and `tools/ship_theme.py` takes
+it into `themes/`. The widget half holds colours and typed values and may name one card surface material
+(`card.material`, `Docs/Architecture/Card_Surface_Materials.md` section 4). Style Overrides' Surface Material defaults
+to Theme (the theme's material, Normal when it names none); an explicit material there or per widget beats it. The Sep
+2026 material keys (`default_card_material_mode`, `card_material_override`) stay retired. A shipped theme's
+`[Glass]`/`[Acrylic]` tag names its window's backdrop, and its cards have the same material (AC-17, operator 7 Nov 2026:
+cards follow the theme).
 
 ## Widget Theme precedence and semantic inheritance
 
@@ -182,7 +179,7 @@ fallback pixels when no theme/override owns them.
 
 Sectional pill navigation is renderer/layout structure, not a new theme semantic. Settings tabs should reuse the
 existing `navigation.subtab.*` roles unless a genuinely distinct visual concept appears. Geometry/padding may have a
-narrow component style owner without expanding every `.srtheme`.
+narrow component style owner without expanding every theme document.
 
 ## Clock analogue
 

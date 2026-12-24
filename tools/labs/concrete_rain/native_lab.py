@@ -61,6 +61,7 @@ def main() -> int:
     import probe_rings
     from compute_passes import SceneSpec
     from rendering.gl_programs.concrete_water import STRIKES, lens
+    from rendering.gl_programs.steady_clock import steady
     from rendering.native import concrete_rain_program as rain, load
     from PIL import Image
 
@@ -85,8 +86,8 @@ def main() -> int:
                 heard[n][1] = heard[n][1] or (bend[0] * math.exp(-since / 0.10) if bend else 0.0)
     hits = [float(v) for one in args.hits for v in one.split(",")]
     rows = rain.band_rows(size, args.megapixels)
-    record = {**rain.plan_values(size, rows, 1, args.samples), **HOME, "u_street_ground": [1.0, 0.0, 0.0, 0.0], "u_water": [0.0] * 4,
-              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_clock": [0.0, 0.0, 0.0, 1.0], "u_flare": [0.0] * 8, "u_windows": [0.0] * 4, "u_heard": [v for row in heard for v in row], "u_waves": [0.0] * 4, "u_leaves": [*args.leaves, args.window[0], math.radians(args.window[1])], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0}
+    record = {**rain.plan_values(size, rows, 1, args.samples), **HOME, "u_street_ground": [1.0, 0.0, 0.0, 0.0], "u_water": [1.0, 0.0, 0.0, 0.0],
+              "u_pour": [0.0] * 4, "u_lamp_light": [1.0] * 32, "u_strikes": hits + [0.0] * (4 * STRIKES - len(hits)), "u_clock": [0.0] * 4, "u_flare": [0.0] * 8, "u_windows": [0.0] * 4, "u_heard": [v for row in heard for v in row], "u_waves": [0.0] * 4, "u_leaves": [*args.leaves, args.window[0], math.radians(args.window[1])], "u_show": [0.6, 0.085, 0.0, 0.0], rain.STEP: 0}
     if args.view:
         yaw, pitch, *moved = (float(v) for v in args.view.split(","))
         record["u_street_aim"] = [HOME["u_street_aim"][0] + math.radians(yaw), HOME["u_street_aim"][1] + math.radians(pitch), 0.0, 0.0]
@@ -139,7 +140,7 @@ def main() -> int:
             when, falls, stir, haze, pour, steam = (float(v) for v in frame.split(","))
 
             def weather(now: float, falls=falls, stir=stir, haze=haze, pour=pour, steam=steam) -> dict[str, list[float]]:
-                return {"u_water": [now, falls, stir, haze], "u_pour": [pour, steam, 0.0, haze], "u_clock": [now, now, 0.0, falls]}
+                return {"u_water": [falls, falls, stir, haze], "u_pour": [pour, steam, 0.0, haze], "u_clock": [*steady(now), *steady(now)], "u_waves": [0.0, 0.0, *steady(now)]}
 
             for _ in range(30):
                 scene.publish(**weather(when - 0.5 + _ / 60.0))

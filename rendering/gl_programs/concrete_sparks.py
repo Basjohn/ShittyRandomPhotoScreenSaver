@@ -7,14 +7,14 @@ or not."""
 from __future__ import annotations
 
 from rendering.gl_programs.concrete_street import LAMPS, STREET_GLSL, VIEW_GLSL, VIEW_MEMBERS
-from rendering.gl_programs.concrete_water import SWIMS_GLSL, WATER_MEMBERS
+from rendering.gl_programs.concrete_water import CLOCKS_GLSL, SWIMS_GLSL, WATER_MEMBERS
 
 SAMPLERS = ("uSkin", "uProgress")
 #: How far from its lamp a spark is drawn, in widths of the view; how bright its heart is and how wide, and the glow round that;
 #: how bright the two soft smears are that keep it from being a disc.
 REACH, HEART, GLOW, SMEAR = 0.09, (1.35, 0.0074), (0.29, 0.0170), 0.45
 _HEAD = ("#version 440\n#define STREET_VOLUME\n#define LIT(i) (LAMP[i].light * u_lamp_light[i].xyz)\n"
-         "layout(std140, binding = 0) uniform ConcreteSparks { mat4 uMatrix; vec2 u_resolution; " + VIEW_MEMBERS + " " + WATER_MEMBERS + " vec2 u_upscale_jitter; };\n"
+         "layout(std140, binding = 0) uniform ConcreteSparks { mat4 uMatrix; vec2 u_resolution; " + VIEW_MEMBERS + " " + WATER_MEMBERS + " vec2 u_upscale_jitter; };\n" + CLOCKS_GLSL
          + "".join(f"layout(binding = {n + 1}) uniform sampler2D {name};\n" for n, name in enumerate(SAMPLERS))
          + f"const float REACH = {REACH!r}, SPREADS = {SMEAR!r}; const vec2 HEART = vec2{HEART!r}, GLOWS = vec2{GLOW!r};\n")
 

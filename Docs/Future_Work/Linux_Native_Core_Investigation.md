@@ -962,13 +962,14 @@ license, ELF SONAME and GLIBC requirements were verified; actual requirements ar
 A fresh-process Qt `libavformat.so.63` load mapped the verified private alias; both complete dependency analyses
 and packaged native probes then passed. This is tested loader selection, not a promise about arbitrary preloads.
 
-Both final DEBs were assembled from these stages, with linked host requirements from real Debian metadata and
-mandatory `pulseaudio-utils` for parec/pactl. APT installed only the two test applications; same-version reinstall
-passed. Actual system launchers passed hidden Vulkan `/s` drawing/transition and `/c` liveness in separate isolated
-profiles. Both installation orders and both peer-removal orders passed native identity and full payload inventory
-checks. Three test-authored config/preset/theme markers survived all operations. Tar install with the documented
-`--keep-themes --keep-presets` flags and tar uninstall retained shared data while system peers existed. Default
-tar replacement policy is unchanged. Both test DEBs were removed afterward; operator Spotify/login was untouched.
+Both final DEBs were assembled from these stages, with linked host requirements from real Debian metadata and mandatory
+`pulseaudio-utils` for parec/pactl. APT installed only the two test applications; same-version reinstall passed. Actual
+system launchers passed hidden Vulkan `/s` drawing/transition and `/c` liveness in separate isolated profiles. Both
+installation orders and both peer-removal orders passed native identity and full payload inventory checks. Three
+test-authored config/preset/theme markers survived all operations. Tar install with the documented
+`--keep-themes --keep-presets` flags and tar uninstall retained shared data while system peers existed (`--keep-themes`
+went 24 Dec: the themes are always the bundled ones). Default tar replacement policy is unchanged. Both test DEBs were
+removed afterward; operator Spotify/login was untouched.
 
 These are Debian 13 candidates, not Ubuntu acceptance or a published release. Dependency names include the
 packaging host's ABI naming. Version-changing upgrade, clean baseline and release automation remain open.

@@ -4,8 +4,8 @@
 
 The chapter for M4, library maturity and artwork: favourites, at most three group memberships per track
 enforced in the database, browse modes, one filter owner, audiobooks as a special group, artwork and metadata through
-the native probe, and safe handling of partial failure. All boxes are future work with their gate and proof
-requirements.
+the native probe, safe handling of partial failure, and, late, Shuffle By with the moods it needs. All boxes are future
+work with their gate and proof requirements.
 
 ## Index
 
@@ -15,6 +15,8 @@ requirements.
   - [5.1 First-class favorites, groups and browse modes](#51-first-class-favorites-groups-and-browse-modes)
   - [5.2 Artwork and metadata](#52-artwork-and-metadata)
   - [5.3 Storage safety and partial failure](#53-storage-safety-and-partial-failure)
+  - [5.4 Shuffle By](#54-shuffle-by)
+  - [5.5 Moods](#55-moods)
 - [15. SMP icon and artwork rules](#15-smp-icon-and-artwork-rules)
 
 ## Scope and status
@@ -137,6 +139,87 @@ TagLib is the writer, linked into the same core.
       require explicit action and source-path revalidation immediately before commit.
 - [ ] Indexed but missing tracks show unavailable status, remain in playlists and keep favorites/groups until an
       explicit cleanup. A rescan never silently replaces the identity with a different recording of the same name.
+
+### 5.4 Shuffle By
+
+From the operator, 24 December. A late feature: ordinary shuffle comes with the queue (step 5), then tags and genres
+(step 6), groups (step 7), tag writing, [moods](#55-moods), and then this. What can be settled now is written down;
+the rest is listed as open. The operator's words:
+
+> When Shuffle's icon is clicked once it turns on when clicked twice in a row quickly it pops up small styled round
+> cornered rectangles in a horizontal group with the heading "Shuffle By" with RANDOM - GENRE - GROUP - MOOD. When
+> Random is clicked it picks a random song and starts. When GENRE is picked it replaces those boxes with up to 4 GENRE
+> names that can be scrolled horizontally. The same occurs for GROUP and MOOD.
+
+| What the user does | What happens |
+| --- | --- |
+| One click on the shuffle glyph | Shuffle goes on or off, at once. The click never waits to see if a second one follows |
+| Two quick clicks | A small panel by the glyph: the heading "Shuffle By" and four boxes in a row, RANDOM, GENRE, GROUP, MOOD |
+| RANDOM | A song from the whole library starts, and shuffle goes on through the library |
+| GENRE, GROUP or MOOD | The names take the place of the four boxes: four are seen at a time, the others by scrolling sideways |
+| A name | A song from it starts, and shuffle stays inside it. The panel closes |
+| Escape, a click elsewhere, or the way back beside the heading | One step back, or closed. Shuffle is again as it was before the first of the two clicks |
+
+**Early, because it would be dear to change later:**
+
+- [ ] **The queue knows where it came from** (step 5). Its saved state holds a kind and a value beside the songs:
+  library, playlist, album, artist, folder, picked by hand. Genre, group and mood are later only three more kinds. The
+  shuffled order is a starting number and a place in it, not a list of 50,000 songs: each song's place follows from that
+  number and the song's identity. So a restart goes on in the same order, nearly nothing is written, and a song that is
+  added or gone moves no other.
+- [ ] **One shuffle, one owner** (step 5): `QueueController`. Every song of the source once before any comes again,
+  Previous goes back the way it came, a song added meanwhile comes in this round or the next. "Shuffle By" only names
+  another source. It brings no second way to choose songs and none in the panel.
+- [ ] **Genres that can be shown as names** (step 6). A song may have several. "Hip Hop", "hip-hop" and "HIP HOP" are
+  one name; ID3's old numbers become words. This happens in the library's own index, never in the file. Whether two
+  different names mean the same is the user's to say.
+
+**The feature itself, in this order:**
+
+- [ ] **The source.** `QueueController` takes a kind and a value, asks the library for the songs as they are now and
+  starts one. Groups are the personal groups of [5.1](#51-first-class-favorites-groups-and-browse-modes), not the file's
+  `GROUPING` tag. A group that grows while it plays is asked again at the end of the round. With this alone "Play group"
+  and "Play genre" can already come from the Library pane.
+- [ ] **Nothing built by hand is lost.** The queue that was there before is kept, once, and one step brings it back.
+- [ ] **The names.** Those with the most songs first, so a name keeps its place and is found again. Counts come from the
+  index, no song is read for it. A box with nothing behind it is not there: no groups made yet, no GROUP.
+- [ ] **The panel.** One Qt Quick component for the Full player, the Small player and, if it gets a shuffle glyph, the
+  Media card. Theme colours and surface material as everywhere, wheel and drag to scroll, a soft edge where more
+  follows. It stays inside its window and grows out of the glyph; the four boxes give way to the names in one movement.
+- [ ] **It can be found and reached without two quick clicks:** a right click opens it too, so do the keys, arrows and
+  Enter work inside, and the glyph's tooltip names it.
+- [ ] **It says what is on.** The glyph's tooltip and the queue's heading name the source ("Shuffle: Jazz"). Turning
+  shuffle off keeps the source and goes on in its ordinary order.
+- [ ] **Proof:** a round of a large source repeats nothing, also over a restart; two quick clicks never leave shuffle
+  changed when nothing is chosen; the panel with 1, 4 and 300 names, with a very long name, and in the smallest window.
+
+**Open until the parts before it stand:** whether the same artist is kept apart within a round; whether a missing
+drive's songs are passed over silently; whether the last choice stands first when the panel opens again; whether a radio
+genre ever belongs here.
+
+### 5.5 Moods
+
+Nothing in the plan gave a song a mood before Shuffle By asked for one (24 December). It comes after tag writing.
+
+- [ ] **Three sources, in this order:** what the user says, what the file says (ID3 `TMOO`, Vorbis `MOOD`), what our own
+  core hears. A heard mood is marked as such, never written into a file, and gives way to the other two at any time.
+- [ ] **A short list of our own,** five to eight names that a person tells apart, chosen with the operator on their own
+  music. A file's many words are sorted into it by a table the user can extend; a word that fits nowhere stays as it is
+  and is shown.
+- [ ] **The core hears it in the one pass it already makes** over a song
+  ([measuring a song](06_Audio_Core_Design.md#measuring-a-song)): loudness and its range, brightness, share of drums and
+  bass, tempo and density from the [beat map](06_Audio_Core_Design.md#a-beat-map-per-song). Fixed scales for every song,
+  nothing relative to the rest of the library, so a song's mood does not change because others were added.
+- [ ] **Prove first what can be heard at all.** Calm against driving should be reliable. Happy against sad hardly is
+  from sound alone; words and memories decide it. Names we cannot hear come only from the user and the file. The measure
+  is how often the operator would have said the same, on songs they name before they see ours.
+- [ ] **Never a pass over the whole library for it.** Only what is played gets measured, so MOOD starts small and grows.
+  A run over a chosen folder is the user's own act, shows how far it is, can be stopped, and respects the drive.
+- [ ] **Setting it is quick:** in the track menu's Quick Tagging, for many songs at once, kept in the library's database
+  and written into files only through the ordinary tag write.
+
+**Open:** one mood or two per song; whether a learned model is ever worth its size and licence (not before the plain
+measures have been tried).
 
 <a id="15-smp-icon-and-artwork-rules-operator-box-item-live-target"></a>
 

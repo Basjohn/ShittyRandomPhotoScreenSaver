@@ -1,4 +1,4 @@
-"""Theme legibility: every text role of a theme pair against what it is composed over, on its material.
+"""Theme legibility: every text role of an Appearance Theme against what it is composed over, on its material.
 
 The Settings window composes its semantic surfaces over a native material, and the material over the desktop. The
 model here is analytic and conservative: compositing is affine in the desktop colour and luminance is monotone in
@@ -56,7 +56,7 @@ from ui.settings_surface_composition import (  # noqa: E402
     CONTROL_STATE_TEXT_STACKS, DISABLED_ACTION_TEXT_ROLE, DISABLED_ACTION_TEXT_STACKS, DISABLED_TEXT_FLOOR,
     SETTINGS_TEXT_STACKS)
 
-# Widget card text roles and the opaque card surfaces they sit on (a mirror projects them from Settings roles).
+# Widget card text roles and the opaque card surfaces they sit on.
 WIDGET_TEXT_SURFACES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("card.text", ("card.background", "widget.panel")),
     ("widget.muted", ("card.background", "widget.panel")),
@@ -88,9 +88,6 @@ def settings_material_base(theme, desktop: Rgba) -> Rgba:
     return desktop if tint is None else composite_over(tint, desktop)
 
 
-def _role_text(theme, role: str) -> Rgba:
-    return theme.color(role)
-
 
 def settings_theme_legibility(theme) -> dict[str, RoleResult]:
     """Worst contrast per Settings text role over every desktop, on the theme's own material."""
@@ -114,8 +111,17 @@ def settings_theme_legibility(theme) -> dict[str, RoleResult]:
     return results
 
 
+def _card_colours(theme) -> dict[str, Rgba]:
+    """The card colours the theme decides. A role it leaves out takes its parent's; one with no parent in the theme
+    takes the card's own ink or surface, which the other roles stand for."""
+    from ui.widget_visual_roles import materialize_theme_owned_optional_colors
+
+    return {**materialize_theme_owned_optional_colors(theme), **theme.colors}
+
+
 def widget_theme_legibility(theme) -> dict[str, RoleResult]:
     """Worst contrast per card text role over the card's own surfaces (and the header label on its fill)."""
+    colours = _card_colours(theme)
     results: dict[str, RoleResult] = {}
 
     def record(role: str, ratio: float, where: str) -> None:
@@ -125,10 +131,12 @@ def widget_theme_legibility(theme) -> dict[str, RoleResult]:
 
     for role, surfaces in WIDGET_TEXT_SURFACES:
         for surface_role in surfaces:
-            surface = _opaque(theme.color(surface_role))
-            record(role, contrast_ratio(composite_over(theme.color(role), surface), surface), surface_role)
-    header = composite_over(theme.color("header.fill"), _opaque(theme.color("widget.panel")))
-    record("header.text", contrast_ratio(composite_over(theme.color("header.text"), header), header), "header.fill")
+            if role in colours and surface_role in colours:
+                surface = _opaque(colours[surface_role])
+                record(role, contrast_ratio(composite_over(colours[role], surface), surface), surface_role)
+    if "header.fill" in colours and "header.text" in colours:
+        header = composite_over(colours["header.fill"], _opaque(colours.get("widget.panel", colours["card.background"])))
+        record("header.text", contrast_ratio(composite_over(colours["header.text"], header), header), "header.fill")
     return results
 
 
@@ -186,7 +194,8 @@ def widget_material_legibility(theme, material: str) -> dict[str, RoleResult]:
     global _card_model
     if _card_model is None:
         _card_model = _CardMaterialModel()
-    roles = {role: theme.color(role) for role, _surfaces in WIDGET_TEXT_SURFACES}
+    colours = _card_colours(theme)
+    roles = {role: colours[role] for role, _surfaces in WIDGET_TEXT_SURFACES if role in colours}
     poles, light_ink, inks = _card_model.poles_and_inks(material, theme.color("card.background"),
                                                          theme.color("card.text"), roles)
     results: dict[str, RoleResult] = {}
@@ -205,38 +214,36 @@ def worst(results: dict[str, RoleResult]) -> RoleResult:
     return min(results.values(), key=lambda result: result.worst / result.bar)
 
 
-def _pairs(themes_root: Path):
-    from ui.settings_theme_io import load_settings_theme_file
-    from ui.widget_theme_io import load_widget_theme_file
+def theme_legibility(document, *, card_materials=False) -> tuple[dict[str, RoleResult], dict[str, RoleResult]]:
+    """(the Settings roles, the card roles) of one document; with ``card_materials`` the cards on their material too."""
+    from ui.appearance_projection import project_appearance
 
-    mirrors = {}
-    for path in sorted((themes_root / "widgets").glob("*.srwtheme")):
-        theme = load_widget_theme_file(path)
-        if theme.linked_settings_theme_id:
-            mirrors[theme.linked_settings_theme_id] = theme
-    for path in sorted(themes_root.glob("*.srtheme"), key=lambda value: value.name.casefold()):
-        yield path, load_settings_theme_file(path), mirrors.get(f"file:{path.name}")
+    settings, cards = project_appearance(document)
+    on_cards = widget_theme_legibility(cards)
+    if card_materials and cards.surface_material not in (None, "normal"):
+        for role, result in widget_material_legibility(cards, cards.surface_material).items():
+            on_cards[f"{role} @material"] = result
+    return settings_theme_legibility(settings), on_cards
 
 
 def report(themes_root: Path, *, names=None, light_only=False, card_materials=False) -> list[dict]:
+    from tools.shipped_themes import shipped_themes
+    from ui.appearance_projection import project_appearance
     from ui.theme_semantics import settings_theme_is_light
 
     rows = []
-    for path, settings, mirror in _pairs(themes_root):
-        if names and path.stem not in names and settings.name not in names:
+    for shipped in shipped_themes(themes_root, builtin=True):
+        settings, cards = project_appearance(shipped.document)
+        if names and shipped.name not in names and (shipped.source_path is None or shipped.source_path.stem not in names):
             continue
         if light_only and not settings_theme_is_light(settings):
             continue
-        s = settings_theme_legibility(settings)
-        w = widget_theme_legibility(mirror) if mirror is not None else {}
-        if card_materials and mirror is not None and mirror.surface_material not in (None, "normal"):
-            for role, result in widget_material_legibility(mirror, mirror.surface_material).items():
-                w[f"{role} @material"] = result
+        s, w = theme_legibility(shipped.document, card_materials=card_materials)
         rows.append({
-            "theme": settings.name,
+            "theme": shipped.name,
             "light": settings_theme_is_light(settings),
             "settings_material": settings.backdrop.mode,
-            "card_material": mirror.surface_material if mirror is not None else None,
+            "card_material": cards.surface_material,
             "settings": {role: [r.worst, r.bar, r.where] for role, r in s.items()},
             "cards": {role: [r.worst, r.bar, r.where] for role, r in w.items()},
             "settings_failures": sorted(role for role, r in s.items() if not r.passes),
@@ -251,17 +258,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--themes", nargs="+", metavar="NAME")
     parser.add_argument("--light", action="store_true", help="only light Settings themes (settings_theme_is_light)")
     parser.add_argument("--card-materials", action="store_true",
-                        help="also each mirror's card text over its composed material panel (QML solver, no window)")
+                        help="also each theme's card text over its composed material panel (QML solver, no window)")
     parser.add_argument("--json", type=artifact_paths.evidence_arg,
                         help="write the full per-role report here (inside the evidence layout, tools/artifact_paths.py)")
     args = parser.parse_args(argv)
     rows = report(args.themes_root, names=args.themes, light_only=args.light, card_materials=args.card_materials)
     for row in rows:
         s_worst = min(row["settings"].items(), key=lambda item: item[1][0] / item[1][1])
-        c_worst = min(row["cards"].items(), key=lambda item: item[1][0] / item[1][1]) if row["cards"] else None
+        c_worst = min(row["cards"].items(), key=lambda item: item[1][0] / item[1][1])
         print(f"{row['theme']:48s} {row['settings_material']:8s}/{str(row['card_material']):8s} "
               f"settings worst {s_worst[0]} {s_worst[1][0]} ({s_worst[1][2]}) "
-              f"cards worst {c_worst[0] if c_worst else '-'} {c_worst[1][0] if c_worst else ''} "
+              f"cards worst {c_worst[0]} {c_worst[1][0]} "
               f"fails S{len(row['settings_failures'])} C{len(row['card_failures'])}")
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)

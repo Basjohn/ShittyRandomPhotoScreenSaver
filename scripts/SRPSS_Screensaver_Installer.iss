@@ -50,10 +50,9 @@ WizardSmallImageBackColor=none
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-; User-visible opt-outs. Normal upgrades refresh curated assets to admit new
-; material/theme schemas and renamed presets; leaving a task unchecked keeps
-; the existing shared ProgramData catalogue untouched (no delete AND no copy).
-Name: "replacethemes"; Description: "Replace Installed Themes With Bundled Versions"; GroupDescription: "Curated assets:"
+; User-visible opt-out. A normal upgrade refreshes the curated presets to admit
+; renamed ones; leaving the task unchecked keeps the existing shared ProgramData
+; catalogue untouched (no delete AND no copy).
 Name: "replacevispresets"; Description: "Replace Installed Visualizer Presets With Bundled Versions"; GroupDescription: "Curated assets:"
 ; 5.0.0 migration reset remains available manually, but defaults OFF.
 Name: "resetsettings"; Description: "Revert Settings To Defaults"; GroupDescription: "Settings:"; Flags: unchecked
@@ -83,8 +82,6 @@ Source: ".\..\presets\visualizer_modes\*"; DestDir: "{commonappdata}\SRPSS\prese
 Source: ".\..\themes\*.srappearance"; DestDir: "{commonappdata}\SRPSS\themes"; Flags: ignoreversion
 ; Which older theme files were ever shipped, so that the user's own are told from old copies. Always replaced.
 Source: ".\..\themes\shipped-older-themes.txt"; DestDir: "{commonappdata}\SRPSS\themes"; Flags: ignoreversion
-; The older theme pairs, read to carry a stored choice over (ui\appearance_conversion.py).
-Source: ".\..\themes\*"; DestDir: "{commonappdata}\SRPSS\themes"; Excludes: "*.srappearance"; Flags: recursesubdirs createallsubdirs ignoreversion; Tasks: replacethemes
 Source: ".\..\resources\tutuogg.ogg"; DestDir: "{commonappdata}\SRPSS\sounds"; Flags: ignoreversion
 Source: ".\..\resources\jedimodeyall.mp3"; DestDir: "{commonappdata}\SRPSS\sounds"; Flags: ignoreversion
 
@@ -126,8 +123,8 @@ Type: files; Name: "{sys}\\ShittyRandomPhotoScreenSaver.scr"
 ; Clean-replace shipped data and helper bundle. {app} itself is clean-replaced
 ; in CurStepChanged while preserving only Inno's unins* bookkeeping files.
 Type: filesandordirs; Name: "{commonappdata}\SRPSS\presets\visualizer_modes"; Tasks: replacevispresets
-; Only the shipped documents are cleared. The rest of the folder can hold themes the user made, which the first
-; launch protects and converts; emptying it here would lose them.
+; Only the shipped documents are cleared. The rest of the folder can hold themes the user made with an older version
+; (.srtheme and .srwtheme files), which the first launch protects and converts; emptying it here would lose them.
 Type: files; Name: "{commonappdata}\SRPSS\themes\*.srappearance"
 Type: filesandordirs; Name: "{commonappdata}\SRPSS\helper"
 Type: files; Name: "{commonappdata}\SRPSS\sounds\tutuogg.ogg"

@@ -1,11 +1,8 @@
-"""Strict file I/O for semantic Settings GUI themes.
+"""The reader of the older Settings theme files (``.srtheme``).
 
-A ``.srtheme`` file is an optional serialized override. It is never required
-for Settings to render: ``DEFAULT_DARK_SETTINGS_THEME`` remains compiled into
-Python and is the unconditional safe fallback.
-
-The loader is strict: it rejects incomplete or mistyped semantic role sets
-rather than silently merging them.
+SRPSS writes and ships none since 24 Dec 2026; an updated installation and a user's own folder still hold them, and the
+conversion to Appearance Themes reads them (``ui/appearance_conversion.py``). The reader is strict: it refuses an
+incomplete or mistyped set of roles whole.
 
 What a theme may hold is decided in one place, the Appearance Theme's Settings scope (``ui/appearance_theme.py``):
 this module reads the older file into that scope and draws its projection.
@@ -13,15 +10,14 @@ this module reads the older file into that scope and draws its projection.
 
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 from typing import Any
 
-from ui.appearance_projection import project_settings_scope, settings_scope_of
+from ui.appearance_projection import project_settings_scope
 from ui.appearance_theme import (
     ThemeFileError as SettingsThemeFileError, decode_theme_json, expect_exact_keys, expect_int, expect_mapping,
-    expect_text, settings_scope_from_payload, settings_scope_to_payload, theme_files_in, write_theme_text,
+    expect_text, settings_scope_from_payload, theme_files_in,
 )
 from ui.settings_theme_input_compat import (
     LegacySettingsThemeInputError,
@@ -48,37 +44,6 @@ _TOP_LEVEL_KEYS = frozenset(
         "gradients",
     }
 )
-
-
-def settings_theme_to_payload(theme: SettingsThemeSpec) -> dict[str, Any]:
-    """Return the canonical JSON-compatible payload for one resolved ThemeSpec."""
-
-    if not isinstance(theme, SettingsThemeSpec):
-        raise TypeError("theme must be a SettingsThemeSpec")
-    roles = settings_scope_of(theme).roles
-    if roles:
-        raise SettingsThemeFileError(f"theme: a {SETTINGS_THEME_FILE_EXTENSION} file cannot hold {sorted(roles)!r}; "
-                                     "save it as an Appearance theme")
-
-    return {
-        "format": SETTINGS_THEME_FILE_FORMAT,
-        "schema_version": theme.schema_version,
-        "name": theme.name,
-        **settings_scope_to_payload(theme),
-    }
-
-
-def settings_theme_to_json(theme: SettingsThemeSpec) -> str:
-    """Serialize one ThemeSpec deterministically in the canonical file format."""
-
-    return (
-        json.dumps(
-            settings_theme_to_payload(theme),
-            ensure_ascii=False,
-            indent=2,
-        )
-        + "\n"
-    )
 
 
 def settings_theme_from_payload(payload: Any) -> SettingsThemeSpec:
@@ -120,12 +85,6 @@ def load_settings_theme_file(path: str | os.PathLike[str]) -> SettingsThemeSpec:
     return settings_theme_from_json(text)
 
 
-def save_settings_theme_file(theme: SettingsThemeSpec, path: str | os.PathLike[str]) -> Path:
-    """Atomically write one complete canonical ``.srtheme`` file."""
-
-    return write_theme_text(path, settings_theme_to_json(theme), SETTINGS_THEME_FILE_EXTENSION)
-
-
 def discover_settings_theme_files(directory: str | os.PathLike[str]) -> tuple[Path, ...]:
     """Return deterministic ``.srtheme`` candidates without loading them."""
 
@@ -138,9 +97,6 @@ __all__ = [
     "SettingsThemeFileError",
     "discover_settings_theme_files",
     "load_settings_theme_file",
-    "save_settings_theme_file",
     "settings_theme_from_json",
     "settings_theme_from_payload",
-    "settings_theme_to_json",
-    "settings_theme_to_payload",
 ]
