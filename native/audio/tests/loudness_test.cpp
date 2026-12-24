@@ -308,8 +308,9 @@ TEST(a_height_that_no_song_has_makes_none_softer)
                                                                "REPLAYGAIN_TRACK_PEAK=" + std::to_string(height) }));
         };
         const auto found = [height](double gain) {
-            Loudness is;
-            is.fill(measuredAs(-18.0 - gain, height));
+            Loudness is, measured = measuredAs(-18.0 - gain);
+            measured.track.peak = height; // as a host hands it on, whatever it is
+            is.fill(measured);
             return is;
         };
         for (const Loudness &loudSong : { told(-3.0), found(-3.0) })

@@ -1725,7 +1725,7 @@
     "name": "gain: it takes 3 dB beyond a raise, and no more",
     "file": "src/sound/gain.h",
     "code": "kLeast * std::min(wanted, 1.0)",
-    "without": "0.0 * std::min(wanted, 1.0)",
+    "without": "0.0 * kLeast * std::min(wanted, 1.0)",
     "test": "a_highest_sample_takes_back_what_a_raise_adds_and_three_decibels_at_most"
   },
   {
@@ -3189,7 +3189,7 @@
     "file": "src/containers/frame_file.cpp",
     "code": "            if (!p)\n                return false; // the file cannot be read any more, so the rest of it is not searched\n",
     "without": "            if (!p) {\n                ++at;\n                continue;\n            }\n",
-    "test": "a_file_that_can_be_read_no_further_ends_its_song_and_says_so_in_every_format"
+    "test": "the_frames_of_a_file_are_not_looked_for_where_it_cannot_be_read"
   },
   {
     "name": "track: what cannot be read while it is opened is told",

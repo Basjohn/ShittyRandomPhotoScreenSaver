@@ -652,7 +652,11 @@ TEST(floats_that_are_no_sound_cost_themselves_or_their_packet)
     const Bytes got = readOn(*other);
     checkBridged(*other, got, whole);
     CHECK(other->gaps() == std::vector<Gap>({ { 3 * 4096, 4096, true } }));
-    proveGapsAgain(floatWav(48000, 2, many), got, whole, other->gaps());
+    // It is the same when somebody jumps to it. Further in, a WAV file has no packets of its own: only what is wrong is
+    // silent there.
+    other->seek(3 * 4096);
+    checkBytes(readOn(*other, 7, 4096), Bytes(size_t(4096 * 8)), 8, "the same packet once more");
+    CHECK_SAME(other->gaps().size(), size_t(1));
 
     // All of them, as in a file that counts to 32768: there is no song.
     std::vector<float> all = clean;
