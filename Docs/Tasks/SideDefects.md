@@ -174,6 +174,15 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       the driver's kept yet it drew after 31 s, and the clock's timer had gaps of 2 to 4 s meanwhile, so the window
       stands with it; the next start drew after 6 s. OpenGL is only the fallback. Owner: shaders that prepare themselves
       ([QoL](QoL.md)), which should cover OpenGL's programs too.
+- [ ] **Neon Lake under an orbit (operator, 24 Dec; low priority: "It can be addressed when another primitive needs to
+      be proven on neon lake").**
+      - [ ] Crescent Gap: "if you orbit the camera at all the light source detaches from the moon". In the operator's
+        picture the rays meet in a point in the empty sky beside the lit edge, about half the Moon's radius away.
+        First suspect, read and not proven: the two are placed apart. The Moon is drawn by `basinBodyRay`
+        (`neon_lake_basin_program.py`), the rays' middle is worked out in Python (`_shaft` and `_eclipse_light` in
+        `rendering/native/shockwave_grid_values.py`) from the body's point and radius. Give both one place. Guard: the
+        rays' middle stays on the lit edge at several orbit angles.
+      - [ ] The land and the water do not reach on where an orbit looks past them.
 - [ ] **Two tests of `tests/test_qtquick_runtime.py` can never run on this PC (24 Dec).** They want two displays beside
       the primary, three in all, so that nothing shows on the operator's own. Tests stand on a hidden desktop today,
       where nothing shows on any display: there the primary may count, and two displays are enough.
