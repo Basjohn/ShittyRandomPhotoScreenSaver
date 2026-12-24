@@ -425,8 +425,9 @@ Guided Setup follow-ups and a theme catalogue release question.
         off.
       - Say which are ours alone: the ms are the mode's; %, clock and watts are the whole card's, other programs
         included. On AMD and Intel show the ms, and leave out what the driver does not tell.
-      - Check: one mode at two clocks held by the driver's own lock. Ms x clock stays about the same; the plain % does
-        not.
+      - Check: one mode at the clocks the card picks by itself, quiet and busy. Ms x clock stays about the same; the
+        plain % does not. The card's clock and power limits are never set by us or by a test without the operator's yes
+        for that one run (24 Dec).
 - [ ] **Looking through the Visualizers in Settings does not change the one that is open (operator, 24 Dec; early):**
   "Right now you can fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when
   you come back." Decided by the lead from the operator's two ways: the open one changes **only when Settings closes
