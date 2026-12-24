@@ -56,10 +56,10 @@ build/load/collect entries.
 
 A mode with a registered Studio adapter (`ui/studio/registry.py`) gets an **Open Studio** button in its preset row on
 every preset slot (the Studio opens on the slot shown, and its Save To <Preset> authors the curated presets; every mode
-has one, and Settings' former Edit Preset is deleted). A mode whose controls are all Studio-edited (currently Waveform
-Ribbon) builds its body with `build_studio_owned_mode_ui` (`ui/tabs/media/spec_mode_builder.py`): preset row and one
-sentence, with values kept in the unchanged lazy-value/technical owners. The spec stays the declaration authority either
-way; `Docs/Reference/Visualizer_Studio.md` owns the Studio contract.
+has one, and Settings' former Edit Preset is deleted). Every mode's body is built by `build_studio_owned_mode_ui`
+(`ui/tabs/media/spec_mode_builder.py`): preset row and one sentence (`settings_intro` of its registry entry), with
+values kept in the unchanged lazy-value/technical owners. The spec stays the declaration authority either way;
+`Docs/Reference/Visualizer_Studio.md` owns the Studio contract.
 
 Control types: `Slider`, `Toggle`, `Choice`, `Colour` and the **visual controls** (2026-10-18) `Range` (two values on
 one bar, low <= high, persisted `[low, high]`: the reactive quiet..loud span; `scalar=True` admits a stored single

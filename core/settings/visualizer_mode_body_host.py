@@ -2,9 +2,8 @@
 
 Canonical owner of per-mode Settings *body* lifecycle for the future top-level
 Visualizers tab. Deliberately Qt-agnostic: a "body" is an opaque object produced
-by an injected ``body_factory`` (in production a thin adapter that runs the
-existing mode builder via the descriptor's lazy Settings-builder wiring — see
-``load_mode_settings_builder`` — through one shared host; in tests a counting
+by an injected ``body_factory`` (in production ``build_studio_owned_mode_ui`` of
+``ui/tabs/media/spec_mode_builder.py`` through one shared host; in tests a counting
 fake). The host owns *when* bodies exist, never the authored state itself:
 mode-local settings / presets / preset index / Custom / colours / floors /
 technical values live solely in the settings/model authority, so retiring a body

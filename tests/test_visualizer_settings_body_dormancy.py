@@ -225,9 +225,7 @@ def test_importing_registry_imports_no_mode_settings_builder():
         "import core.settings.visualizer_mode_registry as r\n"
         "builders = [m for m in sys.modules if m.endswith('_builder') "
         "and m.startswith('ui.tabs.media.')]\n"
-        "d = r.get_visualizer_mode_descriptor('spectrum')\n"
-        "assert d.settings_builder_module == 'ui.tabs.media.spectrum_builder', d\n"
-        "assert d.settings_builder_factory == 'build_spectrum_ui', d\n"
+        "assert r.get_visualizer_mode_descriptor('spectrum').settings_intro\n"
         "print('BUILDERS=' + ','.join(sorted(builders)))\n"
     )
     proc = subprocess.run(

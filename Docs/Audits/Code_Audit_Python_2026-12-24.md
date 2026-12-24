@@ -100,6 +100,13 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       old presentation host went. Kept by name: the Clock's place and time, the feeds' need of an address, the styles of
       Games You Follow and the volume display, and Media's own build on three leases with its trace. Open: only Friend
       Pulse asks for the shared Steam switch ([Side defects](../Tasks/SideDefects.md)).
+- [x] **B6, a mode says it on its registry entry:** what it does while paused, whether it keeps presenting without a
+      source, whether it draws the waveform's samples, which source its frame answers for, and the sentence of its
+      Settings page (24 Dec). Five sets of names in `mode_capabilities.py` and `logical_frame_capture.py`, a sixth
+      question that every mode answered with yes, and the ten builder files are gone. Kept, each for its reason: the
+      packet and native tables (the wire format), the Studio's list (its order is what the switcher shows, and tests
+      add a mode to it), the recorded clips' modes in `feature_frame.py` (a file format), and the branches of the
+      edit envelope, the config applier and the display manager, which hold one mode's own code.
 
 ## Index
 

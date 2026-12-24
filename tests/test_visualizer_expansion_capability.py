@@ -119,11 +119,10 @@ def _common_and_mode_roots() -> set[str]:
         "rendering.quick.visualizer.item", "rendering.quick.visualizer.native_route",
         "widgets.spotify_visualizer.quick_display_visualizer_owner",
         "widgets.spotify_visualizer.visualizer_host_binding",
-        "core.settings.visualizer_mode_registry", "core.settings.settings_manager",
+        "core.settings.visualizer_mode_registry", "core.settings.settings_manager", "ui.tabs.media.spec_mode_builder",
     }
     for descriptor in iter_all_visualizer_mode_descriptors():
-        roots.update(m for m in (descriptor.frame_runtime_module,
-                                 descriptor.settings_builder_module, descriptor.capture_module,
+        roots.update(m for m in (descriptor.frame_runtime_module, descriptor.capture_module,
                                  descriptor.logical_tick_hook_module) if m)
     return roots
 
