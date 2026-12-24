@@ -165,12 +165,18 @@ operator's bar for it (22 Dec):
   hour with it: "their voice reaction keeps you from feeling the sync with the kicks/drums"): it was not the voice's own
   share, which carried them none of the time in two songs, but sung syllables, which the analysis hears as snares; in
   Same Sea six hits a second lit them. A snare sounds in the middle and at the top at once, a syllable in the middle
-  alone, a hat at the top alone: the windows take the weaker of the two (`WINDOW_BOTH`). Over ten songs the light
-  between beats fell by a fifth to a half and the beats stand as high as before; drops, waves and sparks hear what they
-  heard. Up in .045 s; what a hit left is most of the way gone in .45 s and the window follows it at .25 s, so it sinks
-  about twice as slowly as it did after a voice (`WINDOW_LEAST`, `WINDOW_STAYS`, `WINDOW_FOLLOW`). Where no drum plays a
-  voice carries them, at .20 of a hit's light at most (`WINDOW_SINGS`), or a song without drums would leave them still.
-  Fixed scales alone, nothing adaptive. For a day the voice drove them (its middle over .12 s, .25 s down).
+  alone, a hat at the top alone: the windows take the weaker of the two (`WINDOW_BOTH`). That alone also cost beats, for
+  most beats of a dense song are no hit of their own to the analysis. The lamps, the operator's example, answer them by
+  the click at the top; so a click **over a jump of the bass** lights the windows too, by the height of both
+  (`WINDOW_BASS`, `WINDOW_CLICKS`, `CLICK_POWER`): a hat has no bass under it, a voice neither. Against each song's own
+  beat the windows answer 70 of 100 beats in Thisisstan (47 before) and 63 in 1985 (20), with darker gaps; in Same Sea,
+  whose beat is hardly to be found, as many as before. A rest between clicks like the lamps' lost the beat behind a weak
+  click (80 to 40 in 1985): none, they rise fewer than three times a second. Drops, waves and sparks hear what they
+  heard. Up in .045 s; what a hit left is most of the way gone in .26 s and the window follows it at .17 s, so it sinks
+  well more slowly than it did after a voice, and is down before the next beat (`WINDOW_LEAST`, `WINDOW_STAYS`,
+  `WINDOW_FOLLOW`). Where no drum plays a voice carries them, at .20 of a hit's light at most (`WINDOW_SINGS`), or a
+  song without drums would leave them still. Fixed scales alone, nothing adaptive. For a day the voice drove them (its
+  middle over .12 s, .25 s down).
 - **The two fifths are what the picture shows, not the light** `[~]` (lead, 23 Dec: at 960x540 the corner's window at
   the top of a phrase could not be told from the same window between two). The picture's curve takes most of what is
   added to a bright pane: 1.39 times the light showed as 1.24 times the values. So the light goes far higher
