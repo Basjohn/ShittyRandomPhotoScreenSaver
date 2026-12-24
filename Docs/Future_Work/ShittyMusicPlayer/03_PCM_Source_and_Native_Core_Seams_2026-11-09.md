@@ -76,8 +76,8 @@ its first line, so M2 and M3 integrate it rather than port to it.
   - The media probe: tags, duration, embedded art and technical format. M2's scanner reads through it, and no Python
     tag parser exists ([Library §5.2](Library.md#52-artwork-and-metadata)).
   - An audio-packet hash: the content identity M2 and M4 use to follow a moved, renamed or retagged file. Hash, loudness
-    and peaks are taken while a song is unpacked to be played, never by a pass that reads the whole library
-    ([drives](Verification.md#0a5a-the-operators-sound-and-drives)).
+    and peaks are taken in [one pass](06_Audio_Core_Design.md#measuring-a-song) over a song that is about to be played,
+    never by one that reads the whole library ([drives](Verification.md#0a5a-the-operators-sound-and-drives)).
   - EBU R128 loudness per track and album, from which §13's ReplayGain is computed for untagged files.
   - Seek-bar waveform peaks and artwork thumbnail decode, off every GUI thread.
   - The analysis tap's producer: a non-blocking shared-memory ring with one writer and several readers (every client's
@@ -417,10 +417,11 @@ playback. Native implementation is incremental, but every increment is the final
   exclusive 96 kHz 24-bit, bit-perfect") in the Media card and the SMP transport; loudness-aware crossfade; a
   visualizer analysis tap behind ReplayGain and equalizer, so the picture reacts to what is heard, and before the
   [speakers](06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring), so no speaker setting changes it.
-- [ ] **Loudness for songs without tags ("normalize"):** the song's loudness and true peak are measured by our own code
-  (EBU R128) while it is unpacked, kept in the library and used from then on as a ReplayGain tag would be. The queue
-  knows the next song, so it is unpacked and measured ahead of its turn; a song played cold plays at its own level the
-  first time. One gain for the whole song, never one that moves with the music.
+- [~] **Loudness for songs without tags ("normalize"):** the song's loudness and true peak are measured by our own code
+  (EBU R128) in [one pass](06_Audio_Core_Design.md#measuring-a-song), kept in the library and used from then on as a
+  ReplayGain tag would be. The queue knows the next song, so it is measured ahead of its turn; what a song chosen cold
+  does stands there, too. One gain for the whole song, never one that moves with the music. **Built `[~]`:** the pass
+  and what the core does with its numbers. **Open:** the library that keeps them and the queue that asks in time.
 - [ ] **Gate:** M3 cannot close without the native PCM-path null test (plus real-device output checks), gapless
   measurement, real codec matrix, calibrated audible timing and proof that audio continues through GUI/render teardown.
   M9 cannot close without the 30-minute underrun soak at every supported output mode and sample rate.
