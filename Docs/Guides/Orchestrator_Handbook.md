@@ -16,6 +16,9 @@ and proposals are its own. Beside it:
   handover page (operator: "For changing tasks though on the same builder we should be using successors as you know");
   corrections to its own task stay with the builder that did it. A third runs only to end what it holds, or on the
   operator's word;
+- **a third slot for code only,** for the week after 25 Dec 2026 (operator, 24 Dec: "Yes, keep it"): code and audit
+  work, no 3D tests and no captures ("which is what really eats away in the background of system resources"). What draws
+  in 3D for it, the lead runs, one heavy job at a time as always;
 - **the Workhorse**: mechanical and well-bounded fixes, merges, test runs;
 - **the Auditor**: reads diffs against the plan's invariants, never builds;
 - **the Visual Auditor** (it refutes each of its own findings on full-size crops and by measuring before it reports

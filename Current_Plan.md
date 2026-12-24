@@ -171,8 +171,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
-- **Who works on what (operator, 23 Dec): two builders**, one for SMP and one for visual and general work; auditors and
-  runs do not count, and each new task in a slot goes to a fresh successor with the last one's handover page.
+- **Who works on what (operator, 23 Dec): two builders**, one for SMP and one for visual and general work, and in the
+  week after 25 Dec a third slot for code only (operator, 24 Dec), which begins with [steps 2 to 6 of the core's one
+  build](Docs/Tasks/NativeCoreOneBuild.md); auditors and runs do not count, and each new task in a slot goes to a fresh
+  successor with the last one's handover page.
   - *SMP:* the equalizer, [speakers and
     upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) and
     [the Visualizers' ring](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)
