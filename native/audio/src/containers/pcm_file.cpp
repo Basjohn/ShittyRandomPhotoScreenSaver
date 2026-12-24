@@ -153,6 +153,15 @@ private:
             format.layout = le32(p + 20);
         }
         layout = { PcmKind::Signed, uint8_t(std::min((bits + 7) / 8, 255u)), false };
+        // How far one frame lies from the next is said twice more. If both speak against the bits, whole numbers lie in more
+        // bytes than they need, in the upper ones; read as if they lay closely the file is nothing but loud noise.
+        const uint32_t block = le16(p + 12), closely = layout.bytes * format.channels;
+        if ((kind == 1 || kind == 3) && block > 0 && block != closely && le32(p + 8) != uint64_t(format.rate) * closely) {
+            while (kind == 1 && layout.bytes > 1 && layout.bytes < 4 && layout.bytes * format.channels != block)
+                ++layout.bytes;
+            if (layout.bytes * format.channels != block)
+                return unsupported("This WAV file says two things about how its sound is stored.");
+        }
         switch (kind) {
         case 1: layout.kind = layout.bytes == 1 ? PcmKind::Unsigned : PcmKind::Signed; break;
         case 3: layout.kind = PcmKind::Float; break;

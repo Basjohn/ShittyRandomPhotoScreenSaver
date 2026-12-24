@@ -2910,5 +2910,40 @@
     "code": "return is > 0.0 ? std::sqrt(wanted / is) : 1.0;",
     "without": "return 1.0;",
     "test": "from_song_to_song_the_picture_keeps_to_each_ones_own_level"
+  },
+  {
+    "name": "mp3: far too loud is damage",
+    "file": "src/codecs/mp3/mp3_codec.cpp",
+    "code": "return !(std::abs(value) <= kLoudest);",
+    "without": "return !(std::abs(value) <= 1e30 * kLoudest);",
+    "test": "mp3_a_wrong_bit_in_what_a_frame_says_of_its_loudness_frightens_nobody"
+  },
+  {
+    "name": "wav: numbers may lie in more bytes than they need",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "                ++layout.bytes;\n",
+    "without": "                break;\n",
+    "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
+  },
+  {
+    "name": "wav: one field alone overrules nobody",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "le32(p + 8) != uint64_t(format.rate) * closely) {",
+    "without": "le32(p + 8) != ~uint64_t(0)) {",
+    "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
+  },
+  {
+    "name": "wav: two that fit nothing are refused",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "            if (layout.bytes * format.channels != block)\n",
+    "without": "            if (layout.bytes == 0)\n",
+    "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
+  },
+  {
+    "name": "the last guard: no number beyond full scale, with no consent either",
+    "file": "src/device/device_output.cpp",
+    "code": " || format.type == SampleType::F32 || format.type == SampleType::F64",
+    "without": "",
+    "test": "without_a_consent_the_last_guard_holds_at_full_scale_and_changes_nothing_below"
   }
 ]
