@@ -27,7 +27,7 @@ layout(std140, binding = 18) uniform WaveformStones {
     mat4 uFogView;
     vec4 uFogLens;
     vec4 uFogRange;
-};
+} blk_WaveformStones;
 layout(location = 0) in vec3 vWorld;
 layout(location = 1) in vec3 vLocal;
 layout(location = 2) flat in vec4 vStone;
@@ -65,12 +65,12 @@ layout(location=1) out vec4 Emission;
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -87,7 +87,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -97,20 +97,20 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 #define SRPSS_TARGET_CLIP
 vec4 srpssTargetClip(vec4 clip, vec2 viewport, vec2 targetPx) {
 #ifndef SRPSS_GL_FORM_TARGET
-    if (srpssConventions.z > 0.5) {
+    if (blk_SrpssConventions.srpssConventions.z > 0.5) {
         vec2 s = viewport / targetPx;
         clip.xy = clip.xy * s + clip.w * (s - 1.0);
         clip.y = -clip.y;
     }
 #endif
-    if (srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
+    if (blk_SrpssConventions.srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
     return clip;
 }
 vec2 srpssSceneUv(vec2 glUv) {
 #ifdef SRPSS_GL_FORM_TARGET
     return glUv;
 #else
-    return srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
+    return blk_SrpssConventions.srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
 #endif
 }
 #endif
@@ -121,7 +121,7 @@ vec2 srpssGlFragPixel(vec2 targetPx) {
 #ifdef SRPSS_GL_FORM_TARGET
     return p;
 #else
-    return vec2(p.x, srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
+    return vec2(p.x, blk_SrpssConventions.srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
 #endif
 }
 vec2 srpssGlFragUv(vec2 viewport, vec2 targetPx) { return srpssGlFragPixel(targetPx) / viewport; }
@@ -139,7 +139,7 @@ bool srpssOutsideItem(vec2 viewport, vec2 targetPx) {
 
 struct Knot {vec4 p;vec4 q;vec4 tangent;vec4 side;vec4 tint;};
 struct Path {vec4 meta;vec4 extra;vec4 colourA;vec4 colourB;Knot knots[256];};
-layout(std430,binding=5) readonly buffer Paths {Path paths[];};
+layout(std430,binding=5) readonly buffer Paths {Path paths[];} blk_Paths;
  // packet origin+scroll, ribbon count
    // Travel Direction: -1 maps world x to the history axis mirrored (0/unset: +1)
 
@@ -153,8 +153,8 @@ const float CARRIED_HEIGHT=0.3;
 const float CARRIED_FAR=20.0;
 
 Knot continuationControl(int owner,int i) {
-    int count=int(paths[owner].meta.x),cap=int(paths[owner].extra.z),start=int(paths[owner].extra.y);
-    return paths[owner].knots[(start+clamp(i,0,count-1))%cap];
+    int count=int(blk_Paths.paths[owner].meta.x),cap=int(blk_Paths.paths[owner].extra.z),start=int(blk_Paths.paths[owner].extra.y);
+    return blk_Paths.paths[owner].knots[(start+clamp(i,0,count-1))%cap];
 }
 // Components: transverse centre y/z, half width, axial twist.
 vec4 continuationValues(Knot k) { return vec4(k.p.yz,k.p.w,k.q.y); }
@@ -163,7 +163,7 @@ vec4 continuationWeights(float u) {
     return vec4(v*v*v,3.0*u3-6.0*u2+4.0,-3.0*u3+3.0*u2+3.0*u+1.0,u3)/6.0;
 }
 vec4 clothField(int owner,float x) {
-    int last=int(paths[owner].meta.x)-1,lo=0,hi=last;
+    int last=int(blk_Paths.paths[owner].meta.x)-1,lo=0,hi=last;
     while(hi-lo>1) { int mid=(lo+hi)/2;if(continuationControl(owner,mid).p.x<=x)lo=mid;else hi=mid; }
     Knot a=continuationControl(owner,lo-1),b=continuationControl(owner,lo),
          c=continuationControl(owner,hi),d=continuationControl(owner,hi+1);
@@ -181,20 +181,20 @@ vec4 clothField(int owner,float x) {
     return av*w.x+bv*w.y+cv*w.z+dv*w.w;
 }
 const int ANCHOR_INSET=2;
-bool continuationAnchored(int owner) { return int(paths[owner].meta.x)>=2*ANCHOR_INSET+2; }
+bool continuationAnchored(int owner) { return int(blk_Paths.paths[owner].meta.x)>=2*ANCHOR_INSET+2; }
 // The anchor segment's first chronological knot: its controls never include an admitted or evicted knot.
 int continuationAnchorKnot(int owner,bool before) {
-    return before?ANCHOR_INSET:int(paths[owner].meta.x)-2-ANCHOR_INSET;
+    return before?ANCHOR_INSET:int(blk_Paths.paths[owner].meta.x)-2-ANCHOR_INSET;
 }
 float continuationAnchor(int owner,bool before) {
-    int last=int(paths[owner].meta.x)-1;
+    int last=int(blk_Paths.paths[owner].meta.x)-1;
     if(!continuationAnchored(owner)) return continuationControl(owner,before?0:last).p.x;
     int i=continuationAnchorKnot(owner,before);
-    return mix(continuationControl(owner,i).p.x,continuationControl(owner,i+1).p.x,clamp(paths[owner].extra.w,0.0,1.0));
+    return mix(continuationControl(owner,i).p.x,continuationControl(owner,i+1).p.x,clamp(blk_Paths.paths[owner].extra.w,0.0,1.0));
 }
 // Exact cloth value and its first/second axial derivatives at x (same spline and guards as clothField).
 void clothJet(int owner,float x,out vec4 value,out vec4 first,out vec4 second) {
-    int last=int(paths[owner].meta.x)-1,lo=0,hi=last;
+    int last=int(blk_Paths.paths[owner].meta.x)-1,lo=0,hi=last;
     while(hi-lo>1) { int mid=(lo+hi)/2;if(continuationControl(owner,mid).p.x<=x)lo=mid;else hi=mid; }
     Knot a=continuationControl(owner,lo-1),b=continuationControl(owner,lo),
          c=continuationControl(owner,hi),d=continuationControl(owner,hi+1);
@@ -223,7 +223,7 @@ float continuationSettled(float phase,float share,float within) {
     return share+(1.0-share)/(1.0+s*s);
 }
 vec2 continuationCentre(int owner,float delta,vec2 first,vec2 second) {
-    float wave=paths[owner].colourB.a,phase=wave*delta;
+    float wave=blk_Paths.paths[owner].colourB.a,phase=wave*delta;
     float turn=phase+0.5*CARRIED_LONG*(sin(CARRIED_SPACING*phase)/CARRIED_SPACING-phase);
     float low=0.5-0.5*cos(CARRIED_CRESTS*phase);
     vec2 share=vec2((1.0-CARRIED_LOW*low*low)*continuationSettled(phase,CARRIED_HEIGHT,CARRIED_FAR),
@@ -232,7 +232,7 @@ vec2 continuationCentre(int owner,float delta,vec2 first,vec2 second) {
     return bend+share*(slope*sin(turn)-bend*cos(turn));
 }
 vec4 continuationField(int owner,float x) {
-    int last=int(paths[owner].meta.x)-1;
+    int last=int(blk_Paths.paths[owner].meta.x)-1;
     if(continuationAnchored(owner)) {
         float tail=continuationAnchor(owner,true),head=continuationAnchor(owner,false);
         bool before=x<=0.5*(tail+head);
@@ -282,30 +282,30 @@ const int GRADE_STOPS=6;
   // rgb, position along the range (0..1, strictly ascending)
                     // world x of position 0, world x of position 1, share, node count
 vec3 graded(vec3 colour, float worldX) {
-    if(uGrade.z<=0.0) return colour;
-    float t=clamp((worldX-uGrade.x)/max(uGrade.y-uGrade.x,1e-3),0.0,1.0);
-    int count=clamp(int(uGrade.w),1,GRADE_STOPS);
-    vec3 grade=uGradeStops[0].rgb;
+    if(blk_WaveformStones.uGrade.z<=0.0) return colour;
+    float t=clamp((worldX-blk_WaveformStones.uGrade.x)/max(blk_WaveformStones.uGrade.y-blk_WaveformStones.uGrade.x,1e-3),0.0,1.0);
+    int count=clamp(int(blk_WaveformStones.uGrade.w),1,GRADE_STOPS);
+    vec3 grade=blk_WaveformStones.uGradeStops[0].rgb;
     for(int i=1;i<count;++i)
-        grade=mix(grade,uGradeStops[i].rgb,smoothstep(uGradeStops[i-1].w,uGradeStops[i].w,t));
-    return mix(colour,grade,clamp(uGrade.z,0.0,1.0));
+        grade=mix(grade,blk_WaveformStones.uGradeStops[i].rgb,smoothstep(blk_WaveformStones.uGradeStops[i-1].w,blk_WaveformStones.uGradeStops[i].w,t));
+    return mix(colour,grade,clamp(blk_WaveformStones.uGrade.z,0.0,1.0));
 }
 
 void packetField(float x,int owner,out vec4 shape,out vec4 light) {
-    float local=(uFieldSide<0.0?-x:x)-uFieldOrigin.x;
+    float local=(blk_WaveformStones.uFieldSide<0.0?-x:x)-blk_WaveformStones.uFieldOrigin.x;
         shape=vec4(0);light=vec4(0);
-        if(owner<int(uFieldOrigin.w) && paths[owner].colourA.a>0.0) {
-            int last=int(paths[owner].meta.x)-1;
+        if(owner<int(blk_WaveformStones.uFieldOrigin.w) && blk_Paths.paths[owner].colourA.a>0.0) {
+            int last=int(blk_Paths.paths[owner].meta.x)-1;
             if(last>0) {
                 float tail=continuationAnchor(owner,true),head=continuationAnchor(owner,false);
                 shape=local<tail || local>head?continuationField(owner,local):clothField(owner,local);
-                shape.xy+=uFieldOrigin.yz;
-                shape.w+=paths[owner].extra.x;
+                shape.xy+=blk_WaveformStones.uFieldOrigin.yz;
+                shape.w+=blk_Paths.paths[owner].extra.x;
                 int lo=0,hi=last;
                 while(hi-lo>1) {int mid=(lo+hi)/2;if(continuationControl(owner,mid).p.x<=local)lo=mid;else hi=mid;}
                 Knot a=continuationControl(owner,lo),b=continuationControl(owner,hi);
                 float t=clamp((local-a.p.x)/max(b.p.x-a.p.x,1e-6),0.0,1.0);
-                vec3 header=0.5*(paths[owner].colourA.rgb+paths[owner].colourB.rgb);
+                vec3 header=0.5*(blk_Paths.paths[owner].colourA.rgb+blk_Paths.paths[owner].colourB.rgb);
                 vec3 ca=mix(header,a.tint.rgb,clamp(a.tint.a,0.0,1.0));
                 vec3 cb=mix(header,b.tint.rgb,clamp(b.tint.a,0.0,1.0));
                 vec3 colour=mix(ca,cb,t);
@@ -318,13 +318,13 @@ layout(binding = 14) uniform sampler2D uBodyField;
  // texture edge x, inverse covered world length
  // floor+gap, floor softness, cross camber, clearance
 float fieldFloor(float y) {
-    float x=(y-uBodyShape.x)/uBodyShape.y;
-    return uBodyShape.x+uBodyShape.y*(max(x,0.0)+log(1.0+exp(-abs(x))));
+    float x=(y-blk_WaveformStones.uBodyShape.x)/blk_WaveformStones.uBodyShape.y;
+    return blk_WaveformStones.uBodyShape.x+blk_WaveformStones.uBodyShape.y*(max(x,0.0)+log(1.0+exp(-abs(x))));
 }
 vec2 fieldSection(vec4 shape,float across) {
     vec2 side=vec2(cos(shape.w),sin(shape.w));
     vec2 bow=vec2(-side.y,side.x);
-    vec2 point=shape.xy+shape.z*(across*side+(1.0-across*across)*uBodyShape.z*bow);
+    vec2 point=shape.xy+shape.z*(across*side+(1.0-across*across)*blk_WaveformStones.uBodyShape.z*bow);
     point.x=fieldFloor(point.x);
     return point;
 }
@@ -339,7 +339,7 @@ vec3 groundLight(vec3 world) {
     return light;
 }
 void sourceField(float x,int owner,out vec4 shape,out vec4 light) {
-    float u=(x-uBodySpan.x)*uBodySpan.y;
+    float u=(x-blk_WaveformStones.uBodySpan.x)*blk_WaveformStones.uBodySpan.y;
     if(u>=0.0 && u<=1.0) {
         shape=textureLod(uBodyField,vec2(u,(float(owner*2)+0.5)/8.0),0.0);   // one level: no derivative
         light=textureLod(uBodyField,vec2(u,(float(owner*2)+1.5)/8.0),0.0);return;
@@ -353,7 +353,7 @@ vec4 bodyField(vec3 world) {
         if(light.a<=0.0)continue;
         // The floor map is 1-Lipschitz: this disk encloses every cambered cross-section point.
         float lowerBound=max(length(world.yz-vec2(fieldFloor(shape.x),shape.y))
-            -shape.z*(1.0+abs(uBodyShape.z)),0.0);
+            -shape.z*(1.0+abs(blk_WaveformStones.uBodyShape.z)),0.0);
         // At 20 units even four maximum-64 HDR sources contribute <0.00016 radiance before fog weighting.
         if(lowerBound>20.0)continue;
         float d=1e4;vec2 a=fieldSection(shape,-1.0);
@@ -376,32 +376,32 @@ layout(binding = 8) uniform sampler3D uFogVolume; // integrated in-scatter (rgb)
     // near, far, slices, 1 + optional focus depth (0: disabled)
 
 float fogDepthFraction(float depth) {
-    if(uFogLens.w>0.0) {
-        float focus=max(uFogRange.w-1.0,0.0);
-        return (asinh((depth-focus)/uFogLens.w)-asinh((uFogRange.x-focus)/uFogLens.w)) /
-            (asinh((uFogRange.y-focus)/uFogLens.w)-asinh((uFogRange.x-focus)/uFogLens.w));
+    if(blk_WaveformStones.uFogLens.w>0.0) {
+        float focus=max(blk_WaveformStones.uFogRange.w-1.0,0.0);
+        return (asinh((depth-focus)/blk_WaveformStones.uFogLens.w)-asinh((blk_WaveformStones.uFogRange.x-focus)/blk_WaveformStones.uFogLens.w)) /
+            (asinh((blk_WaveformStones.uFogRange.y-focus)/blk_WaveformStones.uFogLens.w)-asinh((blk_WaveformStones.uFogRange.x-focus)/blk_WaveformStones.uFogLens.w));
     }
-    return log(max(depth,uFogRange.x)/uFogRange.x)/log(uFogRange.y/uFogRange.x);
+    return log(max(depth,blk_WaveformStones.uFogRange.x)/blk_WaveformStones.uFogRange.x)/log(blk_WaveformStones.uFogRange.y/blk_WaveformStones.uFogRange.x);
 }
 float fogSliceDepth(float f) {
-    if(uFogLens.w>0.0) {
-        float focus=max(uFogRange.w-1.0,0.0);
-        return focus+uFogLens.w*sinh(mix(asinh((uFogRange.x-focus)/uFogLens.w),
-            asinh((uFogRange.y-focus)/uFogLens.w),f/uFogRange.z));
+    if(blk_WaveformStones.uFogLens.w>0.0) {
+        float focus=max(blk_WaveformStones.uFogRange.w-1.0,0.0);
+        return focus+blk_WaveformStones.uFogLens.w*sinh(mix(asinh((blk_WaveformStones.uFogRange.x-focus)/blk_WaveformStones.uFogLens.w),
+            asinh((blk_WaveformStones.uFogRange.y-focus)/blk_WaveformStones.uFogLens.w),f/blk_WaveformStones.uFogRange.z));
     }
-    return uFogRange.x*pow(uFogRange.y/uFogRange.x,f/uFogRange.z);
+    return blk_WaveformStones.uFogRange.x*pow(blk_WaveformStones.uFogRange.y/blk_WaveformStones.uFogRange.x,f/blk_WaveformStones.uFogRange.z);
 }
 
 #ifndef SRPSS_CONVENTIONS_MAPPING
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -418,7 +418,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -426,39 +426,39 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 
 // Volume coordinates of a world point: xy over the view, z the continuous slice (0 at near, slices at far).
 vec3 fogCoordinate(vec3 world) {
-    vec3 v=(uFogView*vec4(world,1.0)).xyz;
-    float depth=uFogLens.w>0.0?-v.z:max(-v.z,1e-4);
-    vec2 ndc=v.xy/(uFogLens.xy*depth);
+    vec3 v=(blk_WaveformStones.uFogView*vec4(world,1.0)).xyz;
+    float depth=blk_WaveformStones.uFogLens.w>0.0?-v.z:max(-v.z,1e-4);
+    vec2 ndc=v.xy/(blk_WaveformStones.uFogLens.xy*depth);
     float slice=fogDepthFraction(depth);
-    return vec3(ndcToUv(ndc),slice*uFogRange.z);
+    return vec3(ndcToUv(ndc),slice*blk_WaveformStones.uFogRange.z);
 }
 vec4 fogVolumeAt(vec3 world) {
     vec3 c=fogCoordinate(world);
     // Texel k holds the integral to the far boundary of slice k; before the first boundary blend from clear air.
     // Level 0 named (the volume has one): no implicit derivative, so a pass may read it after a discard (R-210).
-    vec4 s=textureLod(uFogVolume,clamp(vec3(c.xy,(c.z-0.5)/uFogRange.z),vec3(0.0),vec3(1.0)),0.0);
+    vec4 s=textureLod(uFogVolume,clamp(vec3(c.xy,(c.z-0.5)/blk_WaveformStones.uFogRange.z),vec3(0.0),vec3(1.0)),0.0);
     return mix(vec4(0.0,0.0,0.0,1.0),s,clamp(c.z,0.0,1.0));
 }
 float mistTransmittance(vec3 world) {
-    if(uFogRange.w>0.5) return fogVolumeAt(world).a;
-    if(uMistShape.x<=0.0) return 1.0;
-    vec2 radii=max(uMist.zw,vec2(1e-3));
-    float beyond=max(0.0,length((world.xz-uMist.xy)/radii)-1.0)/uMistShape.x;
-    float low=uMistShape.z>0.0?exp(-max(world.y,0.0)/uMistShape.z):0.0;
-    return exp(-beyond*beyond*(1.0+uMistShape.y*low));
+    if(blk_WaveformStones.uFogRange.w>0.5) return fogVolumeAt(world).a;
+    if(blk_WaveformStones.uMistShape.x<=0.0) return 1.0;
+    vec2 radii=max(blk_WaveformStones.uMist.zw,vec2(1e-3));
+    float beyond=max(0.0,length((world.xz-blk_WaveformStones.uMist.xy)/radii)-1.0)/blk_WaveformStones.uMistShape.x;
+    float low=blk_WaveformStones.uMistShape.z>0.0?exp(-max(world.y,0.0)/blk_WaveformStones.uMistShape.z):0.0;
+    return exp(-beyond*beyond*(1.0+blk_WaveformStones.uMistShape.y*low));
 }
 // The mist's own colour: the backdrop, lit where the haze is low and near the edge of the clear air, fading into
 // darkness deeper in. (Glow by height alone lit the whole far floor.)
 vec3 mistColour(vec3 backdrop, vec3 world) {
-    vec2 radii=max(uMist.zw,vec2(1e-3));
-    float beyond=max(0.0,length((world.xz-uMist.xy)/radii)-1.0)/max(uMistShape.x,1e-3);
-    float low=uMistShape.z>0.0?exp(-max(world.y,0.0)/uMistShape.z):0.0;
+    vec2 radii=max(blk_WaveformStones.uMist.zw,vec2(1e-3));
+    float beyond=max(0.0,length((world.xz-blk_WaveformStones.uMist.xy)/radii)-1.0)/max(blk_WaveformStones.uMistShape.x,1e-3);
+    float low=blk_WaveformStones.uMistShape.z>0.0?exp(-max(world.y,0.0)/blk_WaveformStones.uMistShape.z):0.0;
     // Deeper mist also darkens (the far floor: dark toward the horizon, lit low).
-    return backdrop*(0.35+0.65*exp(-0.25*beyond))*(1.0+uMistShape.w*low*exp(-0.6*beyond*beyond));
+    return backdrop*(0.35+0.65*exp(-0.25*beyond))*(1.0+blk_WaveformStones.uMistShape.w*low*exp(-0.6*beyond*beyond));
 }
 // An opaque surface seen through the mist: the volume's in-scatter in front of it, or the analytic mix.
 vec3 mistOver(vec3 surface, vec3 backdrop, vec3 world) {
-    if(uFogRange.w>0.5) { vec4 fog=fogVolumeAt(world); return surface*fog.a+fog.rgb; }
+    if(blk_WaveformStones.uFogRange.w>0.5) { vec4 fog=fogVolumeAt(world); return surface*fog.a+fog.rgb; }
     return mix(mistColour(backdrop,world),surface,mistTransmittance(world));
 }
 
@@ -549,26 +549,26 @@ const vec3 NIGHT_WAY=normalize(vec3(-0.35,0.8,0.5));
 // `span`: how wide a pixel lies on the surface (world) and how far its facing turns across one, both taken by the caller
 // in uniform control flow. `level`: the finest of the picture's levels it shows; `low`: how far under the horizon a ray still counts, on the horizon.
 vec3 mirroredFrom(vec3 at, vec3 ray, vec2 span, float level, float low) {
-    float gap=uPoolZ-at.z, along=ray.z*sign(gap);
+    float gap=blk_WaveformStones.uPoolZ-at.z, along=ray.z*sign(gap);
     if(along<=0.02) return vec3(0.0);
     vec3 seen=at+ray*(abs(gap)/along);
     if(seen.y<=-low) return vec3(0.0);
     seen.y=max(seen.y,0.0);
-    vec4 clip=uMvp*vec4(seen.x,-seen.y,seen.z,1.0);
+    vec4 clip=blk_WaveformStones.uMvp*vec4(seen.x,-seen.y,seen.z,1.0);
     if(clip.w<=1e-3) return vec3(0.0);
     float apart=span.x+2.0*span.y*abs(gap)/along;
-    vec2 uv=ndcToUv(clip.xy/clip.w), wide=0.5*apart/clip.w*vec2(length(vec3(uMvp[0][0],uMvp[1][0],uMvp[2][0])),
-                                                                length(vec3(uMvp[0][1],uMvp[1][1],uMvp[2][1])));
+    vec2 uv=ndcToUv(clip.xy/clip.w), wide=0.5*apart/clip.w*vec2(length(vec3(blk_WaveformStones.uMvp[0][0],blk_WaveformStones.uMvp[1][0],blk_WaveformStones.uMvp[2][0])),
+                                                                length(vec3(blk_WaveformStones.uMvp[0][1],blk_WaveformStones.uMvp[1][1],blk_WaveformStones.uMvp[2][1])));
     vec2 inside=smoothstep(vec2(-0.08),vec2(0.02),uv)*smoothstep(vec2(-0.08),vec2(0.02),1.0-uv);
     vec3 light=vec3(0.0);
-    if(uFloor.z>0.0) light+=textureLod(uReflection,uv,max(log2(max(wide.x,wide.y)*float(textureSize(uReflection,0).y)),level)).rgb*uFloor.z*DRAWN_OUT;
-    if(uMirror.x>0.0) light+=textureLod(uClothPicture,uv,max(log2(max(wide.x,wide.y)*float(textureSize(uClothPicture,0).y)),level)).rgb
-                             *(1.0-exp(-uMirror.x));
+    if(blk_WaveformStones.uFloor.z>0.0) light+=textureLod(uReflection,uv,max(log2(max(wide.x,wide.y)*float(textureSize(uReflection,0).y)),level)).rgb*blk_WaveformStones.uFloor.z*DRAWN_OUT;
+    if(blk_WaveformStones.uMirror.x>0.0) light+=textureLod(uClothPicture,uv,max(log2(max(wide.x,wide.y)*float(textureSize(uClothPicture,0).y)),level)).rgb
+                             *(1.0-exp(-blk_WaveformStones.uMirror.x));
     return min(light,vec3(8.0))*inside.x*inside.y;
 }
 void main() {
-    srpssItemOnly(uViewport,u_target_px);
-    vec3 local=vLocal, away=uEye-vWorld, view=normalize(away);
+    srpssItemOnly(blk_WaveformStones.uViewport,blk_WaveformStones.u_target_px);
+    vec3 local=vLocal, away=blk_WaveformStones.uEye-vWorld, view=normalize(away);
     // The worn planes' own facing, and the rock's grain on it where a pixel is fine enough to show it.
     vec3 face=stoneFace(normalize(local),int(vStone.z+0.5)).xyz/vReach.xyz;
     float fine=length(fwidth(local));
@@ -604,14 +604,14 @@ void main() {
         open=mix(open,GRIT*mix(1.0,0.4+2.4*one.x*one.y,seen)*exp(-2.5*max((vReach.w-vWorld.y)/vReach.y-0.3,0.0)),below);
         speck=mix(speck,mix(1.0,3.0*one.x*one.y,seen),below);
     }
-    float spread=max(uMaterial.w,1.0);
-    vec3 pool=uFogLit==1?groundLight(vec3(vWorld.x,0.0,uPoolZ+(vWorld.z-uPoolZ)/spread))*uPool/sqrt(spread):vec3(0.0);
-    vec3 toLight=normalize(vec3(0.0,LIGHT_HEIGHT-vWorld.y,uPoolZ-vWorld.z));
-    float reach=mix(uBound.z,1.0,exp(-max(vWorld.z-uPoolZ,0.0)/max(uBound.y,1e-3)));
+    float spread=max(blk_WaveformStones.uMaterial.w,1.0);
+    vec3 pool=blk_WaveformStones.uFogLit==1?groundLight(vec3(vWorld.x,0.0,blk_WaveformStones.uPoolZ+(vWorld.z-blk_WaveformStones.uPoolZ)/spread))*blk_WaveformStones.uPool/sqrt(spread):vec3(0.0);
+    vec3 toLight=normalize(vec3(0.0,LIGHT_HEIGHT-vWorld.y,blk_WaveformStones.uPoolZ-vWorld.z));
+    float reach=mix(blk_WaveformStones.uBound.z,1.0,exp(-max(vWorld.z-blk_WaveformStones.uPoolZ,0.0)/max(blk_WaveformStones.uBound.y,1e-3)));
     vec3 rock=ROCK*mix(0.5,1.7,vStone.w);
-    float across=(uPoolZ-vWorld.z)/SPILL_REACH;
-    vec3 spill=mirroredFrom(vWorld,normalize(vec3(0.0,0.55*LIGHT_HEIGHT-vWorld.y,uPoolZ-vWorld.z)),span,SPILL_LEVEL,3.0)/(1.0+across*across);
-    vec3 colour=rock*open*((pool*6.0+spill*SPILL)*max(dot(normal,toLight)+0.25,0.0)+(uAmbient+uKey)*reach*(0.6+0.4*normal.y));
+    float across=(blk_WaveformStones.uPoolZ-vWorld.z)/SPILL_REACH;
+    vec3 spill=mirroredFrom(vWorld,normalize(vec3(0.0,0.55*LIGHT_HEIGHT-vWorld.y,blk_WaveformStones.uPoolZ-vWorld.z)),span,SPILL_LEVEL,3.0)/(1.0+across*across);
+    vec3 colour=rock*open*((pool*6.0+spill*SPILL)*max(dot(normal,toLight)+0.25,0.0)+(blk_WaveformStones.uAmbient+blk_WaveformStones.uKey)*reach*(0.6+0.4*normal.y));
     // The coat of water.
     float facing=clamp(dot(normal,view),0.0,1.0), film=COAT+(1.0-COAT)*pow(1.0-facing,5.0);
     vec3 ray=reflect(-view,normal);
@@ -625,15 +625,15 @@ void main() {
     coat+=(0.85*NIGHT+2.0*pool+2.5*around+22.0*spill)*glint*open*reach;
     // The haze overhead, lit by the ribbons: a broad soft sheen on every face turned up to it, which shows the cuts.
     float overhead=smoothstep(0.1,0.95,ray.y);
-    coat+=(uBackdrop+HAZE*(0.6*pool+0.3*NIGHT+0.8*around+12.0*spill)*overhead*overhead)*sees;
-    float pixel=length(away)/(0.5*uViewport.y*length(vec3(uMvp[0][1],uMvp[1][1],uMvp[2][1])));
+    coat+=(blk_WaveformStones.uBackdrop+HAZE*(0.6*pool+0.3*NIGHT+0.8*around+12.0*spill)*overhead*overhead)*sees;
+    float pixel=length(away)/(0.5*blk_WaveformStones.uViewport.y*length(vec3(blk_WaveformStones.uMvp[0][1],blk_WaveformStones.uMvp[1][1],blk_WaveformStones.uMvp[2][1])));
     // As thin as the water that climbs the stone: never over the top of one that stands barely out of it.
     float high=max(min(CURL,0.22*max(vReach.w+vReach.y,0.0)),1.2*pixel), ground=vReach.w-0.12*vReach.y;
-    float curl=uPuddles.x>0.0?(1.0-smoothstep(0.35*high,high,vWorld.y))*(1.0-smoothstep(high,3.0*high,ground)):0.0;
+    float curl=blk_WaveformStones.uPuddles.x>0.0?(1.0-smoothstep(0.35*high,high,vWorld.y))*(1.0-smoothstep(high,3.0*high,ground)):0.0;
     if(curl>0.0) coat+=mirroredFrom(vWorld,reflect(-view,vec3(0.0,1.0,0.0)),span,CURL_LEVEL,1.0)*CURL_GAIN*curl*min(CURL/high,1.0)*mix(0.35,1.0,speck);
     colour+=coat;
     float clear=mistTransmittance(vWorld);
-    FragColor=vec4(mistOver(colour,uBackdrop,vWorld),1.0);
+    FragColor=vec4(mistOver(colour,blk_WaveformStones.uBackdrop,vWorld),1.0);
     vec3 glowing=coat*clear;
     Emission=vec4(glowing,dot(glowing,vec3(0.2126,0.7152,0.0722)));
 }

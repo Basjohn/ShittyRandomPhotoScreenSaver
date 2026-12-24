@@ -45,25 +45,25 @@ layout(std140, binding = 18) uniform WaveformFloor {
     vec4 uFogRange;
     vec4 uReflectionLook;
     vec4 uReflectionContact;
-};
+} blk_WaveformFloor;
 
 layout(binding = 13) uniform sampler2D uFloorGiveField;
   // field edge x (world), inverse covered length (0: off), maximum depth, x derivative step
 float floorGiveDepth(vec2 xz) {
-    float u=(xz.x-uFloorGive.x)*uFloorGive.y;
+    float u=(xz.x-blk_WaveformFloor.uFloorGive.x)*blk_WaveformFloor.uFloorGive.y;
     if(u<=0.0 || u>=1.0) return 0.0;
     vec4 depth=textureLod(uFloorGiveField,vec2(u,0.5/3.0),0.0);
     vec4 centre=textureLod(uFloorGiveField,vec2(u,1.5/3.0),0.0);
     vec4 inverse=textureLod(uFloorGiveField,vec2(u,2.5/3.0),0.0);
     vec4 d=xz.y-centre;
     float total=dot(depth,exp(-d*d*inverse));
-    return uFloorGive.z*(1.0-exp(-total/uFloorGive.z));
+    return blk_WaveformFloor.uFloorGive.z*(1.0-exp(-total/blk_WaveformFloor.uFloorGive.z));
 }
 // d depth / d (x, z): central differences, one field column along x.
 vec2 floorGiveGradient(vec2 xz) {
-    vec2 e=vec2(uFloorGive.w,0.05);
+    vec2 e=vec2(blk_WaveformFloor.uFloorGive.w,0.05);
     vec2 above=xz+vec2(0.0,e.y), below=xz-vec2(0.0,e.y);
-    float u=(above.x-uFloorGive.x)*uFloorGive.y;
+    float u=(above.x-blk_WaveformFloor.uFloorGive.x)*blk_WaveformFloor.uFloorGive.y;
     float zDifference=0.0;
     if(!(u<=0.0 || u>=1.0)) {
         vec4 depth=textureLod(uFloorGiveField,vec2(u,0.5/3.0),0.0);
@@ -72,8 +72,8 @@ vec2 floorGiveGradient(vec2 xz) {
         vec4 dAbove=above.y-centre, dBelow=below.y-centre;
         float totalAbove=dot(depth,exp(-dAbove*dAbove*inverse));
         float totalBelow=dot(depth,exp(-dBelow*dBelow*inverse));
-        float depthAbove=uFloorGive.z*(1.0-exp(-totalAbove/uFloorGive.z));
-        float depthBelow=uFloorGive.z*(1.0-exp(-totalBelow/uFloorGive.z));
+        float depthAbove=blk_WaveformFloor.uFloorGive.z*(1.0-exp(-totalAbove/blk_WaveformFloor.uFloorGive.z));
+        float depthBelow=blk_WaveformFloor.uFloorGive.z*(1.0-exp(-totalBelow/blk_WaveformFloor.uFloorGive.z));
         zDifference=depthAbove-depthBelow;
     }
     return vec2(floorGiveDepth(xz+vec2(e.x,0.0))-floorGiveDepth(xz-vec2(e.x,0.0)),
@@ -87,20 +87,20 @@ layout(location = 0) in vec2 vFloorNdc;   // the vertex stage's location (portab
 bool floorWorldHit(out vec3 world, out float depth) {
     // A miss leaves the eye's foot point (defined, so the quad's derivatives taken before the miss discards read a
     // value, never an unwritten one).
-    world=vec3(uEye.x,0.0,uEye.z);
+    world=vec3(blk_WaveformFloor.uEye.x,0.0,blk_WaveformFloor.uEye.z);
     depth=1.0;
-    vec4 b=uFloorInverseMvp*vec4(vFloorNdc,1.0,1.0);
+    vec4 b=blk_WaveformFloor.uFloorInverseMvp*vec4(vFloorNdc,1.0,1.0);
     vec3 farPoint=b.xyz/b.w;
-    vec3 origin=uEye;
+    vec3 origin=blk_WaveformFloor.uEye;
     vec3 direction=normalize(farPoint-origin);
     if(direction.y>=0.0)return false;
     float distance_=-origin.y/direction.y;
     if(distance_<=0.0)return false;
     world=origin+direction*distance_;
     world.y=0.0;
-    if(uFloorGive.y>0.0) {
+    if(blk_WaveformFloor.uFloorGive.y>0.0) {
         const int STEPS=24;
-        float near_=distance_,far_=distance_+uFloorGive.z/max(-direction.y,1e-4);
+        float near_=distance_,far_=distance_+blk_WaveformFloor.uFloorGive.z/max(-direction.y,1e-4);
         float above=near_,below=far_;
         for(int i=1;i<STEPS;i++) {
             float t=mix(near_,far_,float(i)/float(STEPS));
@@ -116,7 +116,7 @@ bool floorWorldHit(out vec3 world, out float depth) {
         world=origin+direction*below;
         world.y=-floorGiveDepth(world.xz);
     }
-    vec4 clip=uMvp*vec4(world,1.0);
+    vec4 clip=blk_WaveformFloor.uMvp*vec4(world,1.0);
     // Strictly below the clear depth, so the far ground survives GL_LESS.
     depth=clamp(0.5*(clip.z/clip.w+1.0),0.0,uintBitsToFloat(0x3f7fffffu));
     return true;
@@ -190,12 +190,12 @@ layout(location=1) out vec4 Emission;
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -212,7 +212,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -222,20 +222,20 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 #define SRPSS_TARGET_CLIP
 vec4 srpssTargetClip(vec4 clip, vec2 viewport, vec2 targetPx) {
 #ifndef SRPSS_GL_FORM_TARGET
-    if (srpssConventions.z > 0.5) {
+    if (blk_SrpssConventions.srpssConventions.z > 0.5) {
         vec2 s = viewport / targetPx;
         clip.xy = clip.xy * s + clip.w * (s - 1.0);
         clip.y = -clip.y;
     }
 #endif
-    if (srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
+    if (blk_SrpssConventions.srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
     return clip;
 }
 vec2 srpssSceneUv(vec2 glUv) {
 #ifdef SRPSS_GL_FORM_TARGET
     return glUv;
 #else
-    return srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
+    return blk_SrpssConventions.srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
 #endif
 }
 #endif
@@ -246,7 +246,7 @@ vec2 srpssGlFragPixel(vec2 targetPx) {
 #ifdef SRPSS_GL_FORM_TARGET
     return p;
 #else
-    return vec2(p.x, srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
+    return vec2(p.x, blk_SrpssConventions.srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
 #endif
 }
 vec2 srpssGlFragUv(vec2 viewport, vec2 targetPx) { return srpssGlFragPixel(targetPx) / viewport; }
@@ -264,7 +264,7 @@ bool srpssOutsideItem(vec2 viewport, vec2 targetPx) {
 
 struct Knot {vec4 p;vec4 q;vec4 tangent;vec4 side;vec4 tint;};
 struct Path {vec4 meta;vec4 extra;vec4 colourA;vec4 colourB;Knot knots[256];};
-layout(std430,binding=5) readonly buffer Paths {Path paths[];};
+layout(std430,binding=5) readonly buffer Paths {Path paths[];} blk_Paths;
  // packet origin+scroll, ribbon count
    // Travel Direction: -1 maps world x to the history axis mirrored (0/unset: +1)
 
@@ -278,8 +278,8 @@ const float CARRIED_HEIGHT=0.3;
 const float CARRIED_FAR=20.0;
 
 Knot continuationControl(int owner,int i) {
-    int count=int(paths[owner].meta.x),cap=int(paths[owner].extra.z),start=int(paths[owner].extra.y);
-    return paths[owner].knots[(start+clamp(i,0,count-1))%cap];
+    int count=int(blk_Paths.paths[owner].meta.x),cap=int(blk_Paths.paths[owner].extra.z),start=int(blk_Paths.paths[owner].extra.y);
+    return blk_Paths.paths[owner].knots[(start+clamp(i,0,count-1))%cap];
 }
 // Components: transverse centre y/z, half width, axial twist.
 vec4 continuationValues(Knot k) { return vec4(k.p.yz,k.p.w,k.q.y); }
@@ -288,7 +288,7 @@ vec4 continuationWeights(float u) {
     return vec4(v*v*v,3.0*u3-6.0*u2+4.0,-3.0*u3+3.0*u2+3.0*u+1.0,u3)/6.0;
 }
 vec4 clothField(int owner,float x) {
-    int last=int(paths[owner].meta.x)-1,lo=0,hi=last;
+    int last=int(blk_Paths.paths[owner].meta.x)-1,lo=0,hi=last;
     while(hi-lo>1) { int mid=(lo+hi)/2;if(continuationControl(owner,mid).p.x<=x)lo=mid;else hi=mid; }
     Knot a=continuationControl(owner,lo-1),b=continuationControl(owner,lo),
          c=continuationControl(owner,hi),d=continuationControl(owner,hi+1);
@@ -306,20 +306,20 @@ vec4 clothField(int owner,float x) {
     return av*w.x+bv*w.y+cv*w.z+dv*w.w;
 }
 const int ANCHOR_INSET=2;
-bool continuationAnchored(int owner) { return int(paths[owner].meta.x)>=2*ANCHOR_INSET+2; }
+bool continuationAnchored(int owner) { return int(blk_Paths.paths[owner].meta.x)>=2*ANCHOR_INSET+2; }
 // The anchor segment's first chronological knot: its controls never include an admitted or evicted knot.
 int continuationAnchorKnot(int owner,bool before) {
-    return before?ANCHOR_INSET:int(paths[owner].meta.x)-2-ANCHOR_INSET;
+    return before?ANCHOR_INSET:int(blk_Paths.paths[owner].meta.x)-2-ANCHOR_INSET;
 }
 float continuationAnchor(int owner,bool before) {
-    int last=int(paths[owner].meta.x)-1;
+    int last=int(blk_Paths.paths[owner].meta.x)-1;
     if(!continuationAnchored(owner)) return continuationControl(owner,before?0:last).p.x;
     int i=continuationAnchorKnot(owner,before);
-    return mix(continuationControl(owner,i).p.x,continuationControl(owner,i+1).p.x,clamp(paths[owner].extra.w,0.0,1.0));
+    return mix(continuationControl(owner,i).p.x,continuationControl(owner,i+1).p.x,clamp(blk_Paths.paths[owner].extra.w,0.0,1.0));
 }
 // Exact cloth value and its first/second axial derivatives at x (same spline and guards as clothField).
 void clothJet(int owner,float x,out vec4 value,out vec4 first,out vec4 second) {
-    int last=int(paths[owner].meta.x)-1,lo=0,hi=last;
+    int last=int(blk_Paths.paths[owner].meta.x)-1,lo=0,hi=last;
     while(hi-lo>1) { int mid=(lo+hi)/2;if(continuationControl(owner,mid).p.x<=x)lo=mid;else hi=mid; }
     Knot a=continuationControl(owner,lo-1),b=continuationControl(owner,lo),
          c=continuationControl(owner,hi),d=continuationControl(owner,hi+1);
@@ -348,7 +348,7 @@ float continuationSettled(float phase,float share,float within) {
     return share+(1.0-share)/(1.0+s*s);
 }
 vec2 continuationCentre(int owner,float delta,vec2 first,vec2 second) {
-    float wave=paths[owner].colourB.a,phase=wave*delta;
+    float wave=blk_Paths.paths[owner].colourB.a,phase=wave*delta;
     float turn=phase+0.5*CARRIED_LONG*(sin(CARRIED_SPACING*phase)/CARRIED_SPACING-phase);
     float low=0.5-0.5*cos(CARRIED_CRESTS*phase);
     vec2 share=vec2((1.0-CARRIED_LOW*low*low)*continuationSettled(phase,CARRIED_HEIGHT,CARRIED_FAR),
@@ -357,7 +357,7 @@ vec2 continuationCentre(int owner,float delta,vec2 first,vec2 second) {
     return bend+share*(slope*sin(turn)-bend*cos(turn));
 }
 vec4 continuationField(int owner,float x) {
-    int last=int(paths[owner].meta.x)-1;
+    int last=int(blk_Paths.paths[owner].meta.x)-1;
     if(continuationAnchored(owner)) {
         float tail=continuationAnchor(owner,true),head=continuationAnchor(owner,false);
         bool before=x<=0.5*(tail+head);
@@ -407,30 +407,30 @@ const int GRADE_STOPS=6;
   // rgb, position along the range (0..1, strictly ascending)
                     // world x of position 0, world x of position 1, share, node count
 vec3 graded(vec3 colour, float worldX) {
-    if(uGrade.z<=0.0) return colour;
-    float t=clamp((worldX-uGrade.x)/max(uGrade.y-uGrade.x,1e-3),0.0,1.0);
-    int count=clamp(int(uGrade.w),1,GRADE_STOPS);
-    vec3 grade=uGradeStops[0].rgb;
+    if(blk_WaveformFloor.uGrade.z<=0.0) return colour;
+    float t=clamp((worldX-blk_WaveformFloor.uGrade.x)/max(blk_WaveformFloor.uGrade.y-blk_WaveformFloor.uGrade.x,1e-3),0.0,1.0);
+    int count=clamp(int(blk_WaveformFloor.uGrade.w),1,GRADE_STOPS);
+    vec3 grade=blk_WaveformFloor.uGradeStops[0].rgb;
     for(int i=1;i<count;++i)
-        grade=mix(grade,uGradeStops[i].rgb,smoothstep(uGradeStops[i-1].w,uGradeStops[i].w,t));
-    return mix(colour,grade,clamp(uGrade.z,0.0,1.0));
+        grade=mix(grade,blk_WaveformFloor.uGradeStops[i].rgb,smoothstep(blk_WaveformFloor.uGradeStops[i-1].w,blk_WaveformFloor.uGradeStops[i].w,t));
+    return mix(colour,grade,clamp(blk_WaveformFloor.uGrade.z,0.0,1.0));
 }
 
 void packetField(float x,int owner,out vec4 shape,out vec4 light) {
-    float local=(uFieldSide<0.0?-x:x)-uFieldOrigin.x;
+    float local=(blk_WaveformFloor.uFieldSide<0.0?-x:x)-blk_WaveformFloor.uFieldOrigin.x;
         shape=vec4(0);light=vec4(0);
-        if(owner<int(uFieldOrigin.w) && paths[owner].colourA.a>0.0) {
-            int last=int(paths[owner].meta.x)-1;
+        if(owner<int(blk_WaveformFloor.uFieldOrigin.w) && blk_Paths.paths[owner].colourA.a>0.0) {
+            int last=int(blk_Paths.paths[owner].meta.x)-1;
             if(last>0) {
                 float tail=continuationAnchor(owner,true),head=continuationAnchor(owner,false);
                 shape=local<tail || local>head?continuationField(owner,local):clothField(owner,local);
-                shape.xy+=uFieldOrigin.yz;
-                shape.w+=paths[owner].extra.x;
+                shape.xy+=blk_WaveformFloor.uFieldOrigin.yz;
+                shape.w+=blk_Paths.paths[owner].extra.x;
                 int lo=0,hi=last;
                 while(hi-lo>1) {int mid=(lo+hi)/2;if(continuationControl(owner,mid).p.x<=local)lo=mid;else hi=mid;}
                 Knot a=continuationControl(owner,lo),b=continuationControl(owner,hi);
                 float t=clamp((local-a.p.x)/max(b.p.x-a.p.x,1e-6),0.0,1.0);
-                vec3 header=0.5*(paths[owner].colourA.rgb+paths[owner].colourB.rgb);
+                vec3 header=0.5*(blk_Paths.paths[owner].colourA.rgb+blk_Paths.paths[owner].colourB.rgb);
                 vec3 ca=mix(header,a.tint.rgb,clamp(a.tint.a,0.0,1.0));
                 vec3 cb=mix(header,b.tint.rgb,clamp(b.tint.a,0.0,1.0));
                 vec3 colour=mix(ca,cb,t);
@@ -443,13 +443,13 @@ layout(binding = 14) uniform sampler2D uBodyField;
  // texture edge x, inverse covered world length
  // floor+gap, floor softness, cross camber, clearance
 float fieldFloor(float y) {
-    float x=(y-uBodyShape.x)/uBodyShape.y;
-    return uBodyShape.x+uBodyShape.y*(max(x,0.0)+log(1.0+exp(-abs(x))));
+    float x=(y-blk_WaveformFloor.uBodyShape.x)/blk_WaveformFloor.uBodyShape.y;
+    return blk_WaveformFloor.uBodyShape.x+blk_WaveformFloor.uBodyShape.y*(max(x,0.0)+log(1.0+exp(-abs(x))));
 }
 vec2 fieldSection(vec4 shape,float across) {
     vec2 side=vec2(cos(shape.w),sin(shape.w));
     vec2 bow=vec2(-side.y,side.x);
-    vec2 point=shape.xy+shape.z*(across*side+(1.0-across*across)*uBodyShape.z*bow);
+    vec2 point=shape.xy+shape.z*(across*side+(1.0-across*across)*blk_WaveformFloor.uBodyShape.z*bow);
     point.x=fieldFloor(point.x);
     return point;
 }
@@ -464,7 +464,7 @@ vec3 groundLight(vec3 world) {
     return light;
 }
 void sourceField(float x,int owner,out vec4 shape,out vec4 light) {
-    float u=(x-uBodySpan.x)*uBodySpan.y;
+    float u=(x-blk_WaveformFloor.uBodySpan.x)*blk_WaveformFloor.uBodySpan.y;
     if(u>=0.0 && u<=1.0) {
         shape=textureLod(uBodyField,vec2(u,(float(owner*2)+0.5)/8.0),0.0);   // one level: no derivative
         light=textureLod(uBodyField,vec2(u,(float(owner*2)+1.5)/8.0),0.0);return;
@@ -478,7 +478,7 @@ vec4 bodyField(vec3 world) {
         if(light.a<=0.0)continue;
         // The floor map is 1-Lipschitz: this disk encloses every cambered cross-section point.
         float lowerBound=max(length(world.yz-vec2(fieldFloor(shape.x),shape.y))
-            -shape.z*(1.0+abs(uBodyShape.z)),0.0);
+            -shape.z*(1.0+abs(blk_WaveformFloor.uBodyShape.z)),0.0);
         // At 20 units even four maximum-64 HDR sources contribute <0.00016 radiance before fog weighting.
         if(lowerBound>20.0)continue;
         float d=1e4;vec2 a=fieldSection(shape,-1.0);
@@ -501,32 +501,32 @@ layout(binding = 8) uniform sampler3D uFogVolume; // integrated in-scatter (rgb)
     // near, far, slices, 1 + optional focus depth (0: disabled)
 
 float fogDepthFraction(float depth) {
-    if(uFogLens.w>0.0) {
-        float focus=max(uFogRange.w-1.0,0.0);
-        return (asinh((depth-focus)/uFogLens.w)-asinh((uFogRange.x-focus)/uFogLens.w)) /
-            (asinh((uFogRange.y-focus)/uFogLens.w)-asinh((uFogRange.x-focus)/uFogLens.w));
+    if(blk_WaveformFloor.uFogLens.w>0.0) {
+        float focus=max(blk_WaveformFloor.uFogRange.w-1.0,0.0);
+        return (asinh((depth-focus)/blk_WaveformFloor.uFogLens.w)-asinh((blk_WaveformFloor.uFogRange.x-focus)/blk_WaveformFloor.uFogLens.w)) /
+            (asinh((blk_WaveformFloor.uFogRange.y-focus)/blk_WaveformFloor.uFogLens.w)-asinh((blk_WaveformFloor.uFogRange.x-focus)/blk_WaveformFloor.uFogLens.w));
     }
-    return log(max(depth,uFogRange.x)/uFogRange.x)/log(uFogRange.y/uFogRange.x);
+    return log(max(depth,blk_WaveformFloor.uFogRange.x)/blk_WaveformFloor.uFogRange.x)/log(blk_WaveformFloor.uFogRange.y/blk_WaveformFloor.uFogRange.x);
 }
 float fogSliceDepth(float f) {
-    if(uFogLens.w>0.0) {
-        float focus=max(uFogRange.w-1.0,0.0);
-        return focus+uFogLens.w*sinh(mix(asinh((uFogRange.x-focus)/uFogLens.w),
-            asinh((uFogRange.y-focus)/uFogLens.w),f/uFogRange.z));
+    if(blk_WaveformFloor.uFogLens.w>0.0) {
+        float focus=max(blk_WaveformFloor.uFogRange.w-1.0,0.0);
+        return focus+blk_WaveformFloor.uFogLens.w*sinh(mix(asinh((blk_WaveformFloor.uFogRange.x-focus)/blk_WaveformFloor.uFogLens.w),
+            asinh((blk_WaveformFloor.uFogRange.y-focus)/blk_WaveformFloor.uFogLens.w),f/blk_WaveformFloor.uFogRange.z));
     }
-    return uFogRange.x*pow(uFogRange.y/uFogRange.x,f/uFogRange.z);
+    return blk_WaveformFloor.uFogRange.x*pow(blk_WaveformFloor.uFogRange.y/blk_WaveformFloor.uFogRange.x,f/blk_WaveformFloor.uFogRange.z);
 }
 
 #ifndef SRPSS_CONVENTIONS_MAPPING
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -543,7 +543,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -551,39 +551,39 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 
 // Volume coordinates of a world point: xy over the view, z the continuous slice (0 at near, slices at far).
 vec3 fogCoordinate(vec3 world) {
-    vec3 v=(uFogView*vec4(world,1.0)).xyz;
-    float depth=uFogLens.w>0.0?-v.z:max(-v.z,1e-4);
-    vec2 ndc=v.xy/(uFogLens.xy*depth);
+    vec3 v=(blk_WaveformFloor.uFogView*vec4(world,1.0)).xyz;
+    float depth=blk_WaveformFloor.uFogLens.w>0.0?-v.z:max(-v.z,1e-4);
+    vec2 ndc=v.xy/(blk_WaveformFloor.uFogLens.xy*depth);
     float slice=fogDepthFraction(depth);
-    return vec3(ndcToUv(ndc),slice*uFogRange.z);
+    return vec3(ndcToUv(ndc),slice*blk_WaveformFloor.uFogRange.z);
 }
 vec4 fogVolumeAt(vec3 world) {
     vec3 c=fogCoordinate(world);
     // Texel k holds the integral to the far boundary of slice k; before the first boundary blend from clear air.
     // Level 0 named (the volume has one): no implicit derivative, so a pass may read it after a discard (R-210).
-    vec4 s=textureLod(uFogVolume,clamp(vec3(c.xy,(c.z-0.5)/uFogRange.z),vec3(0.0),vec3(1.0)),0.0);
+    vec4 s=textureLod(uFogVolume,clamp(vec3(c.xy,(c.z-0.5)/blk_WaveformFloor.uFogRange.z),vec3(0.0),vec3(1.0)),0.0);
     return mix(vec4(0.0,0.0,0.0,1.0),s,clamp(c.z,0.0,1.0));
 }
 float mistTransmittance(vec3 world) {
-    if(uFogRange.w>0.5) return fogVolumeAt(world).a;
-    if(uMistShape.x<=0.0) return 1.0;
-    vec2 radii=max(uMist.zw,vec2(1e-3));
-    float beyond=max(0.0,length((world.xz-uMist.xy)/radii)-1.0)/uMistShape.x;
-    float low=uMistShape.z>0.0?exp(-max(world.y,0.0)/uMistShape.z):0.0;
-    return exp(-beyond*beyond*(1.0+uMistShape.y*low));
+    if(blk_WaveformFloor.uFogRange.w>0.5) return fogVolumeAt(world).a;
+    if(blk_WaveformFloor.uMistShape.x<=0.0) return 1.0;
+    vec2 radii=max(blk_WaveformFloor.uMist.zw,vec2(1e-3));
+    float beyond=max(0.0,length((world.xz-blk_WaveformFloor.uMist.xy)/radii)-1.0)/blk_WaveformFloor.uMistShape.x;
+    float low=blk_WaveformFloor.uMistShape.z>0.0?exp(-max(world.y,0.0)/blk_WaveformFloor.uMistShape.z):0.0;
+    return exp(-beyond*beyond*(1.0+blk_WaveformFloor.uMistShape.y*low));
 }
 // The mist's own colour: the backdrop, lit where the haze is low and near the edge of the clear air, fading into
 // darkness deeper in. (Glow by height alone lit the whole far floor.)
 vec3 mistColour(vec3 backdrop, vec3 world) {
-    vec2 radii=max(uMist.zw,vec2(1e-3));
-    float beyond=max(0.0,length((world.xz-uMist.xy)/radii)-1.0)/max(uMistShape.x,1e-3);
-    float low=uMistShape.z>0.0?exp(-max(world.y,0.0)/uMistShape.z):0.0;
+    vec2 radii=max(blk_WaveformFloor.uMist.zw,vec2(1e-3));
+    float beyond=max(0.0,length((world.xz-blk_WaveformFloor.uMist.xy)/radii)-1.0)/max(blk_WaveformFloor.uMistShape.x,1e-3);
+    float low=blk_WaveformFloor.uMistShape.z>0.0?exp(-max(world.y,0.0)/blk_WaveformFloor.uMistShape.z):0.0;
     // Deeper mist also darkens (the far floor: dark toward the horizon, lit low).
-    return backdrop*(0.35+0.65*exp(-0.25*beyond))*(1.0+uMistShape.w*low*exp(-0.6*beyond*beyond));
+    return backdrop*(0.35+0.65*exp(-0.25*beyond))*(1.0+blk_WaveformFloor.uMistShape.w*low*exp(-0.6*beyond*beyond));
 }
 // An opaque surface seen through the mist: the volume's in-scatter in front of it, or the analytic mix.
 vec3 mistOver(vec3 surface, vec3 backdrop, vec3 world) {
-    if(uFogRange.w>0.5) { vec4 fog=fogVolumeAt(world); return surface*fog.a+fog.rgb; }
+    if(blk_WaveformFloor.uFogRange.w>0.5) { vec4 fog=fogVolumeAt(world); return surface*fog.a+fog.rgb; }
     return mix(mistColour(backdrop,world),surface,mistTransmittance(world));
 }
 
@@ -822,7 +822,7 @@ vec3 columnReflection(vec2 screenUv, vec2 dScreenUvdx, vec2 dScreenUvdy, vec2 of
                                       REFLECTION_ANISOTROPY);
         float raw=max(dot(sample_.rgb,vec3(0.2126,0.7152,0.0722)),0.0);
         float height=raw>1e-6?max(sample_.a/raw,0.0):0.0;
-        float spread=uMaterialShape.z/(uMaterialShape.z+height);
+        float spread=blk_WaveformFloor.uMaterialShape.z/(blk_WaveformFloor.uMaterialShape.z+height);
         spread*=spread;  // the glossy lobe spreads in both image axes
         vec3 tap=sample_.rgb*spread;
         float luminance=raw*spread;
@@ -945,9 +945,9 @@ vec4 mirrorPools(vec2 uv, float radius, float widest, float grain) {
 
 // Where on screen a surface tilted to `normal` shows what lies `reach` along its reflected ray, less the pixel itself.
 vec2 bentReflection(vec3 world, vec3 normal, vec2 screenUv, float reach) {
-    vec3 target=world+reflect(normalize(world-uEye),normal)*reach;
+    vec3 target=world+reflect(normalize(world-blk_WaveformFloor.uEye),normal)*reach;
     target.y=-target.y;
-    vec4 clip=uMvp*vec4(target,1.0);
+    vec4 clip=blk_WaveformFloor.uMvp*vec4(target,1.0);
     if(clip.w<=1e-4) return vec2(0.0);
     return clamp(ndcToUv(clip.xy/clip.w)-screenUv,vec2(-0.25),vec2(0.25));
 }
@@ -956,21 +956,21 @@ vec2 bentReflection(vec3 world, vec3 normal, vec2 screenUv, float reach) {
 // the undented plane this is exactly the pixel itself, so the dent bends the reflected column; it never shifts it.
 // Perspective only (the sole projection): the view ray runs from the eye.
 vec2 floorGiveReflection(vec3 world, vec3 normal, vec2 screenUv) {
-    return bentReflection(world,normal,screenUv,uFloorGiveLook.x);
+    return bentReflection(world,normal,screenUv,blk_WaveformFloor.uFloorGiveLook.x);
 }
 // How far a point of the floor lies from the sheets on the eye's side of them, in front or behind; eased where the eye
 // passes their own plane.
-float towardEye(vec3 world) { return max((world.z-uPoolZ)*clamp(uEye.z-uPoolZ,-1.0,1.0),0.0); }
+float towardEye(vec3 world) { return max((world.z-blk_WaveformFloor.uPoolZ)*clamp(blk_WaveformFloor.uEye.z-blk_WaveformFloor.uPoolZ,-1.0,1.0),0.0); }
 // Mip-biased: at this grazing angle the colour scan aliases into horizontal bands once lit. The albedo is stored
 // sRGB-encoded in plain RGBA8 and decoded here (N0.3 decision F4).
 vec3 floorGrain(vec2 uv,vec2 dUvdx,vec2 dUvdy) {
     mat2 turn=mat2(0.6,-0.8,0.8,0.6);
-    return mix(srgbToLinear(mapRead(uAlbedo,uv,dUvdx,dUvdy,uHot.w).rgb),
-               srgbToLinear(mapRead(uAlbedo,turn*uv*1.37+vec2(.31,.47),turn*dUvdx*1.37,turn*dUvdy*1.37,uHot.w).rgb),.4);
+    return mix(srgbToLinear(mapRead(uAlbedo,uv,dUvdx,dUvdy,blk_WaveformFloor.uHot.w).rgb),
+               srgbToLinear(mapRead(uAlbedo,turn*uv*1.37+vec2(.31,.47),turn*dUvdx*1.37,turn*dUvdy*1.37,blk_WaveformFloor.uHot.w).rgb),.4);
 }
 void main() {
-    srpssItemOnly(uViewport,u_target_px);
-    vec2 screenUv=srpssGlFragUv(uViewport,u_target_px);  // OpenGL's form (rows bottom-up) on every target
+    srpssItemOnly(blk_WaveformFloor.uViewport,blk_WaveformFloor.u_target_px);
+    vec2 screenUv=srpssGlFragUv(blk_WaveformFloor.uViewport,blk_WaveformFloor.u_target_px);  // OpenGL's form (rows bottom-up) on every target
     vec3 vWorldPos;float groundDepth;
     bool hit=floorWorldHit(vWorldPos,groundDepth);
     // Every derivative is taken here, before the miss discards: Vulkan's discard ends the lane (SPIR-V OpKill) where
@@ -980,21 +980,21 @@ void main() {
 #ifndef SRPSS_FLOOR_CACHE
     // Water in the ground's hollows: the hollows stand still, whatever the music does. Only its ripples move.
     // Read before the miss leaves: how far the ripples throw the pixels beside this one is a derivative too.
-    bool puddled=uPuddles.x>0.0 && uSpecMode!=1;
+    bool puddled=blk_WaveformFloor.uPuddles.x>0.0 && blk_WaveformFloor.uSpecMode!=1;
     WetGround wet=WetGround(0.0,0.0,0.0,1.0);
     vec2 rippled=vec2(0.0);
     if(puddled && hit) {
-        vec2 spot=vWorldPos.xz*uPuddles.y;
-        float across=length(dWorldXz[0])*uPuddles.y, along=length(dWorldXz[1])*uPuddles.y;
-        float height=pooledHeight(spot,uPuddles.z,sqrt(across*along));
-        wet=wetGround(uPuddles.x-height,0.6*max(across,along));
-        if(uPuddles.w>0.0 && wet.water>0.0) {
+        vec2 spot=vWorldPos.xz*blk_WaveformFloor.uPuddles.y;
+        float across=length(dWorldXz[0])*blk_WaveformFloor.uPuddles.y, along=length(dWorldXz[1])*blk_WaveformFloor.uPuddles.y;
+        float height=pooledHeight(spot,blk_WaveformFloor.uPuddles.z,sqrt(across*along));
+        wet=wetGround(blk_WaveformFloor.uPuddles.x-height,0.6*max(across,along));
+        if(blk_WaveformFloor.uPuddles.w>0.0 && wet.water>0.0) {
             mat2 turn=mat2(0.6,-0.8,0.8,0.6);
             vec2 one=vWorldPos.xz/RIPPLE_TILE, two=turn*vWorldPos.xz/(0.61*RIPPLE_TILE);
             mat2 dOne=mat2(dWorldXz[0]/RIPPLE_TILE,dWorldXz[1]/RIPPLE_TILE), dTwo=mat2(turn*dOne[0]/0.61,turn*dOne[1]/0.61);
-            vec2 tilt=mapRead(uSlope,one+uRippleDrift.xy,dOne[0],dOne[1],RIPPLE_SMOOTH).rg
-                     +transpose(turn)*mapRead(uSlope,two+uRippleDrift.zw,dTwo[0],dTwo[1],RIPPLE_SMOOTH).rg;
-            tilt*=uPuddles.w*wet.water/RIPPLE_TILE;
+            vec2 tilt=mapRead(uSlope,one+blk_WaveformFloor.uRippleDrift.xy,dOne[0],dOne[1],RIPPLE_SMOOTH).rg
+                     +transpose(turn)*mapRead(uSlope,two+blk_WaveformFloor.uRippleDrift.zw,dTwo[0],dTwo[1],RIPPLE_SMOOTH).rg;
+            tilt*=blk_WaveformFloor.uPuddles.w*wet.water/RIPPLE_TILE;
             rippled=bentReflection(vWorldPos,normalize(vec3(-tilt.x,1.0,-tilt.y)),screenUv,RIPPLE_REACH);
         }
     }
@@ -1007,34 +1007,34 @@ void main() {
 #ifndef SRPSS_NO_DEPTH
     gl_FragDepth=groundDepth;  // the pre-pass's target has no depth: its program is compiled without this write
 #endif
-    if(uFlat==1) { FragColor=vec4(vec3(0.25),1.0); Emission=vec4(0.0); return; }
+    if(blk_WaveformFloor.uFlat==1) { FragColor=vec4(vec3(0.25),1.0); Emission=vec4(0.0); return; }
     vec3 giveNormal=vec3(0.0,1.0,0.0);
-    if(uFloorGive.y>0.0) { vec2 g=floorGiveGradient(vWorldPos.xz); giveNormal=normalize(vec3(g.x,1.0,g.y)); }
+    if(blk_WaveformFloor.uFloorGive.y>0.0) { vec2 g=floorGiveGradient(vWorldPos.xz); giveNormal=normalize(vec3(g.x,1.0,g.y)); }
     // 8.W: the grain and the rise are view-fixed (the hit and its screen gradients only), so the floor cache's pass
     // ran this same arithmetic on this same pixel grid (the same 2x2 quads) and they are read back exactly. Never on
     // the pre-pass's own grid, never with the yielding floor (its hit moves with the music).
 #ifdef SRPSS_FLOOR_CACHE
     const bool cached=false;
 #else
-    bool cached=uFloorCache==1 && uFloorGive.y<=0.0 && uSpecMode!=1;
+    bool cached=blk_WaveformFloor.uFloorCache==1 && blk_WaveformFloor.uFloorGive.y<=0.0 && blk_WaveformFloor.uSpecMode!=1;
 #endif
     // The material is laid out elongated along world z: this camera looks along the ground at a few degrees, which
     // flattens isotropic concrete into hairline scanlines; elongated, its blotches and relief read at the
     // proportions of a wet floor seen from standing height. World-fixed, so it never swims with the view.
-    vec2 materialXz=vec2(vWorldPos.x,vWorldPos.z/max(uMaterialShape.x,1.0));
-    vec2 materialScale=vec2(1.0,1.0/max(uMaterialShape.x,1.0));
+    vec2 materialXz=vec2(vWorldPos.x,vWorldPos.z/max(blk_WaveformFloor.uMaterialShape.x,1.0));
+    vec2 materialScale=vec2(1.0,1.0/max(blk_WaveformFloor.uMaterialShape.x,1.0));
     mat2 dMaterialXz=mat2(dWorldXz[0]*materialScale,dWorldXz[1]*materialScale);
-    vec2 uv=materialXz/uFloor.x;
-    vec2 dUvdx=dMaterialXz[0]/uFloor.x, dUvdy=dMaterialXz[1]/uFloor.x;
+    vec2 uv=materialXz/blk_WaveformFloor.uFloor.x;
+    vec2 dUvdx=dMaterialXz[0]/blk_WaveformFloor.uFloor.x, dUvdy=dMaterialXz[1]/blk_WaveformFloor.uFloor.x;
     // Offsets and relief follow the viewed ground axes, so a turned camera streaks along its own view.
-    vec3 groundForward=normalize(vec3(uForward.x,0.0,uForward.z));
+    vec3 groundForward=normalize(vec3(blk_WaveformFloor.uForward.x,0.0,blk_WaveformFloor.uForward.z));
     vec3 groundRight=cross(groundForward,vec3(0,1,0));
     vec2 broadSlope=vec2(0.0);  // read again only by the inline reflection term
-    if(!cached || uSpecMode<2) broadSlope=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y);
+    if(!cached || blk_WaveformFloor.uSpecMode<2) broadSlope=slopeAt(materialXz,dMaterialXz,blk_WaveformFloor.uFloor.x,blk_WaveformFloor.uMaterialShape.y);
     // Unit-RMS rise of the broad relief along the view. Foreshortening turns it into the long horizontal breaks a
     // grazing wet floor shows; the material's shading and the reflection's breakup are both this one surface.
     float rise=cached?FLOOR_CACHE_READ(uCacheRise)
-                     :dot(vec3(broadSlope.x,0,broadSlope.y),groundForward)*uFloor.x/HEIGHT_SLOPE_RMS;
+                     :dot(vec3(broadSlope.x,0,broadSlope.y),groundForward)*blk_WaveformFloor.uFloor.x/HEIGHT_SLOPE_RMS;
 #ifdef SRPSS_FLOOR_CACHE
     vec3 cache=floorGrain(uv,dUvdx,dUvdy);
     FragColor=vec4(cache.r,0.0,0.0,1.0); CacheGrainG=vec4(cache.g,0.0,0.0,1.0); CacheGrainB=vec4(cache.b,0.0,0.0,1.0);
@@ -1042,67 +1042,67 @@ void main() {
     return;
 #endif
     vec3 specular=vec3(0.0);        // a floor of Reflectivity 0 reflects nothing: its mirrored view is not drawn at all
-    if(uFloor.z<=0.0 || uSpecMode==3) {
-    } else if(uSpecMode==2) {
+    if(blk_WaveformFloor.uFloor.z<=0.0 || blk_WaveformFloor.uSpecMode==3) {
+    } else if(blk_WaveformFloor.uSpecMode==2) {
         specular=textureLod(uSpecular,screenUv+rippled,0.0).rgb;   // one level: no derivative
     } else {
-    float surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,uHot.w).r;
-    vec2 broad=broadSlope*uFloorTone.y;
-    vec2 micro=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
+    float surfaceRoughness=mapRead(uRoughness,uv,dUvdx,dUvdy,blk_WaveformFloor.uHot.w).r;
+    vec2 broad=broadSlope*blk_WaveformFloor.uFloorTone.y;
+    vec2 micro=slopeAt(vWorldPos.xz,dWorldXz,blk_WaveformFloor.uFloor.y,0.0)*blk_WaveformFloor.uFloorTone.z;
     vec2 axes=vec2(dot(vec3(broad.x,0,broad.y),groundRight),dot(vec3(broad.x,0,broad.y),groundForward));
     vec2 fine=vec2(dot(vec3(micro.x,0,micro.y),groundRight),dot(vec3(micro.x,0,micro.y),groundForward));
-    vec2 offset=axes*uRipple.x+fine*vec2(uRipple.y,uRipple.z);
+    vec2 offset=axes*blk_WaveformFloor.uRipple.x+fine*vec2(blk_WaveformFloor.uRipple.y,blk_WaveformFloor.uRipple.z);
     offset+=rippled;
-    if(uFloorGive.y>0.0) offset+=floorGiveReflection(vWorldPos,giveNormal,screenUv);
-    float roughness=mix(uStreak.y,uStreak.z,clamp(surfaceRoughness+length(broad)*uStreak.w,0.0,1.0));
+    if(blk_WaveformFloor.uFloorGive.y>0.0) offset+=floorGiveReflection(vWorldPos,giveNormal,screenUv);
+    float roughness=mix(blk_WaveformFloor.uStreak.y,blk_WaveformFloor.uStreak.z,clamp(surfaceRoughness+length(broad)*blk_WaveformFloor.uStreak.w,0.0,1.0));
     // Optical streak length is fixed in world units. A fixed UV length grew with
     // the edge-resize aperture and washed the same physical reflection away.
-    vec4 clip=uMvp*vec4(vWorldPos,1.0);
-    vec4 direction=uMvp*vec4(groundForward,0.0);
+    vec4 clip=blk_WaveformFloor.uMvp*vec4(vWorldPos,1.0);
+    vec4 direction=blk_WaveformFloor.uMvp*vec4(groundForward,0.0);
     float projected=abs(0.5*(direction.y*clip.w-clip.y*direction.w)/(clip.w*clip.w));
-    float streak=uStreak.x*uReflectionLook.x*projected;
+    float streak=blk_WaveformFloor.uStreak.x*blk_WaveformFloor.uReflectionLook.x*projected;
     vec3 reflected=columnReflection(screenUv,dScreenUvdx,dScreenUvdy,offset,streak*roughness,
-                                    exp2(mix(uReflectionLook.y,uReflectionLook.z,roughness)));
-    vec3 view=normalize(vWorldPos-uEye);
-    float cosine=clamp(abs(uFloorGive.y>0.0?dot(view,giveNormal):view.y),0.0,1.0);
-    float fresnel=uFloor.w+(1.0-uFloor.w)*pow(1.0-cosine,5.0);
+                                    exp2(mix(blk_WaveformFloor.uReflectionLook.y,blk_WaveformFloor.uReflectionLook.z,roughness)));
+    vec3 view=normalize(vWorldPos-blk_WaveformFloor.uEye);
+    float cosine=clamp(abs(blk_WaveformFloor.uFloorGive.y>0.0?dot(view,giveNormal):view.y),0.0,1.0);
+    float fresnel=blk_WaveformFloor.uFloor.w+(1.0-blk_WaveformFloor.uFloor.w)*pow(1.0-cosine,5.0);
     // A rough wet floor shows its hot light, not a dim copy of everything: reflected light below uHot.x falls
     // away quadratically, so columns stand over dark concrete. The wet film breaks them up gently (uHot.y).
     // Relative to the scene's own reflected light (the reflection's coarsest mip): quiet and loud states both keep
     // columns over dark concrete. A fixed threshold blacked out the quiet floor and washed the loud one.
     float hot=dot(reflected,vec3(0.2126,0.7152,0.0722));
     float scene=dot(textureLod(uReflection,vec2(0.5),20.0).rgb,vec3(0.2126,0.7152,0.0722));
-    reflected*=pow(clamp(hot/max(uHot.x*scene,1e-4),0.0,1.0),uHot.z);
+    reflected*=pow(clamp(hot/max(blk_WaveformFloor.uHot.x*scene,1e-4),0.0,1.0),blk_WaveformFloor.uHot.z);
     // The reflection carries the sheets' own saturated hue: chroma about its luminance is lifted (uColumn.w),
     // so the coloured mass reads as teal or orange over the grey concrete rather than a pastel wash.
     float hueLevel=dot(reflected,vec3(0.2126,0.7152,0.0722));
-    reflected=max(vec3(hueLevel)+(reflected-vec3(hueLevel))*uColumn.w,vec3(0.0));
+    reflected=max(vec3(hueLevel)+(reflected-vec3(hueLevel))*blk_WaveformFloor.uColumn.w,vec3(0.0));
     // Wet-film grain and sparkle sample the albedo's finest level; at this grazing view that grain is sub-pixel
     // and shimmers as the light under it moves, so both are opt-in (uHot.y, uColumn.z; 0 is a smooth column).
     float film=1.0;
-    if(uHot.y>0.0 || uColumn.z>0.0)
+    if(blk_WaveformFloor.uHot.y>0.0 || blk_WaveformFloor.uColumn.z>0.0)
         film=srgbToLinear(mapRead(uAlbedo,uv*2.3+vec2(.17,.61),dUvdx*2.3,dUvdy*2.3,0.0).rgb).r
              /max(srgbToLinear(mapRead(uAlbedo,uv*2.3+vec2(.17,.61),dUvdx*2.3,dUvdy*2.3,6.0).rgb).r,1e-3);
-    if(uHot.y>0.0) reflected*=mix(1.0,smoothstep(0.6,1.25,film),uHot.y);
+    if(blk_WaveformFloor.uHot.y>0.0) reflected*=mix(1.0,smoothstep(0.6,1.25,film),blk_WaveformFloor.uHot.y);
     // Relief breakup: facets tilted along the view send the column's light toward or away from the eye. Linear in
     // the zero-mean rise, so the column's mass is broken into the relief's long horizontal bands at any filtering
     // distance, never dimmed or brightened overall.
-    reflected*=max(1.0-uMaterial.z*rise,0.0);
+    reflected*=max(1.0-blk_WaveformFloor.uMaterial.z*rise,0.0);
     // Column shaping: brightest at the contact under the sheets, fading toward the camera to its far level
     // (where, with a sparkle threshold, only the wet film's brighter grains still catch it).
     float toward=towardEye(vWorldPos);
-    float near=exp(-toward/max(uColumn.x,1e-3));
-    float sparkle=uColumn.z>0.0?smoothstep(uColumn.z,1.0,film):1.0;
-    reflected*=mix(sparkle*uColumn.y,1.0,near);
-    specular=reflected*fresnel*uFloor.z;
+    float near=exp(-toward/max(blk_WaveformFloor.uColumn.x,1e-3));
+    float sparkle=blk_WaveformFloor.uColumn.z>0.0?smoothstep(blk_WaveformFloor.uColumn.z,1.0,film):1.0;
+    reflected*=mix(sparkle*blk_WaveformFloor.uColumn.y,1.0,near);
+    specular=reflected*fresnel*blk_WaveformFloor.uFloor.z;
     // Bounded at its owner: the reflected light compresses smoothly toward a ceiling (saturating, never clipped,
     // hue kept), so strong preset lighting gives coloured mass under the sheets, never a flooded plane. Below the
     // ceiling the response is nearly linear, so restrained reflections keep their look.
     float level=dot(specular,vec3(0.2126,0.7152,0.0722));
-    float ceiling=max(uBound.x,1e-4);
+    float ceiling=max(blk_WaveformFloor.uBound.x,1e-4);
     if(level>1e-6) specular*=ceiling*(1.0-exp(-level/ceiling))/level;
     }
-    if(uSpecMode==1) { FragColor=vec4(specular,1.0); Emission=vec4(0.0); return; }
+    if(blk_WaveformFloor.uSpecMode==1) { FragColor=vec4(specular,1.0); Emission=vec4(0.0); return; }
     float shows=puddled?wet.water:1.0;                        // rough dry ground holds no picture, only glints
     specular*=shows;
     // The concrete's own variation is restored around its exact mean (the 1x1 level), so legibility never changes the
@@ -1110,17 +1110,17 @@ void main() {
     vec3 grain=cached?vec3(FLOOR_CACHE_READ(uCacheGrainR),FLOOR_CACHE_READ(uCacheGrainG),FLOOR_CACHE_READ(uCacheGrainB))
                      :floorGrain(uv,dUvdx,dUvdy);
     vec3 mean=srgbToLinear(textureLod(uAlbedo,vec2(0.5),20.0).rgb);
-    vec3 albedo=max(mean+(grain-mean)*uMaterial.x,vec3(0.0))*uFloorTone.x;
+    vec3 albedo=max(mean+(grain-mean)*blk_WaveformFloor.uMaterial.x,vec3(0.0))*blk_WaveformFloor.uFloorTone.x;
     // Local source light uses the same physical cloth field as the atmosphere, never a projected envelope. A grazing
     // view compresses its depth falloff into one bright line across the image, so the receiver reads it with depth
     // spread out from the sheets' plane and its peak lowered by the square root of that spread (a soft pool, not a
     // seam; its light still reaches the ground under the sheets).
-    float spread=max(uMaterial.w,1.0);
-    vec3 poolPoint=vec3(vWorldPos.x,0.0,uPoolZ+(vWorldPos.z-uPoolZ)/spread);
-    vec3 pool=uFogLit==1?groundLight(poolPoint)*uPool/sqrt(spread):vec3(0.0);
+    float spread=max(blk_WaveformFloor.uMaterial.w,1.0);
+    vec3 poolPoint=vec3(vWorldPos.x,0.0,blk_WaveformFloor.uPoolZ+(vWorldPos.z-blk_WaveformFloor.uPoolZ)/spread);
+    vec3 pool=blk_WaveformFloor.uFogLit==1?groundLight(poolPoint)*blk_WaveformFloor.uPool/sqrt(spread):vec3(0.0);
     // Relief shading: light arrives from beyond the sheets, so faces falling away from the eye catch it. Zero-mean
     // over the relief: the concrete reads at every reflection strength without changing its level.
-    float shade=clamp(1.0-uMaterial.y*rise,0.25,2.0);
+    float shade=clamp(1.0-blk_WaveformFloor.uMaterial.y*rise,0.25,2.0);
     float glint=0.0;                                          // how much of a stone's light this pixel catches,
     vec2 caught=screenUv;                                     // and where in the reflection it shows it from
     if(puddled) {
@@ -1131,7 +1131,7 @@ void main() {
         float facing=-dot(vec3(stones.x,0,stones.y)+0.6*vec3(gravel.x,0,gravel.y),groundForward);
         // Where real stones lie (stones.py) the ground between them is only a dark gap; where they are too far to draw it
         // stands in for them.
-        float covered=uStones.w>0.0?min(uStones.w,1.0)*(1.0-wet.water)*smoothstep(2.0,5.0,STONE_GRIT*uStones.x/max(length(dWorldXz[0]),1e-5)):0.0;
+        float covered=blk_WaveformFloor.uStones.w>0.0?min(blk_WaveformFloor.uStones.w,1.0)*(1.0-wet.water)*smoothstep(2.0,5.0,STONE_GRIT*blk_WaveformFloor.uStones.x/max(length(dWorldXz[0]),1e-5)):0.0;
         shade=mix(clamp(shade+STONE_SHADE*facing,0.02,4.0),1.0,wet.water)*wet.ground*(1.0-0.75*covered);
         // Every wet stone is a small tilted mirror: it shows the ribbons' light from another height than its neighbour, so
         // a light over dry ground breaks into glints drawn out toward the eye instead of lying there as a picture.
@@ -1140,54 +1140,54 @@ void main() {
         vec2 tilt=STONE_TILT*(stones+gravel);
         caught=clamp(screenUv+bentReflection(vWorldPos,normalize(vec3(-tilt.x,1.0,-tilt.y)),screenUv,STONE_REACH),
                      vec2(0.0),vec2(1.0));
-        if(uSpecMode!=3 && uFloor.z>0.0)
+        if(blk_WaveformFloor.uSpecMode!=3 && blk_WaveformFloor.uFloor.z>0.0)
             specular+=min(textureLod(uReflection,caught,STONE_BLUR).rgb,vec3(6.0))*STONE_GLINT*glint;
-        specular+=(pool+uAmbient*uFloorTone.x)*NIGHT_GLINT*glint;
+        specular+=(pool+blk_WaveformFloor.uAmbient*blk_WaveformFloor.uFloorTone.x)*NIGHT_GLINT*glint;
         // The water's edge catches the light where the grain turns it that way, so it comes and goes along the shore.
         specular+=pool*SHORE_LIGHT*wet.shore*smoothstep(0.0,0.6,facing);
         // Flat water gives back the glow that hangs over it, the more the lower it is seen: a sheen, not a hole.
-        float skims=mix(0.3,1.0,pow(1.0-clamp(abs(normalize(vWorldPos-uEye).y),0.0,1.0),5.0));
-        specular+=(pool*WATER_GLOW+uBackdrop*WATER_SKY)*skims*wet.water;
+        float skims=mix(0.3,1.0,pow(1.0-clamp(abs(normalize(vWorldPos-blk_WaveformFloor.uEye).y),0.0,1.0),5.0));
+        specular+=(pool*WATER_GLOW+blk_WaveformFloor.uBackdrop*WATER_SKY)*skims*wet.water;
     }
     // The dent's slopes by the same rule: its far side, turned toward the eye, is a little darker.
-    if(uFloorGive.y>0.0) shade*=clamp(1.0+uFloorGiveLook.y*dot(giveNormal.xz,groundForward.xz),0.25,2.0);
+    if(blk_WaveformFloor.uFloorGive.y>0.0) shade*=clamp(1.0+blk_WaveformFloor.uFloorGiveLook.y*dot(giveNormal.xz,groundForward.xz),0.25,2.0);
     // The night's light is the sheets': concrete is lit near them and falls off toward the camera to a dark far
     // level, so a wide view shows dark wet ground in front rather than an evenly lit grey plane (beyond the sheets
     // the mist already takes the ground into the dark). Smooth and world-fixed: no seam, no motion.
-    float reach=exp(-max(vWorldPos.z-uPoolZ,0.0)/max(uBound.y,1e-3));
-    vec3 ambient=uAmbient*mix(uBound.z,1.0,reach);
+    float reach=exp(-max(vWorldPos.z-blk_WaveformFloor.uPoolZ,0.0)/max(blk_WaveformFloor.uBound.y,1e-3));
+    vec3 ambient=blk_WaveformFloor.uAmbient*mix(blk_WaveformFloor.uBound.z,1.0,reach);
     // The key light: even over the floor but for what the ribbons stop of it.
-    vec3 key=uKey*mix(uBound.z,1.0,reach);   // it falls off toward the viewer as the rest of the surface light does
+    vec3 key=blk_WaveformFloor.uKey*mix(blk_WaveformFloor.uBound.z,1.0,reach);   // it falls off toward the viewer as the rest of the surface light does
 #ifdef SRPSS_FLOOR_SHADOW
     float blur;
-    vec2 there=lightPlace(uShadowLight,vWorldPos).xy;
-    float lit=lightSheetsLeft(uShadowMap,there,uShadowRead.x,uShadowRead.y,uShadowRead.z,uShadowRead.w,blur);
+    vec2 there=lightPlace(blk_WaveformFloor.uShadowLight,vWorldPos).xy;
+    float lit=lightSheetsLeft(uShadowMap,there,blk_WaveformFloor.uShadowRead.x,blk_WaveformFloor.uShadowRead.y,blk_WaveformFloor.uShadowRead.z,blk_WaveformFloor.uShadowRead.w,blur);
     if(lit<0.999) key*=lit*lightThreads(uShadowMap,there,blur,4,0.0);   // no pattern where nothing stands in the light
 #endif
-    vec3 colour=albedo*uFloorTint*(ambient+pool+key)*shade+specular;
+    vec3 colour=albedo*blk_WaveformFloor.uFloorTint*(ambient+pool+key)*shade+specular;
     vec3 mirrored=vec3(0.0);
 #ifdef SRPSS_CLOTH_MIRROR
-    if(uMirror.x>0.0) {
+    if(blk_WaveformFloor.uMirror.x>0.0) {
         vec2 there=screenUv+rippled;
-        if(uFloorGive.y>0.0) there+=floorGiveReflection(vWorldPos,giveNormal,screenUv);
-        vec3 seen=vWorldPos-uEye;
+        if(blk_WaveformFloor.uFloorGive.y>0.0) there+=floorGiveReflection(vWorldPos,giveNormal,screenUv);
+        vec3 seen=vWorldPos-blk_WaveformFloor.uEye;
         vec4 image;
-        if(uMirror.z>0.0) {
+        if(blk_WaveformFloor.uMirror.z>0.0) {
             // The floor's relief breaks the pools' edges, as it does the reflected light's.
-            vec2 wide=slopeAt(materialXz,dMaterialXz,uFloor.x,uMaterialShape.y)*uFloorTone.y;
-            vec2 small=slopeAt(vWorldPos.xz,dWorldXz,uFloor.y,0.0)*uFloorTone.z;
-            there+=vec2(dot(vec3(wide.x,0,wide.y),groundRight),dot(vec3(wide.x,0,wide.y),groundForward))*0.4*uRipple.x
-                  +vec2(dot(vec3(small.x,0,small.y),groundRight),dot(vec3(small.x,0,small.y),groundForward))*0.4*uRipple.yz;
-            image=mirrorPools(there,uMirror.z,uMirror.y,max(1.0-2.0*uMaterial.z*rise,0.0));
+            vec2 wide=slopeAt(materialXz,dMaterialXz,blk_WaveformFloor.uFloor.x,blk_WaveformFloor.uMaterialShape.y)*blk_WaveformFloor.uFloorTone.y;
+            vec2 small=slopeAt(vWorldPos.xz,dWorldXz,blk_WaveformFloor.uFloor.y,0.0)*blk_WaveformFloor.uFloorTone.z;
+            there+=vec2(dot(vec3(wide.x,0,wide.y),groundRight),dot(vec3(wide.x,0,wide.y),groundForward))*0.4*blk_WaveformFloor.uRipple.x
+                  +vec2(dot(vec3(small.x,0,small.y),groundRight),dot(vec3(small.x,0,small.y),groundForward))*0.4*blk_WaveformFloor.uRipple.yz;
+            image=mirrorPools(there,blk_WaveformFloor.uMirror.z,blk_WaveformFloor.uMirror.y,max(1.0-2.0*blk_WaveformFloor.uMaterial.z*rise,0.0));
         } else {
             // How high over the floor the mirrored view meets the ribbons' axis: exact, so the softness has no steps,
             // from whichever side of the ribbons the eye looks.
             float along=seen.z<0.0?min(seen.z,-1e-3):max(seen.z,1e-3);
             float hangs=max(-seen.y*(RIBBON_AXIS_Z-vWorldPos.z)/along,0.0);
-            vec4 at=uMvp*vec4(vWorldPos,1.0), way=uMvp*vec4(groundRight,0.0);
-            image=mirrorSoft(there,max(uMirror.y,0.0)*hangs*length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
+            vec4 at=blk_WaveformFloor.uMvp*vec4(vWorldPos,1.0), way=blk_WaveformFloor.uMvp*vec4(groundRight,0.0);
+            image=mirrorSoft(there,max(blk_WaveformFloor.uMirror.y,0.0)*hangs*length(0.5*(way.xy*at.w-at.xy*way.w))/(at.w*at.w));
             if(puddled && wet.water>0.0) {
-                float far=length(seen)*abs(RIBBON_AXIS_Z-vWorldPos.z)/abs(along), lean=uMirror.y>=0.0?WATER_LEAN:0.4*WATER_LEAN;
+                float far=length(seen)*abs(RIBBON_AXIS_Z-vWorldPos.z)/abs(along), lean=blk_WaveformFloor.uMirror.y>=0.0?WATER_LEAN:0.4*WATER_LEAN;
                 lean*=2.0/sqrt(1.0+lean*lean*far*far/(WATER_DRAWN*WATER_DRAWN));
                 // The waves the eye does see slide the light along itself far more than across.
                 there-=rippled*vec2(1.0-WATER_ACROSS,1.0-WATER_ALONG);
@@ -1198,30 +1198,30 @@ void main() {
             }
             // A dark floor keeps the hot light and lets the dim go: loud ribbons stand out in it, quiet ones sink. A
             // pale one shows the picture as it is, dark cloth too.
-            float keeps=mix(uMirror.y>=0.0?0.8:0.55,1.7,smoothstep(0.1,1.1,dot(image.rgb,vec3(0.2126,0.7152,0.0722))));
+            float keeps=mix(blk_WaveformFloor.uMirror.y>=0.0?0.8:0.55,1.7,smoothstep(0.1,1.1,dot(image.rgb,vec3(0.2126,0.7152,0.0722))));
             image.rgb*=mix(keeps,1.0,smoothstep(0.08,0.3,dot(colour,vec3(0.2126,0.7152,0.0722))));
             // Black water keeps a ribbon's bright edges and lets the cloth between them sink, gradually: a steep curve here cut
             // every soft light on it out with a hard edge.
             if(puddled) image.rgb*=mix(1.0,mix(0.55,2.1,smoothstep(0.03,0.6,max(image.r,max(image.g,image.b)))),wet.water);
         }
         float grazing=clamp(abs(dot(normalize(seen),giveNormal)),0.0,1.0);
-        float film=mix(max(uFloor.w,0.05),1.0,pow(1.0-grazing,5.0));   // seen from above too, a floor shows it
+        float film=mix(max(blk_WaveformFloor.uFloor.w,0.05),1.0,pow(1.0-grazing,5.0));   // seen from above too, a floor shows it
         // Weaker toward the viewer, as the columns are.
-        float share=(1.0-exp(-film*uMirror.x))*mix(uColumn.y,1.0,exp(-towardEye(vWorldPos)/max(uColumn.x,1e-3)));
+        float share=(1.0-exp(-film*blk_WaveformFloor.uMirror.x))*mix(blk_WaveformFloor.uColumn.y,1.0,exp(-towardEye(vWorldPos)/max(blk_WaveformFloor.uColumn.x,1e-3)));
         share*=shows;
         image.rgb*=share;
         colour=colour*(1.0-image.a*share)+image.rgb;
         // Its hot light glows as the ribbons' own does: in the scene's bloom.
         // The stones' glints out of the same picture, one soft read.
         if(glint>0.0) {
-            vec3 stone=min(mirrorSoft(caught,STONE_SOFT/uViewport.y).rgb,vec3(6.0))*(1.0-exp(-uMirror.x))*STONE_GLINT*glint;
+            vec3 stone=min(mirrorSoft(caught,STONE_SOFT/blk_WaveformFloor.uViewport.y).rgb,vec3(6.0))*(1.0-exp(-blk_WaveformFloor.uMirror.x))*STONE_GLINT*glint;
             colour+=stone; image.rgb+=stone;
         }
         mirrored=image.rgb*smoothstep(0.25,1.2,dot(image.rgb,vec3(0.2126,0.7152,0.0722)));
     }
 #endif
     float clear=mistTransmittance(vWorldPos);
-    colour=mistOver(colour,uBackdrop,vWorldPos);
+    colour=mistOver(colour,blk_WaveformFloor.uBackdrop,vWorldPos);
     FragColor=vec4(colour,1.0);
     vec3 glowing=(specular+mirrored)*clear;
     Emission=vec4(glowing,dot(glowing,vec3(0.2126,0.7152,0.0722)));

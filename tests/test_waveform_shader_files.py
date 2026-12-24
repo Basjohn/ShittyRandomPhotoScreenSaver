@@ -1,6 +1,6 @@
 """Waveform Ribbon's shader files are the Python renderer's texts (N5.4; ``rendering.gl_programs.waveform_shader_files``),
 and each pass file renames only its block's members: it compiles, and every member sits at the Python text's offset
-(the Python renderer packs by those)."""
+(the Python renderer packs by those). Every block of a file has an instance name (R-255), nothing else changed."""
 from __future__ import annotations
 
 import re
@@ -39,6 +39,27 @@ def _folder() -> Path:
     return Path(shaders.__file__).resolve().parent
 
 
+def _unnamed(text: str) -> str:
+    """A file's text with its blocks' instance names taken out again: the Python renderer's."""
+    return re.sub(r"\bblk_\w+\.", "", re.sub(r"\} blk_\w+;", "};", text))
+
+
+def test_every_block_of_every_file_is_named_and_the_members_are_read_through_it():
+    from rendering.gl_programs import waveform_shader_files as files
+
+    anonymous = re.compile(r"(?:uniform|buffer)\s+\w+\s*\{[^{}]*\}\s*;")
+    assert not [name for name, text in files.waveform_shader_files().items() if anonymous.search(text)]
+    # Control: the Python renderer's texts hold anonymous blocks.
+    assert all(anonymous.search(text) for text in files._bodies().values())
+    text = ("layout(std140, binding = 1) uniform One {\n    vec4 uA;   // uB's twin\n    float uB[2];\n};\n"
+            "layout(std430, binding = 2) readonly buffer Two { P rows[]; };\n"
+            "float f(vec4 p) { return uA.x + uB[1] + rows[0].uB + uAx; } // uA\n")
+    assert files.instanced(text) == (
+        "layout(std140, binding = 1) uniform One {\n    vec4 uA;   // uB's twin\n    float uB[2];\n} blk_One;\n"
+        "layout(std430, binding = 2) readonly buffer Two { P rows[]; } blk_Two;\n"
+        "float f(vec4 p) { return blk_One.uA.x + blk_One.uB[1] + blk_Two.rows[0].uB + uAx; } // uA\n")
+
+
 def test_every_file_is_its_python_text(monkeypatch):
     import tools.waveform_shader_files as tool
     from rendering.gl_programs import waveform_shader_files as files
@@ -67,7 +88,7 @@ def test_every_file_is_its_python_text(monkeypatch):
         assert [line for line in header if line.startswith("#define SRPSS_") and len(line.split()) == 2] == own, wrapper
         kept = [line for line in lines if line not in defines and not line.startswith("// Waveform Ribbon")
                 and line not in own]
-        assert "\n".join(kept) == files._bodies()[body], wrapper
+        assert _unnamed("\n".join(kept)) == files._bodies()[body], wrapper
     # Negative control: a text that moved is reported.
     original = files._bodies
 
@@ -126,7 +147,8 @@ def _offsets(program: int) -> dict[str, int]:
         gl.glGetActiveUniformsiv(program, 1, indices, gl.GL_UNIFORM_BLOCK_INDEX, ctypes.cast(block, ctypes.POINTER(gl.GLint)))
         gl.glGetActiveUniformsiv(program, 1, indices, gl.GL_UNIFORM_OFFSET, ctypes.cast(offset, ctypes.POINTER(gl.GLint)))
         if block[0] >= 0:
-            found[name.rstrip("\x00").split("[")[0]] = int(offset[0])
+            # A named block's member is ``Block.member`` to OpenGL.
+            found[name.rstrip("\x00").split("[")[0].rsplit(".", 1)[-1]] = int(offset[0])
     return found
 
 

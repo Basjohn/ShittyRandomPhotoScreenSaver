@@ -1,13 +1,14 @@
-"""Child process of ``test_native_gl_warm.py`` on the built module (a fresh interpreter: the warmer is process-wide and
-its stop is final). Hidden only: the warmer's offscreen surface is the one native object made, no window is shown.
+"""Child process of ``test_native_gl_warm.py`` and ``test_modes_link_on_opengl.py`` on the built module (a fresh
+interpreter: the warmer is process-wide and its stop is final). Hidden only: the warmer's offscreen surface is the one native object made, no window is shown.
 Qt's standard paths run in test mode, so its program binary cache is the test cache, never the product's.
 
-Usage: python tests/native_gl_warm_child.py MODULE_DIR {main|setup_fail|exit}
+Usage: python tests/native_gl_warm_child.py MODULE_DIR {main|setup_fail|exit|modes}
 
 ``main``: duplicates, the built-ins, the lone fragments' triangle, a submit before and after stop, and the first
 submit's GUI-thread cost (after one context exists, as the display windows' do in the product: a process's first
 context alone costs ~250 ms here). ``setup_fail``: a default format no context can have, so the warmer's setup fails.
-``exit``: the application destroyed without exec() or a stop. Prints one JSON object.
+``exit``: the application destroyed without exec() or a stop. ``modes``: every program of every Visualizer mode this
+run draws, at the mode's default settings, linked as the core links it. Prints one JSON object.
 """
 from __future__ import annotations
 
@@ -141,6 +142,66 @@ def setup_fail_scenario(core) -> dict:
             "after": core.gl_shader_warm_state(False)}
 
 
+def _default_passes(mode: str) -> tuple:
+    """``mode``'s passes at its default settings, as the native route builds them for a drawn snapshot."""
+    from core.settings.visualizer_drawable import drawn_settings
+    from core.settings.visualizer_mode_registry import get_preset_key
+    from core.settings.visualizer_presets import get_custom_preset_index, resolve_visualizer_activation_payload
+    from rendering.native.mode import ModePass
+    from rendering.native.program_values import mode_fragment_pack
+    from rendering.quick.visualizer import native_route as route
+    from ui.studio.native_viewport import studio_presentation, studio_snapshot
+    from ui.studio.registry import create_adapter
+    from widgets.spotify_visualizer.presentation_geometry import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
+
+    variants, build = route.GENERIC_MODE_PROGRAM_VARIANTS.get(mode), route.GENERIC_MODE_PROGRAMS.get(mode)
+    if variants is None and build is None:
+        return (ModePass(mode, mode_fragment_pack(mode)),)
+    if variants is None:
+        raise AssertionError(f"{mode}: a program without variants takes its drawn sizes: give this check a snapshot of it")
+    config = resolve_visualizer_activation_payload({"mode": mode, get_preset_key(mode): get_custom_preset_index(mode)},
+                                                   mode=mode).resolved_config
+    evaluator = create_adapter(mode).create_evaluator()
+    evaluator.select(evaluator.fixtures()[0].id)
+    extent = tuple(map(float, CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE))
+    snapshot = studio_snapshot(evaluator.evaluate(6.0, dict(drawn_settings(mode, config))),
+                               studio_presentation(mode, extent, extent, (), dpr=1.0), 1)
+    return tuple(variants[1](variants[0](snapshot))["passes"])
+
+
+def modes_scenario(core) -> dict:
+    """{"mode/pass": whether OpenGL linked it} for every pass of ``_default_passes`` that has packs of its own."""
+    from core.settings.visualizer_mode_registry import iter_visualizer_mode_descriptors, mode_unmet_reason
+    from rendering.native.mode import ComputePass, ModePass
+
+    names: dict[tuple[bytes, ...], list[str]] = {}
+    modes = [d.mode_id for d in iter_visualizer_mode_descriptors() if not mode_unmet_reason(d.mode_id)]
+    for mode in modes:
+        for each in _default_passes(mode):
+            if not isinstance(each, (ComputePass, ModePass)):
+                continue                              # a step of the core's own: its built-ins
+            vertex = () if getattr(each, "geometry", None) is None else (bytes(each.geometry.vertex_pack),)
+            for suffix, pack in (("", each.pack), (" (sorted)", getattr(each, "sorted_pack", None))):
+                if pack is not None:
+                    names.setdefault((*vertex, bytes(pack)), []).append(f"{mode}/{each.name}{suffix}")
+    core.gl_shader_warm(_stage_sets()[:1])            # the core's built-ins go with the first sets, before these
+    _drain(core)
+    # One no driver may link: a fragment that reads what the vertex stage before it never wrote.
+    pairs = [stages for stages in names if len(stages) == 2]
+    fragment = next(stages for stages, shared in names.items() if shared[0] == "waveform_ribbon/ribbon_body")[1]
+    vertex = next(stages for stages, shared in names.items() if shared[0].startswith("oscilloscope/") and stages in pairs)[0]
+    names[(vertex, fragment)] = ["refused"]
+    sets, ok = list(names), []
+    for at in range(0, len(sets), 32):                # the warmer's log keeps its last 64 entries
+        queued = core.gl_shader_warm(sets[at:at + 32])
+        state = _drain(core)
+        if queued != len(sets[at:at + 32]) or state["pending"] or state["setup_error"]:
+            raise AssertionError(f"the warmer took {queued} programs at {at}: {state['setup_error'] or 'not all linked in time'}")
+        ok += [entry["ok"] for entry in state["log"][-queued:]]
+    linked = {name: good for good, shared in zip(ok, names.values()) for name in shared}
+    return {"modes": modes, "refused": not linked.pop("refused"), "linked": linked}
+
+
 def exit_scenario(core, app) -> dict:
     """The application destroyed with no exec() (so no aboutToQuit) and no stop: the warmer is joined anyway."""
     first = core.gl_shader_warm(_stage_sets()[:1])
@@ -166,7 +227,7 @@ def run(module_dir: Path, scenario: str) -> dict:
     if scenario == "exit":
         result = exit_scenario(core, app)
     else:
-        result = main_scenario(core) if scenario == "main" else setup_fail_scenario(core)
+        result = {"main": main_scenario, "setup_fail": setup_fail_scenario, "modes": modes_scenario}[scenario](core)
         del app
     result["module_path"] = str(core.path)
     return result

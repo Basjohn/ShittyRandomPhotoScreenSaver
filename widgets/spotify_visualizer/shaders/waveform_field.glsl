@@ -1,14 +1,14 @@
 
 struct Knot {vec4 p;vec4 q;vec4 tangent;vec4 side;vec4 tint;};
 struct Path {vec4 meta;vec4 extra;vec4 colourA;vec4 colourB;Knot knots[256];};
-layout(std430,binding=0) readonly buffer Paths {Path paths[];};
+layout(std430,binding=0) readonly buffer Paths {Path paths[];} blk_Paths;
 layout(std140, binding = 16) uniform WaveformFieldDispatch {
     vec4 uFieldOrigin;
     float uFieldSide;
     vec4 uGradeStops[6];
     vec4 uGrade;
     vec4 uFieldSpan;
-};
+} blk_WaveformFieldDispatch;
 
 const float CARRIED_LOW=0.5;
 const float CARRIED_CRESTS=0.39;
@@ -20,8 +20,8 @@ const float CARRIED_HEIGHT=0.3;
 const float CARRIED_FAR=20.0;
 
 Knot continuationControl(int owner,int i) {
-    int count=int(paths[owner].meta.x),cap=int(paths[owner].extra.z),start=int(paths[owner].extra.y);
-    return paths[owner].knots[(start+clamp(i,0,count-1))%cap];
+    int count=int(blk_Paths.paths[owner].meta.x),cap=int(blk_Paths.paths[owner].extra.z),start=int(blk_Paths.paths[owner].extra.y);
+    return blk_Paths.paths[owner].knots[(start+clamp(i,0,count-1))%cap];
 }
 // Components: transverse centre y/z, half width, axial twist.
 vec4 continuationValues(Knot k) { return vec4(k.p.yz,k.p.w,k.q.y); }
@@ -30,7 +30,7 @@ vec4 continuationWeights(float u) {
     return vec4(v*v*v,3.0*u3-6.0*u2+4.0,-3.0*u3+3.0*u2+3.0*u+1.0,u3)/6.0;
 }
 vec4 clothField(int owner,float x) {
-    int last=int(paths[owner].meta.x)-1,lo=0,hi=last;
+    int last=int(blk_Paths.paths[owner].meta.x)-1,lo=0,hi=last;
     while(hi-lo>1) { int mid=(lo+hi)/2;if(continuationControl(owner,mid).p.x<=x)lo=mid;else hi=mid; }
     Knot a=continuationControl(owner,lo-1),b=continuationControl(owner,lo),
          c=continuationControl(owner,hi),d=continuationControl(owner,hi+1);
@@ -48,20 +48,20 @@ vec4 clothField(int owner,float x) {
     return av*w.x+bv*w.y+cv*w.z+dv*w.w;
 }
 const int ANCHOR_INSET=2;
-bool continuationAnchored(int owner) { return int(paths[owner].meta.x)>=2*ANCHOR_INSET+2; }
+bool continuationAnchored(int owner) { return int(blk_Paths.paths[owner].meta.x)>=2*ANCHOR_INSET+2; }
 // The anchor segment's first chronological knot: its controls never include an admitted or evicted knot.
 int continuationAnchorKnot(int owner,bool before) {
-    return before?ANCHOR_INSET:int(paths[owner].meta.x)-2-ANCHOR_INSET;
+    return before?ANCHOR_INSET:int(blk_Paths.paths[owner].meta.x)-2-ANCHOR_INSET;
 }
 float continuationAnchor(int owner,bool before) {
-    int last=int(paths[owner].meta.x)-1;
+    int last=int(blk_Paths.paths[owner].meta.x)-1;
     if(!continuationAnchored(owner)) return continuationControl(owner,before?0:last).p.x;
     int i=continuationAnchorKnot(owner,before);
-    return mix(continuationControl(owner,i).p.x,continuationControl(owner,i+1).p.x,clamp(paths[owner].extra.w,0.0,1.0));
+    return mix(continuationControl(owner,i).p.x,continuationControl(owner,i+1).p.x,clamp(blk_Paths.paths[owner].extra.w,0.0,1.0));
 }
 // Exact cloth value and its first/second axial derivatives at x (same spline and guards as clothField).
 void clothJet(int owner,float x,out vec4 value,out vec4 first,out vec4 second) {
-    int last=int(paths[owner].meta.x)-1,lo=0,hi=last;
+    int last=int(blk_Paths.paths[owner].meta.x)-1,lo=0,hi=last;
     while(hi-lo>1) { int mid=(lo+hi)/2;if(continuationControl(owner,mid).p.x<=x)lo=mid;else hi=mid; }
     Knot a=continuationControl(owner,lo-1),b=continuationControl(owner,lo),
          c=continuationControl(owner,hi),d=continuationControl(owner,hi+1);
@@ -90,7 +90,7 @@ float continuationSettled(float phase,float share,float within) {
     return share+(1.0-share)/(1.0+s*s);
 }
 vec2 continuationCentre(int owner,float delta,vec2 first,vec2 second) {
-    float wave=paths[owner].colourB.a,phase=wave*delta;
+    float wave=blk_Paths.paths[owner].colourB.a,phase=wave*delta;
     float turn=phase+0.5*CARRIED_LONG*(sin(CARRIED_SPACING*phase)/CARRIED_SPACING-phase);
     float low=0.5-0.5*cos(CARRIED_CRESTS*phase);
     vec2 share=vec2((1.0-CARRIED_LOW*low*low)*continuationSettled(phase,CARRIED_HEIGHT,CARRIED_FAR),
@@ -99,7 +99,7 @@ vec2 continuationCentre(int owner,float delta,vec2 first,vec2 second) {
     return bend+share*(slope*sin(turn)-bend*cos(turn));
 }
 vec4 continuationField(int owner,float x) {
-    int last=int(paths[owner].meta.x)-1;
+    int last=int(blk_Paths.paths[owner].meta.x)-1;
     if(continuationAnchored(owner)) {
         float tail=continuationAnchor(owner,true),head=continuationAnchor(owner,false);
         bool before=x<=0.5*(tail+head);
@@ -147,30 +147,30 @@ vec4 continuationField(int owner,float x) {
 // the colour eases (smoothstep), so a node is a soft waypoint, never a visible seam.
 const int GRADE_STOPS=6;
 vec3 graded(vec3 colour, float worldX) {
-    if(uGrade.z<=0.0) return colour;
-    float t=clamp((worldX-uGrade.x)/max(uGrade.y-uGrade.x,1e-3),0.0,1.0);
-    int count=clamp(int(uGrade.w),1,GRADE_STOPS);
-    vec3 grade=uGradeStops[0].rgb;
+    if(blk_WaveformFieldDispatch.uGrade.z<=0.0) return colour;
+    float t=clamp((worldX-blk_WaveformFieldDispatch.uGrade.x)/max(blk_WaveformFieldDispatch.uGrade.y-blk_WaveformFieldDispatch.uGrade.x,1e-3),0.0,1.0);
+    int count=clamp(int(blk_WaveformFieldDispatch.uGrade.w),1,GRADE_STOPS);
+    vec3 grade=blk_WaveformFieldDispatch.uGradeStops[0].rgb;
     for(int i=1;i<count;++i)
-        grade=mix(grade,uGradeStops[i].rgb,smoothstep(uGradeStops[i-1].w,uGradeStops[i].w,t));
-    return mix(colour,grade,clamp(uGrade.z,0.0,1.0));
+        grade=mix(grade,blk_WaveformFieldDispatch.uGradeStops[i].rgb,smoothstep(blk_WaveformFieldDispatch.uGradeStops[i-1].w,blk_WaveformFieldDispatch.uGradeStops[i].w,t));
+    return mix(colour,grade,clamp(blk_WaveformFieldDispatch.uGrade.z,0.0,1.0));
 }
 
 void packetField(float x,int owner,out vec4 shape,out vec4 light) {
-    float local=(uFieldSide<0.0?-x:x)-uFieldOrigin.x;
+    float local=(blk_WaveformFieldDispatch.uFieldSide<0.0?-x:x)-blk_WaveformFieldDispatch.uFieldOrigin.x;
         shape=vec4(0);light=vec4(0);
-        if(owner<int(uFieldOrigin.w) && paths[owner].colourA.a>0.0) {
-            int last=int(paths[owner].meta.x)-1;
+        if(owner<int(blk_WaveformFieldDispatch.uFieldOrigin.w) && blk_Paths.paths[owner].colourA.a>0.0) {
+            int last=int(blk_Paths.paths[owner].meta.x)-1;
             if(last>0) {
                 float tail=continuationAnchor(owner,true),head=continuationAnchor(owner,false);
                 shape=local<tail || local>head?continuationField(owner,local):clothField(owner,local);
-                shape.xy+=uFieldOrigin.yz;
-                shape.w+=paths[owner].extra.x;
+                shape.xy+=blk_WaveformFieldDispatch.uFieldOrigin.yz;
+                shape.w+=blk_Paths.paths[owner].extra.x;
                 int lo=0,hi=last;
                 while(hi-lo>1) {int mid=(lo+hi)/2;if(continuationControl(owner,mid).p.x<=local)lo=mid;else hi=mid;}
                 Knot a=continuationControl(owner,lo),b=continuationControl(owner,hi);
                 float t=clamp((local-a.p.x)/max(b.p.x-a.p.x,1e-6),0.0,1.0);
-                vec3 header=0.5*(paths[owner].colourA.rgb+paths[owner].colourB.rgb);
+                vec3 header=0.5*(blk_Paths.paths[owner].colourA.rgb+blk_Paths.paths[owner].colourB.rgb);
                 vec3 ca=mix(header,a.tint.rgb,clamp(a.tint.a,0.0,1.0));
                 vec3 cb=mix(header,b.tint.rgb,clamp(b.tint.a,0.0,1.0));
                 vec3 colour=mix(ca,cb,t);
@@ -183,10 +183,10 @@ layout(local_size_x=64) in;
 layout(rgba32f,binding=1) writeonly uniform image2D uOutput;  // binding 0 is the packet
 // uFieldSpan: first x, last x, samples, ribbon count
 void main() {
-    int column=int(gl_GlobalInvocationID.x),samples=int(uFieldSpan.z);
+    int column=int(gl_GlobalInvocationID.x),samples=int(blk_WaveformFieldDispatch.uFieldSpan.z);
     if(column>=samples)return;
-    float x=mix(uFieldSpan.x,uFieldSpan.y,float(column)/float(samples-1));
-    float local=x-uFieldOrigin.x;
+    float x=mix(blk_WaveformFieldDispatch.uFieldSpan.x,blk_WaveformFieldDispatch.uFieldSpan.y,float(column)/float(samples-1));
+    float local=x-blk_WaveformFieldDispatch.uFieldOrigin.x;
     for(int owner=0;owner<4;owner++) {
         vec4 shape,light;packetField(x,owner,shape,light);
         imageStore(uOutput,ivec2(column,owner*2),shape);

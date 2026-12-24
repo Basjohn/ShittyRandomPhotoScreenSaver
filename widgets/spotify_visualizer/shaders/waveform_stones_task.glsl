@@ -28,18 +28,18 @@ layout(std140, binding = 18) uniform WaveformStones {
     mat4 uFogView;
     vec4 uFogLens;
     vec4 uFogRange;
-};
+} blk_WaveformStones;
 
 #ifndef SRPSS_CONVENTIONS_MAPPING
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -56,7 +56,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -66,20 +66,20 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 #define SRPSS_TARGET_CLIP
 vec4 srpssTargetClip(vec4 clip, vec2 viewport, vec2 targetPx) {
 #ifndef SRPSS_GL_FORM_TARGET
-    if (srpssConventions.z > 0.5) {
+    if (blk_SrpssConventions.srpssConventions.z > 0.5) {
         vec2 s = viewport / targetPx;
         clip.xy = clip.xy * s + clip.w * (s - 1.0);
         clip.y = -clip.y;
     }
 #endif
-    if (srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
+    if (blk_SrpssConventions.srpssConventions.w > 0.5) clip.z = 0.5 * (clip.z + clip.w);
     return clip;
 }
 vec2 srpssSceneUv(vec2 glUv) {
 #ifdef SRPSS_GL_FORM_TARGET
     return glUv;
 #else
-    return srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
+    return blk_SrpssConventions.srpssConventions.z > 0.5 ? vec2(glUv.x, 1.0 - glUv.y) : glUv;
 #endif
 }
 #endif
@@ -90,7 +90,7 @@ vec2 srpssGlFragPixel(vec2 targetPx) {
 #ifdef SRPSS_GL_FORM_TARGET
     return p;
 #else
-    return vec2(p.x, srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
+    return vec2(p.x, blk_SrpssConventions.srpssConventions.z > 0.5 ? targetPx.y - p.y : p.y);
 #endif
 }
 vec2 srpssGlFragUv(vec2 viewport, vec2 targetPx) { return srpssGlFragPixel(targetPx) / viewport; }
@@ -163,8 +163,8 @@ const float GROUND_RISE=1.7, SHORE_FLAT=0.045;
 // A floor without water is level. The shore is shallow, so stones stand half sunk along it, and the ground beyond lies in
 // low mounds.
 float stoneGround(vec2 xz) {
-    if(uPuddles.x<=0.0) return 0.02;
-    float over=pooledHeight(xz*uPuddles.y,uPuddles.z,0.0)-uPuddles.x;
+    if(blk_WaveformStones.uPuddles.x<=0.0) return 0.02;
+    float over=pooledHeight(xz*blk_WaveformStones.uPuddles.y,blk_WaveformStones.uPuddles.z,0.0)-blk_WaveformStones.uPuddles.x;
     float mound=0.5*(wetNoise(xz*0.55+vec2(9.1,3.7))-0.35)*smoothstep(0.02,0.12,over);
     return over*abs(over)/(abs(over)+SHORE_FLAT)*GROUND_RISE+mound;
 }
@@ -206,10 +206,10 @@ struct Stone { vec3 at; vec3 reach; vec2 turn; int shape; float tone; };
 bool stoneIn(int grade, ivec2 cell, out Stone stone) {
     vec4 kind=STONE_GRADE[grade];
     vec3 one=stoneRandom(cell,grade,0), two=stoneRandom(cell,grade,1), three=stoneRandom(cell,grade,2);
-    float wide=kind.x*uStones.x;
+    float wide=kind.x*blk_WaveformStones.uStones.x;
     stone.at=vec3((vec2(cell)+0.5+0.8*(one.xy-0.5))*wide,0.0).xzy;
     // The large ones gather: more of them where a broad noise is high.
-    float share=uStones[1+grade]*mix(1.0,2.0*smoothstep(0.35,0.75,wetNoise(stone.at.xz*0.13+vec2(41.7,8.3))),kind.w);
+    float share=blk_WaveformStones.uStones[1+grade]*mix(1.0,2.0*smoothstep(0.35,0.75,wetNoise(stone.at.xz*0.13+vec2(41.7,8.3))),kind.w);
     if(one.z>=share) return false;
     // Few are large: a bank of equal stones reads as a mat.
     float size=wide*mix(kind.y,kind.z,two.x*two.x*two.x);
@@ -228,8 +228,8 @@ vec3 stoneTurned(Stone stone, vec3 v) {
 }
 // Pixels a unit of the world covers at a point (the shorter card side's scale), 0 behind the eye.
 float stonePixels(vec3 at) {
-    float w=(uMvp*vec4(at,1.0)).w;
-    return w<=1e-3?0.0:0.5*uViewport.y*length(vec3(uMvp[0][1],uMvp[1][1],uMvp[2][1]))/w;
+    float w=(blk_WaveformStones.uMvp*vec4(at,1.0)).w;
+    return w<=1e-3?0.0:0.5*blk_WaveformStones.uViewport.y*length(vec3(blk_WaveformStones.uMvp[0][1],blk_WaveformStones.uMvp[1][1],blk_WaveformStones.uMvp[2][1]))/w;
 }
 // Far off a stone shrinks into the ground it lies on, which is drawn rough there.
 float stoneShown(float widePixels) { return smoothstep(2.0,5.5,widePixels); }
@@ -269,9 +269,9 @@ int stoneTriangles(int level) { return STONE_LEVEL[level].x*(2*STONE_LEVEL[level
 // Tile `index` of all the grades': its grade and its first cell; grade 3 past the last. The nearest come first (a clip
 // position's w is how deep a point lies in the view), so what they cover is never shaded: a stone's pixel is a dear one.
 ivec3 stoneTile(int index) {
-    vec2 deeper=vec2(uMvp[0][3],uMvp[2][3]);
+    vec2 deeper=vec2(blk_WaveformStones.uMvp[0][3],blk_WaveformStones.uMvp[2][3]);
     for(int grade=0;grade<3;grade++) {
-        ivec4 tiles=ivec4(uStoneTiles[grade]);
+        ivec4 tiles=ivec4(blk_WaveformStones.uStoneTiles[grade]);
         int count=tiles.z*tiles.w;
         if(index<count) {
             ivec2 at=abs(deeper.x)>abs(deeper.y)?ivec2(index/tiles.w,index%tiles.w):ivec2(index%tiles.z,index/tiles.z);
@@ -293,7 +293,7 @@ shared uint kept;
 shared uint list[64];
 bool tileSeen(vec3 middle, float radius) {
     vec4 rows[4];
-    for(int r=0;r<4;r++) rows[r]=vec4(uMvp[0][r],uMvp[1][r],uMvp[2][r],uMvp[3][r]);
+    for(int r=0;r<4;r++) rows[r]=vec4(blk_WaveformStones.uMvp[0][r],blk_WaveformStones.uMvp[1][r],blk_WaveformStones.uMvp[2][r],blk_WaveformStones.uMvp[3][r]);
     for(int side=0;side<4;side++) {
         vec4 plane=rows[3]+((side&1)==0?1.0:-1.0)*rows[side>>1];
         if(dot(plane,vec4(middle,1.0))<-radius*length(plane.xyz)) return false;
@@ -306,9 +306,9 @@ void main() {
     barrier();
     ivec3 place=stoneTile(int(gl_WorkGroupID.x));
     int grade=place.z;
-    float wide=grade<3?STONE_GRADE[grade].x*uStones.x:1.0, span=0.5*float(STONE_TILE_CELLS)*wide;
+    float wide=grade<3?STONE_GRADE[grade].x*blk_WaveformStones.uStones.x:1.0, span=0.5*float(STONE_TILE_CELLS)*wide;
     vec3 middle=vec3((vec2(place.xy)+0.5*float(STONE_TILE_CELLS))*wide,0.0).xzy;
-    float away=max(dot(vec4(uMvp[0][3],uMvp[1][3],uMvp[2][3],uMvp[3][3]),vec4(middle,1.0))-span,1e-2);
+    float away=max(dot(vec4(blk_WaveformStones.uMvp[0][3],blk_WaveformStones.uMvp[1][3],blk_WaveformStones.uMvp[2][3],blk_WaveformStones.uMvp[3][3]),vec4(middle,1.0))-span,1e-2);
     float pixels=2.0*(grade<3?STONE_GRADE[grade].z*wide:0.0)*stonePixels(middle);
     if(grade<3 && tileSeen(middle,1.6*span+wide) && (pixels>2.0 || away<span)) {
         Stone stone;

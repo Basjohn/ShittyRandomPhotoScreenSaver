@@ -4,7 +4,7 @@ layout(std140, binding = 16) uniform RibbonSmokeCarry {
     vec4 uSmokeLife;
     vec4 uSmokeMoved;
     vec4 uSmokeWhirls[4];
-};
+} blk_RibbonSmokeCarry;
 
 const int SMOKE_ROWS = 384, SMOKE_COLUMNS = 64, SMOKE_WICKS = 4, SMOKE_EVERY = 2, SMOKE_WHIRLS = 4;
 const int SMOKE_ROUND = 1048576, SMOKE_MOST_DUE = 120;
@@ -16,8 +16,8 @@ const float SMOKE_LIGHT_UP = 0.3, SMOKE_DIE_DOWN = 0.35;
 struct SmokePoint { vec4 place; vec4 drift; vec4 colour; };
 struct SmokeWick { vec4 now; vec4 before; vec4 colour; vec4 ride; };   // ride: what the mode keeps of it, its serial
 int smokeAt(int wick, int row, int column) { return (wick * SMOKE_ROWS + row) * SMOKE_COLUMNS + column; }
-layout(std430, binding = 1)  buffer SmokePoints { SmokePoint points[]; };
-layout(std430, binding = 2) readonly buffer SmokeSources { vec4 let_go[SMOKE_WHIRLS]; SmokeWick wicks[]; };
+layout(std430, binding = 1)  buffer SmokePoints { SmokePoint points[]; } blk_SmokePoints;
+layout(std430, binding = 2) readonly buffer SmokeSources { vec4 let_go[SMOKE_WHIRLS]; SmokeWick wicks[]; } blk_SmokeSources;
 
 vec3 smokeWay(ivec3 cell) {
     uvec3 v = uvec3(cell) * 1664525u + 1013904223u;
@@ -42,7 +42,7 @@ vec4 smokeNoise(vec3 p) {
 // The curl of a potential, so the air has no divergence: smoke thins by stretching and by nothing else. Most of it turns in
 // the plane of the wind and the rise; the other two parts tip the sheets out of it.
 vec3 smokeCurl(vec3 p, float time, float fine) {
-    vec3 sum = vec3(0.0), moved = vec3(p.xy - uSmokeMoved.xy, p.z);
+    vec3 sum = vec3(0.0), moved = vec3(p.xy - blk_RibbonSmokeCarry.uSmokeMoved.xy, p.z);
     const vec3 SCALE = vec3(0.21, 0.52, 1.25);
     vec3 strength = vec3(3.2, 0.7, 0.07 * fine), stir = vec3(0.09, 0.2, 0.45);
     for (int i = 0; i < 3; ++i) {
@@ -58,18 +58,18 @@ vec3 smokeCurl(vec3 p, float time, float fine) {
 }
 vec3 smokeAir(vec3 p, float age, int now) {
     // It slides off its wick the way the wind goes, still in the wick's own shape; the lift and the eddies take it over.
-    float loose = 1.0 - exp(-age / uSmokeLife.y);
+    float loose = 1.0 - exp(-age / blk_RibbonSmokeCarry.uSmokeLife.y);
     loose *= loose;
-    vec3 v = smokeCurl(p, uSmokeMoved.z, uSmokeLife.z) * uSmokeAir.z * loose;
-    v.xy += vec2(uSmokeAir.y, uSmokeAir.x * (0.15 + 0.85 * loose));
+    vec3 v = smokeCurl(p, blk_RibbonSmokeCarry.uSmokeMoved.z, blk_RibbonSmokeCarry.uSmokeLife.z) * blk_RibbonSmokeCarry.uSmokeAir.z * loose;
+    v.xy += vec2(blk_RibbonSmokeCarry.uSmokeAir.y, blk_RibbonSmokeCarry.uSmokeAir.x * (0.15 + 0.85 * loose));
     for (int i = 0; i < SMOKE_WHIRLS; ++i) {
-        vec4 whirl = uSmokeWhirls[i];
+        vec4 whirl = blk_RibbonSmokeCarry.uSmokeWhirls[i];
         if (whirl.w <= 0.0) continue;
         float t = float((now - int(whirl.x) + SMOKE_ROUND) % SMOKE_ROUND) * SMOKE_STEP;
         if (t > SMOKE_WHIRL_LIFE) continue;
         // It goes where the smoke let go beside it goes: slowly up at first (the lift of ``loose``, summed over its age).
-        float eased = t - 2.0 * uSmokeLife.y * (1.0 - exp(-t / uSmokeLife.y)) + 0.5 * uSmokeLife.y * (1.0 - exp(-2.0 * t / uSmokeLife.y));
-        vec3 r = p - (let_go[i].xyz + vec3(uSmokeAir.y * t, uSmokeAir.x * (0.15 * t + 0.85 * eased), 0.0));
+        float eased = t - 2.0 * blk_RibbonSmokeCarry.uSmokeLife.y * (1.0 - exp(-t / blk_RibbonSmokeCarry.uSmokeLife.y)) + 0.5 * blk_RibbonSmokeCarry.uSmokeLife.y * (1.0 - exp(-2.0 * t / blk_RibbonSmokeCarry.uSmokeLife.y));
+        vec3 r = p - (blk_SmokeSources.let_go[i].xyz + vec3(blk_RibbonSmokeCarry.uSmokeAir.y * t, blk_RibbonSmokeCarry.uSmokeAir.x * (0.15 * t + 0.85 * eased), 0.0));
         float near = exp(-(dot(r.xy, r.xy) + 0.4 * r.z * r.z) / (2.0 * whirl.w * whirl.w));
         float turn = 2.2 * whirl.z * near * (1.0 - exp(-t / SMOKE_WHIRL_RISE)) * exp(-t / 4.0) * (1.0 - smoothstep(0.7, 1.0, t / SMOKE_WHIRL_LIFE));
         v += vec3(-r.y, r.x, 0.0) * turn;
@@ -80,10 +80,10 @@ vec3 smokeAir(vec3 p, float age, int now) {
 layout(local_size_x = 64) in;
 void main() {
     int column = int(gl_GlobalInvocationID.x), row = int(gl_GlobalInvocationID.y), wick = int(gl_GlobalInvocationID.z);
-    int at = smokeAt(wick, row, column), now = int(u_srpss_compute.x), last = int(u_srpss_compute.y), due = now - last;
-    SmokePoint point = points[at];
-    if (u_srpss_compute.z != 0u || due < 0 || due > SMOKE_MOST_DUE) { point.place.w = 0.0; point.drift.w = -1.0; due = 1; last = now - 1; }
-    SmokeWick source = wicks[wick * SMOKE_COLUMNS + column];
+    int at = smokeAt(wick, row, column), now = int(blk_RibbonSmokeCarry.u_srpss_compute.x), last = int(blk_RibbonSmokeCarry.u_srpss_compute.y), due = now - last;
+    SmokePoint point = blk_SmokePoints.points[at];
+    if (blk_RibbonSmokeCarry.u_srpss_compute.z != 0u || due < 0 || due > SMOKE_MOST_DUE) { point.place.w = 0.0; point.drift.w = -1.0; due = 1; last = now - 1; }
+    SmokeWick source = blk_SmokeSources.wicks[wick * SMOKE_COLUMNS + column];
     // The one step of these this line is born at, if any: the oldest is then written over.
     int first = 0;
     for (int k = 1; k <= due; ++k) {
@@ -101,12 +101,12 @@ void main() {
         for (int k = first; k <= due; ++k) {
             int step_ = last + k;
             float age = float(((step_ % SMOKE_ROUND) - born + SMOKE_ROUND) % SMOKE_ROUND) * SMOKE_STEP;
-            if (age > uSmokeLife.x) { point.place.w = 0.0; break; }
+            if (age > blk_RibbonSmokeCarry.uSmokeLife.x) { point.place.w = 0.0; break; }
             vec3 v = smokeAir(point.place.xyz, age, step_);
             v.y = max(v.y, (0.05 - point.place.y) * 4.0);   // it rolls out over the floor, never through it
             if (k > first) point.place.xyz += v * SMOKE_STEP;
             point.drift.xyz = v;
         }
     }
-    points[at] = point;
+    blk_SmokePoints.points[at] = point;
 }

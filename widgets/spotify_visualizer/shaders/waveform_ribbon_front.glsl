@@ -37,11 +37,11 @@ layout(std140, binding = 18) uniform RibbonDraw {
     vec4 uFogRange;
     vec4 uPulseRim;
     vec2 uPulseRimShape;
-};
+} blk_RibbonDraw;
 layout(location=0) out vec4 FragColor;
 
 const vec2 CLOTH_AXIS=vec2(-2.0,0.0);
-#define clothBefore() (dot(uViewZ,vec4(vWorld,1.0))-dot(uViewZ,vec4(vWorld.x,CLOTH_AXIS,1.0)))
+#define clothBefore() (dot(blk_RibbonDraw.uViewZ,vec4(vWorld,1.0))-dot(blk_RibbonDraw.uViewZ,vec4(vWorld.x,CLOTH_AXIS,1.0)))
 
 layout(location = 0) in vec3 vWorld;
 layout(location = 1) in vec3 vNormal;
@@ -81,13 +81,13 @@ const int GRADE_STOPS=6;
   // rgb, position along the range (0..1, strictly ascending)
                     // world x of position 0, world x of position 1, share, node count
 vec3 graded(vec3 colour, float worldX) {
-    if(uGrade.z<=0.0) return colour;
-    float t=clamp((worldX-uGrade.x)/max(uGrade.y-uGrade.x,1e-3),0.0,1.0);
-    int count=clamp(int(uGrade.w),1,GRADE_STOPS);
-    vec3 grade=uGradeStops[0].rgb;
+    if(blk_RibbonDraw.uGrade.z<=0.0) return colour;
+    float t=clamp((worldX-blk_RibbonDraw.uGrade.x)/max(blk_RibbonDraw.uGrade.y-blk_RibbonDraw.uGrade.x,1e-3),0.0,1.0);
+    int count=clamp(int(blk_RibbonDraw.uGrade.w),1,GRADE_STOPS);
+    vec3 grade=blk_RibbonDraw.uGradeStops[0].rgb;
     for(int i=1;i<count;++i)
-        grade=mix(grade,uGradeStops[i].rgb,smoothstep(uGradeStops[i-1].w,uGradeStops[i].w,t));
-    return mix(colour,grade,clamp(uGrade.z,0.0,1.0));
+        grade=mix(grade,blk_RibbonDraw.uGradeStops[i].rgb,smoothstep(blk_RibbonDraw.uGradeStops[i-1].w,blk_RibbonDraw.uGradeStops[i].w,t));
+    return mix(colour,grade,clamp(blk_RibbonDraw.uGrade.z,0.0,1.0));
 }
 
         // clear-air centre x, centre z, radius x, radius z (world units)
@@ -98,32 +98,32 @@ layout(binding = 8) uniform sampler3D uFogVolume; // integrated in-scatter (rgb)
     // near, far, slices, 1 + optional focus depth (0: disabled)
 
 float fogDepthFraction(float depth) {
-    if(uFogLens.w>0.0) {
-        float focus=max(uFogRange.w-1.0,0.0);
-        return (asinh((depth-focus)/uFogLens.w)-asinh((uFogRange.x-focus)/uFogLens.w)) /
-            (asinh((uFogRange.y-focus)/uFogLens.w)-asinh((uFogRange.x-focus)/uFogLens.w));
+    if(blk_RibbonDraw.uFogLens.w>0.0) {
+        float focus=max(blk_RibbonDraw.uFogRange.w-1.0,0.0);
+        return (asinh((depth-focus)/blk_RibbonDraw.uFogLens.w)-asinh((blk_RibbonDraw.uFogRange.x-focus)/blk_RibbonDraw.uFogLens.w)) /
+            (asinh((blk_RibbonDraw.uFogRange.y-focus)/blk_RibbonDraw.uFogLens.w)-asinh((blk_RibbonDraw.uFogRange.x-focus)/blk_RibbonDraw.uFogLens.w));
     }
-    return log(max(depth,uFogRange.x)/uFogRange.x)/log(uFogRange.y/uFogRange.x);
+    return log(max(depth,blk_RibbonDraw.uFogRange.x)/blk_RibbonDraw.uFogRange.x)/log(blk_RibbonDraw.uFogRange.y/blk_RibbonDraw.uFogRange.x);
 }
 float fogSliceDepth(float f) {
-    if(uFogLens.w>0.0) {
-        float focus=max(uFogRange.w-1.0,0.0);
-        return focus+uFogLens.w*sinh(mix(asinh((uFogRange.x-focus)/uFogLens.w),
-            asinh((uFogRange.y-focus)/uFogLens.w),f/uFogRange.z));
+    if(blk_RibbonDraw.uFogLens.w>0.0) {
+        float focus=max(blk_RibbonDraw.uFogRange.w-1.0,0.0);
+        return focus+blk_RibbonDraw.uFogLens.w*sinh(mix(asinh((blk_RibbonDraw.uFogRange.x-focus)/blk_RibbonDraw.uFogLens.w),
+            asinh((blk_RibbonDraw.uFogRange.y-focus)/blk_RibbonDraw.uFogLens.w),f/blk_RibbonDraw.uFogRange.z));
     }
-    return uFogRange.x*pow(uFogRange.y/uFogRange.x,f/uFogRange.z);
+    return blk_RibbonDraw.uFogRange.x*pow(blk_RibbonDraw.uFogRange.y/blk_RibbonDraw.uFogRange.x,f/blk_RibbonDraw.uFogRange.z);
 }
 
 #ifndef SRPSS_CONVENTIONS_MAPPING
 #define SRPSS_CONVENTIONS_MAPPING
 layout(std140, binding = 17) uniform SrpssConventions {
     vec4 srpssConventions;   // the target's: x 1 flips the fragment row; y 1 negates the clip NDC's Y; z, w reserved
-};
+} blk_SrpssConventions;
 #ifdef SRPSS_NATIVE_CORE
-vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
+vec2 ndcToUv(vec2 ndc) { return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y) * 0.5 + 0.5; }
 vec2 uvToNdc(vec2 uv) {
     vec2 ndc = uv * 2.0 - 1.0;
-    return vec2(ndc.x, srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
+    return vec2(ndc.x, blk_SrpssConventions.srpssConventions.y > 0.5 ? -ndc.y : ndc.y);
 }
 #else
 // This renderer: y is 0 for every target and never changes, so these are the authored arithmetic, bit for bit.
@@ -140,7 +140,7 @@ vec3 srgbToLinear(vec3 encoded) {
 #if defined(SRPSS_CONVENTIONS_FRAGMENT) && !defined(SRPSS_CONVENTIONS_FRAGMENT_DECLARED)
 #define SRPSS_CONVENTIONS_FRAGMENT_DECLARED
 vec2 fragPixel(vec2 targetSize) {
-    return vec2(gl_FragCoord.x, srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
+    return vec2(gl_FragCoord.x, blk_SrpssConventions.srpssConventions.x > 0.5 ? targetSize.y - gl_FragCoord.y : gl_FragCoord.y);
 }
 ivec2 fragTexel(ivec2 targetSize) { return ivec2(fragPixel(vec2(targetSize))); }
 vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
@@ -148,39 +148,39 @@ vec2 fragUv(vec2 targetSize) { return fragPixel(targetSize) / targetSize; }
 
 // Volume coordinates of a world point: xy over the view, z the continuous slice (0 at near, slices at far).
 vec3 fogCoordinate(vec3 world) {
-    vec3 v=(uFogView*vec4(world,1.0)).xyz;
-    float depth=uFogLens.w>0.0?-v.z:max(-v.z,1e-4);
-    vec2 ndc=v.xy/(uFogLens.xy*depth);
+    vec3 v=(blk_RibbonDraw.uFogView*vec4(world,1.0)).xyz;
+    float depth=blk_RibbonDraw.uFogLens.w>0.0?-v.z:max(-v.z,1e-4);
+    vec2 ndc=v.xy/(blk_RibbonDraw.uFogLens.xy*depth);
     float slice=fogDepthFraction(depth);
-    return vec3(ndcToUv(ndc),slice*uFogRange.z);
+    return vec3(ndcToUv(ndc),slice*blk_RibbonDraw.uFogRange.z);
 }
 vec4 fogVolumeAt(vec3 world) {
     vec3 c=fogCoordinate(world);
     // Texel k holds the integral to the far boundary of slice k; before the first boundary blend from clear air.
     // Level 0 named (the volume has one): no implicit derivative, so a pass may read it after a discard (R-210).
-    vec4 s=textureLod(uFogVolume,clamp(vec3(c.xy,(c.z-0.5)/uFogRange.z),vec3(0.0),vec3(1.0)),0.0);
+    vec4 s=textureLod(uFogVolume,clamp(vec3(c.xy,(c.z-0.5)/blk_RibbonDraw.uFogRange.z),vec3(0.0),vec3(1.0)),0.0);
     return mix(vec4(0.0,0.0,0.0,1.0),s,clamp(c.z,0.0,1.0));
 }
 float mistTransmittance(vec3 world) {
-    if(uFogRange.w>0.5) return fogVolumeAt(world).a;
-    if(uMistShape.x<=0.0) return 1.0;
-    vec2 radii=max(uMist.zw,vec2(1e-3));
-    float beyond=max(0.0,length((world.xz-uMist.xy)/radii)-1.0)/uMistShape.x;
-    float low=uMistShape.z>0.0?exp(-max(world.y,0.0)/uMistShape.z):0.0;
-    return exp(-beyond*beyond*(1.0+uMistShape.y*low));
+    if(blk_RibbonDraw.uFogRange.w>0.5) return fogVolumeAt(world).a;
+    if(blk_RibbonDraw.uMistShape.x<=0.0) return 1.0;
+    vec2 radii=max(blk_RibbonDraw.uMist.zw,vec2(1e-3));
+    float beyond=max(0.0,length((world.xz-blk_RibbonDraw.uMist.xy)/radii)-1.0)/blk_RibbonDraw.uMistShape.x;
+    float low=blk_RibbonDraw.uMistShape.z>0.0?exp(-max(world.y,0.0)/blk_RibbonDraw.uMistShape.z):0.0;
+    return exp(-beyond*beyond*(1.0+blk_RibbonDraw.uMistShape.y*low));
 }
 // The mist's own colour: the backdrop, lit where the haze is low and near the edge of the clear air, fading into
 // darkness deeper in. (Glow by height alone lit the whole far floor.)
 vec3 mistColour(vec3 backdrop, vec3 world) {
-    vec2 radii=max(uMist.zw,vec2(1e-3));
-    float beyond=max(0.0,length((world.xz-uMist.xy)/radii)-1.0)/max(uMistShape.x,1e-3);
-    float low=uMistShape.z>0.0?exp(-max(world.y,0.0)/uMistShape.z):0.0;
+    vec2 radii=max(blk_RibbonDraw.uMist.zw,vec2(1e-3));
+    float beyond=max(0.0,length((world.xz-blk_RibbonDraw.uMist.xy)/radii)-1.0)/max(blk_RibbonDraw.uMistShape.x,1e-3);
+    float low=blk_RibbonDraw.uMistShape.z>0.0?exp(-max(world.y,0.0)/blk_RibbonDraw.uMistShape.z):0.0;
     // Deeper mist also darkens (the far floor: dark toward the horizon, lit low).
-    return backdrop*(0.35+0.65*exp(-0.25*beyond))*(1.0+uMistShape.w*low*exp(-0.6*beyond*beyond));
+    return backdrop*(0.35+0.65*exp(-0.25*beyond))*(1.0+blk_RibbonDraw.uMistShape.w*low*exp(-0.6*beyond*beyond));
 }
 // An opaque surface seen through the mist: the volume's in-scatter in front of it, or the analytic mix.
 vec3 mistOver(vec3 surface, vec3 backdrop, vec3 world) {
-    if(uFogRange.w>0.5) { vec4 fog=fogVolumeAt(world); return surface*fog.a+fog.rgb; }
+    if(blk_RibbonDraw.uFogRange.w>0.5) { vec4 fog=fogVolumeAt(world); return surface*fog.a+fog.rgb; }
     return mix(mistColour(backdrop,world),surface,mistTransmittance(world));
 }
 
@@ -242,10 +242,10 @@ float rimLight(float inside, float wide, vec3 light, float share, inout vec3 see
 // distant or grazing cells settle into an even glow instead of moire. Families combine as a union: a node
 // where they cross is no brighter than a line, so the net never knots into white points.
 float ribbonLattice(float across, float phase) {
-    float u=across*uLattice.x, v=phase*uLattice.y;
+    float u=across*blk_RibbonDraw.uLattice.x, v=phase*blk_RibbonDraw.uLattice.y;
     float a=u+v, b=u-v;
-    float la=strandCoverage(a,uLattice.z,max(fwidth(a),1e-4));
-    float lb=strandCoverage(b,uLattice.z,max(fwidth(b),1e-4));
+    float la=strandCoverage(a,blk_RibbonDraw.uLattice.z,max(fwidth(a),1e-4));
+    float lb=strandCoverage(b,blk_RibbonDraw.uLattice.z,max(fwidth(b),1e-4));
     return la+lb-la*lb;
 }
 float strandHash(float k) { return fract(sin(k*12.9898+3.1)*43758.5453); }
@@ -266,7 +266,7 @@ float cellHash(float k, float j) {
 float rimCoverage(float edgeDistance, float h, float w) {
     return clamp((h-edgeDistance)/max(w,1e-4)+0.5,0.0,1.0)*min(1.0,2.0*h/max(w,1e-4)+0.25);
 }
-float viewDepth() { return -dot(uViewZ,vec4(vWorld,1.0)); }
+float viewDepth() { return -dot(blk_RibbonDraw.uViewZ,vec4(vWorld,1.0)); }
 // A thin emissive translucent sheet seen at an angle: light and optical depth grow with the path through it,
 // 1/|N.V| (capped), while its projected width shrinks by the same factor, so light per unit length is conserved.
 // A fixed "grazing" boost instead lit the whole near-edge-on stretch as one flat neon band.
@@ -275,10 +275,10 @@ float viewDepth() { return -dot(uViewZ,vec4(vWorld,1.0)); }
 // its lit side changed along a line across the open sheet. A sheet of light keeps the eye's ray: it has no lit side, and
 // the light it gathers where it turns away belongs to its look.
 float facingViewer() {
-    return uSurface.z>0.0 && uSurface.x>1e-3?vFaceScale:-dot(normalize(vNormal),normalize(vWorld-uEye));
+    return blk_RibbonDraw.uSurface.z>0.0 && blk_RibbonDraw.uSurface.x>1e-3?vFaceScale:-dot(normalize(vNormal),normalize(vWorld-blk_RibbonDraw.uEye));
 }
 float pathLength() {
-    float path=min(1.0/max(abs(facingViewer()),1e-4),max(uRim.z,1.0));
+    float path=min(1.0/max(abs(facingViewer()),1e-4),max(blk_RibbonDraw.uRim.z,1.0));
     return mix(path,vFaceScale,clamp(vExpanded,0.0,1.0));
 }
 // MSAA shades a covered sample at the pixel centre, which on an edge-on sliver lies far outside the triangle:
@@ -286,11 +286,11 @@ float pathLength() {
 float acrossClamped() { return clamp(vAcross,0.0,1.0); }
 // The ribbons run on past any frame that looks across them. A camera looking along them would see where they stop, so
 // there they fade away to both sides (``core.waveform_ribbon_view.ribbon_ends``).
-float endFade() { return 1.0-smoothstep(uEnds.x,uEnds.y,abs(vWorld.x+uMistOrigin.x)); }
+float endFade() { return 1.0-smoothstep(blk_RibbonDraw.uEnds.x,blk_RibbonDraw.uEnds.y,abs(vWorld.x+blk_RibbonDraw.uMistOrigin.x)); }
 // The sheet as cloth (uWeave.x): strands with a thickness of their own, more of them than space. Along `slant` (1 square
 // to the sheet, more at a slant) the strands close over the spaces beside them, as a blind's slats do.
 const float STRAND_HALF=0.25;
-float weaveAcross(float across) { return ribbonStrandCoordinate(across,vPhase,uStrands.w,uBody.w,uTone.z)*uStrands.x; }
+float weaveAcross(float across) { return ribbonStrandCoordinate(across,vPhase,blk_RibbonDraw.uStrands.w,blk_RibbonDraw.uBody.w,blk_RibbonDraw.uTone.z)*blk_RibbonDraw.uStrands.x; }
 // The open share at a point, seen `w` spacings wide, with soft edges. Two sheets' patterns seen through each other beat in
 // rings as the folds move, so the first ribbon alone is gauze: the others are close cloth, `kept` as open and with no
 // pattern to their spaces.
@@ -299,12 +299,12 @@ float weaveSpace(float x, float w, float slant, float kept) {
     float open=1.0-strandCoverage(x,0.5*closed,max(1.25*w,0.18));   // the exact share over the pixel, a little wide
     return vColourB.a<0.5?open:(1.0-closed)*kept;
 }
-float weaveOpen(float x, float w, float slant, float kept) { return weaveSpace(x,w,slant,kept)*uWeave.y; }
+float weaveOpen(float x, float w, float slant, float kept) { return weaveSpace(x,w,slant,kept)*blk_RibbonDraw.uWeave.y; }
 // The share of the body standing there: strands and rims whole, the spaces between them let the rest through.
 float weaveCover(float across, float slant, float blur, float kept) {
     float x=weaveAcross(across), wa=max(fwidth(across)*blur,1e-5);
-    float rims=max(rimCoverage(across,max(2.0*uRim.x,1.5*wa),wa),rimCoverage(1.0-across,max(2.0*uRim.x,1.5*wa),wa));
-    return 1.0-weaveOpen(x,max(fwidth(x)*blur,1e-4),slant,kept)*(1.0-clamp(rims,0.0,1.0))*uWeave.x;
+    float rims=max(rimCoverage(across,max(2.0*blk_RibbonDraw.uRim.x,1.5*wa),wa),rimCoverage(1.0-across,max(2.0*blk_RibbonDraw.uRim.x,1.5*wa),wa));
+    return 1.0-weaveOpen(x,max(fwidth(x)*blur,1e-4),slant,kept)*(1.0-clamp(rims,0.0,1.0))*blk_RibbonDraw.uWeave.x;
 }
 // The sheet's own outline, faded in over its last pixels, at its cut edges and where it folds away from the eye (there
 // the squared slant grows evenly from 0 on the outline inwards). The scene's samples cannot smooth it: a pale floor is so
@@ -320,14 +320,14 @@ vec2 weaveFade(float across) {   // the share left at the point: x at its cut ed
 }
 float weaveOutline(float across) {
     vec2 gone=1.0-weaveFade(across);
-    return 1.0-max(pow(gone.x,EDGE_BODY),pow(gone.y,0.5*EDGE_BODY))*uWeave.x;
+    return 1.0-max(pow(gone.x,EDGE_BODY),pow(gone.y,0.5*EDGE_BODY))*blk_RibbonDraw.uWeave.x;
 }
 // The light painted on the cloth fades the other way: a rim is far brighter than what it borders, so half of it still
 // looks whole, and its outer side was a row of steps. Fading much faster than the body left a black fringe over a sheet
 // behind.
 float weaveLightOutline(float across) {
     vec2 left=weaveFade(across);
-    return mix(1.0,min(pow(left.x,EDGE_LIGHT),pow(left.y,0.5*EDGE_LIGHT)),uWeave.x);
+    return mix(1.0,min(pow(left.x,EDGE_LIGHT),pow(left.y,0.5*EDGE_LIGHT)),blk_RibbonDraw.uWeave.x);
 }
 // A sheet of light: x how far inside its outlines this point lies, in pixels, y its rims' share of their light for
 // their glow, z how much more light a fold gathers here than the sheet does; `seen` the rims' light as it is seen (`rimLight`).
@@ -335,9 +335,9 @@ float weaveLightOutline(float across) {
 // pixel: near a fold that is no measure of how far the edge is. A flat one drawn wider than it is (edge-on) keeps its edges.
 vec3 ribbonEdges(vec3 light, out vec3 seen) {
     vec2 slope=vec2(dFdx(vAcross),dFdy(vAcross));
-    float h=uRim.x, steep=(abs(slope.x)+abs(slope.y))/max(length(slope),1e-9), least=RIM_LEAST*steep;
+    float h=blk_RibbonDraw.uRim.x, steep=(abs(slope.x)+abs(slope.y))/max(length(slope),1e-9), least=RIM_LEAST*steep;
     seen=vec3(0.0);
-    if(uSurface.x<=1e-3) {
+    if(blk_RibbonDraw.uSurface.x<=1e-3) {
         // A pixel its mesh only just touches may have its middle outside: counted there too, or it kept the edge's own light.
         float pixel=max(length(slope),1e-6);
         vec2 inside=vec2(vAcross,1.0-vAcross)/pixel+0.5*LIGHT_OUTSIDE;
@@ -377,13 +377,13 @@ vec3 ribbonEdges(vec3 light, out vec3 seen) {
 }
 vec3 ribbonColour() {
     vec3 own=mix(mix(vColour.rgb,vColourB.rgb,acrossClamped()),vTint.rgb,clamp(vTint.a,0.0,1.0));
-    return graded(own,vWorld.x+uMistOrigin.x);
+    return graded(own,vWorld.x+blk_RibbonDraw.uMistOrigin.x);
 }
 
 void main() {
     float across=acrossClamped();
-    if(uWeave.x<=0.0) discard;
-    float solid=weaveOutline(across)*endFade()*smoothstep(0.35,0.65,weaveCover(across,pathLength(),1.0,uWeave.w));
+    if(blk_RibbonDraw.uWeave.x<=0.0) discard;
+    float solid=weaveOutline(across)*endFade()*smoothstep(0.35,0.65,weaveCover(across,pathLength(),1.0,blk_RibbonDraw.uWeave.w));
     if(solid<0.5) discard;
     FragColor=vec4(clothBefore(),0.0,0.0,1.0);
 }
