@@ -120,7 +120,7 @@ def _taps(source: str, call: str, uv: str) -> list[tuple[float, float]]:
 
 
 def test_the_core_downsamples_are_pythons_13_tap_filter_and_bright_pass() -> None:
-    from rendering.quick.scene3d import post
+    from tools.gl_reference import post
 
     python_main = _main(post._DOWNSAMPLE_FRAGMENT)
     for name in ("bloom_down_first.frag", "bloom_down.frag"):
@@ -138,7 +138,7 @@ def test_the_core_downsamples_are_pythons_13_tap_filter_and_bright_pass() -> Non
 
 
 def test_the_core_upsample_is_pythons_tent_mirrored_to_top_first_rows() -> None:
-    from rendering.quick.scene3d import post
+    from tools.gl_reference import post
 
     python = _taps(post._UPSAMPLE_FRAGMENT, "texture", "vUv")
     core = _taps(_shader("bloom_up.frag"), "textureLod", "uv")
@@ -151,7 +151,7 @@ def test_the_core_upsample_is_pythons_tent_mirrored_to_top_first_rows() -> None:
 
 
 def test_the_bloom_chain_is_one_texture_a_level_and_never_generate_mips() -> None:
-    from rendering.quick.scene3d import post
+    from tools.gl_reference import post
 
     stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
     header = (CORE / "src" / "post_stages.h").read_text(encoding="utf-8")

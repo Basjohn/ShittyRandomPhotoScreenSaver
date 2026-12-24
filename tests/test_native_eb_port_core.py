@@ -31,7 +31,7 @@ def _function(text: str, start: str, end: str) -> str:
 
 def _probe_prefilter_body() -> str:
     """probe.py's prefilter fragment as authored (before portable_program rewrites it), from ``vec3 helper`` on."""
-    text = (ROOT / "rendering" / "quick" / "scene3d" / "probe.py").read_text(encoding="utf-8")
+    text = (ROOT / "tools" / "gl_reference" / "probe.py").read_text(encoding="utf-8")
     fragment = text[text.index('_PREFILTER_FRAGMENT = """'):]
     fragment = fragment[:fragment.index('"""\n', len('_PREFILTER_FRAGMENT = """'))]
     return fragment[fragment.index("    vec3 helper"):fragment.rindex("}")]
