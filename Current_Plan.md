@@ -139,9 +139,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   Lake looks. **Held** (operator, 24 Dec: "Fix those bugs before a build"; the
   [rule](Docs/Guides/Orchestrator_Handbook.md)): started at 13:00 and stopped. It starts again when these are closed and
   in main:
-  - [ ] Resizing a Visualizer card with DLSS or FSR on makes the upscaler anew at every step
-    ([step 1 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md)). Proven on ABI 89: a drag costs what it costs
-    without an upscaler. Two statics broke the core's rule for its end, so it is compiled once more; then into main.
+  - [x] Resizing a Visualizer card with DLSS or FSR on made the upscaler anew at every step ([step 1 of the core's one
+    build](Docs/Tasks/NativeCoreOneBuild.md)). In main (ABI 89,
+    [R-315](Docs/Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)). Left open, not holding:
+    one longer frame once the size has settled, and 1.1 to 1.6 ms a frame in a slow drag.
   - [x] A process whose render thread never came back from the driver crashed as it closed
     ([R-314](Docs/Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)); mended and in
     main. The 60 s stall of a bare script (24 Dec) is the script's start: it never chose Vulkan for Qt's windows. The
