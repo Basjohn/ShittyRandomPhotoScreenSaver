@@ -676,7 +676,7 @@ def test_real_gmail_runtime_drives_registered_scene_host_actions_and_state_in_pl
     controller = QuickSceneController(window=window, factory=factory)
     runtime_owner = WidgetRuntimeManager(_Host())
     config = _config(limit=2, group_threads=False)
-    model = GmailPresentationModel(config, _style(config), parent=window)
+    model = GmailPresentationModel(config, _style(config), runtime_generation=72, parent=window)
     service = runtime_owner.ensure_widget_service(
         "gmail",
         model,
