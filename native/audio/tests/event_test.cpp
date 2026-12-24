@@ -32,9 +32,10 @@ struct Host {
         player.settle();
         if (!isSet(player.engine.event()))
             return;
+        const bool settled = player.engine.settled(); // if not, one song waits for the disk and another is being unpacked
         known = player.state();
         ++woken;
-        CHECK(!isSet(player.engine.event())); // whoever has read it sleeps again
+        CHECK(!settled || !isSet(player.engine.event())); // whoever has read it sleeps again
     }
     // The track's frame it shows.
     int64_t place() const { return known.where(known.clock.at(player.output.now())).frame; }
@@ -136,7 +137,7 @@ TEST(whatever_happens_the_one_who_sleeps_until_then_knows_it)
                 player.gate->release(UINT64_MAX);
             host.run(kPeriod);
             if (!player.engine.settled())
-                continue; // while one song waits for the disk, another may still be unpacked: something can happen right now
+                continue; // something can happen right now
             host.wake();
             State is = player.state();
             is.pure = host.known.pure; // told only once it has lasted (below)

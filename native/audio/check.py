@@ -291,25 +291,31 @@ def seen(core, folder: Path) -> dict[str, bool]:
         song.setframerate(rate)
         song.writeframes(samples.tobytes())
     engine = core.module.Engine(rate=rate)
+    moved = 0
+
+    def advance(frames: int) -> bytes:
+        nonlocal moved
+        moved += frames
+        return engine.advance(frames)
+
+    def now(later: float = 0.0) -> int:
+        """In memory the time is what was played. The state's clock would not do: it stands with the player."""
+        return round((moved / rate + later) * 1e9)
+
     try:
         engine.command(1, "ring", on=True)
         engine.command(2, "track", track=5, path=str(file))
         engine.command(3, "play")
-        sound, first = engine.advance(rate // 2), engine.state()
-
-        def now(later: float = 0.0) -> int:
-            """The engine's clock stands still between two calls, one period of 10 ms behind the last place it has told."""
-            return engine.state()["clock"]["heard"] + 10_000_000 + round(later * 1e9)
-
+        sound, first = advance(rate // 2), engine.state()
         with RingReader(first["ring"]) as reader:
             look, about = reader.heard(4800, now=now()), reader.about(now=now())
             coming = reader.heard(4800, ahead=0.3, now=now())
-            came = engine.advance(rate * 3 // 10)
+            came = advance(rate * 3 // 10)
             engine.command(4, "pause")
-            engine.advance(rate // 2)
+            advance(rate // 2)
             quiet = [reader.heard(4800, now=now(later)) for later in (0.0, 4.0)]
             engine.command(5, "ring", on=False)
-            engine.advance(480)
+            advance(480)
             last, gone = reader.heard(4800, now=now()), engine.state()["ring"]
         try:
             RingReader(first["ring"]).close()
@@ -319,7 +325,7 @@ def seen(core, folder: Path) -> dict[str, bool]:
     finally:
         engine.close()
         file.unlink()
-    return {
+    found = {
         "the ring has what is heard": look.sound.tobytes() == sound[-4800 * 8:] and look.sound.any()
         and (look.rate, look.layout, look.plays, look.open) == (rate, 3, True, True)
         and (about.track, about.frame, about.level) == (5, first["at"][1], 1.0) and look.place == first["at"][1],
@@ -327,6 +333,7 @@ def seen(core, folder: Path) -> dict[str, bool]:
         "who stands is not seen": not any(one.sound.any() for one in quiet),
         "the ring goes when nobody wants it": not last.open and not last.plays and not last.sound.any() and gone == "" and not left,
     }
+    return {name: bool(is_so) for name, is_so in found.items()}  # numpy has a truth of its own, and json does not know it
 
 
 def told(core, folder: Path) -> bool:

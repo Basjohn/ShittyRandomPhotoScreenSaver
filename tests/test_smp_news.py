@@ -11,14 +11,15 @@ import wave
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QEventLoop, QTimer
 
 from core import smp as gate
 from smp.audio import loader
-from smp.audio.news import wait
+from smp.audio.news import notifier, wait
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLED = ROOT / loader.FOLDERS[loader.MODULE_NAME]
-needs_module = pytest.mark.skipif(not INSTALLED.is_dir(), reason="this checkout has no audio core (release/audio_core)")
+needs_module = pytest.mark.skipif(not INSTALLED.is_dir(), reason=f"this checkout has no {loader.FOLDERS[loader.MODULE_NAME]}")
 WINDOWS = sys.platform == "win32"
 
 
@@ -63,6 +64,37 @@ def test_waiting_ends_with_the_event_or_with_the_time():
         event.close()
     with pytest.raises(OSError):
         wait(event.number, 0)                                   # of an engine that is closed
+
+
+def _loop(milliseconds: int) -> None:
+    loop = QEventLoop()
+    QTimer.singleShot(milliseconds, loop.quit)
+    loop.exec()
+
+
+def test_a_qt_program_is_called_while_the_event_is_set(qt_app):
+    event, calls, enough = _Event(), [], 3
+
+    def told() -> None:
+        calls.append(threading.current_thread())
+        if len(calls) == enough:
+            event.clear()                                       # as asking for the state does
+
+    awake = notifier(event.number, told)
+    try:
+        _loop(100)
+        assert not calls
+        threading.Timer(0.05, event.set).start()                # another thread, as the core's are
+        _loop(500)
+        assert calls == [threading.main_thread()] * enough
+        event.set()
+        enough = 4
+        _loop(200)
+        assert len(calls) == enough
+    finally:
+        awake.setEnabled(False)
+        awake.deleteLater()
+        event.close()
 
 
 @pytest.fixture
@@ -110,25 +142,15 @@ def test_a_thread_that_sleeps_hears_of_every_wish_and_of_nothing_else(engine, so
 
 @needs_module
 def test_a_qt_program_is_woken_by_its_own_event_loop(engine, song, qt_app):
-    from PySide6.QtCore import QEventLoop, QTimer
-
-    if WINDOWS:
-        from PySide6.QtCore import QWinEventNotifier
-
-        notifier = QWinEventNotifier(engine.event())
-    else:
-        from PySide6.QtCore import QSocketNotifier
-
-        notifier = QSocketNotifier(engine.event(), QSocketNotifier.Type.Read)
     states = []
     loop = QEventLoop()
 
-    def told(*_what) -> None:
+    def told() -> None:
         states.append(engine.state())
         if states[-1]["phase"] == "paused" and states[-1]["frames"] == 5 * 48000:
             loop.quit()
 
-    notifier.activated.connect(told)
+    awake = notifier(engine.event(), told)
     late = QTimer(singleShot=True, interval=10000)
     late.timeout.connect(loop.quit)
     late.start()
@@ -138,8 +160,7 @@ def test_a_qt_program_is_woken_by_its_own_event_loop(engine, song, qt_app):
     assert late.isActive(), states and states[-1]
     late.stop()
     known = len(states)
-    QTimer.singleShot(200, loop.quit)
-    loop.exec()
+    _loop(200)
     assert len(states) <= known + 1 and not wait(engine.event(), 0)     # then nothing changes, and nobody is woken
-    notifier.setEnabled(False)
-    notifier.deleteLater()
+    awake.setEnabled(False)
+    awake.deleteLater()
