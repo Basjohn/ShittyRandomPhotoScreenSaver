@@ -945,7 +945,6 @@ function Assert-SRPSSSourceProductAssets {
     $requiredDirectories = @(
         'presets\visualizer_modes',
         'themes',
-        'themes\widgets',
         'widgets\spotify_visualizer\shaders'
     )
     foreach ($relativePath in $requiredDirectories) {
@@ -958,23 +957,11 @@ function Assert-SRPSSSourceProductAssets {
     $appearanceThemes = @(
         Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'themes') -Filter '*.srappearance' -File -ErrorAction SilentlyContinue
     )
-    $settingsThemes = @(
-        Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'themes') -Filter '*.srtheme' -File -ErrorAction SilentlyContinue
-    )
-    $widgetThemes = @(
-        Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'themes\widgets') -Filter '*.srwtheme' -File -ErrorAction SilentlyContinue
-    )
     $visualizerPresets = @(
         Get-ChildItem -LiteralPath (Join-Path $RepoRoot 'presets\visualizer_modes') -Filter '*.json' -File -Recurse -ErrorAction SilentlyContinue
     )
     if ($appearanceThemes.Count -eq 0) {
         throw 'No shipped .srappearance files were found under themes.'
-    }
-    if ($settingsThemes.Count -eq 0) {
-        throw 'No shipped Settings .srtheme files were found under themes.'
-    }
-    if ($widgetThemes.Count -eq 0) {
-        throw 'No shipped Widget .srwtheme files were found under themes\widgets.'
     }
     if ($visualizerPresets.Count -eq 0) {
         throw 'No shipped visualizer preset JSON files were found.'
@@ -982,8 +969,6 @@ function Assert-SRPSSSourceProductAssets {
 
     return [pscustomobject]@{
         AppearanceThemes = $appearanceThemes.Count
-        SettingsThemes = $settingsThemes.Count
-        WidgetThemes = $widgetThemes.Count
         VisualizerPresets = $visualizerPresets.Count
         QuickPayloadFiles = @(Get-SRPSSQuickPayloadRelativePaths -RepoRoot $RepoRoot).Count
     }
@@ -1105,6 +1090,7 @@ function Assert-SRPSSOnedirQuickPayload {
         'ui\studio\qml\StudioShell.qml',
         'resources\tutuogg.ogg',
         'resources\jedimodeyall.mp3',
+        'themes\shipped-older-themes.txt',
         'ui\resources\assets.rcc',
         'ui\resources\onboarding_assets.rcc'
     )
@@ -1115,7 +1101,6 @@ function Assert-SRPSSOnedirQuickPayload {
     }
     $requiredProductDirectories = @(
         'themes',
-        'themes\widgets',
         'presets\visualizer_modes',
         'widgets\spotify_visualizer\shaders'
     )
