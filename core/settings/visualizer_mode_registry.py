@@ -70,6 +70,10 @@ class VisualizerModeDescriptor:
     # source of per-mode runtime wiring; the native route draws every mode.
     frame_runtime_module: str
     frame_runtime_class: str
+    # What the mode does while playback is paused (``widgets/spotify_visualizer/mode_capabilities.py``): True, its
+    # motion comes from engine ticks; False, presentation gives it a resting scene that needs no source, and in playback
+    # it shows nothing before its first fresh source.
+    animates_while_paused: bool
     # Lazy Settings-body wiring (V5): import-path/name strings only, same
     # discipline as the frame-runtime/renderer identity above. The mode's Qt
     # Settings builder is imported on demand only when its body is actually
@@ -136,6 +140,13 @@ class VisualizerModeDescriptor:
     # borrower keeps False at its one-time migration boundary so promotion
     # preserves stored analysis values rather than selecting a curated preset.
     lender_preset_resolved: bool = True
+    # A persistent world: it keeps presenting in playback while its reactive input waits for a current source.
+    source_independent_scene: bool = False
+    # The renderer draws the waveform's samples: only then are they captured, copied and synthesised while paused, a
+    # reset waits for a fresh waveform, and the frame answers for the waveform's generation.
+    draws_waveform_samples: bool = False
+    # The frame answers for the engine's newest analysed frame; without it (and without samples) for the bars shown.
+    reads_engine_frame: bool = False
     # Optional renderer-only overflow wiring. Empty means the mode can never
     # bypass the canonical local visualizer clip. This is capability/routing
     # metadata only; the boolean value itself remains a canonical persisted
@@ -226,6 +237,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.spectrum_frame_runtime",
         frame_runtime_class="SpectrumFrameRuntime",
+        animates_while_paused=False,
         settings_builder_module="ui.tabs.media.spectrum_builder",
         settings_builder_factory="build_spectrum_ui",
         draws_bars=True,
@@ -250,6 +262,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.oscilloscope_frame_runtime",
         frame_runtime_class="OscilloscopeFrameRuntime",
+        animates_while_paused=True,
+        draws_waveform_samples=True,
         settings_builder_module="ui.tabs.media.oscilloscope_builder",
         settings_builder_factory="build_oscilloscope_ui",
         # It draws the captured audio and reacts to musical onsets and loudness: it owns only the
@@ -275,6 +289,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.bubble_frame_runtime",
         frame_runtime_class="BubbleFrameRuntime",
+        animates_while_paused=True,
+        reads_engine_frame=True,
         settings_builder_module="ui.tabs.media.bubble_builder",
         settings_builder_factory="build_bubble_ui",
         logical_tick_hook_module="widgets.spotify_visualizer.tick_pipeline",
@@ -295,6 +311,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.devcurve_frame_runtime",
         frame_runtime_class="DevCurveFrameRuntime",
+        animates_while_paused=True,
         settings_builder_module="ui.tabs.media.devcurve_builder",
         settings_builder_factory="build_devcurve_ui",
         logical_tick_hook_module="widgets.spotify_visualizer.tick_pipeline",
@@ -319,6 +336,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.sphere_frame_runtime",
         frame_runtime_class="SphereFrameRuntime",
+        animates_while_paused=True,
+        reads_engine_frame=True,
         settings_builder_module="ui.tabs.media.sphere_builder",
         settings_builder_factory="build_sphere_ui",
         capture_module="widgets.spotify_visualizer.sphere_capture",
@@ -368,6 +387,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.spectrum_frame_runtime",
         frame_runtime_class="SpectrumFrameRuntime",
+        animates_while_paused=False,
         settings_builder_module="ui.tabs.media.extruded_spectrum_builder",
         settings_builder_factory="build_extruded_spectrum_ui",
         draws_bars=True,
@@ -412,6 +432,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.shockwave_frame_runtime",
         frame_runtime_class="ShockwaveGridFrameRuntime",
+        animates_while_paused=False,
         settings_builder_module="ui.tabs.media.shockwave_grid_builder",
         settings_builder_factory="build_shockwave_grid_ui",
         technical_controls=True,
@@ -457,6 +478,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.extruded_bubble_frame_runtime",
         frame_runtime_class="ExtrudedBubbleFrameRuntime",
+        animates_while_paused=True,
         settings_builder_module="ui.tabs.media.extruded_bubble_builder",
         settings_builder_factory="build_extruded_bubble_ui",
         # It reads the passage intensity and onsets on the fixed real-music scale; it owns only the analysis
@@ -495,6 +517,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
             clip_policy=VisualizerClipPolicy.CARD_INTERIOR,viewport_resize_capable=True,content_rotation_capable=True),
         frame_runtime_module='widgets.spotify_visualizer.waveform_ribbon_frame_runtime',
         frame_runtime_class='WaveformRibbonFrameRuntime',
+        animates_while_paused=True,
+        source_independent_scene=True, reads_engine_frame=True,
         settings_builder_module='ui.tabs.media.waveform_ribbon_builder',
         settings_builder_factory='build_waveform_ribbon_ui',
         capture_module='widgets.spotify_visualizer.waveform_ribbon_capture',capture_factory='capture_waveform_ribbon',
@@ -533,6 +557,8 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.concrete_rain_frame_runtime",
         frame_runtime_class="ConcreteRainFrameRuntime",
+        animates_while_paused=True,
+        source_independent_scene=True, reads_engine_frame=True,
         settings_builder_module="ui.tabs.media.concrete_rain_builder",
         settings_builder_factory="build_concrete_rain_ui",
         capture_module="widgets.spotify_visualizer.concrete_rain_capture",

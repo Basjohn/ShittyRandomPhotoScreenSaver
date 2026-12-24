@@ -127,21 +127,6 @@ def rebase_logical_clocks_after_park(state: Any, mode_states: tuple[Any, ...] = 
     return rebased
 
 
-def _mode_requires_fresh_waveform(mode_str: str) -> bool:
-    """Return True when a mode should wait for fresh waveform data after reset."""
-    return str(mode_str or "").lower() == "oscilloscope"
-
-
-# Mode capability answers come from one canonical owner; see
-# `widgets.spotify_visualizer.mode_capabilities` for why these three questions
-# are deliberately distinct.
-_mode_allows_idle_reveal_key = mode_capabilities.allows_idle_reveal
-_mode_is_idle_self_animating = mode_capabilities.is_idle_self_animating
-_mode_requires_authoritative_first_source = (
-    mode_capabilities.requires_authoritative_first_source
-)
-
-
 # ------------------------------------------------------------------
 # DevCurve authored-field dispatch
 # ------------------------------------------------------------------
@@ -1014,7 +999,7 @@ def consume_engine_bars(widget: Any, now_ts: float) -> tuple[bool, bool]:
     if (
         widget._waiting_for_fresh_engine_frame
         and not widget._spotify_playing
-        and _mode_is_idle_self_animating(getattr(widget, "_vis_mode_str", ""))
+        and mode_capabilities.is_idle_self_animating(getattr(widget, "_vis_mode_str", ""))
         and (
             not bool(getattr(widget, "_startup_idle_reveal_requires_authoritative_media", False))
             or bool(getattr(widget, "_startup_has_authoritative_media_update", False))
@@ -1038,7 +1023,7 @@ def consume_engine_bars(widget: Any, now_ts: float) -> tuple[bool, bool]:
             or engine_activation_id == widget._pending_engine_activation_id
         )
         waveform_ready = True
-        if _mode_requires_fresh_waveform(getattr(widget, "_vis_mode_str", "")):
+        if mode_capabilities.consumes_waveform_samples(getattr(widget, "_vis_mode_str", "")):
             try:
                 latest_waveform_gen = engine.get_latest_generation_with_waveform()
             except Exception:
@@ -1122,10 +1107,9 @@ def consume_engine_bars(widget: Any, now_ts: float) -> tuple[bool, bool]:
     _idle_mode_key = getattr(widget, "_vis_mode_str", "")
     if (
         not widget._spotify_playing
-        and _mode_allows_idle_reveal_key(_idle_mode_key)
         and (
             # A presentation-owned idle scene needs no engine frame to reveal.
-            not _mode_is_idle_self_animating(_idle_mode_key)
+            not mode_capabilities.is_idle_self_animating(_idle_mode_key)
             or not bool(getattr(widget, "_waiting_for_fresh_engine_frame", False))
         )
         and bool(getattr(widget, "_waiting_for_fresh_frame", False))
@@ -1145,10 +1129,6 @@ def consume_engine_bars(widget: Any, now_ts: float) -> tuple[bool, bool]:
 # ------------------------------------------------------------------
 # GPU frame push
 # ------------------------------------------------------------------
-
-
-
-
 
 
 
@@ -1329,10 +1309,6 @@ def log_audio_latency_metrics(
 # ------------------------------------------------------------------
 # Main tick entry point
 # ------------------------------------------------------------------
-
-
-
-
 
 
 

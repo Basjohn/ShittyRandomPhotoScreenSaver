@@ -96,7 +96,7 @@ def _source_identity(
     engine: Any,
     mode_id: str,
 ) -> tuple[int, int, float | None]:
-    if mode_id in {"bubble", "sphere", "waveform_ribbon", "concrete_rain"}:
+    if mode_capabilities.reads_engine_frame(mode_id):
         getter = getattr(engine, "get_latest_authoritative_frame", None)
         if callable(getter):
             try:
@@ -118,7 +118,7 @@ def _source_identity(
             if generation >= 0
             else -1
         )
-    elif mode_id == "oscilloscope":
+    elif mode_capabilities.consumes_waveform_samples(mode_id):
         generation = _identity_from_engine(
             engine,
             "get_latest_generation_with_waveform",
