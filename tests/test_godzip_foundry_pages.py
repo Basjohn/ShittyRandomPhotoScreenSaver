@@ -161,6 +161,22 @@ def test_every_launcher_names_a_tool_that_exists():
         assert launcher.command().startswith(rf".\.venv\Scripts\python.exe tools\{launcher.script}")
 
 
+def test_border_studio_opens_on_the_page_its_card_names(qt_app):
+    from tools.godzip_foundry import LAUNCHERS
+    from tools.srpss_border_studio import MainWindow, read_arguments
+
+    cards = {launcher.title: launcher for _title, group in LAUNCHERS for launcher in group
+             if launcher.script == "srpss_border_studio.py"}
+    window = MainWindow()
+    pages = {}
+    for title, card in cards.items():
+        window.pages.setCurrentWidget(window.page_named[read_arguments(list(card.arguments)).page])
+        pages[title] = window.pages.tabText(window.pages.currentIndex())
+    window.deleteLater()
+    assert pages == {"Showcase Maker": "Showcase", "Preset Close-ups": "Close-ups", "Border Studio": "Borders"}
+    assert read_arguments(["one.png", "two.zip"]).files == ["one.png", "two.zip"]
+
+
 def test_a_card_starts_its_tool_with_the_repos_python_and_its_small_button_only_copies(foundry, qt_app, monkeypatch):
     start, module = foundry
     window = start()

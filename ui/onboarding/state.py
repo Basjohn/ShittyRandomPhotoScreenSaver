@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from copy import deepcopy
 from typing import Any
 
-from core.dashboard import effective_interaction_mode, interaction_mode_forced
+from core.product import effective_interaction_mode
 from core.settings.capability_activation import is_widget_family_effective, is_widget_switched_on
 from core.settings.visualizer_mode_registry import resolve_admissible_enabled_modes
 from core.settings.widget_family_catalog import get_widget_family_catalog
@@ -42,12 +42,6 @@ def route_widgets_to_single_display(settings) -> bool:
         return False
     settings.set("widgets", routed)
     return True
-
-
-def is_dashboard_profile(settings=None) -> bool:
-    """The Dashboard build forces interaction on: the one product predicate's rule (``core.dashboard``), shared with
-    the Display tab and the runtime. ``settings`` is accepted for callers' convenience and not consulted."""
-    return interaction_mode_forced()
 
 
 def selected_setup_dependencies(settings) -> tuple[str, ...]:

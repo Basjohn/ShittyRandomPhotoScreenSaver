@@ -7,8 +7,8 @@ of computing paths with ``tempfile.gettempdir()`` or ``%APPDATA%``.
 Storage rule (2026-10-24): settings are per profile; everything else is
 shared. ``core.settings.json_store.determine_storage_path`` owns the
 per-profile settings directory (``SRPSS`` or ``SRPSS_Dashboard``: ``settings_v3.json`` and its owner
-files, ``backups/``, ``banned_images/``, ``layout_slots/``: the slots' pictures). Both canonical profiles
-resolve their data root here to the one shared ``SRPSS`` folder::
+files, ``backups/``, ``banned_images/``, ``layout_slots/``: the slots' pictures). The profiles of all our
+products (``core.product``) resolve their data root here to the one shared ``SRPSS`` folder::
 
     %APPDATA%/SRPSS/            (data root for Screensaver and Dashboard)
     ├── cache/
@@ -26,14 +26,16 @@ resolve their data root here to the one shared ``SRPSS`` folder::
         ├── credential_meta.json
         └── cache/
 
-A ``StorageRoot`` (an isolated SettingsManager) and any non-canonical profile
-name (tests/probes, ``SRPSS_profiles/<name>``) keep their own data root.
+A ``StorageRoot`` (an isolated SettingsManager) and a profile that is no product's
+(tests/probes, ``SRPSS_profiles/<name>``) keep their own data root.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional, Union
+
+from core.product import SCREENSAVER, product_named
 
 
 @dataclass(frozen=True)
@@ -52,46 +54,15 @@ ProfileRef = Union[str, StorageRoot, None]
 
 
 # ---------------------------------------------------------------------------
-# Profile → data-root folder. Both canonical profiles share one data root;
+# Profile → data-root folder. Our products share one data root;
 # their *settings* folders differ (json_store.determine_storage_path).
 # ---------------------------------------------------------------------------
 _SHARED_DATA_FOLDER = "SRPSS"
-_CANONICAL_PROFILES = frozenset({"Screensaver", "Dashboard"})
-_DEFAULT_PROFILE = "Screensaver"
+_DEFAULT_PROFILE = SCREENSAVER.name
 
 # Module-level cache so repeated calls don't re-resolve
 _resolved_base: Optional[Path] = None
 _resolved_profile: Optional[str] = None
-
-
-def detect_current_profile(default: str = "Screensaver") -> str:
-    """Return the current SRPSS profile name.
-
-    Returns:
-        "Screensaver" for the normal build.
-        "Dashboard" for Dashboard builds.
-
-    This must be side-effect free. Do not instantiate SettingsManager here.
-    """
-    import sys
-
-    try:
-        argv0 = str(getattr(sys, "argv", [""])[0] or "").lower()
-        main_mod = sys.modules.get("__main__")
-        main_file = str(getattr(main_mod, "__file__", "") or "").lower() if main_mod is not None else ""
-
-        probe = f"{argv0} {main_file}"
-
-        if (
-            "srpss_dashboard" in probe
-            or "main_dashboard.py" in probe
-            or Path(argv0).name in {"srpss-dashboard", "srpss-dashboard.exe"}
-        ):
-            return "Dashboard"
-    except Exception:
-        pass
-
-    return default
 
 
 def _appdata_root() -> Path:
@@ -111,7 +82,7 @@ def resolve_app_data_dir(profile: ProfileRef = None) -> Path:
     if _resolved_base is not None and _resolved_profile == profile:
         return _resolved_base
 
-    if profile in _CANONICAL_PROFILES:
+    if product_named(profile) is not None:
         folder = _SHARED_DATA_FOLDER
     else:
         folder = f"SRPSS_profiles/{profile}"

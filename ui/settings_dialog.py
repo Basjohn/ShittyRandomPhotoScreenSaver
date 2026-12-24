@@ -33,9 +33,9 @@ from core.settings.visualizer_preset_transfer import (
     import_visualizer_presets_archive,
     import_visualizer_presets_folder,
 )
+from core.product import current_product
 from core.windows.secure_url_launcher import open_url
 from ui.settings_tabs import (
-    SettingsProfile,
     settings_tab_descriptor,
     settings_tab_descriptors,
     settings_tab_pill,
@@ -686,12 +686,12 @@ class SettingsDialog(QDialog):
         self._background_tab_queue: list[int] = []
         self._background_hydration_started = False
         # Every tab-shaped list derives from the one tab registry
-        # (ui/settings_tabs.py), filtered by the product profile once per dialog.
+        # (ui/settings_tabs.py), filtered by the product once per dialog.
         # Warm only cheap, frequently navigated configuration owners after first
         # paint (descriptor ``warm_in_background``). Dormant tabs remain lazy;
         # their constructors must never be required to keep runtime
         # settings/themes valid.
-        self._tab_descriptors = settings_tab_descriptors(SettingsProfile.current())
+        self._tab_descriptors = settings_tab_descriptors(current_product())
         self._background_warm_tab_keys = frozenset(
             descriptor.key for descriptor in self._tab_descriptors if descriptor.warm_in_background
         )
@@ -2615,15 +2615,8 @@ class SettingsDialog(QDialog):
             if not base_dir.exists():
                 base_dir = Path.cwd()
 
-            profile = "Screensaver"
-            try:
-                if hasattr(self._settings, "get_application_name"):
-                    profile = self._settings.get_application_name()
-            except Exception as e:
-                logger.debug("[SETTINGS] Exception suppressed: %s", e)
-                profile = "Screensaver"
-            safe_profile = str(profile).replace(" ", "_") if profile is not None else "Screensaver"
-            default_path = str(base_dir / f"SRPSS_Settings_{safe_profile}.sst")
+            profile = self._settings.get_application_name().replace(" ", "_")
+            default_path = str(base_dir / f"SRPSS_Settings_{profile}.sst")
             file_path, _ = QFileDialog.getSaveFileName(
                 self,
                 "Export Settings Snapshot",

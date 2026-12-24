@@ -1275,6 +1275,7 @@ class WindowsGlobalMediaController(BaseMediaController):
         *,
         already_on_io_worker: bool,
         reuse_artwork_identity: tuple[str, str, str, str, str] | None = None,
+        read_artwork: bool = True,
     ) -> tuple[Optional[str], Optional[MediaTrackInfo]]:  # pragma: no cover - requires winrt
         if (
             getattr(self, "_retired", False)
@@ -1395,10 +1396,11 @@ class WindowsGlobalMediaController(BaseMediaController):
             except Exception:
                 logger.debug("[MEDIA] Failed to read control capabilities", exc_info=True)
 
-            # Optional album artwork thumbnail. The caller already holds this
-            # track's payload when the identity matches (timeline-only edge).
+            # Optional album artwork thumbnail. Nobody shows it, or the caller
+            # already holds this track's payload when the identity matches
+            # (timeline-only edge).
             try:
-                if (
+                if not read_artwork or (
                     reuse_artwork_identity is not None
                     and media_track_identity(info) == reuse_artwork_identity
                 ):
@@ -1510,13 +1512,15 @@ class WindowsGlobalMediaController(BaseMediaController):
         fallback_providers: Iterable[str] = (),
         *,
         reuse_artwork_identity: tuple[str, str, str, str, str] | None = None,
+        read_artwork: bool = True,
     ) -> tuple[Optional[str], Optional[MediaTrackInfo]]:
         """Query primary and fallback providers once from an owned IO worker.
 
         This path performs one bounded WinRT request/session enumeration and
         never submits another task to the same executor. With
         ``reuse_artwork_identity`` the thumbnail stream is skipped when the
-        freshly read track has exactly that identity (``artwork`` stays None).
+        freshly read track has exactly that identity (``artwork`` stays None),
+        and without ``read_artwork`` always.
         """
 
         provider_ids: list[str] = []
@@ -1530,6 +1534,7 @@ class WindowsGlobalMediaController(BaseMediaController):
             provider_ids,
             already_on_io_worker=True,
             reuse_artwork_identity=reuse_artwork_identity,
+            read_artwork=read_artwork,
         )
 
     def _invoke_simple_action(

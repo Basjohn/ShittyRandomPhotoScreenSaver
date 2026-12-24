@@ -33,7 +33,7 @@ its first frame's record; validation per phase (Vulkan).
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/transition_route_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--variants burn burn_options ...] [--label n52a_transition_route]
 Evidence: .artifacts/evidence/native_core/n5_2a/<date>_<label>/ (summary.json; one PNG sheet per API; the frames for the
 comparison in work/: delete it once judged). Exit 0 whenever the harness ran; the verdict is the last printed line

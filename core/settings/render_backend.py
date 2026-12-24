@@ -51,10 +51,10 @@ def read_render_backend_setting(*, storage_base_dir: Path | None = None) -> str:
     """The Graphics Backend setting of this process's profile, read once from its settings file (no Qt, no
     ``SettingsManager``: the backend is chosen before the application exists). A missing or unreadable file, or an
     unadmitted value, reads as the canonical default."""
+    from core.product import SCREENSAVER, current_product
     from core.settings.json_store import determine_storage_path, get_json_settings_store
-    from core.settings.storage_paths import detect_current_profile
 
-    profile = detect_current_profile(default="Screensaver") if storage_base_dir is None else "Screensaver"
+    profile = (current_product() if storage_base_dir is None else SCREENSAVER).name
     store = get_json_settings_store(storage_path=determine_storage_path(profile, base_dir=storage_base_dir),
                                     profile=profile)
     return admit_render_backend(store.value(RENDER_BACKEND_KEY), store.metadata(), profile)

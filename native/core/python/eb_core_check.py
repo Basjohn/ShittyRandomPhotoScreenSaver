@@ -39,7 +39,7 @@ Rounds (each with its control):
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/eb_core_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted [--rounds limits skip readback]
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers [--rounds limits skip readback]
 Evidence: .artifacts/evidence/native_core/n5_6/<date>_<label>/summary.json. The verdict is the last printed line
 ("N56 VERDICT PASS" or "N56 VERDICT FAIL: ..."). The command exits nonzero on failure.
 """

@@ -22,7 +22,7 @@ Rounds:
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/shadow_map_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted [--rounds solid through]
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers [--rounds solid through]
 Evidence: .artifacts/evidence/native_core/shadow_maps/<date>_<label>/summary.json, and the pictures of the last two
 rounds beside it. The verdict is the last line.
 """

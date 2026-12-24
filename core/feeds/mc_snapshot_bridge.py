@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from core.logging.logger import get_logger
+from core.product import DASHBOARD
 
 logger = get_logger(__name__)
 
@@ -94,7 +95,8 @@ def adopt_canonical_mc_feed_snapshots_once(shared_feed_dir: Path) -> None:
             return
         # The Dashboard settings migration may already have moved the old
         # profile directory; conflicts can leave the old one in place too.
-        for profile_dir in (data_root.parent / "SRPSS_MC", data_root.parent / "SRPSS_Dashboard"):
+        for folder in (*DASHBOARD.earlier_settings_folders, DASHBOARD.settings_folder):
+            profile_dir = data_root.parent / folder
             source = profile_dir / "cache" / "feeds"
             if not source.is_dir():
                 _rmdir_if_empty(profile_dir / "steam")

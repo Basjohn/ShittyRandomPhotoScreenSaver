@@ -73,7 +73,7 @@ Rounds:
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/mesh_buffer_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds parity forms used retarget uniform_vectors float_textures static_scene rest steady retire cost
    stream_ring]
   [--label n32_mesh_buffers]

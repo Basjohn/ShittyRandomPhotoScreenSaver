@@ -109,6 +109,7 @@ class _MediaQueryResult:
     worker_finished: float
     reason: str = "event"
     artwork_reused: bool = False
+    artwork_read: bool = True       # False: nobody shows the cover, so none was asked for
 
 
 ControllerFactory = Callable[..., BaseMediaController]
@@ -342,6 +343,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         self._runtime_state = MediaWidgetRuntimeState()
         self._current_info: MediaTrackInfo | None = None
         self._artwork = PreparedMediaArtwork((0, ""), None, 0.0)
+        self._artwork_skipped = False       # the accepted state was read without its cover (``shows_artwork``)
         self._revision = 0
         self._snapshot_requires_refresh = False
         self._query_cache_info: MediaTrackInfo | None = None
@@ -458,6 +460,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                 snapshot = self.current_snapshot()
                 if snapshot is not None:
                     lease._deliver_snapshot(snapshot)
+            self._read_skipped_artwork()
             return True
         if self._thread_manager is None:
             logger.error("[MEDIA_RUNTIME] Cannot start without ThreadManager")
@@ -715,6 +718,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         if accepted_info is not None:
             cache_retained_display_info(self._runtime_state, accepted_info)
             self._publish(accepted_info)
+            self._read_skipped_artwork()    # the query that found this player may have begun before a card came
         elif self._running:
             self.refresh(bust_cache=True)
         return True
@@ -727,6 +731,14 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         until the cards have taken the new track and cover."""
         live = [lease for lease in list(self._active_leases) if lease._running and lease._consumer_alive()]
         return sorted(live, key=lambda lease: lease.is_card)
+
+    def _artwork_is_shown(self) -> bool:
+        return any(lease.shows_artwork for lease in list(self._active_leases))
+
+    def _read_skipped_artwork(self) -> None:
+        """The first lease that shows the cover came during a song that was read without it: read it now."""
+        if self._artwork_skipped and not self._refresh_in_flight and self._artwork_is_shown():
+            self.refresh(bust_cache=True, reason="artwork")
 
     def _broadcast_snapshot(self, snapshot: MediaRuntimeSnapshot) -> None:
         for lease in self._live_active_leases():
@@ -1040,7 +1052,8 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         when the fresh snapshot is the same track (``media_track_identity``) and
         its artwork is already held, the WinRT thumbnail read is skipped and the
         held payload is reused. Without held artwork every refresh reads, so a
-        lazily published thumbnail is still picked up.
+        lazily published thumbnail is still picked up. While no lease shows the
+        cover (``shows_artwork``) none is read, fetched or decoded at all.
         """
         if self._retired or not self._running or not self._active_leases:
             return False
@@ -1072,11 +1085,17 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             else None
         )
         known_artwork_key = self._artwork.key
+        read_artwork = self._artwork_is_shown()
         reuse_artwork_identity = (
             media_track_identity(self._current_info)
-            if timeline_only and fallback_artwork and self._current_info is not None
+            if read_artwork and timeline_only and fallback_artwork and self._current_info is not None
             else None
         )
+        scope: dict[str, Any] = {}
+        if not read_artwork:
+            scope["read_artwork"] = False
+        elif reuse_artwork_identity is not None:
+            scope["reuse_artwork_identity"] = reuse_artwork_identity
         allow_failover = bool(get_provider_failover_candidates(provider)) and (
             should_probe_provider_failover(self._runtime_state)
             and not self._has_fresh_info()
@@ -1096,13 +1115,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             try:
                 worker_query = getattr(controller, "get_current_track_from_io_worker", None)
                 if callable(worker_query):
-                    if reuse_artwork_identity is None:
-                        selected_provider, info = worker_query(fallback_providers)
-                    else:
-                        selected_provider, info = worker_query(
-                            fallback_providers,
-                            reuse_artwork_identity=reuse_artwork_identity,
-                        )
+                    selected_provider, info = worker_query(fallback_providers, **scope)
                 else:
                     info = controller.get_current_track()
                     if info is not None:
@@ -1117,6 +1130,8 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             )
             if artwork_reused:
                 info = replace(info, artwork=fallback_artwork)
+            elif not read_artwork and info is not None and info.artwork is not None:
+                info = replace(info, artwork=None)          # a controller's held answer may carry one
             artwork_payload = (
                 getattr(info, "artwork", None) if info is not None else fallback_artwork
             )
@@ -1139,6 +1154,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                 worker_finished=time.monotonic(),
                 reason=reason,
                 artwork_reused=artwork_reused,
+                artwork_read=read_artwork,
             )
 
         _do_query._srpss_runtime_generation = runtime_generation
@@ -1177,6 +1193,10 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                                 reason="event",
                                 timeline_only=timeline_only,
                             )
+                        elif not read_artwork:
+                            # A lease that shows the cover came while this query ran. One that asked for the cover is
+                            # never repeated for it, answered or not.
+                            owner._read_skipped_artwork()
 
             _deliver._srpss_runtime_generation = runtime_generation
             ThreadManager.run_on_ui_thread(_deliver)
@@ -1246,7 +1266,11 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
     def _commit_query(self, result: Any) -> None:
         if not isinstance(result, _MediaQueryResult) or not self._query_is_current(result):
             return
-        prior_fingerprint = self._state_fingerprint(self._current_info, self._artwork.key)
+        # A cover that comes or goes because someone began or ceased to show it is no event that was missed.
+        covers_compare = result.artwork_read and not self._artwork_skipped
+        self._artwork_skipped = not result.artwork_read
+        prior_fingerprint = self._state_fingerprint(
+            self._current_info, self._artwork.key if covers_compare else (0, ""))
         info = self._reconcile_playback_epoch(result.info, result.playback_epoch)
         info = _coalesce_partial_metadata(info, self._current_info)
         if result.probed_failover:
@@ -1284,7 +1308,8 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         )
         self._publish(display_info)
         if result.reason == "reconcile":
-            new_fingerprint = self._state_fingerprint(display_info, self._artwork.key)
+            new_fingerprint = self._state_fingerprint(
+                display_info, self._artwork.key if covers_compare else (0, ""))
             if new_fingerprint != prior_fingerprint:
                 self._missed_event_count += 1
                 logger.warning(
@@ -1626,6 +1651,9 @@ class _MediaLease(RuntimeLease[_SharedMediaRuntimeOwner]):
     consumer_probe = "is_media_consumer_alive"
     #: A card shows the player and commands it; what is no card is told before every card.
     is_card: bool
+    #: Whether its consumer shows the cover. It is read, fetched and decoded only while such a lease runs, and at once
+    #: when the first one comes during a song.
+    shows_artwork: bool
 
     def __init__(
         self,
@@ -1656,7 +1684,9 @@ class _MediaLease(RuntimeLease[_SharedMediaRuntimeOwner]):
         return owner.provider if owner is not None else self._configured_provider
 
     def wake_from_idle(self) -> None:
-        if self._owner is not None:
+        if self._waits:
+            self.start()        # its owner could not start, and nobody else may ever ask it to
+        elif self._owner is not None:
             self._owner.wake_from_idle()
 
 
@@ -1667,8 +1697,9 @@ class MediaPlaybackLease(_MediaLease):
     card does, so the Visualizer moves with or without one.
     """
 
-    is_card = False
+    is_card = shows_artwork = False
     consumer_sink = "set_playing"
+    consumer_name = "Visualizer"
 
     def _tell(self, playing: bool) -> None:
         observed = authored_now()
@@ -1687,7 +1718,7 @@ class MediaPlaybackLease(_MediaLease):
 class MediaRuntimeService(_MediaLease):
     """A card's lease: the whole snapshot, the volume's target and the commands."""
 
-    is_card = True
+    is_card = shows_artwork = True
     consumer_sink = "on_media_runtime_snapshot"
 
     def current_info(self) -> MediaTrackInfo | None:

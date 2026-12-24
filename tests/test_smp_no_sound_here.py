@@ -320,8 +320,12 @@ def test_only_the_listeners_own_press_in_the_test_player_opens_a_device():
     assert _naming(ROAD_SWITCH) == {CMAKE, WORKFLOW, MODULE, device + "listener.h"}        # the last one's own comment
     assert _naming("listenersRoad") == {MODULE, device + "listener.h", device + "listener.cpp", "native/audio/tests/device_test.cpp"}
     assert _naming("press()", "native/audio") == {"native/audio/src/python_engine.cpp", "native/audio/tests/device_test.cpp"}
-    # Nobody starts it but its user: those who name it are its test, and the notes of those who build and load its module.
-    assert _naming("smp_player") == {PLAYER, PLAYER_TEST, CMAKE, WORKFLOW, "smp/audio/loader.py", "tools/audio_module_build.py"}
+    # Nobody starts it but its user: those who name it are its test, the notes of those who build and load its module, and
+    # its one card in Godzip Foundry, which opens the window on a click and gives it nothing to play.
+    foundry = "tools/godzip_foundry.py"
+    assert _naming("smp_player") == {PLAYER, PLAYER_TEST, CMAKE, WORKFLOW, "smp/audio/loader.py", "tools/audio_module_build.py", foundry}
+    named = [line.strip() for line in (ROOT / foundry).read_text(encoding="utf-8").splitlines() if "smp_player" in line]
+    assert named == ['Launcher("Test Player", "Play files through the player\'s own audio core", "smp_player.py"),']
 
 
 ROAD_BROKEN = {

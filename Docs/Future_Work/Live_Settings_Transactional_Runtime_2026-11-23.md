@@ -145,7 +145,7 @@ Dormancy is an independent acceptance requirement, not a trade-off for convenien
     taskbar/foreground reactivation.
 - `core/windows/desktop_context.py`: `is_interactive_user_desktop` uses current **thread desktop**, returns false for
   Winlogon/unknown; it decides only where a browser may be started (`Docs/Contracts.md`). `main.py` /
-  `main_dashboard.py` and `core/dashboard.py` decide launch/profile; no environment-variable feature gates.
+  `main_dashboard.py` and `core/product.py` decide launch/profile; no environment-variable feature gates.
 - `Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md`: the former "SMP alone gets live
   Settings at M8" implementation order is superseded by the shared cross-profile QoL foundation **when accepted**;
   future M8 still owns SMP-specific playback/audio/library/SMTC/queue live-setting classes and full player proof.

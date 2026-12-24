@@ -76,7 +76,7 @@ recovering on a shown, invisible window; a visible window's swapchain on a real 
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/device_loss_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds rebuild control release scenes lost retry mesh window_lost window_retry]
   [--scenes program spectrum background]
   [--photos A.png B.png] [--label n36_device_loss]

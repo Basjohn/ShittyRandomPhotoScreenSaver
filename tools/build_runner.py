@@ -1463,7 +1463,7 @@ def helper_input_paths(
         repo_root / "helpers" / "reddit_helper_worker.py",
         repo_root / "core" / "constants" / "timing.py",
         repo_root / "core" / "logging" / "logger.py",
-        repo_root / "core" / "dashboard.py",
+        repo_root / "core" / "product.py",
         repo_root / "core" / "windows" / "browser_window_routing.py",
         # The magnet admission rule is shared with the saver side.
         repo_root / "core" / "feeds" / "__init__.py",

@@ -8,10 +8,11 @@ from types import SimpleNamespace
 import pytest
 from PySide6.QtGui import QGuiApplication
 
-from core import build_profile, dashboard, platform_paths
+from core import build_profile, platform_paths
 from core.windows import secure_url_launcher
 from rendering import runtime_input
 from rendering.quick.widgets import family_binder
+from tests import _products
 
 STEAM_ID = "76561198000000001"
 SAVER, DASHBOARD, DIAGNOSTIC, DIAGNOSTIC_ON_SECURE, LINUX_SAVER = (
@@ -37,8 +38,7 @@ def product(monkeypatch, qt_app):
     world = SimpleNamespace(opened=[], queued=[], browser=[], refuse=set())
 
     def become(kind: str) -> None:
-        for module in (dashboard, secure_url_launcher):
-            monkeypatch.setattr(module, "is_dashboard_build", lambda: kind == DASHBOARD)
+        _products.run_as(monkeypatch, _products.DASHBOARD if kind == DASHBOARD else _products.SCREENSAVER)
         for module in (build_profile, secure_url_launcher):
             monkeypatch.setattr(module, "is_diagnostic_build", lambda: kind in (DIAGNOSTIC, DIAGNOSTIC_ON_SECURE))
         monkeypatch.setattr(platform_paths, "IS_WINDOWS", kind != LINUX_SAVER)

@@ -97,6 +97,18 @@ def test_file_artwork_is_read_once_and_skipped_for_the_same_track(tmp_path) -> N
     assert reused.artwork is None
 
 
+def test_a_cover_that_is_not_asked_for_is_not_fetched(monkeypatch) -> None:
+    bus = FakeBus({"org.mpris.MediaPlayer2.spotify": _player(art="https://example.test/cover.jpg")})
+    controller = LinuxMprisMediaController(bus=bus)
+    fetched: list[str] = []
+    monkeypatch.setattr(controller, "_artwork", lambda url: fetched.append(url) or b"cover")
+
+    _provider, info = controller.get_current_track_from_io_worker((), read_artwork=False)
+    assert info.title == "Song" and info.artwork is None and fetched == []
+    _provider, info = controller.get_current_track_from_io_worker(())
+    assert info.artwork == b"cover" and len(fetched) == 1
+
+
 def test_commands_report_results_dedupe_inflight_and_seek_by_track_position() -> None:
     bus = FakeBus({"org.mpris.MediaPlayer2.spotify": _player()})
     controller = LinuxMprisMediaController(bus=bus)

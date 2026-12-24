@@ -42,7 +42,7 @@ message is attributed and only Qt 6.12.0's recorded defects are excused, by id (
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/timer_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan d3d11 d3d12] [--rounds off scaling window trace] [--label n26_timer]
 Evidence: .artifacts/evidence/native_core/n2_6/<date>_<label>/ (summary.json, one frame-trace report per API). Exit 0
 whenever the harness ran; the verdict is the last printed line ("N26 VERDICT PASS" or "N26 VERDICT FAIL: ...").

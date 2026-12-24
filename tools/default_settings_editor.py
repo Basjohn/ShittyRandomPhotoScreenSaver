@@ -51,6 +51,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from core.product import PRODUCTS  # noqa: E402
 from core.settings.defaults import (  # noqa: E402
     DASHBOARD_PROFILE,
     NORMAL_PROFILE,
@@ -223,10 +224,8 @@ _SECTION_DESCRIPTIONS = {
 
 
 def _profile_payload(overrides: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
-    return {
-        NORMAL_PROFILE: deepcopy(dict(overrides.get(NORMAL_PROFILE, {}))),
-        DASHBOARD_PROFILE: deepcopy(dict(overrides.get(DASHBOARD_PROFILE, {}))),
-    }
+    """One entry for each product, so that a save never drops one."""
+    return {product.name: deepcopy(dict(overrides.get(product.name, {}))) for product in PRODUCTS}
 
 
 def load_default_settings_source(path: Path = DEFAULT_SETTINGS_PATH) -> dict[str, Any]:
