@@ -103,6 +103,9 @@ plan wants to add**. Used well, the player needs less new machinery than the pla
     would reopen a device nobody uses.
 - **Proof that reactivity stays as it is:** the same recording through today's replay source and through the ring must
   give the same bars, frame for frame, once the fixed level constant is taken out.
+- **Built** 24 December `[~]` ([how, and the
+  figures](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-the-visualizers-hear)). Two things differ: the
+  ring has the stream's own rate and channels, and its reader makes 48 kHz of it; the constant is the reader's too.
 
 ### F3. Nothing can start without the screensaver engine
 

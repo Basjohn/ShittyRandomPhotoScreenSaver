@@ -15,6 +15,7 @@ a change to the owner's order reaches the worker and the call-log parity test
   fence.
 - ``commit_logical_activation``: the hidden activation commit, from the outgoing runtime's stop through one engine
   activation transaction to the target's pending identity.
+- ``apply_sound_source``: whose sound is heard, the system's or the player's own.
 - ``apply_playback_edge``, ``prepare_engine_start`` / ``admit_engine_start`` / ``release_engine_started_parked``,
   ``park_logical_side`` / ``unpark_logical_side``: the play edge, ``start`` and display power (the cadence park, the
   engine reference, the fence and the clock rebase, in the owner's order).
@@ -347,6 +348,20 @@ def commit_logical_activation(
 
 
 # ------------------------------------------------------------------------------------------------ engine edges
+
+
+def apply_sound_source(controller: Any, ring: str | None) -> bool:
+    """Whose sound the Visualizer hears from now on: the player's own, by the name of its ring, or None, the system's.
+    Whether that was a change; the engine changes over also while it runs (``_SpotifyBeatEngine.set_sound_source``)."""
+    if ring == controller.ring:
+        return False
+    from core.smp import player_sound
+    from widgets.spotify_visualizer.audio_worker import SYSTEM_SOUND
+
+    source = SYSTEM_SOUND if ring is None else player_sound(ring)          # refused before anything has changed
+    controller.ensure_engine().set_sound_source(source)
+    controller.ring = ring
+    return True
 
 
 def apply_playback_edge(controller: Any, playing: bool, *, started: bool) -> Any:

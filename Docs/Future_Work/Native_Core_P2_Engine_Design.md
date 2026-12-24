@@ -349,10 +349,10 @@ are specified above.
      the compute lane: QtCore only), configured as every session is, then as the owner's `start` does: thread
      manager, `acquire`, the mode's sample demands (mode rules, declared before the first block); capture opens at
      the first input's play edge (`set_playback_state(True)` + `ensure_started`, the ramp starts on that input's clock).
-     - *Source seam:* `SpotifyVisualizerAudioWorker.set_capture_backend_factory` (`audio_worker.py:364`; delegated
-       by `_SpotifyBeatEngine.set_capture_backend_factory`): None (production) opens the device through
-       `create_audio_capture`, looked up when capture opens; a factory is installed once, before capture opens
-       (refused while capture is active). The capture lane's drain calls it (`audio_worker.py:858, 878`).
+     - *Source seam* (since 24 Dec `set_sound_source`, which may also change it while it runs; until then
+       `set_capture_backend_factory`): `SpotifyVisualizerAudioWorker`, delegated by `_SpotifyBeatEngine`. The system's
+       sound (production) opens the device through `create_audio_capture`, looked up when capture opens; a recording is
+       installed before capture opens. The capture lane's drain opens it.
        `core/visualizer_engine/recorded_capture.py`: `RecordedCaptureBackend` (no device, no thread; `start` keeps
        the worker's callback, `push(block)` delivers one block through it as identical stereo channels) and
        `CaptureHistoryStream` (each `FeatureFrame`'s capture history back into the samples its publication added,

@@ -47,8 +47,8 @@ follows from them.
 | --- | --- |
 | `core/media/audio_shared_source.py::SharedCoreAudioSource` relays endpoint state, volume and mute through a shared session. | A volume event contains no decoded samples. It selects neither stream nor output clock. |
 | `core/visualizer_engine/engine_worker.py::EngineSession` drives one worker lane through `widgets/spotify_visualizer/beat_engine.py` and `audio_worker.py`. Production capture uses `utils/audio_capture.py`. | Windows system loopback can include other applications. A selected external Media provider does not isolate that application's samples. |
-| `recorded_capture.py::RecordedCaptureBackend` and `PacedPcmSource` exercise PCM in the worker. `SpotifyVisualizerAudioWorker.set_capture_backend_factory` refuses an active swap. | Replay establishes a test seam. Production source transactions, playback scheduling and audible timing still need implementation and proof. |
-| `widgets/spotify_visualizer/bar_computation.py` maps bars to fixed FFT bins and transforms the newest 2048 samples, whatever the rate. Its gains are tuned to loopback peaks of 0.14 to 0.30, after volume (read 22 Dec). | A source with another sample rate or level changes every mode's reaction. Decoded music peaks near 1.0. MC's ring cannot be laid out before the tap's rate, level and place in the chain are decided ([audit F2](../../Audits/SMP_Plan_Audit_2026-12-22.md)). |
+| `recorded_capture.py::RecordedCaptureBackend` and `PacedPcmSource` exercise PCM in the worker. Since 24 Dec `SpotifyVisualizerAudioWorker.set_sound_source` changes the source also while it runs, and the player's ring is one of them. | [Built](06_Audio_Core_Design.md#what-the-visualizers-hear) `[~]`. Nothing in a product offers the player's sound yet, and nobody has compared it with an ear. |
+| `widgets/spotify_visualizer/bar_computation.py` maps bars to fixed FFT bins and transforms the newest 2048 samples, whatever the rate. Its gains are tuned to loopback peaks of 0.14 to 0.30, after volume (read 22 Dec). | A source with another sample rate or level changes every mode's reaction. Decoded music peaks near 1.0. So the ring's reader hands over 48 kHz at one fixed level ([figures](06_Audio_Core_Design.md#what-the-visualizers-hear)). |
 | `core/application_services.py` provides generation-fenced leases. `core/visualizer_engine/packet_mailbox.py` carries Visualizer frame publications to the native reader. | An empty service catalogue supplies no player. Reusing a frame mailbox as the audio output queue would couple playback to rendering. |
 
 Recheck these paths at admission with [P2–P4](Reentry.md). Do not widen the frame ABI now. At M3 identify
@@ -198,6 +198,11 @@ costs; the ring's layout must let a native reader replace it without a change.
   A successful loopback capture reopen alone says nothing about recovery of an output device.
 
 ## 2. PCM analysis source seam (admit and implement with SMP M3)
+
+**Built 24 December 2026** `[~]`: [what the Visualizers hear](06_Audio_Core_Design.md#what-the-visualizers-hear) has the
+seam, the source, the change and the figures. Of the points below it settles the source, one at a time, the change as
+one step, the time against what is heard, and the proof that the reaction is today's. Open are who tells the Visualizers
+that the player plays (the music's own process, step 5) and everything that needs a real device.
 
 - [ ] Define one `AudioAnalysisSource`/source descriptor at the existing capture/BeatEngine input boundary, with
       identity `(source_kind, source_generation, stream_identity)`, PCM format, timestamp domain, discontinuity/seek

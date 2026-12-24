@@ -27,6 +27,7 @@ do.
 - [4. Three clocks](#4-three-clocks)
 - [5. The ring for the Visualizers](#5-the-ring-for-the-visualizers)
   - [How it is built, and what it costs](#how-it-is-built-and-what-it-costs)
+  - [What the Visualizers hear](#what-the-visualizers-hear)
 - [6. Threads](#6-threads)
 - [From one track to the next](#from-one-track-to-the-next)
 - [7. Commands and state](#7-commands-and-state)
@@ -429,8 +430,8 @@ many MP3 files hold above full scale.
 ## 5. The ring for the Visualizers
 
 Shared memory, one writer (the mixer), any number of readers. The layout is plain bytes with a version of its own, in
-`native/audio/src/ring_layout.h` and `smp/audio/ring_layout.py`; a test holds the two equal. Built `[~]`; no Visualizer
-reads it yet.
+`native/audio/src/ring_layout.h` and `smp/audio/ring_layout.py`; a test holds the two equal. Built `[~]`, and
+[the Visualizers read it](#what-the-visualizers-hear).
 
 - **What is in it:** the sound as float32, every channel, at the stream's rate, after ReplayGain, equalizer and
   crossfade and **before the [speakers](#the-speakers-one-stage-behind-the-ring)**, quiet evenings, the limiter, the
@@ -459,8 +460,8 @@ reads it yet.
 - **The lead can be taken back.** After a seek or an equalizer change the coming blocks are written again with a higher
   revision. A reader that looked ahead compares one number.
 - **Room for more lanes:** the header lists lanes, each with its format and place. Version 1 has one. This replaces the
-  audit's F2 format, not its other rules. Whether a second lane at a fixed 48 kHz is needed is decided at step 4 by
-  measuring (below). If so, the core writes it once; readers do not each convert.
+  audit's F2 format, not its other rules. The reader's own conversion keeps today's reaction, so
+  [no second lane at 48 kHz is needed](#what-the-visualizers-hear).
 - **The fixed level constant** of audit F2 belongs to the reader. The ring carries the true level.
 - **The name is random** and handed out by the media host. Only the same user can open it, readers read-only. It is
   written only while somebody wants it.
@@ -507,8 +508,7 @@ reads it yet.
 | What is seen against what is heard | the same numbers; -150.5 dB where 32 bit floats fade over |
 | Silent after a pause | 91 ms after the wish on a real sound server, the fade and the server's own delay in it |
 
-**What today's analysis does with other rates** (read in the code, 23 December; not measured). It meets them and does
-not correct for them:
+**What the analysis does with other rates,** when a sound device has one. It meets them and does not correct for them:
 
 - The Windows capture opens at the device's own rate (`utils/audio_capture.py`). The drawn history of Waveform and the
   Oscilloscope carries that rate along and is right.
@@ -517,8 +517,62 @@ not correct for them:
   a 44.1 kHz device than on 48 kHz, twice as high on 96 kHz, four times on 192 kHz.
 - Neon Lake and the Sphere turn bars into frequencies and assume 48 kHz (`raw_audio_scale.ANALYSIS_SAMPLE_RATE`).
 
-Step 4 therefore plays one recording at 44.1, 48 and 96 kHz, compares the bars at the stream's own rate and at 48 kHz
-with today's, and takes the one that keeps today's reaction.
+The player's sound reaches it at 48 kHz, whatever the song has, so none of this touches it.
+
+### What the Visualizers hear
+
+Built `[~]`, 24 December. `smp/audio/visualizer_sound.py` makes the ring a source of sound like any other
+(`SoundSource`, `utils/audio_capture.py`): it hands over the blocks a sound device would have delivered, and the
+analysis behind it is today's, unchanged.
+
+| What the analysis is given | The system's sound, today | The player's ring |
+| --- | --- | --- |
+| Rate | the device's own, nearly always 48 kHz | 48 kHz, whatever the song has |
+| Block | the mode's own: 128, 256 or 512 frames, or the device's 10 ms | the same |
+| How often | the newest block at each step of the engine, at most 90 a second | the same |
+| Level | after every program's volume; the ten recordings are -19.8 LUFS in the middle | the ring's own times 0.8, never after a volume |
+| How late | 8 to 10 ms from delivery to analysis, and up to one block | a block ends between 4.7 ms ahead of the ear and 5.6 ms behind it |
+
+- **One source at a time,** the system's, a recording's or the player's. A change while the Visualizer runs is one step
+  on the capture's own lane: the old source is fenced at once and closed before the new one opens. The noise floor, the
+  envelopes and the onsets begin anew with the new source's first block, once, and in the analysis' own copy, so no mode
+  ever reads an empty engine. Activation, preset and fade stay; the bars go over from where they stand.
+- **The level is one constant, 0.8.** The modes are tuned to the recordings of the system's sound. Played on both sides
+  they are -16.1 to -22.5 LUFS loud, -19.8 in the middle. A song brought to one loudness is -18 in the ring. That is
+  1.8 dB, so 0.81 (0.78 by the mean). *What follows from it:* a loud master that nothing has levelled, about -9 LUFS,
+  arrives some 9 dB hotter than today's recordings, until songs without tags are measured.
+- **The reader makes 48 kHz itself,** and the core writes no second lane. The ring lies half a second ahead, so the 16
+  frames behind a place that a good filter needs are there already and nothing is late by it. At 48 kHz nothing is
+  converted. A second lane would cost every listener its memory and its work, and could give no better numbers.
+- **When:** what is analysed is what is heard. The newest sound that may be in a block is the one heard 5 ms later
+  (`LEAD_S`), because a block ends up to one block length before it: 10.7 ms at 512 frames, half of it on either side of
+  the ear. A seek or a change of the equalizer never shows an old block: the core writes anew from about 30 ms ahead on.
+- **It is asked, not told.** The engine asks in its own step and only while music plays: no thread, no timer, no
+  wake-up. A paused player is silence of the right length; a player that is gone, too. It is never taken for a dead
+  device and opened again, as a silent loopback is.
+- **The ring's name goes as plain data** in the messages that say whether music plays (`"ring"` in `VIS_START` and
+  `VIS_SET_PLAYING`). Without it they are the messages of today, and it means the system's sound. The one door in the
+  products is `core.smp.player_sound`, which refuses without `--smp`, and no build follows it.
+
+| What | Measured, ten recordings, 30 s each, every mode |
+| --- | --- |
+| 48 kHz | every block, bar, band, passage and onset is the same, bit for bit |
+| 44.1 kHz against the same recording at 48 | bars at most 0.12 % apart, bands 0.16 %; 104 of 27 700 onsets missing or new |
+| 96 kHz | bars at most 0.15 % apart, bands 0.1 %; 98 of 27 700 onsets missing or new |
+| For comparison: today's own chance, the same recording begun half a block later | bars 16 to 19 % apart, bands 12 %; two thirds of all onsets missing and as many new |
+| The rate as it is, not converted (one recording) | 44.1 kHz: bars 10 to 13 % apart and half of all onsets others; 96 kHz: 23 to 27 % and three quarters |
+| The rate as it is, a block of the same time | 44.1 and 96 kHz: bars 37 to 39 % apart, 20 to 60 % of the onsets others |
+| One look, of one core | 0.06 to 0.12 ms at 48 kHz, 0.13 to 0.37 ms at the other rates: 0.5 to 1 % and 1 to 3 % at 90 looks a second |
+| A change of source | the wish takes 0.1 ms; the first bars of the player's sound come 6 ms later (12.5 at most), those of a device when it has opened |
+| Every other source | 61 186 frames of the running engine in every mode, with pauses, re-entries and changes of mode, are the same bit for bit before and after |
+
+`tools/visualizer_replay/player_sound_gate.py` measures all of it on the recordings;
+`tests/test_smp_visualizer_sound.py` holds it with a control for each promise.
+
+**What could use a longer lead one day,** and does not now, because the reaction is closed: between the analysis and the
+light lie a step of the engine, a frame and the display, so everything is still drawn a little after it is heard. The
+ring could give exactly that much away, by one number per display. A hit could be drawn at the moment it is heard and be
+known before, and a mode could see a quiet place or an end coming.
 
 ## 6. Threads
 
@@ -1025,8 +1079,9 @@ speakers that are used and says whether anything is done for them and how many d
 ## 14. For the next builder
 
 Written at the changes of builders on 23 and 24 December 2026. The quiet evenings are a task of their own and begin at
-[what stands behind the reel](#what-stands-behind-the-reel); so are the Visualizers' own side of
-[the ring](#5-the-ring-for-the-visualizers) and the media host, which sleeps on [the event](#how-python-is-woken).
+[what stands behind the reel](#what-stands-behind-the-reel); so is the media host, which sleeps on [the
+event](#how-python-is-woken) and says whose sound the Visualizers hear (`QuickDisplayVisualizerOwner.hear`, with
+`state["ring"]`, and anew whenever another name stands there).
 
 **The controls run on four machines side by side,** each on every fourth of them, and a last job puts the four lists
 together: it fails unless every control was tried exactly once. The slowest took 11 of its 60 minutes. When that is

@@ -59,6 +59,28 @@ class AudioCaptureConfig:
     dtype: str = "float32"
 
 
+@dataclass(frozen=True)
+class SoundSource:
+    """One place the Visualizers' sound can come from. They hear exactly one at a time
+    (``SpotifyVisualizerAudioWorker.set_sound_source``)."""
+
+    name: str                                                                       # for the log
+    open: Callable[[AudioCaptureConfig], Optional["AudioCaptureBackend"]]           # called on the capture lane
+    #: It delivers by itself, like a device, so when nothing comes it is dead and may be opened again. False: it is asked
+    #: (``AudioCaptureBackend.pull``), and its silence is just silence.
+    delivers: bool = True
+
+
+def mixed_to_mono(np: Any, samples: Any) -> Any:
+    """What the analysis hears of frames x channels: the mean of both sides, or of the two loudest of more channels."""
+    if samples.shape[1] <= 1:
+        return samples.reshape(-1)
+    if samples.shape[1] > 2:
+        energy = np.sum(samples * samples, axis=0)
+        samples = samples[:, np.argsort(energy)[-2:]]
+    return np.mean(samples, axis=1, dtype=np.float32)
+
+
 class AudioCaptureBackend(ABC):
     """Abstract base class for audio capture backends."""
     
@@ -79,6 +101,10 @@ class AudioCaptureBackend(ABC):
         """Stop audio capture and release resources."""
         pass
     
+    def pull(self) -> None:
+        """For a source that does not deliver by itself: hand over what has been heard since the last time. The engine
+        asks in its own step and only while music plays, so there is no thread and no timer."""
+
     @abstractmethod
     def is_running(self) -> bool:
         """Check if capture is currently running."""

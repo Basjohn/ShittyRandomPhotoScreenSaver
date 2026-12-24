@@ -200,6 +200,8 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
   two), and a source that says itself whether silence means a dead device.
 - **Gain** SMP step 4. **Risk** medium. **Size** M. These are audio modules: for the player's builder, not for this
   audit.
+- **Built** 24 December `[~]`: `set_sound_source` in the place of `set_capture_backend_factory`, and a source's own
+  `delivers` ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-the-visualizers-hear)).
 
 ### A9. The player's names among the media providers
 

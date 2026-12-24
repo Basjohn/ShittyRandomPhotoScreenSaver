@@ -100,6 +100,7 @@ def test_qt_size_exclusions_translate_to_shared_objects() -> None:
     assert "--noinclude-data-files=PySide6/qml/QtWebEngine/**" in arguments
     assert "--noinclude-dlls=*Qt6WebEngine*.so*" in arguments
     assert "--nofollow-import-to=pytz" in arguments
+    assert "--nofollow-import-to=smp" in arguments
     assert not any(value.endswith(".dll") for value in arguments)
 
 

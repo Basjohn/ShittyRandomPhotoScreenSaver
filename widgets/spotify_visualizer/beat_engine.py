@@ -55,6 +55,7 @@ class _AnalysisRequest:
     bar_count: int
     segment_hysteresis: float
     min_change_threshold: float
+    sound: Optional[int]  # the source the samples come from (``SpotifyVisualizerAudioWorker.sound_serial``)
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,6 +127,10 @@ def _smooth_analysis_bars(
 
 _PLAY_RAMP_DURATION_S = 1.0
 
+#: The first block of another source moves the bars as far as a block does one step after the one before, however long the
+#: change took. (After more than two seconds they would take its values at once.)
+_CHANGE_OF_SOUND_S = 0.011
+
 
 class _SpotifyBeatEngine(QObject):
     """Shared beat engine with integrated smoothing.
@@ -183,6 +188,11 @@ class _SpotifyBeatEngine(QObject):
         self._analysis_compute_state_epoch: int = 0
         self._analysis_compute_state_rebuilds: int = 0
         self._analysis_compute_state_reuses: int = 0
+        # The source of the newest admitted audio frame, and the one the committed DSP state has heard. They differ from
+        # the first frame of another source until its first analysis has landed. None: nothing was heard yet, so there is
+        # nothing that the first source could change.
+        self._sound_heard: Optional[int] = None
+        self._sound_analysed: Optional[int] = None
         self._ref_count: int = 0
         self._latest_bars: Optional[List[float]] = None
         self._last_audio_ts: float = 0.0
@@ -266,12 +276,14 @@ class _SpotifyBeatEngine(QObject):
         if thread_manager is not None:
             self._ensure_analysis_lane()
 
-    def set_capture_backend_factory(self, factory) -> None:
-        """Where capture comes from: the audio worker's one source seam (None: the device).
+    def set_sound_source(self, source) -> None:
+        """Where the sound comes from: the audio worker's one source seam, also while it runs.
 
-        See ``SpotifyVisualizerAudioWorker.set_capture_backend_factory``; installed before capture opens.
+        See ``SpotifyVisualizerAudioWorker.set_sound_source``; the engine's own part is ``_admit_sound``.
         """
-        self._audio_worker.set_capture_backend_factory(factory)
+        self._audio_worker.set_sound_source(source)
+        if self._is_spotify_playing and self._ref_count > 0:
+            self.ensure_started()  # the one before may have failed to open, and then nothing runs that could change over
 
     def refuse_capture_devices(self) -> None:
         """This engine's audio worker never opens an audio device (``SpotifyVisualizerAudioWorker.refuse_devices``;
@@ -961,7 +973,7 @@ class _SpotifyBeatEngine(QObject):
             or self._analysis_compute_state_identity != state_identity
         ):
             try:
-                worker_state = self._audio_worker.make_compute_snapshot()
+                worker_state = self._detached_dsp_state()
             except Exception:
                 logger.debug(
                     "[SPOTIFY_VIS] Failed to snapshot audio worker for compute",
@@ -1080,6 +1092,8 @@ class _SpotifyBeatEngine(QObject):
                 worker_state=data.worker_state,
                 energy=data.energy,
             )
+            if published:
+                self._sound_analysed = payload.sound
             return published
         finally:
             # Keep the in-flight flag asserted through publication. A logical
@@ -1130,6 +1144,7 @@ class _SpotifyBeatEngine(QObject):
             bar_count=self._bar_count,
             segment_hysteresis=self._segment_hysteresis,
             min_change_threshold=self._min_change_threshold,
+            sound=self._sound_heard,
         )
         # Claim optimistically so test/deterministic lanes that deliver the
         # callback synchronously from submit() still see the correct owner.
@@ -1384,6 +1399,34 @@ class _SpotifyBeatEngine(QObject):
     def get_latest_generation_with_waveform(self) -> int:
         return self._latest_generation_with_waveform
 
+    def _admit_sound(self, frame: object, now_ts: float) -> bool:
+        """Whether ``frame`` is of the source heard now. What the one before had still published is dropped.
+
+        The first frame of another source fences the analyses of the old one and moves the smoothing clock, so the bars
+        go over from where they stand. Its analysis begins on a floor of its own (``_detached_dsp_state``). The
+        activation stays: it is the same Visualizer that hears something else, so nothing is prepared or faded anew.
+        """
+        sound = int(getattr(frame, "sound", 0))
+        if sound != self._audio_worker.sound_serial:
+            return False
+        if self._sound_heard is None:
+            self._sound_heard = self._sound_analysed = sound
+        elif sound != self._sound_heard:
+            self._sound_heard = sound
+            self.cancel_pending_compute_tasks()
+            if self._last_smooth_ts >= 0.0:
+                self._last_smooth_ts = max(self._last_smooth_ts, now_ts - _CHANGE_OF_SOUND_S)
+        return True
+
+    def _detached_dsp_state(self) -> object:
+        """A copy of the DSP state for the analysis. If the state has only heard another source so far, its floor,
+        envelopes and onsets begin anew here, in the copy: what the modes read stays until the first result replaces it,
+        so no step in between sees an empty engine."""
+        state = self._audio_worker.make_compute_snapshot()
+        if self._sound_analysed != self._sound_heard:
+            SpotifyVisualizerAudioWorker.reset_reactivity_state(state)
+        return state
+
     def tick(self) -> Optional[List[float]]:
         tm = self._thread_manager
 
@@ -1405,6 +1448,7 @@ class _SpotifyBeatEngine(QObject):
             except Exception as e:
                 logger.debug("[SPOTIFY_VIS] Exception suppressed: %s", e)
             return self._latest_bars
+        self._audio_worker.pull_sound()
         frame = self._audio_buffer.consume_latest()
         if frame is not None:
             frame_activation = getattr(frame, "activation_id", None)
@@ -1414,6 +1458,8 @@ class _SpotifyBeatEngine(QObject):
                     frame_activation,
                     self._activation_id,
                 )
+                frame = None
+            elif not self._admit_sound(frame, now_ts):
                 frame = None
 
         if frame is not None:
@@ -1472,7 +1518,7 @@ class _SpotifyBeatEngine(QObject):
                 else:
                     # No compute pool: analyse inline, then smooth and commit exactly as a pool
                     # result commits (smoothed bars, continuous energy, authoritative stamp).
-                    worker_state = self._audio_worker.make_compute_snapshot()
+                    worker_state = self._detached_dsp_state()
                     from widgets.spotify_visualizer.bar_computation import compute_bars_from_samples
 
                     bars_inline = compute_bars_from_samples(worker_state, samples)
@@ -1495,6 +1541,7 @@ class _SpotifyBeatEngine(QObject):
                             worker_state=worker_state,
                             energy=energy,
                         )
+                        self._sound_analysed = self._sound_heard
 
         try:
             last_ts = float(self._last_audio_ts)
