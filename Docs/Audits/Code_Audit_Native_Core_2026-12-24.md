@@ -78,9 +78,10 @@ player will need.
   exists and is accepted. The feature is made once the card has kept its size for a quarter of a second.
 - **Gain:** a resize as smooth as without DLSS. SMP's Small to Full is the same case, a size change of the same item.
   **Measured** (24 December, `tools/visualizer_replay/upscale_resize_cost.py`, four interleaved rounds): a drag's
-  frame costs 36 to 39 ms with DLSS, 22 to 27 with FSR, 7 to 8 with Native, and 6 to 7 lifted. **Built** the same
-  day with ABI 89 ([step 1](../Tasks/NativeCoreOneBuild.md)), its proof waits for the module. **Risk:** low: edges of
-  the opaque scene are rougher while the hand moves. **Size:** S to M. **Collides:** nothing.
+  frame costs 36 to 39 ms with DLSS, 22 to 27 with FSR, 7 to 8 with Native, and 6 to 7 lifted. **Done** the same
+  day with ABI 89 ([R-315](../Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)): a drag's
+  frame costs no more than Native's of the same round. **Risk:** low: edges of the opaque scene are rougher while the
+  hand moves. **Size:** S to M. **Collides:** nothing.
 
 ### 2. A third of every mode and transition pack is for backends the product does not have
 
@@ -261,7 +262,7 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   the next record asks again. `report_upscalers` (`bootstrap.py:617`) reads whether DLSS started, not whether a feature
   was refused, so no log line says it.
 - **What changes:** a refusal is remembered for the method and the sizes, as a failed build is, the picture stays
-  lifted, and the log says it once. **Built** with finding 1. **Gain:** a card short of memory gets a rougher picture,
+  lifted, and the log says it once. **Done** with finding 1. **Gain:** a card short of memory gets a rougher picture,
   not a slow one. **Risk:** low. **Size:** S, with finding 1. **Collides:** nothing.
 
 ### 10. A new mode is described in one place

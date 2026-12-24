@@ -92,6 +92,8 @@ class Player:
     def frame(self, size: tuple[int, int], shown: list | None = None, rest: float = 0.0) -> float:
         """Draws the next frame on a card of ``size``; the hidden frame's milliseconds. ``shown`` takes its picture.
         ``rest``: seconds of hidden frames after it with nothing published, as a paused card has them."""
+        from PySide6.QtCore import QCoreApplication
+
         from ui.studio.adapter import fill_extent
         from ui.studio.native_viewport import studio_presentation, studio_snapshot
         from widgets.spotify_visualizer.presentation_geometry import CANONICAL_VISUALIZER_BASELINE_VIEWPORT_SIZE
@@ -111,6 +113,7 @@ class Player:
         capture._host.frames(1)
         ms = (time.perf_counter() - started) * 1000.0
         while time.perf_counter() - started < rest:
+            QCoreApplication.processEvents()         # a record the core asks for is queued to the item's thread
             capture._host.frames(1)
         if shown is not None:                        # before the end hides the scene: the read draws it once more
             shown.append(capture._host.read())
