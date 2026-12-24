@@ -40,7 +40,7 @@ Facts: the frame driver's and the job thread's thread probes (no Python thread s
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/background_layer_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds draw change rest edges cost fail lifetime] [--label n57a_background_layer]
 Evidence: .artifacts/evidence/native_core/n5_7a/<date>_<label>/ (summary.json; one PNG sheet per API; the OpenGL frames
 for Vulkan's comparison in work/). Exit 0 whenever the harness ran; the verdict is the last printed line

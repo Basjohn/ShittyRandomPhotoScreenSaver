@@ -25,7 +25,7 @@ that sends a mesh (none is scheduled; not on the primitives' path) (`core/scene_
 
 - [ ] Rerun the static scene round with validation: `mesh_buffer_check.py --apis vulkan --rounds static_scene
   --require-validation --layer-path
-  D:\Temp\Scratch\SRPSS\native_spike\validation_layers\extracted` (the layer is on this machine; the stored run,
+  D:\SRPSS_Keep\vulkan_validation_layers` (the layer is on this machine; the stored run,
   `native_core/n3_2/20261212_n62_corner_final`, went without it). That run proves retained uploads, resize, loss/resend,
   orbit, contact shading and reversed normals/winding. Record CPU and GPU median and p90 at card size and
   4K with it: no cost is stored yet.

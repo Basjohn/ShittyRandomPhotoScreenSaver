@@ -30,7 +30,7 @@ Rounds:
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/spectrum_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds item seam program] [--label n25_spectrum]
 Evidence: .artifacts/evidence/native_core/n2_5/<date>_<label>/ (summary.json). Exit 0 whenever the harness ran; the
 verdict is the last printed line ("N25 VERDICT PASS" or "N25 VERDICT FAIL: ...").

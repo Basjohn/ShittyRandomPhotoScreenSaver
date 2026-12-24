@@ -19,7 +19,7 @@ Rounds (each API, one hidden child process each; Vulkan under the validation lay
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/spared_work_check.py --module-dir release/native_module --require-validation
-      --layer-path D:\\Temp\\Scratch\\SRPSS\\native_spike\\validation_layers\\extracted [--apis vulkan opengl]
+      --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers [--apis vulkan opengl]
 Evidence: .artifacts/evidence/native_core/spared_work/<date>_<label>/summary.json. The verdict is the last line.
 """
 from __future__ import annotations

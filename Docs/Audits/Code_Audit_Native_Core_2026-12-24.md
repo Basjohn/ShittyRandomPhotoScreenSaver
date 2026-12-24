@@ -27,9 +27,10 @@ Findings 1, 2, 3 (the files), 5 and 9 were checked against the source before dec
 | Before the next mesh pass | 15 | Waveform's stones alone do not pay for it |
 | Not now | 13 (what ships would no longer be the file the checks ran; its files move only when one is open), the rest of 14 | Little gain |
 
-**Two folders are not scratch, whatever their path says:** `D:/Temp/Scratch/SRPSS/native_spike/validation_layers` (the
-validation layers 25 checks name) and `D:/Temp/Scratch/SRPSS/fast_proof/transition_references` (3.2 GB, until 12 is
-built). The first moves to `D:/SRPSS_Keep/Vulkan Validation Layers` with the paths in the checks, after batch 2.
+**Two folders were not scratch, whatever their path said.** The validation layers the checks name are in
+`D:/SRPSS_Keep/vulkan_validation_layers` since 24 Dec, and the checks say so. The stored pictures of deleted renderers,
+`D:/Temp/Scratch/SRPSS/fast_proof/transition_references` (3.2 GB), stay where they are until 12 is built: no clean-up of
+scratch takes them before.
 
 **In one sentence.** I found no fault that crashes or loses data for a user today; what there is to win lies in resizing
 with DLSS on, in the start of a transition, in shader packs a third of which the product cannot use, and in what the
