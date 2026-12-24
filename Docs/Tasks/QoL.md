@@ -416,6 +416,24 @@ Guided Setup follow-ups and a theme catalogue release question.
 
 #### Accepted 24 Dec (operator: "I accept all those new QoL Suggestions from you")
 
+- [ ] **Looking through the Visualizers in Settings does not change the one that is open (operator, 24 Dec; early):**
+  "Right now you can fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when
+  you come back." Decided by the lead from the operator's two ways: the open one changes **only when Settings closes
+  while a Visualizer's own page is showing**, and then to that one; so one tunes a mode, closes and sees it.
+  - [ ] Cause, read in the source: `VisualizersTab._select_mode_page` ends in `_save_settings_now()`, and each save of
+    the section writes `mode` from the page that is showing (`collect_visualizer_mode_selection`,
+    `_active_visualizer_mode_id`). One name stands for two things: the page one edits and the Visualizer that runs.
+  - [ ] Two owners: the page's mode stays with the tab; `widgets.spotify_visualizer.mode` is written once, at the close,
+    by one place, and not when nothing changed. **Trap:** the save path takes the mode whose preset and Custom it stores
+    from that same key (`visualizer_settings_context.py`, `current_vis_mode`), so it has to be given the page's mode, or
+    edits land in the wrong mode's Custom.
+  - [ ] Every other way stays as it is: double click on the card, the context menu, Guided Setup, a disabled mode's
+    substitute, a layout slot. Leaving from another tab, from Setup or from the Fullscreen page changes nothing, and a
+    dialog that is not closed in order (crash, logoff) changes nothing either.
+  - [ ] Within one visit to Settings the tab comes back to the page one left; a fresh visit opens on the open Visualizer
+    (`entry_view_state`). The pill of the one that is open says so, quietly, in the house's style.
+  - [ ] Read [Settings architecture](../Architecture/Settings_Architecture.md) first; its guards and cost contracts
+    stay. Test with a control that puts the fault back; audit by someone who did not build it.
 - [ ] **Steam, public data on the cards.** Abandonment Issues says how many people play the game right now (operator:
   "a solid idea"); Games You Follow says "Out in 12 days", "35 % off until 3 January" and the review score; Achievement
   Pulse how rare each achievement is. Game numbers only, no key, no account (tried 24 Dec). Players now and rarity:
