@@ -702,7 +702,39 @@ class OrdinaryFamilyPresentationBinder:
                 )
 
 
-class ClockFamilyAdapter:
+class FamilyAdapter:
+    """What every family does alike when a display takes one of its cards."""
+
+    def build(
+        self,
+        *,
+        widget_id: str,
+        widgets_config: Mapping[str, object],
+        host: OrdinaryWidgetPresentationHost,
+        geometry: OverlayWidgetGeometry,
+        display_bounds: OverlayWidgetGeometry,
+        display_identity: str,
+        shadow_values: Mapping[str, object],
+        runtime_manager: Any,
+        runtime_generation: int | None = None,
+    ) -> BoundFamilyPresentation | None:
+        """The model, then its services, then its item. When one of them fails, nothing of the card stays behind."""
+        model = self.presentation_model(
+            widget_id=widget_id, widgets_config=widgets_config, shadow_values=shadow_values,
+            display_identity=display_identity, runtime_generation=runtime_generation)
+        card = None
+        try:
+            if _attach_runtime_service(runtime_manager, widget_id, model, widgets_config):
+                card = self._present(widget_id=widget_id, host=host, model=model, geometry=geometry,
+                                     display_bounds=display_bounds, display_identity=display_identity)
+        finally:
+            if card is None:
+                runtime_manager.retire_widget_service(widget_id)
+                model.retire()
+        return card
+
+
+class ClockFamilyAdapter(FamilyAdapter):
     """Adapter for the Clock family (clock/clock2/clock3)."""
 
     def __init__(
@@ -769,27 +801,11 @@ class ClockFamilyAdapter:
 
         model.apply_config(clock_config_with_size_payload(model.config, payload))
 
-    def build(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        host: OrdinaryWidgetPresentationHost,
-        geometry: OverlayWidgetGeometry,
-        display_bounds: OverlayWidgetGeometry,
-        display_identity: str,
-        shadow_values: Mapping[str, object],
-        runtime_manager: Any,
-        runtime_generation: int | None = None,
-    ) -> BoundFamilyPresentation | None:
+    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
+                 geometry: OverlayWidgetGeometry, display_bounds: OverlayWidgetGeometry,
+                 display_identity: str) -> BoundFamilyPresentation:
         from .clock import RetainedClockPresentation
 
-        model = self.presentation_model(
-            widget_id=widget_id,
-            widgets_config=widgets_config,
-            shadow_values=shadow_values,
-            display_identity=display_identity,
-        )
         mode_callback = None
         if self._on_mode_toggle is not None:
             mode_callback = (
@@ -816,7 +832,7 @@ class ClockFamilyAdapter:
         return presentation
 
 
-class WeatherFamilyAdapter:
+class WeatherFamilyAdapter(FamilyAdapter):
     """Adapter for the single-instance Weather family."""
 
     def __init__(
@@ -869,39 +885,14 @@ class WeatherFamilyAdapter:
 
         model.present_measurement_sample()
 
-    def build(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        host: OrdinaryWidgetPresentationHost,
-        geometry: OverlayWidgetGeometry,
-        display_bounds: OverlayWidgetGeometry,
-        display_identity: str,
-        shadow_values: Mapping[str, object],
-        runtime_manager: Any,
-        runtime_generation: int | None = None,
-    ) -> BoundFamilyPresentation | None:
+    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
+                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
         from .weather import RetainedWeatherPresentation
 
-        model = self.presentation_model(
-            widget_id=widget_id,
-            widgets_config=widgets_config,
-            shadow_values=shadow_values,
-        )
-        if not _attach_runtime_service(
-            runtime_manager, widget_id, model, widgets_config
-        ):
-            return None
-        return RetainedWeatherPresentation(
-            host=host,
-            model=model,
-            geometry=geometry,
-            on_settings_requested=self._on_settings_requested,
-        )
+        return RetainedWeatherPresentation(host=host, model=model, geometry=geometry, on_settings_requested=self._on_settings_requested)
 
 
-class RedditFamilyAdapter:
+class RedditFamilyAdapter(FamilyAdapter):
     """Adapter for the Reddit family (reddit/reddit2)."""
 
     def __init__(
@@ -951,30 +942,10 @@ class RedditFamilyAdapter:
         style = with_surface_material(style, widgets_config, widget_id)
         return RedditPresentationModel(config, style)
 
-    def build(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        host: OrdinaryWidgetPresentationHost,
-        geometry: OverlayWidgetGeometry,
-        display_bounds: OverlayWidgetGeometry,
-        display_identity: str,
-        shadow_values: Mapping[str, object],
-        runtime_manager: Any,
-        runtime_generation: int | None = None,
-    ) -> BoundFamilyPresentation | None:
+    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
+                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
         from .reddit import RetainedRedditPresentation
 
-        model = self.presentation_model(
-            widget_id=widget_id,
-            widgets_config=widgets_config,
-            shadow_values=shadow_values,
-        )
-        if not _attach_runtime_service(
-            runtime_manager, widget_id, model, widgets_config
-        ):
-            return None
         open_callback = None
         if self._on_open_requested is not None:
             open_callback = (
@@ -983,14 +954,10 @@ class RedditFamilyAdapter:
                 )
             )
         return RetainedRedditPresentation(
-            host=host,
-            model=model,
-            geometry=geometry,
-            on_open_requested=open_callback,
-        )
+            host=host, model=model, geometry=geometry, on_open_requested=open_callback)
 
 
-class FeedFamilyAdapter:
+class FeedFamilyAdapter(FamilyAdapter):
     """Adapter for the bounded general Feeds family.
 
     Every CUSTOM slot and NEWS category runs through this one adapter and the
@@ -1059,31 +1026,10 @@ class FeedFamilyAdapter:
                 admitted.append(widget_id)
         return tuple(admitted)
 
-    def build(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        host: OrdinaryWidgetPresentationHost,
-        geometry: OverlayWidgetGeometry,
-        display_bounds: OverlayWidgetGeometry,
-        display_identity: str,
-        shadow_values: Mapping[str, object],
-        runtime_manager: Any,
-        runtime_generation: int | None = None,
-    ) -> BoundFamilyPresentation | None:
+    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
+                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
         from .feeds import RetainedFeedPresentation
 
-        model = self.presentation_model(
-            widget_id=widget_id,
-            widgets_config=widgets_config,
-            shadow_values=shadow_values,
-            runtime_generation=runtime_generation,
-        )
-        if not _attach_runtime_service(
-            runtime_manager, widget_id, model, widgets_config
-        ):
-            return None
         open_callback = None
         if self._on_open_requested is not None:
             open_callback = (
@@ -1092,14 +1038,10 @@ class FeedFamilyAdapter:
                 )
             )
         return RetainedFeedPresentation(
-            host=host,
-            model=model,
-            geometry=geometry,
-            on_open_requested=open_callback,
-        )
+            host=host, model=model, geometry=geometry, on_open_requested=open_callback)
 
 
-class GmailFamilyAdapter:
+class GmailFamilyAdapter(FamilyAdapter):
     """Adapter for the single-instance Gmail family."""
 
     def __init__(
@@ -1153,42 +1095,15 @@ class GmailFamilyAdapter:
             config, style, runtime_generation=runtime_generation
         )
 
-    def build(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        host: OrdinaryWidgetPresentationHost,
-        geometry: OverlayWidgetGeometry,
-        display_bounds: OverlayWidgetGeometry,
-        display_identity: str,
-        shadow_values: Mapping[str, object],
-        runtime_manager: Any,
-        runtime_generation: int | None = None,
-    ) -> BoundFamilyPresentation | None:
+    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
+                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
         from .gmail import RetainedGmailPresentation
 
-        model = self.presentation_model(
-            widget_id=widget_id,
-            widgets_config=widgets_config,
-            shadow_values=shadow_values,
-            runtime_generation=runtime_generation,
-        )
-        if not _attach_runtime_service(
-            runtime_manager, widget_id, model, widgets_config
-        ):
-            return None
-        return RetainedGmailPresentation(
-            host=host,
-            model=model,
-            geometry=geometry,
-            on_open_inbox_requested=self._on_open_inbox_requested,
-            on_browser_opened=self._on_browser_opened,
-            on_auth_requested=self._on_auth_requested,
-        )
+        return RetainedGmailPresentation(host=host, model=model, geometry=geometry, on_open_inbox_requested=self._on_open_inbox_requested,
+            on_browser_opened=self._on_browser_opened, on_auth_requested=self._on_auth_requested)
 
 
-class AchievementPulseFamilyAdapter:
+class AchievementPulseFamilyAdapter(FamilyAdapter):
     """Adapter for the Achievement Pulse card (Steam capability family)."""
 
     def __init__(
@@ -1238,44 +1153,20 @@ class AchievementPulseFamilyAdapter:
         style = with_surface_material(style, widgets_config, widget_id)
         return AchievementPulsePresentationModel(config, style)
 
-    def build(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        host: OrdinaryWidgetPresentationHost,
-        geometry: OverlayWidgetGeometry,
-        display_bounds: OverlayWidgetGeometry,
-        display_identity: str,
-        shadow_values: Mapping[str, object],
-        runtime_manager: Any,
-        runtime_generation: int | None = None,
-    ) -> BoundFamilyPresentation | None:
+    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
+                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
         from .achievement_pulse import RetainedAchievementPulsePresentation
 
-        model = self.presentation_model(
-            widget_id=widget_id,
-            widgets_config=widgets_config,
-            shadow_values=shadow_values,
-        )
-        if not _attach_runtime_service(
-            runtime_manager, widget_id, model, widgets_config
-        ):
-            return None
         action_callback = None
         if self._on_steam_action_requested is not None:
             action_callback = lambda kind, target, wid=widget_id: bool(
                 self._on_steam_action_requested(wid, str(kind), str(target))
             )
         return RetainedAchievementPulsePresentation(
-            host=host,
-            model=model,
-            geometry=geometry,
-            on_steam_action_requested=action_callback,
-        )
+            host=host, model=model, geometry=geometry, on_steam_action_requested=action_callback)
 
 
-class GamesYouFollowFamilyAdapter:
+class GamesYouFollowFamilyAdapter(FamilyAdapter):
     """One enabled Steam news card; its generation-shared source stays neutral."""
 
     def __init__(self, *, on_steam_action_requested: Callable[[str, str, str], bool] | None = None) -> None:
@@ -1321,39 +1212,21 @@ class GamesYouFollowFamilyAdapter:
             widgets=widgets_config,
         )
 
-    def build(
-        self, *, widget_id: str, widgets_config: Mapping[str, object],
-        host: OrdinaryWidgetPresentationHost, geometry: OverlayWidgetGeometry,
-        display_bounds: OverlayWidgetGeometry, display_identity: str,
-        shadow_values: Mapping[str, object], runtime_manager: Any,
-        runtime_generation: int | None = None,
-    ) -> BoundFamilyPresentation | None:
+    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
+                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
         from .games_you_follow import RetainedGamesYouFollowPresentation
 
-        model = self.presentation_model(
-            widget_id=widget_id, widgets_config=widgets_config,
-            shadow_values=shadow_values, runtime_generation=runtime_generation,
-        )
-        if not _attach_runtime_service(runtime_manager, widget_id, model, widgets_config):
-            model.retire()
-            return None
-        try:
-            return RetainedGamesYouFollowPresentation(
-                host=host, model=model, geometry=geometry,
-                card_style=self.presentation_card_style(model),
-                on_steam_action_requested=(
-                    (lambda kind, target, wid=widget_id: bool(
-                        self._on_steam_action_requested(wid, kind, target)
-                    )) if self._on_steam_action_requested is not None else None
-                ),
+        action_callback = None
+        if self._on_steam_action_requested is not None:
+            action_callback = lambda kind, target, wid=widget_id: bool(
+                self._on_steam_action_requested(wid, str(kind), str(target))
             )
-        except Exception:
-            runtime_manager.retire_widget_service(widget_id)
-            model.retire()
-            raise
+        return RetainedGamesYouFollowPresentation(
+            host=host, model=model, geometry=geometry, card_style=self.presentation_card_style(model),
+            on_steam_action_requested=action_callback)
 
 
-class AbandonmentIssuesFamilyAdapter:
+class AbandonmentIssuesFamilyAdapter(FamilyAdapter):
     """Adapter for the Abandonment Issues card (Steam capability family)."""
 
     def __init__(
@@ -1403,44 +1276,20 @@ class AbandonmentIssuesFamilyAdapter:
         style = with_surface_material(style, widgets_config, widget_id)
         return AbandonmentIssuesPresentationModel(config, style)
 
-    def build(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        host: OrdinaryWidgetPresentationHost,
-        geometry: OverlayWidgetGeometry,
-        display_bounds: OverlayWidgetGeometry,
-        display_identity: str,
-        shadow_values: Mapping[str, object],
-        runtime_manager: Any,
-        runtime_generation: int | None = None,
-    ) -> BoundFamilyPresentation | None:
+    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
+                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
         from .abandonment_issues import RetainedAbandonmentIssuesPresentation
 
-        model = self.presentation_model(
-            widget_id=widget_id,
-            widgets_config=widgets_config,
-            shadow_values=shadow_values,
-        )
-        if not _attach_runtime_service(
-            runtime_manager, widget_id, model, widgets_config
-        ):
-            return None
         action_callback = None
         if self._on_steam_action_requested is not None:
             action_callback = lambda kind, target, wid=widget_id: bool(
                 self._on_steam_action_requested(wid, str(kind), str(target))
             )
         return RetainedAbandonmentIssuesPresentation(
-            host=host,
-            model=model,
-            geometry=geometry,
-            on_steam_action_requested=action_callback,
-        )
+            host=host, model=model, geometry=geometry, on_steam_action_requested=action_callback)
 
 
-class FriendPulseFamilyAdapter:
+class FriendPulseFamilyAdapter(FamilyAdapter):
     """Adapter for the normally available, shared-source Steam Friend Pulse card."""
 
     def __init__(
@@ -1498,49 +1347,20 @@ class FriendPulseFamilyAdapter:
             runtime_generation=runtime_generation,
         )
 
-    def build(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        host: OrdinaryWidgetPresentationHost,
-        geometry: OverlayWidgetGeometry,
-        display_bounds: OverlayWidgetGeometry,
-        display_identity: str,
-        shadow_values: Mapping[str, object],
-        runtime_manager: Any,
-        runtime_generation: int | None = None,
-    ) -> BoundFamilyPresentation | None:
+    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
+                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
         from .friend_pulse import RetainedFriendPulsePresentation
 
-        model = self.presentation_model(
-            widget_id=widget_id,
-            widgets_config=widgets_config,
-            shadow_values=shadow_values,
-            runtime_generation=runtime_generation,
-        )
-        if not _attach_runtime_service(
-            runtime_manager, widget_id, model, widgets_config
-        ):
-            return None
         action_callback = None
         if self._on_steam_action_requested is not None:
             action_callback = lambda kind, target, wid=widget_id: bool(
                 self._on_steam_action_requested(wid, str(kind), str(target))
             )
-        try:
-            return RetainedFriendPulsePresentation(
-                host=host,
-                model=model,
-                geometry=geometry,
-                on_steam_action_requested=action_callback,
-            )
-        except Exception:
-            runtime_manager.retire_widget_service(widget_id)
-            raise
+        return RetainedFriendPulsePresentation(
+            host=host, model=model, geometry=geometry, on_steam_action_requested=action_callback)
 
 
-class SystemStatsFamilyAdapter:
+class SystemStatsFamilyAdapter(FamilyAdapter):
     """Adapter for the normally available whole-system System Stats card."""
 
     @property
@@ -1585,43 +1405,14 @@ class SystemStatsFamilyAdapter:
             runtime_generation=runtime_generation,
         )
 
-    def build(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        host: OrdinaryWidgetPresentationHost,
-        geometry: OverlayWidgetGeometry,
-        display_bounds: OverlayWidgetGeometry,
-        display_identity: str,
-        shadow_values: Mapping[str, object],
-        runtime_manager: Any,
-        runtime_generation: int | None = None,
-    ) -> BoundFamilyPresentation | None:
+    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
+                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
         from .system_stats import RetainedSystemStatsPresentation
 
-        model = self.presentation_model(
-            widget_id=widget_id,
-            widgets_config=widgets_config,
-            shadow_values=shadow_values,
-            runtime_generation=runtime_generation,
-        )
-        if not _attach_runtime_service(
-            runtime_manager, widget_id, model, widgets_config
-        ):
-            return None
-        try:
-            return RetainedSystemStatsPresentation(
-                host=host,
-                model=model,
-                geometry=geometry,
-            )
-        except Exception:
-            runtime_manager.retire_widget_service(widget_id)
-            raise
+        return RetainedSystemStatsPresentation(host=host, model=model, geometry=geometry)
 
 
-class SystemAudioOSDFamilyAdapter:
+class SystemAudioOSDFamilyAdapter(FamilyAdapter):
     """Opt-in retained OSD consuming only the shared system-audio service."""
 
     @property
@@ -1655,26 +1446,11 @@ class SystemAudioOSDFamilyAdapter:
             runtime_generation=runtime_generation,
         )
 
-    def build(self, *, widget_id: str, widgets_config: Mapping[str, object],
-              host: OrdinaryWidgetPresentationHost, geometry: OverlayWidgetGeometry,
-              display_bounds: OverlayWidgetGeometry, display_identity: str,
-              shadow_values: Mapping[str, object], runtime_manager: Any,
-              runtime_generation: int | None = None) -> BoundFamilyPresentation | None:
+    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
+                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
         from .system_audio_osd import RetainedSystemAudioOSDPresentation
-        model = self.presentation_model(
-            widget_id=widget_id, widgets_config=widgets_config,
-            shadow_values=shadow_values, runtime_generation=runtime_generation,
-        )
-        if not _attach_runtime_service(runtime_manager, widget_id, model, widgets_config):
-            model.retire()
-            return None
-        try:
-            return RetainedSystemAudioOSDPresentation(
-                host=host, model=model, geometry=geometry)
-        except Exception:
-            runtime_manager.retire_widget_service(widget_id)
-            model.retire()
-            raise
+
+        return RetainedSystemAudioOSDPresentation(host=host, model=model, geometry=geometry)
 
 
 class MediaFamilyAdapter:
@@ -1809,10 +1585,7 @@ class MediaFamilyAdapter:
                 detail="ok=%s" % attached,
             )
             if not attached:
-                # Retire any leases already owned for this card before failing
-                # closed, so a partial build never leaves an orphaned lease.
-                for owned in ("media", "spotify_volume", "mute_button"):
-                    runtime_manager.retire_widget_service(owned)
+                self._abandon(runtime_manager, model)
                 return None
         trace_media_native_stage(
             component="media_family",
@@ -1820,9 +1593,11 @@ class MediaFamilyAdapter:
             generation=runtime_generation,
             screen=display_identity,
         )
-        retained = RetainedMediaPresentation(
-            host=host, model=model, geometry=geometry
-        )
+        try:
+            retained = RetainedMediaPresentation(host=host, model=model, geometry=geometry)
+        except Exception:
+            self._abandon(runtime_manager, model)
+            raise
         trace_media_native_stage(
             component="media_family",
             stage="retained_item_construct_complete",
@@ -1830,6 +1605,13 @@ class MediaFamilyAdapter:
             screen=display_identity,
         )
         return retained
+
+    @staticmethod
+    def _abandon(runtime_manager: Any, model: Any) -> None:
+        """A card that could not be built leaves no lease and no model behind."""
+        for owned in ("media", "spotify_volume", "mute_button"):
+            runtime_manager.retire_widget_service(owned)
+        model.retire()
 
 
 def default_ordinary_family_adapters(

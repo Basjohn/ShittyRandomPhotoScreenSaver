@@ -103,6 +103,21 @@ def test_a_card_has_its_services_before_its_item(widget_id):
     card.model.retire()
 
 
+@pytest.mark.parametrize("breaks", ("a service", "the item"))
+@pytest.mark.parametrize("widget_id", WITH_SERVICE)
+def test_a_card_that_cannot_be_built_leaves_nothing_behind(widget_id, breaks):
+    """No service that nobody shows or retires before the display goes, and no model that still listens."""
+    last = get_runtime_service_ids_for_presentation(widget_id)[-1]
+    display = _Display(refuses=last if breaks == "a service" else None, breaks=breaks == "the item")
+    if breaks == "the item":
+        with pytest.raises(RuntimeError, match="does not load"):
+            display.build(widget_id)
+    else:
+        assert display.build(widget_id) is None and "item" not in display.did
+    assert display.owned == set()
+    assert display.models and all(model._retired for model in display.models)
+
+
 @pytest.mark.parametrize("widget_id", ("reddit", "reddit2", *FEEDS, *STEAM))
 def test_a_click_says_which_card_it_was_on(widget_id):
     said = []
