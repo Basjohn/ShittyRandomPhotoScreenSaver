@@ -58,25 +58,56 @@ def _target_names(targets: tuple[str, ...]) -> set[str]:
             for flag, versions in zip(targets[0::2], targets[1::2]) for version in versions.split(",")}
 
 
-def test_every_quick_shader_pack_is_current_and_holds_every_target():
+def _held(qsb: Path, pack: Path) -> set[str]:
+    """The languages ``pack`` carries, as ``qsb -d`` names them."""
+    dump = subprocess.run([str(qsb), "-d", str(pack)], capture_output=True, text=True, timeout=120).stdout
+    return {line.split(":", 1)[1].split("[", 1)[0].strip() for line in dump.splitlines() if line.startswith("  Shader ")}
+
+
+def test_every_quick_shader_pack_is_current_and_holds_what_draws_it():
     qsb = _qsb()
     sources = regen_qrc.quick_shader_sources()
     assert sources, "no Qt Quick shader source was found"
     stale = [f"{status.pack.name}: {status.reason}" for status in regen_qrc.quick_shader_status(qsb=qsb)
              if not status.current]
     assert not stale, "run tools/regen_qrc.py --shaders:\n" + "\n".join(stale)
-    wanted = _target_names(regen_qrc.quick_shader_targets()) | {"SPIR-V 100"}
     # N5.2a: the fullscreen transitions' packs (baked from their Python renderers' fragments) are among them, and
     # (N5.2b's leftover) the instanced passes' two stages.
     transitions = [regen_qrc.transition_shader_dir() / f"{name}.qsb" for name in regen_qrc.transition_shader_sources()]
     assert set(regen_qrc.transition_pack_path(tid) for tid in regen_qrc.transition_fragment_sources()) <= set(transitions)
     assert any(name.endswith(".vert") for name in regen_qrc.transition_shader_sources())
     assert transitions and all(p.is_file() for p in transitions)
-    for pack in [source.with_name(source.name + ".qsb") for source in sources] + transitions:
-        dump = subprocess.run([str(qsb), "-d", str(pack)], capture_output=True, text=True, timeout=120).stdout
-        held = {line.split(":", 1)[1].split("[", 1)[0].strip() for line in dump.splitlines()
-                if line.startswith("  Shader ")}
-        assert wanted <= held, f"{pack.name}: missing {sorted(wanted - held)}"
+    packs = {source.with_name(source.name + ".qsb"): regen_qrc.source_targets(source) for source in sources}
+    packs.update(dict.fromkeys(transitions, regen_qrc.transition_pack_targets()))
+    for pack, targets in packs.items():
+        wanted, held = _target_names(targets) | {"SPIR-V 100"}, _held(qsb, pack)
+        assert held == wanted, f"{pack.name}: {sorted(held)}, not {sorted(wanted)}"
+
+
+def test_a_pack_carries_only_the_languages_of_what_draws_it(monkeypatch, tmp_path):
+    """24 Dec (the drawing core's audit, finding 2): a third of every mode's and transition's pack was Direct3D and
+    Metal, which the product does not offer, and Qt unpacks a pack whole on the GUI thread. Qt Quick's own keep every
+    target; the core's carry OpenGL's where OpenGL draws them, a Vulkan-only mode's SPIR-V alone."""
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+    monkeypatch.setattr(regen_qrc, "PACKS_BY_BACKEND", True, raising=False)
+    every, glsl = _target_names(regen_qrc.quick_shader_targets()), {"GLSL 460", "GLSL 430"}
+    sources = regen_qrc.quick_shader_sources()
+    quick = {source for source in sources if f"{source.name}.qsb" in regen_qrc.qt_quick_pack_names()}
+    assert quick and all(source.parent == regen_qrc.quick_shader_dir() for source in quick) and len(quick) < len(sources)
+    for source in sources:
+        assert _target_names(regen_qrc.source_targets(source)) == (every if source in quick else glsl), source.name
+    assert _target_names(regen_qrc.transition_pack_targets()) == glsl
+    for mode_id in ("extruded_bubble", "concrete_rain"):
+        on_opengl = "opengl" in get_visualizer_mode_descriptor(mode_id).renderer_backends
+        assert _target_names(regen_qrc.mode_pack_targets(mode_id)) == (glsl if on_opengl else set()), mode_id
+    text = "#version 440\nlayout(location=0) out vec4 c;\nvoid main() { c = vec4(1.0); }\n"
+    (tmp_path / "one.frag").write_text(text, encoding="utf-8")
+    qsb = _qsb()
+    for backends, held in ((("vulkan",), set()), (("opengl", "vulkan"), glsl), (None, every)):
+        regen_qrc._bake_quick_shader(qsb, tmp_path / "one.frag", tmp_path / "one.qsb", regen_qrc.pack_targets(backends),
+                                     subprocess.run)
+        assert _held(qsb, tmp_path / "one.qsb") == held | {"SPIR-V 100"}, backends
 
 
 def test_the_product_opengl_glsl_comes_first_and_the_shipped_targets_follow():
@@ -94,7 +125,7 @@ def test_a_transition_fragment_changed_without_a_bake_is_stale(monkeypatch):
     qsb = _qsb()
     sources = regen_qrc.transition_fragment_sources()
     transition_id = sorted(sources)[0]
-    targets = regen_qrc.quick_shader_targets()
+    targets = regen_qrc.transition_pack_targets()
     # Only this transition is baked here: every other pack's currency is test_every_quick_shader_pack_is_current...
     name = f"{transition_id}.frag"
     monkeypatch.setattr(regen_qrc, "transition_shader_sources", lambda: {name: sources[transition_id]})

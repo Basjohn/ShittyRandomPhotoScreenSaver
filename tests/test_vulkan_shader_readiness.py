@@ -208,8 +208,9 @@ def test_compute_sources_are_discovered_not_listed():
     assert _CONVERTED_MODULES <= set(modules)
 
 
-def test_the_required_targets_are_the_shipped_backends():
-    # SPIR-V is qsb's default; the rest are GLSL 430, HLSL 5.0 and MSL 1.2. GLSL ES is baked by no target we ship.
+def test_every_shader_has_to_compile_for_all_four_languages():
+    # SPIR-V is qsb's default; the rest are GLSL 430, HLSL 5.0 and MSL 1.2, whatever a pack carries of them
+    # (tests/test_quick_shader_packs.py). GLSL ES is baked by no target we ship.
     assert QSB_TARGETS == ("--glsl", "430", "--hlsl", "50", "--msl", "12")
     assert not any("es" in arg.split() for arg in QSB_TARGETS)
 

@@ -106,6 +106,12 @@ player will need.
   pipelines do not change; the packs' own hashes do, once. `test_vulkan_shader_readiness.py:214` and
   `test_quick_shader_packs.py:84` state the four targets and need the new rule. **Size:** S. **Collides:** whoever bakes
   packs that day: one commit between two bakes.
+- **Prepared, 24 Dec, not baked:** `tools/regen_qrc.py` asks the registries what a pack carries (`pack_targets`), behind
+  `PACKS_BY_BACKEND = False`; the tests hold the rule either way. A dry run with the rule on names 542 packs that change
+  (347 of the modes' own, 72 mode files, the background layer, 122 of the transitions) and 5 that stay; the SPIR-V of
+  the 73 packs baked from files is the same bytes, the others were not compared. To switch over, in one commit between
+  two bakes: delete that name and its use, run `tools/regen_qrc.py --shaders` once, and say it in
+  [Primitives](../Reference/Primitives.md) ("Bake targets") and [TestSuite](../TestSuite.md).
 
 ### 3. The start of a transition
 
