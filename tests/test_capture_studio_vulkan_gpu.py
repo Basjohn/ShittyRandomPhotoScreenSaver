@@ -24,7 +24,8 @@ def test_the_capture_studio_captures_a_mode_only_vulkan_draws(tmp_path: Path, fi
     variants = [case["variant"] for case in list_visualizer_cases() if case["identity"] == MODE]
     recordings = available_recordings()
     assert variants, f"the catalogue lists no {MODE} look"
-    assert recordings, "no canonical recording in logs/visualizer_recordings"
+    if not recordings:
+        pytest.skip("no canonical recording in logs/visualizer_recordings (they are local and never in Git)")
     wallpaper = tmp_path / "wallpaper.png"
     Image.new("RGB", (640, 360), (255, 0, 255)).save(wallpaper)          # a colour no look draws at its edge
     result = capture_webp(CaptureOptions(MODE, variants[0], recordings[0], start_seconds=10.0, duration_seconds=1.0,

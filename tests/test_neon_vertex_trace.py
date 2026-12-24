@@ -209,6 +209,7 @@ def test_the_sky_drifts_up_to_a_third_faster_with_the_music_and_never_slower():
 def test_the_clouds_and_the_nebula_drift_on_their_own_clock():
     from rendering.quick.visualizer.implementations import shockwave_grid as ng
     from rendering.quick.visualizer.implementations.shockwave_grid import NEBULA_STREAM
+    from rendering.gl_programs.steady_clock import steady
     from tests.test_neon_lake_renderer import _snapshot as preview
 
     snapshot = preview(**{"shockwave_grid_sky_enabled": True, "shockwave_grid_volumetric_clouds": True,
@@ -221,8 +222,9 @@ def test_the_clouds_and_the_nebula_drift_on_their_own_clock():
     bound = [{}, {}]
     for values, drift in zip(bound, (5.0, 7.0)):
         ng.bind_celestial(values, parameters, terms["half_width"], 5.0, terms["view"], drift)
-    assert bound[1]["uCloudDrift"][0] == pytest.approx(bound[0]["uCloudDrift"][0] * 7.0 / 5.0)
-    assert bound[1]["uNebulaDrift"] == pytest.approx(NEBULA_STREAM * 0.5 * 7.0)
+    assert [values["uSkyClock"] for values in bound] == [steady(5.0), steady(7.0)]
+    assert bound[1]["uCloudDrift"] == bound[0]["uCloudDrift"] and bound[0]["uCloudDrift"][0] > 0.0      # how fast, not how far
+    assert bound[1]["uNebulaDrift"] == bound[0]["uNebulaDrift"] == pytest.approx(NEBULA_STREAM * 0.5)
     assert bound[1]["uBodyPosition"] == bound[0]["uBodyPosition"]       # the Sun / Moon keeps the animation clock
 
 

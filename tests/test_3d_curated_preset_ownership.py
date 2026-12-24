@@ -20,6 +20,7 @@ from core.settings.visualizer_settings_snapshot import normalize_visualizer_mode
 from widgets.spotify_visualizer.source_config_applier import resolve_mode_source_config
 from widgets.spotify_visualizer.config_applier import apply_logical_vis_mode_kwargs
 from core.settings.stored_values import thaw
+from tests._display_manager_doubles import visualizer_host_double
 
 
 _BASE = get_raw_default_settings()["widgets"]["spotify_visualizer"]
@@ -279,13 +280,8 @@ def test_current_3d_activation_reaches_live_owner_without_spectrum_borrowing(mod
         engine.reconfigure_bar_count(bar_count)
         return engine
 
-    runtime = SimpleNamespace(
-        runtime_generation=41,
-        screen_index=0,
-        scene_controller=SimpleNamespace(incoming_image=None, presentation_image=None),
-    )
     owner = make_visualizer_owner(
-        runtime,
+        visualizer_host_double(runtime_generation=41),
         bar_count=model.resolve_bar_count(mode),
         initial_mode=mode,
         engine_factory=engine_factory,

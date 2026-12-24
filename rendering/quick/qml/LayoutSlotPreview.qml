@@ -172,10 +172,11 @@ Item {
         readonly property Item textLegibilityRow: fill
         LegibilityRow {
             id: fill
+            readonly property real inset: cap.border.width + 2.0
             anchors.fill: parent
-            anchors.margins: cap.border.width + 1.0
+            anchors.margins: inset
             z: 0
-            radius: Math.max(0.0, cap.radius - cap.border.width - 1.0)
+            radius: Math.max(0.0, cap.radius - inset)
             underlayColor: cap.color
             primaryColor: letter.color
             pixelSize: cap.size

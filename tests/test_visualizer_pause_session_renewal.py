@@ -799,7 +799,7 @@ def test_built_while_the_displays_are_off_it_opens_no_session_until_they_return(
         _pump(rig, 0.4)
         assert stand_in.sent == [] and owner._worker is None and owner._session_ended and rig.published == []
         # The card stands there already, empty and in its place: the wake put all of it up at once, a second late.
-        root = owner._presentation_runtime.scene_controller._visualizer_root
+        root = owner.host.scene_controller._visualizer_root
         assert root is not None and root.property("presentationActive") is True
         assert root.property("cardShellEnabled") is True and float(root.property("sceneOpacity")) == pytest.approx(1.0)
         placed = root.property("drawnCardRect")

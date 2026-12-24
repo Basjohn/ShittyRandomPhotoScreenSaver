@@ -87,10 +87,12 @@ player's panel alive. The answers, and the rule for every later step:
 - [ ] **On the covered display** a full player that hides the photo also stops its transitions: today's Crossfade under
   the full-display Visualizer is there because its card may be see-through. The panels' backdrop is one still picture of
   the photo, renewed when the photo changes.
-- [ ] **The Visualizer's seam is its owner, not its drawing.** The drawing needs no compositor (the Studio shows it in a
-  window without one). `quick_display_visualizer_owner.py` however speaks to a display's scene in dozens of places. It
-  must speak to a host that offers a rectangle, its changes, focus and leaving, and that host is a display's scene or
-  the player's panel. This is §8.5's item and comes before the panel that uses it, with no visible change of its own.
+- [x] **The Visualizer's seam is its owner, not its drawing** (audit A4; in main since 24 Dec, audited). The drawing
+  needs no compositor (the Studio shows it in a window without one). Its owner asks the place it is shown in for one
+  written interface, `VisualizerHost`; a display's runtime is the only one there is, and the panel becomes the second.
+  [Who owns what, the order of beginning, frame, move and end, and what is left for the
+  panel](../../Audits/Code_Audit_Python_2026-12-24.md#the-visualizer-host-as-written-before-building-24-dec). No visible
+  change of its own.
 
 **Three words, three things.** A *profile* says whose settings, defaults and files; it is fixed at start and never
 changes with a mode. A *capability* says what is built in and may run: displays, player, desktop window, pictures. A

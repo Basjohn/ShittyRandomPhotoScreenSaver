@@ -9,6 +9,7 @@ from tests._display_manager_doubles import bare_display_manager
 class _Owner:
     def __init__(self, *, joins: bool = True) -> None:
         self.is_retired = False
+        self.ordinary_host = None
         self.joins = joins
         self.retire_calls = 0
 
@@ -31,21 +32,13 @@ class _Presenter:
         self.stack_obstacles = value
 
 
-class _Scene:
+class _Host:
     def __init__(self) -> None:
-        self.double = object()
-        self.middle = object()
-        self.volume = object()
+        self.input = object()
         self.discard_calls = 0
 
-    def set_visualizer_double_click_admission(self, value) -> None:
-        self.double = value
-
-    def set_visualizer_middle_click_admission(self, value) -> None:
-        self.middle = value
-
-    def set_visualizer_volume_wheel_handler(self, value) -> None:
-        self.volume = value
+    def clear_visualizer_input(self) -> None:
+        self.input = None
 
     def discard_unowned_visualizer_admission(self) -> None:
         self.discard_calls += 1
@@ -54,7 +47,7 @@ class _Scene:
 class _Display:
     def __init__(self, owner: _Owner) -> None:
         self.presenter = _Presenter()
-        self.runtime = type("Runtime", (), {"scene_controller": _Scene()})()
+        self.runtime = _Host()
         self.visualizer_owner = owner
         self.detach_calls = 0
 
@@ -65,7 +58,7 @@ class _Display:
         return True
 
 
-# _Owner, _Presenter, _Scene and _Display stay hand-built on purpose: they count retire/detach/discard calls and
+# _Owner, _Presenter, _Host and _Display stay hand-built on purpose: they count retire/detach/discard calls and
 # model an owner whose retirement does not join, which the shared read-surface doubles do not.
 def _Manager(display: _Display, owner: _Owner):
     manager = bare_display_manager(
@@ -100,7 +93,7 @@ def test_edit_disable_retires_and_detaches_both_owner_authorities():
     assert manager._quick_visualizer_owner is None
     assert manager._quick_visualizer_unit is None
     assert manager.release_calls == 1
-    assert display.runtime.scene_controller.discard_calls == 1
+    assert display.runtime.input is None and display.runtime.discard_calls == 1
 
 
 def test_edit_disable_keeps_owner_attached_when_logical_retirement_does_not_join():

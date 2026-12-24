@@ -1212,7 +1212,7 @@ def test_a_leaf_the_wind_keeps_crosses_the_picture_and_never_lands_and_about_eve
     probe, first, lands, passes = _GlslProbe(), leaves.LYING + leaves.FLOATING, 0, 0
     try:
         for n in range(first, first + leaves.FLYING):
-            seen = probe.run("which_ = int(arg(0).x); u_water.x = arg(0).y; leaf(); FragColor = vec4(vAt.y, vOwn.w, vShown, vPixel.x / u_street_size.x);",
+            seen = probe.run("which_ = int(arg(0).x); u_waves.zw = vec2(floor(arg(0).y / 256.0), mod(arg(0).y, 256.0) * 256.0); leaf(); FragColor = vec4(vAt.y, vOwn.w, vShown, vPixel.x / u_street_size.x);",
                              [[(n, at)] for at in np.arange(0.0, 240.0, 0.125)], "int which_; vec4 place_;\n" + text)
             begins = np.flatnonzero((seen[1:, 0] - seen[:-1, 0] > 1.0) | (seen[1:, 2] < 0.05) & (seen[:-1, 2] >= 0.05)) + 1
             for flight in np.split(seen, begins)[1:-1]:                                     # whole ones: neither the first nor the last
@@ -1367,3 +1367,14 @@ def test_each_upscaler_draws_the_same_street(native_core):
     for method in ("DLSS", "FSR"):
         assert abs(shown[method].mean() - level) < 0.1 * level, method
         assert np.abs(shown[method] - shown["Native"]).mean() < 0.3 * level, method
+
+
+def test_a_spectrum_whose_block_is_not_known_yet_is_read_as_the_reference_block():
+    """The worker forgets its block when it starts over, while the engine's last spectrum still stands: the glints' bands
+    and the band centres every mode asks for are then the reference block's, and nothing divides by zero."""
+    from widgets.spotify_visualizer.concrete_rain_frame_runtime import flare_levels
+    from widgets.spotify_visualizer.raw_audio_scale import WAVEFORM_REFERENCE_FFT, analysis_band_centres
+
+    spectrum, block = tuple(1.0 / (1.0 + n) for n in range(32)), WAVEFORM_REFERENCE_FFT // 2
+    assert analysis_band_centres(32, 0) == analysis_band_centres(32, block) != analysis_band_centres(32, 2 * block)
+    assert flare_levels(spectrum, 0) == flare_levels(spectrum, block) and max(flare_levels(spectrum, 0)) > 0.0

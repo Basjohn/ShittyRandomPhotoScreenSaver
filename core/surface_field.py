@@ -20,6 +20,9 @@ SUBSTEP, STEPS_PER_SECOND = 1./240., 120
 SLOTS = 4
 #: The most strikes one step begins, and how many steps of them are kept for what is drawn over them (crowns).
 STRIKES, KEPT_STEPS = 4, 240
+#: After how many steps their count begins again (2^24 s, a ``steady_clock``'s round: 194 days). Whole rounds of the kept
+#: ring, of the slots and of every shorter count of them, so nothing notices: only what compares two counts minds it.
+ROUND_STEPS = 2**24*STEPS_PER_SECOND
 #: A drop is not one blow: the hollow it leaves springs back and sinks again, each time sending out another ring. How many
 #: steps after it, and how much of the first dent each is.
 ECHOES = ((0, 1.), (13, -.8), (28, .55), (45, -.35))
@@ -67,23 +70,31 @@ class SurfaceField:
 
 
 def steps_due(seconds: float) -> int:
-    """How many steps the field has made at a logical time (never below ``SLOTS``, so a step's number is never negative)."""
-    return SLOTS+int(max(seconds, 0.)*STEPS_PER_SECOND)
+    """How many steps the field has made at a logical time: ``SLOTS`` (so a step's number is never negative) up to
+    ``ROUND_STEPS`` more, and round again."""
+    return SLOTS+int(max(seconds, 0.)*STEPS_PER_SECOND) % ROUND_STEPS
+
+
+def steps_since(before: int, steps: int) -> int | None:
+    """How many steps are due when ``steps`` follows ``before``, over the count's round too; None: the clock went back."""
+    ahead = (steps-before) % ROUND_STEPS
+    return ahead if ahead < ROUND_STEPS//2 else None
 
 
 def slot_counts(steps: int) -> tuple[int, ...]:
     """The record's counters, one a slot of the program: a slot runs when its own changes, so any growth of ``steps`` up to
     ``SLOTS`` runs exactly that many slots, and more runs all of them. Which step each then makes is ``steps_made``'s."""
-    return tuple((steps+slot)//SLOTS for slot in range(SLOTS))
+    return tuple(((steps+slot)//SLOTS-1) % (ROUND_STEPS//SLOTS)+1 for slot in range(SLOTS))     # never 0: no field at all
 
 
 def steps_made(before: int | None, steps: int) -> list[tuple[int, int]]:
     """(slot, step) in the order the program runs them (the last slot first) when ``steps`` follows ``before`` (None: the
     storage is new). The first slot that runs makes the oldest step due: the same steps in the same order however the
     frames split them."""
-    if before is not None and steps < before:
+    due = None if before is None else steps_since(before, steps)
+    if due is None:
         before = None                                         # a clock that went back: as after a gap
-    first = steps-SLOTS+1 if before is None else max(before+1, steps-SLOTS+1)
+    first = steps+1-(SLOTS if due is None else min(due, SLOTS))
     ran = [slot for slot in reversed(range(SLOTS)) if before is None or slot_counts(before)[slot] != slot_counts(steps)[slot]]
     return [(slot, first+turn) for turn, slot in enumerate(ran)]
 
@@ -106,7 +117,7 @@ def _unit(*parts) -> np.float32:
 def strikes(field: SurfaceField, step: int, rate: float, strength: float, taken: int = 0) -> list[tuple[float, float, float, float]]:
     """The strikes that begin at ``step``: (world x, world z, radius, depth of the dent). ``taken``: how many of its places
     hits stand in."""
-    out = []
+    out, step = [], step % ROUND_STEPS
     for n in range(STRIKES-taken):
         if _unit(field.seed, step, n, 0) >= rate/(STEPS_PER_SECOND*STRIKES):
             continue
@@ -150,8 +161,8 @@ class Reference:
         self._struck: dict[int, list] = {}
 
     def step(self, step: int, rate: float, strength: float, hits=()) -> None:
-        self._struck[step] = [*strikes(self.field, step, rate, strength, len(hits)), *hit_strikes(self.field, hits, strength)]
-        dents = [(x, z, radius, depth*share) for back, share in ECHOES for x, z, radius, depth in self._struck.get(step-back, ())]
+        self._struck[step % ROUND_STEPS] = [*strikes(self.field, step, rate, strength, len(hits)), *hit_strikes(self.field, hits, strength)]
+        dents = [(x, z, radius, depth*share) for back, share in ECHOES for x, z, radius, depth in self._struck.get((step-back) % ROUND_STEPS, ())]
         self.state = _advance(self.field, self.state, self.water, dents)
 
 
@@ -174,6 +185,6 @@ def _advance(field: SurfaceField, state: np.ndarray, water: np.ndarray, dents) -
     return np.stack((height, velocity), axis=-1)
 
 
-__all__ = ['ECHOES', 'HITS', 'HIT_DEPTH', 'HIT_WIDTH', 'KEPT_STEPS', 'LEVELS', 'Reference', 'SKIN_MOST', 'SLOTS', 'STANDING',
+__all__ = ['ECHOES', 'HITS', 'HIT_DEPTH', 'HIT_WIDTH', 'KEPT_STEPS', 'LEVELS', 'ROUND_STEPS', 'Reference', 'SKIN_MOST', 'SLOTS', 'STANDING',
            'STANDING_SIZE', 'STEPS_PER_SECOND', 'STRIKES', 'SUBSTEP', 'SurfaceField', 'hit_strikes', 'places', 'slot_counts',
-           'spread', 'steps_due', 'steps_made', 'strikes']
+           'spread', 'steps_due', 'steps_made', 'steps_since', 'strikes']

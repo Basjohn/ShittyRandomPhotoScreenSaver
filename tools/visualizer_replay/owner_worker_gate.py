@@ -312,7 +312,7 @@ class OwnerRig:
         image = PresentationImage(identity=f"owner-rig-photo{suffix}", source_path=f"__owner_rig_photo{suffix}__",
                                   logical_size=(float(width), float(height)), device_pixel_ratio=1.0,
                                   pixel_size=(width, height), row_stride=width * 4, rgba8=bytes(pixels))
-        scene = owner.presentation_runtime.scene_controller
+        scene = owner.host.scene_controller
         try:
             scene.set_presentation_image(image)
         except RuntimeError:                        # an unshown scene whose admission is not open: the same edge

@@ -549,7 +549,9 @@ at full music drive (the voice, as Vertex Trace's pace; `SKY_MUSIC_DRIFT`, opera
 silence drifts as authored; measured 6 to 23 % faster over music (p5 to p95). Cloud drift slides the cloud plane, and
 **Nebula Drift** streams the gas along its own bands, folding as it goes (at 1 two thirds of a degree of sky a second;
 the bands keep their place, the patches round them follow at a quarter of the pace, the threads run a little ahead). At
-zero the sky is still, and no drift asks for frames on its own. Until 17 Dec 2026 Drift turned the whole nebula instead,
+zero the sky is still, and no drift asks for frames on its own. The shaders get this clock as `uSkyClock` and the drifts
+as paces on it (`steady_clock.py`), and each octave of the noise asks for its own share of the way, so the sky moves as
+finely after months as at the start. Until 17 Dec 2026 Drift turned the whole nebula instead,
 at most 0.004 radians a second: a preset's 0.03 took 15 hours to go round, so nobody ever saw it move.
 
 **The gas's look** (17 Dec 2026): bright ropes glow into the gas round them, threads burn where they cross a rope, the
@@ -867,8 +869,10 @@ the lake waves of its own that the music drives. Shape: `rendering/gl_programs/n
 - **No hump comes back.** How high a crest stands along its length, and how it bows, is the crest's own and moves on
   from each to the next. Tied to the place, the same hump stood at the same spot all through a loud passage. The lake
   also begins at another water every time (`LAKE_STARTS`, told by the capture clock, so a replay is the same).
-- **The lake has its own clock.** At rest it runs on slowly (`IDLE_PACE`), and a loud passage runs it faster than a
-  quiet one (`PACE`), so where the waves stand is the song's own. A stall or a park moves no water.
+- **The lake has its own clock.** It reaches the shaders as whole ticks (`steady_clock.py`), as the scene's does: ask it
+  for a pace (`clockSwings`, `clockRuns`, `clockTurns`), never for the time, and send noise that runs through
+  `basinRound`. At rest it runs on slowly (`IDLE_PACE`), and a loud passage runs it faster than a quiet one (`PACE`), so
+  where the waves stand is the song's own. A stall or a park moves no water.
 - Waves and rings are seen only by the light on their slopes; nothing about them glows by itself. Near the viewer a
   lit slope is drawn as the thin crossing lines of its ripples (`basinGlintLines`), which the path is made of too. The
   lines' rows are unevenly spaced, long and thick: evenly they were a window blind.

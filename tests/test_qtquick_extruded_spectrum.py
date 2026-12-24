@@ -136,6 +136,7 @@ def test_the_owner_keeps_a_wallpaper_only_while_its_mode_reflects(mode, mirror_s
     nothing otherwise."""
     from types import SimpleNamespace
 
+    from tests._display_manager_doubles import visualizer_host_double
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     class _Image:
@@ -146,10 +147,7 @@ def test_the_owner_keeps_a_wallpaper_only_while_its_mode_reflects(mode, mirror_s
     owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
     state = SimpleNamespace(_scene3d_detail="High", _backdrop=None, **{mirror_setting: 0.0})
     owner._controller = SimpleNamespace(mode_id=mode, presentation_state=state)
-    owner._presentation_runtime = SimpleNamespace(scene_controller=SimpleNamespace(presentation_image=None,
-                                                                                   incoming_image=None))
-    scene = owner._presentation_runtime.scene_controller
-    scene.presentation_image = _Image("a")
+    host = owner._host = visualizer_host_double(visualizer_environment=(_Image("a"), None))
     owner._refresh_backdrop()
     assert state._backdrop is None                               # Mirror Faces off
     setattr(state, mirror_setting, 0.6)
@@ -158,16 +156,16 @@ def test_the_owner_keeps_a_wallpaper_only_while_its_mode_reflects(mode, mirror_s
     assert made is not None and made.identity == "a" and made.size[0] == 512
     owner._refresh_backdrop()
     assert state._backdrop is made                               # once per photograph
-    scene.presentation_image = _Image("b")
+    host.visualizer_environment = (_Image("b"), None)
     owner._refresh_backdrop()
     assert state._backdrop.identity == "b" and state._backdrop_blend_s is None   # no transition: its own fade
     # A transition toward "c" starts: the reflection takes it now, crossfading over the
     # transition's duration; when the scene adopts "c" nothing is made again.
-    scene.incoming_image = (_Image("c"), 3.5)
+    host.visualizer_environment = (_Image("c"), 3.5)
     owner._refresh_backdrop()
     incoming = state._backdrop
     assert incoming.identity == "c" and state._backdrop_blend_s == 3.5
-    scene.incoming_image, scene.presentation_image = None, _Image("c")
+    host.visualizer_environment = (_Image("c"), None)
     owner._refresh_backdrop()
     assert state._backdrop is incoming
     state._scene3d_detail = "KAK"                                # a tier without reflections

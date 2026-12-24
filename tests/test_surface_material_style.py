@@ -235,7 +235,9 @@ def test_every_shadowed_text_run_follows_the_light_palette_soft_shadow() -> None
     for path in QML.glob("*.qml"):
         text = path.read_text(encoding="utf-8")
         for block in _qml_blocks(text, "ShadowedText {"):
-            if "shadowEnabled" in block and "shadowSoft" not in block:
+            # A run that never has a shadow has none to soften.
+            shadowed = "shadowEnabled" in block and not re.search(r"^\s*shadowEnabled: false$", block, re.MULTILINE)
+            if shadowed and "shadowSoft" not in block:
                 missing.append((path.name, block[:80]))
     assert not missing, missing
 

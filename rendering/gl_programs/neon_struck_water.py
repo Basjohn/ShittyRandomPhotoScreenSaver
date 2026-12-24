@@ -50,12 +50,12 @@ float basinRainMistOver(float away) {{ float over = 1.0 - exp(-0.13 * away * awa
 vec2 basinRainedTilt(vec4 struck) {{ return 1.5 * struck.yz / (1.0 + 1.6 * length(struck.yz)); }}
 // The long slow swell under the rain: its height (-1 to 1) and slope, a few unlike waves bent by one another.
 vec3 basinRainedSwell(vec2 xz) {{
-    vec2 p = xz + 0.09 * vec2(sin(4.3 * xz.y + 0.07 * uTime), sin(3.7 * xz.x - 0.05 * uTime));
+    vec2 p = xz + 0.09 * vec2(sin(4.3 * xz.y + clockSwings(uTime, 0.07)), sin(3.7 * xz.x - clockSwings(uTime, 0.05)));
     const vec4 WAVE[6] = vec4[6](vec4(2.2, 6.9, 0.19, 0.36), vec4(-5.6, 7.7, -0.15, 0.27), vec4(9.4, 5.1, 0.24, 0.20), vec4(-3.1, 16.3, 0.33, 0.17),
                                     vec4(13.1, 19.7, -0.41, 0.09), vec4(-17.3, 27.1, 0.53, 0.06));
     vec3 swell = vec3(0.0);
     for (int i = 0; i < 6; ++i) {{
-        float phase = dot(WAVE[i].xy, p) + WAVE[i].z * uTime + 1.9 * float(i);
+        float phase = dot(WAVE[i].xy, p) + clockSwings(uTime, WAVE[i].z) + 1.9 * float(i);
         swell += WAVE[i].w * vec3(sin(phase), WAVE[i].xy * cos(phase) * 0.10);
     }}
     return swell;
@@ -74,7 +74,7 @@ vec3 basinRainedLight(vec4 struck, vec2 xz, vec2 heading, vec4 ridge, float lone
     // The swell's side turned to the eye glows through, softly, and lifts whatever ring crosses it.
     float turned = 0.5 + 0.5 * dot(swell.yz, heading) * 2.2 + 0.25 * swell.x, lit = turned > 0.0 ? turned * turned * turned : 0.0;
     // Fine threads run along the swell, as wind and spray draw them.
-    float thread = dot(xz, vec2(11.0, 47.0)) + 2.6 * sin(dot(xz, vec2(7.1, -5.3))) + 1.7 * sin(dot(xz, vec2(-13.7, 4.9)) + 0.2 * uTime);
+    float thread = dot(xz, vec2(11.0, 47.0)) + 2.6 * sin(dot(xz, vec2(7.1, -5.3))) + 1.7 * sin(dot(xz, vec2(-13.7, 4.9)) + clockSwings(uTime, 0.2));
     float threads = (sin(thread) + 0.6 * sin(2.3 * thread + 3.0 * sin(xz.x * 9.0))) * smoothstep(0.012, 0.004, perPixel);
     lit = lit / (0.8 + lit) * (1.0 + 0.28 * threads);
     float sheen = lit * lit * (0.55 + 0.45 * threads) * fresnel * 2.2;

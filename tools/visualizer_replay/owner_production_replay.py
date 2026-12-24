@@ -57,14 +57,13 @@ def checked_out(value: str, root: str) -> Path:
 
 
 class _Runtime:
-    """The host unit's runtime as the binding sees it: the real runtime, with a window that has no screen (the
-    binding reads ``window.bound_screen`` only to hydrate a committed CUSTOM rect, which this replay has none of)."""
+    """The host unit's runtime as the binding sees it: the real runtime, on no screen (the binding asks for one only
+    to hydrate a committed CUSTOM rect, which this replay has none of)."""
+
+    visualizer_screen = None
 
     def __init__(self, real: Any) -> None:
-        from types import SimpleNamespace
-
         self._real = real
-        self.window = SimpleNamespace(bound_screen=None)
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._real, name)

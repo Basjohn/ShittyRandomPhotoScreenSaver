@@ -1997,7 +1997,7 @@ class QuickSceneController(QObject):
         if self._visualizer_motion_span_sink is not None:
             self._visualizer_motion_span_sink(self._visualizer_motion_span_px)
 
-    def _resolve_visualizer_framed_view(self, presentation: ResolvedVisualizerPresentation) -> None:
+    def resolve_visualizer_framed_view(self, presentation: ResolvedVisualizerPresentation) -> None:
         """At a record the item draws: a geometry edge (not a fade) resolves the framed view once and publishes it."""
 
         from rendering.quick.visualizer.framed_view import (
@@ -2809,7 +2809,7 @@ class QuickSceneController(QObject):
         root.setProperty("authoredSceneOpacity", presentation.scene_fade)
         scene_opacity = root.property("sceneOpacity")
         item.set_presentation(presentation, scene_opacity=1.0 if scene_opacity is None else float(scene_opacity))
-        self._resolve_visualizer_framed_view(presentation)
+        self.resolve_visualizer_framed_view(presentation)
 
         style = presentation.shell_style
         root.setProperty(

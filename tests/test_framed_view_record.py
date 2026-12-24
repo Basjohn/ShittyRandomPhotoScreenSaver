@@ -223,7 +223,7 @@ def pcm():
 
 def _drawn(owner):
     """The record the owner's scene item draws now."""
-    return owner.presentation_runtime.scene_controller.visualizer_item.presentation
+    return owner.host.visualizer_item.presentation
 
 
 @pytest.mark.qt
@@ -239,9 +239,9 @@ def test_the_real_owners_session_holds_the_drawn_cards_framed_view(qt_app, pcm, 
     from widgets.spotify_visualizer import engine_worker_link
 
     if not bound:
-        bind = QuickDisplayRuntime.bind_visualizer_viewport_config
-        monkeypatch.setattr(QuickDisplayRuntime, "bind_visualizer_viewport_config",
-                            lambda self, sink, **_kwargs: bind(self, sink))
+        bind = QuickDisplayRuntime.bind_visualizer_view
+        monkeypatch.setattr(QuickDisplayRuntime, "bind_visualizer_view", lambda self, sink, **sinks: bind(
+            self, sink, **{**sinks, "framed_view_sink": lambda _view: None}))
     engine_worker_link.reset_run_state_for_testing()
     stand_in = _InProcessSupervisor()
     rig = gate.OwnerRig("waveform_ribbon", worker=True, supervisor=stand_in, cadence="thread")
@@ -251,7 +251,7 @@ def test_the_real_owners_session_holds_the_drawn_cards_framed_view(qt_app, pcm, 
         _pump(rig, 0.4, until=lambda: _drawn(owner) is not None)
         rig.settle()
         session = stand_in.worker._session._controller
-        _x, _y, width, height = owner.presentation_runtime.display_identity.geometry
+        width, height = owner.host.visualizer_area
         dpr = float(_drawn(owner).dpr)
         display_device = (round(width * dpr), round(height * dpr))      # the unshown window's render target
         seen = []
@@ -310,20 +310,20 @@ def test_the_scene_publishes_the_framed_view_at_geometry_edges_only(qt_app):
                             _visualizer_framed_view=None, _visualizer_viewport_config_sink=None,
                             _visualizer_motion_span_sink=None, _visualizer_motion_span_px=None,
                             _custom_layout_session=None, _custom_layout_fullscreen=False)
-    for name in ("_publish_visualizer_framed_view", "_resolve_visualizer_framed_view",
+    for name in ("_publish_visualizer_framed_view", "resolve_visualizer_framed_view",
                  "set_visualizer_viewport_config_sink", "_publish_visualizer_viewport_config"):
         setattr(scene, name, getattr(QuickSceneController, name).__get__(scene))
     card = _card("waveform_ribbon", 1.25)
-    scene._resolve_visualizer_framed_view(card)
+    scene.resolve_visualizer_framed_view(card)
     scene.set_visualizer_viewport_config_sink(lambda *_args: None, framed_view_sink=published.append)
     assert published == [renderer_view(card)]
-    scene._resolve_visualizer_framed_view(replace(card, content_fade=0.4))
-    scene._resolve_visualizer_framed_view(replace(card, scene_fade=0.7))
+    scene.resolve_visualizer_framed_view(replace(card, content_fade=0.4))
+    scene.resolve_visualizer_framed_view(replace(card, scene_fade=0.7))
     assert len(published) == 1
     wider = resize_visualizer_presentation(card, display_size=(2048.0, 1152.0), outer_origin=(10.0, 10.0),
                                            relative_scale=1.0, viewport_extent=(630.0, 280.0))
-    scene._resolve_visualizer_framed_view(wider)
+    scene.resolve_visualizer_framed_view(wider)
     assert published == [renderer_view(card), renderer_view(wider)]
     scene.set_visualizer_viewport_config_sink(None)
-    scene._resolve_visualizer_framed_view(card)
+    scene.resolve_visualizer_framed_view(card)
     assert len(published) == 2                                    # unbound: nothing more reaches the old sink

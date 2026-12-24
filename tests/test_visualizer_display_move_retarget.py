@@ -57,6 +57,8 @@ class _Runtime:
         self.window = _Window(real.window, screen)
         self.display_identity = _replace(real.display_identity, screen_key=screen.name(),
                                          geometry=(rect.x(), rect.y(), rect.width(), rect.height()))
+        self.visualizer_screen = screen
+        self.visualizer_area = self.visualizer_exact_area = (float(rect.width()), float(rect.height()))
 
     def __getattr__(self, name):
         return getattr(self._real, name)
@@ -115,7 +117,7 @@ class _Rig:
         if self.refuse_transfer:
             return False
         source = self.current["unit"]
-        self.owner.set_presentation_runtime(target.runtime)
+        self.owner.set_host(target.runtime)
         source.detach_visualizer_owner(self.owner)
         target.attach_visualizer_owner(self.owner)
         self.current["unit"] = target
@@ -172,7 +174,7 @@ def test_the_arrows_move_keeps_the_live_owner_both_ways_and_rebuilds_nothing(qt_
         _arrow_move_and_save(rig, "right")
         assert rig.reloads == [] and rig.current["unit"] is rig.units[1]
         assert rig.identity() == before
-        assert rig.owner.presentation_runtime is rig.units[1].runtime
+        assert rig.owner.host is rig.units[1].runtime
         assert rig.settings.widgets["spotify_visualizer"]["monitor"] == "2"
         assert not rig.layout.is_active
         assert all(unit.runtime.scene_controller._custom_layout_session is None for unit in rig.units)
@@ -258,7 +260,7 @@ def test_on_the_engine_worker_a_move_keeps_the_session_both_ways(qt_app, worker_
     try:
         with engine_worker_link.recorded_capture_for_testing(pcm=pcm[0], pcm_rate=pcm[1]):
             owner = rig.build()
-            home = owner.presentation_runtime
+            home = owner.host
             factory = QuickSceneFactory()
             away = QuickDisplayRuntime(screen_index=1, runtime_generation=gate.GENERATION, screen=qt_app.primaryScreen(),
                                        scene_factory=factory,
@@ -272,15 +274,15 @@ def test_on_the_engine_worker_a_move_keeps_the_session_both_ways(qt_app, worker_
                 done: list = []
 
                 def hop() -> bool:
-                    owner.presentation_runtime.scene_controller.transfer_visualizer_to(target.scene_controller)
-                    return owner.set_presentation_runtime(target)
+                    owner.host.scene_controller.transfer_visualizer_to(target.scene_controller)
+                    return owner.set_host(target)
                 assert owner.move_display(target, end_expanded=False, hop=hop, on_complete=done.append)
                 for step in range(400):
                     clock[0] += 0.02
                     _pump(rig, 0.02)
                     if done:
                         break
-                assert done == [True] and owner.presentation_runtime is target
+                assert done == [True] and owner.host is target
 
             for target in (away, home):
                 revision = int(owner.controller.render_bridge._last_revision)
@@ -536,7 +538,7 @@ def test_an_arrow_hop_that_no_longer_stands_at_zero_opacity_fades_back_where_it_
             expected = rig.units[1]
         commits = _record_commits(rig)
         _publish_until_moved(rig)
-        assert rig.current["unit"] is expected and rig.owner.presentation_runtime is expected.runtime
+        assert rig.current["unit"] is expected and rig.owner.host is expected.runtime
         assert rig.identity() == before and rig.reloads == []
         shown = [fade for index, fade, _wide in commits if rig.units[index] is expected]
         assert shown and shown[-1] == 1.0                                       # back in, fully, where it is
@@ -573,7 +575,7 @@ def test_an_edit_mode_switch_to_a_framed_3d_profile_publishes_with_the_targets_s
             _publish_until_moved(rig)
         for _ in range(3):
             rig.publish()
-        scene = owner.presentation_runtime.scene_controller
+        scene = owner.host.scene_controller
         outgoing = scene.visualizer_item.presentation
         refused = []
         publish = owner.controller.publish_render_snapshot

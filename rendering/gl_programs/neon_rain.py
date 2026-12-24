@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import functools
 
-from core.surface_field import KEPT_STEPS, STANDING, STEPS_PER_SECOND, STRIKES
+from core.surface_field import KEPT_STEPS, SLOTS, STANDING, STEPS_PER_SECOND, STRIKES
 from rendering.gl_programs import surface_field as field_text
 from rendering.gl_programs.neon_celestial import NEON_SKY_MAP_GLSL
 from rendering.gl_programs.neon_lake_basin_program import FAR_PLANE, NEON_SAMPLERS, SHOCKWAVE_DEPTH, WATER_PEAK, _POSE
@@ -21,6 +21,7 @@ from rendering.gl_programs.neon_struck_water import FIELD
 from rendering.gl_programs.neon_swell import SWELL_GLSL
 from rendering.gl_programs.portable import AsWritten, portable_program
 from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_EVENTS, SHOCKWAVE_HALF_WIDTH, SHOCKWAVE_WAVE_GLSL
+from rendering.gl_programs.steady_clock import STEADY_CLOCK_GLSL
 
 #: Strikes a second over the basin at Rain 1, and how deep the deepest rolled one dents the water at Drop Size 1 (world).
 RATE, DEEPEST = 95., .012
@@ -41,8 +42,6 @@ _MEMBERS = "vec3 basin_u_terrain_grid; float basin_u_half_width;"
 
 def field_sources() -> dict[str, str]:
     """The field's entries by name."""
-    from core.surface_field import SLOTS
-
     return {"strike": field_text.strike_text(_WATER, _MEMBERS), "second": field_text.step_text(_WATER, None, _MEMBERS),
             "shape": field_text.shape_text(_MEMBERS),
             **{f"first_{slot}": field_text.step_text(_WATER, slot, _MEMBERS) for slot in range(SLOTS)}}
@@ -50,10 +49,10 @@ def field_sources() -> dict[str, str]:
 
 _HEAD = f"""#version 460 core
 const float FAR_PLANE_DISTANCE = {FAR_PLANE:.6f};
-const int KEPT = {KEPT_STEPS}, STRIKES = {STRIKES}, STANDING = {STANDING}, THROWN = {THROWN};
+const int KEPT = {KEPT_STEPS}, STRIKES = {STRIKES}, STANDING = {STANDING}, THROWN = {THROWN}, FIRST_STEP = {SLOTS};
 const float STEPS = {float(STEPS_PER_SECOND)!r};
 """
-_SCENE = """
+_SCENE = STEADY_CLOCK_GLSL + """
 uniform mat4 uMatrix;
 uniform vec4 uField;
 uniform vec3 uEye;
@@ -61,7 +60,7 @@ uniform vec3 uRight;
 uniform vec3 uUp;
 uniform vec3 uBack;
 uniform vec2 uTan;
-uniform float uTime;
+uniform vec2 uTime;                // a clock (steady_clock)
 uniform vec4 rain_look;            // how much falls, how much stands up from it, (0), (0)
 uniform vec2 u_target_px;
 """ + _POSE + """
@@ -80,7 +79,7 @@ uniform float uWaterDetail;
 float lakeAt(vec2 p) {{
     float wave = shockwaveHeight(p).x;
     if (uSwell.w > 0.0) wave = wave * (1.0 - uSwell.w) + basinSwellHeight(p, uWaterTime);
-    return {WATER_PEAK:.6f} * tanh(wave / {WATER_PEAK:.6f}) + 0.0025 * uWaterDetail * sin(15.0 * p.x + 18.0 * p.y + 0.4 * uWaterTime);
+    return {WATER_PEAK:.6f} * tanh(wave / {WATER_PEAK:.6f}) + 0.0025 * uWaterDetail * sin(15.0 * p.x + 18.0 * p.y + clockSwings(uWaterTime, 0.4));
 }}
 """
 #: One standing strike and the shape it was dealt: its kind, its tallest, its life, its lean, its own numbers.
@@ -99,7 +98,9 @@ bool splashOf(int which, out Splash s) {
     if (kind < 0.46) return false;
     s.kind = smoothstep(0.62, 1.0, kind);                          // 0 a torn low spatter, 1 a full crown
     s.life = (0.26 + 0.22 * min(s.size, 1.8)) * mix(0.75, 1.3, noiseOf(seed + 3.1));
-    float now = fract(uTime * STEPS);
+    // How far the clock is past the newest step. The step's own number is taken off the clock's count of steps (``steps_due``
+    // counts the same ones), so an age never hangs on which side of a step the two were rounded to.
+    float now = clockRound(clockRuns(uTime, STEPS) - float((due.y - FIRST_STEP) & 1023));
     s.age = (float((due.y - at / STRIKES + 2 * KEPT) % KEPT) + now) / STEPS / s.life;
     if (s.age >= 1.0) return false;
     s.wide = one.place.z * mix(1.2, 1.8, noiseOf(seed + 5.9)) * mix(0.85, 1.35, s.kind);
@@ -294,7 +295,7 @@ void main() {
     float a = noiseOf(n + 0.3), b = noiseOf(n + 5.1), c = noiseOf(n + 11.9), d = noiseOf(n + 17.3);
     if (a > rain_look.x) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
     // In a slab of air before the eye, nearer ones faster over the picture; each falls again somewhere else.
-    float pace = mix(2.0, 2.8, c), high = 1.1, turn = uTime * pace / high + 7.0 * d, own = floor(turn), t = fract(turn);
+    float pace = mix(2.0, 2.8, c), high = 1.1, turn = clockTurns(uTime, pace / high, 7.0 * d), own = floor(turn), t = fract(turn);
     float across = noiseOf(n + 3.0 * mod(own, 512.0) + 0.7) * 2.0 - 1.0, away = mix(0.35, 3.2, noiseOf(n + 7.0 * mod(own, 512.0) + 2.9));
     vec3 ahead = normalize(vec3(-uBack.x, 0.0, -uBack.z) + vec3(1e-5, 0.0, 0.0)), side = vec3(-ahead.z, 0.0, ahead.x);
     vec3 p = vec3(uEye.x, 0.0, uEye.z) + ahead * away + side * across * away * uTan.x * 1.15;
@@ -330,7 +331,7 @@ void main() {
     bool ring = (gl_InstanceID & 1) == 1;
     vFar = vec4(0.0);
     if (noiseOf(n + 0.7) > rain_look.x) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
-    float turn = uTime / mix(0.55, 1.0, noiseOf(n + 3.3)) + 9.0 * noiseOf(n + 8.1), own = mod(floor(turn), 512.0), t = fract(turn);
+    float turn = clockTurns(uTime, 1.0 / mix(0.55, 1.0, noiseOf(n + 3.3)), 9.0 * noiseOf(n + 8.1)), own = mod(floor(turn), 512.0), t = fract(turn);
     float size = noiseOf(n + 5.0 * own + 1.3);
     vec3 at = vec3((2.0 * noiseOf(n + 11.0 * own + 0.4) - 1.0) * HALF_WIDE, 0.0, -DEEP * noiseOf(n + 13.0 * own + 6.7));
     at.y = lakeAt(at.xz) + 0.004;

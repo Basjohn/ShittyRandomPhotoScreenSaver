@@ -407,8 +407,7 @@ def test_the_old_expectation_disagrees_when_a_mode_is_incapable(monkeypatch):
 def _route_owner(status, mode="devcurve"):
     route = SimpleNamespace(bound_content_status=lambda: (mode, status))
     item = SimpleNamespace(_native_route=route)
-    return SimpleNamespace(_presentation_runtime=SimpleNamespace(scene_controller=SimpleNamespace(
-        visualizer_item=item)))
+    return SimpleNamespace(host=SimpleNamespace(visualizer_item=item))
 
 
 def test_the_warm_reading_reports_the_bound_build_and_marks_a_pre_m2_module():
@@ -426,8 +425,8 @@ def test_the_warm_reading_reports_the_bound_build_and_marks_a_pre_m2_module():
     assert mode_switch.native_warm_reading(_route_owner(build._replace(drawn_bind=1)))["drawn"] is False
     # Off the native route (no route, no bound content) there is no reading.
     assert mode_switch.native_warm_reading(SimpleNamespace()) is None
-    no_content = SimpleNamespace(_presentation_runtime=SimpleNamespace(scene_controller=SimpleNamespace(
-        visualizer_item=SimpleNamespace(_native_route=SimpleNamespace(bound_content_status=lambda: None)))))
+    no_content = SimpleNamespace(host=SimpleNamespace(
+        visualizer_item=SimpleNamespace(_native_route=SimpleNamespace(bound_content_status=lambda: None))))
     assert mode_switch.native_warm_reading(no_content) is None
 
 

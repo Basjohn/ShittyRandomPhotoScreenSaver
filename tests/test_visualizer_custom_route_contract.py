@@ -48,14 +48,17 @@ def _live_unit(
 ) -> QuickDisplayUnit:
     """Build a live production-unit shell without depending on CI screen count."""
 
-    from tests._display_manager_doubles import input_controller_double, scene_controller_double
+    from tests._display_manager_doubles import (input_controller_double, scene_controller_double,
+                                                visualizer_host_double)
 
     # The real controllers' setters as no-ops (a setter DisplayManager starts calling never breaks this shell).
-    scene_controller = scene_controller_double(visualizer_contains_scene_position=lambda _position: True)
+    scene_controller = scene_controller_double()
     return QuickDisplayUnit(
         runtime=SimpleNamespace(
-            screen_index=screen_index,
-            runtime_generation=805,  # same active generation as the manager fixture
+            **vars(visualizer_host_double(
+                screen_index=screen_index,
+                runtime_generation=805,  # same active generation as the manager fixture
+                visualizer_contains_scene_position=lambda _position: True)),
             binding_loss=binding_loss,
             scene_controller=scene_controller,
             input_controller=input_controller_double(),

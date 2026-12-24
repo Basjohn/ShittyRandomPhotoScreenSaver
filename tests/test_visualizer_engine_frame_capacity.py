@@ -307,7 +307,9 @@ def test_full_extruded_bubble_geometry_step_wake_and_body_frame_reproduces_old_o
     full = replace(frame, mode_state=replace(frame.mode_state, drift_families=families,
                    drift_steps=steps.tobytes(), drift_knots=b'\0'*(STEP_HISTORY*CHAIN_PATHS*KNOT_DECISION_BYTES),
                    wakes=b'\0'*(2*MAX_BUBBLES*WAKE_STRIDE*4), bubbles=(0.,)*(MAX_BUBBLES*BUBBLE_STRIDE),
-                   clusters=(0.,)*((MAX_BUBBLES//2)*CLUSTER_STRIDE)))
+                   clusters=(0.,)*((MAX_BUBBLES//2)*CLUSTER_STRIDE),
+                   # The ice's own rows follow the bubbles and the joins, so a full frame carries all of them.
+                   ice_ways=(0.,)*(3*MAX_BUBBLES), ice_joins=(0.,)*(3*(MAX_BUBBLES//2))))
     old = PacketMailbox()
     admitted = PacketMailbox(slot_bytes=required_slot_bytes('extruded_bubble', activation['logical_kwargs']))
     try:

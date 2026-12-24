@@ -44,7 +44,7 @@ def _owner(clock, item):
     owner._controller = SimpleNamespace(
         playing=True, mode_id="shockwave_grid",
         logical_tick_state=SimpleNamespace(_waiting_for_fresh_engine_frame=False))
-    owner._presentation_runtime = SimpleNamespace(scene_controller=SimpleNamespace(visualizer_item=item))
+    owner._host = SimpleNamespace(visualizer_item=item)
     owner._mode_transition_phase = "waiting_target"
     owner._mode_transition_started_at = 0.0
     owner._mode_transition_fade = 0.0
@@ -350,12 +350,9 @@ def test_the_item_reveals_a_native_mode_on_its_drawn_frame_and_a_python_route_ne
 def test_a_native_target_without_a_prepared_reveal_waits_for_the_drawn_frame(route, waits):
     clock, item = SimpleNamespace(now=5.0), _Item()
     owner = _owner(clock, item)
-    owner._presentation_runtime.scene_controller.visualizer_item = _bare_item(route)
+    owner._host.visualizer_item = _bare_item(route)
     assert owner._reveal_waits_for_renderer("devcurve") is waits
     assert owner._reveal_waits_for_renderer("shockwave_grid") is True    # its descriptor's prepared reveal, either way
-    # An item double without the method (an older surface) keeps the descriptor's rule.
-    owner._presentation_runtime.scene_controller.visualizer_item = SimpleNamespace()
-    assert owner._reveal_waits_for_renderer("devcurve") is False
 
 
 def test_a_devcurve_reveal_held_for_its_drawn_frame_fades_in_at_it():

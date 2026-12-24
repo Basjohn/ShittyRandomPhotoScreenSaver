@@ -71,17 +71,18 @@ focused counts from other checkpoints.
 The current agent/container may lack PySide6/OpenGL. In that environment, a collection failure caused by missing runtime
 dependencies is **ENVIRONMENT BLOCKED**, not a product RED and not a PASS.
 
-**Operator no-environment-mutation rule (2026-10-13), and what is accepted test isolation (6 Nov 2026):** do not
-set or modify process environment variables on the command line to select Python, graphics plugins or test
-storage, and product code reads no `SRPSS_*` variable (`tests/test_no_srpss_environment_reads.py`; diagnostics are CLI
-admissions). `tests/conftest.py` setting `APPDATA` / `LOCALAPPDATA` (and `XDG_*`) so no test can read or write the
-operator's real settings, and a test handing `QT_QPA_PLATFORM` to a child process it launches, are **test
-isolation, not product flags**: they configure the harness's own process tree, are never a way to select product
-behaviour, and are accepted. Removing them would risk real user data; do not "fix" them, and do not widen them into
-a product switch. The same holds for `QT_FORCE_STDERR_LOGGING=1`, which a live native test sets in the environment of
-the check script it runs as a child so it can read that child's `qInfo` lines on Windows (Qt otherwise logs them to the
-debugger, not stderr). It goes on the test's child only, never on the product.
-The independently runnable Neon mesh/projection regression avoids the shared fixture:
+**Operator no-environment-mutation rule (2026-10-13), and what is accepted test isolation (6 Nov 2026):** do not set or
+modify process environment variables on the command line to select Python, graphics plugins or test storage, and product
+code reads no `SRPSS_*` variable (`tests/test_no_srpss_environment_reads.py`; diagnostics are CLI admissions).
+`tests/conftest.py` setting `APPDATA` / `LOCALAPPDATA` / `PROGRAMDATA` (and `XDG_*`) so no test can read or write the
+operator's real settings or shared data (the last is a new, empty folder for each test process), and a test handing
+`QT_QPA_PLATFORM` to a child process it launches, are **test isolation, not product flags**: they configure the
+harness's own process tree, are never a way to select product behaviour, and are accepted. Removing them would risk real
+user data; do not "fix" them, and do not widen them into a product switch. The same holds for
+`QT_FORCE_STDERR_LOGGING=1`, which a live native test sets in the environment of the check script it runs as a child so
+it can read that child's `qInfo` lines on Windows (Qt otherwise logs them to the debugger, not stderr). It goes on the
+test's child only, never on the product. The independently runnable Neon mesh/projection regression avoids the shared
+fixture:
 
 ```powershell
 & ".\.venv\Scripts\python.exe" -m pytest -q --noconftest tests/test_neon_lake_landscape_extension.py
@@ -1135,11 +1136,12 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   (negative cells included, a drifted mirror caught); clouds follow coverage and opacity, stay premultiplied and off the
   ground, drift moves them and the light side shades them; the nebula comes in regions with empty sky between them
   (nothing outside its region), shows both rim and core colours, is linear in intensity, changes with scale and
-  filaments, streams with its drift and stands without it, keeps a mirror's gas smooth and in the same places, gathers
-  around its focus, and its dust absorbs and only ever dims. `tests/test_neon_glow_and_sky_composition.py` and
-  `tests/test_neon_skyline_occlusion_and_starscape.py` hold the beat stars' swell-in (zero at the onset, rising to a
-  peak, then fading); `tests/test_neon_lake_renderer.py` keeps a star behind the solid Moon from showing any of its
-  burst.
+  filaments, streams with its drift and stands without it; noise that runs is the still noise further on, flows as
+  finely after months as at the start and comes round to the bit; the nebula also keeps a mirror's gas smooth and in the
+  same places, gathers around its focus, and its dust absorbs and only ever dims.
+  `tests/test_neon_glow_and_sky_composition.py` and `tests/test_neon_skyline_occlusion_and_starscape.py` hold the beat
+  stars' swell-in (zero at the onset, rising to a peak, then fading); `tests/test_neon_lake_renderer.py` keeps a star
+  behind the solid Moon from showing any of its burst.
 - `tests/test_scene3d_target.py` (light shafts) holds the shafts composite to one transform of the overlay composite
   that adds rays only where the scene drew, and its program list to a superset of the shafts-off list (frames without
   a light warmed too).
@@ -1156,8 +1158,9 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   the distance is signed and in cells, small islands, narrow inlets and water over shallow land stay, water and land
   meet on it without a step at rest or under a wave, and the native core traces it once a land and never for the music.
 - `tests/test_surface_field.py` — the struck water's reference (N6.1): the same steps however frames split them, a gap
-  is left out, water settles, nothing crosses land, a beat's strike is put in once, and the numbers the shader is built
-  with. The shader itself is held to it cell for cell on both APIs by `native/core/python/surface_field_check.py`.
+  is left out, water settles, nothing crosses land, a beat's strike is put in once, the count of steps goes round after
+  194 days and nothing notices, and the numbers the shader is built with. The shader itself is held to it cell for cell
+  on both APIs by `native/core/python/surface_field_check.py`.
 - `tests/test_neon_sky_map.py` — the sky Neon Lake mirrors: the native core draws its map once and again only for
   another sky, the record's `sky_map` follows what the map shows alone and moves in small steps with a drift, a
   direction is read where it was drawn and the map's edge folds onto itself; and the skyline's look ahead keeps to each
@@ -1861,7 +1864,13 @@ High-value permanent guards include:
   activation failure stages are pinned (the failure log names `begin_engine_transaction` for a profile-discard failure,
   A5-L5); negative controls: the session configured with the replay copy, a drifted hand copy of its play edge, and
   unparking before the resume inside the shared module each fail it, and (shown by reverting) so do a binding that drops
-  `activation=` and a paced session that does not restart its cadence after a switch.
+  `activation=` and a paced session that does not restart its cadence after a switch. `tests/test_visualizer_host.py`
+  (audit A4): the display's runtime has every name of `VisualizerHost` with the same parameters, the owner, its binding
+  and the display manager ask the owner's host for those names and no others, and none of them is unused; the real owner
+  begins, draws, moves and ends in two places that are no displays, each step in its written order; a target that has
+  gone, a place that refuses the view, a beginning that fails half way and a display that is ending each leave a whole
+  state and nobody listening; the display hands on the three gestures it was given. Tests that need a place take
+  `visualizer_host_double` (`tests/_display_manager_doubles.py`), which knows the interface's names only.
   `tests/test_visualizer_host_binding.py` also pins that the binding hands the owner's `configure` the resolved
   activation (model, activation, technical cache; A6-L4). `tests/test_visualizer_owner_production_path.py` (A6-L5; both
   process paths since the engine worker became the default, 8 Nov): the product's own configure-and-start path on the

@@ -71,11 +71,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       among them, which is likely the cause and not proven. Until it is mended the store can neither pass nor fail a
       change to this mode. Fix: `--readmit-provenance` if every judged value is unchanged, else a capture
       ([the rule](../Guides/Fast_Reactivity_Baselines.md)). Owner: the lead, before Extruded Bubble's next acceptance.
-- [ ] **Five more tests fail on main (22 Dec, the same on an untouched copy).** Extruded Bubble's paced worker session
-      drops 0.05 to 0.11 s of audio (`test_visualizer_engine_paced.py`, cause not looked for). The habitat's sources do
-      not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve
-      (`test_vulkan_shader_readiness.py`, two tests). (`native_lab.py`'s output past `artifact_paths`, two tests more:
-      closed 22 Dec.)
+- [ ] **One test fails on main (22 Dec).** Extruded Bubble's paced worker session drops 0.05 to 0.17 s of audio
+      (`test_visualizer_engine_paced.py`, also alone; cause not looked for). (The two of
+      `test_vulkan_shader_readiness.py` pass again, 24 Dec; `native_lab.py`'s two were closed 22 Dec.)
 - [x] **No fault of the product: the owner refuses to leave Concrete Rain in the identity gate where the native core is
       missing (24 Dec).**
       `test_visualizer_owner_engine_worker.py::test_the_owner_on_the_worker_presents_the_in_process_owners_frames[concrete_rain]`
@@ -153,16 +151,35 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **Qt Quick's own shader file is still written whole at each close (23 Dec).** `qqpc_vulkan`, capped at 64 MB since
       ABI 88; the core's own files are written only when something new was compiled. Owner: with [shaders that prepare
       themselves](QoL.md).
-- [ ] **Concrete Rain's clocks grow coarse after a day (23 Dec, read in the code, not seen).** The record holds the
-      weather's and the drops' clocks as 32-bit floats of seconds since the start: after 24 hours a step is .008 s,
-      after 48 hours .016, so slow water would move in small jumps. Cure: let the runtime take them round at a whole
-      number of turns of whatever reads them, or carry a fraction beside the count. Owner: Concrete Rain, with its next
-      picture pass (6e did not touch the clocks).
+- [~] **A Visualizer's motion grows coarse after a day (23 Dec).** The shaders work out every movement from one count of
+      seconds since the start, a 32-bit float: after 24 hours its step is .008 s, after 48 hours .016, longer than a
+      frame. Starting the count over now and then only hides it: everything jumps in that frame (operator, 24 Dec: "Is
+      that really a root cause solution?"). Cure: `rendering/gl_programs/steady_clock.py`. The record carries whole
+      ticks, a shader asks how far something of a fixed pace has come, and that whole-number multiplication goes round
+      by itself exactly where the picture repeats. Holds the ordered build.
+      - [x] Concrete Rain: every reader (`tests/test_steady_clock.py`).
+      - [x] Neon Lake: every reader of its two clocks (`uTime`, `uWaterTime`), with the water lines' Scroll and Separate
+        Beams, which had the same fault (`tests/test_steady_clock.py`).
+      - [~] Neon Lake's clouds, their threads and the nebula: each octave of the shared sky's noise asks the clock for
+        its own share of the way (`scene3d_sky.py`, `tests/test_scene3d_sky.py`). About 0.04 ms a frame for a nebula
+        at 1920x1080.
+      - [~] The struck water's count of steps (Neon Lake's rain; no other mode has it) left whole numbers' range after
+        207 days, and the record was then refused. It goes round after 194 days with the clock, and shader and
+        processor compare two counts over that seam (`tests/test_surface_field.py`,
+        `native/core/python/surface_field_check.py --rounds seam`).
+      - [ ] Extruded Bubble: the climbing beads, snow and specks (`uBeadTravel`, `uSnowDrift`, `uSpeckTravel`: metres
+        gone since the start, about 1.5 pixels a step after three days), then `uTime` and `uSurfaceTravel`. After the
+        ice, whose builder holds these files.
+      - Looked at and sound: Waveform (its counts start over with each sweep; only a slow fog drift uses the time),
+        Sphere, Spectrum, Oscilloscope, DevCurve and Bubble (worked out in Python's 64-bit numbers).
 - [ ] **Every step of a resize is dear with Concrete Rain, whatever the Render Method (24 Dec, seen while R-315 was
       proved).** In a drag at 1440 x 810 a frame takes 23 to 31 ms at Native (95th percentile 74 to 77), 20 to 32 with
       DLSS and 20 to 28 with FSR; Extruded Bubble takes 3 to 4 at Native in the same drag. The cause was not looked for;
       first suspect: the wet street, which is marched again for each new size (`core/kept_street.py`). Owner: Concrete
       Rain, with its next pass.
+- [~] **Neon Lake's rain, after a frame longer than 33 ms** (found with the clocks): the steps left out kept the
+      splashes of two seconds before in their places, which stood up a second time, after a longer gap all at once in
+      the middle of their lives. The places are emptied (`surface_field.strike_text`; round `gap`).
 - [ ] **A few hard orange specks beside the corner's smeared far lamps (23 Dec, in main too).** At 1920x1080 about x
       1480 to 1720, y 150 to 330: the smear of what is far (`SMEAR`, `concrete_water.py`) picks up single bright pixels
       of the lamps' cores. Owner: Concrete Rain, with its next picture pass.
@@ -223,10 +240,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **An old folder stays on disk (24 Dec).** Nothing writes or clears `<LOCALAPPDATA>/SRPSS/gl_program_cache/` since
       the product compiles no OpenGL program of its own; it holds up to 64 MB. Cure: one removal at a start or by the
       installer. Owner: the lead.
-- [~] **Tests reached the operator's own link queue (24 Dec, found on A5's controls; mended the same day).** Nothing
-      kept a test from the link helper's folder in `%ProgramData%\SRPSS` or from its scheduled task.
-      `tests/test_reddit_helper_runtime.py` wrote the real launch record on every run (for 15 s the saver then wakes no
-      helper), and a control that put a fault back queued a made-up Steam page, which was taken out again before any
-      helper ran. The queue is the tests' own now and no test starts a helper (`tests/conftest.py`; bar:
-      `tests/test_storage_root_isolation.py`). Left: a process a test
-      starts keeps the real `%ProgramData%`; none was seen to open a link. Owner: the SMP builder, with A4.
+- [~] **Tests reached the operator's own link queue (24 Dec, found on A5's controls; closed the same day, to be
+      accepted).** Nothing kept a test from the link helper's folder in `%ProgramData%\SRPSS` or from its scheduled
+      task. `tests/test_reddit_helper_runtime.py` wrote the real launch record on every run (for 15 s the saver then
+      wakes no helper), and a control that put a fault back queued a made-up Steam page, which was taken out again
+      before any helper ran. `%ProgramData%` is the tests' own folder now, from the first line of `tests/conftest.py`
+      like the two profile folders, so a process that a test starts keeps to it too; each test process has one of its
+      own that begins empty and goes with it, so nothing carries over; and no test starts a helper (bar:
+      `tests/test_storage_root_isolation.py`).

@@ -337,7 +337,7 @@ def test_negative_control_the_digests_see_a_display_wide_record_reaching_the_con
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     def leaky(self, presentation):
-        self._presentation_runtime.scene_controller.apply_visualizer_presentation(presentation, active=True)
+        self._host.apply_visualizer_presentation(presentation)
         self._controller.commit_presentation_metrics(presentation)
 
     ordinary = _replay(qt_app, looped_clip, "bubble")["digests"]
