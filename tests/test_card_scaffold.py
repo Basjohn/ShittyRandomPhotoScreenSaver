@@ -106,6 +106,7 @@ def test_a_property_for_one_value_of_one_child_follows_that_child_alone(build, w
     ends = {"width_scale": ("WidthScale", "HeightScale", "Scale"), "height_scale": ("WidthScale", "HeightScale", "Scale"),
             "x_offset": ("XOffset",), "y_offset": ("YOffset",), "alignment": ("Alignment",), "anchor": ("Anchor",)}
     followed: dict[str, str] = {}
+    moved: set[str] = set()
     authored = {name: getattr(model, name) for name in own}
     for role in get_widget_runtime_descriptor(widget_id).custom_child_roles:
         side = "left" if role.authored_alignment == "right" else "right"
@@ -115,10 +116,15 @@ def test_a_property_for_one_value_of_one_child_follows_that_child_alone(build, w
             for name in own:
                 if getattr(model, name) != authored[name]:
                     assert getattr(model, name) == (pytest.approx(value) if isinstance(value, float) else value)
-                    assert name.endswith(ends[field]) and followed.setdefault(name, role.role_id) == role.role_id
+                    end = next(end for end in ends[field] if name.endswith(end))
+                    # Every Property of one name (customSeek...) follows the same child.
+                    assert followed.setdefault(name.removesuffix(end), role.role_id) == role.role_id
+                    moved.add(name)
+                    if field == "alignment":
+                        assert authored[name] == role.authored_alignment
             model.set_custom_child_geometry(None)
             assert {name: getattr(model, name) for name in own} == authored
-    assert set(followed) == set(own)
+    assert moved == set(own) and len(set(followed.values())) == len(followed)
 
 
 @pytest.mark.parametrize("widget_id", WITH_CHILDREN)
