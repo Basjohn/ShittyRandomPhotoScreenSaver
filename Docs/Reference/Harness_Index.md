@@ -904,8 +904,8 @@ shifted to hide latency. Pixels are evidence, not visual or listening acceptance
 .\.venv\Scripts\python.exe tools\waveform_studio_capture.py --mode extruded_bubble --workspaces bubbles --expand Motion --scroll-to-group Motion --transparent --output <new dir>
 .\.venv\Scripts\python.exe tools\spectrum_studio_replay_budget.py --budget 0.008 --out <new dir>\after.json
 # Hidden capture of a Studio's shape instrument in its states (real mouse events, no window, nothing saved): the
-# instrument and its 2x per state, the whole Studio at rest and mid-drag; --theme any .srtheme, --dpr the pixel ratio
-.\.venv\Scripts\python.exe tools\studio_shape_capture.py --mode spectrum [--theme "themes\<name>.srtheme"] [--dpr 1.5] [--states rest,drag] --output <new dir>
+# instrument and its 2x per state, the whole Studio at rest and mid-drag; --theme a shipped theme's name or any .srappearance, --dpr the pixel ratio
+.\.venv\Scripts\python.exe tools\studio_shape_capture.py --mode spectrum [--theme "Pearl Blush"] [--dpr 1.5] [--states rest,drag] --output <new dir>
 # Hidden Studio slider drag (real mouse events, no window): per-move and per-frame cost, previews applied, values-map
 # rebuilds, evaluations and analyses started during the drag and after release (nothing is saved)
 .\.venv\Scripts\python.exe tools\studio_drag_profile.py --mode waveform_ribbon [--key <property id>] [--json <new dir>\drag.json]
@@ -1833,17 +1833,8 @@ docstring before running one. Anything that opens a window is operator-only (pro
   harness (`Docs/Guides/Ordinary_Widget_Resize_Capture.md`).
 
 **Foundries and generators**
-- `tools/theme_foundry.py` / `tools/theme_foundry_model.py`: the schema-v6 semantic Settings Theme editor and its pure
-  model.
-- `tools/widget_theme_foundry.py` / `tools/widget_theme_foundry_model.py`: the schema-v3 `.srwtheme` editor and its
-  Qt-free model.
-- `tools/generate_widget_theme_mirrors.py`: mirrored `.srwtheme` files from the curated Settings theme pack. With no
-  arguments it changes nothing and prints what regeneration would do. `--fill-materials` fills only each linked mirror's
-  `surface_material` (AC-17). `--regenerate-all` rewrites every mirror wholesale but refuses (writing nothing) while it
-  would overwrite a hand-authored mirror (any file it would not reproduce byte for byte) or delete another `.srwtheme`
-  (one without a Settings partner); `--overwrite-authored` and `--delete-unlinked` each name one of those intents.
-  `--drop-retired-roles` removes retired colour roles from every Widget theme, changing nothing else. Guard:
-  `tests/test_widget_theme_mirror_generator_safety.py`.
+- `tools/ship_theme.py`: takes a theme the Theme Studio exported into `themes/`, as one of SRPSS's own; refuses one that
+  does not read or breaks a rule of the shipped pack. Guard: `tests/test_ship_theme.py`.
 - `tools/defaults_foundry_core.py`: safety/transaction helpers for the Defaults Foundry.
 - `tools/foundry_chrome.py`, `tools/godzip_foundry_theme.py`: shared frameless chrome / appearance picker and the
   Settings-theme bridge for the standalone Foundry tools.

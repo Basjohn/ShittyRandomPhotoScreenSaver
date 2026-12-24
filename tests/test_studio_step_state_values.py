@@ -28,7 +28,7 @@ def _controller(**attrs):
 
 
 def test_a_path_in_step_state_is_kept_and_restored():
-    path = pathlib.Path("themes") / "widgets" / "Default Dark.srwtheme"
+    path = pathlib.Path("themes") / "default-dark.srappearance"
     controller = _controller(theme_path=path, level=0.5)
     state = StepState(controller)
     controller.presentation_state.theme_path = pathlib.Path("elsewhere")

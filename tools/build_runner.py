@@ -121,47 +121,34 @@ COLORS = {
 
 
 FOUNDRY_THEME_DIRECTORY = Path(__file__).resolve().parent / "godzip_themes"
-FOUNDRY_DEFAULT_THEME_ID = "file:Default Dark [Single] [Glass].srtheme"
+FOUNDRY_DEFAULT_THEME_ID = "srpss:default-dark"
+
+
+def _read_foundry_theme(path: Path) -> dict | None:
+    """One document of ``tools/godzip_themes`` as plain data (this tool starts before Qt can be imported), or None."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return payload if isinstance(payload, dict) and payload.get("format") == "srpss.appearance-theme" else None
 
 
 def _theme_file_for_id(theme_id: str) -> Path | None:
+    """The file of a stored choice. Until 24 Dec 2026 a choice named an older theme file (``file:Alpha [Glass].srtheme``)."""
     raw = str(theme_id or "").strip()
     if raw.startswith("file:"):
-        name = raw[5:]
-        candidate = FOUNDRY_THEME_DIRECTORY / name
-        if candidate.is_file() and candidate.suffix.lower() == ".srtheme":
-            return candidate
-    preferred = FOUNDRY_THEME_DIRECTORY / FOUNDRY_DEFAULT_THEME_ID[5:]
-    return preferred if preferred.is_file() else None
+        raw = re.sub(r"[^a-z0-9]+", "-", raw[5:].partition(" [")[0].removesuffix(".srtheme").casefold()).strip("-")
+    for wanted in (raw, FOUNDRY_DEFAULT_THEME_ID):
+        path = FOUNDRY_THEME_DIRECTORY / f"{wanted.removeprefix('srpss:')}.srappearance"
+        if re.fullmatch(r"[a-z0-9-]+", path.stem) and path.is_file():
+            return path
+    return None
 
 
 def build_foundry_theme_choices() -> tuple[tuple[str, str], ...]:
-    choices: list[tuple[str, str]] = []
-    if not FOUNDRY_THEME_DIRECTORY.is_dir():
-        return ()
-    for path in sorted(FOUNDRY_THEME_DIRECTORY.glob("*.srtheme"), key=lambda p: p.name.casefold()):
-        try:
-            payload = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError, TypeError, json.JSONDecodeError):
-            continue
-        if not isinstance(payload, dict) or payload.get("format") != "srpss.settings-theme":
-            continue
-        name = str(payload.get("name") or path.stem)
-        choices.append((f"file:{path.name}", name))
-    return tuple(choices)
-
-
-def _load_build_foundry_theme(theme_id: str) -> tuple[str, dict] | None:
-    path = _theme_file_for_id(theme_id)
-    if path is None:
-        return None
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError, json.JSONDecodeError):
-        return None
-    if not isinstance(payload, dict) or payload.get("format") != "srpss.settings-theme":
-        return None
-    return f"file:{path.name}", payload
+    documents = filter(None, map(_read_foundry_theme, FOUNDRY_THEME_DIRECTORY.glob("*.srappearance")))
+    return tuple(sorted(((str(document["theme_id"]), str(document["name"])) for document in documents),
+                        key=lambda choice: choice[1].casefold()))
 
 
 def _rgba_to_hex(value: object, *, fallback: str, under: tuple[int, int, int] = (24, 24, 24)) -> str:
@@ -181,11 +168,11 @@ def _rgba_to_hex(value: object, *, fallback: str, under: tuple[int, int, int] = 
 def _apply_build_foundry_theme(theme_id: str) -> tuple[str, str]:
     """Project ThemeSpec colours into Tk's opaque bootstrap-safe palette."""
 
-    resolved = _load_build_foundry_theme(theme_id)
-    if resolved is None:
+    path = _theme_file_for_id(theme_id)
+    payload = None if path is None else _read_foundry_theme(path)
+    if payload is None:
         return FOUNDRY_DEFAULT_THEME_ID, "Built-in Build Foundry palette"
-    resolved_id, payload = resolved
-    colors = payload.get("colors") if isinstance(payload.get("colors"), dict) else {}
+    colors = (payload.get("settings") or {}).get("colors") or {}
     def token(name: str, fallback_key: str) -> str:
         return _rgba_to_hex(colors.get(name), fallback=COLORS[fallback_key])
 
@@ -208,7 +195,7 @@ def _apply_build_foundry_theme(theme_id: str) -> tuple[str, str]:
         "red": token("popup.icon.error", "red"),
         "close_hover": token("window.titlebar.close.hover", "close_hover"),
     })
-    return resolved_id, str(payload.get("name") or Path(resolved_id[5:]).stem)
+    return str(payload["theme_id"]), str(payload["name"])
 
 
 WINDOWS_APP_ID = "JaydeVerElst.SRPSS.BuildFoundry"
@@ -1340,7 +1327,6 @@ def run_preflight(mode: ModeName, repo_root: Path = REPO_ROOT, *, iscc_override:
 
     required_asset_dirs = (
         repo_root / "themes",
-        repo_root / "themes" / "widgets",
         repo_root / "presets" / "visualizer_modes",
         repo_root / "widgets" / "spotify_visualizer" / "shaders",
     )
@@ -1351,13 +1337,8 @@ def run_preflight(mode: ModeName, repo_root: Path = REPO_ROOT, *, iscc_override:
     if (repo_root / "themes").is_dir() and not any((repo_root / "themes").glob("*.srappearance")):
         result.errors.append("No shipped .srappearance files were found under themes")
     if (repo_root / "themes").is_dir() and not (repo_root / "themes" / "shipped-older-themes.txt").is_file():
-        result.errors.append("themes/shipped-older-themes.txt is missing (tools/generate_appearance_themes.py --write)")
-    if (repo_root / "themes").is_dir() and not any((repo_root / "themes").glob("*.srtheme")):
-        result.errors.append("No shipped Settings .srtheme files were found under themes")
-    if (repo_root / "themes" / "widgets").is_dir() and not any(
-        (repo_root / "themes" / "widgets").glob("*.srwtheme")
-    ):
-        result.errors.append("No shipped Widget .srwtheme files were found under themes/widgets")
+        result.errors.append("themes/shipped-older-themes.txt is missing: the product tells a user's older theme files "
+                             "from old copies of shipped ones by it")
     if (repo_root / "presets" / "visualizer_modes").is_dir() and not any(
         (repo_root / "presets" / "visualizer_modes").rglob("*.json")
     ):
@@ -2949,7 +2930,7 @@ class BuildRunnerApp:
         ).pack(fill="x")
         tk.Label(
             frame,
-            text="Uses the same frozen .srtheme catalogue as the Qt Foundries. Build Foundry stays stdlib/Tk bootstrap-safe.",
+            text="Uses the same frozen theme catalogue as the Qt Foundries. Build Foundry stays stdlib/Tk bootstrap-safe.",
             bg=COLORS["panel"],
             fg=COLORS["muted"],
             justify="left",

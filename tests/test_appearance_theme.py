@@ -56,25 +56,13 @@ def changed_values(before, after):
 
 # The document ----------------------------------------------------------------------------------------------------------
 
-def test_every_shipped_pair_is_one_document_that_draws_the_same_pair():
-    from ui.settings_theme_io import discover_settings_theme_files, load_settings_theme_file
-    from ui.widget_theme_io import discover_widget_theme_files, load_widget_theme_file
-
-    settings = {f"file:{path.name}".casefold(): load_settings_theme_file(path)
-                for path in discover_settings_theme_files(ROOT / "themes")}
-    linked = 0
-    for path in discover_widget_theme_files(ROOT / "themes" / "widgets"):
-        widgets = load_widget_theme_file(path)
-        window = settings.get(str(widgets.linked_settings_theme_id).casefold())
-        linked += window is not None
-        window = window or DEFAULT_DARK_SETTINGS_THEME
-        read_back = appearance_from_json(appearance_to_json(appearance_from_projections(window, widgets)))
-        drawn_window, drawn_widgets = project_appearance(read_back)
-        for name in ("backdrop", "colors", "shadows", "gradients", "values"):
-            assert getattr(drawn_window, name) == getattr(window, name), (path.name, name)
-        for name in ("colors", "surface_material", "values"):
-            assert getattr(drawn_widgets, name) == getattr(widgets, name), (path.name, name)
-    assert linked
+def test_every_shipped_document_is_the_file_the_studio_would_write_and_loses_nothing_when_it_is_drawn():
+    files = sorted((ROOT / "themes").glob("*.srappearance"))
+    assert files
+    for path in files:
+        theme = load_appearance_file(path)
+        assert path.read_bytes().replace(b"\r\n", b"\n").decode("utf-8") == appearance_to_json(theme), path.name
+        assert appearance_from_projections(*project_appearance(theme), theme_id=theme.theme_id) == theme, path.name
 
 
 def test_a_saved_document_reads_back_whole_with_its_roles(payload, tmp_path):
@@ -145,21 +133,6 @@ def test_json_that_would_lose_or_invent_a_value_is_refused(payload):
     for broken in (text[:-1], "[]"):
         with pytest.raises(ThemeFileError):
             appearance_from_json(broken)
-
-
-def test_the_older_files_refuse_a_value_they_cannot_hold(payload):
-    """Exporting to the older formats never drops part of a theme silently."""
-    from ui.settings_theme_io import settings_theme_to_json
-    from ui.widget_theme_io import widget_theme_to_json
-
-    window, widgets = project_appearance(document(payload, settings={"window.opacity": .1},
-                                                  widgets={"card.corners": 3, "card.material": "glass"}))
-    with pytest.raises(ThemeFileError, match="window.opacity"):
-        settings_theme_to_json(window)
-    with pytest.raises(ThemeFileError, match="card.corners"):
-        widget_theme_to_json(widgets)
-    _window, plain = project_appearance(document(payload, widgets={"card.material": "glass"}))
-    assert json.loads(widget_theme_to_json(plain))["surface_material"] == "glass"
 
 
 # Inheritance -------------------------------------------------------------------------------------------------------------

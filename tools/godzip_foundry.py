@@ -4500,9 +4500,6 @@ LAUNCHERS: tuple[tuple[str, tuple[Launcher, ...]], ...] = (
     ("BUILD, DEFAULTS AND THEMES", (
         Launcher("Build Foundry", "Screensaver, Dashboard and installers", "build_runner.py"),
         Launcher("Defaults Foundry", "What a new profile starts with", "default_settings_editor.py"),
-        Launcher("Theme Foundry", "Settings themes, colour by colour", "theme_foundry.py", needs_repo=True),
-        Launcher("Widget Theme Foundry", "Card themes, colour by colour", "widget_theme_foundry.py", needs_repo=True),
-        Launcher("Theme Sorter", "See, pair, rename and sort all themes", "theme_sorter_foundry.py", needs_repo=True),
     )),
     ("VISUALIZERS, PICTURES AND MUSIC", (
         Launcher("Visualizer Capture Studio", "A preset with recorded music as a WebP", "visualizer_capture_studio.py"),

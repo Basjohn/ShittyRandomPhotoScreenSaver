@@ -1,4 +1,4 @@
-"""Every widget inside a Foundry window is Qt's to delete (R-204's ownership test, for each Foundry).
+"""Every widget inside a Foundry window is Qt's to delete (R-204's ownership test, for Godzip Foundry).
 
 A row layout filled with widgets before it has a parent left those widgets owned by Python while Qt also
 owned them as children of the window; PySide's exit-time cleanup then deleted them a second time (an access
@@ -37,26 +37,6 @@ def _retire(window, qt_app) -> None:
     window.close()
     window.deleteLater()
     qt_app.processEvents()
-
-
-def test_theme_foundry_children_are_owned_by_qt_not_python(qt_app) -> None:
-    from tools.theme_foundry import ThemeFoundryWindow
-
-    window = ThemeFoundryWindow(REPO_ROOT)
-    try:
-        assert python_owned_descendants(window) == []
-    finally:
-        _retire(window, qt_app)
-
-
-def test_widget_theme_foundry_children_are_owned_by_qt_not_python(qt_app) -> None:
-    from tools.widget_theme_foundry import WidgetThemeFoundryWindow
-
-    window = WidgetThemeFoundryWindow(REPO_ROOT, None)
-    try:
-        assert python_owned_descendants(window) == []
-    finally:
-        _retire(window, qt_app)
 
 
 def test_godzip_foundry_children_are_owned_by_qt_not_python(qt_app, tmp_path) -> None:

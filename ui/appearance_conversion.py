@@ -32,13 +32,13 @@ from core.settings.stored_values import thaw
 from core.utils.atomic_files import atomic_write_bytes, patiently, write_and_check
 from ui.appearance_catalog import (
     BUILTIN_APPEARANCE, CUSTOM_APPEARANCE_ID, AppearanceCatalog, AppearanceEntry, AppearanceFolders, appearance_folders,
-    build_appearance_catalog, plain_name,
+    build_appearance_catalog, plain_name, shipped_appearance_id,
 )
 from ui.appearance_older_files import OlderFiles
 from ui.appearance_older_themes import (
     OLDER_BUILTIN_SETTINGS_ID, OLDER_CUSTOM_ID, OLDER_DEFAULT_SETTINGS_ID, OLDER_SETTINGS_KEYS, OLDER_WIDGET_ROOT,
     OlderPair, OlderSelection, OlderTheme, OlderThemes, means_theme, older_custom, older_id_name,
-    resolve_older_pair_in, shipped_appearance_id,
+    resolve_older_pair_in,
 )
 from ui.appearance_projection import appearance_from_projections, project_appearance
 from ui.appearance_theme import (
@@ -432,8 +432,8 @@ def _choice(work: _Conversion, selection: OlderSelection, pair: OlderPair, missi
 
 
 def convert_snapshot(*, ui: Any, widget_theme: Any, folders: AppearanceFolders, write: bool = True) -> ConversionReport:
-    """The same for an imported older snapshot: its file is its own backup, and its themes are this machine's files.
-    ``write=False`` says what it would become and writes nothing."""
+    """The same for an imported older snapshot: its file is its own backup, and its themes are this machine's files and
+    documents. ``write=False`` says what it would become and writes nothing."""
     selection = OlderSelection.read(ui, widget_theme)
     if selection is None:
         raise ConversionHeld("the snapshot holds no older theme", None)
@@ -441,10 +441,14 @@ def convert_snapshot(*, ui: Any, widget_theme: Any, folders: AppearanceFolders, 
         files = OlderFiles(folders)
         files.look()
         work = _Conversion(files, folders)
-        pair = resolve_older_pair_in(selection, work.roots)
+        found = resolve_older_pair_in(selection, work.roots)
+        pair, _missing = _with_halves_from_documents(found, selection, work)
+        gone = [fault for fault, half, before in ((pair.settings_fault, pair.settings, found.settings),
+                                                  (pair.widgets_fault, pair.widgets, found.widgets))
+                if fault and half is before]               # neither a file nor a document here has this half
         shut = _unopened(selection, pair, work.roots)
-        if pair.fault or shut:                             # here the theme in use stays; nothing has to be made up
-            raise ValueError("; ".join(filter(None, (pair.fault, *shut))))
+        if gone or shut:                                   # here the theme in use stays; nothing has to be made up
+            raise ValueError("; ".join((*gone, *shut)))
         _require_folders(work.shipped, folders)
         root, name = _choice(work, selection, pair, "", "", {})
         if write:

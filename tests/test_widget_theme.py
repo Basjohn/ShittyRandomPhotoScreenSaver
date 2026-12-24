@@ -1,6 +1,6 @@
 """Widget Theme: the ``.srwtheme`` file and its compiled Default Dark (colour-only v3).
 
-Whole-or-reject I/O and the guaranteed fallback. The file is an authoring source and older input (its themes ship as
+Whole-or-reject I/O and the guaranteed fallback. The file is older input (its themes ship as
 Appearance Themes); the catalogue, the selection and the working copy are ``tests/test_appearance_selection.py``. The
 source-level guard that material does not creep back lives in ``test_widget_theme_no_material_contract.py``.
 """
@@ -8,10 +8,10 @@ source-level guard that material does not creep back lives in ``test_widget_them
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
+from tests._older_theme_files import save_widget_theme_file, widget_theme_to_payload
 from ui.widget_theme_spec import (
     DEFAULT_DARK_WIDGET_THEME,
     WIDGET_THEME_SCHEMA_VERSION,
@@ -21,21 +21,11 @@ from ui.widget_theme_io import (
     WIDGET_THEME_FILE_EXTENSION,
     WidgetThemeFileError,
     load_widget_theme_file,
-    save_widget_theme_file,
     widget_theme_from_json,
-    widget_theme_to_json,
-    widget_theme_to_payload,
 )
 
 
 # -- default validity ------------------------------------------------------- #
-
-
-def test_shipped_canonical_mirror_is_admitted_as_the_compiled_fallback():
-    mirror = Path(__file__).resolve().parents[1] / "themes" / "widgets" / "Default Dark.srwtheme"
-    if not mirror.exists():
-        pytest.skip("Optional generated mirrors are absent from this source bundle")
-    assert load_widget_theme_file(mirror) == DEFAULT_DARK_WIDGET_THEME
 
 
 def test_default_dark_is_colour_only_v3_and_valid():
@@ -51,7 +41,7 @@ def test_default_dark_is_colour_only_v3_and_valid():
 
 def test_json_round_trip_is_identity():
     assert (
-        widget_theme_from_json(widget_theme_to_json(DEFAULT_DARK_WIDGET_THEME))
+        widget_theme_from_json(json.dumps(widget_theme_to_payload(DEFAULT_DARK_WIDGET_THEME)))
         == DEFAULT_DARK_WIDGET_THEME
     )
 

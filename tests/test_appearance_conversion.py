@@ -19,17 +19,18 @@ from core.settings.json_store import determine_storage_path
 from core.settings.settings_manager import SettingsManager
 from core.settings.stored_values import thaw
 from tests._appearance_pack import DEFAULT_STEM, Pack, settings_theme
+from tests._older_theme_files import save_settings_theme_file
 import ui.appearance_conversion as conversion
 import ui.appearance_user_files as user_files
 from ui.appearance_active import get_active_appearance
-from ui.appearance_catalog import AppearanceFolders, appearance_filename, build_appearance_catalog
-from ui.appearance_older_themes import shipped_appearance_id
+from ui.appearance_catalog import (
+    AppearanceFolders, appearance_filename, build_appearance_catalog, shipped_appearance_id,
+)
 from ui.appearance_projection import project_appearance
 from ui.appearance_selection import (
     activate_persisted_appearance, read_appearance_state, resolve_stored_appearance, select_appearance,
 )
 from ui.appearance_theme import load_appearance_file
-from ui.settings_theme_io import save_settings_theme_file
 
 ALPHA, BETA = "Alpha [Duo] [Glass]", "Beta [Mica]"
 
@@ -770,7 +771,7 @@ def test_a_users_file_with_a_shipped_themes_name_is_a_theme_of_its_own(pack, lau
 
 
 def test_one_changed_half_of_a_shipped_theme_is_a_theme_of_its_own(pack, launches):
-    from ui.widget_theme_io import save_widget_theme_file
+    from tests._older_theme_files import save_widget_theme_file
     from tests._appearance_pack import widget_theme
     cards = widget_theme(ALPHA, 201, theme_id=pack.widget_id(ALPHA), link=pack.settings_id(ALPHA))
     save_widget_theme_file(cards, pack.root / "widgets" / f"{ALPHA}.srwtheme")

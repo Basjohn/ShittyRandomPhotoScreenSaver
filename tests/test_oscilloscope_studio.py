@@ -757,9 +757,9 @@ def test_the_production_renderer_draws_the_production_frame_identically(qt_app, 
 def test_scene_colours_never_follow_the_studio_theme(qt_app, dialog_tab, no_gl_checks):
     """Chrome follows the Settings theme; the production render of a frame does not."""
     import numpy as np
-    from ui.settings_theme_io import load_settings_theme_file
+    from tools.shipped_themes import load_window_theme
     from ui.studio.theme import studio_theme
-    themes = sorted((ROOT / "themes").glob("*.srtheme"))[:2]
+    themes = sorted((ROOT / "themes").glob("*.srappearance"))[:2]
     if len(themes) < 2:
         pytest.skip("needs two theme files")
     _dialog, tab = dialog_tab()
@@ -767,7 +767,7 @@ def test_scene_colours_never_follow_the_studio_theme(qt_app, dialog_tab, no_gl_c
     frame = controller.last_frame
     renders = []
     for path in themes:
-        skin = studio_theme(load_settings_theme_file(path))
+        skin = studio_theme(load_window_theme(path))
         controller.bridge.set_theme(skin)
         surface.pump(2)
         assert controller.bridge.theme["panel"] == skin["panel"]

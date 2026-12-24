@@ -113,22 +113,22 @@ below own the status.
     projection; convert user themes and Custom values in a bounded one-time importer or back them up (no silent
     deletion); author the colour fixes in the same pass (the accent-collapse and sub-3:1 accents on eight dark themes
     and the raw Widget Theme roles failing `tools/theme_legibility.py`; figures in the same section).
-  - [ ] **The older pairs and their tools go** (operator, 24 Dec: "Aren't Theme Foundry and Widget Theme Foundry dead
-    tools now that we have Theme unification and Theme Studio?"). Next in the clean-up slot after batch 2, by a fresh
-    builder, in this order:
-    1. A shipped theme's `.srappearance` document is its own source. A small tool takes a theme the Theme Studio
-       exported into `themes/`: name, ID and file name as the pack has them, refused when it does not read or fails the
-       legibility check. `tools/theme_legibility.py` reads documents.
-    2. Out: the 118 `.srtheme` and 118 `.srwtheme` files under `themes/`, the Theme Foundry, the Widget Theme Foundry,
-       the Theme Sorter with its guide, both generators, their tests and Godzip's three cards.
-       `themes/shipped-older-themes.txt` stays as it is: no older theme file ships any more.
-    3. Both installers, `build_layout.ps1`, `build_runner.py` and the Linux package neither ship nor ask for the pairs.
-    4. Our tools' own colours (`tools/godzip_themes/`, 56 files) and the capture tools' `--theme` read documents.
+  - [~] **The older pairs and their tools go** (operator, 24 Dec: "Aren't Theme Foundry and Widget Theme Foundry dead
+    tools now that we have Theme unification and Theme Studio?"). Built 24 Dec, waiting for the lead's look and a build:
+    - [~] A shipped theme's `.srappearance` document is its own source. `tools/ship_theme.py` takes a theme the Theme
+      Studio exported into `themes/`; `tools/theme_legibility.py` reads documents.
+    - [~] Gone: the 118 `.srtheme` and 118 `.srwtheme` files, the Theme Foundry, the Widget Theme Foundry, the Theme
+      Sorter with its guide, both generators, their tests and Godzip's three cards. `themes/shipped-older-themes.txt`
+      stays as it is.
+    - [~] Both installers, `build_layout.ps1`, `build_runner.py` and the Linux package neither ship nor ask for the
+      pairs. The installers' "Replace Installed Themes" task and the Linux `--keep-themes` governed nothing else, so
+      they went too. No installer clears the older files of an earlier version: they can be the user's own.
+    - [~] Our tools' own colours (`tools/godzip_themes/`) and the capture tools' `--theme` read documents.
     - Stays: the readers of the older files, which convert an older profile (`Persisted_Input_Compatibility.md`).
-    - Checked 24 Dec: nothing is lost. Of the 367 values both Foundries edit the Theme Studio leaves out 51, all of
-      them roles nothing draws (`parts.WITHOUT_EFFECT`); the conversion takes a missing half from the shipped document.
-    - Proof: every shipped document unchanged to the byte, an older profile with a mixed pair converts the same without
-      the shipped pairs, both products' package lists.
+    - Consequence for the lead to weigh: today's installers wrote today's pairs over the older ones before the first
+      launch converted them. Without that, a theme SRPSS changed since the user's version (all 100 of release 5.2.0)
+      comes over as "<name> (earlier look)", a theme of the user's own, and stays the chosen one: nothing changes its
+      look.
   - [ ] Prove dark/light/material themes, Settings, Context Menu, Media and ordinary widgets; neutral and non-neutral
     surface/border bias, border width/curves, flat/material fallback, DPR 100 and 150%, real bright/dark
     backgrounds, hot selection, legibility and no extra underlay capture. The M3 material-border pass and native

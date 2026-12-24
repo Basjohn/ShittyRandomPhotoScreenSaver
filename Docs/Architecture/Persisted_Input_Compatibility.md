@@ -106,27 +106,28 @@ without the safe path below.
   themselves are converted whenever they appear, in any root a build on the computer uses; `state/older_themes.json` in
   the data root says which were (`ui/appearance_older_files.py`), so a start with nothing new opens none.
   `themes/shipped-older-themes.txt` tells SRPSS's own files from the user's. A theme chosen in an older version after
-  the conversion is not taken over. The older keys and the `.srtheme`/`.srwtheme` files are read, never changed.
-  *Blocked:* removing the older keys, the older pack from an installer, or `ui/appearance_older_themes.py` or
-  `shipped-older-themes.txt` before a release has carried the conversion; converting anywhere but at load or import;
-  writing `appearance` before the backup and the documents were read back. Bar: `tests/test_appearance_conversion.py`.
+  the conversion is not taken over. The older keys and the `.srtheme`/`.srwtheme` files are read, never changed. Since
+  24 Dec 2026 SRPSS ships no older file (operator): a half whose file is not here is taken from the shipped document of
+  the same name, at a start and when an older snapshot is imported, and no install writes over the older files an
+  earlier version left. A theme that SRPSS changed since then therefore keeps its earlier look, as "<name> (earlier
+  look)". *Blocked:* removing the older keys, `ui/appearance_older_themes.py` or `shipped-older-themes.txt` before a
+  release has carried the conversion; clearing the older files in an installer (they can be the user's own); converting
+  anywhere but at load or import; writing `appearance` before the backup and the documents were read back. Bar:
+  `tests/test_appearance_conversion.py`.
 - **Settings theme material tag (bridge, 8 Nov 2026).** A curated Settings theme's file name ends with its
   material tag, and the pack moved 41 pairs to Frosted, Mica or Smoked, renaming their files
-  (`... [Glass].srtheme` -> `... [Mica].srtheme`) through the Theme Sorter's pair rename (mirror links follow).
+  (`... [Glass].srtheme` -> `... [Mica].srtheme`).
   An older `ui.settings_theme_selection` or favourite of the old name resolves to the one theme with the same untagged
   stem (`OlderThemes.settings_by_id`, `ui/appearance_older_themes.py`): only a tagged name, only to exactly one match.
   The same goes for the Widget file of a Settings file whose partner an update replaced (`OlderThemes.renamed_widget`).
   Anything else counts as gone. The ID of an Appearance Theme names no material, so it needs no bridge.
   *Retire when:* the conversion above is.
-- **Theme pair material (no bridge, recorded; AC-17, 7 Nov 2026).** A linked Widget mirror now carries its Settings
-  theme's backdrop material as `surface_material`; the shipped mirrors got it by a one-key fill. Profiles store only
-  the selection (`widget_theme.selected_id`, `keep_synced`), never a material, so a profile on a linked
-  "[Glass]"/"[Acrylic]" pair draws that material once the updated theme tree is installed, with no migration. Not
-  rewritten, by design: a stored Custom snapshot (`widget_theme.custom`) taken from a mirror before the fill names
-  no material and stays Normal (it is user-owned; picking the pair again, or Style Overrides, gives the material);
-  a mirror a user exported from the Theme Foundry before the fill stays Normal until re-exported. *Blocked:* a
-  runtime fallback that reads the Settings theme's `backdrop.mode` to "repair" either case: that is a second
-  resolver; the mirror stays the one owner.
+- **Theme pair material (no bridge, recorded; AC-17, 7 Nov 2026).** The older Widget themes carry their Settings theme's
+  backdrop material as `surface_material`. Not rewritten, by design: a stored Custom snapshot (`widget_theme.custom`) or
+  an exported file from before 7 Nov names no material and stays Normal through the conversion (it is user-owned;
+  picking the theme again, or Style Overrides, gives the material). *Blocked:* a runtime fallback that reads the
+  Settings half's `backdrop.mode` to "repair" either case: that is a second resolver; `card.material` stays the one
+  owner.
 - **QSettings → JSON profile** (`core/settings/settings_manager.py`: `_run_initial_migration` /
   `_migrate_from_qsettings`). Fires whenever the profile has no settings file (neither the `settings_v3` set nor the
   older `settings_v2.json`), including after Reset. *Blocked:* removing the bridge while the installer still clears the
@@ -202,16 +203,15 @@ without the safe path below.
   current `surface_material` values (Docs/Architecture/Card_Surface_Materials.md),
   which are a different design, not "cleanup compatibility."
 - **Retired Widget Theme colour roles** (`ui/widget_theme_io.py`, `RETIRED_WIDGET_THEME_COLOR_ROLES`, applied in
-  `widget_theme_from_payload`, the one input seam for `.srwtheme` files, Theme Foundry imports and the stored Custom
+  `widget_theme_from_payload`, the one input seam for `.srwtheme` files and the stored Custom
   snapshot `widget_theme.custom`; 12 Nov 2026). `context.menu.arrow` retired when the Context Menu's submenu arrow took
   its label's ink (Card_Surface_Materials.md, "Context Menu submenu arrows"): the role had no reader.
   `system_stats.metric.surface` retired 22 Dec 2026 for the same reason: the tile is a wash of the card's text colour. A
   theme that still carries a retired role loads and drops it silently; every other role is kept exactly; nothing
-  declares, generates or writes it again, so a second load does nothing. The shipped pack was repaired by
-  `tools/generate_widget_theme_mirrors.py --drop-retired-roles` (changes nothing else; refuses a non-canonical file).
+  declares or writes it again, so a second load does nothing.
   Fixture: the raw old file `tests/fixtures/widget_theme_retired_context_menu_arrow.srwtheme`; tests:
-  `tests/test_widget_theme_retired_roles.py` (load, Custom snapshot, idempotence, the generator's repair, and no
-  declaration left in the core/optional sets, Default Dark, the mirror projection, the Foundry or the shipped files).
+  `tests/test_widget_theme_retired_roles.py` (load, Custom snapshot, idempotence, and no declaration left in the
+  core/optional sets, Default Dark or the shipped files).
   *Horizon:* until the operator closes it (user-exported themes and Custom snapshots from before 12 Nov 2026).
   *Blocked:* re-declaring the role to read old files, or rejecting the file whole (a user theme would fall back to
   Default Dark).

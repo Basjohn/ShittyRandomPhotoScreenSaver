@@ -279,9 +279,9 @@ def test_the_window_corners_outside_the_rounded_border_are_see_through(qt_app, m
 def _theme_with_mode(mode):
     """The first shipped Settings theme on ``mode`` (themes are authored content: picked by property, never name)."""
     from pathlib import Path
-    from ui.settings_theme_io import load_settings_theme_file
-    for path in sorted(Path("themes").glob("*.srtheme")):
-        theme = load_settings_theme_file(path)
+    from tools.shipped_themes import load_window_theme
+    for path in sorted(Path("themes").glob("*.srappearance")):
+        theme = load_window_theme(path)
         if theme.backdrop.mode == mode:
             return theme
     pytest.skip(f"no shipped Settings theme uses {mode}")

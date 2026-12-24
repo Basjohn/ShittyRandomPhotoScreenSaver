@@ -369,8 +369,8 @@ independent. Settings solves combined layers before deriving readable semantic i
 actual-ink contrast guard. One shared backdrop per display remains the only runtime card capture owner. Contract:
 `Docs/Guides/Custom_Style_Implementation.md`.
 
-The shipped themes are generated documents: `tools/generate_appearance_themes.py` makes them from the `.srtheme` files
-and `.srwtheme` mirrors the Foundries author, including deliberately light/white-adjacent and silver/metal palettes. The
+The shipped themes are `.srappearance` documents and their own source, including deliberately light/white-adjacent and
+silver/metal palettes; `tools/ship_theme.py` takes one that the Theme Studio exported into the pack. The
 folder owns membership; documentation does not pin the editable pack count. A theme's name ends with its material tag
 (`[Glass]`, `[Acrylic]`, `[Frosted]`, `[Mica]` or `[Smoked]`; operator, 8 Nov 2026: one material per theme, the Settings
 window and the cards alike), and its ID holds none, so a theme that changes material stays the chosen one. Source/dev

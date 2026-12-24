@@ -21,8 +21,8 @@ def _over(top, alpha, base):
 
 
 def _translucent_themes():
-    from ui.settings_theme_io import load_settings_theme_file
-    found = [load_settings_theme_file(path) for path in sorted(Path("themes").glob("*.srtheme"))]
+    from tools.shipped_themes import load_window_theme
+    found = [load_window_theme(path) for path in sorted(Path("themes").glob("*.srappearance"))]
     found = [theme for theme in found if theme.backdrop.mode != "off"]
     if not found:
         pytest.skip("no translucent theme file")

@@ -10,7 +10,6 @@ Glass/Acrylic remain a separate native QWidget theme concern.
 """
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
@@ -88,19 +87,6 @@ def test_widget_theme_schema_is_colour_only_v3() -> None:
     assert compatibility.count('"default_card_material_mode"') == 1
     assert "effective_card_material_mode" not in compatibility
     assert "get_active_widget_material_mode" not in active
-
-def test_widget_mirrors_are_strict_colour_only_v3_with_clean_names_and_filenames() -> None:
-    paths = tuple((ROOT / "themes" / "widgets").glob("*.srwtheme"))
-    # Widget mirrors are optional and authored; validate any present, never a
-    # required fixed correspondence/count to a mutable Settings-theme catalogue.
-    for path in paths:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        assert payload["schema_version"] == 3, path.name
-        assert "default_card_material_mode" not in payload, path.name
-        from ui.settings_theme_spec import strip_material_tag
-        assert strip_material_tag(payload["name"]) == payload["name"].strip(), path.name
-        assert strip_material_tag(path.stem) == path.stem, path.name
-
 
 def test_only_preexisting_local_image_multieffects_remain() -> None:
     allowed = {
