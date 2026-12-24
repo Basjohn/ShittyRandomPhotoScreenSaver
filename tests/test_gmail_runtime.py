@@ -1052,5 +1052,5 @@ def test_a_failed_snapshot_delivery_is_logged_as_an_error(caplog) -> None:
     service._running = True
     with caplog.at_level(logging.DEBUG):
         service._deliver_snapshot(object())
-    failures = [record for record in caplog.records if "Snapshot delivery failed" in record.getMessage()]
+    failures = [record for record in caplog.records if "Delivery failed: on_gmail_runtime_snapshot" in record.getMessage()]
     assert failures and failures[0].levelno >= logging.ERROR
