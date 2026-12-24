@@ -197,14 +197,41 @@ TEST(opus_the_gain_of_the_file_is_applied)
 // The file's own gain does it here, for a wrong bit does not get past the checksum of its page.
 TEST(opus_what_would_be_far_too_loud_is_damaged)
 {
-    const Packed packed = encode(makeLoud(48000, 2, 16, 96000), { .gain = 40 * 256 });
+    for (const int gain : { 30, 40, 60 }) {
+        const Case at(std::to_string(gain) + " dB");
+        const Packed packed = encode(makeLoud(48000, 2, 16, 96000), { .gain = gain * 256 });
+        Reason reason;
+        const auto track = openTrack(packed.file, reason);
+        CHECK(track != nullptr);
+        const std::vector<float> got = floatsOf(readOn(*track));
+        CHECK(std::all_of(got.begin(), got.end(), [](float value) { return std::abs(value) <= 16; }));
+        CHECK(got.size() < packed.wanted.size() / 4); // no shreds of it either, while the decoder finds its level again
+        CHECK(track->gaps().empty());
+        CHECK(track->ending().fault == Fault::Damaged);
+    }
+}
+
+TEST(opus_a_place_that_is_far_too_loud_is_one_gap_and_the_song_goes_on)
+{
+    constexpr int64_t kSecond = 48000;
+    Sound sound = makeLoud(48000, 2, 16, 4 * kSecond);
+    for (size_t i = 0; i < sound.samples.size(); ++i)
+        if (const auto frame = int64_t(i / 2); frame < kSecond || frame >= 2 * kSecond)
+            sound.samples[i] /= 100;
+    const Packed packed = encode(sound, { .gain = 40 * 256 });
     Reason reason;
     const auto track = openTrack(packed.file, reason);
     CHECK(track != nullptr);
     const std::vector<float> got = floatsOf(readOn(*track));
-    CHECK(std::all_of(got.begin(), got.end(), [](float value) { return std::abs(value) <= 16; }));
-    CHECK(got.size() < packed.wanted.size() / 4);
-    CHECK(track->ending().fault == Fault::Damaged);
+    CHECK(!track->ending().failed());
+    CHECK_SAME(got.size(), packed.wanted.size());
+    CHECK_SAME(track->gaps().size(), size_t(1));
+    const Gap gap = track->gaps()[0];
+    const Case at("a gap from " + std::to_string(gap.frame) + " on, of " + std::to_string(gap.frames) + " frames");
+    CHECK(gap.exact && gap.frame > kSecond - 2000 && gap.frame < kSecond + 2000);
+    CHECK(gap.frame + gap.frames > 2 * kSecond && gap.frame + gap.frames < 2 * kSecond + 24000 + 4 * 960);
+    for (size_t i = size_t(gap.frame + gap.frames + 480) * 2; i < got.size(); ++i)
+        CHECK(std::abs(double(got[i]) - 100 * double(packed.wanted[i])) < 0.01); // that has not the file's gain in it
 }
 
 TEST(opus_a_recording_cut_out_of_a_stream_begins_at_its_first_sound)

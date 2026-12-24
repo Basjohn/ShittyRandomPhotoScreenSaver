@@ -271,13 +271,15 @@ for the sound itself. AAC notices what its bits betray: a packet whose sound doe
 sound far louder than any music.
 
 **No damage is louder than music** (24 Dec 2026, from the audit of the audio core). In an MP3 one wrong bit makes a
-frame up to thousands of times louder, and until then the limiter only held that at full scale for its 26 ms. All
-lossy formats share one bound now, 16 times full scale, in the one place that every packet passes (`Track::weigh`): a
-packet beyond it is a damaged one. Below it the limiter holds a wrong packet at full scale, and it makes no song
-softer ([loudness](#loudness)). A WAV file says three times how wide its samples are. If the
-frame's size and the bytes a second both speak against the bits, the samples lie in the upper bytes of wider numbers, or
-the file is refused; read by the bits alone it was loud noise from start to end. And the last guard before the device
-holds every number without an end at full scale, also where the listener's own press opened it.
+frame up to thousands of times louder, and until then the limiter only held that at full scale for its 26 ms. All lossy
+formats share one bound now, 16 times full scale, in the one place that every packet passes (`Track::weigh`; behind such
+a packet nothing is heard before the codec's own run-up holds the bound, because a decoder that began anew is quieter at
+first, and a song that is too loud throughout would come through in shreds): a packet beyond it is a damaged one. Below
+it the limiter holds a wrong packet at full scale, and it makes no song softer ([loudness](#loudness)). A WAV file says
+three times how wide its samples are. If the frame's size and the bytes a second both speak against the bits, the
+samples lie in the upper bytes of wider numbers, or the file is refused; read by the bits alone it was loud noise from
+start to end. And the last guard before the device holds every number without an end at full scale, also where the
+listener's own press opened it.
 
 - **The samples have the last word on their width** `[~]`. Where a WAV file's frames are larger than its bits need, the
   lower bytes are looked at in sixteen places. Empty: whole numbers in the upper bytes, also if one of the other fields

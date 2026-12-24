@@ -149,6 +149,7 @@ void Track::seek(int64_t frame)
     closed_ = over_ = missed_ = guessed_ = false;
     ending_ = trouble_ = {};
     spent_ = 0;
+    wary_ = 0;
     reader_->anew();
     const int64_t wanted = contents_.delay + position_;
     if (taken_ && step_ == Step::Packet && wanted >= packet_.frame && wanted < packet_.frame + packet_.frames)
@@ -238,6 +239,10 @@ void Track::advance()
                 reason = damagedHere();
             if (!reason.failed() && !block_.hollow)
                 reason = weigh();
+            if (!reason.failed() && wary_ > 0) {
+                wary_ -= std::max<int64_t>(block_.frames, 1);
+                block_.hollow = true;
+            }
             if (reason.failed() && packet_.cut)
                 reason = cutShort();
         }
@@ -294,6 +299,7 @@ Reason Track::weigh()
         = wide ? wrongFrames<double>(block_, format.channels, most) : wrongFrames<float>(block_, format.channels, most);
     if (wrong.size() > (stored ? kMostWrong : 0)) {
         codec_->reset(); // what it remembers of this packet is wrong too
+        wary_ = codec_->runUp(); // until then it may only be quieter because it began anew
         return damagedHere();
     }
     for (const uint32_t i : wrong) {

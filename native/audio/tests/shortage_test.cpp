@@ -236,6 +236,33 @@ TEST(no_place_where_there_is_no_memory_for_a_device_ends_the_engine)
     });
 }
 
+TEST(a_device_that_is_plugged_in_while_there_is_no_memory_is_seen_a_moment_later)
+{
+    const Bytes file = makeWav(song(10));
+    atEveryPlace([&](uint64_t spared) {
+        auto world = std::make_shared<World>();
+        world->units["a"].name = "Headphones with a name that is not short";
+        world->units["c"].name = "Loudspeakers with a name that is not short";
+        world->units["c"].there = false;
+        world->standard = "a";
+        DevicePlayer player(world);
+        player.track(file, 1);
+        player.send(Kind::Play);
+        player.run(10);
+        CHECK_SAME(player.state().output.devices.size(), size_t(1));
+        bool struck = false;
+        {
+            const Shortage shortage(Role::Control, spared, 1); // from here on: nothing else asks for memory before the look
+            world->plug("c", true);
+            player.run(10);
+            CHECK_SAME(player.state().output.devices.size(), size_t(2));
+            struck = shortage.struck();
+        }
+        player.clean();
+        return struck;
+    });
+}
+
 TEST(a_moment_without_memory_while_the_next_song_is_prepared_is_not_heard)
 {
     const Sound one = song(0.8), two = song(1, 2); // more than is mixed ahead

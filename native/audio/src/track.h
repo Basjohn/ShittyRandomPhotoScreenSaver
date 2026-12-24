@@ -100,6 +100,7 @@ private:
     Reason trouble_;
     bool missed_ = false, guessed_ = false;
     uint64_t spent_ = 0; // bytes that gave no sound
+    int64_t wary_ = 0;   // so many frames have to hold the bound behind a packet that was far too loud before any is heard
     std::vector<Gap> gaps_;
     Digest *digest_ = nullptr;
 };

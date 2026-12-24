@@ -3094,6 +3094,20 @@
     "test": "opus_what_would_be_far_too_loud_is_damaged"
   },
   {
+    "name": "track: a decoder that has begun anew is not believed at once",
+    "file": "src/track.cpp",
+    "code": "        wary_ = codec_->runUp(); // until then",
+    "without": "        // until then",
+    "test": "opus_what_would_be_far_too_loud_is_damaged"
+  },
+  {
+    "name": "track: and it is believed again after its run-up",
+    "file": "src/track.cpp",
+    "code": "                wary_ -= std::max<int64_t>(block_.frames, 1);\n",
+    "without": "",
+    "test": "opus_a_place_that_is_far_too_loud_is_one_gap_and_the_song_goes_on"
+  },
+  {
     "name": "track: WavPack's floats may be high",
     "file": "src/track.cpp",
     "code": " || contents_.codec == CodecId::WavPack;",
@@ -3322,7 +3336,7 @@
     "file": "src/device/device_output.cpp",
     "code": "    if (changes != looked_)\n        known_.clear();\n    OutputState found;\n",
     "without": "    if (changes != looked_)\n        known_.clear();\n    looked_ = changes;\n    looks_ = false;\n    OutputState found;\n",
-    "test": "no_place_where_there_is_no_memory_for_a_device_ends_the_engine"
+    "test": "a_device_that_is_plugged_in_while_there_is_no_memory_is_seen_a_moment_later"
   },
   {
     "name": "shortage: what others have left is looked at without memory",
