@@ -19,6 +19,7 @@ struct Moment {
     int64_t frame = 0;
     int64_t time = 0;
     double pace = 0.0;
+    double lasting = 0.0; // the pace without what is just being caught up: for whoever computes from this for longer
 };
 
 struct Endpoint {

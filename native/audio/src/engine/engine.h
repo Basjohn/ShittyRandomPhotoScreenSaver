@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../base/watch.h"
+#include "../io/system_event.h"
 #include "../sound/equalizer.h"
 #include "../sound/gain.h"
 #include "deck.h"
@@ -78,7 +79,7 @@ struct State {
     uint64_t next = 0;   // the track that follows, 0: none
     std::string ring;    // the name of the memory in which the sound can be seen (ring_layout.h). Empty: it is not there
     bool pure = false;   // every number of the last sound was the file's own: nothing was added, changed or left out
-    Clock clock;
+    Clock clock;         // as Clock::kept(): the place can be computed from it until there is news
     std::vector<Segment> segments;
     std::deque<Result> results; // the last 64
 
@@ -89,9 +90,13 @@ struct State {
     uint64_t limited = 0;             // frames made quieter because they would have passed full scale, half a second ahead
     uint64_t breaches = 0;            // what the render thread did and must not do
     uint64_t wakes = 0;               // of all the engine's threads together
+    uint64_t news = 0;                // how often event() was set
 
     // The track and the frame heard at frame `sound` of the finished sound.
     Segment where(int64_t sound) const;
+    // Whether somebody who knows only `before`, and computes the place from it, has to be told this one. What only counts is
+    // no news, and neither is a clock that says the same as before.
+    bool isNews(const State &before) const;
 };
 
 // The player's engine: commands in, sound out, one state. Several may live side by side. It knows files, samples and
@@ -103,6 +108,9 @@ public:
 
     void command(Command command);
     State state();
+    // One of the system's own (SystemEvent::handle), set while state() has news it has not told yet: whoever sleeps until
+    // then, and calls state(), never has to ask without reason. It is for one such host, and goes with the engine.
+    intptr_t event() const { return event_.handle(); }
 
     // For outputs with a clock of their own making: true once every thread has done all it can do for now. Without
     // `decoders`, those may still be busy or waiting for a disk.
@@ -142,6 +150,14 @@ private:
     void reap();
     void report(Result::Kind kind, uint64_t of, Reason reason = {});
     void publish();
+    State newest();
+    void tell();
+
+    SystemEvent event_;
+    Mutex toldMutex_; // guards what follows
+    State told_;      // what state() has given last
+    uint64_t news_ = 0;
+    bool isSet_ = false;
 
     Output &output_;
     Bell bell_, mixerBell_;

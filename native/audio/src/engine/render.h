@@ -19,6 +19,7 @@ struct Fade {
     double from = 0, to = 0;
     int64_t begins = 0, frames = 0;
 
+    bool operator==(const Fade &) const = default;
     double level(int64_t frame) const
     {
         if (frame >= begins + frames)
@@ -39,12 +40,29 @@ struct Clock {
     int64_t since = 0;
     int64_t until = 0;
     Fade fade;
+    double lasting = 0.0; // the pace in the long run. The other one also takes back what the clock was wrong by
 
+    // The same for whoever computes from it for minutes, and not only until the next period.
+    Clock kept() const
+    {
+        Clock one = *this;
+        one.pace = lasting;
+        return one;
+    }
     int64_t at(int64_t time) const { return std::min(std::max(line(time), since), until); }
     double level(int64_t time) const
     {
         const int64_t now = line(time);
         return now < since || now >= until ? 0.0 : fade.level(now);
+    }
+    // Whether somebody who still computes from this one is wrong now that there is a newer: the sound begins, ends or fades
+    // somewhere else, or its place is another one by more than 10 ms.
+    bool misleads(const Clock &newer) const
+    {
+        if (stream != newer.stream || rate != newer.rate || since != newer.since || until != newer.until || fade != newer.fade
+            || (pace > 0.0) != (newer.pace > 0.0))
+            return true;
+        return std::abs(line(newer.heard) - newer.frame) * 100 > int64_t(rate);
     }
 
 private:
@@ -123,6 +141,8 @@ private:
     Fade fade_;
     Clock told_;         // what the clock says, and which frame of the stream its `frame` was
     int64_t toldAt_ = 0;
+    Clock known_;        // and what a host computes from since the control thread was rung for it last
+    int64_t alike_ = 0;  // for so many frames pure() has not changed
     uint32_t stream_ = 0, most_ = 0;
     int64_t delivered_ = 0, stood_ = 0;
     int64_t held_ = 0, owed_ = 0;  // frames the output holds back, and how many must follow until the last sound is heard

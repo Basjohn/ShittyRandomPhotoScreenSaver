@@ -50,8 +50,10 @@ bool Song::learn(uint64_t part, const Track &track)
     parts_[i].format = track.format();
     if (i == 0)
         codec_ = track.codec();
-    if (parts_[i].gaps != track.gaps())
+    if (parts_[i].gaps != track.gaps()) {
         parts_[i].gaps = track.gaps();
+        isNews = true;
+    }
     const uint64_t next = track.next() > part && track.next() < limit_ ? track.next() : 0;
     if (const size_t behind = i + 1; next && (behind == parts_.size() || parts_[behind].place > next)) {
         if (parts_.size() >= kMostParts) {

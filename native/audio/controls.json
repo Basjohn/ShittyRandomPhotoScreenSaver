@@ -2511,5 +2511,68 @@
     "code": "info.st_size > 0 && flock(file, LOCK_EX | LOCK_NB) == 0)",
     "without": "info.st_size > 0)",
     "test": "what_a_killed_player_has_left_behind_is_cleared_away"
+  },
+  {
+    "name": "event: a clock that only goes on is no news",
+    "file": "src/engine/render.h",
+    "code": "return std::abs(line(newer.heard) - newer.frame) * 100 > int64_t(rate);",
+    "without": "return newer.frame != frame;",
+    "test": "a_song_that_simply_plays_wakes_nobody_and_neither_does_one_that_stands"
+  },
+  {
+    "name": "event: what a host knows already is no news",
+    "file": "src/engine/engine.cpp",
+    "code": "if (isSet_ || !newest().isNews(told_))",
+    "without": "if (isSet_)",
+    "test": "a_song_that_simply_plays_wakes_nobody_and_neither_does_one_that_stands"
+  },
+  {
+    "name": "event: where the sound begins, fades and ends is told",
+    "file": "src/engine/render.cpp",
+    "code": "if (known_.misleads(told_)) {",
+    "without": "if (known_.misleads(told_) && told_.rate == 0) {",
+    "test": "whatever_happens_the_one_who_sleeps_until_then_knows_it"
+  },
+  {
+    "name": "event: a song that waits for the disk is told",
+    "file": "src/engine/mixer.cpp",
+    "code": "    control_.ring(); // a part of the state has changed\n",
+    "without": "",
+    "test": "what_happens_by_itself_is_told_too"
+  },
+  {
+    "name": "event: a damaged place is told before it is heard",
+    "file": "src/engine/song.cpp",
+    "code": "        parts_[i].gaps = track.gaps();\n        isNews = true;\n",
+    "without": "        parts_[i].gaps = track.gaps();\n",
+    "test": "what_happens_by_itself_is_told_too"
+  },
+  {
+    "name": "event: whether the numbers are the file's own is told once it lasts",
+    "file": "src/engine/render.cpp",
+    "code": "if (alike_ >= format_.rate && alike_ - done < format_.rate)",
+    "without": "if (alike_ < 0)",
+    "test": "what_happens_by_itself_is_told_too"
+  },
+  {
+    "name": "event: a wish that changes nothing has its answer, too",
+    "file": "src/engine/engine.cpp",
+    "code": "return last(*this) != last(before) || before",
+    "without": "return last(*this) < last(before) || before",
+    "test": "what_nobody_reads_is_told_once"
+  },
+  {
+    "name": "event: whoever has asked sleeps again",
+    "file": "src/engine/engine.cpp",
+    "code": "        event_.clear(); // first",
+    "without": "        news_ += 0; // first",
+    "test": "what_nobody_reads_is_told_once"
+  },
+  {
+    "name": "event: a host computes at the pace that lasts",
+    "file": "src/engine/engine.cpp",
+    "code": "state.clock = render_.clock().kept();",
+    "without": "state.clock = render_.clock();",
+    "test": "on_a_real_clock_the_one_who_sleeps_shows_the_right_place"
   }
 ]

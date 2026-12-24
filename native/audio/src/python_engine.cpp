@@ -320,7 +320,7 @@ PyObject *state(PyObject *self, PyObject *)
         const State now = player.engine.state();
         const Segment here = now.where(now.clock.at(player.output->now()));
         return Py_BuildValue(
-            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d},s:s}", "phase",
+            "{s:s,s:K,s:N,s:L,s:N,s:N,s:N,s:d,s:N,s:N,s:N,s:K,s:N,s:N,s:N,s:N,s:N,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:K,s:s,s:(KL),s:{s:N,s:d,s:d},s:{s:N,s:N,s:d},s:s}", "phase",
             kPhases[size_t(now.phase)], "track", static_cast<unsigned long long>(now.track), "format", formatOf(now.format),
             "frames", static_cast<long long>(now.frames), "open", flag(now.open), "output", formatOf(now.given),
             "device", deviceOf(now.output), "volume",
@@ -330,12 +330,18 @@ PyObject *state(PyObject *self, PyObject *)
             "stalls", static_cast<unsigned long long>(now.stalls), "stalled", static_cast<unsigned long long>(now.stalled), "late",
             static_cast<unsigned long long>(now.late), "refused", static_cast<unsigned long long>(now.refused), "limited",
             static_cast<unsigned long long>(now.limited), "breaches",
-            static_cast<unsigned long long>(now.breaches), "wakes", static_cast<unsigned long long>(now.wakes), "codec",
+            static_cast<unsigned long long>(now.breaches), "wakes", static_cast<unsigned long long>(now.wakes), "news",
+            static_cast<unsigned long long>(now.news), "codec",
             now.format.rate ? kCodecs[size_t(now.codec)] : "", "at", static_cast<unsigned long long>(here.track),
             static_cast<long long>(here.frame), "equalizer", "on", flag(now.equalized), "highest", now.highest, "pregain",
             now.pregain, "speakers", "on", flag(now.staged), "there", speakersIn(now.there), "quieter", now.quieter,
             "ring", now.ring.c_str());
     });
+}
+
+PyObject *event(PyObject *self, PyObject *)
+{
+    return with(self, [](Player &player) { return PyLong_FromLongLong(static_cast<long long>(player.engine.event())); });
 }
 
 PyObject *advance(PyObject *self, PyObject *args)
@@ -477,6 +483,10 @@ PyMethodDef methods[] = {
       "The number only rises; the answer comes with the state's results. press: this play is the listener's own press on Play,\n"
       "which opens a listener's engine's way to a device. To every other engine it means nothing." },
     { "state", state, METH_NOARGS, "state() -> dict: everything about the engine at this moment." },
+    { "event", event, METH_NOARGS,
+      "event() -> int: a Windows event's handle, or a Linux eventfd, set while state() has something new to say and cleared by\n"
+      "asking for it. smp.audio.news.wait sleeps until then. Only what changes sets it, never a song that simply plays: the\n"
+      "place is to be computed from the state's clock and segments. It is for one host, and goes with the engine." },
     { "advance", advance, METH_VARARGS,
       "advance(frames) -> bytes: lets that much time pass and gives the sound played meanwhile, in the output's format." },
     { "close", close, METH_NOARGS, "close(): ends every thread of the engine. Its other methods refuse from then on." },

@@ -51,7 +51,9 @@ public:
     Moment moment() const
     {
         const double whole = std::floor(frame_);
-        return { int64_t(whole), pace_ > 0.0 ? time_ - std::llround((frame_ - whole) / pace_ * 1e9) : time_, pace_ };
+        const bool runs = pace_ > 0.0;
+        return { int64_t(whole), runs ? time_ - std::llround((frame_ - whole) / pace_ * 1e9) : time_, pace_,
+                 runs ? rate_ * (1.0 + drift_) : 0.0 };
     }
 
 private:

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <tuple>
 
 namespace srpss_audio {
 
@@ -11,6 +12,17 @@ constexpr uint32_t kMostSurprises = 4; // openings in a row that gave another fo
 constexpr size_t kFilters = 4;         // that are kept although nobody uses them now
 constexpr double kMostMore = 24.0;     // dB
 constexpr double kMostSeconds = 12.0;  // of a fade
+
+// What a host shows of a state, beside its clock, its segments and its results. Left out is what only counts, and what a
+// device says anew each moment.
+auto shown(const State &state)
+{
+    const OutputState &output = state.output;
+    return std::tie(state.phase, state.track, state.codec, state.format, state.frames, state.open, state.given, output.device,
+                    output.name, output.alone, output.ready, output.trouble.text, output.devices, state.volume, state.muted,
+                    state.wishes, state.gain, state.equalized, state.highest, state.pregain, state.there, state.staged,
+                    state.quieter, state.next, state.ring, state.pure, state.gaps);
+}
 } // namespace
 
 Segment State::where(int64_t sound) const
@@ -26,6 +38,16 @@ Segment State::where(int64_t sound) const
     if (found.track == track && frames >= 0)
         found.frame = std::min(found.frame, frames); // at another rate the last frame lasts a little longer
     return found;
+}
+
+bool State::isNews(const State &before) const
+{
+    const auto last = [](const State &state) { return state.results.empty() ? 0 : state.results.back().serial; };
+    const auto same = [](const Segment &one, const Segment &other) {
+        return one.sound == other.sound && one.track == other.track && one.frame == other.frame && one.rate == other.rate;
+    };
+    return last(*this) != last(before) || before.clock.misleads(clock) || shown(*this) != shown(before)
+        || !std::equal(segments.begin(), segments.end(), before.segments.begin(), before.segments.end(), same);
 }
 
 Engine::Engine(Output &output)
@@ -59,12 +81,34 @@ void Engine::command(Command command)
 
 State Engine::state()
 {
+    std::lock_guard lock(toldMutex_);
+    if (isSet_)
+        event_.clear(); // first: what changes from here on sets it again
+    isSet_ = false;
+    told_ = newest();
+    told_.news = news_;
+    return told_;
+}
+
+// Sets the event if whoever asks now would hear something new.
+void Engine::tell()
+{
+    std::lock_guard lock(toldMutex_);
+    if (isSet_ || !newest().isNews(told_))
+        return;
+    isSet_ = true;
+    ++news_;
+    event_.set();
+}
+
+State Engine::newest()
+{
     State state;
     {
         std::lock_guard lock(mutex_);
         state = state_;
     }
-    state.clock = render_.clock();
+    state.clock = render_.clock().kept();
     state.segments = mixer_.segments();
     state.stalls = mixer_.stalls();
     state.stalled = mixer_.stalled();
@@ -129,6 +173,7 @@ void Engine::run()
         output_.look(); // it may have become another one just now
         reap();
         publish();
+        tell();
     }
     output_.listen(nullptr);
 }

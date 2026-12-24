@@ -58,7 +58,8 @@ int64_t MemoryOutput::time() const
 Moment MemoryOutput::heard(int64_t given)
 {
     std::lock_guard lock(mutex_);
-    return { given, begun_ + given * 1000000000 / int64_t(format_.rate), double(format_.rate) };
+    const double pace = double(format_.rate);
+    return { given, begun_ + given * 1000000000 / int64_t(format_.rate), pace, pace };
 }
 
 void MemoryOutput::wake()

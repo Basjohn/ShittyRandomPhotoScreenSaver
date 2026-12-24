@@ -399,7 +399,8 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
   `MODULE_TARGETS`, so the products, the installers and the gitpack never see them.
 - **It has no Qt.** To compile, the runner installs only ninja. `native/audio/build.py` compiles it on Windows
   (`windows-2025`, its own C++ runtime built in) and Linux (Ubuntu 22.04), `native/audio/check.py --smp` loads and
-  checks it there.
+  checks it there. The check looks into the ring as a Visualizer does, so the runner gets numpy for it, pinned with its
+  hashes in `requirements_check.txt`; the module itself needs nothing but Python.
 - **The outside libraries** are listed with address and hash in `native/audio/libraries.json`; `libraries.py` fetches,
   checks and compiles them on the runner, and a cache keeps the result.
 - **Every build runs the core's own tests** (`native/audio/tests`), on both systems. Linux then runs them again under a
@@ -437,7 +438,7 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
   ```
 - **Before it is placed,** `tools/audio_module_build.py` compares ABI and Python API with the built commit's sources,
   the run's identity with GitHub, the checked file with the published one, and refuses a file that needs anything beyond
-  Windows' own kernel, COM and `avrt.dll` and `python3.dll`, or beyond glibc 2.35, libstdc++ and libgcc.
+  Windows' own kernel, COM, `advapi32.dll` and `avrt.dll` and `python3.dll`, or beyond glibc 2.35, libstdc++ and libgcc.
 - **It lands in** `release/audio_module/` and `release/linux/audio_module/`, with its licence texts and its manifest,
   the test player's in `audio_listener/` beside each. Reports are `build_evidence/<target>_build_<token>.log` and
   `<target>_{check,listener,tests,judge}_<token>.json`, on Linux also `_null_sink_`, `_tests_checked_` and `_controls_`,

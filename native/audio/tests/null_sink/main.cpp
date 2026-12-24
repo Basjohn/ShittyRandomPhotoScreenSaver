@@ -21,6 +21,7 @@
 
 #include "../../src/device/device_output.h"
 #include "../../src/device/pulse.h"
+#include "../event_view.h"
 #include "../player.h"
 #include "../ring_view.h"
 #include "guard.h"
@@ -293,8 +294,9 @@ TEST(a_real_server_is_given_every_number_of_the_song)
          + std::to_string(pace) + ", gaps counted " + std::to_string(player.state().output.gaps) + ", heard " + std::to_string(holes));
 }
 
-// What a Visualizer gets while the song is really played: how old the clock is that it computes from, how far that is from
-// the truth, and how soon it sees that the sound has stopped.
+// What a Visualizer gets while the song is really played: how old the clock is that it computes from, and how soon it sees
+// that the sound has stopped. Beside it a host that asks for the state only when the event says so, and how far the place is
+// that it computes from what it was told last.
 TEST(the_ring_follows_a_real_server)
 {
     const Server server;
@@ -305,18 +307,22 @@ TEST(the_ring_follows_a_real_server)
     player.track(makeWav(song), 1);
     player.send(Kind::Play);
     CHECK(within(5, [&] { return player.place() > kSecond / 2; }));
-    const View view(player.state().ring);
-    int64_t oldest = 0, least = kNever, wrong = 0, looks = 0;
+    State known = player.state();
+    const View view(known.ring);
+    int64_t oldest = 0, least = kNever, wrong = 0, looks = 0, told = 0;
     double furthest = 0; // frames
-    const int64_t from = player.output.now(), wakes = int64_t(player.state().wakes);
+    const int64_t from = player.output.now(), wakes = int64_t(known.wakes);
     while (player.output.now() - from < 6000000000) {
+        if (isSet(player.engine.event())) {
+            known = player.state();
+            ++told;
+        }
         const int64_t time = player.output.now();
         const View::Header header = view.header();
-        const State state = player.state();
         const int64_t place = header.place(time);
         oldest = std::max(oldest, player.output.now() - header.now.renewed);
         least = std::min(least, header.lane.written - place);
-        furthest = std::max(furthest, std::abs(double(place - state.clock.at(time))));
+        furthest = std::max(furthest, std::abs(double(place - known.clock.at(time))));
         const std::vector<float> seen = view.heard(time, 1024);
         CHECK_SAME(seen.size(), size_t(2048));
         const int64_t first = view.header().place(time) - 1024;
@@ -329,6 +335,8 @@ TEST(the_ring_follows_a_real_server)
     CHECK_SAME(wrong, int64_t(0));
     CHECK(least > kSecond / 4);
     CHECK(oldest < ring::kDeadAfter / 2);
+    CHECK(furthest < 0.02 * double(kSecond));
+    CHECK(told <= 6); // the clock finds the server's pace in the first seconds
     player.send(Kind::Pause);
     const int64_t asked = player.output.now();
     CHECK(within(2, [&] {
@@ -338,10 +346,10 @@ TEST(the_ring_follows_a_real_server)
     const double silent = double(player.output.now() - asked) * 1e-6;
     CHECK(silent < 1000);
     CHECK_SAME(player.state().breaches, uint64_t(0));
-    note(std::to_string(looks) + " looks: the clock was at most " + std::to_string(double(oldest) * 1e-6) + " ms old, the place "
-         + std::to_string(furthest / 48.0) + " ms from the engine's own, " + std::to_string(double(least) / 48.0)
-         + " ms lay ahead; silent " + std::to_string(silent) + " ms after the pause; all threads woke "
-         + std::to_string(int64_t(woken)) + " times a minute");
+    note(std::to_string(looks) + " looks: the clock was at most " + std::to_string(double(oldest) * 1e-6) + " ms old, "
+         + std::to_string(double(least) / 48.0) + " ms lay ahead; silent " + std::to_string(silent)
+         + " ms after the pause; a host was told " + std::to_string(told) + " times in six seconds, and its place was within "
+         + std::to_string(furthest / 48.0) + " ms; all threads woke " + std::to_string(int64_t(woken)) + " times a minute");
 }
 
 TEST(a_real_server_is_let_go_in_a_long_pause_and_opened_again)

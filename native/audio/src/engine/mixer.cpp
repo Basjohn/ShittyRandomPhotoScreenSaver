@@ -425,8 +425,11 @@ void Mixer::mark(Lane &lane, const Reel::Name &name, int64_t place)
 
 void Mixer::publish(const Lane &lane)
 {
-    std::lock_guard lock(mutex_);
-    segments_ = lane.segments;
+    {
+        std::lock_guard lock(mutex_);
+        segments_ = lane.segments;
+    }
+    control_.ring(); // a part of the state has changed
 }
 
 // Brings the ring up to what will be heard, as far as that is certain, and tells the time. A take that is offered counts as

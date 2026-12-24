@@ -93,6 +93,7 @@ add_library(srpss_audio OBJECT
     src/engine/song.cpp
     src/io/file_reader.cpp
     src/io/shared_memory.cpp
+    src/io/system_event.cpp
     src/sound/curve.cpp
     src/sound/equalizer.cpp
     src/sound/limiter.cpp
@@ -202,6 +203,7 @@ add_executable(srpss_audio_tests
     tests/device_test.cpp
     tests/engine_test.cpp
     tests/equalizer_test.cpp
+    tests/event_test.cpp
     tests/file_test.cpp
     tests/flac_test.cpp
     tests/harness.cpp

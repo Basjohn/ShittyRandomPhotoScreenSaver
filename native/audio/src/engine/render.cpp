@@ -148,7 +148,7 @@ void Render::breakOff()
         const int64_t last = told_.frame + heard.frame - toldAt_, most = std::min(told_.until, position);
         told_.until = std::clamp(last, std::min(told_.since, most), most);
     }
-    told_.pace = 0.0;
+    told_.pace = told_.lasting = 0.0;
     told_.frame = told_.until;
     clock_.write(told_);
     fade_ = { 0.0, 0.0, position, 0 };
@@ -237,15 +237,22 @@ void Render::period()
     std::fill(dithered_.begin() + ptrdiff_t(done), dithered_.begin() + ptrdiff_t(count), uint8_t(0));
     convert(count);
     if (done > 0) {
+        alike_ = pure == pure_.load() ? alike_ + done : 0;
         pure_.store(pure);
+        if (alike_ >= format_.rate && alike_ - done < format_.rate)
+            control_.ring(); // the limiter can change it with every frame: only what lasts is worth telling
         const Moment heard = output_.heard(delivered_);
         told_ = { stream_, format_.rate, heard.pace, first + heard.frame - delivered_, heard.time, resumes_ ? first : told_.since,
-                  stop(coming_ ? coming_ : playing_), fade_ };
+                  stop(coming_ ? coming_ : playing_), fade_, heard.lasting };
         toldAt_ = heard.frame;
     } else {
         told_.until = position; // it stands, and the end of it may still be on its way to the ear
     }
     clock_.write(told_);
+    if (known_.misleads(told_)) {
+        known_ = told_.kept();
+        control_.ring(); // so that whoever computes from the old one is told
+    }
     resumes_ = done < count;
     owed_ = std::max<int64_t>((done > 0 ? held_ : owed_) - (count - done), 0);
     delivered_ += count;
