@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -295,6 +296,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         parser.error("no command after --")
+    program = shutil.which(command[0])
+    if program is None:                 # said now, not after an hour of waiting
+        parser.error(f"no such program: {command[0]}")
+    command = [os.path.abspath(program), *command[1:]]
     what = args.what or f"{Path.cwd().name}: {' '.join(command)[:120]}"
     return run(command, turns=turns, what=what, minutes=args.wait_minutes, ahead=args.ahead, alone=args.alone)
 

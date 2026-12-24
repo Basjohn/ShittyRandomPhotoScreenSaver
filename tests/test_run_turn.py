@@ -252,3 +252,16 @@ def test_a_run_inside_a_run_takes_no_second_turn(tmp_path, monkeypatch):
     assert run_turn.run([sys.executable, "-c", "raise SystemExit(3)"], turns=_turns(tmp_path, 0.0), what="mine",
                         minutes=5.0) == 3
     assert time.monotonic() - started < 60
+
+
+def test_a_program_is_looked_for_before_the_wait_and_a_relative_path_works(tmp_path, monkeypatch, capsys):
+    """24 Dec: a relative path to Python waited three quarters of an hour for its turn and then could not be started."""
+    started = []
+    monkeypatch.setattr(run_turn, "run", lambda command, **_options: started.append(command) or 0)
+    with pytest.raises(SystemExit) as stopped:
+        run_turn.main(["--", "no/such/python.exe", "x.py"])
+    assert stopped.value.code and not started and "no/such/python.exe" in capsys.readouterr().err
+    program = Path(sys.executable)
+    monkeypatch.chdir(program.parent.parent)
+    assert run_turn.main(["--", f"{program.parent.name}/{program.name}", "x.py"]) == 0
+    assert Path(started[0][0]) == Path(os.path.abspath(program)) and started[0][1:] == ["x.py"]
