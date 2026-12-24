@@ -284,31 +284,3 @@ def test_script_quick_actions_preserve_editor_truth_and_use_captured_runner(comm
     assert tab.script_input.toPlainText() == module.SHADER_REGEN_COMMAND
     assert launched == [('powershell', module.SHADER_REGEN_COMMAND, False)]
     assert not tab.script_external.isChecked()
-
-
-def test_godzip_explicit_navigation_preserves_all_three_buttons(command_tab, qt_app):
-    """Right navigation reserves its own width and left tabs can scroll independently."""
-    tab, module = command_tab
-    window = tab.window
-    from tests._invisible_windows import keep_off_screen
-    keep_off_screen(window)
-    window.show()
-    qt_app.processEvents()
-    nav = window.right_nav
-    assert window.tabs.cornerWidget(module.Qt.Corner.TopRightCorner) is None
-    assert window.primary_tab_bar.usesScrollButtons()
-    assert not window.tabs.tabBar().isVisible()
-    buttons = (window.run_tab_button, window.cmd_tab_button, window.foundries_tab_button)
-    assert [button.text() for button in buttons] == ["RUN", "CMD", "FOUNDRIES"]
-    assert nav.width() >= sum(button.width() for button in buttons) + 2 * 5
-    for button in buttons:
-        assert button.parentWidget() is nav
-        assert button.geometry().right() <= nav.width()
-        assert button.geometry().bottom() <= nav.height()
-    assert nav.geometry().right() <= window.tabs.geometry().right()
-    window.foundries_tab_button.click()
-    qt_app.processEvents()
-    assert window.tabs.currentWidget() is window.foundries_tab
-    window.primary_tab_bar.setCurrentIndex(2)
-    qt_app.processEvents()
-    assert window.tabs.currentWidget() is window.diff_tab

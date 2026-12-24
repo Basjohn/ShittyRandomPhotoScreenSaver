@@ -75,8 +75,8 @@ load session. The boxes own the status.
   asserts a real preset's name, count, file, key/value, rendered pixel, screenshot or response. Convert to synthetic
   test-owned settings, isolated temporary preset-shaped files and controlled recorded/synthetic audio. **Do not delete
   tests merely to pass**: preserve their real schema/serialization/migration/response contracts with independent
-  negative controls. The current `test_3d_curated_preset_ownership.py` and
-  `test_foundry_nav_and_eb_postport_20261119.py` deserve inspection, not presumed guilt without reading. Protect the
+  negative controls. The current `test_3d_curated_preset_ownership.py`
+  deserves inspection, not presumed guilt without reading. Protect the
   operator's mutable files; no auto-repair, no pinning or replacement of curated presets. New Studio integrations must
   not introduce any such test.
 - [ ] **The runner's GPU lane by what a file does, not its name (20 Dec).** `tests/run_chunked.py`'s `_gpu_exclusive`

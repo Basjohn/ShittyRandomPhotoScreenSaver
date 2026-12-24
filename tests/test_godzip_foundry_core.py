@@ -266,17 +266,20 @@ def test_legacy_zip_is_unknown_age_and_has_no_implicit_debris(tmp_path: Path) ->
     assert any("never infer deletion" in warning for warning in inspection.warnings)
 
 
-def test_ui_persists_preferences_repo_locally_not_in_global_appdata() -> None:
-    source = (TOOLS_DIR / "godzip_foundry.py").read_text(encoding="utf-8")
+def test_tool_choices_are_kept_inside_the_repo_and_survive_a_broken_file(tmp_path: Path) -> None:
+    import foundry_local_state as state
 
-    # Static architecture bar: repo-local JSON owns Foundry preferences. Do not
-    # freeze unrelated icon names, button wiring, refresh spelling or tab layout.
-    # SOURCE-ORACLE INVARIANT: Foundry preferences must remain repository-local.
-    assert '".godzip_foundry"' in source
-    assert "QSettings" not in source
-    assert 'return repo_root.resolve() / _LOCAL_STATE_DIR / _LOCAL_SETTINGS_FILE' in source
-    assert '_save_local_setting(self.repo_root' in source
-
+    assert state.load(tmp_path, "godzip") == {}
+    state.save(tmp_path, "godzip", {"folder": "D:/x"})
+    state.save(tmp_path, "godzip", {"page": "run"})
+    path = state.state_path(tmp_path, "godzip")
+    assert path.is_relative_to(tmp_path)
+    assert state.load(tmp_path, "godzip") == {"folder": "D:/x", "page": "run"}
+    written = path.stat().st_mtime_ns
+    state.save(tmp_path, "godzip", {"page": "run"})
+    assert path.stat().st_mtime_ns == written, "nothing changed, nothing is written"
+    path.write_text("{ not json", encoding="utf-8")
+    assert state.load(tmp_path, "godzip") == {}
 
 
 def test_reserved_godzip_metadata_can_be_moved_as_debris_but_not_replaced(tmp_path: Path) -> None:

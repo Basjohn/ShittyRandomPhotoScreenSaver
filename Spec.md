@@ -18,16 +18,15 @@ owner without shutting down the process-wide backend.
 
 Operator music capture and replay format are documented in `Docs/Reference/Harness_Index.md`;
 `Docs/Guides/Fast_Reactivity_Baselines.md` owns the Vulkan reactivity fingerprint method, local recording-corpus
-protection, durable reference compatibility across driver, Windows and ABI updates, warm-window proof budgets and
-native timing identity/coverage limits; `Current_Plan.md` owns any remaining proof work.
-Native performance admission and Vulkan upscaling eligibility are owned by
-`Docs/Guardrails/Performance_Optimization_Contract.md`; investigate waste and churn before upscaling.
-Spectrum's display-filter ownership, physical motion-span transport and retained family behavior are documented in
-`Docs/Reference/Visualizer_Reference.md` under Spectrum display filtering; measured evidence and acceptance limits
-live in `Docs/Diagnostics/Spectrum_Filter_Reproduction.md`.
-`tools/music_recorder.py` is the standalone DPR-aware 60-second clip UI. Capture remains private to the tool,
-with no added runtime owner or idle recorder timer. GODZIP Foundry's FOUNDRIES tab also provides a separate
-TOOLS quick-launch section; its maintained entries and launch contract live in that same Harness Index.
+protection, durable reference compatibility across driver, Windows and ABI updates, warm-window proof budgets and native
+timing identity/coverage limits; `Current_Plan.md` owns any remaining proof work. Native performance admission and
+Vulkan upscaling eligibility are owned by `Docs/Guardrails/Performance_Optimization_Contract.md`; investigate waste and
+churn before upscaling. Spectrum's display-filter ownership, physical motion-span transport and retained family behavior
+are documented in `Docs/Reference/Visualizer_Reference.md` under Spectrum display filtering; measured evidence and
+acceptance limits live in `Docs/Diagnostics/Spectrum_Filter_Reproduction.md`. `tools/music_recorder.py` is the
+standalone DPR-aware 60-second clip UI. Capture remains private to the tool, with no added runtime owner or idle
+recorder timer. GODZIP Foundry's FOUNDRIES page starts the operator's tools; its entries and launch contract live in
+that same Harness Index.
 
 Visualizer defaults and hover/Edit preset-navigation controls are documented in
 [Visualizer Reference](Docs/Reference/Visualizer_Reference.md#preset-navigation-glyphs).

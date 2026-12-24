@@ -139,7 +139,7 @@ the production render host; `--visual` review sheets; `--write`/`--write-visual`
 `replay_clip(..., overrides=..., snapshots_at=...)` serves Settings-model overrides and published snapshots for such
 captures.
 
-**Music recorder UI:** choose **GODZIP Foundry → FOUNDRIES → TOOLS → MUSIC CLIP RECORDER**,
+**Music recorder UI:** choose **GODZIP Foundry → FOUNDRIES → Music Clip Recorder**,
 or run `.venv\Scripts\python.exe tools\music_recorder.py`. Enter a friendly clip name,
 play music, then choose **Record 60-second clip**. This records system loopback, not the microphone. Qt logical
 coordinates, vector painting and a scrollable layout support fractional/per-monitor DPR without an image scale cache.
@@ -233,11 +233,16 @@ shutdown/lifecycle ownership and should be isolated rather than hidden with a lo
 
 ### GODZIP Foundry operator commands
 
-The **FOUNDRIES** tab keeps authoring/build Foundries above a **TOOLS** divider. Tools offers **Music Clip
-Recorder** and **Visualizer Preset Repair** (`tools/visualizer_preset_repair.py`, interactive mode only).
-Launch buttons use the repository's Python environment and working directory, open independent GUI processes
-without an extra Windows console, and never start a recording, repair or build automatically. The scrollable tab
-uses the shared Foundry theme and Qt logical sizing; it adds no tool imports, background workers or polling while idle.
+The **FOUNDRIES** page holds one card for each tool the operator starts by hand (`LAUNCHERS` in
+`tools/godzip_foundry.py`), three groups: build, defaults and themes; visualizers, pictures and music; checks. A click
+starts the tool with the repository's own `.venv` Python and working directory; **Copy** gives the same command as a
+PowerShell line. A tool with a window opens as a process of its own without a console, a check runs on the CMD page
+where its answer is read, and **Song Look** only fills CMD's editor in, since its command has something to choose.
+Nothing starts a recording, a repair or a build by itself. A new tool for the operator gets its line there; the page
+imports no tool and polls nothing.
+
+The window opens on the page it was closed on (RUN at first). The path in its header opens the folder, the CLEAN / DIRTY
+chip opens PUSH, and branch, commit and chip are read from Git again whenever the window comes to the front.
 
 Launch `python tools\godzip_foundry.py` from the current repo environment. Normal CREATE hard-excludes root `assets/`,
 `ui/assets/`, `themes/` and `references/`, even when manually selected. Manifest v2 is a closed byte inventory of the

@@ -22,6 +22,7 @@ import subprocess
 import threading
 import time
 import zipfile
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePosixPath
 import sys
@@ -197,11 +198,12 @@ for _import_root in (_SCRIPT_DIR, _REPO_IMPORT_ROOT):
         sys.path.insert(0, str(_import_root))
 
 try:
-    from PySide6.QtCore import QObject, QPoint, QProcess, Qt, QTimer, QUrl, Signal
-    from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon
+    from PySide6.QtCore import QEvent, QObject, QPoint, QProcess, Qt, QTimer, QUrl, Signal
+    from PySide6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QKeySequence, QShortcut
     from PySide6.QtWidgets import (
         QAbstractItemView,
         QApplication,
+        QButtonGroup,
         QCheckBox,
         QComboBox,
         QDialog,
@@ -217,11 +219,9 @@ try:
         QMainWindow,
         QPlainTextEdit,
         QProgressBar,
-        QScrollArea,
         QSizePolicy,
         QPushButton,
         QSplitter,
-        QTabBar,
         QTabWidget,
         QToolButton,
         QTreeWidget,
@@ -291,6 +291,8 @@ from godzip_foundry_core import (  # noqa: E402
     validate_repo_relpath,
     write_debris_manifest,
 )
+import foundry_local_state  # noqa: E402
+from godzip_foundry_widgets import ElidedLabel, FlagItem, LauncherCard, PathLink, WrapGrid, scrolling_page  # noqa: E402
 from godzip_logzip_retention import create_chest_logzip, logzip_chest  # noqa: E402
 from godzip_foundry_theme import (  # noqa: E402
     FOUNDRY_DEFAULT_THEME_ID,
@@ -541,48 +543,13 @@ def _inside_repo(repo_root: Path, path: Path) -> str:
         raise GodzipError(f"Path is outside the repository: {path}") from exc
 
 
-_LOCAL_STATE_DIR = ".godzip_foundry"
-_LOCAL_SETTINGS_FILE = "settings.json"
-
-
-def _local_settings_path(repo_root: Path) -> Path:
-    """Return the repo-bound Foundry settings path. Never use global app data."""
-    return repo_root.resolve() / _LOCAL_STATE_DIR / _LOCAL_SETTINGS_FILE
-
-
 def _load_local_settings(repo_root: Path) -> dict[str, Any]:
-    path = _local_settings_path(repo_root)
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (FileNotFoundError, OSError, json.JSONDecodeError):
-        return {}
-    return payload if isinstance(payload, dict) else {}
+    """What this window remembers, in the repository's own ignored folder (``foundry_local_state``)."""
+    return foundry_local_state.load(repo_root, "settings")
 
 
 def _save_local_setting(repo_root: Path, key: str, value: Any) -> None:
-    """Atomically persist a small preference inside the current repository.
-
-    Use a process/thread-specific sibling temp file so two Foundry instances do
-    not trample the same fixed ``settings.json.tmp`` staging path.
-    """
-    path = _local_settings_path(repo_root)
-    state = _load_local_settings(repo_root)
-    state[str(key)] = value
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(
-        f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
-    )
-    try:
-        temp.write_text(
-            json.dumps(state, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
-            encoding="utf-8",
-        )
-        os.replace(temp, path)
-    finally:
-        try:
-            temp.unlink(missing_ok=True)
-        except OSError:
-            pass
+    foundry_local_state.save(repo_root, "settings", {key: value})
 
 
 class CheckPathTree(QTreeWidget):
@@ -1050,14 +1017,6 @@ class CreateTab(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        intro = Panel()
-        intro_l = QVBoxLayout(intro)
-        intro_l.setContentsMargins(14, 12, 14, 12)
-        title = QLabel("CREATE GOD ZIP")
-        title.setObjectName("sectionTitle")
-        intro_l.addWidget(title)
-        layout.addWidget(intro)
-
         controls = QHBoxLayout()
         layout.addLayout(controls)
         self.filter_edit = QLineEdit()
@@ -1085,8 +1044,8 @@ class CreateTab(QWidget):
         footer = Panel()
         foot = QVBoxLayout(footer)
         foot.setContentsMargins(14, 12, 14, 12)
-        row = QHBoxLayout()
-        foot.addLayout(row)
+        places = QGridLayout()
+        foot.addLayout(places)
         self.output_edit = QLineEdit()
         local_settings = _load_local_settings(self.repo_root)
         remembered = str(local_settings.get("output_dir", str(self.repo_root.parent)))
@@ -1096,19 +1055,19 @@ class CreateTab(QWidget):
         open_saved = QPushButton("Open Saved Folder")
         open_saved.setToolTip("Open the current GODZIP output folder in the system file manager.")
         open_saved.clicked.connect(self.open_saved_folder)
-        row.addWidget(QLabel("Output"))
-        row.addWidget(self.output_edit, 1)
-        row.addWidget(browse)
-        row.addWidget(open_saved)
-        row2 = QHBoxLayout()
-        foot.addLayout(row2)
+        places.addWidget(QLabel("Output"), 0, 0)
+        places.addWidget(self.output_edit, 0, 1)
+        places.addWidget(browse, 0, 2)
+        places.addWidget(open_saved, 0, 3)
+        places.setColumnStretch(1, 1)
         self._auto_name = suggested_godzip_name(self.repo_root)
         self.name_edit = QLineEdit(self._auto_name)
-        self.include_debris = QCheckBox("Include checked Manual/Imported debris instructions")
+        self.include_debris = QCheckBox("Include the checked debris instructions")
+        self.include_debris.setToolTip("Those of the DEBRIS page under Manual and Imported.")
         self.include_debris.setChecked(True)
-        row2.addWidget(QLabel("Name"))
-        row2.addWidget(self.name_edit, 1)
-        row2.addWidget(self.include_debris)
+        places.addWidget(QLabel("Name"), 1, 0)
+        places.addWidget(self.name_edit, 1, 1)
+        places.addWidget(self.include_debris, 1, 2, 1, 2)
         action = QHBoxLayout()
         foot.addLayout(action)
         self.summary = QLabel()
@@ -2030,15 +1989,16 @@ class DebrisTab(QWidget):
 
         row = QHBoxLayout()
         debris_layout.addLayout(row)
-        for label, handler in (
-            ("Add Files…", self.add_files),
-            ("Add Folder…", self.add_folder),
-            ("Load Manifest / GODZIP…", self.load_manifest),
-            ("Export Checked Manifest…", self.export_manifest),
-            ("Remove Rows", self.remove_selected_rows),
-            ("Clear Manual/Imported", self.clear_nonarchive),
+        for label, handler, about in (
+            ("Add Files…", self.add_files, ""),
+            ("Add Folder…", self.add_folder, ""),
+            ("Load List…", self.load_manifest, "Take the debris list of a manifest or a GODZIP"),
+            ("Save List…", self.export_manifest, "Write the checked rows as a manifest"),
+            ("Remove Rows", self.remove_selected_rows, ""),
+            ("Clear Added", self.clear_nonarchive, "Remove the manual and imported rows; an archive's stay"),
         ):
             b = QPushButton(label)
+            b.setToolTip(about)
             b.clicked.connect(handler)
             row.addWidget(b)
         row.addStretch(1)
@@ -2672,9 +2632,8 @@ class LogzipTab(QWidget):
         fl.addLayout(summary_box, 1)
         self.summary = QLabel("Not scanned yet.")
         self.summary.setObjectName("muted")
-        self.destination = QLabel("")
+        self.destination = ElidedLabel(elide=Qt.TextElideMode.ElideMiddle)
         self.destination.setObjectName("faint")
-        self.destination.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         summary_box.addWidget(self.summary)
         summary_box.addWidget(self.destination)
         self.button = QPushButton("Create Logzip")
@@ -2759,9 +2718,9 @@ class LogzipTab(QWidget):
         self.summary.setText(f"{len(names)} file(s) · {human_size(size)} · HEAD {git_head(self.repo_root)[:10]}")
         try:
             target = suggested_logzip_path(self.repo_root, self._output_dir())
-            self.destination.setText(f"Destination: {target}")
+            self.destination.show_text(f"Destination: {target}")
         except Exception as exc:
-            self.destination.setText(f"Destination unavailable: {exc}")
+            self.destination.show_text(f"Destination unavailable: {exc}")
         self.button.setEnabled(bool(names))
 
     def create(self) -> None:
@@ -3393,34 +3352,20 @@ class RunTab(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(10)
 
-        intro = Panel()
-        il = QVBoxLayout(intro)
-        il.setContentsMargins(14, 12, 14, 12)
-        title = QLabel("RUN SRPSS")
-        title.setObjectName("sectionTitle")
-        il.addWidget(title)
-        desc = QLabel(
-            "Launch the repo through its own .venv Python in a separate console. "
-            "The normal console closes automatically when SRPSS exits; keep-open is opt-in."
-        )
-        desc.setWordWrap(True)
-        desc.setObjectName("muted")
-        il.addWidget(desc)
-        layout.addWidget(intro)
-
-        controls = Panel()
-        cl = QVBoxLayout(controls)
-        cl.setContentsMargins(14, 12, 14, 12)
+        flags_panel = Panel()
+        fl = QVBoxLayout(flags_panel)
+        fl.setContentsMargins(14, 12, 14, 12)
         row = QHBoxLayout()
-        cl.addLayout(row)
-        row.addWidget(QLabel("Entrypoint"))
+        fl.addLayout(row)
+        entry = QLabel("Start")
+        entry.setToolTip("The repo's own entry points, through its .venv Python, in a console of their own.")
+        row.addWidget(entry)
         self.entrypoint_combo = QComboBox()
         self.entrypoint_combo.addItems(list(RUN_ENTRYPOINTS))
         self.entrypoint_combo.currentTextChanged.connect(self._selection_changed)
         row.addWidget(self.entrypoint_combo)
-        self.python_label = QLabel()
+        self.python_label = ElidedLabel(elide=Qt.TextElideMode.ElideMiddle)
         self.python_label.setObjectName("faint")
-        self.python_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         row.addWidget(self.python_label, 1)
         self.linux_toggle = QPushButton("Linux")
         self.linux_toggle.setCheckable(True)
@@ -3433,14 +3378,10 @@ class RunTab(QWidget):
         )
         self.linux_toggle.toggled.connect(self._linux_toggled)
         row.addWidget(self.linux_toggle)
-        refresh = QPushButton("Refresh CLI")
+        refresh = QPushButton("Refresh Flags")
+        refresh.setToolTip("Read main.py's switches again, and the choices of the last run.")
         refresh.clicked.connect(self.refresh_flags)
         row.addWidget(refresh)
-        layout.addWidget(controls)
-
-        flags_panel = Panel()
-        fl = QVBoxLayout(flags_panel)
-        fl.setContentsMargins(14, 12, 14, 12)
         heading = QHBoxLayout()
         fl.addLayout(heading)
         label = QLabel("RUNTIME / DIAGNOSTIC FLAGS")
@@ -3455,31 +3396,41 @@ class RunTab(QWidget):
             button = QPushButton(text)
             button.clicked.connect(handler)
             heading.addWidget(button)
-        self.flags_host = QWidget()
-        self.flags_grid = QGridLayout(self.flags_host)
-        self.flags_grid.setContentsMargins(0, 4, 0, 0)
-        self.flags_grid.setHorizontalSpacing(20)
-        self.flags_grid.setVerticalSpacing(5)
-        fl.addWidget(self.flags_host)
-        layout.addWidget(flags_panel)
+        # Every flag keeps its own height at every window size: what does not fit is scrolled to, and the command with
+        # its RUN button stays in sight under it.
+        self.flags_area, flags_column = scrolling_page(flags_panel)
+        self.flags_host = WrapGrid(300, columns=4, spacing=(18, 9))
+        flags_column.setContentsMargins(0, 4, 8, 4)
+        flags_column.addWidget(self.flags_host)
+        flags_column.addStretch(1)
+        fl.addWidget(self.flags_area, 1)
+        layout.addWidget(flags_panel, 1)
 
         command_panel = Panel()
         cp = QVBoxLayout(command_panel)
         cp.setContentsMargins(14, 12, 14, 12)
-        cp.addWidget(QLabel("COMMAND PREVIEW"))
+        preview_row = QHBoxLayout()
+        cp.addLayout(preview_row)
         self.command_preview = QLineEdit()
+        self.command_preview.setObjectName("commandLine")
         self.command_preview.setReadOnly(True)
-        cp.addWidget(self.command_preview)
+        self.command_preview.setToolTip("Exactly what RUN starts")
+        preview_row.addWidget(self.command_preview, 1)
+        copy = QPushButton("Copy")
+        copy.setToolTip("Copy this command")
+        copy.clicked.connect(lambda: self.window.copy_text(self.command_preview.text(), "The run command"))
+        preview_row.addWidget(copy)
         bottom = QHBoxLayout()
+        bottom.setSpacing(18)
         cp.addLayout(bottom)
-        self.keep_console = QCheckBox("Keep console open after SRPSS exits")
+        self.keep_console = QCheckBox("Keep the console open")
         self.keep_console.setToolTip(
             "Off (default): the dedicated console closes naturally with Python. "
             "On: launch through cmd /k so the console remains for inspection."
         )
         self.keep_console.toggled.connect(self._keep_console_toggled)
         bottom.addWidget(self.keep_console)
-        self.auto_logzip = QCheckBox("LogZIP after run automatically")
+        self.auto_logzip = QCheckBox("LogZIP after the run")
         self.auto_logzip.setToolTip(
             "After the launched SRPSS Python process has fully exited, bundle all direct loose /logs files "
             "to repo/logs/evidence_chest, keeping at most five archives per Git HEAD. "
@@ -3488,7 +3439,7 @@ class RunTab(QWidget):
         )
         self.auto_logzip.toggled.connect(self._auto_logzip_toggled)
         bottom.addWidget(self.auto_logzip)
-        self.open_logzip_folder = QCheckBox("Open Logzipped Folder After Zip")
+        self.open_logzip_folder = QCheckBox("Then open its folder")
         self.open_logzip_folder.setToolTip(
             "After an automatic LOGZIP has been created and verified, open its "
             "logs/evidence_chest destination in the system file manager. "
@@ -3496,26 +3447,31 @@ class RunTab(QWidget):
         )
         bottom.addWidget(self.open_logzip_folder)
         bottom.addStretch(1)
+        logs = QPushButton("Open Logs")
+        logs.setToolTip("Open the repo's logs folder")
+        logs.clicked.connect(self._open_logs)
+        bottom.addWidget(logs)
         self.launch_button = QPushButton("RUN")
-        self.launch_button.setObjectName("primaryButton")
+        self.launch_button.setMinimumWidth(150)
+        self.launch_button.setObjectName("runButton")
         self.launch_button.clicked.connect(self.launch)
         bottom.addWidget(self.launch_button)
         self.run_status = QLabel()
         self.run_status.setObjectName("muted")
+        self.run_status.setWordWrap(True)
         cp.addWidget(self.run_status)
         layout.addWidget(command_panel)
-        layout.addStretch(1)
+
+    def _open_logs(self) -> None:
+        logs = self.repo_root.joinpath(*(("logs", "linux") if self.linux_toggle.isChecked() else ("logs",)))
+        self.window.open_folder(logs, label="logs folder")
 
     def ensure_loaded(self) -> None:
         if not self._loaded_once:
             self.refresh_flags()
 
     def _clear_flag_widgets(self) -> None:
-        while self.flags_grid.count():
-            item = self.flags_grid.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.deleteLater()
+        self.flags_host.clear()
         self.flag_checks.clear()
 
     def refresh_flags(self) -> None:
@@ -3535,15 +3491,12 @@ class RunTab(QWidget):
                 selected = {flag for flag in RUN_DEFAULT_FLAGS if flag in self._flags}
 
             self._clear_flag_widgets()
-            for index, flag in enumerate(self._flags):
-                check = QCheckBox(flag)
-                check.setChecked(flag in selected)
-                check.setToolTip(run_flag_description(flag))
-                check.stateChanged.connect(self._selection_changed)
-                self.flag_checks[flag] = check
-                row = index // 3
-                col = index % 3
-                self.flags_grid.addWidget(check, row, col)
+            for flag in self._flags:
+                item = FlagItem(flag, run_flag_description(flag))
+                item.check.setChecked(flag in selected)
+                item.check.stateChanged.connect(self._selection_changed)
+                self.flag_checks[flag] = item.check
+                self.flags_host.add(item)
 
             self.linux_toggle.setChecked(bool(settings.get("run_linux", False)))
             auto_logzip = bool(settings.get("run_auto_logzip_after_exit", False))
@@ -3589,9 +3542,9 @@ class RunTab(QWidget):
 
     def _show_python(self) -> None:
         if self.linux_toggle.isChecked():
-            self.python_label.setText(f"WSL {WSL_DISTRO}: {wsl_path(self.repo_root)}/{LINUX_VENV_DIR}/bin/python")
+            self.python_label.show_text(f"WSL {WSL_DISTRO}: {wsl_path(self.repo_root)}/{LINUX_VENV_DIR}/bin/python")
         else:
-            self.python_label.setText(str(repo_venv_python(self.repo_root)))
+            self.python_label.show_text(str(repo_venv_python(self.repo_root)))
 
     def _linux_toggled(self, _checked: bool) -> None:
         if not self._building:
@@ -3625,6 +3578,7 @@ class RunTab(QWidget):
 
     def _update_preview(self) -> None:
         self.command_preview.setText(self._display_command())
+        self.command_preview.setCursorPosition(0)                 # a long command shows its beginning
         try:
             build_run_command(
                 self.repo_root,
@@ -3877,61 +3831,34 @@ class CommandTab(QWidget):
     def _build_ui(self) -> None:
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        scrolling = QScrollArea(self)
-        scrolling.setWidgetResizable(True)
-        scrolling.setFrameShape(QFrame.Shape.NoFrame)
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(10)
-        scrolling.setWidget(content)
+        scrolling, layout = scrolling_page(self)
         outer.addWidget(scrolling)
 
-        panel_l = self._section(layout, "shells", "REPO COMMAND SHELLS")
-        desc = QLabel(
-            "Open a terminal directly at the repository root. Administrator mode is opt-in because Windows will show UAC."
-        )
-        desc.setObjectName("muted")
-        desc.setWordWrap(True)
-        panel_l.addWidget(desc)
-
-        path = QLabel(str(self.repo_root))
-        path.setObjectName("repoPath")
-        path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        panel_l.addWidget(path)
-
+        self._page = scrolling
+        panel_l = self._section(layout, "shells", "TERMINALS AT THE REPO")
         local = _load_local_settings(self.repo_root)
-        self.admin = QCheckBox("Run terminal as Administrator")
+        shells = QHBoxLayout()
+        panel_l.addLayout(shells)
+        for label, kind in (("PowerShell", "powershell"), ("CMD", "cmd"), ("Bash", "bash")):
+            button = QPushButton(label)
+            button.setMinimumWidth(112)
+            button.clicked.connect(lambda _checked=False, shell=kind: self._launch(shell))
+            shells.addWidget(button)
+        shells.addSpacing(8)
+        self.admin = QCheckBox("As administrator")
+        self.admin.setToolTip("Windows asks before it opens such a terminal.")
         self.admin.setChecked(bool(local.get("cmd_admin", False)))
         self.admin.toggled.connect(
             lambda checked: _save_local_setting(self.repo_root, "cmd_admin", bool(checked))
         )
-        panel_l.addWidget(self.admin)
-
-        shells = QHBoxLayout()
-        panel_l.addLayout(shells)
-        for label, kind in (
-            ("PowerShell", "powershell"),
-            ("CMD", "cmd"),
-            ("Bash", "bash"),
-        ):
-            button = QPushButton(label)
-            button.setObjectName("primaryButton" if kind == "powershell" else "")
-            button.setMinimumHeight(44)
-            button.clicked.connect(lambda _checked=False, shell=kind: self._launch(shell))
-            shells.addWidget(button)
-
-        utility = QHBoxLayout()
-        panel_l.addLayout(utility)
+        shells.addWidget(self.admin)
+        shells.addStretch(1)
         explorer = QPushButton("Open Repo In Explorer")
-        explorer.clicked.connect(
-            lambda: self.window.open_folder(self.repo_root, label="repository")
-        )
+        explorer.clicked.connect(lambda: self.window.open_folder(self.repo_root, label="repository"))
+        shells.addWidget(explorer)
         copy_path = QPushButton("Copy Repo Path")
         copy_path.clicked.connect(self._copy_path)
-        utility.addWidget(explorer)
-        utility.addWidget(copy_path)
-        utility.addStretch(1)
+        shells.addWidget(copy_path)
 
         self._build_script_runner(layout)
         layout.addStretch(1)
@@ -4081,30 +4008,28 @@ class CommandTab(QWidget):
         self.script_input.setFocus()
 
     def _regenerate_shaders(self) -> None:
-        if self._running:
-            return
-        self.script_input.setPlainText(SHADER_REGEN_COMMAND)
-        self.script_shell.setCurrentIndex(self.script_shell.findData("powershell"))
-        self.script_external.setChecked(False)
-        self._run_script()
+        self.run_command(SHADER_REGEN_COMMAND)
 
     def _run_chunked_suite(self) -> None:
-        if self._running:
-            return
-        # Keep the editor and controls truthful about what is actually running.
-        # Captured mode is required for Stop Run and the PASSED/FAILED badge.
-        self.script_input.setPlainText(CHUNKED_SUITE_COMMAND)
-        self.script_shell.setCurrentIndex(self.script_shell.findData("powershell"))
-        self.script_external.setChecked(False)
-        self._run_script()
+        self.run_command(CHUNKED_SUITE_COMMAND)
 
     def _run_isolated_suite(self) -> None:
+        self.run_command(ISOLATED_SUITE_COMMAND)
+
+    def run_command(self, command: str, *, start: bool = True) -> bool:
+        """Put a ready command into the editor and run it there, captured (Stop Run and the outcome badge need that);
+        ``start=False`` only fills it in, to be changed first. False while another script runs."""
         if self._running:
-            return
-        self.script_input.setPlainText(ISOLATED_SUITE_COMMAND)
+            return False
+        self.script_input.setPlainText(command)
         self.script_shell.setCurrentIndex(self.script_shell.findData("powershell"))
         self.script_external.setChecked(False)
-        self._run_script()
+        if start:
+            self._run_script()
+        else:
+            self.script_status.setText("Change what you need, then Run Script.")
+            self.script_input.setFocus()
+        return True
 
     def _set_run_outcome(self, text: str = "", outcome: str = "") -> None:
         self.script_result_badge.setText(text)
@@ -4140,6 +4065,7 @@ class CommandTab(QWidget):
         self._set_run_outcome()
         try:
             self._start_script(preview.shell, preview.script, external=self.script_external.isChecked())
+            self._page.ensureWidgetVisible(self.script_output)
         except Exception as exc:
             self.script_status.setText(f"Run Script failed: {exc}")
             self._set_run_outcome("FAILED TO START", "failed")
@@ -4548,115 +4474,121 @@ class CommandTab(QWidget):
             self.window.show_error(f"Open {shell.upper()} failed", exc)
 
 
-class FoundriesTab(QWidget):
-    """One compact launcher for SRPSS Foundries and interactive tools.
+@dataclass(frozen=True)
+class Launcher:
+    """One card of the FOUNDRIES page: a tool of ``tools/`` started with the repo's own .venv Python.
 
-    Build Foundry is intentionally only launched here; its legacy Tkinter UI is
-    not pulled into the shared Qt theming/chrome architecture.
-    """
+    A tool with a window opens by itself. A ``check`` runs on the CMD page, where its answer can be read, copied and
+    stopped. A ``form`` only fills that page's editor in: its command has something to choose first."""
+
+    title: str
+    about: str
+    script: str
+    arguments: tuple[str, ...] = ()
+    needs_repo: bool = False
+    kind: str = "window"
+    then: str = ""
+
+    def command(self) -> str:
+        """The line as a person would type it in PowerShell, at the repo's root."""
+        line = " ".join((r".\.venv\Scripts\python.exe", rf"tools\{self.script}", *self.arguments))
+        return line + (" --repo ." if self.needs_repo else "") + self.then
+
+
+#: The page, group by group. A tool belongs here when the operator starts it by hand.
+LAUNCHERS: tuple[tuple[str, tuple[Launcher, ...]], ...] = (
+    ("BUILD, DEFAULTS AND THEMES", (
+        Launcher("Build Foundry", "Screensaver, Dashboard and installers", "build_runner.py"),
+        Launcher("Defaults Foundry", "What a new profile starts with", "default_settings_editor.py"),
+        Launcher("Theme Foundry", "Settings themes, colour by colour", "theme_foundry.py", needs_repo=True),
+        Launcher("Widget Theme Foundry", "Card themes, colour by colour", "widget_theme_foundry.py", needs_repo=True),
+        Launcher("Theme Sorter", "See, pair, rename and sort all themes", "theme_sorter_foundry.py", needs_repo=True),
+    )),
+    ("VISUALIZERS, PICTURES AND MUSIC", (
+        Launcher("Visualizer Capture Studio", "A preset with recorded music as a WebP", "visualizer_capture_studio.py"),
+        Launcher("Border Studio", "Borders, showcase slides, close-ups", "srpss_border_studio.py"),
+        Launcher("Visualizer Preset Repair", "Repair, reindex, swap and undo presets", "visualizer_preset_repair.py"),
+        Launcher("Music Clip Recorder", "Record a minute of what is playing", "music_recorder.py"),
+        Launcher("Song Look", "How a mode hears a song, in curves", "song_look.py",
+                 ("--mode concrete_rain", "--preset 1", "--clip thisisstan", "--from 0", "--to 60",
+                  r"--out .artifacts\scratch\song_look.png"), kind="form",
+                 then=r"; if ($LASTEXITCODE -eq 0) { Invoke-Item .artifacts\scratch\song_look.png }"),
+        Launcher("Test Player", "Play files through the player's own audio core", "smp_player.py"),
+    )),
+    ("CHECKS, ON THE CMD PAGE", (
+        Launcher("Theme Legibility", "Every theme's texts are readable", "theme_legibility.py", kind="check"),
+        Launcher("Shipped Presets", "Source and release folder agree",
+                 "regenerate_visualizer_shipped_presets.py", ("--check",), kind="check"),
+        Launcher("Defaults", "Each default is declared only once", "check_defaults_authority.py",
+                 kind="check"),
+        Launcher("Tests For My Changes", "Test files your edits can affect", "impacted_tests.py",
+                 kind="check"),
+        Launcher("DLSS And FSR", "Whether this PC and this build can upscale", "upscaler_facts.py", kind="check"),
+        Launcher("Agents' Work", "What each agent's folder holds and lacks", "agent_handover.py", kind="check"),
+        Launcher("Who Is Measuring", "The heavy runs that wait or work now", "run_turn.py", ("--show",), kind="check"),
+    )),
+)
+
+
+class FoundriesTab(QWidget):
+    """The launchers of SRPSS's tools, in groups, as many beside each other as fit."""
 
     def __init__(self, window: "GodzipFoundryWindow") -> None:
         super().__init__(window)
         self.window = window
         self.repo_root = window.repo_root
-        self._build_ui()
-
-    def _build_ui(self) -> None:
+        self.cards: dict[str, LauncherCard] = {}
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        scrolling = QScrollArea(self)
-        scrolling.setWidgetResizable(True)
-        scrolling.setFrameShape(QFrame.Shape.NoFrame)
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(10)
-        scrolling.setWidget(content)
+        scrolling, layout = scrolling_page(self)
         outer.addWidget(scrolling)
-
-        intro = Panel()
-        il = QVBoxLayout(intro)
-        il.setContentsMargins(14, 12, 14, 12)
-        title = QLabel("SRPSS FOUNDRIES & TOOLS")
-        title.setObjectName("sectionTitle")
-        il.addWidget(title)
-        desc = QLabel(
-            "Quick-launch authoring, recording and maintenance windows. "
-            "Each opens independently; choose what to do inside the tool."
-        )
-        desc.setObjectName("muted")
-        desc.setWordWrap(True)
-        il.addWidget(desc)
-        layout.addWidget(intro)
-
-        self._add_launchers(layout, (
-            ("BUILD FOUNDRY\nBuild / package SRPSS · legacy Tkinter", "build_runner.py", False),
-            ("DEFAULTS FOUNDRY\nCanonical defaults + generated artifacts", "default_settings_editor.py", False),
-            ("THEME FOUNDRY\nSettings ThemeSpec authoring", "theme_foundry.py", True),
-            ("WIDGET THEME FOUNDRY\nRuntime Widget Theme palette authoring", "widget_theme_foundry.py", True),
-        ))
-
-        divider = QHBoxLayout()
-        layout.addLayout(divider)
-        divider.setContentsMargins(2, 8, 2, 0)
-        heading = QLabel("TOOLS")
-        heading.setObjectName("sectionTitle")
-        divider.addWidget(heading)
-        rule = QFrame()
-        rule.setObjectName("launcherSeparator")
-        rule.setFrameShape(QFrame.Shape.HLine)
-        divider.addWidget(rule, 1)
-        self._add_launchers(layout, (
-            ("Music Clip Recorder\n60-second clips · full waveforms + events", "music_recorder.py", False),
-            ("Visualizer Preset Repair\nReview and repair preset / SST files", "visualizer_preset_repair.py", False),
-            ("Border Studio\nWebP/PNG borders · lossless timing checks", "srpss_border_studio.py", False),
-            ("Visualizer Capture Studio\nOffscreen visualizers · recorded music → WebP", "visualizer_capture_studio.py", False),
-        ))
+        for heading, launchers in LAUNCHERS:
+            self._add_group(layout, heading, launchers)
         layout.addStretch(1)
 
-    def _add_launchers(self, layout: QVBoxLayout, entries: tuple[tuple[str, str, bool], ...]) -> None:
+    def _add_group(self, layout: QVBoxLayout, heading: str, launchers: tuple[Launcher, ...]) -> None:
         panel = Panel()
-        grid = QGridLayout(panel)
-        grid.setContentsMargins(14, 14, 14, 14)
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(10)
-        for index, (label, script_name, needs_repo) in enumerate(entries):
-            button = QPushButton(label)
-            button.setObjectName("foundryLaunchButton")
-            button.setMinimumHeight(66)
-            button.clicked.connect(
-                lambda _checked=False, name=script_name, repo=needs_repo: self._launch(name, repo)
-            )
-            row, column = divmod(index, 2)
-            grid.addWidget(button, row, column)
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
+        column = QVBoxLayout(panel)
+        column.setContentsMargins(14, 10, 14, 14)
+        column.setSpacing(8)
+        title = QLabel(heading)
+        title.setObjectName("sectionTitle")
+        column.addWidget(title)
+        grid = WrapGrid(290, columns=5)
+        column.addWidget(grid)
+        for launcher in launchers:
+            card = LauncherCard(launcher.title, launcher.about, launcher.command())
+            card.clicked.connect(lambda _checked=False, chosen=launcher: self.start(chosen))
+            card.copied.connect(lambda command, name=launcher.title: self.window.copy_text(command, name))
+            self.cards[launcher.title] = card
+            grid.add(card)
         layout.addWidget(panel)
 
-    def _launch(self, script_name: str, needs_repo: bool) -> None:
-        script = self.repo_root / "tools" / script_name
-        if not script.is_file():
-            self.window.show_error(
-                "Cannot launch tool",
-                GodzipError(f"Tool is missing: {script}"),
-            )
-            return
+    def start(self, launcher: Launcher) -> None:
+        script = self.repo_root / "tools" / launcher.script
         python_exe = repo_venv_python(self.repo_root)
-        if not python_exe.is_file():
-            self.window.show_error("Cannot launch tool", GodzipError(f"Repo Python 3.14 venv is missing: {python_exe}"))
+        for needed, what in ((script, "Tool"), (python_exe, "The repo's Python (.venv)")):
+            if not needed.is_file():
+                self.window.show_error(f"Cannot start {launcher.title}", GodzipError(f"{what} is missing: {needed}"))
+                return
+        if launcher.kind != "window":
+            if self.window.command_tab.run_command("& " + launcher.command(), start=launcher.kind == "check"):
+                self.window.tabs.setCurrentWidget(self.window.command_tab)
+            else:
+                self.window.set_status("Another script is still running on the CMD page.")
             return
-        command = [str(python_exe), str(script)]
-        if needs_repo:
-            command.extend(["--repo", str(self.repo_root)])
+        command = [str(python_exe), str(script), *launcher.arguments]
+        if launcher.needs_repo:
+            command += ["--repo", str(self.repo_root)]
         try:
             process = subprocess.Popen(
                 command, cwd=str(self.repo_root),
                 creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
             )
         except Exception as exc:
-            self.window.show_error(f"Launch {script.stem} failed", exc)
+            self.window.show_error(f"Cannot start {launcher.title}", exc)
             return
-        self.window.set_status(f"Launched {script.stem} as PID {process.pid}")
+        self.window.set_status(f"{launcher.title} is starting (PID {process.pid})")
 
 
 class GodzipFoundryWindow(QMainWindow):
@@ -4675,6 +4607,9 @@ class GodzipFoundryWindow(QMainWindow):
         self._task_read_only = False
         self._auto_logzip_close_dialog: FoundryConfirmDialog | None = None
         self._allow_abandoned_auto_logzip_close = False
+        self._header_bridge = _TaskBridge(self)
+        self._header_bridge.succeeded.connect(self._header_was_read)
+        self._header_reading = False
         self._native_backdrop_mode: str | None = None
         self._backdrop_applied = False
         self._zip_discovery_cache: dict[tuple[bool, tuple[str, ...]], tuple[Path, ...]] = {}
@@ -4704,11 +4639,11 @@ class GodzipFoundryWindow(QMainWindow):
         # scheduling two startup operations against the single mutation lane.
         self._initial_zip = initial_zip
         if initial_zip is not None:
-            self.tabs.setCurrentWidget(self.apply_tab)
+            self.show_page("apply")
             # The window is the call's context: Qt drops it if the window is gone first (never a lambda over self).
             QTimer.singleShot(0, self, self._load_initial_zip)
         else:
-            self.create_tab.ensure_loaded()
+            self.show_page(str(local_settings.get("open_page", "run")))
 
     def _load_initial_zip(self) -> None:
         self.apply_tab.load_zip(self._initial_zip)
@@ -5000,6 +4935,7 @@ class GodzipFoundryWindow(QMainWindow):
             self._end_read_only_task()
         try:
             self.push_tab.persist_message()
+            _save_local_setting(self.repo_root, "open_page", self.open_page())
         except Exception:
             pass
         if sys.platform == "win32":
@@ -5081,10 +5017,9 @@ class GodzipFoundryWindow(QMainWindow):
         title.setObjectName("appTitle")
         title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         titles.addWidget(title)
-        subtitle = QLabel("Manifested repo transfer · ancestry-aware apply · reversible debris")
-        subtitle.setObjectName("subtitle")
-        subtitle.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        titles.addWidget(subtitle)
+        self.repo_link = PathLink(str(self.repo_root), "Open the repository's folder")
+        self.repo_link.clicked.connect(lambda: self.open_folder(self.repo_root, label="repository"))
+        titles.addWidget(self.repo_link, 0, Qt.AlignmentFlag.AlignLeft)
         self.current_plan_button = QPushButton("Open CP && Diff")
         self.current_plan_button.setObjectName("toolTitlePlanButton")
         self.current_plan_button.setFixedHeight(34)
@@ -5092,6 +5027,7 @@ class GodzipFoundryWindow(QMainWindow):
             "Open Current_Plan.md; if it changes, show a copy-ready diff after the editor closes."
         )
         self.current_plan_button.clicked.connect(self.open_current_plan_and_diff)
+        self.current_plan_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         hl.addWidget(self.current_plan_button)
         self.branch_badge = QLabel()
         self.branch_badge.setObjectName("chip")
@@ -5099,11 +5035,19 @@ class GodzipFoundryWindow(QMainWindow):
         self.head_badge = QLabel()
         self.head_badge.setObjectName("chip")
         self.head_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.dirty_badge = QLabel()
+        self.dirty_badge = QPushButton()
         self.dirty_badge.setObjectName("chip")
-        self.dirty_badge.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        self.dirty_badge.setToolTip("Uncommitted changes, or none. Opens PUSH, which lists them.")
+        self.dirty_badge.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.dirty_badge.clicked.connect(lambda: self.show_page("push"))
+        self.branch_badge.setFixedHeight(34)
+        self.branch_badge.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         hl.addWidget(self.branch_badge)
+        self.head_badge.setFixedHeight(34)
+        self.head_badge.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         hl.addWidget(self.head_badge)
+        self.dirty_badge.setFixedHeight(34)
+        self.dirty_badge.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         hl.addWidget(self.dirty_badge)
         settings_button = QPushButton("⚙")
         settings_button.setObjectName("toolTitleSettingsButton")
@@ -5132,15 +5076,8 @@ class GodzipFoundryWindow(QMainWindow):
         body_l = QVBoxLayout(body)
         body_l.setContentsMargins(16, 12, 16, 14)
         body_l.setSpacing(8)
-        repo = QLabel(str(self.repo_root))
-        repo.setObjectName("repoPath")
-        repo.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        body_l.addWidget(repo)
-
         self.tabs = QTabWidget()
-        self.tabs.tabBar().setExpanding(False)
-        self.tabs.tabBar().setUsesScrollButtons(True)
-        self.tabs.tabBar().setElideMode(Qt.TextElideMode.ElideRight)
+        self.tabs.setObjectName("foundryPages")
         self.debris_tab = DebrisTab(self)
         self.create_tab = CreateTab(self)
         self.apply_tab = ApplyTab(self)
@@ -5151,84 +5088,39 @@ class GodzipFoundryWindow(QMainWindow):
         self.run_tab = RunTab(self)
         self.command_tab = CommandTab(self)
         self.foundries_tab = FoundriesTab(self)
-        self.tabs.addTab(self.create_tab, "CREATE GOD ZIP")
-        self.tabs.addTab(self.apply_tab, "APPLY GOD ZIP")
-        self.tabs.addTab(self.diff_tab, "DIFF")
-        self.tabs.addTab(self.logzip_tab, "LOGZIP")
-        self.tabs.addTab(self.push_tab, "PUSH")
-        self.tabs.addTab(self.pull_tab, "PULL")
-        self.tabs.addTab(self.debris_tab, "DEBRIS")
-        run_index = self.tabs.addTab(self.run_tab, "RUN")
-        command_index = self.tabs.addTab(self.command_tab, "CMD")
-        foundries_index = self.tabs.addTab(self.foundries_tab, "FOUNDRIES")
-        for hidden_index in (run_index, command_index, foundries_index):
-            try:
-                self.tabs.tabBar().setTabVisible(hidden_index, False)
-            except AttributeError:
-                self.tabs.tabBar().setTabEnabled(hidden_index, False)
-
-        # Keep all navigation in one explicitly managed row. The independent
-        # QTabBar scrolls on the left, while the right layout reserves the
-        # buttons' *styled* size hints. Never freeze their pre-polish geometry:
-        # the theme font, weight and padding are applied after _build_ui, and
-        # can change again when the Foundry theme changes.
-        navigation_row = QHBoxLayout()
-        navigation_row.setContentsMargins(0, 0, 0, 0)
-        navigation_row.setSpacing(8)
-        self.primary_tab_bar = QTabBar(body)
-        self.primary_tab_bar.setObjectName("foundryPrimaryNavigation")
-        self.primary_tab_bar.setDrawBase(False)
-        self.primary_tab_bar.setExpanding(False)
-        self.primary_tab_bar.setUsesScrollButtons(True)
-        self.primary_tab_bar.setElideMode(Qt.TextElideMode.ElideRight)
-        self.primary_tab_bar.setSizePolicy(
-            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed
-        )
-        self.primary_tab_bar.setMinimumWidth(120)
-        for label in (
-            "CREATE GOD ZIP", "APPLY GOD ZIP", "DIFF", "LOGZIP",
-            "PUSH", "PULL", "DEBRIS",
+        # The pages in the order of the row above them: what is used every day first, the zips and Git after it
+        # (operator, 24 Dec). The QTabWidget holds which page is open; the row only shows it and asks for another.
+        self.pages: dict[str, QWidget] = {}
+        self.page_buttons: dict[str, QPushButton] = {}
+        chosen = QButtonGroup(self)
+        chosen.setExclusive(True)
+        navigation = QHBoxLayout()
+        navigation.setContentsMargins(0, 0, 0, 0)
+        for name, title, page in (
+            ("run", "RUN", self.run_tab), ("command", "CMD", self.command_tab),
+            ("foundries", "FOUNDRIES", self.foundries_tab),
+            ("create", "CREATE GOD ZIP", self.create_tab), ("apply", "APPLY GOD ZIP", self.apply_tab),
+            ("diff", "DIFF", self.diff_tab), ("logzip", "LOGZIP", self.logzip_tab), ("push", "PUSH", self.push_tab),
+            ("pull", "PULL", self.pull_tab), ("debris", "DEBRIS", self.debris_tab),
         ):
-            self.primary_tab_bar.addTab(label)
-        self.primary_tab_bar.currentChanged.connect(self._primary_nav_changed)
-        navigation_row.addWidget(self.primary_tab_bar, 1)
-
-        right_nav = QWidget(body)
-        right_nav.setObjectName("foundryRightNavigation")
-        self.right_nav = right_nav
-        right_nav_layout = QHBoxLayout(right_nav)
-        right_nav_layout.setContentsMargins(0, 0, 0, 0)
-        right_nav_layout.setSpacing(5)
-        # Let layout activation recalculate the fixed footprint when the
-        # styled size hints change (font, theme, DPI). The left bar alone yields
-        # space; the three right-hand actions never elide or overlap.
-        right_nav_layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
-        right_nav.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self.run_tab_button = QPushButton("RUN")
-        self.run_tab_button.setObjectName("cmdTabButton")
-        self.run_tab_button.setCheckable(True)
-        self.run_tab_button.clicked.connect(lambda: self.tabs.setCurrentWidget(self.run_tab))
-        right_nav_layout.addWidget(self.run_tab_button)
-        self.cmd_tab_button = QPushButton("CMD")
-        self.cmd_tab_button.setObjectName("cmdTabButton")
-        self.cmd_tab_button.setCheckable(True)
-        self.cmd_tab_button.clicked.connect(lambda: self.tabs.setCurrentWidget(self.command_tab))
-        right_nav_layout.addWidget(self.cmd_tab_button)
-        self.foundries_tab_button = QPushButton("FOUNDRIES")
-        self.foundries_tab_button.setObjectName("cmdTabButton")
-        self.foundries_tab_button.setCheckable(True)
-        self.foundries_tab_button.clicked.connect(
-            lambda: self.tabs.setCurrentWidget(self.foundries_tab)
-        )
-        right_nav_layout.addWidget(self.foundries_tab_button)
-        for button in (
-            self.run_tab_button, self.cmd_tab_button, self.foundries_tab_button,
-        ):
-            button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        navigation_row.addWidget(right_nav, 0, Qt.AlignmentFlag.AlignRight)
-        body_l.addLayout(navigation_row)
-        # The underlying QTabWidget remains the sole page-state authority;
-        # hide its native tab strip because the standalone bar presents it.
+            everyday = name in ("run", "command", "foundries")
+            if name == "create":
+                navigation.addStretch(1)
+            button = QPushButton(title)
+            button.setObjectName("pageButton" if everyday else "quietPageButton")
+            button.setCheckable(True)
+            button.clicked.connect(lambda _checked=False, wanted=page: self.tabs.setCurrentWidget(wanted))
+            chosen.addButton(button)
+            navigation.setSpacing(6)
+            navigation.addWidget(button)
+            self.tabs.addTab(page, title)
+            self.pages[name], self.page_buttons[name] = page, button
+        body_l.addLayout(navigation)
+        for number, name in enumerate(self.pages, start=1):          # Ctrl+1 to Ctrl+9, Ctrl+0 for the tenth
+            keys = f"Ctrl+{number % 10}"
+            QShortcut(QKeySequence(keys), self, lambda wanted=name: self.show_page(wanted))
+            self.page_buttons[name].setToolTip(keys)
+        QShortcut(QKeySequence("F5"), self, self.refresh_page)
         self.tabs.tabBar().hide()
         self.tabs.currentChanged.connect(self._tab_changed)
         body_l.addWidget(self.tabs, 1)
@@ -5249,25 +5141,39 @@ class GodzipFoundryWindow(QMainWindow):
         status_row.addWidget(self.busy)
         status_row.addWidget(dpi)
 
-    def _primary_nav_changed(self, index: int) -> None:
-        if 0 <= index < self.primary_tab_bar.count():
-            self.tabs.setCurrentIndex(index)
+    def open_page(self) -> str:
+        """The name of the open page."""
+        current = self.tabs.currentWidget()
+        return next(name for name, page in self.pages.items() if page is current)
+
+    def show_page(self, name: str) -> None:
+        """Open a page by its name; an unknown one is the first."""
+        page = self.pages.get(name, self.run_tab)
+        if page is self.tabs.currentWidget():
+            self._tab_changed(self.tabs.currentIndex())
+        else:
+            self.tabs.setCurrentWidget(page)
+
+    def refresh_page(self) -> None:
+        """F5: read again what the open page shows, and the header."""
+        self._read_header()
+        for tab, again in ((self.run_tab, self.run_tab.refresh_flags), (self.create_tab, self.create_tab.refresh),
+                           (self.apply_tab, lambda: self.apply_tab.refresh_discovered_zips(force=True)),
+                           (self.diff_tab, lambda: self.diff_tab.refresh(force=True)),
+                           (self.logzip_tab, self.logzip_tab.refresh), (self.push_tab, self.push_tab.refresh),
+                           (self.pull_tab, self.pull_tab.refresh)):
+            if self.tabs.currentWidget() is tab:
+                again()
+
+    def copy_text(self, text: str, what: str) -> None:
+        QApplication.clipboard().setText(text)
+        self.set_status(f"{what} is copied.")
 
     def _tab_changed(self, _index: int) -> None:
         current = self.tabs.currentWidget()
-        if hasattr(self, "primary_tab_bar"):
-            index = self.tabs.currentIndex()
-            selected = index if index < self.primary_tab_bar.count() else -1
-            previous = self.primary_tab_bar.blockSignals(True)
-            self.primary_tab_bar.setCurrentIndex(selected)
-            self.primary_tab_bar.blockSignals(previous)
+        for name, page in self.pages.items():
+            self.page_buttons[name].setChecked(page is current)
         self._clear_tab_status(current)
-        if hasattr(self, "run_tab_button"):
-            self.run_tab_button.setChecked(current is self.run_tab)
-        if hasattr(self, "cmd_tab_button"):
-            self.cmd_tab_button.setChecked(current is self.command_tab)
-        if hasattr(self, "foundries_tab_button"):
-            self.foundries_tab_button.setChecked(current is self.foundries_tab)
         if current is self.create_tab:
             self.create_tab.ensure_loaded()
         elif current is self.run_tab:
@@ -5290,6 +5196,34 @@ class GodzipFoundryWindow(QMainWindow):
         else:
             self.showMaximized()
             self.maximize_button.setText("❐")
+
+    def changeEvent(self, event) -> None:  # noqa: N802
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
+            self._read_header()
+
+    def _read_header(self) -> None:
+        """Ask Git again when the window comes to the front: this window stays open for days while commits land from
+        elsewhere, and its badges showed an old one. Off the GUI thread; one reading at a time."""
+        if self._header_reading:
+            return
+        self._header_reading = True
+
+        def read() -> None:
+            try:
+                found = git_identity(self.repo_root), git_dirty(self.repo_root)
+            except Exception:
+                found = None                                     # the badges keep what they last knew
+            with contextlib.suppress(RuntimeError):              # the window is gone
+                self._header_bridge.succeeded.emit(found)
+
+        threading.Thread(target=read, name="godzip-header", daemon=True).start()
+
+    def _header_was_read(self, found: object) -> None:
+        self._header_reading = False
+        if found is not None:
+            identity, dirty = found
+            self.refresh_repo_header(identity=identity, dirty=dirty)
 
     def refresh_repo_header(
         self,

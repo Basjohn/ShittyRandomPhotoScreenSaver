@@ -64,3 +64,9 @@ def test_every_plan_starts_with_both():
     lacking = {path.relative_to(ROOT).as_posix(): problems for path in plan_files()
                if (problems := check(path.read_text(encoding="utf-8"))[1])}
     assert lacking == {}
+
+
+def test_the_live_plans_do_not_explain_how_archives_are_handed_over():
+    for name in ("Current_Plan.md", "Future_Work.md", "Linux_Plan.md"):
+        text = (ROOT / name).read_text(encoding="utf-8").lower()
+        assert not any(word in text for word in ("godzip", "god zip", "god-zip")), name

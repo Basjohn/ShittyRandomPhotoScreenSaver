@@ -237,6 +237,12 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
     warning = _color(theme, "popup.icon.warning")
     error = _color(theme, "popup.icon.error")
 
+    # A drop-down's and a number field's arrows stand on the tab surface: the pale or the dark one, whichever shows there.
+    glyphs = (FOUNDRY_THEME_DIRECTORY / "glyphs").as_posix()
+    arrow_ground = _opaque(theme.color("navigation.subtab.surface"))
+    glyph_tone = max(("light", Rgba(242, 244, 248)), ("dark", Rgba(26, 29, 36)),
+                     key=lambda tone: _contrast_ratio(tone[1], arrow_ground))[0]
+
     # Legacy Foundry tools use their own generic control rules. The Theme
     # Sorter deliberately opts out and appends the real shared Settings skins.
     # Do not apply competing QComboBox/SpinBox/Slider geometry to that preview.
@@ -263,10 +269,13 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
         QPlainTextEdit#cmdScriptInput, QPlainTextEdit#cmdScriptInput:focus, QPlainTextEdit#cmdScriptOutput, QPlainTextEdit#cmdScriptOutput:focus {{ background: {input_surface}; color: {input_text}; border-color: {input_border}; }}
         QComboBox {{ padding-right: 30px; }}
         QComboBox::drop-down {{ subcontrol-origin: border; subcontrol-position: top right; width: 26px; background: {tab_surface}; border: none; border-left: 1.5px solid {input_border}; border-top-right-radius: 6px; border-bottom-right-radius: 6px; }}
+        QComboBox::down-arrow {{ image: url("{glyphs}/down_{glyph_tone}.svg"); width: 12px; height: 8px; }}
         QComboBox QAbstractItemView {{ background: {list_surface}; color: {list_text}; border: 1.75px solid {list_border}; border-radius: 6px; padding: 3px; selection-background-color: {list_selected}; outline: none; }}
         QSpinBox, QDoubleSpinBox {{ padding-right: 28px; }}
         QSpinBox::up-button, QDoubleSpinBox::up-button {{ subcontrol-origin: border; subcontrol-position: top right; width: 23px; background: {tab_surface}; border: none; border-left: 1.5px solid {input_border}; border-bottom: 1.5px solid {input_border}; border-top-right-radius: 6px; }}
         QSpinBox::down-button, QDoubleSpinBox::down-button {{ subcontrol-origin: border; subcontrol-position: bottom right; width: 23px; background: {tab_surface}; border: none; border-left: 1.5px solid {input_border}; border-bottom-right-radius: 6px; }}
+        QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{ image: url("{glyphs}/up_{glyph_tone}.svg"); width: 10px; height: 7px; }}
+        QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {{ image: url("{glyphs}/down_{glyph_tone}.svg"); width: 10px; height: 7px; }}
         QSpinBox::up-button:hover, QSpinBox::down-button:hover, QDoubleSpinBox::up-button:hover, QDoubleSpinBox::down-button:hover {{ background: {tab_hover}; }}
     """
     return base + f"""
@@ -279,14 +288,17 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
         QLabel#appTitle, QLabel#defaultsFoundryTitle, QLabel#themeFoundryTitle {{ color: {title_text}; font-size: 19pt; font-weight: 800; letter-spacing: 1px; }}
         QLabel#subtitle, QLabel#muted, QLabel#defaultsFoundrySubtitle, QLabel#themeFoundrySubtitle, QLabel#widgetThemeFoundrySubtitle {{ color: {secondary}; }}
         QLabel#faint {{ color: {tertiary}; }}
-        QLabel#repoPath {{ color: {tertiary}; padding: 1px 2px 5px 2px; }}
+        QPushButton#pathLink {{ background: transparent; color: {secondary}; border: none; border-radius: 4px; padding: 1px 2px; min-height: 18px; font-weight: 500; text-align: left; }}
+        QPushButton#pathLink:hover, QPushButton#pathLink:focus {{ background: transparent; color: {title_text}; text-decoration: underline; }}
         QLabel#sectionTitle {{ color: {primary}; font-size: 12pt; font-weight: 750; }}
         QLabel#archiveName {{ color: {primary}; font-size: 11pt; font-weight: 650; }}
         QLabel#status {{ color: {secondary}; padding: 2px 4px; }}
         QLabel#warningText {{ color: {popup_title}; background: {popup_surface}; border: 1.5px solid {popup_border}; border-radius: 6px; padding: 7px; }}
         QLabel#chip {{ background: {tab_surface}; border: 1.5px solid {border}; border-radius: 9px; padding: 4px 9px; color: {secondary}; font-weight: 600; }}
-        QLabel#chip[dirty="true"] {{ color: {warning}; border-color: {warning}; }}
-        QLabel#chip[dirty="false"] {{ color: {success}; }}
+        QPushButton#chip {{ background: {tab_surface}; border: 1.5px solid {border}; border-radius: 9px; padding: 0px 13px; min-height: 31px; max-height: 31px; color: {secondary}; font-weight: 700; }}
+        QPushButton#chip:hover {{ background: {tab_hover}; }}
+        QPushButton#chip[dirty="true"] {{ color: {warning}; border-color: {warning}; }}
+        QPushButton#chip[dirty="false"] {{ color: {success}; }}
 
         QFrame#panel {{ background: {panel}; border: 1.75px solid {border}; border-radius: 8px; }}
         QFrame#dropPanel {{ background: {tab_surface}; border: 1.5px dashed {border}; border-radius: 8px; }}
@@ -300,14 +312,9 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
         QTabBar::tab {{ background: {tab_surface}; color: {secondary}; border: 1.5px solid {border}; padding: 9px 15px; margin-right: 3px; border-radius: 8px; font-weight: 650; }}
         QTabBar::tab:selected {{ background: {tab_selected}; color: {tab_text}; }}
         QTabBar::tab:hover {{ background: {tab_hover}; color: {tab_text}; }}
-        /* The standalone Godzip navigation is not a QTabWidget pane. Its
-           unused stretch must reveal the Foundry shell, never the native base. */
-        QTabBar#foundryPrimaryNavigation, QWidget#foundryRightNavigation {{ background: transparent; border: none; }}
-        QTabBar#foundryPrimaryNavigation::tab {{ border: 2px solid {border}; padding: 9px 15px; min-height: 20px; }}
-        QTabBar#foundryPrimaryNavigation QToolButton {{ background: {tab_surface}; color: {tab_text}; border: 2px solid {border}; border-radius: 5px; padding: 0px; }}
-        QTabBar#foundryPrimaryNavigation QToolButton:hover {{ background: {tab_hover}; }}
-        QTabBar#foundryPrimaryNavigation QToolButton:pressed {{ background: {tab_selected}; }}
-        QTabBar#foundryPrimaryNavigation QToolButton:disabled {{ color: {helper}; border-color: {helper}; background: {subsection}; }}
+        /* Godzip's pages: each page's own panels are its frame, on the window's glass. */
+        QTabWidget#foundryPages::pane {{ border: none; }}
+        QScrollArea#foundryPage, QWidget#foundryPageContent {{ background: transparent; border: none; }}
 
 
         QFrame#toolTitleBar {{ background: {titlebar}; border: 2px solid {border}; border-radius: 9px; }}
@@ -320,12 +327,26 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
         QPushButton#cmdTabButton {{ background: {tab_surface}; color: {secondary}; border: 2px solid {border}; border-radius: 8px; padding: 9px 15px; min-height: 20px; font-weight: 650; }}
         QPushButton#cmdTabButton:hover {{ background: {tab_hover}; color: {tab_text}; }}
         QPushButton#cmdTabButton:checked {{ background: {tab_selected}; color: {tab_text}; }}
+        QPushButton#pageButton {{ background: {tab_surface}; color: {tab_text}; border: 2px solid {border}; border-radius: 8px; padding: 0px 20px; min-height: 34px; max-height: 34px; font-weight: 750; }}
+        QPushButton#quietPageButton {{ background: {tab_surface}; color: {secondary}; border: 2px solid {border}; border-radius: 8px; padding: 0px 10px; min-height: 34px; max-height: 34px; font-size: 9pt; font-weight: 600; }}
+        QPushButton#pageButton:hover, QPushButton#quietPageButton:hover {{ background: {tab_hover}; color: {tab_text}; }}
+        QPushButton#pageButton:checked, QPushButton#quietPageButton:checked {{ background: {tab_selected}; color: {tab_text}; border-color: {action_border}; }}
+        QPushButton#launcherCard {{ background: {button_surface}; border: 1.5px solid {button_border}; border-radius: 9px; padding: 0px; min-height: 59px; max-height: 59px; }}
+        QPushButton#launcherCard:hover, QPushButton#launcherCard:focus {{ background: {button_hover}; border-color: {action_border}; }}
+        QPushButton#launcherCard:pressed {{ background: {button_pressed}; }}
+        QLabel#launcherTitle {{ color: {button_text}; font-size: 11pt; font-weight: 750; }}
+        QLabel#launcherAbout {{ color: {button_text}; font-size: 9pt; font-weight: 400; }}
+        QPushButton#launcherCopy {{ background: transparent; color: {button_text}; border: 1.25px solid transparent; border-radius: 6px; padding: 2px 8px; min-height: 18px; font-size: 8.5pt; font-weight: 600; }}
+        QPushButton#launcherCopy:hover {{ background: {button_pressed}; border-color: {action_border}; }}
+        /* A command line in a face where "--" stays two strokes: Jost joins them into one. */
+        QCheckBox#runFlag, QLineEdit#commandLine, QPlainTextEdit#cmdScriptInput, QPlainTextEdit#cmdScriptOutput {{ font-family: 'Cascadia Mono', 'Consolas', 'DejaVu Sans Mono', monospace; }}
+        QLabel#runFlagAbout {{ color: {secondary}; font-size: 9pt; }}
+        /* The one button of a page that starts what the page is about: the colour of an open page. */
+        QPushButton#runButton {{ background: {tab_selected}; color: {tab_text}; border: 1.75px solid {action_border}; border-radius: 8px; padding: 9px 16px; font-weight: 800; }}
+        QPushButton#runButton:hover {{ background: {tab_hover}; }}
+        QPushButton#runButton:disabled {{ color: {helper}; border-color: {helper}; background: {subsection}; }}
         QPushButton#cleanModeButton {{ background: {tab_surface}; color: {popup_title}; border: 1.5px solid {action_border}; border-radius: 8px; padding: 7px 13px; min-height: 20px; font-weight: 800; }}
         QPushButton#cleanModeButton:hover {{ background: {tab_hover}; }}
-        QPushButton#foundryLaunchButton {{ background: {button_surface}; color: {button_text}; border: 1.75px solid {button_border}; border-radius: 9px; padding: 11px 15px; min-height: 42px; font-size: 11pt; font-weight: 750; text-align: left; }}
-        QPushButton#foundryLaunchButton:hover {{ background: {button_hover}; border-color: {action_border}; }}
-        QPushButton#foundryLaunchButton:disabled {{ background: {tab_selected}; color: {secondary}; border-color: {border}; }}
-        QFrame#launcherSeparator {{ background: {border}; border: none; min-height: 1px; max-height: 1px; }}
 
         QWidget#themeFoundryPane, QFrame#widgetThemeFoundryPane, QFrame#widgetThemeFoundryMetaBox, QWidget#backdropBox {{ background: {panel}; border: 1.75px solid {border}; border-radius: 9px; }}
         QScrollArea#themeFoundryEditorPane, QScrollArea#widgetThemeFoundryEditorPane {{ background: {panel}; border: 1.75px solid {border}; border-radius: 9px; padding: 1px; }}
@@ -378,6 +399,9 @@ def render_foundry_stylesheet(theme: SettingsThemeSpec, *, use_settings_controls
         QToolTip {{ color: {tooltip_text}; background: {tooltip_surface}; border: 1.5px solid {tooltip_border}; padding: 5px; }}
         QScrollBar:vertical {{ background: {input_surface}; width: 11px; margin: 0; }}
         QScrollBar::handle:vertical {{ background: {list_border}; min-height: 28px; border-radius: 5px; }}
+        QScrollArea#foundryPage QScrollBar:vertical {{ background: transparent; width: 15px; margin: 0 0 0 5px; }}
+        QScrollArea#foundryPage QScrollBar::handle:vertical {{ background: {border}; }}
+        QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
         QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
         QScrollBar:horizontal {{ background: {input_surface}; height: 11px; margin: 0; }}
         QScrollBar::handle:horizontal {{ background: {list_border}; min-width: 28px; border-radius: 5px; }}

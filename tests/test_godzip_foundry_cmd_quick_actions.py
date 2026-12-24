@@ -5,8 +5,6 @@ integration tests use the main pytest Qt fixture on the operator's Windows venv.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from tools.godzip_script_runner import ScriptRunError, add_repo_venv_to_script
@@ -46,19 +44,3 @@ def test_add_venv_does_not_change_other_commands_or_strings():
     assert add_repo_venv_to_script(raw) == raw
     with pytest.raises(ScriptRunError):
         add_repo_venv_to_script('python -V', shell='auto')
-
-
-def test_quick_actions_have_explicit_intent_and_do_not_modify_native_runtime():
-    source = (Path(__file__).parents[1] / 'tools' / 'godzip_foundry.py').read_text(encoding='utf-8')
-    assert 'self.script_add_venv_button = QPushButton("Add Venv")' in source
-    assert 'self.script_regen_shaders_button = QPushButton("Shaders Regen")' in source
-    assert 'self.script_add_venv_button.clicked.connect(self._add_script_venv)' in source
-    assert 'self.script_regen_shaders_button.clicked.connect(self._regenerate_shaders)' in source
-    assert 'self.script_shell.setCurrentIndex(self.script_shell.findData("powershell"))' in source
-    assert 'self._run_script()' in source
-    assert '--shaders --check' in source
-    assert 'self.tabs.tabBar().setUsesScrollButtons(True)' in source
-    assert 'self.primary_tab_bar.setUsesScrollButtons(True)' in source
-    assert 'navigation_row.addWidget(right_nav, 0, Qt.AlignmentFlag.AlignRight)' in source
-    assert 'self.foundries_tab_button = QPushButton("FOUNDRIES")' in source
-    assert 'right_nav_layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)' in source

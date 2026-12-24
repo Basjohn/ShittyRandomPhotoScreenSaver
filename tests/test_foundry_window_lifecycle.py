@@ -58,10 +58,10 @@ def _godzip_workers() -> list:
 
 
 def test_godzip_close_ends_a_read_only_worker(qt_app, monkeypatch, tmp_path):
-    """Closing the GODZIP Foundry during its startup repository scan closes it and ends the scan's worker.
+    """Closing the GODZIP Foundry during its repository scan closes it and ends the scan's worker.
 
     The close fence (no close while a task runs) is for mutations; it also refused a close during the read-only
-    startup scan, so the window stayed open and its worker alive. A read-only task's result is dropped at close and
+    scan, so the window stayed open and its worker alive. A read-only task's result is dropped at close and
     its worker joined (bounded)."""
     import time
 
@@ -74,7 +74,9 @@ def test_godzip_close_ends_a_read_only_worker(qt_app, monkeypatch, tmp_path):
     monkeypatch.setattr(godzip_foundry, "collect_repo_files", slow_scan)
     window = godzip_foundry.GodzipFoundryWindow(_git_repo(tmp_path))
     try:
-        assert window._task_active and _godzip_workers(), "the startup scan is running"
+        assert not _godzip_workers(), "the window opens on RUN: nothing is scanned before CREATE GOD ZIP is opened"
+        window.show_page("create")
+        assert window._task_active and _godzip_workers(), "the scan is running"
         assert window.close() is True
         assert _godzip_workers() == []
         qt_app.processEvents()

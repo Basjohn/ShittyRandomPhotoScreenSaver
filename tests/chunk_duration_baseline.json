@@ -228,7 +228,6 @@
  "test_feeds_mc_snapshot_bridge.py": 1.41,
  "test_first_use_frame_trace_contract.py": 1.51,
  "test_flow_layout.py": 1.48,
- "test_foundry_nav_and_eb_postport_20261119.py": 1.37,
  "test_foundry_widget_ownership.py": 3.09,
  "test_foundry_window_lifecycle.py": 6.98,
  "test_frame_trace.py": 3.78,
