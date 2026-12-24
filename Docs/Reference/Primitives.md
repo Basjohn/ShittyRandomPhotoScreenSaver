@@ -471,7 +471,8 @@ plus CPU mirrors, no resources). Exact sphere silhouettes from one quad per inst
 Fresnel, thin film, sphere refraction and hollow-sphere light-path tracing (up to eight paths); deep-water waves,
 caustics, Snell's window and medium absorption. Consumers: Extruded Bubble (`extruded_bubble_glass_glsl.py:12-15`,
 `extruded_bubble_populations_glsl.py:14-16`, `extruded_bubble_scene.py:33`); the sky functions by Neon Lake
-(`neon_celestial.py:11`). Tests:
+(`neon_celestial.py:11`). Whatever moves in them, and in any mode, asks a clock for a pace and never gets the time as a
+float (`rendering/gl_programs/steady_clock.py`, which says what to know). Tests:
 `test_scene3d_spheres.py`, `test_scene3d_spheres_mirrors.py`, `test_scene3d_optics_water.py`, `test_scene3d_sky.py`,
 `test_scene3d_glsl_mirrors.py`. Native: **N4.g** ("sphere impostors, shared optics and underwater light (Extruded
 Bubble)"). No class stated. Notes: rough transmission and dispersion were evaluated and recorded unnecessary for the

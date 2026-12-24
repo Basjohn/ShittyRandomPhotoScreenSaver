@@ -4,7 +4,7 @@ it (``QuickShockwaveGridRenderer.render``), split by what decides it:
 
 - ``state_values``: what follows the frame (the events and their count, the bars, the mid-band mean and beat pulse,
   the music drive, the camera's pose with its terrain-floor eye, the Sun or Moon placement on its orbit, the beat-star
-  cells, the cloud and nebula time terms, the clocks, the idle swell, the reaction's drives and its off flag), the
+  cells, the clocks, the idle swell, the reaction's drives and its off flag), the
   route's record (``core.visualizer_engine.shockwave_grid_native_schema``), each member named for its program
   (``member_name``), plus the record's own fields (``record_fields``: the events stream, the shaft light, the skips);
 - ``settings_values``: what the Settings and the card decide (every other member, at the renderer's value or its
@@ -36,7 +36,7 @@ PROGRAMS = ("sky", "basin", "skyline")
 #: The per-draw flips, each a compile-time variant of the native pass (never a record or settings value).
 VARIANT_MEMBERS = frozenset({"uPass", "uMarks", "uDepthOnly", "uSkyPass"})
 _POSE = frozenset({"uEye", "uRight", "uUp", "uBack"})
-_CELESTIAL_TIME = frozenset({"uBodyPosition", "uBodySize", "uCloudDrift", "uNebulaDrift"})
+_CELESTIAL_TIME = frozenset({"uBodyPosition", "uBodySize", "uSkyClock"})
 _REACTION_STATE = frozenset({"uReaction", "uReactionBands", "uReactionPhase", "uReactionForms", "uReactionDrives",
                              "uEventCount"})
 #: The members a program's frame state decides (the record's), by program: every other member is a setting.
@@ -555,20 +555,20 @@ def shore_ground(parameters) -> int:
 SKY_MAP_STEPS = (0.0015, 0.0008)
 
 
-def sky_map(basin: dict) -> int:
+def sky_map(basin: dict, drift_time: float) -> int:
     """What the mirrored sky's map shows, as one number (``neon_sky_map``): the settings it reads and how far its gas
-    and clouds have drifted. The core draws the map again when it changes; 0 while there is no sky to mirror."""
+    and clouds have drifted by ``drift_time``. The core draws the map again when it changes; 0 while there is no sky to mirror."""
     if not basin["uSkyEnabled"] or basin["uSkyStrength"] <= 0.0:
         return 0
     terms = [*basin["uSkyColor"], *basin["uHorizonColor"], *basin["uCloudColor"], basin["uLand"][0],
              basin["uHalfWidth"], *basin["uTraceCentre"], *basin["uClouds"], basin["uCloudThreads"], basin["uNebula"][0]]
     if basin["uNebula"][0] > 0.0:
         terms += [*basin["uNebula"], *basin["uNebulaColorA"], *basin["uNebulaColorB"], basin["uNebulaTurn"],
-                  basin["uNebulaDrift"] // SKY_MAP_STEPS[0]]
+                  basin["uNebulaDrift"] * drift_time // SKY_MAP_STEPS[0]]
     if basin["uClouds"][3] > 0.0:
         # Lit from the body's side: its direction as seen from far off, to about a degree.
         length = max(math.sqrt(sum(v * v for v in basin["uBodyPosition"])), 1e-6)
-        terms += [basin["uCloudDrift"][0] // SKY_MAP_STEPS[1], basin["uSunEnabled"],
+        terms += [basin["uCloudDrift"][0] * drift_time // SKY_MAP_STEPS[1], basin["uSunEnabled"],
                   *basin["uMoonColor" if basin["uBodyKind"] else "uSunColor"],
                   *(round(64.0 * v / length) for v in basin["uBodyPosition"])]
     return zlib.crc32(struct.pack(f"<{len(terms)}d", *terms)) & 0x7FFFFFFF or 1
@@ -626,7 +626,7 @@ def state_values(logical: Any, presentation: Any, geometry: dict) -> tuple[dict[
         "events": bytes(rows), "events_floats": len(rows) // 4, "drawn": drawn,
         "reflections": int(drawn and float(parameter(parameters, "shockwave_grid_water_reflection")) > 0.0
                            and terms["view"].eye[1] > 0.001),
-        "growth_ground": growth_ground(parameters, values["basin"]), "sky_map": sky_map(values["basin"]),
+        "growth_ground": growth_ground(parameters, values["basin"]), "sky_map": sky_map(values["basin"], float(logical.mode_state.sky_drift_time)),
         "shore_ground": shore_ground(parameters), **rain_fields(logical.mode_state, terms),
         **shaft}
     return members, fields

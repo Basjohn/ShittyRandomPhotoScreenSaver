@@ -13,6 +13,13 @@ whole turns. What is scaled or turned after it has moved no longer goes round th
 and how far it is on (``fract``).
 ``clockSwings(clock, pace)``: for ``sin`` and ``cos``: radians, ``pace`` of them a second.
 ``clockRound(x)``: a count that ran with the clock, as the same number (-512 up to 512) after every round: for a seed.
+
+For whoever writes the next Visualizer: no time and no way gone reaches a shader as one float. Hand over a clock and how fast
+a thing goes; a way the music drives is summed in Python and handed over as a clock too (``steady(way)``, asked at pace 1).
+Keep what stands still apart from what moves, and ask for every scaled, turned or octave's pace by itself. Noise that runs is
+``skyNoise2`` or ``skyFbm2`` with a pace (``scene3d_sky``); a lattice of one's own has to go round after 1024 cells (or a
+half, a quarter ...). A drift worked out in Python has to be a whole number of its rounds in the clock's (2^24 s), or it
+leaps there. ``tests/test_steady_clock.py`` reads the texts of the modes that keep to this: put a new one in.
 """
 from __future__ import annotations
 
@@ -36,6 +43,20 @@ float clockSwings(vec2 clock, float pace) {{ return 6.283185307 * clockRuns(cloc
 #endif
 """
 
+#: For noise that runs through its own cells: ``clockCells(clock, pace, rest)``, the whole cells it has come (``clockRuns``
+#: 0 up to 1024) and the ``rest`` of one, each exact, so a slow sky moves as finely in the last cell as in the first.
+STEADY_CELLS_GLSL = STEADY_CLOCK_GLSL + f"""
+#ifndef STEADY_CELLS
+#define STEADY_CELLS
+int clockCells(vec2 clock, float pace, out float rest) {{
+    uint own = uint(abs(pace) * {float(PACES)} + 0.5), at = ((uint(clock.x) << 16) + uint(clock.y)) * own + uint(fract(clock.y) * float(own));
+    int way = pace < 0.0 ? -1 : 1;
+    rest = float(way) * float(at & {2 ** 32 // ROUND - 1}u) / {float(2 ** 32 // ROUND)};
+    return way * int(at / {2 ** 32 // ROUND}u);
+}}
+#endif
+"""
+
 
 def steady(seconds: float) -> tuple[float, float]:
     """``seconds`` since the start as the two numbers of a ``clock``: both are exact in 32 bits, the second to 1/65536 s."""
@@ -44,4 +65,4 @@ def steady(seconds: float) -> tuple[float, float]:
     return float((whole >> 16) & 0xFFFF), (whole & 0xFFFF) + (ticks - whole)
 
 
-__all__ = ["PACES", "ROUND", "STEADY_CLOCK_GLSL", "TICKS", "steady"]
+__all__ = ["PACES", "ROUND", "STEADY_CELLS_GLSL", "STEADY_CLOCK_GLSL", "TICKS", "steady"]

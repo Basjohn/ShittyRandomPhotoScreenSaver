@@ -71,16 +71,17 @@ def test_concrete_rain_never_works_anything_out_from_a_float_of_seconds():
 
 
 def test_neon_lake_never_works_anything_out_from_a_float_of_seconds():
-    """The same for its two clocks: each is asked for a pace, or handed on whole to the text that asks."""
-    asked = r"clock(Runs|Turns|Swings)\((uTime|uWaterTime|time|clock),"
-    handed = r"(basinSwell(Height)?|sceneHeightfieldWaterCurveCoordinates)\([^;]*?\b(uTime|uWaterTime|time)[,)]|(uniform )?vec2 (uTime|uWaterTime|time|clock)[;,)]"
+    """The same for its clocks (the scene's, the lake's, the sky's): each is asked for a pace, or handed on whole to the text that asks."""
+    asked = r"clock(Runs|Turns|Swings|Cells)\((uTime|uWaterTime|time|clock),"
+    handed = r"(basinSwell(Height)?|sceneHeightfieldWaterCurveCoordinates)\([^;]*?\b(uTime|uWaterTime|time)[,)]|(uniform )?vec2 (uTime|uWaterTime|uSkyClock|time|clock)[;,)]"
+    whole = r"(?<=, )(uSkyClock|clock)(?=,)|^ +uSkyClock(?=,)"
     read = 0
-    for path in (*sorted((ROOT / "rendering/gl_programs").glob("neon_*.py")), ROOT / "rendering/gl_programs/heightfield_glsl.py"):
+    for path in (*sorted((ROOT / "rendering/gl_programs").glob("neon_*.py")), *(ROOT / f"rendering/gl_programs/{name}.py" for name in ("heightfield_glsl", "scene3d_sky"))):
         for line in path.read_text(encoding="utf-8").splitlines():
             code = line.split("//")[0]
             read += len(re.findall(asked, code))
-            bare = re.sub(handed, "", re.sub(asked, "", code))
-            assert not re.search(r"\b(uTime|uWaterTime)\b", bare), (path.name, line[:120])
+            bare = re.sub(handed, "", re.sub(asked, "", re.sub(whole, "", code)))
+            assert not re.search(r"\b(uTime|uWaterTime|uSkyClock)\b|\bclock *[-+*/.]|[-+*/] +clock\b", bare), (path.name, line[:120])
             if path.name == "neon_swell.py" and ";" in code:
                 assert not re.search(r"\btime\b", bare), (path.name, line[:120])
     assert read > 40

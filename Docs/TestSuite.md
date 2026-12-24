@@ -1135,11 +1135,12 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   (negative cells included, a drifted mirror caught); clouds follow coverage and opacity, stay premultiplied and off the
   ground, drift moves them and the light side shades them; the nebula comes in regions with empty sky between them
   (nothing outside its region), shows both rim and core colours, is linear in intensity, changes with scale and
-  filaments, streams with its drift and stands without it, keeps a mirror's gas smooth and in the same places, gathers
-  around its focus, and its dust absorbs and only ever dims. `tests/test_neon_glow_and_sky_composition.py` and
-  `tests/test_neon_skyline_occlusion_and_starscape.py` hold the beat stars' swell-in (zero at the onset, rising to a
-  peak, then fading); `tests/test_neon_lake_renderer.py` keeps a star behind the solid Moon from showing any of its
-  burst.
+  filaments, streams with its drift and stands without it; noise that runs is the still noise further on, flows as
+  finely after months as at the start and comes round to the bit; the nebula also keeps a mirror's gas smooth and in the
+  same places, gathers around its focus, and its dust absorbs and only ever dims.
+  `tests/test_neon_glow_and_sky_composition.py` and `tests/test_neon_skyline_occlusion_and_starscape.py` hold the beat
+  stars' swell-in (zero at the onset, rising to a peak, then fading); `tests/test_neon_lake_renderer.py` keeps a star
+  behind the solid Moon from showing any of its burst.
 - `tests/test_scene3d_target.py` (light shafts) holds the shafts composite to one transform of the overlay composite
   that adds rays only where the scene drew, and its program list to a superset of the shafts-off list (frames without
   a light warmed too).

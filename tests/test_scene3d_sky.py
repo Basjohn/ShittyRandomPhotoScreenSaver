@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from rendering.gl_programs import scene3d_sky as sky
+from rendering.gl_programs.steady_clock import steady
 from tests.test_scene3d_glsl_mirrors import _check, probe  # noqa: F401  (module-scoped GL probe)
 
 pytestmark = pytest.mark.qt
@@ -53,9 +54,13 @@ def _rays(rng, count, *, up=True):
     return rays
 
 
-def _clouds(probe, rays, cloud, drift=(0.0, 0.0), light=(1.0, 0.3, 0.0), ground=0.0):
+def _clock(seconds):
+    return "vec2(" + ", ".join(map(repr, steady(seconds))) + ")"
+
+
+def _clouds(probe, rays, cloud, drift=(0.0, 0.0), light=(1.0, 0.3, 0.0), ground=0.0, at=1.0):
     body = ("vec4 a = arg(0); FragColor = skyClouds(a.xyz, normalize(vec3(" + ",".join(map(str, light)) + ")), vec4("
-            + ",".join(map(str, cloud)) + "), vec2(" + ",".join(map(str, drift)) + "), vec3(0.1, 0.12, 0.2), "
+            + ",".join(map(str, cloud)) + f"), vec2({drift[0]}, {drift[1]}), {_clock(at)}, vec3(0.1, 0.12, 0.2), "
             f"vec3(1.0, 0.9, 0.8), 3u, 5, {float(ground)});")
     return probe.run(body, [[r] for r in rays], DECL)
 
@@ -108,9 +113,9 @@ def test_thin_cloud_glows_before_the_light(probe):
     assert (before[thin, 0] / before[thin, 3]).mean() > (aside[thin, 0] / aside[thin, 3]).mean() + 0.1
 
 
-def _nebula(probe, rays, nebula, out="vec4(n.rgb, n.a)", focus=(0.0, 0.0, 0.0), drift=0.0, octaves=5):
+def _nebula(probe, rays, nebula, out="vec4(n.rgb, n.a)", focus=(0.0, 0.0, 0.0), drift=0.0, octaves=5, at=1.0):
     body = ("vec4 a = arg(0); float region; vec4 n = skyNebula(a.xyz, vec3(1.0, 0.1, 0.4), vec3(0.1, 0.4, 1.0), vec4("
-            + ",".join(map(str, nebula)) + "), vec3(" + ",".join(map(str, focus)) + f"), {float(drift)}, 5u, {octaves}, region); FragColor = {out};")
+            + ",".join(map(str, nebula)) + "), vec3(" + ",".join(map(str, focus)) + f"), {float(drift)}, {_clock(at)}, 5u, {octaves}, region); FragColor = {out};")
     return probe.run(body, [[r] for r in rays], DECL)
 
 
@@ -149,6 +154,37 @@ def test_the_gas_streams_with_its_drift_and_stands_without_it(probe):
                  for d in (0.0005, 0.25)]
         assert moved[0].max() < 0.05, "a small drift never jumps"
         assert moved[1].mean() > 0.1 * still.mean(), "a longer one is another sky"
+
+
+RUNNING = ("vec4 a = arg(0), b = arg(1); FragColor = vec4(skyNoise2(a.xy, b.xy, arg(2).xy, 7u), skyNoise3(a.xyz, b.xyz, arg(2).xy, 7u), "
+           "skyFbm2(a.xy, b.xy, arg(2).xy, 5, 7u), skyFbm3(a.xyz, b.xyz, arg(2).xy, 4, 7u));")
+
+
+def test_noise_that_runs_is_the_same_noise_further_on(probe):
+    """Near the start it is the noise at the place it has come to, each octave as far as the turned and scaled whole."""
+    rng = random.Random(31)
+    points, paces, times = _points(rng, 128, 20.0), _points(rng, 128, 0.3), [rng.uniform(0.0, 40.0) for _ in range(128)]
+    got = probe.run(RUNNING, [[p, v, steady(t)] for p, v, t in zip(points, paces, times)], DECL)
+    come = [tuple(p + v * t for p, v in zip(point, pace)) for point, pace, t in zip(points, paces, times)]
+    want = [(sky.sky_noise2(*p[:2], 7), sky.sky_noise3(*p, 7), sky.sky_fbm2(*p[:2], 5, 7), sky.sky_fbm3(*p, 4, 7)) for p in come]
+    _check(got, want, tolerance=0.02)                       # a pace is kept to 1/16384 a second
+    still = [(sky.sky_noise2(*p[:2], 7), sky.sky_noise3(*p, 7), sky.sky_fbm2(*p[:2], 5, 7), sky.sky_fbm3(*p, 4, 7)) for p in points]
+    assert np.abs(got - np.asarray(still)).max() > 0.3, "control: it has moved"
+
+
+@pytest.mark.parametrize("day", (1.0, 3.0, 100.0, 2.0 ** 24 / 86400.0))
+def test_noise_that_runs_flows_as_finely_after_months_and_comes_round(probe, day):
+    """Every 90th of a second it goes on by about as much as at the start, across the clock's round too; a round on it is the same."""
+    around, at = 2.0 ** 24, 86400.0 * day - 0.5
+    places = [((3.1 * k, 2.7 * k - 9.0, 1.3 * k), (0.03, 0.011, -0.02)) for k in range(8)]
+
+    def seen(start):
+        return probe.run(RUNNING, [[p, v, steady(start + n / 90.0)] for p, v in places for n in range(90)], DECL).reshape(8, 90, 4)
+
+    early, late = (np.abs(np.diff(seen(start), axis=1)) for start in (5.0, at))
+    assert late.max() < 3.0 * early.max() and np.median(late) > 0.2 * np.median(early)
+    assert np.abs(np.diff(seen(at), n=2, axis=1)).max() < 3.0 * np.abs(np.diff(seen(5.0), n=2, axis=1)).max() + 1e-5, "no frame stands still or leaps"
+    assert np.array_equal(seen(5.0), seen(5.0 + around))
 
 
 def test_a_mirrors_gas_is_the_skys_without_its_threads(probe):

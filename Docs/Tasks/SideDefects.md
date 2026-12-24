@@ -142,10 +142,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       - [~] Concrete Rain: every reader (`tests/test_steady_clock.py`).
       - [~] Neon Lake: every reader of its two clocks (`uTime`, `uWaterTime`), with the water lines' Scroll and Separate
         Beams, which had the same fault (`tests/test_steady_clock.py`).
-      - [ ] Neon Lake's clouds and nebula (`uCloudDrift`, `uNebulaDrift`): how far they have drifted is still one float.
-        At full Cloud Drift its step is a frame's own way after two to three days, about half a pixel, and two pixels
-        after twelve. Each octave of their noise needs its own share of the way (`scene3d_sky.py`), so it is a step of
-        its own.
+      - [~] Neon Lake's clouds, their threads and the nebula: each octave of the shared sky's noise asks the clock for
+        its own share of the way (`scene3d_sky.py`, `tests/test_scene3d_sky.py`). About 0.04 ms a frame for a nebula
+        at 1920x1080.
       - [ ] The struck water's count of steps (`core/surface_field.steps_due`) leaves whole numbers' range after 207
         days; the record is then refused (`INT_LIMIT`). Extruded Bubble's splash sheet shares its text: do it with that
         mode.

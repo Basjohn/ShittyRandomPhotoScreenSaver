@@ -549,7 +549,9 @@ at full music drive (the voice, as Vertex Trace's pace; `SKY_MUSIC_DRIFT`, opera
 silence drifts as authored; measured 6 to 23 % faster over music (p5 to p95). Cloud drift slides the cloud plane, and
 **Nebula Drift** streams the gas along its own bands, folding as it goes (at 1 two thirds of a degree of sky a second;
 the bands keep their place, the patches round them follow at a quarter of the pace, the threads run a little ahead). At
-zero the sky is still, and no drift asks for frames on its own. Until 17 Dec 2026 Drift turned the whole nebula instead,
+zero the sky is still, and no drift asks for frames on its own. The shaders get this clock as `uSkyClock` and the drifts
+as paces on it (`steady_clock.py`), and each octave of the noise asks for its own share of the way, so the sky moves as
+finely after months as at the start. Until 17 Dec 2026 Drift turned the whole nebula instead,
 at most 0.004 radians a second: a preset's 0.03 took 15 hours to go round, so nobody ever saw it move.
 
 **The gas's look** (17 Dec 2026): bright ropes glow into the gas round them, threads burn where they cross a rope, the
