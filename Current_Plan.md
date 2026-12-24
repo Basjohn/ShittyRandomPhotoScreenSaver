@@ -177,9 +177,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) and
     [the Visualizers' ring](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)
     are in main, and the Visualizers hear it (step 4). One pass over a song that measures its loudness, its true height
-    and the seek bar's waveform is in main too (audio ABI 11). Now the groundwork of the player's own process: [A3, A4
-    and A5 of the code audit](Docs/Audits/Code_Audit_Python_2026-12-24.md) are in main; quiet evenings next, by a fresh
-    builder once the week's usage allows it. [FFmpeg leaves all
+    and the seek bar's waveform is in main too, and so are the audio audit's cures (ABI 12). Next: the audit's parked
+    last step [(g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md). The groundwork of the player's own process: [A3,
+    A4 and A5 of the code audit](Docs/Audits/Code_Audit_Python_2026-12-24.md) are in main; quiet evenings next, by a
+    fresh builder once the week's usage allows it. [FFmpeg leaves all
     products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
     that.
   - *Visual and general:* one heavy visualizer job at a time (operator, 23 Dec: two at once "is not ideal"). Now
@@ -269,17 +270,18 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     native checks still read of it is `tools/gl_reference/`), the members nobody calls are gone, and nine sets of copies
     have one owner each. The older theme pairs are being taken out there now. A3 (the Visualizer hears from the media
     runtime itself, with or without a Media card) and A5 (each product described once, `core/product.py`) and A4 (the
-    Visualizer's own host interface) are audited and in main. **The native side is being read since 24 Dec,
-    11:25** (operator: "let's get that C++ Audit done and documented, Audits don't use many system resources and it
-    could expose more valuable items"), by two readers who wrote none of it, reading only:
+    Visualizer's own host interface) are audited and in main. **The native side was read on 24 Dec** (operator: "let's
+    get that C++ Audit done and documented, Audits don't use many system resources and it could expose more valuable
+    items"), by two readers who wrote none of it, reading only:
     - the drawing core: [read, 24 Dec](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), eighteen findings and the
-      lead's order of building. Nothing in it crashes or loses data for a user. First the shader packs' unused third,
-      the transitions' reads from disk and the capture's cold compile (being built since 24 Dec by the one who read it;
-      the packs are baked once the ice's shaders rest); then one change of the core for resizing with DLSS on and the
-      small ones.
-    - the audio core: `native/audio` and its Python side. Its report becomes
-      `Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md`. First what a damaged or hostile file can do, then the thread
-      that feeds the device, then the seams the player needs.
+      lead's order of building. Nothing in it crashes or loses data for a user. In main: the resize with DLSS and FSR,
+      the transitions' files through one reader, the capture's cold compile, the start's upscaler probe, the old spike
+      gone. Next: [steps 2 to 6 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md), a second core build; then
+      the shader packs without the third for Direct3D and Metal (the switch stands ready, all packs are baked once the
+      ice is merged); then the count of what a frame does.
+    - the audio core: [read, 24 Dec](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), sixteen findings. What could be
+      loud, hang, or ask for too much memory is mended and in main (ABI 12); what is left stands there as boxes, most of
+      it with the player's own process.
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc

@@ -67,6 +67,33 @@ only the last column changes.
 - **A list of unlike jobs is split by who already has the files open,** not kept whole. Two helpers never share a file.
 - **Audit pictures come in pairs.** A "before" without its "after" is not evidence.
 
+**Learnt in the week that ended 25 Dec 2026** (assessed by the lead at the operator's request; each has cost or saved
+real work that week):
+- **A cure is asked one question before it is built: does the cause still exist afterwards?** The first cure for motion
+  that grows coarse started the clock over; the operator asked "Is that really a root cause solution?", and it was not.
+  The brief names the cause and says what will no longer be possible.
+- **A red test is a fault of the product until its cause is read.** Nobody calls it harmless, or a wrong test, before.
+  An Opus test the lead reported as a matter of when a song ends had found bursts of noise.
+- **A figure told to the operator names its case,** and the everyday case is measured beside the hard one. "A drag costs
+  the same as Native" held for coarse steps only and had to be taken back.
+- **Whoever did not build it audits it.** The three code audits and the audits of A3 and A4 found faults that every test
+  had passed. Reading costs the machine nothing, so an audit is what runs beside a heavy visualizer job.
+- **Branches land in slices.** Concrete Rain stood for days on a branch, and the operator could judge none of it in
+  motion ("I cannot test things ever"). A branch that has not landed for a day is cut into what can land now and what
+  cannot.
+- **What only a machine far away runs is run nearby first.** Debian has the encoders or may get them, so tests that need
+  them run there before a GitHub round of half an hour.
+- **The fallback has one cheap guard, not parity.** Waveform drew nothing on OpenGL for two days; a test now links every
+  mode's programs there. New modes, primitives and presets aim at Vulkan.
+- **The whole suite runs once before an ordered product build,** when the operator allows it or is away. After a long
+  time without it, it found three real faults among fourteen failures (a division by zero, a late first step, a key over
+  a preview's edge); the narrow runs stay the everyday way.
+- **A queued run has no `timeout` around it.** `run_turn.py` waits its turn, and the timeout kills it there without a
+  word. The exit code of a piped command is the last part's: read the text.
+- **A new lead session at the week's reset or a large stage's end,** from `handoff.md`, not a further compaction. After
+  many compactions the summary alone, with every message quoted, was read again in every turn. What must last goes into
+  the plan the day it is decided, so that the handoff only has to point there.
+
 Primitive work runs without long pauses: the builder builds, the Visual Auditor judges, the builder fixes, round after
 round. The operator sees milestones and accepts an older preset's change from before and after WebPs; nothing waits
 on the operator between those.

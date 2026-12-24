@@ -13,9 +13,23 @@ everything else is **read**. The scripts that make the files are kept for the bu
 `.artifacts/handover/audio_audit/` (`hostile.py`, `bits.py`, `roads.py`, `wraps.py`; not in git), for each file is a
 ready test.
 
-**Built since,** the same day, on the lead's word, as candidates `[~]` until GitHub's machines have tested them: A4,
-A5, B1, C1, C2, C3, C4 and D1. Each stands under its finding, with what was left out. A5's bound for ALAC was measured
-and cannot be had.
+**Built since,** the same day, on the lead's word, and in main with ABI 12 (`c61beb9da`; GitHub's Windows 345 tests,
+Linux 346, the memory checker, 511 controls): A4, A5, B1, C1, C2, C3, C4 and D1. Each stands under its finding, with
+what was left out. A5's bound for ALAC was measured and cannot be had.
+
+**What is left, as boxes** (lead, 24 Dec):
+
+- [~] **E1 and the rest of E2, step (g).** Built and parked, not compiled since it was moved: `1b222798f` on
+  `worktree-agent-a3066dd13e6bf2f6e`. Damaged files differ from build to build, each with limits of time, memory and
+  loudness. Owed: its page, its six controls, a full run and both checkers. The thread checker has not run on C1's last
+  part, C3, B1 and the correction for a song that is far too loud throughout either.
+- [ ] **E1, the searching job:** a fuzzer in a GitHub workflow of its own, started by hand.
+- [ ] **D2, the ring's name:** the Screensaver can find where the sound lies. With the music's own process (plan step
+      5).
+- [ ] **D3, a volume for each device:** remembered by device; an unknown device starts softly. With the same step.
+- [ ] **D4, more than one host:** command numbers, news and results belong to the host that asked. With the same step.
+- [ ] **D5, the volume mixer's name and icon,** on both systems. With the same step.
+- [ ] **D6, sleep:** the music pauses when the machine sleeps and stays paused (decided). With the same step.
 
 **Sizes:** S up to half a day, M one to two days, L more. **Collides** names work under way in the same files. Only the
 branch `audio-loud-damage` touches `native/audio` now, so it is filled in where that or a later plan step meets it.
