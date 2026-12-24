@@ -53,6 +53,7 @@ Format wantedFormat(const Sound &sound, const PcmLayout &layout, uint32_t bits)
 struct WavOptions {
     bool extensible = false, longForm = false, sizeUnknown = false, otherChunks = false;
     uint32_t layout = 0;
+    uint32_t said = 0; // bits, if not those of the storage
 };
 
 Bytes wav(const Sound &sound, const PcmLayout &layout, const WavOptions &options = {})
@@ -67,7 +68,7 @@ Bytes wav(const Sound &sound, const PcmLayout &layout, const WavOptions &options
     if (options.otherChunks)
         body.text("LIST").le(5, 4).text("INFOx").le(0, 1); // an odd size is followed by one byte more
     body.text("fmt ").le(options.extensible ? 40 : 16, 4).le(options.extensible ? 0xFFFE : code, 2).le(sound.channels, 2);
-    body.le(sound.rate, 4).le(uint64_t(sound.rate) * frame, 4).le(frame, 2).le(width, 2);
+    body.le(sound.rate, 4).le(uint64_t(sound.rate) * frame, 4).le(frame, 2).le(options.said ? options.said : width, 2);
     if (options.extensible) {
         body.le(22, 2).le(sound.bits, 2).le(options.layout, 4).le(code, 2);
         body.bytes({ 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71 });
@@ -163,6 +164,41 @@ TEST(wav_headers_of_every_kind_are_read)
     Format named = four.format();
     named.layout = FrontLeft | FrontRight | SideLeft | SideRight;
     proveExact(wav(four, { PcmKind::Signed, 3 }, { .extensible = true, .layout = named.layout }), named, four.stored());
+}
+
+TEST(wav_numbers_in_more_bytes_than_they_need_are_no_noise)
+{
+    for (const uint32_t channels : { 1u, 2u, 6u }) {
+        const Case at(std::to_string(channels) + " channels");
+        const Sound sound = makeSound(48000, channels, 24, 9000), small = makeSound(48000, channels, 16, 9000);
+        proveExact(wav(sound, { PcmKind::Signed, 4 }, { .said = 24 }), sound.format(), sound.stored());
+        Format wide = small.format();
+        wide.type = SampleType::S32;
+        const Bytes stored = pack(small, { PcmKind::Signed, 4 });
+        proveExact(wav(small, { PcmKind::Signed, 3 }, { .said = 16 }), wide, stored);
+        proveExact(wav(small, { PcmKind::Signed, 4 }, { .said = 16 }), wide, stored);
+
+        // One of the two is wrong, or there is none: the bits count, as everybody reads them.
+        const Bytes plain = wav(sound, { PcmKind::Signed, 3 });
+        for (const size_t place : { size_t(28), size_t(32) }) {
+            Bytes odd = plain;
+            odd[place] = uint8_t(odd[place] + 1);
+            proveExact(odd, sound.format(), sound.stored());
+        }
+        Bytes silent = plain;
+        std::fill_n(silent.begin() + 28, 6, uint8_t(0));
+        proveExact(silent, sound.format(), sound.stored());
+
+        // Both are, and nothing fits them.
+        for (const PcmLayout &layout : { PcmLayout { PcmKind::Signed, 3 }, PcmLayout { PcmKind::Unsigned, 1 }, PcmLayout { PcmKind::Float, 4 } }) {
+            Bytes odd = wav(layout.bytes == 1 ? makeSound(48000, channels, 8, 900) : sound, layout);
+            odd[28] = uint8_t(odd[28] + 1);
+            odd[32] = uint8_t(odd[32] + 1 + 4 * channels);
+            Reason reason;
+            CHECK(openTrack(odd, reason) == nullptr);
+            CHECK(reason.fault == Fault::Unsupported);
+        }
+    }
 }
 
 TEST(wav_rates_and_channels_outside_the_core_are_refused_with_a_reason)

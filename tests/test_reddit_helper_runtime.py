@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -319,12 +320,31 @@ class TestRedditHelperRuntime:
         )
         monkeypatch.setattr(runtime, "_recent_launch_attempt", lambda: True)
         monkeypatch.setattr(runtime, "_process_alive", lambda pid: pid == 999)
-        monkeypatch.setattr(runtime, "_terminate_process", lambda pid: terminations.append(pid) or True)
+        monkeypatch.setattr(runtime, "_terminate_helper", lambda pid: terminations.append(pid) or True)
         monkeypatch.setattr(runtime, "_launch_helper", lambda command: launches.append(command) or True)
 
         assert runtime.ensure_helper_runtime(source="test") is True
         assert terminations == [999]
         assert len(launches) == 1
+
+    def test_a_stale_heartbeats_number_that_is_somebody_elses_now_ends_nobody(self, tmp_path, monkeypatch):
+        from core.windows import reddit_helper_runtime as runtime
+
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], creationflags=subprocess.CREATE_NO_WINDOW)
+        try:
+            (tmp_path / runtime.HEARTBEAT_FILE_NAME).write_text(
+                json.dumps({"updated_at": time.time() - 86400.0, "pid": other.pid}), encoding="utf-8")
+            monkeypatch.setattr(runtime, "_signal_dir", lambda: tmp_path)
+            assert runtime._process_alive(other.pid)
+            assert runtime.reap_stale_helper() is False
+            assert other.poll() is None
+            # The same process under the helper's own name is ended.
+            monkeypatch.setattr(runtime, "HELPER_EXE_NAME", Path(sys.executable).name.upper())
+            assert runtime.reap_stale_helper() is True
+            assert other.wait(timeout=10) == 1
+        finally:
+            if other.poll() is None:
+                other.kill()
 
     def test_ensure_helper_runtime_direct_launch_is_session_scoped(self, tmp_path, monkeypatch):
         from core.windows import reddit_helper_runtime as runtime

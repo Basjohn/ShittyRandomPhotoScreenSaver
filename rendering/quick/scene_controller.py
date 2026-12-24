@@ -523,7 +523,7 @@ class QuickSceneController(QObject):
         self._visualizer_expand_sides = (False, False)
         # The full-display overlays (M3b), retained for a lazily created root: whether the display-wide card is drawn
         # (the owner's edge), their resolved options, the active preset's name and announcement serial, and the
-        # Media model the Visualizer already binds (never a second Media query).
+        # Media card's model for Now Playing (never a second Media query).
         self._visualizer_overlays_drawn = False
         self._visualizer_overlay_config: dict[str, object] = {}
         self._visualizer_overlay_preset: tuple[str, int] = ("", 0)
@@ -3289,7 +3289,7 @@ class QuickSceneController(QObject):
         return self._visualizer_overlay_preset
 
     def set_visualizer_overlay_media_model(self, model: QObject | None) -> None:
-        """The Media model the Visualizer's playback truth already binds (or None): the Now Playing source."""
+        """The Media card's model the full-display Now Playing shows, or None."""
 
         if model is self._visualizer_overlay_media_model:
             return

@@ -15,8 +15,6 @@ namespace srpss_audio {
 
 namespace {
 
-constexpr double kLoudest = 16; // times full scale. Loud music that was packed small comes to 2
-
 Reason highEfficiency() { return unsupported("HE-AAC is not supported yet."); }
 Reason otherKind() { return unsupported("This kind of AAC is not supported."); }
 Reason otherSpeakers() { return unsupported("The file's arrangement of speakers is not supported."); }

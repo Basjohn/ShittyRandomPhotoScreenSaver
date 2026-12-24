@@ -63,10 +63,13 @@ class VisualizerHostServices:
     edit_layout_profile_activator: Callable[[str], bool]
     transition_failure: Callable[[str], None]
     presentation_kwargs: Callable[[Any, str], dict[str, Any]]
-    # Playback, view and menus (caller-owned routes the binding sequences).
-    media_model_for: Callable[[Any], Any]
-    bind_media: Callable[[Any], None]
-    disconnect_media: Callable[[], None]
+    # Whether music plays: a lease on what knows it (``widgets.media_runtime.MediaPlaybackLease``), new for each owner,
+    # or None where nothing runs that could say it. The owner attaches it, hears it and ends it.
+    playback_lease: Callable[[], Any]
+    # The full-display Now Playing's Media card: shown on the admitted unit, and taken off it.
+    bind_now_playing: Callable[[Any], None]
+    release_now_playing: Callable[[], None]
+    # View and menus (caller-owned routes the binding sequences).
     publish_view_orbit_admission: Callable[[], None]
     release_view_state: Callable[[], None]
     # Input consequences the caller routes (mode/preset requests, Media volume).
@@ -487,12 +490,9 @@ class VisualizerHostBinding:
                 engine_generation=generation,
                 activation_id=activation_id,
             )
-            media_model = services.media_model_for(chosen)
-            if media_model is not None:
-                owner.set_playing(
-                    str(getattr(media_model, "playbackState", "unknown")).lower()
-                    == "playing"
-                )
+            playback = services.playback_lease()
+            if playback is not None:
+                owner.follow_playback(playback)
             if not services.display_power_on():
                 # Built while the displays are off: start parked, holding no capture, its session never opened.
                 owner.set_display_power(False)
@@ -506,8 +506,7 @@ class VisualizerHostBinding:
             owner.start()
             services.record_admission(owner, chosen)
             services.publish_view_orbit_admission()
-            if media_model is not None:
-                services.bind_media(media_model)
+            services.bind_now_playing(chosen)
             chosen.attach_visualizer_owner(owner)
             self.install_authored_layout(chosen, owner, install_observer=True)
             install_visualizer_input_admissions(chosen, owner, services)
@@ -536,7 +535,7 @@ class VisualizerHostBinding:
         Each step runs under its own guard and logs its failure as text (never the exception object, whose traceback
         frames would hold the owner for as long as a handler keeps the record) and the next step still runs.
         L3-b audit S1: a raise after the attach leaves the unit holding the retired owner; a raise after ``bind`` and
-        before the attach (start, the admission record, the orbit publication, the Media binding) leaves the scene
+        before the attach (start, the admission record, the orbit publication, Now Playing) leaves the scene
         holding this owner's render identity with no unit owning it. Both are released as ``retire`` does: detach from
         the unit, drop the scene's unowned admission, refresh the menus once the admission was recorded.
         """
@@ -753,14 +752,15 @@ class VisualizerHostBinding:
     def release_routes(self, unit: Any | None = None) -> bool:
         """Drop the routing references; the admitted unit owns retirement.
 
-        Clears the Media route, the presenter's docking observer and stacking
-        reservation and the unit's input admissions, then the routing record.
+        Clears Now Playing's Media card, the presenter's docking observer and
+        stacking reservation and the unit's input admissions, then the routing
+        record.
         """
 
         services = self._services
         if unit is not None and unit is not services.admitted_unit():
             return False
-        services.disconnect_media()
+        services.release_now_playing()
         ordinary = self._ordinary_unit(services.admitted_owner())
         if ordinary is not None:
             ordinary.presenter.set_layout_observer(None)
@@ -788,7 +788,7 @@ class VisualizerHostBinding:
         owner = services.admitted_owner()
         if owner is None or host is None:
             return None
-        services.disconnect_media()
+        services.release_now_playing()
         ordinary = self._ordinary_unit(owner)
         if ordinary is not None:
             ordinary.presenter.set_layout_observer(None)

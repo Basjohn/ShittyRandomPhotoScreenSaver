@@ -10,6 +10,10 @@
 
 namespace srpss_audio {
 
+// How many times full scale a packet of a lossy format without checksums may reach. Loud music that was packed small comes
+// to 2; far beyond it one wrong bit has made a packet thousands of times louder, and nobody shall hear that: it is damaged.
+constexpr double kLoudest = 16;
+
 enum class CodecId : uint8_t { Pcm, Flac, Mp3, Opus, Vorbis, Alac, WavPack, Aac, Ape };
 
 // One packet of packed sound, as a container hands it out.

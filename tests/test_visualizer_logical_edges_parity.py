@@ -223,7 +223,7 @@ class _OwnerHost:
         from dataclasses import replace
         from unittest import mock
 
-        from tests.test_visualizer_host_binding import _Caller, _StubHost
+        from tests.test_visualizer_host_binding import _Caller, _Says, _StubHost
         from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding
 
         host = _StubHost(0)
@@ -235,7 +235,7 @@ class _OwnerHost:
         services = replace(
             caller.services(), thread_manager=lambda: _THREAD_MANAGER, settings_session_paused=lambda: not display_on,
             presentation_kwargs=lambda model, _mode: model.kwargs(),
-            media_model_for=lambda _unit: SimpleNamespace(playbackState="playing" if playing else "paused"))
+            playback_lease=lambda: _Says(playing))
         self.binding_inputs = {}
         configure = self.owner.configure
 

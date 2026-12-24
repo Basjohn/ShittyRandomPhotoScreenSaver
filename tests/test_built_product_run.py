@@ -254,7 +254,7 @@ def test_every_runs_logs_are_kept_and_two_of_one_name_both_stay(tmp_path):
     assert sorted(path.read_text(encoding="utf-8") for path in kept) == ["logs", "unpacked_logs"]
 
 
-@pytest.mark.parametrize("shown", ["renewed in place", "a new display", None])
+@pytest.mark.parametrize("shown", ["renewed in place", "on screen already", "a new display", None])
 def test_a_slot_counts_as_loaded_however_the_saver_shows_it_and_never_before(monkeypatch, shown):
     """24 Dec: a load renews the display in place now, and the tool still waited for a new one."""
     from engine import renewal_fades
@@ -272,6 +272,8 @@ def test_a_slot_counts_as_loaded_however_the_saver_shows_it_and_never_before(mon
             if shown == "renewed in place":
                 renewal._reveal_finished(0)
                 log.extend(records)
+            elif shown == "on screen already":
+                log.append("[LAYOUT_LOAD] slot_load: this layout is on screen already")
             elif shown:
                 log.append("[STARTUP_REVEAL] Display ready")
 

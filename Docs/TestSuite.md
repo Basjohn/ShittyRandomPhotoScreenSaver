@@ -2291,6 +2291,10 @@ Shared system-audio source and Media lease integration are covered by `tests/tes
 `tests/test_media_generation_recreation.py`. Native registration alone cannot prove external event arrival; require
 bounded hardware evidence when the callback/device-lifecycle seam changes.
 
+`tests/test_visualizer_hears_media.py` drives the real manager, Media cards, Media runtime and Visualizer owner with a
+made-up player (`tests/_media_play_rig.py`): the Visualizer follows the music with and without a card, hears it before
+every card, hears on when cards close or Settings changes the player, and holds nothing once retired.
+
 Current injection/admission belongs to `rendering/widget_runtime_services.py`, retained Quick family binders/models and
 the actual runtime-service implementations. Preserve event-driven media ownership, bounded reconciliation/watchdogs,
 generation fencing and clean family dormancy/retirement.

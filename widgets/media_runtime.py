@@ -5,11 +5,10 @@ accepted track/artwork snapshot are application-wide facts.  A screensaver can
 have one presenter per display, but it must not create one controller, query
 loop and artwork decode path per presenter.
 
-``MediaRuntimeService`` is the per-display lease stored by that display's
-``WidgetRuntimeManager``.  Production leases for the same runtime generation
-join one ``_SharedMediaRuntimeOwner``.  Directly constructed ``MediaWidget``
-instances use an isolated owner so tools/tests can inject a controller without
-joining production state.
+``MediaRuntimeService`` is a card's lease, stored by its display's
+``WidgetRuntimeManager``.  ``MediaPlaybackLease`` is the Visualizer's: it hears
+whether music plays, with or without a card.  All leases of one runtime
+generation join one ``_SharedMediaRuntimeOwner``.
 
 The shared owner contains no QWidget/QPixmap/layout/transition code.  It owns:
 
@@ -34,6 +33,7 @@ from typing import Any, Callable, Iterable, Optional
 from PySide6.QtCore import QBuffer, QByteArray
 from PySide6.QtGui import QImage, QImageReader
 
+from core.authored_clock import authored_now
 from core.logging.logger import get_logger, is_perf_metrics_enabled
 from core.logging.tags import (
     LOG_FAMILY_FIELD,
@@ -440,7 +440,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             artwork=self._artwork,
         )
 
-    def attach(self, lease: "MediaRuntimeService") -> None:
+    def attach(self, lease: "_MediaLease") -> None:
         super().attach(lease)
         if lease.configured_provider != self._provider:
             logger.warning(
@@ -449,7 +449,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
                 lease.configured_provider,
             )
 
-    def activate(self, lease: "MediaRuntimeService") -> bool:
+    def activate(self, lease: "_MediaLease") -> bool:
         if self._retired or lease not in self._leases:
             return False
         self._active_leases.add(lease)
@@ -504,7 +504,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
             )
             return False
 
-    def deactivate(self, lease: "MediaRuntimeService") -> None:
+    def deactivate(self, lease: "_MediaLease") -> None:
         self._active_leases.discard(lease)
         if not list(self._active_leases):
             self.stop()
@@ -722,12 +722,11 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
     # ------------------------------------------------------------------
     # Presentation delivery
     # ------------------------------------------------------------------
-    def _live_active_leases(self) -> list["MediaRuntimeService"]:
-        live: list[MediaRuntimeService] = []
-        for lease in list(self._active_leases):
-            if lease._running and lease._consumer_alive():
-                live.append(lease)
-        return live
+    def _live_active_leases(self) -> list["_MediaLease"]:
+        """Who is told, in this order: the Visualizer first, for its capture opens with the play edge and must not wait
+        until the cards have taken the new track and cover."""
+        live = [lease for lease in list(self._active_leases) if lease._running and lease._consumer_alive()]
+        return sorted(live, key=lambda lease: lease.is_card)
 
     def _broadcast_snapshot(self, snapshot: MediaRuntimeSnapshot) -> None:
         for lease in self._live_active_leases():
@@ -755,7 +754,7 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         persist: bool,
     ) -> None:
         leases = self._live_active_leases()
-        authority = leases[0] if leases else None
+        authority = next((lease for lease in leases if lease.is_card), None)
         for lease in leases:
             lease._deliver_provider_changed(
                 old_provider,
@@ -1620,12 +1619,13 @@ class _SharedMediaRuntimeOwner(SharedRuntimeOwner):
         self.owners.drop(self)
 
 
-class MediaRuntimeService(RuntimeLease[_SharedMediaRuntimeOwner]):
-    """Per-display neutral lease/projection to a Media family runtime owner."""
+class _MediaLease(RuntimeLease[_SharedMediaRuntimeOwner]):
+    """What a card's lease and the Visualizer's share: the provider an owner is made with, and the wake."""
 
     owner_type = _SharedMediaRuntimeOwner
     consumer_probe = "is_media_consumer_alive"
-    consumer_sink = "on_media_runtime_snapshot"
+    #: A card shows the player and commands it; what is no card is told before every card.
+    is_card: bool
 
     def __init__(
         self,
@@ -1654,6 +1654,41 @@ class MediaRuntimeService(RuntimeLease[_SharedMediaRuntimeOwner]):
     def provider(self) -> str:
         owner = self._owner
         return owner.provider if owner is not None else self._configured_provider
+
+    def wake_from_idle(self) -> None:
+        if self._owner is not None:
+            self._owner.wake_from_idle()
+
+
+class MediaPlaybackLease(_MediaLease):
+    """The Visualizer's lease: whether music plays, as the accepted state says it, and nothing else of Media.
+
+    Its consumer is the Visualizer's owner (``is_media_consumer_alive`` and ``set_playing``). It holds the runtime as a
+    card does, so the Visualizer moves with or without one.
+    """
+
+    is_card = False
+    consumer_sink = "set_playing"
+
+    def _tell(self, playing: bool) -> None:
+        observed = authored_now()
+        self._deliver(lambda visualizer: visualizer.set_playing(playing, observed_ts=observed))
+
+    def _deliver_snapshot(self, snapshot: MediaRuntimeSnapshot) -> None:
+        self._tell(snapshot.info is not None and snapshot.info.state is MediaPlaybackState.PLAYING)
+
+    def _deliver_provider_changed(self, _old_provider: str, _provider: str, **_how: object) -> None:
+        self._tell(False)                       # the new player has said nothing yet
+
+    def _deliver_volume_target(self, _provider: str, _source_id: str) -> None:
+        """The player's volume is the cards' matter."""
+
+
+class MediaRuntimeService(_MediaLease):
+    """A card's lease: the whole snapshot, the volume's target and the commands."""
+
+    is_card = True
+    consumer_sink = "on_media_runtime_snapshot"
 
     def current_info(self) -> MediaTrackInfo | None:
         owner = self._owner
@@ -1687,10 +1722,6 @@ class MediaRuntimeService(RuntimeLease[_SharedMediaRuntimeOwner]):
     def refresh(self, *, bust_cache: bool = False) -> bool:
         owner = self._owner
         return bool(owner is not None and owner.refresh(bust_cache=bust_cache))
-
-    def wake_from_idle(self) -> None:
-        if self._owner is not None:
-            self._owner.wake_from_idle()
 
     def play_pause(self, *, execute: bool = True) -> bool:
         owner = self._owner

@@ -180,6 +180,23 @@ class _StubHost:
         return True
 
 
+class _Says:
+    """A playback lease that says one thing, once: whether music plays when the Visualizer joins."""
+
+    def __init__(self, playing: bool) -> None:
+        self.playing, self.retired = playing, False
+
+    def attach_consumer(self, visualizer) -> None:
+        self.visualizer = visualizer
+
+    def start(self) -> bool:
+        self.visualizer.set_playing(self.playing)
+        return True
+
+    def retire(self) -> None:
+        self.visualizer, self.retired = None, True
+
+
 class _Caller:
     """The "which unit" side: a routing record and nothing else."""
 
@@ -221,9 +238,9 @@ class _Caller:
             edit_layout_profile_activator=lambda _mode: True,
             transition_failure=lambda _reason: None,
             presentation_kwargs=lambda _model, _mode: {},
-            media_model_for=lambda _unit: None,
-            bind_media=lambda _model: None,
-            disconnect_media=lambda: None,
+            playback_lease=lambda: None,
+            bind_now_playing=lambda _unit: None,
+            release_now_playing=lambda: None,
             publish_view_orbit_admission=lambda: None,
             release_view_state=lambda: None,
             cycle_mode=lambda: self.input_calls.append("cycle_mode"),
@@ -493,9 +510,8 @@ def _failing_construct(constructed, *, raise_at: str, cleanup_raises: tuple[str,
 
     services = replace(
         caller.services(),
-        media_model_for=lambda _unit: SimpleNamespace(playbackState="paused"),
-        bind_media=_original if raise_at == "bind_media" else (lambda _model: None),
-        disconnect_media=_raise("disconnect_media") if "release_routes" in cleanup_raises else (lambda: None),
+        bind_now_playing=_original if raise_at == "bind_now_playing" else (lambda _unit: None),
+        release_now_playing=_raise("release_now_playing") if "release_routes" in cleanup_raises else (lambda: None),
         refresh_context_menus=_menus,
     )
     if "discard" in cleanup_raises:
@@ -530,7 +546,7 @@ def _failing_construct(constructed, *, raise_at: str, cleanup_raises: tuple[str,
     return caught.value, owner, host, caller, menus
 
 
-@pytest.mark.parametrize("raise_at", ("menus", "bind_media"))
+@pytest.mark.parametrize("raise_at", ("menus", "bind_now_playing"))
 def test_a_raising_cleanup_step_never_masks_the_original_error(constructed, raise_at) -> None:
     error, owner, host, caller, _menus = _failing_construct(
         constructed, raise_at=raise_at, cleanup_raises=("release_routes", "owner_retire", "discard"))
@@ -541,7 +557,7 @@ def test_a_raising_cleanup_step_never_masks_the_original_error(constructed, rais
 
 
 def test_a_raise_between_the_start_and_the_attach_drops_the_scene_admission_and_refreshes_the_menus(constructed):
-    _error, owner, host, caller, menus = _failing_construct(constructed, raise_at="bind_media")
+    _error, owner, host, caller, menus = _failing_construct(constructed, raise_at="bind_now_playing")
     assert owner.is_started and owner.is_retired and host.visualizer_owner is None
     assert host.runtime.scene_controller.discarded == 1            # the render identity ``bind`` installed is dropped
     assert (caller.owner, caller.unit) == (None, None)
@@ -554,7 +570,7 @@ def test_a_raise_after_the_attach_refreshes_the_menus_again_for_the_released_rec
     assert menus == [1, 1]
 
 
-@pytest.mark.parametrize("point", ["configure", "bind_media", "menus"])
+@pytest.mark.parametrize("point", ["configure", "bind_now_playing", "menus"])
 @pytest.mark.parametrize("refusal", ["raises", "unconfirmed"])
 def test_failed_construct_retains_unretired_owner_until_existing_retirement_can_retry(
         constructed, monkeypatch, point, refusal):
@@ -591,9 +607,8 @@ def test_failed_construct_retains_unretired_owner_until_existing_retirement_can_
         return owner
 
     monkeypatch.setattr(owner_module, "QuickDisplayVisualizerOwner", build)
-    services = replace(caller.services(), bind_media=fail if point == "bind_media" else lambda _m: None,
-                       media_model_for=lambda _unit: SimpleNamespace(playbackState="paused"),
-                       refresh_context_menus=menu)
+    services = replace(caller.services(), refresh_context_menus=menu,
+                       bind_now_playing=fail if point == "bind_now_playing" else lambda _unit: None)
     binding = VisualizerHostBinding(services)
     with pytest.raises(RuntimeError, match="^ORIGINAL$"):
         binding.construct(host)

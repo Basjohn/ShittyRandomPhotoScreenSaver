@@ -126,16 +126,18 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   goes on since. In main and waiting for the operator `[~]`: Neon Lake's [Crescent
   Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md), the
   layout slots' previews, layout loads that keep the windows ([QoL](Docs/Tasks/QoL.md)), the Settings pages' alignment,
-  Extruded Spectrum's shadow and Sphere's fragments. **Products of 23 Dec**, from `b4df0f279`, are in the release gate
-  `[~]`; what main gained after that commit is not in them. **The next product build** (operator, 24 Dec: "After that
-  concrete rain finally lands do a full github build as well", then "after your rss work lands") runs since 09:15 from
-  `65a68b32c`, every job of Build Runner's GitHub tab ("I means everything in the github tab"); the windows' click, the
-  audio corrections and the shared cards came after it:
+  Extruded Spectrum's shadow and Sphere's fragments. **Products of 24 Dec**, from `65a68b32c`, are in the release gate
+  `[~]`: all three Windows builds passed `tools/built_product_run.py`; the installers and the Linux packages were not
+  run. **One more build is ordered** (operator, 24 Dec: "Another build the next safe checkpoint after Theme cleaning
+  lands. Minimal testing of the frozen results on that one (just the changes and most likely problem areas)"). The order
+  is: the code audit's batch 2 to its end, then [the older theme pairs](Docs/Tasks/Appearance.md), then every job of
+  Build Runner's GitHub tab:
   `tools/build_runner.py --run --select screensaver dashboard reddit_helper screensaver_installer dashboard_installer linux_dashboard native_module native_module_linux`.
-  The Reddit helper and the two installers are made on this PC, all else on GitHub. Then the [release
-  gate](Docs/Tasks/Watchlist.md#frozen-release-gate-operator-scheduled) and what the Watchlist wants seen on it. One
-  build; any later one waits for the operator's word again. Native core and audio module builds go on as the work needs
-  them.
+  The Reddit helper and the two installers are made on this PC, all else on GitHub. Looked at on it: each product starts
+  and draws, on OpenGL too (the first package without PyOpenGL and the old drawing stage); the theme list, the Theme
+  Studio and an older profile's theme files; the Visualizer without a Media card, the Steam switch, the two opaque Neon
+  Lake looks. Any later build waits for the operator's word again. Native core and audio module builds go on as the work
+  needs them.
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
@@ -159,7 +161,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     that.
   - *Visual and general:* one heavy visualizer job at a time (operator, 23 Dec: two at once "is not ideal"). Now
     Extruded Bubble's ice from its [handover](Docs/Tasks/Design/N6_8_Frost.md): its film is in main; a fresh builder
-    takes three faults of it in one short round, then [standing ice crystals as
+    takes three faults of it in one short round, then a bubble's [dissolve into the
+    surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), then [standing ice crystals as
     geometry](Docs/Tasks/Design/N6_8_Crystals.md) (operator, 23 Dec: "a bit low fidelity on the bubbles", "You don't
     think work on the primitive is needed?"), then the ice's sheet, chunks and preset; Smoke Signals' new design, only
     once the ice is completely finished; then shaders that prepare themselves ([QoL](Docs/Tasks/QoL.md)).
@@ -217,7 +220,8 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
 - [~] **14 — Appearance.** The window corners, the Theme Studio, Style Overrides on the Themes page and Guided Setup's
   theme choices are in main, waiting for the operator (23 Dec). [Verify material density
   and borders](Docs/Tasks/Materials.md), then [Complete material work, M4 and Theme Studio](Docs/Tasks/Appearance.md).
-  What is left there: the last proof across themes, and the roles nothing draws, for the format's next version.
+  What is left there: the last proof across themes; the older theme pairs with both Foundries, the Theme Sorter and the
+  generators, which go after the code audit's batch 2; and the roles nothing draws, for the format's next version.
 - [ ] **12 — New mode.** [Finish Concrete Rain](Docs/Tasks/NewModes.md): the last or second-last Visualizer mode,
       "depending on our results" (operator, 22 Dec). Melt Pool is deferred: Concrete Rain already passed the fidelity it
       aimed for ("No reason to go backwards").
@@ -231,11 +235,20 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     shrink back to 2 Extras + Auditor/Runner when I next respond"). The
     [report](Docs/Audits/Code_Audit_Python_2026-12-24.md) is in main with the lead's order of building; batch 1 (slow
     tests, dead modules, tabs that change at once) and [the application kernel](Docs/Architecture/Application_Kernel.md)
-    (A1, A2, audited) are in main, and of batch 3 the links (B4), the shared lease (B1) and the cards' scaffold (B2).
-    Since the morning of 24 Dec the extra slot is open again for code and audit work, on one condition of the operator:
-    no 3D tests and no captures in it, because those are what loads the computer. Batch 3, the duplicates (B4, B1, B2,
-    B3, B6), is being built there and merged piece by piece; what draws in 3D the lead runs. Batch 2 comes after it. The
-    native side can follow now that Concrete Rain's frame cost is in main.
+    (A1, A2, audited) are in main, and so is batch 3, the duplicates (B4, B1, B2, B3, B6), with the Steam switch that
+    governs all four Steam cards. Since the morning of 24 Dec the extra slot is open again for code and audit work, on
+    one condition of the operator: no 3D tests and no captures in it, because those are what loads the computer; what
+    draws in 3D the lead runs. Batch 2 is being built there: the old Python and OpenGL stage out of the product, then
+    the members nobody calls. A3 (the Visualizer hears from the media runtime itself, with or without a Media card) is
+    audited and in main; three small corrections come with A5. **The native side is being read since 24 Dec, 11:25**
+    (operator: "let's get that C++ Audit done and documented, Audits don't use many system resources and it could expose
+    more valuable items"), by two readers who wrote none of it, reading only:
+    - the drawing core: `native/core`, `native/spike_p1`, `rendering/native`, the shaders. Its report becomes
+      `Docs/Audits/Code_Audit_Native_Core_2026-12-24.md`. It also settles what the Python side left to it: the native
+      checks' old reference halves and a count of passes, draws and uploads per frame from the core itself.
+    - the audio core: `native/audio` and its Python side. Its report becomes
+      `Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md`. First what a damaged or hostile file can do, then the thread
+      that feeds the device, then the seams the player needs.
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc
