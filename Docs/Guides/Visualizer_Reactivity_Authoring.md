@@ -60,6 +60,8 @@ Consequences, all learned the hard way:
 - **Absolute thresholds in `0..1` units mean "is it silent?" and nothing more.** A gate at 0.09 or a slider floor in
   `0..1` on the live or loudness lanes never closes during music (Sphere's intake gate and energy floors did exactly
   that until 2026-10-03). The absolute numbers also move with the technical profile and the source's own volume.
+  The music player's own sound comes at one fixed level instead, whatever its volume
+  ([why 0.8](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-the-visualizers-hear)).
 - **Read loudness on the fixed real-music scale; never learn a level from the track** (operator 2026-10-04). How loud
   a passage is (`PassageIntensity`) and how far a hit stands out (`musical_emphasis`) are fixed functions of the real
   loudness around `MUSICAL_USUAL_LOUDNESS` (8.5: the median onset and eased passage loudness of four recorded songs).

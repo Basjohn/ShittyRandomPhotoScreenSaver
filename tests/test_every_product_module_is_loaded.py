@@ -43,7 +43,6 @@ KEPT: dict[str, tuple[str, ...]] = {
         "widgets.spotify_visualizer.spectrum_display_bar_count",
     ),
     "parked by the operator, and to be taken up again": ("core.smoke_flow", "rendering.gl_programs.smoke_flow"),
-    "ShittyMusicPlayer, gated until its own release (its own folder, ``smp``, is not judged until then)": ("core.smp",),
 }
 
 _DOTTED = re.compile(r"\.{0,3}[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+|\.{1,3}[A-Za-z_]\w*")
@@ -159,7 +158,8 @@ def modules_nobody_loads(root: Path, entry_points, product) -> set[str]:
 def test_every_product_module_is_loaded_or_kept_for_a_stated_reason() -> None:
     kept = {name for names in KEPT.values() for name in names}
     nobody = modules_nobody_loads(ROOT, ENTRY_POINTS, PRODUCT)
-    # A package without code of its own is no module to delete.
+    # A package without code of its own is no module to delete, and ShittyMusicPlayer's folder is not judged before its
+    # release.
     nobody = {name for name in nobody if name.partition(".")[0] != "smp" and not (
         (ROOT / Path(*name.split(".")) / "__init__.py").is_file()
         and not ast.parse((ROOT / Path(*name.split(".")) / "__init__.py").read_text(encoding="utf-8-sig")).body[1:])}
