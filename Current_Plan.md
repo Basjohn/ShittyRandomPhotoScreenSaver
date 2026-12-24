@@ -137,8 +137,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   and draws, on OpenGL too (the first package without PyOpenGL and the old drawing stage); the theme list, the Theme
   Studio and an older profile's theme files; the Visualizer without a Media card, the Steam switch, the two opaque Neon
   Lake looks. **Held** (operator, 24 Dec: "Fix those bugs before a build"; the
-  [rule](Docs/Guides/Orchestrator_Handbook.md)): started at 13:00 and stopped. It starts again when these are closed and
-  in main:
+  [rule](Docs/Guides/Orchestrator_Handbook.md)): started at 13:00 and stopped. All of these are closed and in main, so
+  it starts again (24 Dec, 15:50):
   - [x] Resizing a Visualizer card with DLSS or FSR on made the upscaler anew at every step ([step 1 of the core's one
     build](Docs/Tasks/NativeCoreOneBuild.md)). In main (ABI 89,
     [R-315](Docs/Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)). Left open, not holding:
@@ -146,10 +146,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - [x] A process whose render thread never came back from the driver crashed as it closed
     ([R-314](Docs/Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)); mended and in
     main. So is the 60 s stall of a script that never chose Vulkan for Qt's windows: the Vulkan start does it now.
-  - [ ] The motion of Concrete Rain, Neon Lake and Extruded Bubble grows coarse after a day of running ([cure and
-    proof](Docs/Tasks/SideDefects.md)). Concrete Rain is cured and in main (`995627fcd`); Neon Lake too
-    (`05e84c8a3`), its clouds, nebula and count of steps included (`4c387afd9`). Extruded Bubble: beads, snow and specks
-    stand on the builder's branch; surface, kelp and trails follow.
+  - [x] The motion of Concrete Rain, Neon Lake and Extruded Bubble grew coarse after a day of running ([cure and
+    proof](Docs/Tasks/SideDefects.md)). Concrete Rain is cured and in main (`995627fcd`); Neon Lake too (`05e84c8a3`),
+    its clouds, nebula and count of steps included (`4c387afd9`). Extruded Bubble as well, all of it (`77a0d2614`).
   - [x] Waveform drew nothing on OpenGL (24 Dec): one pass of 22 December did not link there
     ([R-255](Docs/Historical_Bugs.md)). Mended and in main; every mode OpenGL has draws there, looks and presets, and a
     test links their programs.

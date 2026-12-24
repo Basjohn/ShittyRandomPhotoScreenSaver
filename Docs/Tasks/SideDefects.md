@@ -144,32 +144,36 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **Qt Quick's own shader file is still written whole at each close (23 Dec).** `qqpc_vulkan`, capped at 64 MB since
       ABI 88; the core's own files are written only when something new was compiled. Owner: with [shaders that prepare
       themselves](QoL.md).
-- [~] **A Visualizer's motion grows coarse after a day (23 Dec).** The shaders work out every movement from one count of
+- [x] **A Visualizer's motion grows coarse after a day (23 Dec).** The shaders work out every movement from one count of
       seconds since the start, a 32-bit float: after 24 hours its step is .008 s, after 48 hours .016, longer than a
       frame. Starting the count over now and then only hides it: everything jumps in that frame (operator, 24 Dec: "Is
       that really a root cause solution?"). Cure: `rendering/gl_programs/steady_clock.py`. The record carries whole
       ticks, a shader asks how far something of a fixed pace has come, and that whole-number multiplication goes round
-      by itself exactly where the picture repeats. Holds the ordered build.
+      by itself exactly where the picture repeats. In main, 24 Dec.
       - [x] Concrete Rain: every reader (`tests/test_steady_clock.py`).
       - [x] Neon Lake: every reader of its two clocks (`uTime`, `uWaterTime`), with the water lines' Scroll and Separate
         Beams, which had the same fault (`tests/test_steady_clock.py`).
-      - [~] Neon Lake's clouds, their threads and the nebula: each octave of the shared sky's noise asks the clock for
+      - [x] Neon Lake's clouds, their threads and the nebula: each octave of the shared sky's noise asks the clock for
         its own share of the way (`scene3d_sky.py`, `tests/test_scene3d_sky.py`). About 0.04 ms a frame for a nebula
         at 1920x1080.
-      - [~] The struck water's count of steps (Neon Lake's rain; no other mode has it) left whole numbers' range after
+      - [x] The struck water's count of steps (Neon Lake's rain; no other mode has it) left whole numbers' range after
         207 days, and the record was then refused. It goes round after 194 days with the clock, and shader and
         processor compare two counts over that seam (`tests/test_surface_field.py`,
         `native/core/python/surface_field_check.py --rounds seam`).
-      - [~] Extruded Bubble's climbing beads, snow and specks: how far each has come (`uBeadTravel`, `uSnowDrift`,
+      - [x] Extruded Bubble's climbing beads, snow and specks: how far each has come (`uBeadTravel`, `uSnowDrift`,
         `uSpeckTravel`) is a clock too, which every path asks for its own share (`tests/test_steady_clock.py`).
-      - [~] Extruded Bubble's surface, its nets of light and the kelp (`uSurfaceTravel`, `uKelpSway`), in every scene
+      - [x] Extruded Bubble's surface, its nets of light and the kelp (`uSurfaceTravel`, `uKelpSway`), in every scene
         and on the shelf; every speed and the lean they share as before (`tests/test_steady_clock.py`).
-      - [~] Extruded Bubble's time, its wakes' and its rays' shimmer (`uTime`, `uTrailTime`, `uShimmer`): dust, embers,
+      - [x] Extruded Bubble's time, its wakes' and its rays' shimmer (`uTime`, `uTrailTime`, `uShimmer`): dust, embers,
         haze, veils, the floor's light, beams, murk, the shelf's glare (`tests/test_steady_clock.py`).
-      - [~] Extruded Bubble's lanterns: how far their chains have swum, which path each is on and the colour it drifts
+      - [x] Extruded Bubble's lanterns: how far their chains have swum, which path each is on and the colour it drifts
         through (`tests/test_extruded_bubble_lanterns.py`).
       - Looked at and sound: Waveform (its counts start over with each sweep; only a slow fog drift uses the time),
         Sphere, Spectrum, Oscilloscope, DevCurve and Bubble (worked out in Python's 64-bit numbers).
+- [ ] **A Studio slider that sets a pace throws the pattern once after a long run (24 Dec, as before the clocks).**
+      Where a pace comes from a setting (Extruded Bubble's surface way, light width, path length), a new value applies
+      to the whole way gone so far, so the pattern jumps while the slider moves. Cure: keep the way gone at a change and
+      count from there. Owner: Extruded Bubble's next builder.
 - [ ] **Every step of a resize is dear with Concrete Rain, whatever the Render Method (24 Dec, seen while R-315 was
       proved).** In a drag at 1440 x 810 a frame takes 23 to 31 ms at Native (95th percentile 74 to 77), 20 to 32 with
       DLSS and 20 to 28 with FSR; Extruded Bubble takes 3 to 4 at Native in the same drag. The cause was not looked for;
