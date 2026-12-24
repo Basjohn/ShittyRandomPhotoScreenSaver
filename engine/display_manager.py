@@ -17,7 +17,6 @@ from PySide6.QtGui import QGuiApplication, QScreen
 from core.logging.logger import (
     get_logger,
     is_perf_metrics_enabled,
-    is_viz_diagnostics_enabled,
 )
 from core.resources.manager import ResourceManager
 from core.screen_labels import screen_labels
@@ -128,6 +127,14 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
             raise RuntimeError("visualizer host binding outlived its display manager")
         return live
 
+    def _playback_lease() -> Any:
+        live = _live()
+        if live._thread_manager is None:        # no card runs either then
+            return None
+        from rendering.widget_runtime_services import build_playback_lease
+
+        return build_playback_lease(live._widgets_config_snapshot)
+
     def _record_admission(owner: Any, unit: Any) -> None:
         live = _live()
         live._quick_visualizer_owner = owner
@@ -208,9 +215,9 @@ def _visualizer_host_binding(manager: Any) -> "VisualizerHostBinding":
             "visualizer_activation_failed"
         ),
         presentation_kwargs=lambda model, mode: _live()._visualizer_presentation_kwargs(model, mode),
-        media_model_for=lambda unit: _live()._resolve_quick_visualizer_media_model(unit),
-        bind_media=lambda model: _live()._bind_quick_visualizer_media(model),
-        disconnect_media=lambda: _live()._disconnect_quick_visualizer_media_route(),
+        playback_lease=_playback_lease,
+        bind_now_playing=lambda unit: _live()._bind_now_playing_media(unit),
+        release_now_playing=lambda: _live()._release_now_playing_media(),
         publish_view_orbit_admission=lambda: _live()._publish_quick_view_orbit_admission(),
         release_view_state=_release_view_state,
         cycle_mode=_cycle_mode,
@@ -2206,7 +2213,7 @@ class DisplayManager(QObject):
         """The gentle partial rebuild (operator, 6 Dec: "reinits everything but the compositor with a gentle fade in") of
         the Settings exit and of a layout load, whose ``fade`` it is: from the current snapshot every family instance on
         every live display is retired and admitted anew (``_reconcile_live_families``) and the Visualizer
-        is retired and admitted fresh, out first and in last (L3-a's order: never bound to a retired Media model). The
+        is retired and admitted fresh, out first and in last (L3-a's order: it never shows a retired Media card). The
         display windows, wallpaper, photo transitions, image sources and runtime data services stay.
 
         The start-up reveal gate closes first on every display (``RenewalFades.close_gates``), so the renewed widgets and
@@ -5200,10 +5207,9 @@ class DisplayManager(QObject):
 
     def _publish_expanded_overlays(self) -> None:
         """Project the full-display overlays' inputs onto the admitted unit's scene: their options (Settings'
-        ``fullscreen_overlays``), the active preset's name (no reveal) and the Media model the Visualizer already
-        binds. Called where a takeover can draw them (the coordinator's creation, a re-admission, a transfer); the
-        scene keeps them for its Visualizer card, whose overlay Loader stays inactive until the card is drawn
-        display-wide."""
+        ``fullscreen_overlays``), the active preset's name (no reveal) and the Media card Now Playing shows. Called
+        where a takeover can draw them (the coordinator's creation, a re-admission, a transfer); the scene keeps them
+        for its Visualizer card, whose overlay Loader stays inactive until the card is drawn display-wide."""
 
         unit = self._quick_visualizer_unit
         if unit is None or unit.is_retired:
@@ -5394,54 +5400,18 @@ class DisplayManager(QObject):
             return model
         return None
 
-    def _bind_quick_visualizer_media(self, model: Any) -> None:
-        """Bind canonical retained Media playback state to the sole owner."""
+    def _bind_now_playing_media(self, unit: QuickDisplayUnit) -> None:
+        """The Media card whose state the full-display Now Playing on *unit* shows; without a card it shows nothing.
+        Whether music plays the Visualizer hears itself (``follow_playback``)."""
 
-        changed = getattr(model, "stateChanged", None)
-        if changed is None or not hasattr(changed, "connect"):
-            raise RuntimeError("Quick Media model has no state-change authority")
-        changed.connect(self._sync_quick_visualizer_playback)
-        self._quick_visualizer_media_model = model
-        self._sync_quick_visualizer_playback()
-        if _takeover_coordinator(self) is not None:
+        model = self._quick_visualizer_media_model = self._resolve_quick_visualizer_media_model(unit)
+        if model is not None and _takeover_coordinator(self) is not None:
             self._publish_expanded_overlay_media(model)
 
-    def _sync_quick_visualizer_playback(self) -> None:
-        owner = self._quick_visualizer_owner
-        model = self._quick_visualizer_media_model
-        if owner is None or model is None:
-            return
-        playing = (
-            str(getattr(model, "playbackState", "unknown")).lower()
-            == "playing"
-        )
-        observed_ts = authored_now()
-        if is_viz_diagnostics_enabled():
-            previous = getattr(self, "_quick_visualizer_diag_last_playing", None)
-            if previous is None or bool(previous) != playing:
-                logger.debug(
-                    "[VIS_PLAYBACK_EDGE] stage=T0 mode=%s playing=%s ts=%.6f",
-                    owner.controller.mode_id,
-                    playing,
-                    observed_ts,
-                )
-            self._quick_visualizer_diag_last_playing = playing
-        owner.set_playing(playing, observed_ts=observed_ts)
+    def _release_now_playing_media(self) -> None:
+        """Take the Media card off the full-display Now Playing."""
 
-    def _disconnect_quick_visualizer_media_route(self) -> None:
-        """Detach the sole retained Media -> visualizer playback action route."""
-
-        model = self._quick_visualizer_media_model
-        if model is not None:
-            changed = getattr(model, "stateChanged", None)
-            if changed is not None and hasattr(changed, "disconnect"):
-                try:
-                    changed.disconnect(self._sync_quick_visualizer_playback)
-                except (RuntimeError, TypeError):
-                    logger.debug(
-                        "[SPOTIFY_VIS] Media route already detached during retirement"
-                    )
-            # The full-display Now Playing reads the same model: it goes with the route.
+        if self._quick_visualizer_media_model is not None:
             unit = self._quick_visualizer_unit
             setter = getattr(getattr(getattr(unit, "runtime", None), "scene_controller", None),
                              "set_visualizer_overlay_media_model", None)
@@ -5839,7 +5809,7 @@ class DisplayManager(QObject):
                 exc_info=True,
             )
             try:
-                self._disconnect_quick_visualizer_media_route()
+                self._release_now_playing_media()
                 self._begin_quick_unit_retirement(display)
             except Exception:
                 logger.error(
@@ -7001,7 +6971,7 @@ class DisplayManager(QObject):
         return False
 
     def wake_media_runtime(self) -> int:
-        """Wake every owned neutral Media runtime service from idle."""
+        """Wake the Media runtime from idle through each display's card, or the Visualizer's lease where no card is."""
 
         awakened = 0
         for display in self.displays:
@@ -7013,6 +6983,8 @@ class DisplayManager(QObject):
             if callable(wake):
                 wake()
                 awakened += 1
+        if not awakened and self._quick_visualizer_owner is not None:
+            awakened = int(self._quick_visualizer_owner.wake_playback())
         return awakened
 
     def describe_display_states(self) -> tuple[dict[str, Any], ...]:
@@ -7284,7 +7256,7 @@ class DisplayManager(QObject):
         failed_units: list[QuickDisplayUnit] = []
         cleanup_errors: list[str] = []
         self._quick_custom_layout_owner.retire()
-        self._disconnect_quick_visualizer_media_route()
+        self._release_now_playing_media()
         for unit in tuple(self.displays):
             screen_index = int(unit.screen_index)
             try:

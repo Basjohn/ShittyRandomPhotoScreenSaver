@@ -1354,9 +1354,11 @@ middle-click / wheel input admissions, the transactional cross-host transfer, ro
 admissions) and Edit retirement. A host is any unit with the display-unit surface the binding names; the caller keeps
 only the admitted (owner, unit) record and reaches the binding through `VisualizerHostServices`, whose callables hold it
 weakly. `DisplayManager` never imports or builds the owner; a future host (Expanded Visualizer, SMP dock or Pop Out)
-binds through the same binding and never adds a second construction site. Playback truth is bound from the
-already-admitted effective Media presentation model across the active display set; a CUSTOM Visualizer on another
-display must not require or construct a duplicate Media presentation on its own unit.
+binds through the same binding and never adds a second construction site. Whether music plays the Visualizer hears
+itself: its owner holds a lease on the shared Media runtime (`widgets/media_runtime.py::MediaPlaybackLease`, given to it
+through `VisualizerHostServices.playback_lease`), so it moves on any display, with a Media card, without one, and on
+while a card is closed. It is told before every card, because its capture opens with that edge. Only the full-display
+Now Playing reads a Media card: its own display's, else the next one's; no second card is built for it.
 
 ## Transitions
 

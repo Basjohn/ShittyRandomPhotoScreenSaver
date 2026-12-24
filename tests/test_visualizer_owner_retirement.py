@@ -76,7 +76,7 @@ def _Manager(display: _Display, owner: _Owner):
         _publish_quick_view_orbit_admission=lambda: None,
     )
 
-    def _disconnect_quick_visualizer_media_route() -> None:
+    def _release_now_playing_media() -> None:
         manager.disconnect_calls += 1
 
     def _persist_quick_visualizer_view() -> None:
@@ -84,7 +84,7 @@ def _Manager(display: _Display, owner: _Owner):
         assert manager._quick_visualizer_owner is not None
         manager.release_calls += 1
 
-    manager._disconnect_quick_visualizer_media_route = _disconnect_quick_visualizer_media_route
+    manager._release_now_playing_media = _release_now_playing_media
     manager._persist_quick_visualizer_view = _persist_quick_visualizer_view
     return manager
 

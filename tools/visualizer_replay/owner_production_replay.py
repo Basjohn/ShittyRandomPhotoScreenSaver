@@ -111,6 +111,24 @@ class _Host:
         return True
 
 
+class RecordedPlayback:
+    """A playback lease for a rig: what the recording says when the Visualizer joins. The later edges the rig gives the
+    owner itself, each at its frame."""
+
+    def __init__(self, playing: bool) -> None:
+        self._playing, self._visualizer = playing, None
+
+    def attach_consumer(self, visualizer: Any) -> None:
+        self._visualizer = visualizer
+
+    def start(self) -> bool:
+        self._visualizer.set_playing(self._playing)
+        return True
+
+    def retire(self) -> None:
+        self._visualizer = None
+
+
 def _presentation_kwargs(model: Any, mode: str, *, acceptance_presentation: Any = None,
                          scene3d: Any = None) -> dict:
     """``DisplayManager._visualizer_presentation_kwargs`` with no Settings manager (the model plus the 3D tier).
@@ -209,8 +227,9 @@ def production_owner_replay(clip: Any, mode: str, *, preset: int = 0, generation
         set_construct_outcome=lambda *args: record.update(outcome=args),
         committed_layout_profile_resolver=lambda _mode: None, edit_layout_profile_activator=lambda _mode: True,
         transition_failure=lambda _reason: None, presentation_kwargs=_presentation_kwargs,
-        media_model_for=lambda _unit: type("Media", (), {"playbackState": "playing" if playing[0] else "paused"})(),
-        bind_media=lambda _model: None, disconnect_media=lambda: None, publish_view_orbit_admission=lambda: None,
+        playback_lease=lambda: RecordedPlayback(playing[0]),
+        bind_now_playing=lambda _unit: None, release_now_playing=lambda: None,
+        publish_view_orbit_admission=lambda: None,
         release_view_state=lambda: None, cycle_mode=lambda: None, cycle_preset=lambda: None,
         volume_step=lambda _direction: True, refresh_context_menus=lambda: None, refresh_transfer_glyphs=lambda: None,
     )

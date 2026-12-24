@@ -138,12 +138,23 @@ def _build_system_stats_service(widget_id: str, widgets_config: Mapping[str, Any
     )
 
 
-def _build_media_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
+def _media_provider(widgets_config: Mapping[str, Any]) -> str:
     from core.settings.models import MediaWidgetSettings
+
+    return MediaWidgetSettings.from_mapping(_section(widgets_config, "media")).provider
+
+
+def _build_media_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
     from widgets.media_runtime import MediaRuntimeService
 
-    return MediaRuntimeService(
-        provider=MediaWidgetSettings.from_mapping(_section(widgets_config, widget_id)).provider)
+    return MediaRuntimeService(provider=_media_provider(widgets_config))
+
+
+def build_playback_lease(widgets_config: Mapping[str, Any]) -> Any:
+    """The Visualizer's share in the Media runtime, for the provider the Media cards use: whether music plays."""
+    from widgets.media_runtime import MediaPlaybackLease
+
+    return MediaPlaybackLease(provider=_media_provider(widgets_config))
 
 
 def _build_gmail_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
@@ -153,11 +164,9 @@ def _build_gmail_service(widget_id: str, widgets_config: Mapping[str, Any]) -> A
 
 
 def _build_media_volume_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
-    from core.settings.models import MediaWidgetSettings
     from widgets.media_volume_runtime import MediaVolumeRuntimeService
 
-    return MediaVolumeRuntimeService(
-        provider=MediaWidgetSettings.from_mapping(_section(widgets_config, "media")).provider)
+    return MediaVolumeRuntimeService(provider=_media_provider(widgets_config))
 
 
 def _build_system_mute_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:

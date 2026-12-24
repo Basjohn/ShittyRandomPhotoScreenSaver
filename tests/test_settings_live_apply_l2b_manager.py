@@ -30,7 +30,8 @@ def two_displays_with_an_unentried_family(qt_app, settings_manager, monkeypatch,
 _UNENTRIED = "abandonment_issues"
 
 
-def _two_displays(qt_app, settings_manager, monkeypatch, qtbot, *, unentried: bool, dashboard: bool = False):
+def _two_displays(qt_app, settings_manager, monkeypatch, qtbot, *, unentried: bool, dashboard: bool = False,
+                  thread_manager=None):
     from engine.display_manager import DisplayManager
     from rendering.quick.display_unit import QuickDisplayUnit
 
@@ -50,7 +51,7 @@ def _two_displays(qt_app, settings_manager, monkeypatch, qtbot, *, unentried: bo
     if unentried:
         settings_manager.set("widgets.steam.enabled", True)
         settings_manager.set(f"widgets.{_UNENTRIED}.enabled", True)
-    manager = DisplayManager(settings_manager=settings_manager, runtime_generation=811)
+    manager = DisplayManager(settings_manager=settings_manager, runtime_generation=811, thread_manager=thread_manager)
     assert manager.initialize_displays() == 2
     try:
         yield manager

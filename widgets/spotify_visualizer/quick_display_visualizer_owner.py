@@ -384,6 +384,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         self._configure_services: dict[str, Any] = {}
         # The app's ThreadManager, kept from ``configure``: a mode's first-entry preparation runs on its IO pool.
         self._thread_manager: Any | None = None
+        self._playback_lease: Any = None                # who says whether music plays (``follow_playback``)
         # A mode preparation this owner started (``native_route.prepare_mode``), released once its transition settles.
         self._preparation_held = False
         # Slice 5.5: a hidden activation's commit in flight (its reply binds the target), a first bind waiting for the
@@ -668,6 +669,34 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         controller.ring = ring              # the session hears of it with the play edge, or with its start
         if self._worker is not None and self._started:
             self._worker_set_playing(bool(controller.playing), None)
+
+    def follow_playback(self, lease: Any) -> None:
+        """Hear from *lease* whether music plays, from now until retirement: the state that holds already at once, then
+        every change (``set_playing``). The Media runtime's is ``widgets.media_runtime.MediaPlaybackLease``."""
+        self._playback_lease = lease
+        lease.attach_consumer(self)
+        if not lease.start():
+            logger.error("[SPOTIFY_VIS] Nothing tells the Visualizer whether music plays; it stands still")
+
+    def is_media_consumer_alive(self) -> bool:
+        return not (self._retired or self._retiring)
+
+    def wake_playback(self) -> bool:
+        """Ask once more what plays, after a rest; whether anyone was there to ask."""
+        lease = self._playback_lease
+        if lease is None:
+            return False
+        lease.wake_from_idle()
+        return True
+
+    def _leave_playback(self) -> None:
+        lease, self._playback_lease = self._playback_lease, None
+        if lease is None:
+            return
+        try:
+            lease.retire()
+        except Exception:
+            logger.exception("[SPOTIFY_VIS] The playback lease could not be ended at retirement")
 
     def set_playing(
         self,
@@ -3215,6 +3244,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if self._preparation_held:
             self._release_preparation()
         self._retiring = True       # the first configure's deadline is inert from here, joined or not (A9-L1)
+        self._leave_playback()
         # Disarm the queued one-shot before touching Qt/engine retirement roots;
         # even a failed logical join must not make a stale transition callback
         # re-enter this partially detached generation.

@@ -549,7 +549,7 @@ card style; not provider, persistence, SettingsManager, network or cadence. Fami
 | --- | --- | --- |
 | Clock | shared `GlobalClockTicker`; no invented service | stable per-instance Clock model/QML |
 | Weather | manager-owned `WeatherRuntimeService` | stable Weather model/QML |
-| Media | runtime-generation shared Media + display lease; separate shared volume/mute | one Media model/QML + process-engine artwork provider |
+| Media | runtime-generation shared Media + display lease, and the Visualizer's own (`MediaPlaybackLease`: whether music plays, told before every card, with or without one; `tests/test_visualizer_hears_media.py`); separate shared volume/mute | one Media model/QML + process-engine artwork provider |
 | Reddit/Reddit2 | independent configured `RedditRuntimeService` per member | separate stable models, one family QML |
 | Gmail | runtime-generation shared Gmail + `GmailBackend.instance()` + display lease; with no saved sign-in method Gmail signs in by IMAP with an app password (`core/gmail/gmail_bootstrap.py` `DEFAULT_BACKEND_MODE`, the one owner of the default; operator, 20 Dec: OAuth does not work) | retained model/QML |
 | Achievement Pulse | neutral Steam runtime/preparation/cache/selection owners | retained model/QML |

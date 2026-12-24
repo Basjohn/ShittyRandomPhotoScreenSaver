@@ -101,6 +101,16 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       Games You Follow and the volume display, and Media's own build on three leases with its trace. Open: only Friend
       Pulse asks for the shared Steam switch ([Side defects](../Tasks/SideDefects.md)).
 
+### Batch 4, the rest
+
+- [~] **A3, the first step** (24 Dec, waits for its audit): the Visualizer holds a lease on the Media runtime itself and
+      hears the state, not a card's text; the route through the card's model is gone. It moves without a Media card too,
+      which was the one fault. Before and after with the same recorded states: the same edges and the same calls to the
+      capture. An edge comes 0.025 ms after the state is accepted, where it took 1.2 to 2.5 ms (medians of 200), for the
+      Visualizer is told before the cards and had waited for one or two of them.
+      What the second step needs is written where it will be built: [Hosts
+      8.0](../Future_Work/ShittyMusicPlayer/Hosts.md#80-what-sleeps-what-goes-and-what-a-profile-decides-lead-23-dec-2026).
+
 ## Index
 
 - [1. What the player needs of the app first](#1-what-the-player-needs-of-the-app-first)
