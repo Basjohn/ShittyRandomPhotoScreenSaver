@@ -299,6 +299,24 @@ in the tests, and AAC is unpacked by us.
   in 26.410 and 26.411): perhaps a specification, and a second judge beside FFmpeg. The terms are read before that code
   is opened. To check there: the noise of its upper half comes from a fixed table, so samples could be compared
   directly.
+- **HE-AAC's test files are here already** (`native/audio/tests/apple/he_aac*`): v1, mono, v2 and plain ADTS, made by
+  Apple's encoder from computed music. FFmpeg judges them as it judges AAC-LC (operator, 24 Dec: "we can use FFMPEG to
+  achieve byte parity like we did before").
+- **HE-AAC's patents, first look** (24 Dec 2026, United States only, not legal advice). Our own code settles copyright;
+  a patent covers the method whoever writes the code, and [the pool](https://www.via-la.com/licensing-2/aac/) asks a
+  licence of every finished product with a decoder. Its list of the third quarter of 2026 names 566 United States
+  patents without saying which part each one covers, most of them for xHE-AAC. The dates of the first 112 were read at
+  Google Patents before it refused further requests; claims were not read.
+  - **v1, the upper frequencies:** the basic patent (6680972) ended in June 2018, the one against aliasing (7577570) in
+    August 2026. Still open: two of Panasonic's, filed around 2004 (7756711 ends 27 Dec 2026, 7949057 in July 2028),
+    whose text describes another method.
+  - **v2, the stereo made from one channel:** 7382886 ended in February 2024, but 8311809 (filed April 2004, its text
+    describes this stereo together with v1's upper frequencies) runs until December 2028. 7933415 and 8340302 (Philips,
+    from 2002) run until December and August 2027.
+  - **So the two are separate steps.** v1 first. A v2 file then plays in mono with all its frequencies, as the format
+    provides for a v1 decoder, and says so; its stereo waits for the last of those dates or the operator's word.
+  - Owed before v1 is written: the claims of the two Panasonic patents, the other 454 dates (a later number may
+    continue an early filing), and Europe.
 - **Until then such a file is refused with its reason** (decided 23 Dec). Its AAC-LC part alone is the same song at half
   the rate, without the upper half of its sound. Playing that would sound like a fault of the player. Many of these
   files do not announce themselves, so the first two packets are asked, not only the header. One packet alone refuses
@@ -1425,7 +1443,7 @@ parts of one song may have unlike channels. A stage that must know what a song h
 | **DSD without conversion** needs DoP or a driver of its own | the format carries it; drivers decide | the first DSD step finds out |
 | **ASIO** has its own licence terms | not read yet | an output of its own if exclusive WASAPI is not enough |
 | **AAC** without delay data | such a file has to join by the usual delay of its encoder | our own decoder, MP4 reader and count around it |
-| **HE-AAC** needs two large tools on top of AAC-LC, and its patents are not settled for us | known with the report at its step | our own decoder, or the refusal stays |
+| **HE-AAC** needs two large tools on top of AAC-LC, and v2's stereo is under United States patents until December 2028 | first look 24 Dec, the rest at its step | our own decoder, or the refusal stays |
 | **Rare formats** (TAK, TTA and the like; WMA is dropped) | each needs a container reader and a codec | our own or a plain refusal, one by one, when a format is wanted |
 | **The media host is Python** | a stopped Python delays commands, never sound | the engine plays on, also through the next track it already has |
 | **A seek or equalizer change takes the lead back** | a Visualizer that looked ahead must let go of about 0.5 s | the revision number |
