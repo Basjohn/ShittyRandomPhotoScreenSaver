@@ -194,9 +194,10 @@ Read against [Hosts.md](../Future_Work/ShittyMusicPlayer/Hosts.md) 8.0, 8.3 and 
   **Collides:** nothing.
 - **Built, 24 Dec, and now reproduced:** with a shader no driver had seen, the old capture wedged its host and the
   process ended with that same 0xC0000005
-  ([bug](../Historical_Bugs/R-NEW_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)). The route follows the
+  ([R-314](../Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)). The route follows the
   core's own two counts (`warm_pending`, `prime_unfinished`), so a second program of a mode is treated as its first; the
-  wedged process ends by `TerminateProcess`, because on Windows `os._exit` still unloads every library.
+  wedged process ends by `TerminateProcess` after its last exit handler, because on Windows `os._exit` still unloads
+  every library.
 
 ### 6. A count of what a frame does (a design)
 

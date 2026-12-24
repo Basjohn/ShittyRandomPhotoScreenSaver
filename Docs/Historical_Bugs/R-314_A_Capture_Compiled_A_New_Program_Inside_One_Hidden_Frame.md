@@ -1,7 +1,7 @@
-# R-NEW: A capture compiled a new program inside one hidden frame, and the process ended under the driver (2026-12-24)
+# R-314: A capture compiled a new program inside one hidden frame, and the process ended under the driver (2026-12-24)
 
 **Status:** fixed in `rendering/quick/visualizer/native_capture.py` (`capture_route_type`) and
-`rendering/native/hosts.py` (`_at_exit`).
+`core/process_end.py`.
 
 ## Seen
 
@@ -26,8 +26,9 @@ R-312 had taught the product to wait for the compile threads. The capture's rout
 ## Fix
 
 The capture's first record queues the compiles like every other. Once the core reports them done, what is left is made
-in one record; every later build is treated the same. A process that let go of a wedged host ends itself after its last
-report, exit code 3 (`WEDGED_EXIT_CODE`), without unloading the driver.
+in one record; every later build is treated the same. A process that let go of a wedged host ends itself with
+exit code 3 (`WEDGED_EXIT_CODE`) and without unloading the driver, as its very last act: `core/process_end.py`
+registers its exit handler before any other of ours, so the settings writer, the workers and the log have closed.
 
 ## Proof
 
@@ -38,9 +39,14 @@ Cold without touching the driver's cache: the mode's own shader, baked with a nu
 - Concrete Rain's street, by hand, a frame allowed 2 s. Before: wedged at the second frame, and the process ended with
   0xC0000005, the crash of 23 Dec. Now: drawn after 6.4 s, 16.4 s of compiling on the core's threads, the longest hidden
   frame 0.14 s.
-- `tests/test_native_hidden_frame_deadline.py`: a process whose render thread never came back ends at once, its report
-  printed.
+- `tests/test_native_hidden_frame_deadline.py`: a process whose render thread never came back ends without waiting for
+  it, its report printed and a settings write that was under way on disk. The same by hand with the thread inside the
+  driver's compile, whichever of Qt and the settings writer was imported first.
 
 ## Lesson
 
 A cache hides this kind of fault from every run but the first. A salted shader is a cold one, whenever it is wanted.
+
+Python runs exit handlers last registered first. The first cure ended the process in the handler that closes the hosts,
+registered late, and would have lost the user's last setting: whoever ends a process hard does it in the handler
+registered first of all.
