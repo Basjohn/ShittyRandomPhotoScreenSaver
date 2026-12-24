@@ -791,7 +791,10 @@ zero, with a control that breaks the rule on purpose.
   with one pointer. The render thread changes over exactly at that frame. If the mixer was late, the render thread
   refuses, and the mixer tries again further ahead. The join is already faded inside the new take.
 - **Changes of equalizer, ReplayGain, seek, skip and next track** all go this way and are heard after about 30 ms plus
-  the device's own delay. **Pause, volume and mute** are the render thread's own and act within one period.
+  the device's own delay. **Pause, volume and mute** are the render thread's own and act within one period, going on
+  after a pause as well. They go straight to it and do not wait for the control thread, which may have to ask a device
+  or a sound server something that takes seconds; the same command in the queue brings the state and the answer (24 Dec
+  2026 `[~]`). A stop does wait: it is only then known whether it is carried out.
 - **The volume follows the hand frame by frame,** through three gentle delays of 5 ms: after 50 ms it is there, it never
   goes beyond, and it ends on exactly the number that was asked for. A slider dragged across its whole length in a
   second adds -135 dB to a tone; set at once it would add -55 dB, the known crackle. A muted output gives plain zeros.
@@ -919,6 +922,9 @@ The user has one of two wishes: "follow the system" or "this device".
 - **All of it is one pure function** (`device/choose.cpp::decide`): what is known now goes in, stay, open again or pause
   comes out, and a test holds it to a table of all cases.
 - A new device means a new stream number. Queue, track and place are untouched.
+- **What the system mixes for a device is asked once** (24 Dec 2026 `[~]`): when a stream is opened or closed, and when
+  the system has reported a change. Until then it was asked with every step the engine took while a next track stood
+  ready.
 - **Exclusive use is only ever the user's own choice.** It silences every other program, so it is never a default,
   never a fallback when shared use fails, and never carried over to another device. The state always says which is in
   use.

@@ -57,6 +57,7 @@ private:
     Reason barred() const;
     std::string wanted();
     Reason nowhere();
+    Answer mix(const std::string &device, Format &format);
     Answer choose(const std::string &device, const Format &track, bool certain, Setup &setup);
     void listenIn(uint32_t room);
     void quiet(uint8_t *bytes, uint32_t count) const;
@@ -77,6 +78,12 @@ private:
     int64_t opened_ = 0;
     std::vector<std::pair<Format, Setup>> known_; // what the device in question has said, as long as nothing changes
     std::string knownOf_;
+    struct Mixed {
+        std::string device;
+        Format format;
+        uint32_t changes = 0; // Devices::changes() before it was asked
+    };
+    Mixed mixed_; // what the system mixes for a device, as long as nothing changes and no stream is opened or closed
 
     // While a stream is fed, the render thread's.
     std::unique_ptr<Stream> stream_;

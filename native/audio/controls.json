@@ -1122,16 +1122,51 @@
   {
     "name": "volume: what is no volume is refused",
     "file": "src/engine/engine.cpp",
-    "code": "!(command.level >= 0.0 && command.level <= 1.0)",
-    "without": "command.level > 1e9",
+    "code": "return level >= 0.0 && level <= 1.0;",
+    "without": "return level <= 1e9;",
     "test": "the_volume_is_followed_at_once_and_ends_exactly_where_it_was_set"
   },
   {
     "name": "mute: nothing is heard",
     "file": "src/engine/engine.cpp",
-    "code": "render_.mute(muted_ = command.on);",
-    "without": "muted_ = command.on;",
+    "code": "render_.mute(command.on);",
+    "without": "static_cast<void>(command.on);",
     "test": "muted_whole_numbers_are_digital_silence"
+  },
+  {
+    "name": "engine: volume does not wait for the control thread",
+    "file": "src/engine/engine.cpp",
+    "code": "    if (command.kind == Command::Kind::Volume && isVolume(command.level))\n        render_.volume(command.level);\n    else if",
+    "without": "    if",
+    "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
+  },
+  {
+    "name": "engine: what is no volume does not get there either",
+    "file": "src/engine/engine.cpp",
+    "code": "command.kind == Command::Kind::Volume && isVolume(command.level)",
+    "without": "command.kind == Command::Kind::Volume",
+    "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
+  },
+  {
+    "name": "engine: and nothing that is older than what was said before",
+    "file": "src/engine/engine.cpp",
+    "code": "if (command.number <= sent_)",
+    "without": "if (command.number == 0)",
+    "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
+  },
+  {
+    "name": "engine: a pause does not wait for the control thread",
+    "file": "src/engine/engine.cpp",
+    "code": "render_.pause(command.kind == Command::Kind::Pause);",
+    "without": "render_.pause(false);",
+    "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
+  },
+  {
+    "name": "engine: and neither does going on",
+    "file": "src/engine/engine.cpp",
+    "code": "command.kind == Command::Kind::Pause || command.kind == Command::Kind::Play",
+    "without": "command.kind == Command::Kind::Pause",
+    "test": "volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer"
   },
   {
     "name": "dither: rounding is dithered",
@@ -1398,6 +1433,27 @@
     "code": "known_.emplace_back(track, setup);",
     "without": "known_.clear();",
     "test": "what_a_device_really_takes_is_asked_once"
+  },
+  {
+    "name": "outputs: what the system mixes is asked once",
+    "file": "src/device/device_output.cpp",
+    "code": "mixed_.device != device || mixed_.changes != changes",
+    "without": "mixed_.device != device || mixed_.changes <= changes",
+    "test": "a_device_is_asked_for_its_format_only_when_something_has_changed"
+  },
+  {
+    "name": "outputs: and again when something has changed",
+    "file": "src/device/device_output.cpp",
+    "code": "mixed_.device != device || mixed_.changes != changes",
+    "without": "mixed_.device != device || mixed_.changes > changes",
+    "test": "a_system_that_converts_for_us_is_given_its_own_format_all_the_same"
+  },
+  {
+    "name": "outputs: and again for each opening",
+    "file": "src/device/device_output.cpp",
+    "code": "        known_.clear();\n        mixed_ = {};\n        answer = choose",
+    "without": "        known_.clear();\n        answer = choose",
+    "test": "a_format_that_changes_at_the_last_moment_is_mixed_for_again"
   },
   {
     "name": "outputs: a device that says nothing is believed to play",

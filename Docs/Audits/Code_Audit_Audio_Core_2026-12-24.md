@@ -265,6 +265,9 @@ the making of a rate filter; and, as long as the next song stands ready, `row` (
 format in **every** pass (552), which on Windows makes a new audio client each time. Mute pressed in that moment comes
 late. In the usual case it is within a period.
 
+**Built** `[~]`, and going on after a pause as well. A stop still waits for its turn, because only there is it known
+whether it is refused.
+
 **What changes.** `command` checks volume and mute and writes them to the render's own numbers at once; they still go
 through the queue for the state and the answer. The wish to pause likewise. The device's mix format is kept until the
 devices' own counter of changes moves, which exists already. **Gain.** Mute is always immediate. **Risk.** Low; the

@@ -94,6 +94,7 @@ public:
     // Anyone's. The next period begins to follow them.
     void volume(double level); // 1 is full. Upwards it takes its time (Volume)
     void mute(bool on) { muted_.store(on); }
+    void pause(bool on) { paused_.store(on); } // on: it fades out and stands, even if Play is wanted
 
     // The mixer's side. A take that was offered before and not yet seen comes back.
     Take *offer(Take *take) { return offered_.exchange(take); }
@@ -162,7 +163,7 @@ private:
     std::atomic<uint32_t> asked_ { 0 }, answered_ { 0 }, over_ { 0 };
     std::atomic<uint64_t> late_ { 0 }, periods_ { 0 }, last_ { 0 };
     std::atomic<bool> streaming_ { false }, still_ { true }, drained_ { true }, idle_ { false }, pure_ { false }, muted_ { false },
-        quit_ { false };
+        paused_ { false }, quit_ { false };
     Latest<Clock> clock_;
 
     std::thread thread_;

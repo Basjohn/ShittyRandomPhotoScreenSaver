@@ -32,6 +32,8 @@ std::shared_ptr<Song> songOf(Command &command)
     return song;
 }
 
+bool isVolume(double level) { return level >= 0.0 && level <= 1.0; }
+
 Loudness filled(Loudness said, const Loudness &measured)
 {
     said.fill(measured);
@@ -96,9 +98,25 @@ void Engine::command(Command command)
 {
     {
         std::lock_guard lock(mutex_);
+        atOnce(command);
         commands_.push_back(std::move(command));
     }
     bell_.ring();
+}
+
+// What must not wait for whatever the control thread is at: a device that is asked something, or a file. The same command
+// goes through the queue as well, and that is what brings the state and the answer.
+void Engine::atOnce(const Command &command)
+{
+    if (command.number <= sent_)
+        return; // carryOut() will refuse it
+    sent_ = command.number;
+    if (command.kind == Command::Kind::Volume && isVolume(command.level))
+        render_.volume(command.level);
+    else if (command.kind == Command::Kind::Mute)
+        render_.mute(command.on);
+    else if (command.kind == Command::Kind::Pause || command.kind == Command::Kind::Play)
+        render_.pause(command.kind == Command::Kind::Pause);
 }
 
 State Engine::state()
@@ -209,14 +227,14 @@ void Engine::carryOut(Command &command)
     }
     last_ = command.number;
     if (command.kind == Kind::Volume || command.kind == Kind::Mute) {
-        if (command.kind == Kind::Volume && !(command.level >= 0.0 && command.level <= 1.0)) {
+        if (command.kind == Kind::Volume && !isVolume(command.level)) {
             report(Result::Kind::Refused, command.number, unsupported("A volume lies between 0 and 1."));
             return;
         }
         if (command.kind == Kind::Mute)
-            render_.mute(muted_ = command.on);
+            muted_ = command.on; // the sound follows it already
         else
-            render_.volume(volume_ = command.level);
+            volume_ = command.level;
     } else if (command.kind == Kind::Output) {
         if (Reason reason = output_.route(command.route); reason.failed()) {
             report(Result::Kind::Refused, command.number, std::move(reason));

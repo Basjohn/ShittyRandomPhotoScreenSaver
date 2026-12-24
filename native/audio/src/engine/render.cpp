@@ -72,9 +72,10 @@ void Render::start(const Format &given, uint32_t stream)
     told_ = { stream, given.rate, 0.0, position, 0, position, position, fade_ };
     clock_.write(told_);
     level_.rate(given.rate);
-    // Without a stream time has passed as well, and for a louder volume since it was asked for.
+    // Without a stream time has passed as well, and for a louder volume since it was asked for: that is why it is read first.
+    const double volume = volume_.load() * output_.loudest();
     const int64_t passed = output_.now() - std::max(parkedAt_, raised_.load());
-    level_.rest(volume_.load() * output_.loudest(), double(std::max<int64_t>(passed, 0)) * 1e-9, true);
+    level_.rest(volume, double(std::max<int64_t>(passed, 0)) * 1e-9, true);
     idle_.store(false);
     asked_.fetch_add(1);
     streaming_.store(true);
@@ -195,7 +196,7 @@ void Render::period()
     const int64_t first = position_.load();
     int64_t position = first;
     claim(position);
-    aim(want_.load() == Want::Play ? 1.0 : 0.0, position);
+    aim(want_.load() == Want::Play && !paused_.load() ? 1.0 : 0.0, position);
 
     const double loudest = output_.loudest(), volume = volume_.load() * loudest;
     const bool muted = muted_.load(), silent = muted || loudest < 1.0; // where care is asked for, it always starts from silence

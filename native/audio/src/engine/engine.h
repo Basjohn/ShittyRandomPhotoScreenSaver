@@ -135,6 +135,7 @@ private:
     };
 
     void run();
+    void atOnce(const Command &command);
     void carryOut(Command &command);
     Reason follows(Command &command);
     void reconcile();
@@ -202,6 +203,7 @@ private:
 
     Mutex mutex_; // guards what follows
     std::vector<Command> commands_;
+    uint64_t sent_ = 0; // the newest one's number
     State state_;
     uint64_t serial_ = 0;
 
