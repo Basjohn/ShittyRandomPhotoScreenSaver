@@ -126,16 +126,18 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   goes on since. In main and waiting for the operator `[~]`: Neon Lake's [Crescent
   Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md), the
   layout slots' previews, layout loads that keep the windows ([QoL](Docs/Tasks/QoL.md)), the Settings pages' alignment,
-  Extruded Spectrum's shadow and Sphere's fragments. **Products of 23 Dec**, from `b4df0f279`, are in the release gate
-  `[~]`; what main gained after that commit is not in them. **The next product build** (operator, 24 Dec: "After that
-  concrete rain finally lands do a full github build as well", then "after your rss work lands") runs since 09:15 from
-  `65a68b32c`, every job of Build Runner's GitHub tab ("I means everything in the github tab"); the windows' click, the
-  audio corrections and the shared cards came after it:
+  Extruded Spectrum's shadow and Sphere's fragments. **Products of 24 Dec**, from `65a68b32c`, are in the release gate
+  `[~]`: all three Windows builds passed `tools/built_product_run.py`; the installers and the Linux packages were not
+  run. **One more build is ordered** (operator, 24 Dec: "Another build the next safe checkpoint after Theme cleaning
+  lands. Minimal testing of the frozen results on that one (just the changes and most likely problem areas)"). The order
+  is: the code audit's batch 2 to its end, then [the older theme pairs](Docs/Tasks/Appearance.md), then every job of
+  Build Runner's GitHub tab:
   `tools/build_runner.py --run --select screensaver dashboard reddit_helper screensaver_installer dashboard_installer linux_dashboard native_module native_module_linux`.
-  The Reddit helper and the two installers are made on this PC, all else on GitHub. Then the [release
-  gate](Docs/Tasks/Watchlist.md#frozen-release-gate-operator-scheduled) and what the Watchlist wants seen on it. One
-  build; any later one waits for the operator's word again. Native core and audio module builds go on as the work needs
-  them.
+  The Reddit helper and the two installers are made on this PC, all else on GitHub. Looked at on it: each product starts
+  and draws, on OpenGL too (the first package without PyOpenGL and the old drawing stage); the theme list, the Theme
+  Studio and an older profile's theme files; the Visualizer without a Media card, the Steam switch, the two opaque Neon
+  Lake looks. Any later build waits for the operator's word again. Native core and audio module builds go on as the work
+  needs them.
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
