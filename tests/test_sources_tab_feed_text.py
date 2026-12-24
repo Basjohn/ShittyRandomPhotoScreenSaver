@@ -17,8 +17,8 @@ def test_pool_action_describes_preserving_custom_sources(qt_app, tmp_path) -> No
     tab = SourcesTab(settings)
     try:
         tip = tab.just_make_it_work_btn.toolTip()
-        assert "pools" in tip and "discovery order" in tip
-        assert "preserved" in tip
+        assert "pools" in tip
+        assert "feeds" in tip and "folders" in tip and "kept" in tip
         assert "Flickr" not in tip and "Wikimedia" not in tip
         assert tab.rss_ratio_label.text().endswith("% Feeds")
         tab.ratio_slider.setValue(70)

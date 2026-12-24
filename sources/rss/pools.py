@@ -63,11 +63,11 @@ WALLPAPER_POOLS = (
     WallpaperPool("wallhaven.rain", "Rain", "wallhaven", "rain"),
     WallpaperPool("wallhaven.digital", "Digital Art", "wallhaven", "digital art"),
     WallpaperPool("wallhaven.dark", "Dark Wallpapers", "wallhaven", "dark"),
-    WallpaperPool("nasa.space", "Space — Sun, Mars, Solar System & Universe", "nasa"),
-    WallpaperPool("bing.daily", "Image of the Day", "bing"),
-    WallpaperPool("konachan.safe", "Anime Wallpapers — Safe-rated", "konachan"),
-    WallpaperPool("safebooru.general", "Anime Illustrations — General-rated", "safebooru"),
-    WallpaperPool("yandere.safe", "Anime Illustrations — Safe-rated", "yandere"),
+    WallpaperPool("nasa.space", "NASA Space", "nasa"),
+    WallpaperPool("bing.daily", "Bing Image of the Day", "bing"),
+    WallpaperPool("konachan.safe", "Konachan (Anime)", "konachan"),
+    WallpaperPool("safebooru.general", "Safebooru (Anime)", "safebooru"),
+    WallpaperPool("yandere.safe", "Yande.re (Anime)", "yandere"),
 )
 _BY_ID = {pool.pool_id: pool for pool in WALLPAPER_POOLS}
 _NASA_FIXED_SUBJECTS = ("Galaxy", "Mars", "Sun")

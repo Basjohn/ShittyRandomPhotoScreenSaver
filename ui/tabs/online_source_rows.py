@@ -1,9 +1,10 @@
-"""The rows of Sources' online wallpaper list: active Just Make It Work pools and the custom feeds, each with a
-right-aligned status mark painted from the theme.
+"""The rows of Sources' online wallpaper list: active Just Make It Work pools and the custom feeds in one order, each
+with how likely it is to give the next picture and, at the right edge, a status mark painted from the theme.
 
-A pool row reads ``JMIT POOL → <Pool Name>``: the ``JMIT POOL`` tag in the list's accent, the arrow glyph, then the
-pool name in the row's normal text. It is managed by the pool chooser, never selectable, edited or removed here.
-A custom feed row is the URL, selectable for Remove Selected as before. The mark comes from the health the wallpaper
+A pool row reads ``JMIW POOL → <Pool Name>``: the ``JMIW POOL`` tag in the list's accent, the arrow glyph, then the
+pool name in the row's normal text. A custom feed row is the URL without its scheme. Rows of both kinds are chosen,
+moved (dragged, or by ``move_selected``) and removed alike; removing a pool unticks it in the pool chooser. The higher a
+row, the likelier its source (``sources.rss.pools.shares``). The mark comes from the health the wallpaper
 sources already persist (``sources.rss.source_health``): read on the tab's existing load and change edges only, never
 by a fetch, a timer or polling.
 
@@ -14,29 +15,39 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from PySide6.QtCore import QPointF, QRect, QRectF, Qt
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QApplication, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate, QStyleOptionViewItem
+from PySide6.QtWidgets import (
+    QAbstractItemView, QApplication, QListWidget, QListWidgetItem, QStyle, QStyledItemDelegate, QStyleOptionViewItem,
+)
 
 from sources.rss import source_health as health_owner
+from sources.rss.pools import (
+    WallpaperPoolSelection, get_wallpaper_pool, online_sources, read_pool_selection, shares, write_online_order,
+    write_pool_selection,
+)
 from ui.settings_theme_runtime import get_active_settings_theme
+from ui.widgets.continuous_border import OutlinedListWidget
 from ui.widgets.theme_list import LIST_GLYPH_STROKE
 
 KIND_ROLE = Qt.ItemDataRole.UserRole
 KEY_ROLE = Qt.ItemDataRole.UserRole + 1
 STATUS_ROLE = Qt.ItemDataRole.UserRole + 2
 NAME_ROLE = Qt.ItemDataRole.UserRole + 3
+SHARE_ROLE = Qt.ItemDataRole.UserRole + 4
 
 POOL = "pool"
 FEED = "feed"
 EMPTY = "empty"
 
-POOL_TAG = "JMIT POOL"
+POOL_TAG = "JMIW POOL"
 POOL_ARROW = "→"
 # The row's plain text (accessibility, tooltips, tests): the operator's wording.
 POOL_ROW_PREFIX = f"{POOL_TAG} -> "
 EMPTY_TEXT = "No pools or custom feeds yet."
-_POOL_TOOLTIP = "Managed by Just Make It Work: change pools with the Just Make It Work button."
+LIST_HEADING = "Pools and Feeds, Most Used First"
+LIST_TOOLTIP = ("The higher a source, the more of your new wallpapers come from it. The number says how likely it is for "
+                "each one.\nDrag a row, or choose it and use Move Up and Move Down (Alt+Up, Alt+Down).")
 
 # Theme roles of the mark per status, and of each painted text part.
 MARK_TOKENS = {
@@ -48,6 +59,7 @@ TAG_TOKEN = "control.list.selected_accent"
 ARROW_TOKEN = "text.secondary"
 NAME_TOKEN = "control.list.text"
 EMPTY_TOKEN = "text.secondary"
+SHARE_TOKEN = "text.secondary"
 
 
 def _when(stamp: float | None) -> str:
@@ -65,69 +77,135 @@ def status_tooltip(state: health_owner.SourceHealth) -> str:
     return "Not tried yet: it is fetched when the screensaver next needs images."
 
 
-def populate_online_source_rows(list_widget: QListWidget, pools, feeds, *, cache_dir=None) -> None:
-    """Rebuild the list: one row per active pool (``pools``: ``WallpaperPool`` records), then one per custom feed
-    URL; one empty-state row when there are neither."""
-    list_widget.clear()
-    for pool in pools:
-        state = health_owner.read_pool_health(pool.pool_id, cache_dir)
-        item = QListWidgetItem(POOL_ROW_PREFIX + pool.label)
-        item.setFlags(Qt.ItemFlag.ItemIsEnabled)
-        item.setData(KIND_ROLE, POOL)
-        item.setData(KEY_ROLE, pool.pool_id)
-        item.setData(NAME_ROLE, pool.label)
-        item.setData(STATUS_ROLE, state.status)
-        item.setToolTip(f"{_POOL_TOOLTIP}\n{status_tooltip(state)}")
-        list_widget.addItem(item)
-    for url in feeds:
-        state = health_owner.read_custom_feed_health(url, cache_dir)
-        item = QListWidgetItem(url)
-        item.setData(KIND_ROLE, FEED)
-        item.setData(KEY_ROLE, url)
-        item.setData(STATUS_ROLE, state.status)
-        item.setToolTip(f"{url}\n{status_tooltip(state)}")
-        list_widget.addItem(item)
-    if list_widget.count() == 0:
-        item = QListWidgetItem(EMPTY_TEXT)
-        item.setFlags(Qt.ItemFlag.NoItemFlags)
-        item.setData(KIND_ROLE, EMPTY)
-        list_widget.addItem(item)
+def _tooltip(name: str, share: float, state: health_owner.SourceHealth) -> str:
+    return f"{name}\n{share_text(share)} of new wallpapers come from here.\n{status_tooltip(state)}"
 
 
-def active_pools(settings) -> tuple:
-    """The active pools in their canonical order (a settings store or the Guided Setup draft)."""
-    from sources.rss.pools import WALLPAPER_POOLS, read_pool_selection
-    active = read_pool_selection(settings).active_ids
-    return tuple(pool for pool in WALLPAPER_POOLS if pool.pool_id in active)
+def share_text(share: float) -> str:
+    return f"{round(100 * share)}%" if share >= 0.01 else "<1%"
 
 
-def refresh_online_source_list(list_widget: QListWidget, settings, *, cache_dir=None) -> tuple:
-    """The one read both Settings' Sources tab and Guided Setup's sources page make: the active pools and the
-    custom feeds of ``settings`` become the list's rows. Returns the active pools."""
-    pools = active_pools(settings)
-    populate_online_source_rows(list_widget, pools, list(settings.get("sources.rss_feeds") or ()), cache_dir=cache_dir)
-    return pools
+class OnlineSourceList(OutlinedListWidget):
+    """The one list. It holds the order while it is shown; who made it stores what ``orderChanged`` brings."""
+
+    orderChanged = Signal(list)  # every source's key, first row first
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.setToolTip(LIST_TOOLTIP)
+        self.model().rowsMoved.connect(self._moved)
+
+    def populate(self, sources, *, cache_dir=None) -> None:
+        """Rebuild the rows from ``sources`` (pool ids and feed URLs, the likeliest first), the chosen one kept."""
+        chosen = selected_source(self)
+        self.clear()
+        for key, share in zip(sources, shares(len(sources))):
+            kind = FEED if "://" in key else POOL
+            if kind == POOL:
+                name = get_wallpaper_pool(key).label
+                state = health_owner.read_pool_health(key, cache_dir)
+                item = QListWidgetItem(POOL_ROW_PREFIX + name)
+                item.setData(NAME_ROLE, name)
+            else:
+                name = key
+                state = health_owner.read_custom_feed_health(key, cache_dir)
+                item = QListWidgetItem(key)
+                item.setData(NAME_ROLE, key.split("://", 1)[1].removeprefix("www.").rstrip("/"))
+            # Dropped between rows only: a drop on a row would send the dragged one to the end of the list.
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsDropEnabled)
+            item.setData(KIND_ROLE, kind)
+            item.setData(KEY_ROLE, key)
+            item.setData(STATUS_ROLE, state.status)
+            item.setData(SHARE_ROLE, share)
+            item.setToolTip(_tooltip(name, share, state))
+            self.addItem(item)
+            if chosen == (kind, key):
+                self.setCurrentItem(item)
+        if self.count() == 0:
+            item = QListWidgetItem(EMPTY_TEXT)
+            item.setFlags(Qt.ItemFlag.NoItemFlags)
+            item.setData(KIND_ROLE, EMPTY)
+            self.addItem(item)
+
+    def keys(self) -> list[str]:
+        return [self.item(row).data(KEY_ROLE) for row in range(self.count()) if self.item(row).data(KIND_ROLE) != EMPTY]
+
+    def move_selected(self, step: int) -> None:
+        """Move the chosen row up (-1) or down (1) by one."""
+        row, to = self.currentRow(), self.currentRow() + step
+        if selected_source(self) is None or not 0 <= to < self.count():
+            return
+        item = self.takeItem(row)
+        self.insertItem(to, item)
+        self.setCurrentItem(item)
+        self._moved()
+
+    def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt's name
+        step = {Qt.Key.Key_Up: -1, Qt.Key.Key_Down: 1}.get(event.key())
+        if step is not None and event.modifiers() & Qt.KeyboardModifier.AltModifier:
+            self.move_selected(step)
+            return
+        super().keyPressEvent(event)
+
+    def _moved(self, *_args) -> None:
+        keys = self.keys()
+        for row, share in enumerate(shares(len(keys))):
+            item = self.item(row)
+            before = item.data(SHARE_ROLE)
+            item.setData(SHARE_ROLE, share)
+            item.setToolTip(item.toolTip().replace(f"\n{share_text(before)} of", f"\n{share_text(share)} of", 1))
+        self.orderChanged.emit(keys)
 
 
-def build_online_source_list(min_height: int) -> QListWidget:
+def refresh_online_source_list(list_widget: OnlineSourceList, settings, *, cache_dir=None) -> tuple:
+    """The one read both Settings' Sources tab and Guided Setup's sources page make: the active pools and the custom
+    feeds of ``settings`` (a store or the draft) become the list's rows. Returns the active pools."""
+    sources = online_sources(settings)
+    list_widget.populate(sources, cache_dir=cache_dir)
+    return tuple(get_wallpaper_pool(key) for key in sources if "://" not in key)
+
+
+def build_online_source_list(min_height: int, settings) -> OnlineSourceList:
     """The online sources list as Settings shows it: the outlined list in the shared Settings list style, the row
-    delegate, and URLs that elide inside the row instead of scrolling sideways."""
+    delegate, and URLs that elide inside the row instead of scrolling sideways. Its order is stored in ``settings``."""
     from ui.tabs import shared_styles
-    from ui.widgets.continuous_border import OutlinedListWidget
-    list_widget = OutlinedListWidget()
+    list_widget = OnlineSourceList()
     list_widget.setMinimumHeight(min_height)
     list_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
     shared_styles.apply_settings_list_style(list_widget)
     list_widget.setItemDelegate(OnlineSourceRowDelegate(list_widget))
+    list_widget.orderChanged.connect(lambda keys: write_online_order(settings, keys))
     return list_widget
 
 
-def selected_feed_url(list_widget: QListWidget) -> str | None:
-    """The custom feed URL of the current row, or None (a pool row is managed by the pool chooser)."""
+def bind_to_choice(list_widget: QListWidget, *buttons) -> None:
+    """``buttons`` act on the chosen row: they are greyed while none is."""
+    def update(*_args) -> None:
+        for button in buttons:
+            button.setEnabled(selected_source(list_widget) is not None)
+    list_widget.currentItemChanged.connect(update)
+    update()
+
+
+def selected_source(list_widget: QListWidget) -> tuple[str, str] | None:
+    """The chosen row's kind and key (a pool id or a custom feed's URL), or None."""
     item = list_widget.currentItem()
-    if item is None or item.data(KIND_ROLE) != FEED:
+    if item is None or item.data(KIND_ROLE) == EMPTY:
         return None
-    return item.data(KEY_ROLE)
+    return item.data(KIND_ROLE), item.data(KEY_ROLE)
+
+
+def remove_source(settings, kind: str, key: str) -> None:
+    """Take one source out of a store or the draft: a custom feed goes, a pool is no longer ticked."""
+    if kind == FEED:
+        settings.set("sources.rss_feeds", [url for url in settings.get("sources.rss_feeds") or () if url != key])
+        settings.save()
+        return
+    current = read_pool_selection(settings)
+    left = tuple(pool_id for pool_id in current.selected if pool_id != key)
+    write_pool_selection(settings, WallpaperPoolSelection(current.enabled and bool(left), left, current.discovery_order))
 
 
 def rows_of_kind(list_widget: QListWidget, kind: str) -> list[QListWidgetItem]:
@@ -142,7 +220,7 @@ class OnlineSourceRowDelegate(QStyledItemDelegate):
     """Rows drawn like the Themes list's: the style's own item panel (surface, hover, selection) and text, the
     status mark at the right edge where the Themes rows carry their palette square.
 
-    A feed URL elides in the middle and stops short of the mark. A pool row paints its tag, arrow and name in their
+    A feed's address elides in the middle and stops short of the share. A pool row paints its tag, arrow and name in their
     theme roles with the list's font; nothing is slanted or emboldened.
     """
 
@@ -174,10 +252,15 @@ class OnlineSourceRowDelegate(QStyledItemDelegate):
         text_rect = style.subElementRect(QStyle.SubElement.SE_ItemViewItemText, styled, styled.widget)
         mark = self.mark_rect(styled.rect, styled.font) if status in MARK_TOKENS else None
         right = int(mark.left()) - self.GAP if mark is not None else styled.rect.right() + 1 - self.MARGIN
+        share = index.data(SHARE_ROLE)
+        share_right, room = right, 0
+        if share is not None:
+            room = styled.fontMetrics.horizontalAdvance("100%") + self.GAP
+            right -= room
         area = QRect(text_rect.left(), text_rect.top(), max(0, right - text_rect.left()), text_rect.height())
         theme = get_active_settings_theme()
         if kind == FEED:
-            styled.text = styled.fontMetrics.elidedText(styled.text, Qt.TextElideMode.ElideMiddle, area.width())
+            styled.text = styled.fontMetrics.elidedText(str(index.data(NAME_ROLE)), Qt.TextElideMode.ElideMiddle, area.width())
             style.drawControl(QStyle.ControlElement.CE_ItemViewItem, styled, painter, styled.widget)
         else:
             styled.text = ""
@@ -190,6 +273,13 @@ class OnlineSourceRowDelegate(QStyledItemDelegate):
             # The style insets item text by the focus-frame margin + 1 inside the text rect; painted parts match it.
             inset = style.pixelMetric(QStyle.PixelMetric.PM_FocusFrameHMargin, None, styled.widget) + 1
             self._paint_parts(painter, styled, area.adjusted(inset, 0, -inset, 0), parts, theme)
+        if share is not None:
+            painter.save()
+            painter.setFont(styled.font)
+            painter.setPen(_token_colour(theme, SHARE_TOKEN))
+            painter.drawText(QRect(share_right - room, text_rect.top(), room, text_rect.height()),
+                             int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter), share_text(share))
+            painter.restore()
         if mark is not None:
             self._paint_mark(painter, mark, status, _token_colour(theme, MARK_TOKENS[status]))
 

@@ -110,7 +110,6 @@ def test_settings_pool_only_configuration_enables_ratio_and_readiness(qt_app, se
         assert rows_of_kind(tab.rss_list, FEED) == []
         assert [item.data(KEY_ROLE) for item in rows_of_kind(tab.rss_list, POOL)] == ["nasa.space"]
         assert has_image_sources(settings)
-        assert "Pools:" in tab.pool_status_label.text()
     finally:
         tab.deleteLater()
         qt_app.processEvents()
@@ -137,6 +136,11 @@ def test_selector_uses_shared_circle_controls_and_keeps_choices_across_navigatio
             check.setChecked(True)
         assert {"nasa.space", "konachan.safe", "wallhaven.nature"} <= set(popup.selection().selected)
         assert read_pool_selection(settings) == before, "navigation and checks remain a local draft"
+        popup.select_none_btn.click()                      # the page in front only
+        assert set(popup.selection().selected) == {"nasa.space", "konachan.safe"}
+        popup.select_all_btn.click()
+        assert {pool.pool_id for pool in WALLPAPER_POOLS if pool.provider == "wallhaven"} <= set(popup.selection().selected)
+        assert "yandere.safe" not in popup.selection().selected
         assert popup._message == "", "provider explanations belong in tooltips"
         assert not popup.findChild(QScrollArea).viewport().autoFillBackground(), "the list must not expose a foreign dark palette"
     finally:
@@ -215,7 +219,8 @@ def test_the_popup_draws_its_controls_in_place_on_an_opaque_body(qt_app, setting
             QCoreApplication.processEvents()
         whole = popup.grab().toImage()
         ratio = whole.devicePixelRatio()
-        body = popup.pages.mapTo(popup, QPoint(popup.pages.width() // 2, popup.pages.height() - 6))
+        view = popup.pages.parentWidget()                        # what the scroll area shows of the pages
+        body = view.mapTo(popup, QPoint(view.width() // 2, view.height() - 4))
         body_colour = whole.pixelColor(int(body.x() * ratio), int(body.y() * ratio))
         assert body_colour.alpha() == 255
         controls = [*popup._navigation.buttons(), popup.order]

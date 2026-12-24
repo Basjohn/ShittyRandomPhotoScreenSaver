@@ -16,7 +16,10 @@ from core.sources.readiness import has_image_sources
 from ui.onboarding.state import is_dashboard_profile
 from sources.rss.pools import read_pool_selection, write_pool_selection, WallpaperPoolSelection, online_source_count
 from ui.onboarding.common import Page, ImagePanel, action, asset_path, checkbox, silence_check, text_label, SILENCE_TEXT, font_with_point_delta
-from ui.tabs.online_source_rows import build_online_source_list, refresh_online_source_list, selected_feed_url
+from ui.tabs.online_source_rows import (
+    LIST_HEADING, LIST_TOOLTIP, NAME_ROLE, bind_to_choice, build_online_source_list, refresh_online_source_list, remove_source,
+    selected_source,
+)
 from ui.settings_theme_runtime import get_active_settings_theme
 from ui.styled_popup import StyledPopup
 
@@ -72,6 +75,7 @@ class SourcesPage(Page):
     def __init__(self, settings, parent=None):
         super().__init__(settings, parent)
         from PySide6.QtWidgets import QLineEdit
+        from ui.tabs import shared_styles
         from ui.tabs.shared_styles import build_bucket_toggle
         self.body.addWidget(text_label(
             "You put on your robe and wizard hat.\n"
@@ -95,17 +99,31 @@ class SourcesPage(Page):
         self.feeds_enabled.setToolTip("Enable the selected pools. Custom feeds below are independent and are never replaced by this switch.")
         self.feeds_enabled.toggled.connect(self.toggle_feeds)
         feed_layout.addWidget(self.feeds_enabled)
-        # The list Settings' Sources tab shows (one owner): active pools as JMIT POOL rows, then custom feeds.
-        self.feeds = build_online_source_list(150)
+        heading = text_label(LIST_HEADING)
+        heading.setToolTip(LIST_TOOLTIP)
+        feed_layout.addWidget(heading)
+        # The list Settings' Sources tab shows (one owner): pools and custom feeds in one order.
+        self.feeds = build_online_source_list(212, self.settings)
         feed_layout.addWidget(self.feeds)
+        moves = QHBoxLayout()
+        moves.setContentsMargins(0, 4, 0, 8)
+        moves.setSpacing(12)
+        buttons = (action("Move Up", lambda: self.feeds.move_selected(-1)),
+                   action("Move Down", lambda: self.feeds.move_selected(1)),
+                   action("Remove Selected", self.remove_custom_feed))
+        for button in buttons:
+            moves.addWidget(button)
+        bind_to_choice(self.feeds, *buttons)
+        moves.addStretch()
+        feed_layout.addLayout(moves)
         custom = QHBoxLayout()
+        custom.setContentsMargins(0, 0, shared_styles.FIELD_SHADOW_ROOM, 0)
         self.custom_feed = QLineEdit()
         self.custom_feed.setPlaceholderText("Add your own: paste a feed or site address…")
         self.custom_feed.setToolTip("An RSS/Atom feed, a Reddit subreddit address, or a site that publishes one.")
         self.custom_feed.returnPressed.connect(self.add_custom_feed)
         custom.addWidget(self.custom_feed, 1)
         custom.addWidget(action("Add Feed", self.add_custom_feed))
-        custom.addWidget(action("Remove Selected", self.remove_custom_feed))
         feed_layout.addLayout(custom)
         self.custom_message = text_label("")
         feed_layout.addWidget(self.custom_message)
@@ -156,12 +174,13 @@ class SourcesPage(Page):
         self.refresh()
 
     def remove_custom_feed(self):
-        """Remove the selected custom feed (pool rows belong to the Just Make It Work chooser, as in Settings)."""
-        url = selected_feed_url(self.feeds)
-        if url is None:
+        """Take the chosen pool or custom feed off the list, as in Settings."""
+        chosen = selected_source(self.feeds)
+        if chosen is None:
             return
-        self.settings.set("sources.rss_feeds", [value for value in self.settings.get("sources.rss_feeds") or [] if value != url])
-        self.custom_message.setText(f"Removed {url}")
+        name = self.feeds.currentItem().data(NAME_ROLE)
+        remove_source(self.settings, *chosen)
+        self.custom_message.setText(f"Removed {name}")
         self.refresh()
 
     def add_custom_feed(self):
