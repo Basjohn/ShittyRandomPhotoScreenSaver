@@ -348,8 +348,11 @@ private:
             }
             if (!lost)
                 lost = true, begins = at;
-            const uint8_t *p = window_.at(at++, 1);
-            tail_ += p && *p; // rows of zeros are nobody's sound
+            const uint8_t *p = window_.at(at, 1);
+            if (!p)
+                return false; // the file cannot be read any more, so the rest of it is not searched
+            ++at;
+            tail_ += *p != 0; // rows of zeros are nobody's sound
         }
         next_ = end_;
         return false;

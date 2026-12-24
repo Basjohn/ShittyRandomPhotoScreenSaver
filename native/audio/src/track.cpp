@@ -77,6 +77,8 @@ std::unique_ptr<Track> Track::open(std::unique_ptr<Reader> reader, Reason &reaso
     } while (reason.fault == Fault::Damaged && track->container_->another(track->contents_));
     if (!reason.failed())
         reason = track->container_->measure(*track->codec_, track->contents_);
+    if (track->reader_->failed())
+        reason = cannotRead(); // whatever was made of the rest
     if (!reason.failed() && !track->contents_.format.usable())
         reason = unsupported("The file's rate or number of channels is not supported.");
     track->edge_ = track->contents_.format.rate / 100;

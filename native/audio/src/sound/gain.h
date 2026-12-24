@@ -34,10 +34,11 @@ struct Gain {
 // that no mixture can be cut off: a loudness gain is taken from that first. Nothing passes full scale by it: a song is
 // raised only as far as 1 dB below, because few files count what lies between two samples. `mixture`: how high the song goes
 // on these very speakers when nothing is divided. Whoever knows it need not be careful: all of that comes back that has room.
+// One that no song has is not known (Loudness::kHighest).
 inline Gain gainOf(const Loudness &said, Leveling wish, double more, double quieter, double mixture = 0.0)
 {
     constexpr double kRoom = 0.89125093813374556; // -1 dB
-    const bool known = quieter > 1.0 && mixture > 0.0;
+    const bool known = quieter > 1.0 && mixture > 0.0 && mixture <= Loudness::kHighest * quieter;
     const double back = known ? quieter : 1.0;
     const bool album = wish == Leveling::Album;
     const Loudness::Level &first = album ? said.album : said.track, &second = album ? said.track : said.album;

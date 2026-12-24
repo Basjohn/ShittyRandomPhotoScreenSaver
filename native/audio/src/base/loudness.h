@@ -9,6 +9,11 @@ namespace srpss_audio {
 // What is known of a song's loudness, by what its file says and by what was measured. None of it belongs to unpacking:
 // whether it is used is the listener's wish.
 struct Loudness {
+    // No song has a sample as high as this, 12 dB above full scale: sound that was packed with losses comes to about 2. What
+    // says more speaks of a damaged place or counts in another scale, and one such number would make a whole song softer.
+    // So it counts as nothing said: the song gets the gain that its loudness asks for and none that raises it.
+    static constexpr double kHighest = 4.0;
+
     // Who says it, the least believed first. Measured: we ourselves (measure.h), and it counts as a tag would.
     enum class Source : uint8_t { None, Measured, Lame, SoundCheck, Box, Broadcast, Volume, ReplayGain, R128 };
 
@@ -25,7 +30,7 @@ struct Loudness {
         }
         void notePeak(double highest)
         {
-            if (peak == 0.0 && highest > 0.0 && highest <= 256.0)
+            if (peak == 0.0 && highest > 0.0 && highest <= kHighest)
                 peak = highest;
         }
         // The highest sample is the better source's too: an MP3 whose gain was changed has the old one in its header.

@@ -2704,7 +2704,7 @@
   {
     "name": "measure: the hash is of packets behind the end, too",
     "file": "src/measure.cpp",
-    "code": "while (track->skim())",
+    "code": "while (!stop.load() && track->skim())",
     "without": "while (part > 1000000 && track->skim())",
     "test": "the_hash_of_a_song_is_of_all_its_packets_whatever_is_left_out_of_it"
   },
@@ -2751,11 +2751,11 @@
     "test": "a_damaged_song_is_measured_as_it_is_heard"
   },
   {
-    "name": "measure: it stops between two packets",
+    "name": "measure: it stops inside a long packet, too",
     "file": "src/measure.cpp",
     "code": "            if (stop.load())\n                return false;\n            if (track->prepare(kFrames))",
     "without": "            if (track->prepare(kFrames))",
-    "test": "a_measurement_can_be_stopped_between_two_packets"
+    "test": "a_measurement_can_be_stopped_inside_a_long_packet"
   },
   {
     "name": "measured: a file's own loudness wins over a measured one of the album",
@@ -2945,5 +2945,96 @@
     "code": " || format.type == SampleType::F32 || format.type == SampleType::F64",
     "without": "",
     "test": "without_a_consent_the_last_guard_holds_at_full_scale_and_changes_nothing_below"
+  },
+  {
+    "name": "mp3: a search ends where the file cannot be read",
+    "file": "src/containers/frame_file.cpp",
+    "code": "            if (!p)\n                return false; // the file cannot be read any more, so the rest of it is not searched\n",
+    "without": "            if (!p) {\n                ++at;\n                continue;\n            }\n",
+    "test": "a_file_that_can_be_read_no_further_ends_its_song_and_says_so_in_every_format"
+  },
+  {
+    "name": "track: what cannot be read while it is opened is told",
+    "file": "src/track.cpp",
+    "code": "    if (track->reader_->failed())\n        reason = cannotRead(); // whatever was made of the rest\n",
+    "without": "",
+    "test": "a_file_that_can_be_read_no_further_ends_its_song_and_says_so_in_every_format"
+  },
+  {
+    "name": "reader: what cannot be read ahead ends nothing yet",
+    "file": "src/io/file_reader.cpp",
+    "code": "                missed_ = index;",
+    "without": "                missed_ = index, failed_ = true;",
+    "test": "what_cannot_be_read_ahead_is_tried_once_more_when_it_is_wanted_and_then_never_again"
+  },
+  {
+    "name": "reader: it is not tried again before it is wanted",
+    "file": "src/io/file_reader.cpp",
+    "code": "if (index != missed_ && held(index))",
+    "without": "if (held(index))",
+    "test": "what_cannot_be_read_ahead_is_tried_once_more_when_it_is_wanted_and_then_never_again"
+  },
+  {
+    "name": "reader: a disk that is gone is asked for nothing more",
+    "file": "src/io/file_reader.cpp",
+    "code": "            if (failed_)\n                return nullptr; //",
+    "without": "            //",
+    "test": "what_cannot_be_read_ahead_is_tried_once_more_when_it_is_wanted_and_then_never_again"
+  },
+  {
+    "name": "stop: whoever is stopped reads nothing more",
+    "file": "src/io/reader.h",
+    "code": "return stop_.load() ? 0 : inner_->read(at, to, n);",
+    "without": "return inner_->read(at, to, n);",
+    "test": "a_song_nobody_wants_any_more_ends_in_the_middle_of_a_search"
+  },
+  {
+    "name": "deck: its end is the end of what it reads",
+    "file": "src/engine/deck.cpp",
+    "code": "song_->open(part_, quit_, reason)",
+    "without": "song_->open(part_, gone_, reason)",
+    "test": "a_song_nobody_wants_any_more_ends_in_the_middle_of_a_search"
+  },
+  {
+    "name": "deck: what comes of a stopped opening is told to nobody",
+    "file": "src/engine/deck.cpp",
+    "code": "    if (!quit_.load()) { // or nobody",
+    "without": "    { // or nobody",
+    "test": "a_song_nobody_wants_any_more_ends_in_the_middle_of_a_search"
+  },
+  {
+    "name": "song: whoever is stopped has found out nothing about a part",
+    "file": "src/engine/song.cpp",
+    "code": "if (!track && !stop.load())",
+    "without": "if (!track)",
+    "test": "a_track_that_ends_while_it_looks_at_a_further_part_does_not_take_it_from_the_song"
+  },
+  {
+    "name": "measure: a stop ends the reading, too",
+    "file": "src/measure.cpp",
+    "code": "song.open(part, stop, reason);",
+    "without": "song.open(part, std::atomic<bool> { false }, reason);",
+    "test": "a_measurement_can_be_stopped_in_the_middle_of_a_search"
+  },
+  {
+    "name": "measure: a stopped opening is no song that cannot be played",
+    "file": "src/measure.cpp",
+    "code": "        if (stop.load())\n            return false; // whatever was found out since then may be wrong\n",
+    "without": "",
+    "test": "a_measurement_can_be_stopped_in_the_middle_of_a_search"
+  },
+  {
+    "name": "levels: a height that no song has counts as none",
+    "file": "src/base/loudness.h",
+    "code": "highest <= kHighest)",
+    "without": "highest <= 1e6 * kHighest)",
+    "test": "a_height_that_no_song_has_makes_none_softer"
+  },
+  {
+    "name": "levels: nor does one of a mixture",
+    "file": "src/sound/gain.h",
+    "code": " && mixture <= Loudness::kHighest * quieter;",
+    "without": ";",
+    "test": "a_height_that_no_song_has_makes_none_softer"
   }
 ]

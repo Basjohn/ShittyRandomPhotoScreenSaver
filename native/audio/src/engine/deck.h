@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -42,7 +43,8 @@ public:
     int64_t waiting(bool &all);
     int64_t mix(double *to, int64_t n);
 
-    // Lets the thread end; gone() once it has. A thread that waits for a dead network drive takes its time.
+    // Lets the thread end, whatever it is reading or looking for; gone() once it has. Nothing is told any more. Only a
+    // system that is just being asked for a piece of the file, such as one with a dead network drive, takes its time.
     void retire();
     bool gone() const { return gone_.load(); }
 
@@ -59,6 +61,7 @@ private:
     Bell &mixer_;
     Bell &control_;
     Bell bell_;
+    std::atomic<bool> quit_ { false }; // from then on nothing of the file is read
     std::unique_ptr<Track> track_; // the decoder thread's
     CodecId codec_ = CodecId::Pcm;
     Format format_;
@@ -73,7 +76,7 @@ private:
     int64_t next_ = 0; // the track's frame at read_
     int64_t place_ = -1; // a seek not yet carried out
     uint32_t turn_ = 0;  // counts seeks: what was unpacked for an older one is not wanted
-    bool ended_ = false, ready_ = false, quit_ = false;
+    bool ended_ = false, ready_ = false;
     Reason ending_;
 
     std::atomic<bool> gone_ { false };

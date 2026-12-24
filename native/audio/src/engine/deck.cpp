@@ -30,13 +30,8 @@ Deck::~Deck()
 
 void Deck::retire()
 {
-    {
-        std::lock_guard lock(mutex_);
-        if (quit_)
-            return;
-        quit_ = true;
-    }
-    bell_.ring();
+    if (!quit_.exchange(true))
+        bell_.ring();
 }
 
 Deck::Stage Deck::stage(Reason &reason)
@@ -125,10 +120,8 @@ void Deck::run()
 {
     Reason reason;
     try {
-        std::unique_ptr<Reader> reader = song_->opener()(reason);
-        if (reader)
-            track_ = Track::open(std::move(reader), reason, part_);
-        if (track_) {
+        track_ = song_->open(part_, quit_, reason);
+        if (track_ && !quit_.load()) {
             codec_ = track_->codec();
             format_ = track_->format();
             loudness_ = track_->loudness();
@@ -142,15 +135,17 @@ void Deck::run()
         track_.reset();
         reason = noMemory();
     }
-    {
-        std::lock_guard lock(mutex_);
-        stage_ = track_ ? Stage::Open : Stage::Failed;
-        frames_ = track_ ? track_->frames() : -1;
-        ending_ = track_ ? Reason {} : reason;
+    if (!quit_.load()) { // or nobody wants to know, and what came of it need not be true
+        {
+            std::lock_guard lock(mutex_);
+            stage_ = track_ ? Stage::Open : Stage::Failed;
+            frames_ = track_ ? track_->frames() : -1;
+            ending_ = track_ ? Reason {} : reason;
+        }
+        control_.ring();
+        if (track_)
+            unpack();
     }
-    control_.ring();
-    if (track_)
-        unpack();
     gone_.store(true);
     control_.ring();
 }
@@ -163,10 +158,10 @@ void Deck::unpack()
             uint32_t turn = 0;
             size_t to = 0;
             bool room = false;
+            if (quit_.load())
+                return;
             {
                 std::lock_guard lock(mutex_);
-                if (quit_)
-                    return;
                 std::swap(place, place_);
                 turn = turn_;
                 to = (read_ + held_) % capacity_;
@@ -184,7 +179,7 @@ void Deck::unpack()
                     // Everything wanted is unpacked: a quiet moment to bring more of the packed file into memory, or to see
                     // how long the rest of the song is.
                     busy = track_->readAhead();
-                    if (!busy && song_->explore()) {
+                    if (!busy && song_->explore(quit_)) {
                         busy = true;
                         control_.ring();
                     }
@@ -196,6 +191,8 @@ void Deck::unpack()
                 got = track_->read(ring_.data() + to * format_.frameBytes(), kStep);
                 ended = track_->ended();
                 ending = track_->ending();
+                if (quit_.load())
+                    return; // it may have ended because of that, and the song is not this deck's alone
                 isNews = song_->learn(part_, *track_); // before the end is told: what follows may be a further part
             } catch (const std::exception &) {
                 ended = true;

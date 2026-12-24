@@ -271,6 +271,38 @@ TEST(a_gain_never_lets_a_song_pass_full_scale_and_says_what_it_did)
     }
 }
 
+TEST(a_height_that_no_song_has_makes_none_softer)
+{
+    // One damaged place that is measured, or a tag that counts in another scale: the song is levelled as if nobody had said
+    // how high it goes. What a song may have still counts.
+    constexpr double quieter = 2.414213562373095; // six channels on two speakers
+    const auto check = [](const Gain &gain, double given, Limit limit) {
+        const Case at("given " + std::to_string(gain.given) + ", limit " + std::to_string(int(gain.limit)));
+        CHECK(std::abs(gain.given - given) < 1e-3);
+        CHECK_SAME(int(gain.limit), int(limit));
+    };
+    for (const double height : { 2.0, 15.9, 200.0, 32767.0 }) {
+        const Case at("a height of " + std::to_string(height));
+        const bool counts = height == 2.0;
+        const auto told = [height](double gain) {
+            return loudnessOf(kindOf("WAV").make(loud(0.05), { "REPLAYGAIN_TRACK_GAIN=" + std::to_string(gain) + " dB",
+                                                               "REPLAYGAIN_TRACK_PEAK=" + std::to_string(height) }));
+        };
+        const auto found = [height](double gain) {
+            Loudness is;
+            is.fill(measuredAs(-18.0 - gain, height));
+            return is;
+        };
+        for (const Loudness &loudSong : { told(-3.0), found(-3.0) })
+            check(gainOf(loudSong, Leveling::Track, 0.0, 1.0), counts ? -6.021 : -3.0, counts ? Limit::Peak : Limit::None);
+        for (const Loudness &softSong : { told(5.0), found(5.0) })
+            check(gainOf(softSong, Leveling::Track, 0.0, 1.0), counts ? -6.021 : 0.0, counts ? Limit::Peak : Limit::Unknown);
+        // The same of its mixture to fewer speakers: nothing of what they cost comes back, and no more is lost than that.
+        const Gain mixed = gainOf({}, Leveling::Off, 0.0, quieter, height * quieter);
+        check(mixed, counts ? -13.676 : -7.656, Limit::Speakers);
+    }
+}
+
 TEST(what_was_measured_counts_as_a_tag_would_and_below_every_one)
 {
     const Loudness::Level own { Source::Measured, -6.0, 0.7 }, album { Source::Measured, -4.0, 0.8 };

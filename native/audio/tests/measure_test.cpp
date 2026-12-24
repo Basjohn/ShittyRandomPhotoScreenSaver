@@ -514,6 +514,38 @@ TEST(a_measurement_can_be_stopped_between_two_packets)
     }
 }
 
+TEST(a_measurement_can_be_stopped_inside_a_long_packet)
+{
+    // Six seconds of eight channels in one packet of Monkey's Audio. Once that is in memory nothing is read any more that
+    // could be refused, and the stop comes when a tenth of the work is done.
+    const auto kind = std::find_if(fileKinds().begin(), fileKinds().end(), [](const FileKind &one) { return one.name == "Monkey's Audio"; });
+    CHECK(kind != fileKinds().end());
+    const Bytes file = kind->make(makeLoud(48000, 8, 16, 4 * 73728), {});
+    const auto seconds = [](const auto &work) {
+        const auto began = std::chrono::steady_clock::now();
+        work();
+        return std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    };
+    const double whole = seconds([&file] { measured(file); });
+    double stopped = whole;
+    for (int i = 0; i < 3; ++i) { // the best of three: the computer has other things to do as well
+        std::atomic<bool> there { false }, stop { false };
+        Counted reader(file, there, file.size() / 2);
+        std::thread somebody([&there, &stop, whole] {
+            while (!there.load())
+                std::this_thread::yield();
+            std::this_thread::sleep_for(std::chrono::duration<double>(whole / 10));
+            stop.store(true);
+        });
+        bool found = true;
+        stopped = std::min(stopped, seconds([&] { found = measure(reader, 100, stop).has_value(); }));
+        somebody.join();
+        CHECK(!found);
+    }
+    const Case at(shown(stopped * 1000) + " ms of " + shown(whole * 1000));
+    CHECK(stopped < whole / 3);
+}
+
 TEST(a_song_plays_on_while_others_are_measured)
 {
     const Bytes measured = makeWav(makeLoud(96000, 2, 24, 96000 * 20)), played = makeWav(makeLoud(48000, 2, 16, 48000 * 4));

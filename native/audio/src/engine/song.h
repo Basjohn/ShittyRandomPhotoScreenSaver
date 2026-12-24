@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -22,7 +23,8 @@ public:
     Song(uint64_t id, Opener opener);
 
     uint64_t id() const { return id_; }
-    const Opener &opener() const { return opener_; }
+    // Opens one of its parts. When `stop` is set, reading ends (Stoppable), and what came of it is to be thrown away.
+    std::unique_ptr<Track> open(uint64_t part, const std::atomic<bool> &stop, Reason &reason) const;
 
     // What somebody has measured of it: for the picture as soon as it is known, for the ear only as long as nothing of the
     // song has been heard. From then on its gain stays what it is. These are the engine's control thread's alone.
@@ -36,8 +38,8 @@ public:
     // One part of it is over, but not the song: if that part has broken off, the song's end will tell.
     void note(Reason reason);
     // Work for a quiet moment: looks at a part that has not been opened yet, so that the whole length is known early. True:
-    // there was one.
-    bool explore();
+    // there was one. `stop` as for open(): whoever stops it has found out nothing.
+    bool explore(const std::atomic<bool> &stop);
 
     CodecId codec();
     Format format();      // these two as the song begins. Rate 0: nobody has looked at it yet

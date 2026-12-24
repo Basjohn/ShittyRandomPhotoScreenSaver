@@ -278,6 +278,42 @@ frame's size and the bytes a second both speak against the bits, the samples lie
 the file is refused; read by the bits alone it was loud noise from start to end. And the last guard before the device
 holds every number without an end at full scale, also where the listener's own press opened it.
 
+**A drive that goes away ends the song in plain words** (24 Dec 2026 `[~]`). What is in memory still plays, up to 32 MB
+of the file; then the song ends with "The file cannot be read." A piece that cannot be read *ahead* ends nothing: it is
+tried once more when it is wanted, so a hiccup of the drive is not heard. If that fails too, the drive is asked for
+nothing more, because one that is gone may take seconds for each answer. Every search ends where the file cannot be
+read. MP3 and AAC went on byte by byte until then: 5 MB that another program had locked took 61 s. A file that cannot
+be read while it is opened is not opened at all, whatever could be made of the rest.
+
+**Whoever stops waits for one read at most** (24 Dec 2026 `[~]`). Everything that can take long reads, so the stop is
+asked for in one place: each deck and each measurement reads through a `Stoppable` (`io/reader.h`), and once it is
+stopped nothing of the file can be read. That ends the longest search within the 32 KB it has in hand, and none of
+them has to ask by itself. The next song, a jump into another part, the end of the engine and `Measure.stop()` stop it.
+What was found out since then is thrown away, so no song gets shorter by it. The engine tells all its decks before it
+waits for one. Only a read that hangs inside the system, on a dead network drive, still takes its time.
+
+- *Not built:* a budget of bytes. A made file can be searched nearly for ever (512 KB of false FLAC heads: more than
+  75 s). The same stop ends that now for everybody who goes on or closes. If nobody does, the player still waits for
+  such a song when its turn comes. No such file comes about by itself; the audit's C1 has the numbers for a budget.
+
+**One wrong bit in ALAC with one channel stays unnoticed** (24 Dec 2026). ALAC has no checksum. In a pair of channels
+a sample that leaves its range shows the damage; alone, a sample is wrapped into the range, as in Apple's own decoder,
+and the encoders count on that. The share of wrapped samples was to be the bound. It was measured with packets made as
+Apple's and FFmpeg's encoders make them, and with every bit of the predictor's fields wrong once:
+
+| A packet of one channel | Wrapped samples, at most |
+| --- | --- |
+| Ordinary recordings | none |
+| A song at full scale; drums at full scale | 3.8 %; 12 % |
+| A song that is clipped 8 times over; 50 times over | 24 %; 32 % |
+| White noise at full scale | 52 % |
+| Square waves near full scale, as in music of old computers | 86 to 100 % |
+| **Loud noise out of one wrong bit** | anything from none to 99.9 %. A tenth of them have less than 0.3 to 11 % |
+
+Both reach from one end to the other, so every bound would either silence honest music or let the noise through, and no
+real file may ever lose a packet. The other fields say nothing either. What stays is noise near full scale, below the
+limiter and the volume, for one packet: 93 ms, in files with one channel and in the centre and bass of surround.
+
 ### AAC: a decoder of our own
 
 The operator asked on 23 Dec 2026: "could we not use FFMpeg as a matching bar for known formats and cover parity that
@@ -402,6 +438,15 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
 - **Nothing is ever cut off.** The gain ends where the song's highest sample would pass full scale. A song is raised
   only as far as 1 dB below it, because tags seldom count what lies between two samples (EBU R 128 keeps the same 1 dB).
   A song whose tags name no highest sample is made quieter and never louder.
+- **A highest sample above 4 counts as none** (24 Dec 2026 `[~]`; `kHighest` in `base/loudness.h`). That is 12 dB above
+  full scale, where no song goes: sound that was packed with losses comes to about 2. What says more is one damaged
+  place that was measured, or a tag that counts in another scale, and it made the whole song softer: one frame of an
+  MP3 with one wrong bit, 14.7 dB. The song now gets the gain that its loudness asks for. The limiter holds the place
+  itself. The same goes for the mixture to fewer speakers.
+  - **Open, for it is a decision about the sound `[ ]`:** between 1 and 4 a single sample still takes up to 12 dB from a
+    song that is to keep its level. Proposed: it may take back all that a raise adds, and beyond that 3 dB at most; what
+    is higher then is the limiter's. That gives up "nothing is ever cut off" for songs that go more than 3 dB over full
+    scale, so it is not built.
 - **Nothing is guessed.** A song without tags keeps its level. The state says which gain is used, from which tag, what
   it asks for, what is done, and whether the highest sample held it back or is not known.
 - **5.1 on two speakers** begins 7.7 dB down, so that no mixture can be cut off (section 3). What a loudness gain takes
@@ -430,7 +475,7 @@ Songs are brought to one loudness by what their files say of themselves (ReplayG
 
 Built `[~]` (`native/audio/src/measure.cpp`, `src/sound/meter.cpp`). `Measure(path, places).run()` goes through a song
 once and gives everything there is to know of its sound. It runs on the thread that calls it, without Python's lock,
-without an engine or a device, and `stop()` ends it between two packets.
+without an engine or a device, and `stop()` ends it at once, whatever it is at.
 
 | It gives | How |
 | --- | --- |

@@ -439,7 +439,10 @@ PyObject *create(PyTypeObject *type, PyObject *args, PyObject *names)
 void destroy(PyObject *self)
 {
     PyTypeObject *type = Py_TYPE(self);
-    std::destroy_at(&reinterpret_cast<EngineObject *>(self)->player);
+    {
+        const Unlocked unlocked; // as close() does
+        std::destroy_at(&reinterpret_cast<EngineObject *>(self)->player);
+    }
     const auto release = reinterpret_cast<freefunc>(PyType_GetSlot(type, Py_tp_free));
     release(self);
     Py_DECREF(type);

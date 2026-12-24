@@ -224,6 +224,7 @@ add_executable(srpss_audio_tests
     tests/ring_test.cpp
     tests/sound_test.cpp
     tests/staging_test.cpp
+    tests/stop_test.cpp
     tests/unpack.cpp
     tests/vorbis_test.cpp
     tests/wavpack_test.cpp)

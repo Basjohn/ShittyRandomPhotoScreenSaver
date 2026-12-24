@@ -21,15 +21,17 @@ std::string utf8(const std::filesystem::path &path)
 struct RealFile {
     std::filesystem::path path;
 
-    RealFile(const std::filesystem::path &name, const Bytes &data) : path(std::filesystem::path(scratch()) / name)
-    {
-        std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
-        CHECK(std::filesystem::file_size(path) == data.size());
-    }
+    RealFile(const std::filesystem::path &name, const Bytes &data) : path(std::filesystem::path(scratch()) / name) { write(data); }
     ~RealFile()
     {
         std::error_code ignored;
         std::filesystem::remove(path, ignored);
+    }
+    // From now on this is all that is in it.
+    void write(const Bytes &data) const
+    {
+        std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
+        CHECK(std::filesystem::file_size(path) == data.size());
     }
 };
 
@@ -80,6 +82,39 @@ TEST(a_file_once_read_ahead_needs_no_disk_and_may_be_deleted)
     Bytes all(data.size());
     CHECK_SAME(reader->read(0, all.data(), all.size()), all.size());
     CHECK(all == data);
+}
+
+TEST(what_cannot_be_read_ahead_is_tried_once_more_when_it_is_wanted_and_then_never_again)
+{
+    constexpr size_t kPiece = 256 * 1024;
+    const Bytes data = noise(8 * kPiece), begins(data.begin(), data.begin() + ptrdiff_t(2 * kPiece));
+    for (const bool back : { false, true }) {
+        const Case at(back ? "the disk is there again in time" : "the disk is gone");
+        const RealFile file("breaks off.bin", data);
+        Reason reason;
+        const auto reader = openFile(utf8(file.path), reason);
+        CHECK(reader != nullptr);
+        CHECK(reader->readAhead());
+        CHECK(reader->readAhead());
+        file.write(begins); // the rest cannot be read any more
+        CHECK(!reader->readAhead());
+        CHECK(!reader->failed()); // nobody has missed anything yet
+        if (back)
+            file.write(data);
+        CHECK(!reader->readAhead()); // it waits until it is wanted
+
+        Bytes got(data.size());
+        CHECK_SAME(reader->read(0, got.data(), begins.size()), begins.size());
+        CHECK(!reader->failed());
+        const size_t all = reader->read(0, got.data(), got.size());
+        CHECK_SAME(all, back ? data.size() : begins.size());
+        CHECK_SAME(reader->failed(), !back);
+        CHECK(std::equal(got.begin(), got.begin() + ptrdiff_t(all), data.begin()));
+
+        file.write(data); // too late: a disk that was gone when it was needed is asked for nothing more
+        CHECK_SAME(reader->read(0, got.data(), got.size()), all);
+        CHECK(!reader->readAhead());
+    }
 }
 
 TEST(what_is_no_file_is_refused_with_a_reason)

@@ -131,7 +131,7 @@ PyMethodDef methods[] = {
       "- hash: of its packets, 32 letters. Another name or other tags change nothing of it;\n"
       "- frames, format, codec, gaps: as state() of an engine has them;\n"
       "- fault and reason: why this is not all of the song, or, with a rate of 0, nothing of it. Else both are ''." },
-    { "stop", stop, METH_NOARGS, "stop(): run() ends with None at the next packet, or as soon as it begins. For any thread." },
+    { "stop", stop, METH_NOARGS, "stop(): run() ends with None at once, or as soon as it begins. For any thread." },
     { nullptr, nullptr, 0, nullptr }
 };
 

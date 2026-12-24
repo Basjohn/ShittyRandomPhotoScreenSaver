@@ -10,7 +10,12 @@ the [design page](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md) refu
 Where a number says more, small files were made and given to `Measure` of the module built on 24 December. `Measure`
 only computes: it opens no device. Those lines say **measured**; **reckoned** means computed from such numbers;
 everything else is **read**. The scripts that make the files are kept for the builder in
-`.artifacts/handover/audio_audit/` (`hostile.py`, `bits.py`, `roads.py`; not in git), for each file is a ready test.
+`.artifacts/handover/audio_audit/` (`hostile.py`, `bits.py`, `roads.py`, `wraps.py`; not in git), for each file is a
+ready test.
+
+**Built since,** the same day, on the lead's word, as candidates `[~]` until GitHub's machines have tested them: C1
+without its budget, and the first half of A4. Each stands under its finding. A5's bound for ALAC was measured and cannot
+be had.
 
 **Sizes:** S up to half a day, M one to two days, L more. **Collides** names work under way in the same files. Only the
 branch `audio-loud-damage` touches `native/audio` now, so it is filled in where that or a later plan step meets it.
@@ -97,6 +102,12 @@ whatever its loudness is. `base/loudness.h` 21 to 30 believes any gain up to 64 
 | 15.6, still below the new bound | -8.3 | 14.7 dB softer |
 | 135 and 427, caught now | 5.2 and 36.4 | 33 and 45 dB softer |
 
+**Built:** a highest sample above 4 counts as unknown (`Loudness::kHighest`), for a tag, for our own measurement and for
+the mixture, so the last three songs of the table are played as the first one is. A sample between 1 and 4 still counts:
+it takes at most 2.8 dB from this song, and up to 12 from one that is to keep its level. What follows here about 3 dB,
+20 dB and the comparison with our own measurement is not built, for it decides about the sound. The [design
+page](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md) has the question.
+
 The loudness hardly moves: it is the one sample that does it. The limiter behind the gain exists for exactly such a
 moment, so the gain need not make the song softer for it. The same holds for one broken float in a WAV or WavPack file
 and for a click from an old record.
@@ -132,12 +143,13 @@ Asked by the lead: where else can one wrong bit become loud without being told?
 
 **What changes.** (1) *One rule in one place:* `Track::advance`, behind `codec_->decode` (213), looks at the block of
 every lossy format, AAC, MP3, Vorbis, Opus and later HE-AAC, and the copies in the codecs go. That closes the roads that
-lead through mended sums as well. (2) *ALAC:* the decoder counts how often the predictor's sum leaves the range before
-it is wrapped. An honest packet does that hardly ever, a broken predictor all the time; more than a handful in a packet
-of one channel is damage. To be tried against the judge's files first. (3) *Floats without loss:* a sample beyond 256,
-the bound `loudness.h` has already, is no sound and is told. A file that is so from its first second on is refused in
-plain words, or divided by 32,768. **Gain.** The answer to the question is then "nowhere". **Risk.** Low. **Size.** S
-for each.
+lead through mended sums as well. (2) *ALAC:* nothing. Counting the samples that the predictor wraps looked like the way
+and is none, **measured** (`wraps.py`): an honest packet of one channel has up to 24 % of them in a song clipped 8 times
+over, 52 % in white noise and 100 % in square waves, and the noise out of one wrong bit has anything from none to 99.9
+%. The [design page](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md) has the table. (3) *Floats without loss:*
+a sample beyond 256, the bound `loudness.h` has already, is no sound and is told. A file that is so from its first
+second on is refused in plain words, or divided by 32,768. **Gain.** The answer to the question is then "in ALAC with
+one channel, for 93 ms". **Risk.** Low. **Size.** S for each.
 
 ## 3. B: files that ask for too much
 
@@ -207,6 +219,13 @@ Such files do not come about by themselves.
 | The test window, later the library | `Songs.close` waits for the running measurement (`tools/smp_player.py` 150 to 152); Python itself waits for such a helper at its end, even if nobody asks it to |
 | Nobody else | The control, mixer and render threads never wait for a decoder. Each stuck one keeps its thread and up to 64 MB until the end |
 
+**Built:** items 1 (without the budget), 2, 3 and 5 below, and a file that fails while it is opened is not opened. The
+stop is `Stoppable` in `io/reader.h`, and `Song::open` is the one place that puts it in. In item 3 one thing is other
+than written here: a piece that could not be read *ahead* does not count as a failure, or a hiccup would end a song
+whose next minutes are in memory. It is tried once more when it is wanted; after that the drive is asked for nothing
+more. Items 4 and 6 and the budget are not built. So the made files end for whoever goes on or closes, and only the list
+that nobody touches still waits for one.
+
 **Where the stop has to be asked for: at one place, the reader.** Everything that can take long reads. So:
 
 1. A thin reader around the file's own, made in `Track::open`: it holds a pointer to a stop flag and a budget. If the
@@ -261,8 +280,8 @@ needs long to wake and answers with an error once: the song is over and the next
 usually minutes of sound, in which a second try costs nothing.
 
 **What changes.** Three tries within some seconds, the last one after opening the file anew, if its size and its time of
-change are the same. The state says "waiting for the drive". **Risk.** Low. **Size.** S to M. **Collides** with C1, in
-the same two files: build them together.
+change are the same. The state says "waiting for the drive". **Risk.** Low. **Size.** S to M. With what C1 has built, a
+drive that is back before the memory is used up is no longer noticed; one that comes back later still ends the song.
 
 ### C4. An exception on two threads ends the program
 
@@ -376,11 +395,11 @@ the Vorbis, Opus, WavPack and FLAC libraries, whose sources were not part of thi
 ### E2. Tests and controls that are missing
 
 Each belongs to a finding above and would have shown it: a reader that fails in the middle, for every container, with a
-limit of time; closing while a decoder is stuck, and while it plays; one wrong bit in each field of an ALAC packet of
-one channel; a song of which one sample is far too high keeps its level; a tag with a raise nobody can mean; an
-exception on the control and the mixer thread; volume and mute while a device answers slowly; a read that fails once.
-The two judges compare good files and files cut short with FFmpeg. They never see a file with a wrong bit, so they
-cannot notice what is loud there: ten such files a format without checksums would do.
+limit of time (built with C1); closing while a decoder is stuck (built), and while it plays; one wrong bit in each field
+of an ALAC packet of one channel; a song of which one sample is far too high keeps its level (built with A4); a tag with
+a raise nobody can mean; an exception on the control and the mixer thread; volume and mute while a device answers
+slowly; a read that fails once. The two judges compare good files and files cut short with FFmpeg. They never see a file
+with a wrong bit, so they cannot notice what is loud there: ten such files a format without checksums would do.
 
 ## 7. F: small ones
 
@@ -405,7 +424,6 @@ cannot notice what is loud there: ten such files a format without checksums woul
 | The highest honest sample in real MP3s, for the bound | `Measure` over the operator's collection, reading only, the peak of each file; some minutes in the background, if he agrees |
 | WavPack from before version 5 with a wrong bit outside its sum | One file of the old encoder in the judge's set, or `withoutChecksums` with the exponent of a float block changed |
 | Whether floats under a description of 24 bits are about, and what FFmpeg makes of 24 bits in four bytes | Two files in the judge's set |
-| How often an honest ALAC packet leaves the range of its predictor | A counter over the judge's files |
 | What a new audio client costs in each pass of C2 | A timer in the state, when next something is played on a real device anyway |
 | APE's silent packet (B1) | One made file for `hostile.py` |
 

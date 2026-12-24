@@ -113,14 +113,16 @@ private:
 constexpr size_t kFrames = size_t(Meter::kMostFed); // unpacked at once
 
 // Everything of the song goes through this once.
-bool walk(Reader &reader, Song &song, const std::atomic<bool> &stop, Meter &meter, Waveform &waveform, Digest &packets)
+bool walk(Song &song, const std::atomic<bool> &stop, Meter &meter, Waveform &waveform, Digest &packets)
 {
     std::vector<uint8_t> bytes;
     std::vector<double> frames;
     uint64_t part = 0;
     do {
         Reason reason;
-        const std::unique_ptr<Track> track = Track::open(std::make_unique<Shared>(reader), reason, part);
+        const std::unique_ptr<Track> track = song.open(part, stop, reason);
+        if (stop.load())
+            return false; // whatever was found out since then may be wrong
         if (!track) {
             song.lose(part, std::move(reason));
             break;
@@ -142,9 +144,9 @@ bool walk(Reader &reader, Song &song, const std::atomic<bool> &stop, Meter &mete
             meter.feed(frames.data(), int64_t(count));
             waveform.feed(frames.data(), int64_t(count), format.channels);
         }
-        while (track->skim())
-            if (stop.load())
-                return false;
+        while (!stop.load() && track->skim()) { }
+        if (stop.load())
+            return false;
         song.learn(part, *track);
         if (track->ending().failed())
             song.note(track->ending());
@@ -157,12 +159,12 @@ bool walk(Reader &reader, Song &song, const std::atomic<bool> &stop, Meter &mete
 
 std::optional<Measurement> measure(Reader &reader, size_t places, const std::atomic<bool> &stop)
 {
-    Song song(0, {});
+    Song song(0, [&reader](Reason &) { return std::make_unique<Shared>(reader); });
     Meter meter;
     Waveform waveform(places);
     Digest packets;
     try {
-        if (!walk(reader, song, stop, meter, waveform, packets))
+        if (!walk(song, stop, meter, waveform, packets))
             return std::nullopt;
     } catch (const std::exception &) {
         song.note(noMemory());

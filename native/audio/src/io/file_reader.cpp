@@ -137,8 +137,10 @@ public:
         auto *out = static_cast<uint8_t *>(to);
         for (size_t done = 0; done < n;) {
             const uint8_t *piece = held(at / kPiece);
-            if (!piece)
+            if (!piece) {
+                failed_ = true;
                 return done;
+            }
             const size_t from = size_t(at % kPiece), part = std::min(n - done, kPiece - from);
             std::memcpy(out + done, piece + from, part);
             done += part, at += part;
@@ -152,8 +154,12 @@ public:
             return false;
         const uint64_t first = place_ / kPiece, last = std::min(first + kAhead, (size() - 1) / kPiece);
         for (uint64_t index = first; index <= last; ++index)
-            if (!pieces_.contains(index))
-                return held(index) != nullptr;
+            if (!pieces_.contains(index)) {
+                if (index != missed_ && held(index))
+                    return true;
+                missed_ = index; // what is in memory plays on, and this is tried once more when it is wanted
+                return false;
+            }
         return false;
     }
 
@@ -168,13 +174,13 @@ private:
     {
         auto found = pieces_.find(index);
         if (found == pieces_.end()) {
+            if (failed_)
+                return nullptr; // a disk that is gone may take its time to say so, every time
             const uint64_t start = index * kPiece;
             const size_t n = size_t(std::min<uint64_t>(kPiece, size() - start));
             Piece piece { std::make_unique_for_overwrite<uint8_t[]>(kPiece), 0 };
-            if (!file.read(start, piece.bytes.get(), n)) {
-                failed_ = true;
+            if (!file.read(start, piece.bytes.get(), n))
                 return nullptr;
-            }
             if (pieces_.size() >= kKept)
                 pieces_.erase(std::min_element(pieces_.begin(), pieces_.end(), [](const auto &a, const auto &b) {
                     return a.second.used < b.second.used;
@@ -187,6 +193,7 @@ private:
 
     std::unordered_map<uint64_t, Piece> pieces_;
     uint64_t uses_ = 0, place_ = 0;
+    uint64_t missed_ = ~uint64_t(0); // the piece that could not be read ahead
     bool failed_ = false;
 };
 

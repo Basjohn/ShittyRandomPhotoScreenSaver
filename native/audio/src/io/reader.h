@@ -1,10 +1,12 @@
 #pragma once
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../base/reason.h"
@@ -18,14 +20,32 @@ public:
     virtual uint64_t size() const = 0;
     // Copies n bytes from `at`. Fewer come back only at the end of the file or after a failure.
     virtual size_t read(uint64_t at, void *to, size_t n) = 0;
-    virtual bool failed() const { return false; }
+    virtual bool failed() const { return false; } // something that was wanted could not be read, and so it stays
     // Work for a quiet moment: fetches one more piece behind the place read last. False: nothing left to fetch.
     virtual bool readAhead() { return false; }
 };
 
 // A file on a disk, read in pieces of 256 KB and kept in memory up to 64 MB, half of it ahead of the place in use. The
-// path is UTF-8. Other programs may write, rename and delete the file meanwhile.
+// path is UTF-8. Other programs may write, rename and delete the file meanwhile. What cannot be read ahead is tried once
+// more when it is wanted. If it cannot be read then, the disk is asked for nothing more, and what is in memory is all
+// there is.
 std::unique_ptr<Reader> openFile(const std::string &path, Reason &reason);
+
+// A reader that nobody needs any more once `stop` is set: from then on nothing of the file can be read. Everything that
+// looks for something in a file ends where the file cannot be read, so this ends the longest search within the few KB
+// that lie in a Window, and none of them has to ask by itself. Whoever has set it uses nothing that was found out since.
+class Stoppable final : public Reader {
+public:
+    Stoppable(std::unique_ptr<Reader> inner, const std::atomic<bool> &stop) : inner_(std::move(inner)), stop_(stop) { }
+    uint64_t size() const override { return inner_->size(); }
+    size_t read(uint64_t at, void *to, size_t n) override { return stop_.load() ? 0 : inner_->read(at, to, n); }
+    bool failed() const override { return stop_.load() || inner_->failed(); }
+    bool readAhead() override { return !stop_.load() && inner_->readAhead(); }
+
+private:
+    const std::unique_ptr<Reader> inner_;
+    const std::atomic<bool> &stop_;
+};
 
 // A small view of a reader for looking at headers without caring where pieces end.
 class Window {

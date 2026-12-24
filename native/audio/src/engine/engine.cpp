@@ -77,6 +77,8 @@ Engine::~Engine()
     quit_.store(true);
     bell_.ring();
     thread_.join();
+    for (const std::shared_ptr<Deck> &deck : decks_)
+        deck->retire(); // all at once, so that nobody waits for one after the other
     render_.end(); // before the mixer, whose takes it reads
     if (open_) {
         output_.stop();
