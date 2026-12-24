@@ -71,11 +71,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       among them, which is likely the cause and not proven. Until it is mended the store can neither pass nor fail a
       change to this mode. Fix: `--readmit-provenance` if every judged value is unchanged, else a capture
       ([the rule](../Guides/Fast_Reactivity_Baselines.md)). Owner: the lead, before Extruded Bubble's next acceptance.
-- [ ] **Five more tests fail on main (22 Dec, the same on an untouched copy).** Extruded Bubble's paced worker session
-      drops 0.05 to 0.17 s of audio (`test_visualizer_engine_paced.py`, also alone; cause not looked for). The habitat's
-      sources do not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot
-      resolve (`test_vulkan_shader_readiness.py`, two tests). (`native_lab.py`'s output past `artifact_paths`, two tests
-      more: closed 22 Dec.)
+- [ ] **One test fails on main (22 Dec).** Extruded Bubble's paced worker session drops 0.05 to 0.17 s of audio
+      (`test_visualizer_engine_paced.py`, also alone; cause not looked for). (The two of
+      `test_vulkan_shader_readiness.py` pass again, 24 Dec; `native_lab.py`'s two were closed 22 Dec.)
 - [x] **No fault of the product: the owner refuses to leave Concrete Rain in the identity gate where the native core is
       missing (24 Dec).**
       `test_visualizer_owner_engine_worker.py::test_the_owner_on_the_worker_presents_the_in_process_owners_frames[concrete_rain]`

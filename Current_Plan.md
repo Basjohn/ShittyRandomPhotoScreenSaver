@@ -150,8 +150,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - [ ] The motion of Concrete Rain, Neon Lake and Extruded Bubble grows coarse after a day of running ([cure and
     proof](Docs/Tasks/SideDefects.md)). Concrete Rain is cured and in main (`995627fcd`); Neon Lake too
     (`05e84c8a3`). The same builder does the drifting clouds, the struck water's count, then Extruded Bubble.
-  - [ ] The whole suite (operator, 24 Dec), on `995627fcd` in `D:/Temp/Scratch/SRPSS/worktrees/full_suite`, log
-    `full_suite_run.log` beside it. New failures are mended first; the known ones stand in SideDefects.
+  - [~] The whole suite (operator, 24 Dec), on `995627fcd`: 25,648 passed, 90 skipped, 14 failed. Mended and passing on
+    today's code: Concrete Rain's division by zero (the one real bug), the slot preview's key inset, five stale or too
+    strict checks. Three wanted song recordings and two a second display. Left: the paced session SideDefects knows, and
+    a mode switch's cadence that failed under load and is repeated alone.
 
   "Only request a non-module build when we've closed the worst offenders and do not settle for cheap bandages, we root
   cause or problems come back bigger later" (operator, 24 Dec). Any later build waits for the operator's word again.
