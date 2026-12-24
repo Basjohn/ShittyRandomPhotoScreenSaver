@@ -179,7 +179,8 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       two. A main file `main_dashboard` without `.py` gave the Dashboard's windows on the Screensaver's settings, and is
       the Dashboard throughout; a `main_*.py` no product lists is refused, where it ran as the Screensaver. The link
       helper loads two modules fewer.
-- [~] **A4, the Visualizer's owner holds a host** (built 24 Dec; audited, its corrections made): `VisualizerHost`, as
+- [x] **A4, the Visualizer's owner holds a host** (in main since 24 Dec; audited, its corrections made; seen in a hidden
+  run with a pause and the layout editor; a move between two real monitors is still to be seen): `VisualizerHost`, as
       [written](#the-visualizer-host-as-written-before-building-24-dec) before it was built; the display's runtime is
       the one host there is. The owner's second reference to the same display and the private call are gone, and with
       them every guess whether a scene has a method. Recorded before and after in 556 tests of owner, move, Edit, park
