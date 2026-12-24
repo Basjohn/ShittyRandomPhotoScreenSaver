@@ -390,7 +390,7 @@ without an engine or a device, and `stop()` ends it between two packets.
 
 | It gives | How |
 | --- | --- |
-| `loudness` | of the whole song, in LUFS: ITU-R BS.1770 and EBU R 128, with both gates. None if no part is loud enough |
+| `loudness` | of the whole song, in LUFS: ITU-R BS.1770 and EBU R 128, with both gates. None if no part is loud enough, or the song is shorter than the 0.4 s that the standard weighs |
 | `peak` | the highest value, between the samples too: at four times the rate below 80 kHz, twice below 160, else the samples |
 | `mixture` | how high the song goes on two speakers when every channel has its full weight. The same as `peak` in stereo |
 | `waveform` | the lowest and highest value at so many places, 1000 if nothing is said, in 127ths of the peak |
@@ -426,8 +426,10 @@ file once from end to end, and nothing twice:
 | Vorbis | 0.5 and 0.8 s | 4 MB | 0.8 and 1.2 s | 7 MB |
 | Opus, 160 kbit/s, 48 kHz | 0.7 and 1.1 s | 5 MB | | |
 
-The measuring itself is 0.3 to 0.5 s of it at 44.1 kHz, the rest is unpacking. Six channels take 1 to 2 s. A slow disk
-that gives 100 MB a second needs less than a second for all but the largest, so the processor decides.
+The measuring itself is 0.3 to 0.5 s of it at 44.1 kHz, the rest is unpacking. Six channels take 1 to 2 s. The
+operator's computer is as fast as the first figure: 0.4 s for WAV at 44.1 kHz, 0.7 s at 96 kHz, and what it read was the
+size of the file, in pieces of 256 KB. A slow disk that gives 100 MB a second needs less than a second for all but the
+largest, so the processor decides.
 
 **What the host does with it** (step 5):
 
@@ -948,10 +950,15 @@ The user has one of two wishes: "follow the system" or "this device".
   made in the C++ tests, at rates from 32 to 192 kHz, and must come out within the standard's 0.1 LU; their peaks
   between the samples within its +0.2 and -0.4 dB. A second computation in Python (`tests/test_smp_measure.py`) weighs
   whole songs by their spectrum instead of by filters. And FFmpeg's `ebur128` measures every whole file of the judge's
-  set on GitHub's machines (`native/audio/judge_loudness.py`): 0.1 LU, 0.6 dB for the peak because its filter between
-  the samples is another one, and the judge has to notice a changed number, too. Below 16 kHz 0.25 LU, because both make
-  their own filters there. Left out is what FFmpeg weighs otherwise: a single speaker behind, and sides and back
-  together.
+  set on GitHub's machines (`native/audio/judge_loudness.py`). Allowed are 0.1 LU, and 0.6 dB for the peak because its
+  filter between the samples is another one; the judge has to notice a changed number, too. **Measured: 249 files, none
+  further apart than 0.00 LU and 0.10 dB.** The judge gates FFmpeg's pieces itself, because of three habits of it, and
+  leaves one thing out:
+  - FFmpeg is a little off at every rate but 48 kHz (0.02 dB too quiet at 96 kHz, 0.21 too loud at
+    8 kHz): it keeps a number of its second filter that is right at 48 kHz only. That is computed and taken off.
+  - Where a rate has no whole tenth of a second (11 025 Hz) it leaves out the first 0.4 s, so silence goes before them.
+  - A piece within 0.2 LU of the gate may count for one and not for the other. Then the judge allows both results.
+  - Left out is what FFmpeg weighs otherwise: a single speaker behind, and sides and back together.
 
 How far two correct decoders may be apart, full scale being 1 (one step of 16 bit sound is 0.00003):
 
