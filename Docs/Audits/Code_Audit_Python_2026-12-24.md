@@ -76,6 +76,14 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       were found between the copies and mended first: a Reddit row could open any scheme on the Dashboard, for only the
       feeds checked the address, and Gmail's inbox alone did not try the browser on the Linux saver. The audit was wrong
       about the queue: nothing had filled it since 30 August, so it is deleted and not moved.
+- [x] **B1, one lease for the widget services:** `widgets/runtime_lease.py` holds the lease, the owner's bookkeeping and
+      the registry of owners by display generation; the six services stand on it, and the eight runtime files are 1,196
+      lines shorter for its 282 (24 Dec). Feeds and Games You Follow share only the registry: their leases find the
+      owner at the start and let go of a card without leaving it. A new service writes its owner's work and a lease of
+      about 20 lines. Faults found between the copies and mended first: a Friend Pulse card that joined a running one
+      was not shown the friends, one failing card ended the refresh of Friend Pulse, System Stats and Games You Follow
+      on every display, and the System Stats sampler outlived its last card after a refused delivery. The lease without
+      a shared owner served only tests and is gone.
 
 ## Index
 

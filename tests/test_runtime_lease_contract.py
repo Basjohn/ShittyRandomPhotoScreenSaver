@@ -20,6 +20,7 @@ from widgets import (
     system_mute_runtime,
     system_stats_runtime,
 )
+from widgets.runtime_lease import SharedOwners
 
 
 class _Timer:
@@ -262,12 +263,20 @@ def test_without_a_generation_the_threads_say_who_shares(family):
 def test_the_cards_of_one_generation_must_use_the_same_threads(family):
     threads, cards = _Threads(), (_card(family), _card(family))
     service = _lease(family, cards[0], threads)
+    refused = family.service()
+    refused.set_thread_manager(_Threads())
     with pytest.raises(RuntimeError):
-        _lease(family, cards[1], _Threads())
+        refused.attach_consumer(cards[1])
     with pytest.raises(RuntimeError):
         service.set_thread_manager(_Threads())
     service.set_thread_manager(threads)
     assert family.owners() == 1 and service.start()
+
+    # The refused lease holds nothing of that card: with the right threads it takes another.
+    third = _card(family)
+    refused.set_thread_manager(threads)
+    refused.attach_consumer(third)
+    assert refused.start() and refused.shared_owner is service.shared_owner
 
 
 def test_a_card_that_shows_nothing_or_was_stopped_is_told_nothing(family):
@@ -285,9 +294,10 @@ def test_a_card_that_shows_nothing_or_was_stopped_is_told_nothing(family):
 
     setattr(card, family.probe, alive)
     service.stop()
-    count = len(card.told)
+    # The owner may still be telling its cards when one of them stops this lease.
+    service._deliver_snapshot(SimpleNamespace(entries=(), status=None))
     service.retire()
-    assert len(card.told) == count == 0
+    assert card.told == []
 
 
 def test_a_card_that_fails_is_an_error_in_the_log_and_nobody_elses_matter(family, caplog):
@@ -308,3 +318,24 @@ def test_a_card_that_fails_is_an_error_in_the_log_and_nobody_elses_matter(family
 
     assert [record.levelname for record in caplog.records] == ["ERROR"]
     assert cards[1].told == [state] and first.is_running()
+
+
+def test_an_owner_on_its_way_out_is_neither_found_nor_takes_the_younger_one_along():
+    """A retiring owner ends its source first, and that may let a new card in before it leaves the registry."""
+
+    class Owner:
+        retired = False
+
+        def is_retired(self):
+            return self.retired
+
+    owners = SharedOwners()
+    old, made = owners.join(7, None, Owner)
+    assert made and owners.join(7, None, Owner) == (old, False)
+    old.retired = True
+
+    younger, made = owners.join(7, None, Owner)
+    assert made and younger is not old
+    owners.drop(old)
+
+    assert list(owners) == [younger] and owners.join(7, None, Owner) == (younger, False)

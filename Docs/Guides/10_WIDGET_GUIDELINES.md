@@ -31,7 +31,8 @@ Before adding `FooRuntimeService`, answer:
 4. What recurring work/provider/cache/action authority exists before and after?
 5. What retires it and fences stale completion?
 
-Do not add a service merely for naming symmetry.
+Do not add a service merely for naming symmetry. A runtime-generation shared one is an owner and a lease on
+`widgets/runtime_lease.py`; do not write its attach, start, stop and retire again.
 
 ### Edit child role and QML paint contract
 
