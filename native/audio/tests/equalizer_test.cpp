@@ -733,7 +733,8 @@ TEST(a_step_back_gives_the_same_equalized_numbers_again)
             const size_t had = all.size();
             all.resize(had + size_t(wanted) * 2);
             std::vector<uint8_t> depths(size_t(wanted), 0);
-            const Finish::Piece piece = finish.mix(all.data() + had, depths.data(), wanted);
+            std::vector<float> seen(size_t(wanted) * 2);
+            const Finish::Piece piece = finish.mix(all.data() + had, depths.data(), seen.data(), wanted);
             all.resize(had + size_t(piece.frames) * 2);
             CHECK(piece.name.track == 1 || piece.frames == 0);
             CHECK(std::all_of(depths.begin(), depths.begin() + ptrdiff_t(piece.frames), [](uint8_t is) { return is == kAltered; }));

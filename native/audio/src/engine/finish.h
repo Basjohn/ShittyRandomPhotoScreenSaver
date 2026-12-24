@@ -32,6 +32,7 @@ public:
     // Another reel: the first track of the row from its frame `frame` on, treated like this.
     void begin(std::vector<Cue> row, int64_t frame, Treatment treatment = {});
     int64_t begins() const { return reel_->begins(); } // where in the reel that frame lies
+    Reel::Name first() const { return reel_->nameOf(begins()); } // and what it is
 
     // Frames of one track that are done, and which they are. No frames: nothing has come yet, or it is over.
     struct Piece {
@@ -39,8 +40,11 @@ public:
         int64_t place = 0;   // of the first one in the reel
         Reel::Name name {};  // and what it is
         int64_t limited = 0; // of them the limiter has changed
+        double quieter = 1.0; // what all of them were divided by for the speakers
     };
-    Piece mix(double *to, uint8_t *depths, int64_t wanted); // a Take::depth() for each
+    // For each a Take::depth(), and what the Visualizers see: the song as it is meant, behind the equalizer and before all that
+    // is done for the speakers, whatever they are and however far the stage for them looks ahead.
+    Piece mix(double *to, uint8_t *depths, float *seen, int64_t wanted);
     bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read
     bool over() const { return reel_->over() && place_ >= held_; }
     int64_t left() { return reel_->left(); }     // both as the reel says
@@ -70,6 +74,7 @@ private:
     Treatment treatment_;
     std::unique_ptr<Stage> stage_; // null: nothing is done for the speakers
     std::vector<double> kept_; // the frame `place` lies at place % room_
+    std::vector<float> seen_;  // and so does what comes out of the equalizer for it
     std::vector<uint8_t> depths_, own_;
     std::vector<Limiter::Levels> levels_; // of what lay behind the limiter when that frame went in
     size_t ofEqualizer_ = 0;

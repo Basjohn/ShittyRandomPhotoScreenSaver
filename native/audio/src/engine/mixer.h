@@ -7,6 +7,7 @@
 #include "../base/watch.h"
 #include "finish.h"
 #include "render.h"
+#include "ring.h"
 #include "take.h"
 
 namespace srpss_audio {
@@ -23,7 +24,8 @@ struct Plan {
 // The thread that keeps the finished sound half a second ahead of the ear. Every new plan becomes a new take that fades
 // over from the old one a few hundredths of a second ahead. So does a change of what is coming, if some of that is mixed
 // already: the new take then begins at the same place of the song. If a track's frames do not come in time, the sound fades
-// out, waits, and goes on where it stopped: nothing is skipped, and the silence is counted.
+// out, waits, and goes on where it stopped: nothing is skipped, and the silence is counted. While somebody wants to see the
+// sound, the same thread writes it into a ring for them, with the same joins and fades.
 class Mixer {
 public:
     Mixer(Render &render, Bell &bell, Bell &control);
@@ -41,6 +43,8 @@ public:
     uint64_t heard() const { return heard_.load(); } // the deck of the newest plan that is given out now, 0: none yet
     bool low() const { return low_.load(); }         // less than half a minute of the newest row is left
 
+    void ring(std::shared_ptr<Ring> wanted); // where the sound is to be seen from now on. Null: nowhere
+
     std::vector<Segment> segments(); // which track is heard where, in the order of the sound
     uint64_t stalled() const { return stalled_.load(); }  // frames of silence because a track's frames were too late
     uint64_t stalls() const { return stalls_.load(); }    // how often
@@ -50,12 +54,15 @@ public:
 private:
     // A take in the making.
     struct Lane {
-        Lane(uint32_t channels, int64_t capacity, int64_t begins, const Take *after, uint32_t number, bool fresh)
-            : take(channels, capacity, begins, after, number, fresh), mixed(begins)
+        Lane(uint64_t is, uint32_t channels, int64_t capacity, int64_t begins, const Take *after, uint32_t number, bool fresh)
+            : serial(is), take(channels, capacity, begins, after, number, fresh), seen(size_t(capacity) * channels), mixed(begins)
         {
         }
+        float *seenAt(int64_t frame) { return seen.data() + size_t(frame % take.capacity) * take.channels; }
 
+        const uint64_t serial;  // no two have the same
         Take take;
+        std::vector<float> seen; // the take's frames as the Visualizers see them
         int64_t mixed;          // frames before this one are there; the last hundredth of a second is not yet released
         int64_t first = 0;      // the plan's first frame, from which on the segments count the reel's frames
         uint32_t turn = 0;      // the finish's frames belong to this lane as long as no newer turn has begun
@@ -65,7 +72,14 @@ private:
         std::vector<Segment> segments;
     };
 
+    // Which take the ring has its sound from.
+    struct Shown {
+        uint64_t serial = 0; // 0: none
+        int64_t begins = 0;
+    };
+
     void run();
+    void takeRing();
     void takePlan();
     void takeRow();
     void settleFates();
@@ -73,11 +87,12 @@ private:
     void again();
     void build();
     void fill(Lane &lane, int64_t until);
-    void write(Lane &lane, int64_t count);
+    void write(Lane &lane, int64_t count, double quieter);
     void silence(Lane &lane, int64_t until);
     void fadeOut(Lane &lane);
     void mark(Lane &lane, const Reel::Name &name, int64_t place);
     void publish(const Lane &lane);
+    void show();
     void tell();
     static int64_t placeAt(const Lane &lane, int64_t sound);
     bool isHeard() const { return live_ && live_->take.number == taken_; } // something of the newest plan
@@ -97,6 +112,10 @@ private:
     Lane *live_ = nullptr, *next_ = nullptr; // what is heard, and what is offered
     std::vector<double> scratch_;
     std::vector<uint8_t> depths_;
+    std::vector<float> seen_;
+    std::shared_ptr<Ring> ring_;
+    Shown shownLive_, shownNext_;
+    uint64_t made_ = 0; // lanes
     int64_t start_ = 0; // where the plan begins in its first track
     int64_t lead_ = 0;
     int64_t target_ = 0, place_ = 0; // for a take from the present: its first frame, and the reel's that belongs there
@@ -112,6 +131,8 @@ private:
     Treatment coming_;
     bool changed_ = false;
     std::vector<Segment> segments_;
+    std::shared_ptr<Ring> wantedRing_;
+    bool otherRing_ = false;
 
     std::atomic<uint32_t> ready_ { 0 };
     std::atomic<int64_t> begins_ { 0 };

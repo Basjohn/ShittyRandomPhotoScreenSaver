@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../base/watch.h"
+#include "../io/system_event.h"
 #include "../sound/equalizer.h"
 #include "../sound/gain.h"
 #include "deck.h"
@@ -30,7 +31,7 @@ struct Wishes {
 
 // One wish of the user. The number only rises: a late or repeated command is recognised and refused.
 struct Command {
-    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop, Volume, Mute, Output, Next, Sound };
+    enum class Kind : uint8_t { Track, Play, Pause, Seek, Stop, Volume, Mute, Output, Next, Sound, Ring };
 
     uint64_t number = 0;
     Kind kind = Kind::Play;
@@ -38,7 +39,7 @@ struct Command {
     int64_t frame = 0;  // Track, Seek: where in it, as State counts
     Opener opener;      // Track; none: one that was named by Next. Next; none: nothing follows
     double level = 1.0; // Volume: what every number is multiplied by, 0 to 1
-    bool on = false;    // Mute. Next: the music goes on from the one before, so they are joined without a gap
+    bool on = false;    // Mute, Ring. Next: the music goes on from the one before, so they are joined without a gap
     Route route;        // Output: where the sound goes from now on
     uint64_t after = 0; // Next: the track it follows. Whatever followed that before is forgotten
     Wishes wishes {};   // Sound
@@ -74,10 +75,11 @@ struct State {
     double highest = 0.0, pregain = 0.0; // dB: the highest point of that curve, and the gain before it
     uint32_t there = 0;     // the output's speakers that are used, as bits. 0: nobody knows where any of them stands
     bool staged = false;    // something is done to the sound for them
-    double quieter = 0.0;   // dB: so much of the level that takes
+    double quieter = 0.0;   // dB: so much of the level that takes, and the volume gives back as far as it has room
     uint64_t next = 0;   // the track that follows, 0: none
+    std::string ring;    // the name of the memory in which the sound can be seen (ring_layout.h). Empty: it is not there
     bool pure = false;   // every number of the last sound was the file's own: nothing was added, changed or left out
-    Clock clock;
+    Clock clock;         // as Clock::kept(): the place can be computed from it until there is news
     std::vector<Segment> segments;
     std::deque<Result> results; // the last 64
 
@@ -88,9 +90,13 @@ struct State {
     uint64_t limited = 0;             // frames made quieter because they would have passed full scale, half a second ahead
     uint64_t breaches = 0;            // what the render thread did and must not do
     uint64_t wakes = 0;               // of all the engine's threads together
+    uint64_t news = 0;                // how often event() was set
 
     // The track and the frame heard at frame `sound` of the finished sound.
     Segment where(int64_t sound) const;
+    // Whether somebody who knows only `before`, and computes the place from it, has to be told this one. What only counts is
+    // no news, and neither is a clock that says the same as before.
+    bool isNews(const State &before) const;
 };
 
 // The player's engine: commands in, sound out, one state. Several may live side by side. It knows files, samples and
@@ -102,6 +108,9 @@ public:
 
     void command(Command command);
     State state();
+    // One of the system's own (SystemEvent::handle), set while state() has news it has not told yet: whoever sleeps until
+    // then, and calls state(), never has to ask without reason. It is for one such host, and goes with the engine.
+    intptr_t event() const { return event_.handle(); }
 
     // For outputs with a clock of their own making: true once every thread has done all it can do for now. Without
     // `decoders`, those may still be busy or waiting for a disk.
@@ -127,6 +136,7 @@ private:
     bool fits(const Format &stream) const;
     int64_t place();
     void openOutput();
+    Reason share(bool on);
     std::shared_ptr<Deck> load(const std::shared_ptr<Song> &song, uint64_t part);
     void goOn();
     bool turn();
@@ -140,6 +150,14 @@ private:
     void reap();
     void report(Result::Kind kind, uint64_t of, Reason reason = {});
     void publish();
+    State newest();
+    void tell();
+
+    SystemEvent event_;
+    Mutex toldMutex_; // guards what follows
+    State told_;      // what state() has given last
+    uint64_t news_ = 0;
+    bool isSet_ = false;
 
     Output &output_;
     Bell bell_, mixerBell_;
@@ -155,6 +173,7 @@ private:
     std::shared_ptr<const Staging> staging_;     // and so for the room
     Curve curve_;
     std::vector<std::shared_ptr<const RateFilter>> filters_; // the last ones that were needed
+    std::shared_ptr<Ring> ring_; // null: nobody wants to see the sound
     Wishes wishes_;
     Format format_, given_; // the stream the sound is mixed for, and what the output said when it was opened
     int64_t from_ = 0;

@@ -279,6 +279,95 @@ def for_speakers(core, folder: Path) -> bool:
             and (answer["kind"], answer["of"]) == ("refused", 6) and answer["reason"].startswith("A speaker stands at most"))
 
 
+def seen(core, folder: Path) -> dict[str, bool]:
+    """Whoever looks into the ring finds what is heard at this moment, or what will be, and silence once the player stands."""
+    from smp.audio.ring import RingGone, RingReader
+
+    rate, file = 48000, folder / "audio_check_seen.wav"
+    samples = array.array("h", (round(9000 * math.sin(i * 0.03 * (1 + i % 2))) for i in range(8 * rate)))
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(2)
+        song.setsampwidth(2)
+        song.setframerate(rate)
+        song.writeframes(samples.tobytes())
+    engine = core.module.Engine(rate=rate)
+    moved = 0
+
+    def advance(frames: int) -> bytes:
+        nonlocal moved
+        moved += frames
+        return engine.advance(frames)
+
+    def now(later: float = 0.0) -> int:
+        """In memory the time is what was played. The state's clock would not do: it stands with the player."""
+        return round((moved / rate + later) * 1e9)
+
+    try:
+        engine.command(1, "ring", on=True)
+        engine.command(2, "track", track=5, path=str(file))
+        engine.command(3, "play")
+        sound, first = advance(rate // 2), engine.state()
+        with RingReader(first["ring"]) as reader:
+            look, about = reader.heard(4800, now=now()), reader.about(now=now())
+            coming = reader.heard(4800, ahead=0.3, now=now())
+            came = advance(rate * 3 // 10)
+            engine.command(4, "pause")
+            advance(rate // 2)
+            quiet = [reader.heard(4800, now=now(later)) for later in (0.0, 4.0)]
+            engine.command(5, "ring", on=False)
+            advance(480)
+            last, gone = reader.heard(4800, now=now()), engine.state()["ring"]
+        try:
+            RingReader(first["ring"]).close()
+            left = True
+        except RingGone:
+            left = False
+    finally:
+        engine.close()
+        file.unlink()
+    found = {
+        "the ring has what is heard": look.sound.tobytes() == sound[-4800 * 8:] and look.sound.any()
+        and (look.rate, look.layout, look.plays, look.open) == (rate, 3, True, True)
+        and (about.track, about.frame, about.level) == (5, first["at"][1], 1.0) and look.place == first["at"][1],
+        "and what will be heard": coming.sound.tobytes() == came[-4800 * 8:] and coming.sound.any(),
+        "who stands is not seen": not any(one.sound.any() for one in quiet),
+        "the ring goes when nobody wants it": not last.open and not last.plays and not last.sound.any() and gone == "" and not left,
+    }
+    return {name: bool(is_so) for name, is_so in found.items()}  # numpy has a truth of its own, and json does not know it
+
+
+def told(core, folder: Path) -> bool:
+    """A host that sleeps on the engine's event is woken by what changes, and by nothing while a song plays or stands."""
+    from smp.audio.news import wait
+
+    rate, file = 48000, folder / "audio_check_told.wav"
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(1)
+        song.setsampwidth(2)
+        song.setframerate(rate)
+        song.writeframes(b"\1\2" * 30 * rate)
+    engine = core.module.Engine(rate=rate)
+
+    def news(seconds: float) -> bool:
+        """Whether there is any at the end of that time. The state is asked for only then."""
+        engine.advance(round(seconds * rate))
+        return wait(engine.event(), 0) and bool(engine.state())
+
+    try:
+        news(0.1)
+        quiet = not wait(engine.event(), 0.05)
+        engine.command(1, "track", track=1, path=str(file))
+        engine.command(2, "play")
+        woken = wait(engine.event(), 10)            # by the core's own threads: nobody moves its clock here
+        begins, plays = news(2), news(20)
+        engine.command(3, "pause")
+        pauses, goes, stands = news(0.5), news(5), news(600)
+    finally:
+        engine.close()
+        file.unlink()
+    return (quiet, woken, begins, plays, pauses, goes, stands) == (True, True, True, False, True, True, False)
+
+
 def nowhere_else(core) -> bool:
     """In memory there is no device to choose."""
     engine = core.module.Engine()
@@ -364,6 +453,8 @@ def check(module_dir: Path, folder: Path, name: str) -> dict:
     checks["nothing passes full scale"] = too_loud(core, folder)
     checks["the sound follows the equalizer's curve"] = equalized(core, folder)
     checks["the sound is on the speakers that are wished for"] = for_speakers(core, folder)
+    checks.update(seen(core, folder))
+    checks["a host is woken by what changes and by nothing else"] = told(core, folder)
     checks["in memory there is no device to choose"] = nowhere_else(core)
     if name == loader.MODULE_NAME:
         checks["nobody's press opens a device"] = no_listener(core)

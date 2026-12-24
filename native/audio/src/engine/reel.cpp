@@ -26,6 +26,13 @@ uint8_t depthOf(const Format &format)
 
 int64_t floorOf(int64_t a, int64_t b) { return a / b - (a % b < 0 ? 1 : 0); }
 
+// In LUFS, from the gain that would bring it to -18. No number: nobody has said it.
+float loudnessOf(const Loudness &said)
+{
+    const Loudness::Level &level = said.track.source != Loudness::Source::None ? said.track : said.album;
+    return level.source != Loudness::Source::None ? float(-18.0 - level.gain) : std::numeric_limits<float>::quiet_NaN();
+}
+
 } // namespace
 
 double Reel::Strand::level(int64_t place) const
@@ -385,21 +392,24 @@ Reel::Piece Reel::mix(double *to, int64_t wanted)
 Reel::Name Reel::nameOf(int64_t place) const
 {
     Name name;
-    const Deck *deck = nullptr;
+    const Cue *cue = nullptr;
     for (const Strand &strand : strands_)
         for (const Part &part : strand.parts) {
             if (part.named > place) {
                 name.until = std::min(name.until, part.named);
                 continue;
             }
-            deck = part.cue.deck.get();
+            cue = &part.cue;
             name.frame = std::max<int64_t>(strand.steps(place) / strand.up() - part.first + part.from, 0);
         }
-    if (deck) {
-        name.track = deck->song()->id();
-        name.deck = deck->serial();
-        name.rate = deck->song()->format().rate;
-        name.frame = deck->song()->toSong(deck->part(), name.frame);
+    if (cue) {
+        const Deck &deck = *cue->deck;
+        name.track = deck.song()->id();
+        name.deck = deck.serial();
+        name.rate = deck.song()->format().rate;
+        name.frame = deck.song()->toSong(deck.part(), name.frame);
+        name.level = float(cue->level / cue->map.quieter());
+        name.loudness = loudnessOf(deck.loudness());
     }
     return name;
 }

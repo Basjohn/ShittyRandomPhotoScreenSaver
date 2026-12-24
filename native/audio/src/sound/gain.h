@@ -26,6 +26,8 @@ struct Gain {
     double given = 0.0; // dB, with what the speakers cost
     Limit limit = Limit::None;
     double level = 1.0; // what the numbers behind the speaker map are multiplied by
+
+    bool operator==(const Gain &) const = default;
 };
 
 // The gain of a song whose file says `said`, `more` dB on top of it. `quieter` is what the speaker map has divided by, so

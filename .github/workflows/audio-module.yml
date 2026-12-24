@@ -8,6 +8,9 @@
 # It builds exactly inputs.commit. tools/github_remote_build.py (targets audio_module and audio_module_linux) dispatches
 # it, checks the download against the manifest (tools/audio_module_build.py) and places it under release/.
 #
+# Three jobs: "build" compiles and tests, "controls" proves beside it that the tests can fail, on several Linux machines
+# that share the list, and "finish" puts all of it together into the one artifact that is downloaded.
+#
 # Trigger: by hand only.
 name: Audio module
 # The build tool finds and checks its run by this exact name.
@@ -42,7 +45,7 @@ jobs:
     if: inputs.target != 'apple_files'
     # Ubuntu 22.04: its glibc 2.35 is the oldest the module supports.
     runs-on: ${{ inputs.target == 'audio_module_linux' && 'ubuntu-22.04' || 'windows-2025' }}
-    timeout-minutes: 60 # Linux needs up to 40, most of it for the controls
+    timeout-minutes: 40
     defaults:
       run:
         shell: bash
@@ -101,6 +104,7 @@ jobs:
       - name: Check the module
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: |
+          python -m pip install --disable-pip-version-check --require-hashes --only-binary :all: -r native/audio/requirements_check.txt
           python native/audio/check.py --smp --module-dir "build/$TARGET" --json "logs/${TARGET}_check_${RUN_TOKEN}.json"
 
       # The module of the test player, the only one in which a listener's press on Play opens a device. Nobody presses here.
@@ -170,15 +174,128 @@ jobs:
             build/libraries_checked
           key: ${{ steps.libraries.outputs.cache-primary-key }}
 
-      - name: Prove that the tests can fail
-        if: ${{ !cancelled() && steps.compile.outcome == 'success' && inputs.target == 'audio_module_linux' }}
-        run: |
-          python native/audio/controls.py --work build/controls --libraries build/libraries \
-            --json "logs/${TARGET}_controls_${RUN_TOKEN}.json"
-
-      - name: Stage and record the build manifest
+      - name: Stage the modules
         run: |
           python tools/audio_module_build.py stage --target "$TARGET" --build-dir "build/$TARGET"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: parts-build
+          path: |
+            release/
+            logs/*_${{ inputs.token }}.*
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Keep the logs of a failed build
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: srpss-${{ inputs.target }}-failure-logs
+          path: logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Takes pieces out of the core one by one and lets the named test fail. Each takes seconds, so the machines share them. A
+  # bigger table needs only more of them: "finish" fails unless every control was tried on exactly one.
+  controls:
+    if: inputs.target == 'audio_module_linux'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false # one build tells everything that is wrong
+      matrix:
+        part: [1, 2, 3, 4]
+    defaults:
+      run:
+        shell: bash
+    env:
+      PART: ${{ matrix.part }}
+      PARTS: ${{ strategy.job-total }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.14"
+          architecture: x64
+
+      # The same paths and key as in "build", which saves them. Without them this job builds its own.
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            build/libraries
+            build/libraries_checked
+          key: audio-libraries-${{ inputs.target }}-${{ hashFiles('native/audio/libraries.json', 'native/audio/libraries.py') }}
+
+      - name: Get what it is compiled with
+        run: |
+          python -m pip install --disable-pip-version-check -r native/audio/requirements.txt
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libpulse-dev
+
+      - name: Prove that the tests can fail
+        run: |
+          mkdir -p logs
+          python native/audio/controls.py --work build/controls --libraries build/libraries --part "$PART/$PARTS" \
+            --json "logs/controls_$PART.json"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: parts-controls-${{ matrix.part }}
+          path: logs/
+          if-no-files-found: error
+          retention-days: 1
+
+  # One artifact, one list of all controls, one manifest over everything.
+  finish:
+    needs: [build, controls]
+    # Windows has no controls. Where Linux had none, the manifest is refused: their report is missing.
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success'
+      && (needs.controls.result == 'success' || needs.controls.result == 'skipped') }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMIT: ${{ inputs.commit }}
+      RUN_TOKEN: ${{ inputs.token }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.14"
+          architecture: x64
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: parts-build
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: ${{ inputs.target == 'audio_module_linux' }}
+        with:
+          pattern: parts-controls-*
+          path: build/controls
+          merge-multiple: true
+
+      - name: Make one list of all controls
+        if: ${{ inputs.target == 'audio_module_linux' }}
+        run: |
+          python -m pip install --disable-pip-version-check -r native/audio/requirements.txt
+          python native/audio/controls.py --merge build/controls/*.json --json "logs/${TARGET}_controls_${RUN_TOKEN}.json"
+
+      - name: Record the build manifest
+        run: |
           python tools/github_remote_build.py manifest --target "$TARGET" --commit "$COMMIT" --token "$RUN_TOKEN" \
             --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --out remote_build_manifest.json
 
@@ -191,15 +308,6 @@ jobs:
             logs/*_${{ inputs.token }}.*
           if-no-files-found: error
           retention-days: 3
-
-      - name: Keep the logs of a failed build
-        if: failure()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: srpss-${{ inputs.target }}-failure-logs
-          path: logs/
-          if-no-files-found: ignore
-          retention-days: 7
 
   # Files from Apple's own encoders for the second judge, of sounds we compute. Wanted once in a while: what comes out is
   # kept in native/audio/tests/apple. A standard runner, free for a public repository.

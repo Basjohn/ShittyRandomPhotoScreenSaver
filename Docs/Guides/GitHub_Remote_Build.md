@@ -399,12 +399,17 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
   `MODULE_TARGETS`, so the products, the installers and the gitpack never see them.
 - **It has no Qt.** To compile, the runner installs only ninja. `native/audio/build.py` compiles it on Windows
   (`windows-2025`, its own C++ runtime built in) and Linux (Ubuntu 22.04), `native/audio/check.py --smp` loads and
-  checks it there.
+  checks it there. The check looks into the ring as a Visualizer does, so the runner gets numpy for it, pinned with its
+  hashes in `requirements_check.txt`; the module itself needs nothing but Python.
 - **The outside libraries** are listed with address and hash in `native/audio/libraries.json`; `libraries.py` fetches,
   checks and compiles them on the runner, and a cache keeps the result.
 - **Every build runs the core's own tests** (`native/audio/tests`), on both systems. Linux then runs them again under a
-  memory checker with many more broken files, and takes the code of every control out in turn
-  (`native/audio/controls.json`): the named test must fail. No output device is opened anywhere.
+  memory checker with many more broken files. No output device is opened anywhere.
+- **Four more Linux machines prove beside it that the tests can fail:** the code of every control
+  (`native/audio/controls.json`) is taken out in turn, and the named test must fail. Each machine takes every fourth
+  one; more of them are more numbers in the workflow's `matrix`. The last job, `finish`, makes one list of their
+  reports (`controls.py --merge`), refuses it unless every control was tried on exactly one machine and caught, and puts
+  the artifact and its manifest together.
 - **Beside it the test player's module is built,** `_srpss_audio_listener` for `tools/smp_player.py`, from the same
   object files with a CMake switch only this workflow sets. In it alone a listener's press on Play opens a device. The
   check loads it too, lets it play into memory, and sees that without a press it opens nothing. A build without it, or
@@ -433,7 +438,7 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
   ```
 - **Before it is placed,** `tools/audio_module_build.py` compares ABI and Python API with the built commit's sources,
   the run's identity with GitHub, the checked file with the published one, and refuses a file that needs anything beyond
-  Windows' own kernel, COM and `avrt.dll` and `python3.dll`, or beyond glibc 2.35, libstdc++ and libgcc.
+  Windows' own kernel, COM, `advapi32.dll` and `avrt.dll` and `python3.dll`, or beyond glibc 2.35, libstdc++ and libgcc.
 - **It lands in** `release/audio_module/` and `release/linux/audio_module/`, with its licence texts and its manifest,
   the test player's in `audio_listener/` beside each. Reports are `build_evidence/<target>_build_<token>.log` and
   `<target>_{check,listener,tests,judge}_<token>.json`, on Linux also `_null_sink_`, `_tests_checked_` and `_controls_`,

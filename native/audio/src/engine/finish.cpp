@@ -17,7 +17,7 @@ int64_t mostKept(uint32_t rate) { return int64_t((Equalizer::kMostWarmSeconds + 
 Finish::Finish(const Format &stream, int64_t ahead)
     : stream_(stream), room_(mostKept(stream.rate) + kNoted + ahead + stream.rate / 5 + 2 * kStep),
       limiter_(stream.rate, stream.channels),
-      kept_(size_t(room_) * stream.channels), depths_(size_t(room_)), own_(size_t(room_)),
+      kept_(size_t(room_) * stream.channels), seen_(kept_.size()), depths_(size_t(room_)), own_(size_t(room_)),
       levels_(size_t(room_)), work_(size_t(kStep) * stream.channels), changed_(size_t(kStep))
 {
 }
@@ -131,7 +131,9 @@ int64_t Finish::feed(int64_t most, bool first)
         count = std::min(count, kNoted - fed_ % kNoted);
     if (treatment_.equalizer)
         treatment_.equalizer->pass(memory_.data(), work_.data(), count, stream_.channels);
-    // What lies in work_ now is what the Visualizers are to get: the song as it is meant, whatever the speakers are.
+    // A frame that comes by here a second time brings the same numbers again.
+    std::transform(work_.data(), work_.data() + size_t(count) * stream_.channels, seen_.data() + size_t(at) * stream_.channels,
+                   [](double value) { return float(value); });
     if (stage_)
         stage_->pass(memory_.data() + ofEqualizer_, work_.data(), own_.data() + at, count, fed_);
     if (!memory_.empty() && (fed_ + count) % kNoted == 0)
@@ -141,7 +143,7 @@ int64_t Finish::feed(int64_t most, bool first)
     return count;
 }
 
-Finish::Piece Finish::mix(double *to, uint8_t *depths, int64_t wanted)
+Finish::Piece Finish::mix(double *to, uint8_t *depths, float *seen, int64_t wanted)
 {
     const int64_t ahead = looks(), edge = limiter_.ahead();
     pull(place_ + wanted + ahead);
@@ -153,19 +155,24 @@ Finish::Piece Finish::mix(double *to, uint8_t *depths, int64_t wanted)
     piece.place = place_;
     piece.name = reel_->nameOf(place_);
     piece.frames = std::min(there, piece.name.until - place_);
+    piece.quieter = treatment_.staging ? treatment_.staging->quieter() : 1.0;
     const bool rings = treatment_.equalizer || (treatment_.staging && !treatment_.staging->copies()), ends = rings && reel_->over();
     for (const int64_t until = place_ + piece.frames + ahead; fed_ < until;) {
         const int64_t count = feed(until - fed_, true);
         const int64_t early = std::clamp<int64_t>(place_ - (fed_ - count - ahead), 0, count); // not wanted any more
-        // What rings on behind the last track of all would break off. In the frames before that it fades.
-        for (int64_t i = early; ends && i < count; ++i)
-            for (uint32_t c = 0; c < stream_.channels; ++c)
-                work_[size_t(i) * stream_.channels + c] *= std::min(double(held_ - place_ - (i - early)) / double(edge), 1.0);
-        to = std::copy_n(work_.data() + size_t(early) * stream_.channels, size_t(count - early) * stream_.channels, to);
+        const double *from = work_.data() + size_t(early) * stream_.channels;
         for (int64_t i = early; i < count; ++i, ++place_) {
             const bool changed = changed_[size_t(i)] != 0;
-            *depths++ = changed || rings ? kAltered : depths_[size_t(place_ % room_)];
+            const size_t at = size_t(place_ % room_);
+            *depths++ = changed || rings ? kAltered : depths_[at];
             piece.limited += changed ? 1 : 0;
+            // What rings on behind the last track of all would break off. In the frames before that it fades.
+            const double level = ends ? std::min(double(held_ - place_) / double(edge), 1.0) : 1.0;
+            const float *also = seen_.data() + at * stream_.channels;
+            for (uint32_t c = 0; c < stream_.channels; ++c) {
+                *to++ = *from++ * level;
+                *seen++ = also[c] * float(level);
+            }
         }
     }
     return piece;

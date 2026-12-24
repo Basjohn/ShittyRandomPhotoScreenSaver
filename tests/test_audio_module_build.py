@@ -140,21 +140,52 @@ def test_both_systems_bring_the_judges_report_and_each_its_own():
             assert (f"{target.key}_{kind}_{TOKEN}.json" in target.report_names(TOKEN)) == (target.key.endswith("linux") == linux)
 
 
-def test_every_control_names_code_that_is_there_and_a_test_that_exists():
+@pytest.fixture
+def controls(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "native" / "audio"))
+    import controls
+
+    return controls
+
+
+def test_every_control_names_code_that_is_there_and_a_test_that_exists(controls):
     """Read from the sources, nothing is compiled. The runner takes each piece out and lets the test fail."""
-    sys.path.insert(0, str(ROOT / "native" / "audio"))
-    try:
-        import controls
-    finally:
-        sys.path.pop(0)
     table = json.loads(controls.TABLE.read_text(encoding="utf-8"))
     assert table and controls.problems(table) == []
     broken = [{**table[0], "code": "code that is nowhere"}, {**table[0], "test": "no_such_test"}]
     assert len(controls.problems(broken)) == 3                              # both, and the name used twice
 
 
+def test_what_several_machines_have_tried_is_one_whole_list_or_none(controls, tmp_path):
+    table = json.loads(controls.TABLE.read_text(encoding="utf-8"))
+    machines = [int(one) for one in re.search(r"^        part: \[(.+)\]$", WORKFLOW.read_text(encoding="utf-8"), re.MULTILINE)[1].split(",")]
+    assert machines == list(range(1, len(machines) + 1)) and len(machines) > 1
+
+    def verdict(spoil=lambda parts: None) -> tuple[int, dict]:
+        parts = [{"ok": True, "controls": {entry["name"]: {"caught": True} for entry in controls.share(table, one, len(machines))}}
+                 for one in machines]
+        spoil(parts)
+        files = [tmp_path / f"part_{i}.json" for i in range(len(parts))]
+        for file, part in zip(files, parts):
+            file.write_text(json.dumps(part), encoding="utf-8")
+        code = controls.merge(files, tmp_path / "all.json")
+        return code, json.loads((tmp_path / "all.json").read_text(encoding="utf-8"))
+
+    code, whole = verdict()
+    assert code == 0 and whole["ok"] and list(whole["controls"]) == [entry["name"] for entry in table]
+    first = table[0]["name"]
+    for spoil in (lambda parts: parts.pop(),                                                # a machine that never answered
+                  lambda parts: parts[0]["controls"].pop(first),                            # one it has left out
+                  lambda parts: parts[1]["controls"].update({first: {"caught": True}}),     # one that was tried twice
+                  lambda parts: parts[0]["controls"].update({first: {"caught": False}}),
+                  lambda parts: parts[0]["controls"].update({"of another table": {"caught": True}})):
+        code, spoiled = verdict(spoil)
+        assert code == 1 and not spoiled["ok"]
+
+
 #: The systems' and the compilers' own headers. Every other one is a library's and stays in the folder of its codec.
-SYSTEM_HEADERS = {"windows.h", "fcntl.h", "sys/stat.h", "unistd.h", "dlfcn.h", "Python.h", "emmintrin.h"}
+SYSTEM_HEADERS = {"windows.h", "sddl.h", "fcntl.h", "sys/eventfd.h", "sys/file.h", "sys/mman.h", "sys/stat.h", "unistd.h", "dlfcn.h",
+                  "Python.h", "emmintrin.h"}
 #: What reaches a sound device, each in the one file that may.
 DEVICE_HEADERS = {
     "device/wasapi.cpp": {"mmreg.h", "objbase.h", "propidl.h", "audioclient.h", "avrt.h", "mmdeviceapi.h", "propsys.h"},
@@ -257,13 +288,17 @@ def test_the_workflow_is_started_by_hand_only_and_builds_exactly_the_targets():
         assert (title.replace("${{ inputs.target }}", target.key).replace("${{ inputs.token }}", TOKEN)
                 == f"SRPSS native {target.source} ({target.key}-{TOKEN})")
     # A workflow input reaches a script only through the environment, never as text inside it; every action is pinned.
-    steps = re.split(r"^      - ", _block(text, "jobs:"), flags=re.MULTILINE)[1:]
-    scripts = [step[step.index("run:"):] for step in steps if "run:" in step]
+    scripts = re.findall(r"^        run: .*\n(?:(?: {9,}.*)?\n)*", text, re.MULTILINE)
     assert len(scripts) > 4 and not any("${{" in script for script in scripts)
     uses = re.findall(r"uses: (\S+)", text)
     assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", name) for name in uses)
     others = [path for path in WORKFLOW.parent.glob("*.yml") if path != WORKFLOW]
     assert others and not any("native/audio" in path.read_text(encoding="utf-8") for path in others)
+    # What is downloaded comes from the last job, which waits for both of the others and fails with them.
+    last = _block(text, "  finish:")
+    assert "needs: [build, controls]" in last and "needs.build.result == 'success'" in last
+    assert "controls.py --merge" in last and "name: srpss-${{ inputs.target }}\n" in last
+    assert text.count("name: srpss-${{ inputs.target }}\n") == 1
 
 
 # ------------------------------------------------------------------------------------- the player stays out of products

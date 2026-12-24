@@ -148,7 +148,7 @@ void Render::breakOff()
         const int64_t last = told_.frame + heard.frame - toldAt_, most = std::min(told_.until, position);
         told_.until = std::clamp(last, std::min(told_.since, most), most);
     }
-    told_.pace = 0.0;
+    told_.pace = told_.lasting = 0.0;
     told_.frame = told_.until;
     clock_.write(told_);
     fade_ = { 0.0, 0.0, position, 0 };
@@ -209,6 +209,7 @@ void Render::period()
             n = std::min(n, coming_->begins - position);
         const double *from = playing_->at(position);
         const uint8_t *depth = playing_->depth(position);
+        const float *quieter = playing_->quieter(position);
         double *to = work_.data() + size_t(done) * format_.channels;
         const bool untouched = position >= fade_.begins + fade_.frames && fade_.to == 1.0 && volume == 1.0 && level_.rests(1.0);
         if (untouched) {
@@ -217,7 +218,9 @@ void Render::period()
                 dithered_[done + size_t(i)] = !holds(depth[i]);
         } else {
             for (int64_t i = 0; i < n; ++i) {
-                const double level = fade_.level(position + i) * level_.next(volume);
+                // What the speakers' wishes took of the loudness comes back as far as the volume has room, and no further:
+                // the take is within full scale, and nothing here makes it louder than it is.
+                const double level = fade_.level(position + i) * std::min(level_.next(volume) * double(quieter[i]), loudest);
                 for (uint32_t c = 0; c < format_.channels; ++c)
                     *to++ = *from++ * level;
                 dithered_[done + size_t(i)] = level != 0.0 && (level != 1.0 || !holds(depth[i]));
@@ -234,15 +237,22 @@ void Render::period()
     std::fill(dithered_.begin() + ptrdiff_t(done), dithered_.begin() + ptrdiff_t(count), uint8_t(0));
     convert(count);
     if (done > 0) {
+        alike_ = pure == pure_.load() ? alike_ + done : 0;
         pure_.store(pure);
+        if (alike_ >= format_.rate && alike_ - done < format_.rate)
+            control_.ring(); // the limiter can change it with every frame: only what lasts is worth telling
         const Moment heard = output_.heard(delivered_);
         told_ = { stream_, format_.rate, heard.pace, first + heard.frame - delivered_, heard.time, resumes_ ? first : told_.since,
-                  stop(coming_ ? coming_ : playing_), fade_ };
+                  stop(coming_ ? coming_ : playing_), fade_, heard.lasting };
         toldAt_ = heard.frame;
     } else {
         told_.until = position; // it stands, and the end of it may still be on its way to the ear
     }
     clock_.write(told_);
+    if (known_.misleads(told_)) {
+        known_ = told_.kept();
+        control_.ring(); // so that whoever computes from the old one is told
+    }
     resumes_ = done < count;
     owed_ = std::max<int64_t>((done > 0 ? held_ : owed_) - (count - done), 0);
     delivered_ += count;

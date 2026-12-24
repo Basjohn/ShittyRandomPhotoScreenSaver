@@ -1052,8 +1052,8 @@
   {
     "name": "volume: it moves without steps",
     "file": "src/engine/render.cpp",
-    "code": "fade_.level(position + i) * level_.next(volume);",
-    "without": "fade_.level(position + i) * volume;",
+    "code": "fade_.level(position + i) * std::min(level_.next(volume)",
+    "without": "fade_.level(position + i) * std::min(volume",
     "test": "moving_the_volume_adds_nothing_to_the_sound"
   },
   {
@@ -2088,8 +2088,8 @@
   {
     "name": "equalizer: what rings on behind the last song fades",
     "file": "src/engine/finish.cpp",
-    "code": "std::min(double(held_ - place_ - (i - early)) / double(edge), 1.0)",
-    "without": "std::min(double(held_ - place_ - (i - early)) / double(edge) + 1.0, 1.0)",
+    "code": "ends ? std::min(double(held_ - place_) / double(edge), 1.0) : 1.0;",
+    "without": "ends ? std::min(double(held_ - place_) / double(edge) + 1.0, 1.0) : 1.0;",
     "test": "what_rings_on_behind_the_last_song_goes_to_nothing"
   },
   {
@@ -2282,6 +2282,41 @@
     "test": "no_room_makes_a_song_in_stereo_too_loud"
   },
   {
+    "name": "speakers: what a wish took of the loudness comes back",
+    "file": "src/engine/render.cpp",
+    "code": "level_.next(volume) * double(quieter[i])",
+    "without": "level_.next(volume) * std::min(double(quieter[i]), 1.0)",
+    "test": "a_wish_for_speakers_changes_the_room_and_not_the_loudness"
+  },
+  {
+    "name": "speakers: and never beyond full scale",
+    "file": "src/engine/render.cpp",
+    "code": "std::min(level_.next(volume) * double(quieter[i]), loudest);",
+    "without": "level_.next(volume) * double(quieter[i]);",
+    "test": "what_a_wish_took_comes_back_as_far_as_the_volume_has_room_and_never_beyond_full_scale"
+  },
+  {
+    "name": "consent: what a wish took comes back no further than agreed",
+    "file": "src/engine/render.cpp",
+    "code": "double(quieter[i]), loudest);",
+    "without": "double(quieter[i]), 1.0);",
+    "test": "nobody_hears_anything_without_a_consent"
+  },
+  {
+    "name": "speakers: while one wish goes over into another, so does what they took",
+    "file": "src/engine/mixer.cpp",
+    "code": "(1.0 - level) / double(*taken) + level / quieter",
+    "without": "0.0 * level / double(*taken) + 1.0 / quieter",
+    "test": "a_wish_for_speakers_changes_the_room_and_not_the_loudness"
+  },
+  {
+    "name": "speakers: the old sound brings along what was taken of it",
+    "file": "src/engine/mixer.cpp",
+    "code": "from ? *live_->take.quieter(begins + i) : 1.0f;",
+    "without": "from && begins < 0 ? *live_->take.quieter(begins + i) : 1.0f;",
+    "test": "a_wish_for_speakers_changes_the_room_and_not_the_loudness"
+  },
+  {
     "name": "speakers: crossfeed reaches the other ear",
     "file": "src/sound/staging.cpp",
     "code": "sounds_[is.right_][k] += over;",
@@ -2322,5 +2357,222 @@
     "code": "count = std::min(count, strand.parts[next].named - place_);",
     "without": "count = std::min(count, strand.parts[next].named);",
     "test": "a_song_with_speakers_of_its_own_begins_at_the_same_frame_however_it_is_cut"
+  },
+  {
+    "name": "ring: it has the song before all that is done for the speakers",
+    "file": "src/engine/finish.cpp",
+    "code": "*seen++ = also[c] * float(level);",
+    "without": "*seen++ = float(to[-1]) + 0.0f * also[c];",
+    "test": "what_is_seen_does_not_depend_on_the_speakers_the_volume_or_the_limiter"
+  },
+  {
+    "name": "ring: it fades over from one take to the next as the sound does",
+    "file": "src/engine/mixer.cpp",
+    "code": "*seen = *also++ * float(level) + (frame",
+    "without": "*seen = *also++ + (frame",
+    "test": "what_lies_in_the_ring_for_this_moment_is_what_is_heard"
+  },
+  {
+    "name": "ring: and the old take lies in the new one",
+    "file": "src/engine/mixer.cpp",
+    "code": "from ? live_->seenAt(begins + i)[c] * float(level) : 0.0f;",
+    "without": "0.0f;",
+    "test": "what_lies_in_the_ring_for_this_moment_is_what_is_heard"
+  },
+  {
+    "name": "ring: a song that waits for the disk fades out there, too",
+    "file": "src/engine/mixer.cpp",
+    "code": "seen[c] *= float(level);",
+    "without": "seen[c] *= 1.0f;",
+    "test": "a_wait_for_the_disk_is_seen_as_a_gap"
+  },
+  {
+    "name": "ring: nothing that may still change is shown",
+    "file": "src/engine/mixer.cpp",
+    "code": "int64_t until = lane->take.released.load();",
+    "without": "int64_t until = lane->mixed;",
+    "test": "a_wait_for_the_disk_is_seen_as_a_gap"
+  },
+  {
+    "name": "ring: another take writes its sound once more",
+    "file": "src/engine/mixer.cpp",
+    "code": "ring_->back(one.begins);",
+    "without": "static_cast<void>(one);",
+    "test": "what_lies_in_the_ring_for_this_moment_is_what_is_heard"
+  },
+  {
+    "name": "ring: what a refused take had said is taken back",
+    "file": "src/engine/mixer.cpp",
+    "code": "ring_->back(gone.begins);",
+    "without": "static_cast<void>(gone);",
+    "test": "what_lies_in_the_ring_for_this_moment_is_what_is_heard"
+  },
+  {
+    "name": "ring: whoever has looked ahead is told that it will not come",
+    "file": "src/engine/ring.cpp",
+    "code": "    ++now_.revision;\n",
+    "without": "",
+    "test": "what_lies_in_the_ring_for_this_moment_is_what_is_heard"
+  },
+  {
+    "name": "ring: a song's level is told when it changes on the way",
+    "file": "src/engine/mixer.cpp",
+    "code": "piece.name.level != last.level ||",
+    "without": "",
+    "test": "every_block_says_which_song_it_is_from_where_in_it_and_what_begins"
+  },
+  {
+    "name": "ring: another song is told from a jump",
+    "file": "src/engine/ring.cpp",
+    "code": "if (!before || before->track != now.track)",
+    "without": "if (!before)",
+    "test": "every_block_says_which_song_it_is_from_where_in_it_and_what_begins"
+  },
+  {
+    "name": "ring: a jump is told",
+    "file": "src/engine/ring.cpp",
+    "code": "> 2 ? ring::kJump : 0;",
+    "without": "> 2 ? 0 : 0;",
+    "test": "every_block_says_which_song_it_is_from_where_in_it_and_what_begins"
+  },
+  {
+    "name": "ring: a block says first that it is being written",
+    "file": "src/engine/ring.cpp",
+    "code": "put(head.before, ++turn_);",
+    "without": "put(head.after, ++turn_);\n        put(head.before, turn_);",
+    "test": "a_reader_that_comes_too_late_is_told_and_never_gets_a_mixture"
+  },
+  {
+    "name": "ring: what was left out is silence and not an old sound",
+    "file": "src/engine/ring.cpp",
+    "code": "put(to[i], 0.0f);",
+    "without": "static_cast<void>(i);",
+    "test": "what_was_left_out_is_not_there_and_what_is_written_again_is_the_newer"
+  },
+  {
+    "name": "ring: the sound of a stream before is not there any more",
+    "file": "src/engine/ring.cpp",
+    "code": "put(head.number, int64_t(-1));",
+    "without": "",
+    "test": "what_was_left_out_is_not_there_and_what_is_written_again_is_the_newer"
+  },
+  {
+    "name": "ring: another stream counts anew and says so",
+    "file": "src/engine/ring.cpp",
+    "code": "    ++now_.epoch;\n",
+    "without": "",
+    "test": "another_stream_counts_anew_and_gets_as_much_memory_as_it_needs"
+  },
+  {
+    "name": "ring: a stream with more data gets more memory",
+    "file": "src/engine/engine.cpp",
+    "code": "else if (!ring_ || !ring_->holds(format_))",
+    "without": "else if (!ring_)",
+    "test": "another_stream_counts_anew_and_gets_as_much_memory_as_it_needs"
+  },
+  {
+    "name": "ring: it is there only while somebody wants it",
+    "file": "src/engine/engine.cpp",
+    "code": "ring_.reset();",
+    "without": "static_cast<void>(on);",
+    "test": "the_sound_is_there_only_while_somebody_wants_to_see_it"
+  },
+  {
+    "name": "ring: whoever still looks is told that nobody writes any more",
+    "file": "src/engine/ring.cpp",
+    "code": "now_.open = 0;",
+    "without": "now_.open = 1;",
+    "test": "the_sound_is_there_only_while_somebody_wants_to_see_it"
+  },
+  {
+    "name": "ring: the fade around a pause is told",
+    "file": "src/engine/ring.cpp",
+    "code": "now_.fadeTo = clock.fade.to;",
+    "without": "now_.fadeTo = 1.0;",
+    "test": "what_lies_in_the_ring_for_this_moment_is_what_is_heard"
+  },
+  {
+    "name": "shared memory: nobody else may write there",
+    "file": "src/io/shared_memory.cpp",
+    "code": "O_CREAT | O_EXCL | O_RDWR, S_IRUSR)",
+    "without": "O_CREAT | O_EXCL | O_RDWR, S_IRUSR | S_IWUSR)",
+    "test": "only_this_user_may_look_and_nobody_may_write"
+  },
+  {
+    "name": "shared memory: what a killed player has left behind goes",
+    "file": "src/io/shared_memory.cpp",
+    "code": "            shm_unlink((\"/\" + name).c_str());",
+    "without": "            continue;",
+    "test": "what_a_killed_player_has_left_behind_is_cleared_away"
+  },
+  {
+    "name": "shared memory: and nothing of one that lives",
+    "file": "src/io/shared_memory.cpp",
+    "code": "info.st_size > 0 && flock(file, LOCK_EX | LOCK_NB) == 0)",
+    "without": "info.st_size > 0)",
+    "test": "what_a_killed_player_has_left_behind_is_cleared_away"
+  },
+  {
+    "name": "event: a clock that only goes on is no news",
+    "file": "src/engine/render.h",
+    "code": "return std::abs(line(newer.heard) - newer.frame) * 100 > int64_t(rate);",
+    "without": "return newer.frame != frame;",
+    "test": "a_song_that_simply_plays_wakes_nobody_and_neither_does_one_that_stands"
+  },
+  {
+    "name": "event: what a host knows already is no news",
+    "file": "src/engine/engine.cpp",
+    "code": "if (isSet_ || !newest().isNews(told_))",
+    "without": "if (isSet_)",
+    "test": "a_song_that_simply_plays_wakes_nobody_and_neither_does_one_that_stands"
+  },
+  {
+    "name": "event: where the sound begins, fades and ends is told",
+    "file": "src/engine/render.cpp",
+    "code": "if (known_.misleads(told_)) {",
+    "without": "if (known_.misleads(told_) && told_.rate == 0) {",
+    "test": "whatever_happens_the_one_who_sleeps_until_then_knows_it"
+  },
+  {
+    "name": "event: a song that waits for the disk is told",
+    "file": "src/engine/mixer.cpp",
+    "code": "    control_.ring(); // a part of the state has changed\n",
+    "without": "",
+    "test": "what_happens_by_itself_is_told_too"
+  },
+  {
+    "name": "event: a damaged place is told before it is heard",
+    "file": "src/engine/song.cpp",
+    "code": "        parts_[i].gaps = track.gaps();\n        isNews = true;\n",
+    "without": "        parts_[i].gaps = track.gaps();\n",
+    "test": "what_happens_by_itself_is_told_too"
+  },
+  {
+    "name": "event: whether the numbers are the file's own is told once it lasts",
+    "file": "src/engine/render.cpp",
+    "code": "if (alike_ >= format_.rate && alike_ - done < format_.rate)",
+    "without": "if (alike_ < 0)",
+    "test": "what_happens_by_itself_is_told_too"
+  },
+  {
+    "name": "event: a wish that changes nothing has its answer, too",
+    "file": "src/engine/engine.cpp",
+    "code": "return last(*this) != last(before) || before",
+    "without": "return last(*this) < last(before) || before",
+    "test": "what_nobody_reads_is_told_once"
+  },
+  {
+    "name": "event: whoever has asked sleeps again",
+    "file": "src/engine/engine.cpp",
+    "code": "        event_.clear(); // first",
+    "without": "        news_ += 0; // first",
+    "test": "what_nobody_reads_is_told_once"
+  },
+  {
+    "name": "event: a host computes at the pace that lasts",
+    "file": "src/engine/engine.cpp",
+    "code": "state.clock = render_.clock().kept();",
+    "without": "state.clock = render_.clock();",
+    "test": "on_a_real_clock_the_one_who_sleeps_shows_the_right_place"
   }
 ]

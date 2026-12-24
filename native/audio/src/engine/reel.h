@@ -65,6 +65,8 @@ public:
         uint32_t rate = 0;
         int64_t until = kNever;
         uint64_t deck = 0;
+        float level = 1.0f; // these two as in a Segment
+        float loudness = std::numeric_limits<float>::quiet_NaN();
     };
     Name nameOf(int64_t place) const;
     bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read

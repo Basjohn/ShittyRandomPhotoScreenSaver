@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 namespace srpss_audio {
@@ -18,6 +19,8 @@ struct Segment {
     uint32_t rate = 0; // the track's frames for each second. 0: it waits there, its frames came too late
     int64_t place = 0; // the mixer's own count of the same frame, in which it does not wait
     uint64_t deck = 0; // Deck::serial() of the one it comes from: a track may have several, one behind the other
+    float level = 1.0f; // what the track's numbers are multiplied by, without the equalizer
+    float loudness = std::numeric_limits<float>::quiet_NaN(); // of the track itself, in LUFS, if anybody knows it
 
     // The track's frame at frame `now` of a sound with `stream` frames for each second.
     int64_t at(int64_t now, uint32_t stream) const
@@ -44,12 +47,14 @@ struct Take {
 
     Take(uint32_t channelCount, int64_t frames, int64_t first, const Take *before, uint32_t plan, bool isFresh)
         : channels(channelCount), capacity(frames), begins(first), after(before), number(plan), fresh(isFresh),
-          released(first), ring(size_t(frames) * channelCount), depths(size_t(frames), kAltered)
+          released(first), ring(size_t(frames) * channelCount), depths(size_t(frames), kAltered), taken(size_t(frames), 1.0f)
     {
     }
 
     double *at(int64_t frame) { return ring.data() + size_t(frame % capacity) * channels; }
     uint8_t *depth(int64_t frame) { return depths.data() + size_t(frame % capacity); } // one of the above for each frame
+    // What the frame was divided by to make room for the speakers' wishes. The volume gives it back as far as it can.
+    float *quieter(int64_t frame) { return taken.data() + size_t(frame % capacity); }
     int64_t run(int64_t frame) const { return capacity - frame % capacity; } // frames until the ring starts again
 
     const uint32_t channels;
@@ -66,6 +71,7 @@ struct Take {
 private:
     std::vector<double> ring;
     std::vector<uint8_t> depths;
+    std::vector<float> taken;
 };
 
 } // namespace srpss_audio

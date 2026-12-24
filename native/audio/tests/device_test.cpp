@@ -7,6 +7,7 @@
 #include "../src/device/choose.h"
 #include "../src/device/device_clock.h"
 #include "pretended.h"
+#include "ring_view.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -384,6 +385,41 @@ TEST(the_place_that_is_told_is_the_one_at_the_ear)
                 player.clean();
             }
     note("the place told in the engine's state is within " + std::to_string(furthest / 48.0) + " ms of the pretended ear");
+}
+
+TEST(the_ring_shows_what_is_at_the_ear_and_nothing_once_the_device_is_gone)
+{
+    const Numbers song = numbersOf(makeLoud(48000, 2, 16, 9 * kSecond));
+    DevicePlayer player(computer());
+    Unit &a = player.unit("a");
+    a.fast = 0.0003;
+    a.jitter = 0.002;
+    a.latency = 4800; // a tenth of a second
+    player.volume(0.1);
+    player.ring(true);
+    player.track(makeWav(makeLoud(48000, 2, 16, 9 * kSecond)), 1);
+    player.send(Kind::Play);
+    player.run(1);
+    const View view(player.state().ring);
+    double furthest = 0;
+    for (int i = 0; i < 700; ++i) {
+        player.run(1);
+        const int64_t time = player.output.now(), place = view.header().place(time);
+        if (i < 500)
+            continue;
+        furthest = std::max(furthest, std::abs(double(place - a.place)));
+        const std::vector<float> seen = view.heard(time, 100);
+        CHECK(seen.size() == 200);
+        for (size_t k = 0; k < seen.size(); ++k)
+            CHECK(seen[k] == float(song[size_t(place - 100) * 2 + k]));
+    }
+    CHECK(furthest < 0.0015 * double(kSecond));
+    player.world->plug("a", false);
+    player.settle();
+    const std::vector<float> seen = view.heard(player.output.now(), 480);
+    CHECK(std::all_of(seen.begin(), seen.end(), [](float value) { return value == 0.0f; }));
+    player.clean();
+    note("the place in the ring is within " + std::to_string(furthest / 48.0) + " ms of the pretended ear");
 }
 
 TEST(a_pause_is_heard_to_its_end_and_later_the_device_is_free)
@@ -785,6 +821,18 @@ TEST(nobody_hears_anything_without_a_consent)
         CHECK(i < 9600 || std::abs(got[i] - whole[i] * 0.01) < 1e-8);
     }
     CHECK(!player.state().pure);
+    // What a wish for the speakers took of the loudness comes back no further than that: here it is the right side's 12 dB,
+    // and there is no room for them.
+    Wishes wishes;
+    wishes.room.places[0].level = 12.0;
+    player.sound(wishes);
+    player.run(20);
+    got = heardFrom(a);
+    const double quieter = std::pow(10.0, 12.0 / 20.0);
+    for (size_t i = got.size() - 9600; i < got.size(); i += 2) {
+        CHECK(std::abs(got[i] - whole[i] * 0.01) < 1e-8);
+        CHECK(std::abs(got[i + 1] - whole[i + 1] * 0.01 / quieter) < 1e-8);
+    }
     player.run(400);
     CHECK(player.state().phase == Phase::Paused && failedWithReason(player.state()));
     CHECK(int64_t(heardFrom(a).size() / 2) <= 2 * kSecond + 480); // two seconds were agreed
