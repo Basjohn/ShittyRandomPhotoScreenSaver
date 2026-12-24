@@ -12,7 +12,7 @@ from rendering.gl_programs.neon_celestial import (
     basin_body_position,
 )
 from tools.labs.render_target import OffscreenRenderTarget
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 
 pytestmark = pytest.mark.qt
@@ -102,7 +102,7 @@ def test_body_position_rejects_invalid_authored_or_active_orbit_values():
 
 def test_gl_body_sphere_alpha_sun_gate_moon_phase_and_independent_sky(qt_app):
     capture = OffscreenRenderTarget(16, 16)
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
 
     program = compile_program(_VERTEX, _probe_fragment(), label="Neon Lake celestial probe")
     vao = int(gl.glGenVertexArrays(1))

@@ -35,9 +35,9 @@ from PIL import Image
 
 from core.ribbon_ring import RibbonRing
 from core.settings.framed_camera import perspective_matrix
-from rendering.quick.scene3d.resources import MeshResources
-from rendering.quick.scene3d.ribbon import RibbonMaterial, RibbonPrimitive
-from rendering.quick.scene3d.target import SceneTarget
+from tools.gl_reference.resources import MeshResources
+from tools.gl_reference.ribbon import RibbonMaterial, RibbonPrimitive
+from tools.gl_reference.target import SceneTarget
 from tools.labs.render_target import OffscreenRenderTarget
 from tools import artifact_paths  # noqa: E402
 from tools import evidence_media  # noqa: E402

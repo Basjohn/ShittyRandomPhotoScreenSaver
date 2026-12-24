@@ -216,7 +216,7 @@ def _neon_layouts() -> dict:
     from rendering.gl_programs.neon_shore import NEON_SHORE_BLOCK
     from rendering.gl_programs.neon_sky_map import NEON_SKY_MAP_BLOCK
     from rendering.native.shockwave_grid_shaders import PASSES, pass_name
-    from rendering.quick.scene3d.shafts import _GATHER_BLOCK
+    from tools.gl_reference.shafts import _GATHER_BLOCK
 
     layouts = {pass_name(program, variant): _neon_native_layout(program, variant)
                for program, variants in PASSES.items() for variant in variants}

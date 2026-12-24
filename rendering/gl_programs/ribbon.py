@@ -1131,7 +1131,7 @@ vec3 ribbonColour() {
 # swell's band over a lower plateau of older swells, and squaring keeps the plateau's rims close to their own light
 # while a passing swell's rims light up (linear, the whole rim set brightened together and the pulse did not read).
 # Smooth in the field (a square and a tanh), so the brightening has the field's own soft falloff and never a hard edge.
-# The published pulse field (``rendering.quick.scene3d.pulse_rim``) is a storage buffer of its samples read linearly
+# The published pulse field (``rendering.quick.scene3d.waveform_values``) is a storage buffer of its samples read linearly
 # here (N5.4: the native core uploads no float texture per frame; a storage stream and this read need no core change):
 # u in the field's texture coordinates, sample i's centre at (i + 0.5) / n, beyond either end the edge sample (the
 # R32F texture's clamp-to-edge linear filter it replaces, at full float weights).
@@ -1490,7 +1490,7 @@ void main() {
 """)
 
 # N1.6: the programs above as authored for OpenGL, rewritten portable (``rendering.gl_programs.portable``): each family's
-# loose uniforms in one pass block its owner packs (``rendering.quick.scene3d.ribbon``), samplers bound to the units
+# loose uniforms in one pass block its owner packs (``rendering.quick.scene3d.ribbon_values``), samplers bound to the units
 # the owner uses (the yielding floor 13, the Pulse Rim field 7, the mist volume 8), varyings located. Binding plan per
 # program: the packet's storage 0, the strand cohorts' storage 1, the samplers above, the pass block 18.
 from rendering.gl_programs.mist import FOG_TEXTURE_UNIT as _FOG_UNIT  # noqa: E402

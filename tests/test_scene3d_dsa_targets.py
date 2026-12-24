@@ -10,10 +10,10 @@ import ctypes
 import pytest
 from OpenGL import GL as gl
 
-from rendering.quick.scene3d.motion import MotionBlur
-from rendering.quick.scene3d.post import BloomChain
-from rendering.quick.scene3d.target import SceneTarget
-from rendering.quick.scene3d.trails import MotionTrails
+from tools.gl_reference.motion import MotionBlur
+from tools.gl_reference.post import BloomChain
+from tools.gl_reference.target import SceneTarget
+from tools.gl_reference.trails import MotionTrails
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt

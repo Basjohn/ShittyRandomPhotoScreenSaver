@@ -39,9 +39,9 @@ from rendering.gl_programs.portable import pack_block
 from core.ribbon_strand_cohorts import COHORT_BYTES,COHORT_ROWS
 from core.ribbon_geometry import MAX_PATH_SAMPLES
 from rendering.gl_programs.mist import FOG_OFF
-from rendering.quick import gl_query
-from rendering.quick.scene3d.resources import MeshResources, warm_programs
-from rendering.quick.scene3d.stream import StreamRing
+from tools.gl_reference import gl_query
+from tools.gl_reference.resources import MeshResources, warm_programs
+from tools.gl_reference.stream import StreamRing
 
 _MATERIAL_UNIFORMS = ('uViewZ', 'uEye', 'uStrands', 'uRim', 'uBody', 'uFill', 'uGlint', 'uEnds',
                       'uMist', 'uMistShape', 'uMistOrigin', 'uTone',
@@ -49,7 +49,7 @@ _MATERIAL_UNIFORMS = ('uViewZ', 'uEye', 'uStrands', 'uRim', 'uBody', 'uFill', 'u
                       'uLattice', 'uLatticeTone', 'uWeave')
 
 
-# Texture unit of the yielding floor's field (``rendering.quick.scene3d.floor_give``), the programs' sampler binding
+# Texture unit of the yielding floor's field (``floor_give.py``), the programs' sampler binding
 # (``rendering.gl_programs.ribbon``); a plain constant there so the primitive stays free of any scene owner.
 FLOOR_GIVE_UNIT = RIBBON_FLOOR_GIVE_UNIT
 
@@ -60,7 +60,7 @@ def _bind_floor_give(floor_give):
         gl.glBindTextureUnit(FLOOR_GIVE_UNIT, int(floor_give[0]))
 
 
-# Storage binding of the Pulse Rim field (``rendering.quick.scene3d.pulse_rim``): clear of the packet's 0 and the
+# Storage binding of the Pulse Rim field (``pulse_rim.py``): clear of the packet's 0 and the
 # strand cohorts' 1. Bound for the light pass only and unbound after it.
 from rendering.gl_programs.ribbon import PULSE_RIM_BINDING  # noqa: E402
 

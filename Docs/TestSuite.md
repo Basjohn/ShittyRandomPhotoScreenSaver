@@ -1199,14 +1199,8 @@ renaming/deleting authored files or treating shipped manifests as catalogue auth
   budget and latched failure, the drawn edge, the content status's 24 values in order; ABI 59: a unit still priming
   on the job thread holds the step (no record counted, no frame asked), a build's primes go with it, and the waited
   unit's wake is never lost;
-- `tests/test_gl_program_cache.py` — R-180's follow-up, the program binary cache behind the one link owner
-  (`gl_resources._link`), on a real offscreen context: a miss compiles, links and saves once (one INFO line); a hit
-  loads with no compile or link and draws the same pixel (negative control: with the store disabled the same case
-  compiles twice); a source edit and a driver-string change miss; a truncated, flipped, foreign-key or driver-refused
-  entry falls back to the compile and is replaced, and the next link hits; a failed compile stores nothing; the size
-  bound prunes least-recently-used entries and stale temporaries; the key covers every stage and driver field; the
-  store lives under the per-user local root and is off without one; no production module calls `glLinkProgram`
-  outside the owner;
+- `tests/test_product_imports_no_pyopengl.py` — no product module imports PyOpenGL or a tool (`tools/gl_reference` holds
+  the old Python OpenGL stage), at the top, in a function or by name; it reads the source and imports nothing;
 - `tests/test_visualizer_view_orbit.py`, `tests/test_visualizer_direct_gestures.py` — W/A/S/D and Alt + left orbit;
   Alt + right move and Alt + wheel resize outside Edit through Edit's own session, one commit at the gesture's end;
 - `tests/test_visualizer_geometry_profiles.py`, `tests/test_visualizer_custom_geometry_profiles.py` — independent

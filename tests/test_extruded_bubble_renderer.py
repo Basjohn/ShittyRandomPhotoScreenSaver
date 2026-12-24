@@ -11,7 +11,7 @@ import pytest
 
 from rendering.gl_programs import extruded_bubble_scene as scene
 from tests._visualizer_frozen_settings import frozen_visualizer_settings
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 SETTINGS = frozen_visualizer_settings("extruded_bubble")
 
@@ -212,7 +212,7 @@ def test_an_instance_of_no_size_draws_no_quad(qt_app, stage):
     from OpenGL import GL
 
     from rendering.gl_programs.extruded_bubble_program import BUBBLE_VERTEX, GLASS_BLOCK, PARTICLE_BLOCK, PARTICLE_VERTEX
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.pass_block_gl import PassBlockGL
     from tools.labs.render_target import OffscreenRenderTarget
 

@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 from OpenGL import GL as gl
 
-from rendering.quick.render.gl_resources import compile_program, delete_program
-from rendering.quick.scene3d.defocus import SCENE_DEFOCUS_GLSL, DefocusLayer
+from tools.gl_reference.gl_resources import compile_program, delete_program
+from tools.gl_reference.defocus import SCENE_DEFOCUS_GLSL, DefocusLayer
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt
@@ -54,7 +54,7 @@ def test_warming_compiles_at_most_one_program_a_step_and_a_cut_short_warm_still_
     own (1C.2: the targets and three programs were one 12-13 ms render-thread unit at 3840x2160). A warm-up cut
     short (a reveal at its deadline) leaves ``begin`` to finish it. Control: the pre-fix warm compiled all three
     programs in its first step."""
-    from rendering.quick.scene3d import defocus
+    from tools.gl_reference import defocus
 
     compiled = []
     real = defocus.compile_program

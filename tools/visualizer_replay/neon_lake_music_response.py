@@ -314,9 +314,9 @@ class _LandHeights:
         from OpenGL import GL as gl
         from rendering.gl_programs.neon_lake_basin_program import NEON_VERTEX_SOURCE, basin_view
         from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_DEPTH, SHOCKWAVE_HALF_WIDTH
-        from rendering.quick.render.gl_resources import compile_program
-        from rendering.quick.scene3d.heightfield import HeightfieldTexture
-        from rendering.quick.scene3d.stream import StreamRing
+        from tools.gl_reference.gl_resources import compile_program
+        from tools.gl_reference.heightfield import HeightfieldTexture
+        from tools.gl_reference.stream import StreamRing
         from tools.labs.neon_growth_probe import GrowthSettler, ShoreTracer
         from tools.labs.render_target import OffscreenRenderTarget
 
@@ -425,7 +425,7 @@ class _LandHeights:
         return data[..., 0].copy(), data[..., 1] > 0.5
 
     def close(self):
-        from rendering.quick.render.gl_resources import delete_program
+        from tools.gl_reference.gl_resources import delete_program
         gl = self.gl
         self.settler.close()
         self.tracer.close()

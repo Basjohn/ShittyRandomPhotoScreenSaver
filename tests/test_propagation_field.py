@@ -8,13 +8,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from rendering.quick.scene3d.propagation_field import (
-    PROPAGATION_PASSES,
-    PROPAGATION_PASSES_PER_STEP,
-    PropagationField,
-    propagation_reference,
-    propagation_size,
-)
+from rendering.quick.scene3d.propagation_field import PROPAGATION_PASSES, propagation_size
+from tools.gl_reference.propagation_field import PROPAGATION_PASSES_PER_STEP, PropagationField, propagation_reference
 
 # A cheap horizontal channel through the middle on otherwise uniform cost 2.
 _COST_GLSL = "uniform float uChannel;\nfloat propagationCost(vec2 p) { return abs(p.y) < 0.03 ? uChannel : 2.0; }\n"
@@ -31,7 +26,7 @@ def _cost_grid(channel: float) -> np.ndarray:
 @pytest.fixture
 def gl_resources(qt_app):
     from tests.test_scene3d_glsl_mirrors import _GlslProbe
-    from rendering.quick.scene3d.resources import MeshResources
+    from tools.gl_reference.resources import MeshResources
 
     probe = _GlslProbe()
     resources = MeshResources("propagation test")

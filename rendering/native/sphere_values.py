@@ -15,7 +15,7 @@ colour, offset and scale, the cubes' scale and the layer's alpha); natively each
 member is the program's (``member_name``: ``sphere_u_fill_color``). ``uRenderPass`` (the outtake draw's flip) is each
 native pass's constant, ``uTargetSize`` the core's ``u_target_px`` and ``uBackdropMap`` the window's viewport the
 wallpaper spans, as Extruded Spectrum's (``extruded_spectrum_values``); the wallpaper history is that module's
-``Reflection`` (the same ``BackdropEnvironment`` slots and crossfade).
+``Reflection`` (the same slots and crossfade).
 
 The arithmetic is the renderer's own: its module's helpers are called, never copied, and where it computes inline
 (the light, the shadow's offset and alpha, the soft layer) the expression is its, line for line.

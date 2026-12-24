@@ -8,7 +8,7 @@ from OpenGL import GL as gl
 
 from rendering.gl_programs.item_quad import item_quad_program
 from rendering.quick.scene3d import resources as resource_module
-from rendering.quick.scene3d.resources import MeshResources
+from tools.gl_reference.resources import MeshResources
 from tools.labs.render_target import OffscreenRenderTarget
 
 

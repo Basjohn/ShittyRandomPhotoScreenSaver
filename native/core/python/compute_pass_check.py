@@ -539,7 +539,7 @@ class Reference:
 
     def close(self) -> None:
         from OpenGL import GL as gl
-        from rendering.quick.render.gl_resources import delete_program
+        from tools.gl_reference.gl_resources import delete_program
 
         with self.target.current():
             for kind, name in self.objects:
@@ -552,7 +552,7 @@ class Reference:
         self.target.close()
 
     def program(self, name: str) -> int:
-        from rendering.quick.render.gl_resources import compile_compute_program
+        from tools.gl_reference.gl_resources import compile_compute_program
 
         if name not in self.programs:
             self.programs[name] = compile_compute_program(_scenes().shaders()[name], label=f"n33 {name}")

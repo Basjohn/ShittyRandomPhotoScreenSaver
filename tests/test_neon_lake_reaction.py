@@ -10,11 +10,11 @@ from rendering.gl_programs.neon_lake_basin_program import NEON_VERTEX_SOURCE
 from rendering.gl_programs.shockwave_grid_program import (
     SHOCKWAVE_DEPTH, SHOCKWAVE_EVENTS, shockwave_height,
 )
-from rendering.quick.scene3d.heightfield import HeightfieldTexture
-from rendering.quick.scene3d.stream import StreamRing
+from tools.gl_reference.heightfield import HeightfieldTexture
+from tools.gl_reference.stream import StreamRing
 from tests.test_scene3d_heightfield import _VERTEX
 from tools.labs.render_target import OffscreenRenderTarget
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 pytestmark = pytest.mark.qt
 
@@ -25,7 +25,7 @@ class _SurfaceProbe:
     SIZE = 65
 
     def __init__(self, terrain):
-        from rendering.quick.render.gl_resources import compile_program
+        from tools.gl_reference.gl_resources import compile_program
         from tools.labs.neon_growth_probe import GrowthSettler, ShoreTracer
 
         self.capture = OffscreenRenderTarget(self.SIZE, self.SIZE)

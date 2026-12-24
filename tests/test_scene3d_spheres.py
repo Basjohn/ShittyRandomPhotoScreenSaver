@@ -12,7 +12,7 @@ import pytest
 from OpenGL import GL as gl
 
 from rendering.gl_programs import scene3d_spheres as spheres
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 pytestmark = pytest.mark.qt
 
@@ -69,7 +69,7 @@ void main() {
 
 class _Scene:
     def __init__(self):
-        from rendering.quick.render.gl_resources import compile_program
+        from tools.gl_reference.gl_resources import compile_program
         from tools.labs.render_target import OffscreenRenderTarget
         self.capture = OffscreenRenderTarget(WIDTH, HEIGHT)
         self.program = compile_program(_VERTEX, _FRAGMENT, label="sphere impostor test")
@@ -195,7 +195,7 @@ void main() {
 
 
 def _cluster_picture(scene, members, blend):
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     program = compile_program(_CLUSTER_VERTEX, _CLUSTER_FRAGMENT, label="cluster test")
     try:
         centre = tuple(sum(m[i] for m in members) / len(members) for i in range(3))
@@ -271,7 +271,7 @@ def test_a_sphere_s_quad_holds_all_of_it_and_nothing_off_screen_costs_the_screen
     """A sphere crossing the near plane drew a full-screen quad: beads level with the eye but far to its side, hundreds
     in a full scene, were each tested at every pixel (21 Dec). The quad now bounds the part past the near plane: every
     pixel that sees the sphere is still in it, none of them nearer than the quad stands (``depth_greater``)."""
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
 
     rng = np.random.default_rng(21)
     crossing = [(*rng.uniform(-0.6, 0.6, 2), rng.uniform(-0.35, 0.15), rng.uniform(0.02, 0.5)) for _ in range(120)]

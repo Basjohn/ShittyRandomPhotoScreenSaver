@@ -25,12 +25,11 @@ from contextlib import contextmanager
 from functools import cache
 from typing import Iterator
 
-from rendering.lazy_gl import gl_module
+from OpenGL import GL as gl
+from OpenGL.raw.GL.VERSION import GL_4_4 as _gl44
 
-from rendering.quick import gl_query
+from tools.gl_reference import gl_query
 
-gl = gl_module("OpenGL.GL", __name__, "gl")
-_gl44 = gl_module("OpenGL.raw.GL.VERSION.GL_4_4", __name__, "_gl44")
 
 # A slot is reused three rotations (dozens of frames) after its fence: waiting at all means
 # the GPU is that far behind, and a second is already a hang, not a slow frame.
@@ -44,8 +43,7 @@ def _map_flags() -> int:
 
 @cache
 def _bindings() -> dict:
-    """Per buffer target: its binding, start, size and offset-alignment queries (built at the first GL use, so the
-    module's import never loads PyOpenGL: ``rendering.lazy_gl``)."""
+    """Per buffer target: its binding, start, size and offset-alignment queries."""
     return {
         int(gl.GL_UNIFORM_BUFFER): (gl.GL_UNIFORM_BUFFER_BINDING, gl.GL_UNIFORM_BUFFER_START,
                                     gl.GL_UNIFORM_BUFFER_SIZE, gl.GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT),

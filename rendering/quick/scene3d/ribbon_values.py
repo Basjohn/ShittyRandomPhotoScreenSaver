@@ -1,4 +1,4 @@
-"""The ribbon primitive's values (moved from ``rendering.quick.scene3d.ribbon`` 8 Dec, step 6): its draw's uniforms,
+"""The ribbon primitive's values (moved from the OpenGL stage 8 Dec, step 6): its draw's uniforms,
 colour grade and sweep, GL-free, so Waveform's native record never loads PyOpenGL (that module's
 ``RibbonPrimitive`` imports them back)."""
 from __future__ import annotations

@@ -26,7 +26,7 @@ from core.ribbon_geometry import MAX_PATH_SAMPLES
 from core.ribbon_packet import MAX_RIBBONS, pack_ribbons
 from core.ribbon_ring import RibbonRing
 from core.settings.framed_camera import perspective_matrix
-from rendering.quick.scene3d.ribbon import RibbonPrimitive
+from tools.gl_reference.ribbon import RibbonPrimitive
 from tools.labs.render_target import OffscreenRenderTarget
 from tools import artifact_paths  # noqa: E402
 from tools import evidence_media  # noqa: E402
@@ -162,7 +162,7 @@ def run(output, frames):
             producer_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
         receipt['implementation_sha256'] = {name: hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in (
             'core/ribbon_packet.py', 'core/ribbon_ring.py', 'core/ribbon_frames.py', 'rendering/gl_programs/ribbon.py',
-            'rendering/quick/scene3d/ribbon.py', 'rendering/quick/scene3d/stream.py')}
+            'tools/gl_reference/ribbon.py', 'tools/gl_reference/stream.py')}
         receipt['source_revision'] = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
         receipt['tracked_diff_sha256'] = hashlib.sha256(subprocess.check_output(['git', 'diff', '--binary', 'HEAD'], cwd=ROOT)).hexdigest()
         receipt['image_sha256'] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in output.glob('*.png')}

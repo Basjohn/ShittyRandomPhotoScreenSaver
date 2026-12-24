@@ -4,9 +4,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import Iterator
 
-from rendering.lazy_gl import gl_module
-
-gl = gl_module("OpenGL.GL", __name__, "gl")
+from OpenGL import GL as gl
 
 
 @contextmanager

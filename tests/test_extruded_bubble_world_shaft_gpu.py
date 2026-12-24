@@ -3,7 +3,7 @@ import math
 
 import numpy as np
 import pytest
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 
 def _constant_pattern(source):
@@ -22,7 +22,7 @@ def _constant_pattern(source):
 def world_shaft(qt_app):
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import FULLSCREEN_BLOCK, FULLSCREEN_DEFAULTS, SHAFT_FRAGMENT
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.pass_block_gl import PassBlockGL
     from tools.labs.render_target import OffscreenRenderTarget
 
@@ -308,7 +308,7 @@ def test_scene_main_shadows_actual_contribution_centroid_not_fixed_depth(qt_app)
     from OpenGL import GL
     from rendering.gl_programs.extruded_bubble_program import (FULL_VERTEX, FULLSCREEN_BLOCK, FULLSCREEN_DEFAULTS,
                                                                SHAFT_FRAGMENT)
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
     from tools.pass_block_gl import PassBlockGL
     from tools.labs.render_target import OffscreenRenderTarget
 

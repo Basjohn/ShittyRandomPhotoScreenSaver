@@ -69,6 +69,13 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
 - [x] **D6, left:** `tools/preflip_pack.py` and its three tests stay. The audit overlooked that [the table after the
       flip](../Tasks/NativeModes.md) is still open and is measured with it; the tool goes with that table.
 
+### Batch 2, built
+
+- [x] **C2, step 1, the split:** `rendering/quick/scene3d/` keeps the shader texts, layouts, sizes and values; the
+      classes that draw stand in `tools/gl_reference/` with the link helper, the state reads and the offscreen target
+      (24 Dec). `lazy_gl`, the program cache, `grid` and `shadows` are deleted. No shader text and no value changed.
+      `tests/test_product_imports_no_pyopengl.py` holds it, in place of the two guards that watched the lazy binding.
+
 ### Batch 3, built
 
 - [x] **B4, one route for links:** `engine/link_routes.py` decides for every card; the display manager keeps one line a

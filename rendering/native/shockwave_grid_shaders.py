@@ -4,7 +4,7 @@
 The Python renderer (``rendering.quick.visualizer.implementations.shockwave_grid``) draws three programs
 (``rendering.gl_programs.neon_lake_basin_program``: the basin, the skyline and the sky, each one std140 pass block)
 in a grown and an ungrown build (``neon_program``), and its scene target's light shafts
-(``rendering.quick.scene3d.shafts``: a downsample and two gathers). Each native pack here is one of those texts with
+(``rendering.gl_programs.scene3d_shafts``: a downsample and two gathers). Each native pack here is one of those texts with
 what the native core needs and OpenGL does not:
 
 - each block member named for its program (``uEye`` -> ``basin_u_eye``, the record or settings field that fills it:

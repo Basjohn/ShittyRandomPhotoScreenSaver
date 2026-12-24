@@ -490,28 +490,3 @@ def test_mirror_cubes_reflect_the_environment_in_the_studios_production_render(q
     assert np.abs(images[repr((True, "env"))] - images[repr((True, "none"))]).max() > 20     # reflected
     assert np.array_equal(images[repr((False, "env"))], images[repr((False, "none"))])     # mirror off: no effect
     controller.close()
-
-
-# ------------------------------------------------------------------ settled environment seam
-def _gl_free_environment():
-    from rendering.quick.scene3d.environment import BackdropEnvironment
-
-    class _Environment(BackdropEnvironment):          # the real fade bookkeeping; texture names stand in for GL
-        def _allocate(self, index, size):
-            self._slots[index] = [index + 1, size, None]
-
-        def _upload(self, index, rgba, size):
-            pass
-    return _Environment("test")
-
-
-def test_a_settled_environment_shows_fully_on_the_first_frame_whatever_the_blend_time():
-    backdrop = {"identity": "photo", "size": (4, 2), "rgba": bytes(32)}
-    for blend_s in (None, 0.5, 6.0):                  # 6 s: a transition longer than BLEND_S + 1
-        settled = _gl_free_environment()
-        settled.settle(backdrop, 10.0, blend_s)
-        texture, previous, blend = settled.textures(backdrop, 10.0, blend_s)
-        assert (bool(texture), previous, blend, settled.uploads) == (True, 0, 1.0, 1)
-        # Negative control: the same first frame without the seam is still fading in.
-        fresh = _gl_free_environment()
-        assert fresh.textures(backdrop, 10.0, blend_s)[2] == 0.0

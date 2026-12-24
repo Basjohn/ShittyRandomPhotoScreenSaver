@@ -179,7 +179,7 @@ handbook do.
 | Visualizer visual tuning: offscreen preview, side-by-side sheets, measurement, pixel-identity proof | `Docs/Guides/Visualizer_Visual_Tuning.md` |
 | Shared lab context/target, production-host input experiments, bounded capture and retirement | `Docs/Guides/Visualizer_Labs.md`; `tools/labs/render_target.py` |
 | Shared ribbon history/width frames, oriented GPU prototype and open admission gates | `Docs/Reference/Ribbon_Path.md`; `core/ribbon_geometry.py` |
-| Shared planar reflection ownership, mirrored camera and rough receiver filtering | `Docs/Reference/Scene3D_Resources.md` → Planar reflections; `rendering/quick/scene3d/reflection.py` |
+| Shared planar reflection ownership, mirrored camera and rough receiver filtering | `Docs/Reference/Scene3D_Resources.md` → Planar reflections; `tools/gl_reference/reflection.py` |
 | Settings: what is out of line, which rows belong side by side, wasted space, and how much shorter each page gets (23 Dec list) | [Settings_Alignment.md](Docs/Tasks/Settings_Alignment.md) |
 | The 21 Dec waste audit of the Vulkan path and the native core: work that never reaches the picture, per pass, and what a new primitive must know to stay cheap | [Vulkan_Waste_Audit.md](Docs/Tasks/Vulkan_Waste_Audit.md); tool `tools/visualizer_replay/native_pass_waste.py` |
 | Waveform native performance (closed): accepted savings, cost per part, disproved causes | `Docs/Historical_Work/Waveform_Performance_Investigation.md`; latest figures in `Docs/Tasks/Performance.md` 8.W |
@@ -192,7 +192,7 @@ handbook do.
 | Waveform operator-selected recovery image, brightness constraints and reproducible material settings | `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` §6; `Docs/Reference/Images/Waveform_Ribbon_Material_Baseline_20261103.png`; companion `.capture.json` |
 | Waveform Ribbon recorded-audio motion bake-off and full Visualizer controls/migration | `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` §5.1; `tools/labs/waveform_ribbon_music_bakeoff.py`; `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` |
 | The operator's visual improvements of 22 Dec 2026 (Sphere's flicker, tracer and fragments, the Pause glyph, Extruded Spectrum's cast shadow, Shadow Theatre, Rain Slick, Smoke Signals, Crescent Gap) | `Docs/Tasks/VisualImprovements.md` |
-| Shared retained Waveform scene, neutral appearance inputs and shaders | `rendering/quick/scene3d/waveform.py`; `core/waveform_ribbon_scene.py`; `core/ribbon_style.py`; `rendering/gl_programs/waveform_ribbon.py` |
+| Shared retained Waveform scene, neutral appearance inputs and shaders | `rendering/quick/scene3d/waveform_plan.py`; `core/waveform_ribbon_scene.py`; `core/ribbon_style.py`; `rendering/gl_programs/waveform_ribbon.py` |
 | Waveform reaction model: travelling energy pulse, Reaction Modes, flow rule, fixed response (Adaptive Response opt-in), Kick Accent, whole-ribbon floor lift (floor first), no-twitch rules, Auto-Zoom (Follow Loudness, Follow Pulse) | `Docs/Reference/Waveform_Ribbon_Migration_Plan.md` → Current reaction model; `core/waveform_ribbon_dynamics.py`; `Docs/TestSuite.md` → Waveform reaction gates |
 | Theme Studio: opening from the Themes page, its preview process and the stage; the draft; save, export, import | `Docs/Architecture/Settings_Theme_Architecture.md` (Theme Studio); `Docs/Tasks/Design/Theme_Studio.md`; `ui/studio/appearance/`; `ui/studio/editor_controller.py` |
 | Visualizer Studio: adapter contract, the one spec-to-Studio translator (`spec_properties`), framings, preview Rotate, Save / Save Camera, canonical preset writes and restore guarantee; the preview and window drawn through the native route on OpenGL and Vulkan (the Studio does not open where the core refuses a window) | `Docs/Reference/Visualizer_Studio.md`; `ui/studio/registry.py`; `ui/studio/adapter.py`; `ui/studio/schema.py`; `ui/studio/pages.py`; `ui/studio/native_viewport.py` |
@@ -319,5 +319,3 @@ into prose. Persisted-input compatibility bridges are documented as architecture
 `Docs/Architecture/Persisted_Input_Compatibility.md` (user-data protection, horizon-gated — not a backlog); caller-dead
 residue is deleted outright, not tracked in a register. When paths move, update this router and all live
 cross-references in the same change.
-
-

@@ -43,7 +43,7 @@ class _GridProbe(_SurfaceProbe):
     def draw(self, *args, **kwargs):
         from rendering.gl_programs.heightfield import heightfield_origin_rect
         from rendering.gl_programs.neon_terrain_extent import overlay_fields
-        from rendering.quick.scene3d.heightfield import HeightfieldTexture
+        from tools.gl_reference.heightfield import HeightfieldTexture
         from tools.labs.neon_growth_probe import ShoreTracer
         gl.glUseProgram(self.program)
         gl.glUniform3f(gl.glGetUniformLocation(self.program, "uTerrainGrid"), *heightfield_grid_transform(self.terrain))

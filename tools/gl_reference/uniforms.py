@@ -21,17 +21,18 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import Callable, Iterator, Mapping
 
-from rendering.lazy_gl import gl_module
+from OpenGL import GL as gl
 
 from rendering.gl_programs.scene3d import SCENE3D_FRAME_BLOCK_BINDING, SCENE3D_PASS_BLOCK_BINDING, Scene3DBlockLayout
-from rendering.quick.scene3d.stream import StreamRing
+from tools.gl_reference.stream import StreamRing
 
-gl = gl_module("OpenGL.GL", __name__, "gl")
 
 # Well clear of the points Qt Quick's own shaders use; restored after every use anyway.
 SCENE3D_UNIFORM_BINDING = SCENE3D_FRAME_BLOCK_BINDING
+
 # A pass block's binding (``SCENE3D_PASS_BLOCK_BINDING``): its program's sources state it, the pass binds it.
 PASS_BLOCK_BINDING = SCENE3D_PASS_BLOCK_BINDING
+
 # Every copy of a pass block is written at the uniform-buffer offset alignment (at most 256 bytes), and every pass
 # block fits in it. A ring's slot holds 64 copies, so a fence falls every dozen frames or more, never every frame.
 _PASS_COPY = 256

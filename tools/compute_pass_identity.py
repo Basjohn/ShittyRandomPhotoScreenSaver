@@ -62,14 +62,13 @@ def counting(counter: dict[str, int]):
     """Count every GL call the render modules make inside the scope."""
     from OpenGL import GL
     from OpenGL.raw.GL.VERSION import GL_4_4
-    from rendering.lazy_gl import resolve
-    from rendering.quick import gl_query
+    from tools.gl_reference import gl_query
     swapped, helpers = [], []
     for name, module in list(sys.modules.items()):
-        if module is None or not name.startswith("rendering."):
+        if module is None or not name.startswith("tools.gl_reference."):
             continue
         for attribute, original in (("gl", GL), ("_gl44", GL_4_4)):
-            if resolve(getattr(module, attribute, None)) is original:   # a module binding GL at first use too
+            if getattr(module, attribute, None) is original:
                 swapped.append((module, attribute, original))
                 setattr(module, attribute, _Counting(original, counter))
     for helper in _QUERY_HELPERS:
@@ -240,8 +239,8 @@ def _read_buffer(buffer, count, dtype):
 
 def pass_motion_tile_max(target):
     from OpenGL import GL as gl
-    from rendering.quick.scene3d.motion import MotionBlur
-    from rendering.quick.scene3d.resources import MeshResources
+    from tools.gl_reference.motion import MotionBlur
+    from tools.gl_reference.resources import MeshResources
     outputs, calls = {}, {}
     rng = np.random.default_rng(1234)
     for width, height in ((97, 61), (300, 770), (1920, 1080), (2560, 1440)):
@@ -274,8 +273,9 @@ def pass_motion_tile_max(target):
 def pass_population_scan(target):
     from OpenGL import GL as gl
     from rendering.gl_programs.scene3d import SCENE3D_GLSL
-    from rendering.quick.scene3d.population import POPULATION_FIRST_BINDING, CompactedPopulation
-    from rendering.quick.scene3d.resources import MeshResources
+    from rendering.quick.scene3d.population import POPULATION_FIRST_BINDING
+    from tools.gl_reference.population import CompactedPopulation
+    from tools.gl_reference.resources import MeshResources
     hooks = SCENE3D_GLSL + """
 uniform float uThreshold;
 uniform uint uSeed;
@@ -337,8 +337,8 @@ _EDGE_FIELD_CHANNELS = {"luma": 1, "blur": 1, "edge": 1, "ping": 2, "pong": 2, "
 
 def pass_edge_field(target):
     from OpenGL import GL as gl
-    from rendering.quick.scene3d.edge_field import EdgeField
-    from rendering.quick.scene3d.resources import MeshResources
+    from tools.gl_reference.edge_field import EdgeField
+    from tools.gl_reference.resources import MeshResources
     outputs, calls = {}, {}
     for (width, height), (low, high) in (((1920, 1080), (0.04, 0.2)), ((333, 517), (0.02, 0.1))):
         resources, field = MeshResources("identity"), EdgeField("identity")
@@ -372,8 +372,8 @@ _PROPAGATION_COST = ("uniform float uChannel;\n"
 
 def pass_propagation_field(target):
     from OpenGL import GL as gl
-    from rendering.quick.scene3d.propagation_field import PropagationField
-    from rendering.quick.scene3d.resources import MeshResources
+    from tools.gl_reference.propagation_field import PropagationField
+    from tools.gl_reference.resources import MeshResources
     outputs, calls = {}, {}
     sources = [(-0.7, 0.0, 0.0), (0.5, 0.3, 0.2), (0.1, -0.35, 0.05)]
     set_cost = {"uChannel": 0.3}     # the cost's values (the seed's pass block since N1.6)
@@ -415,9 +415,9 @@ def pass_waveform_fields(target):
     """The Waveform world field (atmosphere) and the yielding floor's field (section + blur) from one packet."""
     from dataclasses import replace
     from core.waveform_ribbon_scene import FLOOR_CONTACT, Floor
-    from rendering.quick.scene3d.floor_give import FloorGiveField
-    from rendering.quick.scene3d.ribbon import RibbonPrimitive
-    from rendering.quick.scene3d.waveform_field import WaveformField
+    from tools.gl_reference.floor_give import FloorGiveField
+    from tools.gl_reference.ribbon import RibbonPrimitive
+    from tools.gl_reference.waveform_field import WaveformField
     from rendering.gl_programs.waveform_atmosphere import FIELD_ROWS, FIELD_RIBBONS
     from rendering.gl_programs.waveform_floor_give import FLOOR_GIVE_ROWS
     outputs, calls = {}, {}
@@ -499,8 +499,8 @@ def pass_fog_volume(target):
     samples the medium, the steady share and the camera mapping."""
     from OpenGL import GL as gl
     from rendering.gl_programs.fog_volume import fog_inject_source
-    from rendering.quick.render.gl_resources import compile_compute_program, delete_program
-    from rendering.quick.scene3d.fog_volume import FogMarch, FogVolume
+    from tools.gl_reference.gl_resources import compile_compute_program, delete_program
+    from tools.gl_reference.fog_volume import FogMarch, FogVolume
     outputs, calls = {}, {}
     program = compile_compute_program(fog_inject_source(_FOG_MEDIUM), label="identity fog medium")
     medium = _fog_medium_uniforms(program)
@@ -542,8 +542,8 @@ def pass_heightfield(target):
     """Neon Lake's two-component heightfield (height, distance to the bank): the upload and what a consumer
     samples (``.r``/``.g``, linear) from it."""
     from rendering.gl_programs.heightfield import HEIGHTFIELD_MAX_SIZE
-    from rendering.quick.scene3d.heightfield import HeightfieldTexture
-    from rendering.quick.scene3d.resources import MeshResources
+    from tools.gl_reference.heightfield import HeightfieldTexture
+    from tools.gl_reference.resources import MeshResources
     outputs, calls = {}, {}
     rng = np.random.default_rng(57)
     for size in (65, HEIGHTFIELD_MAX_SIZE):
@@ -568,8 +568,8 @@ def pass_waveform_slope(target):
     """Waveform's floor slope map (baked once from the height map): every mip level and what the floor shader
     samples (``.rg``, trilinear and anisotropic)."""
     from OpenGL import GL as gl
-    from rendering.quick.scene3d.resources import MeshResources
-    from rendering.quick.scene3d.waveform import _slope_texture
+    from tools.gl_reference.resources import MeshResources
+    from tools.gl_reference.waveform import _slope_texture
     outputs, calls = {}, {}
     rng = np.random.default_rng(91)
     for size in (256, 1024):
@@ -623,8 +623,8 @@ def pass_defocus(target):
     """Extruded Bubble's near-layer defocus: a fixed layer (colour and circle of confusion, max-blended), every
     level of the circle after the composite's mip build, and the composite's pixels over a fixed background."""
     from OpenGL import GL as gl
-    from rendering.quick.scene3d.defocus import SCENE_DEFOCUS_GLSL, DefocusLayer
-    from rendering.quick.scene3d.resources import MeshResources
+    from tools.gl_reference.defocus import SCENE_DEFOCUS_GLSL, DefocusLayer
+    from tools.gl_reference.resources import MeshResources
     outputs, calls = {}, {}
     fragment = _DEFOCUS_SCENE_FRAGMENT.format(defocus=SCENE_DEFOCUS_GLSL)
     max_radius = 40.0
@@ -690,8 +690,8 @@ def pass_scene_motion_blur(target):
     from OpenGL import GL as gl
     from rendering.gl_programs.portable import pack_block
     from rendering.quick.scene3d.motion import motion_blur_tile
-    from rendering.quick.scene3d.resources import MeshResources, bind_frame
-    from rendering.quick.scene3d.target import SceneTarget
+    from tools.gl_reference.resources import MeshResources, bind_frame
+    from tools.gl_reference.target import SceneTarget
     outputs, calls = {}, {}
     vertex, fragment, block = _moving_program()
 
@@ -795,8 +795,8 @@ def _module_copy(module_name: str, ref: str, copies: dict):
 
 
 def _paired_edge_field(mod, target, size):
-    from rendering.quick.scene3d.resources import MeshResources
-    resources, field = MeshResources("paired"), mod("rendering.quick.scene3d.edge_field").EdgeField("paired")
+    from tools.gl_reference.resources import MeshResources
+    resources, field = MeshResources("paired"), mod("tools.gl_reference.edge_field").EdgeField("paired")
     photo = _photo(*size, 1)
     run = lambda index: field.texture(resources, photo, size, ("time", index), 0.04, 0.2)
 
@@ -809,7 +809,7 @@ def _paired_edge_field(mod, target, size):
 
 
 def _paired_propagation_field(mod, target, size):
-    from rendering.quick.scene3d.resources import MeshResources
+    from tools.gl_reference.resources import MeshResources
     resources = MeshResources("paired")
     field = mod("rendering.quick.scene3d.propagation_field").PropagationField("paired", "paired", _PROPAGATION_COST)
     sources = [(-0.7, 0.0, 0.0), (0.5, 0.3, 0.2), (0.1, -0.35, 0.05)]
@@ -823,8 +823,8 @@ def _paired_propagation_field(mod, target, size):
 
 def _paired_fog(mod, target, grid):
     from OpenGL import GL as gl
-    from rendering.quick.render.gl_resources import compile_compute_program, delete_program
-    volume = mod("rendering.quick.scene3d.fog_volume").FogVolume("paired")
+    from tools.gl_reference.gl_resources import compile_compute_program, delete_program
+    volume = mod("tools.gl_reference.fog_volume").FogVolume("paired")
     source = mod("rendering.gl_programs.fog_volume").fog_inject_source(_FOG_MEDIUM)
     program = compile_compute_program(source, label="paired fog medium")
     medium = _fog_medium_uniforms(program)
@@ -842,10 +842,10 @@ def _paired_fog(mod, target, grid):
 
 def _paired_motion(mod, target, size):
     from OpenGL import GL as gl
-    from rendering.quick.scene3d.resources import MeshResources
+    from tools.gl_reference.resources import MeshResources
     width, height = size
     rng = np.random.default_rng(5)
-    resources, blur = MeshResources("paired"), mod("rendering.quick.scene3d.motion").MotionBlur("paired")
+    resources, blur = MeshResources("paired"), mod("tools.gl_reference.motion").MotionBlur("paired")
     scene = _texture(width, height, gl.GL_RGBA8, rng.integers(0, 256, (height, width, 4)).astype(np.uint8),
                      (gl.GL_RGBA, gl.GL_UNSIGNED_BYTE))
     velocity = _texture(width, height, gl.GL_RG16F, rng.integers(-64, 65, (height, width, 2)).astype(np.float32) / 4)
@@ -861,8 +861,8 @@ def _paired_motion(mod, target, size):
 
 def _paired_defocus(mod, target, size):
     from OpenGL import GL as gl
-    from rendering.quick.scene3d.resources import MeshResources
-    module = mod("rendering.quick.scene3d.defocus")
+    from tools.gl_reference.resources import MeshResources
+    module = mod("tools.gl_reference.defocus")
     width, height = size
     target.resize(width, height)
     resources, layer = MeshResources("paired"), module.DefocusLayer("paired")
@@ -889,10 +889,10 @@ def _paired_scene_motion(mod, target, size, samples):
     from types import SimpleNamespace
     from OpenGL import GL as gl
     from rendering.gl_programs.portable import pack_block
-    from rendering.quick.scene3d.resources import MeshResources, bind_frame
+    from tools.gl_reference.resources import MeshResources, bind_frame
     vertex, fragment, block = _moving_program()
-    mod("rendering.quick.scene3d.motion")
-    target_module = mod("rendering.quick.scene3d.target")
+    mod("tools.gl_reference.motion")
+    target_module = mod("tools.gl_reference.target")
     width, height = size
     target.resize(width, height)
     resources, scene = MeshResources("paired"), target_module.SceneTarget("paired")
@@ -936,16 +936,16 @@ def _paired_scene_motion(mod, target, size, samples):
 def _paired_sampled(kind):
     def factory(mod, target, size):
         from OpenGL import GL as gl
-        from rendering.quick.scene3d.resources import MeshResources
+        from tools.gl_reference.resources import MeshResources
         resources = MeshResources("paired")
         if kind == "heightfield":
             from rendering.gl_programs.heightfield import HEIGHTFIELD_MAX_SIZE
-            field = mod("rendering.quick.scene3d.heightfield").HeightfieldTexture("paired", components=2)
+            field = mod("tools.gl_reference.heightfield").HeightfieldTexture("paired", components=2)
             data = np.random.default_rng(1).normal(0, 1, (HEIGHTFIELD_MAX_SIZE,) * 2 + (2,)).astype(np.float32)
             texture, drop = field.ensure(HEIGHTFIELD_MAX_SIZE, data.tobytes()), field.release
         else:
             height = np.random.default_rng(1).normal(0, 1, (1024, 1024)).astype(np.float32)
-            texture = mod("rendering.quick.scene3d.waveform")._slope_texture(height)
+            texture = mod("tools.gl_reference.waveform")._slope_texture(height)
             drop = lambda: gl.glDeleteTextures([texture])
         # The consumer's fetches alone: the sampling draw into a kept RGBA32F image, no allocation or readback.
         width, height = size
@@ -977,18 +977,18 @@ def _paired_sampled(kind):
 
 
 PAIRED = {
-    "edge_field": (("rendering.quick.scene3d.edge_field",), _paired_edge_field, ((1920, 1080),)),
+    "edge_field": (("tools.gl_reference.edge_field",), _paired_edge_field, ((1920, 1080),)),
     "propagation_field": (("rendering.quick.scene3d.propagation_field",), _paired_propagation_field,
                           ((1920, 1080), (300, 700))),
-    "fog_volume": (("rendering.gl_programs.fog_volume", "rendering.quick.scene3d.fog_volume"), _paired_fog,
+    "fog_volume": (("rendering.gl_programs.fog_volume", "tools.gl_reference.fog_volume"), _paired_fog,
                    ((128, 72, 128),)),
-    "motion_tile_max": (("rendering.quick.scene3d.motion",), _paired_motion, ((2560, 1440), (3840, 2160))),
-    "defocus": (("rendering.quick.scene3d.defocus",), _paired_defocus, ((2560, 1440), (3840, 2160))),
-    "scene_motion_blur": (("rendering.quick.scene3d.motion", "rendering.quick.scene3d.target"),
+    "motion_tile_max": (("tools.gl_reference.motion",), _paired_motion, ((2560, 1440), (3840, 2160))),
+    "defocus": (("tools.gl_reference.defocus",), _paired_defocus, ((2560, 1440), (3840, 2160))),
+    "scene_motion_blur": (("tools.gl_reference.motion", "tools.gl_reference.target"),
                           lambda mod, target, case: _paired_scene_motion(mod, target, *case),
                           (((1920, 1080), 1), ((2560, 1440), 4), ((3840, 2160), 4))),
-    "heightfield": (("rendering.quick.scene3d.heightfield",), _paired_sampled("heightfield"), ((2560, 1440),)),
-    "waveform_slope": (("rendering.quick.scene3d.waveform",), _paired_sampled("slope"), ((2560, 1440),)),
+    "heightfield": (("tools.gl_reference.heightfield",), _paired_sampled("heightfield"), ((2560, 1440),)),
+    "waveform_slope": (("tools.gl_reference.waveform",), _paired_sampled("slope"), ((2560, 1440),)),
 }
 
 
@@ -996,7 +996,7 @@ def paired(out: Path, ref: str, names, rounds: int) -> int:
     """GPU time of each named owner at ``ref`` and in the working tree, alternated call by call (``rounds`` pairs
     after warm-up); medians, the median paired difference and its p10..p90 spread."""
     from OpenGL import GL as gl
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
     out.mkdir(parents=True, exist_ok=True)
     target = OffscreenRenderTarget(64, 64, label="compute pass identity paired")
     report = {"driver": target.driver, "ref": ref, "rounds": rounds, "cases": {}}
@@ -1060,7 +1060,7 @@ def paired(out: Path, ref: str, names, rounds: int) -> int:
 
 
 def record(out: Path, names) -> int:
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
     out.mkdir(parents=True, exist_ok=True)
     target = OffscreenRenderTarget(64, 64, label="compute pass identity")
     from PySide6 import QtCore

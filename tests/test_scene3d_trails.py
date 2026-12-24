@@ -61,8 +61,8 @@ def test_each_ghost_draws_with_its_own_copy_of_its_pass_block():
     from contextlib import contextmanager
     from types import SimpleNamespace
 
-    from rendering.quick.scene3d.motion import set_motion_values
-    from rendering.quick.scene3d.trails import draw_ghosts
+    from tools.gl_reference.motion import set_motion_values
+    from tools.gl_reference.trails import draw_ghosts
 
     block = lib.Scene3DBlockLayout.of("Ghosts", (("uProgress", "float"), ("uProgressBefore", "float"),
                                                  ("uViewport", "vec2"), ("uGhostFade", "float"), ("uDepth", "float")))

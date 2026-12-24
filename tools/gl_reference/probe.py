@@ -39,9 +39,9 @@ from rendering.gl_programs.scene3d_probe import (
 from rendering.gl_programs.scene3d_probe import SCENE3D_PROBE_GLSL
 
 from rendering.gl_programs.portable import portable_program
-from rendering.quick import gl_query
-from rendering.quick.render.gl_resources import compile_program, delete_program
-from rendering.quick.scene3d.uniforms import PassBlocks
+from tools.gl_reference import gl_query
+from tools.gl_reference.gl_resources import compile_program, delete_program
+from tools.gl_reference.uniforms import PassBlocks
 
 
 _PREFILTER_VERTEX = """#version 460 core

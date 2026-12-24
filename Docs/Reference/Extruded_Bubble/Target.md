@@ -206,7 +206,7 @@ defocus and HDR now exist). Kept as the 2026-10-17 starting point.*
 | Large populations | `CompactedPopulation`, compute seam | None for thousands of micro-bubbles |
 | Camera-facing sprites/streaks | `particles.py` (additive, no depth) | Additive light only: cannot draw depth-correct transparent shells |
 | Materials | GGX/Smith/Schlick, environment BRDF (`scene3d.py`); thin-layer refraction/dispersion (`refraction.py`, `spectral.py`) | No sphere-shell thin-film interference; refraction samples a photograph, not the rendered scene behind |
-| Environment light | `BackdropEnvironment` (photo copy) | No procedural underwater environment (surface, window, caustics, depth falloff) |
+| Environment light | The photo copy (N4.j) | No procedural underwater environment (surface, window, caustics, depth falloff) |
 | Noise | `scene3d_sky.py` lattice noise/fbm on the integer hash | Reusable for ripples/caustics |
 | Framed camera | shared `core/settings/framed_camera.py` capability consumed by Neon Lake and EB | Reuse it; no copied camera owner or layout profile |
 | Shadows | Planar/directional silhouette primitives | Not demanded by the target (see §1) |

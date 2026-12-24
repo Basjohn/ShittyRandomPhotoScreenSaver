@@ -59,32 +59,27 @@ resize drag does not reallocate per frame. The owner releases the target: a
 transition at the host's ``park()`` after each run, a Visualizer mode when it
 retires. Failed deletions keep their handles for retry.
 
-``warm`` allocates the same textures ahead of a run, one unit per call (S10): the
-target, its resolve copies, the motion-blur chain, the bloom chain. At 3840x2160 each
-unit costs 1-3.5 ms of CPU; allocated at the run's first frame together they cost the
-render thread 10-29 ms. Nothing is held between runs that ``park()`` does not already
-release: the next transition's warm-up allocates again.
+``warm`` allocates the same textures ahead of a run, one unit per call (S10).
 """
 from __future__ import annotations
 
-from contextlib import contextmanager
 import ctypes
+from contextlib import contextmanager
+from types import SimpleNamespace
 from typing import Iterator
 
-from rendering.lazy_gl import gl_module
+from OpenGL import GL as gl
 
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
-from rendering.gl_programs.scene3d import (SCENE_EMISSION_GLSL, SCENE_EMISSION_OUTPUT_GLSL, SCENE_OIT_GLSL,
-                                          SCENE_OUTPUT_DITHER_GLSL, Scene3DBlockLayout)
-from rendering.quick import gl_query
-
-from .frame import SceneFrame, item_pixel_rect, item_quad_vertex_source, scene_output_frame
-from .motion import MOTION_BLUR_PROGRAMS, MotionBlur
-from .post import BLOOM_PROGRAMS, FULLSCREEN_VERTEX_SOURCE, BloomChain
-from .shafts import SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS, LightShafts, ShaftLight
-from .uniforms import PASS_BLOCK_BINDING, PassBlocks
-
-gl = gl_module("OpenGL.GL", __name__, "gl")
+from rendering.gl_programs.scene3d import SCENE_OIT_GLSL, SCENE_OUTPUT_DITHER_GLSL, Scene3DBlockLayout
+from tools.gl_reference import gl_query
+from rendering.quick.scene3d.frame import SceneFrame, _clip_turn, item_pixel_rect, item_quad_vertex_source
+from rendering.quick.scene3d.motion import MOTION_BLUR_PROGRAMS
+from tools.gl_reference.motion import MotionBlur
+from tools.gl_reference.post import BLOOM_PROGRAMS, BloomChain
+from rendering.quick.scene3d.post import FULLSCREEN_VERTEX_SOURCE
+from tools.gl_reference.shafts import SHAFT_PROGRAMS, SHAFT_SAMPLES_PROGRAMS, LightShafts, ShaftLight
+from tools.gl_reference.uniforms import PASS_BLOCK_BINDING, PassBlocks
 
 SCENE_TARGET_BUCKET = 64
 
@@ -106,10 +101,12 @@ SCENE_COMPOSITE_BLOCK = Scene3DBlockLayout.of("SceneComposite", (
     ("uSamples", "int"),
     ("uSceneRotation", "int"),      # an oriented composite: the scene's quarter turns
 ))
+
 # The resolves and the background capture.
 SCENE_RESOLVE_BLOCK = Scene3DBlockLayout.of("SceneResolve", (("uSamples", "int"), ("uHasDepth", "int")))
 _COMPOSITE_BLOCK_GLSL = SCENE_COMPOSITE_BLOCK.glsl(PASS_BLOCK_BINDING)
 _RESOLVE_BLOCK_GLSL = SCENE_RESOLVE_BLOCK.glsl(PASS_BLOCK_BINDING)
+
 # The item quad every composite draws with: the composite block in both stages.
 SCENE_COMPOSITE_VERTEX = item_quad_vertex_source(_COMPOSITE_BLOCK_GLSL)
 
@@ -178,6 +175,7 @@ void main() {
     FragColor = vec4(accum.rgb / max(accum.a, 1e-5) * coverage, coverage);
 }
 """
+
 _OIT_RESOLVE_SAMPLES_FRAGMENT = """#version 460 core
 layout(location = 0) out vec4 FragColor;
 layout(binding = 0) uniform sampler2DMS uAccum;
@@ -220,6 +218,7 @@ vec4 sceneOverlayBloom(vec4 scene, ivec2 texel) {
     return vec4(light * uOpacity, scene.a * uOpacity);
 }
 """
+
 _COMPOSITE_OVERLAY_BLOOM_FRAGMENT = _COMPOSITE_HEADER + "layout(binding = 0) uniform sampler2D uScene;\n" + _OVERLAY_BLOOM_GLSL + """
 void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy) - uOrigin;
@@ -227,6 +226,7 @@ void main() {
     FragColor = sceneOverlayBloom(texelFetch(uScene, texel, 0), texel);
 }
 """
+
 _COMPOSITE_OVERLAY_BLOOM_SAMPLES_FRAGMENT = _COMPOSITE_HEADER + _RESOLVE_GLSL + _OVERLAY_BLOOM_GLSL + """
 void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy) - uOrigin;
@@ -234,7 +234,6 @@ void main() {
     FragColor = sceneOverlayBloom(sceneResolved(texel), texel);
 }
 """
-
 _SHAFT_GLOW = "    vec3 glow = texture(uBloom, (vec2(texel) + 0.5) * uBloomScale).rgb * uBloomStrength;\n"
 
 
@@ -263,6 +262,7 @@ vec4 sceneOverlay(vec4 colour) {
     return vec4(colour.rgb / colour.a, colour.a * uOpacity);
 }
 """
+
 _COMPOSITE_OVERLAY_FRAGMENT = _COMPOSITE_HEADER + "layout(binding = 0) uniform sampler2D uScene;\n" + _OVERLAY_GLSL + """
 void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy) - uOrigin;
@@ -270,6 +270,7 @@ void main() {
     FragColor = sceneOverlay(texelFetch(uScene, texel, 0));
 }
 """
+
 _COMPOSITE_OVERLAY_SAMPLES_FRAGMENT = _COMPOSITE_HEADER + _RESOLVE_GLSL + _OVERLAY_GLSL + """
 void main() {
     ivec2 texel = ivec2(gl_FragCoord.xy) - uOrigin;
@@ -302,6 +303,7 @@ void main() {
     Depth = vec4(uHasDepth == 1 ? viewDepthFromDepthTexture(texelFetch(uDepth, texel, 0).r) : 1.0);
 }
 """
+
 _BACKGROUND_SAMPLES_FRAGMENT = """#version 460 core
 layout(location = 0) out vec4 Colour;
 layout(location = 1) out vec4 Depth;
@@ -410,19 +412,6 @@ def _end_programs(multisampled: bool, bloom: bool, motion: bool, overlay: bool,
     return tuple(programs)
 
 
-def warm_run_resources(target: "SceneTarget", trails, size: tuple[int, int] | None, samples: int, *,
-                       motion_blur: bool = False, bloom: bool = False, with_trails: bool = False,
-                       overlay: bool = False, shafts: bool = False) -> bool:
-    """One step of allocating ahead what a run will allocate at its first frames, for a
-    renderer whose scene draws through ``target`` at ``size`` device pixels (and ``trails``
-    when on). True once nothing is left, or when the run draws without a target."""
-    if size is None or not samples:
-        return True
-    if not target.warm(size, samples, motion_blur=motion_blur, bloom=bloom, overlay=overlay, shafts=shafts):
-        return False
-    return not with_trails or trails.warm(target)
-
-
 # The plain textures the bloom chain samples (its source: the scene, its resolve, the emission, its resolve).
 _BLOOM_SOURCE_KEYS = frozenset({"colour", "emission", "resolve_texture", "emission_resolve"})
 
@@ -473,6 +462,16 @@ def _new_framebuffer(label: str) -> int:
     if not framebuffer:
         raise RuntimeError(f"{label} framebuffer allocation failed")
     return framebuffer
+
+
+def scene_output_frame(frame):
+    """The same quad placed back in Quick's physical window for the existing target composite."""
+    quarters = getattr(frame, "scene_output_rotation", 0)
+    if not quarters:
+        return frame
+    return SimpleNamespace(viewport=frame.scene_output_viewport, logical_size=frame.logical_size,
+                           matrix_values=_clip_turn(frame.matrix_values, 4 - quarters), quad_vao=frame.quad_vao,
+                           scene_output_rotation=quarters, scene_output_viewport=frame.scene_output_viewport)
 
 
 class SceneTarget:

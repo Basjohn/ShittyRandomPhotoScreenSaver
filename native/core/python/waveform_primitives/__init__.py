@@ -420,9 +420,10 @@ def chain_reference(variant: str = "box") -> dict:
     import numpy as np
     from OpenGL import GL as gl
 
-    from rendering.gl_programs.mip_chain import MIP_BOX_TEXTS, dispatch_mip_chain, mip_levels
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.render.gl_resources import compile_compute_program, compile_program, delete_program
+    from rendering.gl_programs.mip_chain import MIP_BOX_TEXTS, mip_levels
+    from tools.gl_reference.mip_chain import dispatch_mip_chain
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference.gl_resources import compile_compute_program, compile_program, delete_program
 
     if variant not in ("box", "driver"):
         raise ValueError(f"unknown chain reference {variant!r}")
@@ -623,9 +624,10 @@ def reference_frames(variant: str = "taps") -> dict:
     from OpenGL import GL as gl
 
     from rendering.gl_programs.conventions import conventions_block
-    from rendering.gl_programs.mip_chain import MIP_BOX_COMP, MIP_BOX_RGBA8_COMP, dispatch_mip_chain
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.render.gl_resources import compile_compute_program, compile_program, delete_program
+    from rendering.gl_programs.mip_chain import MIP_BOX_COMP, MIP_BOX_RGBA8_COMP
+    from tools.gl_reference.mip_chain import dispatch_mip_chain
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference.gl_resources import compile_compute_program, compile_program, delete_program
 
     if variant not in REFERENCE_VARIANTS:
         raise ValueError(f"unknown reference variant {variant!r}")

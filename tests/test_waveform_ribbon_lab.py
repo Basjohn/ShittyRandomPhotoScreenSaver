@@ -75,7 +75,7 @@ def test_missing_floor_map_allocates_nothing_and_a_failed_upload_retires_precedi
                                                                                             missing):
     from dataclasses import replace
     from OpenGL import GL as gl
-    import rendering.quick.scene3d.waveform as scene
+    import tools.gl_reference.waveform as scene
     created=[]
     create=gl.glCreateTextures
     def record(*args):
@@ -83,7 +83,7 @@ def test_missing_floor_map_allocates_nothing_and_a_failed_upload_retires_precedi
         created.append(int(args[2][0]))
         return result
     from rendering.gl_programs.mip_chain import MIP_BOX_TEXTS
-    from rendering.quick.render.gl_resources import compile_compute_program, delete_program
+    from tools.gl_reference.gl_resources import compile_compute_program, delete_program
     monkeypatch.setattr(gl,'glCreateTextures',record)
     with lab.target.current():
         # The maps' chains are the box kernel's (N5.4): its programs by format, as the scene's resources hold them.

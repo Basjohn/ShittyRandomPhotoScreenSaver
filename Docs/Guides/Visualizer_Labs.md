@@ -75,5 +75,5 @@ See `Docs/Reference/Bubble_Gradient.md` for the current contract.
 requirements are in `Docs/Reference/Waveform_Ribbon_Lab_Plan.md` (Perspective only; Orthographic removed 5 Nov 2026).
 The scene lab is `tools/labs/waveform_ribbon_lab.py` (flat landmark renders and lit renders beside the mock; status in
 Lab Plan WR-03). Its `Lab` owns only the offscreen target, fixture and explicit camera around the shared retained
-`rendering/quick/scene3d/waveform.py:WaveformScene`; production callers supply their existing Quick frame/context. Use
+`tools/gl_reference/waveform.py:WaveformScene` (the native core draws the product's). Use
 `.artifacts/evidence/` for explicit retained output and `.artifacts/scratch/` for disposable checks.

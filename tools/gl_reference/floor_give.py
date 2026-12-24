@@ -2,9 +2,9 @@
 from OpenGL import GL as gl
 from rendering.quick.scene3d.waveform_values import (EDGE_FADE, floor_give_values)
 from PySide6.QtGui import QOpenGLContext
-from rendering.quick import gl_query
-from rendering.quick.scene3d.compute import DispatchBlocks,bound_image,dispatch
-from rendering.quick.scene3d.resources import MeshResources,warm_programs
+from tools.gl_reference import gl_query
+from tools.gl_reference.compute import DispatchBlocks, bound_image, dispatch
+from tools.gl_reference.resources import MeshResources, warm_programs
 from rendering.gl_programs.waveform_atmosphere import FIELD_RIBBONS
 from rendering.gl_programs.waveform_floor_give import (FLOOR_GIVE_SECTION_COMPUTE,FLOOR_GIVE_BLUR_COMPUTE,
                                                        FLOOR_GIVE_ROWS,FLOOR_GIVE_SECTION_BLOCK,

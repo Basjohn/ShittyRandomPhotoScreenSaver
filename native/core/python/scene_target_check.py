@@ -1445,9 +1445,9 @@ def reference_frames(core, packs: dict, case_dpr: float, glow: float, card: tupl
     from OpenGL import GL as gl
 
     from rendering.native.scene_targets import bucket_pixels
-    from rendering.quick.render.gl_resources import compile_program, delete_program
-    from rendering.quick.scene3d.resources import MeshResources
-    from rendering.quick.scene3d.target import SceneTarget
+    from tools.gl_reference.gl_resources import compile_program, delete_program
+    from tools.gl_reference.resources import MeshResources
+    from tools.gl_reference.target import SceneTarget
     from tools.labs.render_target import OffscreenRenderTarget
 
     st = _scene_module()
@@ -1573,9 +1573,9 @@ def python_cost(core, packs: dict, size: tuple[int, int], samples: int, frames: 
 
     from OpenGL import GL as gl
 
-    from rendering.quick.render.gl_resources import compile_program, delete_program
-    from rendering.quick.scene3d.resources import MeshResources
-    from rendering.quick.scene3d.target import SceneTarget
+    from tools.gl_reference.gl_resources import compile_program, delete_program
+    from tools.gl_reference.resources import MeshResources
+    from tools.gl_reference.target import SceneTarget
     from tools.labs.render_target import OffscreenRenderTarget
 
     st = _scene_module()

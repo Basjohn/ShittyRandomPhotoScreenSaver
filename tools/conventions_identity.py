@@ -72,7 +72,7 @@ def _check_conventions_binding(tally: dict) -> None:
     from PySide6.QtGui import QOpenGLContext
 
     from rendering.gl_programs.conventions import SCENE3D_CONVENTIONS_BLOCK_BINDING
-    from rendering.quick.render import gl_resources
+    from tools.gl_reference import gl_resources
 
     context = QOpenGLContext.currentContext()
     # The registry is keyed by the context's native pointer (R-198), never id() of a wrapper.
@@ -420,7 +420,7 @@ class _PairInputs:
         import ctypes
 
         from OpenGL import GL as gl
-        from rendering.quick.render.gl_resources import compile_program
+        from tools.gl_reference.gl_resources import compile_program
 
         if not self._fill:
             self._fill = compile_program(_FILL_MS_VERTEX, _FILL_MS_FRAGMENT, label="pair multisample fill")
@@ -443,7 +443,7 @@ class _PairInputs:
 
     def release(self) -> None:
         from OpenGL import GL as gl
-        from rendering.quick.render.gl_resources import delete_program
+        from tools.gl_reference.gl_resources import delete_program
 
         for _target, texture in self._textures.values():
             gl.glDeleteTextures(1, [texture])
@@ -616,7 +616,7 @@ def _draw_pair_program(vertex: str, fragment: str, inputs: _PairInputs, vao: int
     import numpy as np
     from OpenGL import GL as gl
     from rendering.gl_programs.conventions import SCENE3D_CONVENTIONS_BLOCK_BINDING, conventions_block
-    from rendering.quick.render.gl_resources import compile_program, delete_program
+    from tools.gl_reference.gl_resources import compile_program, delete_program
 
     try:
         program = compile_program(vertex, fragment, label="conventions pair")
@@ -690,7 +690,7 @@ def pairs(out: Path, ref: str) -> int:
 
     import numpy as np
     from OpenGL import GL as gl
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
     from tools.vulkan_shader_readiness import discover
 
     out.mkdir(parents=True, exist_ok=True)

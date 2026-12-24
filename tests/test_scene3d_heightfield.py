@@ -16,10 +16,10 @@ from rendering.gl_programs.heightfield import (
     sample_heightfield_curve,
 )
 from rendering.gl_programs.heightfield_glsl import HEIGHTFIELD_GLSL, HEIGHTFIELD_WIRE_GLSL
-from rendering.quick.scene3d import heightfield as texture_module
-from rendering.quick.scene3d.heightfield import HeightfieldTexture
+from tools.gl_reference import heightfield as texture_module
+from tools.gl_reference.heightfield import HeightfieldTexture
 from tools.labs.render_target import OffscreenRenderTarget
-from rendering.quick.render.gl_resources import delete_program
+from tools.gl_reference.gl_resources import delete_program
 
 
 pytestmark = pytest.mark.qt
@@ -47,7 +47,7 @@ void main() {{
 
 
 def _draw_heightfield_probe(capture, texture: HeightfieldTexture, size: int, width: int, height: int):
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
 
     program = compile_program(_VERTEX, _probe_fragment(width, height), label="heightfield sampler probe")
     vao = int(gl.glGenVertexArrays(1))
@@ -82,7 +82,7 @@ def _draw_heightfield_probe(capture, texture: HeightfieldTexture, size: int, wid
 
 def _draw_custom_probe(texture: HeightfieldTexture, size: int, width: int, height: int,
                        fragment: str, label: str):
-    from rendering.quick.render.gl_resources import compile_program
+    from tools.gl_reference.gl_resources import compile_program
 
     program = compile_program(_VERTEX, fragment, label=label)
     vao = int(gl.glGenVertexArrays(1))

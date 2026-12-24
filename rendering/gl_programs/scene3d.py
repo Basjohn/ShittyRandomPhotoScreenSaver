@@ -23,13 +23,13 @@ What an effect gets from ``SCENE3D_GLSL``:
   analytic split-sum BRDF (no lookup texture to allocate);
 * ``sceneCastOnPlane`` / ``sceneSoftRect`` -- soft planar shadows on the photograph;
   ``ScenePiece`` / ``scenePiecePoint`` / ``scenePieceShadow`` -- any rigid piece and its shadow,
-  drawn by ``rendering.quick.scene3d.shadows``;
+  drawn MIN-blended;
 * ``sceneStreak`` -- camera-facing motion streaks for sparks and debris;
 * ``sceneParticleAt`` / ``sceneParticleStreak`` -- a particle's drag-and-fall flight and its
-  streak (a streak with no trail is a soft sprite), drawn by ``rendering.quick.scene3d.particles``;
+  streak (a streak with no trail is a soft sprite), drawn additively;
 * ``scenePlanePoint`` / ``scene3d_grid_vertex_source`` -- the bendable grid surface: an effect
   writes ``vec3 sceneDisplace(vec2 uv)`` and gets a subdivided photograph (density by tier,
-  ``scene3d_grid_size``) with normals, drawn by ``rendering.quick.scene3d.grid``;
+  ``scene3d_grid_size``) with normals;
 * ``sceneEnvironment`` / ``sceneReflectionUv`` / ``sceneEnvironmentLight`` -- photo reflections:
   a glossy surface reflects a blurred, renderer-owned copy of a photograph
   (``rendering.quick.scene3d.environment``) where its reflected ray points;
@@ -1094,9 +1094,9 @@ def scene3d_particle_streak(matrix: tuple[float, ...], item_size: tuple[float, f
     return scene3d_streak(matrix, item_size, tail, head, width, corner)
 
 
-# ---- std140 uniform blocks (pure layout; the GL buffer is rendering.quick.scene3d.uniforms) ----
+# ---- std140 uniform blocks (pure layout) ----
 
-# The uniform-buffer binding every compute program declares its dispatch block at (``rendering.quick.scene3d.compute``
+# The uniform-buffer binding every compute program declares its dispatch block at (``tools.gl_reference.compute``
 # binds it; see ``COMPUTE_BLOCK_BINDING`` there for why this number).
 SCENE3D_COMPUTE_BLOCK_BINDING = 16
 # The uniform-buffer binding reserved in every shader for the conventions block (``SrpssConventions``,
@@ -1105,12 +1105,12 @@ SCENE3D_COMPUTE_BLOCK_BINDING = 16
 # uses (the draws' scene block 15, the dispatch block 16) and of the ones Qt Quick's own shaders use (the low ones).
 SCENE3D_CONVENTIONS_BLOCK_BINDING = 17
 # The uniform-buffer binding a draw program declares its pass block at (N1.6: a program's loose uniforms gathered into
-# one std140 block, ``PassBlocks`` in ``rendering.quick.scene3d.uniforms``). Each pass binds its own copy for its draws
+# one std140 block, ``PassBlocks`` in ``tools.gl_reference.uniforms``). Each pass binds its own copy for its draws
 # and leaves the point unbound, so nothing inherits it; clear of the scene block (15), the dispatch block (16) and the
 # conventions block (17). A program's samplers take the low bindings (their texture units), so on Vulkan, where
 # samplers and blocks share one binding namespace per program, nothing collides.
 SCENE3D_PASS_BLOCK_BINDING = 18
-# A renderer's per-frame draw blocks (``rendering.quick.scene3d.uniforms.UniformBlock``): their sources state it, and
+# A renderer's per-frame draw blocks (``tools.gl_reference.uniforms.UniformBlock``): their sources state it, and
 # ``attach`` points a program's block at it too.
 SCENE3D_FRAME_BLOCK_BINDING = 15
 
@@ -1494,7 +1494,7 @@ def scene3d_orbit_project(point: Vec3, tilt: float, turn: float, *, camera: floa
     return vx * scale, vy * scale, vz
 
 
-# The scene target's output contract (moved from ``rendering.quick.scene3d.target`` 8 Dec, step 6: the native
+# The scene target's output contract (moved from the OpenGL stage 8 Dec, step 6: the native
 # programs read it, and that module loads PyOpenGL): a pass's emission output, and its weighted-blended OIT writes.
 # What an overlay pass writes to its emission output: the light, with its brightness in alpha
 # (the bloom chain's bright pass scales colour to alpha's brightness).

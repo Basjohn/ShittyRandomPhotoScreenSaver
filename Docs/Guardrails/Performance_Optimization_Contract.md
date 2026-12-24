@@ -622,8 +622,8 @@ and the GPU idles until the frame's next commands arrive. Waveform Ribbon (`wave
 (uniforms by name, per-pass save/restore fences); at the operator's TV card that alone held its render thread at 11-50
 ms a frame (5 Nov 2026). Look uniform locations up once per program, and let a mode that owns its frame's state use the
 shared primitives' `restore=False` contracts (`Docs/Reference/Scene3D_Resources.md`, "Owned frames") instead of reading
-state back per pass. Every state read that remains goes through `rendering/quick/gl_query.py` (the raw entry point into
-a ctypes buffer, 3.6 us against 14 us for PyOpenGL's checked getter): no module keeps a private reader. (The Python
+state back per pass. Every state read that remains goes through `tools/gl_reference/gl_query.py` (the raw entry point
+into a ctypes buffer, 3.6 us against 14 us for PyOpenGL's checked getter): no module keeps a private reader. (The Python
 Visualizer host's fences and the `node_path` overhead case that measured them went with the Python Visualizer draw.)
 
 **No readback in the product.** Nothing the product draws or computes on the GPU is read back to the CPU, and no

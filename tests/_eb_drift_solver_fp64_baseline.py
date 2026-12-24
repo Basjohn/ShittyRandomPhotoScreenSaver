@@ -15,8 +15,8 @@ import numpy as np
 from OpenGL import GL as gl
 
 from core.constants.extruded_bubble_world import WORLD_UNIT
-from rendering.quick import gl_query
-from rendering.quick.scene3d.stream import StreamRing
+from tools.gl_reference import gl_query
+from tools.gl_reference.stream import StreamRing
 from widgets.spotify_visualizer import extruded_bubble_drift as drift
 from widgets.spotify_visualizer.extruded_bubble_drift_log import STEP_FLOATS, STEP_HISTORY, STEP_INDEX, unpack_steps
 from widgets.spotify_visualizer.extruded_bubble_material_paths import PATH_NODES

@@ -33,8 +33,8 @@ from rendering.gl_programs.scene3d_shafts import (
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.portable import portable_program
 
-from .post import FULLSCREEN_VERTEX_SOURCE
-from .uniforms import PassBlocks
+from rendering.quick.scene3d.post import FULLSCREEN_VERTEX_SOURCE
+from tools.gl_reference.uniforms import PassBlocks
 
 
 

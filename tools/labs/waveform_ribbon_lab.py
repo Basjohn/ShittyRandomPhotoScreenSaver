@@ -46,8 +46,8 @@ from core.ribbon_ring import RibbonRing
 from core.ribbon_style import RibbonStrays
 from core.waveform_ribbon_scene import (Environment, Fog, Floor, Flow, Shaping, Recipe, SPEC,
     VIEW_SLOPE, FLOOR_CONTACT, PALETTE, hue_between)
-from rendering.quick.scene3d.waveform import (WaveformScene, gradient_at, colour_grade,
-    capped, floor_vertices, load_floor_textures)
+from tools.gl_reference.waveform import (WaveformScene, gradient_at, colour_grade, capped, floor_vertices,
+                                         load_floor_textures)
 from tools.labs.render_target import OffscreenRenderTarget
 from tools.labs.waveform_ribbon_targets import ENVELOPE
 from tools import artifact_paths  # noqa: E402

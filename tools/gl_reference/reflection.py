@@ -22,9 +22,10 @@ import weakref
 from OpenGL import GL as gl
 from PySide6.QtGui import QOpenGLContext
 
-from rendering.gl_programs.mip_chain import MIP_BOX_COMP, dispatch_mip_chain, mip_levels
-from rendering.quick import gl_query
-from rendering.quick.render.gl_resources import compile_compute_program, delete_program
+from rendering.gl_programs.mip_chain import MIP_BOX_COMP, mip_levels
+from tools.gl_reference.mip_chain import dispatch_mip_chain
+from tools.gl_reference import gl_query
+from tools.gl_reference.gl_resources import compile_compute_program, delete_program
 
 
 class PlanarReflection:

@@ -26,10 +26,10 @@ from rendering.gl_programs.fog_volume import (FOG_COMPOSITE_BLOCK, FOG_COMPOSITE
                                               fog_detail_noise, fog_march_source)
 from rendering.gl_programs.mist import FOG_TEXTURE_UNIT
 from rendering.gl_programs.portable import block_declaration, block_layout_from_glsl, pack_block
-from rendering.quick import gl_query
-from rendering.quick.render.gl_resources import compile_compute_program, delete_program
-from .compute import DispatchBlocks, bound_image, dispatch
-from .uniforms import PassBlocks
+from tools.gl_reference import gl_query
+from tools.gl_reference.gl_resources import compile_compute_program, delete_program
+from tools.gl_reference.compute import DispatchBlocks, bound_image, dispatch
+from tools.gl_reference.uniforms import PassBlocks
 
 MAX_FOG_CELLS = 256*256*128
 
@@ -239,7 +239,7 @@ class FogMarch:
 
     def _program(self, key, fragment):
         if key not in self._programs:
-            from rendering.quick.render.gl_resources import compile_program
+            from tools.gl_reference.gl_resources import compile_program
             self._programs[key] = compile_program(FOG_FULLSCREEN_VERTEX, fragment, label=f'{self.label} {key}')
         return self._programs[key]
 

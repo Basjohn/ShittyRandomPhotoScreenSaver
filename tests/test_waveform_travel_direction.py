@@ -93,7 +93,7 @@ def test_a_live_change_fades_out_swaps_hidden_and_fades_back_without_touching_th
 
 def test_the_world_grade_stays_in_the_world():
     from core.waveform_ribbon_scene import Recipe
-    from rendering.quick.scene3d.waveform import colour_grade, gradient_at
+    from tools.gl_reference.waveform import colour_grade, gradient_at
     from rendering.quick.scene3d.waveform_plan import history_grade
     nodes, (x0, x1), share = colour_grade(Recipe(grade_range=(-4., 9.)), .6)[:3]
     mirrored, (m0, m1), _ = history_grade((nodes, (x0, x1), share), np.diag((-1., 1., 1., 1.)))

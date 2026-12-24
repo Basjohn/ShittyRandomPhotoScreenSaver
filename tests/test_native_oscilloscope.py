@@ -547,7 +547,7 @@ def test_a_turned_card_keeps_the_scene_in_the_windows_frame(quarters, qt_app):
     from core.visualizer_engine import oscilloscope_native_schema as schema_module
     from rendering import native
     from rendering.native.mode import CompositeStep, _card as card_json, program_json, schema_table_entry
-    from rendering.quick.scene3d.target import _bucket
+    from tools.gl_reference.target import _bucket
     from rendering.quick.visualizer import native_route
 
     core = native.load(MODULE_DIR)

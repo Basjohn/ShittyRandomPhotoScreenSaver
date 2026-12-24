@@ -96,8 +96,8 @@ def test_the_bloom_pass_takes_only_the_alpha_marked_light(qt_app):
     """A white field marked non-emissive stays put; a small emissive spot spreads a glow."""
     from types import SimpleNamespace
 
-    from rendering.quick.scene3d.resources import MeshResources
-    from rendering.quick.scene3d.target import SceneTarget
+    from tools.gl_reference.resources import MeshResources
+    from tools.gl_reference.target import SceneTarget
 
     capture = OffscreenRenderTarget(256, 144)
     resources, target = MeshResources("bloom test"), SceneTarget("bloom test")

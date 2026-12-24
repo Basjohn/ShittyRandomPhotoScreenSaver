@@ -3,10 +3,10 @@ import numpy as np
 from OpenGL import GL as gl
 from rendering.quick.scene3d.waveform_values import (field_values)
 from PySide6.QtGui import QOpenGLContext
-from rendering.quick import gl_query
-from rendering.quick.scene3d.compute import DispatchBlocks,bound_image,dispatch
-from rendering.quick.scene3d.resources import MeshResources,warm_programs
-from rendering.quick.scene3d.ribbon import ribbon_grade
+from tools.gl_reference import gl_query
+from tools.gl_reference.compute import DispatchBlocks, bound_image, dispatch
+from tools.gl_reference.resources import MeshResources, warm_programs
+from tools.gl_reference.ribbon import ribbon_grade
 from rendering.gl_programs.waveform_atmosphere import FIELD_BLOCK,FIELD_COMPUTE,FIELD_ROWS,FIELD_RIBBONS
 
 

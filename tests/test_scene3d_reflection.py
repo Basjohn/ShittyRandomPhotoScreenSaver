@@ -10,9 +10,9 @@ from OpenGL import GL as gl
 from core.settings.framed_camera import perspective_matrix
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.reflection import mirror_view
-from rendering.quick import gl_query
-from rendering.quick.render.gl_resources import compile_program, delete_program
-from rendering.quick.scene3d.reflection import PlanarReflection
+from tools.gl_reference import gl_query
+from tools.gl_reference.gl_resources import compile_program, delete_program
+from tools.gl_reference.reflection import PlanarReflection
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt

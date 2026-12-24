@@ -11,9 +11,8 @@ import numpy as np
 import pytest
 from OpenGL import GL as gl
 
-from rendering.quick.render.gl_resources import compile_program
-from rendering.quick.scene3d.probe import (SCENE3D_PROBE_GLSL, SceneProbe, scene3d_probe_face_of,
-                                           scene3d_probe_face_rotation)
+from tools.gl_reference.gl_resources import compile_program
+from tools.gl_reference.probe import SCENE3D_PROBE_GLSL, SceneProbe, scene3d_probe_face_of, scene3d_probe_face_rotation
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt

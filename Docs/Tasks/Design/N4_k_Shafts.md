@@ -24,7 +24,7 @@ needs no factoring into one owner, only EB's shaft stage cost recorded before it
 
 - [ ] Capture asymmetric source and receiver frames in each mode. Compare target sizing, content versus
   allocation, clamping, pass order, light coordinates, resolve and blending. Trace the original shared
-  `rendering/quick/scene3d/shafts.py` contract and [volume rules](../../Guides/Native_Port_Playbook.md#pb-e15).
+  `tools/gl_reference/shafts.py` contract and [volume rules](../../Guides/Native_Port_Playbook.md#pb-e15).
 - [ ] Factor the shared target, sampling and filtering declarations into one native program-building owner,
   moving one caller at a time. Keep source and final receiver inputs explicit. Resolve MSAA before source
   sampling. Any actual 3D volume uses a compute write in one pass, never slice rendering.

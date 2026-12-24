@@ -10,12 +10,12 @@ from core.ribbon_bursts import CAPACITY, STRIDE
 from rendering.gl_programs.portable import pack_block
 from rendering.gl_programs.ribbon_bursts import BURSTS_BLOCK, VERTEX, FRAGMENT
 from rendering.gl_programs.mist import FOG_OFF
-from rendering.quick import gl_query
-from rendering.quick.scene3d.resources import MeshResources, warm_programs
-from rendering.quick.scene3d.stream import StreamRing
-from rendering.quick.scene3d.particles import draw_particles
-from rendering.quick.scene3d.ribbon import GRADE_OFF
-from rendering.quick.scene3d.uniforms import PassBlocks
+from tools.gl_reference import gl_query
+from tools.gl_reference.resources import MeshResources, warm_programs
+from tools.gl_reference.stream import StreamRing
+from tools.gl_reference.particles import draw_particles
+from tools.gl_reference.ribbon import GRADE_OFF
+from tools.gl_reference.uniforms import PassBlocks
 
 
 #: The sparks' quad: its owner is the GL-free plan (the native route reads it without this module, step 6).

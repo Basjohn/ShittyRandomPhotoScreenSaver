@@ -17,7 +17,7 @@ STEADY_QUERY_BUDGET = 24
 
 def _count_queries(monkeypatch):
     from OpenGL import GL
-    from rendering.quick import gl_query
+    from tools.gl_reference import gl_query
     counts: dict[str, int] = {}
 
     def counting(owner, name):
@@ -42,10 +42,10 @@ def test_owned_storage_and_image_bindings_are_left_unbound_without_reads(qt_app,
     from tools.gl_error_policy import disable_per_call_gl_error_checking
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
-    from rendering.quick import gl_query
-    from rendering.quick.offscreen_target import OffscreenRenderTarget
-    from rendering.quick.scene3d.compute import bound_image
-    from rendering.quick.scene3d.stream import StreamRing
+    from tools.gl_reference import gl_query
+    from tools.gl_reference.offscreen_target import OffscreenRenderTarget
+    from tools.gl_reference.compute import bound_image
+    from tools.gl_reference.stream import StreamRing
     target = OffscreenRenderTarget(8, 8)
     ring = StreamRing('owned test ring', slots=3, slot_bytes=4096, hold_bytes=4096)
     texture = 0

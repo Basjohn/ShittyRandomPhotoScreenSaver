@@ -130,7 +130,7 @@ class OffscreenRenderTarget:
             raise RuntimeError("Offscreen target is closed")
         if not self._vao:
             with self.current():
-                from rendering.quick.scene3d.resources import MeshResources
+                from tools.gl_reference.resources import MeshResources
                 if self._mesh is None:
                     self._mesh = MeshResources("diagnostic quad")
                 self._vao = self._mesh.mesh("quad", (0., 0., 1., 0., 0., 1., 1., 1.), (2,))[0]

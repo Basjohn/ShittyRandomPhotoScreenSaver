@@ -1,7 +1,7 @@
 """Planar floor reflection: the mirror maths and the receiver's declarations (S3D-5). Pure; no GL state.
 
 A flat reflector at height ``h`` is rendered by drawing the scene through the camera mirrored in the plane
-(``mirror_view``) into ``rendering.quick.scene3d.reflection.PlanarReflection``. For a flat mirror the reflected image
+(``mirror_view``) into ``tools.gl_reference.reflection.PlanarReflection``. For a flat mirror the reflected image
 then lines up with the receiver pixel for pixel from any pose, so the receiver
 samples it at its own screen position. Preconditions: everything drawn into the
 reflection lies above the plane (no clip plane is applied), and the receiver itself is not drawn into it.

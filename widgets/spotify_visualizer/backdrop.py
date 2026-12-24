@@ -5,7 +5,7 @@ with reflections) gets the displayed ``PresentationImage`` downsampled once per 
 (``make_visualizer_backdrop``: a fast quarter-size pass, then a smooth one, about 1.4 ms for 4K)
 on the GUI thread by its owner, carried to the renderer in the mode's parameters like any other
 immutable value, and uploaded there into the renderer's own small mipmapped texture
-(``BackdropEnvironment``). No GL texture is shared with the background (PR-04's lent textures
+(``Reflection``). No GL texture is shared with the background (PR-04's lent textures
 stay its own) and the target being drawn is never read back.
 """
 from __future__ import annotations

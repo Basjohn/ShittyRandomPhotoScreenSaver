@@ -11,7 +11,7 @@ import ctypes
 from OpenGL import GL as gl
 
 from rendering.gl_programs.heightfield import HEIGHTFIELD_MAX_SIZE
-from rendering.quick import gl_query
+from tools.gl_reference import gl_query
 
 
 class HeightfieldTexture:

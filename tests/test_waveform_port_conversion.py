@@ -49,7 +49,7 @@ def driver_chains(source: str) -> int:
 
 
 def test_the_reflection_and_the_floor_maps_take_the_box_kernel():
-    for relative in ("rendering/quick/scene3d/reflection.py", "rendering/quick/scene3d/waveform.py"):
+    for relative in ("tools/gl_reference/reflection.py", "tools/gl_reference/waveform.py"):
         source = _text(relative)
         assert driver_chains(source) == 0, relative
         assert "dispatch_mip_chain" in source, relative
@@ -66,7 +66,7 @@ def test_the_reflection_chain_is_the_box_model_at_odd_sizes(qt_app):
     disable_per_call_gl_error_checking()
     from OpenGL import GL as gl
 
-    from rendering.quick.scene3d.reflection import PlanarReflection
+    from tools.gl_reference.reflection import PlanarReflection
     from tools.labs.render_target import OffscreenRenderTarget
 
     width, height = 37, 23
@@ -186,8 +186,8 @@ def test_the_pulse_field_is_read_linearly_with_its_edges_held(qt_app):
     from OpenGL import GL as gl
 
     from rendering.gl_programs.ribbon import PULSE_RIM_BINDING, PULSE_RIM_GLSL
-    from rendering.quick.render.gl_resources import compile_compute_program, delete_program
-    from rendering.quick.scene3d.pulse_rim import FIRST, LAST, SAMPLES, STEP, PulseRimField
+    from tools.gl_reference.gl_resources import compile_compute_program, delete_program
+    from tools.gl_reference.pulse_rim import FIRST, LAST, SAMPLES, STEP, PulseRimField
     from tools.labs.render_target import OffscreenRenderTarget
 
     rng = np.random.default_rng(385)
@@ -251,7 +251,7 @@ def nonzero_first_draws(source: str) -> list[str]:
 def test_every_ribbon_draw_counts_from_vertex_zero():
     from rendering.gl_programs import ribbon
 
-    source = _text("rendering/quick/scene3d/ribbon.py")
+    source = _text("tools/gl_reference/ribbon.py")
     assert nonzero_first_draws(source) == []
     # The body and both extensions are one draw: consecutive parts, each with its first vertex in the culled strip.
     continuous = ribbon.RIBBON_CONTINUOUS_VERTEX

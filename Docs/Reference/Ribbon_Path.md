@@ -100,7 +100,7 @@ These are CPU-projected wire cards, not GL/native scene images or material/light
 ## WR-02a oriented GPU prototype and input contract
 
 `core/ribbon_packet.py` owns immutable std430 packet admission. `rendering/gl_programs/ribbon.py` expands
-centripetal centre-line knots into independent oriented triangles. `rendering/quick/scene3d/ribbon.py` owns
+centripetal centre-line knots into independent oriented triangles. `tools/gl_reference/ribbon.py` owns
 only its context-local program/VAO and shared `StreamRing`; it does not own camera/target/depth/blend, a mode,
 clock, simulation or material authority. The standalone consumer is `tools/labs/ribbon_strip_probe.py`.
 No runtime mode imports this prototype; EB and all existing modes receive no work or appearance changes.

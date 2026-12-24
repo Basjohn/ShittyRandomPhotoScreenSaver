@@ -5,9 +5,11 @@ ones) is `Docs/Reference/Primitives.md`; this file keeps the resource-level deta
 
 **The native core draws every mode and transition and owns their GPU resources** (since 28 Nov 2026,
 [the engine's design](../Future_Work/Native_Core_P2_Engine_Design.md)); shader texts written for it are GLSL 4.60 for
-Vulkan, with OpenGL as the fallback. `rendering/quick/scene3d/` is the older Python OpenGL stage: labs, reference tools
-and tests still read it, no product path draws with it. Where a section below names its context-local resources, read it
-for the geometry, limits and rejected approaches, which still bind, and look up today's owner in `Primitives.md`.
+Vulkan, with OpenGL as the fallback. `rendering/quick/scene3d/` holds what the core's passes are made of: shader texts,
+block layouts, sizes and values. The older Python OpenGL stage that drew them stands in `tools/gl_reference/` (since 24
+Dec): two labs, the core's checks and tests read it, and no product module may import it
+(`tests/test_product_imports_no_pyopengl.py`). Where a section below names its context-local resources, read it for the
+geometry, limits and rejected approaches, which still bind, and look up today's owner in `Primitives.md`.
 
 Visualizer content quarter-turns use the shared scene-frame orientation and the target's existing final composite.
 The logical camera viewport swaps axes for odd turns, at unchanged uniform pixel scale; integer texels map back into
@@ -76,36 +78,12 @@ one `glBindTextures` call. There is no texture-binding cache: Qt may have change
 Frame admission already requires positive source/destination names; the binding helper never fills gaps with zero
 names, which would unbind all texture targets on that unit. Program retirement also retires sampler initialization.
 
-## Program links and the program binary cache
+## Program links
 
-Every custom GL program (Visualizer modes, transitions, scene3d passes, the background and backdrop nodes, the
-Visualizer clip; `BaseGLProgram.create_program` too) is linked by one function, `rendering/quick/render/gl_resources.py`
-`_link`, reached through `compile_program` / `compile_compute_program`; no other production module calls
-`glLinkProgram` (`tests/test_gl_program_cache.py` holds that). It links on the caller's render thread, in the frame or
-warm-up step that needs the program, as before.
-
-`_link` first asks the app-owned program binary cache (`rendering/quick/render/gl_program_cache.py`), because the
-driver's own shader cache is per executable path and every onefile build is a new path (R-180: Neon Lake's basin is one
-5-7 s cold `glLinkProgram` that holds every display):
-
-- **Key:** SHA-256 of the store's schema, the context's `GL_VENDOR` / `GL_RENDERER` / `GL_VERSION` strings, its
-  `GL_PROGRAM_BINARY_FORMATS`, and every stage's type and source in link order. A shader edit, a driver update or
-  another GPU is a clean miss; labels are not part of it.
-- **Location:** `<LOCALAPPDATA>/SRPSS/gl_program_cache/<key>.bin` via `core.platform_paths.user_local_root()`
-  (`$XDG_STATE_HOME` on Linux): outside the onefile extraction folder, shared by Standard, Dashboard and source
-  runs (the key carries everything that decides validity). No local root: the store is off and links behave as before.
-- **Hit:** the file's header (magic, schema, format, length, key, payload SHA-256) must check out and the format must be
-  one the driver lists, so `glProgramBinary` never raises a GL error that the node's per-frame drain would report;
-  the program is kept only when `GL_LINK_STATUS` is true. Neon Lake's basin: ~0.6 MB, loaded in ~30 ms.
-- **Miss:** the ordinary compile and link with `GL_PROGRAM_BINARY_RETRIEVABLE_HINT` set before linking, then
-  `glGetProgramBinary` and an atomic write (per-writer temporary, `os.replace`), so concurrent render threads or
-  processes never see a partial file. A damaged, foreign or driver-refused entry is a miss and is replaced; a failed
-  compile stores nothing; any I/O failure only skips the store.
-- **Bound:** after each write, least-recently-used entries (a hit refreshes the file time) are removed until the store
-  is within 64 MB (`MAX_CACHE_BYTES`; the whole app's programs are a few MB), with temporaries older than an hour.
-- **Diagnostics:** one INFO line per saved cold link (`[GL_PROGRAM_CACHE] <label> linked cold in N ms, saved K KB
-  (hits=h misses=m)`); a hit is a DEBUG line. Nothing runs between links: no thread, timer or poll, and gradual
-  warm-up still compiles one program per spaced, already-rendered frame (a hit just makes that step short).
+Every Python OpenGL program (labs, the reference stage, shader tests) is linked by one function,
+`tools/gl_reference/gl_resources.py` `_link`, reached through `compile_program` / `compile_compute_program`, and deleted
+through `delete_program`, which hands back the hold on the context's conventions buffer. The app's own store of program
+binaries went on 24 Dec: the product links nothing in Python, and the core has Qt's pipeline cache.
 
 Two-sampler warm passes remove five Python-to-GL calls. A bounded local measurement (32×32 offscreen context,
 7 batches of 4,000 warm `bind_frame` calls, sampler initialization excluded) measured 41.56 → 28.91 microseconds
@@ -123,7 +101,7 @@ data, with identical point/triangle UV coordinates.
 `rendering/gl_programs/heightfield.py` and `heightfield_glsl.py` share bilinear authored-zero water classification and
 opt-in positive cubic B-spline surface sampling, over the existing bendable mesh. Fragment-only helpers supply curved
 surface wire coordinates and contours; tessellation edges are not the artistic wireframe. Only admitted heightfield
-consumers import/use these primitives. `rendering/quick/scene3d/heightfield.py` owns one lazy immutable R32F or
+consumers import/use these primitives. `tools/gl_reference/heightfield.py` owns one lazy immutable R32F or
 explicitly requested two-component (RGBA32F storage since N1.7, uploaded as RG) texture per consumer/context, with
 upload-on-change and explicit unpack/texture/sampler restoration. The optional second channel holds authored distance to
 bilinear land support; its bounded separable distance transform runs at configuration, never on the logical or render
@@ -138,21 +116,15 @@ import this shader fragment or acquire its work. Neon Lake's source/authoring co
 
 ## Photo reflection resources
 
-`PhotoEnvironment` owns its photo copy, immutable texture and framebuffer. Named construction allocates the complete
-mip chain (`max(width, height).bit_length()` levels), preserves the existing sampler parameters and generates mipmaps
-on the owned texture. It never alters the lent presentation photo. The existing per-run identity reuses a completed
-copy; `park()` retires it. Actual copy drawing still binds its framebuffer and restores draw/read framebuffer,
-viewport and scissor state.
-
-Allocation and copy failures invalidate the cache identity and retire the incomplete texture. A failed deletion keeps
-its name with this owner for release retry; a partially written image cannot become a valid cached reflection.
-Named construction removes three owned-texture active/bind calls from allocation plus first copy. This is a bounded
-construction saving, with no measured steady-frame FPS claim. Eighteen representative Block Spins / Glass Shatter
-captures matched the preceding implementation byte-for-byte.
+The native core makes the photograph's small mipmapped copy (`rendering.native.mode.EnvironmentStep`), one a run, of
+`environment_size` (`rendering/quick/scene3d/environment.py`): the photograph's aspect, 256 pixels on the longer side,
+its levels by the shared box kernel (`rendering/gl_programs/mip_chain.py`), never the driver's. A Visualizer's
+reflection of the wallpaper crossfades from the old one over the transition that brings the new one, or
+`BACKDROP_BLEND_S` (`rendering.native.extruded_spectrum_values.Reflection`).
 
 ## Fog volume and detail march (S3D-7)
 
-- **`scene3d/fog_volume.py:FogVolume`:** one camera's coarse froxel grid.
+- **`tools/gl_reference/fog_volume.py:FogVolume`:** one camera's coarse froxel grid.
   - x and y follow the viewport; z is exponential in view depth. One view matrix and lens serve both projections.
   - A consumer's `fogMedium(world, radiance, extinction, steady)` compute source (`gl_programs/fog_volume.py`) is
     evaluated per cell.
@@ -186,11 +158,11 @@ captures matched the preceding implementation byte-for-byte.
 
 ## Planar reflections and rough receivers (S3D-5)
 
-`scene3d/reflection.py:PlanarReflection` owns one mipmapped RGBA16F target and depth renderbuffer, allocated lazily
-at the requested size. `gl_programs/reflection.py:mirror_view` mirrors the physical camera in a horizontal plane.
-The caller draws the same scene snapshot, excludes the receiver, disables winding culling and admits only geometry
-above the plane: this primitive does not yet clip crossing geometry. `end()` builds mips and restores the saved
-framebuffer, viewport, depth test/write mask and colour mask. Release belongs to the owning current context.
+`tools/gl_reference/reflection.py:PlanarReflection` owns one mipmapped RGBA16F target and depth renderbuffer, allocated
+lazily at the requested size. `gl_programs/reflection.py:mirror_view` mirrors the physical camera in a horizontal plane.
+The caller draws the same scene snapshot, excludes the receiver, disables winding culling and admits only geometry above
+the plane: this primitive does not yet clip crossing geometry. `end()` builds mips and restores the saved framebuffer,
+viewport, depth test/write mask and colour mask. Release belongs to the owning current context.
 
 The receiver samples the reflected scene at its projected position, with its own taps: Waveform's floor reads columns,
 and the shared receiver function (`textureGrad` streaks in segments) had no caller left and went on 24 Dec with its
@@ -436,7 +408,7 @@ collisions). The mirror test proves every unit-circle corner grazes the silhouet
 
 ## Scene probe
 
-`rendering/quick/scene3d/probe.py`: `SceneProbe(label, size)` owns one RGBA16F cube with a full mip chain, a depth
+`tools/gl_reference/probe.py`: `SceneProbe(label, size)` owns one RGBA16F cube with a full mip chain, a depth
 renderbuffer and a framebuffer. `capture(draw)` renders the six faces (GL's cube convention; each face's 3x3
 world-to-view rotation and a 90-degree projection are handed to the callback), then pre-filters every mip level from
 the one above over a Gaussian cone (32 taps, sampled across face edges, about two texels of that level wide), so
@@ -451,7 +423,7 @@ state and allocation.
 
 ## Defocus layer and HDR scenes
 
-`rendering/quick/scene3d/defocus.py`: `DefocusLayer` is depth of field for objects near the lens. `begin(w, h)`
+`tools/gl_reference/defocus.py`: `DefocusLayer` is depth of field for objects near the lens. `begin(w, h)`
 binds an RGBA16F premultiplied colour and an alpha-weighted circle of confusion in .rg of an RGBA16F (RG16F until
 N1.7; both mipmapped); the caller
 draws its near objects sharp with `SCENE_DEFOCUS_GLSL` `sceneDefocusWrite(premultiplied, alpha, cocPixels)`; `begin`
@@ -619,7 +591,7 @@ summed blending. Off, the program declares no such pass: no target, texture or b
 `core/ribbon_geometry.py` provides bounded absolute-coordinate CPU history and centripetal interpolation for new strips;
 see `Docs/Reference/Ribbon_Path.md`. The standalone CPU path probe is its current consumer. `core/ribbon_frames.py` adds
 the CPU transported/camera-facing width reference. Neither module migrates EB wakes. WR-02a adds the independent
-oriented SSBO strip prototype in `rendering/quick/scene3d/ribbon.py` and `rendering/gl_programs/ribbon.py`, admitted
+oriented SSBO strip prototype in `tools/gl_reference/ribbon.py` and `rendering/gl_programs/ribbon.py`, admitted
 packets in `core/ribbon_packet.py`. See the focused path reference for native proof and input-path separation: the
 current packet builder invokes the CPU test oracle, whose full rebuild timing is neither a software-rendering backend
 nor an app runtime cost. OIT, defocus, camera-facing GPU behavior, broader normal/precision/native proof and scene

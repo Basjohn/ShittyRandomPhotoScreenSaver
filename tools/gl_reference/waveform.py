@@ -8,7 +8,7 @@ import numpy as np
 from OpenGL import GL as gl
 from rendering.quick.scene3d.waveform_values import (colour_grade, gradient_at)
 from PySide6.QtGui import QOpenGLContext
-from rendering.quick import gl_query
+from tools.gl_reference import gl_query
 from core.ribbon_packet import KNOT_ROWS
 from core.ribbon_continuation import continuation_bounds, frustum_axial_span
 from core.waveform_ribbon_scene import Floor, Recipe, SPEC, FLOOR_CONTACT
@@ -18,21 +18,22 @@ from rendering.gl_programs.waveform_atmosphere import (BODY_FIELD_UNIT, MEDIUM_B
                                                        SKY_VERTEX, SKY_FRAGMENT)
 from rendering.gl_programs.portable import pack_block
 from rendering.gl_programs.mist import FOG_OFF
-from rendering.gl_programs.mip_chain import MIP_BOX_TEXTS, dispatch_mip_chain, mip_levels
+from rendering.gl_programs.mip_chain import MIP_BOX_TEXTS, mip_levels
+from tools.gl_reference.mip_chain import dispatch_mip_chain
 from rendering.gl_programs.reflection import mirror_view
-from rendering.quick.scene3d.fog_volume import FogVolume
-from rendering.quick.scene3d.floor_give import FloorGiveField, FLOOR_GIVE_UNIT
-from rendering.quick.scene3d.pulse_rim import PulseRimField
-from rendering.quick.scene3d.reflection import PlanarReflection
-from rendering.quick.scene3d.resources import MeshResources
-from rendering.quick.scene3d.ribbon import GRADE_STOPS, RibbonPrimitive, ribbon_grade
-from rendering.quick.scene3d.ribbon_bursts import RibbonBurstRenderer
-from rendering.quick.scene3d.waveform_field import WaveformField
-from rendering.quick.scene3d.target import SceneTarget
+from tools.gl_reference.fog_volume import FogVolume
+from tools.gl_reference.floor_give import FloorGiveField, FLOOR_GIVE_UNIT
+from tools.gl_reference.pulse_rim import PulseRimField
+from tools.gl_reference.reflection import PlanarReflection
+from tools.gl_reference.resources import MeshResources
+from tools.gl_reference.ribbon import GRADE_STOPS, RibbonPrimitive, ribbon_grade
+from tools.gl_reference.ribbon_bursts import RibbonBurstRenderer
+from tools.gl_reference.waveform_field import WaveformField
+from tools.gl_reference.target import SceneTarget
 
 # The scene target's multisampling and the floor's footprint: their owner is the GL-free plan (step 6).
 from rendering.quick.scene3d.waveform_plan import SCENE_SAMPLES, floor_vertices  # noqa: E402,F401
-ROOT=Path(__file__).resolve().parents[3]
+ROOT=Path(__file__).resolve().parents[2]
 
 
 # The scene owns the GL state of its whole frame: the render host's fence hands the inherited state back afterwards,
@@ -46,8 +47,8 @@ from rendering.quick.scene3d.waveform_plan import (capped, field_receiver_values
                                                    floor_images, floor_light_pass, floor_values, fog_focus, fog_grid,
                                                    frame_geometry, history_mist, history_mvp, medium_values,
                                                    reflection_size, sky_values, slope_pixels)
-from rendering.quick.scene3d.pulse_rim import pulse_rim_values  # noqa: E402
-from rendering.quick.scene3d.floor_give import floor_give_values  # noqa: E402
+from tools.gl_reference.pulse_rim import pulse_rim_values  # noqa: E402
+from tools.gl_reference.floor_give import floor_give_values  # noqa: E402
 
 
 @contextmanager
@@ -109,7 +110,7 @@ def _map_texture(pixels: np.ndarray, size: tuple[int, int], fmt: str, chains: di
 def _slope_texture(height: np.ndarray) -> int:
     """The slope map of a height map (``waveform_plan.slope_pixels``) as the floor reads it, its chain by a box-kernel
     program made for the call (``tools/compute_pass_identity.py``'s slope pass)."""
-    from rendering.quick.render.gl_resources import compile_compute_program, delete_program
+    from tools.gl_reference.gl_resources import compile_compute_program, delete_program
 
     program = compile_compute_program(MIP_BOX_TEXTS["rgba16f"], label="waveform slope chain")
     try:
@@ -483,5 +484,3 @@ class WaveformScene:
         data[:, 4 + 4::KNOT_ROWS, 3] = 0.  # tint share off: one known colour
         flat = type(packet)(data.tobytes(), packet.instances, packet.vertices, packet.world_origin, packet.coordinate_origin)
         self.ribbons.draw(flat, mvp, material=self.recipe.material, sweep_axis=(1.,0.,0.))
-
-

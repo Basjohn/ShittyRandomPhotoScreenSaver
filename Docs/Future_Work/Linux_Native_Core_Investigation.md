@@ -672,11 +672,12 @@ session/default sink or imply that fake transport proves actual services. No add
 PyOpenGL remains product-reachable (`main.py`'s own import went on 24 Dec):
 `rendering/quick/bootstrap.py::validate_current_opengl_context` queries actual GL/GLSL/vendor/renderer and required
 entry points. Native Waveform value generation still imports GL-owning `scene3d` modules, including
-floor/fog/ribbon/bursts/waveform; native Extruded Bubble uses `scene3d/defocus.py` and `probe.py`. Native route also
-reads `ribbon_bursts.BURST_QUAD`. These are migration seams, not grounds for deleting the dependency immediately. Move
-context validation to existing Qt/native ownership while preserving explicit GL capability refusal, then extract shared
-pure values from GL renderer modules with affected-mode parity/import-blocker checks. Independent GL reference tools
-remain valid development consumers. Only exclude the frozen dependency after both profiles/backends pass without it.
+floor/fog/ribbon/bursts/waveform; native Extruded Bubble uses `tools/gl_reference/defocus.py` and `probe.py`. Native
+route also reads `ribbon_bursts.BURST_QUAD`. These are migration seams, not grounds for deleting the dependency
+immediately. Move context validation to existing Qt/native ownership while preserving explicit GL capability refusal,
+then extract shared pure values from GL renderer modules with affected-mode parity/import-blocker checks. Independent GL
+reference tools remain valid development consumers. Only exclude the frozen dependency after both profiles/backends pass
+without it.
 
 The shared diagnostic passes source execution with the actual Windows and Debian accepted modules, including unshown
 host attach. Reports: `.artifacts/evidence/native_core/frozen_probe/20261203/{windows_source,linux_source}.json`.

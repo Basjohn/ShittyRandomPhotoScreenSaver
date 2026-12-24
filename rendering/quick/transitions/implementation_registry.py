@@ -173,17 +173,8 @@ def canonical_enabled_transition_ids(values: Iterable[object]) -> frozenset[str]
 #: N5.2h: the classes are value owners, so only the modules their values and scene descriptions read remain here. A
 #: module missing here is still imported, with the renderer's module: a larger unit, never a wrong one. Fix 7 (28 Nov):
 #: each entry is one a renderer module still imports (measured per module in a fresh process); the photo environment
-#: and its box kernel are the native layer's run modules (``native_background._RUN_MODULES``), not a renderer's. The GL
-#: modules bind PyOpenGL at first use (``rendering.lazy_gl``, the leaf every one of them imports), so none loads it.
+#: and its box kernel are the native layer's run modules (``native_background._RUN_MODULES``), not a renderer's.
 SHARED_RENDERER_MODULES = (
-    "rendering.lazy_gl",
-    "rendering.quick.gl_query",
-    "rendering.quick.scene3d.stream",
-    "rendering.quick.scene3d.compute",
-    "rendering.quick.scene3d.passes",
-    "rendering.quick.render.gl_program_cache",
-    "rendering.quick.render.gl_resources",
-    "rendering.quick.scene3d.uniforms",
     "rendering.quick.scene3d.resources",
     "rendering.quick.scene3d.post",
     "rendering.quick.transitions.directions",

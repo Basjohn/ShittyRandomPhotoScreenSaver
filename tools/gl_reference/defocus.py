@@ -37,9 +37,9 @@ from rendering.gl_programs.scene3d_defocus import SCENE_DEFOCUS_GLSL
 
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.portable import portable_program
-from rendering.quick import gl_query
-from rendering.quick.render.gl_resources import compile_program, delete_program
-from rendering.quick.scene3d.uniforms import PassBlocks
+from tools.gl_reference import gl_query
+from tools.gl_reference.gl_resources import compile_program, delete_program
+from tools.gl_reference.uniforms import PassBlocks
 
 _FINE_TAPS = 32
 

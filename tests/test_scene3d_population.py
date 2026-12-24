@@ -15,16 +15,12 @@ import pytest
 from OpenGL import GL as gl
 
 from rendering.gl_programs.scene3d import SCENE3D_GLSL, scene3d_random
-from rendering.quick import gl_query
-from rendering.quick.render.gl_resources import compile_program, delete_program
+from tools.gl_reference import gl_query
+from tools.gl_reference.gl_resources import compile_program, delete_program
 from rendering.quick.scene3d import population as population_module
-from rendering.quick.scene3d.population import (
-    POPULATION_DRAW_GLSL,
-    POPULATION_FIRST_BINDING,
-    POPULATION_GROUP,
-    CompactedPopulation,
-)
-from rendering.quick.scene3d.resources import MeshResources
+from rendering.quick.scene3d.population import POPULATION_DRAW_GLSL, POPULATION_FIRST_BINDING, POPULATION_GROUP
+from tools.gl_reference.population import CompactedPopulation
+from tools.gl_reference.resources import MeshResources
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt

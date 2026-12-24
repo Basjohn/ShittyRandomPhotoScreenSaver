@@ -9,9 +9,9 @@ disable_per_call_gl_error_checking()
 from OpenGL import GL as gl
 from core.ribbon_ring import RibbonRing
 from tests.test_ribbon_gpu import parallel_mvp
-from rendering.quick.scene3d.resources import MeshResources
-from rendering.quick.scene3d.ribbon import RibbonMaterial, RibbonPrimitive
-from rendering.quick.scene3d.target import SceneTarget
+from tools.gl_reference.resources import MeshResources
+from tools.gl_reference.ribbon import RibbonMaterial, RibbonPrimitive
+from tools.gl_reference.target import SceneTarget
 from tools.labs.render_target import OffscreenRenderTarget
 
 pytestmark = pytest.mark.qt
@@ -122,7 +122,7 @@ def test_material_programs_compile_only_when_used_and_inputs_are_validated(scene
                 dict(cross_curve=1.1), dict(strand_variation=1.1)):
         with pytest.raises(ValueError):
             RibbonMaterial(**bad)
-    from rendering.quick.scene3d.ribbon import _sweep_axis
+    from tools.gl_reference.ribbon import _sweep_axis
     assert _sweep_axis((1e308,0.,0.)) == (1.,0.,0.)
     np.testing.assert_allclose(_sweep_axis((1.7e308,1.7e308,0.)), (2**-.5,2**-.5,0.))
     for axis in ((0.,0.,0.), (1.,2.), (1.,float('nan'),0.)):
@@ -188,7 +188,7 @@ def test_edge_on_slivers_cannot_overflow_into_the_bloom(qt_app):
 def test_history_sparks_cover_the_whole_ribbon_statelessly(scene):
     # Sparks re-emit for as long as their knot lives (knots are born far off view at a flowing head), are gated by
     # per-knot sparkle, and are a pure function of the packet and the clock: no state, nothing per tick.
-    from rendering.quick.scene3d.ribbon import RibbonSparks
+    from tools.gl_reference.ribbon import RibbonSparks
     sparks = RibbonSparks(light=40., lifetime=2., per_knot=12, rise=0.)
 
     def draw(sparkle, now):
@@ -256,7 +256,7 @@ void main() {
     scene.target.bind(clear=(0.,0.,0.,0.))
     from rendering.gl_programs.portable import pack_block
     from rendering.gl_programs.ribbon import RIBBON_BLOCK
-    from rendering.quick.scene3d.uniforms import PassBlocks
+    from tools.gl_reference.uniforms import PassBlocks
     program=scene.resources.program('skewed glint',vertex,RIBBON_LIGHT_FRAGMENT)
     gl.glUseProgram(program)
     gl.glDisable(gl.GL_DEPTH_TEST)
@@ -371,9 +371,9 @@ def test_a_light_write_keeps_to_the_ceiling_with_its_hue(scene, monkeypatch):
     # Group Wave stacked writes of thousands into one 4x half-float sample and OpenGL's resolve went infinite (the
     # bloom's squares, N5.4): each write is scaled to at most RIBBON_LIGHT_CEILING, its hue kept. A reflection's alpha
     # adds each write's luminance-weighted height and went infinite too (its mips NaN): one ceiling a write.
-    import rendering.quick.scene3d.ribbon as ribbon_module
+    import tools.gl_reference.ribbon as ribbon_module
     from rendering.gl_programs import ribbon as programs
-    from rendering.quick.scene3d.reflection import PlanarReflection
+    from tools.gl_reference.reflection import PlanarReflection
 
     def light(emission):
         reflection = PlanarReflection('ceiling test')
@@ -427,7 +427,7 @@ def test_a_light_write_keeps_to_the_ceiling_with_its_hue(scene, monkeypatch):
 def test_light_pass_alpha_carries_luminance_weighted_world_height(scene):
     # Reflection receivers recover the height of reflected light as alpha/luminance (contact hardening).
     # The packet's own rebased origin and the caller's frame both count; scene targets keep their alpha.
-    from rendering.quick.scene3d.reflection import PlanarReflection
+    from tools.gl_reference.reflection import PlanarReflection
     reflection = PlanarReflection('height test')
     try:
         for height in (.6, 1.8):
@@ -476,7 +476,7 @@ def test_floor_contact_deforms_a_sheet_onto_the_floor_instead_of_through_it(scen
 
 
 def test_grade_nodes_colour_the_sheet_across_world_x(scene):
-    from rendering.quick.scene3d.ribbon import ribbon_grade
+    from tools.gl_reference.ribbon import ribbon_grade
     nodes = ((0., (1., 0., 0.)), (.5, (0., 1., 0.)), (1., (0., 0., 1.)))
     image = _light_only(scene, strip(0., -10., (1., 1., 1., 1.)), grade=ribbon_grade(nodes, (-2., 2.), 1.))
     lit = image[..., :3].max(axis=2) > 20
@@ -489,7 +489,7 @@ def test_grade_nodes_colour_the_sheet_across_world_x(scene):
 
 
 def test_free_strands_follow_sparkle_and_leave_the_sheet(scene):
-    from rendering.quick.scene3d.ribbon import RibbonStrays
+    from tools.gl_reference.ribbon import RibbonStrays
 
     def sheet(sparkle):
         ring = RibbonRing(1, colours=[(1., .5, .1, 1.)])
