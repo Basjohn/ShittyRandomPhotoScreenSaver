@@ -118,7 +118,15 @@ The state before the round is main at 43bb0f9fa, the state before the body d250b
 
 **What comes next, in order.**
 
-1. Done 24 Dec, as far as told above; what is still short there is named, not booked.
+1. Done 24 Dec and in main, as far as told above. The Visual Auditor, cold, of ten against the mock: sheet 6.5, light
+   6.5, front 6, all three better than before; joins 4, no worse. **Three faults it saw at normal size go first, one
+   short round, in the film** (`2` in the evidence, places at 3840 x 2160): (a) a join looks like a white fur collar,
+   dense and evenly bright ((3346 to 3577, 1633 to 1735), (2680,1840), (800,1590)): it should be the same see-through,
+   veined ice as the sheet, narrower, fading out on both sides; `6_fuse_far.png` also grows a smooth white stroke along
+   the rim (510 to 545, 1988 to 2050); (b) near the bright surface the frost reads as blue liquid filling the bubble,
+   bluer than the water and ending nearly level ((2490 to 2600, 555)); (c) small and middling bubbles look bare, a
+   sliver at the rim and a dim smudge on the far side ((1228,1615), (1512,1703)), where the mock's carry clear frost
+   over about a third.
 2. [Standing crystals](N6_8_Crystals.md): its four proofs before anything else, and [what they need to
    know](#for-the-builder-of-the-crystals) of the twigs.
 3. The broken [sheet](#research-and-isolated-proofs) with the shafts through its gaps.

@@ -156,10 +156,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     all products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss)
     after that.
   - *Visual and general:* one heavy visualizer job at a time (operator, 23 Dec: two at once "is not ideal"). Now
-    Extruded Bubble's ice from its [handover](Docs/Tasks/Design/N6_8_Frost.md): its film, then [standing ice crystals as
-    geometry](Docs/Tasks/Design/N6_8_Crystals.md) (operator, 23 Dec: "a bit low fidelity on the bubbles", "You don't
-    think work on the primitive is needed?"), then the ice's sheet, chunks and preset; Smoke Signals' new design, only
-    once the ice is completely finished; then shaders that prepare themselves ([QoL](Docs/Tasks/QoL.md)).
+    Extruded Bubble's ice from its [handover](Docs/Tasks/Design/N6_8_Frost.md): its film is in main, one short round on
+    three faults, then [standing ice crystals as geometry](Docs/Tasks/Design/N6_8_Crystals.md) (operator, 23 Dec: "a bit
+    low fidelity on the bubbles", "You don't think work on the primitive is needed?"), then the ice's sheet, chunks and
+    preset; Smoke Signals' new design, only once the ice is completely finished; then shaders that prepare themselves
+    ([QoL](Docs/Tasks/QoL.md)).
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
