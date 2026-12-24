@@ -137,8 +137,13 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   and draws, on OpenGL too (the first package without PyOpenGL and the old drawing stage); the theme list, the Theme
   Studio and an older profile's theme files; the Visualizer without a Media card, the Steam switch, the two opaque Neon
   Lake looks. **Held** (operator, 24 Dec: "Fix those bugs before a build"; the
-  [rule](Docs/Guides/Orchestrator_Handbook.md)): started at 13:00 and stopped. All of these are closed and in main, so
-  it starts again (24 Dec, 15:50):
+  [rule](Docs/Guides/Orchestrator_Handbook.md)): started at 13:00 and stopped. All of these were closed and in main, and
+  **the build is complete `[~]`** (24 Dec, 16:56, from `2c6739791`, 5.2.0, all eight parts, packages in
+  `release/gitpack`). Seen in the built products, out of sight: all three start; the Screensaver on Vulkan and OpenGL;
+  Waveform on OpenGL, Extruded Bubble, Concrete Rain, Neon Lake with its two opaque looks; every Settings page and the
+  theme list. Not seen: a resize with DLSS or FSR, the Visualizer without a Media card and the Steam switch in a built
+  product, the Theme Studio's window (its Vulkan picture reads back blank), the installers and the Linux packages. What
+  had held it:
   - [x] Resizing a Visualizer card with DLSS or FSR on made the upscaler anew at every step ([step 1 of the core's one
     build](Docs/Tasks/NativeCoreOneBuild.md)). In main (ABI 89,
     [R-315](Docs/Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)). Left open, not holding:

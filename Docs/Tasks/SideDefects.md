@@ -170,6 +170,10 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
         through (`tests/test_extruded_bubble_lanterns.py`).
       - Looked at and sound: Waveform (its counts start over with each sweep; only a slow fog drift uses the time),
         Sphere, Spectrum, Oscilloscope, DevCurve and Bubble (worked out in Python's 64-bit numbers).
+- [ ] **On OpenGL, Waveform's very first start stands for half a minute (24 Dec, built Dashboard).** With no shaders of
+      the driver's kept yet it drew after 31 s, and the clock's timer had gaps of 2 to 4 s meanwhile, so the window
+      stands with it; the next start drew after 6 s. OpenGL is only the fallback. Owner: shaders that prepare themselves
+      ([QoL](QoL.md)), which should cover OpenGL's programs too.
 - [ ] **Two tests of `tests/test_qtquick_runtime.py` can never run on this PC (24 Dec).** They want two displays beside
       the primary, three in all, so that nothing shows on the operator's own. Tests stand on a hidden desktop today,
       where nothing shows on any display: there the primary may count, and two displays are enough.

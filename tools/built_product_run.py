@@ -40,6 +40,8 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from ctypes import wintypes
 from pathlib import Path
 
@@ -726,8 +728,32 @@ def read_logs(folders: list[Path], since: float) -> dict:
             "first_draw_s": first_draw}
 
 
+@contextmanager
+def alone_in(sandbox: Path) -> Iterator[None]:
+    """Hold ``sandbox`` for one run. A second one empties the folder under the first, and both fail as if the product had
+    (24 Dec), so it is refused before it touches anything. The system lets go of the lock when a run ends in any way."""
+    import msvcrt
+    sandbox.parent.mkdir(parents=True, exist_ok=True)
+    with open(sandbox.parent / f"{sandbox.name}.lock", "a+b") as held:
+        held.seek(0)
+        try:
+            msvcrt.locking(held.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            raise Refusal(f"another run is using {sandbox}: wait for its end, or give this one a --sandbox of its own") from None
+        try:
+            yield
+        finally:
+            held.seek(0)
+            msvcrt.locking(held.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def run_scene(args, exe: Path, kind: str) -> dict:
     sandbox = check_sandbox(args.sandbox or SANDBOX_PARENT / kind)
+    with alone_in(sandbox):
+        return _run_in(sandbox, args, exe, kind)
+
+
+def _run_in(sandbox: Path, args, exe: Path, kind: str) -> dict:
     environment = prepare_sandbox(sandbox, kind, args.scene, args.mode, args.display, args.preset)
     payload = payload_folder(exe, kind, sandbox)
     if payload is None and args.scene != "probe":

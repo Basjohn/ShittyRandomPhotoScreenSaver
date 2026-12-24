@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -58,6 +59,24 @@ def test_a_sandbox_outside_the_tools_own_scratch_is_refused(path):
     with pytest.raises(run.Refusal, match="sandbox"):
         run.check_sandbox(Path(path))
     assert os.path.splitdrive(run.SANDBOX_PARENT)[0].upper() == "D:"
+
+
+def test_a_second_run_in_the_same_folder_is_refused_before_it_touches_anything(sandbox, monkeypatch):
+    inside = []
+
+    def scene(folder, args, exe, kind):
+        inside.append(folder)
+        if len(inside) == 1:                            # a second run starts while the first is on
+            with pytest.raises(run.Refusal, match="another run"):
+                run.run_scene(args, exe, kind)
+        return {}
+
+    monkeypatch.setattr(run, "_run_in", scene)
+    args = SimpleNamespace(sandbox=sandbox)
+    run.run_scene(args, Path("product.exe"), "dashboard")
+    assert inside == [sandbox]
+    run.run_scene(args, Path("product.exe"), "dashboard")       # the first has ended
+    assert inside == [sandbox, sandbox]
 
 
 def test_every_folder_a_product_reads_moves_and_nothing_of_this_process_is_changed(sandbox):
