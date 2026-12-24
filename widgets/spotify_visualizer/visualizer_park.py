@@ -380,7 +380,7 @@ class VisualizerPark:
                     self._activation_inputs, self._configure_services.get("process_supervisor"))
                 self._adopt_engine_worker_session(replacement, self._activation_inputs)
                 if self._started:
-                    replacement.start(bool(controller.playing))
+                    replacement.start(bool(controller.playing), ring=controller.ring)
             except Exception as exc:
                 self._fall_back_in_process(f"renewal failed: {exc}", count_for_run=False)
             return True

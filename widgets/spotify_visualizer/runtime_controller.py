@@ -99,6 +99,9 @@ class VisualizerRuntimeController:
 
         self._enabled = False
         self._playing = False
+        # Whose sound the Visualizer hears: the name of the player's ring, or None, the system's
+        # (``logical_edges.apply_sound_source``).
+        self.ring: str | None = None
         self._settings_model: Any = None
         self._technical_config_cache: dict[str, dict[str, Any]] = {}
         self._resolved_activation: Any = None

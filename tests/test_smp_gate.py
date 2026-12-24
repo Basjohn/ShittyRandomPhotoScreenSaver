@@ -43,19 +43,42 @@ def test_the_flag_changes_no_launch_mode(monkeypatch):
 
 def test_nothing_outside_the_player_imports_it():
     """A product source that imported ``smp`` would carry the player into both products and load it with the gate
-    shut. ``core.smp`` is the gate alone. Control: the same search finds the player's own imports."""
+    shut. ``core.smp`` is the gate and the one door behind it, by a name that no build follows. Control: the same search
+    finds the player's own imports."""
     from tools import frozen_build_audit as audit
 
-    def importers(*where: str) -> list[str]:
-        found = subprocess.run(["git", "grep", "--untracked", "-l", "-E",
-                                r"^\s*(from|import) smp(\.|\s|$)|_srpss_audio_(core|listener)", "--", *where],
+    def importers(*where: str, named: str = r"^\s*(from|import) smp(\.|\s|$)|_srpss_audio_(core|listener)") -> list[str]:
+        found = subprocess.run(["git", "grep", "--untracked", "-l", "-E", named, "--", *where],
                                cwd=ROOT, capture_output=True, text=True)
         assert found.returncode in (0, 1), found.stderr
         return found.stdout.split()
 
     product = [*audit._SOURCE_ROOTS, *(name for name in audit._ROOT_SOURCES if name.endswith(".py"))]
     assert "smp" not in audit._SOURCE_ROOTS and importers(*product) == []
+    assert importers(*product, named=r"[\"']smp(\.|[\"'])") == ["core/smp.py"]
     assert "smp/audio/loader.py" in importers("smp")
+
+
+@pytest.mark.parametrize("flag", (False, True), ids=("ordinary", "control: --smp"))
+def test_an_ordinary_run_has_nothing_of_the_player_in_it(flag):
+    """In a process of its own: the Visualizers' engine, its worker's session and the owner's side are loaded, and the door is
+    asked. With the gate shut it refuses and no module of the player was touched."""
+    code = """
+import sys
+from core import smp
+from core.visualizer_engine import engine_worker
+from widgets.spotify_visualizer import audio_worker, beat_engine, engine_worker_link, logical_edges, quick_display_visualizer_owner
+try:
+    said = smp.player_sound("srpss_audio_x").name
+except RuntimeError as refused:
+    said = str(refused)
+print(said, [name for name in sys.modules if name == "smp" or name.startswith("smp.")])
+"""
+    done = subprocess.run([sys.executable, "-c", code, *[gate.SMP_FLAG] * flag], cwd=ROOT, capture_output=True, text=True,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert done.returncode == 0, done.stderr
+    said, loaded = done.stdout.strip().splitlines()[-1].split(" [")
+    assert ("smp.audio.visualizer_sound" in loaded) is flag and (loaded == "]") is not flag and (gate.SMP_FLAG in said) is not flag
 
 
 def test_a_closed_gate_loads_nothing(monkeypatch, tmp_path):

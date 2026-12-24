@@ -1,7 +1,7 @@
 """Recorded PCM into the live beat engine's own capture callback, offline (native core P2b, slice 1).
 
 ``RecordedCaptureBackend`` is an ``AudioCaptureBackend`` with no device and no thread: the audio worker's capture lane
-opens it through the worker's one source seam (``SpotifyVisualizerAudioWorker.set_capture_backend_factory``) and
+opens it through the worker's one source seam (``SpotifyVisualizerAudioWorker.set_sound_source``) and
 ``start(callback)`` keeps the worker's callback, exactly as a device backend does; ``push(block)`` then delivers one
 block through that callback on the caller's thread, as a device callback would on its own. Blocks go out as identical
 stereo channels (the worker's channel mean gives back the recorded mono exactly).

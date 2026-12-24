@@ -66,6 +66,12 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve
       (`test_vulkan_shader_readiness.py`, two tests). (`native_lab.py`'s output past `artifact_paths`, two tests more:
       closed 22 Dec.)
+- [x] **No fault of the product: the owner refuses to leave Concrete Rain in the identity gate where the native core is
+      missing (24 Dec).**
+      `test_visualizer_owner_engine_worker.py::test_the_owner_on_the_worker_presents_the_in_process_owners_frames[concrete_rain]`
+      stops on the worker's side with "the owner refused the switch to spectrum"; in the engine's process the same
+      script switches, and the other nine modes pass. With the native core installed (`tools/worktree_prepare.py`) all
+      ten modes pass, so prepare the worktree first.
 - [~] **Eight product faults the Theme Studio's coverage found are mended (22 Dec), each with its test:** roles a theme
   sets and a surface did not show, and things unreadable in some themes (the list: this file at `491ebdec6`). Close with
   the Studio's acceptance.

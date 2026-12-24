@@ -1778,6 +1778,11 @@ High-value permanent guards include:
 
 - `tests/test_visualizer_logical_hook_dormancy.py` — activation-resolved hooks, registry-derived repeated switching,
   lazy import, malformed-descriptor rejection and synthetic registry growth without common-tick work;
+- `tests/test_visualizer_sound_source.py` — one source of sound at a time: a change while capture runs closes the old
+  one before the new one opens, nothing the old one still delivers counts, the floor begins anew once and in the
+  analysis' own copy, the bars go over from where they stand, only a source that delivers by itself can be dead, and one
+  that is asked is asked in the engine's step alone, while music plays. The controls take the fence and the bounded step
+  away.
 - `tests/test_p2_audio_capture_lane.py` — backend create/open/restart/release are serial on the dedicated capture
   owner; blocked opens leave the GUI free, newest-state admission stays bounded, callback conversion cannot publish
   after stop, and rejected/failed native operations release exactly once or retain explicit ownership debt;
@@ -1998,13 +2003,16 @@ High-value permanent guards include:
   opened in silence waits, the volume begins at -40 dB and rises slowly, broken files are named.
   `tests/test_admin_drops.py` posts the message Windows sends an administrator's program for a drop and expects it as
   Qt's own drop at its place. `tests/test_smp_no_sound_here.py` reads the sources: no script consents to a device, and
-  one button presses. The audio core's own tests are a C++ program (`native/audio/tests`) that the GitHub build compiles
-  and runs on both systems, never this machine: it computes its sounds, makes its files, plays into memory and opens no
-  device. `native/audio/controls.json` names the code each important test guards; the Linux build takes it out piece by
-  piece, and the test must fail ([guide](Guides/GitHub_Remote_Build.md#the-players-audio-core)). `native/audio/judge.py`
-  compares the core with FFmpeg on files of many encoders, on the runner only, and spoils one file of each kind in
-  several ways: it must notice every one.
-  `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
+  one button presses. `tests/test_smp_visualizer_sound.py`: the Visualizers hear the player's ring block by block, at
+  one level, at 48 kHz from any rate, within 6 ms of the ear, with silence for a player that stands or is gone; a
+  running session changes over and back; the ring's name reaches every later session and the engine in this process; and
+  a real engine worker shows what the real core plays into memory. The audio core's own tests are a C++ program
+  (`native/audio/tests`) that the GitHub build compiles and runs on both systems, never this machine: it computes its
+  sounds, makes its files, plays into memory and opens no device. `native/audio/controls.json` names the code each
+  important test guards; the Linux build takes it out piece by piece, and the test must fail
+  ([guide](Guides/GitHub_Remote_Build.md#the-players-audio-core)). `native/audio/judge.py` compares the core with FFmpeg
+  on files of many encoders, on the runner only, and spoils one file of each kind in several ways: it must notice every
+  one. `tests/test_visualizer_engine_frame_codec.py::test_encoding_and_decoding_leave_nothing_for_the_cyclic_collector`
   (R-179): with the collector off and `DEBUG_SAVEALL`, round trips and both refusal paths leave no codec closure for the
   collector (before the fix: 30 for 10 round trips). `tests/test_extruded_bubble_frame_drift_boundary.py` keeps
   CPU-reference arrays out of canonical captured frames, preserving renderer bytes/digests and descriptor reuse through

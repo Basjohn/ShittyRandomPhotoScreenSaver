@@ -741,7 +741,9 @@ def test_the_production_session_opens_the_device_through_the_normal_capture_path
     session, reader, ended = _device_session(monkeypatch, device)
     try:
         engine = session._engine
-        assert not session.device_refused and engine._audio_worker._capture_backend_factory is None
+        from widgets.spotify_visualizer.audio_worker import SYSTEM_SOUND
+
+        assert not session.device_refused and engine._audio_worker._sound_source is SYSTEM_SOUND
         session.start(True)
         done = threading.Event()
         assert engine.fence_capture_transactions(done.set) and done.wait(10.0)

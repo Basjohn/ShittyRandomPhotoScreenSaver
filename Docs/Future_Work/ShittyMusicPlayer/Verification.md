@@ -199,7 +199,7 @@ installer, audible playback or product changes.
 | `test_music_playback_service.py` | App ownership, exactly one service, play/pause/seek/device/shutdown, lifecycle and event revisions | M3 |
 | `test_smp_single_player.py` | Two processes: the first activator owns service, queue and DB writer; the other is a client over the versioned pipe with shared-memory PCM; the screensaver build never owns; owner exit fades, saves queue and position, and the next activator restores them without auto-play; never two outputs | M3/M7 |
 | `test_pause_never_pauses_playback.py` | Every pause reason in every build leaves playback, queue and position untouched; SMP profile: only the Visualizer parks, its quiet state replaces the PAUSED overlay, Settings is non-modal | M3/M8 |
-| `test_music_pcm_visualizer_source.py` | Single source/PCM timestamp/epoch, source switch, no double loopback, latest-state and inherited reactivity numerical parity | M3 |
+| `test_smp_visualizer_sound.py`, `test_visualizer_sound_source.py` (built 24 Dec), `tools/visualizer_replay/player_sound_gate.py` | Single source/PCM timestamp/epoch, source switch, no double loopback, latest-state and inherited reactivity numerical parity | M3 |
 | `tools/music_backend_native_smoke.py` | Supported Windows codec matrix, seeks/duration/output device, visual latency, audible continuity across UI destruction | M3 |
 | `test_music_groups_and_favorites.py` | Track identity, three-group maximum incl simultaneous fourth, rename, bulk edit, favorite preservation | M4 |
 | `test_music_artwork_cache.py` | Precedence, decode/cancel/caps/invalid art, thumbnails/mosaics, source rev replacement and bounded disk use | M4 |

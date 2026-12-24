@@ -294,10 +294,10 @@ class EngineSession:
 
         # A recorded-PCM session never opens a device, in whichever process it runs (checkpoint audit 3, A3-L1: a
         # test's monkeypatch reaches only its own process): this engine's audio worker refuses the device path for
-        # its life (per engine, never a process-wide swap: A4-L3). The refusal matters only while no capture factory
-        # is installed (the factory, installed below, is always the source when present), so it is defence in depth
-        # for this session's own engine; another engine in the same process is not refused (checkpoint audit 5,
-        # A5-L6; the worker hosts one engine).
+        # its life (per engine, never a process-wide swap: A4-L3). The refusal matters only where the system's sound
+        # would be opened (the recording, installed below, is the source), so it is defence in depth for this session's
+        # own engine; another engine in the same process is not refused (checkpoint audit 5, A5-L6; the worker hosts
+        # one engine).
         if not self._device:
             self._engine.refuse_capture_devices()
         manager = ThreadManager()
@@ -307,12 +307,13 @@ class EngineSession:
     def _wire_live_engine(self, mode: str) -> None:
         """Wire the configured engine: the recorded capture source, the commit observers; the owner's ``start``
         (engine reference, playback commit, cold capture) runs at the first input."""
+        from utils.audio_capture import SoundSource
         from widgets.spotify_visualizer.tick_pipeline import declare_mode_engine_demands
 
         engine = self._engine
         if not self._device:
-            # A recorded source; the production session leaves the factory unset (the device path).
-            engine.set_capture_backend_factory(self._open_capture)
+            # A recorded source; the production session keeps the system's sound (the device path).
+            engine.set_sound_source(SoundSource("a recording", self._open_capture))
         engine.set_analysis_settled_observer(self._settled.set)
         if self.order == "production":
             engine.set_analysis_admission_gate(self._admit_analysis)
@@ -445,7 +446,7 @@ class EngineSession:
                 import logging
 
                 self._capture_failed = False
-                logging.getLogger(__name__).info("[SPOTIFY_VIS][ENGINE_WORKER] The loopback device opened again")
+                logging.getLogger(__name__).info("[SPOTIFY_VIS][ENGINE_WORKER] The sound's source opened again")
 
         engine.fence_capture_transactions(check)
 
@@ -460,7 +461,7 @@ class EngineSession:
 
         self._capture_failed = True
         logging.getLogger(__name__).error(
-            "[SPOTIFY_VIS][ENGINE_WORKER] The loopback device did not open; the session keeps running and retries it "
+            "[SPOTIFY_VIS][ENGINE_WORKER] The sound's source did not open; the session keeps running and retries it "
             "at the next capture edge")
 
     def _admit_analysis(self) -> None:
@@ -475,7 +476,7 @@ class EngineSession:
             raise RuntimeError("an analysis waited too long at the admission gate")
 
     def _open_capture(self, config: Any) -> Any:
-        """The audio worker's capture source (its factory seam): a recorded backend, opened on the capture lane. A
+        """What the session's source of sound opens on the capture lane: a recorded backend. A
         worker-paced session's source restarts its audio clock at every open (no burst for a closed gap)."""
         from core.visualizer_engine.recorded_capture import RecordedCaptureBackend
 
@@ -534,7 +535,7 @@ class EngineSession:
 
     # ------------------------------------------------------------------------------- worker-paced (slice 5.1)
 
-    def start(self, playing: bool) -> None:
+    def start(self, playing: bool, ring: str | None = None) -> None:
         """A live session's explicit start (``VIS_START``): the host binding's play edge and the owner's ``start``,
         which starts a worker-paced session's own cadence. An input-paced session not started explicitly starts at its
         first input (the gates); the production owner's identity gate starts it explicitly, as the owner does."""
@@ -542,15 +543,29 @@ class EngineSession:
             raise ValueError("only a live session is started explicitly")
         if self._live_started:
             raise RuntimeError("the session has already started")
+        self._hear(ring)
         self._start_playback(playing)
 
-    def set_playing(self, playing: bool) -> None:
-        """Media's play edge (``VIS_SET_PLAYING``), applied at once as the owner applies it on the GUI thread. An
-        input-paced session also takes play edges from its inputs (an input whose state already holds adds none)."""
+    def set_playing(self, playing: bool, ring: str | None = None) -> None:
+        """Media's play edge (``VIS_SET_PLAYING``), applied at once as the owner applies it on the GUI thread, and whose
+        sound it is (``_hear``: first, so what begins to play is heard from its own source). An input-paced session also
+        takes play edges from its inputs (an input whose state already holds adds none)."""
         if not self._live:
             raise ValueError("play edges are a live-session control")
+        changed = self._hear(ring)
         if bool(playing) != bool(self._controller.playing):
             self._set_playing(playing)
+        elif changed:
+            self._settle_capture()
+
+    def _hear(self, ring: str | None) -> bool:
+        """The player's ring by its name, or None, the system's sound: each play message says it anew, and one without
+        ``ring`` means the system's. Whether it was another one."""
+        from widgets.spotify_visualizer.logical_edges import apply_sound_source
+
+        if ring is not None and not self._device:
+            raise ValueError("a recorded session hears its recording and nothing else")
+        return apply_sound_source(self._controller, ring)
 
     def _start_cadence(self) -> None:
         import time
@@ -1052,10 +1067,8 @@ class VisualizerEngineWorker(BaseWorker):
                 if msg.msg_type in (MessageType.VIS_START, MessageType.VIS_SET_PLAYING):
                     session = self._session
                     try:
-                        if msg.msg_type == MessageType.VIS_START:
-                            session.start(bool(msg.payload["playing"]))
-                        else:
-                            session.set_playing(bool(msg.payload["playing"]))
+                        edge = session.start if msg.msg_type == MessageType.VIS_START else session.set_playing
+                        edge(bool(msg.payload["playing"]), msg.payload.get("ring"))
                     except Exception as exc:
                         _log().exception('%s failed; closing the engine session', msg.msg_type.value)
                         self._close_session()       # the edge may have half-applied: fail closed

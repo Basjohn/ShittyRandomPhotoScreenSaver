@@ -265,11 +265,12 @@ class OwnerRig:
         self.admission.wait(30.0)
 
     def _engine_factory(self, count: int):
+        from utils.audio_capture import SoundSource
         from widgets.spotify_visualizer.beat_engine import _SpotifyBeatEngine
 
         engine = _SpotifyBeatEngine(count)
         engine.refuse_capture_devices()
-        engine.set_capture_backend_factory(self._open_capture)
+        engine.set_sound_source(SoundSource("a recording", self._open_capture))
         if self.cadence == "manual":
             engine.set_analysis_settled_observer(self.settled.set)
             engine.set_analysis_admission_gate(self._admit_analysis)

@@ -92,7 +92,9 @@ def _configured_engine():
         engine = controller.ensure_engine()
         from core import platform_paths
         if platform_paths.IS_LINUX:
-            def capture_factory(config):
+            from utils.audio_capture import SoundSource
+
+            def private_reader(config):
                 from widgets.spotify_visualizer import audio_worker
                 from utils.audio_capture_pulse import PulseMonitorBackend
 
@@ -100,7 +102,7 @@ def _configured_engine():
                 if isinstance(backend, PulseMonitorBackend):
                     backend.set_reader_manager(thread_manager)
                 return backend
-            engine.set_capture_backend_factory(capture_factory)
+            engine.set_sound_source(SoundSource("the system's sound, for the recorder", private_reader))
         apply_engine_vis_mode_kwargs(engine, resolve_mode_source_config("sphere", model.kwargs()))
         engine.set_waveform_history_demand(True)
         engine.get_pre_agc_analysis_spectrum()  # Request publication before the first analysis.

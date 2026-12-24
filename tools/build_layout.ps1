@@ -403,6 +403,10 @@ function Get-SRPSSNuitkaQmlPruneArguments {
     $arguments.Add('--noinclude-data-files=pytz/**')
     $arguments.Add('--noinclude-data-files=tzdata/**')
 
+    # The music player in development is in no Screensaver and no Dashboard.
+    # core/smp.py names it, and only runs from source ever go through there.
+    $arguments.Add('--nofollow-import-to=smp')
+
     return @($arguments)
 }
 

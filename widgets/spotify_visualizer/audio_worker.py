@@ -25,7 +25,9 @@ from utils.audio_capture import (
     CAPTURE_FIRST_CALLBACK_GRACE_S,
     CAPTURE_STALE_AFTER_S,
     AudioCaptureConfig,
+    SoundSource,
     create_audio_capture,
+    mixed_to_mono,
 )
 from core.authored_clock import authored_now
 
@@ -36,6 +38,10 @@ logger = get_logger(__name__)
 def _refuse_device(_config=None):
     """The device path of a worker that refuses devices (``refuse_devices``): capture fails closed."""
     raise RuntimeError("a recorded-PCM engine session never opens an audio device")
+
+
+#: What everything on this computer plays, as its output device gets it: the source of every product.
+SYSTEM_SOUND = SoundSource("the system's sound", lambda config: create_audio_capture(config))
 
 
 _COMPUTE_SNAPSHOT_ATTRS = (
@@ -169,6 +175,8 @@ class _AudioFrame:
     # analysis never reads it. ``history_rate`` is the rate the device actually delivers.
     history: object = None
     history_rate: int = 48000
+    # Which source it was heard from: another number after each change of source (``sound_serial``).
+    sound: int = 0
 
 
 class SpotifyVisualizerAudioWorker(QObject):
@@ -362,40 +370,56 @@ class SpotifyVisualizerAudioWorker(QObject):
         self._capture_applied_config_epoch = 0
         self._capture_started_monotonic = 0.0
         self._capture_last_callback_monotonic = 0.0
-        # The one injection seam for where capture comes from (``set_capture_backend_factory``):
-        # None is the device (``create_audio_capture``, looked up when capture opens).
-        self._capture_backend_factory = None
+        # Where the sound comes from (``set_sound_source``), and how often that has changed.
+        self._sound_source = SYSTEM_SOUND
+        self._sound_serial: int = 0
         # A recorded-PCM engine session's worker never opens a device (``refuse_devices``), per worker.
         self._devices_refused = False
 
-    def set_capture_backend_factory(self, factory) -> None:
-        """Install the factory the capture lane opens its backend with (``factory(config) -> backend``).
+    def set_sound_source(self, source: SoundSource) -> None:
+        """Hear ``source`` from now on: the system's sound (the default), a recording
+        (``core.visualizer_engine.recorded_capture``: no device) or the player's own.
 
-        None (the default, production) opens the device through ``create_audio_capture``. A recorded
-        source (``core.visualizer_engine.recorded_capture.RecordedCaptureBackend``: offline PCM pushed
-        through this worker's own capture callback, no device) is installed here, once, before capture
-        opens: replacing the source of a live owner would let two streams feed one capture generation.
+        While capture runs this is one ordered step. The old source is fenced here and now, so nothing it still delivers
+        counts; the capture lane then closes it before it opens the new one, so there are never two; and the engine
+        begins its floor and its freshness anew with the first frame that carries the new ``sound_serial``.
         """
         with self._capture_lock:
-            if factory is self._capture_backend_factory:
+            if source == self._sound_source:
                 return
-            if (
-                self._running
-                or self._capture_start_pending
-                or self._capture_stop_pending
-                or self._capture_owner_scheduled
-                or self._backend is not None
-            ):
-                raise RuntimeError("cannot replace the capture source of an active audio capture owner")
-            self._capture_backend_factory = factory
+            self._sound_source = source
+            self._sound_serial += 1
+            if not self._capture_desired_running:
+                return
+            self._capture_generation += 1
+            self._running = False
+            self._capture_start_pending = True
+            self._capture_restart_pending = False
+            self._capture_started_monotonic = 0.0
+            self._capture_last_callback_monotonic = 0.0
+            if not self._schedule_capture_owner_locked():
+                self._capture_desired_running = False
+                self._capture_start_pending = False
+                raise RuntimeError("visualizer audio capture affinity lane rejected a change of source")
+
+    @property
+    def sound_serial(self) -> int:
+        """The number of the present source. A frame with another one is from a source that is no longer heard."""
+        return self._sound_serial
+
+    def pull_sound(self) -> None:
+        """The engine's step while music plays: a source that does not deliver by itself hands over what is due."""
+        backend = self._backend
+        if backend is not None and not self._sound_source.delivers:
+            backend.pull()
 
     def refuse_devices(self) -> None:
-        """This worker never opens an audio device from now on: with no capture factory installed, capture fails
-        closed instead of opening the device. Per worker, never a process-wide swap (checkpoint audit 4, A4-L3): a
-        recorded-PCM engine session refuses for its own engine only, so sessions closing in any order leave every
-        other worker's device path untouched. So it is defence in depth for that one engine: an installed factory is
-        always the source (the session installs one), and another engine in the same process is not refused, which
-        the old global swap did (checkpoint audit 5, A5-L6; the worker hosts one engine)."""
+        """This worker never opens an audio device from now on: where the system's sound would be opened, capture fails
+        closed. Per worker, never a process-wide swap (checkpoint audit 4, A4-L3): a recorded-PCM engine session refuses
+        for its own engine only, so sessions closing in any order leave every other worker's device path untouched. So
+        it is defence in depth for that one engine: the session installs its recording as the source, and another
+        engine in the same process is not refused, which the old global swap did (checkpoint audit 5, A5-L6; the
+        worker hosts one engine)."""
         with self._capture_lock:
             self._devices_refused = True
 
@@ -404,12 +428,10 @@ class SpotifyVisualizerAudioWorker(QObject):
         return self._devices_refused
 
     def _capture_factory(self):
-        """Where the next capture opens from (under ``_capture_lock``): the installed factory, else the device, or
-        the refusal when this worker refuses devices."""
-        factory = self._capture_backend_factory
-        if factory is not None:
-            return factory
-        return _refuse_device if self._devices_refused else create_audio_capture
+        """What opens the next capture (under ``_capture_lock``): the source's own way, or the refusal when that would be
+        the system's sound and this worker refuses devices."""
+        source = self._sound_source
+        return _refuse_device if self._devices_refused and source is SYSTEM_SOUND else source.open
 
     def set_capture_lane(self, lane) -> None:
         """Install the one engine-owned serial native-capture lane.
@@ -589,7 +611,8 @@ class SpotifyVisualizerAudioWorker(QObject):
         self._energy_boost = max(0.5, min(1.8, float(boost)))
 
     def reset_reactivity_state(self) -> None:
-        """Clear adaptive DSP state that must not bleed across modes."""
+        """Clear adaptive DSP state that must not bleed across modes. The analysis lane also calls it on a detached state
+        (``make_compute_snapshot``) that begins with another source of sound."""
 
         if self._manual_floor is None:
             raise RuntimeError("visualizer floor configuration is unresolved")
@@ -773,6 +796,7 @@ class SpotifyVisualizerAudioWorker(QObject):
                 ):
                     return
                 activation_id = getattr(self, "_activation_id", None)
+                sound = self._sound_serial
                 buffer = self._buffer
             np_mod = self._np
             if samples is None or len(samples) == 0:
@@ -781,18 +805,7 @@ class SpotifyVisualizerAudioWorker(QObject):
             capture_ts = authored_now()
 
             if hasattr(samples, "ndim") and samples.ndim > 1:
-                arr = np_mod.asarray(samples, dtype=np_mod.float32)
-                channel_count = arr.shape[1] if arr.ndim > 1 else 1
-                if channel_count <= 1:
-                    mono = arr.reshape(-1)
-                else:
-                    selected = arr
-                    if channel_count > 2:
-                        energy = np_mod.sum(arr * arr, axis=0)
-                        top_k = min(2, channel_count)
-                        top_idx = np_mod.argsort(energy)[-top_k:]
-                        selected = arr[:, top_idx]
-                    mono = np_mod.mean(selected, axis=1, dtype=np_mod.float32)
+                mono = mixed_to_mono(np_mod, np_mod.asarray(samples, dtype=np_mod.float32))
             else:
                 mono = np_mod.asarray(samples, dtype=np_mod.float32)
 
@@ -816,6 +829,7 @@ class SpotifyVisualizerAudioWorker(QObject):
                 history=history,
                 history_rate=int(getattr(source if source is not None else self._backend,
                                          "sample_rate", 48000) or 48000),
+                sound=sound,
             )
             with self._capture_lock:
                 if generation != self._capture_generation or not (
@@ -1035,10 +1049,11 @@ class SpotifyVisualizerAudioWorker(QObject):
         """True only for a capture that ran (or should have) and then went quiet.
 
         This is the only condition that authorizes a wake-driven restart; a
-        just-started capture is deliberately not stale.
+        just-started capture is deliberately not stale, and a source that does
+        not deliver by itself never is: its silence is no dead device.
         """
         with self._capture_lock:
-            if self._capture_start_pending or not self._running:
+            if self._capture_start_pending or not self._running or not self._sound_source.delivers:
                 return False
             observed = self._capture_last_callback_monotonic or self._capture_started_monotonic
             if observed <= 0.0:
