@@ -1515,21 +1515,17 @@ def test_display_manager_visualizer_transfer_moves_unit_retirement_authority(fai
     """Manager/unit ownership follows the retained scene to the target display."""
 
     class _Owner:
-        def __init__(self, runtime) -> None:
-            self.runtime = runtime
+        def __init__(self, host) -> None:
+            self.host = host
             self.moves = []
-
-        @property
-        def presentation_runtime(self):
-            return self.runtime
 
         @property
         def is_retired(self) -> bool:
             return False
 
-        def set_presentation_runtime(self, runtime) -> bool:
-            self.moves.append(runtime)
-            self.runtime = runtime
+        def set_host(self, host) -> bool:
+            self.moves.append(host)
+            self.host = host
             return True
 
     class _Unit:
@@ -1573,13 +1569,13 @@ def test_display_manager_visualizer_transfer_moves_unit_retirement_authority(fai
             DisplayManager._transfer_quick_visualizer_unit(manager, target)
         assert manager._quick_visualizer_unit is source
         assert source.visualizer_owner is visualizer and target.visualizer_owner is None
-        assert visualizer.runtime is source.runtime
+        assert visualizer.host is source.runtime
         return
     assert DisplayManager._transfer_quick_visualizer_unit(manager, target) is True
     assert manager._quick_visualizer_unit is target
     assert source.visualizer_owner is None
     assert target.visualizer_owner is visualizer
-    assert visualizer.runtime is target.runtime
+    assert visualizer.host is target.runtime
     assert visualizer.moves == [target.runtime]
     assert refreshed == [target]
 

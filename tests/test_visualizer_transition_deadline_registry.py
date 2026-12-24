@@ -19,7 +19,7 @@ from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDispl
 
 def _owner(generation: str, reported: list) -> QuickDisplayVisualizerOwner:
     owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
-    owner._runtime = SimpleNamespace(runtime_generation=generation)
+    owner._host = SimpleNamespace(runtime_generation=generation)
     owner._retired = False
     owner._started = True
     owner._controller = SimpleNamespace(mode_id="bubble")

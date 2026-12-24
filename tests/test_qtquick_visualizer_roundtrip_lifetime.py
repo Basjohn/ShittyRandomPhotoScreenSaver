@@ -76,9 +76,8 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
         )
 
         source.scene_controller.transfer_visualizer_to(target.scene_controller)
-        assert owner.set_presentation_runtime(target) is True
-        assert owner.presentation_runtime is target
-        assert owner._runtime is target
+        assert owner.set_host(target) is True
+        assert owner.host is target
         second = resolve_visualizer_presentation(
             policy=owner.controller.presentation_policy,
             display_size=(1920.0, 1080.0),
@@ -120,7 +119,7 @@ def test_visualizer_custom_transfer_retargets_same_owner_publication(qt_app) -> 
         shells = [runtime.scene_controller._visualizer_item for runtime in (source, target)]
         for destination in (source, target, source, target):
             current.scene_controller.transfer_visualizer_to(destination.scene_controller)
-            assert owner.set_presentation_runtime(destination)
+            assert owner.set_host(destination)
             owner._apply_resolved_presentation(second)
             assert all(isValid(obj) for obj in protected), "transfer"
             QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)

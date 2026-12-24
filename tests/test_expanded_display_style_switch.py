@@ -230,10 +230,8 @@ def test_a_card_on_the_displays_edges_uses_the_exact_display_size():
     """2560 px at 150 %: Qt's screen geometry reads 1707 logical (whole pixels), the monitor is 1706.67. A margin-0
     card resolved on 1707 puts its right edge half a device pixel past the monitor, snapped to one whole pixel off it
     (the frame's outer pixel cut away by the window's shared edge, or lost in the overscan). The owner resolves those
-    styles on the scene's published visible rect; Default keeps its input (its record unchanged)."""
-    from types import SimpleNamespace
-
-    from tests._display_manager_doubles import scene_controller_double
+    styles on the host's exact area; Default keeps its input (its record unchanged)."""
+    from tests._display_manager_doubles import visualizer_host_double
     from tests._expanded_display_style_cases import ordinary
     from widgets.spotify_visualizer.presentation_geometry import (
         resolve_card_drawn_rect,
@@ -242,11 +240,10 @@ def test_a_card_on_the_displays_edges_uses_the_exact_display_size():
     from widgets.spotify_visualizer.quick_display_visualizer_owner import _expanded_display_size
 
     exact = (2560 / 1.5, 1440 / 1.5)
-    scene = scene_controller_double(visible_display_size=lambda: exact)
-    runtime = SimpleNamespace(display_identity=SimpleNamespace(geometry=(0, 0, 1707, 960)), scene_controller=scene)
-    assert _expanded_display_size(runtime, DISPLAY_STYLE_DEFAULT) == (1707.0, 960.0)
+    host = visualizer_host_double(visualizer_area=(1707.0, 960.0), visualizer_exact_area=exact)
+    assert _expanded_display_size(host, DISPLAY_STYLE_DEFAULT) == (1707.0, 960.0)
     for style in (DISPLAY_STYLE_BORDERS_TO_EDGE, DISPLAY_STYLE_HIDE_BORDERS):
-        size = _expanded_display_size(runtime, style)
+        size = _expanded_display_size(host, style)
         assert size == exact
         record = resolve_expanded_visualizer_presentation(ordinary("devcurve", "canonical", "no_shadow",
                                                                    "2560x1440_150"), display_size=size, dpr=1.5,
@@ -259,6 +256,3 @@ def test_a_card_on_the_displays_edges_uses_the_exact_display_size():
                                                          dpr=1.5, display_style=style)
         x, _y, width, _h = resolve_card_drawn_rect(wrong)
         assert round((x + width) * 1.5) == 2561
-    # Before the window publishes its rect (an unshown window) the identity stands in.
-    runtime.scene_controller = scene_controller_double(visible_display_size=lambda: None)
-    assert _expanded_display_size(runtime, DISPLAY_STYLE_HIDE_BORDERS) == (1707.0, 960.0)

@@ -72,10 +72,10 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       change to this mode. Fix: `--readmit-provenance` if every judged value is unchanged, else a capture
       ([the rule](../Guides/Fast_Reactivity_Baselines.md)). Owner: the lead, before Extruded Bubble's next acceptance.
 - [ ] **Five more tests fail on main (22 Dec, the same on an untouched copy).** Extruded Bubble's paced worker session
-      drops 0.05 to 0.11 s of audio (`test_visualizer_engine_paced.py`, cause not looked for). The habitat's sources do
-      not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot resolve
-      (`test_vulkan_shader_readiness.py`, two tests). (`native_lab.py`'s output past `artifact_paths`, two tests more:
-      closed 22 Dec.)
+      drops 0.05 to 0.17 s of audio (`test_visualizer_engine_paced.py`, also alone; cause not looked for). The habitat's
+      sources do not bake as Vulkan GLSL and `neon_rain.py:47` calls `step_text` with an argument the checker cannot
+      resolve (`test_vulkan_shader_readiness.py`, two tests). (`native_lab.py`'s output past `artifact_paths`, two tests
+      more: closed 22 Dec.)
 - [x] **No fault of the product: the owner refuses to leave Concrete Rain in the identity gate where the native core is
       missing (24 Dec).**
       `test_visualizer_owner_engine_worker.py::test_the_owner_on_the_worker_presents_the_in_process_owners_frames[concrete_rain]`
@@ -214,10 +214,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **An old folder stays on disk (24 Dec).** Nothing writes or clears `<LOCALAPPDATA>/SRPSS/gl_program_cache/` since
       the product compiles no OpenGL program of its own; it holds up to 64 MB. Cure: one removal at a start or by the
       installer. Owner: the lead.
-- [~] **Tests reached the operator's own link queue (24 Dec, found on A5's controls; mended the same day).** Nothing
-      kept a test from the link helper's folder in `%ProgramData%\SRPSS` or from its scheduled task.
-      `tests/test_reddit_helper_runtime.py` wrote the real launch record on every run (for 15 s the saver then wakes no
-      helper), and a control that put a fault back queued a made-up Steam page, which was taken out again before any
-      helper ran. The queue is the tests' own now and no test starts a helper (`tests/conftest.py`; bar:
-      `tests/test_storage_root_isolation.py`). Left: a process a test
-      starts keeps the real `%ProgramData%`; none was seen to open a link. Owner: the SMP builder, with A4.
+- [~] **Tests reached the operator's own link queue (24 Dec, found on A5's controls; closed the same day, to be
+      accepted).** Nothing kept a test from the link helper's folder in `%ProgramData%\SRPSS` or from its scheduled
+      task. `tests/test_reddit_helper_runtime.py` wrote the real launch record on every run (for 15 s the saver then
+      wakes no helper), and a control that put a fault back queued a made-up Steam page, which was taken out again
+      before any helper ran. `%ProgramData%` is the tests' own folder now, from the first line of `tests/conftest.py`
+      like the two profile folders, so a process that a test starts keeps to it too; each test process has one of its
+      own that begins empty and goes with it, so nothing carries over; and no test starts a helper (bar:
+      `tests/test_storage_root_isolation.py`).

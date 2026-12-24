@@ -24,12 +24,12 @@ parked) and the owner's activation failure stages.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from types import SimpleNamespace
 
 import pytest
 
 from core.authored_clock import pinned_authored_clock
 from core.visualizer_engine.engine_worker import EngineSession
+from tests._display_manager_doubles import visualizer_host_double
 from widgets.spotify_visualizer import logical_edges, quick_display_visualizer_owner, tick_pipeline, visualizer_park
 from widgets.spotify_visualizer.feature_replay import configure_offline_controller, offline_activation_request
 from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
@@ -194,7 +194,7 @@ class _OwnerHost:
         owner._activation_fade_started_at = None
         owner._mode_transition_fade = 1.0
         owner._sync = None
-        owner._runtime = SimpleNamespace(
+        owner._host = visualizer_host_double(
             bind_visualizer_render_source=lambda controller, **identity: controller.begin_render_activation(**identity))
         owner._expanded_overlays_drawn = False
         bridge = self.controller.render_bridge
@@ -206,7 +206,7 @@ class _OwnerHost:
         def bind(*, engine_generation, activation_id):
             # The owner's bind: its render admission (shared) and its scene wiring (its own, not built here).
             log.append(("owner.bind", (), {}))
-            owner._render_identity = owner._runtime.bind_visualizer_render_source(
+            owner._render_identity = owner._host.bind_visualizer_render_source(
                 owner._controller, engine_generation=engine_generation, activation_id=activation_id)
             owner._bound = True
             return owner._render_identity
@@ -227,7 +227,7 @@ class _OwnerHost:
         from widgets.spotify_visualizer.visualizer_host_binding import VisualizerHostBinding
 
         host = _StubHost(0)
-        self.owner._presentation_runtime = host.runtime
+        host.runtime = self.owner._host
         caller = _Caller([host])
         # The section the session's offline request resolves too (``offline_activation_request``: mode and preset).
         caller.widgets["spotify_visualizer"] = {"enabled": True, "visualizers_enabled": True, "mode": mode,

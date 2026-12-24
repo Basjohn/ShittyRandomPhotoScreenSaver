@@ -100,7 +100,7 @@ def _real_owner(manager, mode: str):
     from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
 
     owner = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
-    owner._runtime = SimpleNamespace(runtime_generation=f"l3d-{id(owner)}")
+    owner._host = SimpleNamespace(runtime_generation=f"l3d-{id(owner)}")
     owner._retired = False
     owner._started = True
     owner._controller = SimpleNamespace(mode_id=mode, display_motion_span_px=0.0,

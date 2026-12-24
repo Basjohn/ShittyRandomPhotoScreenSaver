@@ -14,8 +14,9 @@ follow the real surfaces instead of a copied list:
 * ``visualizer_owner_double``: the read surface of ``QuickDisplayVisualizerOwner`` (started, retired, controller),
   each name checked against the real class.
 * ``display_unit_double`` / ``display_runtime_double``: the read surface of ``QuickDisplayUnit`` (live by default) and
-  ``QuickDisplayRuntime`` (its scene and input controllers default to the setter doubles), each name checked against
-  the real class.
+  ``QuickDisplayRuntime`` (its scene and input controllers default to the setter doubles, and it is a Visualizer host as
+  below), each name checked against the real class.
+* ``visualizer_host_double``: a ``VisualizerHost`` that draws nothing, with every name of the interface and no other.
 * ``quick_display_identity``: a real ``QuickDisplayIdentity`` for a hidden display (no QScreen, no window).
 * ``settings_exit_lengths`` / ``settings_exit_at_once`` / ``start_exit_lift``: the Settings exit's fades at a test's own
   lengths, all at once, or its PAUSED lift alone.
@@ -181,6 +182,28 @@ def visualizer_owner_double(controller: Any, *, started: bool = True, retired: b
     return SimpleNamespace(**surface)
 
 
+def visualizer_host_double(**members: Any) -> SimpleNamespace:
+    """A ``VisualizerHost`` whose surface is ready at once and draws nothing; ``members`` must be names of it."""
+    from widgets.spotify_visualizer.visualizer_host import VisualizerHost
+
+    names = {name for name in vars(VisualizerHost) if not name.startswith("_")}
+    unknown = sorted(set(members) - names)
+    if unknown:
+        raise AttributeError(f"VisualizerHost has no {', '.join(unknown)}: the double would invent members")
+    surface: dict[str, Any] = {name: (lambda *_args, **_kwargs: None) for name in names}
+    surface.update(
+        runtime_generation=1, screen_index=0, visualizer_screen=None, visualizer_area=(1920.0, 1080.0),
+        visualizer_exact_area=(1920.0, 1080.0), visualizer_pixel_ratio=1.0, visualizer_environment=(None, None), request_visualizer_present=lambda: True,
+        visualizer_history_captured=lambda: True,
+        visualizer_item=SimpleNamespace(
+            presentation=None, renderer_prepared=lambda _mode, _activation: True,
+            renderer_preparation_progress=lambda _mode, _activation: 0,
+            renderer_preparation_running=lambda _mode, _activation: False,
+            renderer_reveals_on_drawn_frame=lambda _mode: False))
+    surface.update(members)
+    return SimpleNamespace(**surface)
+
+
 def _checked_surface(cls: type, surface: dict[str, Any]) -> SimpleNamespace:
     unknown = sorted(name for name in surface if not hasattr(cls, name))
     if unknown:
@@ -198,6 +221,7 @@ def display_runtime_double(*, scene_controller: Any = None, input_controller: An
     from rendering.quick.runtime import QuickDisplayRuntime
 
     surface = {
+        **vars(visualizer_host_double()),
         "scene_controller": scene_controller_double() if scene_controller is None else scene_controller,
         "input_controller": input_controller_double() if input_controller is None else input_controller,
         **members,
@@ -234,5 +258,6 @@ __all__ = [
     "quick_display_identity",
     "input_controller_double",
     "scene_controller_double",
+    "visualizer_host_double",
     "visualizer_owner_double",
 ]

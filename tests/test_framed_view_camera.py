@@ -162,7 +162,7 @@ def test_the_sessions_waveform_capture_spans_the_drawn_cards_frustum(qt_app, pcm
         rig.settle()
         before = len(spans)
         _pump(rig, 0.5)
-        _x, _y, width, height = owner.presentation_runtime.display_identity.geometry
+        width, height = owner.host.visualizer_area
         dpr = float(_drawn(owner).dpr)
         expected = renderer_view(_drawn(owner), (round(width * dpr), round(height * dpr)))
         ticks = spans[before:]

@@ -78,7 +78,7 @@ def test_foundry_and_build_runner_do_not_launch_global_python():
     assert 'shutil.which("python")' not in runner
     foundry = source('tools/godzip_foundry.py')
     assert 'CHUNKED_SUITE_COMMAND = r".\\.venv\\Scripts\\python.exe' in foundry
-    assert 'command = [str(python_exe), str(script)]' in foundry
+    assert 'command = [str(python_exe), str(script), *launcher.arguments]' in foundry
 
 
 def test_normal_and_venv_mode_temp_build_paths_still_distinct():
