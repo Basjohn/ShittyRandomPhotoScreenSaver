@@ -50,6 +50,7 @@ class FeedSource:
         document_parser: Callable[[bytes, str, int], object] | None = None,
         response_examiner: Callable[[object, str, int], object] | None = None,
         max_discovery_fetches: int | None = None,
+        empty_is_sound: bool = False,
     ) -> None:
         if transport is not None and transport_factory is not None:
             raise ValueError("provide transport or transport_factory, not both")
@@ -77,6 +78,8 @@ class FeedSource:
         if max_discovery_fetches is not None and (type(max_discovery_fetches) is not int or max_discovery_fetches < 1):
             raise ValueError("max_discovery_fetches must be a positive integer")
         self._max_discovery_fetches = max_discovery_fetches
+        # A search's page may hold nothing: only its owner can tell that from a feed that broke.
+        self._empty_is_sound = bool(empty_is_sound)
 
     def _ensure_needed(self) -> None:
         if self._should_continue is not None and not self._should_continue():
@@ -242,6 +245,12 @@ class FeedSource:
                 return self._result_from_record(updated, status="not_modified", changed=False)
 
             document = resolution.document
+            if document is not None and not document.items and self._empty_is_sound:
+                # The site answered and has nothing here: no failure, no backoff, and the last-good listing stays.
+                checked = replace(record, health=FeedHealth(last_checked_at=now, last_success_at=now))
+                self._persist_best_effort(checked)
+                return replace(self._result_from_record(checked, status="empty"),
+                               snapshot=FeedSnapshot(document=document, fetched_at=now))
             if document is None or not document.items:
                 # A syntactically valid but empty replacement is not allowed to
                 # erase established state.  Treat it like a transient source

@@ -307,3 +307,148 @@ def test_engine_removes_retired_pool_images_from_its_queue():
     )
     assert drop_retired_rss_images(engine) == 2
     assert removed == ["C:/pool/a.png", "C:/pool/b.png"]
+
+
+# ------------------------------------------------------------------ what the first review of the order found (24 Dec)
+
+class _Sites:
+    """The pools' web behind the real ``FeedSource``: what a listing's address answers, and every address asked."""
+
+    def __init__(self, answer):
+        self.answer, self.asked = answer, []
+
+    def fetch(self, url, **_kwargs):
+        from core.feeds.transport import FeedHttpResponse
+
+        self.asked.append(url)
+        return FeedHttpResponse("ok", self.answer(url), url, content_type="application/json")
+
+    def close(self):
+        pass
+
+
+def _pools(tmp_path, monkeypatch, selected, *, order=(), discovery="today", answer=None, target=30):
+    import core.feeds.transport as transport
+
+    sites = _Sites(answer)
+    monkeypatch.setattr(transport, "FeedHttpTransport", lambda **_kwargs: sites)
+    coordinator = RSSCoordinator(
+        feed_urls=[], cache_dir=tmp_path / "rss", target_total_images=target, required_size=REQUIRED, source_order=order,
+        pool_selection={"enabled": True, "selected": list(selected), "discovery_order": discovery})
+    return coordinator, sites
+
+
+def test_the_order_of_pools_reaches_the_draw(tmp_path, monkeypatch):
+    """A pool's id looks like a bare host name and was once made an address on the way, so every pool lost its place."""
+    order = ["bing.daily", "https://a.example.test/feed", "wallhaven.rain", "nasa.space", "wallhaven.nature"]
+    coordinator = RSSCoordinator(
+        feed_urls=["a.example.test/feed"], cache_dir=tmp_path / "rss", target_total_images=5, required_size=REQUIRED, source_order=order,
+        pool_selection={"enabled": True, "selected": ["wallhaven.nature", "nasa.space", "wallhaven.rain", "bing.daily"], "discovery_order": "random"})
+    assert coordinator._draw.sources == tuple(order)
+
+
+def test_an_empty_page_is_no_failure_and_leads_to_a_nearer_page_and_then_a_longer_time(tmp_path, monkeypatch):
+    import json
+    from urllib.parse import parse_qs, urlparse
+
+    from sources.rss.source_health import VALID, read_pool_health
+
+    def answer(url):
+        ask = parse_qs(urlparse(url).query)
+        rows = [{"id": str(n), "purity": "sfw", "path": f"https://w.wallhaven.cc/full/aa/wallhaven-{n}.jpg", "resolution": "4000x3000",
+                 "dimension_x": 4000, "dimension_y": 3000, "url": f"https://wallhaven.cc/w/{n}"} for n in range(24)]
+        return json.dumps({"data": rows if ask["topRange"] == ["1M"] else []}).encode()
+
+    coordinator, sites = _pools(tmp_path, monkeypatch, ["wallhaven.rain"], answer=answer, target=3)
+    web = _Web({f"https://w.wallhaven.cc/full/aa/wallhaven-{n}.jpg": (4000, 3000) for n in range(24)})
+    monkeypatch.setattr(image_fetch, "fetch_wallpaper", web.fetch)
+    for _ in range(6):
+        coordinator.refresh_next_sources()
+        assert read_pool_health("wallhaven.rain", tmp_path / "rss").status == VALID
+        if coordinator._cache.count == 3:
+            break
+    ranges = [parse_qs(urlparse(url).query)["topRange"][0] for url in sites.asked]
+    assert coordinator._cache.count == 3 and list(dict.fromkeys(ranges)) == ["1d", "1w", "1M"], ranges
+
+
+def test_dead_pictures_at_the_top_of_a_feed_do_not_keep_every_pass_from_the_rest(tmp_path, monkeypatch):
+    from core.feeds.artwork_transport import ArtworkFetchError
+
+    items = _fresh_items(30)
+    dead = {item.images[0].url for item in items[:20]}
+    web = _Web({item.images[0].url: (4000, 3000) for item in items})
+    fetch = web.fetch
+
+    def sometimes(url, *args, **kwargs):
+        if url in dead:
+            web.calls.append(url)
+            raise ArtworkFetchError("HTTP 403")
+        return fetch(url, *args, **kwargs)
+
+    web.fetch = sometimes
+    coordinator = _coordinator(tmp_path, monkeypatch, {FEED_A: FeedDocument("A", "", "rss20", items)}, web, target=5)
+    for _ in range(4):
+        coordinator.refresh_next_sources()
+    assert coordinator._cache.count == 5 and all(web.calls.count(url) == 1 for url in dead)
+
+
+def test_a_process_that_runs_for_days_deletes_what_it_retired_a_day_ago(tmp_path, monkeypatch):
+    _seed_pool(tmp_path, 6, age_hours=1)
+    cache = RSSCache(cache_dir=tmp_path / "rss")
+    cache.load_from_disk()
+    old, new = cache.entries[:2], cache.entries[2:4]
+    cache.retire(old)
+    day_ago = time.time() - 25 * 3600
+    cache._shown.update({entry.path.stem: day_ago for entry in old})
+    cache.retire(new)
+    cache.cleanup()
+    assert not any(entry.path.exists() for entry in old) and all(entry.path.exists() for entry in new)
+    assert cache.count == 2 and cache.save_state()
+    assert all(cache.was_shown(entry.metadata.url) for entry in old)                    # still known, so it stays away
+
+
+def test_a_full_pool_asks_its_sources_again_only_later_when_they_had_nothing_new(tmp_path, monkeypatch):
+    _seed_pool(tmp_path, 6, age_hours=100)
+    coordinator = _coordinator(tmp_path, monkeypatch, {FEED_A: FeedDocument("A", "", "rss20", ())}, _Web({}), target=6)
+    assert coordinator.load_sync() == [] and coordinator._due_replacements() and not coordinator.has_replacements_due
+    now = time.monotonic()
+    monkeypatch.setattr(coordinator_module.time, "monotonic", lambda: now + coordinator_module.ASK_AGAIN_HOURS * 3600.0 + 1.0)
+    assert coordinator.has_replacements_due
+
+
+def test_a_picture_another_process_retired_stays_when_this_one_fetches_it(tmp_path):
+    root, url = tmp_path / "rss", "https://old.example.test/0.jpg"
+    mine = RSSCache(cache_dir=root)
+    mine.load_from_disk()
+    _seed_pool(tmp_path, 1, age_hours=100)
+    other = RSSCache(cache_dir=root)
+    other.load_from_disk()
+    other.retire(other.entries)
+    assert other.save_state()
+    path = root / f"{url_key(url)}.png"
+    mine.add(path, width=3840, height=2160, url=url, source="again", title="again")
+    assert mine.save_state()
+    after = RSSCache(cache_dir=root)
+    assert after.load_from_disk() == 1 and path.exists()
+
+
+def test_a_queue_already_past_its_cap_still_trades_one_for_one(tmp_path, monkeypatch):
+    import threading
+    from datetime import datetime, timedelta, timezone
+
+    from engine import engine_rss
+    from engine.image_queue import ImageQueue
+    from sources.base_provider import ImageMetadata, ImageSourceType
+
+    def picture(name, age):
+        return ImageMetadata(source_type=ImageSourceType.RSS, source_id="s", image_id=name, local_path=tmp_path / f"{name}.png",
+                             url=f"https://x.test/{name}", fetched_date=datetime.now(timezone.utc).replace(tzinfo=None) - age)
+
+    queue = ImageQueue(shuffle=False)
+    queue.add_images([picture(f"old{n}", timedelta(days=9)) for n in range(12)])
+    monkeypatch.setattr(engine_rss, "get_rss_background_cap", lambda _engine: 8)
+    monkeypatch.setattr(engine_rss, "get_rss_stale_minutes", lambda _engine: 60)
+    engine = SimpleNamespace(image_queue=queue, event_system=None, rss_coordinator=None, _shutting_down=False, _rss_merge_lock=threading.Lock())
+    engine_rss.merge_rss_images_from_refresh(engine, [picture(f"new{n}", timedelta()) for n in range(3)])
+    names = {image.image_id for image in queue.get_all_images()}
+    assert len(names) == 12 and {"new0", "new1", "new2"} <= names

@@ -35,6 +35,7 @@ DEFAULT_MAX_CACHE_SIZE_MB = 500   # On-disk pool byte cap
 STALE_AFTER_HOURS = 48            # Older pool images are eligible for replacement
 SESSION_REPLACE_FRACTION = 3      # At most 1/3 of the pool target per process session
 ROTATE_AGAIN_HOURS = 24           # A process that runs on (the Dashboard) gets the same share again
+ASK_AGAIN_HOURS = 2               # A full pool asks no sooner when its sources had nothing new
 UNWANTED_AFTER_HOURS = 6          # Pictures of a source no longer chosen give way first, once this old
 SHOWN_URL_TTL_DAYS = 60           # A replaced picture stays away this long, unless there is nothing else
 MAX_SHOWN_URLS = 3000

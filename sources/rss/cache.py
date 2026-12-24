@@ -39,6 +39,7 @@ from sources.rss.constants import (
     MAX_SHOWN_URLS,
     MIN_CACHE_BEFORE_CLEANUP,
     REJECTED_URL_TTL_DAYS,
+    ROTATE_AGAIN_HOURS,
     SHOWN_URL_TTL_DAYS,
 )
 from core.logging.logger import get_logger
@@ -94,6 +95,7 @@ class RSSCache:
         self._retired: Set[str] = set()
         self._rejected: Dict[str, list] = {}
         self._shown: Dict[str, float] = {}
+        self._came_back: Set[str] = set()  # added since the last commit: whoever retired them before is overruled
         self._saved_inputs = self._state_inputs()
         self._resource_id: Optional[str] = None
         if resource_manager is not None:
@@ -216,6 +218,7 @@ class RSSCache:
             fetched_at: Optional[float] = None, origin: str = "") -> PoolEntry:
         stamp = time.time() if fetched_at is None else float(fetched_at)
         self._retired.discard(path.name)  # back in the pool, so not deleted at the next session start
+        self._came_back.add(path.name)    # also where another process had retired it
         self._index[path.name] = {"w": int(width), "h": int(height), "fetched": stamp,
                                   "url": str(url)[:4096], "source": str(source)[:4096],
                                   "title": str(title)[:300], "origin": str(origin)[:4096]}
@@ -237,6 +240,7 @@ class RSSCache:
         if not names:
             return []
         self._retired |= names
+        self._came_back -= names
         self._entries = [e for e in self._entries if e.path.name not in names]
         for name in names:
             self._remember_shown(name)
@@ -250,9 +254,12 @@ class RSSCache:
         stamp = self._shown.get(url_key(image_url))
         return stamp is not None and time.time() - stamp <= SHOWN_URL_TTL_DAYS * 86400
 
-    def remember_rejected(self, image_url: str, size: Optional[Tuple[int, int]]) -> None:
+    def remember_rejected(self, image_url: str, size: Optional[Tuple[int, int]], *,
+                          seconds: float = REJECTED_URL_TTL_DAYS * 86400) -> None:
+        """Leave this address alone for ``seconds``: its picture is too small, is none, or did not come (no ``size``)."""
         self._rejected[url_key(image_url)] = [
-            int(size[0]) if size else 0, int(size[1]) if size else 0, time.time()]
+            int(size[0]) if size else 0, int(size[1]) if size else 0,
+            time.time() + min(0.0, seconds - REJECTED_URL_TTL_DAYS * 86400)]  # the stamp counts as this much older
         if len(self._rejected) > MAX_REJECTED_URLS:
             oldest = sorted(self._rejected, key=lambda k: self._rejected[k][2])
             for key in oldest[: len(self._rejected) - MAX_REJECTED_URLS]:
@@ -281,6 +288,7 @@ class RSSCache:
     def cleanup(self, min_keep: int = MIN_CACHE_BEFORE_CLEANUP) -> None:
         """Evict the oldest image files when the pool exceeds its count or byte bounds."""
         try:
+            self._delete_long_retired()
             in_pool = {entry.path.name for entry in self._entries}
             files = []
             total = 0
@@ -312,6 +320,14 @@ class RSSCache:
             self._write_state()
         except Exception as e:
             logger.error(f"[RSS_CACHE] Cleanup failed: {e}")
+
+    def _delete_long_retired(self) -> None:
+        """A process that runs for days retires pictures every day. After one they are in nobody's queue any more."""
+        before = time.time() - ROTATE_AGAIN_HOURS * 3600.0
+        for name in [name for name in self._retired if self._shown.get(Path(name).stem, 0.0) < before]:
+            self._unlink(self.cache_dir / name)
+            self._retired.discard(name)
+            self._index.pop(name, None)
 
     def clear_all(self) -> int:
         """Remove every cached image file (Cache Maintenance). Returns count removed."""
@@ -436,7 +452,8 @@ class RSSCache:
                     # base would discard intact, unchanged in-memory rows.
                     latest = local
                 index = self._merge_changes(self._saved_inputs[0], local[0], latest[0])
-                retired = (latest[1] | (local[1] - self._saved_inputs[1])) - (self._saved_inputs[1] - local[1])
+                back = set(self._came_back)
+                retired = (latest[1] | (local[1] - self._saved_inputs[1])) - (self._saved_inputs[1] - local[1]) - back
                 rejected = self._merge_changes(self._saved_inputs[2], local[2], latest[2])
                 if len(rejected) > MAX_REJECTED_URLS:
                     keep = sorted(rejected, key=lambda key: rejected[key][2], reverse=True)[:MAX_REJECTED_URLS]
@@ -458,6 +475,7 @@ class RSSCache:
                 # Track our acknowledged inputs, not merged rows this instance
                 # never loaded. Re-saving it must not replay a discarded conflict.
                 self._saved_inputs = local
+                self._came_back -= back
                 return True
         except OSError as e:
             logger.warning(f"[RSS_CACHE] Pool index write failed: {e}")

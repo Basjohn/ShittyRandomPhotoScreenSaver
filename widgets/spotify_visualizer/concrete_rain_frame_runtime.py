@@ -8,7 +8,7 @@ Each part of the music has a place of its own in the picture (``Docs/Tasks/Desig
   lines (its kerb, its stripes);
 * the highest notes, each what of its band stands above its own mean, spark in lamps of their own, and the hats glitter
   in the falling rain;
-* a voice also turns up the light in the windows where somebody is still up, at once, and it sinks between two phrases;
+* the beat is also the light in the windows where somebody is still up: up at once with a strong hit, and gently down again;
 * how loud the passage is over seconds is how hard it rains, which the pipe runs off a little later.
 
 What moves by itself (drizzle, gusts, leaves, the water's skin) runs on the weather's clock, which is slow while nothing
@@ -58,13 +58,14 @@ WAVE_STAYS = 0.25
 BEAT_LIFTS = 1.25
 #: How far the voice bends a column: from no voice to a full one, and the seconds it takes to swing over.
 BEND_SCALE, BEND_FOLLOW = (0.22, 0.85), 0.07
-#: The lit windows sing. What counts of the voice is its middle over the last ``WINDOW_HEARS`` seconds: a drum is in the voice's
-#: range for a moment only and leaves it as it was, and the analysis' own unrest from tick to tick goes with it. Then from where
-#: a voice begins to a strong one (``WINDOW_SCALE``), by a power, on that fixed scale alone: a held voice holds the light.
-#: Straight up to ``WINDOW_BENDS`` of the way and from there ever slower: only the strongest moments come near the top. Up at
-#: once, most of the way back between two phrases.
-WINDOW_HEARS, WINDOW_SCALE, WINDOW_POWER = 0.12, (0.25, 0.80), 1.3
-WINDOW_BENDS, WINDOW_FOLLOW = 0.75, (0.04, 0.25)
+#: The lit windows pulse with the drums: a kick or a snare stronger than ``WINDOW_LEAST`` is the beat, what is weaker comes
+#: between its hits and stays out. A hit's light is most of the way gone in ``WINDOW_STAYS`` seconds and the window follows it
+#: up at once and slowly down (``WINDOW_FOLLOW``), so it swells and sinks and never blinks.
+WINDOW_LEAST, WINDOW_STAYS, WINDOW_FOLLOW = 0.30, 0.45, (0.045, 0.25)
+#: Where no drum plays a voice carries them, this much of a hit's light at most. What counts of it is its middle over the last
+#: ``VOICE_HEARS`` seconds, or a drum in the voice's range would count twice; from where a voice begins to a strong one
+#: (``VOICE_SCALE``), by a power, on that fixed scale alone.
+WINDOW_SINGS, VOICE_HEARS, VOICE_SCALE, VOICE_POWER = 0.30, 0.12, (0.25, 0.80), 1.3
 #: The highest notes: seconds over which each band has its own mean, what of a band above that is a whole spark (the bands
 #: grow quieter upwards), and the seconds a spark comes and goes in. One band's note leaves the others dark: each counts for
 #: how it stands against the strongest of the moment.
@@ -136,10 +137,15 @@ def _bent(way: float, straight: float, left: float) -> float:
     return way if way <= straight else straight + left * (1.0 - math.exp(-(way - straight) / left))
 
 
-def window_level(voice: float) -> float:
-    """How far a voice as loud as ``voice`` turns the lit windows up, 0..1: ever nearer 1, never there."""
-    low, high = WINDOW_SCALE
-    return _bent(max(0.0, (voice - low) / (high - low)), WINDOW_BENDS, 1.0 - WINDOW_BENDS) ** WINDOW_POWER
+def window_hit(strength: float) -> float:
+    """How far a hit of ``strength`` turns the lit windows up, 0..1."""
+    return unit((strength - WINDOW_LEAST) / (1.0 - WINDOW_LEAST))
+
+
+def window_voice(voice: float) -> float:
+    """How far a voice as loud as ``voice`` carries the lit windows where no drum plays."""
+    low, high = VOICE_SCALE
+    return WINDOW_SINGS * unit((voice - low) / (high - low)) ** VOICE_POWER
 
 
 def rain_level(level: float) -> float:
@@ -226,8 +232,9 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._time = self._weather = self._fall = self._heard = self._loud = self._runoff = self._stir = 0.0
         self._glitter = self._top = self._surge = self._swell = 0.0
         self._struck = self._beat = 0.0                                         # what the last hits left, and the water that follows it
-        self._voice = self._window = self._sung = self._trough = self._bend = 0.0
-        self._voices = ()                                                       # the windows' last moment of voice
+        self._voice = self._sung = self._trough = self._bend = 0.0
+        self._window = self._lights = 0.0                                       # the windows' light, and what the last hits left of it
+        self._voices = ()                                                       # the last moment of voice
         self._syllable, self._side = -SYLLABLE_APART, 1.0                      # when the last one began, which way it bends
         self._means = (0.0,) * (len(FLARE_BANDS) - 1)
         self._flares, self._sparks = (0.0,) * LAMPS, ((-FLARE_RESTS, 0.0),) * LAMPS      # each lamp's spark; when it began and how far it rises
@@ -275,7 +282,6 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._runoff = follow(self._runoff, self._loud, RUNOFF_FOLLOW, dt)
         self._stir = follow(self._stir, unit(STIR_SHARES[0] * bass + STIR_SHARES[1] * mid), STIR_FOLLOW, dt)
         self._voice = follow(self._voice, voice, VOICE_FOLLOW, dt)
-        self._light(voice, dt)
         self._swell = follow(self._swell, eased(bass, SWELL_SCALE), SWELL_FOLLOW, dt)
         self._top = follow(self._top, high, (TOP_MEAN_SECONDS, TOP_MEAN_SECONDS), dt)
         above = unit(GLITTER_SHARES[0] * (high - self._top) + GLITTER_SHARES[1] * high)
@@ -284,6 +290,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._spark(tuple(float(v) for v in tops) if live else (0.0,) * len(self._means), STREETS[street], dt)
         self._beat = follow(self._beat, self._struck, BEAT_FOLLOW, dt)
         self._struck *= math.exp(-dt / BEAT_FOLLOW[1])
+        self._lights *= math.exp(-dt / WINDOW_STAYS)
         self._strong = max(self._strong * math.exp(-dt / WAVE_STAYS), self._swell)
         self._surge *= math.exp(-dt / SURGE_SECONDS)
         # The frame before always counts: after one longer than the span a hit would have nothing to stand above.
@@ -294,6 +301,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
                 self._onset_serial = onset.serial
                 if live:
                     self._hit(onset, STREETS[street], float(intensity))
+        self._light(voice, dt)
         self._strikes = tuple(one for one in self._strikes
                               if self._time - one[3] < strike_life(abs(one[2])))[:CONCRETE_RAIN_STRIKES]
         strikes = tuple(v for x, z, strength, when in self._strikes if when <= self._time
@@ -314,6 +322,7 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
             return
         high = BEAT_LIFTS * strength ** BEAT_CURVE * (1.0 if onset.kind == "kick" else BEAT_SNARE)
         self._struck, self._strong = max(self._struck, high), max(self._strong, unit(high))
+        self._lights = max(self._lights, window_hit(strength))
         if onset.kind == "kick":
             self._kicks += 1
             self._surge = max(self._surge, strength)
@@ -336,10 +345,10 @@ class ConcreteRainFrameRuntime(RetirableFrameRuntime):
         self._bend = follow(self._bend, self._side * eased(self._voice, BEND_SCALE), (BEND_FOLLOW, BEND_FOLLOW), dt)
 
     def _light(self, voice: float, dt: float) -> None:
-        """How far the voice has turned the lit windows up after ``dt`` at ``voice``."""
-        self._voices = (*(one for one in self._voices if self._time - one[0] <= WINDOW_HEARS), (self._time, voice))
+        """How far the beat, or a voice without one, has turned the lit windows up after ``dt`` at ``voice``."""
+        self._voices = (*(one for one in self._voices if self._time - one[0] <= VOICE_HEARS), (self._time, voice))
         middle = sorted(level for _when, level in self._voices)[len(self._voices) // 2]
-        self._window = follow(self._window, window_level(middle), WINDOW_FOLLOW, dt)
+        self._window = follow(self._window, max(self._lights, window_voice(middle)), WINDOW_FOLLOW, dt)
 
     def _spark(self, tops: tuple[float, ...], street: Street, dt: float) -> None:
         """What the highest notes give the lamps after ``dt``: to each its own bands', up at once and gone within the note."""

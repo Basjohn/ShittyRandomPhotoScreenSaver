@@ -9,6 +9,7 @@ FeedViewMode = Literal["list", "grid", "compact"]
 FeedRefreshStatus = Literal[
     "available",
     "not_modified",
+    "empty",
     "stale_cache",
     "backoff_cache",
     "unavailable",

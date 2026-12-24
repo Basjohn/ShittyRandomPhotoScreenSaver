@@ -489,12 +489,12 @@ def merge_rss_images_from_refresh(
             except Exception as e:
                 logger.debug(f"{TAG_RSS} Failed to shuffle new items: %s", e)
 
-        remaining = cap - current_rss
+        remaining = max(0, cap - current_rss)  # a queue already past the cap still trades one for one
         removed_stale = 0
         if retire_stale and len(new_items) > remaining:
-            removed_stale = _make_room(engine, queue, existing, len(new_items) - max(0, remaining))
+            removed_stale = _make_room(engine, queue, existing, len(new_items) - remaining)
             remaining += removed_stale
-        to_add = new_items[: max(0, remaining)]
+        to_add = new_items[:remaining]
         if not to_add:
             return
 

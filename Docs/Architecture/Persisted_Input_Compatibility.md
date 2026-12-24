@@ -206,8 +206,9 @@ without the safe path below.
   bridge disappear. `Reset All Colours to Theme` stays a user-invoked action,
   never startup normalization.
 
-- **Concrete Rain's split row** (`concrete_rain_strike_size`, 22 Dec 2026): it became a kick's and a snare's own
-  row and hands its value to both (`SPLIT_VISUALIZER_KEYS`, `visualizer_migrations`).
+- **Concrete Rain's split row** (`concrete_rain_strike_size`, 22 Dec 2026): it became a kick's and a snare's own row and
+  hands its value to both (`SPLIT_VISUALIZER_KEYS`, `visualizer_migrations`). `concrete_rain_window_voice` (24 Dec 2026)
+  hands its value to `concrete_rain_window_beat` the same way: the windows follow the drums now.
 - **Concrete Rain's moving lamps** (`concrete_rain_hit_light`, `concrete_rain_voice_light`,
   `concrete_rain_kick_light`, `concrete_rain_snare_light`, 23 Dec 2026): dropped at load. Lamp Sparks
   (`concrete_rain_flares`) is another thing and starts from its own default.

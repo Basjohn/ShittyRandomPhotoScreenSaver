@@ -54,8 +54,9 @@ it.
     band, `HIT_PASSAGE` by how loud its passage is; where it lands comes from the street's lanes and rows.
   - `flares`: a spark for each of 8 lamps from six bands between 4 and 20 kHz, at most three a second (`FLARE_RISES`,
     `FLARE_RESTS`, `FLARE_JOINS`).
-  - `window`: how far the voice turns the lit windows up (`_light`, `window_level`), 0 to nearly 1. It hears the middle
-    of the last .12 s of the voice, or drums and the analysis' own unrest hold it up.
+  - `window`: how far the drums turn the lit windows up (`_light`, `window_hit`), 0 to nearly 1. Without a drum a voice
+    carries them a little (`window_voice`): it hears the middle of the last .12 s, or a drum in the voice's range would
+    count twice.
   - `heard` (does anything play), `loud` (how loud it is now, on one fixed scale: `rain_level`), `stir`, `voice`,
     `runoff`, `surge`, `glitter`, and three clocks: `time` is real, `weather` and `fall` run slower while nothing plays
     (`WEATHER_RESTS`, `FALL_RESTS`) and are summed here, so none jumps when its pace changes.
@@ -63,7 +64,8 @@ it.
   and the Settings. `u_heard` is `past` times Beat Waves, Voice Bends and Stir, with `waves` as its fourth number;
   `u_waves` counts the lines a front may take (`WAVE_LINES`); `u_water` holds the weather's clock, the rain, the stir at
   rest and the haze; `u_clock` the real clock, the drops' clock, `past_age` and how hard it rains; `u_pour` the pipe,
-  the steam, the glitter; `u_flare` the sparks; `u_windows` what the voice adds to the street's own lit window
+  the steam, the glitter; `u_flare` the sparks; `u_windows` what the beat
+  adds to the street's own lit window
   (`Street.window`) and to every other one. The others are marked in the kept street, by a number below 0 where the
   ground has its film (`gPane`). The first is done in the water's text, with `concrete_window.py`: `windowShare` says
   how much of what a place shows is its glass, `sung` adds the voice to that and stops at `PANE_MOST`, before the

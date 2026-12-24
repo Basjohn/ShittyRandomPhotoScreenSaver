@@ -63,3 +63,24 @@ def test_sources_are_two_closed_buckets_with_counts_and_the_ratio_below_both(qt_
         assert "All" in tab.rss_save_to_disk.text() and "Disk" in tab.rss_save_to_disk.text()
     finally:
         tab.deleteLater()
+
+
+def test_an_address_stored_without_its_scheme_is_a_feed_and_an_empty_one_is_nothing(qt_app, tmp_path) -> None:
+    """An import or an edited store can hold one; the list once took it for a pool and the tab was not built."""
+    from core.settings.settings_manager import SettingsManager
+    from sources.rss.pools import WallpaperPoolSelection, online_source_count, write_pool_selection
+    from ui.tabs.online_source_rows import KEY_ROLE, KIND_ROLE, NAME_ROLE
+    from ui.tabs.sources_tab import SourcesTab
+
+    settings = SettingsManager(organization="TestOrg", application="SourcesTabBareAddress", storage_base_dir=tmp_path)
+    write_pool_selection(settings, WallpaperPoolSelection(True, ("wallhaven.nature",), "latest"))
+    settings.set("sources.rss_feeds", ["example.test/feed", "", "https://www.example.test/other/"])
+    tab = SourcesTab(settings)
+    try:
+        rows = [tab.rss_list.item(row) for row in range(tab.rss_list.count())]
+        assert [(item.data(KEY_ROLE), item.data(KIND_ROLE)) for item in rows] == [
+            ("example.test/feed", "feed"), ("https://www.example.test/other/", "feed"), ("wallhaven.nature", "pool")]
+        assert [item.data(NAME_ROLE) for item in rows[:2]] == ["example.test/feed", "example.test/other"]
+        assert online_source_count(settings) == 3
+    finally:
+        tab.deleteLater()

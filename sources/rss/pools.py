@@ -74,6 +74,11 @@ _NASA_FIXED_SUBJECTS = ("Galaxy", "Mars", "Sun")
 _SOLAR_BODIES = ("Mercury", "Venus", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto", "Asteroid")
 
 
+def is_wallpaper_pool(key: str) -> bool:
+    """Whether a source's key names a pool; every other one is a custom feed's address, with or without its scheme."""
+    return key in _BY_ID
+
+
 def get_wallpaper_pool(pool_id: str) -> WallpaperPool:
     return _BY_ID[pool_id]
 
@@ -134,7 +139,12 @@ def write_pool_selection(settings, selection: WallpaperPoolSelection) -> None:
 
 def online_source_count(settings) -> int:
     """Cheap configuration count; no endpoint expansion or network admission."""
-    return len(settings.get("sources.rss_feeds") or ()) + len(read_pool_selection(settings).active_ids)
+    return len(custom_feeds(settings)) + len(read_pool_selection(settings).active_ids)
+
+
+def custom_feeds(settings) -> tuple[str, ...]:
+    """The stored addresses of custom feeds, without what an edited store or an import may hold beside them."""
+    return tuple(url for url in settings.get("sources.rss_feeds") or () if isinstance(url, str) and url.strip())
 
 
 def shares(count: int) -> tuple[float, ...]:
@@ -168,7 +178,7 @@ def read_online_order(settings) -> tuple[str, ...]:
 
 def online_sources(settings) -> tuple[str, ...]:
     """The active pools and custom feeds of a settings store or draft, as its list shows them."""
-    return ordered_sources(settings.get("sources.rss_feeds") or (), read_pool_selection(settings).active_ids,
+    return ordered_sources(custom_feeds(settings), read_pool_selection(settings).active_ids,
                            read_online_order(settings))
 
 

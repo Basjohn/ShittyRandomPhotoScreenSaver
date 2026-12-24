@@ -7,10 +7,11 @@ from typing import Any, Dict, Mapping
 # Sine Waves retired 2026-11-05: a saved Sine selection becomes the default mode, its activation
 # leaf and Custom snapshot are dropped, and every sine_* setting leaves the section.
 RETIRED_VISUALIZER_MODE_IDS = frozenset({"blob", "sine_wave"})
-#: One row that became two, kicks' and snares' own (22 Dec 2026): both start from what the one was set to
-#: (``visualizer_migrations``), then it goes like every retired key.
+#: One row that became others: they start from what it was set to (``visualizer_migrations``), then it goes like every retired
+#: key. Splashes became kicks' and snares' own (22 Dec 2026); the windows pulse with the drums, no longer with the voice (24 Dec).
 SPLIT_VISUALIZER_KEYS = {
     "concrete_rain_strike_size": ("concrete_rain_kick_size", "concrete_rain_snare_size"),
+    "concrete_rain_window_voice": ("concrete_rain_window_beat",),
 }
 RETIRED_VISUALIZER_KEYS = frozenset({
     *SPLIT_VISUALIZER_KEYS,

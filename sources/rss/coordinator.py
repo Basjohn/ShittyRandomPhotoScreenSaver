@@ -49,6 +49,7 @@ from core.logging.logger import get_logger
 from sources.base_provider import ImageMetadata
 from sources.rss.cache import PoolEntry, RSSCache, url_key
 from sources.rss.constants import (
+    ASK_AGAIN_HOURS,
     DEFAULT_MAX_CACHE_SIZE_MB,
     DEFAULT_TIMEOUT_SECONDS,
     FEED_MAX_ITEMS,
@@ -68,7 +69,7 @@ from sources.rss.image_fetch import fills_displays, image_size_of_file
 from sources.rss.source_health import custom_feed_source_id, feed_store_dir, pool_source_id, source_cache_key
 from sources.rss.pools import (
     MAX_DOCUMENTS_PER_PASS, MAX_IMAGES_PER_LISTING, STARTUP_ACQUISITION_SECONDS, PoolEndpoint, WallpaperPoolSelection,
-    WallpaperSourceDraw, examine_pool_response, get_wallpaper_pool, ordered_sources,
+    WallpaperSourceDraw, examine_pool_response, get_wallpaper_pool, is_wallpaper_pool, ordered_sources,
 )
 
 logger = get_logger(__name__)
@@ -154,8 +155,11 @@ class RSSCoordinator:
         self._timeout = max(5, int(timeout))
         self._target_total_images = max(1, int(target_total_images))
         self._required = self._valid_required(required_size)
-        sources = ordered_sources(self.feed_urls, self._pool_selection.active_ids, map(normalize_feed_address, source_order))
+        # A pool's id looks like a bare host name: only an address is put into the shape the feeds have here.
+        order = [key if is_wallpaper_pool(key) else normalize_feed_address(key) for key in source_order]
+        sources = ordered_sources(self.feed_urls, self._pool_selection.active_ids, order)
         self._draw = WallpaperSourceDraw(sources, self._pool_selection, size=self._required)
+        self._nothing_new_until = 0.0
         self._save_directory = Path(save_directory) if save_to_disk and save_directory else None
         if self._save_directory is not None:
             try:
@@ -284,8 +288,9 @@ class RSSCoordinator:
 
     @property
     def has_replacements_due(self) -> bool:
-        """The pool holds images that a pass would replace now (cheap: no disk, no network)."""
-        return bool(self._due_replacements())
+        """The pool holds images that a pass would replace now, and the last one that tried found something new for them.
+        Cheap: no network."""
+        return time.monotonic() >= self._nothing_new_until and bool(self._due_replacements())
 
     def set_shutdown_check(self, cb: Optional[Callable[[], bool]]) -> None:
         self._shutdown_check = cb
@@ -340,6 +345,8 @@ class RSSCoordinator:
                     elif replace:
                         self._retire([replace.pop(0)])
                         _count_replacement(self._cache.cache_dir)
+                # The sources were asked and have nothing new: a full pool can wait before it asks them again.
+                self._nothing_new_until = 0.0 if new_images else time.monotonic() + ASK_AGAIN_HOURS * 3600.0
             if bootstrap and wanted and not new_images:
                 logger.warning("[RSS_COORD] Empty startup acquisition exhausted bounded source opportunities")
             # L3-c audit S2: a stopped coordinator (retired by a source rebuild, a teardown or a shutdown) evicts no files:
@@ -528,6 +535,8 @@ class RSSCoordinator:
             except ArtworkFetchError as exc:
                 logger.debug("[RSS_COORD] Image fetch failed %s: %s",
                              redacted_url_for_log(candidate.url), exc)
+                if exc.retry_seconds is not None:  # or a listing's dead first images would keep every pass from the rest
+                    self._cache.remember_rejected(candidate.url, None, seconds=exc.retry_seconds)
                 continue
             except Exception as exc:  # one odd image never ends the pass
                 logger.warning("[RSS_COORD] Image skipped %s: %s",
@@ -595,6 +604,7 @@ class RSSCoordinator:
                 document_adapter=json_image_listing if provider is None else None,
                 response_examiner=partial(examine_pool_response, provider=provider) if provider is not None else None,
                 max_discovery_fetches=1 if provider is not None else None,
+                empty_is_sound=provider is not None,
             )
             self._sources[key] = source
         elif source.spec.url != feed_url:

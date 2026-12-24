@@ -36,7 +36,7 @@ class Street:
     """``eye`` (metres), ``yaw`` and ``pitch`` (radians, down) are the home view. A kick lands between ``kick_near`` and
     ``kick_far`` metres away in one of ``kick_lanes``, where its crown stands before dark water and not in a streak of its
     own colour. ``marched``: the light each colour setting was marched with, so a lamp's light is a multiple of it.
-    ``window``: what the strongest voice adds to the light of the street's own lit window, so that the picture shows two fifths
+    ``window``: what the strongest hit adds to the light of the street's own lit window, so that the picture shows two fifths
     more of it: of a bright pane's light the picture's curve takes a part.
     ``together``: lamps that stand so close that their sparks are one light to the eye (places in ``lamps``).
     ``pours``: whether a pipe gives and a grate steams."""

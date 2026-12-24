@@ -356,24 +356,37 @@ def test_a_voice_bends_the_road_and_each_syllable_the_other_way():
     assert set(bends(lambda t: 0.7, playing=False)) == {0.0} == set(bends(lambda t: 0.0))
 
 
-def test_the_windows_sing_with_a_voice_and_no_drum_moves_them_and_they_never_stand_at_their_top():
-    def windows(voice, seconds=4.0, **silent):
-        runtime = _runtime()
-        return [_step(runtime, frame / 90.0, voice=voice(frame / 90.0), **silent).window for frame in range(int(seconds * 90))]
+def test_the_windows_pulse_with_the_drums_and_sink_gently_and_a_voice_only_carries_them():
+    """The operator, 24 Dec: the beat "should be what primarily drives the window light but have a gentle decay"."""
+    def windows(hits=(), voice=0.0, seconds=4.0, kind="kick", jump=0.6, **silent):
+        runtime, seen, serial = _runtime(), [], 0
+        for frame in range(int(seconds * 90)):
+            now, struck = frame / 90.0, ()
+            if any(abs(now - when) < 1.0 / 180.0 for when in hits):
+                serial += 1
+                struck = (_hit(serial, now, kind),)
+            loud = 0.2 + (jump if struck else 0.0)
+            seen.append(_step(runtime, now, onsets=struck, bands=(loud, loud, loud), voice=voice(now) if callable(voice) else voice, **silent).window)
+        return seen
 
-    # A drum is in the voice's range for a moment, over what goes on there, and is not sung.
-    assert max(windows(lambda t: 0.9 if 0.2 <= t % 0.4 < 0.24 else 0.2)[90:]) < 0.05
-    sung = windows(lambda t: 0.8 if 1.0 <= t < 2.0 else 0.0)
-    assert set(sung[:90]) == {0.0} and sung[90 + 13] > 0.7 * max(sung) > 0.4                # nobody sings: their own light; a syllable's first half: there
-    assert sung[180 + 9] > 0.6 * max(sung) and sung[-1] < 0.02                              # the breath between two syllables is no blink, and it does end
-    held = [windows(lambda t: level)[-1] for level in (0.3, 0.4, 0.5, 0.65, 0.8, 0.9, 1.0)]
-    assert all(b - a > 0.015 for a, b in zip(held, held[1:])) and held[-1] < 0.98, held     # louder is lighter up to the loudest there is
-    # A song's voice, phrase by phrase, never silent between them: up most of the way each time and most of the way back.
-    phrases = windows(lambda t: 0.7 if t % 1.2 < 0.6 else 0.3, 7.0)[180:]
-    assert max(phrases) > 0.6 and min(phrases) < 0.35 * max(phrases)
-    loud = windows(lambda t: 0.75 + 0.15 * math.sin(6.0 * t), 6.0)[270:]                    # a held loud note that swells and sinks
-    assert max(loud) - min(loud) > 0.15
-    assert set(windows(lambda t: 0.8, playing=False)) == {0.0}
+    for kind in ("kick", "snare"):
+        one = windows((1.0,), kind=kind)
+        top = one.index(max(one))
+        assert set(one[:90]) == {0.0} and max(one) > 0.6 and top - 90 <= 14                 # there with the hit
+        assert one[top + 27] > 0.6 * max(one) and one[top + 63] > 0.2 * max(one)            # and gently down, not gone in a blink
+        assert one[-1] < 0.05 and all(b <= a for a, b in zip(one[top:], one[top + 1:]))
+        assert max(windows((1.0,), kind=kind, jump=0.12)) < 0.1 < max(windows((1.0,), kind=kind, jump=0.4)) < max(one) + 0.05   # what comes between the beats stays out
+    # The beat of a song, two hits a second: each stands clear of the light before it, and none is held at the top.
+    beat = windows(tuple(0.5 * n for n in range(1, 16)), seconds=8.0)[270:]
+    assert max(beat) - min(beat) > 0.25 and max(beat) < 0.98
+    rises = sum(b > a and not c > b for a, b, c in zip(beat, beat[1:], beat[2:]))
+    assert rises <= 2 * len(beat) / 90.0 + 1
+    # A voice alone moves them a little; over a beat it hides nothing.
+    sung = windows(voice=lambda t: 0.8 if 1.0 <= t < 2.0 else 0.0)
+    assert set(sung[:90]) == {0.0} and 0.15 < max(sung) < 0.35 and sung[-1] < 0.02
+    assert max(windows((1.0,), voice=0.8)) == pytest.approx(max(windows((1.0,))), abs=0.05)
+    assert max(windows(voice=lambda t: 0.9 if 0.2 <= t % 0.4 < 0.24 else 0.2)[90:]) < 0.02    # a drum in the voice's range is no voice
+    assert set(windows((1.0,), voice=0.8, playing=False)) == {0.0}
 
 
 @pytest.mark.parametrize("street", NAMES)
@@ -672,9 +685,9 @@ def test_each_setting_moves_its_own_part_of_the_water(street):
         assert row[:2] == (0.8 * waves, -0.5 * voice) and (row[2] > 0.0) == (stirred > 0.0) and row[3] == 0.6
     assert set(values()["u_heard"][20:]) == {0.0}                                             # nothing heard yet, nothing on the road
     assert values(flares=0.0)["u_flare"] == (0.0,) * LAMPS and values(flares=1.0)["u_flare"] == (0.6,) * LAMPS
-    own, others = values(window_voice=1.0)["u_windows"][:2]
-    assert own > others > 0.0 and values(window_voice=0.5)["u_windows"][:2] == pytest.approx((0.5 * own, 0.5 * others))
-    assert values(window_voice=0.0)["u_windows"] == (0.0,) * 4
+    own, others = values(window_beat=1.0)["u_windows"][:2]
+    assert own > others > 0.0 and values(window_beat=0.5)["u_windows"][:2] == pytest.approx((0.5 * own, 0.5 * others))
+    assert values(window_beat=0.0)["u_windows"] == (0.0,) * 4
     assert values(glitter=0.0)["u_pour"][2] == 0.0 < values(glitter=1.0)["u_pour"][2]
     assert (values(surge=0.0)["u_pour"][0] < values(surge=1.0)["u_pour"][0]) == pours
 

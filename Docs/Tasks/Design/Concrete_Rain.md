@@ -157,30 +157,15 @@ operator's bar for it (22 Dec):
   music could sing it up again. `Lamp.gives` is what each gave in ordinary music when the look was approved, and nothing
   that is heard reaches it (`test_a_lamp_gives_its_whole_light_whatever_plays_and_sparks_only_come_on_top`). Sparks come
   on top of it, in few pixels, never on the walls or the ground.
-- **A voice turns up the lit windows** (operator, 23 Dec: "increase Window brightness by up to 40% based on vocal ...
-  Fast attack, moderately slow decay"; the "distant ones ... up to 20%"). They never give less than the approved light.
-  What a window throws goes with it: the wall round it, its column in the water, the alley's glow. At the top the glass
-  has 1.4 times the picture's own values without a voice in both streets, the other windows 1.20 to 1.24 (the one beside
-  the alley's door, nearly white already, 1.06), the lamps 1.00. Who stands in a window stays as dark.
-- **The windows sing, they are not just brighter while a song plays** (operator, the same day, of the first answer:
-  "very small swings from music which would be low reactivity no?"). The first one had a wide scale and a slow fall over
-  a voice's drive that jumps from tick to tick, so it held the peaks. Now the middle of the last .12 s counts, which a
-  drum (one tick in that range) does not move; a fixed scale from .25 to .80, by a power; the last quarter
-  ever slower; .04 s up, .25 s down (`WINDOW_HEARS`, `WINDOW_SCALE`, `WINDOW_POWER`, `WINDOW_FOLLOW`). For some hours
-  four tenths of it came from how far the voice stood above what it rose from half a second before: a held note faded,
-  so it broke the rule above and went; the light still moves .60 of its way within two seconds instead of .65. Measured
-  with it over a minute each of ten songs, before and now:
-
-  | The main window's light, at the depth it had then | Before | Now |
-  |---|---|---|
-  | Moves within two seconds, median of each song | 10 to 19 % | 17 to 28 % |
-  | The same, a tenth of the time over | 15 to 28 % | 24 to 35 % |
-  | Median level over its light at rest | 1.20 to 1.33 | 1.13 to 1.29 |
-  | A bare drum, twice a second | 1.11 to 1.28 | 1.00 |
-  | Above .95 of its top | never | .7 % of the time, 5 % in the densest song |
-
-  It comes and goes by a tenth at most three times a second; a fall of .20 s made that four. Dense songs move it least,
-  most likely because guitars lie in the voice's range too.
+- **The beat turns up the lit windows** (operator, 24 Dec, after seeing it live: the pulses "should focus on beats/drums
+  and have slower decay"; the depth is theirs of 23 Dec: "by up to 40%", the "distant ones ... up to 20%"). They never
+  give less than the approved light. What a window throws goes with it: the wall round it, its column in the water, the
+  alley's glow. Who stands in a window stays as dark. A kick or a snare stronger than .30 of the mode's own scale is the
+  beat; what comes between its hits stays out, or the light would never sink (.45 left the two densest songs nearly
+  still). Up in .045 s; what a hit left is most of the way gone in .45 s and the window follows it at .25 s, so it sinks
+  about twice as slowly as it did after a voice (`WINDOW_LEAST`, `WINDOW_STAYS`, `WINDOW_FOLLOW`). Where no drum plays a
+  voice carries them, at .30 of a hit's light at most (`WINDOW_SINGS`), or a song without drums would leave them still.
+  Fixed scales alone, nothing adaptive. For a day the voice drove them (its middle over .12 s, .25 s down).
 - **The two fifths are what the picture shows, not the light** `[~]` (lead, 23 Dec: at 960x540 the corner's window at
   the top of a phrase could not be told from the same window between two). The picture's curve takes most of what is
   added to a bright pane: 1.39 times the light showed as 1.24 times the values. So the light goes far higher
@@ -188,11 +173,11 @@ operator's bar for it (22 Dec):
   bars, frame and figure take none (`sung`). What the glass cannot show goes into what it lights, all of it soft: the
   wet air round it (`windowGlow`), the wall, and at the corner the whole column in the road, 1.3 to 1.4 times at the
   top. In the alley skip and bag stand before that column, so the skip's lid and the water before the bag take the warm
-  light. Filmed over 20 s of one song, the glass moves by 29 % (corner) and 28 % (alley) within two seconds, where it
-  moved by 17 and 11 (with the listening of before), and nothing rises by a tenth more than three times in any second.
-  Without a voice the picture is the approved one. The glass is near its most now: more depth would only make the street
-  round it brighter. Not looked at again: the other nine songs at this depth, the live picture. Evidence:
-  `music/20261223_windows_depth`.
+  light. Filmed over 20 s of one song while the voice still drove it, the glass moves by 29 % (corner) and 28 % (alley)
+  within two seconds, where it moved by 17 and 11 (with the listening of before), and nothing rises by a tenth more than
+  three times in any second. Without a voice the picture is the approved one. The glass is near its most now: more depth
+  would only make the street round it brighter. Not looked at again: the other nine songs at this depth, the live
+  picture. Evidence: `music/20261223_windows_depth`.
 - **Nothing stands at its top.** In the alley's loudest passage the middle of the picture is 1.7 times as light as at
   rest. Of what is added there, 76 % is falling rain lit by the lamp, 20 % the haze that comes with it, 5 % sparks; the
   lamp itself adds nothing and no pixel of it is at the display's top, so a spark still doubles its core.

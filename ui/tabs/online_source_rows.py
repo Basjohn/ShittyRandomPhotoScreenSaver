@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 
 from sources.rss import source_health as health_owner
 from sources.rss.pools import (
-    WallpaperPoolSelection, get_wallpaper_pool, online_sources, read_pool_selection, shares, write_online_order,
+    WallpaperPoolSelection, get_wallpaper_pool, is_wallpaper_pool, online_sources, read_pool_selection, shares, write_online_order,
     write_pool_selection,
 )
 from ui.settings_theme_runtime import get_active_settings_theme
@@ -102,7 +102,7 @@ class OnlineSourceList(OutlinedListWidget):
         chosen = selected_source(self)
         self.clear()
         for key, share in zip(sources, shares(len(sources))):
-            kind = FEED if "://" in key else POOL
+            kind = POOL if is_wallpaper_pool(key) else FEED
             if kind == POOL:
                 name = get_wallpaper_pool(key).label
                 state = health_owner.read_pool_health(key, cache_dir)
@@ -112,7 +112,7 @@ class OnlineSourceList(OutlinedListWidget):
                 name = key
                 state = health_owner.read_custom_feed_health(key, cache_dir)
                 item = QListWidgetItem(key)
-                item.setData(NAME_ROLE, key.split("://", 1)[1].removeprefix("www.").rstrip("/"))
+                item.setData(NAME_ROLE, key.split("://", 1)[-1].removeprefix("www.").rstrip("/"))
             # Dropped between rows only: a drop on a row would send the dragged one to the end of the list.
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsDropEnabled)
             item.setData(KIND_ROLE, kind)
@@ -164,7 +164,7 @@ def refresh_online_source_list(list_widget: OnlineSourceList, settings, *, cache
     feeds of ``settings`` (a store or the draft) become the list's rows. Returns the active pools."""
     sources = online_sources(settings)
     list_widget.populate(sources, cache_dir=cache_dir)
-    return tuple(get_wallpaper_pool(key) for key in sources if "://" not in key)
+    return tuple(get_wallpaper_pool(key) for key in sources if is_wallpaper_pool(key))
 
 
 def build_online_source_list(min_height: int, settings) -> OnlineSourceList:
