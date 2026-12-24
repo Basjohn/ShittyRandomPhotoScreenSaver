@@ -129,10 +129,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   Extruded Spectrum's shadow and Sphere's fragments. **Products of 23 Dec**, from `b4df0f279`, are in the release gate
   `[~]`; what main gained after that commit is not in them. **The next product build** (operator, 24 Dec: "After that
   concrete rain finally lands do a full github build as well"): the hour hand-in 2 of Concrete Rain is in main, from
-  that commit, on GitHub: Screensaver, Dashboard, Reddit helper, both Windows installers and the Linux Dashboard (its
-  files are from 21 Dec). Then the [release gate](Docs/Tasks/Watchlist.md#frozen-release-gate-operator-scheduled) and
-  what the Watchlist wants seen on it. One build; any later one waits for the operator's word again. Native core and
-  audio module builds go on as the work needs them.
+  that commit, every job of Build Runner's GitHub tab ("I means everything in the github tab"):
+  `tools/build_runner.py --run --select screensaver dashboard reddit_helper screensaver_installer dashboard_installer linux_dashboard native_module native_module_linux`.
+  The Reddit helper and the two installers are made on this PC, all else on GitHub. Then the [release
+  gate](Docs/Tasks/Watchlist.md#frozen-release-gate-operator-scheduled) and what the Watchlist wants seen on it. One
+  build; any later one waits for the operator's word again. Native core and audio module builds go on as the work needs
+  them.
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
