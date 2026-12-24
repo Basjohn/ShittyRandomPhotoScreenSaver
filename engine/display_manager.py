@@ -11,8 +11,8 @@ from copy import deepcopy
 from dataclasses import asdict, replace
 from types import MappingProxyType
 from typing import Any, Callable, Iterable, List, Dict, Optional, Set, Mapping
-from PySide6.QtCore import QEvent, QObject, QPoint, Signal, Slot, QUrl, Qt
-from PySide6.QtGui import QGuiApplication, QScreen, QDesktopServices
+from PySide6.QtCore import QEvent, QObject, QPoint, Signal, Slot, Qt
+from PySide6.QtGui import QGuiApplication, QScreen
 
 from core.logging.logger import (
     get_logger,
@@ -79,7 +79,6 @@ from rendering.quick.transitions.run_geometry import (
 from core.authored_clock import authored_now
 
 logger = get_logger(__name__)
-REDDIT_FLUSH_LOGGING = True  # Set to False to silence deferred Reddit flush diagnostics once stable.
 MONITOR_RECONCILE_DELAY_MS = 250
 # Bound each off-frame GL preparation to one program/target operation, then
 # space the next job through the already-owned one-shot scheduler. No redraw.
@@ -109,12 +108,6 @@ def _links_open_in_place() -> bool:
     from core.windows.secure_url_launcher import on_secure_desktop
 
     return bool(is_dashboard_build() or is_diagnostic_build()) and not on_secure_desktop()
-
-
-try:  # Windows-only bridge for ProgramData queue
-    from core.windows import reddit_helper_bridge
-except Exception:  # pragma: no cover - non-Windows or optional import failure
-    reddit_helper_bridge = None
 
 
 class _IdleTransitionWarmReporter(QObject):
@@ -684,7 +677,6 @@ class DisplayManager(QObject):
         self._widgets_config_snapshot: dict[str, Any] = {}
         self._shadow_values_snapshot: dict[str, Any] = {}
         self.current_images: Dict[int, str] = {}  # screen_index -> image_path
-        self._deferred_reddit_urls: list[str] = []
         self._display_startup_generation = 0
         self._display_startup_ready_expected: Set[int] = set()
         self._display_startup_ready_seen: Set[int] = set()
@@ -7745,72 +7737,3 @@ class DisplayManager(QObject):
                 "DisplayManager.retire_runtime() requires cleanup() to retire displays first"
             )
         self.deleteLater()
-
-    def take_deferred_reddit_urls(self) -> list[str]:
-        """Retrieve and clear deferred Reddit URLs collected during cleanup."""
-        urls, self._deferred_reddit_urls = self._deferred_reddit_urls, []
-        return urls
-
-    def flush_deferred_reddit_urls(self, *, ensure_widgets_dismissed: bool = False) -> None:
-        """Open any deferred Reddit URLs collected during the last cleanup.
-
-        Build-aware behaviour:
-        - **Dashboard builds**: open directly via ``QDesktopServices.openUrl()``.
-        - **SCR builds**: URLs were pre-queued to ProgramData at click time.
-          This flush acts as a safety-net for any URLs collected during
-          cleanup that weren't pre-queued (e.g. edge-case race).
-        """
-        urls = self.take_deferred_reddit_urls()
-        if not urls:
-            return
-
-        if ensure_widgets_dismissed:
-            logger.debug("[REDDIT] Deferred flush requested after widget dismissal; no UI event pump required")
-
-        logger.info("[REDDIT] Deferred URL flush started (count=%d)", len(urls))
-
-        from core.dashboard import is_dashboard_build
-        if is_dashboard_build():
-            for url in urls:
-                try:
-                    opened = QDesktopServices.openUrl(QUrl(url))
-                    if opened:
-                        logger.info("[REDDIT] Dashboard flush opened: %s", url)
-                        try:
-                            from core.windows.browser_window_routing import try_bring_browser_window_to_front
-                            if self._thread_manager is None or not hasattr(self._thread_manager, "single_shot"):
-                                logger.warning(
-                                    "[REDDIT][FALLBACK] Dashboard flush foreground preference skipped: "
-                                    "ThreadManager single_shot unavailable"
-                                )
-                            else:
-                                self._thread_manager.single_shot(
-                                    800,
-                                    lambda target=url: try_bring_browser_window_to_front(
-                                        target,
-                                        preferred_display_index=0,
-                                        fallback_keywords=("reddit",),
-                                    ),
-                                )
-                        except Exception:
-                            logger.warning(
-                                "[REDDIT][FALLBACK] Dashboard flush foreground preference setup failed",
-                                exc_info=True,
-                            )
-                    else:
-                        logger.warning("[REDDIT] Dashboard flush rejected: %s", url)
-                except Exception:
-                    logger.warning("[REDDIT] Dashboard flush failed: %s", url, exc_info=True)
-        else:
-            # SCR build: URLs should have been pre-queued at click time.
-            # Safety-net: queue any that weren't (collected during cleanup).
-            helper_bridge = reddit_helper_bridge
-            if helper_bridge is not None and helper_bridge.is_bridge_available():
-                for url in urls:
-                    try:
-                        helper_bridge.enqueue_url(url, source="flush_safety_net")
-                        logger.info("[REDDIT] Safety-net queued: %s", url)
-                    except Exception:
-                        logger.warning("[REDDIT] Safety-net queue failed: %s", url, exc_info=True)
-            else:
-                logger.warning("[REDDIT] Bridge unavailable; %d URLs will be lost", len(urls))

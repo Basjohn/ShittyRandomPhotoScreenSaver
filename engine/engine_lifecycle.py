@@ -280,10 +280,6 @@ def teardown_display_runtime(
     except Exception:
         logger.debug("Lifecycle GL/display snapshot failed", exc_info=True)
 
-    flush_urls = getattr(manager, "flush_deferred_reddit_urls", None)
-    if callable(flush_urls):
-        flush_urls(ensure_widgets_dismissed=True)
-
     retire_manager = getattr(manager, "retire_runtime", None)
     if callable(retire_manager):
         retire_manager()
