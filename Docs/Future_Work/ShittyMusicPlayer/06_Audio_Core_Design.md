@@ -26,9 +26,11 @@ do.
   - [The limiter](#the-limiter)
 - [4. Three clocks](#4-three-clocks)
 - [5. The ring for the Visualizers](#5-the-ring-for-the-visualizers)
+  - [How it is built, and what it costs](#how-it-is-built-and-what-it-costs)
 - [6. Threads](#6-threads)
 - [From one track to the next](#from-one-track-to-the-next)
 - [7. Commands and state](#7-commands-and-state)
+  - [How Python is woken](#how-python-is-woken)
 - [8. Device changes](#8-device-changes)
 - [9. Failures](#9-failures)
 - [10. Versions](#10-versions)
@@ -61,10 +63,11 @@ Built so far `[~]`: the engine on the memory output (tracks, play, pause, seek, 
 the containers and codecs of the table below, HE-AAC excepted, what a running stream needs (our own resampler, speaker
 maps and dither), [ReplayGain](#loudness), [gapless joins and fades](#from-one-track-to-the-next), the
 [equalizer](#the-equalizer), the [speakers with upmixing and crossfeed](#the-speakers-one-stage-behind-the-ring), the
-[limiter](#the-limiter), and the outputs of Windows and Linux: everything they decide is proven on devices that are only
-pretended, and [no real one has been opened](#owed-on-a-real-device). To listen to it there is a [small test
-player](#11-both-systems), `tools/smp_player.py`. Still to come: quiet evenings, the ring and the event that wakes
-Python. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
+[limiter](#the-limiter), the [ring for the Visualizers](#5-the-ring-for-the-visualizers) with its Python reader, the
+[event that wakes Python](#how-python-is-woken), and the outputs of Windows and Linux: everything they decide is proven
+on devices that are only pretended, and [no real one has been opened](#owed-on-a-real-device). To listen to it there is
+a [small test player](#11-both-systems), `tools/smp_player.py`. Still to come: quiet evenings, and the Visualizers' own
+side of the ring. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
 
 ## The path of a sample
 
@@ -426,7 +429,8 @@ many MP3 files hold above full scale.
 ## 5. The ring for the Visualizers
 
 Shared memory, one writer (the mixer), any number of readers. The layout is plain bytes with a version of its own, in
-`native/audio/src/ring_layout.h` and `smp/audio/ring_layout.py`; a test holds the two equal.
+`native/audio/src/ring_layout.h` and `smp/audio/ring_layout.py`; a test holds the two equal. Built `[~]`; no Visualizer
+reads it yet.
 
 - **What is in it:** the sound as float32, every channel, at the stream's rate, after ReplayGain, equalizer and
   crossfade and **before the [speakers](#the-speakers-one-stage-behind-the-ring)**, quiet evenings, the limiter, the
@@ -442,7 +446,11 @@ Shared memory, one writer (the mixer), any number of readers. The layout is plai
 - **When a block is heard is not written into the block.** It follows from its stream position and the clock record. A
   time written half a second early would be wrong after every pause.
 - **Overwritten, never waiting.** Every block has a number before and after its content. A reader that finds them
-  different, or finds a newer block in its place, knows it came too late and goes on from the present.
+  different, or finds a newer block in its place, knows it came too late and goes on from the present. **It reads the
+  number behind first and the one in front last.** The other way round looks natural and is wrong: a reader then can get
+  the old block's name with the new one's sound and never knows. A test with a writer in a hurry found it.
+- **Nobody waits for the header either.** While it is being written a reader goes on with the one it read before. A
+  player that was killed in the middle of writing it never ends that; its clock grows too old and is silence.
 - **A stopped clock means silence.** The ring still holds half a second nobody will hear when the user pauses. So a
   reader gives the sound times the clock record's fade, and zeros once the clock stands, over exactly the time the
   sound itself fades. A running clock nobody has renewed for 250 ms counts as stopped, so a dead media host ends in
@@ -456,9 +464,48 @@ Shared memory, one writer (the mixer), any number of readers. The layout is plai
 - **The fixed level constant** of audit F2 belongs to the reader. The ring carries the true level.
 - **The name is random** and handed out by the media host. Only the same user can open it, readers read-only. It is
   written only while somebody wants it.
+- **Another stream** counts its frames from 0 again, and a number says so (`epoch`). It stays in the same memory if its
+  blocks fit. If not, there is a new memory with a new name in the state, and the old one says that nobody writes there
+  any more.
 - *Why:* today's worker can read it with numpy and no new module, and a native reader can read the same bytes later.
 - *Keeps open:* analysis in C++, a hit drawn at the moment it is heard, one fixed scale for a whole song, a recorder, a
   level meter, several Visualizers in several programs.
+
+### How it is built, and what it costs
+
+- **What is seen travels with what is heard.** `Finish` keeps the sound behind the equalizer beside the reel's own
+  frames, and hands both out together, already at the same place. The design had the ring filled earlier, where the
+  frames enter the speakers' stage. That lead would have been longer by up to 0.2 s, but every step back, warm-up and
+  refused take would have needed rules of its own. Now each take has a second copy of its frames in 32 bit, with the
+  same joins, fades and waits for a slow disk, and what is seen cannot differ from what is heard.
+- **The newest take writes.** One that was offered counts as the future at once. If the render thread refuses it, or
+  another one comes in its place, the frames from its beginning on are written again and `revision` rises.
+- **The mixer copies the render thread's clock** into the header each time it wakes, which is once in each of the
+  device's periods, 10 or 20 ms. The render thread itself knows nothing of the ring.
+- **The memory is made by the control thread:** on Windows a file mapping in the user's session whose rights name this
+  user alone, to read; on Linux a file in `/dev/shm` that only this user can read. There a player that was killed leaves
+  its file behind, so the next one clears away what nobody holds any more. Files of players that live are locked.
+- **The Python reader** is `smp/audio/ring.py`:
+
+  ```python
+  reader = RingReader(state["ring"])
+  look = reader.heard(2048)             # the 2048 frames heard last: frames x channels, 32 bit floats, a copy
+  look = reader.heard(2048, ahead=0.1)  # those that will have been, a tenth of a second from now
+  song = reader.about()                 # which track, where in it, its level and loudness
+  ```
+
+  It gives silence for a player that stands or is gone. `look.open` turns false when there is another name to ask for.
+
+| What | Measured |
+| --- | --- |
+| The memory | 8 523 776 bytes. The sound of a take once more in 32 bit: 0.2 MB in stereo at 48 kHz |
+| What the ring costs the mixer, of one core | 48 kHz stereo 0.02 %, eight channels at 192 kHz 0.09 %, the same on both systems. It wakes no thread that did not wake before |
+| One look from Python, 2048 frames | 27 us, and 30 us for eight channels: 0.25 % of one core at 90 looks a second. `about` 5 to 8 us |
+| How old the clock is that a reader computes from | at most 21 ms on a real sound server |
+| The place it gives, against the ear | within 0.3 ms on pretended devices |
+| How far ahead the sound lies | at least 490 ms while a user with quick hands changes everything |
+| What is seen against what is heard | the same numbers; -150.5 dB where 32 bit floats fade over |
+| Silent after a pause | 91 ms after the wish on a real sound server, the fade and the server's own delay in it |
 
 **What today's analysis does with other rates** (read in the code, 23 December; not measured). It meets them and does
 not correct for them:
@@ -555,12 +602,40 @@ the reel joins it. Built `[~]`.
   the [limiter](#the-limiter) among them.
 - **What must not be lost is numbered inside it:** the last 64 results (a command done or refused, a track ended or
   failed), each with a reason. The host reads on from the number it saw last and notices if one is missing.
-- **Python is woken by a system event,** a Windows event or a Linux `eventfd`, and only when something changed. Nothing
-  is sent while a song simply plays.
+- **Python is woken by a system event,** a Windows event or a Linux `eventfd`, and only when something changed
+  ([how](#how-python-is-woken)). Nothing is sent while a song simply plays.
 - **Every track that is played gets a number from the host.** State, results and ring name it, so the same song twice in
   a row is two things.
 - *Why:* a late or repeated message can be recognised, and a click never skips two songs.
 - *Keeps open:* remote control, several clients, recording a session and playing it back as a test.
+
+### How Python is woken
+
+Built `[~]`. `Engine.event()` is the number of an event the system knows. **It is set while `state()` has something to
+say that it has not said yet, and asking for the state clears it.** So nothing can be missed between the two, many
+changes at once wake a host once, and the rule is the same on both systems. In `smp/audio/news.py`, `wait` sleeps
+on it, and `notifier` makes the Qt object that calls a function in the event loop. It is for one host per engine:
+whoever sleeps on it is the one who asks.
+
+- **What is news:** everything a player shows, every answer to a command, where the sound begins, fades and ends, which
+  track is heard where, a wait for the disk and its end, a damaged place as soon as it is known, a device that comes or
+  goes. **What is not:** the counters, and a clock that only goes on.
+- **The place is computed, never asked for:** `segments` and `clock` say it for every moment until there is news. If
+  whoever computes from them would be wrong by more than 10 ms, that is news, too: after a gap, or when a device turns
+  out to run faster than was thought.
+- **The state's pace is the lasting one.** The clock's momentary pace also takes back what it was wrong by, up to 1 %.
+  That is right for the ring, which is told in every period, and wrong for a host that computes for minutes: it had to
+  be woken every few seconds.
+- **Whether the numbers are still the file's own** (`pure`) can change with every frame that the limiter touches. It is
+  told when it has lasted for a second.
+
+| Wake-ups of the host | |
+| --- | --- |
+| While a song plays, for a minute | 0 on a steady clock; on a pretended device whose reports jitter by 2 ms at most 1 in a minute and a half |
+| At the beginning of a song, at a join, at a pause | 1 to 3 each |
+| While it stands | 0 in ten minutes, and none of the core's own threads |
+| On a real sound server, from the first half second on | 0 in six seconds; the place stayed within 0.05 ms |
+| The core's own threads while playing, together | about 9 700 a minute on that server, 160 a second |
 
 ## 8. Device changes
 
@@ -949,13 +1024,13 @@ speakers that are used and says whether anything is done for them and how many d
 
 ## 14. For the next builder
 
-Written at the changes of builders on 23 December 2026. The ring with Python's wake-up and the quiet evenings are tasks
-of their own. The equalizer and the speakers are built; both of the others begin at [what stands behind the
-reel](#what-stands-behind-the-reel).
+Written at the changes of builders on 23 and 24 December 2026. The quiet evenings are a task of their own and begin at
+[what stands behind the reel](#what-stands-behind-the-reel); so are the Visualizers' own side of
+[the ring](#5-the-ring-for-the-visualizers) and the media host, which sleeps on [the event](#how-python-is-woken).
 
-**The Linux build is near its limit:** 46 of the 60 minutes the workflow allows, nearly all of it for 332 controls, one
-after the other. Before many more come in, let `controls.py` do them in halves on two machines, or in several copies
-side by side.
+**The controls run on four machines side by side,** each on every fourth of them, and a last job puts the four lists
+together: it fails unless every control was tried exactly once. The slowest took 11 of its 60 minutes. When that is
+half used up, raise the number of parts in the workflow; nothing else has to change.
 
 ### A decoder, from the file to its tests
 
@@ -972,8 +1047,8 @@ side by side.
 | 9. The pages | the tables in [2](#2-the-decoder-interface) and [12](#12-proof-and-licences), the format table on [page 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest) |
 
 **The build runs on GitHub only,** from a pushed commit
-([how](../../Guides/GitHub_Remote_Build.md#the-players-audio-core)): about 7 minutes for Windows, 46 for Linux with all
-controls, where 60 are allowed. No module lands unless the whole run is green. Before a push
+([how](../../Guides/GitHub_Remote_Build.md#the-players-audio-core)): about 7 minutes for Windows, 12 for
+Linux with all controls. No module lands unless the whole run is green. Before a push
 `tests/test_audio_module_build.py` finds a control whose code is not there. The engine, the joins, the equalizer, the
 speakers and the FLAC container can be tried in WSL within a minute, without any library and under a thread checker,
 too: `.artifacts/handover/engine_trial/` (not in Git, the lead has it). What Python calls or reads decides
@@ -1022,6 +1097,12 @@ the stored loudness may change (chained Ogg has comments in every recording).
   that and are encoders in the tests only.
 - **Until the new modules have landed,** `tests/test_smp_gate.py` fails here after a change of the ABI: the installed
   ones are older.
+- **A part of the state that changes by itself** has to ring the control thread (`control_.ring()`), and has to stand in
+  `State::isNews`, or a host never hears of it.
+- **The clock of a player that stands is old.** `clock.heard` is then the moment of the last sound, not now. Time comes
+  from `perf_counter_ns`, or in memory from what was played.
+- **Two songs are unpacked side by side.** While one waits for the disk, the other can change the state at any moment: a
+  test that compares two readings asks `settled()` first.
 
 ### Monkey's Audio: how it is built
 
@@ -1105,26 +1186,15 @@ which stand in the judge's table already (`"old_ape"`).
 
 ### What stands behind the reel
 
-For whoever builds the ring or the quiet evenings. `Finish` (`src/engine/finish.cpp`) is the joined songs' way to the
-take: reel, equalizer, [speakers](#the-speakers-one-stage-behind-the-ring), limiter. `Finish::feed` is the one place
-where frames go through them, and one record, `Treatment`, says what is done there. It travels from the engine through
-the mixer's `Plan` to `Finish::change`.
+For whoever builds the quiet evenings. `Finish` (`src/engine/finish.cpp`) is the joined songs' way to the take: reel,
+equalizer, [speakers](#the-speakers-one-stage-behind-the-ring), limiter. `Finish::feed` is the one place where frames go
+through them, and one record, `Treatment`, says what is done there. It travels from the engine through the mixer's
+`Plan` to `Finish::change`.
 
-**The ring** takes `work_` in `Finish::feed` where the comment about the Visualizers stands: behind the equalizer and
-before the speakers. What its builder must know:
-
-- **Those frames are early.** The first of them is the reel's frame `fed_`. What comes out of the take at the same
-  moment lies `looks()` before it: 5 ms for the limiter, and with surround and a crossover up to 0.2 s more. So a
-  block's place comes from `fed_` and `Reel::nameOf`, never from what `mix` hands out. The lead of the ring is longer by
-  as much.
-- **Not everything that passes there is new.** `back` lets frames go in once more (`first` is false), and `warm` lets a
-  new treatment hear up to 1.5 s of what was heard long ago (`first` is true there, but the frames lie before the
-  mixer's place). Only what lies at or behind the newest place that was written, or behind a change, belongs into the
-  ring.
-- **A change of the speakers changes nothing in the ring,** so it needs no new revision. A change of the row or of the
-  equalizer does.
-- **The song's own channels are in it,** on the speakers of the stream that exist: a stereo song on eight speakers has
-  six silent channels there. Kept per block it would be cheaper to say how many are not silent.
+**The ring** keeps what `Finish::feed` has behind the equalizer (`seen_`), beside the reel's frames, and `mix` hands
+both out for the same place. What works on the sound behind that point is therefore not seen, and nothing has to be done
+for it. A song in stereo on eight speakers has six silent channels there; every block says which channels have any sound
+in it (`heard`), so a reader can leave the others out.
 
 **Quiet evenings** come behind the speakers' stage and before the limiter, as one more pointer in `Treatment`. Do it as
 the others do:

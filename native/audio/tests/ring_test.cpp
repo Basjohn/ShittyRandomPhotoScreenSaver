@@ -64,7 +64,7 @@ struct Watched {
     {
         const Bytes bytes = player.run(kPeriod);
         std::vector<float> now(size_t(kPeriod) * 2, 0.0f);
-        std::memcpy(now.data(), bytes.data(), std::min(bytes.size(), now.size() * 4));
+        std::copy_n(bytes.begin(), std::min(bytes.size(), now.size() * 4), reinterpret_cast<uint8_t *>(now.data())); // none, if the output is closed
         given.insert(given.end(), now.begin(), now.end());
 
         constexpr int64_t kLooked = 2048;
