@@ -48,6 +48,7 @@ from widgets.spotify_visualizer.presentation_geometry import (
     resolve_visualizer_presentation,
 )
 from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
+from tests._products import SCREENSAVER, run_as
 
 
 def _presentation_image(width: int, height: int, path: str):
@@ -780,7 +781,7 @@ def test_display_manager_populates_and_routes_retained_context_menu(
             return deepcopy(self.data["widgets"])
 
     settings = _Settings()
-    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: False)
+    run_as(monkeypatch, SCREENSAVER)
     monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
     manager = DisplayManager(settings_manager=settings, runtime_generation=704)
     previous = []
@@ -884,7 +885,7 @@ def test_context_menu_entries_are_refreshed_before_the_menu_becomes_visible(
             return deepcopy(self.data["widgets"])
 
     settings = _Settings()
-    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: False)
+    run_as(monkeypatch, SCREENSAVER)
     monkeypatch.setattr(QuickDisplayUnit, "show_on_screen", lambda _unit: None)
     manager = DisplayManager(settings_manager=settings, runtime_generation=705)
     try:

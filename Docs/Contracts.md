@@ -251,14 +251,14 @@ Product details and maintenance: `Docs/Reference/Guided_Setup.md`.
 **Storage data root (2026-10-24):** settings are per profile; everything else is shared.
 `json_store.determine_storage_path` owns each profile's settings folder (`SRPSS` or `SRPSS_Dashboard`: the `settings_v3`
 owner files, `backups/`, `banned_images/`). `core/settings/storage_paths` resolves the data root, the one `SRPSS` folder
-for both canonical profiles: Steam/Gmail credentials, every cache (Feeds, RSS, imgur, Weather, Gmail, Steam incl. Friend
-Pulse pins, Settings dialog cache/indicators, Reddit under `cache/reddit`) and `state/`. Non-canonical profile names
-keep `SRPSS_profiles/<name>`. One sign-in serves both builds and provider fetches are not doubled. Because both builds
+for all products' profiles: Steam/Gmail credentials, every cache (Feeds, RSS, imgur, Weather, Gmail, Steam incl. Friend
+Pulse pins, Settings dialog cache/indicators, Reddit under `cache/reddit`) and `state/`. A profile that is no product's
+keeps `SRPSS_profiles/<name>`. One sign-in serves both builds and provider fetches are not doubled. Because both builds
 may write the same files at once, data-root writers replace files atomically (`core/utils/atomic_files.py`; guard
 `tests/test_shared_data_root_writers.py`). The Dashboard settings path migrates the entire old `SRPSS_MC` directory when
 the new directory is absent; a conflict preserves both and selects Dashboard, and failures are logged and raised.
-Pre-rule Feeds snapshots from the former Media Center profile are adopted once by `core/feeds/mc_snapshot_bridge.py`. Do
-not reintroduce `detect_current_profile()` for data paths.
+Pre-rule Feeds snapshots from the former Media Center profile are adopted once by `core/feeds/mc_snapshot_bridge.py`.
+Never choose a data path by the running product.
 
 **A settings publication means a change (AC-07, 7 Nov):** `SettingsManager` publishes (`settings_changed`, the per-key
 handlers, the engine's EventSystem bridge) only when the store's state moved: `set`, `set_section` / `set_widgets_map`,
@@ -860,6 +860,18 @@ transition snap
 never hides, rebinds or rebuilds anything. A generation built while off starts paused, its Visualizer without a session
 or a helper until the displays return; under a pause a Visualizer with nothing on screen shows one frame before it parks
 (`Docs/Architecture/Compositor_Architecture.md` → Display power). Bars: `tests/test_display_power.py`.
+
+**Products** (the Screensaver, the Dashboard, later the player) are described once, in `core/product.py`: a product's
+name, settings folder, earlier names, the ways it is started, and one answer for each thing it does (keeps Interaction
+Mode on, stays after a link, needs the link helper, has tool windows, pauses for the Screensaver). Code asks
+`current_product()` for the thing it means, never for a name: a test refuses a comparison, or a table, with a product's
+name anywhere else. A new product is one entry, its main file, and its entry in the generated profile defaults; a new
+question is a new field, answered by all. Nothing passes for the Screensaver unsaid: a `main_*.py` no product lists is
+refused, and a settings profile whose name is no product's (a test's, the theme preview's) is one of its own under
+`SRPSS_profiles` with the Screensaver's defaults, which the log says. `SettingsManager()` opens the running product's
+profile (`running_profile`). The module imports nothing of ours, since the link helper's own program takes it along. The
+diagnostic build is a flavour (`core/build_profile.py`), no product. Bar: `tests/test_product.py`; a test chooses the
+product with `tests/_products.py`.
 
 **Which of our apps run** is owned by one process-scoped `core.running_apps.RunningApps` on the application kernel (its
 start → its end, before the workers are waited for). Each app listens under a name of its own and holds one open local

@@ -120,6 +120,7 @@ handbook do.
 | fast current owner map | `Docs/Contracts.md` |
 | architecture checklist (SSOT, dormancy, lifecycle, 2D/3D consistency, performance; SMP / full-display prerequisites AC-01..03) | `Docs/Reference/Architecture_Checklist.md` (live) |
 | project overview | `Docs/00_PROJECT_OVERVIEW.md` |
+| what our products are, how one is told from another, and what each does | `Docs/Contracts.md` → Products; `core/product.py`; `tests/test_product.py` |
 | what a run makes once and ends once, and in which order (threads, settings bridge, services, display power, tray, telemetry) | `Docs/Architecture/Application_Kernel.md`; `tests/test_application_life_order.py` |
 | runtime presentation architecture | `Docs/Architecture/Compositor_Architecture.md` |
 | card surface materials (Acrylic, Glass, Frosted, Mica, Smoked; shared per-display backdrop) | `Docs/Architecture/Card_Surface_Materials.md` |

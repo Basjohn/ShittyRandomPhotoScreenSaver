@@ -25,8 +25,8 @@ from pathlib import Path
 from typing import Optional
 
 from core.build_profile import is_diagnostic_build
-from core.dashboard import is_dashboard_build
 from core.logging.logger import get_logger
+from core.product import current_product
 from core.windows import reddit_helper_bridge
 from core.windows.reddit_helper_installer import _log_helper_event, _running_as_system
 from core.windows.reddit_helper_storage import read_json_bounded
@@ -556,9 +556,9 @@ def ensure_helper_runtime(
         logger.debug("[REDDIT-HELPER] Skipping helper bootstrap in SYSTEM context (%s)", source)
         _log_helper_event(f"bootstrap skipped system-disallowed source={source}")
         return False
-    if is_dashboard_build():
-        logger.debug("[REDDIT-HELPER] Skipping helper bootstrap in Dashboard build (%s)", source)
-        _log_helper_event(f"bootstrap skipped dashboard-build source={source}")
+    if not current_product().needs_link_helper:
+        logger.debug("[REDDIT-HELPER] Skipping helper bootstrap: this product opens its links itself (%s)", source)
+        _log_helper_event(f"bootstrap skipped not-needed source={source}")
         return False
     if not reddit_helper_bridge.is_bridge_available():
         logger.warning("[REDDIT-HELPER] Bridge unavailable; helper bootstrap skipped (%s)", source)

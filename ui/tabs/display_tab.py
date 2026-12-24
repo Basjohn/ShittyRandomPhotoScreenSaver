@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QColor
 
-from core.dashboard import effective_interaction_mode, interaction_mode_forced
+from core.product import current_product, effective_interaction_mode
 from core.settings.default_contract import require_canonical_default
 from core.settings.settings_manager import SettingsManager
 from core.settings.models import InputSettings
@@ -64,7 +64,6 @@ class DisplayTab(SectionPills, QWidget):
         
         self._settings = settings
         self.settings_manager = settings  # Also expose as property for tests
-        self._is_dashboard_profile = interaction_mode_forced()
         self._loading: bool = False
         self._widget_glow_color_override: Optional[List[int]] = None
         self._setup_ui()
@@ -330,7 +329,7 @@ class DisplayTab(SectionPills, QWidget):
         self.interaction_mode_check.setChecked(
             bool(self._canonical_default("input.interaction_mode"))
         )
-        if self._is_dashboard_profile:
+        if current_product().interaction_mode_forced:
             self.interaction_mode_check.setEnabled(False)
             self.interaction_mode_check.setToolTip(
                 "Dashboard builds keep Interaction Mode always enabled."

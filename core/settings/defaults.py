@@ -29,6 +29,7 @@ from .default_contract import (
     DASHBOARD_PROFILE,
     MISSING_DEFAULT,
     NORMAL_PROFILE,
+    defaults_profile,
     get_canonical_default,
     get_raw_default_settings,
     lookup_default_path,
@@ -75,7 +76,7 @@ def get_profile_default_overrides() -> Dict[str, Dict[str, Any]]:
     return deepcopy(PROFILE_DEFAULT_OVERRIDES)
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=None)            # one tree for each product
 def _resolved_defaults_readonly(profile: str) -> Dict[str, Any]:
     """Resolved canonical tree for one profile, built once.
 
@@ -101,14 +102,10 @@ def _resolved_defaults_readonly(profile: str) -> Dict[str, Any]:
     return defaults
 
 
-def _resolve_profile(application: str | None) -> str:
-    return DASHBOARD_PROFILE if application == DASHBOARD_PROFILE else NORMAL_PROFILE
-
-
 def get_default_settings(application: str | None = None) -> Dict[str, Any]:
-    """Return a private copy of canonical defaults resolved for Normal or Dashboard."""
+    """Return a private copy of a profile's resolved canonical defaults (``defaults_profile``: whose they are)."""
 
-    return deepcopy(_resolved_defaults_readonly(_resolve_profile(application)))
+    return deepcopy(_resolved_defaults_readonly(defaults_profile(application)))
 
 
 _RAISE_IF_MISSING = object()
@@ -131,7 +128,7 @@ def get_default_setting(
     """
 
     value = lookup_default_path(
-        _resolved_defaults_readonly(_resolve_profile(application)),
+        _resolved_defaults_readonly(defaults_profile(application)),
         key,
         missing=MISSING_DEFAULT,
     )

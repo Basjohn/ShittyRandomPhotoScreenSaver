@@ -123,6 +123,12 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       card the cover was read and decoded at every track change for nobody; now a lease says whether it shows the cover
       (`shows_artwork`), and the first that does gets it at once. A Visualizer whose thread does not join yet holds no
       Media runtime: that was so, and has its test now.
+- [~] **A5, each product described once** (24 Dec): `core/product.py`, with every question of the table below as a field
+      without a default, and one way of telling which product runs. `core/dashboard.py`, `detect_current_profile` and
+      the five tables are gone. The answers for 496 pairs of program name and main file and for 11 profile names were
+      recorded before and after: the same but for two. A main file `main_dashboard` without `.py` gave the Dashboard's
+      windows on the Screensaver's settings, and is the Dashboard throughout; a `main_*.py` no product lists is refused,
+      where it ran as the Screensaver. The link helper loads two modules fewer.
 
 ## Index
 

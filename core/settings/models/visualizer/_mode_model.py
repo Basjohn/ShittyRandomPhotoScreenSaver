@@ -133,9 +133,9 @@ def defaults_view(model: type) -> DefaultsView:
     """``model``'s defaults, built once per defaults profile (canonical defaults never change at runtime): building
     them inside every normalisation was a third of a whole-section pass on the GUI thread (a preset click, 18 Dec)."""
     from dataclasses import fields as _fields
-    from core.settings.default_contract import _resolve_profile
+    from core.settings.default_contract import defaults_profile
 
-    token = (model, _resolve_profile(None))
+    token = (model, defaults_profile(None))
     view = _DEFAULT_VIEWS.get(token)
     if view is None:
         instance = model()

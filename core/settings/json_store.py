@@ -18,6 +18,7 @@ from typing import Any, Dict, Iterable, Iterator, Mapping, Optional, Tuple
 from core.logging.logger import get_logger
 from contextlib import contextmanager
 
+from core.product import product_named
 from core.settings.change_set import (
     MAIN_OWNER,
     METADATA_PREFIX,
@@ -715,34 +716,31 @@ class JsonSettingsStore:
 def determine_storage_path(app_name: str, *, base_dir: Path | None = None) -> Path:
     """Compute the canonical storage path for the given application profile.
 
-    Only the two canonical profiles ("Screensaver" and "Dashboard") map to
-    the well-known SRPSS / SRPSS_Dashboard directories. Resolving Dashboard
-    moves its former profile into place if no Dashboard directory exists. Any other app_name (e.g. test
-    UUIDs) is placed in an isolated subdirectory so it can never contaminate the
-    production settings file.
+    A product's profile (``core.product``) lies in the folder its description names; one that was called otherwise
+    before moves there first, if there is none yet. Any other name (a test's, the theme preview's) is a profile of its
+    own in an isolated subdirectory, so it can never contaminate a product's settings, and the log says so.
     """
     if base_dir is None:
         base_dir = _default_appdata_dir()
-    _CANONICAL = {"Screensaver": "SRPSS", "Dashboard": "SRPSS_Dashboard"}
-    if app_name == "Dashboard":
-        _migrate_dashboard_directory(base_dir)
-    folder = _CANONICAL.get(app_name)
-    if folder is None:
-        # Non-production profile — isolate under SRPSS_profiles/<app_name>
+    product = product_named(app_name)
+    if product is None:
+        logger.info("[SETTINGS] '%s' is no product's profile: a folder of its own, the Screensaver's defaults", app_name)
         folder = f"SRPSS_profiles/{app_name}"
+    else:
+        folder = product.settings_folder
+        for earlier in product.earlier_settings_folders:
+            _migrate_profile_directory(product.name, base_dir / earlier, base_dir / folder)
     # ``settings_v3.json`` is the ``main`` owner file; ``settings_v2.json`` beside it is the older one-file profile,
     # which a load only ever reads (``core.settings.owner_files.load_profile_files``).
     return (base_dir / folder / "settings_v3.json").resolve()
 
 
-def _migrate_dashboard_directory(base_dir: Path) -> None:
+def _migrate_profile_directory(name: str, source: Path, destination: Path) -> None:
     """Move the whole former profile once, without replacing a destination."""
-    source = base_dir / "SRPSS_MC"
-    destination = base_dir / "SRPSS_Dashboard"
     if not source.exists():
         return
     if destination.exists():
-        logger.warning("Dashboard settings migration skipped: both %s and %s exist; using Dashboard", source, destination)
+        logger.warning("%s settings migration skipped: both %s and %s exist; using the second", name, source, destination)
         return
     try:
         if os.name == "nt":
@@ -760,18 +758,18 @@ def _migrate_dashboard_directory(base_dir: Path) -> None:
                 error = ctypes.get_errno()
                 raise OSError(error, os.strerror(error), str(source), str(destination))
     except FileExistsError:
-        logger.warning("Dashboard settings migration conflict: %s already exists; using Dashboard", destination)
+        logger.warning("%s settings migration conflict: %s already exists; using it", name, destination)
     except FileNotFoundError:
         if destination.exists() and not source.exists():
-            logger.info("Dashboard settings migration completed by another process: %s", destination)
+            logger.info("%s settings migration completed by another process: %s", name, destination)
         else:
-            logger.exception("Dashboard settings migration failed from %s to %s", source, destination)
+            logger.exception("%s settings migration failed from %s to %s", name, source, destination)
             raise
     except Exception:
-        logger.exception("Dashboard settings migration failed from %s to %s", source, destination)
+        logger.exception("%s settings migration failed from %s to %s", name, source, destination)
         raise
     else:
-        logger.info("Migrated Dashboard settings from %s to %s", source, destination)
+        logger.info("Migrated %s settings from %s to %s", name, source, destination)
 
 
 _STORE_REGISTRY_LOCK = threading.RLock()

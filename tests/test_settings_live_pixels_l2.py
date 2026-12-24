@@ -25,6 +25,7 @@ from tests._display_manager_doubles import settings_exit_at_once
 from engine import settings_session as s
 from rendering.quick.image_state import PresentationImage
 from tests.test_settings_session_l2_journal import _close, rig  # noqa: F401  (fixture)
+from tests._products import SCREENSAVER, run_as
 
 LOGICAL = (1707, 960)
 PAD = 24                       # device px around a widget's item: shadow and glow belong to it
@@ -158,7 +159,7 @@ def composed_scene(rig, settings_manager, qt_app, monkeypatch):  # noqa: F811
     settings_manager.set("widgets.system_audio_osd.enabled", False)
     # The Visualizer draws continuously once its reveal gate is open (the harness emulates a completed start-up reveal).
     settings_manager.set("widgets.spotify_visualizer.enabled", False)
-    monkeypatch.setattr("core.dashboard.is_dashboard_build", lambda: False)
+    run_as(monkeypatch, SCREENSAVER)
     # One fixed instant for every Clock snapshot: a live apply rebuilds the snapshot from "now", and the minute hand
     # follows the seconds, so without this the hands move between "before" and any later frame (not a live-apply drift).
     frozen = datetime.now().replace(microsecond=0)

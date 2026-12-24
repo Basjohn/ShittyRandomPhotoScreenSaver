@@ -14,15 +14,14 @@ import sys
 from typing import Callable, Mapping
 
 from core import application_services
-from core.dashboard import is_dashboard_build
 from core.display_power import DisplayPowerAuthority
 from core.events import EventSystem
 from core.logging.logger import get_log_dir, get_logger, is_perf_metrics_enabled
 from core.process.supervisor import ProcessSupervisor
+from core.product import SCREENSAVER, current_product
 from core.resources import ResourceManager
-from core.running_apps import SCREENSAVER, RunningApps
+from core.running_apps import RunningApps
 from core.settings import SettingsManager
-from core.settings.storage_paths import detect_current_profile
 from core.threading import ThreadManager
 from core.user_activity import system_idle_seconds, watch_user_activity
 from engine.auto_pause import AutoPause
@@ -122,7 +121,7 @@ class ApplicationKernel:
     def _start_running_apps(self) -> None:
         """Say to our other apps that this one runs, and hear of theirs. The Dashboard pauses while a Screensaver runs:
         one Visualizer and one listener at a time (operator, 23 Dec)."""
-        self.running_apps = RunningApps(detect_current_profile())
+        self.running_apps = RunningApps(current_product().name)
         self.running_apps.changed.connect(self._on_running_apps_changed)
         self.running_apps.start()
 
@@ -137,8 +136,8 @@ class ApplicationKernel:
         """Heard whatever the engine is doing, a rebuild included: the pause owner keeps the reason for the displays that
         come, and a saver's end missed here would leave them paused for good."""
         apps = self.running_apps
-        if apps is not None and is_dashboard_build():
-            self.pause_owner.set_reason(PAUSE_SAVER, apps.is_running(SCREENSAVER))
+        if apps is not None and current_product().pauses_for_the_screensaver:
+            self.pause_owner.set_reason(PAUSE_SAVER, apps.is_running(SCREENSAVER.name))
 
     def apply_display_power(self, on: bool, generation: int) -> None:
         """The console displays went off or on: what is live is paused or resumed through the pause owner, and the shared
