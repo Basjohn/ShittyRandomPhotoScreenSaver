@@ -242,8 +242,8 @@ whose own conversion waits takes over the root the other start has stored.
 
 **An older copy of a shipped theme** that is neither selected nor used by Custom gets no document: a hundred old
 versions must not flood the list. It is not in the backup either, because it is known to be SRPSS's own. When it is
-selected and looks different from today's, it becomes "Alpha (earlier look)". Favourites follow the name. A document its
-user deleted does not come back.
+selected or in a mix, it is taken as it ships today (24 Dec; until then it kept its earlier look). Favourites follow the
+name. A document its user deleted does not come back.
 
 **An older SRPSS started again after the conversion** still finds its own keys and files and works as before. A theme
 chosen there is **not** taken over at the next start of the new version: the choice made in the new version stands, and
@@ -251,9 +251,9 @@ the older keys are not read again once the choice has been carried over. A theme
 converted. This is on purpose: the two versions would otherwise keep changing each other's choice.
 
 **Installers.** The shipped documents are always replaced, because the product cannot run its catalogue without them.
-The older pack is still installed for the conversion, and its folder is no longer emptied first: that deleted a user's
-own files before the first launch could protect them. They always bring the list of shipped older files too: without it
-the conversion cannot tell whose a file is, and waits.
+The older pack is not installed since 24 Dec, and what an earlier version left is neither replaced nor deleted: it can
+hold a user's own files. They always bring the list of shipped older files too: without it the conversion cannot tell
+whose a file is, and waits.
 
 **Not part of the conversion:** the accent collapse, the low-contrast accents and the failing raw Widget roles. Fixing
 them changes looks, so they are a separate change on the finished catalogue.

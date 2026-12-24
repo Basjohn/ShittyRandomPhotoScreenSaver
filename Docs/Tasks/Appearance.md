@@ -125,10 +125,10 @@ below own the status.
       they went too. No installer clears the older files of an earlier version: they can be the user's own.
     - [~] Our tools' own colours (`tools/godzip_themes/`) and the capture tools' `--theme` read documents.
     - Stays: the readers of the older files, which convert an older profile (`Persisted_Input_Compatibility.md`).
-    - Consequence for the lead to weigh: today's installers wrote today's pairs over the older ones before the first
-      launch converted them. Without that, a theme SRPSS changed since the user's version (all 100 of release 5.2.0)
-      comes over as "<name> (earlier look)", a theme of the user's own, and stays the chosen one: nothing changes its
-      look.
+    - [~] What an upgrade does (lead, 24 Dec): a theme SRPSS shipped comes over as it ships today, half by half, so a
+      user of 5.2.0 gets the legibility fixes, as the installers' ticked task gave them. A theme file the user made or
+      edited keeps its look and becomes a theme of their own; the old task wrote over an edited one. "Not all of it
+      could be found" is said only for a half that neither a file nor a shipped document has.
   - [ ] Prove dark/light/material themes, Settings, Context Menu, Media and ordinary widgets; neutral and non-neutral
     surface/border bias, border width/curves, flat/material fallback, DPR 100 and 150%, real bright/dark
     backgrounds, hot selection, legibility and no extra underlay capture. The M3 material-border pass and native

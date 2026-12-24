@@ -1,4 +1,4 @@
-"""Older theme pairs become Appearance Themes, without changing how anything looks.
+"""Older theme pairs become Appearance Themes. What the user made keeps its look; SRPSS's own themes are today's.
 
 ``SettingsManager`` calls :func:`convert_profile` at every start, before defaults are merged; an older ``.sst`` snapshot
 goes through :func:`convert_snapshot` when it is imported. Design: ``Docs/Tasks/Design/M4_Appearance.md``, "The design
@@ -19,7 +19,7 @@ finds and reuses them; a file that holds anything else is somebody's work and is
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 import hashlib
 import json
@@ -46,7 +46,7 @@ from ui.appearance_theme import (
 )
 from ui.appearance_user_files import placed_document, save_user_document, user_document
 from ui.settings_theme_spec import strip_material_tag
-from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME_ID
+from ui.widget_theme_spec import DEFAULT_DARK_WIDGET_THEME_ID, WidgetThemeSpec
 
 logger = get_logger(__name__)
 
@@ -62,7 +62,7 @@ class ConversionHeld(RuntimeError):
 @dataclass(frozen=True, slots=True)
 class ConversionReport:
     """What a conversion did, for the log and the Themes page. ``root`` is None when it only read theme files. ``lost``
-    says what of the older choice no file held, so a shipped document stands for it; ``carried`` is False when the choice
+    says what of the older choice neither a file nor a shipped document held; ``carried`` is False when the choice
     was not carried over: the user had chosen a new theme before it could be, or its file is still to come."""
 
     root: Mapping[str, Any] | None
@@ -94,7 +94,7 @@ def _title(theme: OlderTheme, shipped: AppearanceCatalog) -> str:
     return said
 
 
-def _pair_name(pair: OlderPair, shipped: AppearanceCatalog, is_own: Callable[[Path], bool]) -> str:
+def _pair_name(pair: OlderPair, shipped: AppearanceCatalog) -> str:
     """The name of the user document a pair becomes: after both themes, or after the one they share."""
     settings, widgets = pair.settings, pair.widgets
     title, link = _title(settings, shipped), widgets.theme.linked_settings_theme_id
@@ -106,10 +106,7 @@ def _pair_name(pair: OlderPair, shipped: AppearanceCatalog, is_own: Callable[[Pa
     theirs = _shipped_named(shipped, title) is not None
     if cards.casefold() != base.casefold() and (theirs or link != settings.theme_id):
         return f"{base} + {cards}"
-    if not theirs:
-        return title
-    edited = any(half.path is not None and is_own(half.path) for half in (settings, widgets))
-    return f"{base} ({'edited' if edited else 'earlier look'})"
+    return f"{base} (edited)" if theirs else title
 
 
 def _with_halves_from_documents(pair: OlderPair, selection: OlderSelection, work: "_Conversion") -> tuple[OlderPair, str]:
@@ -128,10 +125,11 @@ def _with_halves_from_documents(pair: OlderPair, selection: OlderSelection, work
         pair = replace(pair, widgets=partner, widgets_fault="") if partner else pair
     if pair.settings_fault:
         found = half(selection.settings_id, 0)
-        pair, missing = (replace(pair, settings=found), "") if found else (pair, selection.settings_id)
+        pair, missing = (replace(pair, settings=found, settings_fault=""), "") if found else (pair, selection.settings_id)
     if pair.widgets_fault and selection.widget_id != OLDER_CUSTOM_ID:
         found = (half(selection.settings_id, 1) if selection.keep_synced else None) or half(selection.widget_id, 1)
-        pair, missing = (replace(pair, widgets=found), missing) if found else (pair, missing or selection.widget_id)
+        pair, missing = ((replace(pair, widgets=found, widgets_fault=""), missing) if found
+                         else (pair, missing or selection.widget_id))
     return pair, missing if is_older_theme_id(missing) else ""
 
 
@@ -163,8 +161,8 @@ class _Conversion:
 
     def __init__(self, files: OlderFiles, folders: AppearanceFolders) -> None:
         self.files, self.folder = files, folders.user
-        self.roots = [OlderThemes(folder) for folder in files.roots]
         self.shipped = _shipped_catalog(folders)
+        self.roots = [OlderThemes(folder, self._as_today) for folder in files.roots]
         #: User documents to write, each with the pair it must draw.
         self.documents: dict[str, tuple[AppearanceTheme, OlderPair]] = {}
         #: Older theme ID -> document ID, earlier starts' included; ``made`` are this start's.
@@ -172,6 +170,18 @@ class _Conversion:
         #: Files that wait for another one, which may be their partner.
         self.left: set[Path] = set()
         self.notes: list[str] = list(files.notes)
+
+    def _as_today(self, theme: OlderTheme) -> OlderTheme:
+        """One half as it is drawn now: a file SRPSS shipped and nobody changed stands for the theme as it ships today. A
+        file of the user's own, and one whose theme ships no more, is drawn as it is."""
+        entry = None if self.files.is_own(theme.path) else _shipped_named(self.shipped, theme.path.stem)
+        if entry is None:
+            return theme
+        window, cards = project_appearance(entry.theme)
+        if isinstance(theme.theme, WidgetThemeSpec):       # whose it is stays what the file says
+            return replace(theme, theme=replace(cards, theme_id=theme.theme.theme_id, name=theme.theme.name,
+                                                linked_settings_theme_id=theme.theme.linked_settings_theme_id))
+        return replace(theme, theme=replace(window, name=theme.theme.name))
 
     def document_of(self, pair: OlderPair) -> AppearanceTheme:
         """The shipped document that draws ``pair``, or a user document that does, planned to be written."""
@@ -182,7 +192,7 @@ class _Conversion:
         if _draws(BUILTIN_APPEARANCE, pair):
             return BUILTIN_APPEARANCE
         made = placed_document(user_document(appearance_from_projections(
-            pair.settings.theme, pair.widgets.theme, name=_pair_name(pair, self.shipped, self.files.is_own))), self.folder)
+            pair.settings.theme, pair.widgets.theme, name=_pair_name(pair, self.shipped))), self.folder)
         self.documents.setdefault(made.theme_id, (made, pair))
         return made
 
@@ -370,12 +380,13 @@ def convert_older_themes(*, ui: Any, widget_theme: Any, stored: Mapping[str, Any
         if whole:
             selection = selection or OlderSelection.read({}, {})
         if whole or selection is not None and not chosen:
-            pair, missing = _with_halves_from_documents(resolve_older_pair_in(selection, work.roots), selection, work)
+            found = resolve_older_pair_in(selection, work.roots)
+            pair, missing = _with_halves_from_documents(found, selection, work)
             document = appearance_from_projections(pair.settings.theme, pair.widgets.theme, theme_id="held",
-                                                   name=_pair_name(pair, AppearanceCatalog(()), files.is_own))
+                                                   name=_pair_name(pair, AppearanceCatalog(())))
             shut = _unopened(selection, pair, work.roots) if not chosen or selection.custom is not None else []
             if shut and whole:
-                raise OSError("; ".join(filter(None, (pair.fault, *shut))))
+                raise OSError("; ".join(filter(None, (found.fault, *shut))))
             takes = whole or not shut                      # what can be taken up is decided below, by what is here now
         _require_folders(work.shipped, folders)
         work.read_new_files()
@@ -414,7 +425,7 @@ def _choice(work: _Conversion, selection: OlderSelection, pair: OlderPair, missi
         selected, name = chosen, chosen
     elif missing:
         look = appearance_from_projections(pair.settings.theme, pair.widgets.theme, theme_id=CUSTOM_APPEARANCE_ID,
-                                           name=_pair_name(pair, work.shipped, work.files.is_own))
+                                           name=_pair_name(pair, work.shipped))
         selected, name = missing, look.name
         custom = "" if _draws(BUILTIN_APPEARANCE, pair) else appearance_to_text(look)
     else:
@@ -441,14 +452,10 @@ def convert_snapshot(*, ui: Any, widget_theme: Any, folders: AppearanceFolders, 
         files = OlderFiles(folders)
         files.look()
         work = _Conversion(files, folders)
-        found = resolve_older_pair_in(selection, work.roots)
-        pair, _missing = _with_halves_from_documents(found, selection, work)
-        gone = [fault for fault, half, before in ((pair.settings_fault, pair.settings, found.settings),
-                                                  (pair.widgets_fault, pair.widgets, found.widgets))
-                if fault and half is before]               # neither a file nor a document here has this half
+        pair, _missing = _with_halves_from_documents(resolve_older_pair_in(selection, work.roots), selection, work)
         shut = _unopened(selection, pair, work.roots)
-        if gone or shut:                                   # here the theme in use stays; nothing has to be made up
-            raise ValueError("; ".join((*gone, *shut)))
+        if pair.fault or shut:                             # here the theme in use stays; nothing has to be made up
+            raise ValueError("; ".join(filter(None, (pair.fault, *shut))))
         _require_folders(work.shipped, folders)
         root, name = _choice(work, selection, pair, "", "", {})
         if write:

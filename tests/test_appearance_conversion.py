@@ -142,11 +142,62 @@ def test_a_custom_nobody_uses_is_still_in_the_list(pack, launches):
     assert [entry.name for entry in catalog.entries if entry.user_owned] == ["Beta + Alpha (edited)"]
 
 
-def test_a_shipped_theme_that_looks_different_now_keeps_its_earlier_look(pack, launches):
-    earlier = pack.add_pair(ALPHA, 200, shipped=False, once=True)   # the older files, not what ships today
+def _files_of_an_earlier_version(pack, *stems):
+    """Older files SRPSS shipped before it changed these themes; the pairs that ship today."""
+    today = [pack.pairs[stem] for stem in stems]
+    for stem in stems:
+        pack.add_pair(stem, 200, shipped=False, once=True)
+    return today
+
+
+def test_a_shipped_theme_of_an_earlier_version_becomes_the_one_that_ships_today(pack, launches):
+    [today] = _files_of_an_earlier_version(pack, ALPHA)
+    settings = launches.first(pack.older_settings(ALPHA, favourites={"widgets": [pack.widget_id(ALPHA)]}))
+    state = read_appearance_state(settings)
+    assert state.selected_id == shipped_appearance_id(ALPHA) and state.favourites == (shipped_appearance_id(ALPHA),)
+    assert_draws(settings, today)
+    assert not owned(settings) and not conversion.conversion_outcome(settings).lost
+
+
+def test_two_shipped_themes_of_an_earlier_version_are_mixed_as_they_ship_today(pack, launches):
+    alpha, beta = _files_of_an_earlier_version(pack, ALPHA, BETA)
+    settings = launches.first(pack.older_settings(ALPHA, BETA))
+    assert chosen(settings).theme.name == "Alpha + Beta"
+    assert_draws(settings, (alpha[0], beta[1]))
+
+
+@pytest.mark.parametrize("own", ["window", "cards"])
+def test_the_half_a_user_made_keeps_its_look_beside_a_shipped_one_of_today(pack, launches, own):
+    [today] = _files_of_an_earlier_version(pack, ALPHA)
+    mine = pack.add_pair("My Own [Smoked]", 123, shipped=False)
+    pair = ("My Own [Smoked]", ALPHA) if own == "window" else (ALPHA, "My Own [Smoked]")
+    settings = launches.first(pack.older_settings(*pair))
+    assert_draws(settings, (mine[0], today[1]) if own == "window" else (today[0], mine[1]))
+
+
+def test_a_shipped_file_its_user_edited_stays_theirs(pack, launches):
+    [today] = _files_of_an_earlier_version(pack, ALPHA)
+    edited = settings_theme(ALPHA, 77)
+    save_settings_theme_file(edited, pack.root / f"{ALPHA}.srtheme")
     settings = launches.first(pack.older_settings(ALPHA))
-    assert chosen(settings).theme.name == "Alpha (earlier look)"
-    assert_draws(settings, earlier)
+    assert chosen(settings).theme.name == "Alpha (edited)"
+    assert_draws(settings, (edited, today[1]))
+
+
+def test_a_theme_that_ships_no_more_keeps_the_look_of_its_file(pack, launches):
+    gone = pack.add_pair("Gone [Mica]", 200, shipped=False, once=True)
+    assert_draws(launches.first(pack.older_settings("Gone [Mica]")), gone)
+
+
+def test_an_older_snapshot_brings_a_shipped_theme_as_it_ships_today(pack, launches, tmp_path):
+    [today] = _files_of_an_earlier_version(pack, ALPHA)
+    settings = launches.first(pack.older_settings(BETA))
+    snapshot = tmp_path / "old.sst"
+    snapshot.write_text(json.dumps({"settings_version": 2, "application": "Screensaver",
+                                    "snapshot": pack.older_settings(ALPHA)}), encoding="utf-8")
+    assert settings.import_from_sst(str(snapshot))
+    assert read_appearance_state(settings).selected_id == shipped_appearance_id(ALPHA)
+    assert_draws(settings, today)
 
 
 def test_the_users_own_theme_files_become_documents(pack, launches):
@@ -340,13 +391,13 @@ def test_a_file_nobody_selected_that_cannot_be_opened_holds_nothing_up(pack, lau
 
 @pytest.mark.parametrize("damage", [lambda path: path.unlink(), lambda path: path.write_text("{", encoding="utf-8")],
                          ids=["missing", "malformed"])
-def test_a_selected_file_that_is_gone_or_broken_never_waits_and_is_told(pack, launches, damage):
-    """The shipped document of that name still knows the look the user had."""
+def test_a_selected_file_that_is_gone_or_broken_never_waits_and_its_document_stands_for_it(pack, launches, damage):
+    """Nothing is lost that has to be told: the theme of that name is here."""
     damage(pack.root / f"{ALPHA}.srtheme")
     settings = launches.first(pack.older_settings(ALPHA, BETA))
     assert not chosen(settings).error and read_appearance_state(settings).conversion.startswith("themes-")
     assert_draws(settings, (pack.pairs[ALPHA][0], pack.pairs[BETA][1]))
-    assert pack.settings_id(ALPHA) in conversion.conversion_outcome(settings).lost
+    assert not conversion.conversion_outcome(settings).lost
 
 
 def test_a_selection_nothing_here_knows_is_kept_as_it_was_last_drawn(pack, launches):
@@ -413,7 +464,10 @@ def test_the_themes_page_says_why_the_older_themes_wait_and_later_that_they_came
     assert "could not be found" in told and "Never There [Mica]" in told and "carried over" not in told and row is None
     (pack.root / f"{ALPHA}.srtheme").write_text("{", encoding="utf-8")
     told, _row = page_of(Launches(launches.tmp_path / "broken").first(pack.older_settings(ALPHA, BETA)))
-    assert "carried over" in told and "could be found" in told and ALPHA in told
+    assert "carried over" in told and "could be found" not in told          # its shipped document stands for it
+    unreadable = pack.older_settings(ALPHA, "custom", custom={"format": "nobody's"})
+    told, _row = page_of(Launches(launches.tmp_path / "custom").first(unreadable))
+    assert "carried over" in told and "could be found" in told and "Custom" in told
 
 
 def test_without_the_shipped_documents_nothing_is_converted(pack, launches):

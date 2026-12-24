@@ -107,10 +107,12 @@ without the safe path below.
   the data root says which were (`ui/appearance_older_files.py`), so a start with nothing new opens none.
   `themes/shipped-older-themes.txt` tells SRPSS's own files from the user's. A theme chosen in an older version after
   the conversion is not taken over. The older keys and the `.srtheme`/`.srwtheme` files are read, never changed. Since
-  24 Dec 2026 SRPSS ships no older file (operator): a half whose file is not here is taken from the shipped document of
-  the same name, at a start and when an older snapshot is imported, and no install writes over the older files an
-  earlier version left. A theme that SRPSS changed since then therefore keeps its earlier look, as "<name> (earlier
-  look)". *Blocked:* removing the older keys, `ui/appearance_older_themes.py` or `shipped-older-themes.txt` before a
+  24 Dec 2026 SRPSS ships no older file, and no install writes over the ones an earlier version left. So an
+  upgrade reads each half of the older pair by whose file it is: a file SRPSS shipped and nobody changed becomes the
+  theme of that name as it ships today, and so does a half whose file is not here; a file of the user's own, an edited
+  shipped one included, and one whose theme ships no more keep their look. Favourites and an imported older snapshot
+  follow the same rule (`_Conversion._as_today`, `ui/appearance_conversion.py`).
+  *Blocked:* removing the older keys, `ui/appearance_older_themes.py` or `shipped-older-themes.txt` before a
   release has carried the conversion; clearing the older files in an installer (they can be the user's own); converting
   anywhere but at load or import; writing `appearance` before the backup and the documents were read back. Bar:
   `tests/test_appearance_conversion.py`.

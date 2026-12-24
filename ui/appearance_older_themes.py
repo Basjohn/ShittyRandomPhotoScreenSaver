@@ -8,7 +8,7 @@ was updated and a user's own folder still hold them. It goes when the older file
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -108,9 +108,11 @@ class OlderSelection:
 
 class OlderThemes:
     """The older files of one theme root. The Settings files are read on demand, the Widget files together: only a
-    Widget file says its own ID and which Settings theme it belongs to."""
+    Widget file says its own ID and which Settings theme it belongs to. ``as_today`` is asked for every theme that was
+    read, and says what it is drawn as now."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, as_today: Callable[[OlderTheme], OlderTheme] = lambda theme: theme) -> None:
+        self._as_today = as_today
         self.settings_paths = tuple(path for path in discover_settings_theme_files(root)
                                     if not is_canonical_file(path.name))
         self.widget_paths = tuple(path for path in discover_widget_theme_files(Path(root) / _WIDGETS_FOLDER)
@@ -130,7 +132,7 @@ class OlderThemes:
             if isinstance(exc, OSError) and not isinstance(exc, FileNotFoundError):
                 self.blocked.add(path)
             return None
-        return OlderTheme(theme_id or theme.theme_id, theme, path)
+        return self._as_today(OlderTheme(theme_id or theme.theme_id, theme, path))
 
     def settings_theme(self, path: Path) -> OlderTheme | None:
         if path not in self._settings:
