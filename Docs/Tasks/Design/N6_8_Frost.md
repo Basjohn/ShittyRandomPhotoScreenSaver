@@ -68,17 +68,21 @@ at its cause. The scores are the builder's own, of ten, beside the mock.
 - *Joins, 6.* The collar was .27 to .33 of the smaller shell wide, two to three times what the operator asked for, and
   was closed early, lit, thickened and given a hard edge by terms of its own. All of those are gone or small: it is the
   sheet's ice, .12 to .20 wide, thinnest where it ends, as wide on the one shell as on the other, and frozen all round.
-  The white stroke along the rim in `6_fuse_far` was the same terms on the tongue to the cap. Still short: a wedge
-  where the collar meets the outline stays brighter than the rest.
+  The white stroke along the rim in `6_fuse_far` was the same terms on the tongue to the cap. Still short: seen flat on,
+  as on the right-hand pair of the song's scene, it is still a fluffy band, and where it meets the outline a wedge stays
+  brighter than the rest.
 - *Blue liquid, 7.* Dim rime had exactly the hue of the water by the surface (red over blue .31 in both; the mock's dim
   rime .41 to .43 beside water of .08 to .31). Its colour now keeps more of the red, and the lift that light water gives
   it starts at the light such water has. The level top came from the plane that keeps the lit half clear, on which a
-  full cap ends; shallow bays now run in from it. That part does little: the longest level stretch of eight bubbles
-  fell from .53 of the cap's width to .42.
+  full cap ends; shallow bays now run in from it. That part does little: the longest level stretch of eight bubbles fell
+  from .53 of the cap's width to .42, and with the sun straight above (`8`, middle) tops still lie nearly level.
 - *Bare bubbles, 6.* At 9.5 s of the song nearly half of the bubbles have the middle of their cap more than 120 degrees
   from the eye: it is on the far wall, which was drawn as a stain of at most .17. The side that freezes is the
   operator's and stays; the far wall's rime is now drawn as rime (`frostFar`). Still short: on bubbles under some 200
   pixels it is an even, dull milk where the mock's is brighter with single strokes.
+
+Three picture rounds were used. The third drew the join too narrow, bare in places, and the join's guard turned red;
+that was put right by measuring alone. The pictures in the evidence are a fourth drawing, of that last state.
 
 **Tried, and what came of it.**
 
@@ -102,7 +106,7 @@ at its cause. The scores are the builder's own, of ten, beside the mock.
 **At 3840 x 2160** (operator's card, 24 Dec, whole frame in ms, the mean of each frame's least; `cost7.py`, output in
 the evidence). The states were drawn in turn.
 
-| Whole frame, ms | No ice, main | No ice, branch | Relief | Relief and body | This round |
+| Whole frame, ms | No ice, main | No ice, branch | Relief | Relief and body | The round of 24 Dec |
 | --- | --- | --- | --- | --- | --- |
 | The song's scene; 3 runs | 3.51 | 3.49 | (3.80) | 3.53 | 3.59 |
 | 24 fused pairs at once, which no song makes; 3 runs | 5.96 | 5.78 | 6.73 | 6.46 | 6.55 |
@@ -113,10 +117,19 @@ are the same work: their distance, .02 and .18, is what the figures can tell apa
 song's scene fell to 1875 and 2010 MHz, so its figure there counts for nothing. A second series of six runs, with next
 to nobody beside it, mostly sat near 650 MHz: useless as milliseconds, good for comparing. Of its runs between 620 and
 690 MHz the glass alone, scaled to 2760, took .58 to .66 ms without ice, .50 to .51 with relief, .51 to .52 with the
-body and .52 with this round.
+body and .52 with that round.
 
-So in the song's scene the ice costs .1 ms at most, and this round about .01 over the body. On the 24 pairs it costs .6
-to .8, this round no more than the noise over the body. Of the 2.5 ms the ice may cost in all, about 2.4 are left in a
+**The round of the three faults** was timed on a card that mostly stayed near its idle clocks (630 to 1050 MHz, 62 to 84
+W, load 28 to 56 %, next to nobody beside it; only the last three runs reached 1590 to 2760), so plain milliseconds say
+nothing there. `cost9.py` therefore sets the glass against the light shafts of the very same frame, which are the same
+work in every state. In the song's scene, five runs each in turn, the glass takes .76 of the shafts' time without ice,
+.64 with the ice of before and .66 with this round: about .02 ms more at 2760 MHz, less than the spread of single runs.
+On 24 fused pairs it takes 2.50, 2.49 and 2.57, single runs from 1.8 to 2.9: about .07 ms more, inside the noise. A
+whole frame was not proven again.
+
+By the figures of the round before, in the song's scene the ice costs .1 ms at most, and that round about .01 over the
+body. On the 24 pairs it costs .6
+to .8, that round no more than the noise over the body. Of the 2.5 ms the ice may cost in all, about 2.4 are left in a
 song's scene and 1.7 on the 24 pairs for crystals, sheet and chunks. Whether the scene still meets its bar of 3.04 ms
 (what it took without ice on 23 Dec, 2.66 with the ice of then) is **not shown**: without any ice it read 3.5 this time.
 
@@ -131,11 +144,17 @@ frost=[0.05,0.75]`, then `pair.py OUT NAME 2580,550 3440,1720 330,570 760,1590 1
 `sheet.png` beside it. For the comparison: `git archive --format=zip -o S/main_tree.zip main`, `main_copy.py`,
 `against_main.py`.
 
-**Evidence** (local, `.artifacts/evidence/visualizers/extruded_bubble/ice/20261224_shell_frost_fifth/`): `1` beside the
-mock and `1b` the state before, `2` and `2b` the song's scene now and before, `3` and `4` with their `b` two places
-three times enlarged beside the mock, `5` a join before and now, `6` the four ways of fusing, `7` the group, `8` the
-light from three sides, `9` five views, `10` sixty bubbles, `11` the motion page, and what the proofs and timings said.
-The state before the round is main at 43bb0f9fa, the state before the body d250b5ed8.
+**Evidence of the three faults' round** (local, `ice/20261224_film_three_faults/` beside the next): `1` beside the mock,
+`2` before and now, `3a` to `3c` each fault three times enlarged with the mock's place first, `4` the fuses before and
+now, `5` the four ways of fusing, `6` the group, `7` small bubbles, `8` the light from three sides, `9` five views, `10`
+the motion page, and what the proofs and timings said. The state before it is main at b97fb45a0.
+
+**Evidence of the round before** (local,
+`.artifacts/evidence/visualizers/extruded_bubble/ice/20261224_shell_frost_fifth/`): `1` beside the mock and `1b` the
+state before, `2` and `2b` the song's scene now and before, `3` and `4` with their `b` two places three times enlarged
+beside the mock, `5` a join before and now, `6` the four ways of fusing, `7` the group, `8` the light from three sides,
+`9` five views, `10` sixty bubbles, `11` the motion page, and what the proofs and timings said. The state before the
+round is main at 43bb0f9fa, the state before the body d250b5ed8.
 
 **What comes next, in order.**
 
@@ -280,12 +299,13 @@ holds how the music moves it, `rendering/gl_programs/extruded_bubble_frost.py` t
 between 71.5 and 72.2 of 255: no flash. How the scene's light moves with music and at idle was last measured on the
 third round's look (at most 0.11 of 255 a frame, 0.01 idle) and not since. In the motion page of 24 Dec the rime changes
 less from frame to frame than before the round (8.6 of 255 beside 11.0, in the cut round the large pair); its one jump,
-after frame 27, is the scene's and there on main with the ice off. All 31 controls fail their guard when what it guards
-is broken; that a rebuilt store receives only the steps it is due has no test that could see it.
+after frame 27, is the scene's and there on main with the ice off. All 37 controls, six of them for the three faults,
+fail their guard when what it guards is broken, each run from a green start; that a rebuilt store receives only the
+steps it is due has no test that could see it.
 
-**The other presets.** Presets 1 to 12 at 4, 9 and 14 s of one song, 1280 x 720, the same record on main (43bb0f9fa) and
-on this branch after the round of 24 Dec: 36 of 36 pictures the same to the bit, as main is with itself. Of main's 178
-packs 162 are the same to the byte, the other 16 are all the frost's. No preset's file changed; Ice is off in each.
+**The other presets.** Presets 1 to 12 at 4, 9 and 14 s of one song, 1280 x 720, the same record on main (b97fb45a0) and
+on the branch of the three faults: 36 of 36 pictures the same to the bit, as main is with itself. Of main's 178 packs
+168 are the same to the byte, the other 10 are all the frost's. No preset's file changed; Ice is off in each.
 
 **Cost** at 3840 x 2160: see the [handover](#handover). Making the frost costs under 0.8 ms in most of its frames, 1.4
 in the dearest.
