@@ -1,6 +1,6 @@
 """Child process of ``test_transition_warm_units.py`` (a fresh interpreter: imports are process-wide): one transition's
 first run on the native background layer over a stand-in core, after a warm-up of the given kind, printing as JSON
-what the warm-up's units and the run's start and first frames imported and built.
+what the warm-up's units and the run's start and first frames imported, built and opened, and what a second run opened.
 
 A build is one shader text conversion (``portable._convert``, under ``portable_program`` and ``item_quad_program``) or
 one block merge (``native_scene.native_one_block``, under ``population_packs`` too).
@@ -81,6 +81,16 @@ class _Item:
 
 _WINDOW = _Window()
 _BUILDS = {"count": 0}
+_OPENED: list[str] = []
+
+
+def _count_opens() -> None:
+    """Every file Python opens from here on, by the interpreter's own audit event (``Path.read_bytes`` and ``open``)."""
+    def hook(event: str, args: tuple) -> None:
+        if event == "open":
+            _OPENED.append(str(args[0]))
+
+    sys.addaudithook(hook)
 
 
 def _count_builds() -> None:
@@ -148,6 +158,7 @@ def main() -> None:
     now = {"ns": run.start_ns}
     layer._clock_ns = lambda: now["ns"]
     builds, before = _BUILDS["count"], set(sys.modules)
+    _count_opens()
     layer.transition(run)
     for step in range(1, 6):
         now["ns"] = run.start_ns + (run.end_ns - run.start_ns) * step // 6
@@ -155,9 +166,24 @@ def main() -> None:
     imported = sorted(set(sys.modules) - before)
     built = _BUILDS["count"] - builds
     drawn = layer.runs == 1 and layer.ticks == 5
+    opened = list(_OPENED)
+    # The same transition once more, the run before it ended (its end draws the photo by the background's own pack).
+    layer.transition(None)
+    again = spec.build_request(runtime_generation=0, source_image=destination, destination_image=source)
+    second = TransitionRun.start(run_id=2, request=again, start_ns=run.end_ns)
+    now["ns"] = second.start_ns
+    del _OPENED[:]
+    layer.transition(second)
+    for step in range(1, 6):
+        now["ns"] = second.start_ns + (second.end_ns - second.start_ns) * step // 6
+        layer.tick()
+    layer.transition(None)
+    reopened = list(_OPENED)
+    drawn_again = layer.runs == 2 and layer.ticks == 10
     layer.close()
     del app
-    print(json.dumps({"imported": imported, "built": built, "units": units, "drawn": drawn}))
+    print(json.dumps({"imported": imported, "built": built, "opened": opened, "reopened": reopened, "units": units,
+                      "drawn": drawn, "drawn_again": drawn_again}))
 
 
 if __name__ == "__main__":

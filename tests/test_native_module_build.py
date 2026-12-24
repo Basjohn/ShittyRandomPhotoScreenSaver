@@ -122,8 +122,6 @@ def test_a_source_names_its_target_and_an_unknown_source_is_refused(capsys):
     assert remote.module_target_for_source("native/core") is NATIVE
     with pytest.raises(remote.RemoteBuildError, match="no native module is built from"):
         remote.module_target_for_source("native/other")
-    with pytest.raises(remote.RemoteBuildError, match="no native module is built from"):
-        remote.module_target_for_source("native/spike_p1")
     assert remote.main(["native-target", "--source", "native/core"]) == 0
     assert capsys.readouterr().out.strip() == NATIVE.key
     assert remote.main(["native-target", "--source", "tools"]) == 1

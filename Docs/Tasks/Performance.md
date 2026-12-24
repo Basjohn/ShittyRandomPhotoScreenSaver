@@ -69,11 +69,12 @@ is historical. Separate runs do not establish the cause of the difference.
   a click pays its own mode's keys, prepared before the click where it can be, and cost contracts hold it ([Settings
   architecture](../Architecture/Settings_Architecture.md); figures in its
   [record](../Historical_Work/Settings_Architecture_For_Growth.md) and R-308). Every mode's shader pack is read once per
-  file version (`rendering/native/shader_packs.py`). **Left: the render side's apply**, a 57-88 ms frame gap per click
-  (`PERF_HUD` dt_max) and a 176 ms frame with no Python at the first one: attribute it in the core (the box below,
-  "Attribute shared program changes on D1") and measure the mode click (double-click). The next click's preparation
-  waits `_NEXT_CLICK_SETTLE_FRAMES` after an activation, because pure Python beside the apply holds the GIL against it.
-  A hidden run shows a click's GUI stall in the stall log only, never in `PERF_HUD`.
+  file version (`rendering/native/shader_packs.py`), and since 24 Dec every transition's. **Left: the render side's
+  apply**, a 57-88 ms frame gap per click (`PERF_HUD` dt_max) and a 176 ms frame with no Python at the first one:
+  attribute it in the core (the box below, "Attribute shared program changes on D1") and measure the mode click
+  (double-click). The next click's preparation waits `_NEXT_CLICK_SETTLE_FRAMES` after an activation, because pure
+  Python beside the apply holds the GIL against it. A hidden run shows a click's GUI stall in the stall log only, never
+  in `PERF_HUD`.
 
   No lasting frame latency from a click (the operator's question, 19 Dec: what matters is latency going forward, not the
   switch): logical publish to presented swap, median 9.5 ms before the first click and 9.6-10.5 ms in each window

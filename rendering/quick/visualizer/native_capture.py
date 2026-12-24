@@ -405,25 +405,25 @@ _CAPTURE_ROUTE: list = []
 
 def capture_route_type() -> type:
     """The screensaver's route as a capture draws it: a captured frame is shown as it is, never faded in because the
-    hidden window's framebuffer came after it (``late_first_frame_fades``). After binding, generic content warms its
-    pipeline in one diagnostic record, since a capture waits for one snapshot rather than a live stream."""
+    hidden window's framebuffer came after it (``late_first_frame_fades``). A capture waits for one snapshot rather than
+    a live stream, so what a build still has to make is made in one record; but only once the core's own threads have
+    compiled it (24 Dec). Asked for from the first record on, a driver new to a heavy mode compiled all of it inside
+    that one hidden frame, past the frame's deadline."""
     if not _CAPTURE_ROUTE:
         from rendering.quick.visualizer.native_route import NativeVisualizerRoute
 
         class CaptureRoute(NativeVisualizerRoute):
             late_first_frame_fades = False
-
-            def unbind(self) -> None:
-                self._capture_prepared_identity = None
-                super().unbind()
+            _in_one_record = False
 
             def sync(self, **kwargs: Any) -> bool:
                 published = super().sync(**kwargs)
-                identity = self._identity
-                if (published and identity is not None and identity.mode_id != "spectrum"
-                        and getattr(self, "_capture_prepared_identity", None) != identity):
-                    self._content.item.diagnostic_warm_all(True)
-                    self._capture_prepared_identity = identity
+                composite = self.trace_composite
+                status = None if composite is None else composite.content_status()
+                compiled = status is not None and status.warm_pending > 0 and status.prime_unfinished == 0
+                if status is not None and compiled != self._in_one_record:   # off again for the next build's compiles
+                    self._content.item.diagnostic_warm_all(compiled)
+                    self._in_one_record = compiled
                 return published
 
         _CAPTURE_ROUTE.append(CaptureRoute)

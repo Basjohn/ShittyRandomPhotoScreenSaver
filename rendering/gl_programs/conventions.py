@@ -44,7 +44,7 @@ import struct
 from rendering.gl_programs.scene3d import SCENE3D_CONVENTIONS_BLOCK_BINDING
 
 CONVENTIONS_BLOCK_NAME = "SrpssConventions"
-# Defined by the native core before the include (its qsb bake; native/spike_p1's scene shaders): the mapping functions
+# Defined by the native core before the include (its qsb bake): the mapping functions
 # then read the clip-NDC flip from the block (decided F2). This OpenGL renderer never defines it. Its y is 0 for every
 # target and never changes, and a value read at run time is not bit-identical here: on NVIDIA 617.42 OpenGL a select on
 # the block between ``uv * 2.0 - 1.0`` and ``* 0.5 + 0.5`` changed the last bits of the composed result, because the

@@ -27,6 +27,9 @@ from dataclasses import dataclass, field
 from types import ModuleType
 from typing import Any, Mapping
 
+from core import process_end
+from core.logging.logger import get_logger
+
 #: The probe pass's options (``ProbeConfig`` in ``probe_pass.h``); anything but the defaults is a negative control.
 PROBE_OPTIONS = ("width", "height", "correction", "front_face", "fragment_flip", "ndc_flip")
 
@@ -180,6 +183,8 @@ class Host:
 
 _OPEN_HIDDEN: "weakref.WeakSet[HiddenHost]" = weakref.WeakSet()
 _EXIT_CLOSE_REGISTERED = False
+#: What a process returns that ends itself because a hidden host's render thread never came back.
+WEDGED_EXIT_CODE = 3
 
 
 def _open_hidden_hosts(host: "HiddenHost") -> None:
@@ -224,6 +229,18 @@ class HiddenHost(Host):
     def __init__(self, module: ModuleType, handle: int) -> None:
         super().__init__(module, handle)
         _open_hidden_hosts(self)
+
+    def close(self) -> dict:
+        """As every host's. A wedged one leaves its render thread inside the graphics driver, its window and device with
+        it: nothing may destroy them any more, and the process ends itself after all its exit handlers (R-314). Said to
+        the log here, while it still lives: the product closes this host on quit and its log before any exit handler."""
+        first = not self.closed
+        record = super().close()
+        if first and record.get("wedged"):
+            get_logger(__name__).critical("[NATIVE] This process will end itself, its graphics driver not unloaded: %s",
+                                          record["wedged"])
+            process_end.end_without_unloading(str(record["wedged"]), WEDGED_EXIT_CODE)
+        return record
 
     def set_content(self, item: Any | None) -> None:
         """The Qt Quick item it renders (parented to its window and sized to it; never owned). None removes it."""

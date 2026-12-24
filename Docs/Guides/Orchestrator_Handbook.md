@@ -596,6 +596,7 @@ still never shows a window.
 
 The `native_spike` selection is retired. Build the product core only with
 `tools/build_runner.py --mode github --run --select native_module`; the workflow accepts `native/core` only.
-`native/spike_p1/` remains historical source evidence. Its useful remaining device/translucency proof now belongs to
+Its sources left the tree on 24 Dec (`Docs/Historical_Work/Native_Core_P1_Spike.md` says where they are). Its device and
+translucency proof belongs to
 `native/core/python/host_check.py` and `composite_check.py`; the maintained commands and visible-proof limits are in
-`Docs/Reference/Harness_Index.md`. The external validation-layer directory keeps its existing name.
+`Docs/Reference/Harness_Index.md`. The validation layers are in `D:/SRPSS_Keep/vulkan_validation_layers`.

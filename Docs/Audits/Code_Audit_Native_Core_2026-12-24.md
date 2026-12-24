@@ -19,7 +19,7 @@ Findings 1, 2, 3 (the files), 5 and 9 were checked against the source before dec
 | Order | What | Why here |
 | --- | --- | --- |
 | 1, extra slot, after the older theme pairs | 2 (packs without Direct3D and Metal, SPIR-V alone for a Vulkan-only mode), 3's files through `shader_packs`, 5 (the capture primes before it warms all), 17, 11 | No core build, no 3D run beyond the named tests; each mode and transition change gets shorter |
-| 2, one change of the core with one ABI step | 1 with 9 (measured first by a scripted resize), 8, 18, 16's one admission and the checks of its four lists, the seven constants named by `runtime_info()` | Everything small that waits for a build waits for the same one |
+| 2, one change of the core with one ABI step: [the plan](../Tasks/NativeCoreOneBuild.md) | 1 with 9 (measured first by a scripted resize), 8, 18, 16's one admission and the checks of its four lists, the seven constants named by `runtime_info()` | Everything small that waits for a build waits for the same one |
 | 3 | 6 (the count), then 7 with 14's first cut | The count proves 7 and all that follows; 7 needs the program's half apart |
 | 4 | 3's clock: the next transition's program is made ready while the photo before it stands; then 3's photos | The start is seen in full instead of ended later |
 | With the player | 4: `keep_window_devices` once the player's window has its picture; the lent item between hosts; 10 before the host of 8.5 | Written into [Hosts](../Future_Work/ShittyMusicPlayer/Hosts.md) 8.0 |
@@ -86,25 +86,32 @@ player will need.
   comment calls all four shipped), `tools/regen_qrc.py:600`.
 - **Proof:** the product offers Vulkan and OpenGL (`core/settings/render_backend.py:21`), and nothing in it selects
   Direct3D or Metal. Qt unpacks a pack as a whole, on the GUI thread, when a mode or a transition gives its program (the
-  core's own note says 22 to 28 ms for one of Extruded Bubble's programs). A script unpacked all 419 packs of modes and
-  transitions as they are, and again without those two languages:
+  core's own note says 22 to 28 ms for one of Extruded Bubble's programs). A script unpacked all 419 packs of the
+  modes as they are, and again without those two languages:
 
   | Packs | On disk, MB | Unpacked, ms |
   | --- | --- | --- |
   | Neon Lake (103) | 9.8 to 6.8 | 81 to 55 |
   | Extruded Bubble (178) | 8.0 to 5.6 | 75 to 50 |
   | Concrete Rain (47) | 4.0 to 2.7, without GLSL 1.5 | 41 to 25, without GLSL 13 |
-  | the other modes and the transitions (91) | 2.2 to 1.5 | about 20 to 14 |
+  | the other modes (91) | 2.2 to 1.5 | about 20 to 14 |
 
 - **What changes:** these packs carry SPIR-V and GLSL; a mode for Vulkan alone (Concrete Rain, and every new one) SPIR-V
-  only. The readiness check may still compile for all four; it need not ship them. **Two groups stay as they are:** the
-  128 packs under `rendering/quick/qml`, which Qt Quick reads, and the 51 inside the module, whose HLSL three checks
-  use (`host_check`, `composite_check` and `timer_check` run on Direct3D too).
+  only. The readiness check may still compile for all four; it need not ship them. The 122 packs of the transitions and
+  the background layer's, which lie under `rendering/quick/qml/shaders` but are the core's, lose them too. **Two groups
+  stay as they are:** the 5 packs there that Qt Quick reads itself, and the 51 inside the module, whose HLSL three
+  checks use (`host_check`, `composite_check` and `timer_check` run on Direct3D too).
 - **Gain:** a third off the unpacking at a mode or preset change, two thirds for a Vulkan-only mode; 7 MB less in the
   build, and less in the repository at each bake. **Risk:** low: the SPIR-V stays the same bytes, so pictures and stored
   pipelines do not change; the packs' own hashes do, once. `test_vulkan_shader_readiness.py:214` and
   `test_quick_shader_packs.py:84` state the four targets and need the new rule. **Size:** S. **Collides:** whoever bakes
   packs that day: one commit between two bakes.
+- **Prepared, 24 Dec, not baked:** `tools/regen_qrc.py` asks the registries what a pack carries (`pack_targets`), behind
+  `PACKS_BY_BACKEND = False`; the tests hold the rule either way. A dry run with the rule on names 542 packs that change
+  (347 of the modes' own, 72 mode files, the background layer, 122 of the transitions) and 5 that stay; the SPIR-V of
+  the 73 packs baked from files is the same bytes, the others were not compared. To switch over, in one commit between
+  two bakes: delete that name and its use, run `tools/regen_qrc.py --shaders` once, and say it in
+  [Primitives](../Reference/Primitives.md) ("Bake targets") and [TestSuite](../TestSuite.md).
 
 ### 3. The start of a transition
 
@@ -114,7 +121,11 @@ Three things at the same moment, all in `rendering/quick/render/native_backgroun
   `background_layer_program` (`:107`) read their packs with `read_bytes()` on the GUI thread at each run. The modes
   stopped doing that after a stall of 109 ms on the operator's machine (18 Dec): `shader_packs.read_pack` keeps a pack
   while its file is unchanged. The transitions never got it. `next_warm_unit` could also read the next transition's
-  packs ahead; on Vulkan it only imports modules today.
+  packs ahead; on Vulkan it only imports modules today. **Built, 24 Dec:** every pack of a run, its fields' too, comes
+  through `read_pack`, and the warm-up reads the next transition's ahead, four programs a unit. A first run after the
+  warm-up and every later run open no file (`tests/test_transition_warm_units.py`, counted by the interpreter's own
+  audit event). For Crumble's 19 packs that is 5.5 ms to 0.9 on the GUI thread of a busy machine whose system already
+  held the files; what it saves on a cold disk was not measured.
 - **Photos (M).** `_start_run` hands the new photo over (`:702`) and the core copies it on the GUI thread, 33 MB at 4K,
   and again for each field that reads it (`:740`). `PresentationImage.rgba8` is a `bytes` object that never changes, so
   the core could hold a reference (given back on the GUI thread through the item's notifier) and let the upload job read
@@ -181,6 +192,12 @@ Read against [Hosts.md](../Future_Work/ShittyMusicPlayer/Hosts.md) 8.0, 8.3 and 
   unloading under the driver.
 - **Gain:** no lost runs after a bake or a driver update; the Watchlist entry can be closed. **Risk:** low. **Size:** S.
   **Collides:** nothing.
+- **Built, 24 Dec, and now reproduced:** with a shader no driver had seen, the old capture wedged its host and the
+  process ended with that same 0xC0000005
+  ([R-314](../Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)). The route follows the
+  core's own two counts (`warm_pending`, `prime_unfinished`), so a second program of a mode is treated as its first; the
+  wedged process ends by `TerminateProcess` after its last exit handler, because on Windows `os._exit` still unloads
+  every library.
 
 ### 6. A count of what a frame does (a design)
 
@@ -274,6 +291,9 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   `tools/native_sdk_fetch.py` cites, moves there. Git keeps the rest. **Not to be cleaned with it:** the folder
   `D:/Temp/Scratch/SRPSS/native_spike/validation_layers`, which 25 of the core's checks name for the validation layers;
   it should move out of scratch under a name of its own. **Risk:** very low. **Size:** S. **Collides:** nothing.
+- **Built, 24 Dec:** folder, test file and the one test are gone, the rest moved as described. Seven comments in the
+  core's own sources still name it: they are part of what makes a built module current, so they wait for
+  [order 2](../Tasks/NativeCoreOneBuild.md).
 
 ### 12. The checks' reference halves
 
@@ -368,18 +388,24 @@ deleted rather than taught to import `tools/gl_reference`.
 - **What changes:** a small entry with the probe's answer alone. And if every display goes before the answer came, the
   next one should be asked; now a card without DLSS counts as having it for that run. **Gain:** a little GUI time in the
   start's busiest seconds. **Risk:** very low. **Size:** S. **Collides:** nothing.
+- **Built in part, 24 Dec:** the next display is asked. The small entry needs a build of the core: no entry of today's
+  gives the answer alone (`vulkan_device_facts` has none, `upscale_state` knows only devices asked to start,
+  `upscaler_facts` runs the whole probe while the caller waits), so it is a step of [order
+  2](../Tasks/NativeCoreOneBuild.md).
 
 ### 18. Small ones, for when the file is open
 
 - **A view kept under a number.** `SceneUpscale::ensureView` (`:104`) keeps an image view while the image's handle is
   the same number. A target made again while frames are lifted can get an old number back, and the old image's view
-  would be used. Key it on the target's generation; `MeshShaderPass::ensureView` (`:575`) likewise. Very rare.
+  would be used. Compare the texture's `globalResourceId()` as well, as `MeshShaderPass::ensureView` (`:575`) does
+  (corrected 24 Dec: that one is right already). Very rare.
 - **A timer's slot read too early.** `GpuTimer::resolve` (`:536`) reads each slot of an earlier edge. With the card
   behind, a slot may still hold the results of the round before. Diagnostics only, and exactly at a hitch.
 - **A storage buffer that could not be made** (`mode_content.cpp:8302`) is noted as a failure, but the note is asked
   only later in the record (`:7136`), so it is tried again each time; other failures are remembered.
 - **Barriers of our own** (`targets.cpp`, five places; `mesh_shader_pass.cpp:700`) ask
-  `QVulkanInstance::deviceFunctions` each time, a lock and a search. Keep the pointer per device.
+  `QVulkanInstance::deviceFunctions` each time, a lock and a search. Left as it is (24 Dec): a few microseconds a
+  frame, and a pointer kept past its device is a crash.
 - **The phase stamps' connections** are changed on the GUI thread and read on the render thread. Diagnostics only.
 - **A comment that is wrong:** `job_service.cpp:529` and `:998` and `job_service.h:393` say QRhi's end waits for every
   queue of the device. In Qt 6.12 it waits for its own only, so the prime threads need not end one by one.

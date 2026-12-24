@@ -21,8 +21,7 @@ is the only global order.
     now)](#n0-decisions-contracts-and-proofs-design-and-harness-only-can-start-now)
   - [N1. Every shader portable: done; what is left of the old
     stage](#n1-every-shader-portable-done-what-is-left-of-the-old-stage)
-  - [N2. The substrate's 2D half and Spectrum (C++; `native/spike_p1` stays evidence, never
-    a…](#n2-the-substrates-2d-half-and-spectrum-c-nativespike_p1-stays-evidence-never-a-shipped-renderer)
+  - [N2. The substrate's 2D half and Spectrum (C++)](#n2-the-substrates-2d-half-and-spectrum-c)
   - [N2b. The background layer, natively, and the first full
     rehearsal](#n2b-the-background-layer-natively-and-the-first-full-rehearsal)
   - [N3. The 3D substrate core (C++; harness scenes, no mode
@@ -143,7 +142,7 @@ read it. The boxes are in git at `491ebdec6`.
   QRhi lacks under `widgets/` (its shaders included) or reached through an alias passes. Scan `widgets/` too, with a
   control that plants an `rg16f` image layout there.
 
-#### N2. The substrate's 2D half and Spectrum (C++; `native/spike_p1` stays evidence, never a shipped renderer)
+#### N2. The substrate's 2D half and Spectrum (C++)
 
 **Context**
 

@@ -229,15 +229,15 @@ def test_the_cli_prints_the_pinned_qt_version(capsys):
 
 def test_no_consumer_restates_the_qt_version():
     # One value: the CMake guard reads the pin itself; the workflow takes it from the fetch script.
-    cmake = (ROOT / "native" / "spike_p1" / "CMakeLists.txt").read_text(encoding="utf-8")
+    cmake = (ROOT / "native" / "core" / "CMakeLists.txt").read_text(encoding="utf-8")
     assert "requirements.txt" in cmake and 'REGEX "^PySide6=="' in cmake
     assert not re.search(r"\b6\.\d+\.\d+\b", cmake)
     workflow = (ROOT / ".github" / "workflows" / "native-module.yml").read_text(encoding="utf-8")
     assert "tools\\native_sdk_fetch.py --print-qt-version" in workflow and "QT_VERSION=$qt" in workflow
     assert not re.search(r"\b6\.\d+\.\d+\b", workflow)
-    build_cmd = (ROOT / "native" / "spike_p1" / "build.cmd").read_text(encoding="utf-8")
+    build_cmd = (ROOT / "native" / "core" / "build.cmd").read_text(encoding="utf-8")
     assert not re.search(r"\b6\.\d+\.\d+\b", build_cmd)
-    assert sdk.VULKAN_INCLUDE_RELATIVE in build_cmd and f"%SPIKE%\\{sdk.QT_DIR}" in build_cmd
+    assert sdk.VULKAN_INCLUDE_RELATIVE in build_cmd and f"%SDK%\\{sdk.QT_DIR}" in build_cmd
     source = Path(sdk.__file__).read_text(encoding="utf-8")
     assert not re.search(r"^QT_VERSION\s*=", source, re.MULTILINE)          # versions only as QT_SDKS keys
 
