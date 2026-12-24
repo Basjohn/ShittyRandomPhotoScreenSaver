@@ -253,9 +253,11 @@ every Dashboard difference); a matching section in a search shows everything ins
 
 ## Visualizer / CUSTOM defaults
 
-A mode's default preset is named in `widgets.spotify_visualizer.preset_references`, never chosen by its slot
-([Persisted Input Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references"). In
-the Defaults editor change the mode's `preset_<mode>` number; saving names the preset it stands for.
+A mode's default preset is its first one, whichever stands there now: swapping presets in the Studio or by hand needs no
+edit here. To start a mode on another one, name it in `widgets.spotify_visualizer.preset_references` ([Persisted Input
+Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references"). In the Defaults
+editor change the mode's `preset_<mode>` number; saving names the preset it stands for, and number 0 takes the name away
+again.
 
 Visualizer default changes require registry/field-spec, curated preset and import/export review plus
 runtime-shaped validation when visible behavior changes. Curated preset JSON is a separate authored overlay

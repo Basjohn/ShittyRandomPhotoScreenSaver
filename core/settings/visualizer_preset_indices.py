@@ -1,8 +1,8 @@
 """Shared visualizer preset-index resolution helpers.
 
-Missing/invalid persisted selection repairs to the canonical per-mode selection, which is a named preset like
-every stored choice. The user-authored preset registry owns runtime slot availability; authored file slot numbers
-may be sparse and are compacted for the slider.
+Missing/invalid persisted selection repairs to the canonical per-mode selection: the mode's first preset, whichever
+that is now, or the one the canonical defaults name. The user-authored preset registry owns runtime slot availability;
+authored file slot numbers may be sparse and are compacted for the slider.
 """
 from __future__ import annotations
 
@@ -41,14 +41,14 @@ def get_custom_preset_index(mode: str) -> int:
 def get_missing_preset_fallback_index(mode: str) -> int:
     """The slot *mode*'s default preset has in the catalogue loaded now.
 
-    The canonical default names it (``preset_references``), so a preset added, inserted or moved never makes another one
-    the default. When no preset has that name any more, the mode's first one is the default. Never Custom: product
-    defaults select authored content."""
+    It is the mode's first preset, whichever stands there now: swapping or adding presets needs no edit anywhere. A
+    mode whose canonical default names one (``preset_references``) has that one, wherever it now sits, while a preset of
+    that name exists. Never Custom: product defaults select authored content."""
     mode = coerce_visualizer_mode_id(mode)
     authored = _catalogue_identities(mode)[:-1]
     if not authored:
         raise RuntimeError(f"visualizer mode {mode!r} has no authored presets")
-    name = require_canonical_default(f"{_SECTION}.{PRESET_REFERENCES_KEY}.{mode}.preset")
+    name = require_canonical_default(f"{_SECTION}.{PRESET_REFERENCES_KEY}").get(mode, {}).get("preset")
     return authored.index(name) if name in authored else 0
 
 
@@ -56,13 +56,16 @@ def with_default_choices(section: Mapping[str, Any]) -> Mapping[str, Any]:
     """``section`` with the default preset, slot and name together, of every mode it holds no slot for (``section``
     itself when it holds them all).
 
-    The two are filled as one: the default's name beside a slot the section already holds would rename that choice."""
+    The two are filled as one: the default's name beside a slot the section already holds would rename that choice, and
+    a name the section holds without its slot says nothing about the default's."""
     missing = [mode for mode in VISUALIZER_MODE_IDS if get_preset_key(mode) not in section]
     if not missing and PRESET_REFERENCES_KEY in section:
         return section
     slots = {get_preset_key(mode): require_canonical_default(f"{_SECTION}.{get_preset_key(mode)}") for mode in missing}
-    names = {mode: require_canonical_default(f"{_SECTION}.{PRESET_REFERENCES_KEY}.{mode}") for mode in missing}
-    return {**section, **slots, **_joined_references(section, names)}
+    named = require_canonical_default(f"{_SECTION}.{PRESET_REFERENCES_KEY}")
+    held = section.get(PRESET_REFERENCES_KEY)
+    kept = {mode: entry for mode, entry in held.items() if mode not in missing} if isinstance(held, Mapping) else {}
+    return {**section, **slots, PRESET_REFERENCES_KEY: {**kept, **{mode: named[mode] for mode in missing if mode in named}}}
 
 
 _CUSTOM_IDENTITY = "Custom"

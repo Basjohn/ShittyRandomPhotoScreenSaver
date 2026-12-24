@@ -4,8 +4,8 @@ This literal is the authoritative fresh-install and Reset to Defaults source.
 It may be edited directly or through ``tools/default_settings_editor.py``.
 Nothing is generated from it; every reader uses it directly.
 
-A Visualizer mode's default preset is the one named in ``preset_references``. The ``preset_<mode>`` number and its
-``slot`` are where it stood when it was named: adding, inserting or moving presets needs no edit here.
+A Visualizer mode's default preset is its first one, whichever stands there: swapping presets needs no edit here. A mode
+with an entry in ``preset_references`` starts on the preset named there instead, wherever that one is moved.
 """
 from __future__ import annotations
 
@@ -1353,6 +1353,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'concrete_rain_far_lamp_color': [255, 142, 53, 255],
                                     'concrete_rain_flares': 1.0,
                                     'concrete_rain_glitter': 1.0,
+                                    'concrete_rain_grass': 0,
                                     'concrete_rain_haze': 0.5,
                                     'concrete_rain_input_gain': 1.0,
                                     'concrete_rain_kick_size': 1.0,
@@ -1762,16 +1763,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'preset_extruded_bubble': 0,
                                     'preset_extruded_spectrum': 0,
                                     'preset_oscilloscope': 0,
-                                    'preset_references': {'bubble': {'catalogue': 'default', 'preset': 'Deep Sea Abyss', 'slot': 0},
-                                                          'concrete_rain': {'catalogue': 'default', 'preset': 'Amber Night', 'slot': 0},
-                                                          'devcurve': {'catalogue': 'default', 'preset': 'Deep Blue', 'slot': 0},
-                                                          'extruded_bubble': {'catalogue': 'default', 'preset': 'Night Water', 'slot': 0},
-                                                          'extruded_spectrum': {'catalogue': 'default', 'preset': 'Silver Shine', 'slot': 0},
-                                                          'oscilloscope': {'catalogue': 'default', 'preset': 'Phosphor', 'slot': 0},
-                                                          'shockwave_grid': {'catalogue': 'default', 'preset': 'Synthwave', 'slot': 0},
-                                                          'spectrum': {'catalogue': 'default', 'preset': 'Organs', 'slot': 0},
-                                                          'sphere': {'catalogue': 'default', 'preset': 'Mirror Ball', 'slot': 0},
-                                                          'waveform_ribbon': {'catalogue': 'default', 'preset': 'Night Drive', 'slot': 0}},
+                                    'preset_references': {},
                                     'preset_shockwave_grid': 0,
                                     'preset_spectrum': 0,
                                     'preset_sphere': 0,

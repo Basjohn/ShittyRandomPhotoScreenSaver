@@ -10,6 +10,7 @@ import pytest
 
 from core.settings.default_contract import get_raw_default_settings
 from core.settings.models import VisualizerSettings
+from core.settings.visualizer_preset_indices import preset_choice
 from core.settings.visualizer_presets import (
     apply_preset_to_config, get_custom_preset_index, get_preset_file_path,
     get_presets, resolve_visualizer_activation_payload,
@@ -385,7 +386,7 @@ def test_curated_3d_apply_model_activation_and_source_projection_ignore_poisoned
     normalized = normalize_visualizer_mode_payload(mode, raw)
     original = deepcopy(_BASE)
     original.update(mode=mode)
-    original[f"preset_{mode}"] = index
+    original.update(preset_choice(original, mode, index))
     original["preset_spectrum"] = get_custom_preset_index("spectrum")
     # A previously edited Custom profile and its former Spectrum lender are
     # deliberately far from every curated 3D reaction/colour profile.
