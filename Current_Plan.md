@@ -238,11 +238,13 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     (A1, A2, audited) are in main, and so is batch 3, the duplicates (B4, B1, B2, B3, B6), with the Steam switch that
     governs all four Steam cards. Since the morning of 24 Dec the extra slot is open again for code and audit work, on
     one condition of the operator: no 3D tests and no captures in it, because those are what loads the computer; what
-    draws in 3D the lead runs. Batch 2 is being built there: the old Python and OpenGL stage out of the product, then
-    the members nobody calls. A3 (the Visualizer hears from the media runtime itself, with or without a Media card) is
-    audited and in main; three small corrections come with A5. **The native side is being read since 24 Dec, 11:25**
-    (operator: "let's get that C++ Audit done and documented, Audits don't use many system resources and it could expose
-    more valuable items"), by two readers who wrote none of it, reading only:
+    draws in 3D the lead runs. Batch 2 is in main: the old Python and OpenGL stage is out of the product (what the
+    native checks still read of it is `tools/gl_reference/`), the members nobody calls are gone, and nine sets of copies
+    have one owner each. The older theme pairs are being taken out there now. A3 (the Visualizer hears from the media
+    runtime itself, with or without a Media card) is audited and in main; three small corrections come with A5. **The
+    native side is being read since 24 Dec, 11:25** (operator: "let's get that C++ Audit done and documented, Audits
+    don't use many system resources and it could expose more valuable items"), by two readers who wrote none of it,
+    reading only:
     - the drawing core: [read, 24 Dec](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), eighteen findings and the
       lead's order of building. Nothing in it crashes or loses data for a user. First the shader packs' unused third,
       the transitions' reads from disk and the capture's cold compile (extra slot, after the theme pairs); then one
