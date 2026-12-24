@@ -62,6 +62,24 @@ and `3` beside `3b` in the evidence) and none is the mock's equal. The scores ar
 - *Front, 6.* A line one or two pixels wide on the sheet's own edge, in places, with twigs and tufts leaving it. Still
   short: the mock has more and longer tufts, with bright beads at their tips.
 
+**The round of the three faults** (24 Dec, after that one; not yet accepted). What the auditor saw at normal size, each
+at its cause. The scores are the builder's own, of ten, beside the mock.
+
+- *Joins, 6.* The collar was .27 to .33 of the smaller shell wide, two to three times what the operator asked for, and
+  was closed early, lit, thickened and given a hard edge by terms of its own. All of those are gone or small: it is the
+  sheet's ice, .12 to .20 wide, thinnest where it ends, as wide on the one shell as on the other, and frozen all round.
+  The white stroke along the rim in `6_fuse_far` was the same terms on the tongue to the cap. Still short: a wedge
+  where the collar meets the outline stays brighter than the rest.
+- *Blue liquid, 7.* Dim rime had exactly the hue of the water by the surface (red over blue .31 in both; the mock's dim
+  rime .41 to .43 beside water of .08 to .31). Its colour now keeps more of the red, and the lift that light water gives
+  it starts at the light such water has. The level top came from the plane that keeps the lit half clear, on which a
+  full cap ends; shallow bays now run in from it. That part does little: the longest level stretch of eight bubbles
+  fell from .53 of the cap's width to .42.
+- *Bare bubbles, 6.* At 9.5 s of the song nearly half of the bubbles have the middle of their cap more than 120 degrees
+  from the eye: it is on the far wall, which was drawn as a stain of at most .17. The side that freezes is the
+  operator's and stays; the far wall's rime is now drawn as rime (`frostFar`). Still short: on bubbles under some 200
+  pixels it is an even, dull milk where the mock's is brighter with single strokes.
+
 **Tried, and what came of it.**
 
 | Tried | Outcome |
@@ -76,6 +94,9 @@ and `3` beside `3b` in the evidence) and none is the mock's equal. The scores ar
 | The sheet closed by the nearest stem, one even milk | No holes, but a flat white plate that ends like a coastline |
 | Its lag from a sharp, coarse noise | Tears the front into lobes like a cabbage. The noise is soft now and varies round the ball, hardly outward |
 | A join closed to its very edge | A smooth ribbon with round lobes, its twigs gone. The join keeps its ragged edge and only got light |
+| The far half of a join's ring, drawn on the far wall | Stands in the large bubble as a feather, and as a second circle in small ones. The rime there now ends uneven before the join |
+| Deep bays in every cap | Took frost from caps that never reach the plane. Now only where a cap would end on it |
+| A join with parts as narrow as its floor of .10 radians | Bare there: the map's sheet closes from about .19 on. The floor is .25 |
 | Leaving out parts to save time | Each saves at most .14 ms on the 24 pairs and would be seen: none left out |
 
 **At 3840 x 2160** (operator's card, 24 Dec, whole frame in ms, the mean of each frame's least; `cost7.py`, output in
@@ -118,15 +139,9 @@ The state before the round is main at 43bb0f9fa, the state before the body d250b
 
 **What comes next, in order.**
 
-1. Done 24 Dec and in main, as far as told above. The Visual Auditor, cold, of ten against the mock: sheet 6.5, light
-   6.5, front 6, all three better than before; joins 4, no worse. **Three faults it saw at normal size go first, one
-   short round, in the film** (`2` in the evidence, places at 3840 x 2160): (a) a join looks like a white fur collar,
-   dense and evenly bright ((3346 to 3577, 1633 to 1735), (2680,1840), (800,1590)): it should be the same see-through,
-   veined ice as the sheet, narrower, fading out on both sides; `6_fuse_far.png` also grows a smooth white stroke along
-   the rim (510 to 545, 1988 to 2050); (b) near the bright surface the frost reads as blue liquid filling the bubble,
-   bluer than the water and ending nearly level ((2490 to 2600, 555)); (c) small and middling bubbles look bare, a
-   sliver at the rim and a dim smudge on the far side ((1228,1615), (1512,1703)), where the mock's carry clear frost
-   over about a third.
+1. The film's three faults (joins like fur, blue liquid near the surface, bare small bubbles) are handed in, [as told
+   above](#handover), and wait for the lead and the Visual Auditor. Cold, before that round, the auditor gave of ten
+   against the mock: sheet 6.5, light 6.5, front 6, joins 4.
 2. [Standing crystals](N6_8_Crystals.md): its four proofs before anything else, and [what they need to
    know](#for-the-builder-of-the-crystals) of the twigs.
 3. The broken [sheet](#research-and-isolated-proofs) with the shafts through its gaps.
@@ -231,16 +246,22 @@ holds how the music moves it, `rendering/gl_programs/extruded_bubble_frost.py` t
 - **The rime's look.** The operator: "The ice is also a bit low fidelity on the bubbles?" It is a body with veins in it:
   a milky sheet, thickest where it is oldest and at the rim; veins a little lighter than the rime round them, lit on the
   side the light comes from; between the twigs before it a faint breath of the same; and where it ends a thin bright
-  line, broken, from which the twigs leave. One light lies over the whole cap (`gathers` in `frostRime`): white on the
-  wall across from the sun, falling to the water's blue at the front, never darker than the water behind.
+  line, broken, from which the twigs leave. Dim rime is a grey blue, redder than the water it lies in (`RIME_KEEPS`).
+  One light lies over the whole cap (`gathers` in `frostRime`): white on the wall across from the sun, falling to the
+  water's blue at the front, never darker than the water behind.
 - **Each bubble** has its own turn of the map, amount, bays and tongues, and its middle leans up to fifteen degrees from
   the way straight away from the light. When it is loudest the cap fills its half (`frostReach`); single tongues
   reach up to a fifth of the radius past the middle, none a quarter. One in ten shows faint plates in its rime.
+- **On the far wall** (`frostFar`) the same rime of the same map is seen through the clear glass, lit straight by the
+  sun: one reading for the ice, one toward the light for its relief, one for its mean. A bubble between the eye and the
+  light shows its frost there. A small one shows the milk and few strokes. It ends, uneven, before a wall another shell
+  took.
 - **Its side for life.** `IceClock.shells` keeps where each bubble's way passes the middle of the water, and
   `away_from_light` takes the side from there. A bubble that passes the light does not drag its frost round itself.
 - **Fused bubbles** keep each its own rime (`frostOf`, `_FUSED`). `IceClock.shells` counts how far each join has frozen
   since the contact, 2.4 s at Freeze Speed 1 and sooner with hits; `frostJoin` turns that into the collar and, where the
-  cap is near, a tongue to it. The rows carry both; one field of a stream then holds whole rows of the glass with ice
+  cap is near, a tongue to it. How wide the collar is, is told by the way round the join and by who the two are, so both
+  shells agree. The rows carry both; one field of a stream then holds whole rows of the glass with ice
   and without (`_rows_of_either`). In the groove the surface turns many times faster than a ball's: nothing finer than a
   pixel is drawn there.
 - **Threads of light** are light thrown by a rippled sheet: 4096 x 4096 rays, bent a little differently for three
