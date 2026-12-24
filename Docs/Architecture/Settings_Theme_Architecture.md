@@ -773,13 +773,13 @@ native compositor.
 
 ## Shared content-list style
 
-Settings' content lists (the theme list, Sources' Folders and online lists) are `OutlinedListWidget`s bound to
-one style, `shared_styles.SETTINGS_LIST_STYLE` (`apply_settings_list_style`): the list typography (Jost family, one
-size, projected through `settings_typography_qss` like every shared style, so light palettes get the readability face)
-and the row height (`SETTINGS_LIST_ROW_HEIGHT`). Surface, text, hover, selection, padding and radius stay with the root
+Settings' content lists (the theme list, Sources' Folders and online lists) are `OutlinedListWidget`s bound to one
+style, `shared_styles.SETTINGS_LIST_STYLE` (`apply_settings_list_style`): the list typography (Jost family, one size,
+projected through `settings_typography_qss` like every shared style, so light palettes get the readability face) and the
+row height (`SETTINGS_LIST_ROW_HEIGHT`). Surface, text, hover, selection, padding and radius stay with the root
 `QListWidget` rule in `ui/settings_theme.py`; the frame is painted seam-free. Row delegates draw their text with the
 list's own font (the style's), set no font and synthesise no face; distinctions are semantic (a short ALL CAPS tag in
-`control.list.selected_accent`, as Sources' `JMIT POOL` rows), never a slant. Painted row glyphs (the theme star,
+`control.list.selected_accent`, as Sources' `JMIW POOL` rows), never a slant. Painted row glyphs (the theme star,
 Sources' status marks) share one stroke width (`theme_list.LIST_GLYPH_STROKE`). Bar:
 `tests/test_settings_list_style_real_dialog.py`. The lists' vertical bar is the theme's, from the same owner
 (`shared_styles._settings_scrollbar_qss`: input-surface track, list-accent handle, no arrow buttons); the filter's
@@ -787,9 +787,9 @@ suggestion popup (`COMBOBOX_POPUP_VIEW_STYLE`) takes the same bar, and so does e
 (`shared_styles.SCROLL_AREA_STYLE`, bound live through `apply_scroll_area_style`; Guided Setup's pages in Settings
 included). Without it Qt paints the platform style's native bar (black and white under Fusion/offscreen, the system's
 own scheme under Windows 11), which ignores the theme. Active Just Make It Work pools are rows in Sources' list (heading
-"Pools and Custom Feeds"), an arrow glyph and the `JMIT POOL` tag, with a right-aligned validity mark read from stored
-health (no network, no timer); the style is 12 pt Jost on 32 px rows. Evidence (12 Nov, Sources above Themes at 2x on
-three themes): `.artifacts/evidence/settings/rss_pools/20261111_restyle/`.
+"Pools and Feeds, Most Used First: Drag to Reorder"), an arrow glyph and the `JMIW POOL` tag, with a right-aligned share in percent and a
+validity mark read from stored health (no network, no timer); the style is 12 pt Jost on 32 px rows. Evidence (12 Nov,
+Sources above Themes at 2x on three themes): `.artifacts/evidence/settings/rss_pools/20261111_restyle/`.
 
 The Settings size grip (`settings_dialog.CornerSizeGrip`) paints three solid antialiased strokes in
 `chrome.size_grip` (a dotted aliased pen read as the native Windows grip on light themes).

@@ -45,7 +45,7 @@ POOL_ARROW = "→"
 # The row's plain text (accessibility, tooltips, tests): the operator's wording.
 POOL_ROW_PREFIX = f"{POOL_TAG} -> "
 EMPTY_TEXT = "No pools or custom feeds yet."
-LIST_HEADING = "Pools and Feeds, Most Used First"
+LIST_HEADING = "Pools and Feeds, Most Used First: Drag to Reorder"
 LIST_TOOLTIP = ("The higher a source, the more of your new wallpapers come from it. The number says how likely it is for "
                 "each one.\nDrag a row, or choose it and use Move Up and Move Down (Alt+Up, Alt+Down).")
 

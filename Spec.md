@@ -802,17 +802,19 @@ Stored values are read as they are and never rewritten merely to change separato
 
 **Just Make It Work** opens one staged pool selector shared by Sources, Guided Setup and no-source recovery. Stable pool
 IDs and discovery order are stored separately from custom feed URLs; Cancel writes nothing and Guided Setup retains its
-existing Finish boundary. Selected pools reuse the RSS coordinator's bounded acquisition, cache, backoff and fair source
-rotation. They add no playback shuffle or scheduler. Provider admission, exact retired-URL migration and the focused
-verification contract live in `Docs/Reference/Wallpaper_Pool_Selection.md`. Settings/runtime replacement retires
-generation-owned wallpaper jobs before re-admitting a fresh coordinator at positive-display admission; unchanged
-queue/history/cache survive, and pending source edits remain deferred with no live display. A Settings exit that keeps
-the generation replaces the coordinator in place only when the sources changed. Settings offers one finite background
-cache seed for committed online sources on first show/enablement: at most five usable cached images in total, through
-the same coordinator, pacing/backoff and display-size admission. Existing sufficient cache causes no listing/image
-requests. Draft Guided Setup choices do not download, and Settings relinquishes its cache writer before closing into a
-saver runtime. No periodic Settings acquisition or separate pool/transport is added. Detailed bounds and lifecycle proof
-live in `Docs/Reference/Wallpaper_Pool_Selection.md`.
+existing Finish boundary. Pools and custom feeds stand in one list in the user's order (`sources.online_order`): the
+higher, the likelier a source gives the next new picture, at most 60 % and never nothing. Selected pools reuse the RSS
+coordinator's bounded acquisition, cache, backoff and draw of the next source. They add no playback shuffle or
+scheduler. Provider admission, exact retired-URL migration and the focused verification contract live in
+`Docs/Reference/Wallpaper_Pool_Selection.md`. Settings/runtime replacement retires generation-owned wallpaper jobs
+before re-admitting a fresh coordinator at positive-display admission; unchanged queue/history/cache survive, and
+pending source edits remain deferred with no live display. A Settings exit that keeps the generation replaces the
+coordinator in place only when the sources changed. Settings offers one finite background cache seed for committed
+online sources on first show/enablement: at most five usable cached images in total, through the same coordinator,
+pacing/backoff and display-size admission. Existing sufficient cache causes no listing/image requests. Draft Guided
+Setup choices do not download, and Settings relinquishes its cache writer before closing into a saver runtime. No
+periodic Settings acquisition or separate pool/transport is added. Detailed bounds and lifecycle proof live in
+`Docs/Reference/Wallpaper_Pool_Selection.md`.
 
 Retained Windows GSMTC event observation has a stricter ownership rule than ordinary burst IO. The manager, selected
 session and their subscription/remove tokens are created, rebound, detached and released only on one lazy

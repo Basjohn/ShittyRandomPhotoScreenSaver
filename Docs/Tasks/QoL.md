@@ -354,10 +354,11 @@ Guided Setup follow-ups and a theme catalogue release question.
     longer time). *Fault fixed with it:* a full queue refused new pictures and then dropped the ones they replaced
     (`engine/engine_rss.py`).
   - [~] **Catalogue.** New Wallhaven themes: Gaming, Anime, Animals, Cars, Oceans & Beaches, Rain, Digital Art.
-  - [ ] **The page.** Rows of both kinds can be chosen, moved (drag, and Move Up and Move Down) and removed (removing a
-    pool unticks it), each says how likely it is in percent; a heading that says the first is used most; the tag reads
-    `JMIW POOL`; the pool window: select all and none, an order box whose name says what it does, room for 22 names.
-    Guided Setup's page shows the same list.
+  - [~] **The page.** One list: rows of both kinds are chosen, dragged, moved (Move Up, Move Down, Alt+Up, Alt+Down) and
+    removed (a removed pool is unticked), each says how likely it is in percent; the heading says the first is used
+    most; the tag reads `JMIW POOL`; Just Make It Work stands above the list, Remove All Feeds says what it removes. The
+    pool window: Select All and Select None per page, *Which Pictures* in place of *Order*, all themes on one page
+    without scrolling, Enter applies. Guided Setup shows the same list with the same buttons.
   - Docs with it: [the pools' page](../Reference/Wallpaper_Pool_Selection.md), Feeds, Spec, Guided Setup.
 - [ ] **The first visualizer of a run loads only its own mode (lead, 23 Dec):** `native_schema.schema_for_mode` imports
       every mode's record schema and, through them, its modules: 275 ms on the GUI thread at the first admission of a
