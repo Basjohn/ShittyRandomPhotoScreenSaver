@@ -463,7 +463,7 @@ vec3 normalAt(vec3 p, float e, inout int id) {
         vec3 k = i < 0 ? vec3(0.0) : vec3(float(((i + 3) >> 1) & 1), float((i >> 1) & 1), float(i & 1)) * 2.0 - 1.0; int which; float d = map(p + k * e, which);
         if (i < 0) id = which; else n += k * d;
     }
-    gNear = 1e3; return normalize(n);
+    gNear = 1e3; return dot(n, n) > 0.0 ? normalize(n) : vec3(0, 1, 0);      // a ray out of looks can end in mid-air, all looks alike: one place that holds no number is a black square in the bloom
 }
 // ---- what things are made of
 struct Stuff { float soak; vec3 colour; float rough; float f0; vec3 normal; vec3 glow; float film; };   // film: how smooth the water on it lies
@@ -890,7 +890,7 @@ void main() {{
         low = lowOf(state(5).xy); ivec2 grid = ivec2(low) / 8; int group = int(gl_WorkGroupID.y) * ((int(u_street_size.x) + 15) / 16) + int(gl_WorkGroupID.x); if (group >= grid.x * grid.y) return;
         at = ivec2(group % grid.x, group / grid.x) * 8 + ivec2(gl_LocalInvocationID.xy); nth = 8192 + int(did.z);
     }} else if (at.y >= (first + int(u_street_plan.y)) / 2 || any(greaterThanEqual(at, size))) return;
-    float left = 0.0; if (small) gMost = -24;      // half as many places a side, and water over them
+    float left = 0.0; if (small) gMost = -12;      // half as many places a side, and water over them
     else {{ left = imageLoad(uLeft, at).x; turn = ownOf(left, turn); if (turn >= int(u_street_plan.z)) return; nth = turn + 4096; }}
     gSeed = mixed(uvec3(at, nth)).x; gTurn = (nth + int(mixed(uvec3(at, 6)).x & 3u)) & 3; gNoLamps = true;
     vec2 in_ = vec2(rnd(), rnd()); if (small) in_ = vec2(0.5);
