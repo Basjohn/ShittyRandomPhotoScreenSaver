@@ -443,3 +443,11 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [ ] **A beat map per song** in our own player: [the audio core's
   design](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song) has it, after the player's own
   process.
+- [ ] **Say why a build is needed, and how far a package is.** Beside each optional build a short reason (a shared input
+  changed, only this system's, unchanged), and three states kept apart: compiled, packed as an installer, checked when
+  installed. It links the receipts that exist and starts no second record of readiness. Area: Build Foundry's summary
+  and the existing artifact receipts.
+- [ ] **Keep real build failures apart from notices.** Cache, network and "visibility" notices stand in a group of their
+  own, away from compiler, dependency and start-check failures, the full logs still a click away; when it is unsure
+  whether a run was started, it offers the existing way to find that run, so nobody starts a second. Area: Build
+  Foundry's result page; the existing dispatch identity stays the owner.
