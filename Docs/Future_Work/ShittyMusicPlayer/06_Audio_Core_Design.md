@@ -314,7 +314,15 @@ in the tests, and AAC is unpacked by us.
     describes this stereo together with v1's upper frequencies) runs until December 2028. 7933415 and 8340302 (Philips,
     from 2002) run until December and August 2027.
   - **So the two are separate steps.** v1 first. A v2 file then plays in mono with all its frequencies, as the format
-    provides for a v1 decoder, and says so; its stereo waits for the last of those dates or the operator's word.
+    provides for a v1 decoder, and says so.
+  - **v2's stereo by a way of our own** (operator, 24 Dec: "But if we simply use our own methodology instead? We already
+    have upmixing which is the same concept no?"). The file says for each band of frequencies how much louder one side
+    is. Our upmixing (`sound/surround.h`) already takes a song apart by frequency; the same tool gives each side its
+    share of every band, and the room around it is made our way. Upmixing alone would not do: it guesses, and would put
+    instruments where the song does not have them. Before it is built the claims of 8311809, 7933415 and 8340302 are
+    read, to know what our way must not do; if it cannot stay clear of them, mono remains until they end.
+  - Its judge: both sides together must match FFmpeg like v1. Each side is compared by loudness for each band and
+    moment, within a limit measured first, because the samples of another method cannot be the same.
   - Owed before v1 is written: the claims of the two Panasonic patents, the other 454 dates (a later number may
     continue an early filing), and Europe.
 - **Until then such a file is refused with its reason** (decided 23 Dec). Its AAC-LC part alone is the same song at half
@@ -1443,7 +1451,7 @@ parts of one song may have unlike channels. A stage that must know what a song h
 | **DSD without conversion** needs DoP or a driver of its own | the format carries it; drivers decide | the first DSD step finds out |
 | **ASIO** has its own licence terms | not read yet | an output of its own if exclusive WASAPI is not enough |
 | **AAC** without delay data | such a file has to join by the usual delay of its encoder | our own decoder, MP4 reader and count around it |
-| **HE-AAC** needs two large tools on top of AAC-LC, and v2's stereo is under United States patents until December 2028 | first look 24 Dec, the rest at its step | our own decoder, or the refusal stays |
+| **HE-AAC** needs two large tools on top of AAC-LC, and the usual way to v2's stereo is under United States patents until December 2028 | first look 24 Dec, the rest at its step | our own decoder, or the refusal stays |
 | **Rare formats** (TAK, TTA and the like; WMA is dropped) | each needs a container reader and a codec | our own or a plain refusal, one by one, when a format is wanted |
 | **The media host is Python** | a stopped Python delays commands, never sound | the engine plays on, also through the next track it already has |
 | **A seek or equalizer change takes the lead back** | a Visualizer that looked ahead must let go of about 0.5 s | the revision number |
