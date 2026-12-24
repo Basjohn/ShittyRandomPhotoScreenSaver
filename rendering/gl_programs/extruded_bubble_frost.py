@@ -748,14 +748,16 @@ void frostRime(FrostShell shell, FrostOwn own, float level, float foot, float fa
     }
     if (frostLays == 0) return;
     vec4 here = frostHere(world, level);
+    // A join closes soon: what it reaches across is a ribbon of ice and not a line; light reaches it through both balls.
+    float welds = smoothstep(-0.10, 0.14, collar);
+    here.z += 0.28 * welds;
     if (here.x < -0.02) return;
+    glow += 0.60 * welds * (1.0 - gathers);
     float step_ = max(1.40 * foot, 1.0 / FROST_TEXELS), a_pixel = foot / step_, edge = max(0.060, 1.9 * foot);
     vec3 one, two;
     frostAxes(shell.from, one, two);
     vec4 beside = frostHere(uViewToWorld * normalize(shell.from + one * step_), level), above = frostHere(uViewToWorld * normalize(shell.from + two * step_), level);
-    // A join closes soon: what it reaches across is a ribbon of ice and not a line.
-    float welds = smoothstep(-0.10, 0.14, collar);
-    here.z += 0.28 * welds; beside.z += 0.28 * welds; above.z += 0.28 * welds;
+    beside.z += 0.28 * welds; above.z += 0.28 * welds;
     // A branch is a thin, faint needle at its tip and thickens behind it. Seen from farther off, where one is finer than a
     // pixel, the same place fades in over as long a way as its branches are uneven.
     float soft = clamp(1.10 * a_pixel * length(vec2(beside.x, above.x) - here.x), 0.010, 0.30) + 0.012 * level * level;
@@ -787,7 +789,7 @@ void frostRime(FrostShell shell, FrostOwn own, float level, float foot, float fa
     float tone = 1.0 - exp(-1.76 * mix(0.35 + glow, glow * mix(0.62, 1.0, aged), milky) * max(mix(needle, milk, milky), 0.08) * mix(0.36 + 1.55 * day, 0.70 + 0.75 * day, milky));
     // Ice keeps the red of the light that has a long way through it: white where much comes back, the water's blue where little does,
     // and over the water behind it always lighter than that.
-    body = RIME_PALE * pow(vec3(tone), vec3(1.85, 1.42, 1.22)) * light + 0.70 * there * (1.0 - tone);
+    body = RIME_PALE * pow(vec3(tone), vec3(1.85, 1.42, 1.22)) * light + 0.95 * there * (1.0 - tone);
     float gloss = pow(max(dot(rough, normalize(toLight - rayView)), 0.0), 30.0);
     // Where the light gathers it is white, in strokes: what stands up takes it, the hollows beside it stay blue.
     float strokes = smoothstep(-0.10, 0.36, stands + 0.50 * clouds + 0.20 * (day - 0.4));
