@@ -160,9 +160,14 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
         207 days, and the record was then refused. It goes round after 194 days with the clock, and shader and
         processor compare two counts over that seam (`tests/test_surface_field.py`,
         `native/core/python/surface_field_check.py --rounds seam`).
-      - [ ] Extruded Bubble: the climbing beads, snow and specks (`uBeadTravel`, `uSnowDrift`, `uSpeckTravel`: metres
-        gone since the start, about 1.5 pixels a step after three days), then `uTime` and `uSurfaceTravel`. After the
-        ice, whose builder holds these files.
+      - [~] Extruded Bubble's climbing beads, snow and specks: how far each has come (`uBeadTravel`, `uSnowDrift`,
+        `uSpeckTravel`) is a clock too, which every path asks for its own share (`tests/test_steady_clock.py`).
+      - [~] Extruded Bubble's surface, its nets of light and the kelp (`uSurfaceTravel`, `uKelpSway`), in every scene
+        and on the shelf; every speed and the lean they share as before (`tests/test_steady_clock.py`).
+      - [~] Extruded Bubble's time, its wakes' and its rays' shimmer (`uTime`, `uTrailTime`, `uShimmer`): dust, embers,
+        haze, veils, the floor's light, beams, murk, the shelf's glare (`tests/test_steady_clock.py`).
+      - [~] Extruded Bubble's lanterns: how far their chains have swum, which path each is on and the colour it drifts
+        through (`tests/test_extruded_bubble_lanterns.py`).
       - Looked at and sound: Waveform (its counts start over with each sweep; only a slow fog drift uses the time),
         Sphere, Spectrum, Oscilloscope, DevCurve and Bubble (worked out in Python's 64-bit numbers).
 - [ ] **Every step of a resize is dear with Concrete Rain, whatever the Render Method (24 Dec, seen while R-315 was

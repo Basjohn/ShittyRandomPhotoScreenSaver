@@ -545,7 +545,7 @@ vec4 clearGlass(vec3 rayView, vec3 normalView, vec3 pointView, float pixels, flo
     // The soap film's colours in the light its rim takes (Iridescence): a thin band that turns through them round the edge,
     // strongest toward the light and across from it.
     if (uFilm > 0.0) {
-        float drift = skyNoise2(at * 1.6 + vec2(23.0 * seed, 0.05 * uTime), 149u);
+        float drift = skyNoise2(at * 1.6 + vec2(23.0 * seed, 0.0), vec2(0.0, 0.05), uTime, 149u);
         float thickness = mix(uFilmRange.x, uFilmRange.y, clamp(0.5 - 0.4 * at.y + 1.1 * (drift - 0.5), 0.0, 1.0));
         vec3 film = sceneThinFilm(mix(max(facing, 0.12), 0.7, smoothstep(40.0, 10.0, pixels)), thickness, 1.33, 1.0);
         vec3 hue = film / max(dot(film, vec3(0.3333)), 1e-3);

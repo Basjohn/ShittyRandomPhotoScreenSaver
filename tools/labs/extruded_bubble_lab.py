@@ -36,6 +36,7 @@ from tools.gl_reference.defocus import SCENE_DEFOCUS_GLSL, DefocusLayer
 from tools.gl_reference.probe import SCENE3D_PROBE_GLSL, SceneProbe
 from rendering.gl_programs.scene3d_spheres import SCENE3D_SPHERES_GLSL, SCENE3D_SPHERES_VERTEX_GLSL
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL, water_sun_below
+from rendering.gl_programs.steady_clock import steady
 from tools.gl_reference.gl_resources import compile_program, delete_program
 from tools.gl_reference.resources import MeshResources
 from tools.gl_reference.target import SCENE_OIT_GLSL, SceneTarget
@@ -157,7 +158,7 @@ def effective(variant):
 ENV_FRAGMENT = "#version 460 core\nout vec4 FragColor;\nin vec2 vNdc;\n" + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + COMMON + """
 void main() {
     vec3 dir = equirectDirection(vNdc * 0.5 + 0.5);
-    float shafts = waterShafts(vec3(0.0), dir, 40.0, uSunBelow, uShaftY, uTime, 12, 0.5) * 0.08;
+    float shafts = waterShafts(vec3(0.0), dir, 40.0, uSunBelow, uShaftY, 4.0, 12, 0.5) * 0.08;
     FragColor = vec4(basinWater(dir, vec3(0.0), 0.6, shafts), 1.0);
 }
 """
@@ -595,7 +596,7 @@ def render_variant(capture, resources, target, programs, env, env_fbo, settings,
         u = lambda name: gl.glGetUniformLocation(program, name)
         gl.glUniformMatrix3fv(u("uViewToWorld"), 1, gl.GL_FALSE, view_to_world)
         gl.glUniform2f(u("uTan"), *tan)
-        gl.glUniform1f(u("uTime"), 4.0)
+        gl.glUniform2f(u("uTime"), *steady(4.0))
         gl.glUniform3f(u("uSun"), *sun)
         gl.glUniform3f(u("uSunBelow"), *sun_below)
         exposure = settings["exposure"]

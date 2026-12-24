@@ -11,6 +11,7 @@ from __future__ import annotations
 import math
 
 from rendering.gl_programs.portable import portable_family
+from rendering.gl_programs.steady_clock import STEADY_ROUNDS_GLSL
 
 #: The target, its side, and how many world units the square covers at Caustic Size 1.
 NET = "shelf_net"
@@ -35,7 +36,7 @@ def _waves() -> str:
     return f"const int NET_WAVES = {_WAVES};\nconst vec4 NET_WAVE[NET_WAVES] = vec4[NET_WAVES](" + ", ".join(rows) + ");\n"
 
 
-_NET_VERTEX = "#version 460 core\nuniform float uSurfaceTravel;\n" + _waves() + f"""
+_NET_VERTEX = "#version 460 core\nuniform vec2 uSurfaceTravel;\n" + STEADY_ROUNDS_GLSL + _waves() + f"""
 const int NET_CELLS = {NET_CELLS};
 const float NET_MARGIN = {NET_MARGIN};
 const vec2 NET_DEPTHS = vec2({NET_DEPTHS[0]}, {NET_DEPTHS[1]});
@@ -48,7 +49,7 @@ void main() {
     vec2 bent = vec2(0.0);
     for (int i = 0; i < NET_WAVES; ++i) {
         vec4 w = NET_WAVE[i];
-        float at = 6.2831853 * dot(w.xy, from) + w.w * uSurfaceTravel * 4.0 + 2.4 * float(i);
+        float at = 6.2831853 * dot(w.xy, from) + clockAngle(uSurfaceTravel, w.w * 4.0) + 2.4 * float(i);
         bent += normalize(w.xy) * w.z * cos(at);
     }
     vFrom = from;

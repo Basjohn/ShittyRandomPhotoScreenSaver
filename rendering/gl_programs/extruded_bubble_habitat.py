@@ -30,6 +30,7 @@ from rendering.gl_programs.portable import AsWritten, portable_family
 from rendering.gl_programs.scene3d import SCENE3D_HASH_GLSL, SCENE_OIT_GLSL
 from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL
 from rendering.gl_programs.scene3d_water import SCENE3D_WATER_GLSL
+from rendering.gl_programs.steady_clock import STEADY_ROUNDS_GLSL
 
 #: The ground's grid: nodes across (x) and along (z), its half reach and its middle (world units).
 GROUND_NODES = (768, 768)
@@ -307,13 +308,14 @@ float kelpRocksKept(vec2 p) { return mix(0.45, 1.0, smoothstep(0.5, 3.0, kelpAsi
 
 # The plants' rest pose and its bend, for the stalk and the leaves alike.
 _STEM_UNIFORMS_GLSL = """
-uniform vec4 uKelpCurrent;   // the sway's phase, how far the current leans the kelp, the sway's width, the flutter
+uniform vec2 uKelpSway;      // the sway's phase, as a clock
+uniform vec3 uKelpCurrent;   // how far the current leans the kelp, the sway's width, the flutter
 uniform vec2 uKelpAlong;     // the current's way across the world (unit, x and z)
 uniform float uKelpDensity;  // Kelp Density: the stands grow one after another, so moving it never pops one in
 uniform float uKelpLeaf;     // Leaf Size
 uniform float uKelpNear;     // Near Kelp: 0 it withers out of the eye's way, 1 it stands and the lens blurs it
 """
-_STEM_GLSL = f"""
+_STEM_GLSL = STEADY_ROUNDS_GLSL + f"""
 layout(std430, binding = {PLANTS_BINDING}) readonly buffer EbKelpPlants {{ vec4 kelpPlants[]; }};
 const int PLANT_ROWS = {PLANT_ROWS};
 """ + """
@@ -331,13 +333,13 @@ int kelpNth(int place) { return int(kelpPlants[(STEMS + TUFTS) * PLANT_ROWS + pl
 // The stalk's point at s (0 its root, 1 its tip): a slow S at rest, leaned and swayed by the current, more toward the
 // tip and later than at the root, its length kept; a tip that would break the surface lies along under it.
 vec3 kelpStem(KelpPlant k, float s) {
-    float phase = uKelpCurrent.x + 6.2831853 * k.stand;
+    float phase = 6.2831853 * k.stand;                       // each stand's own; the sway runs on from it
     vec2 way = vec2(cos(k.yaw), sin(k.yaw)), across = vec2(-way.y, way.x);
     vec2 curve = way * (0.052 * sin(s * 4.6 + 6.28 * k.seed) * s + 0.085 * s * s)
                + across * (0.030 * sin(s * 7.4 + 17.0 * k.seed) * min(s * 3.0, 1.0) + 0.006 * sin(s * 27.0 + 40.0 * k.seed));
-    float sway = sin(phase - 2.3 * s + 0.9 * k.seed) + 0.35 * sin(1.7 * phase - 4.1 * s + 5.0 * k.seed);
-    vec2 bent = uKelpAlong * (uKelpCurrent.y * s * s + uKelpCurrent.z * sway * pow(s, 1.4))
-              + vec2(-uKelpAlong.y, uKelpAlong.x) * uKelpCurrent.z * 0.4 * sin(0.83 * phase - 1.9 * s + 9.0 * k.seed) * s;
+    float sway = sin(clockAngle(uKelpSway, 1.0) + phase - 2.3 * s + 0.9 * k.seed) + 0.35 * sin(clockAngle(uKelpSway, 1.7) + 1.7 * phase - 4.1 * s + 5.0 * k.seed);
+    vec2 bent = uKelpAlong * (uKelpCurrent.x * s * s + uKelpCurrent.y * sway * pow(s, 1.4))
+              + vec2(-uKelpAlong.y, uKelpAlong.x) * uKelpCurrent.y * 0.4 * sin(clockAngle(uKelpSway, 0.83) + 0.83 * phase - 1.9 * s + 9.0 * k.seed) * s;
     vec2 off = k.lean * s + curve + bent;
     float up = s - 0.5 * dot(off, off) / max(s, 0.15);
     vec3 p = k.root + k.height * vec3(off.x, up, off.y);
@@ -383,21 +385,21 @@ vec3 leafPoint(KelpLeaf l, float t, float v) {
     vec2 arc = t * l.length_ * vec2(dot(cos(turned), vec3(5.0, 8.0, 5.0)), dot(sin(turned), vec3(5.0, 8.0, 5.0))) / 18.0;
     vec3 outward = vec3(l.out_.x, 0.0, l.out_.y), side = vec3(-l.out_.y, 0.0, l.out_.x);
     vec3 along = outward * cos(a) + vec3(0.0, sin(a), 0.0), over = outward * -sin(a) + vec3(0.0, cos(a), 0.0);
-    float roll = l.roll * (0.25 + t) + 0.75 * sin(t * 4.3 + 19.0 * l.seed) * t, phase = uKelpCurrent.x * 1.6 + 17.0 * l.seed;
+    float roll = l.roll * (0.25 + t) + 0.75 * sin(t * 4.3 + 19.0 * l.seed) * t, phase = 17.0 * l.seed;
     vec3 across = side * cos(roll) + over * sin(roll), up = over * cos(roll) - side * sin(roll);
     // A ribbon: narrow where it leaves the stalk, long at its full width, drawn out to a fine tip.
     float width = l.width * 2.75 * pow(t + 0.004, 0.62) * pow(max(1.0 - t, 0.0), 0.95);
     float waves = l.length_ / l.width * 0.27;
     width *= 1.0 + 0.10 * v * v * sin(t * waves * 12.9 + 23.0 * l.seed + (v > 0.0 ? 0.0 : 1.7));
-    float ruffle = v * v * 0.27 * (sin(t * waves * 6.2831853 + 31.0 * l.seed + (v > 0.0 ? 0.0 : 2.1) - phase * 0.5)
+    float ruffle = v * v * 0.27 * (sin(t * waves * 6.2831853 + 31.0 * l.seed + (v > 0.0 ? 0.0 : 2.1) - phase * 0.5 - clockAngle(uKelpSway, 0.8))
                                    + 0.6 * sin(t * waves * 9.3 + 11.0 * l.seed + v));
     vec3 p = l.base + outward * arc.x + vec3(0.0, arc.y, 0.0) + across * v * width + up * width * (ruffle - 0.26 * v * v);
     // A thread of weed winds this way and that, more toward its end.
     float wind = 23.0 * l.seed + t * (7.0 + 5.0 * fract(l.seed * 5.3));
     p += l.wiry * l.length_ * t * (0.17 * side * sin(wind) + 0.13 * vec3(0.0, 1.0, 0.0) * cos(1.3 * wind + 2.0));
     // A slow wave runs down the leaf toward its tip; a hit shakes it.
-    p += side * l.length_ * t * t * (0.10 * uKelpCurrent.z * 8.0 * sin(phase - 3.0 * t)
-                                     + 0.07 * uKelpCurrent.w * sin(phase * 5.0 - 7.0 * t));
+    p += side * l.length_ * t * t * (0.10 * uKelpCurrent.y * 8.0 * sin(phase + clockAngle(uKelpSway, 1.6) - 3.0 * t)
+                                     + 0.07 * uKelpCurrent.z * sin(phase * 5.0 + clockAngle(uKelpSway, 8.0) - 7.0 * t));
     return p;
 }
 // How much light a stalk's leaf takes in its stand, by its own chance.
@@ -413,7 +415,7 @@ KelpLeaf kelpLeaf(KelpPlant k, int plant, int leaf, bool tuft, out vec4 r) {
     // Leaves leave the stalk side by side, turning slowly round it, and trail with the current.
     float turn = tuft ? 6.2831853 * (float(leaf) + r.x) / float(TUFT_LEAVES)
                       : k.yaw + 3.1415927 * float(leaf & 1) + 0.33 * float(leaf) + 1.1 * (r.y - 0.5);
-    vec2 way = vec2(cos(turn), sin(turn)) + uKelpAlong * (0.3 + 1.2 * uKelpCurrent.y);
+    vec2 way = vec2(cos(turn), sin(turn)) + uKelpAlong * (0.3 + 1.2 * uKelpCurrent.x);
     l.out_ = normalize(way + vec2(1e-4));
     float grown = tuft ? 1.0 : smoothstep(0.0, 0.16, at) * mix(1.0, 0.62, at * at) * (leaf % 4 == 3 ? 0.45 : 1.0);
     if (tuft && k.seed < WIRY) {                             // weed is a tangle: each thread from its own spot, its own way
@@ -424,7 +426,7 @@ KelpLeaf kelpLeaf(KelpPlant k, int plant, int leaf, bool tuft, out vec4 r) {
     l.length_ = k.leaf * (tuft ? mix(0.55, 1.15, r.z) : mix(k.radius < 0.055 ? 0.55 : 0.18, 1.20, r.z)) * grown * uKelpLeaf;
     // Most tufts are fine wiry growth on the rock, the rest small kelp.
     l.width = (tuft ? (k.seed < WIRY ? 0.0095 : 0.050) : k.radius < 0.055 ? 0.058 : 0.070) * l.length_ * mix(0.75, 1.25, r.w);
-    l.rise = (tuft ? mix(0.85, 1.75, r.y) : mix(0.85, 1.32, r.x)) - 0.25 * uKelpCurrent.y;
+    l.rise = (tuft ? mix(0.85, 1.75, r.y) : mix(0.85, 1.32, r.x)) - 0.25 * uKelpCurrent.x;
     l.curl = tuft ? mix(1.8, 5.6, r.z * r.y + 0.3 * r.w) : mix(1.5, 2.7, r.y);
     l.roll = (r.w - 0.5) * 1.3;
     l.seed = r.z;
@@ -533,15 +535,17 @@ void main() {
 # own, under the names the record gives them (``extruded_bubble_shaders.member_name``).
 _SHADE_HEAD = "#version 460 core\n" + """%s
 layout(std140, binding = """ + str(COMPUTE_BLOCK_BINDING) + """) uniform EbKelpShade {
-    vec4 habitat_u_kelp_current;
-    vec2 habitat_u_kelp_along;
+    vec3 habitat_u_kelp_current;
     float habitat_u_kelp_density;
-    float habitat_u_kelp_leaf;
+    vec2 habitat_u_kelp_along;
+    vec2 habitat_u_kelp_sway;
     vec3 habitat_u_eye;
+    float habitat_u_kelp_leaf;
     vec3 habitat_u_kelp_place;
     float habitat_u_kelp_near;
 };
 #define uKelpCurrent habitat_u_kelp_current
+#define uKelpSway habitat_u_kelp_sway
 #define uKelpAlong habitat_u_kelp_along
 #define uKelpDensity habitat_u_kelp_density
 #define uKelpLeaf habitat_u_kelp_leaf
@@ -675,7 +679,7 @@ uniform float uLightStrength;
 uniform vec3 uSunBelow;
 uniform vec3 uLightColour;
 uniform vec3 uAbsorb;
-uniform float uSurfaceTravel;
+uniform vec2 uSurfaceTravel;     // a clock (steady_clock)
 uniform vec2 uFrameSize;
 uniform vec2 u_target_px;
 uniform vec2 uShaftContentPx;
@@ -700,8 +704,8 @@ float habitatLight(vec3 p, float gather, out vec3 toward) {
     float far = length(way);
     toward = way / max(far, 1e-4);
     vec2 crossing = p.xz + toward.xz / max(toward.y, 0.2) * max(uKelpLight.y - p.y, 0.0) * 0.5;
-    float patches = skyFbm2(crossing * 0.55 + vec2(uSurfaceTravel * 0.05, -uSurfaceTravel * 0.03), 3, 619u);
-    float fine = skyNoise2(p.xz * 1.9 + p.y * vec2(0.7, 0.4) + vec2(-uSurfaceTravel * 0.11, uSurfaceTravel * 0.08), 631u);
+    float patches = skyFbm2(crossing * 0.55, vec2(0.05, -0.03), uSurfaceTravel, 3, 619u);
+    float fine = skyNoise2(p.xz * 1.9 + p.y * vec2(0.7, 0.4), vec2(-0.11, 0.08), uSurfaceTravel, 631u);
     float aside = dot(way.xz, way.xz) / 700.0;
     // A little toward the light, out of the cell the surface itself stands in.
     habitatArrives = textureLod(uKelpShade, shadeAt(p + toward * 0.45, uKelpPlace), 0.0).r;
@@ -887,7 +891,7 @@ LeafSkin leafSkin(vec3 p, float t, float v, float edge, float seed, vec3 n, vec3
     k.n = normalize(n - (along * (k.blade.x + 0.85 * k.gather * edge * edge * edge) + outward * up * k.blade.y) * 1.25);
     vec3 toward = normalize(uKelpLight - p);
     k.drawn = (p.xz + p.y * toward.xz / max(toward.y, 0.3)) * 2.3 + 0.12 * p.y;
-    k.drawn += 0.28 * vec2(sin(k.drawn.y * 2.1 + 0.50 * uSurfaceTravel), sin(k.drawn.x * 1.7 - 0.43 * uSurfaceTravel + 1.1));
+    k.drawn += 0.28 * vec2(sin(k.drawn.y * 2.1 + clockAngle(uSurfaceTravel, 0.50)), sin(k.drawn.x * 1.7 - clockAngle(uSurfaceTravel, 0.43) + 1.1));
     return k;
 }
 // How much one look at the leaf takes in: of the net, of the leaf's length, and how unevenly its skin lies in it.
@@ -899,7 +903,7 @@ vec3 leafLight(vec3 p, vec3 eye, float t, float v, float edge, float seed, float
     float light = habitatLight(p, 0.80, toward);
     light = (light + 0.20 * habitatOpen * (1.0 - habitatArrives)) * abs(place);
     // The moving surface gathers it into a net of fine bright lines that slides over the blades; between them it is dim.
-    float strand = 1.0 - abs(2.0 * skyNoise2(k.drawn + vec2(0.10, -0.07) * uSurfaceTravel, 761u) - 1.0), cross_ = 1.0 - abs(2.0 * skyNoise2(k.drawn * 1.7 - 0.09 * uSurfaceTravel + 13.0, 769u) - 1.0);
+    float strand = 1.0 - abs(2.0 * skyNoise2(k.drawn, vec2(0.10, -0.07), uSurfaceTravel, 761u) - 1.0), cross_ = 1.0 - abs(2.0 * skyNoise2(k.drawn * 1.7 + 13.0, vec2(-0.09), uSurfaceTravel, 769u) - 1.0);
     float net = pow(strand, 7.0) + 0.6 * pow(cross_, 9.0);
     light *= 0.36 + 2.1 * net * (1.0 - smoothstep(0.02, 0.10, look.net) * 0.8);
     float facing = dot(k.n, toward), lit = max(facing, 0.0);
@@ -917,7 +921,7 @@ vec3 leafLight(vec3 p, vec3 eye, float t, float v, float edge, float seed, float
     colour += uLightColour * light * slick * 4.5 * vec3(1.0, 1.0, 0.72) + uShaftColour * habitatArrives * uLightStrength * wetSky(k.n, eye, p) * 0.55 / (1.0 + 12.0 * look.uneven);
     // Beads of light on the crests of the gathered margin: one here, one there, as each turns to the opening.
     float crest = smoothstep(0.90, 1.0, k.gather) * smoothstep(0.88, 0.97, edge);
-    if (crest > 0.0) crest *= smoothstep(0.46, 0.74, skyNoise2(vec2(t * 24.0 + 50.0 * seed, side * 11.0 + 0.4 * uSurfaceTravel), 773u));
+    if (crest > 0.0) crest *= smoothstep(0.46, 0.74, skyNoise2(vec2(t * 24.0 + 50.0 * seed, side * 11.0), vec2(0.0, 0.4), uSurfaceTravel, 773u));
     colour += uLightColour * mix(vec3(1.0), uKelpColour * 2.4, 0.62) * crest * light * 1.2 * (1.0 - smoothstep(0.010, 0.030, look.along)) * step(0.0, place);
     return colour;
 }

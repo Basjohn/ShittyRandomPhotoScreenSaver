@@ -7,6 +7,7 @@ import math
 
 import numpy as np
 import pytest
+from rendering.gl_programs.steady_clock import steady
 from tools.gl_reference.gl_resources import delete_program
 
 pytestmark = pytest.mark.qt
@@ -147,10 +148,11 @@ def test_sunlit_scene_shafts_stay_visible_from_the_side(qt_app):
             gl.glUniformMatrix3fv(loc('uViewToWorld'), 1, False, np.eye(3, dtype='f4'))   # looking along -z
             gl.glUniform2f(loc('uTan'), 1e-4, 1e-4)
             for name, value in (('uSurfaceShaft', 1.), ('uLightingScene', 1.), ('uPositionalLight', 0.),
-                                ('uShaftSoft', .5), ('uShaftScale', .55), ('uShaftY', SURFACE), ('uTime', .7),
+                                ('uShaftSoft', .5), ('uShaftScale', .55), ('uShaftY', SURFACE),
                                 ('uFanRays', 60.), ('uFanReach', .5), ('uParticleAtten', 0.)):
                 gl.glUniform1f(loc(name), value)
             gl.glUniform2f(loc('uFanMix'), .5, .3)
+            gl.glUniform2f(loc('uTime'), *steady(.7))
             for name, value in (('uEye', (0., 0., 10.)), ('uSunBelow', (0., 1., 0.)),        # sun straight up
                                 ('uWorldCenter', (0., 0., 0.)), ('uWorldHalf', HALF)):
                 gl.glUniform3f(loc(name), *value)

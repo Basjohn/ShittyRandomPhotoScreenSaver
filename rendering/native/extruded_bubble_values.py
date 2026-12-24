@@ -53,7 +53,7 @@ STATE_MEMBERS: dict[str, frozenset] = {
         "uStreamAcross", "uSpeckTravel", "uSceneFaces"},
     "trails": _COMMON_STATE | _VIEW_POSE | {"uTrailTime"},
     # The Kelp Habitat's three draws (one name for all): the pose, the light in the water and the current's numbers.
-    HABITAT: frozenset({"uEye", "uWorldToView", "uSunBelow", "uRays", "uSurfaceTravel", "uKelpCurrent"}),
+    HABITAT: frozenset({"uEye", "uWorldToView", "uSunBelow", "uRays", "uSurfaceTravel", "uKelpSway", "uKelpCurrent"}),
 }
 #: Abyssal Lanterns' record fields (``core.abyssal_lanterns``): what of the frame is there, how loud each part is held,
 #: and each part's hits by age and strength, two vec4 a part.
@@ -344,13 +344,20 @@ def kelp_layout(parameters) -> int:
     return 1 + zlib.crc32(repr(from_).encode()) % (2 ** 31 - 2)
 
 
-def kelp_current(parameters, state: Any) -> tuple[float, float, float, float]:
-    """The current as the bend reads it: (the sway's phase, the lean, the sway's width, the flutter). The phase is the
-    scene's own (music-owned, still in silence but for Idle); the lean follows the held passages, the flutter the hits."""
+def kelp_sway(state: Any) -> tuple[float, float]:
+    """The sway's phase as a clock: the scene's own (music-owned, still in silence but for Idle). One pace whatever the
+    current: a pace of its own would throw it, long run up, at each move of the slider."""
+    from rendering.gl_programs.steady_clock import steady
+
+    return steady(float(state.motion_phase) * 0.6)
+
+
+def kelp_current(parameters, state: Any) -> tuple[float, float, float]:
+    """The current as the bend reads it: (the lean, the sway's width, the flutter). The lean follows the held passages, the
+    flutter the hits."""
     current = float(_kelp(parameters, "_current"))
     lean = 0.10 * current + 0.16 * float(_kelp(parameters, "_bend")) * max(0.0, min(1.0, float(state.sustain)))
-    # One pace whatever the current: a pace of its own would throw the phase, long run up, at each move of the slider.
-    return (float(state.motion_phase) * 0.6, lean, 0.05 * current,
+    return (lean, 0.05 * current,
             float(_kelp(parameters, "_flutter")) * max(0.0, min(1.0, float(state.flash))))
 
 
@@ -395,13 +402,14 @@ def lantern_glass(shells, clusters):
 def lantern_values(numbers: tuple, glass: int) -> dict[str, tuple]:
     """The record's lantern fields from the frame's numbers (none while they are off: all zero)."""
     from core.abyssal_lanterns import NUMBERS
+    from rendering.gl_programs.steady_clock import steady
 
     held = tuple(numbers) or (0.0,) * NUMBERS
     if len(held) != NUMBERS:
         raise ValueError(f"Abyssal Lanterns' clock gives {NUMBERS} numbers, not {len(held)}")
     swim, levels, sway, rest = held[0], held[1:5], held[5], held[6:]
     rows = [tuple(rest[i:i + 4]) for i in range(0, len(rest), 4)]
-    return dict(zip(LANTERN_FIELDS, ((float(glass), 0.0, swim, sway), tuple(levels), *rows)))
+    return dict(zip(LANTERN_FIELDS, ((float(glass), *steady(swim), sway), tuple(levels), *rows)))
 
 
 def lantern_look(parameters) -> dict[str, Any]:
@@ -484,6 +492,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     from rendering.gl_programs.extruded_bubble_scene import (
         SPECKS_FULL, bubble_instances, cluster_instances, glint_proxies, ray_motion, ray_strength, screen_streak,
         speck_amount, wake_instances)
+    from rendering.gl_programs.steady_clock import steady
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
     from rendering.quick.visualizer.implementations.extruded_bubble_drift_solver import drift_layout
@@ -523,13 +532,13 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     flicker, reach = ray_motion(parameters, state.rays, state.sustain)
     stream = floats(state.stream)
     dust_across, _depth = stream_basis(stream)
-    common = {"uTime": float(state.motion_phase), "uSurfaceTravel": surface_travel(parameters, state),
+    common = {"uTime": steady(state.motion_phase), "uSurfaceTravel": steady(surface_travel(parameters, state)),
               "uRays": float(ray_strength(parameters, state.rays)) * float(knobs["light_strength"]),
               "uFanReach": float(float(knobs.get("fan_reach", 0.6)) * reach), "uStreak": floats(screen_streak(state.stream)),
               "uDustAlong": stream, "uDustAcross": dust_across}
     leaders = sorted((tuple(float(v) for v in row[:4]) for row in shells if row[3] > 0.0), key=lambda b: -b[3])[:4]
     leaders += [(0.0, 0.0, 0.0, 0.0)] * (4 - len(leaders))
-    shafts = {"uFlicker": flicker, "uShimmer": float(state.shimmer),
+    shafts = {"uFlicker": flicker, "uShimmer": steady(state.shimmer),
               "uParticleAtten": max(0.0, min(0.08, 0.08 * float(state.emission))),
               **{f"uBlock{i}": bubble for i, bubble in enumerate(leaders)}}
 
@@ -546,9 +555,9 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         "uBeadSize": float(parameter(parameters, "extruded_bubble_bead_size"))
         * (0.9 + 0.2 * max(0.0, min(1.0, float(state.level)))),
         "uChainFill": chain_fill, "uChainActivity": float(state.chain_activity), "uSnowFill": snow_fill,
-        "uFizzFill": fizz_fill, "uBeadTravel": eb._BEAD_CLIMB * float(state.microbubble_travel),
-        "uSnowDrift": eb._SNOW_CARRY * float(state.particle_travel), "uSnowCount": snow, "uFizzPer": fizz_per,
-        "uWakeCount": wake_count, "uTrailTime": float(state.motion_phase)}
+        "uFizzFill": fizz_fill, "uBeadTravel": steady(eb._BEAD_CLIMB * float(state.microbubble_travel)),
+        "uSnowDrift": steady(eb._SNOW_CARRY * float(state.particle_travel)), "uSnowCount": snow, "uFizzPer": fizz_per,
+        "uWakeCount": wake_count, "uTrailTime": steady(state.motion_phase)}
     share, brightness = speck_amount(state.emission)
     glow_react = max(0.0, min(1.0, float(parameter(parameters, "extruded_bubble_particle_glow_reactivity"))))
     glow = 1.0 + glow_react * (0.50 * float(state.rays) + 0.20 * float(state.flash))
@@ -556,7 +565,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     speck_values = {
         **drift, "uSpecks": brightness, "uSpeckBloom": float(knobs["speck_bloom"]) * glow,
         "uParticleActivity": idle, "uParticleRadiusShare": 0.25 + 0.75 * idle, "uStreamWorld": stream,
-        "uStreamAcross": across, "uSpeckTravel": eb._SPECK_CARRY * float(state.particle_travel), "uSceneFaces": faces}
+        "uStreamAcross": across, "uSpeckTravel": steady(eb._SPECK_CARRY * float(state.particle_travel)), "uSceneFaces": faces}
 
     values: dict[str, dict[str, Any]] = {}
     for program in PROGRAMS:
@@ -565,9 +574,9 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         if program in (*_GLASS, "trails"):
             mine.update(view_pose)
         mine.update({"shafts": shafts, "beads": bead_values, "specks": {**speck_pose, **speck_values},
-                     "trails": {"uTrailTime": float(state.motion_phase)}}.get(program, {}))
+                     "trails": {"uTrailTime": steady(state.motion_phase)}}.get(program, {}))
         values[program] = {m: v for m, v in mine.items() if m in members and m in STATE_MEMBERS[program]}
-    habitat = {**common, **view_pose, "uKelpCurrent": kelp_current(parameters, state)}
+    habitat = {**common, **view_pose, "uKelpSway": kelp_sway(state), "uKelpCurrent": kelp_current(parameters, state)}
     values[HABITAT] = {m: habitat[m] for m in STATE_MEMBERS[HABITAT]}
 
     counts: dict[str, Any] = {

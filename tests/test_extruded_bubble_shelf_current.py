@@ -10,6 +10,7 @@ import pytest
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.visualizer_paths import direction_of
+from rendering.gl_programs.steady_clock import steady
 from rendering.native import extruded_bubble_shelf as shelf
 from rendering.native import extruded_bubble_values as values
 from rendering.native.extruded_bubble_shaders import HABITAT, member_name
@@ -70,10 +71,10 @@ def test_the_shelf_s_surface_goes_by_its_own_clock_and_nothing_else_does():
     (ledge, ledge_counts, _s), (valley, valley_counts, _t) = (values.state_values(dataclasses.replace(
         state, parameters={**state.parameters, **_parameters(kelp_ground=ground)}), _GEOMETRY) for ground in ("Shelf", "Valley"))
     for program in ("backdrop", "probe_backdrop", HABITAT):
-        assert ledge[program]["uSurfaceTravel"] == pytest.approx(0.75)
-        assert valley[program]["uSurfaceTravel"] == pytest.approx(2.5)
+        assert ledge[program]["uSurfaceTravel"] == pytest.approx(steady(0.75))
+        assert valley[program]["uSurfaceTravel"] == pytest.approx(steady(2.5))
     assert ledge_counts[shelf.SURFACE_FIELD][:2] == (0.5, 0.25) and not any(valley_counts[shelf.SURFACE_FIELD])
-    assert ledge[HABITAT]["uKelpCurrent"] == valley[HABITAT]["uKelpCurrent"]
+    assert all(ledge[HABITAT][name] == valley[HABITAT][name] for name in ("uKelpSway", "uKelpCurrent"))
     assert ledge["beads"]["uBeadTravel"] == valley["beads"]["uBeadTravel"]
 
 

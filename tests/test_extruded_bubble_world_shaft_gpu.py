@@ -3,6 +3,7 @@ import math
 
 import numpy as np
 import pytest
+from rendering.gl_programs.steady_clock import steady
 from tools.gl_reference.gl_resources import delete_program
 
 
@@ -81,11 +82,11 @@ void main(){
                           uBeamWidth=1., uLightingScene=1., uWorldCenter=(0.,0.,0.), uWorldHalf=(18.,8.,18.),
                           uRayAcross=(1., 0., 0.), uRayUp=(0., 1., 0.), uRayRadius=.9,
                           uFanReach=.3, uShaftSoft=.5, uShaftScale=.55, uShaftY=8.,
-                          uSunBelow=(.6, .8, 0.), uEye=(0., 0., 2.), uTime=.7,
+                          uSunBelow=(.6, .8, 0.), uEye=(0., 0., 2.), uTime=steady(.7),
                           uLightSource=(0.,0.,0.), uPositionalLight=0., uParticleAtten=0.,
                           uBlock0=(0.,0.,0.,0.), uBlock1=(0.,0.,0.,0.),
                           uBlock2=(0.,0.,0.,0.), uBlock3=(0.,0.,0.,0.),
-                          uFlicker=.5, uShimmer=1.3, uTestRay=(0., 0., -1.), uTestJitter=.5,
+                          uFlicker=.5, uShimmer=steady(1.3), uTestRay=(0., 0., -1.), uTestJitter=.5,
                           uViewToWorld=np.eye(3, dtype='f4'), uTestPoint=point)
             values.update(uniforms or {})
             for name, value in values.items():
@@ -93,7 +94,7 @@ void main(){
                 if name == 'uViewToWorld':
                     gl.glUniformMatrix3fv(location, 1, False, np.asarray(value, dtype='f4'))
                 elif isinstance(value, (tuple, list, np.ndarray)):
-                    (gl.glUniform4f if len(value) == 4 else gl.glUniform3f)(location, *value)
+                    {2: gl.glUniform2f, 3: gl.glUniform3f, 4: gl.glUniform4f}[len(value)](location, *value)
                 else:
                     gl.glUniform1f(location, value)
             gl.glUniform1i(gl.glGetUniformLocation(program, 'uDiagnostic'), 2 if shadow else int(integrate))
@@ -151,7 +152,7 @@ def test_production_pattern_softness_and_flicker_are_live_continuous_consumers(w
     assert not np.array_equal(quiet, full)
     np.testing.assert_allclose(middle, (quiet + full) * .5, rtol=2e-5, atol=2e-7)
     assert not np.array_equal(samples(uShaftSoft=0.), samples(uShaftSoft=1.))
-    assert not np.array_equal(samples(uShimmer=0.), samples(uShimmer=2.))
+    assert not np.array_equal(samples(uShimmer=steady(0.)), samples(uShimmer=steady(2.)))
 
 
 @pytest.mark.qt

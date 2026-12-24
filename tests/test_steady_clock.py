@@ -87,6 +87,29 @@ def test_neon_lake_never_works_anything_out_from_a_float_of_seconds():
     assert read > 40
 
 
+#: Extruded Bubble's clocks: each a way gone or a time, summed in Python and handed over whole.
+EB_CLOCKS = ("uBeadTravel", "uSnowDrift", "uSpeckTravel", "uSurfaceTravel", "uKelpSway", "uTime", "uTrailTime", "uShimmer", "lantern_counts.yz")
+
+
+def test_extruded_bubble_hands_its_clocks_on_whole():
+    """Each is two numbers from ``steady`` and reaches nothing but a function that takes a clock."""
+    names, read = "|".join(map(re.escape, EB_CLOCKS)), 0
+    whole = rf"(?<=[(,])({names})(?=[,)])|(?<=, )({names})(?=[,)])"
+    held = rf"uniform vec2 ({names});|\"({names})\"|^#define ({names}) \w+$|= ({names});"
+    for path in sorted((ROOT / "rendering/gl_programs").glob("extruded_bubble_*.py")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            code = line.split("//")[0]
+            read += len(re.findall(whole, code))
+            if not line.startswith(("#:", "# ")):
+                assert not re.search(rf"\b({names}|lantern_counts\.[yz]+)\b", re.sub(whole, "", re.sub(held, "", code))), (path.name, line[:120])
+    assert read >= 3 * len(EB_CLOCKS)
+    values = (ROOT / "rendering/native/extruded_bubble_values.py").read_text(encoding="utf-8")
+    for name in EB_CLOCKS[:-1]:                          # the lanterns' lies among four numbers
+        given = re.findall(rf'"{name}": (\w+)\(', values)
+        assert given and set(given) <= {"steady", "kelp_sway"}, name
+    assert "*steady(swim), sway)" in values
+
+
 @pytest.mark.parametrize("start", (5.0, 86400.0, 60 * 86400.0, AROUND - 0.2))
 def test_a_splash_grows_older_evenly_whatever_side_of_a_step_a_frame_falls(qt_app, start):
     """Its age is whole steps from the record and what the clock is past the newest: together they are the time."""
@@ -107,6 +130,22 @@ def test_a_splash_grows_older_evenly_whatever_side_of_a_step_a_frame_falls(qt_ap
         probe.close()
     age = np.array([steps_since(steps_due(times[0]), steps_due(t)) for t in times]) + now.astype(float)
     assert np.abs((age - age[0]) - (np.array(times) - times[0]) * STEPS_PER_SECOND).max() < 0.01
+
+
+def test_a_round_of_its_own_is_as_fine_in_the_last_as_in_the_first(qt_app):
+    from rendering.gl_programs.steady_clock import STEADY_ROUNDS_GLSL
+    from tests.test_scene3d_glsl_mirrors import _GlslProbe
+
+    probe = _GlslProbe()
+    try:
+        for start in (0.0, 86400.0, 60 * 86400.0, AROUND - 0.5):
+            seen = probe.run("FragColor = vec4(clockFract(arg(0).xy, 0.23), clockAngle(arg(0).xy, 1.7), clockFract(arg(0).xy, vec2(-0.4, 6.1)));",
+                             [[steady(start + n / 90.0)] for n in range(90)], STEADY_ROUNDS_GLSL).astype(float)
+            for column, pace, whole in ((0, 0.23, 1.0), (1, 1.7, 2.0 * math.pi), (2, -0.4, 1.0), (3, 6.1, 1.0)):
+                steps = (np.diff(seen[:, column]) + whole / 2) % whole - whole / 2
+                assert np.abs(steps - pace / 90.0).max() < 0.01 * abs(pace) / 90.0, (start, pace)
+    finally:
+        probe.close()
 
 
 def test_the_beams_come_round_to_the_first_and_their_drift_never_grows(qt_app):

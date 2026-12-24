@@ -58,6 +58,18 @@ int clockCells(vec2 clock, float pace, out float rest) {{
 """
 
 
+#: The same for what starts over with every round of its own: ``clockFract(clock, pace)`` 0 up to 1, exact however far it has
+#: come (a place along a path, a tile that repeats), and ``clockAngle(clock, pace)``, ``clockSwings`` as finely.
+STEADY_ROUNDS_GLSL = STEADY_CELLS_GLSL + """
+#ifndef STEADY_ROUNDS
+#define STEADY_ROUNDS
+float clockFract(vec2 clock, float pace) { float rest; clockCells(clock, pace, rest); return rest; }
+vec2 clockFract(vec2 clock, vec2 pace) { return vec2(clockFract(clock, pace.x), clockFract(clock, pace.y)); }
+float clockAngle(vec2 clock, float pace) { return 6.283185307 * clockFract(clock, pace / 6.283185307); }
+#endif
+"""
+
+
 def steady(seconds: float) -> tuple[float, float]:
     """``seconds`` since the start as the two numbers of a ``clock``: both are exact in 32 bits, the second to 1/65536 s."""
     ticks = float(seconds) * TICKS
@@ -65,4 +77,4 @@ def steady(seconds: float) -> tuple[float, float]:
     return float((whole >> 16) & 0xFFFF), (whole & 0xFFFF) + (ticks - whole)
 
 
-__all__ = ["PACES", "ROUND", "STEADY_CELLS_GLSL", "STEADY_CLOCK_GLSL", "TICKS", "steady"]
+__all__ = ["PACES", "ROUND", "STEADY_CELLS_GLSL", "STEADY_CLOCK_GLSL", "STEADY_ROUNDS_GLSL", "TICKS", "steady"]

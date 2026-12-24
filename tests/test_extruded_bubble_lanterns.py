@@ -16,6 +16,7 @@ from OpenGL import GL as gl
 
 from core import abyssal_lanterns as clock
 from rendering.gl_programs import extruded_bubble_lanterns as lanterns
+from rendering.gl_programs.steady_clock import steady
 
 _MODULE = Path(__file__).resolve().parents[1] / "release" / "native_module"
 _P = "extruded_bubble_"
@@ -148,7 +149,7 @@ class _Entry:
             ages[8 * part + n], strengths[8 * part + n] = age, strength
         given = {"shells_u_projection": _LENS, "shells_u_world_to_view": np.eye(3), "shells_u_eye": (0.0, 0.0, 15.0), "shells_u_absorb": (0.0, 0.0, 0.0),
                  "beads_u_stream_world": (0.0, 1.0, 0.0), "beads_u_stream_across": (1.0, 0.0, 0.0), "beads_u_stream_depth": (0.0, 0.0, 1.0),
-                 "lantern_counts": (len(bubbles), 0.0, swim, sway), "lantern_levels": (*levels, 0.0),
+                 "lantern_counts": (len(bubbles), *steady(swim), sway), "lantern_levels": (*levels, 0.0),
                  **{f"lantern_ages_{i}": ages[4 * i:4 * i + 4] for i in range(6)}, **{f"lantern_hits_{i}": strengths[4 * i:4 * i + 4] for i in range(6)},
                  **{f"lantern_colour_{i}": (1.0, 1.0, 1.0) for i in range(3)}, "lantern_colonies": colonies, "lantern_size": 1.0,
                  "lantern_reach": 4.0, "lantern_glow": (0.3, 1.0), "lantern_on_glass": 1.0, "lantern_in_water": 1.0,
@@ -433,6 +434,17 @@ def test_only_the_colonies_asked_for_are_there(entry, colonies):
     lights, links = entry.place(9.0, colonies=colonies)
     assert not links[colonies:].any() and not lights[lanterns.LANTERNS * colonies:].any()
     assert all(links[colony, :, 0, 3].min() > 0.0 for colony in range(colonies))
+
+
+@pytest.mark.qt
+def test_the_chains_swim_as_finely_after_days_and_nothing_jumps_when_the_count_goes_round(entry):
+    """Seven frames at a pace of .2 units a second: every light goes as far in each, wherever the count stands."""
+    for start in (3.0, 3.0 * 86400.0, 2.0 ** 24 - 3 * 0.2 / 90.0, 2.0 ** 24 + 3.0):
+        at = np.array([entry.place(start + 0.2 * n / 90.0, sway=0.4)[1][:, :lanterns.STRAND, 0, :3] for n in range(7)], float)
+        ways = np.linalg.norm(np.diff(at, axis=0), axis=-1).mean(axis=(1, 2))
+        assert ways.min() > 0.0 and ways.max() < 1.25 * ways.min(), (start, ways)
+    first, later = (entry.place(way, sway=0.4) for way in (3.0, 2.0 ** 24 + 3.0))
+    assert all(np.array_equal(a, b) for a, b in zip(first, later))
 
 
 @pytest.mark.qt
