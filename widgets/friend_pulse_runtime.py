@@ -170,6 +170,10 @@ class _SharedFriendPulseOwner:
     def attach(self, lease: "FriendPulseRuntimeService") -> None:
         if self._retired:
             raise RuntimeError("cannot attach to retired Friend Pulse owner")
+        if self._thread_manager is None:
+            self._thread_manager = lease._thread_manager
+        elif lease._thread_manager is not None and lease._thread_manager is not self._thread_manager:
+            raise RuntimeError("shared Friend Pulse leases must use one ThreadManager")
         self._leases.add(lease)
         self.configure_refresh_minutes(lease.config.refresh_minutes)
 
@@ -752,6 +756,12 @@ class FriendPulseRuntimeService:
 
     def set_thread_manager(self, thread_manager: Any) -> None:
         self._thread_manager = thread_manager
+        owner = self._owner
+        if owner is not None:
+            if owner._thread_manager is None:
+                owner._thread_manager = thread_manager
+            elif thread_manager is not None and owner._thread_manager is not thread_manager:
+                raise RuntimeError("shared Friend Pulse lease cannot replace ThreadManager")
 
     def attach_consumer(self, consumer: Any) -> None:
         if self._retired:
@@ -760,13 +770,16 @@ class FriendPulseRuntimeService:
         if current is not None and current is not consumer:
             raise RuntimeError("Friend Pulse lease already belongs to another consumer")
         if self._owner is not None:
-            return
+            if current is consumer:
+                return
+            raise RuntimeError("Friend Pulse lease already has an owner")
         self._consumer_ref = weakref.ref(consumer)
         if self._runtime_generation is None:
             self._runtime_generation = getattr(consumer, "_runtime_generation", None)
         if self._thread_manager is None:
             self._thread_manager = getattr(consumer, "_thread_manager", None)
         if self._runtime_generation is None and self._thread_manager is None:
+            self._consumer_ref = None
             raise RuntimeError(
                 "Friend Pulse lease requires runtime generation or ThreadManager"
             )
@@ -790,8 +803,12 @@ class FriendPulseRuntimeService:
                 pin_saver=self._seams[9],
             )
             _SHARED_OWNERS[key] = owner
+        try:
+            owner.attach(self)
+        except Exception:
+            self._consumer_ref = None
+            raise
         self._owner = owner
-        owner.attach(self)
 
     def detach_consumer(self, consumer: Any = None) -> None:
         current = self._consumer_ref() if self._consumer_ref is not None else None

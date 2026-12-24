@@ -435,6 +435,12 @@ class SystemStatsRuntimeService:
 
     def set_thread_manager(self, thread_manager: Any) -> None:
         self._thread_manager = thread_manager
+        owner = self._owner
+        if owner is not None:
+            if owner._thread_manager is None:
+                owner._thread_manager = thread_manager
+            elif thread_manager is not None and owner._thread_manager is not thread_manager:
+                raise RuntimeError("shared System Stats lease cannot replace ThreadManager")
 
     def attach_consumer(self, consumer: Any) -> None:
         if self._retired:
@@ -442,7 +448,9 @@ class SystemStatsRuntimeService:
         if self._consumer() is not None and self._consumer() is not consumer:
             raise RuntimeError("System Stats lease already belongs to another consumer")
         if self._owner is not None:
-            return
+            if self._consumer() is consumer:
+                return
+            raise RuntimeError("System Stats lease already has an owner")
         self._consumer_ref = weakref.ref(consumer)
         generation = getattr(consumer, "_runtime_generation", None)
         if generation is not None:
