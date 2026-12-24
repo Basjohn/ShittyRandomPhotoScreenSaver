@@ -24,6 +24,7 @@ do.
 - [3. Sample formats](#3-sample-formats)
   - [Loudness](#loudness)
   - [Measuring a song](#measuring-a-song)
+  - [A beat map per song](#a-beat-map-per-song)
   - [The limiter](#the-limiter)
 - [4. Three clocks](#4-three-clocks)
 - [5. The ring for the Visualizers](#5-the-ring-for-the-visualizers)
@@ -459,6 +460,16 @@ largest, so the processor decides.
 - **Playing beside it** stays whole: songs measured one behind the other as fast as they go, 15 to 25 of 20 s each
   second on one core, and no late frame, no wait and no breach on the render thread while another one plays by the
   clock.
+
+### A beat map per song
+
+- [ ] Accepted by the operator, 24 Dec; after the player's own process stands. The one pass that measures a song also
+  notes its beats, bars and parts, once, as one fixed map kept with the song's other figures. The Visualizers of our own
+  player then meet every beat, even where it can hardly be heard (Same Sea), and each hit may be drawn when it is heard,
+  because the ring runs half a second ahead. Nothing in it follows or adapts to the music while it plays ([Visualizer
+  reactivity](../../Guides/Visualizer_Reactivity_Authoring.md), section 2B). A song from Spotify or a browser has no map
+  and stays as it is. To prove first: the map against the ten recorded songs' own beats, by ear-marked truth, and what
+  it costs beside the 0.3 to 5 s the pass takes now.
 
 ### The limiter
 

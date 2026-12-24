@@ -168,6 +168,7 @@ class ReindexEntry:
     path: Path
     payload: Dict[str, Any]
     current_index: int | None
+    source: str  # the file's text as it stands on disk, line endings included
 
 
 # The shape-preserving preset-file owner is core.settings.visualizer_preset_file (shared with the Studio).
@@ -559,7 +560,8 @@ def _unique_transaction_backup(path: Path, group: str) -> Path:
 
 
 def _load_reindex_entry(mode: str, path: Path) -> ReindexEntry:
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    source = path.read_bytes().decode("utf-8")
+    payload = json.loads(source)
     if not isinstance(payload, dict):
         raise ValueError("Payload root must be a JSON object")
     _validate_payload_mode(mode, payload)
@@ -571,6 +573,7 @@ def _load_reindex_entry(mode: str, path: Path) -> ReindexEntry:
         path=path,
         payload=payload,
         current_index=current_index,
+        source=source,
     )
 
 
@@ -599,6 +602,11 @@ def _canonical_reindexed_payload(entry: ReindexEntry, target_index: int) -> Dict
     payload["preset_index"] = target_index
     payload["name"] = _indexed_preset_name(payload.get("name"), target_index)
     return payload
+
+
+def _reindexed_text(entry: ReindexEntry, target_index: int) -> str:
+    """The preset with its new number in its own file's shape: key order, indentation, escaping and line endings stay."""
+    return _format_like_source(_canonical_reindexed_payload(entry, target_index), entry.source)
 
 
 def _canonical_reindexed_path(mode_dir: Path, entry: ReindexEntry, target_index: int) -> Path:
@@ -635,13 +643,13 @@ def reindex_mode_presets(mode: str) -> List[Tuple[Path, Path, Path]]:
     for target_index, entry in enumerate(ordered):
         final_payload = _canonical_reindexed_payload(entry, target_index)
         final_path = _canonical_reindexed_path(mode_dir, entry, target_index)
-        final_text = json.dumps(final_payload, indent=2, sort_keys=True) + "\n"
+        final_text = _reindexed_text(entry, target_index)
         plans.append((entry, final_path, final_payload, final_text))
 
     changed_plans = [
         (entry, final_path, final_payload, final_text)
         for entry, final_path, final_payload, final_text in plans
-        if final_path != entry.path or entry.path.read_text(encoding="utf-8") != final_text
+        if final_path != entry.path or entry.source != final_text
     ]
     if not changed_plans:
         return []
@@ -668,7 +676,7 @@ def reindex_mode_presets(mode: str) -> List[Tuple[Path, Path, Path]]:
             backup = _unique_transaction_backup(entry.path, "reindex")
             backups.append((entry.path, backup))
             staged_path = temp_dir / f"{index:03d}.json"
-            staged_path.write_text(final_text, encoding="utf-8")
+            staged_path.write_bytes(final_text.encode("utf-8"))
             results.append((entry.path, final_path, backup))
 
         for entry, _final_path, _final_payload, _final_text in changed_plans:
@@ -768,8 +776,7 @@ def swap_mode_presets(
     stage.mkdir()
     staged = [stage / "first.json", stage / "second.json"]
     for target, entry, index in zip(staged, (a, b), (b.current_index, a.current_index)):
-        target.write_text(json.dumps(_canonical_reindexed_payload(entry, index), indent=2,
-                                     ensure_ascii=False) + "\n", encoding="utf-8")
+        target.write_bytes(_reindexed_text(entry, index).encode("utf-8"))
     try:
         a.path.unlink()
         b.path.unlink()

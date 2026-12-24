@@ -56,6 +56,38 @@ def test_reindex_fills_gaps_in_filename_order_without_changing_content(tmp_path:
     assert not (mode / "preset_5_fifth.json").exists()
 
 
+def _own_shape(directory: Path, slot: int, suffix: str, ending: str) -> Path:
+    """A file as its author left it: keys out of order, four spaces deep, a letter beyond ASCII."""
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"preset_{slot}_{suffix}.json"
+    text = json.dumps({"snapshot": {"zeta": 1, "alpha": "é"}, "name": f"Preset {slot} (Own)", "mode": "bubble",
+                       "preset_index": slot - 1}, indent=4, ensure_ascii=False) + "\n"
+    path.write_bytes(text.replace("\n", ending).encode("utf-8"))
+    return path
+
+
+@pytest.mark.parametrize("ending", ["\n", "\r\n"])
+@pytest.mark.parametrize("way", ["reindex", "swap"])
+def test_a_new_number_changes_two_lines_and_nothing_else_of_the_file(tmp_path: Path, monkeypatch, way, ending) -> None:
+    monkeypatch.setattr(repair, "ROOT", tmp_path)
+    monkeypatch.setattr(repair, "_BACKUP_ROOT", tmp_path / "backups")
+    mode = tmp_path / "presets" / "visualizer_modes" / "bubble"
+    moved = _own_shape(mode, 4, "own", ending)
+    before = moved.read_bytes().splitlines(keepends=True)
+    first = _own_shape(mode, 1, "first", ending)
+    if way == "reindex":
+        untouched = first.read_bytes()
+        assert len(repair.reindex_mode_presets("bubble")) == 1
+        assert first.read_bytes() == untouched
+        after = (mode / "preset_2_own.json").read_bytes()
+    else:
+        repair.swap_mode_presets("bubble", first, moved, mode_dir=mode)
+        after = (mode / "preset_1_own.json").read_bytes()
+    lines = after.splitlines(keepends=True)
+    assert len(lines) == len(before)
+    assert [i for i, (a, b) in enumerate(zip(before, lines)) if a != b] == [5, 7]
+
+
 def test_swap_switches_both_indices_and_undo_restores_both(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(repair, "_BACKUP_ROOT", tmp_path / "backups")
     mode = tmp_path / "presets" / "visualizer_modes" / "bubble"
@@ -68,14 +100,14 @@ def test_swap_switches_both_indices_and_undo_restores_both(tmp_path: Path, monke
     undo_rows = ((one[0], one[2], one[1]), (two[0], two[2], two[1]))
     entry = repair.UndoEntry(one[0], one[2], one[1], related=(undo_rows[1],),
                              expected_hashes=repair._undo_hashes(undo_rows))
-    changed = json.loads(one[1].read_text(encoding="utf-8"))
+    swapped = one[1].read_bytes()
+    changed = json.loads(swapped)
     changed["newer_test_owned_edit"] = "must survive"
     one[1].write_text(json.dumps(changed), encoding="utf-8")
     with pytest.raises(RuntimeError, match="Undo refused"):
         repair.restore_undo_entry(entry)
     assert json.loads(one[1].read_text(encoding="utf-8"))["newer_test_owned_edit"] == "must survive"
-    changed.pop("newer_test_owned_edit")
-    one[1].write_text(json.dumps(changed, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    one[1].write_bytes(swapped)
     repair.restore_undo_entry(entry)
     assert _values(a) == (0, "Preset 1 (A)", "A")
     assert _values(b) == (2, "Preset 3 (B)", "B")

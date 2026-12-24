@@ -15,6 +15,8 @@ Guided Setup follow-ups and a theme catalogue release question.
   Order…](#the-qol-round-operator-23-nov-placed-before-the-new-modes-29-nov-section-1s-order-step-11)
 - [QoL round, accepted suggestions (operator, 29 Nov; from
   `Docs/QoLSuggestions.md`):](#qol-round-accepted-suggestions-operator-29-nov-from-docsqolsuggestionsmd)
+- [Accepted 24 Dec (operator: "I accept all those new QoL Suggestions from
+  you")](#accepted-24-dec-operator-i-accept-all-those-new-qol-suggestions-from-you)
 
 #### The QoL round (operator, 23 Nov; placed before the new modes 29 Nov, section 1's Order step 11)
 
@@ -411,3 +413,41 @@ Guided Setup follow-ups and a theme catalogue release question.
   a revert from the moment the dialog finishes. What stays published is the active theme, which is then the stored
   one. Bar: `test_a_close_settles_the_stored_theme_while_the_dialog_lives_and_no_revert_runs_after`
   (`tests/test_settings_session_l2d_revert.py`, the real dialog; it fails without either step).
+
+#### Accepted 24 Dec (operator: "I accept all those new QoL Suggestions from you")
+
+- [ ] **Steam, public data on the cards.** Abandonment Issues says how many people play the game right now (operator:
+  "a solid idea"); Games You Follow says "Out in 12 days", "35 % off until 3 January" and the review score; Achievement
+  Pulse how rare each achievement is. Game numbers only, no key, no account (tried 24 Dec). Players now and rarity:
+  `ISteamUserStats/GetNumberOfCurrentPlayers` and `GetGlobalAchievementPercentagesForApp`. Dates, discounts and reviews:
+  `IStoreBrowseService/GetItems`, already asked for artwork, with `include_release`, `include_reviews` and
+  `include_basic_info`; it is undocumented, so a card without an answer simply leaves the line out. A price needs a
+  two-letter country: a choice of the user's, never guessed. Area: `core/steam/assets.py`, the three cards.
+- [ ] **Steam, what the linked key already gives.** Friend Pulse says when an offline friend was last seen (operator:
+  "last seen is good as well") and since when they are a friend: `lastlogoff` and `friend_since` are in answers we fetch
+  and drop. Then a card of the last two weeks' hours (`playtime_2weeks`) with level and badges
+  (`IPlayerService/GetSteamLevel`, `GetBadges`). No new permission, key or account. Area: `core/steam/friend_pulse.py`,
+  a possible fifth card.
+- [ ] **Presets by picture, and in the order one likes.** A row of small pictures in place of the names on the slider,
+  as the layout slots' previews are, dragged into order; Preset Repair's Reindex is then no longer needed for that. A
+  shipped preset's order is the operator's to set, a user's own order is a setting. Area:
+  `ui/tabs/media/preset_slider.py`, the menu's Select Preset.
+- [ ] **Right-click a card, open its settings.** The way to one page exists (`settings_target_requested`); only
+  Abandonment Issues uses it. Area: `rendering/quick/context_menu.py`, `engine/display_manager.py`.
+- [ ] **Find a setting.** One box at the top of Settings that jumps to the control and marks it; well over a hundred
+  pages and folders have none today. Area: `ui/settings_dialog.py`; the labels are known (`visualizer_mode_settings.py`,
+  the widgets' specs).
+- [ ] **One look for on and off,** on every page: most switches are round dots that look like a choice of one, Variable
+  Rate Shading is a real switch. And a page whose folders are all shut opens its first one. Area:
+  `ui/settings_theme_spec.py`, the buckets' start state.
+- [ ] **A beat map per song** in our own player: [the audio core's
+  design](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song) has it, after the player's own
+  process.
+- [ ] **Say why a build is needed, and how far a package is.** Beside each optional build a short reason (a shared input
+  changed, only this system's, unchanged), and three states kept apart: compiled, packed as an installer, checked when
+  installed. It links the receipts that exist and starts no second record of readiness. Area: Build Foundry's summary
+  and the existing artifact receipts.
+- [ ] **Keep real build failures apart from notices.** Cache, network and "visibility" notices stand in a group of their
+  own, away from compiler, dependency and start-check failures, the full logs still a click away; when it is unsure
+  whether a run was started, it offers the existing way to find that run, so nobody starts a second. Area: Build
+  Foundry's result page; the existing dispatch identity stays the owner.

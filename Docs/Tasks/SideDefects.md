@@ -175,6 +175,15 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       switch (`ui/onboarding/selection_pages.py`, `_show`), so after "Enable Steam Widget" is turned off in Settings the
       cards stay ticked there though none is shown; ticking one turns the switch on and all of them come back. Until
       24 Dec this was so for Friend Pulse alone. Cure: show the switch on that page.
+- [~] **Reindex in Preset Repair wrote a preset's whole file anew (24 Dec, found on the operator's swap in Neon Lake;
+  mended the same day).** No setting ever changed, but Git showed all 13,167 lines of Crescent Gap as new. Three causes:
+  Reindex and Swap both wrote two spaces deep whatever the file had (Crescent Gap has four), Reindex sorted the keys,
+  and both wrote Windows line endings (operator: "Isn't that likely a line ending issue?"; Git hides those, an editor
+  does not). Both now write through `format_like_source`, as the Studio's save does: all 79 presets shuffled with gaps
+  on a copy differ from before in two lines each at most.
+- [ ] **About lists five keys and leaves out the rest (24 Dec).** Missing: Z and X (image), C (transition), P (pause)
+  and the number keys (layout slots), which the menu's own rows name (`core/settings/context_menu_rows.py`,
+  `ui/settings_about_tab.py`). Cure: one table both read. Owner: the lead.
 - [ ] **`WidgetRuntimeManager` still carries the old presentation host's life cycle (24 Dec).** The bound host and
       `initialize_widget`, `activate_widget`, `deactivate_widget`, `cleanup_widget` with their `_all` forms and the
       state queries (`rendering/widget_runtime_manager.py`, about 190 lines) are called only by

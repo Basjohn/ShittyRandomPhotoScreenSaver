@@ -1,10 +1,11 @@
 # Visualizer Preset Repair: data ownership and safety
 
-`tools/visualizer_preset_repair.py` is the Foundry/CLI repair owner. It does not maintain a separate list of
-Visualizer controls: `visualizer_presets.preset_artwork_keys()` reads the typed mode spec, and missing controls
-come from canonical defaults. New drift gains, ray controls and camera metadata therefore follow the same path
-as existing artwork, and so do the audio-analysis (technical) keys: they are spec controls in each mode's
-`technical` bucket, owned keys hidden from Settings included, so a new one is filled and guarded like any other. Experimental values belonging to disabled authoring choices remain stored.
+`tools/visualizer_preset_repair.py` is the Foundry/CLI repair owner. It does not maintain a separate list of Visualizer
+controls: `visualizer_presets.preset_artwork_keys()` reads the typed mode spec, and missing controls come from canonical
+defaults. New drift gains, ray controls and camera metadata therefore follow the same path as existing artwork, and so
+do the audio-analysis (technical) keys: they are spec controls in each mode's `technical` bucket, owned keys hidden from
+Settings included, so a new one is filled and guarded like any other. Experimental values belonging to disabled
+authoring choices remain stored.
 
 ## Admission and migration
 
@@ -17,7 +18,8 @@ as existing artwork, and so do the audio-analysis (technical) keys: they are spe
   backup-only payload migrates into one live snapshot section before its retired backup block is removed.
 - Explicit preset mode mismatches are rejected before mutation. Starting-view metadata must pass its shared
   validator. Names, descriptions, starting views, unrelated widgets and operator metadata remain authored data.
-  Reindex and Swap change filename slots and index/name metadata only; they do not sanitize artwork.
+  Reindex and Swap change filename slots and index/name metadata only; they do not sanitize artwork, and a file keeps
+  its own shape in them too.
 - Repair keeps each file's own shape: key order, top-level metadata, indentation, escaping and line endings.
   The merge, in-place patching and formatting live in `core/settings/visualizer_preset_file.py`, shared with the
   Studio's Save and Save To <Preset> (which write only edited keys and remove nothing).
@@ -65,13 +67,13 @@ older ones are pruned; a failed replacement and the startup bootstrap of the sha
 or startup sweep exists. These checks are optimistic, not a cross-process filesystem transaction. No source directory
 or preset is deleted.
 
-A missing shared ProgramData tree may be bootstrapped once from validated bundled files. A failed bootstrap is loud
-and creates no empty replacement authority. Existing SCR/Diagnostic/Dashboard shared catalogues are read directly, without
+A missing shared ProgramData tree may be bootstrapped once from validated bundled files. A failed bootstrap is loud and
+creates no empty replacement authority. Existing SCR/Diagnostic/Dashboard shared catalogues are read directly, without
 startup reconciliation or deletion. Onefile payloads include the preset directory through the normal data-directory
 bundle; they do not get an independent inventory.
 
-The two Inno installers retain their established explicit clean replacement of shipped ProgramData data and the Dashboard
-application tree. This installer policy is separate from runtime/import ownership and is unchanged by manifest
+The two Inno installers retain their established explicit clean replacement of shipped ProgramData data and the
+Dashboard application tree. This installer policy is separate from runtime/import ownership and is unchanged by manifest
 retirement. Build Foundry validates source JSON without writing it. `tools/regenerate_visualizer_shipped_presets.py`
 explicitly refreshes the release mirror; `--check`/`--dry-run` compare directory entries and bytes without writes.
 
