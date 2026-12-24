@@ -1047,9 +1047,6 @@ class RetainedAbandonmentIssuesPresentation:
     def set_fade_opacity(self, opacity: float) -> None:
         self._retained.set_fade_opacity(opacity)
 
-    def set_interaction_enabled(self, enabled: bool) -> bool:
-        return self._model.set_interaction_enabled(enabled)
-
     def _apply_custom_layout_size_payload(
         self,
         payload: Mapping[str, Any],
@@ -1080,20 +1077,6 @@ class RetainedAbandonmentIssuesPresentation:
             )
         )
         return self._model.set_interaction_enabled(enabled)
-
-    def apply_style(
-        self,
-        shadow_values: Mapping[str, object],
-        *,
-        border_width: float = 4.0,
-    ) -> None:
-        style = AbandonmentIssuesPresentationStyle.project(
-            self._model.config,
-            shadow_values,
-            border_width=border_width,
-        )
-        self._model.apply_style(style)
-        self._retained.set_card_style(style.card_style)
 
     def _handle_settings_requested(self, target: str) -> bool:
         normalized = str(target or "").strip()

@@ -1228,9 +1228,6 @@ class RetainedFriendPulsePresentation:
     def set_fade_opacity(self, opacity: float) -> None:
         self._retained.set_fade_opacity(opacity)
 
-    def set_interaction_enabled(self, enabled: bool) -> bool:
-        return self._model.set_interaction_enabled(enabled)
-
     def _apply_custom_layout_size_payload(
         self,
         payload: Mapping[str, Any],

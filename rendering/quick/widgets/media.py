@@ -1625,9 +1625,6 @@ class RetainedMediaPresentation:
     def set_fade_opacity(self, opacity: float) -> None:
         self._retained.set_fade_opacity(opacity)
 
-    def set_interaction_enabled(self, enabled: bool) -> bool:
-        return self._model.set_interaction_enabled(enabled)
-
     def apply_input_state(self, input_state: object) -> bool:
         """Resolve primitive display input facts into pointer-action admission."""
 
