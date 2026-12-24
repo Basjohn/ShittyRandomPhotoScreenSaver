@@ -331,15 +331,13 @@ def test_the_studio_conceal_settles_settings_first():
 
 @pytest.fixture
 def dialog(tmp_path, transitions, screens, monkeypatch):
-    from core.animation.animator import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
 
     settings = SettingsManager(organization="SRPSS_Test", application=f"window_motion_{tmp_path.name}",
                                storage_base_dir=tmp_path)
     settings.set("sources.folders", [str(tmp_path)])  # an image source: the close passes its checks
-    animations = AnimationManager()
-    result = SettingsDialog(settings, animations)
+    result = SettingsDialog(settings)
     result.isVisible = lambda: True  # never shown; its close checks and the motion apply as if it were
     finished: list[int] = []
     original = result._finish_close
@@ -359,7 +357,6 @@ def dialog(tmp_path, transitions, screens, monkeypatch):
     yield result
     result._window_motion.reset_after_close()
     result.deleteLater()
-    animations.cleanup()
     settings.flush(timeout=5.0)
 
 

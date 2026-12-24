@@ -113,19 +113,12 @@ def test_a_settings_only_launch_reports_the_run_request_and_releases_settings() 
         def sendPostedEvents(self, *_args):
             events.append("deferred deletes")
 
-    class Animations:
-        def __init__(self, **_kwargs):
-            pass
-
-        def stop(self):
-            events.append("animations stopped")
-
     class _Event:
         class Type:
             DeferredDelete = object()
 
     namespace = {
-        "QApplication": object, "SettingsManager": lambda: object(), "AnimationManager": Animations,
+        "QApplication": object, "SettingsManager": lambda: object(),
         "_settings_dialog_class": lambda: Dialog, "_message_box_class": lambda: None, "QEvent": _Event,
         "logger": type("L", (), {"info": staticmethod(lambda *a, **k: None),
                                   "debug": staticmethod(lambda *a, **k: None),
@@ -134,7 +127,7 @@ def test_a_settings_only_launch_reports_the_run_request_and_releases_settings() 
     module = ast.Module(body=[node], type_ignores=[])
     exec(compile(ast.fix_missing_locations(module), "main.py", "exec"), namespace)
     assert namespace["run_config_session"](App()) == (0, True)
-    assert events == ["show", "animations stopped", "deleteLater", "deferred deletes"]
+    assert events == ["show", "deleteLater", "deferred deletes"]
 
 
 def test_a_config_launch_continues_into_run_when_settings_asks() -> None:

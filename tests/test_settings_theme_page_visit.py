@@ -18,12 +18,11 @@ pytestmark = pytest.mark.qt
 
 @pytest.fixture
 def dialog(qt_app, tmp_path):
-    from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
 
     manager = SettingsManager(application=f"theme_visit_{tmp_path.name}", storage_base_dir=tmp_path / "profile")
     manager.set("sources.folders", [str(tmp_path)])
-    built = SettingsDialog(manager, AnimationManager())
+    built = SettingsDialog(manager)
     built.isVisible = lambda: False
     QCoreApplication.processEvents()
     QTest.qWait(200)

@@ -3284,9 +3284,6 @@ def setup_logging(
     # debugging other issues nearly impossible. They only log at INFO+ unless
     # --verbose is explicitly requested.
     NOISY_INTERNAL_MODULES = (
-        # Animation system - logs every frame tick
-        "core.animation.animator",
-        "core.animation",
         # Rendering system - logs every paint/update
         "rendering.display",
         "rendering.display_widget", 

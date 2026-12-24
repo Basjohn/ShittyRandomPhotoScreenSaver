@@ -59,14 +59,13 @@ def manager(tmp_path, monkeypatch):
 
 
 def _grab(manager, shipped):
-    from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
     from ui.appearance_selection import activate_persisted_appearance, resolve_stored_appearance
 
     manager.set("appearance.selected_id", shipped.theme_id)
     activate_persisted_appearance(manager, THEMES)
     assert not resolve_stored_appearance(manager).error
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     try:
         dialog.resize(900, 640)
         QCoreApplication.processEvents()
@@ -110,12 +109,11 @@ def test_the_outer_border_is_the_themes_own_on_top_of_the_content_and_the_corner
 def test_the_size_grip_keeps_its_place_clear_of_the_see_through_corner(manager) -> None:
     """Hit-testing: the bottom-right size grip sits where it always did (4 px inside the corner), wholly inside
     the rounded border, so the see-through wedge never takes any of it."""
-    from core.animation import AnimationManager
     from ui.settings_dialog import (SETTINGS_SIZE_GRIP_INSET, SETTINGS_DIALOG_BORDER_WIDTH,
                                     SETTINGS_DIALOG_CORNER_RADIUS, SettingsDialog)
     from ui.settings_window_edge import border_outer_path
 
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     try:
         dialog.resize(1400, 820)
         w, h = dialog.width(), dialog.height()
@@ -148,12 +146,11 @@ def test_the_size_grip_keeps_its_place_clear_of_the_see_through_corner(manager) 
 
 
 def test_windows_is_asked_to_round_settings_and_to_square_it_while_maximised(manager, monkeypatch) -> None:
-    from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
 
     asked = []
     monkeypatch.setattr('core.windows.dwm_corners.round_window', lambda hwnd, rounded=True: asked.append(rounded) or True)
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     try:
         dialog._round_native_corners()
         dialog._toggle_maximize()

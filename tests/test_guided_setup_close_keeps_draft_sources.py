@@ -10,7 +10,6 @@ import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.settings.settings_manager import SettingsManager
 from ui.settings_dialog import SettingsDialog
 from ui.styled_popup import StyledPopup
@@ -41,7 +40,7 @@ def test_closing_first_run_setup_with_a_new_folder_asks_keep_or_discard_first(ma
         popup._result_value = answer if "Keep Changes" in labels else None  # never choose on another prompt
 
     monkeypatch.setattr(StyledPopup, "exec", fake_exec)
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
     dialog.show()
     try:

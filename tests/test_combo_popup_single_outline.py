@@ -24,7 +24,6 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtWidgets import QApplication, QVBoxLayout, QWidget
 app = QApplication(["combo-popup-probe"]); app.setStyle("windows11")
 assert app.platformName() == "offscreen"
-from core.animation import AnimationManager
 from core.settings.settings_manager import SettingsManager
 from ui.settings_dialog import SettingsDialog
 from ui.tabs import shared_styles
@@ -74,7 +73,7 @@ def measure(combo):
 # The test's tmp_path (argv[1]): pytest removes it; a never-deleted %TEMP% root leaked on every run.
 settings = SettingsManager(application="combopopupprobe", storage_base_dir=Path(sys.argv[1]) / "profile")
 settings.set("sources.folders", [str(Path(sys.argv[1]) / "images")])
-dialog = SettingsDialog(settings, AnimationManager()); dialog.resize(1280, 900); dialog.show(); pump()
+dialog = SettingsDialog(settings); dialog.resize(1280, 900); dialog.show(); pump()
 # The first Settings combo a user can open: each tab in turn, each of its section pills in turn (a page redesign
 # moves combos between tabs and sections; the 3D Quality page of 19 Dec has none, which stranded a fixed lookup).
 def first_visible_combo():

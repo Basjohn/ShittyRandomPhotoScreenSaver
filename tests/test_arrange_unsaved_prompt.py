@@ -89,19 +89,16 @@ def test_nothing_is_asked_without_a_draft(monkeypatch) -> None:
 
 @pytest.fixture
 def dialog(tmp_path):
-    from core.animation.animator import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
 
     settings = SettingsManager(organization="SRPSS_Test", application=f"arrange_prompt_{tmp_path.name}",
                                storage_base_dir=tmp_path)
     settings.set("sources.folders", [str(tmp_path)])  # an image source: close reaches the Arrange check
-    animations = AnimationManager()
-    result = SettingsDialog(settings, animations)
+    result = SettingsDialog(settings)
     result.isVisible = lambda: True  # never shown; its close checks apply as if it were
     yield result
     result.deleteLater()
-    animations.cleanup()
 
 
 def _layout_with_draft(dialog):

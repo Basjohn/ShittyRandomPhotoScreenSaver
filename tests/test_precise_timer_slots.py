@@ -40,13 +40,12 @@ class Refusals:
 
 @pytest.fixture
 def dialog(qt_app, tmp_path):
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
 
     manager = SettingsManager(application="precise_timers", storage_base_dir=tmp_path)
     manager.set_many({f"widgets.{name}.enabled": True for name in ("clock", "weather", "media", "reddit", "gmail", "feeds")})
-    made = SettingsDialog(manager, AnimationManager())
+    made = SettingsDialog(manager)
     yield made
     made.close()
     QCoreApplication.processEvents()

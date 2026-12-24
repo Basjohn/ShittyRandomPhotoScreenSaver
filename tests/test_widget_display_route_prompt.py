@@ -218,7 +218,6 @@ def test_guard_switches_absent_physical_assignment_even_with_same_display_number
 
 @pytest.fixture
 def dialog(tmp_path, monkeypatch, two_displays):
-    from core.animation.animator import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
 
@@ -230,12 +229,10 @@ def dialog(tmp_path, monkeypatch, two_displays):
     widgets["family_activation"]["clocks"] = True
     widgets["clock"].update(enabled=True, monitor="2")
     settings.set("widgets", widgets)
-    animations = AnimationManager()
-    result = SettingsDialog(settings, animations)
+    result = SettingsDialog(settings)
     result.isVisible = lambda: True   # never shown; its leave checks apply as if it were
     yield result
     result.deleteLater()
-    animations.cleanup()
 
 
 def _clock_page(dialog):

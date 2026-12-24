@@ -224,7 +224,6 @@ def test_quick_transition_lifecycle_has_no_widget_compositor_or_paint_ack_depend
         "DisplayWidget",
         "GLCompositorWidget",
         "_gl_compositor",
-        "AnimationManager",
         "frameSwapped",
         "afterRendering",
         "afterFrameEnd",

@@ -146,7 +146,6 @@ def test_a_column_follows_its_boxes_when_a_hint_shrinks(qt_app):
 def test_no_settings_spin_box_is_pinned_under_its_hint_or_split_from_its_column(tmp_path):
     """Whole-dialog guard: a tab that pins a spin box narrower than its hint (or one column that ends ragged) fails."""
     from PySide6.QtWidgets import QApplication
-    from core.animation import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_control_columns import _QWIDGETSIZE_MAX, box_column
     from ui.settings_dialog import SettingsDialog
@@ -154,7 +153,7 @@ def test_no_settings_spin_box_is_pinned_under_its_hint_or_split_from_its_column(
 
     app = QApplication.instance() or QApplication([])
     manager = SettingsManager(application="spin_columns", storage_base_dir=tmp_path)
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     try:
         for key in dialog._tab_keys:
             dialog._switch_tab(dialog._tab_index_for_key(key))

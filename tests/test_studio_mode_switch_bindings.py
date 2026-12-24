@@ -41,7 +41,6 @@ def no_gl_checks():
 @pytest.fixture
 def settings_tab(qt_app, tmp_path, monkeypatch):
     """The real SettingsDialog on its Visualizers page with both modes enabled (never shown)."""
-    from core.animation import AnimationManager
     from core.settings.capability_activation import set_widget_family_activated
     from core.settings.settings_manager import SettingsManager
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
@@ -62,7 +61,7 @@ def settings_tab(qt_app, tmp_path, monkeypatch):
     for family in ("media", "visualizers"):
         widgets = set_widget_family_activated(widgets, family, True)
     manager.set("widgets", widgets)
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
     tab = dialog.visualizers_tab

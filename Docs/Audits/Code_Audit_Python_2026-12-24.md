@@ -94,6 +94,8 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       stands on the arrow's route: the move both ways keeps the live owner and rebuilds nothing, a refused move leaves
       the source as it was and writes nothing, the way back carries the GPU history too, and a card returns to its new
       display after 3D fullscreen. Save's own reload request is held by `test_qtquick_retained_lifecycle_integrity.py`.
+- [x] **`AnimationManager`:** gone, with its hand-through in the engine, `main.py`, Settings, the Studio's theme preview
+      and 57 test files (24 Dec). Settings only stored it. `ease` and `EasingCurve` stay: the transitions use them.
 - [x] **C1, the build line:** no build includes PyOpenGL and the start check no longer asks for it, on Windows and on
       Linux, which reads the Windows lists (24 Dec). It stays in `requirements.txt` for tools and tests. Still owed: a
       frozen run on OpenGL and one on Vulkan with the next build worth making.

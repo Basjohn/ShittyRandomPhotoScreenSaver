@@ -33,7 +33,6 @@ from core.settings.visualizer_preset_transfer import (
     import_visualizer_presets_archive,
     import_visualizer_presets_folder,
 )
-from core.animation import AnimationManager
 from core.windows.secure_url_launcher import open_url
 from ui.settings_tabs import (
     SettingsProfile,
@@ -617,7 +616,6 @@ class SettingsDialog(QDialog):
     """
 
     def __init__(self, settings_manager: SettingsManager,
-                 animation_manager: AnimationManager,
                  parent: Optional[QWidget] = None,
                  *,
                  runtime_generation: object | None = None,
@@ -628,7 +626,6 @@ class SettingsDialog(QDialog):
         
         Args:
             settings_manager: Settings manager instance
-            animation_manager: Animation manager for UI animations
             parent: Parent widget
             themes_directory: Optional caller-resolved packaged themes directory.
                 When omitted, the temporary path seam uses its build-replace
@@ -677,7 +674,6 @@ class SettingsDialog(QDialog):
                 initial_target,
             )
         self._settings = settings_manager
-        self._animations = animation_manager
         self._is_maximized = False
         self._drag_pos = QPoint()
         self._dragging = False

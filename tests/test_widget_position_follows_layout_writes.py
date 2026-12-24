@@ -30,7 +30,6 @@ def _always(monkeypatch, answer):
 
 @pytest.fixture
 def dialog(tmp_path):
-    from core.animation.animator import AnimationManager
     from core.settings.settings_manager import SettingsManager
     from ui.settings_dialog import SettingsDialog
 
@@ -46,11 +45,9 @@ def dialog(tmp_path):
     widgets["family_activation"]["weather"] = True
     widgets["weather"]["enabled"] = False
     settings.set("widgets", widgets)
-    animations = AnimationManager()
-    result = SettingsDialog(settings, animations)
+    result = SettingsDialog(settings)
     yield result
     result.deleteLater()
-    animations.cleanup()
 
 
 def _widget_page(dialog, section):
@@ -154,15 +151,12 @@ def test_a_widget_with_no_saved_custom_layout_never_offers_custom(dialog):
 
 
 def test_a_fresh_dialog_reads_custom_from_saved_geometry(dialog, tmp_path):
-    from core.animation.animator import AnimationManager
     from ui.settings_dialog import SettingsDialog
 
     _arrange_move_and_apply(dialog, "media")
-    animations = AnimationManager()
-    fresh = SettingsDialog(dialog._settings, animations)
+    fresh = SettingsDialog(dialog._settings)
     try:
         tab = _widget_page(fresh, "media")
         assert _is_custom(tab.media_position.currentText())
     finally:
         fresh.deleteLater()
-        animations.cleanup()

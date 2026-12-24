@@ -389,11 +389,10 @@ def test_a_malformed_file_nobody_selected_is_kept_and_named(pack, launches):
 
 def test_the_themes_page_says_why_the_older_themes_wait_and_later_that_they_came_over(pack, launches, qt_app):
     from PySide6.QtCore import QCoreApplication, QEvent
-    from core.animation import AnimationManager
     from ui.settings_dialog import SettingsDialog
 
     def page_of(settings):
-        dialog = SettingsDialog(settings, AnimationManager())
+        dialog = SettingsDialog(settings)
         dialog._switch_tab(dialog._tab_index_for_key("themes"))
         page = dialog._get_tab_instance("themes")
         said = page.theme_status.text(), page.theme_list.currentItem()

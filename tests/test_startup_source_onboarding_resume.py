@@ -83,20 +83,13 @@ def test_onboarding_reuses_settings_and_restores_quit_policy() -> None:
     settings = Settings()
 
     class Dialog:
-        def __init__(self, received_settings, animations) -> None:
+        def __init__(self, received_settings) -> None:
             events.append(("dialog_settings_same", received_settings is settings))
 
         def exec(self) -> int:
             settings.values["sources.rss_feeds"] = ["curated"]
             events.append("dialog_exec")
             return 0
-
-    class Animations:
-        def __init__(self, *, owner: str) -> None:
-            events.append(("animation_owner", owner))
-
-        def stop(self) -> None:
-            events.append("animation_stop")
 
     class Logger:
         def info(self, *args, **kwargs) -> None:
@@ -118,7 +111,6 @@ def test_onboarding_reuses_settings_and_restores_quit_policy() -> None:
         {
             "QApplication": object,
             "SettingsManager": object,
-            "AnimationManager": Animations,
             # Production resolves the QWidget dialog / message box lazily through
             # these indirection helpers so Qt widgets import only on explicit
             # paths; provide them rather than the classes directly.
@@ -132,9 +124,8 @@ def test_onboarding_reuses_settings_and_restores_quit_policy() -> None:
     assert helper(app, settings) is True
     assert app.quit_policy is True
     assert ("dialog_settings_same", True) in events
-    assert events[1] == ("quit_policy", False)
+    assert events[0] == ("quit_policy", False)
     assert events[-1] == ("quit_policy", True)
-    assert "animation_stop" in events
 
 
 def test_run_startup_settings_are_resolved_after_onboarding() -> None:

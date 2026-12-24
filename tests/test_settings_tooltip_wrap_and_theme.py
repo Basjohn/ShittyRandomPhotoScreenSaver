@@ -26,7 +26,6 @@ from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication, QToolTip
 app = QApplication(["tooltip-probe"]); app.setStyle("windows11")
 assert app.platformName() == "offscreen"
-from core.animation import AnimationManager
 from core.settings.settings_manager import SettingsManager
 from ui.settings_dialog import SettingsDialog
 from tools.shipped_themes import shipped_themes
@@ -52,7 +51,7 @@ for light in (False, True):
     settings.set("sources.folders", [str(tmp)])
     settings.set("ui.last_tab_key", "themes")
     settings.set("appearance.selected_id", entry.theme_id)
-    dialog = SettingsDialog(settings, AnimationManager(), themes_directory=root / "themes")
+    dialog = SettingsDialog(settings, themes_directory=root / "themes")
     dialog.resize(1280, 760); dialog.show(); pump()
     dialog._switch_tab(dialog._tab_index_for_key("themes")); pump()
     button = dialog.themes_tab.settings_borders_btn

@@ -18,7 +18,6 @@ from shiboken6 import isValid as _is_valid_qobject
 
 from core.logging.logger import get_logger
 from core.build_profile import is_diagnostic_build
-from core.animation import AnimationManager
 from core.performance.resource_metrics import log_lifecycle_resource_snapshot
 from core.settings import SettingsManager
 from core.threading.manager import ThreadManager
@@ -495,21 +494,6 @@ def _open_settings_after_runtime_destroyed(
         )
         if callable(admit_generation):
             admit_generation(dialog_generation)
-        try:
-            animations = AnimationManager(
-                resource_manager=engine.resource_manager,
-                owner="settings:dialog",
-                runtime_generation=dialog_generation,
-            )
-        except TypeError:
-            # Lightweight test doubles and older embedder shims do not expose
-            # lifecycle metadata; the QObject destruction barrier still owns
-            # their ordering when applicable.
-            animations = AnimationManager(
-                resource_manager=engine.resource_manager,
-                owner="settings:dialog",
-            )
-
         dialog_init_start = time.perf_counter()
         _record_diagnostic_stage(
             "settings_dialog_constructor_begin",
@@ -517,7 +501,6 @@ def _open_settings_after_runtime_destroyed(
         )
         dialog = SettingsDialog(
             engine.settings_manager,
-            animations,
             runtime_generation=dialog_generation,
             initial_target=str(target or "").strip() or None,
         )
@@ -533,35 +516,19 @@ def _open_settings_after_runtime_destroyed(
 
         from engine.runtime_destruction import RuntimeDestructionBarrier, qobject_descendants
 
-        if isinstance(dialog, QObject) or isinstance(animations, QObject):
+        if isinstance(dialog, QObject):
             dialog_barrier = RuntimeDestructionBarrier(
                 engine,
                 reason="settings_dialog_close",
                 retiring_generation=dialog_generation,
             )
-            if isinstance(dialog, QObject):
-                if not _qobject_wrapper_is_valid(dialog):
-                    raise RuntimeError(
-                        "SettingsDialog wrapper became invalid before modal execution"
-                    )
-                dialog_barrier.watch_qobject(dialog, label="SettingsDialog")
-                for child in qobject_descendants(dialog):   # never findChildren: it keeps pending-delete wrappers
-                    dialog_barrier.watch_qobject(child)
-            if isinstance(animations, QObject):
-                if not _qobject_wrapper_is_valid(animations):
-                    raise RuntimeError(
-                        "Settings AnimationManager wrapper became invalid before modal execution"
-                    )
-                dialog_barrier.watch_qobject(
-                    animations,
-                    label="SettingsAnimationManager",
+            if not _qobject_wrapper_is_valid(dialog):
+                raise RuntimeError(
+                    "SettingsDialog wrapper became invalid before modal execution"
                 )
-                timer = getattr(animations, "_timer", None)
-                if isinstance(timer, QObject) and _qobject_wrapper_is_valid(timer):
-                    dialog_barrier.watch_qobject(
-                        timer,
-                        label="SettingsAnimationTimer",
-                    )
+            dialog_barrier.watch_qobject(dialog, label="SettingsDialog")
+            for child in qobject_descendants(dialog):   # never findChildren: it keeps pending-delete wrappers
+                dialog_barrier.watch_qobject(child)
 
         init_ms = (time.perf_counter() - dialog_init_start) * 1000
         since_request_ms = (time.perf_counter() - request_start) * 1000
@@ -607,32 +574,6 @@ def _open_settings_after_runtime_destroyed(
             if replacement_allowed
             else None
         )
-
-        animations_touchable = (
-            not isinstance(animations, QObject)
-            or _qobject_wrapper_is_valid(animations)
-        )
-        if animations_touchable:
-            try:
-                animations.cleanup()
-            except Exception:
-                logger.debug(
-                    "Settings dialog AnimationManager cleanup failed",
-                    exc_info=True,
-                )
-            if (
-                not isinstance(animations, QObject)
-                or _qobject_wrapper_is_valid(animations)
-            ):
-                delete_animations = getattr(animations, "deleteLater", None)
-                if callable(delete_animations):
-                    try:
-                        delete_animations()
-                    except Exception:
-                        logger.debug(
-                            "Settings AnimationManager deleteLater failed",
-                            exc_info=True,
-                        )
 
         if isinstance(dialog, QObject):
             if _qobject_wrapper_is_valid(dialog):

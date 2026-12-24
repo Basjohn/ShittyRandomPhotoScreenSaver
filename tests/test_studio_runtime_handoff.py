@@ -100,7 +100,6 @@ def test_runtime_studio_launch_builds_the_lazy_mode_body_before_save_camera(qt_a
     """
     from copy import deepcopy
     from PySide6.QtCore import QObject, Signal
-    from core.animation import AnimationManager
     from core.settings.capability_activation import set_widget_family_activated
     from core.settings.settings_manager import SettingsManager
     from core.settings.visualizer_mode_registry import build_visualizer_mode_activation
@@ -154,7 +153,7 @@ def test_runtime_studio_launch_builds_the_lazy_mode_body_before_save_camera(qt_a
 
     monkeypatch.setattr(studio_controller, "StudioController", QuietStudio)
     monkeypatch.setattr(studio_theme_module, "subscribe_studio_theme", lambda _callback: (lambda: None))
-    dialog = SettingsDialog(manager, AnimationManager(), initial_target=target)
+    dialog = SettingsDialog(manager, initial_target=target)
     try:
         tab = dialog.visualizers_tab
         assert tab._get_active_visualizer_mode() == mode

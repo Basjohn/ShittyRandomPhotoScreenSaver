@@ -21,6 +21,7 @@ from PySide6.QtGui import QColor, QImage
 from core.settings import SettingsManager
 from engine.screensaver_engine import EngineState
 from engine.screensaver_engine import ScreensaverEngine
+from tests._engine_end import end_engine
 
 
 @pytest.fixture
@@ -51,9 +52,7 @@ def engine_with_settings(qt_app, tmp_path):
     yield engine, settings
 
     # Cleanup
-    if engine._running:
-        engine.stop()
-    engine.cleanup()
+    end_engine(engine)
 
     # These tests create and tear down real accelerated QQuickWindows. Their C++
     # destruction is queued via deleteLater; if it is still pending when the next
@@ -158,8 +157,7 @@ def test_display_initialized_flag_lifecycle(qt_app, visualizer_in_process, tmp_p
         # Display init may fail in test environment - that's okay
         pass
     
-    # Cleanup
-    engine.cleanup()
+    end_engine(engine)
 
 
 
@@ -216,7 +214,6 @@ def test_settings_requested_handler_doesnt_crash_on_stop(engine_with_settings, q
         pass
     
     # If we get here, no AttributeError was raised
-    engine.cleanup()
 
 
 def test_settings_dialog_import_exists():
@@ -226,11 +223,9 @@ def test_settings_dialog_import_exists():
     This would catch NameError issues.
     """
     from PySide6.QtWidgets import QApplication
-    from core.animation.animator import AnimationManager
     from ui.settings_dialog import SettingsDialog
     
     assert QApplication is not None
-    assert AnimationManager is not None
     assert SettingsDialog is not None
 
 
@@ -382,7 +377,6 @@ def test_settings_request_cancels_active_custom_layout_session_before_stop(monke
     )
 
     monkeypatch.setattr(engine_handlers, "_settings_dialog_class", lambda: _FakeDialog)
-    monkeypatch.setattr(engine_handlers, "AnimationManager", lambda **kwargs: object())
     guard_calls: list[tuple[int, str]] = []
     monkeypatch.setattr(
         engine_handlers,

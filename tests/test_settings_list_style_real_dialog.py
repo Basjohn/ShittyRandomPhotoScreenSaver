@@ -18,7 +18,6 @@ from PySide6.QtCore import QCoreApplication, QEvent, QPointF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import QApplication
 
-from core.animation import AnimationManager
 from core.feeds.cache import FeedCacheStore
 from core.feeds.models import FeedCacheRecord, FeedHealth
 from core.feeds.normalization import endpoint_fingerprint
@@ -65,7 +64,7 @@ def dialog(tmp_path, monkeypatch, no_network):
     manager.set("sources.folders", [str(tmp_path)])
     write_pool_selection(manager, WallpaperPoolSelection(True, (WALLPAPER_POOLS[0].pool_id,), "latest"))
     manager.set("sources.rss_feeds", list(FEEDS))
-    dialog = SettingsDialog(manager, AnimationManager())
+    dialog = SettingsDialog(manager)
     QCoreApplication.processEvents()
     try:
         yield dialog

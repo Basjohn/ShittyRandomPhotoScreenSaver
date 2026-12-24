@@ -329,7 +329,6 @@ def main() -> int:
     if source.exists():
         copy_profile_files(source.parent, base / "SRPSS", only=source)
 
-    from core.animation.animator import AnimationManager
     from core.settings import SettingsManager
     from ui.settings_dialog import SettingsDialog
 
@@ -337,10 +336,9 @@ def main() -> int:
     try:
         for index in range(max(1, args.opens)):
             settings = SettingsManager(application="Screensaver", storage_base_dir=base)
-            animations = AnimationManager(owner="settings:probe")
             recorder.phase = f"open{index}:construct"
             mark = len(recorder.events)
-            dialog = SettingsDialog(settings, animations)
+            dialog = SettingsDialog(settings)
             recorder.phase = f"open{index}:show"
             dialog.show()
             _pump(app, args.dwell_ms)
@@ -363,7 +361,6 @@ def main() -> int:
             recorder.phase = f"open{index}:close"
             dialog.close()
             dialog.deleteLater()
-            animations.stop()
             _pump(app, 400)
             shown = [
                 event for event in recorder.events[mark:]

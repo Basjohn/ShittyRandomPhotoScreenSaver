@@ -36,7 +36,6 @@ class Session:
     """The steps, as one generator that yields what it waits for."""
 
     def __init__(self, app, profile: Path, output: Path, openings: int) -> None:
-        from core.animation.animator import AnimationManager
         from core.settings.settings_manager import SettingsManager
         from ui.settings_dialog import SettingsDialog
 
@@ -44,8 +43,7 @@ class Session:
         self.report: dict = {"failures": [], "steps": []}
         self.settings = SettingsManager(application="theme-studio-live", storage_base_dir=profile)
         self.settings.set_many({"sources.folders": [str(profile)], "sources.rss_feeds": []})
-        self._animations = AnimationManager()
-        self.dialog = SettingsDialog(self.settings, self._animations)
+        self.dialog = SettingsDialog(self.settings)
         self.pids: list[int] = []
         self.folders: list[Path] = []
 
