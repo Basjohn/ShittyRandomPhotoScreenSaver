@@ -163,7 +163,10 @@ How the switch goes:
 - [ ] The song starts at once, in the music's process. Nothing of the switch can be heard.
 - [ ] The player's window is built unseen while the displays still stand. With its first complete picture they fade out
   and retire. If it cannot be built, they stay, and the app says why. The way back is the same.
-- [ ] The Visualizer goes along as it is: same mode, same preset, same history, no new start (`move_display`).
+- [ ] The Visualizer goes along as it is: same mode, same preset, same history, no new start (`move_display`). A mode
+      whose kept scene does not move (Concrete Rain's street, `moves_with_display` False) is drawn anew: the player's
+      window shows only when its first complete picture stands. Then `keep_window_devices` lets the displays' resting
+      devices go ([native audit, 4](../../Audits/Code_Audit_Native_Core_2026-12-24.md#4-what-smp-needs-of-the-core)).
 - [ ] **The player's settings are one set, and the player opens it wherever it runs.** They lie in the SMP profile's
       folder, and the music's process alone reads and writes them; every window asks it ([one Settings window, one owner
       of the values](Settings.md#140-one-settings-window-the-same-pages-one-owner-of-the-values-lead-23-dec-2026)).

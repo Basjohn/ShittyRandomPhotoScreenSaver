@@ -95,9 +95,10 @@ it, and the frozen release gate is the only box.
   and in that batch's order.
 - `test_concrete_rain_mode.py`, 23 Dec, native core ABI 87, the first run after a new bake (every shader cold): eight
   picture tests failed, then the process ended with an access violation (0xC0000005). The same run again passed 46 of
-  46, Windows' event log had nothing, and it did not come back in the runs since, on ABI 87 and 88. The cause is not
-  known; a device destroyed while the driver compiled
-  ([R-312](../Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)) is a guess.
+  46, Windows' event log had nothing, and it did not come back in the runs since, on ABI 87 and 88. Explained by
+  reading, 24 Dec, not reproduced: the capture makes every pipeline inside one hidden frame, which outlives its 60 s
+  after a bake, and the process then ends under the driver. The cure is the [native
+  audit](../Audits/Code_Audit_Native_Core_2026-12-24.md#5-the-watchlists-access-violation-is-explained)'s finding 5.
 - `test_qtquick_visualizer_roundtrip_lifetime.py::test_visualizer_custom_transfer_retargets_same_owner_publication`:
   "deferred deletion" in batch 24 of the 13 Dec chunked run (log 20261213_232101_a7c059ac); it passes alone.
 - `test_studio_tooltip.py::test_a_long_row_tip_wraps_inside_the_window_in_each_studios_theme`: "the long row tooltip

@@ -243,9 +243,10 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     audited and in main; three small corrections come with A5. **The native side is being read since 24 Dec, 11:25**
     (operator: "let's get that C++ Audit done and documented, Audits don't use many system resources and it could expose
     more valuable items"), by two readers who wrote none of it, reading only:
-    - the drawing core: `native/core`, `native/spike_p1`, `rendering/native`, the shaders. Its report becomes
-      `Docs/Audits/Code_Audit_Native_Core_2026-12-24.md`. It also settles what the Python side left to it: the native
-      checks' old reference halves and a count of passes, draws and uploads per frame from the core itself.
+    - the drawing core: [read, 24 Dec](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), eighteen findings and the
+      lead's order of building. Nothing in it crashes or loses data for a user. First the shader packs' unused third,
+      the transitions' reads from disk and the capture's cold compile (extra slot, after the theme pairs); then one
+      change of the core for resizing with DLSS on and the small ones.
     - the audio core: `native/audio` and its Python side. Its report becomes
       `Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md`. First what a damaged or hostile file can do, then the thread
       that feeds the device, then the seams the player needs.

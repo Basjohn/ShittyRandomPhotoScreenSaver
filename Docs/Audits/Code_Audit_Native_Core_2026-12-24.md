@@ -12,6 +12,25 @@ script took on the processor alone. Everything else is reasoning, with the way t
 
 **Sizes:** S up to half a day, M one to two days, L more. **Collides** names work under way in the same files.
 
+## Decided by the lead (24 December 2026)
+
+Findings 1, 2, 3 (the files), 5 and 9 were checked against the source before deciding.
+
+| Order | What | Why here |
+| --- | --- | --- |
+| 1, extra slot, after the older theme pairs | 2 (packs without Direct3D and Metal, SPIR-V alone for a Vulkan-only mode), 3's files through `shader_packs`, 5 (the capture primes before it warms all), 17, 11 | No core build, no 3D run beyond the named tests; each mode and transition change gets shorter |
+| 2, one change of the core with one ABI step | 1 with 9 (measured first by a scripted resize), 8, 18, 16's one admission and the checks of its four lists, the seven constants named by `runtime_info()` | Everything small that waits for a build waits for the same one |
+| 3 | 6 (the count), then 7 with 14's first cut | The count proves 7 and all that follows; 7 needs the program's half apart |
+| 4 | 3's clock: the next transition's program is made ready while the photo before it stands; then 3's photos | The start is seen in full instead of ended later |
+| With the player | 4: `keep_window_devices` once the player's window has its picture; the lent item between hosts; 10 before the host of 8.5 | Written into [Hosts](../Future_Work/ShittyMusicPlayer/Hosts.md) 8.0 |
+| With C2 step 4 of the [Python side](Code_Audit_Python_2026-12-24.md) | 12: the reference halves go, and with them the stored pictures of deleted renderers. "Native before against native after" has been the rule since the last mode was ported | After batch 2 |
+| Before the next mesh pass | 15 | Waveform's stones alone do not pay for it |
+| Not now | 13 (what ships would no longer be the file the checks ran; its files move only when one is open), the rest of 14 | Little gain |
+
+**Two folders are not scratch, whatever their path says:** `D:/Temp/Scratch/SRPSS/native_spike/validation_layers` (the
+validation layers 25 checks name) and `D:/Temp/Scratch/SRPSS/fast_proof/transition_references` (3.2 GB, until 12 is
+built). The first moves to `D:/SRPSS_Keep/Vulkan Validation Layers` with the paths in the checks, after batch 2.
+
 **In one sentence.** I found no fault that crashes or loses data for a user today; what there is to win lies in resizing
 with DLSS on, in the start of a transition, in shader packs a third of which the product cannot use, and in what the
 player will need.
