@@ -20,6 +20,10 @@ def _close_process_logging_after_test(monkeypatch):
     # debug records, whose exc_info tracebacks pin their frames' locals (1D.15: a retired display generation).
     root = logging.getLogger()
     root_level = root.level
+    # Its switches too: performance logging left on made a later file's display doubles answer for states they lack.
+    for name, value in tuple(vars(logger_mod).items()):
+        if name.startswith("_") and name.endswith(("_ENABLED", "_VERBOSE", "_DISABLED", "_LOG_DIR", "_BASE_DIR")):
+            monkeypatch.setattr(logger_mod, name, value)
     yield
     logger_mod.flush_and_close_logging()
     root.setLevel(root_level)

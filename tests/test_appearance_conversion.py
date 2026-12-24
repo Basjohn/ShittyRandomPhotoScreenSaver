@@ -948,6 +948,7 @@ def test_a_record_that_cannot_be_written_holds_nothing_up(pack, tmp_path, monkey
 def test_a_write_windows_refuses_because_the_other_start_did_it_is_done(pack, tmp_path, monkeypatch):
     from core.utils import atomic_files
     real = atomic_files.atomic_write_bytes
+    older = _busy_older(pack)
 
     def lost_the_race(path, payload, **options):
         real(path, payload, **options)
@@ -955,7 +956,6 @@ def test_a_write_windows_refuses_because_the_other_start_did_it_is_done(pack, tm
 
     monkeypatch.setattr(conversion, "atomic_write_bytes", lost_the_race)
     monkeypatch.setattr("ui.appearance_theme.atomic_write_bytes", lost_the_race)
-    older = _busy_older(pack)
     assert _convert(pack, tmp_path / "loser", older).root["conversion"].startswith("themes-")
 
 

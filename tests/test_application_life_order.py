@@ -367,7 +367,14 @@ def _exit_paused(r) -> None:
 
 
 def _teardown_fails(r) -> None:
-    r.monkeypatch.setattr(type(r.engine.display_manager), "cleanup", _never("no teardown"))
+    manager = type(r.engine.display_manager)
+    whole = manager.cleanup
+
+    def refuses_once(_self) -> None:            # the engine the test then gives up takes its displays down
+        r.monkeypatch.setattr(manager, "cleanup", whole)
+        raise AssertionError("no teardown")
+
+    r.monkeypatch.setattr(manager, "cleanup", refuses_once)
     _displays_change(r)
 
 
