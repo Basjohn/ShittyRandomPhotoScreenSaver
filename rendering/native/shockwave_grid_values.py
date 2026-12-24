@@ -4,7 +4,7 @@ it (``QuickShockwaveGridRenderer.render``), split by what decides it:
 
 - ``state_values``: what follows the frame (the events and their count, the bars, the mid-band mean and beat pulse,
   the music drive, the camera's pose with its terrain-floor eye, the Sun or Moon placement on its orbit, the beat-star
-  cells, the cloud and nebula time terms, the scroll, the idle swell, the reaction's drives and its off flag), the
+  cells, the cloud and nebula time terms, the clocks, the idle swell, the reaction's drives and its off flag), the
   route's record (``core.visualizer_engine.shockwave_grid_native_schema``), each member named for its program
   (``member_name``), plus the record's own fields (``record_fields``: the events stream, the shaft light, the skips);
 - ``settings_values``: what the Settings and the card decide (every other member, at the renderer's value or its
@@ -29,6 +29,8 @@ from typing import Any
 
 import numpy as np
 
+from rendering.gl_programs.steady_clock import steady
+
 #: The programs, in the order of a frame.
 PROGRAMS = ("sky", "basin", "skyline")
 #: The per-draw flips, each a compile-time variant of the native pass (never a record or settings value).
@@ -40,13 +42,14 @@ _REACTION_STATE = frozenset({"uReaction", "uReactionBands", "uReactionPhase", "u
 #: The members a program's frame state decides (the record's), by program: every other member is a setting.
 STATE_MEMBERS: dict[str, frozenset] = {
     "basin": _POSE | _CELESTIAL_TIME | _REACTION_STATE | {
-        "uIdle", "uBarCount", "uBars", "uScroll", "uGlintLight", "uWaterReact", "uTime", "uWaterTime",
+        "uIdle", "uBarCount", "uBars", "uGlintLight", "uWaterReact", "uTime", "uWaterTime",
         "uTraceCount", "uTraceHeads", "uTraceDepths", "uSwell", "uSwellRings", "uSwellFronts", "uRayLight", "uRayFan", "uRayColour"},
     "skyline": _POSE | _REACTION_STATE | {"uMidband", "uRidgeLight"},
     "sky": _POSE | _CELESTIAL_TIME | {"uMidband", "uBeatPulse", "uBeatStarCount", "uBeatStarCells"},
 }
-#: How fast Separate Beams come and go: a new set of them every 22 s, each easing into the next.
-SHAFT_DRIFT = 0.045
+#: How fast Separate Beams come and go: a new set of them every 22 s, each easing into the next; a whole number of the
+#: drift's rounds (``neon_rays.BEAM_SETS``) in one round of the shaders' clock (``steady_clock``).
+SHAFT_DRIFT = 185.0 / 4096.0
 #: How the rays fall off with their way from the light at full Separate Beams (``uThrow``; 1: the plain mean of the way).
 BEAM_THROW = 0.55
 #: Where an eclipse's rays run out from: this far from its middle toward its lit side, in radii.
@@ -286,7 +289,7 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     basin["uBarCount"] = terms["count"]
     basin["uBars"] = _padded(terms["levels"], _array_numbers("basin", "uBars"))
     basin["uHeightScale"] = float(parameter(parameters, "spectrum_height_scale"))
-    basin["uScroll"] = 0.6 * float(parameter(parameters, "shockwave_grid_scroll")) * float(state.animation_time)
+    basin["uScroll"] = 0.6 * float(parameter(parameters, "shockwave_grid_scroll"))
     for uniform, key in (("uLineColor", "line_color"), ("uCrestColor", "crest_color"), ("uWaterColor", "water_color")):
         basin[uniform] = tuple(rgba(parameter(parameters, "shockwave_grid_" + key)))
     basin["uFloor"] = float(parameter(parameters, "shockwave_grid_floor"))
@@ -324,8 +327,8 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
     basin["uTraceCentre"] = _lake_middle(terrain, half_width)
     basin["uTerrainSize"] = int(terrain["size"])
     basin["uLand"] = sky["uLand"]
-    basin["uTime"] = float(state.animation_time)
-    basin["uWaterTime"] = float(state.water_swell.clock) if basin["uSwell"][3] > 0.0 else basin["uTime"]
+    basin["uTime"] = steady(state.animation_time)
+    basin["uWaterTime"] = steady(state.water_swell.clock) if basin["uSwell"][3] > 0.0 else basin["uTime"]
     basin["uWaterDetail"] = float(parameter(parameters, "shockwave_grid_water_detail"))
     basin["uReflection"] = float(parameter(parameters, "shockwave_grid_water_reflection"))
     # The marks' diameter in physical pixels (``_draw_scene``; the card's own scale, the marks' style).
@@ -362,6 +365,13 @@ def _all_values(logical: Any, geometry: dict, terms: dict | None = None) -> dict
 
 #: The record's own fields beyond the members (``record_fields``).
 EVENT_FLOATS = 4
+
+
+def shaft_drift(seconds: float) -> float:
+    """How far the beams have come and gone since the start: it goes round, so its steps never grow coarse."""
+    from rendering.gl_programs.neon_rays import BEAM_SETS
+
+    return math.fmod(SHAFT_DRIFT * float(seconds), BEAM_SETS)
 
 
 def _shaft(parameters, terms: dict, geometry: dict, animation_time: float, sea: float = 0.0) -> dict[str, Any]:
@@ -405,7 +415,7 @@ def _shaft(parameters, terms: dict, geometry: dict, animation_time: float, sea: 
     return {"shaft_on": 1, "rays_u_light": (float(px / width), float(1.0 - py / height)),
             "u_shaft_colour": _lifted(light.colour, sea),
             "rays_u_fan": (*lit, lean, _body_radius(terms)),
-            "rays_u_beams": (beams, SHAFT_DRIFT * float(animation_time) if beams > 0.0 else 0.0, float(height / vh))}
+            "rays_u_beams": (beams, shaft_drift(animation_time) if beams > 0.0 else 0.0, float(height / vh))}
 
 
 def _eclipse_light(lit: tuple[float, float], radius: float) -> tuple[float, float]:
@@ -432,7 +442,7 @@ def moonlight(parameters, terms: dict, geometry: dict, animation_time: float, se
     radius = _body_radius(terms)
     aside, below = _eclipse_light(way, radius)
     return {"uRayLight": ((light.item_point[0] - x) / height + aside, (light.item_point[1] - y) / height + below,
-                          SHAFT_DRIFT * animation_time, float(geometry["size"][1])),
+                          shaft_drift(animation_time), float(geometry["size"][1])),
             "uRayFan": (*way, lean, radius), "uRayColour": _lifted(light.colour, sea)}
 
 

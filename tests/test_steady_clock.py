@@ -68,3 +68,59 @@ def test_concrete_rain_never_works_anything_out_from_a_float_of_seconds():
             bare = re.sub(r"clock(Runs|Turns|Swings)\((SECONDS|FALLING|WEATHER),", "", line)
             if not line.startswith(("CLOCKS_GLSL", "#")):
                 assert not re.search(r"\b(SECONDS|FALLING|WEATHER)\b|u_clock\.|u_waves\.[zw]", bare), (path.name, line[:120])
+
+
+def test_neon_lake_never_works_anything_out_from_a_float_of_seconds():
+    """The same for its two clocks: each is asked for a pace, or handed on whole to the text that asks."""
+    asked = r"clock(Runs|Turns|Swings)\((uTime|uWaterTime|time|clock),"
+    handed = r"(basinSwell(Height)?|sceneHeightfieldWaterCurveCoordinates)\([^;]*?\b(uTime|uWaterTime|time)[,)]|(uniform )?vec2 (uTime|uWaterTime|time|clock)[;,)]"
+    read = 0
+    for path in (*sorted((ROOT / "rendering/gl_programs").glob("neon_*.py")), ROOT / "rendering/gl_programs/heightfield_glsl.py"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            code = line.split("//")[0]
+            read += len(re.findall(asked, code))
+            bare = re.sub(handed, "", re.sub(asked, "", code))
+            assert not re.search(r"\b(uTime|uWaterTime)\b", bare), (path.name, line[:120])
+            if path.name == "neon_swell.py" and ";" in code:
+                assert not re.search(r"\btime\b", bare), (path.name, line[:120])
+    assert read > 40
+
+
+@pytest.mark.parametrize("start", (5.0, 86400.0, 60 * 86400.0, AROUND - 0.2))
+def test_a_splash_grows_older_evenly_whatever_side_of_a_step_a_frame_falls(qt_app, start):
+    """Its age is whole steps from the record and what the clock is past the newest: together they are the time."""
+    from core.surface_field import STEPS_PER_SECOND, steps_due
+    from rendering.gl_programs import neon_rain
+    from tests.test_scene3d_glsl_mirrors import _GlslProbe
+
+    past = re.search(r"float now = .*?;", neon_rain._SPLASH).group()
+    # Every 180th of a second, on a step and a hair to both sides of it.
+    first = math.ceil(start * STEPS_PER_SECOND)
+    times = sorted(first / STEPS_PER_SECOND + n / 180.0 + off for n in range(60) for off in (-2e-6, 0.0, 2e-6))
+    rows = [[(*steady(t), *divmod(steps_due(t), 4096))] for t in times]
+    probe = _GlslProbe()
+    try:
+        now = probe.run(f"ivec2 due = ivec2(0, 4096 * int(arg(0).z) + int(arg(0).w)); vec2 uTime = arg(0).xy; {past} FragColor = vec4(now);",
+                        rows, STEADY_CLOCK_GLSL + neon_rain._HEAD.replace("#version 460 core\n", ""))[:, 0]
+    finally:
+        probe.close()
+    age = np.array([steps_due(t) - steps_due(times[0]) for t in times]) + now.astype(float)
+    assert np.abs((age - age[0]) - (np.array(times) - times[0]) * STEPS_PER_SECOND).max() < 0.01
+
+
+def test_the_beams_come_round_to_the_first_and_their_drift_never_grows(qt_app):
+    from rendering.gl_programs.neon_rays import BEAM_NOISE_GLSL, BEAM_SETS
+    from rendering.native.shockwave_grid_values import shaft_drift
+    from tests.test_scene3d_glsl_mirrors import _GlslProbe
+
+    late = [shaft_drift(1000.0 * 86400.0 + n / 90.0) for n in range(90)]
+    assert max(late) < BEAM_SETS and np.diff(np.float32(late)).min() > 0.0
+    assert shaft_drift(AROUND + 5.0) == shaft_drift(5.0)
+    probe = _GlslProbe()
+    try:
+        for pace in (1.0, 1.2, 1.3, 1.4, 1.7):
+            seen = probe.run("FragColor = vec4(rayRing(arg(0).x, 53, arg(0).y * arg(0).z, 3));",
+                             [[(turn, drift, pace)] for turn in np.linspace(0.0, 0.97, 40) for drift in (BEAM_SETS - 0.001, 0.0)], BEAM_NOISE_GLSL)[:, 0]
+            assert np.abs(seen[::2] - seen[1::2]).max() < 1e-3 and np.ptp(seen) > 0.3
+    finally:
+        probe.close()

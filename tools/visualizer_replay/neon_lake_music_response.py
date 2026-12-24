@@ -364,6 +364,7 @@ class _LandHeights:
     def _values(self, mode_state, reaction=True):
         from rendering.gl_programs.neon_lake_basin_program import NEON_DEFAULTS
         from rendering.gl_programs.shockwave_grid_program import SHOCKWAVE_EVENTS, shockwave_event_records
+        from rendering.gl_programs.steady_clock import steady
         from rendering.quick.visualizer.implementations import shockwave_grid as renderer
         from rendering.quick.visualizer.implementation_values import parameter
 
@@ -388,7 +389,7 @@ class _LandHeights:
         values["uTerrainSize"] = int(terrain["size"])
         values["uLand"] = (float(parameter(parameters, "shockwave_grid_terrain_height")),
                            float(parameter(parameters, "shockwave_grid_terrain_detail")))
-        values["uTime"] = float(mode_state.animation_time)
+        values["uTime"] = steady(mode_state.animation_time)
         values["uWaterDetail"] = float(parameter(parameters, "shockwave_grid_water_detail"))
         records = SHOCKWAVE_EVENTS.pack(events or [{"age": 0.0, "x": 0.0, "z": 0.0, "strength": 0.0}])
         return values, records

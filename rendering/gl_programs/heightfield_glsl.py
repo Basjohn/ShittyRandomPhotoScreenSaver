@@ -1,5 +1,7 @@
 """Opt-in GPU mirror of the canonical bilinear heightfield sampler."""
 
+from rendering.gl_programs.steady_clock import STEADY_CLOCK_GLSL
+
 HEIGHTFIELD_GLSL = """
 float sceneHeightfield(sampler2D field, int size, vec2 uv) {
     // Canonical UV endpoints are the centres of the first and last texels.
@@ -30,7 +32,7 @@ float sceneHeightfieldCurve(sampler2D field,int size,vec2 uv) {
 }
 """
 
-HEIGHTFIELD_WIRE_GLSL = """
+HEIGHTFIELD_WIRE_GLSL = STEADY_CLOCK_GLSL + """
 vec2 sceneHeightfieldCurveCoordinates(vec2 uv,float height) {
     return uv+vec2(0.045*sin(uv.y*7.0+height*2.0),
                    0.035*sin(uv.x*6.0-height*3.0));
@@ -48,9 +50,10 @@ float sceneHeightfieldCurveWire(vec2 uv,float height,float cells,float pixels) {
 }
 // Two continuous, coherent families on the displaced surface. The lake
 // does not inherit the terrain's diagonal drafting pattern.
-vec2 sceneHeightfieldWaterCurveCoordinates(vec2 uv,float height,float cells) {
-    return (uv+vec2(0.055*sin(uv.y*5.0+height*3.0),
-                    0.025*sin(uv.x*7.0-height*2.0)))*vec2(cells*0.4,cells*0.9);
+// clock, pace: how fast they run along uv.y (``steady_clock``).
+vec2 sceneHeightfieldWaterCurveCoordinates(vec2 uv,float height,float cells,vec2 clock,float pace) {
+    return (uv+vec2(0.055*sin(uv.y*5.0+clockSwings(clock,pace*5.0)+height*3.0),
+                    0.025*sin(uv.x*7.0-height*2.0)))*vec2(cells*0.4,cells*0.9)+vec2(0.0,clockRuns(clock,pace*cells*0.9));
 }
 float sceneHeightfieldWaterContour(float height,float cells) { return height*cells*0.6; }
 // The water's curves at their coordinates and contour (the two functions above), with their screen widths (fwidth)

@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import math
 
+from rendering.gl_programs.steady_clock import STEADY_CLOCK_GLSL
+
 #: The most rings drawn at once: a hit's is spent in ``SWELL_RING_SPENT`` seconds, a strong one's on a running sea, which
 #: carries it to both ends of the lake, in ``SWELL_RING_LIFE``; two hits' stand at least ``SWELL_RING_APART`` apart.
 SWELL_RINGS = 12
@@ -41,8 +43,8 @@ _TRAINS = ", ".join(f"vec4({2.0 * math.pi / length:.5f}, {SWELL_STEEP[index >= S
 _GROUPS = ", ".join(f"vec3({2.0 * math.pi / group:.5f}, {2.0 * math.pi / math.sqrt(length) * SWELL_PACE:.5f}, "
                     f"{1.2 - 0.5 * index / (SWELL_LONG - 1):.5f})" for index, (length, _way, group) in enumerate(SWELL_TRAINS))
 
-SWELL_GLSL = f"""
-uniform float uWaterTime;                   // the lake's own clock: slow while nothing plays under Water Swell, else the scene's
+SWELL_GLSL = STEADY_CLOCK_GLSL + f"""
+uniform vec2 uWaterTime;                    // the lake's own clock (steady_clock): slow while nothing plays under Water Swell, else the scene's
 uniform vec4 uSwell;                        // the sea; the voice's chop on it; how many rings; how far the swell is the lake's water (0: off)
 uniform vec4 uSwellRings[{SWELL_RINGS}];                // x, z, seconds since the hit, strength
 uniform float uSwellFronts[{SWELL_RINGS}];             // how sudden each was: how steep its front
@@ -56,7 +58,7 @@ const vec3 SWELL_GROUP[{len(SWELL_TRAINS)}] = vec3[{len(SWELL_TRAINS)}]({_GROUPS
 // finest: what a pixel spans here; waves near that size lie flat.
 // lamp: how much of its light the ring here shows, the same all along it: it comes up with the ring and goes with it (x);
 // how young it is (y); how steep it is here, as a share of its steepest (z).
-vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring, out vec3 lamp) {{
+vec4 basinSwell(vec2 p, float finest, vec2 time, out vec4 ring, out vec3 lamp) {{
     vec4 sum = vec4(0.0);
     ring = vec4(0.0, 0.0, 0.0, 1.0);
     lamp = vec3(1.0, 0.0, 1.0);
@@ -68,12 +70,14 @@ vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring, out vec3 lamp) 
         if (drive * seen <= 0.001) continue;
         vec2 way = train.zw, side = vec2(way.y, -way.x);
         float at = dot(p, way), beside = dot(p, side), group = SWELL_GROUP[i].x, n = float(i);
-        float run = train.x * at - SWELL_GROUP[i].y * time + 1.7 * n;
+        // What stands still of a wave and how far it has run are kept apart: the clock is asked for each pace by itself.
+        float pace = SWELL_GROUP[i].y, still = train.x * at + 1.7 * n, run = still - clockSwings(time, pace);
         // Every crest is its own: where along it the water stands high, and how it bows, moves on from each to the next by a
         // share of a turn that no whole number of crests makes up. Were it the place's, a hump would come back at one spot.
-        float lump = 1.15 * group * beside + 0.381966 * run + 2.3 * n, bow = 1.31 * group * beside - 0.276393 * run - 0.7 * n;
+        float lump = 1.15 * group * beside + 0.381966 * still - clockSwings(time, 0.381966 * pace) + 2.3 * n;
+        float bow = 1.31 * group * beside - 0.276393 * still + clockSwings(time, 0.276393 * pace) - 0.7 * n;
         // Its groups drift at half its pace.
-        float crowd = 0.58 + 0.42 * sin(group * at - 0.5 * group / train.x * SWELL_GROUP[i].y * time + 1.9 * n), stands = 0.58 + 0.42 * sin(lump);
+        float crowd = 0.58 + 0.42 * sin(group * at - clockSwings(time, 0.5 * group / train.x * pace) + 1.9 * n), stands = 0.58 + 0.42 * sin(lump);
         float phase = run + 0.5 * sin(bow);
         // exp(sin): sharp crests over long troughs, its mean taken off.
         float crest = exp(sin(phase) - 1.0), high = 1.5 * drive * seen * train.y * crowd;
@@ -134,7 +138,7 @@ vec4 basinSwell(vec2 p, float finest, float time, out vec4 ring, out vec3 lamp) 
     if (shine.w > 1e-5) lamp = shine.xyz / shine.w;
     return sum;
 }}
-float basinSwellHeight(vec2 p, float time) {{ vec4 ring; vec3 lamp; vec4 sea = basinSwell(p, 0.0, time, ring, lamp); return sea.x + ring.x; }}
+float basinSwellHeight(vec2 p, vec2 time) {{ vec4 ring; vec3 lamp; vec4 sea = basinSwell(p, 0.0, time, ring, lamp); return sea.x + ring.x; }}
 """
 
 __all__ = ["SWELL_GLSL", "SWELL_RINGS", "SWELL_RING_APART", "SWELL_RING_LIFE", "SWELL_RING_SPENT", "SWELL_TRAINS"]

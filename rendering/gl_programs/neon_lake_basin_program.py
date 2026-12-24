@@ -393,7 +393,7 @@ NEON_FAR_GROUND_GLSL = _GRID_GLSL + _FAR_LAND_GLSL + _DISTANT_DROP_GLSL
 
 _TERRAIN = SHORE_HEIGHT_GLSL + REACTION_GLSL + _GROUND_GLSL + SWELL_GLSL + """
 uniform vec2 uLand; // height, static detail
-uniform float uTime;
+uniform vec2 uTime;  // the scene's clock (steady_clock)
 uniform float uWaterDetail;
 uniform sampler2D uShoreMap; // the visible shoreline as one smooth curve (neon_shore): cells from it, above 0 over water
 uniform int uPass; // 0 reflected land, 1 complete surface
@@ -491,7 +491,7 @@ vec3 basinSurface(vec2 uv, out float crest, out float energy) {
     // The waves run up to the smooth shoreline and settle there, so the water's edge never moves and never shows a cell.
     float shore=basinShore(uv);
     if (basinWet(uv,base,shore)) {
-        float ripple=WATER_PEAK*tanh(wave.x/WATER_PEAK)+0.0025*uWaterDetail*sin(15.0*p.x+18.0*p.y+0.4*uWaterTime);
+        float ripple=WATER_PEAK*tanh(wave.x/WATER_PEAK)+0.0025*uWaterDetail*sin(15.0*p.x+18.0*p.y+clockSwings(uWaterTime,0.4));
         height=smoothstep(0.0,SHORE_WAVE,shore)*ripple-basinDistantDrop(uv);
     } else {
         height=basinLandHeight(uv,base,basinCurve(uv));
@@ -589,7 +589,7 @@ void main() {
     if (uPass == 0) {
         world.y = -world.y;
         world.x += (0.015+0.035*min(abs(world.y),1.0))*uWaterDetail
-                   *sin(world.z*65.0+uWaterTime*0.18);
+                   *sin(world.z*65.0+clockSwings(uWaterTime,0.18));
     }
     vWorld = world;
     vUv = aUv;
@@ -666,7 +666,7 @@ uniform vec4 uLineColor;
 uniform vec4 uCrestColor;
 uniform vec4 uWaterColor;
 uniform float uReflection;
-uniform float uScroll;
+uniform float uScroll;            // how fast the water's lines run up the lake, on the scene's clock
 uniform float uFloor;
 uniform float uGlow;
 uniform float uEdgePx;
@@ -746,7 +746,7 @@ float basinRipple(vec2 xz,float perPixel,out vec2 slope) {
     vec2 g=vec2(0.0);
     for (int i=0;i<6;++i) {
         float fade=clamp(2.0-length(K[i].xy)*perPixel*2.2,0.0,1.0);   // gone below ~3 pixels a wave
-        float phase=dot(K[i].xy,w)+0.11*K[i].z*uWaterTime+float(i)*1.7;
+        float phase=dot(K[i].xy,w)+clockSwings(uWaterTime,0.11*K[i].z)+float(i)*1.7;
         height+=K[i].w*fade*sin(phase);
         g+=K[i].w*fade*K[i].xy*cos(phase);
         total+=K[i].w;
@@ -756,16 +756,19 @@ float basinRipple(vec2 xz,float perPixel,out vec2 slope) {
 }
 #ifndef NEON_RAIN
 const float GLINT_STEEP=0.17;
+// A cell of what runs with the clock goes round with it (clockRuns), the same one within 512 of 0.
+int basinRound(int cell) { return ((cell+512)&1023)-512; }
 float basinRippleNoise(ivec2 cell) {
     uint x=uint(cell.x)*1597334677u^uint(cell.y)*3812015801u;
     x=(x^(x>>16))*2246822519u; x=(x^(x>>13))*3266489917u;
     return float((x^(x>>16))>>8)/16777215.0;
 }
-// How smooth noise rises along each axis here.
+// How smooth noise that runs along y rises along each axis here.
 vec2 basinRippleSlope(vec2 p) {
     ivec2 cell=ivec2(floor(p));
     vec2 f=fract(p),u=f*f*(3.0-2.0*f),rise=6.0*f*(1.0-f);
-    float a=basinRippleNoise(cell),b=basinRippleNoise(cell+ivec2(1,0)),c=basinRippleNoise(cell+ivec2(0,1)),d=basinRippleNoise(cell+ivec2(1,1));
+    int up=basinRound(cell.y),next=basinRound(cell.y+1);
+    float a=basinRippleNoise(ivec2(cell.x,up)),b=basinRippleNoise(ivec2(cell.x+1,up)),c=basinRippleNoise(ivec2(cell.x,next)),d=basinRippleNoise(ivec2(cell.x+1,next));
     return rise*vec2(b-a+(a-b-c+d)*u.y,c-a+(a-b-c+d)*u.x);
 }
 vec2 basinAhead() { return normalize(vec2(-uBack.x,-uBack.z)+vec2(1e-5,0.0)); }
@@ -783,7 +786,7 @@ vec3 basinWavelets(vec3 world,vec2 span) {
         float seen=1.0-smoothstep(mix(0.3,0.20,uSwell.w),mix(0.95,0.60,uSwell.w),fine*max(reach.x,reach.y)),steep=i<2 ? 0.6*GLINT_STEEP : GLINT_STEEP;
         // Under Water Swell a wavelet that would stand taller than a stroke in the picture stays low: no pools of light.
         if (uSwell.w>0.0) steep*=mix(1.0,mix(1.5,0.10,smoothstep(0.005,0.0175,tall/fine)),uSwell.w);
-        if (seen>0.0) slope+=seen*steep*basinRippleSlope(at*fine+vec2(17.0*float(i),(i%2==0 ? 0.11 : -0.09)*sqrt(fine)*uWaterTime));
+        if (seen>0.0) slope+=seen*steep*basinRippleSlope(at*fine+vec2(17.0*float(i),clockRuns(uWaterTime,(i%2==0 ? 0.11 : -0.09)*sqrt(fine))));
         loose+=(1.0-seen*seen)*0.12*steep*steep;
         fine*=2.07; at=turned*at; turned=transpose(turned);
     }
@@ -797,10 +800,11 @@ float basinSparkle(vec3 world,vec2 span) {
     vec2 both=vec2(0.0);
     for (int i=0; i<2; ++i) {
         float fine=exp2(whole+float(i));
-        vec2 p=at*fine+vec2(31.0*(whole+float(i)),0.5*uWaterTime),f=fract(p),u=f*f*(3.0-2.0*f);
+        vec2 p=at*fine+vec2(31.0*(whole+float(i)),clockRuns(uWaterTime,0.5)),f=fract(p),u=f*f*(3.0-2.0*f);
         ivec2 cell=ivec2(floor(p));
-        both[i]=mix(mix(basinRippleNoise(cell),basinRippleNoise(cell+ivec2(1,0)),u.x),
-                    mix(basinRippleNoise(cell+ivec2(0,1)),basinRippleNoise(cell+ivec2(1,1)),u.x),u.y);
+        int up=basinRound(cell.y),next=basinRound(cell.y+1);
+        both[i]=mix(mix(basinRippleNoise(ivec2(cell.x,up)),basinRippleNoise(ivec2(cell.x+1,up)),u.x),
+                    mix(basinRippleNoise(ivec2(cell.x,next)),basinRippleNoise(ivec2(cell.x+1,next)),u.x),u.y);
     }
     return smoothstep(0.42,0.80,mix(both.x,both.y,part));
 }
@@ -826,37 +830,43 @@ float basinWaterGlint(vec3 world,vec3 wavelets,vec2 span) {
 // Noise along one line, -1 to 1, straight from one turn to the next.
 float basinRippleLine(float at,int salt) {
     float cell=floor(at),f=at-cell;
-    return 2.0*mix(basinRippleNoise(ivec2(int(cell),salt)),basinRippleNoise(ivec2(int(cell)+1,salt)),f)-1.0;
+    return 2.0*mix(basinRippleNoise(ivec2(basinRound(int(cell)),salt)),basinRippleNoise(ivec2(basinRound(int(cell)+1),salt)),f)-1.0;
 }
 // Level strokes in the picture, a few pixels tall and tapered to both ends, one size easing into the next with distance:
-// at: beside the path in the picture, and up the lake; size: strokes to a scene height, in twos; tilt: how they lie.
+// at: beside the path in the picture, and up the lake (which they run by themselves, BESIDE_RUNS a second); size: strokes to a
+// scene height, in twos; tilt: how they lie.
+const float BESIDE_RUNS=0.030;
 float basinStrokes(vec2 at,float size,float tilt,int salt) {
     float whole=floor(size),part=size-whole;
     vec2 both=vec2(0.0);
     for (int i=0; i<2; ++i) {
-        vec2 p=vec2(11.0*at.x+0.37*(whole+float(i)),at.y*exp2(whole+float(i))+tilt*at.x),f=fract(p),u=f*f*(3.0-2.0*f);
-        ivec2 cell=ivec2(floor(p))+ivec2(salt*(int(whole)+i),salt);
-        both[i]=mix(mix(basinRippleNoise(cell),basinRippleNoise(cell+ivec2(1,0)),u.x),
-                    mix(basinRippleNoise(cell+ivec2(0,1)),basinRippleNoise(cell+ivec2(1,1)),u.x),u.y);
+        float rows=exp2(whole+float(i));
+        vec2 p=vec2(11.0*at.x+0.37*(whole+float(i)),at.y*rows+clockRuns(uWaterTime,BESIDE_RUNS*rows)+tilt*at.x),f=fract(p),u=f*f*(3.0-2.0*f);
+        ivec2 cell=ivec2(floor(p));
+        int across=cell.x+salt*(int(whole)+i),up=basinRound(cell.y)+salt,next=basinRound(cell.y+1)+salt;
+        both[i]=mix(mix(basinRippleNoise(ivec2(across,up)),basinRippleNoise(ivec2(across+1,up)),u.x),
+                    mix(basinRippleNoise(ivec2(across,next)),basinRippleNoise(ivec2(across+1,next)),u.x),u.y);
     }
     return mix(both.x,both.y,part);
 }
-// Where this water lies: beside the light's path in the picture, and up the lake as it runs.
+// Where this water lies: beside the light's path in the picture, and up the lake.
 vec2 basinBeside(vec3 world) {
     vec3 middle=normalize(uEye-world)+normalize(uBodyPosition-world);
     vec2 heading=basinAhead();
-    return vec2(-dot(middle.xz,vec2(-heading.y,heading.x)),dot(world.xz,heading)+0.030*uWaterTime);
+    return vec2(-dot(middle.xz,vec2(-heading.y,heading.x)),dot(world.xz,heading));
 }
 // Smooth noise along one row of strokes.
 float basinAlongRow(int row,float along,int salt) {
     float cell=floor(along),f=along-cell;
     f=f*f*(3.0-2.0*f);
-    return mix(basinRippleNoise(ivec2(int(cell)+salt,row)),basinRippleNoise(ivec2(int(cell)+salt+1,row)),f);
+    return mix(basinRippleNoise(ivec2(basinRound(int(cell))+salt,row)),basinRippleNoise(ivec2(basinRound(int(cell)+1)+salt,row)),f);
 }
-// Rows that stand closer here and wider there: which row a height lies in (x) and how fast they follow each other (y).
-vec2 basinRows(float up,int salt) {
-    float cell=floor(0.31*up),f=0.31*up-cell,from=basinRippleNoise(ivec2(int(cell),salt)),to=basinRippleNoise(ivec2(int(cell)+1,salt));
-    return vec2(up+1.30*mix(from,to,f*f*(3.0-2.0*f)),1.0+1.30*0.31*(to-from)*6.0*f*(1.0-f));
+// Rows that stand closer here and wider there: which row a height lies in (x) and how fast they follow each other (y). up: a
+// height that stands still; pace: how fast the rows run over it.
+vec2 basinRows(float up,float pace,int salt) {
+    float at=0.31*up+clockRuns(uWaterTime,0.31*pace),cell=floor(at),f=at-cell;
+    float from=basinRippleNoise(ivec2(basinRound(int(cell)),salt)),to=basinRippleNoise(ivec2(basinRound(int(cell)+1),salt));
+    return vec2(up+clockRuns(uWaterTime,pace)+1.30*mix(from,to,f*f*(3.0-2.0*f)),1.0+1.30*0.31*(to-from)*6.0*f*(1.0-f));
 }
 // The thin lines light draws on near water: two webs that lean against each other and cross (x, y), a finer one that
 // glitters (z), and the two webs again with a broader pen and longer strokes (w), each 0..1. Every row holds one line that
@@ -866,18 +876,20 @@ vec4 basinGlintLines(vec2 at,float fine) {
     float size=log2(1.0/(7.5*fine)),whole=floor(size),part=size-whole;
     vec4 both[2];
     for (int i=0; i<2; ++i) {
-        float rows=exp2(whole+float(i));
+        float rows=exp2(whole+float(i)),runs=BESIDE_RUNS*rows;
         both[i]=vec4(0.0);
         for (int k=0; k<3; ++k) {
             // Their lean wanders, or two webs of one angle each are a net.
-            vec2 p=k==2 ? vec2(26.0*at.x+0.9*uWaterTime,1.6*at.y*rows+4.0*at.x)
-                        : vec2(8.0*at.x+0.37*(whole+float(i)),at.y*rows+(k==0 ? 11.0 : -9.0)*at.x+1.2*sin(7.0*at.x+0.21*at.y*rows+2.1*float(k)));
+            vec2 p=k==2 ? vec2(26.0*at.x,1.6*at.y*rows+4.0*at.x)
+                        : vec2(8.0*at.x+0.37*(whole+float(i)),at.y*rows+(k==0 ? 11.0 : -9.0)*at.x+1.2*sin(7.0*at.x+0.21*at.y*rows+clockSwings(uWaterTime,0.21*runs)+2.1*float(k)));
             int salt=(41+18*k)*(int(whole)+i);
-            vec2 stands=k==2 ? vec2(p.y,1.0) : basinRows(p.y,salt+3181);
-            int row=int(floor(stands.x));
+            vec2 stands=k==2 ? vec2(p.y+clockRuns(uWaterTime,1.6*runs),1.0) : basinRows(p.y,runs,salt+3181);
+            int row=basinRound(int(floor(stands.x)));
             float kind=k==2 ? 0.0 : basinRippleNoise(ivec2(row,salt+5639)),pen=k==2 ? 1.6 : mix(1.30,0.55,kind);
-            float off=abs(fract(stands.x)-mix(0.28,0.72,basinAlongRow(row,p.x,salt)))/(pen*stands.y*rows*fine);
-            float lasts=basinAlongRow(row,1.7*mix(0.7,2.8,kind*kind)*p.x,salt+7919),on=smoothstep(0.40,0.72,lasts);
+            // The finer web slides along its rows too.
+            float slides=k==2 ? 0.9 : 0.0,lengths=1.7*mix(0.7,2.8,kind*kind);
+            float off=abs(fract(stands.x)-mix(0.28,0.72,basinAlongRow(row,p.x+clockRuns(uWaterTime,slides),salt)))/(pen*stands.y*rows*fine);
+            float lasts=basinAlongRow(row,lengths*p.x+clockRuns(uWaterTime,lengths*slides),salt+7919),on=smoothstep(0.40,0.72,lasts);
             both[i][k]=on*(1.0-smoothstep(0.7*on,0.7*on+0.9,off));
             on=smoothstep(0.20,0.58,lasts);
             if (k<2) both[i].w=max(both[i].w,on*(1.0-smoothstep(on,on+1.0,off)));
@@ -899,7 +911,7 @@ float basinSwellPath(vec3 world,vec3 wavelets,vec2 lean,vec2 span,vec2 at,vec4 l
     vec3 middle=sight/distant+normalize(uBodyPosition-world);
     vec2 heading=basinAhead();
     float voice=uSwell.y,aside=at.x,down=log(distant),wide=max((1.0+1.1*voice)*mix(0.55,1.0,keep),1.0);   // never less than at rest
-    float sway=0.030*basinRippleLine(10.0*down+0.16*uWaterTime,11)+0.021*basinRippleLine(27.0*down+0.23*uWaterTime,29);
+    float sway=0.030*basinRippleLine(10.0*down+clockRuns(uWaterTime,0.16),11)+0.021*basinRippleLine(27.0*down+clockRuns(uWaterTime,0.23),29);
     // A ring bends the core where it crosses it; what its shoulder shows of it a second time is drawn by itself (struck).
     float bend=0.05*tanh(18.0*lean.x*middle.y);
     float pen=mix(0.014,0.021,smoothstep(1.7,1.0,distant))*wide,off=(aside-sway-bend-0.70*wavelets.x*middle.y)/pen;
@@ -1047,27 +1059,26 @@ void main() {
         if (uWaterLines.x>0.0) {
             // Shining water's ripple network (below).
             vec2 wp=vWorld.xz*0.75;
-            rippleField=sin(wp.x*7.0+wp.y*11.0+uWaterTime*0.12)+sin(-wp.x*9.0+wp.y*13.0-uWaterTime*0.1)
-                        +0.7*sin(wp.x*3.0-wp.y*17.0+uWaterTime*0.08+vWorld.y*8.0);
+            rippleField=sin(wp.x*7.0+wp.y*11.0+clockSwings(uWaterTime,0.12))+sin(-wp.x*9.0+wp.y*13.0-clockSwings(uWaterTime,0.1))
+                        +0.7*sin(wp.x*3.0-wp.y*17.0+clockSwings(uWaterTime,0.08)+vWorld.y*8.0);
             rippleChange=fwidth(rippleField);
             // The water's curves, sheen and shore rings (below).
-            vec2 curveUv=vUv+vec2(0.0,uScroll/SHOCKWAVE_DEPTH);
-            waveCoordinates=sceneHeightfieldWaterCurveCoordinates(curveUv,vWorld.y,uCurveCells);
+            waveCoordinates=sceneHeightfieldWaterCurveCoordinates(vUv,vWorld.y,uCurveCells,uTime,uScroll/SHOCKWAVE_DEPTH);
             waveContour=sceneHeightfieldWaterContour(vWorld.y,uCurveCells);
             waveCoordinateWidths=fwidth(waveCoordinates);
             waveContourWidth=fwidth(waveContour);
-            sheenPerPixel=fwidth((vWorld.z+0.25*uScroll)*26.0+0.35*sin(vWorld.x*5.0)+vWorld.y*9.0);
+            sheenPerPixel=fwidth(vWorld.z*26.0+0.35*sin(vWorld.x*5.0)+vWorld.y*9.0);
             float bankUv=max(shore,0.0)/(float(uTerrainSize-1)*uTerrainGrid.z);
-            ringPerPixel=fwidth(bankUv*36.0-uWaterTime*0.06);
+            ringPerPixel=fwidth(bankUv*36.0);
         }
         if (uWaterReact>0.0 && uWaterLines.x>0.0) {
             // Water Reaction's two crossing ripple families (below).
             vec2 rq=vWorld.xz*2.2;
             // Each family is warped by two slow fields, so the cells are irregular (caustic light), not a ruled grid.
-            reactA=sin(rq.x*4.1+rq.y*6.3+0.16*uWaterTime+1.1*sin(rq.y*2.3-rq.x*1.3+0.07*uWaterTime)
-                       +0.45*sin(rq.x*5.3+rq.y*3.7-0.05*uWaterTime));
-            reactB=sin(-rq.x*4.7+rq.y*5.6-0.13*uWaterTime+1.1*sin(rq.y*2.1+rq.x*1.6-0.05*uWaterTime)
-                       +0.45*sin(-rq.x*4.9+rq.y*4.1+0.06*uWaterTime));
+            reactA=sin(rq.x*4.1+rq.y*6.3+clockSwings(uWaterTime,0.16)+1.1*sin(rq.y*2.3-rq.x*1.3+clockSwings(uWaterTime,0.07))
+                       +0.45*sin(rq.x*5.3+rq.y*3.7-clockSwings(uWaterTime,0.05)));
+            reactB=sin(-rq.x*4.7+rq.y*5.6-clockSwings(uWaterTime,0.13)+1.1*sin(rq.y*2.1+rq.x*1.6-clockSwings(uWaterTime,0.05))
+                       +0.45*sin(-rq.x*4.9+rq.y*4.1+clockSwings(uWaterTime,0.06)));
             reactWidthA=fwidth(reactA);
             reactWidthB=fwidth(reactB);
         }
@@ -1138,7 +1149,7 @@ void main() {
         if (uContourLines>0.0 && !water)
             coverage*=1.0-uContourLines*basinContourRegion(vUv,base);
         if (uPass==0) coverage*=uReflection*0.55*exp(-abs(vWorld.y)*1.5)*(1.0-0.6*uWaterShine)
-                           *smoothstep(-0.5,0.6,sin(reflectionPlane.z*95.0+uWaterTime*0.16));
+                           *smoothstep(-0.5,0.6,sin(reflectionPlane.z*95.0+clockSwings(uWaterTime,0.16)));
         float alpha=coverage*pointColour.a*distanceFade*detailFade;
         vec3 markLight=palette*gain;
         // Vertex Trace: the mark takes the trace's colour, with a light at the front's edge.
@@ -1216,7 +1227,7 @@ void main() {
                                                    uEdgePx);
         // The fine sheen lines drift with Scroll at a quarter of its pace: hairlines a few pixels apart moving a
         // pixel a frame read as shimmer noise over the whole lake rather than flowing water.
-        float ripple=(vWorld.z+0.25*uScroll)*26.0+0.35*sin(vWorld.x*5.0)+vWorld.y*9.0;
+        float ripple=vWorld.z*26.0+clockRuns(uTime,0.25*26.0*uScroll)+0.35*sin(vWorld.x*5.0)+vWorld.y*9.0;
         float distance=abs(fract(ripple-0.5)-0.5)/max(sheenPerPixel,1e-5);
         float sheen=1.0-smoothstep(0.0,0.65*uEdgePx,distance);
         // A shining surface shows its water, not a ruled grid: the resting curves fade, crests stay whole.
@@ -1229,7 +1240,7 @@ void main() {
         // Rings lapping out from every shore (concentric round an island), drifting slowly outward and
         // fading over open water; drawn as the network's lines, so they glow with it.
         float bankUv=max(shore,0.0)/(float(uTerrainSize-1)*uTerrainGrid.z);
-        float ringPhase=bankUv*36.0-uWaterTime*0.06;
+        float ringPhase=bankUv*36.0-clockRuns(uWaterTime,0.06);
         float ringPx=abs(fract(ringPhase)-0.5)/max(ringPerPixel,1e-5);
         float rings=(1.0-smoothstep(0.0,1.1*uEdgePx,ringPx))*exp(-bankUv/0.06)
                     *(1.0-smoothstep(0.12,0.22,ringPerPixel))*min(3.0*uWaterDetail,1.4)*(0.8+1.6*uWaterReact)
@@ -1248,8 +1259,8 @@ void main() {
         // Reflection has no land fill. Broken horizontal water bands split
         // the mirrored wires into trails instead of accumulated opaque slabs.
         vec2 p=reflectionPlane.xz;
-        float ripple=sin(p.y*65.0 + p.x*3.0 + uWaterTime*0.18)
-                    + 0.45*sin(p.y*117.0-p.x*11.0-uWaterTime*0.09);
+        float ripple=sin(p.y*65.0 + p.x*3.0 + clockSwings(uWaterTime,0.18))
+                    + 0.45*sin(p.y*117.0-p.x*11.0-clockSwings(uWaterTime,0.09));
         float breakup=mix(0.02,1.0,smoothstep(0.0,0.8,ripple));
         float decay=exp(-abs(vWorld.y)*1.5);
         shoreLight*=uWaterLines.y;
@@ -1355,8 +1366,9 @@ void main() {
     }
 #endif
     if (wetness>0.0 && uWaterShine>0.0) {
-        vec2 rp=vWorld.xz*vec2(9.0,13.0)+vec2(uWaterTime*0.06,-uWaterTime*0.045);
-        vec3 ripple=vec3(sin(rp.x)+0.5*sin(rp.y*1.7),0.0,cos(rp.y)+0.5*cos(rp.x*1.3));
+        vec2 rp=vWorld.xz*vec2(9.0,13.0);
+        vec3 ripple=vec3(sin(rp.x+clockSwings(uWaterTime,0.06))+0.5*sin(rp.y*1.7-clockSwings(uWaterTime,1.7*0.045)),0.0,
+                         cos(rp.y-clockSwings(uWaterTime,0.045))+0.5*cos(rp.x*1.3+clockSwings(uWaterTime,1.3*0.06)));
         // Water Detail 0: a still mirror; otherwise the slow swell and the small ripples tilt it.
         // The mirror leans only partly with the mesh's facets: their flat triangles, tilting as waves pass,
         // made the reflection jump in blotches from triangle to triangle (busy motion on a calm lake).

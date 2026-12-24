@@ -1,10 +1,10 @@
-"""Neon Lake's native record (Current_Plan.md N5.5, "The port"; persisted id ``shockwave_grid``), version 7.
+"""Neon Lake's native record (Current_Plan.md N5.5, "The port"; persisted id ``shockwave_grid``), version 8.
 
 A generic mode's runtime schema (D12, ``native_schema._RUNTIME_SCHEMA_MODULES``). The record carries what follows
 the frame: each program's state members (``rendering.native.shockwave_grid_values.STATE_MEMBERS``, named for their
 program, ``shockwave_grid_values.member_name``: the events' count, the bars, the mid-band mean and beat pulse, the
 music drive, the camera's pose with its terrain-floor eye, the Sun or Moon on its orbit, the beat-star cells, the
-cloud and nebula time terms, the scroll, the idle swell, the reaction's drives and off flag), the events' std430 rows
+cloud and nebula time terms, the clocks, the idle swell, the reaction's drives and off flag), the events' std430 rows
 as the renderer binds them (f32, with their used length in floats), the shaft light (on, its place in the scene's uv:
 the rays' ``rays_u_light``, and its colour times strength: the composite's ``u_shaft_colour``) and the skips
 (``drawn``, ``reflections``; ``shaft_on`` is one too, each holding ``drawn``). The camera
@@ -16,7 +16,8 @@ says when Growth's sites settle again; 3: Vertex Trace's fronts; 4, 17 Dec: the 
 ``sky_map``, which says when the mirrored sky is drawn again; 5, 17 Dec: ``shore_ground``, which says when the smooth
 shoreline is worked out again; 6, 22 Dec: the struck water's steps, its rain and the hits the music asks for,
 ``neon_rain``; 7, 23 Dec: Water Swell's sea, chop and rings with the lake's own clock, ``neon_swell``, and an eclipse's
-rays as the ground and the crest lines take them, ``neon_rays``).
+rays as the ground and the crest lines take them, ``neon_rays``; 8, 24 Dec: the two clocks as whole ticks,
+``steady_clock``, and the scroll a pace, which the Settings decide).
 """
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ from core.visualizer_engine.native_schema import (
 from core.visualizer_engine.packet_abi import MODE_CODES
 
 MODE_ID = "shockwave_grid"
-VERSION = 7
+VERSION = 8
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647
