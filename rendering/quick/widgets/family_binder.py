@@ -26,60 +26,29 @@ and descriptor contracts require.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 from typing import Any, Optional, Protocol, runtime_checkable
+from weakref import ref
 
+from core.feeds.config import FEED_WIDGET_IDS, feed_widget_config
 from core.logging.logger import get_logger
 from core.settings.default_contract import require_canonical_default
 from rendering.widget_descriptors import widget_route_admits_screen
+from rendering.widget_runtime_services import get_runtime_service_ids_for_presentation
 
+from .card_values import as_bool
 from .host import OrdinaryWidgetPresentationHost, OverlayWidgetGeometry
+from .surface_material import with_surface_material
+from .theme_projection import drawn_card_border_width_px, with_borderless
 
 logger = get_logger(__name__)
 
 
-def _enabled_flag(value: object, default: bool) -> bool:
-    """Coerce a canonical ``enabled`` value without importing family privates."""
-
-    if isinstance(value, bool):
-        return value
-    if isinstance(value, str):
-        normalized = value.strip().lower()
-        if normalized in {"true", "1", "yes", "on"}:
-            return True
-        if normalized in {"false", "0", "no", "off"}:
-            return False
-    if value is None:
-        return default
-    return bool(value)
-
-
-def _enabled_from_candidates(
-    widgets_config: Mapping[str, object],
-    candidate_ids: Sequence[str],
-) -> tuple[str, ...]:
-    """Filter explicit candidate instance ids by canonical per-instance enabled.
-
-    Missing instance state resolves only through the canonical Widget default
-    for that id; adapter ordering is never allowed to imply product behavior.
-    """
-
-    enabled: list[str] = []
-    for widget_id in candidate_ids:
-        values = widgets_config.get(widget_id, {})
-        if not isinstance(values, Mapping):
-            values = {}
-        default_enabled = bool(
-            require_canonical_default(f"widgets.{widget_id}.enabled")
-        )
-        if _enabled_flag(values.get("enabled", default_enabled), default_enabled):
-            enabled.append(widget_id)
-    return tuple(enabled)
-
-
-
-
-from .surface_material import with_surface_material  # noqa: E402  (style projection seam)
-from .theme_projection import drawn_card_border_width_px, with_borderless  # noqa: E402  (theme and user borders)
+def _switched_on(widgets_config: Mapping[str, object], section: str) -> bool:
+    """The stored ``enabled`` of one section; what is missing or empty is the canonical default, never "on"."""
+    values = widgets_config.get(section, {})
+    default = bool(require_canonical_default(f"widgets.{section}.enabled"))
+    return as_bool(values.get("enabled", default) if isinstance(values, Mapping) else default, default)
 
 
 def _attach_runtime_service(
@@ -312,10 +281,6 @@ class OrdinaryFamilyPresentationBinder:
         try:
             retired = bool(presentation.retire())
         finally:
-            from rendering.widget_runtime_services import (
-                get_runtime_service_ids_for_presentation,
-            )
-
             for service_id in get_runtime_service_ids_for_presentation(identity):
                 self._runtime_manager.retire_widget_service(service_id)
         if not retired:
@@ -703,7 +668,60 @@ class OrdinaryFamilyPresentationBinder:
 
 
 class FamilyAdapter:
-    """What every family does alike when a display takes one of its cards."""
+    """One family of cards: which of its cards are on, and how one is built.
+
+    A family says what it is in the attributes below and names its four classes in ``_classes``, imported there so that
+    a family that is off loads nothing. Any other method it has is what it does differently from the rest.
+    """
+
+    #: The capability that switches the family (``widget_family_catalog``).
+    family_id: str
+    #: Its cards; each is a section of the widgets' settings.
+    INSTANCE_IDS: tuple[str, ...]
+    #: Its QML component (``registry``).
+    component: str
+    #: One runtime serves the cards of all displays of a generation, so the model must know which generation is its own.
+    #: Without it each card has a runtime of its own.
+    shares_runtime = True
+
+    def _classes(self) -> tuple[Any, Any, Any, Any]:
+        """Its config, its style, its model and its retained card."""
+        raise NotImplementedError
+
+    def _config(self, config_type: Any, widget_id: str, widgets_config: Mapping[str, object],
+                display_identity: str | None) -> Any:
+        return config_type.from_widgets_mapping(widgets_config)
+
+    def _actions(self, widget_id: str) -> dict[str, Any]:
+        """What the card may ask the application for, as its retained card takes it."""
+        return {}
+
+    def enabled_instance_ids(self, widgets_config: Mapping[str, object]) -> tuple[str, ...]:
+        return tuple(widget_id for widget_id in self.INSTANCE_IDS if _switched_on(widgets_config, widget_id))
+
+    def presentation_component(self, widget_id: str) -> str | None:
+        return self.component if widget_id in self.INSTANCE_IDS else None
+
+    def presentation_card_style(self, model: Any) -> Any:
+        return model.style.card_style
+
+    def presentation_model(
+        self,
+        *,
+        widget_id: str,
+        widgets_config: Mapping[str, object],
+        shadow_values: Mapping[str, object],
+        display_identity: str | None = None,
+        runtime_generation: int | None = None,
+        **model_options: Any,
+    ) -> Any:
+        config_type, style_type, model_type, _card_type = self._classes()
+        config = with_borderless(self._config(config_type, widget_id, widgets_config, display_identity), widgets_config)
+        style = style_type.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
+        style = with_surface_material(style, widgets_config, widget_id)
+        if self.shares_runtime:
+            model_options["runtime_generation"] = runtime_generation
+        return model_type(config, style, **model_options)
 
     def build(
         self,
@@ -729,13 +747,33 @@ class FamilyAdapter:
                                      display_bounds=display_bounds, display_identity=display_identity)
         finally:
             if card is None:
-                runtime_manager.retire_widget_service(widget_id)
-                model.retire()
+                self._abandon(runtime_manager, widget_id, model)
         return card
+
+    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
+                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
+        return self._classes()[3](host=host, model=model, geometry=geometry, **self._actions(widget_id))
+
+    @staticmethod
+    def _abandon(runtime_manager: Any, widget_id: str, model: Any) -> None:
+        for service_id in get_runtime_service_ids_for_presentation(widget_id):
+            runtime_manager.retire_widget_service(service_id)
+        model.retire()
+
+
+def _for_card(action: Callable[..., Any] | None, widget_id: str) -> Callable[..., bool] | None:
+    """``action`` told which card asks. Without one there is none: the card then leaves the click alone."""
+    if action is None:
+        return None
+    return lambda *what: bool(action(widget_id, *map(str, what)))
 
 
 class ClockFamilyAdapter(FamilyAdapter):
-    """Adapter for the Clock family (clock/clock2/clock3)."""
+    """The clocks. Each remembers its place by display and face, and has no runtime service."""
+
+    family_id = component = "clocks"
+    INSTANCE_IDS = ("clock", "clock2", "clock3")
+    shares_runtime = False
 
     def __init__(
         self,
@@ -745,54 +783,25 @@ class ClockFamilyAdapter(FamilyAdapter):
         ] | None = None,
         now_provider: Callable[..., Any] | None = None,
     ) -> None:
-        # Product persistence stays outside the retained presentation. The
-        # adapter only binds one already-existing semantic callback into the
-        # presentation for this display/widget identity.
+        # Product persistence stays outside the retained presentation: the adapter binds one existing callback to this
+        # display and card.
         self._on_mode_toggle = on_mode_toggle
         # None: the clock's own (the real time). Theme Studio's preview holds one time.
         self._now_provider = now_provider
 
-    @property
-    def family_id(self) -> str:
-        return "clocks"
-
-    INSTANCE_IDS = ("clock", "clock2", "clock3")
-
-    def enabled_instance_ids(
-        self, widgets_config: Mapping[str, object]
-    ) -> tuple[str, ...]:
-        return _enabled_from_candidates(widgets_config, self.INSTANCE_IDS)
-
-    def presentation_component(self, widget_id: str) -> str | None:
-        return "clocks" if widget_id in self.INSTANCE_IDS else None
-
-    def presentation_card_style(self, model: Any) -> Any:
-        return model.style.card_style
-
-    def presentation_model(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        shadow_values: Mapping[str, object],
-        display_identity: str | None = None,
-        runtime_generation: int | None = None,
-    ) -> Any:
+    def _classes(self) -> tuple[Any, Any, Any, Any]:
         from .clock import (
-            ClockPresentationConfig,
-            ClockPresentationModel,
-            ClockPresentationStyle,
+            ClockPresentationConfig, ClockPresentationModel, ClockPresentationStyle, RetainedClockPresentation,
         )
 
-        config = ClockPresentationConfig.from_widgets_mapping(
-            widget_id,
-            widgets_config,
-            display_signature=display_identity,
-        )
-        config = with_borderless(config, widgets_config)
-        style = ClockPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
-        style = with_surface_material(style, widgets_config, widget_id)
-        return ClockPresentationModel(config, style, now_provider=self._now_provider)
+        return ClockPresentationConfig, ClockPresentationStyle, ClockPresentationModel, RetainedClockPresentation
+
+    def _config(self, config_type: Any, widget_id: str, widgets_config: Mapping[str, object],
+                display_identity: str | None) -> Any:
+        return config_type.from_widgets_mapping(widget_id, widgets_config, display_signature=display_identity)
+
+    def presentation_model(self, **request: Any) -> Any:
+        return super().presentation_model(**request, now_provider=self._now_provider)
 
     def apply_committed_size_payload(self, model: Any, payload: Mapping[str, object]) -> None:
         """Present ``model`` as a committed CUSTOM payload does (its font size)."""
@@ -804,245 +813,97 @@ class ClockFamilyAdapter(FamilyAdapter):
     def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
                  geometry: OverlayWidgetGeometry, display_bounds: OverlayWidgetGeometry,
                  display_identity: str) -> BoundFamilyPresentation:
-        from .clock import RetainedClockPresentation
-
         mode_callback = None
         if self._on_mode_toggle is not None:
-            mode_callback = (
-                lambda target_mode, geometry, size_payload, wid=widget_id: (
-                    self._on_mode_toggle(
-                        wid,
-                        presentation_ref().display_identity,
-                        str(target_mode),
-                        geometry,
-                        size_payload,
-                    )
-                )
-            )
-        presentation = RetainedClockPresentation(
-            host=host,
-            model=model,
-            geometry=geometry,
-            display_bounds=display_bounds,
-            display_identity=display_identity,
-            on_mode_toggle=mode_callback,
-        )
-        from weakref import ref
+            def mode_callback(target_mode, geometry, size_payload):
+                # Where the clock is now: it may have been moved to another display since.
+                self._on_mode_toggle(
+                    widget_id, presentation_ref().display_identity, str(target_mode), geometry, size_payload)
+        presentation = self._classes()[3](
+            host=host, model=model, geometry=geometry, display_bounds=display_bounds,
+            display_identity=display_identity, on_mode_toggle=mode_callback)
         presentation_ref = ref(presentation)
         return presentation
 
 
 class WeatherFamilyAdapter(FamilyAdapter):
-    """Adapter for the single-instance Weather family."""
+    family_id = component = "weather"
+    INSTANCE_IDS = ("weather",)
+    shares_runtime = False
 
-    def __init__(
-        self,
-        *,
-        on_settings_requested: Callable[[str], bool] | None = None,
-    ) -> None:
+    def __init__(self, *, on_settings_requested: Callable[[str], bool] | None = None) -> None:
         self._on_settings_requested = on_settings_requested
 
-    @property
-    def family_id(self) -> str:
-        return "weather"
-
-    INSTANCE_IDS = ("weather",)
-
-    def enabled_instance_ids(
-        self, widgets_config: Mapping[str, object]
-    ) -> tuple[str, ...]:
-        return _enabled_from_candidates(widgets_config, self.INSTANCE_IDS)
-
-    def presentation_component(self, widget_id: str) -> str | None:
-        return "weather" if widget_id in self.INSTANCE_IDS else None
-
-    def presentation_card_style(self, model: Any) -> Any:
-        return model.style.card_style
-
-    def presentation_model(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        shadow_values: Mapping[str, object],
-        display_identity: str | None = None,
-        runtime_generation: int | None = None,
-    ) -> Any:
+    def _classes(self) -> tuple[Any, Any, Any, Any]:
         from .weather import (
-            WeatherPresentationConfig,
-            WeatherPresentationModel,
-            WeatherPresentationStyle,
+            RetainedWeatherPresentation, WeatherPresentationConfig, WeatherPresentationModel, WeatherPresentationStyle,
         )
 
-        config = WeatherPresentationConfig.from_widgets_mapping(widgets_config)
-        config = with_borderless(config, widgets_config)
-        style = WeatherPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
-        style = with_surface_material(style, widgets_config, widget_id)
-        return WeatherPresentationModel(config, style)
+        return WeatherPresentationConfig, WeatherPresentationStyle, WeatherPresentationModel, RetainedWeatherPresentation
+
+    def _actions(self, widget_id: str) -> dict[str, Any]:
+        return dict(on_settings_requested=self._on_settings_requested)
 
     def prepare_measurement(self, model: Any) -> None:
         """Weather's height follows its data: measure the state data brings."""
 
         model.present_measurement_sample()
 
-    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
-                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
-        from .weather import RetainedWeatherPresentation
 
-        return RetainedWeatherPresentation(host=host, model=model, geometry=geometry, on_settings_requested=self._on_settings_requested)
+class _LinkFamilyAdapter(FamilyAdapter):
+    """A family of several cards with links; the opener is told which card."""
 
-
-class RedditFamilyAdapter(FamilyAdapter):
-    """Adapter for the Reddit family (reddit/reddit2)."""
-
-    def __init__(
-        self,
-        *,
-        on_open_requested: Callable[[str, str], bool] | None = None,
-    ) -> None:
+    def __init__(self, *, on_open_requested: Callable[[str, str], bool] | None = None) -> None:
         self._on_open_requested = on_open_requested
 
-    @property
-    def family_id(self) -> str:
-        return "reddit"
+    def _config(self, config_type: Any, widget_id: str, widgets_config: Mapping[str, object],
+                display_identity: str | None) -> Any:
+        return config_type.from_widgets_mapping(widgets_config, widget_id=widget_id)
 
+    def _actions(self, widget_id: str) -> dict[str, Any]:
+        return dict(on_open_requested=_for_card(self._on_open_requested, widget_id))
+
+
+class RedditFamilyAdapter(_LinkFamilyAdapter):
+    family_id = component = "reddit"
     INSTANCE_IDS = ("reddit", "reddit2")
+    shares_runtime = False
 
-    def enabled_instance_ids(
-        self, widgets_config: Mapping[str, object]
-    ) -> tuple[str, ...]:
-        return _enabled_from_candidates(widgets_config, self.INSTANCE_IDS)
-
-    def presentation_component(self, widget_id: str) -> str | None:
-        return "reddit" if widget_id in self.INSTANCE_IDS else None
-
-    def presentation_card_style(self, model: Any) -> Any:
-        return model.style.card_style
-
-    def presentation_model(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        shadow_values: Mapping[str, object],
-        display_identity: str | None = None,
-        runtime_generation: int | None = None,
-    ) -> Any:
+    def _classes(self) -> tuple[Any, Any, Any, Any]:
         from .reddit import (
-            RedditPresentationConfig,
-            RedditPresentationModel,
-            RedditPresentationStyle,
+            RedditPresentationConfig, RedditPresentationModel, RedditPresentationStyle, RetainedRedditPresentation,
         )
 
-        config = RedditPresentationConfig.from_widgets_mapping(
-            widgets_config, widget_id=widget_id
-        )
-        config = with_borderless(config, widgets_config)
-        style = RedditPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
-        style = with_surface_material(style, widgets_config, widget_id)
-        return RedditPresentationModel(config, style)
-
-    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
-                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
-        from .reddit import RetainedRedditPresentation
-
-        open_callback = None
-        if self._on_open_requested is not None:
-            open_callback = (
-                lambda url, wid=widget_id: bool(
-                    self._on_open_requested(wid, str(url))
-                )
-            )
-        return RetainedRedditPresentation(
-            host=host, model=model, geometry=geometry, on_open_requested=open_callback)
+        return RedditPresentationConfig, RedditPresentationStyle, RedditPresentationModel, RetainedRedditPresentation
 
 
-class FeedFamilyAdapter(FamilyAdapter):
-    """Adapter for the bounded general Feeds family.
+class FeedFamilyAdapter(_LinkFamilyAdapter):
+    """Every CUSTOM slot and NEWS category; the shared Feed runtime owner reads equal endpoints once."""
 
-    Every CUSTOM slot and NEWS category runs through this one adapter and the
-    same retained presentation; the shared Feed runtime owner deduplicates
-    identical endpoints.
-    """
+    family_id = component = "feeds"
+    INSTANCE_IDS = FEED_WIDGET_IDS
 
-    def __init__(
-        self,
-        *,
-        on_open_requested: Callable[[str, str], bool] | None = None,
-    ) -> None:
-        self._on_open_requested = on_open_requested
-
-    @property
-    def family_id(self) -> str:
-        return "feeds"
-
-    def presentation_component(self, widget_id: str) -> str | None:
-        from core.feeds.config import FEED_WIDGET_IDS
-
-        return "feeds" if widget_id in FEED_WIDGET_IDS else None
-
-    def presentation_card_style(self, model: Any) -> Any:
-        return model.style.card_style
-
-    def presentation_model(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        shadow_values: Mapping[str, object],
-        display_identity: str | None = None,
-        runtime_generation: int | None = None,
-    ) -> Any:
+    def _classes(self) -> tuple[Any, Any, Any, Any]:
         from .feeds import (
-            FeedPresentationConfig,
-            FeedPresentationModel,
-            FeedPresentationStyle,
+            FeedPresentationConfig, FeedPresentationModel, FeedPresentationStyle, RetainedFeedPresentation,
         )
 
-        config = FeedPresentationConfig.from_widgets_mapping(
-            widgets_config, widget_id=widget_id
-        )
-        config = with_borderless(config, widgets_config)
-        style = FeedPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
-        style = with_surface_material(style, widgets_config, widget_id)
-        return FeedPresentationModel(
-            config, style, runtime_generation=runtime_generation
-        )
+        return FeedPresentationConfig, FeedPresentationStyle, FeedPresentationModel, RetainedFeedPresentation
 
-    def enabled_instance_ids(
-        self, widgets_config: Mapping[str, object]
-    ) -> tuple[str, ...]:
-        from core.feeds.config import FEED_WIDGET_IDS, feed_widget_config
-
+    def enabled_instance_ids(self, widgets_config: Mapping[str, object]) -> tuple[str, ...]:
+        """An enabled card without an address or a publisher would be a dead card: it is not shown and starts nothing."""
         admitted: list[str] = []
         for widget_id in FEED_WIDGET_IDS:
             values = widgets_config.get(widget_id, {})
-            if not isinstance(values, Mapping):
-                values = {}
-            config = feed_widget_config(widget_id, values)
-            # An enabled but unconfigured card (no URL, no provider) does not
-            # present a dead card and does not instantiate any Feed runtime owner.
+            config = feed_widget_config(widget_id, values if isinstance(values, Mapping) else {})
             if config.enabled and config.configured:
                 admitted.append(widget_id)
         return tuple(admitted)
 
-    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
-                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
-        from .feeds import RetainedFeedPresentation
-
-        open_callback = None
-        if self._on_open_requested is not None:
-            open_callback = (
-                lambda url, wid=widget_id: bool(
-                    self._on_open_requested(wid, str(url))
-                )
-            )
-        return RetainedFeedPresentation(
-            host=host, model=model, geometry=geometry, on_open_requested=open_callback)
-
 
 class GmailFamilyAdapter(FamilyAdapter):
-    """Adapter for the single-instance Gmail family."""
+    family_id = component = "gmail"
+    INSTANCE_IDS = ("gmail",)
 
     def __init__(
         self,
@@ -1055,136 +916,50 @@ class GmailFamilyAdapter(FamilyAdapter):
         self._on_browser_opened = on_browser_opened
         self._on_auth_requested = on_auth_requested
 
-    @property
-    def family_id(self) -> str:
-        return "gmail"
-
-    INSTANCE_IDS = ("gmail",)
-
-    def enabled_instance_ids(
-        self, widgets_config: Mapping[str, object]
-    ) -> tuple[str, ...]:
-        return _enabled_from_candidates(widgets_config, self.INSTANCE_IDS)
-
-    def presentation_component(self, widget_id: str) -> str | None:
-        return "gmail" if widget_id in self.INSTANCE_IDS else None
-
-    def presentation_card_style(self, model: Any) -> Any:
-        return model.style.card_style
-
-    def presentation_model(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        shadow_values: Mapping[str, object],
-        display_identity: str | None = None,
-        runtime_generation: int | None = None,
-    ) -> Any:
+    def _classes(self) -> tuple[Any, Any, Any, Any]:
         from .gmail import (
-            GmailPresentationConfig,
-            GmailPresentationModel,
-            GmailPresentationStyle,
+            GmailPresentationConfig, GmailPresentationModel, GmailPresentationStyle, RetainedGmailPresentation,
         )
 
-        config = GmailPresentationConfig.from_widgets_mapping(widgets_config)
-        config = with_borderless(config, widgets_config)
-        style = GmailPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
-        style = with_surface_material(style, widgets_config, widget_id)
-        return GmailPresentationModel(
-            config, style, runtime_generation=runtime_generation
-        )
+        return GmailPresentationConfig, GmailPresentationStyle, GmailPresentationModel, RetainedGmailPresentation
 
-    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
-                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
-        from .gmail import RetainedGmailPresentation
-
-        return RetainedGmailPresentation(host=host, model=model, geometry=geometry, on_open_inbox_requested=self._on_open_inbox_requested,
-            on_browser_opened=self._on_browser_opened, on_auth_requested=self._on_auth_requested)
+    def _actions(self, widget_id: str) -> dict[str, Any]:
+        return dict(on_open_inbox_requested=self._on_open_inbox_requested, on_browser_opened=self._on_browser_opened,
+                    on_auth_requested=self._on_auth_requested)
 
 
-class AchievementPulseFamilyAdapter(FamilyAdapter):
-    """Adapter for the Achievement Pulse card (Steam capability family)."""
+class _SteamFamilyAdapter(FamilyAdapter):
+    """One Steam card. The four share a capability and the opener, not a runtime source."""
 
-    def __init__(
-        self,
-        *,
-        on_steam_action_requested: Callable[[str, str, str], bool] | None = None,
-    ) -> None:
-        self._on_steam_action_requested = on_steam_action_requested
-
-    @property
-    def family_id(self) -> str:
-        return "steam"
-
-    INSTANCE_IDS = ("achievement_pulse",)
-
-    def enabled_instance_ids(
-        self, widgets_config: Mapping[str, object]
-    ) -> tuple[str, ...]:
-        return _enabled_from_candidates(widgets_config, self.INSTANCE_IDS)
-
-    def presentation_component(self, widget_id: str) -> str | None:
-        return "achievement_pulse" if widget_id in self.INSTANCE_IDS else None
-
-    def presentation_card_style(self, model: Any) -> Any:
-        return model.style.card_style
-
-    def presentation_model(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        shadow_values: Mapping[str, object],
-        display_identity: str | None = None,
-        runtime_generation: int | None = None,
-    ) -> Any:
-        from .achievement_pulse import (
-            AchievementPulsePresentationConfig,
-            AchievementPulsePresentationModel,
-            AchievementPulsePresentationStyle,
-        )
-
-        config = AchievementPulsePresentationConfig.from_widgets_mapping(
-            widgets_config
-        )
-        config = with_borderless(config, widgets_config)
-        style = AchievementPulsePresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
-        style = with_surface_material(style, widgets_config, widget_id)
-        return AchievementPulsePresentationModel(config, style)
-
-    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
-                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
-        from .achievement_pulse import RetainedAchievementPulsePresentation
-
-        action_callback = None
-        if self._on_steam_action_requested is not None:
-            action_callback = lambda kind, target, wid=widget_id: bool(
-                self._on_steam_action_requested(wid, str(kind), str(target))
-            )
-        return RetainedAchievementPulsePresentation(
-            host=host, model=model, geometry=geometry, on_steam_action_requested=action_callback)
-
-
-class GamesYouFollowFamilyAdapter(FamilyAdapter):
-    """One enabled Steam news card; its generation-shared source stays neutral."""
+    family_id = "steam"
 
     def __init__(self, *, on_steam_action_requested: Callable[[str, str, str], bool] | None = None) -> None:
         self._on_steam_action_requested = on_steam_action_requested
 
-    @property
-    def family_id(self) -> str:
-        return "steam"
+    def _actions(self, widget_id: str) -> dict[str, Any]:
+        return dict(on_steam_action_requested=_for_card(self._on_steam_action_requested, widget_id))
 
+
+class AchievementPulseFamilyAdapter(_SteamFamilyAdapter):
+    component = "achievement_pulse"
+    INSTANCE_IDS = ("achievement_pulse",)
+    shares_runtime = False
+
+    def _classes(self) -> tuple[Any, Any, Any, Any]:
+        from .achievement_pulse import (
+            AchievementPulsePresentationConfig, AchievementPulsePresentationModel, AchievementPulsePresentationStyle,
+            RetainedAchievementPulsePresentation,
+        )
+
+        return (AchievementPulsePresentationConfig, AchievementPulsePresentationStyle,
+                AchievementPulsePresentationModel, RetainedAchievementPulsePresentation)
+
+
+class GamesYouFollowFamilyAdapter(_SteamFamilyAdapter):
+    """Its model projects its own look, so it takes a visual style and the widgets instead of a config's style."""
+
+    component = "steam_progress"
     INSTANCE_IDS = ("steam_progress",)
-
-    def enabled_instance_ids(
-        self, widgets_config: Mapping[str, object]
-    ) -> tuple[str, ...]:
-        return _enabled_from_candidates(widgets_config, self.INSTANCE_IDS)
-
-    def presentation_component(self, widget_id: str) -> str | None:
-        return "steam_progress" if widget_id in self.INSTANCE_IDS else None
 
     def presentation_card_style(self, model: Any) -> Any:
         return model.card_style
@@ -1199,9 +974,7 @@ class GamesYouFollowFamilyAdapter(FamilyAdapter):
         runtime_generation: int | None = None,
     ) -> Any:
         from .games_you_follow import (
-            FollowedPresentationConfig,
-            GamesYouFollowPresentationModel,
-            followed_visual_style,
+            FollowedPresentationConfig, GamesYouFollowPresentationModel, followed_visual_style,
         )
 
         return GamesYouFollowPresentationModel(
@@ -1216,216 +989,63 @@ class GamesYouFollowFamilyAdapter(FamilyAdapter):
                  geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
         from .games_you_follow import RetainedGamesYouFollowPresentation
 
-        action_callback = None
-        if self._on_steam_action_requested is not None:
-            action_callback = lambda kind, target, wid=widget_id: bool(
-                self._on_steam_action_requested(wid, str(kind), str(target))
-            )
         return RetainedGamesYouFollowPresentation(
             host=host, model=model, geometry=geometry, card_style=self.presentation_card_style(model),
-            on_steam_action_requested=action_callback)
+            **self._actions(widget_id))
 
 
-class AbandonmentIssuesFamilyAdapter(FamilyAdapter):
-    """Adapter for the Abandonment Issues card (Steam capability family)."""
-
-    def __init__(
-        self,
-        *,
-        on_steam_action_requested: Callable[[str, str, str], bool] | None = None,
-    ) -> None:
-        self._on_steam_action_requested = on_steam_action_requested
-
-    @property
-    def family_id(self) -> str:
-        return "steam"
-
+class AbandonmentIssuesFamilyAdapter(_SteamFamilyAdapter):
+    component = "abandonment_issues"
     INSTANCE_IDS = ("abandonment_issues",)
+    shares_runtime = False
 
-    def enabled_instance_ids(
-        self, widgets_config: Mapping[str, object]
-    ) -> tuple[str, ...]:
-        return _enabled_from_candidates(widgets_config, self.INSTANCE_IDS)
-
-    def presentation_component(self, widget_id: str) -> str | None:
-        return "abandonment_issues" if widget_id in self.INSTANCE_IDS else None
-
-    def presentation_card_style(self, model: Any) -> Any:
-        return model.style.card_style
-
-    def presentation_model(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        shadow_values: Mapping[str, object],
-        display_identity: str | None = None,
-        runtime_generation: int | None = None,
-    ) -> Any:
+    def _classes(self) -> tuple[Any, Any, Any, Any]:
         from .abandonment_issues import (
-            AbandonmentIssuesPresentationConfig,
-            AbandonmentIssuesPresentationModel,
-            AbandonmentIssuesPresentationStyle,
+            AbandonmentIssuesPresentationConfig, AbandonmentIssuesPresentationModel,
+            AbandonmentIssuesPresentationStyle, RetainedAbandonmentIssuesPresentation,
         )
 
-        config = AbandonmentIssuesPresentationConfig.from_widgets_mapping(
-            widgets_config
-        )
-        config = with_borderless(config, widgets_config)
-        style = AbandonmentIssuesPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
-        style = with_surface_material(style, widgets_config, widget_id)
-        return AbandonmentIssuesPresentationModel(config, style)
-
-    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
-                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
-        from .abandonment_issues import RetainedAbandonmentIssuesPresentation
-
-        action_callback = None
-        if self._on_steam_action_requested is not None:
-            action_callback = lambda kind, target, wid=widget_id: bool(
-                self._on_steam_action_requested(wid, str(kind), str(target))
-            )
-        return RetainedAbandonmentIssuesPresentation(
-            host=host, model=model, geometry=geometry, on_steam_action_requested=action_callback)
+        return (AbandonmentIssuesPresentationConfig, AbandonmentIssuesPresentationStyle,
+                AbandonmentIssuesPresentationModel, RetainedAbandonmentIssuesPresentation)
 
 
-class FriendPulseFamilyAdapter(FamilyAdapter):
-    """Adapter for the normally available, shared-source Steam Friend Pulse card."""
-
-    def __init__(
-        self,
-        *,
-        on_steam_action_requested: Callable[[str, str, str], bool] | None = None,
-    ) -> None:
-        self._on_steam_action_requested = on_steam_action_requested
-
-    @property
-    def family_id(self) -> str:
-        return "steam"
-
+class FriendPulseFamilyAdapter(_SteamFamilyAdapter):
+    component = "friend_pulse"
     INSTANCE_IDS = ("friend_pulse",)
 
-    def enabled_instance_ids(
-        self, widgets_config: Mapping[str, object]
-    ) -> tuple[str, ...]:
-        shared = widgets_config.get("steam", {})
-        if not isinstance(shared, Mapping):
-            shared = {}
-        default_enabled = bool(require_canonical_default("widgets.steam.enabled"))
-        if not _enabled_flag(shared.get("enabled", default_enabled), default_enabled):
-            return ()
-        return _enabled_from_candidates(widgets_config, self.INSTANCE_IDS)
-
-    def presentation_component(self, widget_id: str) -> str | None:
-        return "friend_pulse" if widget_id in self.INSTANCE_IDS else None
-
-    def presentation_card_style(self, model: Any) -> Any:
-        return model.style.card_style
-
-    def presentation_model(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        shadow_values: Mapping[str, object],
-        display_identity: str | None = None,
-        runtime_generation: int | None = None,
-    ) -> Any:
+    def _classes(self) -> tuple[Any, Any, Any, Any]:
         from .friend_pulse import (
-            FriendPulsePresentationConfig,
-            FriendPulsePresentationModel,
-            FriendPulsePresentationStyle,
+            FriendPulsePresentationConfig, FriendPulsePresentationModel, FriendPulsePresentationStyle,
+            RetainedFriendPulsePresentation,
         )
 
-        config = FriendPulsePresentationConfig.from_widgets_mapping(widgets_config)
-        config = with_borderless(config, widgets_config)
-        style = FriendPulsePresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
-        style = with_surface_material(style, widgets_config, widget_id)
-        return FriendPulsePresentationModel(
-            config,
-            style,
-            runtime_generation=runtime_generation,
-        )
+        return (FriendPulsePresentationConfig, FriendPulsePresentationStyle, FriendPulsePresentationModel,
+                RetainedFriendPulsePresentation)
 
-    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
-                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
-        from .friend_pulse import RetainedFriendPulsePresentation
-
-        action_callback = None
-        if self._on_steam_action_requested is not None:
-            action_callback = lambda kind, target, wid=widget_id: bool(
-                self._on_steam_action_requested(wid, str(kind), str(target))
-            )
-        return RetainedFriendPulsePresentation(
-            host=host, model=model, geometry=geometry, on_steam_action_requested=action_callback)
+    def enabled_instance_ids(self, widgets_config: Mapping[str, object]) -> tuple[str, ...]:
+        """Of the four Steam cards this one alone asks for the shared Steam switch too."""
+        return super().enabled_instance_ids(widgets_config) if _switched_on(widgets_config, "steam") else ()
 
 
 class SystemStatsFamilyAdapter(FamilyAdapter):
-    """Adapter for the normally available whole-system System Stats card."""
-
-    @property
-    def family_id(self) -> str:
-        return "system_stats"
-
+    family_id = component = "system_stats"
     INSTANCE_IDS = ("system_stats",)
 
-    def enabled_instance_ids(
-        self, widgets_config: Mapping[str, object]
-    ) -> tuple[str, ...]:
-        return _enabled_from_candidates(widgets_config, self.INSTANCE_IDS)
-
-    def presentation_component(self, widget_id: str) -> str | None:
-        return "system_stats" if widget_id in self.INSTANCE_IDS else None
-
-    def presentation_card_style(self, model: Any) -> Any:
-        return model.style.card_style
-
-    def presentation_model(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        shadow_values: Mapping[str, object],
-        display_identity: str | None = None,
-        runtime_generation: int | None = None,
-    ) -> Any:
+    def _classes(self) -> tuple[Any, Any, Any, Any]:
         from .system_stats import (
-            SystemStatsPresentationConfig,
-            SystemStatsPresentationModel,
+            RetainedSystemStatsPresentation, SystemStatsPresentationConfig, SystemStatsPresentationModel,
             SystemStatsPresentationStyle,
         )
 
-        config = SystemStatsPresentationConfig.from_widgets_mapping(widgets_config)
-        config = with_borderless(config, widgets_config)
-        style = SystemStatsPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
-        style = with_surface_material(style, widgets_config, widget_id)
-        return SystemStatsPresentationModel(
-            config,
-            style,
-            runtime_generation=runtime_generation,
-        )
-
-    def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
-                 geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
-        from .system_stats import RetainedSystemStatsPresentation
-
-        return RetainedSystemStatsPresentation(host=host, model=model, geometry=geometry)
+        return (SystemStatsPresentationConfig, SystemStatsPresentationStyle, SystemStatsPresentationModel,
+                RetainedSystemStatsPresentation)
 
 
 class SystemAudioOSDFamilyAdapter(FamilyAdapter):
-    """Opt-in retained OSD consuming only the shared system-audio service."""
+    """The volume display. Its card style is part of its config: no style of its own and no surface material."""
 
-    @property
-    def family_id(self) -> str:
-        return "system_audio_osd"
-
+    family_id = component = "system_audio_osd"
     INSTANCE_IDS = ("system_audio_osd",)
-
-    def enabled_instance_ids(self, widgets_config: Mapping[str, object]) -> tuple[str, ...]:
-        return _enabled_from_candidates(widgets_config, self.INSTANCE_IDS)
-
-    def presentation_component(self, widget_id: str) -> str | None:
-        return "system_audio_osd" if widget_id in self.INSTANCE_IDS else None
 
     def presentation_card_style(self, model: Any) -> Any:
         return model.config.card_style
@@ -1442,9 +1062,7 @@ class SystemAudioOSDFamilyAdapter(FamilyAdapter):
         from .system_audio_osd import SystemAudioOSDConfig, SystemAudioOSDPresentationModel
 
         return SystemAudioOSDPresentationModel(
-            SystemAudioOSDConfig.from_widgets_mapping(widgets_config),
-            runtime_generation=runtime_generation,
-        )
+            SystemAudioOSDConfig.from_widgets_mapping(widgets_config), runtime_generation=runtime_generation)
 
     def _present(self, *, widget_id: str, host: OrdinaryWidgetPresentationHost, model: Any,
                  geometry: OverlayWidgetGeometry, **_display: Any) -> BoundFamilyPresentation:
@@ -1453,60 +1071,22 @@ class SystemAudioOSDFamilyAdapter(FamilyAdapter):
         return RetainedSystemAudioOSDPresentation(host=host, model=model, geometry=geometry)
 
 
-class MediaFamilyAdapter:
-    """Adapter for the single-card Media family (media + volume + mute leases).
+class MediaFamilyAdapter(FamilyAdapter):
+    """The one Media card on its three leases: transport and artwork, application volume, system mute.
 
-    The Media family presents one card (``media``) that consumes three neutral
-    runtime services owned by the single manager: the transport/artwork lease
-    (``media``), the volume lease (``spotify_volume``) and the system-mute lease
-    (``mute_button``). The card fails closed if any required lease cannot build.
+    It keeps a build of its own: it needs the artwork provider of the display's QML engine, all three leases, and it
+    brackets every native step with a trace (H1: a replacement generation once ended the process in here).
     """
 
-    @property
-    def family_id(self) -> str:
-        return "media"
-
+    family_id = component = "media"
     INSTANCE_IDS = ("media",)
 
-    def enabled_instance_ids(
-        self, widgets_config: Mapping[str, object]
-    ) -> tuple[str, ...]:
-        return _enabled_from_candidates(widgets_config, self.INSTANCE_IDS)
-
-    def presentation_component(self, widget_id: str) -> str | None:
-        return "media" if widget_id in self.INSTANCE_IDS else None
-
-    def presentation_card_style(self, model: Any) -> Any:
-        return model.style.card_style
-
-    def presentation_model(
-        self,
-        *,
-        widget_id: str,
-        widgets_config: Mapping[str, object],
-        shadow_values: Mapping[str, object],
-        display_identity: str | None = None,
-        runtime_generation: int | None = None,
-        artwork_provider: Any = None,
-    ) -> Any:
-        """Artwork only resolves pixels; a detached model may measure without one."""
-
+    def _classes(self) -> tuple[Any, Any, Any, Any]:
         from .media import (
-            MediaPresentationConfig,
-            MediaPresentationModel,
-            MediaPresentationStyle,
+            MediaPresentationConfig, MediaPresentationModel, MediaPresentationStyle, RetainedMediaPresentation,
         )
 
-        config = MediaPresentationConfig.from_widgets_mapping(widgets_config)
-        config = with_borderless(config, widgets_config)
-        style = MediaPresentationStyle.project(config, shadow_values, border_width=drawn_card_border_width_px(widgets_config, widget_id))
-        style = with_surface_material(style, widgets_config, widget_id)
-        return MediaPresentationModel(
-            config,
-            style,
-            artwork_provider,
-            runtime_generation=runtime_generation,
-        )
+        return MediaPresentationConfig, MediaPresentationStyle, MediaPresentationModel, RetainedMediaPresentation
 
     def build(
         self,
@@ -1524,17 +1104,8 @@ class MediaFamilyAdapter:
         from core.media.media_native_trace import trace_media_native_stage
         from rendering.quick.media_artwork import MediaArtworkImageProvider
 
-        from .media import RetainedMediaPresentation
-
-        # H1 diagnostic: bracket the screen's Media-family construction so the
-        # replacement-generation native termination has a precise last-stage
-        # timeline (generation + thread) at every native boundary below.
-        trace_media_native_stage(
-            component="media_family",
-            stage="model_construct_begin",
-            generation=runtime_generation,
-            screen=display_identity,
-        )
+        trace = partial(trace_media_native_stage, generation=runtime_generation, screen=display_identity)
+        trace(component="media_family", stage="model_construct_begin")
         # Publish decoded artwork into the SAME provider the scene factory
         # registered on this host's QML engine, so an emitted
         # image://mediaartwork/<id> URL resolves against the instance that owns
@@ -1552,66 +1123,24 @@ class MediaFamilyAdapter:
             )
             return None
         model = self.presentation_model(
-            widget_id=widget_id,
-            widgets_config=widgets_config,
-            shadow_values=shadow_values,
-            runtime_generation=runtime_generation,
-            artwork_provider=artwork_provider,
-        )
-        trace_media_native_stage(
-            component="media_family",
-            stage="model_construct_complete",
-            generation=runtime_generation,
-            screen=display_identity,
-        )
-        # The one media card consumes three neutral leases, each injected into
-        # the same model by its own service spec. All are required: a missing
-        # lease fails the card closed rather than presenting a half-wired card.
-        for lease_widget_id in ("media", "spotify_volume", "mute_button"):
-            trace_media_native_stage(
-                component=lease_widget_id,
-                stage="lease_attach_begin",
-                generation=runtime_generation,
-                screen=display_identity,
-            )
-            attached = _attach_runtime_service(
-                runtime_manager, lease_widget_id, model, widgets_config
-            )
-            trace_media_native_stage(
-                component=lease_widget_id,
-                stage="lease_attach_complete",
-                generation=runtime_generation,
-                screen=display_identity,
-                detail="ok=%s" % attached,
-            )
-            if not attached:
-                self._abandon(runtime_manager, model)
-                return None
-        trace_media_native_stage(
-            component="media_family",
-            stage="retained_item_construct_begin",
-            generation=runtime_generation,
-            screen=display_identity,
-        )
+            widget_id=widget_id, widgets_config=widgets_config, shadow_values=shadow_values,
+            runtime_generation=runtime_generation, artwork_provider=artwork_provider)
+        trace(component="media_family", stage="model_construct_complete")
+        card = None
         try:
-            retained = RetainedMediaPresentation(host=host, model=model, geometry=geometry)
-        except Exception:
-            self._abandon(runtime_manager, model)
-            raise
-        trace_media_native_stage(
-            component="media_family",
-            stage="retained_item_construct_complete",
-            generation=runtime_generation,
-            screen=display_identity,
-        )
-        return retained
-
-    @staticmethod
-    def _abandon(runtime_manager: Any, model: Any) -> None:
-        """A card that could not be built leaves no lease and no model behind."""
-        for owned in ("media", "spotify_volume", "mute_button"):
-            runtime_manager.retire_widget_service(owned)
-        model.retire()
+            for service_id in get_runtime_service_ids_for_presentation(widget_id):
+                trace(component=service_id, stage="lease_attach_begin")
+                attached = _attach_runtime_service(runtime_manager, service_id, model, widgets_config)
+                trace(component=service_id, stage="lease_attach_complete", detail="ok=%s" % attached)
+                if not attached:
+                    return None         # a half-wired card is not shown
+            trace(component="media_family", stage="retained_item_construct_begin")
+            card = self._present(widget_id=widget_id, host=host, model=model, geometry=geometry)
+            trace(component="media_family", stage="retained_item_construct_complete")
+        finally:
+            if card is None:
+                self._abandon(runtime_manager, widget_id, model)
+        return card
 
 
 def default_ordinary_family_adapters(

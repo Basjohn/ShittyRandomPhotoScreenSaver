@@ -520,7 +520,7 @@ class MediaPresentationModel(CustomChildren, QObject):
         self,
         config: MediaPresentationConfig,
         style: MediaPresentationStyle,
-        artwork_provider: MediaArtworkImageProvider,
+        artwork_provider: MediaArtworkImageProvider | None = None,       # a detached model only measures: none
         runtime_service: Any | None = None,
         volume_runtime_service: Any | None = None,
         system_mute_runtime_service: Any | None = None,
