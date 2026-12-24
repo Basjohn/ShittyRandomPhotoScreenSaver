@@ -231,11 +231,12 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     shrink back to 2 Extras + Auditor/Runner when I next respond"). The
     [report](Docs/Audits/Code_Audit_Python_2026-12-24.md) is in main with the lead's order of building; batch 1 (slow
     tests, dead modules, tabs that change at once) and [the application kernel](Docs/Architecture/Application_Kernel.md)
-    (A1, A2, audited) are in main, and of batch 3 the links (B4), the shared lease (B1) and the cards' scaffold (B2).
-    Since the morning of 24 Dec the extra slot is open again for code and audit work, on one condition of the operator:
-    no 3D tests and no captures in it, because those are what loads the computer. Batch 3, the duplicates (B4, B1, B2,
-    B3, B6), is being built there and merged piece by piece; what draws in 3D the lead runs. Batch 2 comes after it. The
-    native side can follow now that Concrete Rain's frame cost is in main.
+    (A1, A2, audited) are in main, and so is batch 3, the duplicates (B4, B1, B2, B3, B6), with the Steam switch that
+    governs all four Steam cards. Since the morning of 24 Dec the extra slot is open again for code and audit work, on
+    one condition of the operator: no 3D tests and no captures in it, because those are what loads the computer; what
+    draws in 3D the lead runs. Batch 2 is being built there: the old Python and OpenGL stage out of the product, then
+    the members nobody calls. A3 (the Visualizer hears from the media runtime itself, with or without a Media card) is
+    built and with the Auditor. The native side can follow now that Concrete Rain's frame cost is in main.
   - Two readers on extra reasoning, apart: the Python side (owners, layers, duplicates, settings, widgets) and the
     native cores with their shaders and tools. They start from what is known: the [SMP
     audit](Docs/Audits/SMP_Plan_Audit_2026-12-22.md), the unused code the [doc
