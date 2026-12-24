@@ -48,6 +48,34 @@ def settings() -> _Settings:
     return _Settings()
 
 
+def test_a_steam_cards_tick_is_what_is_shown_and_ticking_one_reveals_no_other(qapp, settings) -> None:
+    from PySide6.QtWidgets import QCheckBox
+    from core.settings.widget_family_catalog import get_widget_family_descriptor, get_widget_member_label
+
+    for card in ("steam_progress", "friend_pulse"):
+        settings.set(f"widgets.{card}.enabled", True)
+    settings.set("widgets.steam.enabled", False)
+    members = get_widget_family_descriptor("steam").member_widget_ids
+    page = WidgetsPage(settings)
+
+    def ticked():
+        page.refresh()
+        page.rows.setCurrentRow(next(row for row in range(page.rows.count())
+                                     if page.rows.item(row).data(Qt.ItemDataRole.UserRole) == "steam"))
+        boxes = {box.text(): box for box in page.panel.findChildren(QCheckBox) if not box.isHidden()}
+        assert len(boxes) == len(members)
+        return {card for card in members
+                if next(box for text, box in boxes.items() if get_widget_member_label(card) in text).isChecked()}
+    try:
+        assert ticked() == set()
+        page._member("abandonment_issues", True)
+        assert ticked() == {"abandonment_issues"}
+        page._member("friend_pulse", True)
+        assert ticked() == {"abandonment_issues", "friend_pulse"}
+    finally:
+        page.deleteLater()
+
+
 def test_selection_page_hydration_is_read_only(qapp, settings) -> None:
     """Opening the wizard must not normalize or select on the user's behalf."""
 

@@ -112,7 +112,7 @@ def _layout(x: float) -> dict:
     def place(left, top, width, height):
         return {"rect": {"x": left, "y": top, "width": width, "height": height}}
 
-    return {"widgets": {"spotify_visualizer": {"enabled": True, "mode": "bubble"}},
+    return {"widgets": {"spotify_visualizer": {"enabled": True, "mode": "bubble"}, "steam": {"enabled": True}},
             "custom_layout": {"displays": {"screen": {"spotify_visualizer": {"card": place(x, 0.05, 0.45, 0.9)}}}}}
 
 
@@ -775,7 +775,7 @@ def test_cards_left_out_for_one_wallpaper_come_back_for_the_next_and_the_operato
     one_more_or_less = core.alternatives(judge, by_hand, "cards")
     assert one_more_or_less[0].without == () and all(len(other.without) == 2 for other in one_more_or_less[1:])
     assert {card for other in one_more_or_less[1:] for card in other.without} == {
-        card for card in crowded.library.slots["1"]["widgets"] if card != "spotify_visualizer"}
+        card for card in crowded.library.slots["1"]["widgets"] if card not in ("spotify_visualizer", "steam")}
 
 
 def test_nothing_takes_the_place_of_a_card_that_is_left_out(library, monkeypatch):

@@ -8,7 +8,7 @@ import hashlib
 import json
 from typing import Any, Mapping
 
-from core.settings.capability_activation import is_widget_family_effective
+from core.settings.capability_activation import is_widget_family_effective, is_widget_switched_on
 from core.settings.widget_family_catalog import (
     get_family_id_for_widget,
     get_widget_family_catalog,
@@ -424,7 +424,7 @@ def layout_slot_cards(payload: Mapping[str, Any]) -> tuple[tuple[str, Mapping[st
     sections = sections if isinstance(sections, Mapping) else {}
     return tuple((widget_id, sections[widget_id]) for widget_id in _catalog_widget_ids()
                  if widget_id not in _PASSING_WIDGETS and isinstance(sections.get(widget_id), Mapping)
-                 and sections[widget_id].get("enabled"))
+                 and "enabled" in sections[widget_id] and is_widget_switched_on(sections, widget_id))
 
 
 def _as_it_is(value: Any) -> Any:

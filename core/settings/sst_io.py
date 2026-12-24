@@ -650,7 +650,7 @@ def normalize_sst_snapshot(snapshot: Mapping[str, Any]) -> Dict[str, Any]:
                     section.setdefault(leaf, value)     # own copy: folded holds a dict() copy of every widget section
                 else:
                     folded[key] = value
-        widgets = normalized["widgets"] = bridge_steam_switch(folded)[0]
+        widgets = normalized["widgets"] = bridge_steam_switch(folded, a_file=True)[0]
     if isinstance(widgets, Mapping) and isinstance(widgets.get("spotify_visualizer"), Mapping):
         section = name_unnamed_custom_choices(migrate_visualizer_section(widgets["spotify_visualizer"]),
                                               normalized.get("visualizer_custom_presets"))

@@ -6,7 +6,7 @@ from copy import deepcopy
 from typing import Any
 
 from core.dashboard import effective_interaction_mode, interaction_mode_forced
-from core.settings.capability_activation import is_widget_family_effective
+from core.settings.capability_activation import is_widget_family_effective, is_widget_switched_on
 from core.settings.visualizer_mode_registry import resolve_admissible_enabled_modes
 from core.settings.widget_family_catalog import get_widget_family_catalog
 
@@ -14,25 +14,6 @@ from core.settings.widget_family_catalog import get_widget_family_catalog
 def _widgets(settings) -> Mapping[str, Any]:
     value = settings.get("widgets", {})
     return value if isinstance(value, Mapping) else {}
-
-
-def _member_enabled(widgets: Mapping[str, Any], widget_id: str) -> bool:
-    """Read a catalog member from its canonical Settings owner.
-
-    Most members own an ``enabled`` mapping.  Media's volume and mute controls
-    are intentionally leaves of ``widgets.media``; treating them as standalone
-    widget sections makes Guided Setup summaries disagree with the actual
-    runtime configuration.
-    """
-
-    if widget_id in {"spotify_volume", "mute_button"}:
-        media = widgets.get("media")
-        return bool(
-            isinstance(media, Mapping)
-            and media.get(f"{widget_id}_enabled", False)
-        )
-    section = widgets.get(widget_id)
-    return bool(isinstance(section, Mapping) and section.get("enabled", False))
 
 
 def route_widgets_to_single_display(settings) -> bool:
@@ -79,11 +60,11 @@ def selected_setup_dependencies(settings) -> tuple[str, ...]:
         family = next((entry for entry in get_widget_family_catalog() if entry.family_id == family_id), None)
         if family is None:
             continue
-        if any(_member_enabled(widgets, member) for member in family.member_widget_ids):
+        if any(is_widget_switched_on(widgets, member) for member in family.member_widget_ids):
             if dependency == "reddit":
                 selected.extend(
                     item for item in ("reddit", "reddit2")
-                    if _member_enabled(widgets, item)
+                    if is_widget_switched_on(widgets, item)
                 )
             else:
                 selected.append(dependency)
@@ -140,7 +121,7 @@ def current_setup_summary(settings) -> dict[str, object]:
     enabled = sum(
         1 for family in get_widget_family_catalog()
         if is_widget_family_effective(widgets, family.family_id)
-        and any(_member_enabled(widgets, member) for member in family.member_widget_ids)
+        and any(is_widget_switched_on(widgets, member) for member in family.member_widget_ids)
     )
     visualizer = widgets.get("spotify_visualizer", {})
     modes = resolve_admissible_enabled_modes(visualizer.get("mode_activation") if isinstance(visualizer, Mapping) else None)

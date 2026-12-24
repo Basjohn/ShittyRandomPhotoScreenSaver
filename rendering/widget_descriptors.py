@@ -1490,13 +1490,13 @@ def widgets_routed_off_monitors(
 ) -> tuple[str, ...]:
     """The widgets among ``widget_ids`` the saver would never show for their route alone.
 
-    A widget counts when it is on (its family activated and its section enabled) and its
+    A widget counts when it is on (its family activated, and ``is_widget_switched_on``) and its
     effective monitor route (Media's for a following Visualizer) admits none of the
     ``enabled_monitors`` (1-based display numbers). ``ALL`` and malformed historical routes
     admit every display, so they never count; ids without a monitor route are skipped.
     """
 
-    from core.settings.capability_activation import is_widget_activated
+    from core.settings.capability_activation import is_widget_activated, is_widget_switched_on
 
     widgets = widgets_config if isinstance(widgets_config, Mapping) else {}
     monitors = tuple(int(number) for number in enabled_monitors)
@@ -1505,12 +1505,10 @@ def widgets_routed_off_monitors(
         if get_widget_runtime_descriptor(widget_id) is None:
             continue
         section = widgets.get(widget_id)
-        if not (isinstance(section, Mapping) and section.get("enabled", False)):
+        if not (isinstance(section, Mapping) and is_widget_switched_on(widgets, widget_id)):
             continue
         if not is_widget_activated(widgets, widget_id):
             continue
-        if widget_id in STEAM_WIDGET_IDS and not (widgets.get("steam") or {}).get("enabled", False):
-            continue        # the Steam switch hides it on every display
         try:
             route = get_effective_monitor_value_for_widget(widget_id, widgets)
         except (KeyError, ValueError):
@@ -2945,18 +2943,10 @@ class WidgetStackPreviewDescriptor:
     family_enabled_attr_name: str | None = None
 
     def build_preview_section(self, owner: Any) -> Dict[str, Any]:
-        section = {
+        return {
             field.key: _read_preview_attr(owner, self.widget_id, field)
             for field in self.fields
         }
-        if self.family_enabled_attr_name:
-            family_control = getattr(owner, self.family_enabled_attr_name, None)
-            try:
-                if family_control is not None and not bool(family_control.isChecked()):
-                    section["enabled"] = False
-            except Exception:
-                pass
-        return section
 
 
 @dataclass(frozen=True)
@@ -3260,12 +3250,16 @@ def get_widget_default_init_descriptors() -> tuple[WidgetDefaultInitDescriptor, 
 
 
 def build_widget_stack_preview_config(owner: Any) -> Dict[str, Dict[str, Any]]:
-    """Build the descriptor-owned WidgetsTab stack-preview config mapping."""
+    """Build the descriptor-owned WidgetsTab stack-preview config mapping: each card's section and the switch its family
+    shares, so ``is_widget_switched_on`` answers from it as from the stored settings."""
 
-    return {
+    config = {
         descriptor.widget_id: descriptor.build_preview_section(owner)
         for descriptor in get_widget_stack_preview_descriptors()
     }
+    config["steam"] = {"enabled": _read_preview_attr(
+        owner, "steam", WidgetPreviewFieldDescriptor("enabled", "steam_enabled", "checked"))}
+    return config
 
 
 def collect_widget_stack_status_targets(owner: Any) -> tuple[WidgetStackStatusTarget, ...]:

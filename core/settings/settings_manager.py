@@ -445,7 +445,6 @@ class SettingsManager(QObject):
             self._settings.setValue("widgets", bridged)
             self._settings.sync()
             self._clear_cache_locked()
-        logger.info("Brought the stored Steam switch in line with the Steam cards that are shown")
 
     def _convert_older_themes_before_defaults(self) -> None:
         """Turn the older theme pair into the one Appearance Theme selection, and the user's older theme files into

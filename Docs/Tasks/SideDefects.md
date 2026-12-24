@@ -171,10 +171,6 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   times out. Alone, and after other files, it passes. Likely what the logging tests leave set up keeps a record that
   refers to the generation. Cure: find what holds it (`gc.get_referrers` at the timeout) and have the logging tests put
   it back. Owner: the lead; until then a chunk that draws this order fails there.
-- [ ] **Quick Start ticks Steam cards the Steam switch hides (24 Dec).** Its Widgets page reads only a card's own
-      switch (`ui/onboarding/selection_pages.py`, `_show`), so after "Enable Steam Widget" is turned off in Settings the
-      cards stay ticked there though none is shown; ticking one turns the switch on and all of them come back. Until
-      24 Dec this was so for Friend Pulse alone. Cure: show the switch on that page.
 - [~] **Reindex in Preset Repair wrote a preset's whole file anew (24 Dec, found on the operator's swap in Neon Lake;
   mended the same day).** No setting ever changed, but Git showed all 13,167 lines of Crescent Gap as new. Three causes:
   Reindex and Swap both wrote two spaces deep whatever the file had (Crescent Gap has four), Reindex sorted the keys,

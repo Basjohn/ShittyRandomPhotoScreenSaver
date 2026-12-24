@@ -22,6 +22,7 @@ from __future__ import annotations
 from typing import Any, Dict, Mapping
 
 from core.settings.default_contract import require_canonical_default
+from core.settings.normalization import normalize_bool
 from core.settings.stored_values import thaw
 from rendering.transition_registry import (
     canonicalize_transition_name,
@@ -162,6 +163,55 @@ def set_widget_family_activated(
     activation = dict(activation) if isinstance(activation, Mapping) else {}
     activation[family_id] = bool(activated)
     config[WIDGET_FAMILY_ACTIVATION_KEY] = activation
+    return config
+
+
+# --- Is this widget on -----------------------------------------------------
+
+
+def _switch_setting(widget_id: str) -> tuple[str, str]:
+    """Where a widget's own switch is stored: ``(section, leaf)``. Two members of Media are leaves of its section."""
+    if widget_id in ("spotify_volume", "mute_button"):
+        return "media", f"{widget_id}_enabled"
+    return widget_id, "enabled"
+
+
+def _switched_on(widgets_config: Mapping[str, Any] | None, section: str, leaf: str) -> bool:
+    default = bool(require_canonical_default(f"widgets.{section}.{leaf}"))
+    return normalize_bool(_as_mapping(_as_mapping(widgets_config).get(section)).get(leaf), default)
+
+
+def _shared_switch_section(widget_id: str) -> str | None:
+    family = get_widget_family_descriptor(get_family_id_for_widget(widget_id) or "")
+    return family.shared_switch_section if family is not None else None
+
+
+def is_widget_switched_on(widgets_config: Mapping[str, Any] | None, widget_id: str) -> bool:
+    """Whether a widget is on: by its own switch and, where its family has one, by its family's (the Steam switch).
+
+    The one owner of that question, for the ``widgets`` root and for a stored layout's sections alike. What is missing
+    is the canonical default. Whether the family is activated at all is ``is_widget_family_effective``."""
+    shared = _shared_switch_section(widget_id)
+    return (_switched_on(widgets_config, *_switch_setting(widget_id))
+            and (shared is None or _switched_on(widgets_config, shared, "enabled")))
+
+
+def set_widget_switched_on(widgets_config: Mapping[str, Any], widget_id: str, enabled: bool) -> Dict[str, Any]:
+    """The widgets config with one widget on or off and every other widget as it was seen, never a change of its argument.
+
+    A widget goes on together with its family's switch; the members that switch was hiding go off by their own."""
+    config = dict(widgets_config)
+
+    def write(section: str, leaf: str, value: bool) -> None:
+        config[section] = {**_as_mapping(config.get(section)), leaf: value}
+
+    shared = _shared_switch_section(widget_id)
+    if enabled and shared is not None and not _switched_on(config, shared, "enabled"):
+        for member in get_widget_family_descriptor(get_family_id_for_widget(widget_id)).member_widget_ids:
+            if _switched_on(config, *_switch_setting(member)):
+                write(*_switch_setting(member), False)
+        write(shared, "enabled", True)
+    write(*_switch_setting(widget_id), bool(enabled))
     return config
 
 

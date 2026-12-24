@@ -289,12 +289,12 @@ def _read_themes(folders: Iterable[Path]) -> dict[str, Theme]:
 
 def _shows(library: Library, sections: Mapping[str, Any], card: str) -> bool:
     """Whether a layout's ``card`` is on: its own switch and its family's."""
-    from core.settings.capability_activation import is_widget_family_effective
+    from core.settings.capability_activation import is_widget_family_effective, is_widget_switched_on
     from core.settings.widget_family_catalog import get_family_id_for_widget
 
     section, family = sections.get(card), get_family_id_for_widget(card)
-    return (isinstance(section, Mapping) and bool(section.get("enabled"))
-            and family is not None and is_widget_family_effective(library.widgets, family))
+    return (isinstance(section, Mapping) and family is not None and is_widget_switched_on(sections, card)
+            and is_widget_family_effective(library.widgets, family))
 
 
 def arrange(library: Library, slot: str, mode: str, *, mirror: bool, have: set[str], without: Collection[str] = ()

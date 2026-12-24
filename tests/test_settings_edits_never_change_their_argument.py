@@ -199,6 +199,9 @@ CASES = {
         lambda s: thaw(s.get("transitions")), lambda value: ca.set_transition_activated(value, "Wipe", False)),
     "capability_activation.set_widget_family_activated": (
         lambda s: thaw(s.get("widgets")), lambda value: ca.set_widget_family_activated(value, "clocks", False)),
+    "capability_activation.set_widget_switched_on": (
+        lambda s: {**thaw(s.get("widgets")), "steam": {"enabled": False}, "friend_pulse": {"enabled": True}},
+        lambda value: ca.set_widget_switched_on(value, "steam_progress", True)),
     "default_contract.merge_default_overrides": (
         lambda s: {"base": {"a": {"b": 1}, "k": [1]}, "overrides": {"a": {"c": 2}, "k": [2]}},
         lambda value: _fn("default_contract.merge_default_overrides")(value["base"], value["overrides"])),

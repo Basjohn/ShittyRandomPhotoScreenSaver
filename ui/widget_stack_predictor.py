@@ -14,6 +14,7 @@ from enum import Enum
 from typing import Any, Dict, List, Mapping, Tuple
 
 from core.logging.logger import get_logger
+from core.settings.capability_activation import is_widget_switched_on
 from core.settings.widget_capacity_policy import clamp_list_capacity
 from core.settings.widget_family_catalog import get_widget_member_label
 from widgets.spotify_visualizer.render_state import (
@@ -587,7 +588,7 @@ def build_widget_estimates(
     }
     for section, widget_type in steam_type_map.items():
         steam_card = _resolved_widget_section(settings, defaults, section)
-        if not bool(steam_card["enabled"]):
+        if not is_widget_switched_on(settings, section):
             continue
         if str(steam_card["position"]).strip().lower() == "custom":
             continue

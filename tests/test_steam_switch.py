@@ -7,7 +7,8 @@ from itertools import product
 import pytest
 
 from core.settings.default_settings import DEFAULT_SETTINGS
-from core.settings.layout_slots import apply_layout_slot, save_layout_slot
+from core.settings.capability_activation import is_widget_switched_on, set_widget_switched_on
+from core.settings.layout_slots import apply_layout_slot, layout_slot_cards, save_layout_slot, stored_layout_slot
 from core.settings.settings_manager import SettingsManager
 from core.settings.sst_io import (
     available_snapshot_categories, export_to_sst, import_from_sst, preview_import_from_sst,
@@ -148,6 +149,66 @@ def test_a_settings_file_that_says_nothing_of_steam_changes_nothing_of_it(tmp_pa
     assert available_snapshot_categories(path) == ("geometry",), "a place alone is no Widget Settings"
     assert import_from_sst(manager, path) is True
     assert manager.get("widgets.steam") == before
+
+
+@pytest.mark.parametrize("part", (
+    {"widgets": {"abandonment_issues": {"enabled": True}}},
+    {"widgets.abandonment_issues.enabled": True},
+    {"widgets": {"steam": {"refresh_minutes": 9}, "abandonment_issues": {"enabled": True}}},
+), ids=("nested", "dotted", "steam without its switch"))
+def test_a_part_of_a_profile_leaves_the_users_off_alone(tmp_path, part):
+    manager = _load(tmp_path, _profile(tmp_path))
+    for card in ("steam_progress", "friend_pulse"):
+        manager.set(f"widgets.{card}.enabled", True)
+    path = tmp_path / "part.sst"
+    path.write_text(json.dumps({"snapshot": part}), encoding="utf-8")
+    assert import_from_sst(manager, str(path)) is True
+    assert manager.get("widgets.steam.enabled") is False
+    assert _shown(manager.get("widgets")) == set()
+    assert [manager.get(f"widgets.{card}.enabled") for card in STEAM] == [True, False, True, True], "each as chosen"
+
+
+def test_what_the_older_switch_became_is_told(tmp_path, caplog):
+    with caplog.at_level("INFO", logger=bridge_steam_switch.__module__):
+        for a_file in (False, True):
+            caplog.clear()
+            bridge_steam_switch(_widgets(False, ("steam_progress", "friend_pulse")), a_file=a_file)
+            assert "Friend Pulse" in caplog.text
+        caplog.clear()
+        bridge_steam_switch(_widgets(True, STEAM))
+        assert caplog.text == "", "nothing changed for the cards"
+
+
+@pytest.mark.parametrize("switch, cards", EVERY_CHOICE)
+def test_every_reader_gives_the_displays_answer(switch, cards):
+    """Stacking, a stored layout's contents and Quick Start show the cards the displays show."""
+    from rendering.widget_descriptors import widgets_routed_off_monitors
+    from ui.onboarding.state import selected_setup_dependencies
+    from ui.widget_stack_predictor import build_widget_estimates
+
+    widgets = _widgets(switch, cards)
+    for card in STEAM:
+        widgets[card] |= {"monitor": "2", "position": "Top Left"}
+    shown = _shown(widgets)
+    assert {card for card in STEAM if is_widget_switched_on(widgets, card)} == shown
+    estimates = build_widget_estimates(widgets, defaults=DEFAULT_SETTINGS["widgets"])
+    assert {estimate.widget_type.value for estimate in estimates} & set(STEAM) == shown
+    assert set(widgets_routed_off_monitors(widgets, STEAM, {1})) == shown
+    slot = stored_layout_slot(save_layout_slot(widgets, "1"), "1")
+    assert {card for card, _section in layout_slot_cards(slot)} & set(STEAM) == shown
+    settings = {"widgets": widgets}
+    assert ("steam" in selected_setup_dependencies(settings)) is bool(shown)
+
+
+@pytest.mark.parametrize("switch, cards", EVERY_CHOICE)
+@pytest.mark.parametrize("card", STEAM)
+@pytest.mark.parametrize("enabled", (True, False))
+def test_switching_one_card_moves_no_other(switch, cards, card, enabled):
+    widgets = _widgets(switch, cards)
+    kept = deepcopy(widgets)
+    assert _shown(set_widget_switched_on(widgets, card, enabled)) == \
+        (_shown(kept) | {card} if enabled else _shown(kept) - {card})
+    assert widgets == kept, "the stored value itself is never changed"
 
 
 @pytest.mark.qt

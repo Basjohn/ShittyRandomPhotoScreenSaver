@@ -11,9 +11,9 @@ from PySide6.QtWidgets import QCheckBox, QGridLayout, QHBoxLayout, QLabel, QList
 
 from ui.widgets.continuous_border import OutlinedListWidget
 from core.settings.capability_activation import (
-    is_transition_activated, is_widget_family_effective,
+    is_transition_activated, is_widget_family_effective, is_widget_switched_on,
     normalize_transition_capability_state, normalize_widget_capability_state,
-    set_transition_activated, set_widget_family_activated,
+    set_transition_activated, set_widget_family_activated, set_widget_switched_on,
 )
 from core.settings.context_menu_rows import CONTEXT_MENU_SECTIONS
 from core.settings.visualizer_mode_registry import (iter_visualizer_mode_descriptors,
@@ -27,7 +27,6 @@ from ui.onboarding.state import current_setup_summary, saved_account_states
 from ui.appearance_catalog import get_current_appearance_catalog
 from ui.appearance_selection import read_appearance_state, select_appearance
 from ui.widgets.dpr_pixmap import scale_pixmap_for_dpr
-from core.settings.stored_values import thaw
 
 
 def _check(text, checked, callback):
@@ -35,12 +34,6 @@ def _check(text, checked, callback):
     check.setChecked(checked)
     check.toggled.connect(callback)
     return check
-
-
-def _member_setting(widget_id):
-    if widget_id in {"spotify_volume", "mute_button"}:
-        return "media", f"{widget_id}_enabled"
-    return widget_id, "enabled"
 
 
 def _family_labels(family_ids) -> str:
@@ -169,9 +162,7 @@ class WidgetsPage(Page):
             requirement = "NEEDS NEWS CATEGORY OR CUSTOM FEED SETUP"
         below = [text_label(requirement)]
         for member in family.member_widget_ids:
-            section, key = _member_setting(member)
-            checked = bool(widgets.get(section, {}).get(key))
-            control = _check(_member_label(member, family), checked, lambda value, wid=member: self._member(wid, value))
+            control = _check(_member_label(member, family), is_widget_switched_on(widgets, member), lambda value, wid=member: self._member(wid, value))
             below.append(control)
         if family.family_id == "feeds":
             below.append(text_label("Choose News or Custom cards here, then select publishers, enter custom addresses and choose a layout in Widget Setup."))
@@ -187,13 +178,10 @@ class WidgetsPage(Page):
         self.refresh()
 
     def _member(self, widget_id, enabled):
-        widgets = thaw(self.settings.get("widgets"))
-        section, key = _member_setting(widget_id)
-        widgets[section][key] = enabled
+        widgets = set_widget_switched_on(self.settings.get("widgets"), widget_id, enabled)
         family = next(f for f in get_widget_family_descriptors() if widget_id in f.member_widget_ids)
         if enabled:
             widgets = set_widget_family_activated(widgets, family.family_id, True)
-            if family.family_id == "steam": widgets["steam"]["enabled"] = True
         widgets = normalize_widget_capability_state(widgets) or widgets
         self.settings.set("widgets", widgets)
         self.refresh()
