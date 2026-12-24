@@ -330,6 +330,30 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [ ] One of the two started as administrator, the other not.
   - [ ] The next built products: the packed Screensaver holds `QtNetwork`. Linux: a socket file left by a crash is
     cleared at the next start.
+- [ ] **Wallpaper sources: priority, variety, and a page that is easier to use (operator, 24 Dec; the lead builds it):**
+  "RSS feed priority for images ... especially just make it work image sources, the higher in the panel the more likely
+  (but still chance, say 60% at most) we are to pull from them ... a little less stagnation in the choice ...
+  investigate why anime and gaming are gone ... any other UX/UI improvements to that section and subsections to make it
+  more user friendly without losing features."
+  - **Found, 24 Dec.** *The same sources every time:* `WallpaperPoolRotation` begins at the first source in every
+    process, and with a full pool one start asks only two sources, so the first two of the list (custom feeds before
+    pools, pools in the catalogue's order) feed everything. *The same pictures:* (a) nothing remembers a retired
+    picture, so it can come back; (b) every order but Random reads the same first pages; (c) Wallhaven is not told how
+    large the displays are: of 24 rows 1 to 8 are 4K, the rest is thrown away; (d) stale pictures are replaced once per
+    process, so a Dashboard that runs for days shows the same thirty. *Anime and gaming:* Wallhaven still has them
+    (anime 165,687 pictures rated safe, video games 74,937). They came through the one broad feed until 26 Oct
+    (`a202ba757`), when that became ten themes; no theme was made for gaming, and for anime only "Anime Scenery".
+  - [ ] **Priority.** One order for custom feeds and pools together (new leaf `sources.online_order`; what is not in it
+    follows behind). A pass draws its sources by chance, without repeating one: the weight of row i is 1 / (i + 2),
+    counted from 0. Two sources: 60 and 40 %. Ten: 25 % down to 4.5 %. Nobody is ever shut out.
+  - [ ] **Variety.** At most three pictures from one listing; what is left of a session's replacing goes on in later
+    background passes instead of being dropped; a process that runs on may replace again after a day; a retired picture
+    is remembered for 60 days and comes back only to fill a hole; listings begin at a page chosen by chance; Wallhaven
+    and the boards are asked for pictures as large as the displays need, Wallhaven for landscape ones.
+  - [ ] **Catalogue.** New Wallhaven themes: Anime, Gaming, Animals, Cars, Oceans.
+  - [ ] **The page.** Rows can be moved (drag, and Move Up and Move Down), each says how likely it is; readable names in
+    place of `JMIT POOL →`; the pool window: clearer names, select all and none, nothing lost.
+  - Docs with it: [the pools' page](../Reference/Wallpaper_Pool_Selection.md), Feeds, Spec, Guided Setup.
 - [ ] **The first visualizer of a run loads only its own mode (lead, 23 Dec):** `native_schema.schema_for_mode` imports
       every mode's record schema and, through them, its modules: 275 ms on the GUI thread at the first admission of a
       start, and once more in the engine's process. Load the asked mode's alone; a later mode's then load on the pool
