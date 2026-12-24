@@ -277,7 +277,7 @@ class _SessionHost:
             self.controller.engine, mode
         session._live_started, session._engine_acquired, session._released_for_display_power = False, False, False
         session._display_on, session._pending_mode, session._paced = True, None, paced
-        session._interval_s, session._commits_at_start, session._cadence_started_ts = None, 0, 0.0
+        session._interval_s, session._commits_at_start = None, 0
         session._settle_capture = lambda: None
         self.session = session
 

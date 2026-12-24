@@ -145,11 +145,13 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     one longer frame once the size has settled, and 1.1 to 1.6 ms a frame in a slow drag.
   - [x] A process whose render thread never came back from the driver crashed as it closed
     ([R-314](Docs/Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)); mended and in
-    main. The 60 s stall of a bare script (24 Dec) is the script's start: it never chose Vulkan for Qt's windows. The
-    core's builder makes such a start impossible.
+    main. So is the 60 s stall of a script that never chose Vulkan for Qt's windows: the Vulkan start does it now.
   - [ ] The motion of Concrete Rain, Neon Lake and Extruded Bubble grows coarse after a day of running ([cure and
     proof](Docs/Tasks/SideDefects.md)). Concrete Rain is cured and in main (`995627fcd`); Neon Lake too
-    (`05e84c8a3`). The same builder does the drifting clouds, the struck water's count, then Extruded Bubble.
+    (`05e84c8a3`), its clouds, nebula and count of steps included (`4c387afd9`). Extruded Bubble: beads, snow and specks
+    stand on the builder's branch; surface, kelp and trails follow.
+  - [ ] Waveform draws nothing on OpenGL (24 Dec, found by a hidden capture): one pass added on 22 December does not
+    link there. The core's builder mends it and asks every mode whether it draws on OpenGL.
   - [x] The whole suite (operator, 24 Dec), on `995627fcd`: 25,648 passed, 90 skipped, 14 failed. Mended and passing on
     today's code: Concrete Rain's division by zero (the one real bug), the slot preview's key inset, five stale or too
     strict checks. Three wanted song recordings and two a second display. The paced session of Extruded Bubble, known

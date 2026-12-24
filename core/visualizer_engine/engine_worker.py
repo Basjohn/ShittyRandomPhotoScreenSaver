@@ -226,7 +226,6 @@ class EngineSession:
                 self._source = PacedPcmSource(pcm, int(pcm_rate)) if pcm is not None else None
                 self._interval_s = interval_s
                 self._cadence_record: dict | None = None
-                self._cadence_started_ts = 0.0        # the current runtime's start (perf_counter)
                 self._cadence_s = 0.0                 # the last stopped runtime's run time
                 # What reached the engine (checkpoint audit 6, A6-M1): blocks handed to the capture callback, the
                 # blocks the audio worker's callback published into the engine's audio buffer, and the engine's
@@ -568,13 +567,10 @@ class EngineSession:
         return apply_sound_source(self._controller, ring)
 
     def _start_cadence(self) -> None:
-        import time
-
         from widgets.spotify_visualizer.logical_edges import start_logical_cadence
 
         if self._commits_at_start is None:
             self._commits_at_start = int(self._engine.get_authoritative_frame_commit_seq())
-        self._cadence_started_ts = time.perf_counter()
         start_logical_cadence(self._controller, interval_s=self._interval_s, step=self._paced_step)
 
     def _paced_step(self, now: float) -> None:
@@ -689,7 +685,7 @@ class EngineSession:
         stopping = time.perf_counter()
         if not self._controller.stop_logical_runtime():
             raise RuntimeError("the session's cadence did not join")
-        self._cadence_s = stopping - self._cadence_started_ts
+        self._cadence_s = stopping - runtime.started_ts   # its own start: what is loaded before it is no run time
         self._cadence_record = runtime.describe()
 
     def finish(self) -> dict:

@@ -412,6 +412,11 @@ class VisualizerLogicalRuntime:
             self._interval_s = max(0.001, float(seconds))
         self.wake()
 
+    @property
+    def started_ts(self) -> float:
+        """When its thread was started (the monotonic clock); 0 before."""
+        return self._started_ts
+
     def is_running(self) -> bool:
         thread = self._thread
         return bool(thread is not None and thread.is_alive())
