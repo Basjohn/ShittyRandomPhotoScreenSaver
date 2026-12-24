@@ -635,8 +635,8 @@ frame-time jitter never flips it. The frames between return at once. A working t
 
 ## 5. The owner as built (steps 13.3 and 13.4)
 
-- **The owner.** `engine/pause_owner.py`: `PauseOwner` on the engine (`engine.pause_owner`), outliving display
-  generations.
+- **The owner.** `engine/pause_owner.py`: `PauseOwner` on the application kernel (`engine.pause_owner` reads it),
+  outliving display generations.
   - `set_reason(reason, active)` for the seven reasons (`PAUSE_REASONS`; an unknown one raises `ValueError`).
   - `set_display_power(on, generation=)`: the engine's display power edge registers here.
   - `bind(sink)` / `unbind(sink)`: the live `DisplayManager` binds at construction and is brought to the current

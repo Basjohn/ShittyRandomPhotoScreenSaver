@@ -82,7 +82,7 @@ def test_seeding_a_nullable_value_to_none_still_publishes_once(manager):
 
 
 def test_rewriting_the_current_source_folders_does_not_rebuild_the_engine_sources(monkeypatch, manager, tmp_path):
-    from engine import screensaver_engine
+    from engine import application_kernel
     from engine.screensaver_engine import ScreensaverEngine
 
     class _Shared:
@@ -93,8 +93,8 @@ def test_rewriting_the_current_source_folders_does_not_rebuild_the_engine_source
         def set_app_shared(_instance) -> None:
             return None
 
-    monkeypatch.setattr(screensaver_engine, "ResourceManager", _Shared)
-    monkeypatch.setattr(screensaver_engine, "ThreadManager", _Shared)
+    monkeypatch.setattr(application_kernel, "ResourceManager", _Shared)
+    monkeypatch.setattr(application_kernel, "ThreadManager", _Shared)
     monkeypatch.setattr("core.sources.image_bans.ImageBanStore", lambda *_a, **_k: SimpleNamespace())
     engine = ScreensaverEngine()
     engine.settings_manager = manager

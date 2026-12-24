@@ -20,6 +20,7 @@ from core.display_power import (
     create_display_power_backend,
     mutter_power_save_mode_is_on,
 )
+from engine.application_kernel import ApplicationKernel
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="needs the real Windows message pump")
 
@@ -566,6 +567,7 @@ def test_engine_pauses_rotation_and_clock_and_resumes_with_a_fresh_hold(monkeypa
                         lambda: SimpleNamespace(set_display_power_suspended=ticker.append))
     applied = []
     engine = ScreensaverEngine.__new__(ScreensaverEngine)
+    engine.kernel = ApplicationKernel()
     engine._state = EngineState.RUNNING
     engine._rotation_timer = timer = Timer()
     engine._display_power = authority = SimpleNamespace(generation=1, is_on=False)
@@ -620,6 +622,7 @@ def test_one_power_edge_pauses_the_whole_chain_and_the_next_resumes_it(qt_app, m
                                        _quick_custom_layout_owner=_idle_layout_owner(),
                                        _refresh_all_quick_context_menus=lambda: None)
         engine = ScreensaverEngine.__new__(ScreensaverEngine)
+        engine.kernel = ApplicationKernel()
         engine._state, engine._rotation_timer, engine.display_manager = EngineState.RUNNING, None, manager
         engine.pause_owner = bound_pause_owner(manager)
         engine.auto_pause = _auto_pause_off(engine.pause_owner)
@@ -659,6 +662,7 @@ def test_the_engine_settles_auto_pause_before_it_applies_the_wake(monkeypatch):
     now, told = [0.0], []
     values = {"auto_enabled": True, "auto_time_enabled": True, "auto_time_minutes": 5}
     engine = ScreensaverEngine.__new__(ScreensaverEngine)
+    engine.kernel = ApplicationKernel()
     engine._state, engine._rotation_timer, engine.pause_owner = EngineState.RUNNING, None, PauseOwner()
     engine.auto_pause = AutoPause(engine.pause_owner, lambda key: values.get(key.rsplit(".", 1)[1], False),
                                   clock=lambda: now[0], schedule=lambda _s, _cb: SimpleNamespace(cancel=lambda: None))
@@ -678,6 +682,7 @@ def test_engine_start_while_off_leaves_rotation_waiting():
     from engine.screensaver_engine import ScreensaverEngine
 
     engine = ScreensaverEngine.__new__(ScreensaverEngine)
+    engine.kernel = ApplicationKernel()
     engine._display_power = SimpleNamespace(is_on=False)
     assert engine._display_power_on() is False
     engine._display_power = None

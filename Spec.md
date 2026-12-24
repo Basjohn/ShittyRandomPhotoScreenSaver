@@ -1435,18 +1435,18 @@ Old generation loses admission before replacement gains authority; generation 0 
 created/used/destroyed by legal render/context owner. No `glFinish()`, `DwmFlush()`, GUI sleeps or nested event pumping
 as cadence repair. Shared `QQmlEngine` is component/cache owner, not hidden runtime-generation owner.
 
-**Displays off.** One process-scoped `core.display_power.DisplayPowerAuthority`, owned by the engine (created in
-`initialize`, retired in `cleanup`), is the only listener for console display power (Windows:
-`GUID_CONSOLE_DISPLAY_STATE`; dimmed counts as on). It is event-driven, coalesces each event-loop turn to its latest
-state and numbers edges by generation. While off: rotation stops, each display runtime snaps an in-flight transition to
-its destination and suspends transition frames, the Visualizer's session ends as under a pause (no cadence, capture or
-helper process; its card is hidden, so the return has nothing to cut), and the shared clock ticker stops. Windows stay
-visible and bound (wake input must reach them), and topology stays with the monitor reconciler; a generation built while
-off starts paused. Hidden work stops as it does under a pause (`PauseState.work_held`, one rule for both): every widget
-provider but Media, the RSS wallpaper refresh and Media's reconcile; Media's own events still arrive, and a content
-change still renders one frame. On: the Visualizer opens a fresh session and fades in (under a pause it shows one frame,
-then parks), rotation restarts from a full interval, and the hidden work catches up once unless a pause still holds it.
-Detail: `Docs/Architecture/Compositor_Architecture.md` → Display power.
+**Displays off.** One process-scoped `core.display_power.DisplayPowerAuthority`, owned by the application kernel from
+its start to its end, is the only listener for console display power (Windows: `GUID_CONSOLE_DISPLAY_STATE`; dimmed
+counts as on). It is event-driven, coalesces each event-loop turn to its latest state and numbers edges by generation.
+While off: rotation stops, each display runtime snaps an in-flight transition to its destination and suspends transition
+frames, the Visualizer's session ends as under a pause (no cadence, capture or helper process; its card is hidden, so
+the return has nothing to cut), and the shared clock ticker stops. Windows stay visible and bound (wake input must reach
+them), and topology stays with the monitor reconciler; a generation built while off starts paused. Hidden work stops as
+it does under a pause (`PauseState.work_held`, one rule for both): every widget provider but Media, the RSS wallpaper
+refresh and Media's reconcile; Media's own events still arrive, and a content change still renders one frame. On: the
+Visualizer opens a fresh session and fades in (under a pause it shows one frame, then parks), rotation restarts from a
+full interval, and the hidden work catches up once unless a pause still holds it. Detail:
+`Docs/Architecture/Compositor_Architecture.md` → Display power.
 
 **Screensaver over the Dashboard.** While a Screensaver of the same user runs, the Dashboard is paused as by hand, but
 no key or click ends it; it goes on when the saver's displays have gone. The two hear of each other through an open
@@ -1476,20 +1476,21 @@ writes, EOF at its death), so both platforms and every start method behave alike
 - Bars: `tests/test_worker_parent_death.py` (a real supervised parent hard-killed, every child gone within 5 s; the
   negative control with the watch disabled in its children only outlives the bound).
 
-**Application services.** The engine’s `core.application_services.ApplicationServices` registry owns services that
-outlive display generations. Its production catalogue is empty.
+**Application services.** The application kernel’s `core.application_services.ApplicationServices` registry
+(`engine/application_kernel.py`, `Docs/Architecture/Application_Kernel.md`) owns services that outlive display
+generations. Its production catalogue is empty.
 [SMP](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md) will use this boundary for its
 library, playback and queue services.
-- **Lifetime:** the registry is created in `initialize`. No non-terminal stop touches it (Settings, CUSTOM, monitor
-  topology). Terminal shutdown retires it once, in reverse creation order, after the display teardown and before the
-  ThreadManager shutdown; on the terminal stop path the network admission fence closes first.
-- **Every exit retires the terminal tier once:** the terminal stop's finalization retires the process-scoped
-  resources (beat engine audio, usage sampler, display power, ProcessSupervisor, network fence, application services,
-  ThreadManager) through one once-only `engine_lifecycle.retire_terminal_resources`. A bare `QCoreApplication.exit`
-  (a replacement barrier's timeout, a failed Settings single-shot cancellation) ends the loop without that
-  finalization, so `main.run_screensaver` calls `finalize_after_event_loop` on the UI thread once `app.exec()`
-  returns: it disarms any pending barrier and retires whatever the finalization did not, and after a normal terminal
-  stop it does nothing (`tests/test_fatal_exit_backstop.py`).
+- **Lifetime:** the registry is created when the kernel starts. No non-terminal stop touches it (Settings, CUSTOM,
+  monitor topology). Terminal shutdown retires it once, in reverse creation order, after the display teardown and before
+  the ThreadManager shutdown; on the terminal stop path the network admission fence closes first.
+- **Every exit retires the terminal tier once:** the terminal stop's finalization retires the process-scoped resources
+  (beat engine audio, usage sampler, display power, ProcessSupervisor, network fence, application services,
+  ThreadManager) through one once-only `ApplicationKernel.end`. A bare `QCoreApplication.exit` (a replacement barrier's
+  timeout, a failed Settings single-shot cancellation) ends the loop without that finalization, so
+  `ApplicationKernel.run`, which holds the event loop, ends the kernel on the UI thread once `app.exec()` returns: the
+  engine first disarms any pending barrier (`drop_pending_rebuild`), and after a normal terminal stop nothing is left to
+  do (`tests/test_fatal_exit_backstop.py`).
 - **Leases, not ownership:** a display generation is admitted in `_initialize_display` and a Settings dialog
   generation before the dialog is built. Each leases services by name. `teardown_display_runtime` (beside the
   generation's single-shot and queued-callback cancellation) and the dialog's `cancel_scheduled_single_shots` edge
@@ -1498,7 +1499,7 @@ library, playback and queue services.
   service. Consumers resolve `lease.service` per command and never cache the instance. The registry holds no strong
   reference to a lease, so the destruction barrier's strict refcount judgement of the retiring generation is
   unchanged.
-- **Dormancy:** registration stores a factory only, filtered at `initialize` by each descriptor's launch-time
+- **Dormancy:** registration stores a factory only, filtered at the kernel's start by each descriptor's launch-time
   product gate. The first lease creates the instance, and only while its capability is active; factories import their
   implementation inside the call. Screensaver declares no service and creates nothing.
 - **Service rules:** every service exposes `retire()`. A service never tags its own delayed work with a display or
