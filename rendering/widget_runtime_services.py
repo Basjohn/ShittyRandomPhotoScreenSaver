@@ -1,249 +1,61 @@
-"""Neutral registry of presentation-neutral runtime services per widget id (E1).
+"""Which runtime service each widget id has, and how it is built from the settings.
 
-This is the family-specific knowledge boundary for E1 provider/model lifetime
-ownership. ``WidgetRuntimeManager`` stays generic — it never contains a
-``if widget_id == ...`` provider/presenter switchboard. Instead each widget id
-that owns a presentation-neutral runtime service (provider/model/etc.) registers
-a small :class:`RuntimeServiceSpec` here describing how to build, inject and
-retire that service. The owner drives those specs generically.
+``WidgetRuntimeManager`` owns the services and knows no family; what is particular to one is here. A service holds a
+card's provider, cache and cadence apart from its picture. Construction does no provider, network or file work: that
+starts when the card's model is activated.
 
-E1 slice 2 introduced the first entry: the branded Reddit widget's post
-provider. Phase F5 completes that ownership as one per-member Reddit runtime
-service owning provider/cache/cadence/fetch/generation state independently of
-retained Quick presentation.
+Weather, each Reddit member, Achievement Pulse and Abandonment Issues have a service of their own per card and display.
+Media, its application volume, the system mute, Gmail, Friend Pulse, System Stats, the feeds and Games You Follow have
+one lease per display on an owner all displays of a runtime generation share (``widgets/runtime_lease.py``).
 
-E1 slice 3 adds the per-instance Weather runtime-data service. It owns provider
-fetch/cache/refresh/retry/request-generation lifetime for the retained Weather
-presentation model.
-
-E1 slice 4 adds a separate per-card/display Abandonment runtime/model service.
-It owns that Steam card's cache/source/rotation cadence and prepared state while
-preserving the existing neutral ``core.steam`` cache/backend authorities. Other
-Steam cards remain separate; no generic/shared Steam service is implied.
-
-E1 slice 5 adds the distinct per-card/display Achievement Pulse runtime/model/
-artwork service. Progress remains unregistered and source-inert.
-
-E1 slice 6 adds one Media lease per display. Leases in the same runtime
-generation join one family-shared owner for controller/provider, polling,
-accepted state and source-resolution artwork decode; retained Quick presenters
-own only their per-display projection and image/DPR work.
-
-E1 slice 7 adds one Gmail lease per display. Leases in the same runtime
-generation join one Gmail-specific shared owner for backend bootstrap
-coordination, cache-first startup, polling/fetch, accepted raw-email state,
-notification decisions and serialized actions. ``GmailBackend.instance()``
-remains the unchanged process singleton.
-
-E1 slice 8 adds a separate Media app-volume lease per participating display.
-Those leases share one controller/target/read-write/debounce owner per runtime
-generation. A second, distinct system-mute lease shares one UI-thread endpoint
-state/poll/action owner. The primary Media owner remains intentionally separate.
-
-Friend Pulse now joins one Steam-specific source/avatar owner per runtime
-generation while retaining per-display privacy projections. System Stats uses
-the same lease shape for one low-cost System Stats sampler per runtime generation;
-neither owner exists until its family and member are admitted.
-
-Heavy provider implementation is imported lazily inside the build callable so a
-process that never activates/creates the family does not resolve it merely
-because this registry is imported.
+A provider's module is imported in its build function, so a family that is never shown is never loaded.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Optional
 
-from core.logging.logger import get_logger
-
-logger = get_logger(__name__)
-
 
 @dataclass(frozen=True)
 class RuntimeServiceSpec:
-    """How to build/inject/retire one widget id's presentation-neutral service.
+    """One widget id's service.
 
-    - ``build(widget_id, widgets_config) -> service | None`` constructs the
-      service from canonical settings (no QWidget required);
-    - ``inject(widget, service) -> None`` hands the built service to the runtime
-      widget for consumption (the widget renders/uses it but no longer owns its
-      lifetime);
-    - ``retire(service) -> None`` releases the service; ``None`` when the service
-      holds no releasable resources (e.g. a stateless source object);
-    - ``reuse_is_valid(widget, service) -> bool`` validates that an existing
-      presentation still consumes a live compatible owner before setup reuses
-      it across reconciliation.
+    ``build(widget_id, widgets_config)`` makes it, or returns None when there is nothing to serve. ``setter`` is the
+    method of the card's model that takes it; the model uses it and never owns it. Its owner ends it with ``retire()``.
     """
 
     build: Callable[[str, Mapping[str, Any]], Any]
-    inject: Callable[[Any, Any], None]
-    retire: Optional[Callable[[Any], None]] = None
-    reuse_is_valid: Optional[Callable[[Any, Any], bool]] = None
+    setter: str = "set_runtime_service"
 
 
-def _widget_is_active(widget: Any) -> bool:
-    getter = getattr(widget, "is_lifecycle_active", None)
-    if not callable(getter):
-        return False
-    try:
-        return bool(getter())
-    except Exception:
-        # Reuse validation is a fail-closed boundary.  An unresolvable
-        # lifecycle state must not make a stopped owner look safely inactive.
-        return True
-
-
-def _service_is_retired(service: Any) -> bool:
-    getter = getattr(service, "is_retired", None)
-    if not callable(getter):
-        return False
-    try:
-        return bool(getter())
-    except Exception:
-        return True
-
-
-def _service_is_running(service: Any) -> bool:
-    getter = getattr(service, "is_running", None)
-    if not callable(getter):
-        return False
-    try:
-        return bool(getter())
-    except Exception:
-        return False
-
-
-def _resolve_reddit_provider_id(
-    widget_id: str, widgets_config: Mapping[str, Any]
-) -> Any:
-    """Resolve the configured provider id, honoring reddit2 family inheritance.
-
-    Mirrors the previous factory resolution: a member's own ``provider`` wins;
-    ``reddit2`` otherwise inherits the ``reddit`` family provider; absence
-    normalizes to the RSS default inside ``build_reddit_post_provider``.
-    """
-    cfg = widgets_config.get(widget_id, {}) if isinstance(widgets_config, Mapping) else {}
-    provider_id = cfg.get("provider") if isinstance(cfg, Mapping) else None
-    if provider_id is None and widget_id == "reddit2":
-        base = widgets_config.get("reddit", {}) if isinstance(widgets_config, Mapping) else {}
-        if isinstance(base, Mapping):
-            provider_id = base.get("provider")
-    return provider_id
+def _section(widgets_config: Mapping[str, Any], name: str) -> Mapping[str, Any]:
+    values = widgets_config.get(name, {})
+    return values if isinstance(values, Mapping) else {}
 
 
 def _build_reddit_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
     from core.reddit_post_provider import build_reddit_post_provider
     from widgets.reddit_runtime import RedditRuntimeConfig, RedditRuntimeService
 
-    provider_id = _resolve_reddit_provider_id(widget_id, widgets_config)
-    config = (
-        widgets_config.get(widget_id, {})
-        if isinstance(widgets_config, Mapping)
-        else {}
-    )
-    runtime_config = RedditRuntimeConfig.from_mapping(
-        config if isinstance(config, Mapping) else {},
-        widget_id=widget_id,
-    )
+    values = _section(widgets_config, widget_id)
+    # A member's own provider wins; ``reddit2`` otherwise has the family's. None is the default provider.
+    provider_id = values.get("provider")
+    if provider_id is None and widget_id == "reddit2":
+        provider_id = _section(widgets_config, "reddit").get("provider")
     return RedditRuntimeService(
-        config=runtime_config,
+        config=RedditRuntimeConfig.from_mapping(values, widget_id=widget_id),
         provider=build_reddit_post_provider(provider_id),
     )
 
 
-def _inject_reddit_service(widget: Any, service: Any) -> None:
-    setter = getattr(widget, "set_runtime_service", None)
-    if not callable(setter):
-        raise AttributeError(
-            "Reddit consumer cannot accept runtime service (missing set_runtime_service)"
-        )
-    setter(service)
-
-
-def _reddit_service_reuse_is_valid(widget: Any, service: Any) -> bool:
-    if getattr(widget, "_runtime_service", None) is not service:
-        return False
-    if bool(getattr(widget, "_retired", False)):
-        return False
-    if _service_is_retired(service):
-        return False
-    retained_active = getattr(widget, "is_active", None)
-    is_active = (
-        bool(retained_active)
-        if isinstance(retained_active, bool)
-        else _widget_is_active(widget)
-    )
-    return not is_active or _service_is_running(service)
-
-
-def _retire_reddit_service(service: Any) -> None:
-    retire = getattr(service, "retire", None)
-    if not callable(retire):
-        raise AttributeError("Reddit runtime service has no retire method")
-    retire()
-
-
-_REDDIT_SERVICE_SPEC = RuntimeServiceSpec(
-    build=_build_reddit_service,
-    inject=_inject_reddit_service,
-    retire=_retire_reddit_service,
-    reuse_is_valid=_reddit_service_reuse_is_valid,
-)
-
-
 def _build_weather_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
-    # Lazy import preserves deactivated-family import dormancy. Construction is
-    # provider/network/filesystem inert; the service starts work only after
-    # injection and retained-model activation.
     from widgets.weather_runtime import WeatherRuntimeService
 
     return WeatherRuntimeService()
 
 
-def _inject_weather_service(widget: Any, service: Any) -> None:
-    setter = getattr(widget, "set_runtime_service", None)
-    if not callable(setter):
-        raise AttributeError(
-            "Weather consumer cannot accept runtime service (missing set_runtime_service)"
-        )
-    setter(service)
-
-
-def _retire_weather_service(service: Any) -> None:
-    retire = getattr(service, "retire", None)
-    if not callable(retire):
-        raise AttributeError("Weather runtime service has no retire method")
-    retire()
-
-
-def _weather_service_reuse_is_valid(widget: Any, service: Any) -> bool:
-    if getattr(widget, "_runtime_service", None) is not service:
-        return False
-    if bool(getattr(widget, "_retired", False)):
-        return False
-    if _service_is_retired(service):
-        return False
-    config = getattr(widget, "config", None)
-    has_location = bool(str(getattr(config, "location", "") or "").strip())
-    is_active = bool(getattr(widget, "is_active", False))
-    # Missing-location Weather is intentionally active with a stopped service.
-    return not (is_active and has_location) or _service_is_running(service)
-
-
-_WEATHER_SERVICE_SPEC = RuntimeServiceSpec(
-    build=_build_weather_service,
-    inject=_inject_weather_service,
-    retire=_retire_weather_service,
-    reuse_is_valid=_weather_service_reuse_is_valid,
-)
-
-
 def _build_feed_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
-    """Build one lightweight Feed service without waking network I/O.
-
-    A CUSTOM slot gets one lease; a NEWS card gets one lease per selected
-    provider on the same shared family owner.
-    """
+    """A CUSTOM slot gets one lease; a NEWS card gets one per selected provider on the same shared family owner."""
     from core.feeds.config import feed_widget_config, feeds_refresh_minutes
     from core.feeds.news import NewsFeedConfig
     from widgets.feed_runtime import (
@@ -253,8 +65,7 @@ def _build_feed_service(widget_id: str, widgets_config: Mapping[str, Any]) -> An
         NewsRuntimeService,
     )
 
-    values = widgets_config.get(widget_id, {}) if isinstance(widgets_config, Mapping) else {}
-    config = feed_widget_config(widget_id, values if isinstance(values, Mapping) else {})
+    config = feed_widget_config(widget_id, _section(widgets_config, widget_id))
     if not config.configured:
         return None
     refresh_minutes = feeds_refresh_minutes(widgets_config)
@@ -263,143 +74,28 @@ def _build_feed_service(widget_id: str, widgets_config: Mapping[str, Any]) -> An
     return FeedRuntimeLease(config=FeedRuntimeConfig.from_custom(config, refresh_minutes))
 
 
-def _inject_feed_service(widget: Any, service: Any) -> None:
-    setter = getattr(widget, "set_runtime_service", None)
-    if not callable(setter):
-        raise AttributeError(
-            "Feed consumer cannot accept runtime service (missing set_runtime_service)"
-        )
-    setter(service)
-
-
-def _retire_feed_service(service: Any) -> None:
-    retire = getattr(service, "retire", None)
-    if not callable(retire):
-        raise AttributeError("Feed runtime service has no retire method")
-    retire()
-
-
-def _feed_service_reuse_is_valid(widget: Any, service: Any) -> bool:
-    if getattr(widget, "_runtime_service", None) is not service:
-        return False
-    if bool(getattr(widget, "_retired", False)) or _service_is_retired(service):
-        return False
-    return not bool(getattr(widget, "_active", False)) or _service_is_running(service)
-
-
-_FEED_SERVICE_SPEC = RuntimeServiceSpec(
-    build=_build_feed_service,
-    inject=_inject_feed_service,
-    retire=_retire_feed_service,
-    reuse_is_valid=_feed_service_reuse_is_valid,
-)
-
-
-def _build_abandonment_service(
-    widget_id: str, widgets_config: Mapping[str, Any]
-) -> Any:
-    # Construction is provider/network/filesystem inert. Configuration is
-    # synchronized by the presentation consumer during injection so the factory's
-    # canonical normalization remains the single settings interpretation.
+def _build_abandonment_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
+    # The model configures it when it takes it, so the settings are read in one place.
     from widgets.steam_abandonment_runtime import AbandonmentRuntimeService
 
     return AbandonmentRuntimeService()
 
 
-def _inject_abandonment_service(widget: Any, service: Any) -> None:
-    setter = getattr(widget, "set_runtime_service", None)
-    if not callable(setter):
-        raise AttributeError(
-            "runtime widget cannot accept Abandonment service "
-            "(missing set_runtime_service)"
-        )
-    setter(service)
-
-
-def _retire_abandonment_service(service: Any) -> None:
-    retire = getattr(service, "retire", None)
-    if not callable(retire):
-        raise AttributeError("Abandonment runtime service has no retire method")
-    retire()
-
-
-def _abandonment_service_reuse_is_valid(widget: Any, service: Any) -> bool:
-    if getattr(widget, "_runtime_service", None) is not service:
-        return False
-    if _service_is_retired(service):
-        return False
-    return not _widget_is_active(widget) or _service_is_running(service)
-
-
-_ABANDONMENT_SERVICE_SPEC = RuntimeServiceSpec(
-    build=_build_abandonment_service,
-    inject=_inject_abandonment_service,
-    retire=_retire_abandonment_service,
-    reuse_is_valid=_abandonment_service_reuse_is_valid,
-)
-
-
-def _build_achievement_service(
-    widget_id: str, widgets_config: Mapping[str, Any]
-) -> Any:
-    # Construction is provider/network/filesystem inert. The temporary
-    # presenter synchronizes already-normalized factory configuration during
-    # injection; start remains the first work-admission boundary.
+def _build_achievement_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
+    # The model configures it when it takes it, so the settings are read in one place.
     from widgets.steam_achievement_runtime import AchievementPulseRuntimeService
 
     return AchievementPulseRuntimeService()
 
 
-def _inject_achievement_service(widget: Any, service: Any) -> None:
-    setter = getattr(widget, "set_achievement_runtime_service", None)
-    if not callable(setter):
-        raise AttributeError(
-            "runtime widget cannot accept Achievement Pulse service "
-            "(missing set_achievement_runtime_service)"
-        )
-    setter(service)
-
-
-def _retire_achievement_service(service: Any) -> None:
-    retire = getattr(service, "retire", None)
-    if not callable(retire):
-        raise AttributeError("Achievement Pulse runtime service has no retire method")
-    retire()
-
-
-def _achievement_service_reuse_is_valid(widget: Any, service: Any) -> bool:
-    if getattr(widget, "_achievement_runtime_service", None) is not service:
-        return False
-    if _service_is_retired(service):
-        return False
-    return not _widget_is_active(widget) or _service_is_running(service)
-
-
-_ACHIEVEMENT_SERVICE_SPEC = RuntimeServiceSpec(
-    build=_build_achievement_service,
-    inject=_inject_achievement_service,
-    retire=_retire_achievement_service,
-    reuse_is_valid=_achievement_service_reuse_is_valid,
-)
-
-
-def _build_friend_pulse_service(
-    widget_id: str, widgets_config: Mapping[str, Any]
-) -> Any:
+def _build_friend_pulse_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
     from core.settings.default_contract import require_canonical_default
     from widgets.friend_pulse_runtime import (
         FriendPulseRuntimeConfig,
         FriendPulseRuntimeService,
     )
 
-    shared = widgets_config.get("steam", {}) if isinstance(widgets_config, Mapping) else {}
-    card = (
-        widgets_config.get(widget_id, {})
-        if isinstance(widgets_config, Mapping)
-        else {}
-    )
-    shared = shared if isinstance(shared, Mapping) else {}
-    card = card if isinstance(card, Mapping) else {}
+    shared, card = _section(widgets_config, "steam"), _section(widgets_config, widget_id)
     defaults = require_canonical_default("widgets.friend_pulse")
     if not isinstance(defaults, Mapping):
         raise TypeError("Canonical Friend Pulse defaults must be a mapping")
@@ -407,69 +103,22 @@ def _build_friend_pulse_service(
         config=FriendPulseRuntimeConfig(
             refresh_minutes=shared.get("refresh_minutes", 6),
             privacy_mode=shared.get("privacy_mode", "Rich"),
-            capacity=card.get(
-                "visible_row_capacity",
-                defaults["visible_row_capacity"],
-            ),
+            capacity=card.get("visible_row_capacity", defaults["visible_row_capacity"]),
         )
     )
 
 
-def _inject_friend_pulse_service(widget: Any, service: Any) -> None:
-    setter = getattr(widget, "set_runtime_service", None)
-    if not callable(setter):
-        raise AttributeError(
-            "runtime widget cannot accept Friend Pulse service "
-            "(missing set_runtime_service)"
-        )
-    setter(service)
-
-
-def _retire_friend_pulse_service(service: Any) -> None:
-    retire = getattr(service, "retire", None)
-    if not callable(retire):
-        raise AttributeError("Friend Pulse runtime service has no retire method")
-    retire()
-
-
-def _friend_pulse_service_reuse_is_valid(widget: Any, service: Any) -> bool:
-    if getattr(widget, "_runtime_service", None) is not service:
-        return False
-    if _service_is_retired(service):
-        return False
-    if _widget_is_active(widget) and getattr(service, "shared_owner", None) is None:
-        return False
-    return not _widget_is_active(widget) or _service_is_running(service)
-
-
-_FRIEND_PULSE_SERVICE_SPEC = RuntimeServiceSpec(
-    build=_build_friend_pulse_service,
-    inject=_inject_friend_pulse_service,
-    retire=_retire_friend_pulse_service,
-    reuse_is_valid=_friend_pulse_service_reuse_is_valid,
-)
-
-
-def _build_system_stats_service(
-    widget_id: str, widgets_config: Mapping[str, Any]
-) -> Any:
+def _build_system_stats_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
     from core.settings.default_contract import require_canonical_default
     from widgets.system_stats_runtime import SystemStatsRuntimeService
 
-    values = (
-        widgets_config.get("system_stats", {})
-        if isinstance(widgets_config, Mapping)
-        else {}
-    )
-    interval = (
-        values.get("sample_interval_seconds")
-        if isinstance(values, Mapping) and "sample_interval_seconds" in values
-        else require_canonical_default("widgets.system_stats.sample_interval_seconds")
-    )
+    values = _section(widgets_config, "system_stats")
+
+    def stored(name: str) -> Any:
+        return values[name] if name in values else require_canonical_default(f"widgets.system_stats.{name}")
 
     def selected(name: str) -> bool:
-        default = bool(require_canonical_default(f"widgets.system_stats.{name}"))
-        return bool(values.get(name, default)) if isinstance(values, Mapping) else default
+        return bool(stored(name))
 
     metric_selection = {
         "sample_cpu": selected("show_cpu"),
@@ -485,299 +134,54 @@ def _build_system_stats_service(
 
     return SystemStatsRuntimeService(
         source_factory=source_factory,
-        sample_interval_seconds=interval,
+        sample_interval_seconds=stored("sample_interval_seconds"),
     )
-
-
-def _inject_system_stats_service(widget: Any, service: Any) -> None:
-    setter = getattr(widget, "set_runtime_service", None)
-    if not callable(setter):
-        raise AttributeError(
-            "runtime widget cannot accept System Stats service "
-            "(missing set_runtime_service)"
-        )
-    setter(service)
-
-
-def _retire_system_stats_service(service: Any) -> None:
-    retire = getattr(service, "retire", None)
-    if not callable(retire):
-        raise AttributeError("System Stats runtime service has no retire method")
-    retire()
-
-
-def _system_stats_service_reuse_is_valid(widget: Any, service: Any) -> bool:
-    if getattr(widget, "_runtime_service", None) is not service:
-        return False
-    if _service_is_retired(service):
-        return False
-    if _widget_is_active(widget) and getattr(service, "shared_owner", None) is None:
-        return False
-    return not _widget_is_active(widget) or _service_is_running(service)
-
-
-_SYSTEM_STATS_SERVICE_SPEC = RuntimeServiceSpec(
-    build=_build_system_stats_service,
-    inject=_inject_system_stats_service,
-    retire=_retire_system_stats_service,
-    reuse_is_valid=_system_stats_service_reuse_is_valid,
-)
 
 
 def _build_media_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
     from core.settings.models import MediaWidgetSettings
     from widgets.media_runtime import MediaRuntimeService
 
-    config = (
-        widgets_config.get(widget_id, {})
-        if isinstance(widgets_config, Mapping)
-        else {}
-    )
-    model = MediaWidgetSettings.from_mapping(
-        config if isinstance(config, Mapping) else {}
-    )
-    return MediaRuntimeService(provider=model.provider)
-
-
-def _inject_media_service(widget: Any, service: Any) -> None:
-    setter = getattr(widget, "set_runtime_service", None)
-    if not callable(setter):
-        raise AttributeError(
-            "runtime widget cannot accept Media service (missing set_runtime_service)"
-        )
-    setter(service)
-
-
-def _retire_media_service(service: Any) -> None:
-    retire = getattr(service, "retire", None)
-    if not callable(retire):
-        raise AttributeError("Media runtime service has no retire method")
-    retire()
-
-
-def _media_service_reuse_is_valid(widget: Any, service: Any) -> bool:
-    if getattr(widget, "_runtime_service", None) is not service:
-        return False
-    if bool(getattr(widget, "_retired", False)):
-        return False
-    if _service_is_retired(service):
-        return False
-    retained_active = getattr(widget, "is_active", None)
-    is_active = (
-        bool(retained_active)
-        if isinstance(retained_active, bool)
-        else _widget_is_active(widget)
-    )
-    return not is_active or _service_is_running(service)
-
-
-_MEDIA_SERVICE_SPEC = RuntimeServiceSpec(
-    build=_build_media_service,
-    inject=_inject_media_service,
-    retire=_retire_media_service,
-    reuse_is_valid=_media_service_reuse_is_valid,
-)
+    return MediaRuntimeService(
+        provider=MediaWidgetSettings.from_mapping(_section(widgets_config, widget_id)).provider)
 
 
 def _build_gmail_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
     from widgets.gmail_runtime import GmailRuntimeConfig, GmailRuntimeService
 
-    config = (
-        widgets_config.get(widget_id, {})
-        if isinstance(widgets_config, Mapping)
-        else {}
-    )
-    model = GmailRuntimeConfig.from_mapping(
-        config if isinstance(config, Mapping) else {}
-    )
-    return GmailRuntimeService(config=model)
+    return GmailRuntimeService(config=GmailRuntimeConfig.from_mapping(_section(widgets_config, widget_id)))
 
 
-def _inject_gmail_service(widget: Any, service: Any) -> None:
-    setter = getattr(widget, "set_runtime_service", None)
-    if not callable(setter):
-        raise AttributeError(
-            "runtime widget cannot accept Gmail service (missing set_runtime_service)"
-        )
-    setter(service)
-
-
-def _retire_gmail_service(service: Any) -> None:
-    retire = getattr(service, "retire", None)
-    if not callable(retire):
-        raise AttributeError("Gmail runtime service has no retire method")
-    retire()
-
-
-def _gmail_service_reuse_is_valid(widget: Any, service: Any) -> bool:
-    if getattr(widget, "_runtime_service", None) is not service:
-        return False
-    if _service_is_retired(service):
-        return False
-    if getattr(service, "shared_owner", None) is None:
-        return False
-    return not _widget_is_active(widget) or _service_is_running(service)
-
-
-_GMAIL_SERVICE_SPEC = RuntimeServiceSpec(
-    build=_build_gmail_service,
-    inject=_inject_gmail_service,
-    retire=_retire_gmail_service,
-    reuse_is_valid=_gmail_service_reuse_is_valid,
-)
-
-
-def _build_media_volume_service(
-    widget_id: str, widgets_config: Mapping[str, Any]
-) -> Any:
+def _build_media_volume_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
     from core.settings.models import MediaWidgetSettings
     from widgets.media_volume_runtime import MediaVolumeRuntimeService
 
-    config = (
-        widgets_config.get("media", {})
-        if isinstance(widgets_config, Mapping)
-        else {}
-    )
-    model = MediaWidgetSettings.from_mapping(
-        config if isinstance(config, Mapping) else {}
-    )
-    return MediaVolumeRuntimeService(provider=model.provider)
+    return MediaVolumeRuntimeService(
+        provider=MediaWidgetSettings.from_mapping(_section(widgets_config, "media")).provider)
 
 
-def _inject_media_volume_service(widget: Any, service: Any) -> None:
-    setter = getattr(widget, "set_volume_runtime_service", None)
-    if not callable(setter):
-        setter = getattr(widget, "set_runtime_service", None)
-    if not callable(setter):
-        raise AttributeError(
-            "runtime widget cannot accept Media volume service "
-            "(missing set_runtime_service)"
-        )
-    setter(service)
-
-
-def _retire_media_volume_service(service: Any) -> None:
-    retire = getattr(service, "retire", None)
-    if not callable(retire):
-        raise AttributeError("Media volume runtime service has no retire method")
-    retire()
-
-
-def _media_volume_service_reuse_is_valid(widget: Any, service: Any) -> bool:
-    attached = getattr(
-        widget,
-        "_volume_runtime_service",
-        getattr(widget, "_runtime_service", None),
-    )
-    if attached is not service:
-        return False
-    if _service_is_retired(service):
-        return False
-    if getattr(service, "shared_owner", None) is None:
-        return False
-    return not _widget_is_active(widget) or _service_is_running(service)
-
-
-_MEDIA_VOLUME_SERVICE_SPEC = RuntimeServiceSpec(
-    build=_build_media_volume_service,
-    inject=_inject_media_volume_service,
-    retire=_retire_media_volume_service,
-    reuse_is_valid=_media_volume_service_reuse_is_valid,
-)
-
-
-def _build_system_mute_service(
-    widget_id: str, widgets_config: Mapping[str, Any]
-) -> Any:
+def _build_system_mute_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
     from widgets.system_mute_runtime import SystemMuteRuntimeService
 
     return SystemMuteRuntimeService()
 
 
-def _inject_system_mute_service(widget: Any, service: Any) -> None:
-    setter = getattr(widget, "set_system_mute_runtime_service", None)
-    if not callable(setter):
-        setter = getattr(widget, "set_runtime_service", None)
-    if not callable(setter):
-        raise AttributeError(
-            "runtime widget cannot accept system-mute service "
-            "(missing set_runtime_service)"
-        )
-    setter(service)
-
-
-def _retire_system_mute_service(service: Any) -> None:
-    retire = getattr(service, "retire", None)
-    if not callable(retire):
-        raise AttributeError("system-mute runtime service has no retire method")
-    retire()
-
-
-def _system_mute_service_reuse_is_valid(widget: Any, service: Any) -> bool:
-    attached = getattr(
-        widget,
-        "_system_mute_runtime_service",
-        getattr(widget, "_runtime_service", None),
-    )
-    if attached is not service:
-        return False
-    if _service_is_retired(service):
-        return False
-    if getattr(service, "shared_owner", None) is None:
-        return False
-    return not _widget_is_active(widget) or _service_is_running(service)
-
-
-_SYSTEM_MUTE_SERVICE_SPEC = RuntimeServiceSpec(
-    build=_build_system_mute_service,
-    inject=_inject_system_mute_service,
-    retire=_retire_system_mute_service,
-    reuse_is_valid=_system_mute_service_reuse_is_valid,
-)
-
-
 def _build_followed_service(widget_id: str, widgets_config: Mapping[str, Any]) -> Any:
-    """Construct one dormant lease; only an admitted presenter may start it."""
     from core.settings.default_contract import require_canonical_default
     from widgets.steam_followed_runtime import FollowedRuntimeConfig, FollowedRuntimeLease
 
-    steam = widgets_config.get("steam", {}) if isinstance(widgets_config, Mapping) else {}
-    if not isinstance(steam, Mapping):
-        steam = {}
-    refresh = steam.get("refresh_minutes", require_canonical_default("widgets.steam.refresh_minutes"))
+    default = require_canonical_default("widgets.steam.refresh_minutes")
     try:
-        interval = int(refresh)
+        interval = int(_section(widgets_config, "steam").get("refresh_minutes", default))
     except (TypeError, ValueError):
-        interval = int(require_canonical_default("widgets.steam.refresh_minutes"))
+        interval = int(default)
     return FollowedRuntimeLease(config=FollowedRuntimeConfig(interval))
 
 
-def _inject_followed_service(widget: Any, service: Any) -> None:
-    setter = getattr(widget, "set_runtime_service", None)
-    if not callable(setter):
-        raise AttributeError("Games You Follow consumer has no shared lease injection")
-    setter(service)
-
-
-def _retire_followed_service(service: Any) -> None:
-    service.retire()
-
-
-def _followed_service_reuse_is_valid(widget: Any, service: Any) -> bool:
-    if getattr(widget, "_runtime_service", None) is not service:
-        return False
-    if bool(getattr(widget, "_retired", False)) or _service_is_retired(service):
-        return False
-    return not bool(getattr(widget, "_active", False)) or bool(getattr(service, "_running", False))
-
-
-_FOLLOWED_SERVICE_SPEC = RuntimeServiceSpec(
-    build=_build_followed_service,
-    inject=_inject_followed_service,
-    retire=_retire_followed_service,
-    reuse_is_valid=_followed_service_reuse_is_valid,
-)
-
+_REDDIT_SERVICE_SPEC = RuntimeServiceSpec(_build_reddit_service)
+_FEED_SERVICE_SPEC = RuntimeServiceSpec(_build_feed_service)
+_FOLLOWED_SERVICE_SPEC = RuntimeServiceSpec(_build_followed_service)
+_SYSTEM_MUTE_SERVICE_SPEC = RuntimeServiceSpec(_build_system_mute_service, "set_system_mute_runtime_service")
 
 _RUNTIME_SERVICE_SPECS: dict[str, RuntimeServiceSpec] = {
     "reddit": _REDDIT_SERVICE_SPEC,
@@ -792,17 +196,17 @@ _RUNTIME_SERVICE_SPECS: dict[str, RuntimeServiceSpec] = {
     "feeds_news_gaming": _FEED_SERVICE_SPEC,
     "feeds_news_tech": _FEED_SERVICE_SPEC,
     "feeds_news_anime": _FEED_SERVICE_SPEC,
-    "weather": _WEATHER_SERVICE_SPEC,
-    "media": _MEDIA_SERVICE_SPEC,
-    "spotify_volume": _MEDIA_VOLUME_SERVICE_SPEC,
+    "weather": RuntimeServiceSpec(_build_weather_service),
+    "media": RuntimeServiceSpec(_build_media_service),
+    "spotify_volume": RuntimeServiceSpec(_build_media_volume_service, "set_volume_runtime_service"),
     "mute_button": _SYSTEM_MUTE_SERVICE_SPEC,
     "system_audio_osd": _SYSTEM_MUTE_SERVICE_SPEC,
-    "gmail": _GMAIL_SERVICE_SPEC,
-    "abandonment_issues": _ABANDONMENT_SERVICE_SPEC,
-    "achievement_pulse": _ACHIEVEMENT_SERVICE_SPEC,
-    "friend_pulse": _FRIEND_PULSE_SERVICE_SPEC,
+    "gmail": RuntimeServiceSpec(_build_gmail_service),
+    "abandonment_issues": RuntimeServiceSpec(_build_abandonment_service),
+    "achievement_pulse": RuntimeServiceSpec(_build_achievement_service, "set_achievement_runtime_service"),
+    "friend_pulse": RuntimeServiceSpec(_build_friend_pulse_service),
     "steam_progress": _FOLLOWED_SERVICE_SPEC,
-    "system_stats": _SYSTEM_STATS_SERVICE_SPEC,
+    "system_stats": RuntimeServiceSpec(_build_system_stats_service),
 }
 
 

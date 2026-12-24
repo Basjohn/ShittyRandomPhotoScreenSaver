@@ -14,7 +14,7 @@ Current ownership is summarized in ``Docs/Contracts.md`` and ``Spec.md``.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping, Optional, Protocol, Tuple, TYPE_CHECKING
+from typing import Any, Dict, Mapping, Optional, Protocol
 
 from core.logging.logger import get_logger
 from core.settings.capability_activation import (
@@ -22,9 +22,6 @@ from core.settings.capability_activation import (
     is_widget_family_effective,
 )
 from core.settings.widget_family_catalog import get_family_id_for_widget
-
-if TYPE_CHECKING:
-    from rendering.widget_runtime_services import RuntimeServiceSpec
 
 logger = get_logger(__name__)
 
@@ -41,11 +38,8 @@ class WidgetRuntimeManager:
     def __init__(self, host: RuntimeWidgetRegistryHost | None = None) -> None:
         self._host: RuntimeWidgetRegistryHost | None = None
         self._retired = False
-        # Presentation-neutral runtime services (provider/model lifetimes) owned
-        # on behalf of runtime widgets, keyed by widget id. Each entry is the
-        # (service, spec) pair so retirement uses the spec's retire hook exactly
-        # once, independently of QWidget pixel ownership.
-        self._services: Dict[str, Tuple[Any, "RuntimeServiceSpec"]] = {}
+        #: The runtime services (provider, cache, cadence) owned for the widgets, by widget id; each is retired once.
+        self._services: Dict[str, Any] = {}
         if host is not None:
             self.bind_host(host)
 
@@ -196,9 +190,9 @@ class WidgetRuntimeManager:
             return None
         if service is None:
             return None
-        self._services[widget_id] = (service, spec)
+        self._services[widget_id] = service
         try:
-            spec.inject(widget, service)
+            getattr(widget, spec.setter)(service)
         except Exception:
             # Injection failed: do NOT leave an owned-but-unusable service or a
             # widget without its neutral service. Retire and fail closed.
@@ -217,43 +211,7 @@ class WidgetRuntimeManager:
 
     def get_widget_service(self, widget_id: str) -> Any:
         """Return the owned runtime service for a widget id, or None."""
-        entry = self._services.get(widget_id)
-        return entry[0] if entry is not None else None
-
-    def get_reusable_widget_service(self, widget_id: str, widget: Any) -> Any:
-        """Return a still-valid existing owner for setup reconciliation.
-
-        A stale manager entry is retired before returning ``None``.  The setup
-        path can then recreate it for an inactive presentation or fail closed
-        when an already-active presentation cannot cross a fresh activation
-        boundary safely.
-        """
-
-        entry = self._services.get(widget_id)
-        if entry is None:
-            return None
-        service, spec = entry
-        validator = spec.reuse_is_valid
-        if validator is None:
-            return service
-        try:
-            reusable = bool(validator(widget, service))
-        except Exception:
-            reusable = False
-            logger.debug(
-                "[WIDGET_RUNTIME] Reuse validation failed for %s",
-                widget_id,
-                exc_info=True,
-            )
-        if reusable:
-            return service
-        logger.error(
-            "[WIDGET_RUNTIME] Existing runtime service for %s is detached or "
-            "not live; retiring stale owner",
-            widget_id,
-        )
-        self.retire_widget_service(widget_id)
-        return None
+        return self._services.get(widget_id)
 
     def transfer_widget_service_to(self, widget_id: str, target: "WidgetRuntimeManager") -> None:
         """Move retirement authority for the existing service without reinjection."""
@@ -263,29 +221,23 @@ class WidgetRuntimeManager:
             return
         if widget_id in target._services:
             raise RuntimeError(f"target already owns widget service: {widget_id}")
-        entry = self._services.pop(widget_id, None)
-        if entry is not None:
-            target._services[widget_id] = entry
+        service = self._services.pop(widget_id, None)
+        if service is not None:
+            target._services[widget_id] = service
 
     def retire_widget_service(self, widget_id: str) -> bool:
-        """Retire and drop the owned runtime service for a widget id.
-
-        Returns whether a service was retired. Calls the spec's retire hook
-        exactly once; a spec with no retire hook simply drops the reference.
-        """
-        entry = self._services.pop(widget_id, None)
-        if entry is None:
+        """Retire and drop the owned runtime service for a widget id; whether there was one."""
+        service = self._services.pop(widget_id, None)
+        if service is None:
             return False
-        service, spec = entry
-        if spec.retire is not None:
-            try:
-                spec.retire(service)
-            except Exception:
-                logger.debug(
-                    "[WIDGET_RUNTIME] Failed to retire runtime service for %s",
-                    widget_id,
-                    exc_info=True,
-                )
+        try:
+            service.retire()
+        except Exception:
+            logger.debug(
+                "[WIDGET_RUNTIME] Failed to retire runtime service for %s",
+                widget_id,
+                exc_info=True,
+            )
         return True
 
     def retire_all_services(self) -> None:

@@ -431,57 +431,35 @@ def test_ensure_widget_service_builds_inert_shared_gmail_lease(monkeypatch) -> N
     assert shared_gmail_owner_count() == 0
 
 
-def test_detached_gmail_lease_is_not_reused_for_inactive_presenter(
-    monkeypatch,
-) -> None:
-    from widgets import gmail_runtime
-    from widgets.gmail_runtime import reset_shared_gmail_runtime_for_tests
-
-    monkeypatch.setattr(
-        gmail_runtime.GmailBackend,
-        "instance",
-        classmethod(lambda _cls: object()),
-    )
-    reset_shared_gmail_runtime_for_tests()
-    owner = WidgetRuntimeManager(_Host())
-    consumer = _GmailConsumer()
-    service = owner.ensure_widget_service("gmail", consumer, {"gmail": {}})
-
-    assert service is not None
-    service.detach_consumer(consumer)
-    assert service.shared_owner is None
-    assert service.is_retired() is False
-
-    assert owner.get_reusable_widget_service("gmail", consumer) is None
-    assert owner.get_widget_service("gmail") is None
-    assert service.is_retired() is True
-
-
 def test_ensure_widget_service_none_for_unregistered_widget():
     owner = WidgetRuntimeManager(_Host())
     assert owner.ensure_widget_service("clock", _ProviderConsumer(), {}) is None
     assert owner.get_widget_service("clock") is None
 
 
+class _Taker:
+    """A consumer that takes any service, by the setter of the counting spec."""
+
+    injected = None
+
+    def set_counted_service(self, service):
+        self.injected = service
+
+
 def _install_counting_spec(monkeypatch):
-    """Register a spec with retire/build/inject counters for one widget id."""
+    """Register a spec for one widget id whose services count how often they were built and retired."""
     from rendering import widget_runtime_services as wrs
 
-    calls = {"build": 0, "inject": 0, "retire": 0}
+    calls = {"build": 0, "retire": 0}
 
-    def _build(widget_id, widgets_config):
-        calls["build"] += 1
-        return f"service-{calls['build']}"
+    class _Service:
+        def __init__(self):
+            calls["build"] += 1
 
-    def _inject(widget, service):
-        calls["inject"] += 1
-        if widget is not None:
-            widget.injected = service
+        def retire(self):
+            calls["retire"] += 1
 
-    def _retire(service):
-        calls["retire"] += 1
-
-    spec = wrs.RuntimeServiceSpec(build=_build, inject=_inject, retire=_retire)
+    spec = wrs.RuntimeServiceSpec(lambda _widget_id, _widgets_config: _Service(), "set_counted_service")
     monkeypatch.setattr(
         wrs, "get_runtime_service_spec", lambda wid: spec if wid == "svc" else None
     )
@@ -492,8 +470,8 @@ def test_ensure_widget_service_idempotent_retires_prior_before_reowning(monkeypa
     calls = _install_counting_spec(monkeypatch)
     owner = WidgetRuntimeManager(_Host())
 
-    first = owner.ensure_widget_service("svc", _ProviderConsumer(), {})
-    second = owner.ensure_widget_service("svc", _ProviderConsumer(), {})
+    first = owner.ensure_widget_service("svc", _Taker(), {})
+    second = owner.ensure_widget_service("svc", _Taker(), {})
 
     # Re-owning retired the prior service exactly once and owns exactly one now.
     assert first != second
@@ -505,7 +483,7 @@ def test_ensure_widget_service_idempotent_retires_prior_before_reowning(monkeypa
 def test_retire_and_cleanup_release_service_exactly_once(monkeypatch):
     calls = _install_counting_spec(monkeypatch)
     owner = WidgetRuntimeManager(_Host())
-    owner.ensure_widget_service("svc", _ProviderConsumer(), {})
+    owner.ensure_widget_service("svc", _Taker(), {})
 
     assert owner.retire_widget_service("svc") is True
     assert owner.retire_widget_service("svc") is False  # already gone, no double
@@ -513,7 +491,7 @@ def test_retire_and_cleanup_release_service_exactly_once(monkeypatch):
     assert owner.get_widget_service("svc") is None
 
     # cleanup() retires any remaining owned services exactly once.
-    owner.ensure_widget_service("svc", _ProviderConsumer(), {})
+    owner.ensure_widget_service("svc", _Taker(), {})
     owner.cleanup()
     assert calls["retire"] == 2
     assert owner.get_widget_service("svc") is None
@@ -525,103 +503,45 @@ def test_ensure_widget_service_build_failure_fails_closed(monkeypatch):
     def _boom(widget_id, widgets_config):
         raise RuntimeError("build failed")
 
-    spec = wrs.RuntimeServiceSpec(build=_boom, inject=lambda w, s: None)
+    spec = wrs.RuntimeServiceSpec(_boom, "set_counted_service")
     monkeypatch.setattr(
         wrs, "get_runtime_service_spec", lambda wid: spec if wid == "svc" else None
     )
     owner = WidgetRuntimeManager(_Host())
-    assert owner.ensure_widget_service("svc", _ProviderConsumer(), {}) is None
+    assert owner.ensure_widget_service("svc", _Taker(), {}) is None
     assert owner.get_widget_service("svc") is None
 
 
-def test_ensure_widget_service_injection_exception_retires_and_fails_closed(monkeypatch):
-    from rendering import widget_runtime_services as wrs
-
-    calls = {"retire": 0}
-    service = object()
-
-    def _inject(_widget, _service):
-        raise RuntimeError("injection failed")
-
-    def _retire(_service):
-        calls["retire"] += 1
-
-    spec = wrs.RuntimeServiceSpec(
-        build=lambda _widget_id, _widgets_config: service,
-        inject=_inject,
-        retire=_retire,
-    )
-    monkeypatch.setattr(
-        wrs, "get_runtime_service_spec", lambda widget_id: spec if widget_id == "svc" else None
-    )
+def test_a_widget_that_does_not_take_its_service_leaves_none_owned(monkeypatch):
+    calls = _install_counting_spec(monkeypatch)
     owner = WidgetRuntimeManager(_Host())
 
-    assert owner.ensure_widget_service("svc", object(), {}) is None
+    class _Refuses:
+        def set_counted_service(self, service):
+            raise RuntimeError("injection failed")
+
+    for widget in (_Refuses(), object()):               # one that refuses, one with no such setter
+        calls["retire"] = 0
+        assert owner.ensure_widget_service("svc", widget, {}) is None
+        assert owner.get_widget_service("svc") is None
+        assert calls["retire"] == 1
+
+
+def test_a_service_that_fails_to_retire_is_still_let_go(monkeypatch):
+    owner, consumer = WidgetRuntimeManager(_Host()), _Taker()
+    _install_counting_spec(monkeypatch)
+    service = owner.ensure_widget_service("svc", consumer, {})
+    assert consumer.injected is service
+    monkeypatch.setattr(service, "retire", lambda: 1 / 0, raising=False)
+    assert owner.retire_widget_service("svc") is True
     assert owner.get_widget_service("svc") is None
-    assert calls["retire"] == 1
-
-
-@pytest.mark.parametrize("invalid_state", ("edge_missing", "stopped"))
-def test_reused_widget_service_rejects_and_retires_stale_owner(
-    monkeypatch,
-    invalid_state,
-):
-    from rendering import widget_runtime_services as wrs
-
-    class _Service:
-        running = True
-        retired = False
-
-    class _Consumer:
-        injected = None
-
-    service = _Service()
-    consumer = _Consumer()
-    retire_calls: list[object] = []
-
-    def _inject(widget, candidate):
-        widget.injected = candidate
-
-    def _retire(candidate):
-        candidate.retired = True
-        retire_calls.append(candidate)
-
-    spec = wrs.RuntimeServiceSpec(
-        build=lambda _widget_id, _widgets_config: service,
-        inject=_inject,
-        retire=_retire,
-        reuse_is_valid=lambda widget, candidate: (
-            widget.injected is candidate
-            and candidate.running
-            and not candidate.retired
-        ),
-    )
-    monkeypatch.setattr(
-        wrs,
-        "get_runtime_service_spec",
-        lambda widget_id: spec if widget_id == "svc" else None,
-    )
-    owner = WidgetRuntimeManager(_Host())
-
-    assert owner.ensure_widget_service("svc", consumer, {}) is service
-    assert owner.get_reusable_widget_service("svc", consumer) is service
-
-    if invalid_state == "edge_missing":
-        consumer.injected = None
-    else:
-        service.running = False
-
-    assert owner.get_reusable_widget_service("svc", consumer) is None
-    assert owner.get_widget_service("svc") is None
-    assert retire_calls == [service]
-    assert service.retired is True
 
 
 def test_confirmed_widget_cleanup_retires_owned_service(monkeypatch):
     calls = _install_counting_spec(monkeypatch)
     widget = _LifecycleWidget()
     owner = WidgetRuntimeManager(_Host({"svc": widget}))
-    owner.ensure_widget_service("svc", widget, {})
+    owner.ensure_widget_service("svc", _Taker(), {})
 
     assert owner.cleanup_widget("svc") is True
     assert calls["retire"] == 1
@@ -636,7 +556,7 @@ def test_failed_widget_cleanup_retains_owned_service(monkeypatch):
     calls = _install_counting_spec(monkeypatch)
     widget = _Explodes()
     owner = WidgetRuntimeManager(_Host({"svc": widget}))
-    service = owner.ensure_widget_service("svc", widget, {})
+    service = owner.ensure_widget_service("svc", _Taker(), {})
 
     assert owner.cleanup_widget("svc") is False
     assert calls["retire"] == 0

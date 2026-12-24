@@ -12,7 +12,7 @@ from core.settings.default_contract import require_canonical_default
 from rendering.quick.media_artwork import MediaArtworkImageProvider
 from rendering.quick.widgets.family_binder import default_ordinary_family_adapters
 from rendering.quick.widgets.host import OverlayWidgetGeometry
-from rendering.widget_runtime_services import get_runtime_service_ids_for_presentation
+from rendering.widget_runtime_services import get_runtime_service_ids_for_presentation, get_runtime_service_spec
 
 pytestmark = pytest.mark.usefixtures("qt_app")
 
@@ -133,3 +133,12 @@ def test_a_click_says_which_card_it_was_on(widget_id):
         else:
             assert handler is None
         card.model.retire()
+
+
+@pytest.mark.parametrize("widget_id", WITH_SERVICE)
+def test_a_cards_model_takes_every_service_the_registry_names_for_it(widget_id):
+    """The registry names the method; a name no model has would leave the card out without a word but a debug line."""
+    model = _Display().build(widget_id).model
+    for service_id in get_runtime_service_ids_for_presentation(widget_id):
+        assert callable(getattr(model, get_runtime_service_spec(service_id).setter))
+    model.retire()

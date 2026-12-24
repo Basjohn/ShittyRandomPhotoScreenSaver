@@ -344,9 +344,6 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     def is_active(self) -> bool:
         return self._active and not self._retired
 
-    def is_lifecycle_active(self) -> bool:
-        return self.is_active
-
     def is_system_stats_consumer_alive(self) -> bool:
         return self.is_active
 

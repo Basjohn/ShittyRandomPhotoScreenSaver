@@ -411,7 +411,7 @@ def test_weather_real_runtime_owner_injects_model_through_current_scene_host(
         controller.quiesce_for_retirement()
         assert service._consumer() is None
         assert service.is_running() is False
-        assert owner.get_reusable_widget_service("weather", model) is None
+        assert owner.retire_widget_service("weather") is True
         assert service.is_retired() is True
     finally:
         controller.quiesce_for_retirement()

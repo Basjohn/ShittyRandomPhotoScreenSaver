@@ -381,7 +381,7 @@ class FollowedLeaseTests(unittest.TestCase):
         self.assertIsNone(lease._owner)
         self.assertFalse(lease._running)
         self.assertEqual(shared_followed_owner_count(), 0)
-        spec.retire(lease)
+        lease.retire()
         self.assertTrue(lease.is_retired())
 
     def test_stale_deadline_cannot_schedule_after_explicit_refresh(self):
