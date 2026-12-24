@@ -916,7 +916,8 @@ def test_a_view_that_moves_keeps_its_light_from_its_first_record_on(native_core,
 @pytest.mark.parametrize("street", NAMES)
 def test_a_view_in_motion_shows_every_place_as_the_finished_one_does(native_core, monkeypatch, street):
     """A camera that turns on and on, one draw for each view: every part of the picture as light as the same view finished, none
-    dark and none glaring with the few samples it had time for."""
+    dark and none glaring with the few samples it had time for. And no part goes black for a single view: one place that holds
+    no number is a black square in the glow."""
     import numpy as np
 
     from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
@@ -933,10 +934,13 @@ def test_a_view_in_motion_shows_every_place_as_the_finished_one_does(native_core
         return rows.reshape(size[1] // 15, 15, size[0] // 15, 15).mean(axis=(1, 3))
 
     try:
-        blocks(moves, 0.0, False)
+        last = blocks(moves, 0.0, False)
         for n in range(1, 41):
             turn = 0.02 * n
             moving = blocks(moves, turn, True)
+            gone = moving < 0.15 * last
+            assert not gone.any(), (turn, np.argwhere(gone).tolist())
+            last = moving
             if n % 10 == 0:
                 whole = blocks(stands, turn, False)
                 apart = moving - whole
