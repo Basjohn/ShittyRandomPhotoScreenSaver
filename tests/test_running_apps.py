@@ -317,7 +317,7 @@ def test_a_screensaver_that_failed_to_start_pauses_nobody_behind_its_message(eng
             return Qt.WindowType.Dialog
 
     monkeypatch.setattr(main, "SettingsManager", lambda: type("S", (), {"get_bool": lambda self, key: False})())
-    monkeypatch.setattr(main, "ScreensaverEngine", lambda: saver)
+    monkeypatch.setattr(main, "ScreensaverEngine", lambda _kernel: saver)
     monkeypatch.setattr(main, "_message_box_class", lambda: Message)
     monkeypatch.setattr(main, "run_config", lambda _app: 7)
     monkeypatch.setattr("core.sources.readiness.has_image_sources", lambda _settings: True)

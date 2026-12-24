@@ -4,6 +4,11 @@ Displays come and go during a run: a changed monitor, a layout edit, a Settings 
 once a run and ended once. The order was recorded from the running code on 24 December, before the owner of these things
 moved out of the screensaver engine, and `tests/test_application_life_order.py` holds it for every way out.
 
+**The application kernel** (`engine/application_kernel.py`) is the plain object that holds it: settings, events,
+threads, resources, worker processes, services, display power, running apps, pause owner, AUTO-PAUSE. `main` makes one
+for a run and gives it to the engine, which reads its old fields from it. Its module loads no display, picture, source
+or transition (`tests/test_application_kernel.py`), so a player can have a kernel without a screensaver.
+
 ## Made
 
 | | What | Why there |

@@ -54,7 +54,7 @@ def _run(monkeypatch, qt_app, loop):
     events: list = []
     engines: list = []
 
-    def _engine() -> ScreensaverEngine:
+    def _engine(_kernel) -> ScreensaverEngine:
         engine = ScreensaverEngine()
         engine._process_supervisor = _Supervisor(events)
         engine.thread_manager = _ThreadManager(events)

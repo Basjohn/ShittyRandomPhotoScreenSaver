@@ -1,7 +1,1 @@
-"""Engine module for screensaver core functionality."""
-
-from .display_manager import DisplayManager
-from .image_queue import ImageQueue
-from .screensaver_engine import ScreensaverEngine
-
-__all__ = ['DisplayManager', 'ImageQueue', 'ScreensaverEngine']
+"""The screensaver engine, the application kernel beneath it and the parts of both. Importing one loads no other."""

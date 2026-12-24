@@ -9,6 +9,7 @@ import pytest
 from types import SimpleNamespace
 
 from core.settings.default_contract import require_canonical_default
+from engine.application_kernel import ApplicationKernel, screen_key_present
 from engine.auto_pause import DISPLAY_LOSS_GRACE_S, AutoPause
 from engine.display_manager import WAKE_SETTLE_MS
 from engine.pause_owner import PAUSE_AUTO_DISPLAY, PAUSE_AUTO_IDLE, PAUSE_AUTO_TIME, PauseOwner
@@ -596,9 +597,9 @@ def test_a_display_without_a_serial_is_the_same_display_wherever_the_desktop_put
     DisplayManager._on_screen_removed(manager, left)
     assert manager.display_lost.args == [tuple(lost)]
     screens[:] = [_serial_less("DISPLAY1", 1920), _serial_less("DISPLAY2", 0)]     # back, on the other side
-    assert ScreensaverEngine._screen_key_present(next(iter(lost)))
+    assert screen_key_present(next(iter(lost)))
     screens[:] = [_serial_less("DISPLAY2", 0)]
-    assert not ScreensaverEngine._screen_key_present(next(iter(lost)))  # negative control: still gone
+    assert not screen_key_present(next(iter(lost)))  # negative control: still gone
 
 
 def test_the_engine_routes_the_loss_the_change_and_the_ready_edge_to_auto_pause(qt_app):
@@ -624,9 +625,9 @@ def test_the_engine_routes_the_loss_the_change_and_the_ready_edge_to_auto_pause(
     from rendering.custom_layout_contract import get_screen_signature, screen_presence_key
 
     # A serial-less screen's signature carries its geometry, which the presence key leaves out.
-    assert ScreensaverEngine._screen_key_present(
+    assert screen_key_present(
         screen_presence_key(get_screen_signature(QGuiApplication.primaryScreen())))
-    assert not ScreensaverEngine._screen_key_present("serial:no-such-display")
+    assert not screen_key_present("serial:no-such-display")
 
 
 def test_the_rotation_tick_no_longer_carries_any_auto_pause_check():
@@ -640,6 +641,7 @@ def test_the_rotation_tick_no_longer_carries_any_auto_pause_check():
             raise AttributeError(name)
 
     engine = ScreensaverEngine.__new__(ScreensaverEngine)
+    engine.kernel = ApplicationKernel()
     engine.auto_pause = _Probe()
     try:
         ScreensaverEngine._on_rotation_timer(engine)
@@ -737,6 +739,7 @@ def test_the_store_change_connection_is_dropped_at_cleanup_and_a_late_signal_cha
     rig.tick(2)
     assert PAUSE_AUTO_TIME in rig.owner.reasons
     engine = ScreensaverEngine.__new__(ScreensaverEngine)
+    engine.kernel = ApplicationKernel()
     slot = lambda key, value: rig.auto.on_setting_changed(key, value)          # noqa: E731
     store.settings_changed.connect(slot)
     engine._settings_bridge = (store.settings_changed, slot)
@@ -1015,7 +1018,8 @@ def test_the_engines_scheduler_is_a_single_shot_in_whole_milliseconds_and_none_w
 
     seen: list[tuple] = []
     engine = ScreensaverEngine.__new__(ScreensaverEngine)
+    engine.kernel = ApplicationKernel()
     engine.thread_manager = SimpleNamespace(single_shot=lambda ms, cb: seen.append((ms, cb)) or "handle")
-    assert engine._schedule_auto_pause_deadline(300.0, print) == "handle" and seen == [(300_001, print)]
+    assert engine.kernel._schedule_auto_pause_deadline(300.0, print) == "handle" and seen == [(300_001, print)]
     engine.thread_manager = None
-    assert engine._schedule_auto_pause_deadline(300.0, print) is None
+    assert engine.kernel._schedule_auto_pause_deadline(300.0, print) is None

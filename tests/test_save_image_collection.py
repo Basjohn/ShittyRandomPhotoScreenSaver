@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from core.sources.image_collection import (
     COLLECTION_FOLDER_NAME, resolve_collection_target, save_image_to_collection,
 )
+from engine.application_kernel import ApplicationKernel
 
 
 class _Settings:
@@ -73,6 +74,7 @@ def test_engine_saves_the_displayed_file_and_registers_the_collection_without_re
     monkeypatch.setattr(ThreadManager, "run_on_ui_thread", staticmethod(lambda callback: callback()))
 
     engine = ScreensaverEngine.__new__(ScreensaverEngine)
+    engine.kernel = ApplicationKernel()
     rebuilds = []
     engine._on_sources_changed = lambda: rebuilds.append(True)
     engine._update_rotation_interval = engine._update_display_mode = engine._update_shuffle_mode = lambda: None

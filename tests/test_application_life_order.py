@@ -148,6 +148,7 @@ class _Run:
     def _install(self) -> None:
         import core.network.bounded_dns as bounded_dns
         import core.sources.image_bans as image_bans
+        import engine.application_kernel as application_kernel
         import engine.engine_handlers as engine_handlers
         import engine.runtime_destruction as destruction
         import engine.screensaver_engine as engine_module
@@ -181,7 +182,7 @@ class _Run:
             return order.settings
 
         patch(main, "SettingsManager", settings_manager)
-        patch(engine_module, "SettingsManager", _never("a second settings manager"))
+        patch(application_kernel, "SettingsManager", _never("a second settings manager"))
         patch("core.sources.readiness.has_image_sources", lambda _settings: True)
         patch(logging_module, "_PERF_METRICS_ENABLED", True)
         patch(application_services, "APPLICATION_SERVICE_CATALOG", (

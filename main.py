@@ -70,6 +70,7 @@ if not importing_parents_main(__name__):
         terminal_settings_durability_state,
     )
     from core.animation import AnimationManager
+    from engine.application_kernel import ApplicationKernel
     from engine.screensaver_engine import ScreensaverEngine
     from versioning import APP_VERSION, APP_EXE_NAME
 
@@ -634,8 +635,8 @@ def run_screensaver(
     from engine.engine_lifecycle import retire_running_apps
 
     try:
-        engine = ScreensaverEngine()
-        engine.settings_manager = settings      # one manager a run: a second would migrate and repair the same store
+        # One settings manager a run: a second would migrate and repair the same store.
+        engine = ScreensaverEngine(ApplicationKernel(settings))
         if not engine.initialize():
             logger.error("Failed to initialize screensaver engine")
             retire_running_apps(engine)         # nothing is on the screen: no Dashboard waits for this Settings to close
