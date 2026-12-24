@@ -152,15 +152,17 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) and
     [the Visualizers' ring](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)
     are in main, and the Visualizers hear it (step 4). One pass over a song that measures its loudness, its true height
-    and the seek bar's waveform is in main too (audio ABI 11); quiet evenings next, by a fresh builder. [FFmpeg leaves
-    all products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss)
-    after that.
+    and the seek bar's waveform is in main too (audio ABI 11). Now, by a fresh builder, the groundwork of the player's
+    own process: [A3, A5 and A4 of the code audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), each audited before it
+    lands; quiet evenings after that. [FFmpeg leaves all
+    products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
+    that.
   - *Visual and general:* one heavy visualizer job at a time (operator, 23 Dec: two at once "is not ideal"). Now
-    Extruded Bubble's ice from its [handover](Docs/Tasks/Design/N6_8_Frost.md): its film is in main, one short round on
-    three faults, then [standing ice crystals as geometry](Docs/Tasks/Design/N6_8_Crystals.md) (operator, 23 Dec: "a bit
-    low fidelity on the bubbles", "You don't think work on the primitive is needed?"), then the ice's sheet, chunks and
-    preset; Smoke Signals' new design, only once the ice is completely finished; then shaders that prepare themselves
-    ([QoL](Docs/Tasks/QoL.md)).
+    Extruded Bubble's ice from its [handover](Docs/Tasks/Design/N6_8_Frost.md): its film is in main; a fresh builder
+    takes three faults of it in one short round, then [standing ice crystals as
+    geometry](Docs/Tasks/Design/N6_8_Crystals.md) (operator, 23 Dec: "a bit low fidelity on the bubbles", "You don't
+    think work on the primitive is needed?"), then the ice's sheet, chunks and preset; Smoke Signals' new design, only
+    once the ice is completely finished; then shaders that prepare themselves ([QoL](Docs/Tasks/QoL.md)).
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.
