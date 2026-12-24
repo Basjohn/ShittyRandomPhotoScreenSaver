@@ -130,7 +130,7 @@ def test_the_engines_power_edge_arms_it_and_a_stale_one_does_not(monkeypatch):
     monkeypatch.setattr(clock_ticker, "get_global_clock_ticker",
                         lambda: SimpleNamespace(set_display_power_suspended=lambda _s: None))
     told = []
-    monkeypatch.setattr(runtime_input, "note_display_power", told.append)
+    monkeypatch.setattr("engine.application_kernel.note_display_power", told.append)
     engine = ScreensaverEngine.__new__(ScreensaverEngine)
     engine.kernel = ApplicationKernel()
     engine._state, engine._rotation_timer, engine.pause_owner = EngineState.RUNNING, None, PauseOwner()

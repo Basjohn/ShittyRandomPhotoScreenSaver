@@ -221,10 +221,10 @@ def engine(realm, monkeypatch):
     made: list[ScreensaverEngine] = []
 
     def build(profile: str) -> ScreensaverEngine:
-        monkeypatch.setattr("core.settings.storage_paths.detect_current_profile", lambda default="": profile)
+        monkeypatch.setattr("engine.application_kernel.detect_current_profile", lambda default="": profile)
         monkeypatch.setattr("core.dashboard.detect_current_profile", lambda default="": profile)
         made.append(ScreensaverEngine())
-        made[-1]._initialize_running_apps()
+        made[-1].kernel._start_running_apps()
         return made[-1]
 
     yield build
@@ -265,7 +265,7 @@ def test_the_savers_end_is_heard_while_the_dashboards_displays_are_rebuilt(engin
 def test_nobody_else_pauses(engine, make, profile, other):
     ours = engine(profile)
     make(other)
-    assert _until(lambda: ours._running_apps.is_running(other))
+    assert _until(lambda: ours.kernel.running_apps.is_running(other))
     assert not ours.pause_owner.paused
 
 

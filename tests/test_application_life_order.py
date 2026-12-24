@@ -18,8 +18,8 @@ import main
 SERVICE = "stub.player"
 
 # What a run makes, up to its event loop.
-CORE = ["settings", "pause owner", "auto-pause", "events", "resources", "threads", "image bans", "theme",
-        "settings bridge", "workers", "display power", "running apps", "services", "pictures", "displays"]
+CORE = ["settings", "pause owner", "auto-pause", "events", "resources", "threads", "theme", "settings bridge",
+        "workers", "display power", "running apps", "services", "image bans", "pictures", "displays"]
 MADE = [*CORE, "image worker", "image worker", "loop recorder", "telemetry", "tray icon", "link helper",
         "memory policy"]
 

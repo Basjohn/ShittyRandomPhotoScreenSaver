@@ -7,7 +7,12 @@ moved out of the screensaver engine, and `tests/test_application_life_order.py` 
 **The application kernel** (`engine/application_kernel.py`) is the plain object that holds it: settings, events,
 threads, resources, worker processes, services, display power, running apps, pause owner, AUTO-PAUSE. `main` makes one
 for a run and gives it to the engine, which reads its old fields from it. Its module loads no display, picture, source
-or transition (`tests/test_application_kernel.py`), so a player can have a kernel without a screensaver.
+or transition (`tests/test_application_kernel.py`), so a player can have a kernel without a screensaver. `start()` makes
+steps 3 to 7; one thing moved for it: the image bans were read between threads and theme, and nothing in between needs
+them.
+
+A running kernel does load `rendering.quick.widgets` (and with it Qt Quick), `rendering.transition_registry` and
+`sources.rss.pools`: the settings manager and the stored theme read their definitions there, as they always did.
 
 ## Made
 
@@ -16,14 +21,13 @@ or transition (`tests/test_application_kernel.py`), so a player can have a kerne
 | 1 | settings manager | first, so that sources and Interaction Mode are known; one a run |
 | 2 | pause owner, AUTO-PAUSE | with the engine; they start nothing |
 | 3 | events, resources, threads | the managers everything below is given |
-| 4 | image bans | the engine's own |
-| 5 | theme | before the first window |
-| 6 | settings bridge | from here a changed setting is an event; its slot reads the event system late |
-| 7 | worker processes' supervisor | starts none yet |
-| 8 | display power, running apps, services | after the supervisor; a service is created by its first lease |
-| 9 | picture sources, displays, image workers | the engine's own |
-| 10 | event-loop recorder (`--perf`), telemetry (`--usage`), tray icon (Interaction Mode) | once the run has started |
-| 11 | link helper, memory policy, `--exit-after` | last before the event loop |
+| 4 | theme | before the first window |
+| 5 | settings bridge | from here a changed setting is an event; its slot reads the event system late |
+| 6 | worker processes' supervisor | starts none yet |
+| 7 | display power, running apps, services | after the supervisor; a service is created by its first lease |
+| 8 | image bans, picture sources, displays, image workers | the engine's own |
+| 9 | event-loop recorder (`--perf`), telemetry (`--usage`), tray icon (Interaction Mode) | once the run has started |
+| 10 | link helper, memory policy, `--exit-after` | last before the event loop |
 
 ## Ended
 

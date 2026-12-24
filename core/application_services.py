@@ -3,10 +3,10 @@
 A display generation (one ``DisplayManager`` and everything it builds) and a Settings dialog generation are torn
 down and rebuilt on every Settings visit, CUSTOM reload and monitor-topology change. Anything that must outlive them
 (the SMP library repository, playback service, queue) is an *application service*: one ``ApplicationServices``
-registry on the engine owns it, created in ``ScreensaverEngine.initialize`` and retired only by terminal shutdown
-(``engine_lifecycle.cleanup`` / the terminal stop finalization). ``DisplayPowerAuthority`` is the model: a
-process-scoped, engine-owned authority that every generation consults and none owns. There is no module-global
-instance; the registry lives and dies with its engine.
+registry on the application kernel owns it, created when the kernel starts and retired only when it ends
+(``engine.application_kernel``). ``DisplayPowerAuthority`` is the model: a process-scoped authority of the kernel that
+every generation consults and none owns. There is no module-global instance; the registry lives and dies with its
+kernel.
 
 **Generations never own a service; they lease it.** A generation is admitted by its owner before it is built
 (``admit_generation``: the engine's display construction, the Settings dialog construction) and retired at the same
@@ -49,7 +49,7 @@ def service_owner_key(name: str) -> str:
 class ApplicationServiceDescriptor:
     """One declared application service.
 
-    ``available`` is the launch-time product gate (e.g. ``core.smp.is_smp_enabled``), checked once when the engine
+    ``available`` is the launch-time product gate (e.g. ``core.smp.is_smp_enabled``), checked once when the kernel
     registers its catalog. ``capability`` is the live gate checked when a lease would create the instance (e.g. the
     owning family's activation). ``factory`` builds the instance and imports its implementation inside the call.
     """

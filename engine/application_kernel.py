@@ -11,11 +11,23 @@ from __future__ import annotations
 
 from typing import Callable
 
+from core import application_services
+from core.dashboard import is_dashboard_build
+from core.display_power import DisplayPowerAuthority
+from core.events import EventSystem
+from core.logging.logger import get_logger
+from core.process.supervisor import ProcessSupervisor
+from core.resources import ResourceManager
+from core.running_apps import SCREENSAVER, RunningApps
 from core.settings import SettingsManager
+from core.settings.storage_paths import detect_current_profile
+from core.threading import ThreadManager
 from core.user_activity import system_idle_seconds, watch_user_activity
 from engine.auto_pause import AutoPause
-from engine.pause_owner import PauseOwner
-from rendering.runtime_input import note_auto_resume
+from engine.pause_owner import PAUSE_SAVER, PauseOwner
+from rendering.runtime_input import note_auto_resume, note_display_power
+
+logger = get_logger(__name__)
 
 
 def screen_key_present(key: str) -> bool:
@@ -30,13 +42,14 @@ def screen_key_present(key: str) -> bool:
 class ApplicationKernel:
     def __init__(self, settings_manager: SettingsManager | None = None) -> None:
         self.settings_manager = settings_manager
-        self.event_system = None
-        self.resource_manager = None
-        self.thread_manager = None
-        self.process_supervisor = None          # the worker processes (``core.process.supervisor``)
-        self.display_power = None               # the console displays' power (``core.display_power``)
-        self.running_apps = None                # which of our other apps run (``core.running_apps``)
-        self.application_services = None        # services leased by whoever shows something (``core.application_services``)
+        self.event_system: EventSystem | None = None
+        self.resource_manager: ResourceManager | None = None
+        self.thread_manager: ThreadManager | None = None
+        self.process_supervisor: ProcessSupervisor | None = None
+        self.display_power: DisplayPowerAuthority | None = None
+        self.running_apps: RunningApps | None = None
+        self.application_services: application_services.ApplicationServices | None = None
+        self._settings_bridge = None            # (signal, slot) of the store's change connection, to disconnect it
         self.usage_telemetry = None
         self.gc_policy = None
         # Every pause reason and the display power compose in the one owner; what is live on the screens is its sink.
@@ -53,6 +66,89 @@ class ApplicationKernel:
             settle=self._begin_wake_settle,     # what ends a pause at a wake waits for the displays (decision 20)
         )
 
+    # made -------------------------------------------------------------------------------------------------------------
+    def start(self, *, on_display_power: Callable[[bool, int], None] | None = None) -> None:
+        """Make it all, once. ``on_display_power(on, generation)`` hears the displays' power in the kernel's place and
+        hands it on (``apply_display_power``): the engine's rotation goes by the same edge."""
+        self.event_system = EventSystem()
+        self.resource_manager = ResourceManager()
+        ResourceManager.set_app_shared(self.resource_manager)
+        self.thread_manager = ThreadManager(resource_manager=self.resource_manager, terminal_owner=True)
+        ThreadManager.set_app_shared(self.thread_manager)
+        if self.settings_manager is None:
+            self.settings_manager = SettingsManager()
+        self._activate_theme()
+        self._bridge_settings()
+        self.process_supervisor = ProcessSupervisor(resource_manager=self.resource_manager,
+                                                    settings_manager=self.settings_manager,
+                                                    event_system=self.event_system)
+        self._start_display_power(on_display_power or self.apply_display_power)
+        self._start_running_apps()
+        self._start_application_services()
+        logger.info("[KERNEL] Started")
+
+    def _activate_theme(self) -> None:
+        """Before any window: retained Quick families read theme colours only when they are built or configured."""
+        try:
+            from ui.appearance_selection import activate_persisted_appearance
+
+            activate_persisted_appearance(self.settings_manager)
+        except Exception:       # the compiled Default Dark stays
+            logger.warning("Failed to activate the stored Appearance Theme", exc_info=True)
+
+    def _bridge_settings(self) -> None:
+        """A changed setting is an event from here on."""
+        def on_changed(key: str, value: object) -> None:
+            self.auto_pause.on_setting_changed(key, value)
+            if self.event_system:
+                self.event_system.publish("settings.changed", {"key": key, "value": value})
+
+        self.settings_manager.settings_changed.connect(on_changed)
+        self._settings_bridge = (self.settings_manager.settings_changed, on_changed)
+
+    def _start_display_power(self, hear: Callable[[bool, int], None]) -> None:
+        authority = DisplayPowerAuthority()
+        authority.power_changed.connect(hear)
+        authority.start(thread_manager=self.thread_manager)
+        self.display_power = authority
+        # The pause owner starts from the authority's truth (displays built while the power is off start paused).
+        self.pause_owner.set_display_power(bool(authority.is_on), generation=int(authority.generation))
+
+    def _start_running_apps(self) -> None:
+        """Say to our other apps that this one runs, and hear of theirs. The Dashboard pauses while a Screensaver runs:
+        one Visualizer and one listener at a time (operator, 23 Dec)."""
+        self.running_apps = RunningApps(detect_current_profile())
+        self.running_apps.changed.connect(self._on_running_apps_changed)
+        self.running_apps.start()
+
+    def _start_application_services(self) -> None:
+        """Only the declared services whose product gate is open; the first lease creates one."""
+        registry = application_services.ApplicationServices()
+        registry.register_catalog(application_services.APPLICATION_SERVICE_CATALOG)
+        self.application_services = registry
+
+    # heard ------------------------------------------------------------------------------------------------------------
+    def _on_running_apps_changed(self, _role: str) -> None:
+        """Heard whatever the engine is doing, a rebuild included: the pause owner keeps the reason for the displays that
+        come, and a saver's end missed here would leave them paused for good."""
+        apps = self.running_apps
+        if apps is not None and is_dashboard_build():
+            self.pause_owner.set_reason(PAUSE_SAVER, apps.is_running(SCREENSAVER))
+
+    def apply_display_power(self, on: bool, generation: int) -> None:
+        """The console displays went off or on: what is live is paused or resumed through the pause owner, and the shared
+        clock ticker with it. A stale edge (a newer one was heard) changes nothing."""
+        authority = self.display_power
+        if authority is None or int(generation) != authority.generation:
+            return
+        note_display_power(bool(on))                    # the key or click that wakes the displays only wakes them
+        if on:
+            self.auto_pause.settle_before_wake()        # a trigger due in the dark is decided before the wake is applied
+        self.pause_owner.set_display_power(bool(on), generation=int(generation))
+        from widgets.clock_ticker import get_global_clock_ticker
+
+        get_global_clock_ticker().set_display_power_suspended(not on)
+
     def _begin_wake_settle(self) -> bool:
         """On what is live now; a replaced display generation's settle went with it."""
         begin: Callable[[], bool] | None = getattr(self.pause_owner.sink, "begin_wake_settle", None)
@@ -63,3 +159,14 @@ class ApplicationKernel:
         fires a hair early still finds the deadline passed (or re-arms for the sliver)."""
         manager = self.thread_manager
         return None if manager is None else manager.single_shot(int(seconds * 1000) + 1, callback)
+
+    # ended ------------------------------------------------------------------------------------------------------------
+    def stop_listening(self) -> None:
+        """A changed setting and AUTO-PAUSE's timers reach nothing any more (idempotent)."""
+        bridge, self._settings_bridge = self._settings_bridge, None
+        if bridge is not None:
+            try:
+                bridge[0].disconnect(bridge[1])
+            except (RuntimeError, TypeError):
+                pass
+        self.auto_pause.close()

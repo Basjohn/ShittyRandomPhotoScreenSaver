@@ -12,9 +12,9 @@ file that outlives a crash.
 * Windows' pipes reach across desktops, so a saver on the secure desktop and a Dashboard on the user's see each other.
 * If any of it fails, the others are merely unknown and each app does what it did before.
 
-The engine owns the one instance (``ScreensaverEngine._initialize_running_apps``, retired in its cleanup), beside the
-display power authority. What an app does with the answer is its own matter: the Dashboard pauses while a Screensaver
-runs (``engine.pause_owner.PAUSE_SAVER``).
+The application kernel owns the one instance (``engine.application_kernel``), beside the display power authority. What
+an app does with the answer is its own matter: the Dashboard pauses while a Screensaver runs
+(``engine.pause_owner.PAUSE_SAVER``).
 """
 from __future__ import annotations
 

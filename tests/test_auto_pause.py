@@ -729,8 +729,6 @@ def test_negative_control_a_key_press_is_not_a_pointer_move(frig):
 def test_the_store_change_connection_is_dropped_at_cleanup_and_a_late_signal_changes_nothing(qt_app):
     from PySide6.QtCore import QObject, Signal
 
-    from engine.screensaver_engine import ScreensaverEngine
-
     class _Store(QObject):
         settings_changed = Signal(str, object)
 
@@ -738,30 +736,16 @@ def test_the_store_change_connection_is_dropped_at_cleanup_and_a_late_signal_cha
     rig = _Rig(auto_enabled=True, auto_time_enabled=True, auto_time_minutes=1)
     rig.tick(2)
     assert PAUSE_AUTO_TIME in rig.owner.reasons
-    engine = ScreensaverEngine.__new__(ScreensaverEngine)
-    engine.kernel = ApplicationKernel()
-    slot = lambda key, value: rig.auto.on_setting_changed(key, value)          # noqa: E731
-    store.settings_changed.connect(slot)
-    engine._settings_bridge = (store.settings_changed, slot)
+    kernel = ApplicationKernel(store)
+    kernel.auto_pause = rig.auto
+    kernel._bridge_settings()
     store.settings_changed.emit("accessibility.pause.auto_time_enabled", False)   # the real signal clears it live
     assert PAUSE_AUTO_TIME not in rig.owner.reasons
     rig.owner.set_reason(PAUSE_AUTO_TIME, True)
-    engine._disconnect_settings_bridge()
+    kernel.stop_listening()
     store.settings_changed.emit("accessibility.pause.auto_time_enabled", False)   # a late signal after cleanup
     assert PAUSE_AUTO_TIME in rig.owner.reasons
-    engine._disconnect_settings_bridge()                                          # idempotent
-
-
-def test_cleanup_calls_the_bridge_disconnect_first():
-    from engine.engine_lifecycle import cleanup
-
-    calls: list[str] = []
-    engine = SimpleNamespace(_disconnect_settings_bridge=lambda: calls.append("bridge"))
-    try:
-        cleanup(engine)
-    except Exception:
-        pass                                                                    # the rest needs a live engine
-    assert calls == ["bridge"]
+    kernel.stop_listening()                                                       # idempotent
 
 
 def test_a_settings_session_shorter_than_the_interval_does_not_leave_a_stale_idle_stamp():
@@ -1000,17 +984,16 @@ def test_negative_control_without_close_the_timer_fires():
     assert PAUSE_AUTO_IDLE in rig.owner.reasons
 
 
-def test_the_engines_cleanup_stops_the_auto_pause_timer():
+def test_the_engines_cleanup_first_lets_go_of_the_settings_and_the_auto_pause_timer():
     from engine.engine_lifecycle import cleanup
 
     calls: list[str] = []
-    engine = SimpleNamespace(_disconnect_settings_bridge=lambda: calls.append("bridge"),
-                             _stop_auto_pause=lambda: calls.append("auto_pause"))
+    engine = SimpleNamespace(kernel=SimpleNamespace(stop_listening=lambda: calls.append("stop_listening")))
     try:
         cleanup(engine)
     except Exception:
-        pass
-    assert calls[:2] == ["bridge", "auto_pause"]
+        pass                                                                    # the rest needs a live engine
+    assert calls == ["stop_listening"]
 
 
 def test_the_engines_scheduler_is_a_single_shot_in_whole_milliseconds_and_none_without_a_thread_manager():
