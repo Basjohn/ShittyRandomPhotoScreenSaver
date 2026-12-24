@@ -21,7 +21,10 @@ def analysis_band_edges(count,fft_bins):
 
 
 def analysis_band_centres(count,fft_bins,sample_rate=ANALYSIS_SAMPLE_RATE):
-    """Each analysis band's centre in Hz: magnitude index ``i`` is the FFT's bin ``i + 1`` of a ``2 * fft_bins`` block."""
+    """Each analysis band's centre in Hz: magnitude index ``i`` is the FFT's bin ``i + 1`` of a ``2 * fft_bins`` block.
+    0 bins: unknown (``get_analysis_fft_bins`` before the first analysis, and between the worker's reset and the next one,
+    while the last spectrum still stands), read as the reference block, for every reader."""
+    fft_bins=int(fft_bins) if fft_bins>0 else WAVEFORM_REFERENCE_FFT//2
     edges=analysis_band_edges(count,fft_bins)
     centres=[]
     for band in range(count):

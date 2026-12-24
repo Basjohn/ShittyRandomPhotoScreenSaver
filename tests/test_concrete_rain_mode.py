@@ -1367,3 +1367,14 @@ def test_each_upscaler_draws_the_same_street(native_core):
     for method in ("DLSS", "FSR"):
         assert abs(shown[method].mean() - level) < 0.1 * level, method
         assert np.abs(shown[method] - shown["Native"]).mean() < 0.3 * level, method
+
+
+def test_a_spectrum_whose_block_is_not_known_yet_is_read_as_the_reference_block():
+    """The worker forgets its block when it starts over, while the engine's last spectrum still stands: the glints' bands
+    and the band centres every mode asks for are then the reference block's, and nothing divides by zero."""
+    from widgets.spotify_visualizer.concrete_rain_frame_runtime import flare_levels
+    from widgets.spotify_visualizer.raw_audio_scale import WAVEFORM_REFERENCE_FFT, analysis_band_centres
+
+    spectrum, block = tuple(1.0 / (1.0 + n) for n in range(32)), WAVEFORM_REFERENCE_FFT // 2
+    assert analysis_band_centres(32, 0) == analysis_band_centres(32, block) != analysis_band_centres(32, 2 * block)
+    assert flare_levels(spectrum, 0) == flare_levels(spectrum, block) and max(flare_levels(spectrum, 0)) > 0.0
