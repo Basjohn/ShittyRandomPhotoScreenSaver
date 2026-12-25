@@ -204,3 +204,51 @@ def test_pdh_query_failure_is_terminal_not_recurring_rediscovery():
 def test_adapter_identity_requires_luid_not_process_or_arbitrary_instance():
     assert adapter_identity_from_instance("pid_1234_luid_0x00000000_0x00000001_phys_0") == "luid_0x00000000_0x00000001"
     assert adapter_identity_from_instance("pid_1234_eng_3d") is None
+
+
+class _GpuReader:
+    def __init__(self, readings) -> None:
+        self.readings, self.closed = iter(readings), 0
+
+    def read(self):
+        return next(self.readings)
+
+    def close(self) -> None:
+        self.closed += 1
+
+
+def _gpu_source(readings, **selection):
+    made = []
+    source = WholeSystemCpuRamSource(sample_cpu=False, sample_memory=False, sample_uptime=False, sample_network=False,
+                                     gpu_reader=lambda: made.append(_GpuReader(readings)) or made[-1], **selection)
+    return source, made
+
+
+def test_the_gpu_is_opened_by_the_first_sample_after_its_card_shows():
+    reading = SimpleNamespace(load_pct=22.5, clock_mhz=1935, power_w=None)
+    source, made = _gpu_source([reading, None], sample_gpu=True)
+    assert source.sample().gpu_status == "warming" and made == [] and not source.holds_gpu()
+    assert source.admit_gpu() is True and source.admit_gpu() is False and made == []
+    sample = source.sample()
+    assert (sample.gpu_status, sample.gpu_load_pct, sample.gpu_clock_mhz, sample.gpu_power_w) == ("ok", 22.5, 1935, None)
+    failed = source.sample()
+    assert (failed.gpu_status, failed.gpu_load_pct, failed.gpu_clock_mhz) == ("unavailable", None, None)
+    assert len(made) == 1 and source.holds_gpu()
+    source.close()
+    assert made[0].closed == 1 and not source.holds_gpu()
+    assert source.sample().gpu_status == "warming" and len(made) == 1       # a sample still under way opens nothing
+
+
+def test_a_library_being_opened_is_already_a_workers_to_give_back():
+    held = []
+    source = WholeSystemCpuRamSource(sample_cpu=False, sample_memory=False, sample_uptime=False, sample_network=False,
+                                     sample_gpu=True, gpu_reader=lambda: held.append(source.holds_gpu()) or _GpuReader([None]))
+    source.admit_gpu()
+    source.sample()
+    assert held == [True]
+
+
+def test_a_card_that_does_not_show_the_gpu_never_makes_a_reader():
+    source, made = _gpu_source([], sample_gpu=False)
+    assert source.admit_gpu() is False
+    assert source.sample().gpu_status == "disabled" and made == []

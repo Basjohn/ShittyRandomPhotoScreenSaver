@@ -14,7 +14,24 @@ OverlayWidget {
     // vertical resize intermittently switch the entire scene scale on/off.
     uniformScaleTransform: true
     preferredContentWidth: systemStatsModel.authoredWidth
-    preferredContentHeight: systemStatsModel.authoredHeight
+    preferredContentHeight: cardHeight
+
+    // The GPU row is there only while the GPU is read, so it comes last: no other row moves with it. Its place is kept
+    // while the first reading is awaited; when it goes it fades, and the card gives its height back when the fade is
+    // over. A height the user chose in CUSTOM stays theirs.
+    property real gpuPresence: systemStatsModel.gpuShown ? 1.0 : 0.0
+    Behavior on gpuPresence {
+        NumberAnimation {
+            duration: 420
+            easing.type: Easing.OutCubic
+        }
+    }
+    readonly property bool gpuRowHeld: systemStatsModel.gpuPlaceKept || gpuPresence > 0.0
+    // The height for the rows shown: the authored one holds ``metricCapacity``.
+    readonly property real rowsHeight: systemStatsModel.baseAuthoredHeight + systemStatsModel.extraRowHeight
+        * Math.max(0, visibleMetricCount - systemStatsModel.metricCapacity)
+    readonly property real cardHeight: systemStatsModel.contentExtentHeld
+        ? systemStatsModel.authoredHeight : rowsHeight
 
     // Three CUSTOM edit roles: header, separator and one metric stack. The
     // repeated metric internals remain authored QML, not separately movable
@@ -65,11 +82,11 @@ OverlayWidget {
         return value && value.anchor !== undefined ? String(value.anchor) : ""
     }
 
-    readonly property int visibleMetricCount: systemStatsModel.enabledMetricCount
+    readonly property int visibleMetricCount: systemStatsModel.enabledMetricCount + (gpuRowHeld ? 1 : 0)
     readonly property real metricAreaTop: 88.0
     readonly property real metricAreaBottomMargin: 18.0
     readonly property real canonicalMetricGap: visibleMetricCount > 1
-        ? Math.min(16.0, 9.0 + Math.max(0.0, statsRoot.systemStatsModel.authoredHeight - 430.0) * 0.018)
+        ? Math.min(16.0, 9.0 + Math.max(0.0, statsRoot.cardHeight - statsRoot.rowsHeight) * 0.018)
         : 0.0
     // The single metric-stack resize scales panel height AND inter-panel gaps.
     // Its painted bottom now follows the handle exactly instead of lagging
@@ -82,8 +99,7 @@ OverlayWidget {
     // Preserve a stable panel step through hide/reveal, but retain the normal
     // expansion behaviour when the whole logical card is made taller.
     readonly property real canonicalMetricPanelHeight: visibleMetricCount > 0
-        ? Math.max(58.0, (Math.max(statsRoot.systemStatsModel.baseAuthoredHeight,
-            statsRoot.systemStatsModel.authoredHeight) - metricAreaTop - metricAreaBottomMargin
+        ? Math.max(58.0, (Math.max(statsRoot.rowsHeight, statsRoot.cardHeight) - metricAreaTop - metricAreaBottomMargin
             - statsRoot.cardPadding - canonicalMetricGap * (visibleMetricCount - 1))
             / visibleMetricCount)
         : 0.0
@@ -111,7 +127,7 @@ OverlayWidget {
     // At authored size, all four panels must still fit inside the real lower
     // boundary; Y-only contraction then sheds whole panels without scaling.
     readonly property real metricPaintBottom:
-        statsRoot.systemStatsModel.authoredHeight - statsRoot.metricAreaBottomMargin
+        statsRoot.cardHeight - statsRoot.metricAreaBottomMargin
     readonly property real metricContentPaintBottom:
         metricPaintBottom - statsRoot.cardPadding
     readonly property real authoredMetricStackHeight: visibleMetricCount > 0
@@ -190,7 +206,7 @@ OverlayWidget {
                     ? statsRoot.systemStatsModel.authoredWidth - 16.0 - width * scale
                     : 16.0) + statsRoot.childOffsetX("header"))
         y: customAnchor.startsWith("bottom")
-            ? statsRoot.systemStatsModel.authoredHeight - 14.0 - height * scale
+            ? statsRoot.cardHeight - 14.0 - height * scale
             : (customAnchor.startsWith("top")
                 ? 14.0 : 14.0 + statsRoot.childOffsetY("header"))
         contentReversed: statsRoot.childAlignment("header", "left") === "right"
@@ -474,6 +490,67 @@ OverlayWidget {
         metricPercent: 0.0
         accentColor: statsRoot.systemStatsModel.networkAccentColor
         showTrack: false
+    }
+
+    MetricPanel {
+        id: gpuPanel
+        objectName: "systemStatsGpuPanel"
+        objectPrefix: "systemStatsGpu"
+        x: statsRoot.metricPanelX
+        y: statsRoot.metricAreaTop + statsRoot.metricPanelYOffset
+            + statsRoot.systemStatsModel.enabledMetricCount * statsRoot.metricStep
+        opacity: statsRoot.gpuPresence
+        visible: statsRoot.gpuRowHeld
+            && statsRoot.paintedMetricCount > statsRoot.systemStatsModel.enabledMetricCount
+        metricLabel: "GPU LOAD"
+        metricValue: statsRoot.systemStatsModel.gpuValue
+        metricDetail: ""
+        metricPercent: statsRoot.systemStatsModel.gpuPercent
+        accentColor: statsRoot.systemStatsModel.gpuAccentColor
+
+        // Passive, and live only while the pointer is the card's to use (Interaction Mode, Ctrl), as its glow is.
+        HoverHandler {
+            id: gpuHover
+            enabled: statsRoot.widgetGlowAdmitted && !statsRoot.customLayoutInputBlocked
+            blocking: false
+        }
+    }
+
+    // What the GPU row's number means, with the clock and the watts of the moment: above its row, inside the card.
+    Rectangle {
+        id: gpuTip
+        objectName: "systemStatsGpuTip"
+        z: 10
+        enabled: false
+        visible: gpuPanel.visible && statsRoot.systemStatsModel.gpuShown && opacity > 0.0
+        opacity: gpuHover.hovered ? 1.0 : 0.0
+        Behavior on opacity {
+            SequentialAnimation {
+                PauseAnimation { duration: gpuHover.hovered ? 450 : 0 }
+                NumberAnimation { duration: 180 }
+            }
+        }
+        x: statsRoot.metricPanelX + 10.0
+        y: Math.max(14.0, gpuPanel.y - height - 6.0)
+        width: Math.max(1.0, statsRoot.metricPanelWidth - 20.0)
+        height: gpuTipText.implicitHeight + 20.0
+        radius: 8.0
+        color: Qt.rgba(statsRoot.systemStatsModel.headerFillColor.r, statsRoot.systemStatsModel.headerFillColor.g,
+                       statsRoot.systemStatsModel.headerFillColor.b, 1.0)
+        border.color: statsRoot.systemStatsModel.metricBorderColor
+        border.width: statsRoot.scaleAwareStrokeWidth(1.0)
+
+        ThemedText {
+            id: gpuTipText
+            x: 12.0
+            y: 10.0
+            width: Math.max(1.0, parent.width - 24.0)
+            text: statsRoot.systemStatsModel.gpuTip
+            color: statsRoot.systemStatsModel.headerTextColor
+            sourceFont.family: statsRoot.systemStatsModel.fontFamily
+            sourceFont.pointSize: statsRoot.systemStatsModel.fontSize * 0.70
+            wrapMode: Text.WordWrap
+        }
     }
 
     // Exactly ONE Edit target for the stack. It follows the authored stack

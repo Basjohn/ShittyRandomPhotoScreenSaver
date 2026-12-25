@@ -663,7 +663,7 @@ Current proven patterns are deliberately heterogeneous:
 - Friend Pulse: one runtime-generation Steam friend/cache/avatar owner shared by display leases; cache-first FriendList
   + bounded PlayerSummaries, account-private pin persistence and retained Grid/Rows presentation. No
   Steam-chat/message-session backend is part of the product;
-- System Stats: one runtime-generation low-priority sampler shared by display leases; CPU/Memory/Uptime/Network
+- System Stats: one runtime-generation low-priority sampler shared by display leases; CPU/Memory/Uptime/Network/GPU
   selection suppresses unused underlying observations inside that same owner rather than creating per-metric
   timers/services.
 - FEEDS CUSTOM 1–4: one generation-scoped family owner with endpoint-deduplicated source leases, endpoint-isolated

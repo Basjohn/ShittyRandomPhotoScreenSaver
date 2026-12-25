@@ -296,11 +296,14 @@ def followed_news(art_dir: Path) -> Any:
 
 
 def system_stats_snapshot() -> Any:
+    from core.gpu_load import driver_present
     from core.system_stats.source import CpuRamSample
 
+    # The GPU's row as the card will have it here: a preview in place of the card must have its height.
+    gpu = ("ok", 22.0, 1935, 118.0) if driver_present() else ("unavailable", None, None, None)
     return SimpleNamespace(revision=1, sample=CpuRamSample(
         "ok", 37.6, "ok", round(10.7 * 1024**3), round(31.9 * 1024**3), "ok", 28.4 * 3600.0, "ok",
-        2.4 * 1024**2, 310.0 * 1024))
+        2.4 * 1024**2, 310.0 * 1024, *gpu))
 
 
 def feed_result(art_dir: Path, first: int = 0) -> Any:

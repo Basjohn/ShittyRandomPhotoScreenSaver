@@ -3,13 +3,15 @@
 The diagnostic ``--usage`` collector is intentionally not imported here: its
 process accounting is neither cheap enough nor semantically valid for a
 whole-system card. Product CPU, memory, uptime and aggregate network throughput
-share one cheap sample pulse. Optional GPU admission remains isolated below.
+share one cheap sample pulse, and so does the GPU, read through its driver's own library (``core.gpu_load``). The
+Windows counter candidate below (PDH) was measured and refused; only its probe uses it.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 import re
+import threading
 import time
 from typing import Any, Callable, Protocol
 
@@ -35,6 +37,17 @@ class CpuRamSample:
     network_status: str = "warming"
     network_rx_bps: float | None = None
     network_tx_bps: float | None = None
+    #: ``ok`` only while load and clock both read well: the card then shows its GPU row, and in no other state.
+    gpu_status: str = "unavailable"
+    gpu_load_pct: float | None = None
+    gpu_clock_mhz: int | None = None
+    gpu_power_w: float | None = None
+
+
+def _driver_gpu_reader() -> Any:
+    from core.gpu_load import GpuLoadReader
+
+    return GpuLoadReader()
 
 
 class WholeSystemCpuRamSource:
@@ -44,6 +57,9 @@ class WholeSystemCpuRamSource:
     from one boot-time value captured at source construction. No process/core
     enumeration, network request, driver, second cadence or history owner is
     introduced.
+
+    The GPU is read through the graphics driver's own library (``core.gpu_load``), opened by the first sample after
+    ``admit_gpu``: the card calls that when it begins to show, so nothing is loaded before the first picture.
     """
 
     def __init__(
@@ -59,7 +75,15 @@ class WholeSystemCpuRamSource:
         sample_memory: bool = True,
         sample_uptime: bool = True,
         sample_network: bool = True,
+        sample_gpu: bool = False,
+        gpu_reader: Callable[[], Any] = _driver_gpu_reader,
     ) -> None:
+        self._make_gpu_reader = gpu_reader
+        self._sample_gpu = bool(sample_gpu)
+        self._gpu_admitted = False
+        self._gpu: Any | None = None
+        self._gpu_lock = threading.Lock()   # a sample on the worker against ``close``
+        self._closed = False
         self._cpu_times = cpu_times
         self._virtual_memory = virtual_memory
         self._net_io_counters = net_io_counters
@@ -161,6 +185,34 @@ class WholeSystemCpuRamSource:
             return "invalid_delta", None, None
         return "ok", delta_rx / elapsed, delta_tx / elapsed
 
+    def admit_gpu(self) -> bool:
+        """The card shows from now on: the next sample may open the driver's library. True if that brings a figure."""
+        first, self._gpu_admitted = not self._gpu_admitted, True
+        return first and self._sample_gpu
+
+    def _read_gpu(self) -> tuple[str, float | None, int | None, float | None]:
+        with self._gpu_lock:
+            if self._closed or not self._gpu_admitted:
+                return "warming", None, None, None
+            if self._gpu is None:
+                self._gpu = self._make_gpu_reader()
+            reading = self._gpu.read()
+        if reading is None:
+            return "unavailable", None, None, None
+        return "ok", reading.load_pct, reading.clock_mhz, reading.power_w
+
+    def holds_gpu(self) -> bool:
+        """Whether ``close`` may take the driver's time (its library to give back, or a reading under way): not for the
+        GUI thread."""
+        return self._gpu is not None or self._gpu_lock.locked()
+
+    def close(self) -> None:
+        with self._gpu_lock:
+            self._closed = True
+            gpu, self._gpu = self._gpu, None
+            if gpu is not None:
+                gpu.close()
+
     def sample(self) -> CpuRamSample:
         """Read only enabled metrics once on the shared pulse.
 
@@ -185,6 +237,9 @@ class WholeSystemCpuRamSource:
             if self._sample_network
             else ("disabled", None, None)
         )
+        gpu_status, gpu_load_pct, gpu_clock_mhz, gpu_power_w = (
+            self._read_gpu() if self._sample_gpu else ("disabled", None, None, None)
+        )
         return CpuRamSample(
             cpu_status,
             cpu_pct,
@@ -196,6 +251,10 @@ class WholeSystemCpuRamSource:
             network_status,
             network_rx_bps,
             network_tx_bps,
+            gpu_status,
+            gpu_load_pct,
+            gpu_clock_mhz,
+            gpu_power_w,
         )
 
 

@@ -597,6 +597,7 @@ WIDGET_SETTINGS_SECTION_DESCRIPTORS: tuple[WidgetSettingsSectionDescriptor, ...]
             "system_stats_show_memory",
             "system_stats_show_uptime",
             "system_stats_show_network",
+            "system_stats_show_gpu",
         ),
     ),
     WidgetSettingsSectionDescriptor(

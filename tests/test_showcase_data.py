@@ -346,7 +346,7 @@ def test_a_card_is_dealt_no_fewer_rows_than_it_shows(cards):
 
 
 @pytest.mark.parametrize("text, empty", [
-    ("Loading Reddit...", True), ("Warming network baseline", True), ("Gmail not connected. Tap to authenticate.", True),
+    ("Loading Reddit...", True), ("Measuring", True), ("Gmail not connected. Tap to authenticate.", True),
     ("Loading Bay 7 reopens", True),              # one frame more than needed costs nothing; a hole in a card does
     ("The Game Awards hit a record", False), ("How to stop loading screens", False)])
 def test_a_card_that_waits_for_its_content_is_noticed(text, empty):

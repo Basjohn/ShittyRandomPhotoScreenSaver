@@ -125,6 +125,7 @@ def _build_system_stats_service(widget_id: str, widgets_config: Mapping[str, Any
         "sample_memory": selected("show_memory"),
         "sample_uptime": selected("show_uptime"),
         "sample_network": selected("show_network"),
+        "sample_gpu": selected("show_gpu"),
     }
 
     def source_factory():

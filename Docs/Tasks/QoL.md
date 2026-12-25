@@ -465,7 +465,7 @@ Guided Setup follow-ups and a theme catalogue release question.
         frame of the mode shown, the clock, the load at full clock (the System Stats card's number, one owner) and the
         watts. The same four go in the log's usage line.
       - The parts exist: the core's timer (`native/core/src/gpu_timer.cpp`), clock, use and power
-        (`core/performance/nvml_clock.py`). Diagnostics only: nothing is read or timed while the performance text is
+        (`core/gpu_load/`). Diagnostics only: nothing is read or timed while the performance text is
         off.
       - Say which are ours alone: the ms are the mode's; %, clock and watts are the whole card's, other programs
         included. On AMD and Intel show the ms, and leave out what the driver does not tell.
@@ -475,7 +475,7 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [ ] **The System Stats card shows the GPU (operator, 24 Dec; first asked long ago and turned down as too costly).**
       The refusal of September was right about the way tried (Windows' own counters: a query error and 363 ms to set up)
       and wrong as a last word. Measured 24 Dec on the operator's RTX 4090 through the driver's own library
-      (`core/performance/nvml_clock.py`): 23 ms once, then 0.04 ms a reading of clock, load and power (60 readings,
+      (`core/gpu_load/nvml.py`): 23 ms once, then 0.04 ms a reading of clock, load and power (60 readings,
       longest 0.47 ms), less than the card's processor and memory reading costs.
       - **Order (lead, 25 Dec), each slice merged by itself:** the reader, the number and the card's row for NVIDIA; the
         line in the performance text (the box above, same reader); the fullscreen overlay; AMD and Intel.
@@ -483,9 +483,10 @@ Guided Setup follow-ups and a theme catalogue release question.
         names 3135 MHz and runs a full load at about 2775, so a card with nothing left would read 88 %. A card that is
         busy all the time and cannot clock higher reads 100 %; the same work at a low clock reads low. The rule that
         gives this comes from measured readings, not from a guess, and stands in one place.
-      - [ ] NVIDIA first, Windows and Linux: load at full clock as the number, the clock and the watts beside it. Same
-        sampler pulse, off the GUI thread, dormant without a card. The reader moves to a place both the card and
-        `--usage` own.
+      - [~] NVIDIA first, Windows and Linux (built 26 Dec): the row reads "GPU LOAD 22%" and nothing else (operator, 26
+        Dec); clock, watts and how the number comes about stand in its tooltip. Same sampler pulse, off the GUI thread,
+        dormant without a card, 0.08 ms a reading. The rule of the number and its readings:
+        [System Stats Widget](../Reference/System_Stats_Widget.md), 4.5. Open: hardly any reading near full load yet.
       - [ ] AMD and Intel, best effort (operator, 24 Dec: "it could just gently fail and not show a section then for
         that hardware if something goes wrong"). **One rule for all makers:** the row shows only while load, clock and
         highest clock all read well; watts may be missing. Anything else (no library, a call that fails, a number out of

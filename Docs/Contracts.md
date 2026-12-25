@@ -558,7 +558,7 @@ card style; not provider, persistence, SettingsManager, network or cadence. Fami
 | Achievement Pulse | neutral Steam runtime/preparation/cache/selection owners | retained model/QML |
 | Abandonment Issues | neutral Steam runtime/data/cache/rotation owners | retained model/QML |
 | Friend Pulse | runtime-generation shared FriendList/PlayerSummaries/cache/avatar owner + display leases | retained Grid/Rows model/QML |
-| System Stats | runtime-generation shared low-priority CPU/Memory/Uptime/Network sampler + display leases | retained model/QML |
+| System Stats | runtime-generation shared low-priority CPU/Memory/Uptime/Network/GPU sampler + display leases; the GPU's reading and its number: `core/gpu_load/` | retained model/QML |
 
 Presentation destruction does not automatically mean backend destruction; shared owners use real consumer cardinality.
 `widgets/runtime_lease.py` keeps the rule for every runtime-generation shared owner: a display's lease finds or makes

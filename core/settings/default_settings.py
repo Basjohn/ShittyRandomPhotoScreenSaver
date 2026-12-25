@@ -6473,6 +6473,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                               'sample_interval_seconds': 10,
                               'show_background': True,
                               'show_cpu': True,
+                              'show_gpu': True,
                               'show_memory': True,
                               'show_network': True,
                               'show_uptime': True,
