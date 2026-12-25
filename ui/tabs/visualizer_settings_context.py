@@ -34,6 +34,7 @@ from core.settings.visualizer_preset_indices import with_section_edits
 from core.settings.visualizer_presets import (
     VISUALIZER_CUSTOM_STORAGE_KEY,
     apply_preset_starting_view,
+    build_normalized_custom_snapshot,
     custom_slot_entry,
     extract_visualizer_snapshot,
     get_custom_preset_index,
@@ -391,17 +392,27 @@ class VisualizerSettingsContextMixin:
             self._store_custom_home(mode_key, stored)
         logger.info("[VIS_ORBIT] Studio camera saved mode=%s view=%s", mode_key, stored)
 
+    def _custom_entry_of(self, mode_key: str) -> dict[str, Any] | None:
+        """The Custom slot's stored entry. Custom can be the mode's preset without one (chosen in the saver and never
+        edited, and looking at its page stores nothing): its values are the section's then, and make the entry."""
+        cache = self._settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
+        entry = cache.get(mode_key) if isinstance(cache, dict) else None
+        if isinstance(entry, dict):
+            return entry
+        section = self._settings.get("widgets.spotify_visualizer")
+        return build_normalized_custom_snapshot(mode_key, section) if isinstance(section, dict) else None
+
     def _store_custom_home(self, mode_key: str, view: Mapping[str, Any]) -> None:
         """``view``, saved on purpose while Custom is the mode's preset, as the Custom slot's home."""
         slider = self._get_visualizer_preset_slider(mode_key)
         home = custom_home_record(mode_key, view)
         if slider is None or home is None or slider.preset_index() != slider.custom_index():
             return
-        cache = self._settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
-        entry = cache.get(mode_key) if isinstance(cache, dict) else None
-        if isinstance(entry, dict):                           # Custom never saved yet: its first save makes the entry
-            self._settings.set(VISUALIZER_CUSTOM_STORAGE_KEY,
-                               {**cache, mode_key: custom_slot_entry(mode_key, entry, home=home)})
+        entry = self._custom_entry_of(mode_key)
+        if entry is not None:
+            cache = self._settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
+            self._settings.set(VISUALIZER_CUSTOM_STORAGE_KEY, {**(cache if isinstance(cache, dict) else {}),
+                                                               mode_key: custom_slot_entry(mode_key, entry, home=home)})
 
     def build_visualizer_preset_payload(self, mode_key: str) -> dict[str, Any]:
         """Construct a lean curated-preset payload from current settings."""

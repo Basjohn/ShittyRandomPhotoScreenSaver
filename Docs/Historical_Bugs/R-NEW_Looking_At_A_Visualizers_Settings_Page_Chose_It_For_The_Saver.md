@@ -21,6 +21,10 @@ The page's mode stays with the Visualizers tab, and the merge takes it from ther
 `mode` once, when the user closes Settings on another Visualizer's own page. A Custom entry's `mode` is its own mode
 (`extract_visualizer_snapshot` copied the section's).
 
+The click's save had one more reader: a Custom slot chosen in the saver and never edited got its first entry from it.
+Without the entry the Studio's Save Camera lost Custom's home at the next edit. The two narrow camera writes make the
+entry themselves now, from the section's values (`_custom_entry_of`).
+
 ## Lesson
 
 Dropping `mode` from the save alone sent every edit into the chosen Visualizer's Custom slot: all 34 cases of the test
