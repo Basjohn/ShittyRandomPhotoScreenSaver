@@ -187,7 +187,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        that are copied whole).
     6. [ ] The native checks' halves that compare with the old stage (12, about 1,500 lines), with `tools/gl_reference/`
        (27 files, 5,700 lines) and their tests, after the ice is merged, because two labs are its builder's (the [Python
-       audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4).
+       audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). With them the code that stored pixels:
+       `--store` in `native_stream_player.py`, `--layers P` in `native_record_identity.py`, `reactivity_plan.py` and
+       `reactivity_store.py`, layer P in `recordings.json` and `record.py`, their tests, and the
+       [guide's](Docs/Guides/Fast_Reactivity_Baselines.md) sections 10, 14.2, 17 D and 18.
   - *Code only, interface and Python:*
     1. [ ] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it.
     2. [ ] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25

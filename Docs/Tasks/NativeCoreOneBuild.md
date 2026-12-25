@@ -259,7 +259,8 @@ design.
 - [ ] `tests/test_native_core_build.py`, `test_native_module_build.py`, `test_native_core_host.py`,
   `test_native_core_timer.py`, `test_native_upscale_step.py`, `test_run_drawable.py` and the guard files, on the module
   the workflow gave back.
-- [ ] The pictures are the same: one short store compare a mode on Vulkan at Native, Extruded Bubble and Spectrum first
-  ([fast reactivity baselines](../Guides/Fast_Reactivity_Baselines.md)). No re-baseline: a difference is a defect.
+- [ ] Steps 2 to 7 change nothing that is drawn, so there is no pixel compare ([the
+      rule](../Guides/Fast_Reactivity_Baselines.md#9-pixels-compared-before-against-after-never-stored)): the lead draws
+      a real frame of each mode and looks, and runs one short L compare of Spectrum and Bubble.
 - [ ] `Docs/Guides/Upscalers_DLSS_FSR.md` ("once per size change"), `native/core/README.md`, the audit's findings 1, 8,
   9, 16, 17 and 18 marked built, this file deleted when its boxes are done.

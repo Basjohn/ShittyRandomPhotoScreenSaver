@@ -25,8 +25,9 @@ C and its change-type table). This section names only Bubble's own tools for eac
 - **L:** `tools/visualizer_replay/bubble_parity.py` save/compare, and the real-music byte-parity lock
   (the `bubble_fidelity.py` observer), for any change that touches the simulation, settings or packing; the stored
   digests through `native_record_identity.py --mode bubble --store compare`.
-- **P:** the stored baselines' layer P (`native_record_identity.py --store compare --layers P`, played by
-  `native_stream_player.py`), or `owner_render_parity.py --native --mode bubble --against <accepted run>`.
+- **P (its code goes, nothing is stored since 26 Dec):** the stored baselines' layer P
+  (`native_record_identity.py --store compare --layers P`, played by `native_stream_player.py`), or
+  `owner_render_parity.py --native --mode bubble --against <accepted run>`.
 - **T:** `bubble_judder.py` and `bubble_breathing_continuity.py` on recorded music, beside the guide's general T tools.
 - **C:** `bubble_cost_matrix.py` (per pass and per stage, through `bubble_check.py`'s `_native_cost`),
   `native_stream_cost.py`.
