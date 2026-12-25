@@ -30,7 +30,6 @@ QAtomicInteger<int> g_liveContentObjects { 0 };
 
 constexpr int kMaxBars = 64;                 // spectrum.frag u_bars[64]; spectrum_frame_inputs.MAX_LEVELS
 constexpr double kShaderInputScale = 0.55;   // spectrum_solid_hysteresis.SPECTRUM_SHADER_INPUT_SCALE
-constexpr double kBaseHeight = 80.0;         // spectrum_solid_hysteresis._SPECTRUM_BASE_HEIGHT
 constexpr double kExpandedGain = 1.2;        // spectrum_display_bar_count.SPECTRUM_EXPANDED_HORIZONTAL_BAR_GAIN
 constexpr double kMaxBarGap = 4.0;           // implementations/spectrum.py MAX_BAR_GAP
 constexpr float kFullTriangle[6] = { -1.0f, -1.0f, 3.0f, -1.0f, -1.0f, 3.0f };
@@ -40,7 +39,7 @@ QShader shaderFrom(const unsigned char *data, unsigned int size)
     return QShader::fromSerialized(QByteArray(reinterpret_cast<const char *>(data), int(size)));
 }
 
-// ---- Python's arithmetic, exactly (CPython's float remainder and floor division) -----------------------------------
+// ---- Python's arithmetic, exactly (CPython's float remainder) ------------------------------------------------------
 
 double pyMod(double a, double b)
 {
@@ -54,25 +53,6 @@ double pyMod(double a, double b)
     return mod;
 }
 
-double pyFloorDiv(double a, double b)
-{
-    double mod = std::fmod(a, b);
-    double div = (a - mod) / b;
-    if (mod != 0.0) {
-        if ((b < 0.0) != (mod < 0.0))
-            div -= 1.0;
-    }
-    double floordiv;
-    if (div != 0.0) {
-        floordiv = std::floor(div);
-        if (div - floordiv > 0.5)
-            floordiv += 1.0;
-    } else {
-        floordiv = std::copysign(0.0, a / b);
-    }
-    return floordiv;
-}
-
 // Python's min(a, b) and max(a, b): the first argument unless the second is strictly smaller (larger).
 double pyMin(double a, double b) { return b < a ? b : a; }
 double pyMax(double a, double b) { return b > a ? b : a; }
@@ -83,14 +63,6 @@ double safeHue(double value)
 {
     const double raw = pyMod(value, 1.0);
     return raw < 0.001 ? pyMod(raw + 0.002, 1.0) : raw;
-}
-
-// spectrum_solid_hysteresis.compute_spectrum_height_scale
-double heightScale(double renderHeight)
-{
-    const double raw = pyMax(1.0, renderHeight / kBaseHeight);
-    const double scale = 1.0 + (std::sqrt(raw) - 1.0) * 1.0;
-    return pyMin(1.85, scale);
 }
 
 // spectrum_display_bar_count.resolve_display_bar_count for Spectrum on the expanded card
@@ -330,7 +302,7 @@ bool SpectrumProgram::fromPack(const QByteArray &qsb, SpectrumProgram *out, QStr
         *error = QStringLiteral("the Spectrum fragment pack holds no SpectrumDraw block");
         return false;
     }
-    program.packed = BlockValues(program.layout);
+    program.keepPacked(BlockValues(program.layout));
     program.shaderGeneration = generations.fetchAndAddRelaxed(1) + 1;
     *out = program;
     return true;
@@ -352,15 +324,41 @@ bool SpectrumProgram::setSettings(const QJsonObject &values, QString *error)
         }
     }
     settings = values;
-    packed = check; // packed here, on the GUI thread, once; each record copies it (L3)
+    keepPacked(check); // packed here, on the GUI thread, once; each record copies it (L3)
     return true;
+}
+
+void SpectrumProgram::keepPacked(const BlockValues &values)
+{
+    packed = values;
+    unfilled = values.unfilled();
+    for (const char *const *name = kSpectrumFrameMembers; *name; ++name)
+        unfilled.removeAll(QString::fromLatin1(*name));
 }
 
 // ------------------------------------------------------------------------------------------------- the block
 
-bool spectrumBlock(const QByteArray &bytes, const SpectrumPresentation &p, const SpectrumProgram &program,
-                   QByteArray *block, QJsonObject *facts, QString *reason, bool *refusedFrame)
+QJsonObject SpectrumFacts::toJson() const
 {
+    QJsonObject o;
+    if (!drawn)
+        return o;
+    o.insert(QStringLiteral("bar_count"), barCount);
+    o.insert(QStringLiteral("bars_left"), barsLeft);
+    o.insert(QStringLiteral("bar_width"), barWidth);
+    o.insert(QStringLiteral("bar_gap"), barGap);
+    o.insert(QStringLiteral("bar_span"), barSpan);
+    o.insert(QStringLiteral("hue"), hue);
+    o.insert(QStringLiteral("block_bytes"), blockBytes);
+    o.insert(QStringLiteral("unfilled"), QJsonArray::fromStringList(unfilled));
+    o.insert(QStringLiteral("compiled_in"), compiledIn);
+    return o;
+}
+
+bool spectrumBlock(const QByteArray &bytes, const SpectrumPresentation &p, const SpectrumProgram &program,
+                   QByteArray *block, SpectrumFacts *facts, QString *reason, bool *refusedFrame)
+{
+    *facts = SpectrumFacts();
     if (refusedFrame)
         *refusedFrame = false;
     const fa::Schema *schema = spectrumSchema();
@@ -452,11 +450,7 @@ bool spectrumBlock(const QByteArray &bytes, const SpectrumPresentation &p, const
     }
     const double barWidth = usableWidth / double(count);
     const double span = (barWidth * double(count)) + totalGap;
-    const double innerHeight = pyMax(0.0, extentHeight - 12.0);
-    const int segmentsRaw = int(pyFloorDiv(innerHeight, 5.0));
-    const int segments = segmentsRaw < 8 ? 8 : (segmentsRaw > 64 ? 64 : segmentsRaw);
     const double barsLeft = contentX + margin + leftInset;
-    const double barHeightScale = heightScale(extentHeight);
 
     const bool rainbowEnabled = record.flag("rainbow_enabled");
     const bool rainbowPerBar = record.flag("rainbow_per_bar");
@@ -494,19 +488,16 @@ bool spectrumBlock(const QByteArray &bytes, const SpectrumPresentation &p, const
         return false;
     }
     *block = packed.bytes();
-    if (facts) {
-        facts->insert(QStringLiteral("bar_count"), count);
-        facts->insert(QStringLiteral("segments"), segments);
-        facts->insert(QStringLiteral("bars_left"), barsLeft);
-        facts->insert(QStringLiteral("bar_width"), barWidth);
-        facts->insert(QStringLiteral("bar_gap"), gap);
-        facts->insert(QStringLiteral("bar_span"), span);
-        facts->insert(QStringLiteral("height_scale"), barHeightScale);
-        facts->insert(QStringLiteral("hue"), hue);
-        facts->insert(QStringLiteral("block_bytes"), block->size());
-        facts->insert(QStringLiteral("unfilled"), QJsonArray::fromStringList(packed.unfilled()));
-        facts->insert(QStringLiteral("compiled_in"), program.compiledIn);
-    }
+    facts->drawn = true;
+    facts->barCount = count;
+    facts->barsLeft = barsLeft;
+    facts->barWidth = barWidth;
+    facts->barGap = gap;
+    facts->barSpan = span;
+    facts->hue = hue;
+    facts->blockBytes = int(block->size());
+    facts->unfilled = program.unfilled;
+    facts->compiledIn = program.compiledIn;
     reason->clear();
     return true;
 }
@@ -597,6 +588,13 @@ bool SpectrumSource::sync()
     return changed;
 }
 
+void SpectrumSource::noteRecorded(bool drawn, const QString &reason, const SpectrumFacts &facts)
+{
+    QMutexLocker lock(&m_reportMutex);
+    StreamSource::noteRecorded(drawn, reason);
+    m_recordedFacts = facts;
+}
+
 void SpectrumSource::stateInto(QJsonObject &o) const
 {
     o.insert(QStringLiteral("presentation"), m_presentation.toJson());
@@ -679,7 +677,7 @@ void SpectrumContent::pack()
 {
     const SpectrumSource &source = *m_source;
     m_block.clear();
-    m_facts = QJsonObject();
+    m_facts = SpectrumFacts();
     m_reason = QStringLiteral("no frame");
     m_refused = false;
     m_draw = source.hasFrame()

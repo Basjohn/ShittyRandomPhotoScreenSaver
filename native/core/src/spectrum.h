@@ -34,6 +34,7 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QSize>
 #include <QtCore/QString>
+#include <QtCore/QStringList>
 #include <rhi/qrhi.h>
 
 #include <memory>
@@ -77,6 +78,7 @@ struct SpectrumProgram
     BlockLayout layout;
     QJsonObject settings;
     BlockValues packed;             // the settings packed into the block once, when they change (audit 14 Nov, L3)
+    QStringList unfilled;           // the members neither those settings nor the frame fill (a harness error)
     quint64 shaderGeneration = 0;   // the pipeline is rebuilt when it changes
     bool compiledIn = false;        // the module's own copy (the harness's negative control only)
 
@@ -85,20 +87,41 @@ struct SpectrumProgram
     static bool fromPack(const QByteArray &qsb, SpectrumProgram *out, QString *error);
     // The settings checked against the block (every name a member, every size right) before they are kept.
     bool setSettings(const QJsonObject &settings, QString *error);
+
+private:
+    void keepPacked(const BlockValues &values); // `packed`, and what it leaves `unfilled`
 };
 
 // The members the C++ computes per frame (bars, peaks, the bar layout that follows the bar count, the clock's hues,
 // the play state); every other reflected member comes from the program's settings.
 extern const char *const kSpectrumFrameMembers[];
 
+// What a drawn record's block was made from, in plain fields: a record writes no JSON, a state (and a test's
+// spectrum_block) makes it when it is asked for.
+struct SpectrumFacts
+{
+    bool drawn = false;             // false: nothing was drawn, and nothing below holds
+    int barCount = 0;
+    double barsLeft = 0.0;
+    double barWidth = 0.0;
+    double barGap = 0.0;
+    double barSpan = 0.0;
+    double hue = 0.0;
+    int blockBytes = 0;
+    QStringList unfilled;           // the program's own list, shared
+    bool compiledIn = false;
+
+    QJsonObject toJson() const;     // empty when nothing was drawn
+};
+
 // The block for one record under one presentation and program, as QuickSpectrumRenderer.render computes it. False when
-// nothing is drawn (no bars, a layout the renderer refuses, a refused value) with the reason; `facts` carries the
-// derived values a test reads and "unfilled": the reflected members neither side filled (a harness error).
+// nothing is drawn (no bars, a layout the renderer refuses, a refused value) with the reason; `facts` are the drawn
+// block's.
 // `refused` (when given): the frame holds a value the block refuses (a NaN, a value with no defined conversion), as
 // against a frame that legitimately draws nothing (no bars, a layout too narrow): the content keeps the last drawn
 // frame for the first and clears for the second (audit N29 M4).
 bool spectrumBlock(const QByteArray &record, const SpectrumPresentation &presentation, const SpectrumProgram &program,
-                   QByteArray *block, QJsonObject *facts, QString *reason, bool *refused = nullptr);
+                   QByteArray *block, SpectrumFacts *facts, QString *reason, bool *refused = nullptr);
 
 // Any thread: the QRhi objects every Spectrum content holds in the process (lifecycle proofs).
 int spectrumContentObjects();
@@ -122,6 +145,9 @@ public:
     // presentation taken. True when the surface must record (a frame accepted or dropped, the presentation changed).
     bool sync();
 
+    // Render thread: a record, with what its block was made from.
+    void noteRecorded(bool drawn, const QString &reason, const SpectrumFacts &facts);
+
     // Render thread, while recording: what was synchronised last, and the settings' generation (a latched content
     // failure is retried when it moves, audit N29 L10; the card is not in the latch's key: round 2, L4).
     const SpectrumPresentation &drawnPresentation() const { return m_drawn; }
@@ -132,6 +158,7 @@ public:
 
 protected:
     void stateInto(QJsonObject &o) const override;
+    QJsonObject recordedFacts() const override { return m_recordedFacts.toJson(); }
 
 private:
     SpectrumPresentation m_presentation;    // the GUI's latest (under m_mutex)
@@ -143,6 +170,7 @@ private:
     SpectrumPresentation m_drawn;
     SpectrumProgram m_drawnProgram;
     quint64 m_drawnSettingsGeneration = 0;
+    SpectrumFacts m_recordedFacts;          // the last noted record's, under m_reportMutex
 };
 
 // The surface content that draws Spectrum: its pipelines and buffers live on the render thread with the surface.
@@ -174,7 +202,7 @@ private:
     ContentLatch m_latch;                   // a failed build (audit 14 Nov, M2; N29 L10)
     // The frame packed by keepsTarget for the record that follows it.
     QByteArray m_block;
-    QJsonObject m_facts;
+    SpectrumFacts m_facts;
     QString m_reason;
     bool m_draw = false;
     bool m_refused = false;

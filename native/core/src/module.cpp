@@ -1412,10 +1412,11 @@ PyObject *spectrum_block(PyObject *, PyObject *args)
         return nullptr;
     }
     QByteArray block;
-    QJsonObject facts;
+    srpss_core::SpectrumFacts drawnFacts;
     QString reason;
     const bool drawn = srpss_core::spectrumBlock(QByteArray(record, qsizetype(recordLength)), presentation, program,
-                                                 &block, &facts, &reason);
+                                                 &block, &drawnFacts, &reason);
+    QJsonObject facts = drawnFacts.toJson();
     facts.insert(QStringLiteral("reason"), reason);
     PyObject *bytes = nullptr;
     if (drawn) {

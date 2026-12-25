@@ -152,19 +152,22 @@ below.
 
 ## Step 2. Facts are plain fields, and `state()` makes the JSON (finding 8)
 
-- [ ] `CompositeItem::updatePaintNode` (`composite.cpp:921`): a `struct SyncFacts { double dpr; QSizeF logical; QSize
-  device; bool exact; QString error; ... }`, kept where the `QJsonObject` is now, under the same mutex. `state()` builds
-  the object.
-- [ ] The backdrop's node (`backdrop.cpp:903`): `struct NodeFacts { QSize window; bool registered; int drivers; QString
-  error; }`, likewise.
-- [ ] Spectrum (`spectrum.cpp:497` to `:509`, `:682` to `:686`, `:856`): `spectrumBlock` fills a `SpectrumFacts` struct.
-  `SpectrumSource` keeps it under its own report mutex; `StreamSource::noteRecorded` loses nothing, Spectrum hands it an
-  empty object and adds its own in `state()`. `packed.unfilled()` (a list a record) is kept from the program's parse,
-  where it is known.
+**Written on 26 December, [~] until the module is built and proved.**
+
+- [~] `CompositeItem::updatePaintNode`: `SyncFacts` in `composite.cpp`, kept where the `QJsonObject` was, under the same
+  mutex; its `toJson()` runs in `state()` alone. The window's pixels are read once a sync, not twice.
+- [~] The backdrop's node: `NodeFacts` in `backdrop.cpp`, likewise.
+- [~] Spectrum: `spectrumBlock` fills a `SpectrumFacts`. `StreamSource` keeps no facts of its own any more: it asks its
+  subclass (`recordedFacts()`), and a failed record's two facts come from its own flag. So nothing empty is handed over,
+  and a failure builds no JSON either. The block's members nobody packs are listed once a program, not once a record.
+- **Two facts are gone,** `segments` and `height_scale`: nothing read them, and they were two rules of the bar's height
+  written out a second time beside the shader's.
 - The generic modes stay as they are: theirs is a shared copy made once a program (`mode_content.cpp:7066`).
 
-**Proof:** the same keys and values from `state()` for the same frame, old core and new, for a composite, a backdrop and
-Spectrum (`native/core/python/composite_check.py`, `backdrop_pyramid_check.py`, `spectrum_check.py` read them all).
+**Proof:** `tests/test_native_core_spectrum_program.py` holds every fact of Spectrum against the block it describes, at
+the offsets the shader reflects; its control exchanges two facts, and both are found. For the lead, on a card: the same
+keys and values from `state()` for the same frame, old core and new, for a composite, a backdrop and Spectrum but for
+the two above (`native/core/python/composite_check.py`, `backdrop_pyramid_check.py`, `spectrum_check.py`).
 **Measured by:** `frame_phase_stamps`, from `BeforeSynchronizing` to `AfterSynchronizing`, Spectrum on two displays.
 The gain is small: if it is not to be seen, say so and keep the change for its simplicity.
 

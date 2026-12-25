@@ -254,6 +254,9 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   (`mode_content.cpp:10388`).
 - **What changes:** plain fields; `state()` makes the JSON. **Gain:** small, in every frame on every display.
   **Measured by:** the phase stamps between sync and rendering. **Risk:** very low. **Size:** S. **Collides:** nothing.
+- **Built, 26 Dec,** [step
+  2](../Tasks/NativeCoreOneBuild.md#step-2-facts-are-plain-fields-and-state-makes-the-json-finding-8) of the small
+  changes, [~] until its module is proved.
 
 ### 9. A refused DLSS feature is asked for again in every frame
 
