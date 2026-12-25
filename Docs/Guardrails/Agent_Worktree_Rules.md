@@ -71,6 +71,10 @@ that never started.
   what needs no run. Never have two of yours going at once, and keep one run small: `--jobs 1`, one saver or preview
   process at a time. (23 Dec: five agents' runs held 73 % of the processor while the operator watched the app draw 50 to
   77 frames a second; the same night six runs left 0.3 GB of 32 beside a game of 16 GB.)
+- **Waiting is ending your turn.** Never `sleep`, `Start-Sleep` or `Wait-Process` for a run, and never look whether it
+  is done: start it in the background, go on with what needs no run, and when nothing is left end your turn. Its notice
+  wakes you. A sleep costs nothing, but every wake reads your whole context again (26 Dec: two builders slept nine
+  minutes at a time, a dozen times in a row, for 14 and 15 % of all they used).
 - **Scratch is yours to delete:** what a run wrote goes when its question is answered, not at the end of the task, and
   never lies in a scratchpad on C: (operator, 23 Dec: "fine if it is cleaned when done").
 - **The operator is using this machine** (22 Dec: one agent's 22-worker search held all 24 threads at 100 %). At most 6
