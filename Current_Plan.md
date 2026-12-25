@@ -140,9 +140,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   PulseAudio sink on GitHub's Linux machine; with both displays on, one hidden run that moves the Visualizer between
   them. Each measured run on their real sound device needs a yes of its own, at -40 dB or less.
 - **The lead's own work now (order agreed with the operator, 25 Dec):**
-  - [ ] [The stored reactivity proofs](Docs/Tasks/SideDefects.md#stored-proofs) say what they can judge again. Before
-    the proofs of the core's one build. Ruled 25 Dec: today's states are good ones; captures stay small.
-  - [ ] What each Visualizer costs, for [Guided Setup's pill](Docs/Tasks/QoL.md).
+  - [ ] [The stored reactivity proofs](Docs/Tasks/SideDefects.md#stored-proofs): seven of eight judge again (26 Dec).
+        Extruded Bubble's is taken once, right after the ice film's merge.
+  - [x] [What each Visualizer costs](Docs/Reference/Benchmarks.md#what-each-visualizer-costs), for Guided Setup's pill
+        (26 Dec).
   - [x] The [design of shaders that prepare themselves](Docs/Tasks/Design/Shader_Preparation.md): audited against the
         core and rewritten round a list of what was really asked (25 Dec). It goes into the one build.
 - Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
