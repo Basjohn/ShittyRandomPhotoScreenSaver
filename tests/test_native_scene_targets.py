@@ -5,8 +5,8 @@
   boundary does not thrash; control: a rule that re-buckets at every change thrashes); the content viewport puts the
   content at the image's bottom rows on OpenGL (F1's flipped core targets) and Vulkan alike (control: one viewport for
   both backends puts it at the top on OpenGL); the clamp.
-- The one sampling request owner (``rendering.gl_programs.scene3d.scene_samples``): every Visualizer consumer's request
-  is the expression it had before, for every tier (pixels do not move); fixed requests ignore the tier.
+- The one sampling request owner (``rendering.gl_programs.scene3d.scene_samples``): every Visualizer's request is one the
+  core draws, for every tier; fixed requests ignore the tier.
 - The Python face's declarations (``rendering.native.mode``): targets, passes on targets, captures.
 - On the built module (``release/native_module``, compiled only on GitHub; these skip without it): its GPU-free rules
   equal the Python reference, and the program admission's refusals with their reasons.
@@ -141,19 +141,19 @@ def test_the_clamp_takes_the_largest_supported_count_not_above_the_request():
 # ------------------------------------------------------------------------------------------------- the request owner
 
 @pytest.mark.parametrize("tier", list(SCENE3D_DETAIL_TIERS))
-def test_every_visualizer_request_is_its_former_expression(tier):
+def test_every_visualizer_asks_for_samples_the_core_draws_at_every_tier(tier):
     from rendering.quick.visualizer.implementations.extruded_bubble import _scene_samples
     from rendering.quick.visualizer.implementations.extruded_spectrum import extruded_quality
     from rendering.quick.visualizer.implementations.sphere_voxel import sphere_samples
 
     detail = SCENE3D_DETAIL_TIERS[tier]
-    assert _scene_samples({"scene3d_detail": tier}) == max(1, detail.overlay_samples)
-    assert sphere_samples({"scene3d_detail": tier}) == max(1, detail.overlay_samples)
-    assert scene_samples(detail) == detail.overlay_samples                      # Neon Lake's (shockwave_quality)
+    wanted = max(1, detail.overlay_samples)                 # no samples at all is refused, and nothing is drawn
+    assert scene_samples(detail) == wanted                                      # Neon Lake's (shockwave_quality)
+    assert _scene_samples({"scene3d_detail": tier}) == sphere_samples({"scene3d_detail": tier}) == wanted
     for smooth in (False, True):
         parameters = {"scene3d_detail": tier, "extruded_spectrum_smooth_edges": smooth,
                       "extruded_spectrum_face_mirror": 0.5, "backdrop": None}
-        assert extruded_quality(parameters)[0] == (detail.overlay_samples if smooth else min(1, detail.overlay_samples))
+        assert extruded_quality(parameters)[0] == (wanted if smooth else 1)
     # Declared fixed requests ignore the tier (D14 choice D); every request is at most SCENE_SAMPLES_MAX (8 Dec).
     assert scene_samples(detail, fixed=2) == 2 and scene_samples(detail, fixed=1) == 1
     assert scene_samples(detail, fixed=8) == SCENE_SAMPLES_MAX == 2 and detail.overlay_samples <= SCENE_SAMPLES_MAX

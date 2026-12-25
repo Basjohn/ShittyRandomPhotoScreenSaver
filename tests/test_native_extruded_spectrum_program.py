@@ -100,6 +100,12 @@ def program_samples(variant) -> int:
     return int(target.samples)
 
 
+@pytest.mark.parametrize("tier", ["High", "Balanced", "Performance", "KAK"])
+def test_every_3d_quality_builds_the_program(tier):
+    """A tier without multisampling asked for a target of no samples, which is refused: the mode drew nothing there."""
+    assert program_samples(es.variant_of(_snapshot(scene3d_detail=tier))) >= 1
+
+
 def test_rule_a_single_samples_the_native_scene_on_the_native_side():
     # P judges the multisampled scene by its single-sampled form (the proof guide, section 3): the owner's
     # ``native_single_sampled`` holds the native variant at one sample around the native run alone. Control: after

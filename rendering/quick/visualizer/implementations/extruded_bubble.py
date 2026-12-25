@@ -75,7 +75,7 @@ def _procedural_fill(parameters, level: float, emission: float) -> tuple[float, 
 
 def _scene_samples(parameters) -> int:
     """The card's multisampling: the tier's overlay samples (one sample when it has none)."""
-    return scene_samples(scene3d_detail(parameter(parameters, "scene3d_detail")), at_least=1)
+    return scene_samples(scene3d_detail(parameter(parameters, "scene3d_detail")))
 
 
 def _floats(values) -> tuple[float, ...]:

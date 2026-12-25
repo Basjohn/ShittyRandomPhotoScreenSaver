@@ -29,7 +29,7 @@ def test_named_settings_reach_every_high_tuple_through_actual_capture_and_builde
     edge = settings.SETTING_EDGES[MODE][run]
     alpha = edge['extruded_spectrum_bar_fill_color'].alpha
     tier = scene_samples(scene3d_detail(configuration.presentation.scene3d_detail))
-    expected = (tier if edge['extruded_spectrum_smooth_edges'] else min(1, tier),
+    expected = (tier if edge['extruded_spectrum_smooth_edges'] else 1,
                 {255: 'opaque', 128: 'translucent', 0: None}[alpha],
                 edge['extruded_spectrum_reflection'] > 0, edge['extruded_spectrum_ghosting_enabled'],
                 edge['extruded_spectrum_shadow_enabled'])
