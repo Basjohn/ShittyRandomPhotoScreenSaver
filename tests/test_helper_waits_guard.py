@@ -1,0 +1,61 @@
+"""A helper that only waits for its own run is refused: each wake reads its whole context again (26 Dec 2026)."""
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parents[1] / ".claude" / "hooks" / "srpss_helpers.py"
+
+
+@pytest.fixture(scope="module")
+def hook():
+    spec = importlib.util.spec_from_file_location("srpss_helpers_waits_under_test", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("command, waits", [
+    ("sleep 200", True),
+    ("sleep 45; cat D:/out/run.output", True),
+    ("Start-Sleep -Seconds 300; Get-Content D:/out/run.output -Tail 5", True),
+    ("$p = Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' }; Start-Sleep 300; $p", True),
+    ("until grep -q done D:/out/run.output; do sleep 5; done", True),
+    ("sleep 5; tail -3 D:/out/run.output", False),
+    ("Wait-Process -Id 28252 -Timeout 590; Get-Content D:/out/run.output", False),      # ends with the run itself
+    ("python tools/run_turn.py --until 'ice: tests'", False),
+    ("python tools/preview.py --hidden & sleep 40; python tools/picture.py", False),
+    ("\"F:/x/.venv/Scripts/python.exe\" main.py & sleep 40; kill $!", False),
+    ("Start-Process app.exe; Start-Sleep 40; Get-Content app.log", False),
+    ("grep -rn 'sleep(200)' core", False),
+    ("git status --short", False),
+])
+def test_only_a_command_that_started_nothing_counts_as_waiting(hook, command, waits):
+    assert hook.only_waits(command) is waits
+
+
+@pytest.mark.parametrize("agent, refused", [("a1", True), (None, False)])
+def test_the_helper_is_refused_and_told_what_to_do(hook, capsys, agent, refused):
+    hook.mode_check({"tool_name": "Bash", "agent_id": agent, "tool_input": {"command": "sleep 200"}})
+    out = capsys.readouterr().out
+    assert bool(out) is refused
+    if refused:
+        told = json.loads(out)["hookSpecificOutput"]
+        assert told["permissionDecision"] == "deny" and "--until" in told["permissionDecisionReason"]
+
+
+@pytest.mark.parametrize("said, sent_back", [
+    ("The run is still running.", True),
+    ("Six controls are caught. " * 40 + "A run is queued; its completion notice wakes me.", True),
+    ("Done: committed as abc1234, 351 tests passed. " * 20, False),
+])
+def test_a_helper_that_stops_only_to_wait_is_sent_back(hook, capsys, monkeypatch, said, sent_back):
+    monkeypatch.setattr(hook, "_last_assistant_text", lambda payload: said)
+    hook.mode_substop({})
+    out = capsys.readouterr().out
+    assert bool(out) is sent_back
+    hook.mode_substop({"stop_hook_active": True})
+    assert not capsys.readouterr().out
