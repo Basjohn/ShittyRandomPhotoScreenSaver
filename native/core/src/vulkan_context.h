@@ -1,7 +1,7 @@
 // D6: the native module creates the Vulkan instance and the devices and gives them to Qt Quick (decided 12 Nov 2026,
 // proved by the N0.6 harness: Docs/Future_Work/Native_Core_P3_Decisions.md D6 "As proved"; the facts behind each step
-// are Docs/Future_Work/Native_Core_N06_N07_Qt_Facts.md section A and E). Ported from the harness (native/spike_p1
-// vk_n06.cpp), without its fact records; N3.8 added its second queue for D9's job service (job_service.h).
+// are Docs/Future_Work/Native_Core_N06_N07_Qt_Facts.md section A and E). N3.8 added its second queue for D9's job
+// service (job_service.h).
 //
 // - One instance for the process: our VkInstance at API 1.2 (route ii) with the surface extensions, QRhi's preferred
 //   instance extensions and VK_EXT_debug_utils; with validation and synchronisation validation in code when the caller
@@ -40,13 +40,18 @@ namespace srpss_core {
 
 class JobService;
 
-#ifdef Q_OS_LINUX
-// GUI-admitted input to Linux device creation. Window records revoke this value before Qt tears down a surface;
-// render-thread replacement consumes it under that record's mutex and never queries a GUI window.
-struct LinuxVulkanAdmission
+// What a host's device may be made on, admitted on the GUI thread before the device exists; no device is made or taken
+// without a valid one.
+// Default (Windows): any window presents from the family the device is made on, so nothing below `valid` is read and the
+// device's creation chooses anew each time (chooseDevice).
+// WindowSurface, GraphicsOnly (Linux): a window's surface decides the queue family, so the physical device and the family
+// are chosen here, for a window host with its surface, for a host without a window by the graphics family alone. A window
+// record revokes its value before Qt tears the surface down; the render thread's replacement reads it under that record's
+// mutex and never asks a GUI window.
+struct DeviceAdmission
 {
-    enum class Kind { WindowSurface, GraphicsOnly };
-    Kind kind = Kind::WindowSurface;
+    enum class Kind { Default, WindowSurface, GraphicsOnly };
+    Kind kind = Kind::Default;
     bool valid = false;
     quint64 instance = 0;
     quint64 physicalDevice = 0;
@@ -55,12 +60,14 @@ struct LinuxVulkanAdmission
     quint64 generation = 0;
     QString qpa;
 };
+// Where no window's surface has to be asked: Default on Windows, GraphicsOnly on Linux. GUI thread.
+bool admitDevice(DeviceAdmission *out, QString *error);
+#ifdef Q_OS_LINUX
 // Before platform-handle creation: the initial host attempt must own cleanup if later admission/device creation fails.
 bool prepareLinuxVulkanWindow(QQuickWindow *window, QString *error);
 // expected is null for initial selection; recreation must admit that same physical device and family.
-bool admitLinuxVulkanWindow(QQuickWindow *window, quint64 generation, const LinuxVulkanAdmission *expected,
-                            LinuxVulkanAdmission *out, QString *error);
-bool admitLinuxVulkanGraphics(LinuxVulkanAdmission *out, QString *error);
+bool admitLinuxVulkanWindow(QQuickWindow *window, quint64 generation, const DeviceAdmission *expected,
+                            DeviceAdmission *out, QString *error);
 #endif
 
 // Creates the process instance. validation: enable the Khronos layer and synchronisation validation when installed
@@ -121,6 +128,12 @@ QJsonObject submitLossJson();
 void setDeviceCreateFailures(int count);
 // remaining (failures still to come) and forced (creations failed so far).
 QJsonObject deviceCreateFailuresJson();
+// ABI 90: the next `failures` lists of extensions (the instance's, the validation layer's, a device's) fail, and the next
+// `incomplete` answers of such a list say VK_INCOMPLETE, as one that grew between its two calls does. 0 stops, below 0
+// leaves as it is.
+void setExtensionListFailures(int failures, int incomplete);
+// "failures" and "incomplete", each with remaining and forced.
+QJsonObject extensionListFailuresJson();
 
 // N3.6, release timing (research N3 section 12): a raw Vulkan object the core made itself (never QRhi's, whose deferred
 // release QRhi runs), retired while a frame in flight may still use it. QRhi's own rule applied by the core: the object
@@ -161,12 +174,9 @@ QJsonObject rawVulkanCountsJson();
 class VulkanDevice
 {
 public:
-    // Null with `error` when there is no process instance or the device cannot be created.
-#ifdef Q_OS_LINUX
-    static std::unique_ptr<VulkanDevice> create(const LinuxVulkanAdmission &admission, QString *error);
-#else
-    static std::unique_ptr<VulkanDevice> create(QString *error);
-#endif
+    // Null with `error` when there is no process instance, the admission is not valid (a window's surface went), or the
+    // device cannot be created.
+    static std::unique_ptr<VulkanDevice> create(const DeviceAdmission &admission, QString *error);
     ~VulkanDevice();
     VulkanDevice(const VulkanDevice &) = delete;
     VulkanDevice &operator=(const VulkanDevice &) = delete;
@@ -239,11 +249,8 @@ private:
 QByteArray keepWindowDevicesJson(int most);
 // True: `*device` rests (null afterwards). False: the caller destroys it. `steps` as VulkanDevice::destroy's.
 bool keepWindowDevice(std::unique_ptr<VulkanDevice> *device, QStringList *steps);
-// The device the next window gets, or null (create one): the last to rest that is ready; one lost meanwhile is destroyed.
-#ifdef Q_OS_LINUX
-std::unique_ptr<VulkanDevice> takeKeptDevice(const LinuxVulkanAdmission &admission); // its physical device and family
-#else
-std::unique_ptr<VulkanDevice> takeKeptDevice();
-#endif
+// The device the next window gets, or null (create one): the last to rest that is ready, on the physical device and
+// family the admission names, where it names them; one lost meanwhile is destroyed.
+std::unique_ptr<VulkanDevice> takeKeptDevice(const DeviceAdmission &admission);
 
 } // namespace srpss_core

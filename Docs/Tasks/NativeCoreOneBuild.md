@@ -39,9 +39,7 @@ is being resized.
    owes](../Guides/Orchestrator_Handbook.md#core-changes)).
 3. The lead pushes the branch and runs the workflow, Windows and Linux ([handbook](../Guides/Orchestrator_Handbook.md),
    section 8). The builder never starts a build. The proofs then run on the module that came back.
-4. The comments that still name `native/spike_p1` (`host_adapter.cpp:767` and `:1518`, `job_service.h:3`,
-   `module.cpp:4302`, `vulkan_context.h:3`) and `native/core/CMakeLists.txt:10`, `build.cmd:4` go along: the folder is
-   gone, and changing them alone would have made every core stale.
+4. No file of the core names the spike's folder any more (with step 3).
 
 Out of bounds: the pacer, vsync and the refresh, how a mode reacts, an approved look, and any upscaler quality but
 DLSS Quality.
@@ -173,21 +171,27 @@ The gain is small: if it is not to be seen, say so and keep the change for its s
 
 ## Step 3. One admission on both systems (finding 16)
 
-- [ ] `LinuxVulkanAdmission` (`vulkan_context.h:46`) becomes `DeviceAdmission`, declared on both systems. On Windows its
-  `kind` is a new `Default`, `valid` is true and nothing else is read.
-- [ ] One signature each, no switch around it: `VulkanDevice::create(const DeviceAdmission &, QString *)`
-  (`vulkan_context.h:165`), `takeKeptDevice(const DeviceAdmission &)` (`:243`), `replaceDevice`
-  (`host_adapter.cpp:439`), and their callers (`host_adapter.cpp:250`, `:263`, `:854`, `pipeline_prime.cpp:456`,
-  `vulkan_context.cpp:2029`, `:2037`). The bodies that ask the window's surface stay Linux's own.
-- [ ] The four lists: both calls' results are checked on both systems (`vulkan_context.cpp:462`, `:474`, `:1096`,
-  `:1108`). On Windows a failed instance list warns and goes on with none, as on Linux; a failed device list refuses the
-  device with its reason, which is the way to OpenGL at the next start. `VK_INCOMPLETE` asks again, up to three times:
-  an overlay's layer can add an extension between the two calls.
+**Written on 26 December (ABI 90), [~] until the module is built and proved.**
 
-**Proof:** `tests/test_native_core_host.py`, `tests/test_native_module_build.py` and
-`native/core/python/device_loss_check.py --hidden` on Windows; the Linux core builds, and the operator's WSL2 run
-answers as before. A failing list has no control on a real driver: `vulkan_device_create_failures`' precedent, a harness
-count that fails the next list.
+- [~] `DeviceAdmission` on both systems, in the place of `LinuxVulkanAdmission`. On Windows its kind is `Default`,
+  `valid` is true and nothing else is read. A host without a window's surface to ask gets it from `admitDevice()` on
+  both.
+- [~] One signature and one body each: `VulkanDevice::create`, `takeKeptDevice`, `replaceDevice` and their callers; an
+  admission that is not valid is refused in `create` itself. What the systems do choose apart, the physical device and
+  the queue family, is one function, `chooseDevice`. 29 platform switches are left of the 50 in these four files.
+- [~] Every list the loader or a driver gives in two calls (extensions, layers, physical devices) goes through one
+  function that checks both answers. `VK_INCOMPLETE` asks again, three times in all; after that what was given is taken,
+  each entry of it being true.
+- [~] **Not as planned: a failed instance list refuses the instance.** Going on with none would have made an instance on
+  Windows that can give no window a surface, found out at the first window; refused with its reason, the same start
+  turns to OpenGL. So does an instance without the window's surface extension, and a device without `VK_KHR_swapchain`
+  is refused on Windows too: both were checked on Linux alone.
+
+**Proof:** `tests/test_native_core_host.py`, `tests/test_native_module_build.py`, `test_native_core_device_loss.py`, and
+for the lead `native/core/python/device_loss_check.py --apis vulkan --rounds lost retry mesh lists window_lost
+window_retry` on Windows; the Linux core builds, and the operator's WSL2 run answers as before. The round `lists` is new
+and carries its controls: `vulkan_extension_list_failures(failures, incomplete)` fails the next lists, or lets them say
+that they grew.
 
 ## Step 4. The core names the limits Python repeats
 

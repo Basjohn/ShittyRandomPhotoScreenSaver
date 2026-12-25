@@ -7,7 +7,7 @@ project(srpss_native_core VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# The Qt guard (carried over from native/spike_p1): the module must be compiled against exactly the Qt that PySide6
+# The Qt guard: the module must be compiled against exactly the Qt that PySide6
 # ships (PySide6.QtCore.qVersion()), because QRhi carries no compatibility guarantee. One value for the whole
 # repository: requirements.txt's PySide6==x.y.z pin (tools/native_sdk_fetch.py fetches that Qt's SDK; the build
 # manifest is checked against the same pin).

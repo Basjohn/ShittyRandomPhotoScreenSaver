@@ -436,53 +436,89 @@ QAtomicInt g_withoutIndependentBlend { 0 };
 QAtomicInt g_withoutMeshShader { 0 };
 // ABI 88, harness only: the next devices made as if the graphics family had one queue (setDeviceWithOneGraphicsQueue).
 QAtomicInt g_oneGraphicsQueue { 0 };
-// N3.6, checkpoint audit 11 M2, harness only: the next creations that fail as vkCreateDevice failing (setDeviceCreateFailures).
-QAtomicInt g_createFailures { 0 };
-QAtomicInteger<qint64> g_createForced { 0 };
 
-bool takeForcedCreateFailure()
+// Harness only: the next `left` calls of one kind fail, and how many have so far. Any thread.
+struct ForcedFailures
 {
-    int left = g_createFailures.loadAcquire();
-    while (left > 0 && !g_createFailures.testAndSetOrdered(left, left - 1))
-        left = g_createFailures.loadAcquire();
-    if (left <= 0)
-        return false;
-    g_createForced.fetchAndAddRelaxed(1);
-    return true;
+    QAtomicInt left { 0 };
+    QAtomicInteger<qint64> forced { 0 };
+
+    void set(int count) { left.storeRelease(count > 0 ? count : 0); }
+    bool take()
+    {
+        int now = left.loadAcquire();
+        while (now > 0 && !left.testAndSetOrdered(now, now - 1))
+            now = left.loadAcquire();
+        if (now <= 0)
+            return false;
+        forced.fetchAndAddRelaxed(1);
+        return true;
+    }
+    QJsonObject toJson() const
+    {
+        QJsonObject o;
+        o.insert(QStringLiteral("remaining"), left.loadAcquire());
+        o.insert(QStringLiteral("forced"), double(forced.loadRelaxed()));
+        return o;
+    }
+};
+// N3.6, checkpoint audit 11 M2: creations that fail as vkCreateDevice failing (setDeviceCreateFailures).
+ForcedFailures g_createFailures;
+// ABI 90: lists of extensions that fail, and answers of one that say it grew (setExtensionListFailures).
+ForcedFailures g_listFailures;
+ForcedFailures g_listsIncomplete;
+
+// A list of the loader's or a driver's, asked in two calls: how many, then the entries. VK_INCOMPLETE says it grew between
+// them (an overlay's layer may add an extension), so it is asked again, three times in all; after that what was given is
+// taken, every entry of it being true. Any other result leaves `entries` empty.
+template <typename Entry, typename Enumerate>
+VkResult enumerated(Enumerate enumerate, QList<Entry> *entries)
+{
+    VkResult result = VK_INCOMPLETE;
+    for (int attempt = 0; attempt < 3 && result == VK_INCOMPLETE; ++attempt) {
+        uint32_t n = 0;
+        entries->clear();
+        result = enumerate(&n, nullptr);
+        if (result != VK_SUCCESS || !n)
+            return result;
+        entries->resize(qsizetype(n));
+        result = enumerate(&n, entries->data());
+        if (result != VK_SUCCESS && result != VK_INCOMPLETE) {
+            entries->clear();
+            return result;
+        }
+        entries->resize(qsizetype(n));
+    }
+    return VK_SUCCESS;
 }
 
-QByteArrayList availableInstanceExtensions(const Loader &loader, const char *layer)
+template <typename Enumerate>
+VkResult extensionNames(Enumerate enumerate, QByteArrayList *names)
+{
+    names->clear();
+    if (g_listFailures.take())
+        return VK_ERROR_OUT_OF_HOST_MEMORY;
+    QList<VkExtensionProperties> properties;
+    const VkResult result = enumerated(
+        [&enumerate](uint32_t *n, VkExtensionProperties *out) {
+            const VkResult given = enumerate(n, out);
+            return out && given == VK_SUCCESS && g_listsIncomplete.take() ? VK_INCOMPLETE : given;
+        },
+        &properties);
+    for (const VkExtensionProperties &p : properties)
+        names->append(QByteArray(p.extensionName));
+    return result;
+}
+
+// The loader's own (`layer` null) or one layer's.
+VkResult instanceExtensions(const Loader &loader, const char *layer, QByteArrayList *names)
 {
     auto enumerate = loader.get<PFN_vkEnumerateInstanceExtensionProperties>(
         nullptr, "vkEnumerateInstanceExtensionProperties");
-    QByteArrayList names;
     if (!enumerate)
-        return names;
-    uint32_t n = 0;
-#ifdef Q_OS_LINUX
-    VkResult result = enumerate(layer, &n, nullptr);
-    if (result != VK_SUCCESS) {
-        qWarning("[PLATFORM] Linux Vulkan instance-extension count failed: %d", int(result));
-        return names;
-    }
-#else
-    enumerate(layer, &n, nullptr);
-#endif
-    QList<VkExtensionProperties> props; // sized by resize: `props(qsizetype(n))` would declare a function
-    props.resize(qsizetype(n));
-    if (n)
-#ifdef Q_OS_LINUX
-        result = enumerate(layer, &n, props.data());
-    if (result != VK_SUCCESS) {
-        qWarning("[PLATFORM] Linux Vulkan instance-extension list failed: %d", int(result));
-        return names;
-    }
-#else
-        enumerate(layer, &n, props.data());
-#endif
-    for (uint32_t i = 0; i < n; ++i)
-        names.append(QByteArray(props[i].extensionName));
-    return names;
+        return VK_ERROR_INITIALIZATION_FAILED;
+    return extensionNames([enumerate, layer](uint32_t *n, VkExtensionProperties *out) { return enumerate(layer, n, out); },
+                          names);
 }
 
 bool layerAvailable(const Loader &loader, const char *name)
@@ -491,14 +527,10 @@ bool layerAvailable(const Loader &loader, const char *name)
                                                                          "vkEnumerateInstanceLayerProperties");
     if (!enumerate)
         return false;
-    uint32_t n = 0;
-    enumerate(&n, nullptr);
-    QList<VkLayerProperties> props;
-    props.resize(qsizetype(n));
-    if (n)
-        enumerate(&n, props.data());
-    for (uint32_t i = 0; i < n; ++i) {
-        if (std::strcmp(props[i].layerName, name) == 0)
+    QList<VkLayerProperties> layers;
+    enumerated([enumerate](uint32_t *n, VkLayerProperties *out) { return enumerate(n, out); }, &layers);
+    for (const VkLayerProperties &p : layers) {
+        if (std::strcmp(p.layerName, name) == 0)
             return true;
     }
     return false;
@@ -521,27 +553,35 @@ bool createVkInstance(Instance *inst, bool wantValidation, bool wantShaderAccess
         o->insert(QStringLiteral("error"), QStringLiteral("the loader has no vkCreateInstance"));
         return false;
     }
-    const QByteArrayList available = availableInstanceExtensions(inst->loader, nullptr);
+    QByteArrayList available;
+    const VkResult listed = instanceExtensions(inst->loader, nullptr, &available);
+    if (listed != VK_SUCCESS) {
+        o->insert(QStringLiteral("error"), QStringLiteral("the instance's extension list: ") + vkResultName(listed));
+        return false;
+    }
 #ifdef Q_OS_LINUX
     inst->qpa = QGuiApplication::platformName();
-    QByteArray wsi;
+    QByteArray windowSurface;
     if (inst->qpa == QStringLiteral("xcb"))
-        wsi = QByteArrayLiteral("VK_KHR_xcb_surface");
+        windowSurface = QByteArrayLiteral("VK_KHR_xcb_surface");
     else if (inst->qpa == QStringLiteral("wayland") || inst->qpa == QStringLiteral("wayland-egl"))
-        wsi = QByteArrayLiteral("VK_KHR_wayland_surface");
+        windowSurface = QByteArrayLiteral("VK_KHR_wayland_surface");
     else {
         o->insert(QStringLiteral("error"), QStringLiteral("unsupported Linux Vulkan QPA: %1").arg(inst->qpa));
         return false;
     }
-    if (!available.contains(QByteArrayLiteral("VK_KHR_surface")) || !available.contains(wsi)) {
-        o->insert(QStringLiteral("error"), QStringLiteral("required Linux Vulkan surface extensions missing: VK_KHR_surface / %1")
-                                               .arg(QString::fromLatin1(wsi)));
-        return false;
-    }
-    QByteArrayList wanted = { QByteArrayLiteral("VK_KHR_surface"), wsi };
 #else
-    QByteArrayList wanted = { QByteArrayLiteral("VK_KHR_surface"), QByteArrayLiteral("VK_KHR_win32_surface") };
+    const QByteArray windowSurface = QByteArrayLiteral("VK_KHR_win32_surface");
 #endif
+    // Without these no window of Qt's gets a surface: refused here, with the reason, while the start can still turn to
+    // OpenGL, and not at the first window.
+    QByteArrayList wanted = { QByteArrayLiteral("VK_KHR_surface"), windowSurface };
+    for (const QByteArray &w : wanted) {
+        if (!available.contains(w)) {
+            o->insert(QStringLiteral("error"), QStringLiteral("the Vulkan loader offers no ") + QString::fromLatin1(w));
+            return false;
+        }
+    }
     wanted += QRhiVulkanInitParams::preferredInstanceExtensions();
     wanted.append(QByteArrayLiteral("VK_EXT_debug_utils"));
     QByteArrayList extensions;
@@ -571,7 +611,8 @@ bool createVkInstance(Instance *inst, bool wantValidation, bool wantShaderAccess
         validation = QStringLiteral("requested, but the layer is not installed");
     } else {
         layers.append(QByteArray(kValidationLayer));
-        const QByteArrayList layerExtensions = availableInstanceExtensions(inst->loader, kValidationLayer);
+        QByteArrayList layerExtensions; // a list that fails is empty: said below as not offered
+        instanceExtensions(inst->loader, kValidationLayer, &layerExtensions);
         if (layerExtensions.contains(QByteArrayLiteral("VK_EXT_validation_features"))) {
             extensions.append(QByteArrayLiteral("VK_EXT_validation_features"));
             syncValidation = true;
@@ -696,20 +737,13 @@ bool selectPhysical(const Instance &inst, VkPhysicalDevice *physical, VkPhysical
         *error = QStringLiteral("physical-device query entry point is missing");
         return false;
     }
-    uint32_t n = 0;
-    VkResult result = enumerate(inst.instance, &n, nullptr);
-    if (result != VK_SUCCESS || !n) {
-        *error = QStringLiteral("physical-device count: %1, count %2").arg(vkResultName(result)).arg(n);
-        return false;
-    }
     QList<VkPhysicalDevice> devices;
-    devices.resize(qsizetype(n));
-    result = enumerate(inst.instance, &n, devices.data());
-    if (result != VK_SUCCESS || !n) {
-        *error = QStringLiteral("physical-device list: %1, count %2").arg(vkResultName(result)).arg(n);
+    const VkResult result = enumerated(
+        [enumerate, &inst](uint32_t *n, VkPhysicalDevice *out) { return enumerate(inst.instance, n, out); }, &devices);
+    if (devices.isEmpty()) {
+        *error = QStringLiteral("no physical device: ") + vkResultName(result);
         return false;
     }
-    devices.resize(qsizetype(n));
     *physical = devices.first();
     for (VkPhysicalDevice device : devices) {
         properties(device, props);
@@ -721,6 +755,87 @@ bool selectPhysical(const Instance &inst, VkPhysicalDevice *physical, VkPhysical
     properties(*physical, props);
     return true;
 }
+
+bool queueFamilies(const Instance &inst, VkPhysicalDevice physical, QList<VkQueueFamilyProperties> *families,
+                   QString *error)
+{
+    auto query = inst.loader.get<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(
+        inst.instance, "vkGetPhysicalDeviceQueueFamilyProperties");
+    if (!query) {
+        *error = QStringLiteral("vkGetPhysicalDeviceQueueFamilyProperties is missing");
+        return false;
+    }
+    uint32_t n = 0;
+    query(physical, &n, nullptr);
+    families->resize(qsizetype(n));
+    if (n)
+        query(physical, &n, families->data());
+    families->resize(qsizetype(n));
+    return true;
+}
+
+// What a device is made on.
+struct DeviceChoice
+{
+    VkPhysicalDevice physical = VK_NULL_HANDLE;
+    VkPhysicalDeviceProperties props = {};
+    QList<VkQueueFamilyProperties> families;
+    uint32_t family = 0;
+};
+
+#ifdef Q_OS_WIN
+// Kind::Default: the physical device windows run on and its first family with graphics and Win32 present.
+bool chooseDevice(const Instance &inst, const DeviceAdmission &, DeviceChoice *choice, QString *error)
+{
+    auto win32Present = inst.loader.get<PfnWin32PresentationSupport>(
+        inst.instance, "vkGetPhysicalDeviceWin32PresentationSupportKHR");
+    if (!win32Present) {
+        *error = QStringLiteral("vkGetPhysicalDeviceWin32PresentationSupportKHR is missing");
+        return false;
+    }
+    if (!selectPhysical(inst, &choice->physical, &choice->props, error)
+        || !queueFamilies(inst, choice->physical, &choice->families, error))
+        return false;
+    for (qsizetype f = 0; f < choice->families.size(); ++f) {
+        if ((choice->families[f].queueFlags & VK_QUEUE_GRAPHICS_BIT)
+            && win32Present(choice->physical, uint32_t(f)) == VK_TRUE) {
+            choice->family = uint32_t(f);
+            return true;
+        }
+    }
+    *error = QStringLiteral("no queue family with graphics and Win32 present");
+    return false;
+}
+#else
+// The admitted device and family, while they are what was admitted.
+bool chooseDevice(const Instance &inst, const DeviceAdmission &admission, DeviceChoice *choice, QString *error)
+{
+    const bool window = admission.kind == DeviceAdmission::Kind::WindowSurface;
+    if (admission.kind == DeviceAdmission::Kind::Default || !admission.physicalDevice || admission.qpa != inst.qpa
+        || admission.instance != quint64(reinterpret_cast<quintptr>(inst.instance))
+        || window != (admission.surface != 0) || window != (admission.generation != 0)) {
+        *error = QStringLiteral("Linux device creation requires a current admission on this process instance");
+        return false;
+    }
+    auto properties = inst.loader.get<PFN_vkGetPhysicalDeviceProperties>(inst.instance, "vkGetPhysicalDeviceProperties");
+    if (!properties) {
+        *error = QStringLiteral("vkGetPhysicalDeviceProperties is missing");
+        return false;
+    }
+    choice->physical = reinterpret_cast<VkPhysicalDevice>(quintptr(admission.physicalDevice));
+    choice->family = admission.family;
+    properties(choice->physical, &choice->props);
+    if (!queueFamilies(inst, choice->physical, &choice->families, error))
+        return false;
+    if (qsizetype(choice->family) >= choice->families.size() || !choice->families[choice->family].queueCount
+        || !(choice->families[choice->family].queueFlags & VK_QUEUE_GRAPHICS_BIT)
+        || choice->props.apiVersion < VK_API_VERSION_1_2) {
+        *error = QStringLiteral("Linux admitted device/family no longer meets the Vulkan 1.2 graphics requirement");
+        return false;
+    }
+    return true;
+}
+#endif
 
 void destroyInstanceObjects(Instance *inst, QJsonArray *steps)
 {
@@ -870,26 +985,9 @@ bool linuxAdmissionThread(QString *error)
     return true;
 }
 
-bool linuxQueueFamilies(VkPhysicalDevice physical, QList<VkQueueFamilyProperties> *families, QString *error)
+DeviceAdmission linuxAdmission(VkPhysicalDevice physical, quint32 family, DeviceAdmission::Kind kind)
 {
-    auto query = g_instance->loader.get<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(
-        g_instance->instance, "vkGetPhysicalDeviceQueueFamilyProperties");
-    if (!query) {
-        *error = QStringLiteral("vkGetPhysicalDeviceQueueFamilyProperties is missing");
-        return false;
-    }
-    uint32_t n = 0;
-    query(physical, &n, nullptr);
-    families->resize(qsizetype(n));
-    if (n)
-        query(physical, &n, families->data());
-    families->resize(qsizetype(n));
-    return true;
-}
-
-LinuxVulkanAdmission linuxAdmission(VkPhysicalDevice physical, quint32 family, LinuxVulkanAdmission::Kind kind)
-{
-    LinuxVulkanAdmission value;
+    DeviceAdmission value;
     value.kind = kind;
     value.instance = quint64(reinterpret_cast<quintptr>(g_instance->instance));
     value.physicalDevice = quint64(reinterpret_cast<quintptr>(physical));
@@ -922,8 +1020,8 @@ bool prepareLinuxVulkanWindow(QQuickWindow *window, QString *error)
     return true;
 }
 
-bool admitLinuxVulkanWindow(QQuickWindow *window, quint64 generation, const LinuxVulkanAdmission *expected,
-                            LinuxVulkanAdmission *out, QString *error)
+bool admitLinuxVulkanWindow(QQuickWindow *window, quint64 generation, const DeviceAdmission *expected,
+                            DeviceAdmission *out, QString *error)
 {
     *out = {};
     if (!linuxAdmissionThread(error))
@@ -951,7 +1049,7 @@ bool admitLinuxVulkanWindow(QQuickWindow *window, quint64 generation, const Linu
     }
     VkPhysicalDevice physical = VK_NULL_HANDLE;
     if (expected) {
-        if (expected->kind != LinuxVulkanAdmission::Kind::WindowSurface || !expected->physicalDevice
+        if (expected->kind != DeviceAdmission::Kind::WindowSurface || !expected->physicalDevice
             || expected->instance != quint64(reinterpret_cast<quintptr>(instance)) || expected->qpa != g_instance->qpa
             || generation <= expected->generation) {
             *error = QStringLiteral("Linux Vulkan recreation has stale instance, QPA or surface generation");
@@ -964,7 +1062,7 @@ bool admitLinuxVulkanWindow(QQuickWindow *window, quint64 generation, const Linu
             return false;
     }
     QList<VkQueueFamilyProperties> families;
-    if (!linuxQueueFamilies(physical, &families, error))
+    if (!queueFamilies(*g_instance, physical, &families, error))
         return false;
     for (qsizetype f = 0; f < families.size(); ++f) {
         if (expected && quint32(f) != expected->family)
@@ -980,7 +1078,7 @@ bool admitLinuxVulkanWindow(QQuickWindow *window, quint64 generation, const Linu
         // Qt 6.12.1 alone accepts missing functions and ignores the generic result: both are checked above.
         if (supported != VK_TRUE || !g_instance->adopted->supportsPresent(physical, uint32_t(f), window))
             continue;
-        *out = linuxAdmission(physical, quint32(f), LinuxVulkanAdmission::Kind::WindowSurface);
+        *out = linuxAdmission(physical, quint32(f), DeviceAdmission::Kind::WindowSurface);
         out->surface = quint64(reinterpret_cast<quintptr>(surface));
         out->generation = generation;
         out->valid = true;
@@ -990,7 +1088,7 @@ bool admitLinuxVulkanWindow(QQuickWindow *window, quint64 generation, const Linu
     return false;
 }
 
-bool admitLinuxVulkanGraphics(LinuxVulkanAdmission *out, QString *error)
+bool admitDevice(DeviceAdmission *out, QString *error)
 {
     *out = {};
     if (!linuxAdmissionThread(error))
@@ -999,11 +1097,11 @@ bool admitLinuxVulkanGraphics(LinuxVulkanAdmission *out, QString *error)
     VkPhysicalDeviceProperties properties = {};
     QList<VkQueueFamilyProperties> families;
     if (!selectPhysical(*g_instance, &physical, &properties, error)
-        || !linuxQueueFamilies(physical, &families, error))
+        || !queueFamilies(*g_instance, physical, &families, error))
         return false;
     for (qsizetype f = 0; f < families.size(); ++f) {
         if ((families[f].queueFlags & VK_QUEUE_GRAPHICS_BIT) && families[f].queueCount) {
-            *out = linuxAdmission(physical, quint32(f), LinuxVulkanAdmission::Kind::GraphicsOnly);
+            *out = linuxAdmission(physical, quint32(f), DeviceAdmission::Kind::GraphicsOnly);
             out->valid = true;
             return true;
         }
@@ -1012,118 +1110,65 @@ bool admitLinuxVulkanGraphics(LinuxVulkanAdmission *out, QString *error)
     return false;
 }
 
-std::unique_ptr<VulkanDevice> VulkanDevice::create(const LinuxVulkanAdmission &admission, QString *error)
 #else
-std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
+
+bool admitDevice(DeviceAdmission *out, QString *)
+{
+    *out = {};
+    out->valid = true; // Kind::Default: the device's creation chooses, or says why it cannot
+    return true;
+}
+
 #endif
+
+std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admission, QString *error)
 {
     if (!g_instance || !g_instance->adopted) {
         *error = QStringLiteral("no Vulkan process instance: create it before a Vulkan host (D6 point 1)");
         return {};
     }
+    if (!admission.valid) {
+        *error = QStringLiteral("no valid admission: a window's surface went, and its device waits for the next one");
+        return {};
+    }
     Instance *inst = g_instance;
     const VkInstance vk = inst->instance;
-    auto getQueueFamilies = inst->loader.get<PFN_vkGetPhysicalDeviceQueueFamilyProperties>(
-        vk, "vkGetPhysicalDeviceQueueFamilyProperties");
     auto getFeatures2 = inst->loader.get<PFN_vkGetPhysicalDeviceFeatures2>(vk, "vkGetPhysicalDeviceFeatures2");
     auto enumerateDeviceExtensions = inst->loader.get<PFN_vkEnumerateDeviceExtensionProperties>(
         vk, "vkEnumerateDeviceExtensionProperties");
-#ifdef Q_OS_WIN
-    auto win32Present = inst->loader.get<PfnWin32PresentationSupport>(
-        vk, "vkGetPhysicalDeviceWin32PresentationSupportKHR");
-#else
-    auto getProperties = inst->loader.get<PFN_vkGetPhysicalDeviceProperties>(vk, "vkGetPhysicalDeviceProperties");
-#endif
     auto createDevice = inst->loader.get<PFN_vkCreateDevice>(vk, "vkCreateDevice");
-    if (!getQueueFamilies || !getFeatures2 || !enumerateDeviceExtensions || !createDevice
-#ifdef Q_OS_WIN
-        || !win32Present) {
-#else
-        || !getProperties) {
-#endif
+    if (!getFeatures2 || !enumerateDeviceExtensions || !createDevice) {
         *error = QStringLiteral("an instance entry point is missing");
         return {};
     }
 
-    VkPhysicalDeviceProperties props = {};
-#ifdef Q_OS_WIN
-    VkPhysicalDevice physDev = VK_NULL_HANDLE;
-    if (!selectPhysical(*inst, &physDev, &props, error))
+    DeviceChoice choice;
+    if (!chooseDevice(*inst, admission, &choice, error))
         return {};
-#else
-    if (!admission.valid || !admission.physicalDevice || admission.qpa != inst->qpa
-        || admission.instance != quint64(reinterpret_cast<quintptr>(vk))
-        || (admission.kind == LinuxVulkanAdmission::Kind::WindowSurface && (!admission.surface || !admission.generation))
-        || (admission.kind == LinuxVulkanAdmission::Kind::GraphicsOnly && (admission.surface || admission.generation))) {
-        *error = QStringLiteral("Linux device creation requires a current admission on this process instance");
-        return {};
-    }
-    const VkPhysicalDevice physDev = reinterpret_cast<VkPhysicalDevice>(quintptr(admission.physicalDevice));
-    getProperties(physDev, &props);
-#endif
+    const VkPhysicalDevice physDev = choice.physical;
+    const VkPhysicalDeviceProperties &props = choice.props;
+    const QList<VkQueueFamilyProperties> &families = choice.families;
+    const uint32_t familyCount = uint32_t(families.size());
+    const uint32_t family = choice.family;
     logChosenDevice(*inst, physDev, props);
 
-    uint32_t familyCount = 0;
-    getQueueFamilies(physDev, &familyCount, nullptr);
-    QList<VkQueueFamilyProperties> families;
-    families.resize(qsizetype(familyCount));
-    if (familyCount)
-        getQueueFamilies(physDev, &familyCount, families.data());
-#ifdef Q_OS_WIN
-    uint32_t family = 0;
-    bool found = false;
-    for (uint32_t f = 0; f < familyCount; ++f) {
-        if ((families[f].queueFlags & VK_QUEUE_GRAPHICS_BIT) && win32Present(physDev, f) == VK_TRUE) {
-            family = f;
-            found = true;
-            break;
-        }
-    }
-    if (!found) {
-        *error = QStringLiteral("no queue family with graphics and Win32 present");
-        return {};
-    }
-#else
-    const uint32_t family = admission.family;
-    if (family >= familyCount || !families[family].queueCount || !(families[family].queueFlags & VK_QUEUE_GRAPHICS_BIT)
-        || props.apiVersion < VK_API_VERSION_1_2) {
-        *error = QStringLiteral("Linux admitted device/family no longer meets the Vulkan 1.2 graphics requirement");
-        return {};
-    }
-#endif
-
-    uint32_t extCount = 0;
-#ifdef Q_OS_LINUX
-    VkResult extensionResult = enumerateDeviceExtensions(physDev, nullptr, &extCount, nullptr);
-    if (extensionResult != VK_SUCCESS) {
-        *error = QStringLiteral("Linux device-extension count: %1").arg(vkResultName(extensionResult));
-        return {};
-    }
-#else
-    enumerateDeviceExtensions(physDev, nullptr, &extCount, nullptr);
-#endif
-    QList<VkExtensionProperties> extProps;
-    extProps.resize(qsizetype(extCount));
-    if (extCount)
-#ifdef Q_OS_LINUX
-        extensionResult = enumerateDeviceExtensions(physDev, nullptr, &extCount, extProps.data());
-    if (extensionResult != VK_SUCCESS) {
-        *error = QStringLiteral("Linux device-extension list: %1").arg(vkResultName(extensionResult));
-        return {};
-    }
-#else
-        enumerateDeviceExtensions(physDev, nullptr, &extCount, extProps.data());
-#endif
+    // A list that failed refuses the device with its reason: made without it, the device would lack whatever Qt and the
+    // modes ask for, and say so only where something later misses it.
     QByteArrayList available;
-    for (uint32_t e = 0; e < extCount; ++e)
-        available.append(QByteArray(extProps[e].extensionName));
-#ifdef Q_OS_LINUX
-    // Qt's imported-device contract requests this extension even for the graphics-only render control.
-    if (!available.contains(QByteArrayLiteral("VK_KHR_swapchain"))) {
-        *error = QStringLiteral("Linux imported Vulkan device lacks VK_KHR_swapchain");
+    const VkResult listed = extensionNames(
+        [enumerateDeviceExtensions, physDev](uint32_t *n, VkExtensionProperties *out) {
+            return enumerateDeviceExtensions(physDev, nullptr, n, out);
+        },
+        &available);
+    if (listed != VK_SUCCESS) {
+        *error = QStringLiteral("the device's extension list: ") + vkResultName(listed);
         return {};
     }
-#endif
+    // Qt's imported-device contract asks for this one, for a host without a window too.
+    if (!available.contains(QByteArrayLiteral("VK_KHR_swapchain"))) {
+        *error = QStringLiteral("the device offers no VK_KHR_swapchain");
+        return {};
+    }
     QByteArrayList wanted = QRhiVulkanInitParams::preferredExtensionsForImportedDevice();
     if (!wanted.contains(QByteArrayLiteral("VK_KHR_swapchain")))
         wanted.append(QByteArrayLiteral("VK_KHR_swapchain"));
@@ -1266,7 +1311,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)
     dci.enabledExtensionCount = uint32_t(extensionPtrs.size());
     dci.ppEnabledExtensionNames = extensionPtrs.isEmpty() ? nullptr : extensionPtrs.constData();
     VkDevice device = VK_NULL_HANDLE;
-    if (takeForcedCreateFailure()) {
+    if (g_createFailures.take()) {
         // N3.6, audit 11 M2 (harness only): vkCreateDevice failing, as it may while the driver still resets after a TDR.
         *error = QStringLiteral("vkCreateDevice: ") + vkResultName(VK_ERROR_INITIALIZATION_FAILED)
             + QStringLiteral(" (forced by the harness)");
@@ -1779,14 +1824,27 @@ QJsonObject submitLossJson()
 
 void setDeviceCreateFailures(int count)
 {
-    g_createFailures.storeRelease(count > 0 ? count : 0);
+    g_createFailures.set(count);
 }
 
 QJsonObject deviceCreateFailuresJson()
 {
+    return g_createFailures.toJson();
+}
+
+void setExtensionListFailures(int failures, int incomplete)
+{
+    if (failures >= 0)
+        g_listFailures.set(failures);
+    if (incomplete >= 0)
+        g_listsIncomplete.set(incomplete);
+}
+
+QJsonObject extensionListFailuresJson()
+{
     QJsonObject o;
-    o.insert(QStringLiteral("remaining"), g_createFailures.loadAcquire());
-    o.insert(QStringLiteral("forced"), double(g_createForced.loadRelaxed()));
+    o.insert(QStringLiteral("failures"), g_listFailures.toJson());
+    o.insert(QStringLiteral("incomplete"), g_listsIncomplete.toJson());
     return o;
 }
 
@@ -2026,18 +2084,15 @@ bool keepWindowDevice(std::unique_ptr<VulkanDevice> *device, QStringList *steps)
     return true;
 }
 
-#ifdef Q_OS_LINUX
-std::unique_ptr<VulkanDevice> takeKeptDevice(const LinuxVulkanAdmission &admission)
-#else
-std::unique_ptr<VulkanDevice> takeKeptDevice()
-#endif
+std::unique_ptr<VulkanDevice> takeKeptDevice(const DeviceAdmission &admission)
 {
+    if (!admission.valid)
+        return {};
     for (qsizetype i = g_kept.size() - 1; i >= 0; --i) {
         VulkanDevice *kept = g_kept.at(i);
-#ifdef Q_OS_LINUX
-        if (!admission.valid || kept->physicalDevice() != admission.physicalDevice || kept->family() != admission.family)
+        if (admission.kind != DeviceAdmission::Kind::Default
+            && (kept->physicalDevice() != admission.physicalDevice || kept->family() != admission.family))
             continue;                         // the surface was admitted on another device or family
-#endif
         const VulkanDevice::Kept state = kept->keptState();
         if (state == VulkanDevice::Kept::Busy)
             continue;

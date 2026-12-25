@@ -54,6 +54,10 @@ Rounds (one child process per API):
             replacement device probes again with the same answer. Negative control: ``device_without_mesh_shader`` (the
             extension treated as not offered): the next device starts and draws the probe as exactly, reports the
             extension neither supported nor enabled with the reason, and the draw command does not resolve on it.
+  lists     (Vulkan; ABI 90) a list of extensions that fails (``NativeCore.extension_list_failures``): the process
+            instance is refused with that reason and made at the next asking; so is a hidden host's device, which leaves
+            nothing behind. One that says it grew between its two calls (VK_INCOMPLETE) is asked again, three times at
+            most: once and three times over, the device has the same extensions as any other and draws the probe exactly.
   window_lost  (Vulkan; checkpoint audit 11 M1 on Qt's threaded render loop, ABI 50) a real Qt Quick window, shown but
             never visible (host_check's off-screen window) and never on the primary display: its device answers Qt's
             next submit with VK_ERROR_DEVICE_LOST (``WindowHost.inject_device_loss``), and Qt's own loop meets it: the
@@ -77,7 +81,7 @@ recovering on a shown, invisible window; a visible window's swapchain on a real 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/device_loss_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
-  [--apis opengl vulkan] [--rounds rebuild control release scenes lost retry mesh window_lost window_retry]
+  [--apis opengl vulkan] [--rounds rebuild control release scenes lost retry mesh lists window_lost window_retry]
   [--scenes program spectrum background]
   [--photos A.png B.png] [--label n36_device_loss]
 Evidence: .artifacts/evidence/native_core/n3_6/<date>_<label>/ (summary.json; one PNG sheet per API: the frame before
@@ -100,8 +104,8 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 APIS = ("opengl", "vulkan")
-ROUNDS = ("rebuild", "control", "release", "scenes", "lost", "retry", "mesh", "window_lost", "window_retry")
-VULKAN_ONLY = ("control", "lost", "retry", "mesh", "window_lost", "window_retry")
+ROUNDS = ("rebuild", "control", "release", "scenes", "lost", "retry", "mesh", "lists", "window_lost", "window_retry")
+VULKAN_ONLY = ("control", "lost", "retry", "mesh", "lists", "window_lost", "window_retry")
 WINDOW_WAIT_S = 20.0    # a window loss round's wait for Qt's render loop to meet the loss and rebuild
 RETRY_FAILURES = 2      # the retry round's forced device creation failures (frames refused before the replacement)
 CHILD_TIMEOUT_S = 900
@@ -989,6 +993,80 @@ def round_mesh(core, engine, app) -> dict:
     return {"pass": bool(checks) and all(checks.values()), "checks": checks, "facts": facts}
 
 
+# ------------------------------------------------------------------------- ABI 90: lists of extensions that fail
+
+#: Answers that say the list grew, in a row: one is asked again, after three what was given is taken.
+LIST_GROWTHS = (1, 3)
+
+
+def refused_instance(core) -> dict:
+    """Before the process instance: one asked for while the list of the instance's extensions fails."""
+    core.extension_list_failures(failures=1)
+    try:
+        return core.vulkan_instance(validation=True)
+    finally:
+        core.extension_list_failures(failures=0)
+
+
+def judge_lists(facts: dict) -> dict:
+    """The lists round's facts, judged (GPU-free: the tests change one fact per check)."""
+    instance = facts.get("instance_refused") or {}
+    refused = facts.get("device_refused") or {}
+    plain = facts.get("plain") or {}
+    grown = [facts.get(f"grown_{count}") or {} for count in LIST_GROWTHS]
+    return {
+        "instance_refused_with_its_reason": instance.get("ok") is False
+        and "extension list" in str((instance.get("instance") or {}).get("error")),
+        "device_refused_with_its_reason": "extension list" in str(refused.get("error")),
+        "refusal_left_nothing": refused.get("live_hosts") == 0 and refused.get("job_services") == 0,
+        "next_device_draws": plain.get("probe") is True and bool(plain.get("extensions")),
+        "grown_lists_were_asked_again": [run.get("forced") for run in grown] == list(LIST_GROWTHS),
+        "grown_lists_make_the_same_device": all(run.get("extensions") == plain.get("extensions") for run in grown),
+        "grown_lists_draw": all(run.get("probe") is True for run in grown),
+    }
+
+
+def round_lists(core, engine, app, instance_refused: dict) -> dict:
+    """Failing and growing lists of extensions on hidden hosts' devices (``instance_refused``: the instance's own)."""
+    import host_check
+    from probe_analysis import analyse
+
+    facts: dict = {"instance_refused": instance_refused}
+
+    def device_facts() -> dict:
+        host, item = None, None
+        try:
+            host, item, state, analysis = _mesh_host(core, engine, app, analyse)
+            device = _module_facts(core, (state.get("device") or {}).get("vk_device"))
+            return {"probe": bool(analysis.get("pass")), "extensions": device.get("enabled_device_extensions")}
+        finally:
+            if host is not None and not host.closed:
+                host.close()
+            if item is not None:
+                host_check._drop_item(app, item)
+            _flush(app)
+
+    core.extension_list_failures(failures=1)
+    try:
+        core.hidden_host(16, 16).close()
+        facts["device_refused"] = {"error": None}
+    except RuntimeError as exc:
+        facts["device_refused"] = {"error": str(exc)}
+    finally:
+        core.extension_list_failures(failures=0)
+    facts["device_refused"].update(live_hosts=core.live_hosts(), job_services=core.job_counts().get("job_services"))
+    facts["plain"] = device_facts()
+    for count in LIST_GROWTHS:
+        before = core.extension_list_failures(incomplete=count)["incomplete"]["forced"]
+        try:
+            facts[f"grown_{count}"] = device_facts()
+        finally:
+            after = core.extension_list_failures(incomplete=0)["incomplete"]["forced"]
+        facts[f"grown_{count}"]["forced"] = after - before
+    checks = judge_lists(facts)
+    return {"pass": bool(checks) and all(checks.values()), "checks": checks, "facts": facts}
+
+
 # ------------------------------------------------------------- M1 and M2 on Qt's threaded render loop (ABI 50)
 
 def judge_window_losses(losses: list, state: dict, before: dict, *, failures: int) -> dict:
@@ -1171,6 +1249,7 @@ def child(args) -> dict:
     record["module_loaded"] = True
     record["runtime"] = dict(core.info)
     vulkan = args.api == "vulkan"
+    instance_refused = refused_instance(core) if vulkan and "lists" in rounds else {}
     if vulkan:
         instance = core.vulkan_instance(validation=True)
         record["instance"] = instance
@@ -1197,6 +1276,8 @@ def child(args) -> dict:
                                                     args.scenes)
                     elif name == "mesh":
                         record[name] = round_mesh(core, engine, app)
+                    elif name == "lists":
+                        record[name] = round_lists(core, engine, app, instance_refused)
                     elif name in ("window_lost", "window_retry"):
                         window_tiles: list = []
                         record[name] = round_window_loss(core, engine, app, out, tiles=window_tiles,

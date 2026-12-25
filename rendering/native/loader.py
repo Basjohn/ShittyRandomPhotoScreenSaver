@@ -49,7 +49,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 89  # an upscaler's feature is made once a card's size has settled (24 Dec).
+EXPECTED_ABI = 90  # a failed list of Vulkan extensions refuses the instance or the device with its reason (26 Dec).
 HOST_KINDS = ("window", "hidden")
 
 
@@ -342,6 +342,13 @@ class NativeCore:
         ``vkCreateDevice`` does (0 stops; None only reads). Returns ``remaining``, ``forced`` and ``submit_loss`` (the
         lost-submit injection's counts: ``armed``, ``sticky``, ``injected``, ``forwarded``)."""
         return json.loads(self.module.vulkan_device_create_failures(-1 if count is None else int(count)))
+
+    def extension_list_failures(self, failures: int | None = None, incomplete: int | None = None) -> dict:
+        """Harness only (ABI 90): the next ``failures`` lists of Vulkan extensions (the instance's, the validation
+        layer's, a device's) fail, and the next ``incomplete`` answers of one say it grew between its two calls (0
+        stops, None leaves). Returns ``failures`` and ``incomplete``, each with ``remaining`` and ``forced``."""
+        return json.loads(self.module.vulkan_extension_list_failures(
+            -1 if failures is None else int(failures), -1 if incomplete is None else int(incomplete)))
 
     def rhi_owned_counts(self) -> dict:
         """N3.6, checkpoint audit 11 L1: the core's QRhi resource wrappers live (``live_total``; ``rhi_owned.h``)."""

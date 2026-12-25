@@ -385,6 +385,8 @@ deleted rather than taught to import `tools/gl_reference`.
   driver's failure stays unseen on Windows until something later misses an extension.
 - **Gain:** a change to the device's life is written once. **Risk:** low, but both cores must be built. **Size:** S.
   **Collides:** nothing. The rest of the core differs only where the systems do.
+- **Built, 26 Dec,** [step 3](../Tasks/NativeCoreOneBuild.md#step-3-one-admission-on-both-systems-finding-16) of the
+  small changes, [~] until its module is proved.
 
 ### 17. The upscaler probe costs a whole state each time
 

@@ -247,8 +247,8 @@ struct WindowHost::WindowRecord
     QJsonObject qtPipelineCache;    // N3.6 defect (22 Nov): Qt Quick's own cache file named for the window (applyTo)
     QStringList deviceTeardown;
     QJsonArray deviceLosses;        // one record per loss the window met
+    DeviceAdmission admission;      // what its devices are made on; on Linux only while its surface lives
 #ifdef Q_OS_LINUX
-    LinuxVulkanAdmission admission;
     quint64 surfaceGeneration = 0;
     bool initialAdmission = true;
     bool surfaceTerminal = false;
@@ -339,7 +339,7 @@ protected:
             record->admission.valid = false;
             return false; // unlock before Qt's object filter waits; its invalidation slot needs the same mutex
         }
-        LinuxVulkanAdmission expected;
+        DeviceAdmission expected;
         quint64 generation = 0;
         bool overflow = false;
         {
@@ -354,7 +354,7 @@ protected:
                 return false; // the outer initial create admits once platform creation returned
             expected = record->admission;
         }
-        LinuxVulkanAdmission admitted;
+        DeviceAdmission admitted;
         QString error;
         if (overflow || !admitLinuxVulkanWindow(m_window, generation, &expected, &admitted, &error)) {
             queueLinuxSurfaceFailure(record, overflow ? QStringLiteral("Linux Vulkan surface generation exhausted") : error);
@@ -435,11 +435,7 @@ void replaceLast(QJsonArray *list, const QJsonObject &entry)
 // lost one), its next frame meets the loss again (a lost device stays lost) and this runs again from that invalidation;
 // the hidden host never hands Qt a device it could not replace and retries at its next frame (HiddenHost::State::recover).
 bool replaceDevice(QQuickWindow *window, bool reallyLost, std::unique_ptr<VulkanDevice> *device,
-                   std::unique_ptr<VulkanDevice> *lostDevice, QJsonObject *loss
-#ifdef Q_OS_LINUX
-                   , const LinuxVulkanAdmission &admission
-#endif
-                   )
+                   std::unique_ptr<VulkanDevice> *lostDevice, QJsonObject *loss, const DeviceAdmission &admission)
 {
     if (!*device)
         return false;
@@ -462,15 +458,7 @@ bool replaceDevice(QQuickWindow *window, bool reallyLost, std::unique_ptr<Vulkan
     }
     loss->insert(QStringLiteral("replacement_attempts"), loss->value(QStringLiteral("replacement_attempts")).toInt() + 1);
     QString error;
-#ifdef Q_OS_LINUX
-    std::unique_ptr<VulkanDevice> fresh;
-    if (admission.valid)
-        fresh = VulkanDevice::create(admission, &error);
-    else
-        error = QStringLiteral("Linux Vulkan surface admission was revoked; replacement waits for a current surface");
-#else
-    std::unique_ptr<VulkanDevice> fresh = VulkanDevice::create(&error);
-#endif
+    std::unique_ptr<VulkanDevice> fresh = VulkanDevice::create(admission, &error);
     if (!fresh) {
         QJsonArray failures = loss->value(QStringLiteral("replacement_failures")).toArray();
         failures.append(error);
@@ -540,7 +528,7 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
                 *error = QStringLiteral("Linux platform creation delivered no observed SurfaceCreated generation");
                 return {};
             }
-            LinuxVulkanAdmission admitted;
+            DeviceAdmission admitted;
             if (!admitLinuxVulkanWindow(window, record->surfaceGeneration, nullptr, &admitted, error))
                 return {};
             {
@@ -548,14 +536,13 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
                 record->admission = admitted;
                 record->initialAdmission = false;
             }
+#else
+            if (!admitDevice(&record->admission, error))
+                return {};
+#endif
             record->device = takeKeptDevice(record->admission); // ABI 88: an earlier window's, at rest
             if (!record->device)
                 record->device = VulkanDevice::create(record->admission, error);
-#else
-            record->device = takeKeptDevice();
-            if (!record->device)
-                record->device = VulkanDevice::create(error);
-#endif
             if (!record->device)
                 return {};
             record->qtPipelineCache = record->device->applyTo(window);
@@ -605,35 +592,22 @@ std::unique_ptr<WindowHost> WindowHost::create(QObject *object, QString *error)
             loss.insert(QStringLiteral("backend"), QString::fromLatin1(rhi->backendName()));
             loss.insert(QStringLiteral("invalidated_thread"), QString::number(currentThreadNumber()));
             loss.insert(QStringLiteral("invalidated_on_gui_thread"), onGuiThread());
-#ifdef Q_OS_LINUX
-            QString surfaceFailure;
-            {
-#endif
             QMutexLocker lock(&r->mutex);
-#ifdef Q_OS_LINUX
-            if (rhi->backend() == QRhi::Vulkan) {
-                if (replaceDevice(window, true, &r->device, &r->lostDevice, &loss, r->admission)) {
-                    r->deviceFacts = deviceFactsJson(*r->device);
-                } else {
-                    // Never re-expose a recreated surface on the lost device after revoked/failed replacement.
-                    surfaceFailure = loss.value(QStringLiteral("error")).toString();
-                    if (surfaceFailure.isEmpty())
-                        surfaceFailure = QStringLiteral("Linux Vulkan lost window has no replacement device");
-                    r->admission.valid = false;
-                    r->surfaceTerminal = true;
-                    if (r->surfaceError.isEmpty())
-                        r->surfaceError = surfaceFailure;
-                }
-            }
-#else
-            if (rhi->backend() == QRhi::Vulkan && replaceDevice(window, true, &r->device, &r->lostDevice, &loss))
+            const bool vulkan = rhi->backend() == QRhi::Vulkan;
+            const bool replaced = vulkan
+                && replaceDevice(window, true, &r->device, &r->lostDevice, &loss, r->admission);
+            if (replaced)
                 r->deviceFacts = deviceFactsJson(*r->device);
-#endif
             r->deviceLosses.append(loss);
 #ifdef Q_OS_LINUX
+            if (vulkan && !replaced) {
+                // Never re-expose a recreated surface on the lost device: terminal before the lock is let go.
+                r->admission.valid = false;
+                r->surfaceTerminal = true;
+                lock.unlock();
+                queueLinuxSurfaceFailure(r, loss.value(QStringLiteral("error"))
+                                                .toString(QStringLiteral("Linux Vulkan lost window has no device")));
             }
-            if (!surfaceFailure.isEmpty())
-                queueLinuxSurfaceFailure(r, surfaceFailure);
 #endif
         }, Qt::DirectConnection);
         QObject::connect(window, &QQuickWindow::sceneGraphInitialized, window, [weak, window]() {
@@ -764,7 +738,7 @@ bool WindowHost::injectDeviceLoss(bool sticky, QString *error)
 // ------------------------------------------------------------------------------------------------- HiddenHost
 
 // Runs work on the hidden host's render thread while the calling thread waits, as Qt's threaded render loop blocks the
-// GUI thread during sync (native/spike_p1's RenderThreadHost). Not threaded: the work runs on the calling thread.
+// GUI thread during sync. Not threaded: the work runs on the calling thread.
 class HiddenHost::RenderThread
 {
 public:
@@ -851,9 +825,7 @@ struct HiddenHost::State
     std::unique_ptr<RenderThread> thread;
     std::shared_ptr<const HostFrameSource> source;
     std::unique_ptr<VulkanDevice> device;
-#ifdef Q_OS_LINUX
-    LinuxVulkanAdmission admission; // graphics-only: never acquires a platform window or surface
-#endif
+    DeviceAdmission admission; // without a surface: the host never acquires a platform window
     // OpenGL: the window Qt's context falls back to. The GUI thread's, as Qt's threaded loop keeps it (see below).
     QOffscreenSurface *fallbackSurface = nullptr;
     ColorTarget target; // Qt Quick's own target (render thread)
@@ -943,11 +915,7 @@ struct HiddenHost::State
             loss.insert(QStringLiteral("device_swapped"), false);
             return;
         }
-#ifdef Q_OS_LINUX
         if (replaceDevice(window, reallyLost, &device, &lostDevice, &loss, admission))
-#else
-        if (replaceDevice(window, reallyLost, &device, &lostDevice, &loss))
-#endif
             deviceFacts = deviceFactsJson(*device);
         else
             replacementPending = true; // M2: retried at the next frame
@@ -998,11 +966,7 @@ struct HiddenHost::State
             // before Qt's QRhi is made again (the frame Qt would retry its QRhi at).
             replacementPending = false;
             loss.insert(QStringLiteral("retried_at_frame"), frames);
-#ifdef Q_OS_LINUX
             if (replaceDevice(window, reallyLost, &device, &lostDevice, &loss, admission))
-#else
-            if (replaceDevice(window, reallyLost, &device, &lostDevice, &loss))
-#endif
                 deviceFacts = deviceFactsJson(*device);
             else
                 replacementPending = true;
@@ -1115,19 +1079,13 @@ std::unique_ptr<HiddenHost> HiddenHost::create(int width, int height, bool threa
         s.window->setGraphicsConfiguration(config);
     }
     if (onVulkan()) {
-#ifdef Q_OS_LINUX
-        if (!admitLinuxVulkanGraphics(&s.admission, error)) {
+        if (!admitDevice(&s.admission, error)) {
             host->close();
             return {};
         }
         s.device = takeKeptDevice(s.admission); // ABI 88, as a window's
         if (!s.device)
             s.device = VulkanDevice::create(s.admission, error);
-#else
-        s.device = takeKeptDevice();
-        if (!s.device)
-            s.device = VulkanDevice::create(error);
-#endif
         if (!s.device) {
             host->close();
             return {};
@@ -1515,7 +1473,7 @@ QJsonObject HiddenHost::close()
                 // Audit 11 L1: nothing of the core's outlives its QRhi (read while the QRhi still lives).
                 s.closeRecord.insert(QStringLiteral("core_wrappers_live_after_invalidation"), rhiOwnedLive(rhi));
                 // OpenGL: the QRhi's context is affine to this render thread, which quits next, and the render control
-                // (with its QRhi) is deleted on the GUI thread: hand the context back first (native/spike_p1's order).
+                // (with its QRhi) is deleted on the GUI thread: hand the context back first.
                 if (rhi && guiThread && rhi->backend() == QRhi::OpenGLES2) {
                     const auto *handles = static_cast<const QRhiGles2NativeHandles *>(rhi->nativeHandles());
                     if (handles && handles->context) {
