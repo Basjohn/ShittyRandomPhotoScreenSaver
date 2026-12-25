@@ -283,15 +283,15 @@ Since system boot
 NETWORK                          ↓ 6.20 MB/s
                                  ↑ 340 KB/s
 GPU LOAD                         22%
+Of the card's full speed
 ```
 
-The GPU row says its load and nothing else (operator, 26 Dec). Its tooltip has the clock, the watts and in plain words
-how the number comes about; it shows while the pointer is the card's to use, as the card's glow does. The row is the
-last one, so no other row moves when it comes or goes. Where a driver is installed its place is kept from the
-start, so the card does not grow while it fades in and Arrange shows the size the saver has. The authored height holds
-four rows; a fifth adds 83,
-which keeps the four where they were. A card with
-a box of its own (CUSTOM) keeps its height, and the row shows if it fits.
+The GPU row is built like the others (operator, 26 Dec). Its tooltip has the clock, the watts and in plain words how the
+number comes about; it shows while the pointer is the card's to use, as the card's glow does. The row is the last one,
+so no other row moves when it comes or goes. Where a driver is installed its place is kept from the start, so the card
+does not grow while it fades in and Arrange shows the size the saver has. The authored height holds four rows; a fifth
+adds 83, which keeps the four where they were. A card with a box of its own (CUSTOM) keeps its height, and the row shows
+if it fits.
 
 No cadence/rejection/architecture commentary belongs on the user-facing card.
 

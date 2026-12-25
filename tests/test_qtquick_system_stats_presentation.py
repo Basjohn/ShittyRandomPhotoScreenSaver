@@ -1088,7 +1088,9 @@ def test_the_row_says_the_load_and_its_tooltip_the_rest(card) -> None:
     stats.feed(_gpu_sample(load=22.4, clock=1935, power=118.0))
     gpu = stats.panel("Gpu")
     assert gpu.property("metricLabel") == "GPU LOAD" and gpu.property("metricValue") == "22%"
-    assert gpu.property("metricDetail") == ""
+    for name in ("Cpu", "Ram", "Uptime", "Network", "Gpu"):                  # no row is empty under its name
+        assert stats.panel(name).property("metricDetail"), name
+    assert "MHz" not in gpu.property("metricDetail")
     tip = stats.item.findChild(QQuickItem, "systemStatsGpuTip")
     assert not tip.isVisible()
     assert "1935 MHz" in stats.model.gpuTip and "118 W" in stats.model.gpuTip

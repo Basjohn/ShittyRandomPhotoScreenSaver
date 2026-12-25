@@ -504,7 +504,7 @@ OverlayWidget {
             && statsRoot.paintedMetricCount > statsRoot.systemStatsModel.enabledMetricCount
         metricLabel: "GPU LOAD"
         metricValue: statsRoot.systemStatsModel.gpuValue
-        metricDetail: ""
+        metricDetail: statsRoot.systemStatsModel.gpuDetail
         metricPercent: statsRoot.systemStatsModel.gpuPercent
         accentColor: statsRoot.systemStatsModel.gpuAccentColor
 

@@ -607,6 +607,10 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     def gpuPercent(self) -> float:
         return max(0.0, min(100.0, self._gpu_reading[0]))
 
+    @Property(str, constant=True)
+    def gpuDetail(self) -> str:
+        return "Of the card's full speed"
+
     @Property(str, notify=sampleChanged)
     def gpuTip(self) -> str:
         """The row's tooltip: what the card does now, then how its number comes about."""
