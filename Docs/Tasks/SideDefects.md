@@ -73,10 +73,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
         reactivity proofs is likely an additive need and if it isn't these states are good ones. But do not run long
         bloated captures, the proofs are small, tight and additive for a reason." So today's states may be captured, one
         mode at a time, as small as the guide admits.
-      - [ ] *Neon Lake:* traced 25 Dec. The tree of 22 Dec (`36e94f3da`) with today's core is the same as the store; of
+      - [x] *Neon Lake:* traced 25 Dec. The tree of 22 Dec (`36e94f3da`) with today's core is the same as the store; of
         the 5,455 inputs' stored values only clocks and drifts moved. The steady clock (`4d27b8d59`, `83a8f28a6`) sends
         ticks where seconds stood (3.289754 s are 842.177 ticks of 256 a second), and Crescent Gap took over the rays'
-        fixed values. Bars, reaction, bands, beats, events: none among them. Capture again.
+        fixed values. Bars, reaction, bands, beats, events: none among them. Captured again 26 Dec, layer L: 13 runs in
+        130 s, and the same on a second replay.
       - [ ] *Waveform:* traced the same way. One value of 256 in the record moved, `ribbon_u_surface`: a ribbon is
         divided in 16 across instead of 8, for the finer bowed ribbons of 23 Dec. Pulse, width, glow and bursts did not
         move. Capture again.
