@@ -1,4 +1,4 @@
-// srpss_audio_tests [--json FILE] [--scratch DIR] [--effort N] [--only NAME]...
+// srpss_audio_tests [--json FILE] [--scratch DIR] [--effort N] [--seed WORD] [--only NAME]...
 // srpss_audio_tests --unpack FILE --to FILE [--again FILE] [--jumps N]        (unpack.cpp)
 #include "harness.h"
 
@@ -36,7 +36,7 @@ std::vector<std::string> &cases()
     return open;
 }
 
-std::string scratchFolder = ".", notes;
+std::string scratchFolder = ".", notes, runsWord = "always";
 int rounds = 20;
 
 std::string inQuotes(const std::string &text)
@@ -101,6 +101,15 @@ Case::~Case() { cases().pop_back(); }
 void note(const std::string &text) { notes += (notes.empty() ? "" : "; ") + text; }
 std::string scratch() { return scratchFolder; }
 int effort() { return rounds; }
+const std::string &wordOfRun() { return runsWord; }
+
+uint64_t seedOf(const std::string &text)
+{
+    uint64_t sum = 0xCBF29CE484222325ull; // FNV-1a
+    for (const char letter : text)
+        sum = (sum ^ uint8_t(letter)) * 0x100000001B3ull;
+    return sum;
+}
 
 void fail(const char *file, int line, const std::string &text)
 {
@@ -126,6 +135,8 @@ int program(int argc, char **argv)
             scratchFolder = value;
         else if (option == "--effort")
             rounds = std::atoi(value.c_str());
+        else if (option == "--seed")
+            runsWord = value;
         else if (option == "--only")
             only.push_back(value);
         else if (option == "--unpack")
@@ -182,7 +193,7 @@ int program(int argc, char **argv)
     }
     // A name nobody knows must not pass as "nothing failed".
     const bool ok = failed == 0 && run > 0 && (only.empty() || run >= int(only.size()));
-    std::printf("%d tests, %d failed\n", run, failed);
+    std::printf("%d tests, %d failed. The damaged files: --seed %s\n", run, failed, runsWord.c_str());
     if (!json.empty()) {
         std::ofstream file(json, std::ios::binary);
         file << "{\n  \"ok\": " << (ok ? "true" : "false") << ",\n  \"tests\": {" << results << "\n  }\n}\n";

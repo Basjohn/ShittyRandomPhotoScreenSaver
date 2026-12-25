@@ -315,6 +315,7 @@ TEST(broken_wav_and_aiff_files_harm_nobody)
     survive(makeWav(sound), 6000);
     survive(wav(sound, { PcmKind::Signed, 2 }, { .extensible = true, .otherChunks = true, .layout = 3 }), 6000);
     survive(aiff(sound, { PcmKind::Signed, 2, true }, "NONE"), 6000);
+    survive(wav(sound, { PcmKind::Float, 4 }), 6000);
     Reason reason;
     CHECK(openTrack({}, reason) == nullptr);
     CHECK(reason.fault == Fault::NotThisFormat);
