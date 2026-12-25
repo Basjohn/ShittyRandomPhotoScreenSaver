@@ -2240,6 +2240,15 @@ PyObject *upscale_state(PyObject *, PyObject *)
     return pyJson(srpss_core::upscaleStateJson());
 }
 
+// ABI 91: the probe's answer alone, kept for the process.
+PyObject *upscale_availability(PyObject *, PyObject *args)
+{
+    unsigned long long physicalDevice = 0;
+    if (!PyArg_ParseTuple(args, "K", &physicalDevice))
+        return nullptr;
+    return pyJson(srpss_core::upscaleAvailability(quint64(physicalDevice)));
+}
+
 // ABI 89, harness: the upscale step's rule alone (scene_upscale.h UpscaleRule), no GPU and no device.
 PyObject *upscale_steps(PyObject *, PyObject *args)
 {
@@ -4244,6 +4253,9 @@ PyMethodDef methods[] = {
     { "upscale_state", upscale_state, METH_NOARGS,
       "() -> dict: each device's NGX hold and the upscale steps' lifted and evaluated frames (ABI 74); the features made "
       "and the last refused ones, each with its method, sizes and reason (ABI 89)." },
+    { "upscale_availability", upscale_availability, METH_VARARGS,
+      "(physical_device) -> JSON str: ABI 91; DLSS and FSR on a graphics card the core made a device on (a host's "
+      "device names it, physical_device), each {available, why} and pending until the core's probe has answered." },
     { "upscale_steps", upscale_steps, METH_VARARGS,
       "(records_json) -> str: ABI 89, harness: what an upscaled card shows over a list of records, by the core's rule "
       "alone (scene_upscale.h upscaleSteps)." },

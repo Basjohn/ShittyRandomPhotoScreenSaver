@@ -80,12 +80,12 @@ enum class UpscaleHold { Pending, Ready, Failed };
 void upscaleDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                         void *getDeviceProcAddr, quint32 vendorId);
 void upscalePrepare(UpscaleMethod method);
-// ABI 76, 79: each method's availability on a device the core made, asked on a thread of its own from the first device
-// made on its physical device and kept for the process: DLSS's NGX requirements (no initialisation; not NVIDIA:
-// unavailable with no NGX call), FSR's Vulkan upscaler among FFX's versions. {"dlss": {"available", "why"}, "fsr": {...}},
-// each with "pending": true until the answer comes. The hosts' device state carries both live; Python's graphics
-// abilities ``dlss`` and ``fsr`` read them.
-QJsonObject upscaleAvailabilityOf(quint64 device);
+// ABI 76, 79: each method's availability on a physical device, asked on a thread of its own from the first device the
+// core makes on it and kept for the process: DLSS's NGX requirements (no initialisation; not NVIDIA: unavailable with no
+// NGX call), FSR's Vulkan upscaler among FFX's versions. {"dlss": {"available", "why"}, "fsr": {...}}, each with
+// "pending": true until the answer comes. ABI 91: an entry of its own (upscale_availability), of the card and not of a
+// host, so it answers after every window has gone; Python's graphics abilities ``dlss`` and ``fsr`` read it.
+QJsonObject upscaleAvailability(quint64 physicalDevice);
 UpscaleHold upscaleDeviceRequest(UpscaleMethod method, quint64 instance, quint64 physicalDevice, quint64 device,
                                  void *getInstanceProcAddr, void *getDeviceProcAddr, QString *why);
 UpscaleHold upscaleDeviceState(UpscaleMethod method, quint64 device, QString *why = nullptr); // never asked: Pending

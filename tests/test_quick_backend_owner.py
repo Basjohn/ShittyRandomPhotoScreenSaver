@@ -442,6 +442,8 @@ class Presented(QObject):
         report["api"] = QQuickWindow.graphicsApi().name
         report["records_after_first_frame"] = records()
         report["host"] = hosts[0].state() if hosts else None
+        card = ((report["host"] or {}).get("device") or {}).get("physical_device")
+        report["upscalers"] = bootstrap.native_core().upscale_availability(int(card)) if card else None
         report["gl_validations"] = list(gl_validations)      # at the first frame, before the teardown
         report["quits"] = quits
         report["binding_lost"] = window.binding_loss is not None
@@ -513,7 +515,7 @@ def test_the_rehearsal_window_renders_on_the_native_core_device_and_completes_it
     assert host["graphics_api"] == "vulkan" and host["attached"] and host["device_alive"]
     assert int(host["device"]["vk_device"]) != 0                    # the module's VkDevice, given before the show
     for method in ("dlss", "fsr"):            # ABI 76, 79: each upscaler asked off the GUI thread from the device's start
-        answer = host["device"][method]
+        answer = report["upscalers"][method]
         assert {"available", "why"} <= set(answer) <= {"available", "why", "pending"}
         assert isinstance(answer["available"], bool)
         assert answer.get("pending") or (answer["why"] == "") == answer["available"]   # answered: a reason where missing

@@ -49,7 +49,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 91  # the core names the limits both sides hold (26 Dec).
+EXPECTED_ABI = 91  # the core names the limits both sides hold, and answers for a card's upscalers alone (26 Dec).
 HOST_KINDS = ("window", "hidden")
 
 
@@ -274,6 +274,12 @@ class NativeCore:
     def process_counters(self) -> dict:
         """Platform process measurements; Linux returns explicit per-metric availability and resident semantics."""
         return json.loads(self.module.process_counters())
+
+    def upscale_availability(self, physical_device: int) -> dict:
+        """ABI 91: ``dlss`` and ``fsr`` on a graphics card (a host's ``state()["device"]["physical_device"]``), each
+        ``available`` and ``why``, with ``pending`` until the core's probe has answered. Kept for the process, so it
+        needs no host that still lives."""
+        return json.loads(self.module.upscale_availability(int(physical_device)))
 
     def live_hosts(self) -> int:
         return int(self.module.live_hosts())

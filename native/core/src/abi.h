@@ -506,5 +506,6 @@
 //    vulkan_extension_list_failures(failures, incomplete) (harness only). Backward compatible: a list that answers makes
 //    the same instance and the same device.
 // 91 (Docs/Tasks/NativeCoreOneBuild.md steps 4 to 6, 26 Dec): runtime_info()'s "limits", every limit both sides name
-//    under Python's name. Backward compatible.
+//    under Python's name. upscale_availability(physical_device), the upscalers' probe asked alone; a host's device state
+//    carries physical_device instead of the answer (dlss, fsr). Backward compatible for a program.
 #define SRPSS_NATIVE_CORE_ABI 91

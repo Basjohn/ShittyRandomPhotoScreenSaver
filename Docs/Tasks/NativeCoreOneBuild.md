@@ -211,13 +211,21 @@ has.
 
 ## Step 5. The upscaler probe's own answer (finding 17)
 
-- [ ] `host_upscalers(handle) -> JSON str`: `upscaleAvailabilityOf(device)` (`upscalers.cpp:1411`) for the host's
-  device, nothing else. `Host.upscalers()` in `rendering/native/hosts.py`.
-- [ ] `rendering/quick/bootstrap.py::_learn_upscalers` asks it instead of `host.state()`. The mesh shaders' answer stays
-  in the state, which is read once.
+**Written on 26 December (ABI 91), [~] until the module is built and proved.**
 
-**Proof:** `tests/test_run_drawable.py`'s two tests of a pending probe with a host whose `state()` may be asked once.
-**Measured by:** the time of one `quick_backend_abilities()` while the probe is pending, before and after.
+- [~] `upscale_availability(physical_device) -> JSON str`, the probe's answer and nothing else;
+  `NativeCore.upscale_availability()` in `rendering/native/loader.py`.
+- **Asked of the card, not of a host as planned.** The core asks each graphics card once and keeps the answer for the
+  process. Bound to a host, the question had to be handed to the next display when one closed, and with none left nobody
+  could ask it. Both are gone: the answer is learned with no display at all.
+- [~] `rendering/quick/bootstrap.py` asks it instead of `host.state()`. A host's device names its card
+  (`physical_device`) and no longer carries `dlss` and `fsr`. The mesh shaders' answer stays in the state, which is read
+  once.
+
+**Proof:** `tests/test_run_drawable.py`: two displays whose `state()` may be asked once, the first gone before the
+answer came; a pending probe that answers later and is then never asked again. Control: the old `bootstrap.py` fails
+them. On the module `tests/test_quick_backend_owner.py` asks a real card. **Measured by:** the time of one
+`quick_backend_abilities()` while the probe is pending, before and after.
 
 ## Step 6. The small ones (finding 18)
 

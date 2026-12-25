@@ -1413,21 +1413,15 @@ void upscalePrepare(UpscaleMethod method)
     startKnownLocked(method);
 }
 
-QJsonObject upscaleAvailabilityOf(quint64 device)
+QJsonObject upscaleAvailability(quint64 physicalDevice)
 {
-    quint64 physical = 0;
-    {
-        QMutexLocker lock(&g_heldMutex);
-        const auto it = g_known.constFind(device);
-        if (it == g_known.cend()) {
-            const QJsonObject none = probeAnswer(false, QStringLiteral("not a device the core made"));
-            return QJsonObject { { QStringLiteral("dlss"), none }, { QStringLiteral("fsr"), none } };
-        }
-        physical = it->physical;
-    }
     QMutexLocker lock(&g_probeMutex);
-    const auto probe = g_probes.constFind(physical);
-    if (probe != g_probes.cend() && probe->done)
+    const auto probe = g_probes.constFind(physicalDevice);
+    if (probe == g_probes.cend()) {
+        const QJsonObject none = probeAnswer(false, QStringLiteral("the core made no device on this graphics card"));
+        return QJsonObject { { QStringLiteral("dlss"), none }, { QStringLiteral("fsr"), none } };
+    }
+    if (probe->done)
         return probe->answer;
     const QJsonObject pending { { QStringLiteral("available"), false }, { QStringLiteral("why"), QString() },
                                 { QStringLiteral("pending"), true } };

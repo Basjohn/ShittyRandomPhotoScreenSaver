@@ -527,7 +527,7 @@ class _BackendOwner:
         self.upscalers_pending: frozenset[str] = frozenset()  # upscaler abilities still to come from the core's probe
         self.upscalers_reported: dict[str, tuple[str, str]] = {}   # method -> (state, why) last logged
         self.upscaler_refusals: set[tuple] = set()        # (method, render size, card size) logged as refused
-        self.upscalers_host: Any = None                   # the host whose device state carries them
+        self.upscalers_card = 0                           # the physical device the probe answers for
 
 
 _owner = _BackendOwner()
@@ -562,13 +562,8 @@ def quick_backend_abilities() -> frozenset[str]:
 
 
 def _learn_device_abilities(host: Any) -> None:
-    """What the device under ``host`` lacks, read from the core's own probe once a process (Vulkan only). An upscaler
-    whose answer was still to come when the last display went is asked of this one."""
-    if _owner.backend.api != "vulkan":
-        return
-    if _owner.missing_abilities is not None:
-        if _owner.upscalers_pending and _owner.upscalers_host is None:
-            _owner.upscalers_host = host
+    """What the device under ``host`` lacks, read from the core's own probe once a process (Vulkan only)."""
+    if _owner.backend.api != "vulkan" or _owner.missing_abilities is not None:
         return
     from core.settings.graphics_abilities import MESH_SHADERS, UPSCALERS
 
@@ -581,22 +576,23 @@ def _learn_device_abilities(host: Any) -> None:
         missing.add(MESH_SHADERS)
         _logger().info("[QUICK_BACKEND] This Vulkan device draws no mesh shaders: %s", mesh.get("why_unavailable"))
     _owner.missing_abilities = frozenset(missing)
-    _owner.upscalers_host = host
+    _owner.upscalers_card = int(device["physical_device"])
     _owner.upscalers_pending = frozenset(UPSCALERS)
-    _learn_upscalers(device)
+    _learn_upscalers()
 
 
-def _learn_upscalers(device: Any = None) -> None:
-    """Each upscaler's availability (``dlss``, ``fsr``) from the first hosted device's state (ABI 76, 79: asked on the
-    core's probe thread from the device's start): missing where it answered no; asked again while it is pending (a
-    pending one counts as present)."""
-    host = _owner.upscalers_host
-    if device is None and host is not None:
-        device = (host.state() or {}).get("device") or {}
+def _learn_upscalers() -> None:
+    """Each upscaler's availability (``dlss``, ``fsr``) on the first hosted device's card (ABI 91: the core's probe
+    asked alone; it runs on a thread of its own from the device's start and its answer is kept for the process, so no
+    display has to live for it): missing where it answered no; asked again while it is pending (a pending one counts as
+    present)."""
+    if _owner.core is None:
+        return
+    answers = _owner.core.upscale_availability(_owner.upscalers_card)
     learned = set()
     for ability in _owner.upscalers_pending:
-        answer = (device or {}).get(ability)
-        if not isinstance(answer, dict) or answer.get("pending"):
+        answer = answers[ability]
+        if answer.get("pending"):
             continue
         learned.add(ability)
         if not answer.get("available"):
@@ -604,8 +600,6 @@ def _learn_upscalers(device: Any = None) -> None:
             _logger().info("[QUICK_BACKEND] This Vulkan device has no %s: %s", ability.upper(),
                            answer.get("why") or "not reported")
     _owner.upscalers_pending = frozenset(_owner.upscalers_pending - learned)
-    if not _owner.upscalers_pending:
-        _owner.upscalers_host = None
 
 
 def prepare_upscalers(method: str) -> bool:
@@ -1089,8 +1083,6 @@ def _close_window_host(handle: int, address: int | None = None) -> None:
     if address is not None and _owner.window_host_handles.get(address) == handle:
         del _owner.window_host_handles[address]
     host = _owner.window_hosts.pop(handle, None)
-    if host is not None and _owner.upscalers_host is host:   # the pending answers are read from another live host
-        _owner.upscalers_host = next(iter(_owner.window_hosts.values()), None)
     if host is not None:
         host.close()
 
