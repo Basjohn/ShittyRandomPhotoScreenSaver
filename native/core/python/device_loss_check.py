@@ -159,8 +159,9 @@ def job_stop_record(steps) -> dict | None:
 
 
 def queue_count(state: dict) -> int | None:
+    """The graphics family's queues in use: Qt's, the uploads' from two on, then the compile threads'."""
     value = (state.get("device") or {}).get("queues")
-    return value if type(value) is int and value in (1, 2) else None
+    return value if type(value) is int and value >= 1 else None
 
 
 def resent_in_frame(services: dict, counts: dict, after: dict, count: int) -> bool:
@@ -207,7 +208,7 @@ def judge_loss(loss: dict, state: dict, *, vulkan: bool, swap: bool, reason: str
         if told and really and "pipeline_cache_save" in stop:
             told = str((stop["pipeline_cache_save"] or {}).get("save", "")).startswith("skipped")
         checks["job_service_told_whether_the_device_was_lost"] = (
-            stop is None if queues == 1 else told if queues == 2 else False)
+            False if queues is None else stop is None if queues == 1 else told)
     old, new = loss.get("old_device"), loss.get("new_device")
     before, after = loss.get("qrhi_device_before"), loss.get("qrhi_device")
     checks["one_device_live"] = state.get("vulkan_live_devices") == 1 and state.get("device_alive") is True
@@ -282,8 +283,12 @@ def complete_fixture_warming(scene, image):
     """Finish only explicitly reported pipeline warming before judging this fixture's draw.
 
     No new input is published and a black non-warming result is returned unchanged for the caller's failure gate.
-    The native build-unit count bounds advancement; a broken warm-up cannot turn this into an unbounded wait.
+    A unit still pending is compiled on a thread of its own, which takes time and not frames (a busy machine): that is
+    waited for by the clock, at most ``host_check.SETTLE_S``. Then the native build-unit count bounds the frames; a
+    broken warm-up cannot turn this into an unbounded wait.
     """
+    from host_check import SETTLE_S
+
     observations = []
 
     def observe():
@@ -299,10 +304,17 @@ def complete_fixture_warming(scene, image):
     units = warm.get("build_units")
     if type(units) is not int or not 0 < units <= 32:
         raise RuntimeError(f"loss fixture has invalid/unbounded warm-up units: {units!r}")
-    for _ in range(units + 1):
+    deadline = time.monotonic() + SETTLE_S
+    frames = units + 1
+    while frames:
+        if warm.get("units_pending") and time.monotonic() < deadline:
+            time.sleep(0.002)
+            observations.pop()      # a wait leaves only the frame that ended it
+        else:
+            frames -= 1
         scene.mode.update()
         image = scene.read()
-        state, _warm = observe()
+        state, warm = observe()
         if not str(state.get("last_reason") or "").startswith("warming:"):
             return image, observations
     raise RuntimeError("loss fixture did not complete its reported pipeline warm-up")
@@ -385,10 +397,11 @@ def round_losses(core, engine, app, api: str, folder: Path, photo_paths, *, swap
                 queues = queue_count(state)
                 counts = core.job_counts()
                 checks[prefix + "queue_count_preserved"] = queues is not None and queue_count(state_before) == queues
-                checks[prefix + "one_job_service"] = counts.get("job_services") == (1 if queues == 2 else 0 if queues == 1 else -1)
+                checks[prefix + "one_job_service"] = counts.get("job_services") == (-1 if queues is None else int(queues >= 2))
                 checks[prefix + "resent_through_the_devices_jobs"] = (
-                    resent_through_jobs(services, loss.get("qrhi_device"), len(images)) if queues == 2 else
-                    resent_in_frame(services, counts, jobs_after, len(images)) if queues == 1 else False)
+                    False if queues is None else
+                    resent_in_frame(services, counts, jobs_after, len(images)) if queues == 1 else
+                    resent_through_jobs(services, loss.get("qrhi_device"), len(images)))
             facts["losses"].append({"loss": loss, "comparison": comparison, "draw": draw_observations,
                                     "texture_jobs_before": jobs_before, "texture_jobs": jobs_after, "met": met,
                                     "injection": core.device_create_failures() if vulkan else None,
