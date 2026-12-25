@@ -78,6 +78,10 @@ real work that week):
 - After a landing that changes shader packs, run `tools/regen_qrc.py` in the main checkout too. After a core or audio
   build, copy the modules into the main checkout's `release/` and into your worktree's in the same step: the loader
   refuses old ones. Nothing lands in the main checkout while a product build reads it.
+- **A scene is built whole and rough before any part of it is polished** (26 Dec, the ice). Its film took some ten drawn
+  rounds in three days while the parts that make the picture had none, and a page of ours had already said the film
+  could not reach the mock. After two drawn rounds on one part the whole is judged again; the full proof is taken once a
+  part, at its merge, not once a round; the operator sees the rough whole, not only the finished part.
 - **A cure is asked one question before it is built: does the cause still exist afterwards?** The first cure for motion
   that grows coarse started the clock over; the operator asked "Is that really a root cause solution?", and it was not.
   The brief names the cause and says what will no longer be possible.

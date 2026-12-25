@@ -172,16 +172,25 @@ controls once at the end; three picture rounds at most. The everyday check is th
 the group. What cannot judge: the stored compare of Extruded Bubble, so the other presets are proven by pictures of both
 trees, as before. No limit bends the design.
 
-**What comes next, in order.**
+<a id="whole-scene-first"></a>
 
-1. The film's three faults (joins like fur, blue liquid near the surface, bare small bubbles) are handed in, [as told
-   above](#handover), and wait for the lead and the Visual Auditor. Cold, before that round, the auditor gave of ten
-   against the mock: sheet 6.5, light 6.5, front 6, joins 4.
-2. [Standing crystals](N6_8_Crystals.md): its four proofs before anything else, and [what they need to
-   know](#for-the-builder-of-the-crystals) of the twigs.
-3. The broken [sheet](#research-and-isolated-proofs) with the shafts through its gaps.
-4. [Chunks](#demonstration-7--ice-chunks-below-the-surface), then their break-up and dust.
-5. The [preset](#ice-passage-composition).
+**What comes next: the whole scene first, rough** (lead, 26 Dec, when the operator asked why the ice takes so long). The
+film took some ten drawn rounds while the sheet, the rays through its gap and everything adrift, which make up most of
+the mock, had none. The crystals' page had said on 23 December that no film can have the mock's relief, and the film was
+polished on. So:
+
+1. The film's correction round is handed in as it stands and merged, off in every preset. It gets no round of its own
+   any more.
+2. **The whole scene, rough,** in the real mode at 4K: the preset's water, camera, stream and sun from what Extruded
+   Bubble has; the [sheet](#research-and-isolated-proofs) with one gap and the shafts that start at it; the
+   [lumps](#lumps-not-shards) on the stream, from the stones' body; the film on the bubbles. Each part in its simplest
+   form that reads as ice. One picture beside the mock, and a short film, go to the operator at this point, not after.
+3. **Then always the part that spoils the whole picture most,** at most two drawn rounds on it before the whole is
+   judged again. [Standing crystals](N6_8_Crystals.md) come when the bubbles' frost is that part.
+4. The break-up and its dust, then the [preset](#ice-passage-composition).
+
+What a round owes: pictures and the guards of what it touched. The full set (every control, the other presets beside
+main, the cost at 4K) is taken once for each part, when it is about to be merged.
 
 ## How the mock is built
 
@@ -201,8 +210,8 @@ of its own, as Abyssal Lanterns are: with the ice off a scene runs the program, 
 | A trail of ice dust and tiny bubbles behind each | Wake Trails and their beads | **Dust**: grains placed on the path their bubble or chunk came by, thrown aside, glinting as they turn |
 | Soft veils of current | Haze's murk | Long faint threads along the stream in the water behind, in the backdrop's pack |
 
-**Order.** Frost, then the sheet with its shafts, then chunks, then their break-up and dust, then the preset. Each is
-judged alone over two songs, a pause and idle, and from the side, below and above.
+**Order.** [The whole scene first, rough](#whole-scene-first), then the part that spoils it most. Before a part is
+merged it is judged over two songs, a pause and idle, and from the side, below and above.
 
 **Limits taken.** About 5 compute entries (2 of them once), the shelf's 1 or 2 net passes, 3 draws, 3 buffers, 2 images
 with their copies (at most 8 of the 16) and no new target but the net's. The core needs no change as far as the plan
