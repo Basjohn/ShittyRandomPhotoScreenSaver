@@ -56,6 +56,25 @@ def test_loss_fixture_keeps_black_nonwarming_output_as_a_failed_draw():
     assert not calls and drawn is image and drawn[..., :3].max() == 0
 
 
+def test_loss_fixture_waits_by_the_clock_for_a_unit_its_thread_still_compiles():
+    busy = ({"last_reason": "warming: pipeline", "draws": 0, "warm": {"build_units": 1, "units_pending": 1}}, 0)
+    drawn = ({"last_reason": "", "draws": 1, "warm": {"build_units": 1, "units_pending": 0}}, 123)
+    scene, image, calls = _warm_scene([busy] * 20 + [drawn])      # far more frames than the build has units
+    image, observations = dlc.complete_fixture_warming(scene, image)
+    assert image[..., :3].max() == 123 and calls.count("read") == 20
+    assert [item["draws"] for item in observations] == [1]
+
+
+def test_loss_fixture_gives_up_on_a_unit_that_stays_pending(monkeypatch):
+    import host_check
+
+    monkeypatch.setattr(host_check, "SETTLE_S", 0.02)
+    stuck = ({"last_reason": "warming: stuck", "draws": 0, "warm": {"build_units": 1, "units_pending": 1}}, 0)
+    scene, image, _calls = _warm_scene([stuck] * 200)
+    with pytest.raises(RuntimeError, match="did not complete"):
+        dlc.complete_fixture_warming(scene, image)
+
+
 def test_loss_fixture_never_waits_forever_for_pipeline_warming():
     state = ({"last_reason": "warming: stuck", "draws": 0, "warm": {"build_units": 1}}, 0)
     scene, image, _calls = _warm_scene([state] * 4)
@@ -731,9 +750,17 @@ def test_single_queue_loss_requires_in_frame_recovery_and_valid_queue_facts():
     assert not dlc.resent_in_frame(services, counts, dict(after, in_frame_uploads=1), 2)
     assert not dlc.resent_in_frame(services, {"job_services": 1}, after, 2)
     assert not dlc.resent_in_frame({}, counts, after, 2)
-    for invalid in (None, 0, 3, True, "1"):
+    for invalid in (None, 0, -1, True, "1"):
         state["device"]["queues"] = invalid
         assert not dlc.judge_loss(loss, state, vulkan=True, swap=True)["valid_queue_count"]
     state["device"]["queues"] = 1
     loss["lost_device_teardown"] = TEARDOWN
+    assert not dlc.judge_loss(loss, state, vulkan=True, swap=True)["job_service_told_whether_the_device_was_lost"]
+
+
+def test_a_device_with_compile_queues_is_judged_as_one_with_a_job_service():
+    loss, state = _vulkan_swap()
+    state["device"]["queues"] = 5
+    assert all(dlc.judge_loss(loss, state, vulkan=True, swap=True).values())
+    loss["lost_device_teardown"] = TEARDOWN[1:]        # its service's stop is missing
     assert not dlc.judge_loss(loss, state, vulkan=True, swap=True)["job_service_told_whether_the_device_was_lost"]

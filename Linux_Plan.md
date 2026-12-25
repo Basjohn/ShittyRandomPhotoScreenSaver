@@ -239,10 +239,11 @@ Use selected profile/API cases with explicit capability limits and separately at
   95% usage checkpoint merge only coherent proved slices and document the rest in this plan; don't spend the
   last allowance on cleanup-dependent or long-running work.
 - [ ] Lead: close all owned Linux test processes, retain cited evidence and terminate Debian only when idle and
-  exclusively safe to do so. Distinguish source, compile/import, headless software, WSLg, installed/frozen and
-  physical-desktop gates; record skipped/awaiting validation with reason. The absence of a native Linux PC,
-  Flathub publication or unauthorized frozen/visible test must not hold the Current Plan's next Settings step.
-  Keep remaining unrelated Linux work in the backlog below, not as another global prerequisite.
+  exclusively safe to do so. Distinguish source, compile/import, headless software, WSLg and installed/frozen gates;
+  record what was skipped, with its reason. Flathub publication or an unauthorized frozen/visible test must not hold the
+  Current Plan's next Settings step, and a native Linux PC is never asked for ([the
+  rule](Docs/Guardrails.md#hardware-we-never-have)). Keep remaining unrelated Linux work in the backlog below, not as
+  another global prerequisite.
 
 ### Existing Linux backlog (not promoted as a new global gate)
 
@@ -323,9 +324,6 @@ Use selected profile/API cases with explicit capability limits and separately at
   Windows-only test assumptions (Steam storage, Task Scheduler harness, ClipCursor, Ctrl+Y redo, QFontInfo
   weight reporting).
 - [ ] Remaining Linux failures (the suite on Vulkan in Debian, 20 Dec; everything else from the 7 Dec list is fixed):
-  - Neon Lake's extended basin (`test_neon_terrain_extent`, a full-size basin past 65 cells): the shore tracer's
-    compute passes on the grown grid flip 5 of 4225 water/land flags near the shoreline on Mesa d3d12 (float order);
-    the base grid matches Windows exactly. Judge on a native Linux GPU; never loosen.
   - Batch-only reds that pass alone and with their own file (`test_native_record_identity` Shockwave Grid, the Studio
     composition/glyph round trips): cross-file state in a shared process, Hygiene's state-leak box.
   - Container environment, not seen in the 20 Dec failures but unverified since: proxy variables and no IPv6
@@ -473,8 +471,8 @@ resurrect a parallel long-lived branch, reset main or rewrite history.
   Windows artifact/ABI pairing, Linux stage, outstanding test processes and cleanup state before long commands.
   The existing 95% usage checkpoint remains; do not wait for a complete port to commit a safe slice. If stopped
   mid-slice, leave main usable and report the unmerged work rather than weaken a gate.
-- Any real Linux physical-desktop or operator-controlled frozen/visible gate remaining after bounded §2 work
-  stays explicit. Proceed to the next global task without making the Linux backlog a new priority.
+- Any operator-controlled frozen/visible gate remaining after bounded §2 work stays explicit; a physical desktop is no
+  gate (§3). Proceed to the next global task without making the Linux backlog a new priority.
 
 ## 7. Unrelated findings (not Linux work)
 

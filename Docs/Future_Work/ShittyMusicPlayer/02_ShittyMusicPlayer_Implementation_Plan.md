@@ -146,9 +146,10 @@ Step 2b, from the operator's question on 23 December. Measured in the Dashboard 
 plug-in for them are about 20 MB, with Qt Multimedia about 22 MB. Two small players are all that uses them:
 `core/audio/notification_sound.py` (the new-mail sound, a file the user picks) and `core/audio/jedi_mode_sound.py` (a
 bundled MP3). The shared output works on Windows (the operator's first real run with the test player, 23 December:
-"Working well so far"); a run on a real Linux device is still owed. Then both play through the audio core. Then Qt
-Multimedia and FFmpeg leave the Screensaver, the Dashboard and the Linux product, and their notices and build checks go
-with them.
+"Working well so far"). On Linux its proof is the sound server that leads nowhere, on GitHub's machine: a real device
+there [will never be tried](../../Guardrails.md#hardware-we-never-have) and holds nothing up. Both play through the
+audio core. Then Qt Multimedia and FFmpeg leave the Screensaver, the Dashboard and the Linux product, and their notices
+and build checks go with them.
 
 To settle in that step:
 

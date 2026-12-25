@@ -135,7 +135,10 @@ below.
   files, the resize and the resting card pass (367 tests), and each method's takeover is as it was
   (`20261224_second_module`).
 
-**Beside it, not in this build:**
+<a id="beside-step-1"></a>
+
+**Beside it, not in this build.** 1d and the settled feature's frame have their own place in the core's order
+(`Current_Plan.md`, 5); the comments go with the next change that touches the file:
 
 - [ ] **1d, a drag of small steps.** At 6 x 3 pixels a step a frame costs 1.1 to 1.6 ms more than Native's with DLSS and
   FSR, 1.4 to 1.6 times (R-315). Likely the scaled targets, made again at each step because their allocation is exact,
@@ -150,12 +153,13 @@ below.
 
 ## Step 2. Facts are plain fields, and `state()` makes the JSON (finding 8)
 
-**Written on 26 December, [~] until the module is built and proved.**
+**Done, 26 December (ABI 90).** Proved on the operator's card: the composite, backdrop and Spectrum checks pass, and
+91 frames of each of the ten modes are the same bytes on ABI 89 and 90.
 
-- [~] `CompositeItem::updatePaintNode`: `SyncFacts` in `composite.cpp`, kept where the `QJsonObject` was, under the same
+- [x] `CompositeItem::updatePaintNode`: `SyncFacts` in `composite.cpp`, kept where the `QJsonObject` was, under the same
   mutex; its `toJson()` runs in `state()` alone. The window's pixels are read once a sync, not twice.
-- [~] The backdrop's node: `NodeFacts` in `backdrop.cpp`, likewise.
-- [~] Spectrum: `spectrumBlock` fills a `SpectrumFacts`. `StreamSource` keeps no facts of its own any more: it asks its
+- [x] The backdrop's node: `NodeFacts` in `backdrop.cpp`, likewise.
+- [x] Spectrum: `spectrumBlock` fills a `SpectrumFacts`. `StreamSource` keeps no facts of its own any more: it asks its
   subclass (`recordedFacts()`), and a failed record's two facts come from its own flag. So nothing empty is handed over,
   and a failure builds no JSON either. The block's members nobody packs are listed once a program, not once a record.
 - **Two facts are gone,** `segments` and `height_scale`: nothing read them, and they were two rules of the bar's height
@@ -171,18 +175,22 @@ The gain is small: if it is not to be seen, say so and keep the change for its s
 
 ## Step 3. One admission on both systems (finding 16)
 
-**Written on 26 December (ABI 90), [~] until the module is built and proved.**
+**Done, 26 December (ABI 90).** Every round named below passes on the operator's card. The rounds `lost` and `retry` had
+failed on ABI 89 as well: the check counted frames where a compile takes time, and knew no device with compile queues.
+Repaired with this step. *On Linux* (Debian 13, Mesa's software device): `lost`, `retry` and `lists` pass, and the
+Screensaver draws its photo, Visualizer card and clock on Vulkan with no log finding. The two window rounds need a
+second display and did not run there.
 
-- [~] `DeviceAdmission` on both systems, in the place of `LinuxVulkanAdmission`. On Windows its kind is `Default`,
+- [x] `DeviceAdmission` on both systems, in the place of `LinuxVulkanAdmission`. On Windows its kind is `Default`,
   `valid` is true and nothing else is read. A host without a window's surface to ask gets it from `admitDevice()` on
   both.
-- [~] One signature and one body each: `VulkanDevice::create`, `takeKeptDevice`, `replaceDevice` and their callers; an
+- [x] One signature and one body each: `VulkanDevice::create`, `takeKeptDevice`, `replaceDevice` and their callers; an
   admission that is not valid is refused in `create` itself. What the systems do choose apart, the physical device and
   the queue family, is one function, `chooseDevice`. 29 platform switches are left of the 50 in these four files.
-- [~] Every list the loader or a driver gives in two calls (extensions, layers, physical devices) goes through one
+- [x] Every list the loader or a driver gives in two calls (extensions, layers, physical devices) goes through one
   function that checks both answers. `VK_INCOMPLETE` asks again, three times in all; after that what was given is taken,
   each entry of it being true.
-- [~] **Not as planned: a failed instance list refuses the instance.** Going on with none would have made an instance on
+- [x] **Not as planned: a failed instance list refuses the instance.** Going on with none would have made an instance on
   Windows that can give no window a surface, found out at the first window; refused with its reason, the same start
   turns to OpenGL. So does an instance without the window's surface extension, and a device without `VK_KHR_swapchain`
   is refused on Windows too: both were checked on Linux alone.
