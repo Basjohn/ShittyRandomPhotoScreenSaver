@@ -542,6 +542,12 @@ Guided Setup follow-ups and a theme catalogue release question.
     waste is a second store of the open mode, or edits landing in the wrong mode's Custom: the trap above is tested
     first.
 
+- [ ] **A run on OpenGL says so where one sees it (lead, 26 Dec).** The operator wants OpenGL as the last resort and
+  never silently. A failure no longer costs a second start on OpenGL, and the setting is never written. But the only
+  words on screen are the line "This Start Runs On OpenGL" with its reason in Settings, Display, Quality, which nobody
+  opens by chance; the rest is in the log. To build: Settings names it once at the top when it opens, in plain words
+  and with a way to that row. Never on the photos.
+
 - [ ] **The Reddit card after Reddit closed its doors (found 26 Dec, the operator asked).** [All five
   sources](../Reference/Reddit.md) are down, three of them for good. **Decided (operator, 26 Dec): nothing is changed
   until Arctic Shift's maintainer is back.** Looked at again when it answers, or when its maintainer gives it up ([its
