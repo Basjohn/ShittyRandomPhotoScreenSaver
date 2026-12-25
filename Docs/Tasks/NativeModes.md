@@ -80,9 +80,10 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
     (baseline, music matrix, exact-fidelity and speed proofs) in the Backlog section.
 <a id="n5-6-extruded-bubble"></a>
 
-- [ ] **N5.6 Extruded Bubble residuals** (the port is merged; the mode is native and registered on Vulkan). The
-  [native port playbook](../Guides/Native_Port_Playbook.md) owns its shader and pass contracts; references under
-  `D:/Temp/Scratch/SRPSS/fast_proof/eb_n56_r251` and `.artifacts/evidence/native_core/n5_6/`.
+- [ ] **N5.6 Extruded Bubble residuals** (the port is merged; the mode is native and registered on Vulkan). The [native
+  port playbook](../Guides/Native_Port_Playbook.md) owns its shader and pass contracts; evidence under
+  `.artifacts/evidence/native_core/n5_6/`; its references are the small stored set
+  (`tools/baselines/reactivity/extruded_bubble_*`).
   - [ ] E8's drift slot shrink: the whole drift window per record is up to 384 KB (limit 2 MiB). Performance work,
     parked with section 1's step 8.
   - [ ] Confirm each of these was judged at the merge's P and T, and open a box for any that was not: whether the
@@ -121,6 +122,17 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
     program with the depth clears. N4.j for both is the two-slot `Reflection` on two mode textures.
   - [ ] The glow and shafts composite paths at `fade="none"` have never been drawn on hardware; prove them at their
     first consumer.
+  - [ ] <a id="sphere-proof"></a>**Sphere gets its stored proof (operator, 25 Dec: some night, in the background, by the
+    same rules as the others).** This lifts the deferral of 1 December.
+    1. First the [round spots](VisualImprovements.md) (box 14), for they move its pictures; then the material is frozen.
+    2. By day, about as long as another Tier 2 mode took: a frozen fixture `sphere_tier2_fixture.json`; the windows and
+       sentinels chosen once from Sphere's own responses (its zones, the voice's places, the hits' lights, the
+       fragments), as the [guide](../Guides/Fast_Reactivity_Baselines.md) says in 4 to 9 and shows for the others in
+       18.6 to 18.12. The inventory has a proposal already: `reactivity_plan --mode sphere`.
+    3. At night, in the background, silent and with no window: capture, then compare, High and Vulkan only. The
+       set is a few hundred KB (`sphere_L.json.xz`, `sphere_P_vulkan.json.xz`); no frames are kept.
+    4. Done when the compare is identical, a deliberately wrong control fails, `sphere` leaves the deferred list in
+       `reactivity_store.py`, and the guide's table (1.1), section 8 and `Performance.md` say it is protected.
   - [ ] Sphere's three outtake overlay draws run every frame with every fragment discarded unless the record u32
     that skips an entry (Extruded Bubble's box) is used: cost only; if the lead drops that box, record Sphere's cost.
 

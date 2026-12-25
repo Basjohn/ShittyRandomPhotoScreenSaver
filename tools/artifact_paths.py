@@ -118,7 +118,7 @@ WORKTREE_TARGETS = "worktrees"
 # What must outlive every cleanup and is nobody's proof: profile copies, approved pictures, collected songs, test material.
 KEEP_ROOT = Path(r"D:\SRPSS_Keep")
 # Long-term control data that no cleanup ever deletes (proof guide sections 6 and 7).
-PROTECTED_REFERENCES_NAME = "references"
+PROTECTED_REFERENCES_NAME = "transition_references"
 PROTECTED_FILE_NAME = "native_render_parity.json"
 _LAYOUT_LINKED = False
 
@@ -200,7 +200,7 @@ def _ensure_layout() -> None:
 
 
 def is_protected(path: str | Path) -> bool:
-    """True for ``<drive root>/fast_proof/references`` and everything under it, and for every file named
+    """True for ``<drive root>/fast_proof/transition_references`` and everything under it, and for every file named
     ``native_render_parity.json``: cleanups never delete these."""
     candidate = Path(path)
     if candidate.name == PROTECTED_FILE_NAME:

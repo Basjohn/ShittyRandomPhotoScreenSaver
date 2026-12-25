@@ -183,12 +183,12 @@ def test_retire_names_no_junction_target_outside_the_worktrees_own_drive_folder(
 
 def test_fast_proof_references_and_accepted_hashes_are_protected(tmp_path, monkeypatch):
     drive = artifact_paths.SCRATCH_DRIVE_ROOT
-    assert artifact_paths.is_protected(drive / "fast_proof" / "references")
-    assert artifact_paths.is_protected(drive / "fast_proof" / "references" / "bubble" / "take.bin")
+    assert artifact_paths.is_protected(drive / "fast_proof" / "transition_references")
+    assert artifact_paths.is_protected(drive / "fast_proof" / "transition_references" / "check" / "key.npz")
     assert artifact_paths.is_protected(tmp_path / "anywhere" / "native_render_parity.json")
     # controls: ordinary scratch and a look-alike sibling are not protected
     assert not artifact_paths.is_protected(drive / "scratch" / "o" / "1_run")
-    assert not artifact_paths.is_protected(drive / "fast_proof" / "references_old")
+    assert not artifact_paths.is_protected(drive / "fast_proof" / "transition_references_old")
 
     now = time.time()
     with artifact_paths.use_root(tmp_path / ".artifacts") as root:

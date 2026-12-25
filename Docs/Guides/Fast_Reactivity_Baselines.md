@@ -399,11 +399,12 @@ proof run.
 Tier 2 may retain the stable code-defined fingerprint configuration (`owner_render_parity.VARIANTS["a"]`) where it
 continues to exercise the admitted ranges. Its digest is stored with the set.
 
-**Sphere is a placeholder, intentionally unprotected (operator, 1 Dec).** Its current reactivity is poor and does
-not yet need a regression baseline. Leave its proposed material unadmitted; skip response selection, branch proof
-and replacement captures. The inventory must report this deferral and acceptance execution must refuse rather
-than imply protection. Sphere does not block completion of the other modes' proofing. Existing geometry/fullscreen
-checks remain valid separate functional evidence; establish useful reactivity before later admitting its readings.
+**Sphere is a placeholder, intentionally unprotected (operator, 1 Dec), until its admission is built; the operator
+ordered it on 25 Dec ([task](../Tasks/NativeModes.md#sphere-proof)).** Its reactivity was poor then and needed no
+regression baseline. Until that task is done, leave its proposed material unadmitted; skip response selection, branch
+proof and replacement captures. The inventory must report this deferral and acceptance execution must refuse rather than
+imply protection. Sphere does not block completion of the other modes' proofing. Existing geometry/fullscreen checks
+remain valid separate functional evidence; establish useful reactivity before later admitting its readings.
 
 A change to an acceptance fixture is an explicit re-baseline decision.
 

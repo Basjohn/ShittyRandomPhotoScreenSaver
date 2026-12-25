@@ -46,7 +46,8 @@ Context
   the operator. Gates for every box: touched layers' stored digests and the reactivity store compare unchanged; GPU ms,
   GPU %, clock and fps before and after on D1, under whatever load runs. The full reactivity check runs once per mode,
   after all its optimisations pass (operator, 29 Nov: fast checks, never several 60 s songs redrawn pixel by pixel).
-- Reactivity references: `Docs/Guides/Fast_Reactivity_Baselines.md` (1.1 and 9.2). Sphere stays unprotected.
+- Reactivity references: `Docs/Guides/Fast_Reactivity_Baselines.md` (1.1 and 9.2). Sphere stays unprotected until its
+  [proof](NativeModes.md#sphere-proof) is made.
 - The other step 8 items stay in their boxes: the Vulkan path's CPU cost (Performance), the Studio's screen-sized hidden
   host, the json and per-key settings residuals.
 
