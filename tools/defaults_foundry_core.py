@@ -36,6 +36,23 @@ NON_IMPORTABLE_PREFIXES: tuple[tuple[str, ...], ...] = (
     ("widgets", "weather", "location"),
     ("widgets", "weather", "latitude"),
     ("widgets", "weather", "longitude"),
+    # One machine's displays and folders.
+    ("display", "monitor_bindings"),
+    ("widgets", "monitor_bindings"),
+    ("sources", "rss_save_directory"),
+    # One person's own theme, favourites, accounts and games.
+    ("appearance", "custom"),
+    ("appearance", "favourites"),
+    ("widgets", "gmail", "account_slot"),
+    ("widgets", "gmail", "filter_label"),
+    ("widgets", "abandonment_issues", "never_show_appids"),
+    ("widgets", "abandonment_issues", "pinned_appid"),
+    ("widgets", "achievement_pulse", "custom_appid"),
+    # Which conversions a profile has been through; the defaults state their own.
+    ("appearance", "conversion"),
+    ("widgets", "global", "opacity_base_version"),
+    ("widgets", "steam", "switch_version"),
+    ("widgets", "spotify_visualizer", "bubble_gradient_semantics_version"),
 )
 
 # Existing canonical leaves in these paths are deliberately not exposed in the
@@ -48,6 +65,8 @@ NON_EDITABLE_PREFIXES: tuple[tuple[str, ...], ...] = (
     ("widgets", "custom_layout"),
     ("widgets", "custom_layout_restore"),
     ("widgets", "layout_slots"),
+    # Written by the editor itself from the preset chosen for a mode.
+    ("widgets", "spotify_visualizer", "preset_references"),
 )
 
 _PRIVATE_EXACT = frozenset(

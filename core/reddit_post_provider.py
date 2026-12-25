@@ -31,13 +31,14 @@ REDDIT_PROVIDER_PULLPUSH = "pullpush"
 REDDIT_PROVIDER_PUBLIC_JSON = "public_json"
 REDDIT_PROVIDER_HTML = "html"
 REDDIT_PROVIDER_ARCTIC_SHIFT = "arctic_shift"
-_VALID_PROVIDER_IDS = {
+#: Every provider ``widgets.reddit.provider`` may name, in the order Settings lists them.
+REDDIT_PROVIDER_IDS = (
+    REDDIT_PROVIDER_ARCTIC_SHIFT,
     REDDIT_PROVIDER_RSS,
+    REDDIT_PROVIDER_HTML,
     REDDIT_PROVIDER_PULLPUSH,
     REDDIT_PROVIDER_PUBLIC_JSON,
-    REDDIT_PROVIDER_HTML,
-    REDDIT_PROVIDER_ARCTIC_SHIFT,
-}
+)
 REDDIT_SOURCE_HTML_OLD = "html_old"
 REDDIT_SOURCE_HTML_WWW = "html_www"
 _SESSION_PRIMARY_SOURCE_BY_CACHE_KEY: dict[str, str] = {}
@@ -150,7 +151,7 @@ def normalize_reddit_provider_id(raw: object) -> str:
     """Normalize persisted/provider input to a supported provider id."""
 
     provider_id = str(raw or "").strip().lower()
-    if provider_id in _VALID_PROVIDER_IDS:
+    if provider_id in REDDIT_PROVIDER_IDS:
         return provider_id
     from core.settings.default_contract import require_canonical_default
 

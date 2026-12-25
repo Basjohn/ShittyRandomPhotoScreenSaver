@@ -243,21 +243,35 @@ nothing. Any Foundry must remain import-safe, must not carry its own product-def
 private/machine-local state on import, and must never mutate installed user settings merely because defaults are being
 edited.
 
+The files may change while the window is open (a merge, another session). A save then reads them again and puts the
+unsaved edits on top; a setting changed in both places stops the save once and is named. **Undo Most Recent Save** works
+only while the files still hold exactly what that save wrote, so it never takes back a later change.
+
+**Import SST / JSON** takes an exported SST or any one of a stored profile's files, and then reads the whole profile
+(`owner_files.load_profile_files`, which only reads). Presets come in by name, at the place they hold today. What
+belongs to one person or machine stays out: folders, feeds, places, displays, accounts, games, a theme that is not
+shipped, a mode's Custom preset (`NON_IMPORTABLE_PREFIXES`, `_settle_personal_choices`). A text setting is chosen from
+the values its own declaration names (`text_options`), and a value the list does not know is shown, never replaced.
+
 Finding values (operator UX pass, 2026-10-10): **All Settings** shows every default as stored, each section's loose
 values first and its subsections sorted by label (a transition's own section reads as its Settings name, e.g.
 `blockspin` as 3D Block Spins). **By Transition** gathers each registered transition into one row, named and sorted as
 in Settings, whose value reads On/Off, Random Pool and its duration; opening it shows Activated, In Random Pool,
 Duration and every value of its own section (`TransitionDescriptor.settings_section`), and **All Transitions** holds the
-shared ones. Both views edit the same paths. **Changed Only** shows just the unsaved edits (in the Dashboard view also
-every Dashboard difference); a matching section in a search shows everything inside it.
+shared ones. **By Visualizer** gives each mode one row that reads On/Off, the preset it starts on by name and which mode
+a new profile opens on; opening it shows Enabled, Default Preset (a list of names, without Custom, which a new profile
+does not have) and the mode's own settings, and **All Visualizers** holds Opens First and the shared ones. A save is
+refused while the mode that opens first is off. All views edit the same paths. **Changed Only** shows just the unsaved
+edits (in the Dashboard view also every Dashboard difference); a matching section in a search shows everything inside
+it.
 
 ## Visualizer / CUSTOM defaults
 
 A mode's default preset is its first one, whichever stands there now: swapping presets in the Studio or by hand needs no
 edit here. To start a mode on another one, name it in `widgets.spotify_visualizer.preset_references` ([Persisted Input
 Compatibility](../Architecture/Persisted_Input_Compatibility.md), "Visualizer preset references"). In the Defaults
-editor change the mode's `preset_<mode>` number; saving names the preset it stands for, and number 0 takes the name away
-again.
+editor choose the mode's Default Preset; saving stores its name, so it stays that preset wherever it is moved. Choosing
+the first one takes the name away again.
 
 Visualizer default changes require registry/field-spec, curated preset and import/export review plus
 runtime-shaped validation when visible behavior changes. Curated preset JSON is a separate authored overlay

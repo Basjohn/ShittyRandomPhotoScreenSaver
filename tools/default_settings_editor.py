@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import os
 from copy import deepcopy
@@ -94,8 +95,11 @@ PATH_ROLE = int(Qt.ItemDataRole.UserRole) + 1
 VALUE_ROLE = int(Qt.ItemDataRole.UserRole) + 2
 TYPE_ROLE = int(Qt.ItemDataRole.UserRole) + 3
 TRANSITION_ROLE = int(Qt.ItemDataRole.UserRole) + 4
+MODE_ROLE = int(Qt.ItemDataRole.UserRole) + 5
 VIEW_ALL = "all"
 VIEW_TRANSITIONS = "transitions"
+VIEW_VISUALIZERS = "visualizers"
+_VISUALIZER_PATH = ("widgets", "spotify_visualizer")
 # Per-transition maps under ``transitions`` keyed by the transition's Settings name, with the
 # label each gets in the By Transition view.
 _TRANSITION_NAME_MAPS = (("activation", "Activated"), ("pool", "In Random Pool"), ("durations", "Duration (ms)"))
@@ -142,6 +146,7 @@ _PROFILE_LOCAL_IMPORT_PATHS = (
 _TEXT_OPTIONS_BY_PATH: dict[tuple[str, ...], tuple[str, ...]] = {
     ("display", "mode"): ("fill", "fit", "shrink", "stretch", "center"),
     ("display", "render_backend_mode"): ("vulkan", "opengl"),
+    ("display", "resample_filter"): ("smooth", "hamming", "lanczos"),
     ("input", "halo_shape"): (
         "circle",
         "ring",
@@ -162,8 +167,6 @@ _TEXT_OPTIONS_BY_PATH: dict[tuple[str, ...], tuple[str, ...]] = {
         "custom",
     ),
     ("widgets", "gmail", "date_display_mode"): ("relative", "numeric", "words"),
-    ("widgets", "media", "provider"): ("spotify", "musicbee"),
-    ("widgets", "reddit", "provider"): ("rss", "html", "pullpush", "public_json"),
     ("widgets", "steam", "privacy_mode"): ("Strict", "Balanced", "Rich"),
     ("widgets", "weather", "icon_alignment"): ("LEFT", "RIGHT"),
 }
@@ -171,6 +174,102 @@ _TEXT_OPTIONS_BY_KEY: dict[str, tuple[str, ...]] = {
     "display_mode": ("digital", "analog"),
     "format": ("12h", "24h"),
 }
+
+def _declared_choices(path: tuple[str, ...]) -> tuple[str, ...]:
+    """What the app itself declares a text setting may hold, read from the declaration Settings draws its control from,
+    so a choice added there is offered here without an edit. Empty when that place declares none."""
+    if path == ("widgets", "media", "provider"):
+        from core.media.provider_registry import iter_media_providers
+
+        return tuple(provider.provider_id for provider in iter_media_providers())
+    if path == ("widgets", "reddit", "provider"):
+        from core.reddit_post_provider import REDDIT_PROVIDER_IDS
+
+        return REDDIT_PROVIDER_IDS
+    if len(path) == 2 and path[0] == "scene3d":
+        from core.settings import scene3d_quality as quality
+        from core.settings.scene3d_quality_features import FEATURE_CHOICES, QUALITY_FEATURES
+
+        key = path[1]
+        if key == "detail":
+            return quality.SCENE3D_GENERAL_CHOICES
+        if key in ("transitions_detail", "visualizers_detail"):
+            return quality.SCENE3D_FAMILY_CHOICES
+        if key.endswith("_detail"):
+            return quality.SCENE3D_ENTRY_CHOICES
+        for feature in QUALITY_FEATURES.values():
+            if key.endswith(f"_{feature.feature_id}"):
+                return feature.choices or FEATURE_CHOICES
+    if len(path) == 3 and path[0] == "transitions":
+        from rendering.transition_settings import Choice, transition_settings
+
+        spec = transition_settings(path[1])
+        if spec is not None and path[2] == "direction" and spec.directions is not None:
+            return spec.directions.choices
+        for control in spec.all_controls if spec is not None else ():
+            if isinstance(control, Choice) and control.field == path[2]:
+                return control.choices
+    if len(path) == 3 and path[:2] == ("widgets", "spotify_visualizer"):
+        from core.settings.visualizer_mode_settings import Choice as ModeChoice, spec_control
+
+        control = spec_control(path[2])
+        if isinstance(control, ModeChoice) and all(isinstance(choice, str) for choice in control.choices):
+            return tuple(control.choices)
+    return ()
+
+
+def text_options(path: tuple[str, ...]) -> tuple[str, ...]:
+    """The values a text setting is chosen from; empty for free text."""
+    return _TEXT_OPTIONS_BY_PATH.get(path) or _declared_choices(path) or _TEXT_OPTIONS_BY_KEY.get(path[-1], ())
+
+
+def _preset_mode(path: Any) -> str | None:
+    """The Visualizer mode whose default preset ``path`` holds."""
+    from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_preset_key
+
+    if not isinstance(path, tuple) or path[:-1] != _VISUALIZER_PATH:
+        return None
+    return next((mode for mode in VISUALIZER_MODE_IDS if get_preset_key(mode) == path[-1]), None)
+
+
+def value_choices(path: Any) -> tuple[tuple[str, Any], ...]:
+    """``(what is shown, what is stored)`` for a setting chosen from a list; empty when it is typed.
+
+    A mode's Custom preset is not offered: a new profile has none."""
+    if not isinstance(path, tuple):
+        return ()
+    mode = _preset_mode(path)
+    if mode is not None:
+        from core.settings.visualizer_preset_indices import get_custom_preset_index
+        from core.settings.visualizer_presets import get_preset_names
+
+        custom = get_custom_preset_index(mode)
+        return tuple((name, slot) for slot, name in enumerate(get_preset_names(mode)) if slot != custom)
+    if path == (*_VISUALIZER_PATH, "mode"):
+        from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
+
+        return tuple((one.display_name, one.mode_id) for one in iter_all_visualizer_mode_descriptors())
+    return _theme_choices_for_path(path) or tuple((option, option) for option in text_options(path))
+
+
+def shown_value(path: tuple[str, ...], value: Any) -> str:
+    """A value as the list shows it: a preset or a mode by its name, everything else as it is stored."""
+    if _preset_mode(path) is not None or path == (*_VISUALIZER_PATH, "mode"):
+        return next((name for name, stored in value_choices(path) if stored == value), format_value(value))
+    return format_value(value)
+
+
+def visualizer_defaults_fault(model: Mapping[str, Any]) -> str:
+    """Why a new profile could not start as these defaults say, or ""."""
+    section = get_path(model, _VISUALIZER_PATH, {})
+    states, first = section.get("mode_activation", {}), section.get("mode")
+    if not any(states.values()):
+        return "Every Visualizer mode is off. At least one has to be on."
+    if not states.get(first):
+        return (f"A new profile opens on {shown_value((*_VISUALIZER_PATH, 'mode'), first)}, which is off. "
+                "Turn it on, or let another mode open first.")
+    return ""
+
 
 # Theme-selection defaults whose value is a portable theme id. The Foundry edits
 # these through a discovered-theme dropdown (name shown, id stored) so the shipped
@@ -254,7 +353,17 @@ def editable_base_settings(source_settings: Mapping[str, Any]) -> dict[str, Any]
                 apply_preset_overlay=False,
                 resolve_preset_indices=False,
             )
+            _place_named_presets(widgets["spotify_visualizer"])
     return editable
+
+
+def _place_named_presets(section: dict[str, Any]) -> None:
+    """Point each mode's number at the preset its stored name means today, wherever that one stands by now."""
+    from core.settings.visualizer_mode_registry import get_preset_key
+    from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY, resolve_preset_index_from_mapping
+
+    for mode in section.get(PRESET_REFERENCES_KEY, {}):
+        section[get_preset_key(mode)] = resolve_preset_index_from_mapping(mode, section)
 
 
 def build_canonical_default_source(
@@ -423,10 +532,65 @@ def _remove_import_path(mapping: dict[str, Any], dotted_path: str) -> bool:
     return True
 
 
+def _whole_profile(path: Path, payload: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """The joined profile ``path`` is one owner file of, or ``None`` when it is no part of a stored profile."""
+    from core.settings.owner_files import LAYOUT_VERSION, OWNERS, load_profile_files, owner_paths
+
+    owner = payload.get("owner")
+    if owner is None and not ("metadata" in payload and payload.get("version") == LAYOUT_VERSION):
+        return None
+    stem = path.stem.removesuffix(f".{owner}") if owner in OWNERS else path.stem
+    main_path = path.with_name(stem + path.suffix)
+    if path not in owner_paths(main_path).values():
+        raise ValueError(f"{path.name} is one part of a profile, but its other files are not beside it.")
+    loaded = load_profile_files(main_path, str(payload.get("profile", "")))
+    if loaded.failures or loaded.snapshot is None:
+        raise ValueError(f"{main_path.name}: the profile cannot be read whole ({', '.join(loaded.failures) or 'main'}).")
+    return loaded.snapshot
+
+
+def _settle_personal_choices(settings: dict[str, Any]) -> list[str]:
+    """Turn choices that only mean something in the snapshot's own profile into ones a new profile can have.
+
+    A Visualizer preset is stored by name and the number is only its place, so the number becomes the named preset's
+    place today; a mode on its Custom preset, and a theme that is not shipped, stay as the defaults have them."""
+    from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_preset_key
+    from core.settings.visualizer_preset_indices import get_custom_preset_index, resolve_preset_index_from_mapping
+
+    skipped: list[str] = []
+    widgets = settings.get("widgets")
+    section = widgets.get("spotify_visualizer") if isinstance(widgets, Mapping) else None
+    if isinstance(section, Mapping):
+        section = dict(section)
+        for mode in VISUALIZER_MODE_IDS:
+            key = get_preset_key(mode)
+            if key not in section:
+                continue
+            slot = resolve_preset_index_from_mapping(mode, section)
+            if slot == get_custom_preset_index(mode):
+                del section[key]
+                skipped.append(f"widgets.spotify_visualizer.{key} [the profile's own Custom preset]")
+            else:
+                section[key] = slot
+        settings["widgets"] = {**widgets, "spotify_visualizer": section}
+    appearance = settings.get("appearance")
+    if isinstance(appearance, Mapping) and "selected_id" in appearance:
+        shipped = {theme_id for _name, theme_id in _theme_choices_for_path(_THEME_DEFAULT_PATH) or ()}
+        if appearance["selected_id"] not in shipped:
+            settings["appearance"] = {key: value for key, value in appearance.items() if key != "selected_id"}
+            skipped.append("appearance.selected_id [not a shipped theme]")
+    return skipped
+
+
 def load_importable_settings_snapshot(path: Path) -> ImportedDefaults:
-    """Load an SST/main-settings JSON snapshot without importing private state."""
+    """Load an exported SST or a settings profile without importing private state.
+
+    A profile is stored as several owner files; whichever of them is chosen, the whole profile is read, by the same
+    reader the app starts with (it only reads). Older and hand-made one-file snapshots are read as they stand."""
     loaded = json.loads(Path(path).read_text(encoding="utf-8"))
     root: Any = loaded.get("snapshot", {}) if isinstance(loaded, Mapping) and "snapshot" in loaded else loaded
+    if isinstance(loaded, Mapping):
+        root = _whole_profile(Path(path), loaded) or root
     if not isinstance(root, Mapping):
         raise ValueError("The selected file does not contain a settings mapping")
 
@@ -444,6 +608,7 @@ def load_importable_settings_snapshot(path: Path) -> ImportedDefaults:
     for dotted_path in _PROFILE_LOCAL_IMPORT_PATHS:
         if _remove_import_path(normalized, dotted_path):
             skipped.append(dotted_path)
+    skipped.extend(_settle_personal_choices(normalized))
     return ImportedDefaults(
         settings=normalized,
         removed_secret_fields=steam_removed + private_removed,
@@ -576,7 +741,7 @@ def _valid_text_hint(path: tuple[str, ...]) -> str:
             "Middle Right, Bottom Left, Bottom Center, Bottom Right; Custom or Follow Media "
             "only when the corresponding Position control offers it."
         )
-    options = _TEXT_OPTIONS_BY_PATH.get(path) or _TEXT_OPTIONS_BY_KEY.get(path[-1])
+    options = text_options(path)
     if options:
         return "Valid text values: " + ", ".join(options) + "."
 
@@ -656,12 +821,28 @@ def default_undo_path() -> Path:
     return local_root / "SRPSS" / "DefaultSettingsEditor" / "most_recent_undo.json"
 
 
+def _sources_digest(base_source: str, overrides_source: str) -> str:
+    return hashlib.sha256("\0".join((base_source, overrides_source)).encode("utf-8")).hexdigest()
+
+
+def undo_blocker(path: Path, base_source: str, overrides_source: str) -> str:
+    """Why the recorded save cannot be undone, or "" when undoing it takes back that save and nothing else."""
+    if read_undo_sources(path) is None:
+        return "There is no save to undo."
+    if json.loads(path.read_text(encoding="utf-8")).get("saved_sha256") != _sources_digest(base_source, overrides_source):
+        return "The defaults were changed again after that save, outside this window; undoing it would lose that change."
+    return ""
+
+
 def write_undo_record(
     source_text: str,
     path: Path | None = None,
     *,
     base_source_text: str | None = None,
+    saved_sources: tuple[str, str] | None = None,
 ) -> Path:
+    """Keep the sources a save replaces. ``saved_sources`` is what that save writes (base, overrides): an undo is only
+    offered while the files still hold exactly that."""
     undo_path = path or default_undo_path()
     payload = {
         "schema_version": 2 if base_source_text is not None else 1,
@@ -671,6 +852,8 @@ def write_undo_record(
     if base_source_text is not None:
         payload["base_source_text"] = base_source_text
         payload["overrides_source_text"] = source_text
+    if saved_sources is not None:
+        payload["saved_sha256"] = _sources_digest(*saved_sources)
     atomic_write_text(undo_path, json.dumps(payload, indent=2, sort_keys=True) + "\n")
     return undo_path
 
@@ -831,20 +1014,14 @@ class DefaultValueDelegate(QStyledItemDelegate):
             editor.addItem("true", True)
             editor.addItem("false", False)
             return editor
-        if isinstance(value, str) and isinstance(path, tuple):
-            theme_choices = _theme_choices_for_path(path)
-            if theme_choices:
-                editor = QComboBox(parent)
+        choices = value_choices(path) if isinstance(value, (str, int)) else ()
+        if choices:
+            editor = QComboBox(parent)
+            if any(name != stored for name, stored in choices):
                 editor.setMinimumWidth(280)
-                for display_name, theme_id in theme_choices:
-                    editor.addItem(display_name, theme_id)
-                return editor
-            options = _TEXT_OPTIONS_BY_PATH.get(path) or _TEXT_OPTIONS_BY_KEY.get(path[-1])
-            if options:
-                editor = QComboBox(parent)
-                for option_value in options:
-                    editor.addItem(option_value, option_value)
-                return editor
+            for name, stored in choices:
+                editor.addItem(name, stored)
+            return editor
         if isinstance(value, int):
             editor = QSpinBox(parent)
             editor.setRange(-2_147_483_648, 2_147_483_647)
@@ -867,10 +1044,12 @@ class DefaultValueDelegate(QStyledItemDelegate):
             if isinstance(value, bool):
                 editor.setCurrentIndex(0 if bool(value) else 1)
             else:
-                index = editor.findData(str(value))
+                index = editor.findData(value)
                 if index < 0:
-                    index = editor.findText(str(value))
-                editor.setCurrentIndex(max(0, index))
+                    # Shown as it is: opening a list never changes a value the list does not know.
+                    editor.insertItem(0, str(value), value)
+                    index = 0
+                editor.setCurrentIndex(index)
         elif isinstance(editor, QSpinBox):
             editor.setValue(int(value))
         elif isinstance(editor, QDoubleSpinBox):
@@ -890,7 +1069,7 @@ class DefaultValueDelegate(QStyledItemDelegate):
             elif isinstance(editor, QFontComboBox):
                 value = editor.currentFont().family()
             elif isinstance(editor, QComboBox):
-                value = bool(editor.currentData()) if isinstance(original, bool) else str(editor.currentData())
+                value = type(original)(editor.currentData())
             elif isinstance(editor, QSpinBox):
                 value = int(editor.value())
             elif isinstance(editor, QDoubleSpinBox):
@@ -924,6 +1103,7 @@ class DefaultSettingsEditor(QMainWindow):
         self._undo_path = undo_path or default_undo_path()
         self._validate = validate
         self._source_settings: dict[str, Any] = {}
+        self._loaded_sources: tuple[str, str] = ("", "")
         self._base: dict[str, Any] = {}
         self._overrides: dict[str, dict[str, Any]] = {}
         self._models: dict[str, dict[str, Any]] = {}
@@ -1000,6 +1180,9 @@ class DefaultSettingsEditor(QMainWindow):
             (VIEW_TRANSITIONS, "By Transition",
              "One row per transition, named as in Settings, showing whether it is on, in the Random pool and "
              "its duration; open it for all of its own settings."),
+            (VIEW_VISUALIZERS, "By Visualizer",
+             "One row per Visualizer mode, named as in Settings, showing whether it is on, the preset it starts on and "
+             "which one a new profile opens on; open it to change them and for all of its own settings."),
         ):
             button = QPushButton(label)
             button.setObjectName("cmdTabButton")
@@ -1144,10 +1327,54 @@ class DefaultSettingsEditor(QMainWindow):
             )
         return "Dashboard override" if get_path(self._models[NORMAL_PROFILE], path, _MISSING) != get_path(self._models[DASHBOARD_PROFILE], path) else "Inherited"
 
+    def _read_sources(self) -> tuple[str, str]:
+        return self._base_path.read_text(encoding="utf-8"), self._overrides_path.read_text(encoding="utf-8")
+
+    def _pending_edits(self) -> tuple[tuple[str, tuple[str, ...], Any], ...]:
+        """Every unsaved edit as (profile, path, value), Normal first: Dashboard's own differences go on top of it."""
+        edits = [(NORMAL_PROFILE, path, value) for path, value in iter_leaf_settings(self._models[NORMAL_PROFILE])
+                 if value != get_path(self._initial_models[NORMAL_PROFILE], path, _MISSING)]
+        dashboard, initial = self._models[DASHBOARD_PROFILE], self._initial_models[DASHBOARD_PROFILE]
+        edits += [(DASHBOARD_PROFILE, path, get_path(dashboard, path)) for path in sorted(self._dashboard_explicit_paths)
+                  if get_path(dashboard, path, _MISSING) not in (_MISSING, get_path(initial, path, _MISSING))]
+        return tuple(edits)
+
+    def _reload_keeping_edits(self) -> list[str]:
+        """Read the sources again and put the unsaved edits back on them. Returns the edited settings that the files
+        changed too, or no longer have: those need the author's eyes before a save."""
+        edits, before = self._pending_edits(), self._initial_models
+        self._reload_sources_from_disk()
+        disputed = []
+        for profile, path, value in edits:
+            now = get_path(self._initial_models[profile], path, _MISSING)
+            if now is _MISSING:
+                disputed.append(f"{'.'.join(path)} (no longer exists)")
+                continue
+            if now not in (value, get_path(before[profile], path, _MISSING)):
+                disputed.append(f"{'.'.join(path)} (now {format_value(now)}, yours {format_value(value)})")
+            self._set_value(profile, path, value)
+        return disputed
+
+    def _set_value(self, profile: str, path: tuple[str, ...], value: Any) -> None:
+        """One edit. Dashboard follows Normal wherever it has no value of its own."""
+        if profile == DASHBOARD_PROFILE:
+            set_path(self._models[DASHBOARD_PROFILE], path, value)
+            self._dashboard_explicit_paths.add(path)
+            return
+        old_normal = get_path(self._models[NORMAL_PROFILE], path)
+        set_path(self._models[NORMAL_PROFILE], path, value)
+        if (path not in self._dashboard_explicit_paths
+                and get_path(self._models[DASHBOARD_PROFILE], path, _MISSING) == old_normal):
+            set_path(self._models[DASHBOARD_PROFILE], path, value)
+
     def _reload_sources_from_disk(self) -> None:
-        self._source_settings = load_default_settings_source(self._base_path)
-        self._base = editable_base_settings(self._source_settings)
-        self._overrides = load_profile_overrides(self._overrides_path)
+        sources = self._read_sources()
+        source_settings = load_default_settings_source(self._base_path)
+        overrides = load_profile_overrides(self._overrides_path)
+        self._loaded_sources = sources
+        self._source_settings = source_settings
+        self._base = editable_base_settings(source_settings)
+        self._overrides = overrides
         self._models = build_profile_models(self._base, self._overrides)
         self._initial_models = deepcopy(self._models)
         self._dashboard_explicit_paths = leaf_paths(self._overrides.get(DASHBOARD_PROFILE, {}))
@@ -1159,6 +1386,8 @@ class DefaultSettingsEditor(QMainWindow):
         model = self._models[self._profile]
         if self._view == VIEW_TRANSITIONS:
             self._build_transition_view(model)
+        elif self._view == VIEW_VISUALIZERS:
+            self._build_visualizer_view(model)
         else:
             for top_key, top_value in model.items():
                 self._add_setting(None, str(top_key), top_value, (str(top_key),))
@@ -1199,7 +1428,7 @@ class DefaultSettingsEditor(QMainWindow):
 
         item = QTreeWidgetItem(
             container,
-            [label or _pretty_name(key), format_value(value), value_type_name(value), self._origin_for(path)],
+            [label or _pretty_name(key), shown_value(path, value), value_type_name(value), self._origin_for(path)],
         )
         item.setData(0, PATH_ROLE, path)
         item.setData(1, PATH_ROLE, path)
@@ -1260,6 +1489,56 @@ class DefaultSettingsEditor(QMainWindow):
                                                "Stored values that match no transition.")
             self._add_setting(other, str(key), value, ("transitions", str(key)))
 
+    def _build_visualizer_view(self, model: Mapping[str, Any]) -> None:
+        from core.settings.visualizer_mode_registry import (
+            get_preset_key, iter_all_visualizer_mode_descriptors, visualizer_setting_slice)
+
+        section = get_path(model, _VISUALIZER_PATH, {})
+        states = section.get("mode_activation", {})
+        slices: dict[str, list[str]] = {}
+        for key in section:
+            slices.setdefault(visualizer_setting_slice(key), []).append(key)
+        shared = self._add_section(self.tree, "All Visualizers",
+                                   "The mode a new profile opens on, and everything the modes share.")
+        self._add_setting(shared, "mode", section["mode"], (*_VISUALIZER_PATH, "mode"), label="Opens First")
+        descriptors = sorted(iter_all_visualizer_mode_descriptors(), key=lambda one: one.display_name.lower())
+        own = {one.mode_id for one in descriptors}
+        in_rows = {"mode", "mode_activation", *(get_preset_key(mode) for mode in own)}
+        for key in (key for name, keys in slices.items() if name not in own for key in keys):
+            if key not in in_rows:
+                self._add_setting(shared, key, section[key], (*_VISUALIZER_PATH, key))
+        for descriptor in descriptors:
+            mode, preset_key = descriptor.mode_id, get_preset_key(descriptor.mode_id)
+            node = self._add_section(self.tree, descriptor.display_name,
+                                     f"{descriptor.display_name}: Settings -> Visualizers -> {descriptor.display_name}.")
+            node.setData(0, MODE_ROLE, mode)
+            self._add_setting(node, mode, states[mode], (*_VISUALIZER_PATH, "mode_activation", mode), label="Enabled")
+            self._add_setting(node, preset_key, section[preset_key], (*_VISUALIZER_PATH, preset_key),
+                              label="Default Preset")
+            for key in slices.get(mode, ()):
+                if key not in in_rows:
+                    short = next((key.removeprefix(own_prefix) for own_prefix in descriptor.setting_prefixes
+                                  if key.startswith(own_prefix) and key != own_prefix), key)
+                    self._add_setting(node, key, section[key], (*_VISUALIZER_PATH, key), label=_pretty_name(short))
+        self._refresh_visualizer_summaries()
+
+    def _refresh_visualizer_summaries(self) -> None:
+        """Every mode's row: which mode opens first concerns two of them at once."""
+        from core.settings.visualizer_mode_registry import get_preset_key
+
+        section = get_path(self._models[self._profile], _VISUALIZER_PATH, {})
+        for index in range(self.tree.topLevelItemCount()):
+            node = self.tree.topLevelItem(index)
+            mode = node.data(0, MODE_ROLE)
+            if not mode:
+                continue
+            key = get_preset_key(mode)
+            parts = ["On" if section["mode_activation"][mode] else "Off",
+                     shown_value((*_VISUALIZER_PATH, key), section[key])]
+            if section["mode"] == mode:
+                parts.append("Opens First")
+            node.setText(1, " · ".join(parts))
+
     def _refresh_transition_summary(self, node: QTreeWidgetItem) -> None:
         name = node.data(0, TRANSITION_ROLE)
         if not name:
@@ -1285,19 +1564,15 @@ class DefaultSettingsEditor(QMainWindow):
         if not isinstance(path, tuple):
             return
         value = item.data(1, VALUE_ROLE)
-        if self._profile == NORMAL_PROFILE:
-            old_normal = get_path(self._models[NORMAL_PROFILE], path)
-            set_path(self._models[NORMAL_PROFILE], path, value)
-            if path not in self._dashboard_explicit_paths and get_path(self._models[DASHBOARD_PROFILE], path, _MISSING) == old_normal:
-                set_path(self._models[DASHBOARD_PROFILE], path, value)
-        else:
-            set_path(self._models[DASHBOARD_PROFILE], path, value)
-            self._dashboard_explicit_paths.add(path)
+        self._set_value(self._profile, path, value)
         self._building_tree = True
         try:
             parent = item.parent()
             if parent is not None:
                 self._refresh_transition_summary(parent)
+            if self._view == VIEW_VISUALIZERS:
+                self._refresh_visualizer_summaries()
+            item.setText(1, shown_value(path, value))
             item.setText(3, self._origin_for(path))
             item.setIcon(1, _color_icon(value) if _is_color_setting(path, value) else QIcon())
             initial = get_path(self._initial_models[self._profile], path, _MISSING)
@@ -1309,7 +1584,8 @@ class DefaultSettingsEditor(QMainWindow):
             )
         finally:
             self._building_tree = False
-        self._set_status(f"Unsaved change: {'.'.join(path)}")
+        fault = visualizer_defaults_fault(self._models[self._profile]) if path[:2] == _VISUALIZER_PATH else ""
+        self._set_status(fault or f"Unsaved change: {'.'.join(path)}")
 
     def _on_changed_only_toggled(self, _checked: bool) -> None:
         self._apply_filter(self.search_edit.text())
@@ -1347,12 +1623,14 @@ class DefaultSettingsEditor(QMainWindow):
     def _set_actions_enabled(self, enabled: bool) -> None:
         self.save_button.setEnabled(enabled)
         self.validate_button.setEnabled(enabled)
-        self.undo_button.setEnabled(enabled and read_undo_record(self._undo_path) is not None)
+        self.undo_button.setEnabled(enabled and not undo_blocker(self._undo_path, *self._read_sources()))
         self.discard_button.setEnabled(enabled)
         self.import_button.setEnabled(enabled)
 
     def _update_undo_state(self) -> None:
-        self.undo_button.setEnabled(read_undo_record(self._undo_path) is not None)
+        blocker = undo_blocker(self._undo_path, *self._read_sources())
+        self.undo_button.setEnabled(not blocker)
+        self.undo_button.setToolTip(blocker or "Puts the defaults back as they were before the last save.")
 
     def _import_snapshot(self) -> None:
         selected_path, _selected_filter = QFileDialog.getOpenFileName(
@@ -1420,6 +1698,9 @@ class DefaultSettingsEditor(QMainWindow):
                 apply_preset_overlay=False,
                 resolve_preset_indices=False,
             )
+            fault = visualizer_defaults_fault(self._models[profile])
+            if fault:
+                raise ValueError(f"{PROFILE_LABELS[profile]}: {fault}")
             if dict(visualizer) != normalized:
                 raise ValueError(
                     f"{PROFILE_LABELS[profile]} visualizer defaults are not schema-v5 canonical; "
@@ -1440,15 +1721,28 @@ class DefaultSettingsEditor(QMainWindow):
 
     def _save_and_validate(self) -> None:
         try:
+            if self._read_sources() != self._loaded_sources:
+                disputed = self._reload_keeping_edits()
+                self._reload_tree()
+                if disputed:
+                    QMessageBox.warning(
+                        self, "Defaults Changed Outside This Window",
+                        "Nothing was written. These settings were changed both here and in the files since they were "
+                        "read. The window now shows the files as they are, with your values on top: check them, then "
+                        "save again.\n\n" + "\n".join(disputed[:20]),
+                    )
+                    self._set_status("Not saved yet: check the settings that were changed in both places, then save.")
+                    return
             self._preflight_models()
-            for model in self._models.values():
+            # Named on copies: after a failed save the window still holds exactly what was edited.
+            models = deepcopy(self._models)
+            for model in models.values():
                 name_edited_default_presets(model)
         except Exception as exc:
             QMessageBox.critical(self, "Defaults Validation Failed", str(exc))
             self._set_status("Save blocked by schema/privacy validation; nothing was written.")
             return
-        base_source_before = self._base_path.read_text(encoding="utf-8")
-        overrides_source_before = self._overrides_path.read_text(encoding="utf-8")
+        base_source_before, overrides_source_before = self._loaded_sources
         undo_before = (
             self._undo_path.read_text(encoding="utf-8")
             if self._undo_path.exists()
@@ -1456,12 +1750,12 @@ class DefaultSettingsEditor(QMainWindow):
         )
         canonical_settings = build_canonical_default_source(
             self._source_settings,
-            self._models[NORMAL_PROFILE],
+            models[NORMAL_PROFILE],
         )
         base_source_after = render_default_settings_module(canonical_settings)
         overrides = build_profile_overrides(
-            self._models[NORMAL_PROFILE],
-            self._models,
+            models[NORMAL_PROFILE],
+            models,
         )
         overrides_source_after = render_profile_overrides_module(overrides)
 
@@ -1472,6 +1766,7 @@ class DefaultSettingsEditor(QMainWindow):
                 overrides_source_before,
                 self._undo_path,
                 base_source_text=base_source_before,
+                saved_sources=(base_source_after, overrides_source_after),
             )
             atomic_write_many({
                 self._base_path: base_source_after.encode("utf-8"),
@@ -1520,8 +1815,13 @@ class DefaultSettingsEditor(QMainWindow):
             self._update_undo_state()
             return
         restored_base_source, restored_overrides_source = restored_sources
-        current_base_source = self._base_path.read_text(encoding="utf-8")
-        current_overrides_source = self._overrides_path.read_text(encoding="utf-8")
+        current_base_source, current_overrides_source = self._read_sources()
+        blocker = undo_blocker(self._undo_path, current_base_source, current_overrides_source)
+        if blocker:
+            QMessageBox.warning(self, "Undo Not Possible", f"{blocker}\n\nNothing was written.")
+            self._set_status(f"Nothing was undone. {blocker}")
+            self._update_undo_state()
+            return
 
         self._set_actions_enabled(False)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
@@ -1552,7 +1852,7 @@ class DefaultSettingsEditor(QMainWindow):
             )
         else:
             self._undo_path.unlink(missing_ok=True)
-            self._reload_sources_from_disk()
+            self._reload_keeping_edits()
             self._reload_tree()
             self._set_status(
                 output.splitlines()[-1]

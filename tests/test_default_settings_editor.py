@@ -4,9 +4,10 @@ from tests._invisible_windows import keep_off_screen  # real but never on screen
 from copy import deepcopy
 import json
 
+import pytest
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QDialog, QFontComboBox
+from PySide6.QtWidgets import QDialog, QFontComboBox, QStyleOptionViewItem, QTreeWidgetItemIterator
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.defaults import (
@@ -17,11 +18,16 @@ from core.settings.defaults import (
 )
 from tools.default_settings_editor import (
     DEFAULT_SETTINGS_PATH,
+    MODE_ROLE,
+    PATH_ROLE,
     VALUE_ROLE,
+    VIEW_VISUALIZERS,
     DefaultSettingsEditor,
     build_profile_models,
     build_profile_overrides,
     editable_base_settings,
+    filter_import_to_existing_schema,
+    get_path,
     iter_leaf_settings,
     load_default_settings_source,
     load_importable_settings_snapshot,
@@ -33,6 +39,7 @@ from tools.default_settings_editor import (
     render_profile_overrides_module,
     set_path,
     setting_tooltip,
+    text_options,
     write_undo_record,
 )
 from ui.styled_popup import ColorSwatchButton
@@ -227,6 +234,7 @@ def test_failed_undo_restores_current_source_and_artifacts(qt_app, tmp_path, mon
         original_source,
         undo_path,
         base_source_text=original_base_source,
+        saved_sources=(current_base_source, current_source),
     )
     calls: list[int] = []
 
@@ -612,3 +620,297 @@ def test_a_save_keeps_an_entry_for_every_product(monkeypatch) -> None:
     payload = editor._profile_payload({"Player": {"ui": {"last_tab": 3}}})
     assert list(payload) == [*(product.name for product in PRODUCTS), "Player"]
     assert payload["Player"] == {"ui": {"last_tab": 3}}
+
+
+def _editor_on_copies(tmp_path, monkeypatch, validate=lambda: "") -> tuple[DefaultSettingsEditor, list[str]]:
+    base_path = _copy_base_source(tmp_path)
+    overrides_path = tmp_path / "default_profile_overrides.py"
+    overrides_path.write_text(render_profile_overrides_module({NORMAL_PROFILE: {}, DASHBOARD_PROFILE: {}}), "utf-8")
+    said: list[str] = []
+    for kind in ("critical", "warning"):
+        monkeypatch.setattr(f"tools.default_settings_editor.QMessageBox.{kind}", lambda *args: said.append(args[-1]))
+    editor = DefaultSettingsEditor(base_path=base_path, overrides_path=overrides_path,
+                                   undo_path=tmp_path / "undo.json", validate=validate)
+    return editor, said
+
+
+def _change_the_file(editor: DefaultSettingsEditor, path: tuple[str, ...], value) -> None:
+    settings = load_default_settings_source(editor._base_path)
+    set_path(settings, path, value)
+    editor._base_path.write_text(render_default_settings_module(settings), encoding="utf-8")
+
+
+def _saved(editor: DefaultSettingsEditor, path: tuple[str, ...]):
+    return get_path(load_default_settings_source(editor._base_path), path)
+
+
+MINE, THEIRS = ("accessibility", "dimming", "opacity"), ("accessibility", "pause", "auto_idle_minutes")
+
+
+def test_a_save_keeps_what_the_files_gained_while_the_window_was_open(qt_app, tmp_path, monkeypatch) -> None:
+    editor, said = _editor_on_copies(tmp_path, monkeypatch)
+    try:
+        editor._set_value(NORMAL_PROFILE, MINE, 33)
+        editor._set_value(DASHBOARD_PROFILE, ("timing", "interval"), 91)
+        _change_the_file(editor, THEIRS, 77)
+
+        editor._save_and_validate()
+
+        assert (_saved(editor, MINE), _saved(editor, THEIRS), said) == (33, 77, [])
+        assert load_profile_overrides(editor._overrides_path)[DASHBOARD_PROFILE] == {"timing": {"interval": 91}}
+    finally:
+        editor.close()
+
+
+def test_a_setting_changed_in_both_places_is_shown_before_it_is_saved(qt_app, tmp_path, monkeypatch) -> None:
+    editor, said = _editor_on_copies(tmp_path, monkeypatch)
+    try:
+        editor._set_value(NORMAL_PROFILE, MINE, 33)
+        _change_the_file(editor, MINE, 77)
+
+        editor._save_and_validate()
+        assert _saved(editor, MINE) == 77
+        assert len(said) == 1 and "accessibility.dimming.opacity (now 77, yours 33)" in said[0]
+
+        editor._save_and_validate()
+        assert _saved(editor, MINE) == 33 and len(said) == 1
+    finally:
+        editor.close()
+
+
+def test_files_that_cannot_be_read_block_a_save_and_keep_the_edits(qt_app, tmp_path, monkeypatch) -> None:
+    editor, said = _editor_on_copies(tmp_path, monkeypatch)
+    try:
+        editor._set_value(NORMAL_PROFILE, MINE, 33)
+        editor._base_path.write_text("<<<<<<< a merge that is not finished\n", encoding="utf-8")
+
+        editor._save_and_validate()
+
+        assert editor._base_path.read_text(encoding="utf-8").startswith("<<<<<<<") and len(said) == 1
+        assert get_path(editor._models[NORMAL_PROFILE], MINE) == 33
+    finally:
+        editor.close()
+
+
+def test_an_undo_never_takes_back_a_later_change(qt_app, tmp_path, monkeypatch) -> None:
+    editor, said = _editor_on_copies(tmp_path, monkeypatch)
+    try:
+        editor._set_value(NORMAL_PROFILE, MINE, 33)
+        editor._save_and_validate()
+        assert editor.undo_button.isEnabled()
+        _change_the_file(editor, THEIRS, 77)
+
+        editor._undo_and_validate()
+
+        assert (_saved(editor, MINE), _saved(editor, THEIRS), len(said)) == (33, 77, 1)
+        assert not editor.undo_button.isEnabled() and "changed again" in editor.undo_button.toolTip()
+    finally:
+        editor.close()
+
+
+def test_an_undo_keeps_the_edits_not_saved_yet(qt_app, tmp_path, monkeypatch) -> None:
+    editor, _said = _editor_on_copies(tmp_path, monkeypatch)
+    try:
+        before = _saved(editor, MINE)
+        editor._set_value(NORMAL_PROFILE, MINE, 33)
+        editor._save_and_validate()
+        editor._set_value(NORMAL_PROFILE, THEIRS, 78)
+
+        editor._undo_and_validate()
+
+        assert _saved(editor, MINE) == before
+        assert get_path(editor._models[NORMAL_PROFILE], THEIRS) == 78
+    finally:
+        editor.close()
+
+
+def test_a_save_that_failed_can_be_made_again(qt_app, tmp_path, monkeypatch) -> None:
+    """Naming a changed default preset adds a key to the section; that must not stay behind in the window's model."""
+    fail = [True]
+
+    def validate() -> str:
+        if fail.pop() if fail else False:
+            raise RuntimeError("injected")
+        return ""
+
+    editor, said = _editor_on_copies(tmp_path, monkeypatch, validate)
+    try:
+        path = ("widgets", "spotify_visualizer", "preset_bubble")
+        editor._set_value(NORMAL_PROFILE, path, 1)
+        editor._save_and_validate()
+        assert len(said) == 1
+
+        editor._save_and_validate()
+        assert _saved(editor, path) == 1 and len(said) == 1
+    finally:
+        editor.close()
+
+
+def _write_profile(folder, snapshot) -> dict:
+    from core.settings.owner_files import owner_paths, serialize_owner, split_snapshot
+
+    paths = owner_paths(folder / "settings_v3.json")
+    for owner, part in split_snapshot(snapshot).items():
+        paths[owner].write_bytes(serialize_owner(owner, profile=NORMAL_PROFILE, partition=part))
+    return paths
+
+
+@pytest.mark.parametrize("chosen", ["main", "visualizer", "terrain"])
+def test_any_file_of_a_profile_brings_the_whole_profile(tmp_path, chosen) -> None:
+    snapshot = load_default_settings_source()
+    set_path(snapshot, MINE, 44)
+    set_path(snapshot, ("widgets", "spotify_visualizer", "bubble_big_count"), 9)
+    paths = _write_profile(tmp_path, snapshot)
+    terrain = snapshot["widgets"]["spotify_visualizer"]["shockwave_grid_terrain"]
+    before = {path: path.read_bytes() for path in tmp_path.iterdir()}
+
+    imported = load_importable_settings_snapshot(paths[chosen]).settings
+
+    assert get_path(imported, MINE) == 44
+    assert get_path(imported, ("widgets", "spotify_visualizer", "bubble_big_count")) == 9
+    assert get_path(imported, ("widgets", "spotify_visualizer", "shockwave_grid_terrain")) == terrain
+    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+
+def test_a_profile_with_a_damaged_part_is_refused(tmp_path) -> None:
+    paths = _write_profile(tmp_path, load_default_settings_source())
+    paths["visualizer"].write_text("{", encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot be read whole"):
+        load_importable_settings_snapshot(paths["main"])
+
+
+def test_an_import_brings_presets_by_name_and_no_personal_choice(tmp_path) -> None:
+    from core.settings.visualizer_preset_indices import get_custom_preset_index, preset_choice
+
+    source = load_default_settings_source()
+    snapshot = load_default_settings_source()
+    section = snapshot["widgets"]["spotify_visualizer"]
+    section.update(preset_choice(section, "sphere", 1))
+    section["preset_references"] = dict(section["preset_references"])
+    section["preset_references"]["sphere"] = {**section["preset_references"]["sphere"], "slot": 2, "catalogue": "older"}
+    section["preset_sphere"] = 2                                     # where that preset stood in an older catalogue
+    section.update(preset_choice(section, "bubble", get_custom_preset_index("bubble")))
+    snapshot["appearance"] = {**snapshot["appearance"], "selected_id": "custom:mine", "custom": '{"name": "Mine"}'}
+    snapshot["display"]["monitor_bindings"] = {"1": "SERIAL"}
+    snapshot["sources"]["rss_save_directory"] = "D:/Private"
+    snapshot["widgets"]["abandonment_issues"]["never_show_appids"] = [987654321]
+    paths = _write_profile(tmp_path, snapshot)
+
+    imported = load_importable_settings_snapshot(paths["main"])
+    kept = filter_import_to_existing_schema(imported.settings, editable_base_settings(source)).settings
+
+    visualizer = kept["widgets"]["spotify_visualizer"]
+    assert visualizer["preset_sphere"] == 1 and "preset_bubble" not in visualizer
+    text = json.dumps(kept)
+    assert not any(personal in text for personal in ("Mine", "custom:mine", "SERIAL", "Private", "987654321"))
+
+
+def test_every_choice_the_app_declares_is_offered_and_holds_its_default() -> None:
+    from core.media.provider_registry import iter_media_providers
+    from rendering.transition_settings import Choice, iter_transition_settings
+
+    settings = editable_base_settings(load_default_settings_source())
+    offered = {path: text_options(path) for path, value in iter_leaf_settings(settings) if isinstance(value, str)}
+    assert {".".join(path): get_path(settings, path) for path, options in offered.items()
+            if options and get_path(settings, path) not in options} == {}
+    assert set(offered["widgets", "media", "provider"]) == {one.provider_id for one in iter_media_providers()}
+    assert not [path for path in offered if path[0] == "scene3d" and not offered[path]]
+    for spec in iter_transition_settings():
+        for control in spec.all_controls:
+            if isinstance(control, Choice):
+                assert offered["transitions", spec.section, control.field] == control.choices
+
+
+def _choose(editor: DefaultSettingsEditor, path: tuple[str, ...], shown: str) -> None:
+    """Pick an entry of a setting's list the way its editor in the window does."""
+    index = editor.tree.indexFromItem(editor._leaf_items[path], 1)
+    delegate = editor.tree.itemDelegateForColumn(1)
+    box = delegate.createEditor(editor.tree, QStyleOptionViewItem(), index)
+    delegate.setEditorData(box, index)
+    assert box.findText(shown) >= 0, [box.itemText(at) for at in range(box.count())]
+    box.setCurrentIndex(box.findText(shown))
+    delegate.setModelData(box, editor.tree.model(), index)
+
+
+def _mode_rows(editor: DefaultSettingsEditor) -> dict[str, str]:
+    rows = (editor.tree.topLevelItem(at) for at in range(editor.tree.topLevelItemCount()))
+    return {row.data(0, MODE_ROLE): row.text(1) for row in rows if row.data(0, MODE_ROLE)}
+
+
+def test_the_visualizer_view_shows_and_changes_each_modes_state_and_preset(qt_app, tmp_path, monkeypatch) -> None:
+    from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS
+    from core.settings.visualizer_presets import get_preset_names
+
+    editor, said = _editor_on_copies(tmp_path, monkeypatch)
+    section = ("widgets", "spotify_visualizer")
+    try:
+        everything = {path for path in editor._leaf_items if path[:2] == section}
+        editor.set_view(VIEW_VISUALIZERS)
+        assert set(editor._leaf_items) == everything
+        rows = QTreeWidgetItemIterator(editor.tree)
+        listed = []
+        while rows.value() is not None:
+            listed.append(rows.value().data(1, PATH_ROLE))
+            rows += 1
+        assert len([path for path in listed if path]) == len(everything)      # none is listed twice
+        assert set(_mode_rows(editor)) == set(VISUALIZER_MODE_IDS)
+        stored = get_path(editor._models[NORMAL_PROFILE], section)
+        first = stored["mode"]
+        other = next(mode for mode in VISUALIZER_MODE_IDS if mode != first)
+        name = get_preset_names(other)[1]
+        assert "Opens First" in _mode_rows(editor)[first] and "Opens First" not in _mode_rows(editor)[other]
+
+        _choose(editor, (*section, "mode_activation", other), "true")
+        _choose(editor, (*section, f"preset_{other}"), name)
+        assert _mode_rows(editor)[other] == f"On · {name}"
+        editor._save_and_validate()
+
+        saved = get_path(load_default_settings_source(editor._base_path), section)
+        assert saved["mode_activation"][other] is True and saved[f"preset_{other}"] == 1 and said == []
+        assert saved["preset_references"][other]["preset"] and _mode_rows(editor)[other] == f"On · {name}"
+    finally:
+        editor.close()
+
+
+def test_a_new_profile_never_opens_on_a_mode_that_is_off(qt_app, tmp_path, monkeypatch) -> None:
+    editor, said = _editor_on_copies(tmp_path, monkeypatch)
+    section = ("widgets", "spotify_visualizer")
+    try:
+        editor.set_view(VIEW_VISUALIZERS)
+        before = editor._base_path.read_text(encoding="utf-8")
+        first = get_path(editor._models[NORMAL_PROFILE], (*section, "mode"))
+        _choose(editor, (*section, "mode_activation", first), "false")
+        assert "which is off" in editor.status_label.text()
+
+        editor._save_and_validate()
+        assert len(said) == 1 and "which is off" in said[0]
+        assert editor._base_path.read_text(encoding="utf-8") == before
+    finally:
+        editor.close()
+
+
+def test_a_named_default_preset_is_shown_where_it_stands_today() -> None:
+    from core.settings.visualizer_preset_indices import preset_choice
+
+    source = load_default_settings_source()
+    section = source["widgets"]["spotify_visualizer"]
+    section.update(preset_choice(section, "sphere", 1))
+    section["preset_references"]["sphere"].update(slot=3, catalogue="older")
+    section["preset_sphere"] = 3
+    assert editable_base_settings(source)["widgets"]["spotify_visualizer"]["preset_sphere"] == 1
+
+
+def test_opening_a_list_on_a_value_it_does_not_know_changes_nothing(qt_app, tmp_path, monkeypatch) -> None:
+    editor, _said = _editor_on_copies(tmp_path, monkeypatch)
+    try:
+        path = ("display", "mode")
+        editor._set_value(NORMAL_PROFILE, path, "tomorrow's mode")
+        editor._reload_tree()
+        index = editor.tree.indexFromItem(editor._leaf_items[path], 1)
+        delegate = editor.tree.itemDelegateForColumn(1)
+        box = delegate.createEditor(editor.tree, QStyleOptionViewItem(), index)
+        delegate.setEditorData(box, index)
+        delegate.setModelData(box, editor.tree.model(), index)
+        assert get_path(editor._models[NORMAL_PROFILE], path) == "tomorrow's mode"
+    finally:
+        editor.close()
