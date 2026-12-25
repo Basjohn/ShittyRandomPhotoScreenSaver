@@ -18,10 +18,11 @@ store's observer saw, the store revisions it moved). ``revert`` is not a write: 
 * ``mode``: another admitted mode written to ``widgets.spotify_visualizer.mode``.
 * ``modepill``: the operator's own path (8 Dec: "select another visualizer while in settings ... make sure it loads into
   the correct mode and geometry placement"): the dialog visits the Visualizers tab (its entry rule runs), the entry page
-  and preset row are recorded against the stored mode and preset, and another admitted mode's pill is clicked (the
-  tab's own save writes the mode). Gates ``entry_view`` (the visit opened the stored mode's page on its stored preset;
-  a later cycle's stored mode is the earlier cycle's choice) and ``placement`` (after the close the Visualizer runs on
-  the same display with the same card geometry as before the session), beside ``close``'s renewed-mode check.
+  and preset row are recorded against the stored mode and preset, and another admitted mode's pill is clicked. The
+  click writes nothing (looking at a page chooses nothing); the close on that page stores the mode. Gates
+  ``entry_view`` (the visit opened the stored mode's page on its stored preset; a later cycle's stored mode is the
+  earlier cycle's choice) and ``placement`` (after the close the Visualizer runs on the same display with the same card
+  geometry as before the session), beside ``close``'s renewed-mode check.
 * ``unknown``: a boolean leaf of the Clock section that has a runtime consumer and that the live classifier does not name
   (chosen by asking ``engine.settings_live_apply.classify_changes`` and ``keys_needing_runtime_rebuild`` themselves).
 * ``revert``: always last, whatever its place in the spec.
@@ -337,8 +338,9 @@ def _stored_preset(manager, mode_id: str) -> int | None:
 
 def make_pill_edit(dialog, manager, prefer: str = "") -> dict:
     """``modepill``: the Visualizers tab's real visit, its entry view recorded, then another admitted mode's pill clicked
-    (the tab's own save writes the mode): ``prefer`` (``pill=MODE``) when given, else the first. Never raises; what could
-    not be done is the record's ``error``."""
+    (``looked``: its page shows and nothing of the Visualizers was written; the close on that page stores the mode):
+    ``prefer`` (``pill=MODE``) when given, else the first. Never raises; what could not be done is the record's
+    ``error``."""
     from core.settings.stored_values import same_stored_value
     from core.settings.visualizer_mode_registry import is_mode_available_on_backend
 
@@ -368,12 +370,11 @@ def make_pill_edit(dialog, manager, prefer: str = "") -> dict:
             record["error"] = f"pill={prefer} is not another admitted Visualizer mode with a pill and a renderer"
             return record
         target = prefer or choices[0]
-        record.update(old=old, new=target, mode=target, note="the Visualizers tab's pill (the tab's own save)")
+        record.update(old=old, new=target, mode=target, note="the Visualizers tab's pill (stored at the close)")
         observe = getattr(manager, "observe_store_changes", None)
         remove = observe(lambda keys, _previous=None: seen.append(sorted(str(k) for k in keys))) if callable(observe) else None
-        marker = getattr(manager, "_store_state_revision", lambda: None)()
         tab._mode_pills[target].click()
-        after = getattr(manager, "_store_state_revision", lambda: None)()
+        tab.flush_pending_changes()
         record["view_after"] = tab.get_view_state()
     except Exception as exc:
         record["error"] = f"{type(exc).__name__}: {exc}"
@@ -381,12 +382,11 @@ def make_pill_edit(dialog, manager, prefer: str = "") -> dict:
     finally:
         if callable(remove):
             remove()
-    stored = _read(manager, key, None)
-    record["stored_after"] = stored
-    record["changed"] = not same_stored_value(record["old"], stored) and stored == record["new"]
+    record["stored_after"] = _read(manager, key, None)
     record["observed_keys"] = sorted({k for keys in seen for k in keys})
-    record["write_batches"] = len(seen)
-    record["revisions_moved"] = (after[0] - marker[0]) if marker is not None and after is not None else None
+    record["looked"] = (record["view_after"] == {"page": "mode", "mode_id": target}
+                        and same_stored_value(record["old"], record["stored_after"])
+                        and not any(k.startswith(("widgets", "visualizer_custom_presets")) for k in record["observed_keys"]))
     return record
 
 
@@ -486,6 +486,12 @@ def _judge_edits_made(gates: _Gates, index: int, record: dict) -> bool:
         if edit.get("error"):
             gates.add("edits_made", index, FAIL, f"{edit['name']}: {edit['error']}")
             ok = False
+        elif edit["name"] == "modepill":
+            looked = bool(edit.get("looked"))
+            gates.add("edits_made", index, PASS if looked else FAIL, f"modepill: {edit.get('new')!r} clicked over "
+                      f"{edit.get('old')!r}, page {edit.get('view_after')}, stored {edit.get('stored_after')!r}, written "
+                      f"{edit.get('observed_keys')}" + ("" if looked else ": the click must show the page and write nothing"))
+            ok = ok and looked
         elif not edit.get("changed"):
             gates.add("edits_made", index, FAIL, f"{edit['name']}: the stored value did not move ({edit.get('key')}: "
                                                  f"{edit.get('old')!r} written {edit.get('new')!r}, stored {edit.get('stored_after')!r})")
@@ -525,6 +531,11 @@ def _judge_while_open(gates: _Gates, index: int, record: dict) -> dict:
             else:
                 gates.add("while_open", index, NOT_PROVEN, f"{name}: the session records neither a presented nor a held key "
                                                            f"(the drain did not run?) {view.get('presented')}")
+        elif name == "modepill":                                 # nothing was written, so nothing may stand for it
+            if state == "unknown" or (state == "held" and len(made) > 1):
+                gates.add("while_open", index, PASS, "modepill: the session has nothing to hold for a page that is looked at")
+            else:
+                gates.add("while_open", index, FAIL, f"modepill: {edit['key']} was {state} while the dialog was open")
         else:                                                    # look, otherlook, unknown
             if state == "held":
                 gates.add("while_open", index, PASS, f"{name} {edit['key']} held, nothing applied for it")
@@ -738,10 +749,10 @@ def analyse_edit_session(state: dict, spec: dict, completed: list, trace_events,
             _judge_entry_view(gates, index, record, previous_choice)
             _judge_placement(gates, index, cycle)
             pill = next((m for m in record.get("made") or () if m.get("name") == "modepill"), {})
-            previous_choice = pill.get("new") if pill.get("changed") else None
+            previous_choice = pill.get("new") if pill.get("looked") else None
         _judge_stills(gates, index, record, stills, wanted_stills)
         rows.append({"index": index, "names": record.get("names"), "edits": [
-            {k: m.get(k) for k in ("name", "key", "old", "new", "changed", "observed_keys", "revisions_moved", "error", "note",
+            {k: m.get(k) for k in ("name", "key", "old", "new", "changed", "looked", "observed_keys", "revisions_moved", "error", "note",
                                    "entry", "view_after")}
             for m in record.get("made") or ()],
                      "after_drain": record.get("after_drain"), "revert": record.get("revert"),

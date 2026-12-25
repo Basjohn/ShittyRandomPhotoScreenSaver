@@ -873,7 +873,9 @@ out of being dragged in mid motion"; it reproduced on every mode at the first wo
   release mirror is not refreshed (an explicit release step). Opened on Custom, the origin is unknown and only Save
   Preset As… is offered.
 - **Mode switcher.** Switching modes selects that mode's Settings page (as its pill would) and hands the Studio a new
-  canonical store; only enabled modes with an adapter are offered.
+  canonical store; only enabled modes with an adapter are offered. Like the pill, it chooses nothing for the saver: the
+  stored `mode` moves when Settings closes on that page
+  ([entry view](../Architecture/Settings_Bucket_Persistence_Contract.md)).
 - **Hidden snapshot host growth.** A retained nonresident capture host is reused while a requested frame fits.
   On a size miss only, capture rechecks the current screens' physical bounds. A request must fit those bounds in
   both dimensions before growth is allowed; stale or unsupported oversize requests fail without touching the host.

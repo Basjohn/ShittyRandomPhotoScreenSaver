@@ -393,6 +393,12 @@ CONTRACTS: dict[str, dict[str, int]] = {
     # A Settings edit: the Visualizers tab's save of one changed control; the edited mode's slice once.
     "settings_edit": dict(normalisations=2, shared_passes=0, own_passes=1, other_passes=0, model_builds=0,
                           model_kwargs=0, section_copies=0),
+    # Looking at another mode's page on the Visualizers tab: its values are read, nothing is written.
+    "visualizer_page_look": dict(normalisations=0, shared_passes=0, own_passes=0, other_passes=0, model_builds=0,
+                                 model_kwargs=0, section_copies=0),
+    # Settings closing on another mode's page: one write of ``mode``, which the shared slice holds.
+    "visualizer_page_choice": dict(normalisations=1, shared_passes=1, own_passes=0, other_passes=0, model_builds=0,
+                                   model_kwargs=0, section_copies=0),
     # A Style Override on the Themes page (a surface, an opacity, the border width: one leaf of ``widgets.global``), and
     # its Reset All Colours to Theme (one write of the map, however many widgets had colours of their own). The
     # Visualizer section beside them is the stored one, which the memo knows by identity.
@@ -795,11 +801,12 @@ def visualizers_tab(qt_app, tmp_path):
     from ui.tabs.visualizers_tab import VisualizersTab
     built = []
 
-    def build(mode):
+    def build(mode, chosen=None):
+        """The tab on ``mode``'s page, with ``chosen`` (``mode`` when not given) the Visualizer the saver shows."""
         manager = _manager(tmp_path)
         manager.set("widgets", {"spotify_visualizer": {
-            "enabled": True, "visualizers_enabled": True, "mode": mode,
-            "mode_activation": build_visualizer_mode_activation([mode]),
+            "enabled": True, "visualizers_enabled": True, "mode": chosen or mode,
+            "mode_activation": build_visualizer_mode_activation([mode, *([chosen] if chosen else ())]),
             f"preset_{mode}": get_custom_preset_index(mode)}})
         dialog = QDialog()
         QVBoxLayout(dialog).addWidget(tab := VisualizersTab(manager))
@@ -852,12 +859,15 @@ def _settings_edit(tab, mode, store, edits):
     return lambda: tab._save_settings_now()     # the tab's save of the edit (what the coalesced save runs)
 
 
+@pytest.mark.parametrize("another_is_chosen", (False, True))
 @pytest.mark.parametrize("control", (None, *_CONTROLS))
 def test_a_studio_or_settings_edit_pays_what_its_contract_allows(visualizers_tab, monkeypatch, one_more_pass,
-                                                                   one_more_section_copy, memo_off, control):
+                                                                   one_more_section_copy, memo_off, control,
+                                                                   another_is_chosen):
+    """An edit of a page costs the same whichever Visualizer the saver shows."""
     from ui.studio.settings_link import VisualizerSettingsStore
-    mode = _steppable_modes()[0]
-    tab = visualizers_tab(mode)
+    mode, chosen = _steppable_modes()[:2]
+    tab = visualizers_tab(mode, chosen if another_is_chosen else None)
     store = VisualizerSettingsStore(tab, mode)
     edits = _SliderEdits(mode)
     _studio_edit(store, edits)
@@ -879,6 +889,36 @@ def test_a_studio_or_settings_edit_pays_what_its_contract_allows(visualizers_tab
             else:
                 _assert_contract(path, spent)
     assert not control or (set(broken) == {"studio_edit", "settings_edit"} and all(broken.values())), broken
+
+
+@pytest.mark.parametrize("control", (None, "saved_at_the_click", *_CONTROLS))
+def test_a_look_at_a_page_and_its_choice_at_the_close_pay_what_their_contracts_allow(
+        visualizers_tab, monkeypatch, one_more_pass, one_more_section_copy, memo_off, control):
+    """The look writes nothing, so the controls at the store's write cannot reach it: its control is the save that stood
+    at the end of a pill's click until 26 December (and the memo's, for what the page reads)."""
+    mode, chosen = _steppable_modes()[:2]
+    tab = visualizers_tab(mode, chosen)
+    tab._select_mode_page(chosen)                           # both bodies stand: a look builds nothing
+    costs = cost_counters.install(monkeypatch, _floor(tab._settings))
+    if control == "saved_at_the_click":
+        select = tab._select_mode_page
+        monkeypatch.setattr(tab, "_select_mode_page", lambda target: (select(target), tab._save_settings_now()))
+        kinds = ("normalisations",)
+    else:
+        kinds = _control(control, one_more_pass, one_more_section_copy, memo_off) if control else ()
+    before = costs.snapshot()
+    tab._select_mode_page(mode)
+    look = costs.since(before, own=(mode,))
+    before = costs.snapshot()
+    assert tab.choose_shown_visualizer()
+    choice = costs.since(before, own=(mode,))
+    if control == "saved_at_the_click":
+        assert _breaks("visualizer_page_look", look, kinds), look
+    elif control:
+        assert _breaks("visualizer_page_choice", choice, kinds), choice
+    else:
+        _assert_contract("visualizer_page_look", look)
+        _assert_contract("visualizer_page_choice", choice)
 
 
 @pytest.mark.parametrize("mutation", (None, "shared_pass", "other_pass", "section_copy"))

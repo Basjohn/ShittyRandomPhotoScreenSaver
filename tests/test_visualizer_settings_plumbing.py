@@ -1172,7 +1172,8 @@ class TestVisualizerModeBinding:
         collect_visualizer_family_values(tab, payload, "bubble")
         assert payload["bubble_rainbow_enabled"] is True
         assert payload["bubble_rainbow_speed"] == pytest.approx(0.63)
-        assert (payload["rainbow_enabled"], payload["rainbow_speed"]) == (True, pytest.approx(0.63))
+        # The shared Rainbow keys mirror the chosen Visualizer's, not the page's: the normaliser derives them.
+        assert "rainbow_enabled" not in payload and "rainbow_speed" not in payload
         for mode in ("spectrum", "devcurve"):
             for key in get_owned_mode_setting_keys(mode, "rainbow").values():
                 assert key in payload

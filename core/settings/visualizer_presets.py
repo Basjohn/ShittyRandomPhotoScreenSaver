@@ -135,6 +135,8 @@ def _filter_snapshot_payload_ownership(
 
 
 def extract_visualizer_snapshot(mode_key: str, spotify_vis_config: Mapping[str, Any]) -> Dict[str, Any]:
+    """The part of the section that is ``mode_key``'s own. Its ``mode`` is ``mode_key``: the section's names the chosen
+    Visualizer, which is another one while Settings edits this mode's page."""
     snapshot: Dict[str, Any] = {}
     for key, value in spotify_vis_config.items():
         if key == VISUALIZER_CUSTOM_STORAGE_KEY:
@@ -143,7 +145,9 @@ def extract_visualizer_snapshot(mode_key: str, spotify_vis_config: Mapping[str, 
             continue
         if key in get_visualizer_view_pose_keys(mode_key):
             continue
-        if _is_key_for_mode(key, mode_key) or _is_global_visualizer_key(key):
+        if key == "mode":
+            snapshot[key] = mode_key
+        elif _is_key_for_mode(key, mode_key) or _is_global_visualizer_key(key):
             snapshot[key] = deepcopy(value)
     return snapshot
 
