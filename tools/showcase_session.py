@@ -47,7 +47,8 @@ SETTLE_S = 7.0
 #: How often the moment may come round while a card still waits for its content.
 PASSES = 2
 REVEAL_LIMIT_S = 75.0
-MUSIC_LIMIT_S = 20.0                    # from the scene's return to the first sound its Visualizer hears
+READY_LIMIT_S = 30.0                    # from the scene's return to its first sound and its own wallpaper, fully shown
+FRESH_WALLPAPER_S = 2.0                 # what the cards take from the wallpaper behind them follows it within this
 #: Texts a card shows instead of its content.
 EMPTY_CARD = re.compile(r"^\s*(loading|connecting|warming)\b|not connected|unavailable|tap to "
                         r"|no (?:items|stories|unread|posts|data)\b", re.IGNORECASE)
@@ -129,6 +130,7 @@ class ShowcaseSession:
         self.network = NoNetwork()
         self.index = -1
         self.results: list[dict] = []
+        self._asked_wallpaper = float("-inf")
         self.failure: str | None = None
         self.began = time.monotonic()
         self._slide_began = self.began
@@ -339,7 +341,8 @@ class ShowcaseSession:
         now = time.monotonic()
         self._revealed_s = now - self._slide_began
         self._pass = 0
-        self._wait_for_the_music(now + SETTLE_S, now + MUSIC_LIMIT_S)
+        self._asked_wallpaper = float("-inf")
+        self._wait_until_ready(now + SETTLE_S, now + READY_LIMIT_S)
 
     def _next_slide(self) -> None:
         self.index += 1
@@ -357,18 +360,33 @@ class ShowcaseSession:
     def _never_revealed(self) -> None:
         raise TimeoutError(f"the scene did not come back within {REVEAL_LIMIT_S:g} s")
 
-    def _wait_for_the_music(self, earliest: float, until: float) -> None:
-        """A layout load keeps the windows (since 23 Dec), so the scene can be back before the Visualizer has heard its
-        first sound. An error raised here at once was swallowed by the app's own reveal and cost the whole show (24 Dec)."""
-        if self._music_began is not None:
-            self._wait_for_the_moment(earliest)
-        elif time.monotonic() < until:
-            self._after(0.1, lambda: self._wait_for_the_music(earliest, until))
+    def _wait_until_ready(self, earliest: float, until: float) -> None:
+        """A layout load keeps the windows (since 23 Dec). So the scene can be back before the Visualizer has heard its
+        first sound, and it keeps the last slide's wallpaper. An error raised here at once was swallowed by the app's own
+        reveal and cost the whole show (24 Dec)."""
+        now, shown = time.monotonic(), self._wallpaper_is_up()
+        if shown and self._music_began is not None:
+            self._wait_for_the_moment(max(earliest, now + FRESH_WALLPAPER_S))
+        elif now < until:
+            self._after(0.1, lambda: self._wait_until_ready(earliest, until))
         else:
-            self._after(0.0, self._never_heard)
+            self._after(0.0, lambda: self._never_ready(shown))
 
-    def _never_heard(self) -> None:
-        raise RuntimeError(f"the Visualizer's session heard no music within {MUSIC_LIMIT_S:g} s")
+    def _wallpaper_is_up(self) -> bool:
+        """Whether the slide's wallpaper stands on its display and no transition runs; asks the app for it until it does."""
+        manager, now = self._engine.display_manager, time.monotonic()
+        if manager.has_running_transition():
+            return False
+        shown = list(manager.current_images.values())
+        if shown and all(Path(path) == Path(self._slide()["wallpaper"]) for path in shown):
+            return True
+        if now - self._asked_wallpaper > 1.0:
+            self._asked_wallpaper = now
+            self._engine._show_next_image(origin="showcase")
+        return False
+
+    def _never_ready(self, shown: bool) -> None:
+        raise RuntimeError(f"after {READY_LIMIT_S:g} s: " + ("no music was heard" if shown else "the slide's wallpaper was not up"))
 
     def _wait_for_the_moment(self, earliest: float) -> None:
         self._moment = next_moment(self._music_began + self._lead_s, self._loop_s, earliest)
@@ -462,6 +480,9 @@ def apply_slide(engine, slide: dict) -> None:
     from ui.appearance_selection import select_appearance
 
     settings = engine.settings_manager
+    # What the displays show now, before the first write below: the load compares with it, and would otherwise find a slide
+    # that has the last one's arrangement on screen already.
+    engine.display_manager.layout_shown = settings.peek_store_key("widgets")
     select_appearance(settings, slide["theme"])
     mode, preset = slide["mode"], int(slide["preset"])
     custom = settings.get(VISUALIZER_CUSTOM_STORAGE_KEY) or {}

@@ -143,10 +143,13 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [ ] Unproven: a capture drawn over the picture (needs the native core; `tests/test_capture_studio_vulkan_gpu.py`).
 - [ ] **Border Studio's Showcase page: an audit and some care (operator, 24 Dec; early).** Most shows timed out or came
       out empty; the best had two pictures.
-  - **Why (25 Dec, cured).** Since a layout load keeps its windows (23 Dec, evening) the scene is back within a second,
-    often before the slide's Visualizer has heard its first sound. The tool raised an error inside the app's own reveal,
-    which swallowed it, waited out its 75 seconds and threw the whole show away. A slide now waits for its music, and a
-    failed slide costs itself only; two in a row end the run (`showcase_session.py`, tests in `test_showcase_core.py`).
+  - **Why (25 Dec, cured; the operator's failed show of eight then came whole, in 3.2 minutes).** Since 23 December a
+    layout load keeps its windows and is done within a second. The tool still counted on the old rebuild, three times:
+    it took a slide before its music's first sound (the error was swallowed by the app's reveal, and 75 seconds later
+    the whole show was thrown away); it wrote a slide's settings before it asked for the load, so the app saw nothing to
+    change where two display-wide slides followed each other; and nothing changed the wallpaper any more. A slide now
+    waits for its music and for its own wallpaper standing still, and a failed slide costs itself only; two in a row end
+    the run (`showcase_session.py`, tests in `test_showcase_core.py`).
   - [ ] **Real songs with their covers.** Today a cover is cut from a wallpaper and song and artist are made up. The app
     keeps no covers on disk, so the next session's lead collects them once, about 40, while the operator plays songs:
     `tools/showcase_songs.py` (reads only, plays nothing, local, never in Git). With at least one song for each slide

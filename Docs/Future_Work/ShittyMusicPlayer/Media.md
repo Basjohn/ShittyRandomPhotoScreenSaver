@@ -31,13 +31,13 @@ Admitted 23 Dec 2026, waits for its
       ([2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)); proved first, because that
       process has no visible window. Own session filtered from external GSMTC reading, except in the Screensaver, where
       it is the source.
-- [ ] **Gate M5:** SMP plays while Media displays Spotify, library commands target SMP, Windows key handler has exactly
-      one recipient, no feedback loops/stale sessions.
+- [ ] **Gate M5:** both ways of the [switch](#42-source-and-media-provider-arbitration), library commands target SMP,
+      Windows key handler has exactly one recipient, no feedback loops/stale sessions.
 
 - [ ] Trace the provider descriptor to `core/media/media_controller.py`, `widgets/media_runtime.py` and
   `rendering/quick/widgets/media.py`. Keep the [M3 analysis choice](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md)
   independent of the Media control target. Verify the [provider glyph](Library.md) and unsupported volume states.
-- [ ] Test SMP playing while external Spotify is selected and the reverse, an absent external session,
+- [ ] Test the switch from a playing Spotify to a library song and back, an absent external session,
   a stale command after a track change and two simultaneous key-delivery routes. Record command ID,
   addressed service, completion revision and actual Windows session. A single key press advances once.
 - [ ] Recreate the Dashboard HWND during playback. Prove the publisher unsubscribes and rebinds once,
@@ -55,10 +55,23 @@ boundary, leaving all existing external IDs/behaviour intact.
       `PlaybackStateSnapshot` and calls service commands directly; it never queries its own SMTC through global GSMTC.
 - [ ] Keep Spotify, MusicBee, browser, Apple Music and YouTube Music external sources selectable; keep their specific
       source identification and fallback rules. No implicit provider activation when SMP starts.
-- [ ] SMP can play with the Media widget set to Spotify. The Library/Playlist pane controls SMP independent of current
-      Media provider. The visualizer may be configured to follow the selected Media source or an explicitly selected
-      active player source; specify a deterministic default and provide clear UI indication. Do not silently mix
-      signals.
+- [ ] **One switch between relaying another player and SMP itself (operator, 25 Dec),** in every place that shows a
+      player: the Media card, SMP's own windows and Expanded Media.
+      - A click on the player's logo slides out a short list: SMP first, then the players Windows reports right now
+        (Spotify, MusicBee, a browser and so on), each with its logo and what it plays; the chosen one is marked, and
+        stays in the list, dimmed, while it is closed.
+      - **Choosing a player** relays it: its song, cover, seek bar and buttons, and the Visualizer follows it. SMP
+        pauses and keeps its queue and its place. Nothing is started in the other player.
+      - **Choosing a song, album or playlist in SMP's library switches back to SMP** and plays it. The player relayed
+        until then is paused through its own session, where it allows that, so two songs never sound at once. One
+        setting turns that pausing off.
+      - **Only an act of the user switches.** Spotify starting by itself, a track's end, a toast, a media key or a start
+        of the app never does. The choice is remembered.
+      - What only SMP can do (equalizer, gapless, levels, queue, lyrics from the file) is not offered while another
+        player is relayed; the library stays usable, for it is the way back.
+      - Without SMP installed the same list holds the outside players alone, so the lighter products gain it too. - [ ]
+        The Visualizer follows the chosen player, SMP by its own samples and any other by what the system plays. It
+      never mixes both.
 - [ ] When switching sources, retire source-specific subscriptions/generations cleanly, preserve playback/queue, avoid
       stale metadata/art flashes or dual decoded+loopback analysis of the same audible track. Changing Media selection
       cannot kill player or auto-restart system sources.

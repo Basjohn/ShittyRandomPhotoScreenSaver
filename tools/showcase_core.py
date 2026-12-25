@@ -1165,6 +1165,7 @@ def _run_arguments(plan_file: Path, data: Path, run: Path, seconds: float, wallp
     settings = {"sources.folders": [str(wallpapers)], "sources.rss_feeds": [], "sources.wallpaper_pools.enabled": False,
                 "accessibility.pause.auto_enabled": False, "accessibility.pause.auto_idle_enabled": False,
                 "accessibility.pause.auto_display_enabled": False,
+                "timing.interval": 3600,           # only a slide changes the wallpaper: no transition into its picture
                 # The first slide brings its own Visualizer; the profile's would start for one second only. On 23 Dec five
                 # runs of five that began in Concrete Rain ended there: the first window took 19 s to go, longer than
                 # the app allows a reload. Two later ones did not, and the cause is not known (Docs/Tasks/Watchlist.md).
