@@ -120,6 +120,10 @@ that never started.
   Evidence below).
 - Side defects you meet are never ignored: fix them if small and in your files, otherwise report them with path, line
   and the command that reproduces them.
+- The same goes for the person using it (operator, 25 Dec: "be pro-active"): where a page or control you worked on would
+  make them guess, wait without a word, click twice or lose something, say so in your report with the cure you would
+  choose; do it at once if it is small and in your files. Two rules or owners that contradict each other are reported
+  with which should win and why, never worked round.
 - Report: for each box of your plan item, "done" with the commit and the evidence path, or "not done" and why; then what
   you did not verify; then side defects. Be plain; the lead checks the report against the boxes and the diff, and
   renders are reviewed pixel by pixel.

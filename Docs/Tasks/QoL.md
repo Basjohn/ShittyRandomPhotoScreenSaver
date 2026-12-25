@@ -405,6 +405,11 @@ Guided Setup follow-ups and a theme catalogue release question.
     measures every offered mode's first preset (graphics card and processor, one size, one detail) and writes the table
     into `Docs/Reference/Benchmarks.md`. A new mode without a value fails a test; a preset swapped by the operator does
     not.
+  - [ ] *The pill tells the truth about what is chosen* (lead, 25 Dec). 3D Quality stands beside it, so where a mode's
+    load differs by a capsule or more between the qualities, the registry field holds one value for each and the pill
+    follows the choice at once: someone with a modest PC sees what turning it down buys.
+  - [ ] *The same pill where Settings lets one choose a Visualizer* (lead, 25 Dec), the same component and field: the
+    question comes up there too, and long after setup.
   - [ ] *"Hide This From Now On" leaves Guided Setup and Quick Start* (operator: "we really do want them to use it when
     needed"). Then nobody can turn it back on, so the stored `sources.guided_setup_silenced` is retired with it, by the
     settings architecture's way of retiring a key: with no picture source Settings always opens Guided Setup. The guard

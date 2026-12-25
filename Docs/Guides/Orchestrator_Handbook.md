@@ -287,6 +287,9 @@ section records why. The rules check and the compaction line spend no model toke
      substantial new logic (new geometry, a new owner, a new lifecycle) gets a delta audit of that range only (12 Dec:
      Auto-Zoom's delta audit found the content volume missing two offsets the fix round had introduced); a small fix
      round the lead reviews itself.
+   - **What it noticed for the user** (operator, 25 Dec: "if there are any UX/UI improvements you notice a need for be
+     pro-active about them"): a small cure goes into the next item that touches that page, a larger one becomes a box in
+     [QoL](../Tasks/QoL.md) with its cure decided, and the operator hears of both.
    - **Calm-machine hold:** when the lead needs the machine quiet for timing runs, the brief or a message says "no
      tests, runs or captures until the lead says go"; reading, design, docs and code continue, and the lead sends "go"
      when its runs end.

@@ -165,7 +165,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     4. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
     5. [ ] [Standing ice crystals](Docs/Tasks/Design/N6_8_Crystals.md): the four proofs, then a stop for the lead. Not
        in main before the core prepares mesh pipelines ahead ([step 7](Docs/Tasks/NativeCoreOneBuild.md)).
-    6. [ ] The ice's sheet, chunks, break-up and preset; then, only once the ice is finished, Smoke Signals' new design.
+    6. [ ] The ice's sheet, chunks ([dissolving lumps, not the mock's
+           shards](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards)), break-up and preset; then, only once the ice is
+           finished, Smoke Signals' new design.
   - *Code only:*
     1. [ ] [Looking through the Visualizers in Settings](Docs/Tasks/QoL.md) does not change the open one.
     2. [ ] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
