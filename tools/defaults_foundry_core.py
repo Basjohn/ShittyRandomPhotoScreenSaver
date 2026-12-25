@@ -67,6 +67,9 @@ NON_EDITABLE_PREFIXES: tuple[tuple[str, ...], ...] = (
     ("widgets", "layout_slots"),
     # Written by the editor itself from the preset chosen for a mode.
     ("widgets", "spotify_visualizer", "preset_references"),
+    # Copies of the opening mode's own Rainbow, derived (``ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS``).
+    ("widgets", "spotify_visualizer", "rainbow_enabled"),
+    ("widgets", "spotify_visualizer", "rainbow_speed"),
 )
 
 _PRIVATE_EXACT = frozenset(

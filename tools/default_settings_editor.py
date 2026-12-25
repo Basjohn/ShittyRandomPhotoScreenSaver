@@ -59,7 +59,10 @@ from core.settings.defaults import (  # noqa: E402
     PRESERVE_ON_RESET,
     merge_default_overrides,
 )
-from core.settings.visualizer_settings_snapshot import normalize_visualizer_section_mapping  # noqa: E402
+from core.settings.visualizer_settings_snapshot import (  # noqa: E402
+    ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS,
+    normalize_visualizer_section_mapping,
+)
 from tools.defaults_foundry_core import (  # noqa: E402
     NON_EDITABLE_PREFIXES,
     NON_IMPORTABLE_PREFIXES,
@@ -1717,6 +1720,8 @@ class DefaultSettingsEditor(QMainWindow):
             fault = visualizer_defaults_fault(self._models[profile])
             if fault:
                 raise ValueError(f"{PROFILE_LABELS[profile]}: {fault}")
+            for key in ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS:
+                visualizer[key] = normalized[key]
             if dict(visualizer) != normalized:
                 raise ValueError(
                     f"{PROFILE_LABELS[profile]} visualizer defaults are not schema-v5 canonical; "

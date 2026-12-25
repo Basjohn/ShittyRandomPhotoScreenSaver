@@ -930,6 +930,33 @@ def test_a_new_profile_never_opens_on_a_mode_that_is_off(qt_app, tmp_path, monke
         editor.close()
 
 
+def test_any_mode_can_be_the_one_that_opens_first(qt_app, tmp_path, monkeypatch) -> None:
+    from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
+
+    editor, said = _editor_on_copies(tmp_path, monkeypatch)
+    section = ("widgets", "spotify_visualizer")
+    try:
+        editor.set_view(VIEW_VISUALIZERS)
+        for descriptor in iter_all_visualizer_mode_descriptors():
+            mode = descriptor.mode_id
+            _choose(editor, (*section, "mode_activation", mode), "true")
+            _choose(editor, (*section, "mode"), descriptor.display_name)
+            assert "Opens First" in _mode_rows(editor)[mode]
+            editor._preflight_models()
+        editor._save_and_validate()
+        assert _saved(editor, (*section, "mode")) == mode and said == [] and editor._pending_edits() == ()
+    finally:
+        editor.close()
+
+
+def test_every_shared_mirror_is_derived_not_edited() -> None:
+    from core.settings.visualizer_settings_snapshot import ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS
+    from tools.defaults_foundry_core import NON_EDITABLE_PREFIXES
+
+    assert {("widgets", "spotify_visualizer", key) for key in ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS} <= set(
+        NON_EDITABLE_PREFIXES)
+
+
 def test_a_named_default_preset_is_shown_where_it_stands_today() -> None:
     from core.settings.visualizer_preset_indices import preset_choice
 
