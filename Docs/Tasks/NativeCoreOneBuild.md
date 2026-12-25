@@ -237,8 +237,10 @@ the same value. Control: one of them changed in Python.
   frame of 378 ms with a shader new to the driver, 1.5 ms with a known one ([found with R-314](SideDefects.md)). It is
   primed beside the others and gets the core's cache. General, for any mesh pass: the [ice
   crystals](Design/N6_8_Crystals.md) are its next user.
-- [ ] What the design of [shaders that prepare themselves](QoL.md) needs of the core goes into this same build. The lead
-  writes that list here before the build is cut.
+- [ ] What the [design of shaders that prepare themselves](Design/Shader_Preparation.md#what-the-core-gives) needs of
+  the core goes into this same build, each with its control: one door every pipeline is made through, which notes it; a
+  recipe as bytes with a key that is the same in every process; compile a list of recipes without a scene, in a process
+  with nothing but a device and on a running app's threads; one count of the compiles in flight.
 
 **Proof:** a mesh pass with a shader new to the driver: the build runs on the service's thread and no frame waits for
 it. Control: the core before the change. The lead runs what draws.

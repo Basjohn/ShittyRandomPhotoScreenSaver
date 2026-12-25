@@ -43,7 +43,7 @@ its artistic integration. Never make an earlier port or the flip depend on this 
 | N4.b + N4.h | 4. Waveform Ribbon · Shadow Theatre, integrated in N4.h |
 | [N4.m soft lights](N4_m_Lights.md), N4.c only if justified | 5. EB · Abyssal Lanterns, integrated in N4.m |
 | N4.b + N4.d | 6. Waveform Ribbon · Rain-Slick Floor, integrated in N4.d |
-| [Ice chunks and fracture](N6_8_Frost.md#demonstration-7--faceted-chunks-and-fracture) | 7. Extruded Bubble only · part of the N6.8 ice scene |
+| [Ice chunks and fracture](N6_8_Frost.md#demonstration-7--ice-chunks-below-the-surface) | 7. Extruded Bubble only · part of the N6.8 ice scene |
 | N4.d, [N4.g optics](N4_g_Optics.md), [N4.j environments](N4_j_Environment.md), N4.k, N6.1 → [N6.8 frost and ice](N6_8_Frost.md) with its [crystals](N6_8_Crystals.md) | EB whole-scene ice mock is a step 10 exit review |
 
 The numbers identify demonstrations in the [art

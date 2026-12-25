@@ -395,6 +395,33 @@ Guided Setup follow-ups and a theme catalogue release question.
       start, and once more in the engine's process. Load the asked mode's alone; a later mode's then load on the pool
       with its preparation (`native_route.prepare_mode`: 160 ms Extruded Bubble, 85 Neon Lake, 10 to 50 the others; none
       of them lies on an import cycle). Measure a start before and after.
+- [ ] **Guided Setup says how heavy each Visualizer is (operator, 25 Dec):** "a 5 capsule wide (themed) small pill
+      showing the intensity of system performance each mode has instead of the blanket warnings. Users could make a
+      better decision with this." Code only; no picture of a mode is made anew.
+  - [ ] *The pill:* five small capsules in one pill beside the previewed mode's name, filled from the left, in the
+    theme's own roles, with a tooltip in words ("Light on your system" to "Very heavy"). Shape tells it, not colour
+    alone. The line "Resource intensive, but high fidelity." goes, with whatever decides who gets it.
+  - [ ] *Its value* is one field of the mode's registry entry, 1 to 5, from a measurement and not a guess: the lead
+    measures every offered mode's first preset (graphics card and processor, one size, one detail) and writes the table
+    into `Docs/Reference/Benchmarks.md`. A new mode without a value fails a test; a preset swapped by the operator does
+    not.
+  - [ ] *The pill tells the truth about what is chosen* (lead, 25 Dec). 3D Quality stands beside it, so where a mode's
+    load differs by a capsule or more between the qualities, the registry field holds one value for each and the pill
+    follows the choice at once: someone with a modest PC sees what turning it down buys.
+  - [ ] *The same pill where Settings lets one choose a Visualizer* (lead, 25 Dec), the same component and field: the
+    question comes up there too, and long after setup.
+  - [ ] *"Hide This From Now On" leaves Guided Setup and Quick Start* (operator: "we really do want them to use it when
+    needed"). Then nobody can turn it back on, so the stored `sources.guided_setup_silenced` is retired with it, by the
+    settings architecture's way of retiring a key: with no picture source Settings always opens Guided Setup. The guard
+    at closing without a source stays.
+  - [ ] *Four choices it does not ask today* (the operator leaves the pick to the lead; each writes an existing setting,
+    one row, no new default): how a picture fits the screen (`display.mode`); with more than one display, the same
+    picture on all (`display.same_image_all_monitors`); on the same page, protection for an OLED screen
+    (`accessibility.pixel_shift`), said in those words; beside the pill, 3D Quality (`scene3d.detail`), only for a mode
+    that has it.
+  - *Before it is sent off* (the lead's gate): named onboarding tests, minutes; pictures of the Visualizer and Displays
+    pages in a light and a dark theme at the narrowest window. The likeliest waste is a second preview renderer or a
+    pill of its own style: the house's pill is reused.
 - [ ] **Shaders prepare themselves ahead (operator, 23 Dec):** "That could be accomplished in the background or a
       visible small themed Shader Compilation step which is increasingly common nowadays. Could even compile in the
       settings menu but would need interupption and resume resilience." Before the next public release (5.2.1 went out
@@ -402,28 +429,15 @@ Guided Setup follow-ups and a theme catalogue release question.
       build, which carries what it needs of the core; the lead's design comes first. Concrete Rain's 6e
       ([page](Design/Concrete_Rain.md)) has split its two compiles of 20 s (24 Dec; the longest now takes about 5): one
       shader is the smallest piece that can be stopped or resumed.
+  - **[The design](Design/Shader_Preparation.md)** (the lead, 25 Dec) holds what was measured, how it works, what the
+    core gives, the steps and the proof. In short: the app notes every pipeline it asks the driver for, a finished list
+    ships with it, and a small process compiles both ahead while Settings is open; it can be killed at any moment and
+    goes on where it was. If the saver must wait, its card says so.
   - **Today:** a mode's shaders compile when it is first shown, up to three at once on the core's own threads, while the
     old picture plays on ([as built, ABI 59](../Future_Work/Native_Core_P3_Decisions.md)). Nothing is prepared ahead,
-    nothing says why a mode is late, the result is saved only when a window closes, and leaving the app waits for the
-    compiles in flight. Concrete Rain's first start took about 40 s on this PC with other work beside it; in
-    the lab its first picture comes after 5 to 11 s since 24 Dec (20 to 25 before).
-  - **At the saver's start:** only the chosen mode and preset, and it never holds the saver or the wallpaper. If it
-    takes longer than about a second, the visualizer's card shows a small line in the theme's own look ("Preparing
-    Concrete Rain") with a thin bar. No other mode is prepared while the saver plays.
-  - **With Settings open:** everything else, quietly: the chosen mode's other presets, then the modes in the cycle, then
-    the rest. A small themed strip at the window's foot shows it, with Pause; it goes when all is ready and never covers
-    or blocks a control. Guided Setup's last page shows the same strip. Paused on battery.
-  - **Interruption:** in a process of its own at below-normal priority, which can be stopped at any moment, in the
-    middle of a compile too, so closing Settings or starting the saver never waits, and a driver that crashes on a
-    shader takes nothing with it. **To prove first:** that what one process compiled is ready for the next, from the
-    driver's store or ours (proven so far for two devices' owners inside one process only).
-  - **Resume:** a small list beside the shader file says what is ready, for this driver, card, core version and shader
-    contents; written after each shader. The large file is written at the end, at a stop and at most every few minutes
-    between (SSD). A changed driver or an update prepares again only what no longer fits.
-  - **Progress** counts expected time, not shaders, so the bar does not stand still at the heavy ones.
-  - **Proof:** killed in mid-compile and started again, it continues and repeats at most that one; the saver starts
-    while it runs without a late frame; a cold first start of every mode before and after; pictures of the strip on a
-    light and a dark theme.
+    nothing says why a mode is late, and leaving the app waits for the compiles in flight. Concrete Rain's first start
+    took about 40 s on this PC with other work beside it; in the lab its first picture comes after 5 to 11 s since 24
+    Dec (20 to 25 before).
 
 - [~] A shipped preset more moves a stored Custom choice (side defect, 17 Dec). The choice is stored by the preset's
   name since 12 Nov (R-190), so on 5.1.4 and later Custom and every preset already survive presets added, moved or
@@ -448,8 +462,8 @@ Guided Setup follow-ups and a theme catalogue release question.
       see sometimes absurdly high gpu usage I cannot genuinely say "This mode is too heavy" because that usage is
       sometimes at a low clock."
       - [ ] One more line in the performance text on the picture (`scene_controller.py`, beside `draw … fps`): GPU ms a
-        frame of the mode shown, the clock, the load at full clock (GPU % x clock / a fixed reference clock of the card)
-        and the watts. The same four go in the log's usage line.
+        frame of the mode shown, the clock, the load at full clock (the System Stats card's number, one owner) and the
+        watts. The same four go in the log's usage line.
       - The parts exist: the core's timer (`native/core/src/gpu_timer.cpp`), clock, use and power
         (`core/performance/nvml_clock.py`). Diagnostics only: nothing is read or timed while the performance text is
         off.
@@ -463,9 +477,15 @@ Guided Setup follow-ups and a theme catalogue release question.
       and wrong as a last word. Measured 24 Dec on the operator's RTX 4090 through the driver's own library
       (`core/performance/nvml_clock.py`): 23 ms once, then 0.04 ms a reading of clock, load and power (60 readings,
       longest 0.47 ms), less than the card's processor and memory reading costs.
-      - [ ] NVIDIA first, Windows and Linux: load at full clock (the driver's % x clock / the card's highest clock) as
-        the number, the clock and the watts beside it. Same sampler pulse, off the GUI thread, dormant without a card.
-        The reader moves to a place both the card and `--usage` own.
+      - **Order (lead, 25 Dec), each slice merged by itself:** the reader, the number and the card's row for NVIDIA; the
+        line in the performance text (the box above, same reader); the fullscreen overlay; AMD and Intel.
+      - **What the number is divided by (lead, 25 Dec).** Not the highest clock the driver names: the operator's card
+        names 3135 MHz and runs a full load at about 2775, so a card with nothing left would read 88 %. A card that is
+        busy all the time and cannot clock higher reads 100 %; the same work at a low clock reads low. The rule that
+        gives this comes from measured readings, not from a guess, and stands in one place.
+      - [ ] NVIDIA first, Windows and Linux: load at full clock as the number, the clock and the watts beside it. Same
+        sampler pulse, off the GUI thread, dormant without a card. The reader moves to a place both the card and
+        `--usage` own.
       - [ ] AMD and Intel, best effort (operator, 24 Dec: "it could just gently fail and not show a section then for
         that hardware if something goes wrong"). **One rule for all makers:** the row shows only while load, clock and
         highest clock all read well; watts may be missing. Anything else (no library, a call that fails, a number out of
@@ -496,10 +516,12 @@ Guided Setup follow-ups and a theme catalogue release question.
         costs more than this, measured, is not used. One reading every ten seconds is a snapshot: see first whether the
         driver gives the average since the last one in one call as cheap (NVIDIA: `nvmlDeviceGetSamples`).
       - Settings as the card's other rows have them ([Settings architecture](../Architecture/Settings_Architecture.md)).
-- [ ] **Looking through the Visualizers in Settings does not change the one that is open (operator, 24 Dec; early):**
-  "Right now you can fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when
-  you come back." Decided by the lead from the operator's two ways: the open one changes **only when Settings closes
-  while a Visualizer's own page is showing**, and then to that one; so one tunes a mode, closes and sees it.
+- [ ] **Looking at a Visualizer's page in Settings does not choose it (operator, 24 Dec; early):** "Right now you can
+  fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when you come back."
+  Nothing runs or is kept because of this: while Settings is open the Visualizer is parked as before, and there is one
+  stored choice, as before. Decided by the lead from the operator's two ways: the chosen one changes **only when
+  Settings closes while a Visualizer's own page is showing**, and then to that one; so one tunes a mode, closes and sees
+  it.
   - [ ] Cause, read in the source: `VisualizersTab._select_mode_page` ends in `_save_settings_now()`, and each save of
     the section writes `mode` from the page that is showing (`collect_visualizer_mode_selection`,
     `_active_visualizer_mode_id`). One name stands for two things: the page one edits and the Visualizer that runs.
@@ -510,8 +532,9 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [ ] Every other way stays as it is: double click on the card, the context menu, Guided Setup, a disabled mode's
     substitute, a layout slot. Leaving from another tab, from Setup or from the Fullscreen page changes nothing, and a
     dialog that is not closed in order (crash, logoff) changes nothing either.
-  - [ ] Within one visit to Settings the tab comes back to the page one left; a fresh visit opens on the open Visualizer
-    (`entry_view_state`). The pill of the one that is open says so, quietly, in the house's style.
+  - [ ] Within one visit to Settings the tab comes back to the page one left; a fresh visit opens on the chosen
+        Visualizer (`entry_view_state`). The pill of the chosen one says so, quietly, in the house's style; never with
+        the word "open", which reads as running.
   - [ ] Read [Settings architecture](../Architecture/Settings_Architecture.md) first; its guards and cost contracts
     stay. Test with a control that puts the fault back; audit by someone who did not build it.
   - *Before it is sent off* (the lead's gate, 25 Dec): named test files only, minutes; no picture, no 3D. The likeliest

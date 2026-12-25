@@ -132,13 +132,19 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
+- **What waits for an answer from the operator (never nag):** whether each bubble also starts clear and freezes as it
+  rises (on a yes: an own Studio setting, old ice never regrown); a page of general lessons from Concrete Rain, offered;
+  pictures without a reaction yet (Crescent Gap, the slots' previews, the Settings pages' alignment, the alley's smooth
+  edges, the new sources page, the two opaque Neon Lake looks); whether lamp glints and rain glitter move to a fixed
+  scale; crisper wall lettering in Concrete Rain's Preset 2 under VRS; a friend's name on a public page; the silent
+  PulseAudio sink on GitHub's Linux machine; with both displays on, one hidden run that moves the Visualizer between
+  them. Each measured run on their real sound device needs a yes of its own, at -40 dB or less.
 - **The lead's own work now (order agreed with the operator, 25 Dec):**
   - [ ] [The stored reactivity proofs](Docs/Tasks/SideDefects.md#stored-proofs) say what they can judge again. Before
-    the proofs of the core's one build. New captures only on the operator's ruling.
-  - [ ] The ice film's cost at 4K, alone on the card, before its look is polished further
-    ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
-  - [ ] Whether what one process compiled is ready for the next, then the design of [shaders that prepare
-    themselves](Docs/Tasks/QoL.md), before the core's one build is cut: what it needs of the core goes into that build.
+    the proofs of the core's one build. Ruled 25 Dec: today's states are good ones; captures stay small.
+  - [ ] What each Visualizer costs, for [Guided Setup's pill](Docs/Tasks/QoL.md).
+  - [x] The [design of shaders that prepare themselves](Docs/Tasks/Design/Shader_Preparation.md): audited against the
+        core and rewritten round a list of what was really asked (25 Dec). It goes into the one build.
 - Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive
@@ -151,21 +157,34 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - *Visual and general,* one heavy visualizer job at a time:
     1. [ ] The ice film's correction round, from branch `worktree-agent-aeed89f1f1092a800` (`63363ec71`) and
        `.artifacts/handover/JOURNAL_ice.md` ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
-    2. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
+    2. [ ] [Concrete Rain's small controls](Docs/Tasks/Design/Concrete_Rain.md) and its darker pipe (6h; operator, 25
+       Dec).
+    3. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
        [bubble before the lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat: one glass, one
        film.
-    3. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
-    4. [ ] [Standing ice crystals](Docs/Tasks/Design/N6_8_Crystals.md): the four proofs, then a stop for the lead. Not
+    4. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
+    5. [ ] [Standing ice crystals](Docs/Tasks/Design/N6_8_Crystals.md): the four proofs, then a stop for the lead. Not
        in main before the core prepares mesh pipelines ahead ([step 7](Docs/Tasks/NativeCoreOneBuild.md)).
-    5. [ ] The ice's sheet, chunks, break-up and preset; then, only once the ice is finished, Smoke Signals' new design.
+    6. [ ] The ice's sheet, chunks ([dissolving lumps, not the mock's
+           shards](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards)), break-up and preset; then, only once the ice is
+           finished, Smoke Signals' new design.
   - *Code only:*
-    1. [ ] [Looking through the Visualizers in Settings](Docs/Tasks/QoL.md) does not change the open one.
-    2. [ ] [Steps 2 to 7 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md), with what the shaders' preparation
+    1. [ ] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it.
+    2. [ ] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
+       Dec).
+    3. [ ] [Steps 2 to 7 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md), with what the shaders' preparation
        needs of the core.
-    3. [ ] [Shaders prepare themselves ahead](Docs/Tasks/QoL.md). The next public release waits for it.
-    4. [ ] [The GPU on the System Stats card, then a GPU figure for any clock](Docs/Tasks/QoL.md).
-    5. [ ] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
-       order 3), then the Python audit's C5, D3 and B5.
+    4. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md). The next public release waits
+           for it.
+        5. [ ] The count of what a frame does (the [drawing core's
+               audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
+       order 3), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut).
+        6. [ ] A transition is seen from its first frame (the same audit, 3: its clock with the shaders' lists, then the
+       photos that are copied whole).
+        7. [ ] The rest of the dead code, after the ice is merged, because two labs are its builder's:
+               `tools/gl_reference/`
+       (27 files, 5,700 lines), the native checks' halves that compare with it (12, about 1,500 lines) and their tests
+       (the [Python audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). Then its C5, D3 and B5.
   - *The player's audio core:*
     1. [ ] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), branch
        `worktree-agent-a3066dd13e6bf2f6e` (`1b222798f`).
@@ -175,6 +194,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     5. [ ] [FFmpeg leaves all
        products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss).
     6. [ ] HE-AAC, last of the formats.
+  - *Beside them, now:* [ ] [the GPU on the System Stats card, and a GPU figure for any clock](Docs/Tasks/QoL.md). Moved
+    up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's): it needs no 3D run, no core
+    build and none of the other slots' files.
   - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's round spots
     ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then [Sphere's stored
     proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all shader packs baked

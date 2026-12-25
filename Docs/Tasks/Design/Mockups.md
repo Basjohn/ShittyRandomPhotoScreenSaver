@@ -109,11 +109,11 @@ to recover the ordinary floor. [Ribbon reference](#source-views)
 
 ## Frost and ice
 
-**Ice Passage · Extruded Bubble only · [N6.8](N6_8_Frost.md).** Open the
-[original EB ice target](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png)
-in the operator checkout. Use that image for the full composition and close inspection of frost,
-the broken sheet, moving facets and wakes. Disable the chunks first to isolate fracture and shedding,
-then all ice contributions to recover the base underwater scene. Keep this local reference outside Git.
+**Ice Passage · Extruded Bubble only · [N6.8](N6_8_Frost.md).** Open the [original EB ice
+target](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png) in the operator checkout. Use that image
+for the full composition and close inspection of frost, the broken sheet and the wakes; what drifts below the sheet is
+[lumps, not the mock's shards](N6_8_Frost.md#lumps-not-shards). Disable the chunks first to isolate fracture and
+shedding, then all ice contributions to recover the base underwater scene. Keep this local reference outside Git.
 
 ## Extruded Bubble studies
 
