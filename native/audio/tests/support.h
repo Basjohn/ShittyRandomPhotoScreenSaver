@@ -218,6 +218,7 @@ private:
 // A disk that gives nothing from one byte on for a while: so many times whoever asks for it gets nothing.
 struct Drive {
     uint64_t lost = UINT64_MAX;
+    int spared = 0; // so many reads beyond that byte go well before
     int misses = 0;
     bool isOther = false; // another file lies there when somebody tries again
     bool isGone = false;  // nobody need try again
@@ -248,6 +249,10 @@ public:
         n = size_t(std::min<uint64_t>(n, size() - at));
         if (at + n <= drive_->lost)
             return inner_.read(at, to, n);
+        if (drive_->spared > 0) {
+            --drive_->spared;
+            return inner_.read(at, to, n);
+        }
         ++drive_->asked;
         if (!failed_ && drive_->misses == 0) {
             tries_ = 0;
@@ -793,6 +798,7 @@ inline void survive(const Bytes &file, int64_t mostFrames, void (*mend)(Bytes &)
         const auto drive = std::make_shared<Drive>();
         if (i % 10 == 9) {
             drive->lost = uint64_t(random.below(int64_t(broken.size())));
+            drive->spared = int(random.below(6)); // the first look at so small a file reads all of it, and nothing is heard of that
             drive->isGone = random.below(2) == 0;
             drive->misses = drive->isGone ? INT_MAX : 1;
         }
