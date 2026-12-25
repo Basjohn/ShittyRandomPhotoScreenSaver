@@ -405,9 +405,10 @@ Guided Setup follow-ups and a theme catalogue release question.
     measures every offered mode's first preset (graphics card and processor, one size, one detail) and writes the table
     into `Docs/Reference/Benchmarks.md`. A new mode without a value fails a test; a preset swapped by the operator does
     not.
-  - [ ] *The pill tells the truth about what is chosen* (lead, 25 Dec). 3D Quality stands beside it, so where a mode's
-    load differs by a capsule or more between the qualities, the registry field holds one value for each and the pill
-    follows the choice at once: someone with a modest PC sees what turning it down buys.
+  - [ ] *One value a mode, whatever 3D Quality says* (lead, 26 Dec, after measuring): High, Balanced and Performance lie
+        within a fifth of each other in the heavy modes, less than a capsule, and [by
+        intent](../Guardrails/Performance_Optimization_Contract.md). A pill that follows the choice would move for
+        nothing.
   - [ ] *The same pill where Settings lets one choose a Visualizer* (lead, 25 Dec), the same component and field: the
     question comes up there too, and long after setup.
   - [ ] *"Hide This From Now On" leaves Guided Setup and Quick Start* (operator: "we really do want them to use it when
@@ -483,9 +484,10 @@ Guided Setup follow-ups and a theme catalogue release question.
         names 3135 MHz and runs a full load at about 2775, so a card with nothing left would read 88 %. A card that is
         busy all the time and cannot clock higher reads 100 %; the same work at a low clock reads low. The rule that
         gives this comes from measured readings, not from a guess, and stands in one place.
-      - [ ] NVIDIA first, Windows and Linux: load at full clock as the number, the clock and the watts beside it. Same
-        sampler pulse, off the GUI thread, dormant without a card. The reader moves to a place both the card and
-        `--usage` own.
+      - [ ] NVIDIA first, Windows and Linux: one row that reads "GPU LOAD: X%" in the style of the card's other entries
+        (operator, 26 Dec), load at full clock. Its tooltip says how we get the number and why it is truer than the Task
+        Manager's; clock and watts stand there, not on the card. Same sampler pulse, off the GUI thread, dormant without
+        a card. The reader moves to a place both the card and `--usage` own.
       - [ ] AMD and Intel, best effort (operator, 24 Dec: "it could just gently fail and not show a section then for
         that hardware if something goes wrong"). **One rule for all makers:** the row shows only while load, clock and
         highest clock all read well; watts may be missing. Anything else (no library, a call that fails, a number out of

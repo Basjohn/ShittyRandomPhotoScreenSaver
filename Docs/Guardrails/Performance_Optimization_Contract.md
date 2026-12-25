@@ -34,9 +34,14 @@ accepted for Extruded Bubble's whole scene ([Upscalers guide](../Guides/Upscaler
 proof); temporal reconstruction was not the initial lossy route. First remove avoidable exact work and
 allocation/resource churn. Then, where a measured 4K pass is fragment-shader-heavy and spatially smooth, test **Variable
 Rate Shading before temporal reconstruction or blanket render scaling**, following
-`Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6. VRS is still a lossy fidelity change: sharp lines,
-dots, particles, silhouettes, UI/text and other high-frequency content remain 1x1 unless new evidence and operator
-review explicitly reopen them.
+`Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6. Sharp lines, dots, particles, silhouettes, UI/text and
+other high-frequency content remain 1x1 unless new evidence and operator review explicitly reopen them.
+
+**What counts as a loss (operator, 26 Dec 2026).** VRS and DLSS as built here do not: they stand within near-pixel
+levels of the full picture, and are used wherever a mode gains from them. A quality level that shows less does, and is a
+last resort. So work goes into what makes every level cheaper, native core and Vulkan first, because everybody gains
+from it; that Performance costs hardly less than High in the heavy modes is by intent and no defect. FSR was not named
+and is judged as before.
 
 For one scene input, **Native/MSAA and DLSS/FSR reconstruction are mutually exclusive render methods**, not additive
 quality switches. Do not feed a conventional resolved MSAA scene into DLSS/FSR merely because both features are

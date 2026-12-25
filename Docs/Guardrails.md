@@ -56,8 +56,8 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
     never rewritten. Owner: [What this run can draw](Contracts.md#what-this-run-can-draw).
   - **A Vulkan card may lack an ability too** (mesh shaders): the same declaration covers it, and a declared limit is
     read from the device, never assumed from this machine's card.
-  - A Python-driven Vulkan or D3D renderer stays forbidden. Lossy methods (variable rate shading, DLSS, FSR) follow the
-    [performance contract](Guardrails/Performance_Optimization_Contract.md).
+  - A Python-driven Vulkan or D3D renderer stays forbidden. Variable rate shading, DLSS and FSR, and what counts as a
+    loss, follow the [performance contract](Guardrails/Performance_Optimization_Contract.md).
 - **Native core first (operator, 16 Dec 2026: "We moved to the core for a reason, we built it for a reason, to avoid
   waiting on threads or contention or gui stalls etc and to have more optimization potential").** It holds for every new
   feature, control, primitive, mode and optimisation, and is settled in its design note, before code:
