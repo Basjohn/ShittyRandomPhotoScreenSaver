@@ -16,10 +16,13 @@ def _snapshot(tmp_path, settings_manager):
     snap = payload["snapshot"]
     snap["display"]["sharpen_downscale"] = not settings_manager.get("display.sharpen_downscale")
     snap["widgets"]["clock"]["font_size"] = 111
-    snap["widgets"]["clock"]["position"] = "Bottom Left"
+    snap["widgets"]["clock"]["position"] = (
+        "Bottom Left" if settings_manager.get("widgets.clock.position") != "Bottom Left" else "Top Right")
     snap["widgets"]["layout_slots"] = {"version": 1, "slots": {"3": {"clock": {"position": "Center"}}}}
     snap["transitions"]["duration_ms"] = 4321
-    snap["appearance"]["selected_id"] = "builtin:default-dark"
+    snap["appearance"]["selected_id"] = (
+        "builtin:default-dark" if settings_manager.get("appearance.selected_id") != "builtin:default-dark"
+        else "srpss:default-dark")
     snap["sources"]["folders"] = ["D:/Imported"]
     path.write_text(json.dumps(payload), encoding="utf-8")
     return path

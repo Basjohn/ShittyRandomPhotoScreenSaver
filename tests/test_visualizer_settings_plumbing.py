@@ -978,14 +978,19 @@ class TestVisualizerModeRegistryContract:
             assert indices.get_missing_preset_fallback_index("sphere") == 0          # a mode whose default names none
 
     def test_swapped_presets_change_what_a_new_profile_starts_on_and_no_choice_already_made(self, monkeypatch):
-        """24 Dec: Neon Lake's first and sixth preset changed places, and new profiles went on starting on the old first
-        one, because the default named it. No mode's default names a shipped preset now."""
+        """24 Dec: two of a mode's presets changed places, and new profiles went on starting on the old first one,
+        because the default named it. A mode whose default names none starts on whichever is first."""
+        from core.settings import visualizer_preset_indices as indices
         from core.settings.default_contract import require_canonical_default
         from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_preset_key
         from core.settings.visualizer_preset_indices import (
             preset_choice, repair_preset_references, with_default_choices)
 
-        fresh = require_canonical_default("widgets.spotify_visualizer")
+        # The operator may name a default; here none is named.
+        monkeypatch.setattr(indices, "require_canonical_default",
+                            lambda key: {} if key.endswith(f".{indices.PRESET_REFERENCES_KEY}") else 0)
+        fresh = {**require_canonical_default("widgets.spotify_visualizer"), indices.PRESET_REFERENCES_KEY: {},
+                 **{get_preset_key(mode): 0 for mode in VISUALIZER_MODE_IDS}}
         for mode in VISUALIZER_MODE_IDS:
             key = get_preset_key(mode)
             self._catalogue(monkeypatch, "Old First", "Second")

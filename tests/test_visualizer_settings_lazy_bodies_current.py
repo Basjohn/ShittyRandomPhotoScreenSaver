@@ -40,7 +40,7 @@ def _install_counters(monkeypatch) -> dict[str, int]:
     return counts
 
 
-def _vis_settings(mode: str = "bubble", *, enabled_modes=None) -> dict:
+def _vis_settings(mode: str = "bubble", *, enabled_modes=_MODES) -> dict:
     section = {
         "enabled": True,
         "visualizers_enabled": True,
@@ -52,8 +52,7 @@ def _vis_settings(mode: str = "bubble", *, enabled_modes=None) -> dict:
         "preset_bubble": get_custom_preset_index("bubble"),
         "preset_devcurve": get_custom_preset_index("devcurve"),
     }
-    if enabled_modes is not None:
-        section["mode_activation"] = build_visualizer_mode_activation(enabled_modes)
+    section["mode_activation"] = build_visualizer_mode_activation(enabled_modes)      # never the authored default
     return {"spotify_visualizer": section}
 
 
@@ -76,7 +75,7 @@ def _other(mode: str, key: str, current):
     return control.low if float(current) != control.low else control.high
 
 
-def _make_tab(settings_manager, mode="bubble", *, enabled_modes=None) -> VisualizersTab:
+def _make_tab(settings_manager, mode="bubble", *, enabled_modes=_MODES) -> VisualizersTab:
     settings_manager.set("widgets", _vis_settings(mode, enabled_modes=enabled_modes))
     return VisualizersTab(settings_manager)
 
@@ -481,6 +480,7 @@ def test_bubble_stream_reactivity_load_clamps_to_slider_maximum(qt_app, settings
                 "enabled": True,
                 "visualizers_enabled": True,
                 "mode": "bubble",
+                "mode_activation": build_visualizer_mode_activation(_MODES),
                 "preset_bubble": get_custom_preset_index("bubble"),
                 "bubble_stream_reactivity": 2.75,
             }

@@ -150,12 +150,16 @@ def test_editor_transactional_save_and_single_level_undo(qt_app, tmp_path) -> No
 
 def test_a_default_preset_changed_by_its_number_is_saved_by_its_name(qt_app, tmp_path, monkeypatch) -> None:
     from core.settings import visualizer_presets as vp
-    from core.settings.visualizer_mode_registry import get_preset_key
+    from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_preset_key
     from core.settings.visualizer_preset_indices import PRESET_REFERENCES_KEY
 
     mode = "bubble"
     monkeypatch.setattr(vp, "get_preset_names", lambda _mode: [*(f"Preset {n} (Look {n})" for n in range(1, 9)), "Custom"])
     base_path = _copy_base_source(tmp_path)
+    source = load_default_settings_source(base_path)           # its own start: names of this test's catalogue only
+    source["widgets"]["spotify_visualizer"].update({
+        PRESET_REFERENCES_KEY: {}, **{get_preset_key(one): 0 for one in VISUALIZER_MODE_IDS}})
+    base_path.write_text(render_default_settings_module(source), encoding="utf-8")
     overrides_path = tmp_path / "default_profile_overrides.py"
     overrides_path.write_text(render_profile_overrides_module({NORMAL_PROFILE: {}, DASHBOARD_PROFILE: {}}),
                               encoding="utf-8")

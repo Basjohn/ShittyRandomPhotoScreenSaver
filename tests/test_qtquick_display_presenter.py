@@ -68,12 +68,13 @@ def test_presenter_places_content_anchored_families(qt_app) -> None:
             display_bounds=_BOUNDS,
         )
         # Python assigned the outer rect from the family's declared preferred size.
-        assert item.x() == pytest.approx(expected.x)
-        assert item.y() == pytest.approx(expected.y)
+        # (Placed on whole pixels, whatever size the clock's own settings give it.)
+        assert item.x() == pytest.approx(expected.x, abs=0.5)
+        assert item.y() == pytest.approx(expected.y, abs=0.5)
         assert item.width() == pytest.approx(expected.width)
         geometry = presenter.geometry_for("clock")
         assert geometry is not None
-        assert geometry.x == pytest.approx(expected.x)
+        assert geometry.x == pytest.approx(expected.x, abs=0.5)
     finally:
         presenter.retire()
         assert host.live_count == 0
@@ -138,7 +139,7 @@ def test_presenter_reanchors_content_family_but_not_committed_on_topology(qt_app
         clock_after = presenter.geometry_for("clock")
         assert clock_after is not None and clock_before is not None
         assert clock_after.x == pytest.approx(
-            2560.0 - clock_after.width - 30.0
+            2560.0 - clock_after.width - 30.0, abs=0.5
         )
         assert clock_after.x != pytest.approx(clock_before.x)
         # The committed-rect weather card is unaffected by topology.

@@ -174,14 +174,14 @@ def test_effective_section_substitutes_disabled_mode_before_activation():
 
 
 def test_effective_section_absent_activation_uses_canonical_defaults():
-    section = {"mode": "bubble"}
-    effective, substituted, requested, resolved = (
-        resolve_effective_visualizer_section(section)
-    )
-    assert substituted is False
-    assert requested == "bubble"
-    assert resolved == "bubble"
-    assert effective["mode"] == "bubble"
+    states = require_canonical_default("widgets.spotify_visualizer.mode_activation")
+    assert any(states.values())
+    for mode, on in states.items():
+        effective, substituted, requested, resolved = resolve_effective_visualizer_section({"mode": mode})
+        assert requested == mode
+        assert substituted is not on
+        assert (resolved == mode) is on
+        assert effective["mode"] == resolved and states[resolved]
 
 
 def test_effective_section_non_mapping_yields_default_mode():

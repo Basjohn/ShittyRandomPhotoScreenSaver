@@ -545,6 +545,7 @@ def test_widget_setup_clocks_section_sets_face_and_timezones(qapp, settings, mon
     from ui.widgets.styled_combo_box import StyledComboBox
     settings.values["widgets"]["clock"]["enabled"] = True
     settings.values["widgets"]["clock2"]["enabled"] = True
+    settings.values["widgets"]["clock"]["display_mode"] = "analog"
     settings.values["widgets"]["clock2"]["display_mode_overrides"] = {"screen": "digital"}
     assert state.selected_setup_dependencies(settings)[0] == "clocks"
     monkeypatch.setattr(state, "selected_setup_dependencies", lambda _settings: ("clocks",))
