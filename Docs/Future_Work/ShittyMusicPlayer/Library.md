@@ -98,7 +98,8 @@ TagLib is the writer, linked into the same core.
 - [ ] Portable personal groups are DB-first. Optional explicit export/import via safe namespaced custom format
       tags/sidecar where supported; never reinterpret standard `GENRE`/`COMMENT`/`GROUPING` by default, and never
       rewrite thousands of files upon group rename. A comments fallback requires deliberate warning/choice.
-- [ ] **What the core finds out about a song's sound is kept once,** with size and time of the file:
+- [ ] **What the core finds out about a song's sound is kept once,** with size and time of the file, in the store that
+  may be deleted ([lean library](Workspace.md#lean-library)); only its hash is in the library itself:
   [`Measure`](06_Audio_Core_Design.md#measuring-a-song) gives loudness, highest value, height on two speakers, the seek
   bar's waveform (2 bytes a place), the histogram for an album's loudness (4000 bytes, nearly all zeros, so it packs to
   a few hundred) and the hash of the sound's packets. The hash is the identity of a moved, renamed or retagged file: its
@@ -263,4 +264,5 @@ measures have been tried).
   - Only names go out, only at that click, at most one question a second; without a network the chooser says so and the
     file way still works.
   - Kept simple: one resolver, one chooser for artists and albums, no search over the whole library in the background.
+    What is stored, and when, follows the table of the [lean library](Workspace.md#lean-library).
 - [ ] **Gate:** M4 for precedence and cache; M5 for the Media glyph; M7 for the exe icon.

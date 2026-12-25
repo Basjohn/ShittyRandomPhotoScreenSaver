@@ -210,6 +210,60 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
       filesystem job with a durable intent/result journal, file identity recheck, backup/temp-file policy where safe,
       post-write reparse and user-visible conflict/failure. Never claim a SQLite commit and media-file rewrite are
       atomically one transaction; rescans must not erase unresolved overrides.
+- [ ] <a id="lean-library"></a>**The library stays lean for years (operator, 25 Dec): sleek, quick to load, to edit and
+  to extend.** Where an idea would cost that, the idea is changed, and the operator is shown the options.
+  Measured 25 Dec with a made-up library of 100,000 songs on a hard disk (SQLite 3.50, a first schema, so a direction
+  and not a promise):
+
+  | | Measured sound data kept apart | Inside the song's row |
+  | --- | --- | --- |
+  | Size | 34 MB, 13 of them the search; the sound data 400 MB beside it | 435 MB |
+  | All songs in order of title | 83 ms | 303 ms |
+  | One field of 5000 songs changed | 3 ms | 1058 ms |
+  | A rescan's comparison, nothing changed | 84 ms | 342 ms |
+
+  The first page is 0.3 ms with an index on its order and 15 ms without. A search is under 0.4 ms, a heart or a counted
+  play well under 0.1 ms and 4 to 8 KB written, a safe copy of the whole library 1.6 s.
+
+  - **Three stores, by what a loss would cost:**
+    1. `library.db`: what the user made (hearts, groups, playlists, ratings, plays, own pictures and edits) and the
+       facts a list needs. Small, so it is the only one that is copied for safety, before every change of its schema.
+    2. `derived.db`: what the core worked out (loudness, waveform, histogram) and what a lookup answered. It may be
+       deleted at any time and comes back by itself. The waveform is made when a song is first played and has a ceiling
+       of 20 MB, the least recently used goes first; only the loudness numbers are kept for every song.
+    3. Pictures as files in one folder, named by the hash of their content, so an album's cover is there once and not
+       once a song. Thumbnails are derived and have a ceiling in bytes; pictures the user chose have none and are never
+       cleaned away. **No picture is ever a value in a database.**
+  - **One rule for conflicts: the user's word, then the file, then what was looked up,** each kept in a place of its own
+    and never written over the other. A rescan replaces only what came from the file; taking back an edit shows the
+    file's word again. A lookup never outranks either, it only offers.
+  - **What each event may write:**
+
+    | Event | Writes | Must not |
+    | --- | --- | --- |
+    | Rescan, nothing changed | nothing at all | touch a row to note that it was seen |
+    | File changed | that song's facts and its search entry | touch hearts, groups, edits |
+    | File moved or renamed | its place, found by the hash of its sound | make a second song |
+    | File gone, or its drive | one mark for the folder or the drive | one write a song; deleting anything |
+    | Heart, rating, group, playlist entry | one row in one step | rewrite the list: entries have spaced places, so a move is one row |
+    | A song played | one count and the time, once, at its end or when left | write while it plays |
+    | Queue and position | one small row, on pause, close and once a minute at most | go with every tick of the seek bar |
+    | Picture set | one reference, one file | copy a file that lies in the music folder already |
+    | Lookup | its answer in `derived.db`, a "nothing found" for 30 days | ask again at every look |
+    | Artwork found by the order | the chosen source and the folder's date | search the folder again while its date is the same |
+    | Playing another player ([the switch](Media.md#42-source-and-media-provider-arbitration)) | nothing | enter foreign songs into the library |
+
+  - **No history without an end:** counts and last times are kept, not a line for every play. A list of recent plays
+    holds the last 1000. Should the operator want statistics by year, sums per month are the form (12 rows a year).
+  - **Upkeep without churn:** freed pages are used again; a full rewrite of the file happens only when a quarter of it
+    is empty, idle, at most once a month. Songs missing stay until the user clears them; what nothing refers to any
+    more (a picture, a measurement) goes in the same pass. The log beside the database is cut back after each scan.
+  - **Growing later costs little:** a new fact is a new table or a column that may be empty, never a rewrite of all
+    songs; a new idea names its event, its writes and its ceiling in the table above before it is built.
+  - **Held by tests, on the D: root above:** a second rescan writes 0 bytes; a year of made-up use (20,000 plays, 5000
+    hearts, 200 list edits, weekly rescans) leaves `library.db` within 10 % of a fresh one of the same content;
+    deleting `derived.db` loses nothing the user made; the table's numbers at 100,000 songs, first page under 50 ms on
+    the hard disk.
 - [ ] **Stable identity and bounded scanning:** recognise verified renames/moves with persisted file identifiers and
       selective fingerprints, escalate to expensive hashing only on ambiguity, never merge different recordings based on
       title/duration. Journal scan progress and failures, batch inserts/index updates, honour cancellation, yield to
