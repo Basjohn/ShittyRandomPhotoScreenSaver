@@ -256,7 +256,7 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   **Measured by:** the phase stamps between sync and rendering. **Risk:** very low. **Size:** S. **Collides:** nothing.
 - **Built, 26 Dec,** [step
   2](../Tasks/NativeCoreOneBuild.md#step-2-facts-are-plain-fields-and-state-makes-the-json-finding-8) of the small
-  changes, [~] until its module is proved.
+  changes; proved the same day.
 
 ### 9. A refused DLSS feature is asked for again in every frame
 
@@ -386,7 +386,7 @@ deleted rather than taught to import `tools/gl_reference`.
 - **Gain:** a change to the device's life is written once. **Risk:** low, but both cores must be built. **Size:** S.
   **Collides:** nothing. The rest of the core differs only where the systems do.
 - **Built, 26 Dec,** [step 3](../Tasks/NativeCoreOneBuild.md#step-3-one-admission-on-both-systems-finding-16) of the
-  small changes, [~] until its module is proved.
+  small changes; proved the same day.
 
 ### 17. The upscaler probe costs a whole state each time
 

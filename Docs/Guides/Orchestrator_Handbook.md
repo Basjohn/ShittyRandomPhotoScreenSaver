@@ -629,8 +629,10 @@ still never shows a window.
   - *It takes away what it replaces,* in the same change: the old way, its switch, its tests, its page. Two ways for one
     thing are a debt, and a branch that leaves them is not done.
   - *Both systems,* Windows and Linux, from one body wherever the system does not force two.
-  - *What stays costly is not the build but the proof:* a new module draws real frames before anyone takes it, and it is
-    copied into `release/` of main and of every open worktree in the same step.
+  - *What stays costly is not the build but the proof:* a new module draws real frames before anyone takes it. It is
+    copied into `release/` of main in the same step as the merge, and into an open worktree together with main's merge
+    there, never before: a tree refuses a module whose number is not its own, so a copy put there early stops every run
+    of its builder.
 - **Port briefs cite playbook sections, not restated rules**: `Docs/Guides/Native_Port_Playbook.md` holds the port
   checklist, the standard proof and each primitive's contract, traps and proof; a brief names the sections it uses.
 - **A port is audited on both backends.** Beside section 4's checks: the OpenGL parity record against the Python
