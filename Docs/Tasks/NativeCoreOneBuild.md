@@ -1,17 +1,17 @@
-# The native core's small changes, in two builds
+# The native core's small changes
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Paths start at the root, C++ files at
 `native/core/src/`. Line numbers are of 24 December 2026 (`d820f0a09`).
 
 ## Summary
 
-Order 2 of the [native core's audit](../Audits/Code_Audit_Native_Core_2026-12-24.md): everything small that waits for a
-build of the core. The resize goes first, in a build of its own; the rest follows in a second. The upscaler's feature is
-made once a resize has stopped, not at each of its steps, and one that was refused is not asked for again; reports
-nobody reads are no longer written in every frame; Linux and Windows admit a device through one type; the limits Python
-repeats are named by the core; the upscaler probe's answer has a small entry. The resize is measured before anything is
-written, because the measurement decides how much of step 1 is built. No picture changes, except an upscaled one while
-its card is being resized.
+Order 2 of the [native core's audit](../Audits/Code_Audit_Native_Core_2026-12-24.md): everything small in the core. The
+resize came first, in a build of its own (ABI 89); steps 2 to 6 follow, then step 7. The upscaler's feature is made once
+a resize has stopped, not at each of its steps, and one that was refused is not asked for again; reports nobody reads
+are no longer written in every frame; Linux and Windows admit a device through one type; the limits Python repeats are
+named by the core; the upscaler probe's answer has a small entry. The resize is measured before anything is written,
+because the measurement decides how much of step 1 is built. No picture changes, except an upscaled one while its card
+is being resized.
 
 ## Index
 
@@ -33,8 +33,10 @@ its card is being resized.
 
 1. Step 0's measurement, on the core that is in main. It needs no build.
 2. Step 1 alone, with ABI 89 (`abi.h`, `EXPECTED_ABI` in `rendering/native/loader.py`): the operator wants the resize
-   right before the next product build, so it is built and proved by itself. Steps 2 to 6 follow in a second build, a
-   commit each, with one ABI step of their own in the last if they need one. They hold nothing up.
+   right before the next product build, so it is built and proved by itself. Steps 2 to 6 follow, a commit each, and
+   step 7 after them. A step is built as soon as it stands; none waits for another to share a build, and an ABI step is
+   taken where the interface changes ([what a change of the core
+   owes](../Guides/Orchestrator_Handbook.md#core-changes)).
 3. The lead pushes the branch and runs the workflow, Windows and Linux ([handbook](../Guides/Orchestrator_Handbook.md),
    section 8). The builder never starts a build. The proofs then run on the module that came back.
 4. The comments that still name `native/spike_p1` (`host_adapter.cpp:767` and `:1518`, `job_service.h:3`,
@@ -238,7 +240,7 @@ the same value. Control: one of them changed in Python.
   primed beside the others and gets the core's cache. General, for any mesh pass: the [ice
   crystals](Design/N6_8_Crystals.md) are its next user.
 - [ ] What the [design of shaders that prepare themselves](Design/Shader_Preparation.md#what-the-core-gives) needs of
-  the core goes into this same build, each with its control: one door every pipeline is made through, which notes it; a
+  the core goes into the same step, each with its control: one door every pipeline is made through, which notes it; a
   recipe as bytes with a key that is the same in every process; compile a list of recipes without a scene, in a process
   with nothing but a device and on a running app's threads; one count of the compiles in flight.
 
@@ -247,11 +249,12 @@ it. Control: the core before the change. The lead runs what draws.
 
 ## What every step owes
 
-**Before it is sent off** (the lead's gate, 25 Dec). *Runs:* the named test files, minutes each; one module build on
-GitHub, some four minutes, twice at most; the lead's pictures. *The results* are used once, at the merge. *What cannot
-judge:* the stored compare of Extruded Bubble, until [its store](SideDefects.md#stored-proofs) is taken again after the
-ice film's merge, and any of Sphere and Concrete Rain, which have none; the other seven modes' can (layer L, 26 Dec).
-*Everyday check:* the GPU-free tests of the step in hand. *Debt:* none of the limits bends the design.
+**Before it is sent off** (the lead's gate, 25 Dec). *Runs:* the named test files, minutes each; module builds on
+GitHub, some four minutes each, as many as the work needs; the lead's pictures. *The results* are used once, at the
+merge. *What cannot judge:* the stored compare of Extruded Bubble, until [its store](SideDefects.md#stored-proofs) is
+taken again after the ice film's merge, and any of Sphere and Concrete Rain, which have none; the other seven modes' can
+(layer L, 26 Dec). *Everyday check:* the GPU-free tests of the step in hand. *Debt:* none of the limits bends the
+design.
 
 - [ ] `tests/test_native_core_build.py`, `test_native_module_build.py`, `test_native_core_host.py`,
   `test_native_core_timer.py`, `test_native_upscale_step.py`, `test_run_drawable.py` and the guard files, on the module

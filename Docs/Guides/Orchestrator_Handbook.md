@@ -619,6 +619,18 @@ still never shows a window.
   upscaled frame, a black scene in main, and an agent had been told to take it). The lead draws the affected scenes at
   3840x2160 with each method, reads the core's own reason and counters, looks at the pictures, and only then names the
   module by its hash. The change's test draws a frame at an awkward size; parsing a declaration proves nothing.
+- <a id="core-changes"></a>**What a change of the core owes** (operator, 26 Dec: core builds are always fine "when they
+  are genuinely positive, additive only when it doesn't leave debt"; they are free on GitHub, so nothing is saved by
+  fewer).
+  - *It is built when it stands.* No bundling, no counting of builds, no waiting for a neighbour. The audio core the
+    same.
+  - *It names its gain:* a user's wait, a frame's cost, a fault gone, or code that is gone. "Tidier" alone is a gain
+    only where the next change needs it.
+  - *It takes away what it replaces,* in the same change: the old way, its switch, its tests, its page. Two ways for one
+    thing are a debt, and a branch that leaves them is not done.
+  - *Both systems,* Windows and Linux, from one body wherever the system does not force two.
+  - *What stays costly is not the build but the proof:* a new module draws real frames before anyone takes it, and it is
+    copied into `release/` of main and of every open worktree in the same step.
 - **Port briefs cite playbook sections, not restated rules**: `Docs/Guides/Native_Port_Playbook.md` holds the port
   checklist, the standard proof and each primitive's contract, traps and proof; a brief names the sections it uses.
 - **A port is audited on both backends.** Beside section 4's checks: the OpenGL parity record against the Python

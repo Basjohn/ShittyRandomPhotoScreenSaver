@@ -89,7 +89,8 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
     right bank, the lone boulder on its edge.
   - [The cost at 4K](../../Reference/Benchmarks.md#what-each-visualizer-costs), camera still (26 Dec): 5.05 ms for the
     whole picture, 2.1 of them the stones. The field is worked out per pixel each frame, and that is the largest exact
-    saving Waveform has: draw it once into the floor cache. Turning is not timed.
+    saving Waveform has: draw it once into the floor cache (the core's line in the [plan](../../../Current_Plan.md), 4).
+    Turning is not timed.
 - [ ] Implement the [demonstration controls and review](README.md#shared-proof-for-primitive-sheets) for wet/dry
   material, placement and independent sustained/transient breakup. Prove moving ribbons change their reflections while
   puddles stay fixed through pan and music. Reject sliding highlights, black mirror patches and lost dry texture.

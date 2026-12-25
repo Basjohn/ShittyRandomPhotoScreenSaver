@@ -5,8 +5,8 @@
 The lead's design (25 Dec 2026) for the box of that name in [QoL](../QoL.md): the app notes every pipeline it ever asks
 the driver for, a finished list ships with it, and a small process of its own compiles what is on the lists before
 anyone waits for it, quietly while Settings is open. The saver says what it waits for when it must. Not started. It is
-built after the core's one build, which carries the four things it needs of the core. The next public release waits for
-it. Rewritten the same day after an audit against the code: [what changed](#what-the-audit-changed).
+built after step 7 of the core's small changes, which carries the four things it needs of the core. The next public
+release waits for it. Rewritten the same day after an audit against the code: [what changed](#what-the-audit-changed).
 
 ## Index
 
@@ -119,7 +119,7 @@ defects](../SideDefects.md)), and a recipe is not tied to Vulkan.
 
 ## What the core gives
 
-Goes into the core's one build ([step 7](../NativeCoreOneBuild.md)):
+Goes into [step 7](../NativeCoreOneBuild.md) of the core's small changes:
 
 1. **One door for every pipeline.** Some thirty places in the core make one, most of them outside the warm-up; each goes
    through one function, the mesh passes' too. It takes the recipe, its key, the time, and whether a frame waited for
@@ -151,7 +151,7 @@ driver.
 
 ## Steps
 
-- [ ] The core's four, in the one build, each with its control.
+- [ ] The core's four, with step 7, each with its control.
 - [ ] The two lists and their one owner: read, joined, written, a changed head, an entry without its shader, a wrong
   mark. An index from a shader's hash to its pack, made where the packs are baked. No graphics in its tests.
 - [ ] The tool that makes the app's list. It says beforehand how many runs and minutes; by default only the modes whose

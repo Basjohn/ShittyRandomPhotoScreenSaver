@@ -145,16 +145,17 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - [x] [What each Visualizer costs](Docs/Reference/Benchmarks.md#what-each-visualizer-costs), for Guided Setup's pill
         (26 Dec).
   - [x] The [design of shaders that prepare themselves](Docs/Tasks/Design/Shader_Preparation.md): audited against the
-        core and rewritten round a list of what was really asked (25 Dec). It goes into the one build.
+        core and rewritten round a list of what was really asked (25 Dec); the second audit runs.
 - Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
 - **Who works on what:** two builders, one for the player and one for visual and general work (operator, 23 Dec), and in
   the week after 25 Dec a third for code only, without 3D tests or captures (operator, 24 Dec; the lead runs those for
-  it). Auditors and runs do not count. Each new task in a slot goes to a fresh successor with the last one's handover
-  page. The order in each slot is the lead's, agreed with the operator on 25 Dec. If the week's usage runs ahead, the
-  player's slot pauses first, for it is the last step of this plan.
+  it). Since 26 Dec the native core has a line of its own beside it, under the same condition. Auditors and runs do not
+  count. Each new task in a slot goes to a fresh successor with the last one's handover page. The order in each slot is
+  the lead's, agreed with the operator on 25 Dec. If the week's usage runs ahead, the player's slot pauses first, for it
+  is the last step of this plan.
   - *Visual and general,* one heavy visualizer job at a time:
     1. [ ] The ice film's correction round, from branch `worktree-agent-aeed89f1f1092a800` (`63363ec71`) and
        `.artifacts/handover/JOURNAL_ice.md` ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
@@ -169,23 +170,31 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     6. [ ] The ice's sheet, chunks ([dissolving lumps, not the mock's
            shards](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards)), break-up and preset; then, only once the ice is
            finished, Smoke Signals' new design.
-  - *Code only:*
+  - *The native core, a job always in it* (operator, 26 Dec: core builds are always fine when they are a real gain; the
+    core is to be improved and refined, "the whole reason we built the native cores"). Each change is built when it is
+    ready and waits for no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
+    1. [ ] [Steps 2 to 6](Docs/Tasks/NativeCoreOneBuild.md): reports nobody reads, one admission on both systems, the
+       core's own limits, the small faults.
+    2. [ ] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and what the shaders' preparation
+       needs, once the design's second audit is answered.
+    3. [ ] The count of what a frame does (the [drawing core's
+       audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), 6), and what it proves: a transition's frame no longer
+       checks its whole program (7, with 14's first cut).
+    4. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
+       every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
+       after; the picture stays the same.
+    5. [ ] A transition is seen from its first frame (the audit's 3: its clock with the shaders' lists, then the photos
+       that are copied whole).
+    6. [ ] The native checks' halves that compare with the old stage (12, about 1,500 lines), with `tools/gl_reference/`
+       (27 files, 5,700 lines) and their tests, after the ice is merged, because two labs are its builder's (the [Python
+       audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4).
+  - *Code only, interface and Python:*
     1. [ ] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it.
     2. [ ] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
        Dec).
-    3. [ ] [Steps 2 to 7 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md), with what the shaders' preparation
-       needs of the core.
-    4. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md). The next public release waits
-           for it.
-        5. [ ] The count of what a frame does (the [drawing core's
-               audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
-       order 3), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut).
-        6. [ ] A transition is seen from its first frame (the same audit, 3: its clock with the shaders' lists, then the
-       photos that are copied whole).
-        7. [ ] The rest of the dead code, after the ice is merged, because two labs are its builder's:
-               `tools/gl_reference/`
-       (27 files, 5,700 lines), the native checks' halves that compare with it (12, about 1,500 lines) and their tests
-       (the [Python audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). Then its C5, D3 and B5.
+    3. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side, once step 7 is
+       in main. The next public release waits for it.
+    4. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
     1. [ ] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), branch
        `worktree-agent-a3066dd13e6bf2f6e` (`1b222798f`).
@@ -285,9 +294,8 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     - the drawing core: [read, 24 Dec](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), eighteen findings and the
       lead's order of building. Nothing in it crashes or loses data for a user. In main: the resize with DLSS and FSR,
       the transitions' files through one reader, the capture's cold compile, the start's upscaler probe, the old spike
-      gone. Next: [steps 2 to 6 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md), a second core build; then
-      the shader packs without the third for Direct3D and Metal (the switch stands ready, all packs are baked once the
-      ice is merged); then the count of what a frame does.
+      gone. What is next stands in the core's line of section 1; the shader packs without the third for Direct3D and
+      Metal follow once the ice is merged (the switch stands ready).
     - the audio core: [read, 24 Dec](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), sixteen findings. What could be
       loud, hang, or ask for too much memory is mended and in main (ABI 12); what is left stands there as boxes, most of
       it with the player's own process.
