@@ -401,10 +401,9 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [ ] *The pill:* five small capsules in one pill beside the previewed mode's name, filled from the left, in the
     theme's own roles, with a tooltip in words ("Light on your system" to "Very heavy"). Shape tells it, not colour
     alone. The line "Resource intensive, but high fidelity." goes, with whatever decides who gets it.
-  - [ ] *Its value* is one field of the mode's registry entry, 1 to 5, from a measurement and not a guess: the lead
-    measures every offered mode's first preset (graphics card and processor, one size, one detail) and writes the table
-    into `Docs/Reference/Benchmarks.md`. A new mode without a value fails a test; a preset swapped by the operator does
-    not.
+  - [ ] *Its value* is one field of the mode's registry entry, 1 to 5, from a measurement and not a guess: the column
+    Load of [what each Visualizer costs](../Reference/Benchmarks.md#what-each-visualizer-costs), measured by the lead 25
+    and 26 Dec. A new mode without a value fails a test; a preset swapped by the operator does not.
   - [ ] *One value a mode, whatever 3D Quality says* (lead, 26 Dec, after measuring): High, Balanced and Performance lie
         within a fifth of each other in the heavy modes, less than a capsule, and [by
         intent](../Guardrails/Performance_Optimization_Contract.md). A pill that follows the choice would move for
