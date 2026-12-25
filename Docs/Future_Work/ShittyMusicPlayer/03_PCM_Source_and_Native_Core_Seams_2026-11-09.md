@@ -297,8 +297,10 @@ from window and display lifetime.
 - [ ] Stream/player device switching is an explicit, retryable service transaction. Preserve queue and intended playback
       position when possible, but do not promise sample-exact continuation if the backend cannot guarantee it.
 - [ ] Define service lifetime above the Dashboard display graph, with an app-level owner and explicit shutdown path.
-      Opening Dashboard Settings may retire all Quick display roots; player keeps playing if the operator has actually
-      started it. Do not hold a retired QML model or generation-owned signal/worker as a surrogate player owner.
+      Opening Settings pauses the Visualizer and nothing else of the player's (operator, 7 Nov and 25 Dec): playback,
+      queue and Media go on ([lifecycle contracts](Verification.md#0a6-lifecycle-contracts)). Should displays have to be
+      rebuilt, the player plays through that too. Do not hold a retired QML model or generation-owned signal/worker as a
+      surrogate player owner.
 - [ ] Presentation adapters subscribe to latest revision; stale track/artwork/seek commands rejected by generation or
       item identity. The library/playlists UI may disappear/reappear without restarting audio or resending a duplicate
       command.
