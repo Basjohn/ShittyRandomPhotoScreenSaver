@@ -2067,9 +2067,30 @@
   {
     "name": "ape: the speakers in the stored head of the WAV file",
     "file": "src/containers/ape_file.cpp",
-    "code": "return le32(p + 20);",
-    "without": "return usualLayout(channels);",
+    "code": "wav = { le32(p + 20), le16(p + 24) };",
+    "without": "wav.kind = le16(p + 24);",
     "test": "ape_up_to_32_channels_and_the_speakers_a_file_names"
+  },
+  {
+    "name": "ape: whole numbers are not taken for floats",
+    "file": "src/containers/ape_file.cpp",
+    "code": "wav.kind == (head.isFloat ? kWhole : kFloating))",
+    "without": "wav.kind == kFloating && !head.isFloat)",
+    "test": "ape_whole_numbers_and_floats_are_not_taken_for_each_other"
+  },
+  {
+    "name": "ape: nor floats for whole numbers",
+    "file": "src/containers/ape_file.cpp",
+    "code": "wav.kind == (head.isFloat ? kWhole : kFloating))",
+    "without": "wav.kind == kWhole && head.isFloat)",
+    "test": "ape_whole_numbers_and_floats_are_not_taken_for_each_other"
+  },
+  {
+    "name": "ape: a WAV head with speakers says the kind of number further on",
+    "file": "src/containers/ape_file.cpp",
+    "code": "wav = { le32(p + 20), le16(p + 24) };",
+    "without": "wav = { le32(p + 20), 0 };",
+    "test": "ape_whole_numbers_and_floats_are_not_taken_for_each_other"
   },
   {
     "name": "ape: the long filters see no number larger than 16 bits",

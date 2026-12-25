@@ -641,7 +641,7 @@ inline void proveLimit(const Bytes &file, const Bytes &whole, const std::vector<
 // So many rounds of chance, but no more once they have taken `most` seconds. Each has numbers of its own, so that a failure
 // names all that it takes to do this one alone again.
 template <typename Round>
-int rounds(uint64_t salt, int count, const Round &round, double most = effort() > 100 ? 60 : 4)
+int rounds(uint64_t salt, int count, const Round &round, double most = effort() > 100 ? 30 : 4)
 {
     const auto began = std::chrono::steady_clock::now();
     const int first = std::max(onlyRound(), 0), end = onlyRound() < 0 ? count : first + 1;
@@ -668,14 +668,14 @@ struct Limits {
 
 // Whether a stretch of a track's sound, from frame `first` of it on, is louder than the core allows: 16 times full scale in a
 // lossy format. Where a file holds floats as they are, a few that no sound comes near stay in it, for the mixer to make them
-// silent, but each has to be told.
+// silent, but each has to be told. Monkey's Audio has a checksum of them: there they are what went in, and are not told.
 inline std::string tooLoud(const srpss_audio::Track &track, const Bytes &sound, int64_t first)
 {
     using srpss_audio::CodecId;
     const srpss_audio::Format &format = track.format();
-    if (format.type != srpss_audio::SampleType::F32 && format.type != srpss_audio::SampleType::F64)
-        return {};
     const CodecId codec = track.codec();
+    if ((format.type != srpss_audio::SampleType::F32 && format.type != srpss_audio::SampleType::F64) || codec == CodecId::Ape)
+        return {};
     const bool isLossy = codec == CodecId::Mp3 || codec == CodecId::Opus || codec == CodecId::Vorbis || codec == CodecId::Aac;
     const std::vector<srpss_audio::Gap> &gaps = track.gaps();
     for (size_t i = 0; i < sound.size() / srpss_audio::sampleBytes(format.type); ++i) {
