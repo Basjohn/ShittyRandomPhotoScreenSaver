@@ -249,8 +249,8 @@ it. Control: the core before the change. The lead runs what draws.
 
 **Before it is sent off** (the lead's gate, 25 Dec). *Runs:* the named test files, minutes each; one module build on
 GitHub, some four minutes, twice at most; the lead's pictures. *The results* are used once, at the merge. *What cannot
-judge:* the stored compares of Extruded Bubble, Neon Lake, Waveform and Extruded Spectrum, until [the
-stores](SideDefects.md#stored-proofs) are put right; Spectrum's, Bubble's, Oscilloscope's and Spline Curve's can.
+judge:* the stored compare of Extruded Bubble, until [its store](SideDefects.md#stored-proofs) is taken again after the
+ice film's merge, and any of Sphere and Concrete Rain, which have none; the other seven modes' can (layer L, 26 Dec).
 *Everyday check:* the GPU-free tests of the step in hand. *Debt:* none of the limits bends the design.
 
 - [ ] `tests/test_native_core_build.py`, `test_native_module_build.py`, `test_native_core_host.py`,

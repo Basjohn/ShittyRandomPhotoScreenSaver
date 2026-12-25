@@ -557,9 +557,14 @@ Compute blocks are now digested by member (`_neon_layouts`), and the old L then 
 Evidence `.artifacts/evidence/visualizers/shockwave_grid/reactivity_rebaseline/20261222_capture_crescent_gap/`,
 `20261222_compare_crescent_gap/`.
 
-**Extruded Spectrum waits for the next batch the operator orders (23 Dec 2026).** Its cast shadow (22 Dec) gave the
-option a picture. The frozen fixture has had it on since 1 Dec, when nothing drew it, so the canonical window (and the
-three L windows' own records) now holds a shadow its stored proof does not: a compare there differs by that. Three
+**Three L stores re-captured (25 and 26 Dec 2026, the operator's ruling that today's reactions are the good states).**
+Extruded Spectrum (11 runs), Neon Lake (13) and Waveform (6), each captured once and compared once, all the same. What
+had moved was traced first and is no reaction: clocks in whole ticks, a ribbon divided finer, the cast shadow ([each
+cause](../Tasks/SideDefects.md#stored-proofs)). Their P stores are the older ones and were not compared.
+
+**Why Extruded Spectrum had to wait (23 Dec 2026; its L store is taken again, above).** Its cast shadow (22 Dec) gave
+the option a picture. The frozen fixture has had it on since 1 Dec, when nothing drew it, so the canonical window (and
+the three L windows' own records) now holds a shadow its stored proof does not: a compare there differs by that. Three
 branch runs carry it by name and have no stored proof (`es_smooth0_opaque_reflection0_ghost1_shadow1`,
 `es_smooth0_translucent_reflection1_ghost1_shadow1`, `es_smooth1_opaque_reflection1_ghost0_shadow1`), nor has
 `es_smooth0_opaque_reflection0_ghost0`; the stored `es_smooth0_opaque_reflection0_ghost1`,

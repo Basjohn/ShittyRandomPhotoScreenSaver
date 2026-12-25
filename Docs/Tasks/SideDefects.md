@@ -65,10 +65,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       `frostOver` (`rendering/gl_programs/extruded_bubble_frost.py`), which lets the rime go by nearly half at the very
       outline so that the glass keeps its hairline, also where the outline is one of the pair's inner ones. Cure to try:
       ask there whether water or the other shell lies behind. Owner: the ice's builder, with the crystals.
-- [ ] <a id="stored-proofs"></a>**Four of the eight stored reactivity checks can judge nothing today (25 Dec, each
-      mode's 60 s take `nightsolong_acousticsoft1`, layer L, on main).** Bubble, Spectrum, Oscilloscope and Spline Curve
-      are the same as their stores. Sphere and Concrete Rain have none. Owner: the lead, before the proofs of the
-      [core's one build](NativeCoreOneBuild.md) and before Extruded Bubble's next acceptance.
+- [ ] <a id="stored-proofs"></a>**One of the eight stored reactivity checks can judge nothing yet: Extruded Bubble's
+      (four on 25 Dec, each mode's 60 s take `nightsolong_acousticsoft1`, layer L, on main).** Bubble, Spectrum,
+      Oscilloscope and Spline Curve were the same as their stores; Extruded Spectrum, Neon Lake and Waveform are taken
+      again. Sphere and Concrete Rain have none. Owner: the lead, before the proofs of the [core's one
+      build](NativeCoreOneBuild.md) and before Extruded Bubble's next acceptance.
       - *Ruling (operator, 25 Dec):* "No modes currently react differently than expected, anything outside the
         reactivity proofs is likely an additive need and if it isn't these states are good ones. But do not run long
         bloated captures, the proofs are small, tight and additive for a reason." So today's states may be captured, one
@@ -78,9 +79,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
         ticks where seconds stood (3.289754 s are 842.177 ticks of 256 a second), and Crescent Gap took over the rays'
         fixed values. Bars, reaction, bands, beats, events: none among them. Captured again 26 Dec, layer L: 13 runs in
         130 s, and the same on a second replay.
-      - [ ] *Waveform:* traced the same way. One value of 256 in the record moved, `ribbon_u_surface`: a ribbon is
+      - [x] *Waveform:* traced the same way. One value of 256 in the record moved, `ribbon_u_surface`: a ribbon is
         divided in 16 across instead of 8, for the finer bowed ribbons of 23 Dec. Pulse, width, glow and bursts did not
-        move. Capture again.
+        move. Captured again 26 Dec, layer L: 6 runs in 188 s, and the same on a second replay.
       - [ ] *Extruded Bubble* refuses before it replays ("missing or stale material provenance", all 13 runs): the mode
         has gained settings since the capture (`5ffbe8489`), and since 24 Dec its record is version 12. Capture again
         once the ice film is merged, so that it is done once.
