@@ -395,6 +395,28 @@ Guided Setup follow-ups and a theme catalogue release question.
       start, and once more in the engine's process. Load the asked mode's alone; a later mode's then load on the pool
       with its preparation (`native_route.prepare_mode`: 160 ms Extruded Bubble, 85 Neon Lake, 10 to 50 the others; none
       of them lies on an import cycle). Measure a start before and after.
+- [ ] **Guided Setup says how heavy each Visualizer is (operator, 25 Dec):** "a 5 capsule wide (themed) small pill
+      showing the intensity of system performance each mode has instead of the blanket warnings. Users could make a
+      better decision with this." Code only; no picture of a mode is made anew.
+  - [ ] *The pill:* five small capsules in one pill beside the previewed mode's name, filled from the left, in the
+    theme's own roles, with a tooltip in words ("Light on your system" to "Very heavy"). Shape tells it, not colour
+    alone. The line "Resource intensive, but high fidelity." goes, with whatever decides who gets it.
+  - [ ] *Its value* is one field of the mode's registry entry, 1 to 5, from a measurement and not a guess: the lead
+    measures every offered mode's first preset (graphics card and processor, one size, one detail) and writes the table
+    into `Docs/Reference/Benchmarks.md`. A new mode without a value fails a test; a preset swapped by the operator does
+    not.
+  - [ ] *"Hide This From Now On" leaves Guided Setup and Quick Start* (operator: "we really do want them to use it when
+    needed"). Then nobody can turn it back on, so the stored `sources.guided_setup_silenced` is retired with it, by the
+    settings architecture's way of retiring a key: with no picture source Settings always opens Guided Setup. The guard
+    at closing without a source stays.
+  - [ ] *Four choices it does not ask today* (the operator leaves the pick to the lead; each writes an existing setting,
+    one row, no new default): how a picture fits the screen (`display.mode`); with more than one display, the same
+    picture on all (`display.same_image_all_monitors`); on the same page, protection for an OLED screen
+    (`accessibility.pixel_shift`), said in those words; beside the pill, 3D Quality (`scene3d.detail`), only for a mode
+    that has it.
+  - *Before it is sent off* (the lead's gate): named onboarding tests, minutes; pictures of the Visualizer and Displays
+    pages in a light and a dark theme at the narrowest window. The likeliest waste is a second preview renderer or a
+    pill of its own style: the house's pill is reused.
 - [ ] **Shaders prepare themselves ahead (operator, 23 Dec):** "That could be accomplished in the background or a
       visible small themed Shader Compilation step which is increasingly common nowadays. Could even compile in the
       settings menu but would need interupption and resume resilience." Before the next public release (5.2.1 went out

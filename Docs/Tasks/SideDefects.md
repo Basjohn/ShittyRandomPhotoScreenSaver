@@ -69,18 +69,21 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       mode's 60 s take `nightsolong_acousticsoft1`, layer L, on main).** Bubble, Spectrum, Oscilloscope and Spline Curve
       are the same as their stores. Sphere and Concrete Rain have none. Owner: the lead, before the proofs of the
       [core's one build](NativeCoreOneBuild.md) and before Extruded Bubble's next acceptance.
-      - [ ] *Neon Lake* differs from its store at the first input, in the record, the settings and the blocks. Likely
-        the steady clock of 24 Dec, whose whole ticks stand where seconds stood; not proven. Name each column that
-        differs.
-      - [ ] *Waveform* differs from the first drawn input (7), in the record and the blocks, not in the settings. Its
-        stores replayed unchanged on 22 Dec (`36e94f3da`), so a change since then did it. Name the columns and the
-        commit; a column that reacts to music would be a defect.
+      - *Ruling (operator, 25 Dec):* "No modes currently react differently than expected, anything outside the
+        reactivity proofs is likely an additive need and if it isn't these states are good ones. But do not run long
+        bloated captures, the proofs are small, tight and additive for a reason." So today's states may be captured, one
+        mode at a time, as small as the guide admits.
+      - [ ] *Neon Lake:* traced 25 Dec. The tree of 22 Dec (`36e94f3da`) with today's core is the same as the store; of
+        the 5,455 inputs' stored values only clocks and drifts moved. The steady clock (`4d27b8d59`, `83a8f28a6`) sends
+        ticks where seconds stood (3.289754 s are 842.177 ticks of 256 a second), and Crescent Gap took over the rays'
+        fixed values. Bars, reaction, bands, beats, events: none among them. Capture again.
+      - [ ] *Waveform:* traced the same way. One value of 256 in the record moved, `ribbon_u_surface`: a ribbon is
+        divided in 16 across instead of 8, for the finer bowed ribbons of 23 Dec. Pulse, width, glow and bursts did not
+        move. Capture again.
       - [ ] *Extruded Bubble* refuses before it replays ("missing or stale material provenance", all 13 runs): the mode
-        has gained settings since the capture (`5ffbe8489`), and since 24 Dec its record is version 12.
-      - [ ] *Extruded Spectrum* refuses too, and waits for the next batch the operator orders ([why](
-        ../Guides/Fast_Reactivity_Baselines.md)).
-      - Then: `--readmit-provenance` where every judged value is unchanged. A new capture only on the operator's ruling,
-        with the causes in front of them ([the rule, 9.2](../Guides/Fast_Reactivity_Baselines.md)).
+        has gained settings since the capture (`5ffbe8489`), and since 24 Dec its record is version 12. Capture again
+        once the ice film is merged, so that it is done once.
+      - [ ] *Extruded Spectrum* refuses too ([why](../Guides/Fast_Reactivity_Baselines.md)). Capture again.
 - [x] **Extruded Bubble's paced session lost 0.05 to 0.17 s of audio (22 Dec, cured 24 Dec).** Its first step loaded 33
       modules, shader texts among them, in .23 to .27 s while the music played on; the app's own sessions take the same
       way. Bubble (30 ms) and Waveform (43 ms) did it too. Each mode's registry entry now names what its steps import

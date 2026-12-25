@@ -141,7 +141,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   them. Each measured run on their real sound device needs a yes of its own, at -40 dB or less.
 - **The lead's own work now (order agreed with the operator, 25 Dec):**
   - [ ] [The stored reactivity proofs](Docs/Tasks/SideDefects.md#stored-proofs) say what they can judge again. Before
-    the proofs of the core's one build. New captures only on the operator's ruling.
+    the proofs of the core's one build. Ruled 25 Dec: today's states are good ones; captures stay small.
+  - [ ] What each Visualizer costs, for [Guided Setup's pill](Docs/Tasks/QoL.md).
   - [ ] The ice film's cost at 4K, alone on the card, before its look is polished further
     ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
   - [ ] Whether what one process compiled is ready for the next, then the design of [shaders that prepare
@@ -158,20 +159,25 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - *Visual and general,* one heavy visualizer job at a time:
     1. [ ] The ice film's correction round, from branch `worktree-agent-aeed89f1f1092a800` (`63363ec71`) and
        `.artifacts/handover/JOURNAL_ice.md` ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
-    2. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
+    2. [ ] [Concrete Rain's small controls](Docs/Tasks/Design/Concrete_Rain.md) and its darker pipe (6h; operator, 25
+       Dec).
+    3. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
        [bubble before the lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat: one glass, one
        film.
-    3. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
-    4. [ ] [Standing ice crystals](Docs/Tasks/Design/N6_8_Crystals.md): the four proofs, then a stop for the lead. Not
+    4. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
+    5. [ ] [Standing ice crystals](Docs/Tasks/Design/N6_8_Crystals.md): the four proofs, then a stop for the lead. Not
        in main before the core prepares mesh pipelines ahead ([step 7](Docs/Tasks/NativeCoreOneBuild.md)).
-    5. [ ] The ice's sheet, chunks, break-up and preset; then, only once the ice is finished, Smoke Signals' new design.
+    6. [ ] The ice's sheet, chunks, break-up and preset; then, only once the ice is finished, Smoke Signals' new design.
   - *Code only:*
     1. [ ] [Looking through the Visualizers in Settings](Docs/Tasks/QoL.md) does not change the open one.
-    2. [ ] [Steps 2 to 7 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md), with what the shaders' preparation
+    2. [ ] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
+       Dec).
+    3. [ ] [Steps 2 to 7 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md), with what the shaders' preparation
        needs of the core.
-    3. [ ] [Shaders prepare themselves ahead](Docs/Tasks/QoL.md). The next public release waits for it.
-    4. [ ] [The GPU on the System Stats card, then a GPU figure for any clock](Docs/Tasks/QoL.md).
-    5. [ ] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
+    4. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md). The next public release waits
+           for it.
+    5. [ ] [The GPU on the System Stats card, then a GPU figure for any clock](Docs/Tasks/QoL.md).
+    6. [ ] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
        order 3), then the Python audit's C5, D3 and B5.
   - *The player's audio core:*
     1. [ ] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), branch
