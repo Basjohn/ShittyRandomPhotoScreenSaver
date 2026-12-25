@@ -3542,6 +3542,41 @@
     "test": "broken_wav_and_aiff_files_harm_nobody"
   },
   {
+    "name": "damage: a lossy sound that is far too loud is noticed",
+    "file": "src/track.cpp",
+    "code": "const double most = stored ? kMostSound : kLoudest;",
+    "without": "const double most = stored ? kMostSound : kLoudest * 1e300;",
+    "test": "mp3_broken_files_harm_nobody"
+  },
+  {
+    "name": "damage: it ends when its time is over",
+    "file": "tests/support.h",
+    "code": "now() - began > std::chrono::duration<double>(most)",
+    "without": "now() - began > std::chrono::duration<double>(most * 1000)",
+    "test": "rounds_of_chance_end_when_their_time_is_over"
+  },
+  {
+    "name": "damage: a file that takes too long is told",
+    "file": "tests/support.h",
+    "code": "if (trial.seconds > limits.seconds)",
+    "without": "if (trial.seconds > limits.seconds + 1000)",
+    "test": "a_damaged_file_that_costs_too_much_or_is_too_loud_is_told"
+  },
+  {
+    "name": "damage: a file that asks for much memory at once is told",
+    "file": "tests/support.h",
+    "code": "else if (trial.atOnce > limits.atOnce)",
+    "without": "else if (trial.atOnce > limits.atOnce * 1000)",
+    "test": "a_damaged_file_that_costs_too_much_or_is_too_loud_is_told"
+  },
+  {
+    "name": "damage: memory in many pieces is counted",
+    "file": "src/base/memory_watch.cpp",
+    "code": "    srpss_audio::watch::taken += size;\n",
+    "without": "",
+    "test": "a_damaged_file_that_costs_too_much_or_is_too_loud_is_told"
+  },
+  {
     "name": "damage: a drive that fails once changes nothing",
     "file": "src/io/reader.cpp",
     "code": "inner_->read(at + got, out + got, n - got);",

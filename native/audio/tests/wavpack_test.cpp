@@ -276,5 +276,5 @@ TEST(wavpack_broken_files_harm_nobody)
     prove(sound, plain);
     survive(encode(makeSound(44100, 2, 16, 9000), { .blockFrames = 2000 }), 12000, withoutChecksums);
     survive(encode(makeSound(48000, 6, 24, 5000), { .blockFrames = 2000 }), 8000, withoutChecksums);
-    survive(encode(makeSound(48000, 1, 16, 9000), { .flags = CONFIG_HYBRID_FLAG, .bitrate = 4 }), 12000, withoutChecksums);
+    survive(encode(makeSound(48000, 1, 16, 9000), { .flags = CONFIG_HYBRID_FLAG, .blockFrames = 2000, .bitrate = 4 }), 12000, withoutChecksums);
 }

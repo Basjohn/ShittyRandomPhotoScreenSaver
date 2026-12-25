@@ -1,4 +1,6 @@
-// The tests' own damage: that it reaches what it is meant to reach.
+// The tests' own damage: that it reaches what it is meant to reach, that it ends, and that what a file may not do is told.
+#include <thread>
+
 #include "../src/containers/container.h"
 #include "flac_frames.h"
 
@@ -56,7 +58,41 @@ TEST(damage_in_a_mended_flac_file_gets_through_to_the_decoder)
 
 TEST(each_run_has_damage_of_its_own_and_can_be_repeated)
 {
-    CHECK_SAME(seedOf("20261224_123243_786103"), seedOf("20261224_123243_786103"));
-    CHECK(seedOf("20261224_123243_786103") != seedOf("20261224_123243_786104"));
+    const Bytes file = makeWav(makeLoud(48000, 2, 16, 3000));
+    const auto broken = [&file](const std::string &word, int round) {
+        Random random = numbersOf(word, round, 5);
+        return harmed(file, random);
+    };
+    for (int round = 0; round < 50; ++round) {
+        const Case at("round " + std::to_string(round));
+        const Bytes one = broken("20261224_123243_786103", round);
+        CHECK(one == broken("20261224_123243_786103", round));
+        CHECK(one != broken("20261224_123243_786104", round));
+        CHECK(one != broken("20261224_123243_786103", round + 1));
+    }
     CHECK(!wordOfRun().empty());
+}
+
+TEST(rounds_of_chance_end_when_their_time_is_over)
+{
+    const auto slow = [](Random &, int) { std::this_thread::sleep_for(std::chrono::milliseconds(20)); };
+    const int done = rounds(0, 100, slow, 0.1);
+    CHECK(done > 0 && done < 100);
+}
+
+TEST(a_damaged_file_that_costs_too_much_or_is_too_loud_is_told)
+{
+    const Sound sound = makeLoud(48000, 2, 16, 20000);
+    const auto played = [&sound](const Limits &limits) {
+        return endure(std::make_unique<MemoryReader>(makeWav(sound)), { 100, 15000, 0, 7000 }, 5000, limits);
+    };
+    const Trial good = played({});
+    CHECK_SAME(good.wrong, std::string());
+    CHECK_SAME(good.sound.size(), size_t(5 * 5000 * 4));
+    CHECK(!played({ .seconds = 0 }).wrong.empty());
+    if (effort() > 100)
+        return; // the memory-checked build has its own memory functions
+    CHECK(good.together > good.atOnce && good.atOnce > 0);
+    CHECK(!played({ .atOnce = good.atOnce / 2 }).wrong.empty());
+    CHECK(!played({ .together = good.atOnce }).wrong.empty());
 }
