@@ -143,8 +143,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - [ ] [The stored reactivity proofs](Docs/Tasks/SideDefects.md#stored-proofs) say what they can judge again. Before
     the proofs of the core's one build. Ruled 25 Dec: today's states are good ones; captures stay small.
   - [ ] What each Visualizer costs, for [Guided Setup's pill](Docs/Tasks/QoL.md).
-  - [ ] The [design of shaders that prepare themselves](Docs/Tasks/Design/Shader_Preparation.md) is written (25 Dec); an
-    auditor reads it against the core before the one build is cut.
+  - [x] The [design of shaders that prepare themselves](Docs/Tasks/Design/Shader_Preparation.md): audited against the
+        core and rewritten round a list of what was really asked (25 Dec). It goes into the one build.
 - Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive
@@ -178,7 +178,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            for it.
     5. [ ] [The GPU on the System Stats card, then a GPU figure for any clock](Docs/Tasks/QoL.md).
     6. [ ] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
-       order 3), then the Python audit's C5, D3 and B5.
+       order 3), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut).
+    7. [ ] A transition is seen from its first frame (the same audit, 3: its clock with the shaders' lists, then the
+       photos that are copied whole).
+    8. [ ] The rest of the dead code, after the ice is merged, because two labs are its builder's: `tools/gl_reference/`
+       (27 files, 5,700 lines), the native checks' halves that compare with it (12, about 1,500 lines) and their tests
+       (the [Python audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). Then its C5, D3 and B5.
   - *The player's audio core:*
     1. [ ] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), branch
        `worktree-agent-a3066dd13e6bf2f6e` (`1b222798f`).

@@ -83,7 +83,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       - [ ] *Extruded Bubble* refuses before it replays ("missing or stale material provenance", all 13 runs): the mode
         has gained settings since the capture (`5ffbe8489`), and since 24 Dec its record is version 12. Capture again
         once the ice film is merged, so that it is done once.
-      - [ ] *Extruded Spectrum* refuses too ([why](../Guides/Fast_Reactivity_Baselines.md)). Capture again.
+      - [x] *Extruded Spectrum* refused too ([why](../Guides/Fast_Reactivity_Baselines.md)). Captured again 25 Dec,
+            layer L: 11 runs in 41 s, and the same on a second replay. The three branch runs without the cast shadow are
+            gone from it, because their runs draw the shadow now.
 - [x] **Extruded Bubble's paced session lost 0.05 to 0.17 s of audio (22 Dec, cured 24 Dec).** Its first step loaded 33
       modules, shader texts among them, in .23 to .27 s while the music played on; the app's own sessions take the same
       way. Bubble (30 ms) and Waveform (43 ms) did it too. Each mode's registry entry now names what its steps import
@@ -155,8 +157,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       and can pass its 60 s, as the captures did. Cure: play the first frame until nothing is left to compile, then ask.
       Owner: the lead, with the stores' next capture.
 - [ ] **Qt Quick's own shader file is still written whole at each close (23 Dec).** `qqpc_vulkan`, capped at 64 MB since
-      ABI 88; the core's own files are written only when something new was compiled. Owner: with [shaders that prepare
-      themselves](QoL.md).
+      ABI 88, and 54 MB large on 25 Dec from source runs: past the cap it is not read at the next start, so it has to be
+      trimmed or begun anew before that; the core's own files are written only when something new was compiled. Owner:
+      with [shaders that prepare themselves](QoL.md).
 - [x] **A Visualizer's motion grows coarse after a day (23 Dec).** The shaders work out every movement from one count of
       seconds since the start, a 32-bit float: after 24 hours its step is .008 s, after 48 hours .016, longer than a
       frame. Starting the count over now and then only hides it: everything jumps in that frame (operator, 24 Dec: "Is

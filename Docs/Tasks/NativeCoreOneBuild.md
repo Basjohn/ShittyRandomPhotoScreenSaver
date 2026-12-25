@@ -238,9 +238,9 @@ the same value. Control: one of them changed in Python.
   primed beside the others and gets the core's cache. General, for any mesh pass: the [ice
   crystals](Design/N6_8_Crystals.md) are its next user.
 - [ ] What the [design of shaders that prepare themselves](Design/Shader_Preparation.md#what-the-core-gives) needs of
-  the core goes into this same build, each with its control: a key for every pipeline that is the same in every process;
-  a report of the bound content's pipelines with state and compile time; a content that is prepared only, without a
-  create on the render thread; an end of the app that does not wait for a compile in flight.
+  the core goes into this same build, each with its control: one door every pipeline is made through, which notes it; a
+  recipe as bytes with a key that is the same in every process; compile a list of recipes without a scene, in a process
+  with nothing but a device and on a running app's threads; one count of the compiles in flight.
 
 **Proof:** a mesh pass with a shader new to the driver: the build runs on the service's thread and no frame waits for
 it. Control: the core before the change. The lead runs what draws.

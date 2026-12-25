@@ -2,10 +2,11 @@
 
 ## Summary
 
-The lead's design (25 Dec 2026) for the box of that name in [QoL](../QoL.md): a small process of the app's own compiles
-the Visualizers' shaders before anyone waits for them, quietly while Settings is open, and the saver says what it waits
-for when it must. Not started. It is built after the core's one build, which carries the four things it needs of the
-core. The next public release waits for it.
+The lead's design (25 Dec 2026) for the box of that name in [QoL](../QoL.md): the app notes every pipeline it ever asks
+the driver for, a finished list ships with it, and a small process of its own compiles what is on the lists before
+anyone waits for it, quietly while Settings is open. The saver says what it waits for when it must. Not started. It is
+built after the core's one build, which carries the four things it needs of the core. The next public release waits for
+it. Rewritten the same day after an audit against the code: [what changed](#what-the-audit-changed).
 
 ## Index
 
@@ -13,6 +14,8 @@ core. The next public release waits for it.
 - [What was measured first](#what-was-measured-first)
 - [How it works](#how-it-works)
 - [What the core gives](#what-the-core-gives)
+  - [What the audit changed](#what-the-audit-changed)
+
 - [Steps](#steps)
 - [Proof](#proof)
 - [Left out on purpose](#left-out-on-purpose)
@@ -40,41 +43,60 @@ Every process started with an empty cache folder of ours, so what carries is the
 | **Same name, `.scr` instead of `.exe`** | **3,456** | **3,739** |
 
 - **What one process compiled is ready for the next, also after a kill.** Only the compile in flight is lost.
-- **It belongs to the program's file name with its ending.** An update of the app keeps it. The saver
-  (`SRPSS_Screensaver.scr`) and the Dashboard (`SRPSS_Dashboard.exe`) each have their own, and what a tool compiled
-  under `python.exe` helps neither.
+- **It belongs to the program's file name with its ending.** An update of the app keeps it. The saver (which runs as
+  `SRPSS_Screensaver.exe`, unpacked from its `.scr`) and the Dashboard (`SRPSS_Dashboard.exe`) each have their own, and
+  what a tool compiled under `python.exe` helps neither.
 - **Not measured:** other makers' drivers, Linux, and a driver whose store is switched off (the switch NVIDIA documents
   for Linux does nothing on Windows).
 
 ## How it works
 
-**One preparer, a process of its own.** The app's own executable behind a flag (`--prepare-shaders`), as the Studio's
-clip worker and the theme preview already are. It draws nothing anyone sees: it opens the hidden host the captures use,
-binds one mode and preset after another through the product's own route with the user's own settings, and waits until
-the core's compile threads are done with it. So it asks for exactly the pipelines the saver will ask for, and no second
-list of shaders can go stale. **Its process has the file name of the program it prepares for,** or it prepares nothing:
-it is started the way that program is, never through a helper of another name, and each product prepares for itself. The
-saver is one file that unpacks itself, so the name that counts is the unpacked program's; the first test in a frozen
-build reads both names. It runs at below-normal priority, opens no sound, reads no music, writes no setting, and is
-bound to its parent's life (`worker_lifetime.WorkerTree`).
+**Noted, not imitated.** The process that prepares plays no scene and knows no mode. Whatever the saver, the Dashboard
+or a picture in Settings asks of the driver passes one place in the core, which writes it down once: the shaders (by the
+hash of their contents), every state, the render pass's format, the layout of what is bound. That is a recipe, and the
+core has recipes already: its compile threads work from them. Steam prepares games the same way
+([Fossilize](https://github.com/ValveSoftware/Fossilize)).
+
+**Two lists, one form.**
+
+- *The app's own* ships with it: made by the lead's tool, which plays every shipped preset and every transition for two
+  seconds at each 3D Quality, with Variable Rate Shading and without. So the very first start after an installation is
+  covered.
+- *The user's* grows by itself beside the core's cache files, never in the settings: a Custom, another card's way of
+  drawing, an upscaler. After a driver update everything is cold again and both lists are right to the letter.
+
+An entry names the modes, presets and transitions that asked for it, which gives the order and the time still to go. One
+whose shader an update has replaced falls out. One the card cannot do is skipped with its reason. A missing entry costs
+what it costs today: that one pipeline compiles when it is needed.
+
+**The preparer** is the app itself behind a flag (`--prepare-shaders`): the core, a device, the lists, nothing else. No
+window, no Qt Quick, no settings, no sound, no record of a start. It compiles one pipeline at a time at below-normal
+priority, reads and writes no shader file of ours, so what it makes lies in the driver's own store, and is bound to its
+parent's life (`worker_lifetime.WorkerTree`). **It has the file name of the program it prepares for,** or it prepares
+nothing. The running saver is `SRPSS_Screensaver.exe`, unpacked, not the `.scr`; the first test in a frozen build reads
+both names, and the name stands in the head of the user's list.
 
 **It may be killed at any moment.** That is how it stops: Settings closes, Pause is pressed, the saver starts. Nobody
-waits for a compile.
+waits for a compile. It notes a key before it compiles it; one that has ended the process twice is left out from then
+on.
 
-**What is ready is a small list,** beside the shader file in the cache folder and never in the settings: for each
-pipeline its key and how long its compile took; at its head the driver, the card and the core's version. A changed head
-empties it. It is written whole through a temporary file after each preset, some kilobytes. It serves three things: what
-is still to do, how long that will take, and noticing a driver that keeps nothing.
+**Ready** is a key, how long it took, and at the head the driver, the card and the program's name. Another head means:
+nothing is ready, the recipes stay. It is written whole through a temporary file after each entry that took long.
 
-**A driver that keeps nothing is noticed, not assumed.** If a pipeline on the list takes its full time again, the entry
-was wrong. If that happens to most of a preset, this driver does not keep compiles: the preparer stops, says so in the
-log once, and does not start again for this driver version.
+**A driver that keeps nothing is noticed by the one who draws.** The core tells how long each pipeline really took. If
+one that is marked ready takes its full time again, the mark was wrong and goes. If that happens to most of a preset,
+this driver keeps nothing, or somebody emptied its store: the preparer starts once more, and if it happens again it
+stays off for this driver version, with one line in the log.
 
-**Order.** With Settings open: the open mode's other presets, then the modes in the cycle, then the rest. A mode the
-user turned off is left out. At the saver's start: only the chosen mode and preset, in the saver itself as today.
+**Order.** The open mode and preset first, then its other presets, the modes in the cycle, the transitions, the rest. A
+mode the user turned off is left out.
 
 **The saver goes first.** At its start it tells a running preparer to end, through a named local socket: one attempt, an
-answer at once when nobody listens, no poll and no timer.
+answer at once when nobody listens, no poll and no timer. After Guided Setup's Finish and Run the saver is the
+preparer's parent and ends it itself. A socket file or a temporary file left by a kill is cleared at the next start.
+
+**What it still costs then.** A prepared pipeline takes the window 17 to 23 ms, one a record, as a warm start does
+today. That is the measure of the proof, not nothing.
 
 **What is seen.**
 
@@ -83,52 +105,75 @@ answer at once when nobody listens, no poll and no timer.
   Guided Setup shows the same strip. On battery it is paused and says so.
 - *The saver:* if the chosen Visualizer takes longer than about a second, its card shows one line, "Preparing Concrete
   Rain", and a thin bar. Wallpaper, widgets and transitions never wait for it.
-- The bar counts expected time from the list, not pipelines, so it does not stand still at the heavy ones. With no time
-  known yet it uses the times that ship with the app, measured once on the build machine; only their ratio matters.
+- The bar counts time from the lists, not pipelines, so it does not stand still at the heavy ones. The app's list
+  carries the times of the lead's machine; only their ratio matters.
 
 **Settings.** One choice, "Prepare Visualizers ahead", on by default, on the Visualizers' own page. Pause is of the
 session and is not stored. Both follow [Settings architecture](../../Architecture/Settings_Architecture.md).
 
-**Linux** gets the same process and the same list; the lifetime binding there is the parent's death signal. OpenGL keeps
-its own program cache and is left alone: the preparer does not start on it.
+**Linux** gets the same process and the same lists; the lifetime binding there is the parent's death signal. If the
+preparer finds another card than the head names, it prepares nothing.
+
+**OpenGL** comes after Vulkan holds, as a step of its own: its first Waveform start stands for half a minute ([side
+defects](../SideDefects.md)), and a recipe is not tied to Vulkan.
 
 ## What the core gives
 
 Goes into the core's one build ([step 7](../NativeCoreOneBuild.md)):
 
-1. **A key for each pipeline that is the same in every process and on every start:** a hash (not Qt's seeded one) over
-   its shaders and all of its state, the render pass's format and the binding layout included, as the recipe already
-   holds them. Today's key covers the shaders alone and serves one process.
-2. **A report of the bound content's pipelines:** key, state and compile time of each, read when a preset is done and by
-   the saver's bar. Nothing is measured in a frame that is not measured today.
-3. **Prepare only:** a content told so makes no pipeline on the render thread and allocates no target larger than it
-   needs; it is done when its last compile is.
-4. **Leaving does not wait for a compile.** Today the app's end waits for the ones in flight, seconds each. When the
-   process ends, the service says which are still in flight and lets go of them; the process then ends itself after its
-   last write, without unloading the driver (`core/process_end.py`, the way R-314 showed). A window that closes while
-   the app goes on is unchanged: its device rests.
+1. **One door for every pipeline.** Some thirty places in the core make one, most of them outside the warm-up; each goes
+   through one function, the mesh passes' too. It takes the recipe, its key, the time, and whether a frame waited for
+   it. Once a pipeline, nothing in a frame that makes none. A test over the source refuses a create beside the door.
+2. **A recipe as bytes,** written and read back, the mesh kind included, with a key that is the same in every process
+   and on every start: a hash over all of it, the shaders by the code the driver gets. Today's key of the shaders alone
+   stays beside it, because it keeps two threads from compiling the same shaders at once.
+3. **Compile these recipes,** without a content or a scene. In two places: in a process with nothing but a device (the
+   test tool `pipelinePrimeProbeJson` already works that way), on a card with a single queue too; and on the compile
+   threads of a running app, so that the next transition is ready while the photo before it stands
+   ([finding 3](../../Audits/Code_Audit_Native_Core_2026-12-24.md#3-the-start-of-a-transition)). Each answers: made,
+   skipped, failed, how long, why.
+4. **How many compiles are in flight,** one count for the process, so that the app can end without waiting for them. The
+   rest of that is Python's (`core/process_end.py` learns to end with the true exit code, 0 included). Where the seconds
+   go at the end today is measured first; the core's own teardown is not where they are.
 
 With these, mesh pipelines are prepared like the others (step 7's first box).
+
+### What the audit changed
+
+The first design had the preparer play each mode on a hidden host "through the product's own route". Read against the
+code by someone who did not write it (25 Dec), that asks for other pipelines than the saver does, in more ways than one
+could list for good: what the card can do is learned only by a real window, the shading rate and the upscaler come from
+the display manager, programs follow bar counts, card styles and a loaded picture, and most pipelines are made outside
+the part it would have waited for. Each new mode would have brought its own exception. Noting what was really asked ends
+the whole kind, needs less of the core, and serves the transitions besides. Kept from the audit too: no file of ours in
+the preparer, no record of a start, the running saver's real name, one compile at a time, and who notices a forgetful
+driver.
 
 ## Steps
 
 - [ ] The core's four, in the one build, each with its control.
-- [ ] The list and its owner: read, written, emptied by a changed head, with the noticing of a driver that keeps
-  nothing. No graphics in its tests.
-- [ ] The preparer, started by hand first: every shipped preset, killed at random moments and started again.
+- [ ] The two lists and their one owner: read, joined, written, a changed head, an entry without its shader, a wrong
+  mark. An index from a shader's hash to its pack, made where the packs are baked. No graphics in its tests.
+- [ ] The tool that makes the app's list. It says beforehand how many runs and minutes; by default only the modes whose
+  packs changed. The lead runs it before a release.
+- [ ] The preparer, started by hand first, killed at random moments and started again.
 - [ ] The saver's call that ends it, and the app's end that waits for nothing.
 - [ ] The strip in Settings and in Guided Setup, and the one setting.
 - [ ] The saver's line and bar on the card.
+- [ ] The next transition's recipes during the photo before it.
+- [ ] OpenGL.
 - [ ] An audit by someone who did not build it, before the merge.
 
 ## Proof
 
-- **The same pipelines:** the keys the preparer makes for a preset are the keys the saver's window asks for, for every
-  shipped preset, at another size, scale and display than the preparer's. This is the proof that matters; without it a
-  prepared mode may still compile. Control: one state changed in the preparer turns it red.
-- **Killed in mid-compile** and started again: it goes on, and repeats at most the compiles that were in flight.
-- **A cold start** of every mode with shaders no driver has seen (`tools/pack_salt.py`), with and without preparation:
-  time to the first picture, before and after.
+- **Nothing is asked for that was not ready.** Shaders no driver has seen (`tools/pack_salt.py`), the preparer, then
+  every mode's first preset in the saver's own window at another size, scale and display: the door counts how many
+  pipelines took their full time, and it is none. This is the proof that matters. Control: one entry taken out of the
+  list gives exactly one.
+- **The app's list is not stale:** every shader it names exists, every shipped mode and transition is in it. No
+  graphics, so it runs with every change of a pack.
+- **Killed in mid-compile** and started again: it goes on, and repeats at most the compile that was in flight.
+- **A cold start** of every mode with and without preparation: time to the first picture, beside a warm start.
 - **The saver starts while it compiles:** no frame of the saver is later than without it.
 - **The strip and the line** as pictures in a light and a dark theme, and at the narrowest Settings window.
 
@@ -140,6 +185,8 @@ proof holds.
 
 - **No large file of our own between processes.** The first idea wrote one at the end and every few minutes. The
   driver's store carries everything, so nothing large is written; the file the core keeps today stays as it is.
-- **No preparing while the saver plays,** other modes included: the pictures come first.
+- **No other mode is prepared while the saver plays:** the pictures come first. The next transition is the one
+  exception, on the threads that are there for it.
+- **The upscalers' own features and Qt Quick's own pipelines** are not ours to note; both keep their own.
 - **No shipped compiles.** They fit one driver and one card.
 - **The saver does not prepare for the Dashboard, nor the other way round.** Whoever uses both opens both Settings.

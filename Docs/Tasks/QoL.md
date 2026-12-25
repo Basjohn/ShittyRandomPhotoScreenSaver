@@ -430,8 +430,9 @@ Guided Setup follow-ups and a theme catalogue release question.
       ([page](Design/Concrete_Rain.md)) has split its two compiles of 20 s (24 Dec; the longest now takes about 5): one
       shader is the smallest piece that can be stopped or resumed.
   - **[The design](Design/Shader_Preparation.md)** (the lead, 25 Dec) holds what was measured, how it works, what the
-    core gives, the steps and the proof. In short: a process of the app's own compiles ahead while Settings is open, can
-    be killed at any moment and goes on where it was; the saver prepares only its chosen mode and says so on the card.
+    core gives, the steps and the proof. In short: the app notes every pipeline it asks the driver for, a finished list
+    ships with it, and a small process compiles both ahead while Settings is open; it can be killed at any moment and
+    goes on where it was. If the saver must wait, its card says so.
   - **Today:** a mode's shaders compile when it is first shown, up to three at once on the core's own threads, while the
     old picture plays on ([as built, ABI 59](../Future_Work/Native_Core_P3_Decisions.md)). Nothing is prepared ahead,
     nothing says why a mode is late, and leaving the app waits for the compiles in flight. Concrete Rain's first start
