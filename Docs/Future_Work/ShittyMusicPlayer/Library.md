@@ -236,22 +236,30 @@ measures have been tried).
   counts as `.jpg`. The resolver is one function in the media/artwork owner with a table-driven test.
 - [ ] **Presentation:** the existing Media fade-in system is reused for artwork changes (identity-fenced, atomic
   publish, no stale art flash; plan 01 §G rules); row/tile/mosaic/detail variants come from the bounded cache (§5.3).
-- [ ] **Store a fetched image in the artist's folder (operator: "consider"):** an **opt-in** setting in the
-  `Artwork` pill, default off: when a library track has no artwork at any local level and the user's selected Media
-  service is not SMP, a fetched and user-confirmed image is written as `artist.jpg` into that artist's folder, never
-  overwriting an existing file, with a provenance sidecar (`artist.jpg.srpss.json`: source, date, match confidence)
-  so it can be removed. Writes happen on the IO lane after path revalidation, respect read-only folders, and are
-  logged. Nothing is written without the opt-in; nothing is written into the audio file.
-- [ ] **Pictures from what another player plays (operator, 25 Dec; optional, off by default, a later feature):** while
-  Spotify or another service plays through the Media card, its cover can be kept for a library artist who has no
-  picture. `tools/showcase_songs.py` is the first form of it and shows what it needs: a cover counts once two looks
-  agree, because it arrives after its title; no album means an advertisement; one picture a song, read once, never
-  played or pressed anything.
-  - The app reads that cover for the card anyway, so it costs no second reader and no polling: one save when it is new.
-  - It is an album's cover and small (Spotify gives about 300 pixels), not a photo of the artist. It is kept as an album
-    cover where the album is in the library, as the artist's stand-in only where nothing better exists, and any better
-    picture takes its place.
-  - Matched by album artist, then artist, names compared as the library compares them; "feat." guests get none.
-  - It follows the box above: the same opt-in page, never over an existing file, with its note of where it came from,
-    and a way to remove all of them at once.
+- [ ] **An artist's picture (operator, 25 Dec).** It is a thing of its own beside a song's cover, whose order above
+  stays. Nothing is ever taken from Spotify or another player for it. In this order:
+  1. the picture the user set for that artist;
+  2. a file in the artist's own folder: `artist.png|jpg|webp`, or one named after the artist;
+  3. a file named after the artist in one folder of artist pictures the user may choose in the `Artwork` settings;
+  4. the collage of that artist's own covers (§5.1), or the plain initial where there is none.
+  - **Names are matched with sense:** capitals, accents, punctuation, spaces and underscores do not count, "The
+    Beatles", "Beatles, The" and "beatles.png" are one, `AC-DC` is AC/DC, and a tag with "feat." means its first artist.
+    Two artists that fit one file equally well both go without, and the picture's own page says which file it was. The
+    rule is one function with a table of names as its test, and the one the library groups artists by.
+- [ ] **Finding a picture online, only when the user asks (operator, 25 Dec).** Two ways in: an artist or album without
+  any picture shows a quiet "Find a Picture" in its place; and every one has it in the right-click menu, beside "Choose
+  a File" and "Remove", so that a poor picture can be replaced by a better one.
+  - It opens one chooser: the candidates side by side, whole, **each with its width and height**, its source and what it
+    is thought to be; the largest good match first, the present picture beside them for comparison. Nothing is taken
+    without a click. A wrong artist of the same name is changed by a search field in the same place.
+  - Covers come from MusicBrainz and the Cover Art Archive (§5.2). The archive has **albums only**: for artists the
+    first source to try is the picture Wikidata names for the MusicBrainz artist, from Wikimedia Commons (free licences,
+    no key). Services that want a key of ours come after that, if at all. Terms, licence notes and how many artists are
+    really found are checked first, with the operator's own library as the measure.
+  - The chosen picture is kept in SMP's own data. An option, off by default, also writes it as `artist.jpg` or
+    `cover.jpg` into the music folder, never over a file that is there, with a note of its source
+    (`artist.jpg.srpss.json`), and never into an audio file. Read-only folders are respected.
+  - Only names go out, only at that click, at most one question a second; without a network the chooser says so and the
+    file way still works.
+  - Kept simple: one resolver, one chooser for artists and albums, no search over the whole library in the background.
 - [ ] **Gate:** M4 for precedence and cache; M5 for the Media glyph; M7 for the exe icon.

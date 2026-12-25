@@ -983,3 +983,21 @@ def test_one_failed_slide_costs_itself_and_two_in_a_row_end_the_show(tmp_path, m
     assert not session._done
     session._guarded(session._never_revealed)
     assert session._done and [row["ok"] for row in session.results] == [False, True, False, False]
+
+
+def test_every_slide_plays_a_real_song_of_its_own_whose_cover_suits_it(library, tmp_path):
+    def song(name: str, artist: str, colour: tuple) -> dict:
+        Image.new("RGB", (300, 300), colour).save(tmp_path / f"{name}.png")
+        return {"title": name, "artist": artist, "album": "x", "seconds": 200, "at": 0.4,
+                "cover_file": str(tmp_path / f"{name}.png")}
+
+    slide = core.propose(library, ["wide"], have=set(), seed=1)[0]
+    songs = [song("grey", "A", (90, 90, 90)), song("red", "B", (220, 30, 20)), song("blue", "C", (20, 60, 220)),
+             song("blue2", "C", (20, 60, 220))]
+    near = library.presets[slide.mode, slide.preset].colours or library.themes[slide.theme].colours
+    best = max(songs, key=lambda row: match.agreement(match.picture_colours(row["cover_file"], 0), near))
+    dealt = core.deal_songs(library, [slide] * 3, songs)
+    assert dealt[0]["title"] == best["title"]
+    assert {row["artist"] for row in dealt} == {"A", "B", "C"}               # everyone once before anyone twice
+    assert len({row["title"] for row in core.deal_songs(library, [slide] * 4, songs)}) == 4
+    assert core.deal_songs(library, [slide] * 5, songs) is None              # too few: the made-up ones, and it is told

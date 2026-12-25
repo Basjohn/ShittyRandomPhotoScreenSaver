@@ -45,7 +45,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from tools import (artifact_paths, showcase_data, showcase_match, showcase_previews, showcase_subjects,  # noqa: E402
+from tools import (artifact_paths, showcase_data, showcase_match, showcase_previews, showcase_songs, showcase_subjects,  # noqa: E402
                    showcase_text)
 
 PICTURES = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
@@ -1073,6 +1073,24 @@ def songs_of(slides: Sequence[Slide], songs: int) -> list[int]:
     return played
 
 
+def deal_songs(library: Library, slides: Sequence[Slide], songs: Sequence[dict]) -> list[dict] | None:
+    """A real song for every slide (``tools/showcase_songs.py``), its cover in the colours of the slide's Visualizer; no
+    song twice, and an artist again only where nobody else is left. None when there are fewer songs than slides."""
+    if len(songs) < len(slides):
+        return None
+    colours = [showcase_match.picture_colours(song["cover_file"], Path(song["cover_file"]).stat().st_mtime_ns)
+               for song in songs]
+    free, dealt = list(range(len(songs))), []
+    for slide in slides:
+        near = library.presets[slide.mode, slide.preset].colours or library.themes[slide.theme].colours
+        heard = {song["artist"].casefold() for song in dealt}
+        best = max(free, key=lambda number: (songs[number]["artist"].casefold() not in heard,
+                                             showcase_match.agreement(colours[number], near)))
+        free.remove(best)
+        dealt.append(songs[best])
+    return dealt
+
+
 def session_plan(library: Library, slides: Sequence[Slide], folder: Path, stock: showcase_text.Stock, data: Path,
                  seed: int = 0) -> dict:
     """What the saver process is told, with every file it needs copied into ``folder``. ``data``: the run's profile."""
@@ -1085,19 +1103,29 @@ def session_plan(library: Library, slides: Sequence[Slide], folder: Path, stock:
     rows = []
     texts = deal_texts(library, slides, folder / "texts", stock, data, seed)
     subjects = showcase_subjects.Subjects()
-    covers_of, played = choose_covers(library, slides, subjects), songs_of(slides, len(songs))
-    for number, (slide, cover, song, (arrangement, cards, own)) in enumerate(zip(slides, covers_of, played, texts)):
+    real = showcase_songs.collected()
+    dealt = deal_songs(library, slides, real)
+    if dealt is None:
+        library.notify(f"{len(real)} real songs are collected and {len(slides)} are needed: this show has made-up songs with "
+                       "wallpapers for covers. tools/showcase_songs.py collects more while you play them")
+        covers_of, played = choose_covers(library, slides, subjects), songs_of(slides, len(songs))
+    for number, (slide, (arrangement, cards, own)) in enumerate(zip(slides, texts)):
         source = Path(slide.wallpaper)
         picture = wallpapers / f"{number:02d}{source.suffix.lower()}"
         shutil.copyfile(source, picture)
         cover_file = covers / f"{number:02d}.png"
-        cover_file.write_bytes(cover_picture(cover, subjects.of(cover.path)))
+        if dealt is None:
+            song = songs[played[number]]
+            cover_file.write_bytes(cover_picture(covers_of[number], subjects.of(covers_of[number].path)))
+        else:
+            song = dealt[number]
+            shutil.copyfile(song["cover_file"], cover_file)
         samples, rate, lead = slide_music(showcase_previews.recording_path(slide.recording), slide.seconds)
         np.save(music / f"{number:02d}.npy", samples)
         rows.append({"wallpaper": str(picture), "theme": slide.theme, "mode": slide.mode,
                      "preset": library.presets[slide.mode, slide.preset].index, "wide": slide.wide,
                      "layout": arrangement.payload, "cards": cards, "texts": str(own) if own else None,
-                     "song": {**songs[song], "cover": str(cover_file)},
+                     "song": {**song, "cover": str(cover_file)},
                      "music": {"file": str(music / f"{number:02d}.npy"), "rate": rate, "lead_s": lead}})
     return {"slides": rows, "seed": seed}
 
