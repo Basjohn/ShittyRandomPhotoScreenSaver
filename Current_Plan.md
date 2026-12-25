@@ -143,10 +143,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - [ ] [The stored reactivity proofs](Docs/Tasks/SideDefects.md#stored-proofs) say what they can judge again. Before
     the proofs of the core's one build. Ruled 25 Dec: today's states are good ones; captures stay small.
   - [ ] What each Visualizer costs, for [Guided Setup's pill](Docs/Tasks/QoL.md).
-  - [ ] The ice film's cost at 4K, alone on the card, before its look is polished further
-    ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
-  - [ ] Whether what one process compiled is ready for the next, then the design of [shaders that prepare
-    themselves](Docs/Tasks/QoL.md), before the core's one build is cut: what it needs of the core goes into that build.
+  - [ ] The [design of shaders that prepare themselves](Docs/Tasks/Design/Shader_Preparation.md) is written (25 Dec); an
+    auditor reads it against the core before the one build is cut.
 - Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive
