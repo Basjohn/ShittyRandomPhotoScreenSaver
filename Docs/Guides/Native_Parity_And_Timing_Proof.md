@@ -1,8 +1,10 @@
 # Native parity and timing proof (Visualizer mode ports and optimisations; transitions: section 3's own list)
 
-The method for proving that a native port, or an optimisation of one, loses nothing: no fidelity, reactivity,
-smoothness or timing. It is also the long-term control. The stored references are rerun after a driver, Qt, compiler or
-core change, and any drift shows up as a hash or timing change instead of an operator report.
+The method for proving that a native port, or an optimisation of one, loses nothing: no fidelity, reactivity, smoothness
+or timing. The stored logic references are also the long-term control: they are rerun after a driver, Qt, compiler or
+core change. Pixels are not stored; they are compared before against after, and only for a change that should leave the
+picture alone ([the rule](Fast_Reactivity_Baselines.md#9-pixels-compared-before-against-after-never-stored); operator,
+26 Dec).
 
 Sources: the port rules and standard proof are in `Native_Port_Playbook.md` sections 1 and 2. The tolerance is D12 "The
 pixel tolerance" in `Docs/Future_Work/Native_Core_P3_Decisions.md`, through `tools/pixel_tolerance.py`. Bubble's worked
@@ -15,7 +17,7 @@ with the operator on 17 Nov 2026, after Bubble's parity had been resting on a 5.
 | Layer | Question | How | Runs on |
 |---|---|---|---|
 | **L, logic and reactivity** | Does the native core receive exactly what it received before? | Per frame, the packed record, settings, card, blocks and geometry digests must be byte-identical to the stored ones (`native_record_identity.py --store compare`). No rendering. | CPU only; selected affected mode/material |
-| **P, pixels** | Is anything drawn differently? | Every selected frame is drawn and its readback hashed against the stored native hashes. Images are kept only for failing frames. Explicit port rule (b) compares Vulkan vs native OpenGL; rule (a), native OpenGL vs the Python renderer, went with the Python renderer (one renderer). | Hidden host; Vulkan routinely, other API explicitly when affected |
+| **P, pixels** | Is anything drawn differently? | Every selected frame is drawn by the tree before the change and by the changed one, and the readbacks' hashes are compared. Images are kept only for failing frames. Explicit port rule (b) compares Vulkan vs native OpenGL; rule (a), native OpenGL vs the Python renderer, went with the Python renderer (one renderer). | Hidden host; Vulkan routinely, other API explicitly when affected |
 | **T, timing and smoothness** | Is anything drawn later or less evenly? | Live cadence and presentation in the real process (section 4). | Invisible saver on Display 1, never Display 0 |
 | **C, cost** | What does it cost? | GPU time per pass, median and p90 of 240 frames, with the GPU state and display state recorded. | Hidden host plus the invisible saver |
 
@@ -51,7 +53,7 @@ and diagnostic scripts below are not the routine post-port acceptance set.
   after each build, because a later C++ change would invalidate it again.
 - **P:** (the ports, until the Python renderers were deleted) the Python reference hashes were rendered once per take,
   reaction mode and placement, then cached, and each native run rendered only the native path against the cache. Since
-  the one renderer, P compares native frames with stored native hashes only.
+  the one renderer, P compares the native frames of two trees.
 - **Rendering defects found during a port:** reproduce the failure and fix it at the rendering boundary. Record
   the expected visual change and a control that distinguishes the correction from the defect. Use the corrected
   output as the reference and check unaffected paths for drift. After the Vulkan-default flip (NF), Vulkan is the
@@ -161,7 +163,7 @@ and diagnostic scripts below are not the routine post-port acceptance set.
 - **When each layer runs** (operator, 28 Nov): `Fast_Reactivity_Baselines.md` 1.1 owns it. A side feature
   (rotation, an option, a fix) gets the least proof that shows it works: a visual look, one targeted check, or the
   digests of the one layer it touches. Port-style parity sets are only for whole-mode ports.
-- **No coverage sampling:** P hashes every frame of all three takes.
+- **P hashes every frame of one take of at most 30 s,** the mode the change can reach (operator, 26 Dec).
 - **Native before against native after, per backend.** There is no Python render and no tolerance: any hash change
   fails, and byte identity is the acceptance.
 - **P on Vulkan, fast:** `owner_render_parity.py --native --native-only --api vulkan --mode M --recording TAKE --seconds
@@ -359,9 +361,8 @@ budgets. Its section 17 records implementation status; the task documents (`Docs
 The former four-take/alternate-offer/OpenGL routine set was tied to recordings lost on 30 Nov and is stale. Its
 commands, timings and sizes are historical evidence, not instructions for the replacement corpus.
 
-Each accepted mode retains separate L/P fingerprints and T/C figures where the change requires them. L hashes what
-the native route receives; P hashes the native renderer's output. Routine P uses Vulkan. A change that reaches the
-OpenGL backend gets an explicit scoped backend check; no second routine OpenGL baseline is implied.
+Each accepted mode retains its L fingerprint, and T/C figures where the change requires them. L hashes what the native
+route receives. No pixels are stored. A change that reaches the OpenGL backend gets an explicit scoped backend check.
 
 Acceptance input indices identify the original admitted recording. A port diagnostic that inserts pauses, parks,
 orbits or mode switches has a different script identity and cannot stand in for a canonical continuous take.

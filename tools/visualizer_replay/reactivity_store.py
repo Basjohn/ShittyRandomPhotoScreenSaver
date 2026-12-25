@@ -659,6 +659,9 @@ def select_material(mode: str, *, recording: str | None = None, window: str | No
 
 
 def path(mode: str, layer: str, api: str | None = None, store: Path | None = None) -> Path:
+    if layer == "P" and (store is None or Path(store).resolve() == STORE):
+        raise Refused("pixels are not stored in the repository (Fast_Reactivity_Baselines.md 9): compare the tree before "
+                      "a change with the changed one, owner_render_parity.py --native-only --against")
     folder = Path(store) if store is not None else STORE
     name = f"{mode}_{layer}" if layer == "L" else f"{mode}_{layer}_{api}"
     return folder / f"{name}.json.xz"

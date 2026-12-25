@@ -106,10 +106,11 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   thresholds remain valid (`Guides/Visualizer_Reactivity_Authoring.md` §2B). Proof replays preserve existing pipeline
   state from input 0; a passing hash neither permits new adaptive gain nor closes a known authoring violation.
 - **Reactivity proof:** `Guides/Fast_Reactivity_Baselines.md` owns immutable local recordings, frozen acceptance
-  fixtures, fixed warm windows, Vulkan L/P material and proof budgets. Never edit a mutable preset to repair an oracle,
-  reselect a passing window, silently replace a recording or recapture an unexplained mismatch. Timing/freshness is a
-  separate T gate; absent native revision identity is unavailable evidence, never zero repeats/age.
-  When each proof runs: the guide's 1.1. Re-baselining (extremely rare, operator only): its 9.2.
+  fixtures, fixed warm windows, layer L's material and proof budgets. Pixels are compared before against after, only
+  where an optimisation risks them, and never stored (operator, 26 Dec; the guide's 9). Never edit a mutable preset to
+  repair an oracle, reselect a passing window, silently replace a recording or recapture an unexplained mismatch.
+  Timing/freshness is a separate T gate; absent native revision identity is unavailable evidence, never zero
+  repeats/age. When each proof runs: the guide's 1.1. Re-baselining (extremely rare, operator only): its 9.2.
 - **Evidence and scratch hygiene (operator, 7 Nov 2026: "agents have littered").**
   - **PNGs are not barred.** Stills (screenshots, contact sheets, comparisons) stay PNG, and tools and compare
     steps produce and read PNG as they need. Only a sequence of single frames used to show motion is replaced, by

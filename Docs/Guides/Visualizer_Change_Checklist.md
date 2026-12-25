@@ -493,4 +493,4 @@ GPU resources retire on the legal render owner.
 - retained item/model/render identity where required;
 - CUSTOM Save/Cancel and layout-slot replay;
 - cross-display/DPR projection;
-- Bubble deterministic (stored L/P references) + eyes-on evidence when spatial behavior changes.
+- Bubble deterministic (stored L reference) + eyes-on evidence when spatial behavior changes.

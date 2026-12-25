@@ -5,8 +5,10 @@
 The lead's design (25 Dec 2026) for the box of that name in [QoL](../QoL.md): the app notes every pipeline it ever asks
 the driver for, a finished list ships with it, and a small process of its own compiles what is on the lists before
 anyone waits for it, quietly while Settings is open. The saver says what it waits for when it must. Not started. It is
-built after step 7 of the core's small changes, which carries the four things it needs of the core. The next public
-release waits for it. Rewritten the same day after an audit against the code: [what changed](#what-the-audit-changed).
+built after step 7 of the core's small changes, which carries the six things it needs of the core. The next public
+release waits for it. Rewritten the same day after an audit against the code ([what
+changed](#what-the-first-audit-changed)); a second audit found the approach sound, and its points are in the text (26
+Dec).
 
 ## Index
 
@@ -14,8 +16,7 @@ release waits for it. Rewritten the same day after an audit against the code: [w
 - [What was measured first](#what-was-measured-first)
 - [How it works](#how-it-works)
 - [What the core gives](#what-the-core-gives)
-  - [What the audit changed](#what-the-audit-changed)
-
+  - [What the first audit changed](#what-the-first-audit-changed)
 - [Steps](#steps)
 - [Proof](#proof)
 - [Left out on purpose](#left-out-on-purpose)
@@ -60,33 +61,39 @@ core has recipes already: its compile threads work from them. Steam prepares gam
 **Two lists, one form.**
 
 - *The app's own* ships with it: made by the lead's tool, which plays every shipped preset and every transition for two
-  seconds at each 3D Quality, with Variable Rate Shading and without. So the very first start after an installation is
-  covered.
+  seconds at each 3D Quality, with Variable Rate Shading and without; what gives the same program is played once, which
+  is compared without graphics. So the very first start after an installation is covered.
 - *The user's* grows by itself beside the core's cache files, never in the settings: a Custom, another card's way of
   drawing, an upscaler. After a driver update everything is cold again and both lists are right to the letter.
 
 An entry names the modes, presets and transitions that asked for it, which gives the order and the time still to go. One
-whose shader an update has replaced falls out. One the card cannot do is skipped with its reason. A missing entry costs
-what it costs today: that one pipeline compiles when it is needed.
+whose shader an update has replaced falls out. A recipe names what it needs of a card (samples, shading rate, draw
+parameters, mesh limits), and the core checks that before it asks the driver: one the card cannot do is skipped with its
+reason. A missing entry costs what it costs today: that one pipeline compiles when it is needed.
 
-**The preparer** is the app itself behind a flag (`--prepare-shaders`): the core, a device, the lists, nothing else. No
-window, no Qt Quick, no settings, no sound, no record of a start. It compiles one pipeline at a time at below-normal
-priority, reads and writes no shader file of ours, so what it makes lies in the driver's own store, and is bound to its
-parent's life (`worker_lifetime.WorkerTree`). **It has the file name of the program it prepares for,** or it prepares
-nothing. The running saver is `SRPSS_Screensaver.exe`, unpacked, not the `.scr`; the first test in a frozen build reads
-both names, and the name stands in the head of the user's list.
+**The preparer** is the app itself behind a flag (`--prepare-shaders`): the core, a device, the lists, and what a device
+needs to exist (Qt's application object and the Vulkan instance; on Linux the display's connection). No window, no Qt
+Quick, no settings, no sound, no record of a start. It compiles one pipeline at a time at below-normal priority, reads
+and writes no shader file of ours, so what it makes lies in the driver's own store, and is bound to its parent's life
+(`worker_lifetime.WorkerTree`). **It has the file name of the program it prepares for,** or it prepares nothing. The
+running saver is `SRPSS_Screensaver.exe`, unpacked, not the `.scr`; the first test in a frozen build reads both names,
+and the name stands in the head of the user's list. Whether Linux' drivers go by the name as well is measured before the
+rule is built there.
 
 **It may be killed at any moment.** That is how it stops: Settings closes, Pause is pressed, the saver starts. Nobody
 waits for a compile. It notes a key before it compiles it; one that has ended the process twice is left out from then
 on.
 
-**Ready** is a key, how long it took, and at the head the driver, the card and the program's name. Another head means:
-nothing is ready, the recipes stay. It is written whole through a temporary file after each entry that took long.
+**Ready** is a key, how long it took, and at the head the driver with the id of its cache (`PipelineCacheIdentity` holds
+it), the card, the program's name, Qt's version and the version of the recipes' form: a new Qt can make another pipeline
+of the same recipe. Another head means: nothing is ready, the recipes stay. It is written whole through a temporary file
+after each entry that took long, never on the thread that draws or the interface's.
 
-**A driver that keeps nothing is noticed by the one who draws.** The core tells how long each pipeline really took. If
-one that is marked ready takes its full time again, the mark was wrong and goes. If that happens to most of a preset,
-this driver keeps nothing, or somebody emptied its store: the preparer starts once more, and if it happens again it
-stays off for this driver version, with one line in the log.
+**A driver that keeps nothing is noticed by the one who draws.** The core tells how long each pipeline really took, and
+who asked: the window, a compile thread's twin before it, or a list. The window's own time is always short behind its
+twin, so a mark is wrong when either of the two took more than half the listed time, and only entries above 100 ms are
+judged. Then it goes. If that happens to most of a preset, this driver keeps nothing, or somebody emptied its store: the
+preparer starts once more, and if it happens again it stays off for this driver version, with one line in the log.
 
 **Order.** The open mode and preset first, then its other presets, the modes in the cycle, the transitions, the rest. A
 mode the user turned off is left out.
@@ -115,7 +122,9 @@ session and is not stored. Both follow [Settings architecture](../../Architectur
 preparer finds another card than the head names, it prepares nothing.
 
 **OpenGL** comes after Vulkan holds, as a step of its own: its first Waveform start stands for half a minute ([side
-defects](../SideDefects.md)), and a recipe is not tied to Vulkan.
+defects](../SideDefects.md)). A recipe is Vulkan's (its render pass is a list of Vulkan formats), but it names its
+packs, by the pack's Vulkan code on either backend; the packs then go to `gl_shader_warm`, which exists. It needs
+nothing more of the core.
 
 ## What the core gives
 
@@ -123,22 +132,37 @@ Goes into [step 7](../NativeCoreOneBuild.md) of the core's small changes:
 
 1. **One door for every pipeline.** Some thirty places in the core make one, most of them outside the warm-up; each goes
    through one function, the mesh passes' too. It takes the recipe, its key, the time, and whether a frame waited for
-   it. Once a pipeline, nothing in a frame that makes none. A test over the source refuses a create beside the door.
-2. **A recipe as bytes,** written and read back, the mesh kind included, with a key that is the same in every process
-   and on every start: a hash over all of it, the shaders by the code the driver gets. Today's key of the shaders alone
-   stays beside it, because it keeps two threads from compiling the same shaders at once.
+   it. It also says who asked (window, twin, list). Once a pipeline, nothing in a frame that makes none: a shader is
+   hashed once, when it is unpacked, because a transition builds its program anew at every run; keys already known are
+   dropped in memory. A test over the source refuses `newGraphicsPipeline`, `newComputePipeline` and
+   `vkCreate...Pipelines` outside the door's file.
+2. **A recipe as bytes,** written and read back, the mesh kind included (all of `MeshPipelineState` with its stage
+   limits, which has no recipe yet), with a key that is the same in every process and on every start: a hash over all of
+   it, the shaders by the code the driver gets. Today's key of the shaders alone stays beside it, because it keeps two
+   threads from compiling the same shaders at once.
 3. **Compile these recipes,** without a content or a scene. In two places: in a process with nothing but a device (the
    test tool `pipelinePrimeProbeJson` already works that way), on a card with a single queue too; and on the compile
-   threads of a running app, so that the next transition is ready while the photo before it stands
-   ([finding 3](../../Audits/Code_Audit_Native_Core_2026-12-24.md#3-the-start-of-a-transition)). Each answers: made,
-   skipped, failed, how long, why.
-4. **How many compiles are in flight,** one count for the process, so that the app can end without waiting for them. The
-   rest of that is Python's (`core/process_end.py` learns to end with the true exit code, 0 included). Where the seconds
-   go at the end today is measured first; the core's own teardown is not where they are.
+   threads of a running app, so that the next transition is ready while the photo before it stands ([finding
+   3](../../Audits/Code_Audit_Native_Core_2026-12-24.md#3-the-start-of-a-transition)). Each answers: made, skipped,
+   failed, how long, why. **The core finds its own built-in shaders by the same hash:** about fifty are in no pack,
+   `mode.vert`, under nearly every mode, among them. **On a running app a list gives way:** its batches start only when
+   no content's batch waits, never on the last free compile thread, can be dropped, and with a single compile thread
+   there are none; with several displays one of them takes the list.
+4. **Who asked.** The call that hands over a program carries a label (mode, preset or transition), and a content reports
+   the keys it uses, not only those it made: a second preset with the same pipelines makes none and would never be
+   named.
+5. **How many compiles are in flight,** one new count for the process, those on the drawing thread included, so that the
+   app can end without waiting for them. The rest of that is Python's (`core/process_end.py` learns to end with the true
+   exit code, 0 included). Where the seconds go at the end today is measured first; the core's own teardown is not where
+   they are.
+
+6. **A salt for the proof,** a harness entry: a number that changes what the driver gets after the key is made, as
+   `tools/pack_salt.py` does to a pack. A salted pack has a hash no list knows, so the proof would prepare nothing; and
+   the built-in shaders are in no pack.
 
 With these, mesh pipelines are prepared like the others (step 7's first box).
 
-### What the audit changed
+### What the first audit changed
 
 The first design had the preparer play each mode on a hidden host "through the product's own route". Read against the
 code by someone who did not write it (25 Dec), that asks for other pipelines than the saver does, in more ways than one
@@ -151,9 +175,10 @@ driver.
 
 ## Steps
 
-- [ ] The core's four, with step 7, each with its control.
+- [ ] The core's six, with step 7, each with its control.
 - [ ] The two lists and their one owner: read, joined, written, a changed head, an entry without its shader, a wrong
-  mark. An index from a shader's hash to its pack, made where the packs are baked. No graphics in its tests.
+  mark. An index from a shader's hash to its pack, made where the packs are baked; what is in no pack the core finds
+  itself. No graphics in its tests.
 - [ ] The tool that makes the app's list. It says beforehand how many runs and minutes; by default only the modes whose
   packs changed. The lead runs it before a release.
 - [ ] The preparer, started by hand first, killed at random moments and started again.
@@ -166,12 +191,14 @@ driver.
 
 ## Proof
 
-- **Nothing is asked for that was not ready.** Shaders no driver has seen (`tools/pack_salt.py`), the preparer, then
-  every mode's first preset in the saver's own window at another size, scale and display: the door counts how many
-  pipelines took their full time, and it is none. This is the proof that matters. Control: one entry taken out of the
-  list gives exactly one.
-- **The app's list is not stale:** every shader it names exists, every shipped mode and transition is in it. No
-  graphics, so it runs with every change of a pack.
+- **Nothing is asked for that was not ready.** Shaders no driver has seen (the door's salt, one number for the preparer
+  and the saver, and empty cache folders), the preparer, then every mode's first preset in the saver's own window at
+  another size, scale and display: the door counts how many pipelines took their full time, twins too, and it is none.
+  This is the proof that matters. Control: one entry taken out of the list gives exactly one.
+- **The app's list is not stale:** every shader it names exists, every shipped mode and transition is in it. A changed
+  preset or a pass's state alters a pipeline without touching a pack, so the list also stores a fingerprint of the
+  packs, the core with its built-in shaders, `rendering/native` and the presets, and the release step refuses another.
+  No graphics, so it runs with every change of a pack.
 - **Killed in mid-compile** and started again: it goes on, and repeats at most the compile that was in flight.
 - **A cold start** of every mode with and without preparation: time to the first picture, beside a warm start.
 - **The saver starts while it compiles:** no frame of the saver is later than without it.
