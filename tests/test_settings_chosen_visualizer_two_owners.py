@@ -187,6 +187,7 @@ def test_an_edit_lands_in_the_shown_pages_own_custom_while_another_visualizer_is
     key, value = SAVES[save](tab, page_mode)
 
     assert _custom(manager, page_mode)[key] == value and _slice(manager, page_mode)[key] == value
+    assert _custom(manager, page_mode)["mode"] == page_mode                 # the entry names its own mode
     assert {mode: _state(manager, mode) for mode in others} == others       # no other mode's values or Custom moved
     assert manager.get(MODE_KEY) == chosen_mode
     assert tab.get_view_state() == {"page": "mode", "mode_id": page_mode}
