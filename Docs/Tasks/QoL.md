@@ -151,9 +151,10 @@ Guided Setup follow-ups and a theme catalogue release question.
     waits for its music and for its own wallpaper standing still, and a failed slide costs itself only; two in a row end
     the run (`showcase_session.py`, tests in `test_showcase_core.py`).
   - [x] **Real songs with their covers (25 Dec).** The operator played 27 songs of 25 artists for
-    `tools/showcase_songs.py` (reads only, local, never in Git). A show uses them whenever there is one for each slide:
-    a cover whose colours suit the slide, no song twice, another artist first; with too few it says how to collect more.
-    Looked at for eight slides, all eight real; a whole show with them was not drawn, on the operator's word.
+    `tools/showcase_songs.py` (reads only; kept in `D:/SRPSS_Keep/Showcase Songs`, never in Git). A show uses them
+    whenever there is one for each slide: a cover whose colours suit the slide, no song twice, another artist first;
+    with too few it says how to collect more. Looked at for eight slides, all eight real; a whole show with them was not
+    drawn, on the operator's word.
   - [ ] **The number of slides means what it says.** Lowering it takes the tick from the last slides over the number,
     raising it ticks the next ones; a slide ticked by hand beyond it raises the number. The number and the ticks never
     disagree, and the button says how many will be made.

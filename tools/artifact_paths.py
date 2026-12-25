@@ -115,6 +115,8 @@ LAYOUT_ROOTS = (WEBP_ROOT, EVIDENCE_ROOT, SCRATCH_ROOT)
 # ``tools/agent_handover.py --retire`` copies the keep group through them and then deletes these targets.
 SCRATCH_DRIVE_ROOT = Path(r"D:\Temp\Scratch\SRPSS")
 WORKTREE_TARGETS = "worktrees"
+# What must outlive every cleanup and is nobody's proof: profile copies, approved pictures, collected songs, test material.
+KEEP_ROOT = Path(r"D:\SRPSS_Keep")
 # Long-term control data that no cleanup ever deletes (proof guide sections 6 and 7).
 PROTECTED_REFERENCES_NAME = "references"
 PROTECTED_FILE_NAME = "native_render_parity.json"
@@ -660,6 +662,7 @@ __all__ = [
     "EVIDENCE_ROOT",
     "LAYOUT_ROOTS",
     "REPO_ROOT",
+    "KEEP_ROOT",
     "SCRATCH_DRIVE_ROOT",
     "SCRATCH_ROOT",
     "WEBP_ROOT",

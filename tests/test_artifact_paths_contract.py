@@ -97,7 +97,7 @@ PNG_NOT_EVIDENCE = {
     "tools/showcase_previews.py": "one small picture per preset in owner scratch, a cache that is drawn again when it is "
                                   "gone (artifact_paths.scratch_root)",
     "tools/showcase_songs.py": "covers of songs the operator played, a collection the showcase reads "
-                               "(artifact_paths.EVIDENCE_ROOT); each is an input, no proof of anything",
+                               "(artifact_paths.KEEP_ROOT); each is an input, no proof of anything",
     "tools/showcase_session.py": "the slides' frames, written into the frames folder of the d1_run run it lives in, which "
                                  "publishes them",
 }

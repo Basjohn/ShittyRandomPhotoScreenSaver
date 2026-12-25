@@ -7,7 +7,7 @@ It only reads what Windows says is playing, through the app's own reader: it pla
 sound device. Each new song costs one small picture on D:. A song counts once title, artist, album and cover have been
 the same for two looks, for a cover arrives after its title. Advertisements have no album and are left out.
 
-What it collects stays on this machine (``.artifacts/evidence/media/showcase_songs``, never in Git): covers belong to
+What it collects stays on this machine (``D:/SRPSS_Keep/Showcase Songs``, never in Git): covers belong to
 their makers. Delete a picture there and its song is not used any more."""
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ SMALLEST_COVER = 200
 
 
 def folder() -> Path:
-    return artifact_paths.EVIDENCE_ROOT / "media" / "showcase_songs"
+    return artifact_paths.KEEP_ROOT / "Showcase Songs"
 
 
 def collected(where: Path | None = None) -> list[dict]:

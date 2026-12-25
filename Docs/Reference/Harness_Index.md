@@ -56,6 +56,9 @@ Every tool writes evidence and scratch through one owner, `tools/artifact_paths.
   `evidence/` or `webp/`. The lead runs it at milestones; nothing schedules it. Nothing deletes `logs/`. **Protected,
   never deleted by any cleanup:** `D:\Temp\Scratch\SRPSS\fast_proof\references` (the cached Python references) and every
   accepted `native_render_parity.json` (`artifact_paths.is_protected`; `prune-scratch` refuses to delete either).
+- **What must outlive every cleanup** lies outside `.artifacts`, in `D:\SRPSS_Keep` (`artifact_paths.KEEP_ROOT`): copies
+  of the operator's profiles, approved pictures, collected songs, audio test sets. No cleanup looks there; a run copies
+  a profile out first and never writes into it.
 - **Relocation.** `.artifacts/evidence`, `.artifacts/webp` and `.artifacts/scratch` may each be a Windows
   directory junction to another drive (the archive on the HDD, e.g. `D:\Temp\Scratch\SRPSS\evidence`, scratch
   on a fast NVMe). The owner resolves both the layout roots and every candidate path, so paths written through
