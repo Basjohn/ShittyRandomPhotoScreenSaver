@@ -462,8 +462,8 @@ Guided Setup follow-ups and a theme catalogue release question.
       see sometimes absurdly high gpu usage I cannot genuinely say "This mode is too heavy" because that usage is
       sometimes at a low clock."
       - [ ] One more line in the performance text on the picture (`scene_controller.py`, beside `draw … fps`): GPU ms a
-        frame of the mode shown, the clock, the load at full clock (GPU % x clock / a fixed reference clock of the card)
-        and the watts. The same four go in the log's usage line.
+        frame of the mode shown, the clock, the load at full clock (the System Stats card's number, one owner) and the
+        watts. The same four go in the log's usage line.
       - The parts exist: the core's timer (`native/core/src/gpu_timer.cpp`), clock, use and power
         (`core/performance/nvml_clock.py`). Diagnostics only: nothing is read or timed while the performance text is
         off.
@@ -477,9 +477,15 @@ Guided Setup follow-ups and a theme catalogue release question.
       and wrong as a last word. Measured 24 Dec on the operator's RTX 4090 through the driver's own library
       (`core/performance/nvml_clock.py`): 23 ms once, then 0.04 ms a reading of clock, load and power (60 readings,
       longest 0.47 ms), less than the card's processor and memory reading costs.
-      - [ ] NVIDIA first, Windows and Linux: load at full clock (the driver's % x clock / the card's highest clock) as
-        the number, the clock and the watts beside it. Same sampler pulse, off the GUI thread, dormant without a card.
-        The reader moves to a place both the card and `--usage` own.
+      - **Order (lead, 25 Dec), each slice merged by itself:** the reader, the number and the card's row for NVIDIA; the
+        line in the performance text (the box above, same reader); the fullscreen overlay; AMD and Intel.
+      - **What the number is divided by (lead, 25 Dec).** Not the highest clock the driver names: the operator's card
+        names 3135 MHz and runs a full load at about 2775, so a card with nothing left would read 88 %. A card that is
+        busy all the time and cannot clock higher reads 100 %; the same work at a low clock reads low. The rule that
+        gives this comes from measured readings, not from a guess, and stands in one place.
+      - [ ] NVIDIA first, Windows and Linux: load at full clock as the number, the clock and the watts beside it. Same
+        sampler pulse, off the GUI thread, dormant without a card. The reader moves to a place both the card and
+        `--usage` own.
       - [ ] AMD and Intel, best effort (operator, 24 Dec: "it could just gently fail and not show a section then for
         that hardware if something goes wrong"). **One rule for all makers:** the row shows only while load, clock and
         highest clock all read well; watts may be missing. Anything else (no library, a call that fails, a number out of

@@ -176,12 +176,13 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        needs of the core.
     4. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md). The next public release waits
            for it.
-    5. [ ] [The GPU on the System Stats card, then a GPU figure for any clock](Docs/Tasks/QoL.md).
-    6. [ ] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
+        5. [ ] The count of what a frame does (the [drawing core's
+               audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
        order 3), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut).
-    7. [ ] A transition is seen from its first frame (the same audit, 3: its clock with the shaders' lists, then the
+        6. [ ] A transition is seen from its first frame (the same audit, 3: its clock with the shaders' lists, then the
        photos that are copied whole).
-    8. [ ] The rest of the dead code, after the ice is merged, because two labs are its builder's: `tools/gl_reference/`
+        7. [ ] The rest of the dead code, after the ice is merged, because two labs are its builder's:
+               `tools/gl_reference/`
        (27 files, 5,700 lines), the native checks' halves that compare with it (12, about 1,500 lines) and their tests
        (the [Python audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). Then its C5, D3 and B5.
   - *The player's audio core:*
@@ -193,6 +194,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     5. [ ] [FFmpeg leaves all
        products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss).
     6. [ ] HE-AAC, last of the formats.
+  - *Beside them, now:* [ ] [the GPU on the System Stats card, and a GPU figure for any clock](Docs/Tasks/QoL.md). Moved
+    up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's): it needs no 3D run, no core
+    build and none of the other slots' files.
   - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's round spots
     ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then [Sphere's stored
     proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all shader packs baked
