@@ -169,7 +169,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            shards](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards)), break-up and preset; then, only once the ice is
            finished, Smoke Signals' new design.
   - *Code only:*
-    1. [ ] [Looking through the Visualizers in Settings](Docs/Tasks/QoL.md) does not change the open one.
+    1. [ ] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it.
     2. [ ] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
        Dec).
     3. [ ] [Steps 2 to 7 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md), with what the shaders' preparation

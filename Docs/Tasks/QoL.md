@@ -510,10 +510,12 @@ Guided Setup follow-ups and a theme catalogue release question.
         costs more than this, measured, is not used. One reading every ten seconds is a snapshot: see first whether the
         driver gives the average since the last one in one call as cheap (NVIDIA: `nvmlDeviceGetSamples`).
       - Settings as the card's other rows have them ([Settings architecture](../Architecture/Settings_Architecture.md)).
-- [ ] **Looking through the Visualizers in Settings does not change the one that is open (operator, 24 Dec; early):**
-  "Right now you can fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when
-  you come back." Decided by the lead from the operator's two ways: the open one changes **only when Settings closes
-  while a Visualizer's own page is showing**, and then to that one; so one tunes a mode, closes and sees it.
+- [ ] **Looking at a Visualizer's page in Settings does not choose it (operator, 24 Dec; early):** "Right now you can
+  fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when you come back."
+  Nothing runs or is kept because of this: while Settings is open the Visualizer is parked as before, and there is one
+  stored choice, as before. Decided by the lead from the operator's two ways: the chosen one changes **only when
+  Settings closes while a Visualizer's own page is showing**, and then to that one; so one tunes a mode, closes and sees
+  it.
   - [ ] Cause, read in the source: `VisualizersTab._select_mode_page` ends in `_save_settings_now()`, and each save of
     the section writes `mode` from the page that is showing (`collect_visualizer_mode_selection`,
     `_active_visualizer_mode_id`). One name stands for two things: the page one edits and the Visualizer that runs.
@@ -524,8 +526,9 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [ ] Every other way stays as it is: double click on the card, the context menu, Guided Setup, a disabled mode's
     substitute, a layout slot. Leaving from another tab, from Setup or from the Fullscreen page changes nothing, and a
     dialog that is not closed in order (crash, logoff) changes nothing either.
-  - [ ] Within one visit to Settings the tab comes back to the page one left; a fresh visit opens on the open Visualizer
-    (`entry_view_state`). The pill of the one that is open says so, quietly, in the house's style.
+  - [ ] Within one visit to Settings the tab comes back to the page one left; a fresh visit opens on the chosen
+        Visualizer (`entry_view_state`). The pill of the chosen one says so, quietly, in the house's style; never with
+        the word "open", which reads as running.
   - [ ] Read [Settings architecture](../Architecture/Settings_Architecture.md) first; its guards and cost contracts
     stay. Test with a control that puts the fault back; audit by someone who did not build it.
   - *Before it is sent off* (the lead's gate, 25 Dec): named test files only, minutes; no picture, no 3D. The likeliest
