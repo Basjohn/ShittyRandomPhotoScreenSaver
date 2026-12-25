@@ -97,6 +97,9 @@ that never started.
   test pass. A stored selection that no longer resolves falls back quietly. Never propose or build a feature,
   page, control or suggestion around specific presets (choosing, showing or recommending one): they can be
   renamed or deleted at any time.
+- A default the operator changed is accepted, as a preset is: never revert, "correct" or question it, their value wins a
+  merge, and a test that fails on it is the thing to mend ([Defaults guide](../Guides/Defaults_Guide.md), "The
+  operator's changes to defaults are accepted").
 - Tests never pin preset or default values or UI wording; assert structure and derive expectations from the canonical
   source. Every new test has a negative control you have seen fail on the pre-change code (say how you checked). A
   control you reasoned through but did not run is not a control: report each one as run and failed. Do not weaken or

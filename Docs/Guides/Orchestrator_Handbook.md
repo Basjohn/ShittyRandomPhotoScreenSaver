@@ -354,6 +354,9 @@ one audit; docs, tests and tooling merges get none (the lead's own check below s
 - **Presets:** grep the diff for preset names. Anything that lists, records, counts, guards or compares the
   shipped presets is rejected (`Docs/Guardrails/Visualizer_Presentation.md`, first section). Presets are authored,
   mutable and exchangeable; a stored selection that no longer resolves falls back quietly.
+- **Defaults:** a diff that changes `default_settings.py` or its Dashboard differences is either the operator's
+  (accepted as it stands, and never undone by a merge) or named by the task; any other changed default is sent back
+  ([Defaults guide](Defaults_Guide.md)).
 - No environment-variable flags, no new timers or polling, nothing per frame at rest, no teardown and rebuild where
   a live owner can be retargeted, the protected clip commits untouched.
 - A behaviour the operator accepted earlier is not changed silently: check the plan's "accepted" notes; a change

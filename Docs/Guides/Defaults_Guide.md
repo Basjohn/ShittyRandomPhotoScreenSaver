@@ -208,6 +208,18 @@ Modern defaults/exports do not emit retired schema as current authority:
 - retired visualizer growth/card-height fields are not Quick presentation geometry and are removed/ignored
   at explicit settings-epoch/caller-cleanup boundary rather than copied forward.
 
+## The operator's changes to defaults are accepted
+
+A default the operator changes, in the Foundry or by hand, is accepted by being made, as a preset is
+([Visualizer presentation](../Guardrails/Visualizer_Presentation.md), first section). It needs no plan box, reason,
+approval, audit or proof, and it is never reported as a defect, "corrected", reverted or brought back by a merge: in a
+conflict their value wins. Found uncommitted in the main checkout, it is theirs and stays as it is. A test that fails
+because a default changed is a faulty test: mend the test, never the default. The same holds for which modes and
+transitions are on, which preset a mode starts on and what opens first.
+
+Anyone else changes a default only where the task in hand asks for it, and says so in its report. A new setting's first
+default is a proposal, and the operator's from the moment they touch it.
+
 ## Safe default change
 
 Update canonical source -> profile override only for genuine profile differences -> the key's one declaration, which
@@ -244,8 +256,9 @@ private/machine-local state on import, and must never mutate installed user sett
 edited.
 
 The files may change while the window is open (a merge, another session). A save then reads them again and puts the
-unsaved edits on top; a setting changed in both places stops the save once and is named. **Undo Most Recent Save** works
-only while the files still hold exactly what that save wrote, so it never takes back a later change.
+unsaved edits on top; a setting changed in both places stops the save once and is named. Closing over unsaved edits asks
+first. **Undo Most Recent Save** works only while the files still hold exactly what that save wrote, so it never takes
+back a later change.
 
 **Import SST / JSON** takes an exported SST or any one of a stored profile's files, and then reads the whole profile
 (`owner_files.load_profile_files`, which only reads). Presets come in by name, at the place they hold today. What

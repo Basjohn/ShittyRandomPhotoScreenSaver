@@ -7,7 +7,7 @@ import json
 import pytest
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QDialog, QFontComboBox, QStyleOptionViewItem, QTreeWidgetItemIterator
+from PySide6.QtWidgets import QDialog, QFontComboBox, QMessageBox, QStyleOptionViewItem, QTreeWidgetItemIterator
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.defaults import (
@@ -43,6 +43,13 @@ from tools.default_settings_editor import (
     write_undo_record,
 )
 from ui.styled_popup import ColorSwatchButton
+
+
+@pytest.fixture(autouse=True)
+def _unsaved_edits_are_dropped(monkeypatch):
+    """A test's window may close over edits it made; nobody is there to answer the question."""
+    monkeypatch.setattr("tools.default_settings_editor.QMessageBox.question",
+                        lambda *_args: QMessageBox.StandardButton.Discard)
 
 
 def _copy_base_source(tmp_path):
@@ -744,6 +751,40 @@ def test_a_save_that_failed_can_be_made_again(qt_app, tmp_path, monkeypatch) -> 
         assert _saved(editor, path) == 1 and len(said) == 1
     finally:
         editor.close()
+
+
+@pytest.mark.parametrize("answer, save_works, closes, written", [
+    ("Save", True, True, True), ("Save", False, False, False),
+    ("Discard", True, True, False), ("Cancel", True, False, False)])
+def test_closing_over_unsaved_edits_asks_first(
+        qt_app, tmp_path, monkeypatch, answer, save_works, closes, written) -> None:
+    def validate() -> str:
+        if not save_works:
+            raise RuntimeError("injected")
+        return ""
+
+    editor, _said = _editor_on_copies(tmp_path, monkeypatch, validate)
+    asked: list[str] = []
+    try:
+        monkeypatch.setattr("tools.default_settings_editor.QMessageBox.question",
+                            lambda *args: asked.append(args[2]) or getattr(QMessageBox.StandardButton, answer))
+        editor._set_value(NORMAL_PROFILE, MINE, 33)
+
+        assert editor.close() is closes
+        assert len(asked) == 1 and asked[0].startswith("1 setting has")
+        assert (_saved(editor, MINE) == 33) is written
+        assert closes or get_path(editor._models[NORMAL_PROFILE], MINE) == 33
+    finally:
+        monkeypatch.setattr("tools.default_settings_editor.QMessageBox.question",
+                            lambda *_args: QMessageBox.StandardButton.Discard)
+        editor.close()
+
+
+def test_closing_without_edits_asks_nothing(qt_app, tmp_path, monkeypatch) -> None:
+    editor, _said = _editor_on_copies(tmp_path, monkeypatch)
+    monkeypatch.setattr("tools.default_settings_editor.QMessageBox.question",
+                        lambda *_args: pytest.fail("asked with nothing to save"))
+    assert editor.close()
 
 
 def _write_profile(folder, snapshot) -> dict:

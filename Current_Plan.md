@@ -56,8 +56,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 - One Settings/capability/CUSTOM/render/lifecycle owner and the sole Visualizer logical clock.
 - No new floor, capture/DSP, renderer-side simulation, timers/polling or camera-following replacement populations.
-- Preserve authored presets (mutable, never test-pinned), the stored Bubble references, accepted timings, parallel work
-  and strict retirement barriers.
+- Preserve authored presets and the operator's changes to defaults (accepted as made, mutable, never test-pinned), the
+  stored Bubble references, accepted timings, parallel work and strict retirement barriers.
 - Native core first, Vulkan first: new features, controls, primitives, modes and optimisations put their drawing and
   derived work in the core, not Python, and are Vulkan only; OpenGL stays alive and stable with what it draws today
   ([both rules](Docs/Guardrails.md#non-negotiable-boundaries); operator, 16 and 17 Dec).

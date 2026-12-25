@@ -266,6 +266,3 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       like the two profile folders, so a process that a test starts keeps to it too; each test process has one of its
       own that begins empty and goes with it, so nothing carries over; and no test starts a helper (bar:
       `tests/test_storage_root_isolation.py`).
-- [ ] **Defaults Foundry closes over unsaved edits without a word** (25 Dec, found while its saving was made safe). It
-        should ask: save, discard or stay. Its tests close windows that hold edits, so they need the question answered
-        for them.

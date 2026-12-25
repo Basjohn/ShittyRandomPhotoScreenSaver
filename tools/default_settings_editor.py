@@ -1134,6 +1134,22 @@ class DefaultSettingsEditor(QMainWindow):
         # The native backdrop needs the window's native handle, which exists once it is shown.
         apply_native_backdrop(self, self._theme_resolution)
 
+    def closeEvent(self, event) -> None:  # noqa: N802
+        """Unsaved edits are never dropped without a word; a save that did not go through keeps the window open."""
+        edits = len(self._pending_edits())
+        if edits:
+            buttons = QMessageBox.StandardButton
+            answer = QMessageBox.question(
+                self, "Save These Defaults?",
+                f"{edits} {'setting has' if edits == 1 else 'settings have'} been changed and not saved yet.",
+                buttons.Save | buttons.Discard | buttons.Cancel, buttons.Save)
+            if answer == buttons.Save:
+                self._save_and_validate()
+            if answer not in (buttons.Save, buttons.Discard) or (answer == buttons.Save and self._pending_edits()):
+                event.ignore()
+                return
+        super().closeEvent(event)
+
     def _build_ui(self) -> None:
         root = QWidget()
         root.setObjectName("defaultsFoundryRoot")
