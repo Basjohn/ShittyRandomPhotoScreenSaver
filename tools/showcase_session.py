@@ -47,6 +47,7 @@ SETTLE_S = 7.0
 #: How often the moment may come round while a card still waits for its content.
 PASSES = 2
 REVEAL_LIMIT_S = 75.0
+MUSIC_LIMIT_S = 20.0                    # from the scene's return to the first sound its Visualizer hears
 #: Texts a card shows instead of its content.
 EMPTY_CARD = re.compile(r"^\s*(loading|connecting|warming)\b|not connected|unavailable|tap to "
                         r"|no (?:items|stories|unread|posts|data)\b", re.IGNORECASE)
@@ -316,12 +317,17 @@ class ShowcaseSession:
     def _guarded(self, action) -> None:
         try:
             action()
-        except Exception as exc:                          # recorded, and the run ends in order
+        except Exception as exc:                          # recorded, and the show goes on
             import traceback
 
             self.failure = f"slide {self.index}: {exc!r}"
+            in_a_row = bool(self.results) and not self.results[-1]["ok"]
             self.results.append({"slide": self.index, "ok": False, "error": traceback.format_exc()})
-            self._end()
+            self._pending.clear()
+            if in_a_row or self.index < 0:                # one slide costs itself; two in a row are the run's own fault
+                self._end()
+            else:
+                self._after(0.5, self._next_slide)
 
     def _on_reveal(self, engine) -> None:
         if self._done:
@@ -333,7 +339,7 @@ class ShowcaseSession:
         now = time.monotonic()
         self._revealed_s = now - self._slide_began
         self._pass = 0
-        self._wait_for_the_moment(now + SETTLE_S)
+        self._wait_for_the_music(now + SETTLE_S, now + MUSIC_LIMIT_S)
 
     def _next_slide(self) -> None:
         self.index += 1
@@ -351,9 +357,20 @@ class ShowcaseSession:
     def _never_revealed(self) -> None:
         raise TimeoutError(f"the scene did not come back within {REVEAL_LIMIT_S:g} s")
 
+    def _wait_for_the_music(self, earliest: float, until: float) -> None:
+        """A layout load keeps the windows (since 23 Dec), so the scene can be back before the Visualizer has heard its
+        first sound. An error raised here at once was swallowed by the app's own reveal and cost the whole show (24 Dec)."""
+        if self._music_began is not None:
+            self._wait_for_the_moment(earliest)
+        elif time.monotonic() < until:
+            self._after(0.1, lambda: self._wait_for_the_music(earliest, until))
+        else:
+            self._after(0.0, self._never_heard)
+
+    def _never_heard(self) -> None:
+        raise RuntimeError(f"the Visualizer's session heard no music within {MUSIC_LIMIT_S:g} s")
+
     def _wait_for_the_moment(self, earliest: float) -> None:
-        if self._music_began is None:
-            raise RuntimeError("the Visualizer's session never heard its music")
         self._moment = next_moment(self._music_began + self._lead_s, self._loop_s, earliest)
         self._after(self._moment - time.monotonic(), self._grab_when_full)
 

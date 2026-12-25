@@ -242,4 +242,16 @@ measures have been tried).
   overwriting an existing file, with a provenance sidecar (`artist.jpg.srpss.json`: source, date, match confidence)
   so it can be removed. Writes happen on the IO lane after path revalidation, respect read-only folders, and are
   logged. Nothing is written without the opt-in; nothing is written into the audio file.
+- [ ] **Pictures from what another player plays (operator, 25 Dec; optional, off by default, a later feature):** while
+  Spotify or another service plays through the Media card, its cover can be kept for a library artist who has no
+  picture. `tools/showcase_songs.py` is the first form of it and shows what it needs: a cover counts once two looks
+  agree, because it arrives after its title; no album means an advertisement; one picture a song, read once, never
+  played or pressed anything.
+  - The app reads that cover for the card anyway, so it costs no second reader and no polling: one save when it is new.
+  - It is an album's cover and small (Spotify gives about 300 pixels), not a photo of the artist. It is kept as an album
+    cover where the album is in the library, as the artist's stand-in only where nothing better exists, and any better
+    picture takes its place.
+  - Matched by album artist, then artist, names compared as the library compares them; "feat." guests get none.
+  - It follows the box above: the same opt-in page, never over an existing file, with its note of where it came from,
+    and a way to remove all of them at once.
 - [ ] **Gate:** M4 for precedence and cache; M5 for the Media glyph; M7 for the exe icon.

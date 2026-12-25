@@ -60,6 +60,9 @@ only the last column changes.
 - **A mock is matched object by object:** one close-up pair for each object and each light, beside the mock's, before
   the whole picture is judged.
 - **A fault is isolated by switching layers off** before anything is changed.
+- **The operator's requests are written down in our own words, with every detail** (operator, 25 Dec). Nothing asks for
+  a quotation. Quote only where the exact wording decides something: a limit on sound, health or the machine, an
+  approval, or a judgement of a picture whose words are the measure.
 - **Whoever finds a defect records it,** in the same turn, where the next one will look.
 
 **Learnt from the first review of the helpers (23 Dec 2026):**

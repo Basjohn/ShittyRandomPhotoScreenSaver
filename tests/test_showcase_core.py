@@ -924,3 +924,35 @@ def test_the_library_reads_the_profile_without_touching_it(tmp_path):
     assert library.themes and library.presets
     assert {path: (path.stat().st_mtime_ns, path.read_bytes())
             for path in Path(tmp_path).rglob("*") if path.is_file()} == before
+
+
+def _session(tmp_path, monkeypatch, slides):
+    """A session whose timers are kept in a list instead of running."""
+    session = showcase_session.ShowcaseSession({"slides": [{}] * slides}, out=tmp_path, driver=None)
+    waiting: list = []
+    monkeypatch.setattr(session, "_after", lambda seconds, action: waiting.append((seconds, action)))
+    monkeypatch.setattr(session, "_end", lambda: setattr(session, "_done", True))
+    session.index = 0
+    return session, waiting
+
+
+def test_a_scene_that_is_back_before_its_music_waits_for_the_first_sound(tmp_path, monkeypatch):
+    session, waiting = _session(tmp_path, monkeypatch, 2)
+    session._on_reveal(object())                                 # nothing may be raised into the app's own reveal
+    assert session._music_began is None and session.failure is None
+    waiting.pop()[1]()                                           # still no sound: it asks again
+    assert waiting and not session._done
+    session._lead_s, session._loop_s, session._music_began = 1.0, 20.0, time.monotonic()
+    waiting.pop()[1]()
+    assert waiting.pop()[1] == session._grab_when_full
+
+
+def test_one_failed_slide_costs_itself_and_two_in_a_row_end_the_show(tmp_path, monkeypatch):
+    session, waiting = _session(tmp_path, monkeypatch, 4)
+    session._guarded(session._never_revealed)
+    assert not session._done and waiting.pop()[1] == session._next_slide
+    session.results.append({"slide": 1, "ok": True})
+    session._guarded(session._never_heard)
+    assert not session._done
+    session._guarded(session._never_revealed)
+    assert session._done and [row["ok"] for row in session.results] == [False, True, False, False]

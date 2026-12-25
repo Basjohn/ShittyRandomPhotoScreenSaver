@@ -96,6 +96,8 @@ PNG_NOT_EVIDENCE = {
     "tools/showcase_data.py": "only names the pictures it copies from the operator's caches into the run's own folder",
     "tools/showcase_previews.py": "one small picture per preset in owner scratch, a cache that is drawn again when it is "
                                   "gone (artifact_paths.scratch_root)",
+    "tools/showcase_songs.py": "covers of songs the operator played, a collection the showcase reads "
+                               "(artifact_paths.EVIDENCE_ROOT); each is an input, no proof of anything",
     "tools/showcase_session.py": "the slides' frames, written into the frames folder of the d1_run run it lives in, which "
                                  "publishes them",
 }
@@ -105,6 +107,7 @@ _LOGS_ALLOWED = re.compile(r"^(visualizer_recordings|screensaver[\w.]*|[\w.-]+\.
 
 # Temp-folder uses that are cleaned up or deliberately outside the layout, with the reason.
 TEMP_ALLOWED = {
+    "tests/_own_shared_data.py": "one folder a test process, deleted at its end; a killed one's goes at the next start",
     "tools/reddit_helper_task_harness.py": "the task XML (delete=False for schtasks) is unlinked in finally",
     "tools/godzip_script_runner.py": "the ZIP staging file sits in the output folder and is unlinked in finally",
     "tools/visualizer_capture_core.py": "the publish staging file (delete=False so it can be hard-linked into place) "

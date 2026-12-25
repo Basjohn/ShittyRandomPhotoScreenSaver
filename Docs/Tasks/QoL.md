@@ -141,6 +141,31 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [x] The picture is there (23 Dec, `assets/usu/Usu_Underwater_Lab_1440p.png` in the main checkout; private, never
         committed).
   - [ ] Unproven: a capture drawn over the picture (needs the native core; `tests/test_capture_studio_vulkan_gpu.py`).
+- [ ] **Border Studio's Showcase page: an audit and some care (operator, 24 Dec; early).** Most shows timed out or came
+      out empty; the best had two pictures.
+  - **Why (25 Dec, cured).** Since a layout load keeps its windows (23 Dec, evening) the scene is back within a second,
+    often before the slide's Visualizer has heard its first sound. The tool raised an error inside the app's own reveal,
+    which swallowed it, waited out its 75 seconds and threw the whole show away. A slide now waits for its music, and a
+    failed slide costs itself only; two in a row end the run (`showcase_session.py`, tests in `test_showcase_core.py`).
+  - [ ] **Real songs with their covers.** Today a cover is cut from a wallpaper and song and artist are made up. The app
+    keeps no covers on disk, so the next session's lead collects them once, about 40, while the operator plays songs:
+    `tools/showcase_songs.py` (reads only, plays nothing, local, never in Git). With at least one song for each slide
+    the show uses those: a cover whose colours suit the slide, no song twice, title, artist and album whole. With too
+    few it says how to collect more.
+  - [ ] **The number of slides means what it says.** Lowering it takes the tick from the last slides over the number,
+    raising it ticks the next ones; a slide ticked by hand beyond it raises the number. The number and the ticks never
+    disagree, and the button says how many will be made.
+  - [ ] **Output folder** as the Borders page has it (choose, open, remembered), one control shared by both pages. The
+    show's own folder with its stills stays where it is; the finished picture goes where one chose.
+  - [ ] **Output size in percent** beside the size limit in MB, with the resulting pixels written out; the shrinking to
+    fit the limit starts from there. The same control as on the Borders page.
+  - [ ] **What happens while it works, and after:** which slide of how many, time left, the pictures as they are taken;
+    a slide that failed is shown with its reason and a button to make that one again, without the whole show.
+  - [ ] **A UI and UX pass** over the page, whole picture first, to the operator before it is finished: one clear way
+    from proposal to finished picture, fewer buttons at once, the look of the Borders page. The lead judges the
+    pictures.
+  - [ ] **Audit by someone who did not build it:** every wait in the run against the app as it is now, every way a slide
+    can fail, a run cut off halfway, leftovers in scratch, and time (42 s are allowed for a slide that takes about 20).
 - [~] **Release showcases that make themselves (operator, 23 Dec: "The tool sounds like a good idea"; under way):** the
       slideshow at the top of a release (9 to 11 stills, held 2 to 3.5 s, cross-faded, under 10 MB) and close-ups of new
       visualizer presets, without capturing, arranging and cycling by hand. A tool, not a workflow: it costs nothing to
