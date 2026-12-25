@@ -28,6 +28,8 @@ what was left out. A5's bound for ALAC was measured and cannot be had.
   bounded by a count and a time; the long search is the next box's.
 - [ ] **E1, the searching job:** a fuzzer in a GitHub workflow of its own, started by hand. Right after (g) (lead, 25
   Dec): when FFmpeg leaves, this core reads files the user picks in every product.
+- [ ] **[F's](#7-f-small-ones) two small ones** (a WAV that claims more than it holds, a jump to the far end of all
+  numbers): look whether C1 and B1 mended them already, else mend them, with the searching job.
 - [ ] **D2, the ring's name:** the Screensaver can find where the sound lies. With the music's own process (plan step
       5).
 - [ ] **D3, a volume for each device:** remembered by device; an unknown device starts softly. With the same step.
