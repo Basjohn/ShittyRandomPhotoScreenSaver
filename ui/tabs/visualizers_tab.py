@@ -9,6 +9,10 @@ a retireable mode body is destroyed; mode-specific bodies stay lazy under
 :class:`VisualizerModeBodyHost` and are constructed only when their visible mode pill
 is selected.
 
+Two modes, an owner each (operator, 24 Dec). The page's mode (``_active_visualizer_mode_id``) is the one looked at and
+edited, and stays in this tab. The chosen Visualizer, the one the saver shows, is ``widgets.spotify_visualizer.mode``:
+looking at a page never writes it, and ``choose_shown_visualizer`` does, once, at the close of Settings.
+
 Build cost (plan 13.2t; the tab is built on the GUI thread at its first visit): the tab's shared styles are bound
 before any child exists, so the tree is styled once (a stylesheet set on a built tree restyles every descendant);
 reads take the Visualizer section or the one leaf they need, never a copy of the whole widgets root; and a visit
@@ -70,8 +74,11 @@ from ui.tabs.widgets_tab_media import (
 from ui.tabs.shared_styles import style_group_box
 from ui.widget_display_routes import DisplayRouteLeaveGuard
 from ui.widgets.current_page_stack import CurrentPageStack
+from ui.widgets.nav_pill import ModePill
 
 logger = get_logger(__name__)
+
+_CHOSEN_TIP = "The chosen mode: the one the saver shows."
 
 
 class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
@@ -102,7 +109,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._scroll_area: Optional[QScrollArea] = None
         self._active_visualizer_mode_id = DEFAULT_VISUALIZER_MODE
         self._last_vis_mode_section = None
-        self._mode_pills: dict[str, QPushButton] = {}
+        self._mode_pills: dict[str, ModePill] = {}
         self._mode_admission_checkboxes: dict[str, QCheckBox] = {}
         # A mode this run cannot draw is greyed with its reason (``Docs/Contracts.md``, "What this run can draw").
         # Read once: the backend never changes.
@@ -172,8 +179,9 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         root.addWidget(title)
 
         intro = QLabel(
-            "Configure Visualizer availability and appearance, then open an enabled mode "
-            "to edit its presets and mode-specific controls."
+            "Configure Visualizer availability and appearance, then go to an enabled mode "
+            "to edit its presets and mode-specific controls. The dot marks the chosen mode; "
+            "closing Settings on another mode's page chooses that one."
         )
         intro.setWordWrap(True)
         shared_styles.apply_shared_label_style(intro, "INFO_LABEL_STYLE")
@@ -242,9 +250,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.addWidget(scroll)
 
-    def _make_mode_pill(self, text: str) -> QPushButton:
-        button = QPushButton(text)
-        button.setCheckable(True)
+    def _make_mode_pill(self, text: str) -> ModePill:
+        button = ModePill(text)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         shared_styles.bind_shared_styles(
             button,
@@ -369,23 +376,36 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         return {"page": "setup"}
 
     def entry_view_state(self, remembered: Dict[str, Any] | None) -> Dict[str, Any] | None:
-        """The page a visit opens on: the active Visualizer's mode page (its preset row shows the mode's current
-        preset) when one is active, the family admitted, Enable Visualizers on and the mode enabled and drawable;
-        otherwise the remembered page (operator, 7 Dec). The active Visualizer is the stored mode, never the page
-        selection: building the tab restores its remembered page, which moves that selection (8 Dec: a remembered
-        Bubble page opened over a live Neon Lake)."""
+        """The page a visit to Settings opens on: the chosen Visualizer's mode page (its preset row shows the mode's
+        current preset) when the family is admitted, Enable Visualizers on and the mode enabled and drawable; otherwise
+        the remembered page (operator, 7 Dec), but never another mode's, on which a close would choose that one. The
+        chosen Visualizer is the stored mode, never the page's (8 Dec: a remembered Bubble page opened over a live Neon
+        Lake). Asked at the tab's first entry of the visit; later ones come back to the page one left."""
         mode_id = self._stored_visualizer_mode()
         if (self.isEnabled() and self.visualizers_enabled.isChecked()
                 and mode_id in self._mode_pills
                 and mode_id in self._vis_body_host.enabled_modes
                 and mode_id not in self._modes_without_renderer):
             return {"page": "mode", "mode_id": mode_id}
+        if isinstance(remembered, dict) and remembered.get("page") == "mode":
+            return {"page": "setup"}
         return remembered
 
+    def choose_shown_visualizer(self) -> bool:
+        """Settings closes with this tab in front: the Visualizer whose own page is showing becomes the chosen one. The
+        one place that writes ``mode`` for a page; nothing is written when it is the chosen one already, or when Setup,
+        Fullscreen Mode or switched-off Visualizers show. True when it wrote."""
+        mode_id = str(self._active_visualizer_mode_id)
+        if (not self.visualizers_enabled.isChecked() or self._page_stack.currentWidget() is not self._mode_page
+                or mode_id == self._stored_visualizer_mode()):
+            return False
+        self._settings.set("widgets.spotify_visualizer.mode", mode_id)
+        return True
+
     def _stored_visualizer_mode(self) -> str:
-        """The live Visualizer's mode: ``widgets.spotify_visualizer.mode`` (the runtime's and Settings' one durable
-        authority) as the host's enabled set resolves it. Read as the one leaf: a read of the whole widgets root copies
-        all of it (plan 13.2t)."""
+        """The chosen Visualizer, the one the saver shows: ``widgets.spotify_visualizer.mode`` (the runtime's and
+        Settings' one durable authority) as the host's enabled set resolves it. Read as the one leaf: a read of the whole
+        widgets root copies all of it (plan 13.2t)."""
         stored = self._settings.get("widgets.spotify_visualizer.mode")
         effective, _substituted = resolve_effective_mode(
             str(stored or DEFAULT_VISUALIZER_MODE),
@@ -524,9 +544,6 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._page_stack.setCurrentWidget(self._mode_page)
         self._mode_pills[target].setChecked(True)
         self._reset_view_scroll()
-        # A mode change is a discrete authority change, not slider chatter: persist
-        # it immediately so any subsequent preset interaction reads the same mode.
-        self._save_settings_now()
 
     def _prepare_mode_hydration_config(self, mode_id: str) -> dict[str, Any]:
         # The section alone, never the whole widgets root: the stored section is frozen (``SettingsManager.get``),
@@ -597,6 +614,22 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             pill.setEnabled(selectable)
             if not selectable:
                 pill.setChecked(False)
+        self._sync_chosen_mark()
+
+    def _sync_chosen_mark(self) -> None:
+        """The chosen Visualizer's pill carries the dot; a greyed one keeps its reason as the tooltip."""
+        chosen = self._stored_visualizer_mode()
+        for mode_id, pill in self._mode_pills.items():
+            pill.set_marked(mode_id == chosen)
+            if mode_id not in self._modes_without_renderer:
+                tip = _CHOSEN_TIP if mode_id == chosen else ""
+                pill.setToolTip(tip)
+                pill.setAccessibleDescription(tip)
+
+    def showEvent(self, event) -> None:  # noqa: N802
+        """Another tab can choose a Visualizer (a layout slot applied in Arrange): the mark is read at each entry."""
+        super().showEvent(event)
+        self._sync_chosen_mark()
 
     # ------------------------------------------------------------------
     # Real Qt body retirement

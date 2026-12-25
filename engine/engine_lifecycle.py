@@ -483,7 +483,8 @@ def stop(
         if callable(cancel_barrier):
             cancel_barrier()
         active_dialog = getattr(engine, "_active_settings_dialog", None)
-        close_dialog = getattr(active_dialog, "close", None)
+        # ``close_for_exit``: nobody closed Settings, so its close saves edits and chooses nothing.
+        close_dialog = getattr(active_dialog, "close_for_exit", None) or getattr(active_dialog, "close", None)
         if callable(close_dialog):
             try:
                 close_dialog()

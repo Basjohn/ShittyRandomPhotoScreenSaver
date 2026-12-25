@@ -28,6 +28,7 @@ from core.settings.ui_bucket_state import (
 from core.settings.visualizer_mode_registry import (
     get_default_visualizer_mode_id,
     get_preset_slider_attr,
+    resolve_effective_mode,
 )
 from core.settings.visualizer_preset_indices import with_section_edits
 from core.settings.visualizer_presets import (
@@ -209,9 +210,15 @@ class VisualizerSettingsContextMixin:
         hydrated: bool,
         prepare_for_write: bool = True,
     ) -> tuple[dict[str, Any], str, int]:
-        """Merge one Settings-side Visualizer save into the persisted widgets map.
+        """Merge one Settings-side Visualizer save into the persisted widgets map: ``(section, mode, preset)``, the
+        mode whose page was saved and its preset.
 
-        The Visualizer saver intentionally emits shared + active-mode keys only.
+        Two modes, an owner each. The page's (``_get_active_visualizer_mode``) is the one edited: its preset and its
+        Custom are what this stores. The section's own ``mode`` is the chosen Visualizer (the one the saver shows),
+        which saving a page never moves; only when the save leaves it disabled does its substitute take its place, as
+        at runtime.
+
+        The Visualizer saver intentionally emits shared + page's-mode keys only.
         This method owns the special merge/normalization and Custom snapshot
         transaction so a future top-level Visualizers tab can persist exactly the
         same section without invoking a whole-Widgets save.  An unhydrated/lazy
@@ -224,8 +231,8 @@ class VisualizerSettingsContextMixin:
         stored_vis = dict(existing_vis)
 
         if hydrated:
+            mode = self._get_active_visualizer_mode()
             if isinstance(section_result, Mapping):
-                mode = str(section_result.get("mode", existing_vis.get("mode", DEFAULT_VISUALIZER_MODE)))
                 selected = self._resolve_visualizer_preset_index(mode, section_result)
                 if (selected != get_custom_preset_index(mode)
                         and selected != self._resolve_visualizer_preset_index(mode, existing_vis)):
@@ -234,6 +241,9 @@ class VisualizerSettingsContextMixin:
                     # then take precedence over the activation's starting view.
                     existing_vis = apply_preset_starting_view(mode, selected, existing_vis)
                 existing_vis = with_section_edits(existing_vis, section_result)
+            chosen, substituted = resolve_effective_mode(existing_vis.get("mode"), existing_vis.get("mode_activation"))
+            if substituted:
+                existing_vis["mode"] = chosen
             spotify_vis_config = (
                 self._settings.prepare_visualizer_section_for_write(existing_vis)
                 if prepare_for_write else
@@ -242,27 +252,19 @@ class VisualizerSettingsContextMixin:
             existing_widgets["spotify_visualizer"] = spotify_vis_config
         else:
             spotify_vis_config = dict(existing_vis)
+            mode = str(spotify_vis_config.get("mode") or DEFAULT_VISUALIZER_MODE)     # nothing saved: for the log
 
-        current_vis_mode = str(
-            spotify_vis_config.get("mode", DEFAULT_VISUALIZER_MODE)
-            or DEFAULT_VISUALIZER_MODE
-        )
-        current_preset_index = self._resolve_visualizer_preset_index(
-            current_vis_mode, spotify_vis_config
-        )
-        current_custom_index = get_custom_preset_index(current_vis_mode)
-        if hydrated and current_preset_index == current_custom_index:
-            snapshot = self._extract_visualizer_snapshot(
-                current_vis_mode, spotify_vis_config
-            )
+        preset_index = self._resolve_visualizer_preset_index(mode, spotify_vis_config)
+        if hydrated and preset_index == get_custom_preset_index(mode):
+            snapshot = self._extract_visualizer_snapshot(mode, spotify_vis_config)
             cache = self._settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
             cache = dict(cache) if isinstance(cache, dict) else {}
-            cache[current_vis_mode] = custom_slot_entry(
-                current_vis_mode, snapshot, cache.get(current_vis_mode),
-                home=self._custom_home_of_save(current_vis_mode, stored_vis, spotify_vis_config))
+            cache[mode] = custom_slot_entry(
+                mode, snapshot, cache.get(mode),
+                home=self._custom_home_of_save(mode, stored_vis, spotify_vis_config))
             self._settings.set(VISUALIZER_CUSTOM_STORAGE_KEY, cache)
 
-        return spotify_vis_config, current_vis_mode, current_preset_index
+        return spotify_vis_config, mode, preset_index
 
     def _custom_home_of_save(self, mode_key: str, stored: Mapping[str, Any], saved: Mapping[str, Any]):
         """The camera this save gives the Custom slot, or None to keep the slot's own: the view Custom is made with
@@ -488,11 +490,8 @@ class VisualizerSettingsContextMixin:
         return config
 
     def _get_active_visualizer_mode(self) -> str:
-        """Return the Settings-active visualizer mode from canonical context state.
-
-        V7 removes the old hidden/visible combo as a selection authority.  The
-        top-level Visualizers tab's mode pills update this state directly; the
-        runtime/persisted ``mode`` field remains the sole durable authority.
+        """The page's mode: the one Settings shows and edits, whose preset and Custom a save stores. The mode pills
+        move it. It is not the chosen Visualizer (the one the saver shows), whose one owner is the stored ``mode``.
         """
         mode = getattr(self, "_active_visualizer_mode_id", None)
         if isinstance(mode, str) and mode:
@@ -572,7 +571,7 @@ class VisualizerSettingsContextMixin:
 
         if preset_index == custom_index:
             if selection.restored:
-                self._reload_visualizer_controls(widgets_cfg, selection.config)
+                self._reload_visualizer_controls(widgets_cfg, mode_key, selection.config)
             if placed:
                 self._save_settings_now()
             else:
@@ -583,14 +582,16 @@ class VisualizerSettingsContextMixin:
         # state. The whole section goes in (every global key) with the whole widgets map (Media intact), so the loader
         # resets nothing unrelated to defaults.
         if selection.config != {**spotify_vis_config, 'mode': mode_key}:
-            self._reload_visualizer_controls(widgets_cfg, selection.config)
+            self._reload_visualizer_controls(widgets_cfg, mode_key, selection.config)
 
         self._save_settings()
 
-    def _reload_visualizer_controls(self, widgets_cfg: Mapping[str, Any], section: Mapping[str, Any]) -> None:
-        """Load ``section`` into the Visualizer controls without the load counting as an edit."""
+    def _reload_visualizer_controls(self, widgets_cfg: Mapping[str, Any], mode_key: str,
+                                    section: Mapping[str, Any]) -> None:
+        """Load ``section`` into the controls of ``mode_key``'s page without the load counting as an edit. The loader
+        takes the page's mode and preset from the section it is given: ``mode_key``, not the chosen Visualizer's."""
         full_widgets = dict(widgets_cfg)
-        full_widgets['spotify_visualizer'] = dict(section)
+        full_widgets['spotify_visualizer'] = {**section, 'mode': mode_key}
         self._loading = True
         try:
             load_widget_section(

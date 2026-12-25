@@ -1170,7 +1170,9 @@ def save_media_settings(tab: WidgetsTab) -> dict:
 
 
 def save_visualizer_settings(tab: "VisualizerSettingsContextMixin") -> dict:
-    """Return spotify_visualizer config from current UI state."""
+    """What the Visualizers page's controls hold, as section entries. ``mode`` is not one of them: the page shows a
+    mode, and the chosen Visualizer is the store's (``VisualizersTab.choose_shown_visualizer``); the shared Rainbow keys
+    follow that one, so the normaliser derives them."""
     current_mode = collect_visualizer_mode_selection(tab)
     spotify_vis_config = {
         'visualizers_enabled': (
@@ -1179,9 +1181,6 @@ def save_visualizer_settings(tab: "VisualizerSettingsContextMixin") -> dict:
             else tab._default_bool('spotify_visualizer', 'visualizers_enabled')
         ),
         'enabled': tab.vis_enabled_checkbox.isChecked(),
-        'mode': current_mode,
-        'rainbow_enabled': tab._default_bool('spotify_visualizer', 'rainbow_enabled'),
-        'rainbow_speed': tab._default_float('spotify_visualizer', 'rainbow_speed'),
     }
 
     _host = getattr(tab, '_vis_body_host', None)
