@@ -211,9 +211,9 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
       post-write reparse and user-visible conflict/failure. Never claim a SQLite commit and media-file rewrite are
       atomically one transaction; rescans must not erase unresolved overrides.
 - [ ] <a id="lean-library"></a>**The library stays lean for years (operator, 25 Dec): sleek, quick to load, to edit and
-  to extend.** Where an idea would cost that, the idea is changed, and the operator is shown the options.
-  Measured 25 Dec with a made-up library of 100,000 songs on a hard disk (SQLite 3.50, a first schema, so a direction
-  and not a promise):
+  to extend.** Where an idea would cost that, the idea is changed, and the operator is shown the options. **Speed is the
+  measure, not size:** a few hundred MB are fine as long as nothing loads slower for it. Measured 25 Dec with a made-up
+  library of 100,000 songs on a hard disk (SQLite 3.50, a first schema, so a direction and not a promise):
 
   | | Measured sound data kept apart | Inside the song's row |
   | --- | --- | --- |
@@ -229,8 +229,8 @@ or lacks safe headroom, **fail/skip visibly** rather than writing to SSD or real
     1. `library.db`: what the user made (hearts, groups, playlists, ratings, plays, own pictures and edits) and the
        facts a list needs. Small, so it is the only one that is copied for safety, before every change of its schema.
     2. `derived.db`: what the core worked out (loudness, waveform, histogram) and what a lookup answered. It may be
-       deleted at any time and comes back by itself. The waveform is made when a song is first played and has a ceiling
-       of 20 MB, the least recently used goes first; only the loudness numbers are kept for every song.
+       deleted at any time and comes back by itself. The waveform is made when a song is first played and then kept (2
+       KB a song); no list ever reads it.
     3. Pictures as files in one folder, named by the hash of their content, so an album's cover is there once and not
        once a song. Thumbnails are derived and have a ceiling in bytes; pictures the user chose have none and are never
        cleaned away. **No picture is ever a value in a database.**
