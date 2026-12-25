@@ -48,6 +48,9 @@ def test_a_stored_run_survives_the_file_and_keys_by_take_variant_and_placement(t
     with pytest.raises(ValueError):
         rs.store_run(file, mode="extruded_bubble", layer="L", api=None, key="k", entry=_l_entry(columns))
     assert rs.path("bubble", "P", "vulkan", tmp_path).name == "bubble_P_vulkan.json.xz"
+    for repository in (None, rs.STORE):                     # pixels are compared before against after, never stored
+        with pytest.raises(rs.Refused, match="--against"):
+            rs.path("bubble", "P", "vulkan", repository)
 
 
 def test_layer_l_is_byte_identity_with_the_first_differing_input_and_a_count():

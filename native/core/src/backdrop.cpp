@@ -791,6 +791,28 @@ private:
 
 } // namespace
 
+// What the node's last sync found, in plain fields: their JSON is made only when a state is asked for.
+struct NodeFacts
+{
+    bool taken = false;       // false until the first sync
+    QSize window;             // the window's framebuffer
+    bool registered = false;  // the frame driver records the pyramid
+    int drivers = 0;
+    QString error;
+
+    QJsonObject toJson() const
+    {
+        if (!taken)
+            return QJsonObject();
+        QJsonObject o;
+        o.insert(QStringLiteral("window_pixels"), QJsonArray { window.width(), window.height() });
+        o.insert(QStringLiteral("registered"), registered);
+        o.insert(QStringLiteral("drivers"), drivers);
+        o.insert(QStringLiteral("error"), error);
+        return o;
+    }
+};
+
 // Shared by the item (GUI thread) and its node (render thread).
 struct BackdropItem::Shared
 {
@@ -798,7 +820,7 @@ struct BackdropItem::Shared
     BackdropRequest request;                  // GUI writes, the node's sync reads
     QSGTexture *texture = nullptr;            // render thread: the node's wrapper, handed out once the output is ready
     std::weak_ptr<BackdropPyramid> pyramid;   // the node's (state)
-    QJsonObject nodeFacts;                    // the node's last sync
+    NodeFacts nodeFacts;                      // the node's last sync
     QSGTextureProvider *provider = nullptr;   // GUI-thread object; deleted (later) with the last owner of this
 
     ~Shared()
@@ -900,13 +922,9 @@ public:
             if (ok && m_pyramid->wanting())
                 m_registry->noteBackdropWanting(); // the next frame edge records it, the layer unchanged
         }
-        QJsonObject facts;
-        facts.insert(QStringLiteral("window_pixels"), QJsonArray { window.width(), window.height() });
-        facts.insert(QStringLiteral("registered"), m_registered);
-        facts.insert(QStringLiteral("drivers"), m_registry->drivers());
-        facts.insert(QStringLiteral("error"), error);
+        const int drivers = m_registry->drivers();
         QMutexLocker lock(&m_shared->mutex);
-        m_shared->nodeFacts = facts;
+        m_shared->nodeFacts = NodeFacts { true, window, m_registered, drivers, error };
     }
 
 private:
@@ -1009,7 +1027,7 @@ QJsonObject BackdropItem::stateJson() const
         o.insert(QStringLiteral("parked"), m_shared->request.parked);
         o.insert(QStringLiteral("dimming_keep"), m_shared->request.dimmingKeep);
         o.insert(QStringLiteral("texture_handed_out"), m_shared->texture != nullptr);
-        o.insert(QStringLiteral("node"), m_shared->nodeFacts);
+        o.insert(QStringLiteral("node"), m_shared->nodeFacts.toJson());
     }
     o.insert(QStringLiteral("in_window"), window() != nullptr);
     o.insert(QStringLiteral("pyramid"), pyramid ? QJsonValue(pyramid->stateJson()) : QJsonValue());

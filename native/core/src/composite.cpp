@@ -16,6 +16,7 @@
 #include <QtCore/QPointF>
 #include <QtCore/QPropertyAnimation>
 #include <QtCore/QRect>
+#include <QtCore/QSize>
 #include <QtGui/QMatrix4x4>
 #include <QtGui/QVector4D>
 #include <QtQuick/QQuickWindow>
@@ -30,6 +31,29 @@
 
 namespace srpss_core {
 
+// What the item's last sync found, in plain fields: every sync writes them while the GUI thread is blocked, so their JSON
+// is made only when a state is asked for.
+struct SyncFacts
+{
+    bool taken = false;          // false until the first sync
+    double dpr = 1.0;
+    QSizeF logical;              // the item's size
+    QSize device;                // the same in whole device pixels
+    bool deviceExact = false;    // it lies on whole device pixels, as its owner placed it (rendering/native/composite.py)
+    QSize windowPixels;          // the window's framebuffer; invalid while the window has none
+    bool node = false;
+    bool placed = false;         // the node has its target, and what follows was set with it
+    QSize texture;
+    bool coverage = false;
+    float coverageRect[4] = {};  // device pixels
+    float coverageRadius = 0.0f;
+    bool drawable = false;
+    bool blending = false;
+    SurfaceLayer layer = SurfaceLayer::Content;
+
+    QJsonObject toJson() const;
+};
+
 // What the item's node reports back (render thread writes, GUI thread reads).
 struct CompositeStats
 {
@@ -43,8 +67,8 @@ struct CompositeStats
     QAtomicInteger<qint64> originShiftMicroY { 0 };
     QAtomicInteger<int> nodes { 0 };
     mutable QMutex mutex; // guards the six below
-    QJsonObject sync;     // the last sync's facts
-    QSize windowPixels;   // the window's framebuffer at the last sync (audit N29 L1)
+    SyncFacts sync;       // the last sync's
+    QSize windowPixels;   // the window's framebuffer as last seen by a sync (audit N29 L1)
     QSize windowLogical;  // the window's logical size at that sync (round 2, M3: a later resize makes it stale)
     double windowDpr = 0.0; // the window's effective device pixel ratio at that sync
     QString error;
@@ -918,13 +942,14 @@ QSGNode *CompositeItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *d
     const double deviceWidth = width() * rx;
     const double deviceHeight = height() * ry;
     const QSize device(int(std::lround(deviceWidth)), int(std::lround(deviceHeight)));
-    QJsonObject facts;
-    facts.insert(QStringLiteral("dpr"), dpr);
-    facts.insert(QStringLiteral("logical_size"), QJsonArray { width(), height() });
-    facts.insert(QStringLiteral("device_size"), QJsonArray { device.width(), device.height() });
-    // The item lies on whole device pixels when its owner placed it there (rendering/native/composite.py).
-    facts.insert(QStringLiteral("device_size_exact"), std::abs(deviceWidth - device.width()) < 1e-3
-                                                          && std::abs(deviceHeight - device.height()) < 1e-3);
+    SyncFacts facts;
+    facts.taken = true;
+    facts.dpr = dpr;
+    facts.logical = QSizeF(width(), height());
+    facts.device = device;
+    facts.deviceExact = std::abs(deviceWidth - device.width()) < 1e-3
+        && std::abs(deviceHeight - device.height()) < 1e-3;
+    facts.windowPixels = framebufferPixels(w);
     QString error;
     if (!rhi || !m_surfaces || device.width() < 1 || device.height() < 1) {
         error = !rhi ? QStringLiteral("no QRhi at sync") : !m_surfaces ? QStringLiteral("not in a window")
@@ -952,7 +977,7 @@ QSGNode *CompositeItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *d
             const QPointF sceneOrigin = mapToScene(QPointF(0.0, 0.0));
             node->surface()->setPlacement(QPoint(int(std::floor(sceneOrigin.x() * rx + 0.5)),
                                                  int(std::floor(sceneOrigin.y() * ry + 0.5))),
-                                          framebufferPixels(w));
+                                          facts.windowPixels);
             node->setSources(m_spectrum, m_mode);
             // Spectrum's sync (render thread, the GUI blocked): the retired streams released, the stream read at its
             // accept edge, the card taken; the surface records only when one of them changed what it draws. A generic
@@ -979,36 +1004,58 @@ QSGNode *CompositeItem::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *d
             node->setRect(QRectF(0.0, 0.0, width(), height()));
             // Drawn only with a frame driver on the window: without one nothing records the content.
             node->setDrawable(m_surfaces->drivers() > 0);
-            facts.insert(QStringLiteral("texture_size"), QJsonArray { texturePixels.width(), texturePixels.height() });
-            facts.insert(QStringLiteral("coverage_device"),
-                         m_config.coverage ? QJsonValue(QJsonArray { m.coverageRect[0], m.coverageRect[1],
-                                                                    m.coverageRect[2], m.coverageRect[3],
-                                                                    m.coverageRadius })
-                                           : QJsonValue());
-            facts.insert(QStringLiteral("drawable"), node->drawable());
-            facts.insert(QStringLiteral("material_blending"), m.flags().testFlag(QSGMaterial::Blending));
-            facts.insert(QStringLiteral("layer"), surfaceLayerName(node->surface()->layer()));
+            facts.placed = true;
+            facts.texture = texturePixels;
+            facts.coverage = m_config.coverage;
+            for (int i = 0; i < 4; ++i)
+                facts.coverageRect[i] = m.coverageRect[i];
+            facts.coverageRadius = m.coverageRadius;
+            facts.drawable = node->drawable();
+            facts.blending = m.flags().testFlag(QSGMaterial::Blending);
+            facts.layer = node->surface()->layer();
         }
     }
     if (!error.isEmpty() && node) {
         delete node;
         node = nullptr;
     }
-    facts.insert(QStringLiteral("node"), node != nullptr);
-    const QSize framebuffer = framebufferPixels(w);
-    facts.insert(QStringLiteral("window_pixels"),
-                 framebuffer.isValid() ? QJsonValue(QJsonArray { framebuffer.width(), framebuffer.height() })
-                                       : QJsonValue());
+    facts.node = node != nullptr;
     QMutexLocker lock(&m_stats->mutex);
     m_stats->sync = facts;
-    if (framebuffer.isValid() && w) {
-        m_stats->windowPixels = framebuffer;
+    if (facts.windowPixels.isValid() && w) {
+        m_stats->windowPixels = facts.windowPixels;
         m_stats->windowLogical = w->size();
         m_stats->windowDpr = dpr;
     }
     if (!error.isEmpty())
         m_stats->error = error;
     return node;
+}
+
+QJsonObject SyncFacts::toJson() const
+{
+    QJsonObject o;
+    if (!taken)
+        return o;
+    o.insert(QStringLiteral("dpr"), dpr);
+    o.insert(QStringLiteral("logical_size"), QJsonArray { logical.width(), logical.height() });
+    o.insert(QStringLiteral("device_size"), QJsonArray { device.width(), device.height() });
+    o.insert(QStringLiteral("device_size_exact"), deviceExact);
+    o.insert(QStringLiteral("window_pixels"),
+             windowPixels.isValid() ? QJsonValue(QJsonArray { windowPixels.width(), windowPixels.height() })
+                                    : QJsonValue());
+    o.insert(QStringLiteral("node"), node);
+    if (!placed)
+        return o;
+    o.insert(QStringLiteral("texture_size"), QJsonArray { texture.width(), texture.height() });
+    o.insert(QStringLiteral("coverage_device"),
+             coverage ? QJsonValue(QJsonArray { coverageRect[0], coverageRect[1], coverageRect[2], coverageRect[3],
+                                                coverageRadius })
+                      : QJsonValue());
+    o.insert(QStringLiteral("drawable"), drawable);
+    o.insert(QStringLiteral("material_blending"), blending);
+    o.insert(QStringLiteral("layer"), surfaceLayerName(layer));
+    return o;
 }
 
 QJsonObject CompositeItem::stateJson() const
@@ -1027,7 +1074,7 @@ QJsonObject CompositeItem::stateJson() const
                                                           double(m_stats->originShiftMicroY.loadRelaxed()) / 1e6 });
     o.insert(QStringLiteral("nodes"), m_stats->nodes.loadRelaxed());
     QMutexLocker lock(&m_stats->mutex);
-    o.insert(QStringLiteral("sync"), m_stats->sync);
+    o.insert(QStringLiteral("sync"), m_stats->sync.toJson());
     o.insert(QStringLiteral("error"), m_stats->error);
     const std::shared_ptr<Surface> surface = m_stats->surface.lock();
     QJsonObject s;

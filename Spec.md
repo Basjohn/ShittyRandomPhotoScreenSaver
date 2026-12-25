@@ -99,10 +99,12 @@ and validate the same floor.
 
 Graphics backend selection happens once, at start-up, in `rendering/quick/bootstrap.py`, before any window exists. On
 Windows, a Vulkan start that cannot load the native core or create its instance runs on OpenGL at once and logs
-CRITICAL; the next start runs on OpenGL and logs ERROR with the reason, and the start after that tries Vulkan again.
-There is never a fallback in a running process: a failure of the running backend logs critical and quits. Linux
-preserves the selected API and refuses missing native support, failed Vulkan instance creation or window hosting through
-the existing quit owner; it never accepts an API switch or photo-only degraded path as native success ([Linux
+CRITICAL; the next start asks for Vulkan again. Only a Vulkan start that could show no picture (a window that could not
+be hosted, a process that died before its first frame) sends the next one to OpenGL, which logs ERROR with the reason;
+the start after that tries Vulkan again. No failure ever writes the setting. There is never a fallback in a running
+process: a failure of the running backend logs critical and quits. Linux preserves the selected API and refuses missing
+native support, failed Vulkan instance creation or window hosting through the existing quit owner; it never accepts an
+API switch or photo-only degraded path as native success ([Linux
 compatibility](Docs/Guardrails/Linux_Compatibility.md#6-rendering)). The backend asked for is the Settings → Display →
 Quality → "Graphics Backend" row (Vulkan, OpenGL; Vulkan by default) on `display.render_backend_mode`
 (`core/settings/render_backend.py`), read once by the bootstrap at the product start; `--graphics-backend=<name>`

@@ -19,7 +19,7 @@ Findings 1, 2, 3 (the files), 5 and 9 were checked against the source before dec
 | Order | What | Why here |
 | --- | --- | --- |
 | 1, extra slot, after the older theme pairs | 2 (packs without Direct3D and Metal, SPIR-V alone for a Vulkan-only mode), 3's files through `shader_packs`, 5 (the capture primes before it warms all), 17, 11 | No core build, no 3D run beyond the named tests; each mode and transition change gets shorter |
-| 2, one change of the core with one ABI step: [the plan](../Tasks/NativeCoreOneBuild.md) | 1 with 9 (measured first by a scripted resize), 8, 18, 16's one admission and the checks of its four lists, the seven constants named by `runtime_info()` | Everything small that waits for a build waits for the same one |
+| 2, one change of the core with one ABI step: [the plan](../Tasks/NativeCoreOneBuild.md) | 1 with 9 (measured first by a scripted resize), 8, 18, 16's one admission and the checks of its four lists, the seven constants named by `runtime_info()` | Small, and each is built when it stands (operator, 26 Dec: a core build costs nothing) |
 | 3 | 6 (the count), then 7 with 14's first cut | The count proves 7 and all that follows; 7 needs the program's half apart |
 | 4 | 3's clock: the next transition's program is made ready while the photo before it stands; then 3's photos | The start is seen in full instead of ended later |
 | With the player | 4: `keep_window_devices` once the player's window has its picture; the lent item between hosts; 10 before the host of 8.5 | Written into [Hosts](../Future_Work/ShittyMusicPlayer/Hosts.md) 8.0 |
@@ -254,6 +254,9 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   (`mode_content.cpp:10388`).
 - **What changes:** plain fields; `state()` makes the JSON. **Gain:** small, in every frame on every display.
   **Measured by:** the phase stamps between sync and rendering. **Risk:** very low. **Size:** S. **Collides:** nothing.
+- **Built, 26 Dec,** [step
+  2](../Tasks/NativeCoreOneBuild.md#step-2-facts-are-plain-fields-and-state-makes-the-json-finding-8) of the small
+  changes; proved the same day.
 
 ### 9. A refused DLSS feature is asked for again in every frame
 
@@ -382,6 +385,8 @@ deleted rather than taught to import `tools/gl_reference`.
   driver's failure stays unseen on Windows until something later misses an extension.
 - **Gain:** a change to the device's life is written once. **Risk:** low, but both cores must be built. **Size:** S.
   **Collides:** nothing. The rest of the core differs only where the systems do.
+- **Built, 26 Dec,** [step 3](../Tasks/NativeCoreOneBuild.md#step-3-one-admission-on-both-systems-finding-16) of the
+  small changes; proved the same day.
 
 ### 17. The upscaler probe costs a whole state each time
 

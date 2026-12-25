@@ -87,8 +87,10 @@ Rain-Slick Floor, Probe Room and Shoreline proof-preset compositions.
     dark lie beside each other there again: judge far water by the spread of its brightness, never by its mean alone.
   - Left: a thin broken rim of colour along the waterline, rain rings on the pools (N6.1's field), form on the near
     right bank, the lone boulder on its edge.
-  - Owed: the cost at 4K, still and turning, on a quiet GPU. The field is worked out per pixel each frame; drawing it
-    once into the floor cache waits for that number.
+  - [The cost at 4K](../../Reference/Benchmarks.md#what-each-visualizer-costs), camera still (26 Dec): 5.05 ms for the
+    whole picture, 2.1 of them the stones. The field is worked out per pixel each frame, and that is the largest exact
+    saving Waveform has: draw it once into the floor cache (the core's line in the [plan](../../../Current_Plan.md), 4).
+    Turning is not timed.
 - [ ] Implement the [demonstration controls and review](README.md#shared-proof-for-primitive-sheets) for wet/dry
   material, placement and independent sustained/transient breakup. Prove moving ribbons change their reflections while
   puddles stay fixed through pan and music. Reject sliding highlights, black mirror patches and lost dry texture.

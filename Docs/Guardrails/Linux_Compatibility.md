@@ -155,14 +155,15 @@ that stay true.
   execution, package installation/launch and physical Linux desktop acceptance. Record actual commit, module
   identity, backend, device/driver, test environment and outcomes. An unavailable GPU/API is a stated limitation,
   never a successful route or an excuse to silently fall back.
-- Linux CI/cloud or Debian WSL2 software evidence proves imports, IPC, lifecycle, settings, correctness and
-  rendered pixels where measured. WSLg may prove additional accelerated execution; neither proves native
-  Linux real-GPU performance, vsync/pacing, compositor (X11/Wayland) behaviour, physical multi-monitor/DPI,
-  hardware audio devices or desktop integration. Those stay **Awaiting Validation** in `Linux_Plan.md` until
-  checked on an appropriate native Linux system. A container install test is not a desktop launch test.
-- Test what the available Debian environment can establish. Do not declare an unexecuted gate passed;
-  equally, do not require the operator to supply a physical Linux machine to finish a bounded best-effort
-  port. Existing permission boundaries for builds, visible sessions, load and physical acceptance apply.
+- Linux CI/cloud or Debian WSL2 software evidence proves imports, IPC, lifecycle, settings, correctness and rendered
+  pixels where measured. WSLg may prove additional accelerated execution; neither proves native Linux real-GPU
+  performance, vsync/pacing, compositor (X11/Wayland) behaviour, physical multi-monitor/DPI, hardware audio devices or
+  desktop integration. Those are limits, not work: no such machine will ever be here ([the
+  rule](../Guardrails.md#hardware-we-never-have)); `Linux_Plan.md` section 3 says where to start when a user reports
+  one. A container install test is not a desktop launch test.
+- Test what the available Debian environment can establish. Do not declare an unexecuted gate passed, and do not write
+  one that only a native Linux machine could pass. Existing permission boundaries for builds, visible sessions, load and
+  physical acceptance apply.
 
 ## 9. WSL / Windows-host development isolation
 

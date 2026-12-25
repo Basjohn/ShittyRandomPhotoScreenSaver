@@ -137,7 +137,7 @@ Use the relevant subset:
 - startup/reveal;
 - Settings/recreate/topology;
 - CUSTOM Save/Cancel and scale/viewport round-trip;
-- the stored Bubble references (L/P) and the T layer whenever Bubble is affected
+- Bubble's stored reference (L) and the T layer whenever Bubble is affected
   (`Docs/Guides/Fast_Reactivity_Baselines.md`, `Docs/Guides/Native_Parity_And_Timing_Proof.md`).
 
 Average FPS alone never closes a presentation gate.

@@ -113,11 +113,12 @@ _LINEAR = _linear_table()
 
 
 def draw_clip(clip, mode: str, settings: dict, *, start: float, seconds: float, size: tuple[int, int], on_frame,
-              wanted=None, unlit: bool = False) -> int:
+              wanted=None, unlit: bool = False, quality=None) -> int:
     """``clip`` replayed from its beginning through ``mode`` with ``settings``; every logical frame from ``start`` on
     (or the frame indices ``wanted``) is drawn at ``size`` with the card filling the picture and handed to
     ``on_frame(index, seconds into the clip, rows)``; with ``unlit`` also its rows with the mode's lights out (``UNLIT``;
-    ``None`` for a mode that has none). Returns how many frames the mode was not ready to draw."""
+    ``None`` for a mode that has none). ``quality``: other 3D Quality fields than the showcase's
+    (``release_media.showcase_snapshot``). Returns how many frames the mode was not ready to draw."""
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
     from rendering.quick.visualizer.native_route import waveform_frame_ready
     from tools._native_snapshot_capture import draw, open_capture
@@ -151,7 +152,7 @@ def draw_clip(clip, mode: str, settings: dict, *, start: float, seconds: float, 
         scope.callback(capture.close)
 
         def on_snapshot(index, snapshot):
-            shown = showcase_snapshot(snapshot, presentation, backdrop=backdrop)
+            shown = showcase_snapshot(snapshot, presentation, backdrop=backdrop, quality=quality)
             if mode == "waveform_ribbon" and not waveform_frame_ready(shown):      # of the card drawn, not the replay's
                 held[0] += 1                       # its history still primes: the product shows the last picture too
                 return

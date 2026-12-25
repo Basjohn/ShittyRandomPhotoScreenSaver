@@ -171,9 +171,9 @@ public:
     // target's frame is matched against, so a frame of a stream that went is never kept for the next one's.
     qint64 frameBind() const { return m_frameBind; }
 
-    // The content's report (render thread writes, any thread reads). `refused`: a frame the content could not pack (the
-    // target kept); its reason is reported once per run of refusals.
-    void noteRecorded(bool drawn, const QString &reason, const QJsonObject &facts);
+    // The content's report (render thread writes, any thread reads): a record is noted through the subclass, which keeps
+    // what it drew from beside it. `refused`: a frame the content could not pack (the target kept); its reason is
+    // reported once per run of refusals.
     void noteRefused(const QString &reason);
     void noteFailure(const QString &reason, qint64 failures);
     void noteWarm(const WarmCounts &counts); // ABI 53: only when a unit ran or a build queued units, never at rest
@@ -196,6 +196,10 @@ protected:
     bool syncStream();
     // Under m_mutex: the subclass's part of the state.
     virtual void stateInto(QJsonObject &o) const = 0;
+    // Render thread, under m_reportMutex: a record of the content; the subclass writes its facts under the same lock.
+    void noteRecorded(bool drawn, const QString &reason);
+    // Under m_reportMutex: what the last noted record drew from (the state's "last_facts"; empty when it drew nothing).
+    virtual QJsonObject recordedFacts() const = 0;
 
     mutable QMutex m_mutex;                 // guards the stream members and the subclass's GUI-side inputs
     PacketReader *m_current = nullptr;      // read only on the render thread; replaced on the GUI thread
@@ -208,6 +212,8 @@ protected:
     QJsonObject m_lastReader;               // the last released reader's state
 
     ThreadProbe m_syncProbe;                // D5.4 at the accept edge: the threads the syncs (the reads) ran on
+
+    mutable QMutex m_reportMutex;           // guards the report and the subclass's facts
 
 private:
     // Render thread.
@@ -223,7 +229,7 @@ private:
     quint64 m_frameTracePolicy = 0;         // render thread, with the admitted record
     SlotHead m_frameTraceHead;
 
-    mutable QMutex m_reportMutex;           // guards the report
+    // The report, under m_reportMutex.
     qint64 m_syncs = 0;
     qint64 m_accepted = 0;
     qint64 m_admissionRejected = 0;         // accepted frames the node's admission rule does not draw
@@ -242,8 +248,7 @@ private:
     qint64 m_contentFailures = 0;
     QString m_contentFailure;
     QString m_lastReason;
-    QJsonObject m_lastFacts;
-    QString m_lastResult;
+    const char *m_lastResult = "";          // the last sync's read (readResultName; "unbound" without a stream)
     PacketReaderSnapshot m_readerSnapshot;  // the render thread's copy of the current reader's counters (L9, L2)
     const PacketReader *m_snapshotOf = nullptr; // the reader it is of (compared only, never dereferenced)
 };

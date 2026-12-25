@@ -131,8 +131,9 @@ Reach, Light On Glass, Glow In Water, Drift Speed, Pulse On Hits, three colours,
   strongest.
 - [~] Settings, needs, Studio page and preset 12, authored beside its plate over four recorded songs. The Visual Auditor
   gave round two 6 of 10 against the plate; rounds three and four have not been seen.
-- [ ] Cost at 4K for six colonies: +.54 to +.72 ms with the card at 1260 to 1500 MHz, +.03 ms in a run at 2595 MHz (22
-  Dec, another job's tests running): not settled, and at low clocks over the ceiling. With the upscaler: not measured.
+- [x] [Cost at 4K](../../Reference/Benchmarks.md#what-each-visualizer-costs) for six colonies: +.15 ms at 2.5 GHz,
+      twice, on a quiet machine (26 Dec). The .54 to .72 ms of 22 Dec were read at low clocks beside another job. With
+      the upscaler: not measured.
 - [~] Older presets with Lanterns off: presets 1 to 11 at three moments each are the same as round three's
   to the last bit (33 of 33). Against main without the lanterns 29 of 33 are; the other four (presets 3, 6 and 10) hold
   round two's cure of the thin spikes on fused shells ([side defects](../SideDefects.md)).

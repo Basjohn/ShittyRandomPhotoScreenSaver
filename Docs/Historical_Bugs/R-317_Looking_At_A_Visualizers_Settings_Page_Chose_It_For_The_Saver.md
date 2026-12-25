@@ -1,4 +1,4 @@
-# R-NEW: Looking at a Visualizer's Settings page chose it for the saver (2026-12-26)
+# R-317: Looking at a Visualizer's Settings page chose it for the saver (2026-12-26)
 
 **Status:** fixed, waits for its audit. The rule: `Docs/Architecture/Settings_Bucket_Persistence_Contract.md`, "The page
 looked at and the chosen Visualizer". Bar: `tests/test_settings_chosen_visualizer_two_owners.py`.

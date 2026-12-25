@@ -130,11 +130,11 @@ def test_actual_owner_initial_and_target_activation_select_native_program_sample
             program=build(variant(snapshot))
             scene=next(target for target in program['targets'] if target.name==SCENE)
             return variant(snapshot)[0],scene.samples      # the variant leads with the scene's samples
-        expected=scene_samples(scene3d_detail(tier),at_least=1)
+        expected=scene_samples(scene3d_detail(tier))
         assert samples()==(expected,expected)
         # The target tier's count differs, so only a replaced presentation passes.
         other='High' if tier=='Performance' else 'Performance'
-        assert expected!=scene_samples(scene3d_detail(other),at_least=1)
+        assert expected!=scene_samples(scene3d_detail(other))
         # A target activation must replace stale presentation state as the
         # initial binding does; the stripped logical config cannot do this.
         apply_presentation_vis_mode_kwargs(owner.controller.presentation_state,

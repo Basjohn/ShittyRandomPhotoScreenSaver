@@ -315,7 +315,7 @@ def _eb_variants() -> dict[tuple, str]:
     reactions as they are (the scene round them and the glass's lighting), so their programs are outside reactivity
     acceptance and the scope is the program without them."""
     from rendering.gl_programs.scene3d import scene3d_detail, scene_samples
-    return {(int(scene_samples(scene3d_detail(CANONICAL_DETAIL), at_least=1)), False, False): CANONICAL_DETAIL}
+    return {(int(scene_samples(scene3d_detail(CANONICAL_DETAIL))), False, False): CANONICAL_DETAIL}
 
 
 def _eb_variant_of_configuration(configuration) -> tuple:
@@ -382,7 +382,7 @@ def _es_variants() -> dict[tuple, str]:
 
     detail = scene3d_detail(CANONICAL_DETAIL)
     tier = scene_samples(detail)
-    samples = sorted({tier, min(1, tier)})                  # Smooth Edges on and off (8 Dec: no factor)
+    samples = sorted({tier, 1})                  # Smooth Edges on and off (8 Dec: no factor)
     return {(sample, bars, reflection, ghost, shadow):
             ('transparent negative: no material draw' if bars is None and not reflection and not ghost else
              f'{bars or "no base bars"}; reflection {reflection}; ghost {ghost}; cast shadow {shadow}')
@@ -659,6 +659,9 @@ def select_material(mode: str, *, recording: str | None = None, window: str | No
 
 
 def path(mode: str, layer: str, api: str | None = None, store: Path | None = None) -> Path:
+    if layer == "P" and (store is None or Path(store).resolve() == STORE):
+        raise Refused("pixels are not stored in the repository (Fast_Reactivity_Baselines.md 9): compare the tree before "
+                      "a change with the changed one, owner_render_parity.py --native-only --against")
     folder = Path(store) if store is not None else STORE
     name = f"{mode}_{layer}" if layer == "L" else f"{mode}_{layer}_{api}"
     return folder / f"{name}.json.xz"

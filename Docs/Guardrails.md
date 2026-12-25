@@ -34,6 +34,13 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
 - Windows must remain independently buildable and runnable at every Linux merge/checkpoint, even on
   interruption. Follow [Linux Compatibility](Guardrails/Linux_Compatibility.md) for platform/build/WSL
   isolation and evidence limits; `Linux_Plan.md` owns live Linux work.
+- <a id="hardware-we-never-have"></a>**A native Linux machine, an AMD card and an Intel card are never a test, a box or
+  a gate** (operator, 26 Dec: "impossible and will never be done, we do best effort, test that code is correct and wsl2
+  what we can"; said before on 8 and 23 Dec). Nothing is "owed", "awaiting validation" or `[~]` for want of one, and
+  nothing waits for one. In its place: code written from the makers' own pages; its decisions proved on pretended
+  devices and on GitHub's Windows and Linux machines; Debian under WSL2 for what it can show, where Mesa's software
+  driver is the second opinion on anything a driver may decide for itself; and a gentle end with one plain log line, so
+  a user's report says where to start. A page names such a limit once, as a limit.
 - **The Visualizer runs in the engine worker by default (every platform; Linux runtime proof in
   `Linux_Plan.md` §2 C / Phase 4, not inferred from selection):** capture, DSP and the tick live in
   `WorkerType.VISUALIZER`; in process is the bounded automatic fallback and the `--viz-in-process` diagnostic
@@ -56,8 +63,8 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
     never rewritten. Owner: [What this run can draw](Contracts.md#what-this-run-can-draw).
   - **A Vulkan card may lack an ability too** (mesh shaders): the same declaration covers it, and a declared limit is
     read from the device, never assumed from this machine's card.
-  - A Python-driven Vulkan or D3D renderer stays forbidden. Lossy methods (variable rate shading, DLSS, FSR) follow the
-    [performance contract](Guardrails/Performance_Optimization_Contract.md).
+  - A Python-driven Vulkan or D3D renderer stays forbidden. Variable rate shading, DLSS and FSR, and what counts as a
+    loss, follow the [performance contract](Guardrails/Performance_Optimization_Contract.md).
 - **Native core first (operator, 16 Dec 2026: "We moved to the core for a reason, we built it for a reason, to avoid
   waiting on threads or contention or gui stalls etc and to have more optimization potential").** It holds for every new
   feature, control, primitive, mode and optimisation, and is settled in its design note, before code:
@@ -106,10 +113,11 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   thresholds remain valid (`Guides/Visualizer_Reactivity_Authoring.md` §2B). Proof replays preserve existing pipeline
   state from input 0; a passing hash neither permits new adaptive gain nor closes a known authoring violation.
 - **Reactivity proof:** `Guides/Fast_Reactivity_Baselines.md` owns immutable local recordings, frozen acceptance
-  fixtures, fixed warm windows, Vulkan L/P material and proof budgets. Never edit a mutable preset to repair an oracle,
-  reselect a passing window, silently replace a recording or recapture an unexplained mismatch. Timing/freshness is a
-  separate T gate; absent native revision identity is unavailable evidence, never zero repeats/age.
-  When each proof runs: the guide's 1.1. Re-baselining (extremely rare, operator only): its 9.2.
+  fixtures, fixed warm windows, layer L's material and proof budgets. Pixels are compared before against after, only
+  where an optimisation risks them, and never stored (operator, 26 Dec; the guide's 9). Never edit a mutable preset to
+  repair an oracle, reselect a passing window, silently replace a recording or recapture an unexplained mismatch.
+  Timing/freshness is a separate T gate; absent native revision identity is unavailable evidence, never zero
+  repeats/age. When each proof runs: the guide's 1.1. Re-baselining (extremely rare, operator only): its 9.2.
 - **Evidence and scratch hygiene (operator, 7 Nov 2026: "agents have littered").**
   - **PNGs are not barred.** Stills (screenshots, contact sheets, comparisons) stay PNG, and tools and compare
     steps produce and read PNG as they need. Only a sequence of single frames used to show motion is replaced, by

@@ -453,14 +453,10 @@ QByteArray pipelinePrimeProbeJson(const QByteArray &vertexQsb, const QByteArray 
     if (!instance)
         return finish(QStringLiteral("no process Vulkan instance (create it first)"));
     QString error;
-#ifdef Q_OS_LINUX
-    LinuxVulkanAdmission admission;
-    if (!admitLinuxVulkanGraphics(&admission, &error))
+    DeviceAdmission admission;
+    if (!admitDevice(&admission, &error))
         return finish(error);
     std::unique_ptr<VulkanDevice> device = VulkanDevice::create(admission, &error);
-#else
-    std::unique_ptr<VulkanDevice> device = VulkanDevice::create(&error);
-#endif
     if (!device)
         return finish(QStringLiteral("no device: %1").arg(error));
     result.insert(QStringLiteral("device"), device->deviceName());

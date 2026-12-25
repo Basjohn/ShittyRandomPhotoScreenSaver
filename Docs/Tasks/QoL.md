@@ -401,13 +401,13 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [ ] *The pill:* five small capsules in one pill beside the previewed mode's name, filled from the left, in the
     theme's own roles, with a tooltip in words ("Light on your system" to "Very heavy"). Shape tells it, not colour
     alone. The line "Resource intensive, but high fidelity." goes, with whatever decides who gets it.
-  - [ ] *Its value* is one field of the mode's registry entry, 1 to 5, from a measurement and not a guess: the lead
-    measures every offered mode's first preset (graphics card and processor, one size, one detail) and writes the table
-    into `Docs/Reference/Benchmarks.md`. A new mode without a value fails a test; a preset swapped by the operator does
-    not.
-  - [ ] *The pill tells the truth about what is chosen* (lead, 25 Dec). 3D Quality stands beside it, so where a mode's
-    load differs by a capsule or more between the qualities, the registry field holds one value for each and the pill
-    follows the choice at once: someone with a modest PC sees what turning it down buys.
+  - [ ] *Its value* is one field of the mode's registry entry, 1 to 5, from a measurement and not a guess: the column
+    Load of [what each Visualizer costs](../Reference/Benchmarks.md#what-each-visualizer-costs), measured by the lead 25
+    and 26 Dec. A new mode without a value fails a test; a preset swapped by the operator does not.
+  - [ ] *One value a mode, whatever 3D Quality says* (lead, 26 Dec, after measuring): High, Balanced and Performance lie
+        within a fifth of each other in the heavy modes, less than a capsule, and [by
+        intent](../Guardrails/Performance_Optimization_Contract.md). A pill that follows the choice would move for
+        nothing.
   - [ ] *The same pill where Settings lets one choose a Visualizer* (lead, 25 Dec), the same component and field: the
     question comes up there too, and long after setup.
   - [ ] *"Hide This From Now On" leaves Guided Setup and Quick Start* (operator: "we really do want them to use it when
@@ -483,9 +483,10 @@ Guided Setup follow-ups and a theme catalogue release question.
         names 3135 MHz and runs a full load at about 2775, so a card with nothing left would read 88 %. A card that is
         busy all the time and cannot clock higher reads 100 %; the same work at a low clock reads low. The rule that
         gives this comes from measured readings, not from a guess, and stands in one place.
-      - [ ] NVIDIA first, Windows and Linux: load at full clock as the number, the clock and the watts beside it. Same
-        sampler pulse, off the GUI thread, dormant without a card. The reader moves to a place both the card and
-        `--usage` own.
+      - [ ] NVIDIA first, Windows and Linux: one row that reads "GPU LOAD: X%" in the style of the card's other entries
+        (operator, 26 Dec), load at full clock. Its tooltip says how we get the number and why it is truer than the Task
+        Manager's; clock and watts stand there, not on the card. Same sampler pulse, off the GUI thread, dormant without
+        a card. The reader moves to a place both the card and `--usage` own.
       - [ ] AMD and Intel, best effort (operator, 24 Dec: "it could just gently fail and not show a section then for
         that hardware if something goes wrong"). **One rule for all makers:** the row shows only while load, clock and
         highest clock all read well; watts may be missing. Anything else (no library, a call that fails, a number out of
@@ -543,6 +544,21 @@ Guided Setup follow-ups and a theme catalogue release question.
   - *Before it is sent off* (the lead's gate, 25 Dec): named test files only, minutes; no picture, no 3D. The likeliest
     waste is a second store of the open mode, or edits landing in the wrong mode's Custom: the trap above is tested
     first.
+
+- [ ] **A run on OpenGL says so where one sees it (lead, 26 Dec).** The operator wants OpenGL as the last resort and
+  never silently. A failure no longer costs a second start on OpenGL, and the setting is never written. But the only
+  words on screen are the line "This Start Runs On OpenGL" with its reason in Settings, Display, Quality, which nobody
+  opens by chance; the rest is in the log. To build: Settings names it once at the top when it opens, in plain words
+  and with a way to that row. Never on the photos.
+
+- [ ] **The Reddit card after Reddit closed its doors (found 26 Dec, the operator asked).** [All five
+  sources](../Reference/Reddit.md) are down, three of them for good. **Decided (operator, 26 Dec): nothing is changed
+  until Arctic Shift's maintainer is back.** Looked at again when it answers, or when its maintainer gives it up ([its
+  issue](https://github.com/ArthurHeitmann/arctic_shift/issues/99)). The lead's proposal, kept for then: the sources
+  that can never answer again leave Settings and the code, and a stored choice of one becomes Arctic Shift; the card
+  says in plain words how old its posts are and why, never a technical error; Guided Setup does not offer the card while
+  no source answers; the Feeds card offers a few communities elsewhere (Lemmy, Hacker News) beside its publishers. If
+  Arctic Shift comes back, the card fills again by itself.
 
 #### Accepted 24 Dec (operator: "I accept all those new QoL Suggestions from you")
 

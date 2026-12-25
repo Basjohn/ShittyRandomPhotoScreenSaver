@@ -46,8 +46,8 @@ load session. The boxes own the status.
 #### Other hygiene
 
 - [ ] Cleaning, when the machine is idle (list of 25 Dec; look first, then delete). *Agents to retire* with
-  `tools/agent_handover.py --retire`, all merged: `aacdd2932b9f08904`, `a4822cd9b2dfd5c38`; after the operator has seen
-  the pictures `ad35516ec85ae3774` (keep `evidence/settings/alignment` of 23 Dec) and `affbda190cfe16bdf` (keep
+  `tools/agent_handover.py --retire`, all merged (two of the four went on 26 Dec): after the operator has seen the
+  pictures `ad35516ec85ae3774` (keep `evidence/settings/alignment` of 23 Dec) and `affbda190cfe16bdf` (keep
   `.artifacts/evidence/display/slot_preview/20261223_last`). *Remote branches:* the eight `origin/worktree-agent-*` of
   24 Dec hold nothing main lacks (counted 25 Dec); deleting them waits for the operator's word. *Kept:*
   `smoke-signals-sheets-draft`, `worktree-agent-ac1e7ff3132d7c9ce` and its `-smoke`. *Folders:*

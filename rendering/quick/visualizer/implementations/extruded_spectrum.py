@@ -44,8 +44,7 @@ def extruded_quality(parameters) -> tuple[int, float]:
     mirror = float(parameter(parameters, "extruded_spectrum_face_mirror")) if detail.reflections else 0.0
     if parameter(parameters, "backdrop") is None:
         mirror = 0.0
-    samples = scene_samples(detail)
-    return (samples if smooth else min(1, samples)), mirror
+    return (scene_samples(detail) if smooth else 1), mirror
 
 
 def extruded_shadow(parameters) -> tuple[float, float]:

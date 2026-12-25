@@ -512,13 +512,13 @@ defaults, the installer script) are committed and pushed at once, silently.
   open audits and what the builders reported last, and writes what holds the build into the plan's build entry, each
   with what closes it. While one is open nothing is dispatched, and the operator hears which it is. A bug found while a
   build runs stops that build. Core module builds go on: they are how such bugs are closed.
-- Linux remains bounded best effort, with Debian WSL2 available for actual local tests. The former native-port
-  global gate is complete; follow `Linux_Plan.md` only for residual Linux-specific work and
-  `Docs/Guardrails/Linux_Compatibility.md` for the Windows continuity/isolation contract. Lead owns WSL lane
-  admission, exact revision staging, bounded hidden verification, evidence and Debian-only cleanup when safe;
-  commands and limits are in `Docs/Guides/Linux_Guide.md` §10. Native compilation stays GitHub-only and
-  frozen/visible/load permissions remain unchanged. Physical Linux desktop validation may remain pending and does
-  not reorder the Windows/Settings queue. At every merge Windows remains independently buildable/runnable with
+- Linux remains bounded best effort, with Debian WSL2 available for actual local tests. The former native-port global
+  gate is complete; follow `Linux_Plan.md` only for residual Linux-specific work and
+  `Docs/Guardrails/Linux_Compatibility.md` for the Windows continuity/isolation contract. Lead owns WSL lane admission,
+  exact revision staging, bounded hidden verification, evidence and Debian-only cleanup when safe; commands and limits
+  are in `Docs/Guides/Linux_Guide.md` §10. Native compilation stays GitHub-only and frozen/visible/load permissions
+  remain unchanged. No brief, box or proof asks for a native Linux machine, an AMD or an Intel card ([the
+  rule](../Guardrails.md#hardware-we-never-have)). At every merge Windows remains independently buildable/runnable with
   coherent source and accepted native artifacts.
 - Verification is the lead's job: what can be proved by a harness, a hidden run, a Display 1 run or a frozen build
   is proved, not handed to the operator; what has no simple test goes to the Watchlist and holds nothing open.
@@ -619,6 +619,20 @@ still never shows a window.
   upscaled frame, a black scene in main, and an agent had been told to take it). The lead draws the affected scenes at
   3840x2160 with each method, reads the core's own reason and counters, looks at the pictures, and only then names the
   module by its hash. The change's test draws a frame at an awkward size; parsing a declaration proves nothing.
+- <a id="core-changes"></a>**What a change of the core owes** (operator, 26 Dec: core builds are always fine "when they
+  are genuinely positive, additive only when it doesn't leave debt"; they are free on GitHub, so nothing is saved by
+  fewer).
+  - *It is built when it stands.* No bundling, no counting of builds, no waiting for a neighbour. The audio core the
+    same.
+  - *It names its gain:* a user's wait, a frame's cost, a fault gone, or code that is gone. "Tidier" alone is a gain
+    only where the next change needs it.
+  - *It takes away what it replaces,* in the same change: the old way, its switch, its tests, its page. Two ways for one
+    thing are a debt, and a branch that leaves them is not done.
+  - *Both systems,* Windows and Linux, from one body wherever the system does not force two.
+  - *What stays costly is not the build but the proof:* a new module draws real frames before anyone takes it. It is
+    copied into `release/` of main in the same step as the merge, and into an open worktree together with main's merge
+    there, never before: a tree refuses a module whose number is not its own, so a copy put there early stops every run
+    of its builder.
 - **Port briefs cite playbook sections, not restated rules**: `Docs/Guides/Native_Port_Playbook.md` holds the port
   checklist, the standard proof and each primitive's contract, traps and proof; a brief names the sections it uses.
 - **A port is audited on both backends.** Beside section 4's checks: the OpenGL parity record against the Python
