@@ -22,7 +22,8 @@ way out. What still answers without an account, and what the Feeds card can alre
 (`https://lemmy.world/feeds/c/technology.xml?sort=Hot`), Hacker News, Lobsters.
 
 What a user sees today: a card with stored posts keeps them, without a word that they are old; one without shows the
-technical error itself. What becomes of the card is a box in [QoL](../Tasks/QoL.md).
+technical error itself. The card stays as it is until Arctic Shift's maintainer is back (operator, 26 Dec; a box in
+[QoL](../Tasks/QoL.md)).
 
 ## Arctic Shift restoration (3 December 2026)
 

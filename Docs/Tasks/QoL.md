@@ -543,11 +543,13 @@ Guided Setup follow-ups and a theme catalogue release question.
     first.
 
 - [ ] **The Reddit card after Reddit closed its doors (found 26 Dec, the operator asked).** [All five
-  sources](../Reference/Reddit.md) are down, three of them for good. Waits for the operator's choice. The lead's
-  proposal: the sources that can never answer again leave Settings and the code, and a stored choice of one becomes
-  Arctic Shift; the card says in plain words how old its posts are and why, never a technical error; Guided Setup does
-  not offer the card while no source answers; the Feeds card offers a few communities elsewhere (Lemmy, Hacker News)
-  beside its publishers. If Arctic Shift comes back, the card fills again by itself.
+  sources](../Reference/Reddit.md) are down, three of them for good. **Decided (operator, 26 Dec): nothing is changed
+  until Arctic Shift's maintainer is back.** Looked at again when it answers, or when its maintainer gives it up ([its
+  issue](https://github.com/ArthurHeitmann/arctic_shift/issues/99)). The lead's proposal, kept for then: the sources
+  that can never answer again leave Settings and the code, and a stored choice of one becomes Arctic Shift; the card
+  says in plain words how old its posts are and why, never a technical error; Guided Setup does not offer the card while
+  no source answers; the Feeds card offers a few communities elsewhere (Lemmy, Hacker News) beside its publishers. If
+  Arctic Shift comes back, the card fills again by itself.
 
 #### Accepted 24 Dec (operator: "I accept all those new QoL Suggestions from you")
 
