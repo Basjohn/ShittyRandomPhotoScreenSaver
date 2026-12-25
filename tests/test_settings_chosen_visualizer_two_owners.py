@@ -29,6 +29,7 @@ from core.settings.visualizer_mode_registry import (
 )
 from core.settings.visualizer_mode_settings import Slider, require_mode_settings
 from core.settings.visualizer_presets import VISUALIZER_CUSTOM_STORAGE_KEY, get_custom_preset_index
+from core.settings.visualizer_settings_snapshot import ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS
 from core.settings.visualizer_view_orbit import visualizer_view_keys
 from tests._invisible_windows import keep_off_screen
 from tests.test_settings_bucket_reopen_real_dialog import _close, _dialog, _page
@@ -306,11 +307,14 @@ def test_looking_through_the_pages_writes_nothing(opened):
 
 def test_closing_on_another_visualizers_page_chooses_it_with_one_write(opened):
     dialog, _tab, manager = opened("bubble", "spectrum")
-    before = _elsewhere(manager)
+    before, section = _elsewhere(manager), manager.get(SECTION)
     writes, stop = _watch_section(manager)
     dialog.close()
     assert manager.get(MODE_KEY) == "spectrum" and _elsewhere(manager) == before
-    assert len(writes) == 1 and MODE_KEY in writes[0]
+    assert len(writes) == 1
+    after = manager.get(SECTION)
+    moved = {key for key in {*section, *after} if section.get(key) != after.get(key)}
+    assert "mode" in moved and moved <= {"mode", *ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS}
     dialog.close()                                          # the session closes the dialog a second time before its end
     stop()
     assert len(writes) == 1
@@ -371,8 +375,9 @@ def _into_guided_setup(dialog, _tab):
 @pytest.mark.parametrize("leave", [_to_setup, _to_fullscreen, _to_another_tab, _visualizers_off, _into_guided_setup])
 def test_closing_anywhere_else_leaves_the_chosen_one(opened, leave):
     dialog, tab, manager = opened("bubble", "spectrum")
-    before = _elsewhere(manager)
     leave(dialog, tab)
+    tab.flush_pending_changes()                             # Enable Visualizers is a save of the page
+    before = _elsewhere(manager)
     dialog.close()
     assert manager.get(MODE_KEY) == "bubble" and _elsewhere(manager) == before
 

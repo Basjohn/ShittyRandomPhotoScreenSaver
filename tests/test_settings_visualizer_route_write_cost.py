@@ -461,8 +461,9 @@ def _visualizer_write(key, value):
 def one_more_pass(monkeypatch):
     """The pass controls: every ``widgets`` store write pays one more pass of the shared slice (``"shared"``), as a
     path that re-normalised its section at the store would, or of a mode's slice the write is not for (``"other"``:
-    neither the stored mode nor the written one), as a path that normalised every slice would."""
-    def install(which):
+    neither the stored mode nor the written one, nor one of ``own``, the page's), as a path that normalised every slice
+    would."""
+    def install(which, own=()):
         original = JsonSettingsStore.setValue
 
         def setValue(self, key, value):
@@ -475,7 +476,7 @@ def one_more_pass(monkeypatch):
                 else:
                     stored = (self.peek("widgets") or {}).get("spotify_visualizer") or {}
                     other = next(mode for mode in VISUALIZER_MODE_IDS
-                                 if mode not in (section.get("mode"), stored.get("mode")))
+                                 if mode not in (section.get("mode"), stored.get("mode"), *own))
                     sliced_roots._slice_pass(VISUALIZER_SLICED_ROOT, other, members[other], shared)
             return original(self, key, value)
         monkeypatch.setattr(JsonSettingsStore, "setValue", setValue)
@@ -490,13 +491,13 @@ def memo_off(monkeypatch):
     return install
 
 
-def _control(control, one_more_pass, one_more_section_copy, memo_off):
-    """Install ``control``; returns the kinds its break shows in."""
+def _control(control, one_more_pass, one_more_section_copy, memo_off, own=()):
+    """Install ``control``; returns the kinds its break shows in. ``own``: the page's mode, when another is chosen."""
     if control == "shared_pass":
         one_more_pass("shared")
         return ("shared_passes",)
     if control == "other_pass":
-        one_more_pass("other")
+        one_more_pass("other", own)
         return ("other_passes",)
     if control == "section_copy":
         one_more_section_copy()
@@ -873,7 +874,7 @@ def test_a_studio_or_settings_edit_pays_what_its_contract_allows(visualizers_tab
     _studio_edit(store, edits)
     _settings_edit(tab, mode, store, edits)()
     costs = cost_counters.install(monkeypatch, _floor(tab._settings))
-    kinds = _control(control, one_more_pass, one_more_section_copy, memo_off) if control else ()
+    kinds = _control(control, one_more_pass, one_more_section_copy, memo_off, own=(mode,)) if control else ()
     broken: dict[str, bool] = {}
     for _round in range(2):
         before = costs.snapshot()

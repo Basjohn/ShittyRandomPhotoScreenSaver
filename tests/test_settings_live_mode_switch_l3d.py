@@ -377,7 +377,9 @@ def _close_the_real_settings_on_the_targets_page(m, tmp_path):
     """The real Settings dialog over the session's store, closed on the target's own page; the session then ends."""
     from tests.test_settings_bucket_reopen_real_dialog import _close as _retire
     from tests.test_settings_bucket_reopen_real_dialog import _dialog, _page
+    from ui.appearance_selection import activate_persisted_appearance
     store = m.rig.manager
+    activate_persisted_appearance(store)                     # as the application's start does: the dialog changes no theme
     store.set("sources.folders", [str(tmp_path)])            # before the session: the dialog closes without a question
 
     def close_on_the_page():
@@ -404,6 +406,7 @@ def test_negative_control_a_close_that_chooses_nothing_keeps_the_running_mode(rr
     m = rrig
     monkeypatch.setattr(VisualizersTab, "choose_shown_visualizer", lambda self: False)
     _close_the_real_settings_on_the_targets_page(m, tmp_path)
+    assert m.rig.manager.get(_MODE) == m.running == m.manager._quick_visualizer_owner.controller.mode_id
     with pytest.raises(AssertionError):
         _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)
 

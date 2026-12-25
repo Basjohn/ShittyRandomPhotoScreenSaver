@@ -2064,9 +2064,9 @@ class SettingsDialog(QDialog):
 
     def _choose_shown_visualizer(self) -> None:
         """Settings closing on a Visualizer's own page chooses that one (operator, 24 Dec); closing anywhere else, or
-        because the application ends, leaves the chosen one."""
-        if (self._application_ending or self._guided_setup_panel is not None
-                or self._tab_key_for_index(self.content_stack.currentIndex()) != "visualizers"):
+        because the application ends, leaves the chosen one. A close in Guided Setup has ended it by now, and its reload
+        left no Visualizer's page showing (``_end_guided_setup``)."""
+        if self._application_ending or self._tab_key_for_index(self.content_stack.currentIndex()) != "visualizers":
             return
         choose = getattr(self.__dict__.get("visualizers_tab"), "choose_shown_visualizer", None)
         if not callable(choose):
