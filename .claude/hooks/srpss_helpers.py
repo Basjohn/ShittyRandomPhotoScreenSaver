@@ -61,7 +61,8 @@ FWD = lambda p: p.replace("\\", "/")
 WAIT_RE = re.compile(r"\b(wait(?:ing)?|still running|running in the background|completion notice|notification|"
                      r"until it (?:ends|finishes|completes|exits))\b", re.I)
 #: The same in a longer report: it says that a notice will wake it (26 Dec 2026: two interim reports in five minutes).
-WAKES_RE = re.compile(r"\b(?:notice|completion|notification)\b[^.\n]{0,40}\bwakes? me\b|\bending my turn\b", re.I)
+WAKES_RE = re.compile(r"\b(?:notice|completion|notification)\b[^.\n]{0,40}\bwakes? me\b|\bending my turn\b|"
+                      r"\bwaiting (?:for|on) (?:it|(?:its|the|that|this|their|my)\b[^.\n]{0,40}\b(?:notice|run|runs|result|results))\b", re.I)
 #: What waiting costs (measured 26 Dec 2026): nothing while it lasts, one reading of the whole context at each wake. A
 #: helper's stop wakes the lead too, whose context is the larger; a look every few minutes wakes the helper each time.
 HOW_TO_WAIT = (
