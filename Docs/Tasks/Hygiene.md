@@ -45,6 +45,17 @@ load session. The boxes own the status.
 
 #### Other hygiene
 
+- [ ] Cleaning, when the machine is idle (list of 25 Dec; look first, then delete). *Agents to retire* with
+  `tools/agent_handover.py --retire`, all merged: `aacdd2932b9f08904`, `a4822cd9b2dfd5c38`; after the operator has seen
+  the pictures `ad35516ec85ae3774` (keep `evidence/settings/alignment` of 23 Dec) and `affbda190cfe16bdf` (keep
+  `.artifacts/evidence/display/slot_preview/20261223_last`). *Remote branches:* the eight `origin/worktree-agent-*` of
+  24 Dec hold nothing main lacks (counted 25 Dec); deleting them waits for the operator's word. *Kept:*
+  `smoke-signals-sheets-draft`, `worktree-agent-ac1e7ff3132d7c9ce` and its `-smoke`. *Folders:*
+  `D:/Temp/Scratch/SRPSS/worktrees/{oldtree,lanterns,agent-a12b4da89f70dccd8,agent-a20ea0d05e62b460b,agent-ac48b7722e77ba154}`,
+  `D:/Temp/Scratch/SRPSS/audio_core`, `release/native_spike`, on Debian `~/SRPSS-testing/{health,vulkan}-20261220`. What
+  went on 25 Dec, 323 GB, stands in `.artifacts/cleanup/20261225_receipt.json` and `20261225_fast_proof_receipt.json`: a
+  path in an older note may lead nowhere.
+
 - [ ] `Docs/Future_Work/Live_Settings_L2_Readiness.md` is finished work that still owns current rules (Contracts, Spec
       and the code cite it). Move those to Contracts and Spec first: the route inventory, the fade and Widget theme
       boundary, "L3-c as built", and the "as built" rules for the observer, the drain, Revert and stored geometry. Check

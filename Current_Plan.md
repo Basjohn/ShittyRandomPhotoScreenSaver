@@ -132,6 +132,13 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
+- **What waits for an answer from the operator (never nag):** whether each bubble also starts clear and freezes as it
+  rises (on a yes: an own Studio setting, old ice never regrown); a page of general lessons from Concrete Rain, offered;
+  pictures without a reaction yet (Crescent Gap, the slots' previews, the Settings pages' alignment, the alley's smooth
+  edges, the new sources page, the two opaque Neon Lake looks); whether lamp glints and rain glitter move to a fixed
+  scale; crisper wall lettering in Concrete Rain's Preset 2 under VRS; a friend's name on a public page; the silent
+  PulseAudio sink on GitHub's Linux machine; with both displays on, one hidden run that moves the Visualizer between
+  them. Each measured run on their real sound device needs a yes of its own, at -40 dB or less.
 - **The lead's own work now (order agreed with the operator, 25 Dec):**
   - [ ] [The stored reactivity proofs](Docs/Tasks/SideDefects.md#stored-proofs) say what they can judge again. Before
     the proofs of the core's one build. New captures only on the operator's ruling.
