@@ -358,6 +358,9 @@ deleted rather than taught to import `tools/gl_reference`.
   users are held by tests; of the core's limits in `rendering/native/mode.py`, seven are held by no test that runs
   without a card (`MAX_BATCHES`, `MAX_STORAGE_BUFFERS`, `MAX_COMPUTE_BINDINGS`, `MAX_TARGET_COLOUR`,
   `MAX_TARGET_SAMPLES`, `MAX_ENVIRONMENT_SIDE`, `SCENE_BUCKET`). `runtime_info()` could name them and one test compare.
+  **Built, 26 Dec,** all 22 of them, [step
+  4](../Tasks/NativeCoreOneBuild.md#step-4-the-core-names-the-limits-python-repeats) of the small changes, [~] until its
+  module is proved.
 - **Size:** M for the cut, S for the constants. **Risk:** low. **Collides:** any core change under way.
 
 ### 15. The stones' pipeline is compiled in the frame and never kept

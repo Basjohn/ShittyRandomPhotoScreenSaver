@@ -356,8 +356,6 @@ def test_a_pass_takes_at_most_sixteen_samplers(core, packs, qt_app):
     passes = list(scene_targets.passes(packs))
     many = dataclasses.replace(passes[-1], samplers=tuple(PassSampler(f"u_s{i}", "scene.colour") for i in range(17)))
     _refused(core, passes[:-1] + [many], (scene, ambient), "samplers is a list of at most 16")
-    header = (ROOT / "native" / "core" / "src" / "mode_content.h").read_text(encoding="utf-8")
-    assert "constexpr int kMaxPassSamplers = 16;" in header
 
 
 def _with(entry, **keys):

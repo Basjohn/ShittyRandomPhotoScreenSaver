@@ -195,17 +195,19 @@ that they grew.
 
 ## Step 4. The core names the limits Python repeats
 
-- [ ] `runtime_info()` (`module.cpp:254`) gains `"limits"`: `MAX_BATCHES`, `MAX_STORAGE_BUFFERS`,
-  `MAX_COMPUTE_BINDINGS`, `MAX_TARGET_COLOUR`, `MAX_TARGET_SAMPLES`, `MAX_ENVIRONMENT_SIDE`, `SCENE_BUCKET`, from
-  `kMaxBatches` (`mesh_buffers.h:66`), `kMaxStorageBuffers` and `kMaxComputeBindings` (`compute_passes.h:61`, `:65`),
-  `kMaxTargetColour` and `kSceneBucket` (`scene_targets.h:96`, `:97`) and `kMaxEnvironmentSide` (`post_stages.h:88`).
-  The samples' limit is a bare 8 in the core's parse of a target: name it `kMaxTargetSamples` first.
-- [ ] With them, as they cost nothing more: `MAX_TARGETS`, `MAX_PASSES` and `MAX_STORAGE_IMAGES`, which two tests read
-  out of the C++ text today (`tests/test_native_eb_port_core.py:531`, `tests/test_native_waveform_primitives.py:60`).
-  Those tests ask the module instead.
+**Written on 26 December (ABI 91), [~] until the module is built and proved.**
 
-**Proof:** one test over the whole dictionary: each name exists in `rendering/native/mode.py` or `scene_targets.py` with
-the same value. Control: one of them changed in Python.
+- [~] `runtime_info()` carries `"limits"`, every limit both sides name, under Python's name. More than planned: 22, not
+  ten. `core/visualizer_engine/native_schema.py` and `geometry_arena.py` repeated the core's numbers as `mode.py` and
+  `scene_targets.py` did, and a list of some of them would have left the next one out unseen.
+- [~] The core's record limits have a name in `mode_schema.h`, and one bit a pass is held by the compiler
+  (`static_assert` in `mode_content.h`). The samples' limit had its name already, `kMaxSceneSamples`.
+- [~] Eight test files read limits out of the C++ text. That is gone: the numbers are compared once, by the module, and
+  what a program needs is held against Python's name, without a card.
+
+**Proof:** `tests/test_native_core_module.py::test_every_limit_python_names_is_the_cores_own` compares the two
+dictionaries whole, so a limit named on one side alone fails too. Its controls: a number changed, and a name only Python
+has.
 
 ## Step 5. The upscaler probe's own answer (finding 17)
 

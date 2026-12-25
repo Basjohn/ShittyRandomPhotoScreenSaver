@@ -221,6 +221,7 @@ namespace srpss_core {
 // missing-mesh mask is a bit set of this size (PassMask), so the limit is the only number.
 constexpr int kMaxModePasses = 128;
 constexpr int kPassMaskWords = (kMaxModePasses + 63) / 64;
+static_assert(kPassMaskWords * 64 >= kMaxModePasses, "every pass has its bit");
 // A bit a pass, as wide as the pass limit. Words of its own, not std::bitset: the core imports no STL DLL, and
 // bitset's checked set() imports msvcp140's out-of-range thrower (the import check refuses that module).
 struct PassMask {

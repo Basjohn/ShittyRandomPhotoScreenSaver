@@ -23,16 +23,20 @@
 #include "abi.h"
 #include "backdrop.h"
 #include "composite.h"
+#include "compute_passes.h"
+#include "geometry_arena.h"
 #include "gl_warm.h"
 #include "gpu_timer.h"
 #include "host_adapter.h"
 #include "item_notifier.h"
 #include "job_service.h"
+#include "mesh_buffers.h"
 #include "mode_content.h"
 #include "mode_schema.h"
 #include "packet_reader.h"
 #include "pipeline_cache.h"
 #include "pipeline_prime.h"
+#include "post_stages.h"
 #include "process_counters.h"
 #include "rhi_owned.h"
 #include "scene_targets.h"
@@ -251,6 +255,46 @@ QString ownModulePath()
 
 // ---------------------------------------------------------------- info
 
+// The limits both sides name, under Python's names: rendering/native/mode.py and scene_targets.py,
+// core/visualizer_engine/native_schema.py and geometry_arena.py. tests/test_native_core_module.py holds the two equal in
+// both directions, so a limit named on one side alone fails there too.
+PyObject *namedLimits()
+{
+    using namespace srpss_core;
+    const struct
+    {
+        const char *name;
+        qint64 value;
+    } limits[] = {
+        { "MAX_PASSES", kMaxModePasses },
+        { "MAX_UNREAD", kMaxModeUnread },
+        { "MAX_TARGETS", kMaxSceneTargets },
+        { "MAX_TARGET_COLOUR", kMaxTargetColour },
+        { "MAX_TARGET_SAMPLES", kMaxSceneSamples },
+        { "SCENE_BUCKET", kSceneBucket },
+        { "MAX_BATCHES", kMaxBatches },
+        { "MAX_MESH_ATTRIBUTES", kMaxMeshAttributes },
+        { "MAX_PASS_INPUTS", kMaxPassInputs },
+        { "MAX_STORAGE_BUFFERS", kMaxStorageBuffers },
+        { "MAX_STORAGE_IMAGES", kMaxStorageImages },
+        { "MAX_COMPUTE_BINDINGS", kMaxComputeBindings },
+        { "MAX_BLOOM_STEPS", kMaxBloomStages },
+        { "MAX_DEFOCUS_STEPS", kMaxDefocusStages },
+        { "MAX_ENVIRONMENT_STEPS", kMaxEnvironmentStages },
+        { "MAX_ENVIRONMENT_SIDE", kMaxEnvironmentSide },
+        { "MAX_RECORD_BYTES", kMaxRecordBytes },
+        { "MAX_FIELDS", kMaxRecordFields },
+        { "MAX_FIELD_COUNT", kMaxFieldCount },
+        { "MAX_STREAM_FIELD_COUNT", kMaxStreamFieldCount },
+        { "MAX_FAMILIES", kMaxGeometryFamilies },
+        { "MAX_BANK_BYTES", qint64(kMaxGeometryBankBytes) },
+    };
+    PyObject *d = PyDict_New();
+    for (const auto &limit : limits)
+        put(d, limit.name, PyLong_FromLongLong(limit.value));
+    return d;
+}
+
 PyObject *runtime_info(PyObject *, PyObject *)
 {
     PyObject *d = PyDict_New();
@@ -264,6 +308,7 @@ PyObject *runtime_info(PyObject *, PyObject *)
 #endif
     put(d, "py_limited_api", PyLong_FromLong(Py_LIMITED_API));
     put(d, "with_quick", PyBool_FromLong(1));
+    put(d, "limits", namedLimits());
 #ifdef Q_OS_WIN
     put(d, "module_path", pyStr(ownModulePath()));
     PyObject *paths = PyDict_New();

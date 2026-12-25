@@ -49,7 +49,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 90  # a failed list of Vulkan extensions refuses the instance or the device with its reason (26 Dec).
+EXPECTED_ABI = 91  # the core names the limits both sides hold (26 Dec).
 HOST_KINDS = ("window", "hidden")
 
 

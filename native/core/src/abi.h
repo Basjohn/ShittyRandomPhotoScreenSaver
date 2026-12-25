@@ -505,4 +505,6 @@
 //    device with its reason, on Windows as on Linux, and one that grew between its two calls is asked again;
 //    vulkan_extension_list_failures(failures, incomplete) (harness only). Backward compatible: a list that answers makes
 //    the same instance and the same device.
-#define SRPSS_NATIVE_CORE_ABI 90
+// 91 (Docs/Tasks/NativeCoreOneBuild.md steps 4 to 6, 26 Dec): runtime_info()'s "limits", every limit both sides name
+//    under Python's name. Backward compatible.
+#define SRPSS_NATIVE_CORE_ABI 91

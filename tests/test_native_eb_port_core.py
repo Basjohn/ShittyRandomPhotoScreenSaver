@@ -520,37 +520,26 @@ EB_PASSES_WITH_CHECK = 33
 EB_TARGETS_WITH_CUBE = 6
 
 
-def _int_constant(text: str, name: str) -> int:
-    return int(re.search(rf"constexpr int {name} = (\d+);", text).group(1))
-
-
-def limits_hold_extruded_bubble(mode_h: str, targets_h: str, mode_cpp: str) -> bool:
+def test_the_limits_hold_extruded_bubbles_program():
+    # They are the core's own (test_native_core_module.py); the core refuses one past each with its reason
+    # (test_native_waveform_primitives.py on the built module), and its mask of missing meshes is as wide by a
+    # static_assert.
     from rendering.native import mode
 
-    passes = _int_constant(mode_h, "kMaxModePasses")
-    targets = _int_constant(targets_h, "kMaxSceneTargets")
+    assert mode.MAX_PASSES >= EB_PASSES_WITH_CHECK and mode.MAX_TARGETS >= EB_TARGETS_WITH_CUBE
+
+
+def one_bit_a_pass(mode_cpp: str) -> bool:
     mask = _function(mode_cpp, "PassMask ModeContent::missingMeshMask() const", "\n}\n")
-    return (passes >= EB_PASSES_WITH_CHECK and targets >= EB_TARGETS_WITH_CUBE
-            and passes == mode.MAX_PASSES and targets == mode.MAX_TARGETS
-            and "constexpr int kPassMaskWords = (kMaxModePasses + 63) / 64;" in mode_h   # a bit a pass at any limit
-            and "(2 * i" not in mask and mask.count("mask.set(i);") == 2)
+    return "(2 * i" not in mask and mask.count("mask.set(i);") == 2
 
 
-def test_the_limits_hold_extruded_bubbles_program_and_the_mesh_mask_holds_them():
-    mode_h, targets_h, mode_cpp = _source("mode_content.h"), _source("scene_targets.h"), _source("mode_content.cpp")
-    assert limits_hold_extruded_bubble(mode_h, targets_h, mode_cpp)
-    # One past each limit is refused with its reason (the parse's own checks).
-    assert "declared.isEmpty() || declared.size() > kMaxModePasses" in mode_cpp
-    assert "targets.toArray().size() > kMaxSceneTargets" in mode_cpp
-    # Negative controls: Waveform's limits (28 passes, 4 targets), a mask of fixed width and the two-bit mesh mask.
-    assert not limits_hold_extruded_bubble(re.sub(r"kMaxModePasses = \d+;", "kMaxModePasses = 28;", mode_h), targets_h,
-                                           mode_cpp)
-    assert not limits_hold_extruded_bubble(mode_h, re.sub(r"kMaxSceneTargets = \d+;", "kMaxSceneTargets = 4;",
-                                                          targets_h), mode_cpp)
-    assert not limits_hold_extruded_bubble(mode_h.replace("constexpr int kPassMaskWords = (kMaxModePasses + 63) / 64;",
-                                                          "constexpr int kPassMaskWords = 1;"), targets_h, mode_cpp)
-    assert not limits_hold_extruded_bubble(mode_h, targets_h, mode_cpp.replace(
-        "mask.set(i);\n        }\n        // N3.3", "mask.set(2 * i + slot);\n        }\n        // N3.3"))
+def test_the_mask_of_missing_meshes_has_one_bit_a_pass():
+    mode_cpp = _source("mode_content.cpp")
+    assert one_bit_a_pass(mode_cpp)
+    # Negative control: two bits a pass, as it was while Waveform's 28 passes were the most.
+    assert not one_bit_a_pass(mode_cpp.replace("mask.set(i);\n        }\n        // N3.3",
+                                               "mask.set(2 * i + slot);\n        }\n        // N3.3"))
 
 
 def test_waveforms_one_past_programs_follow_the_raised_limits():
