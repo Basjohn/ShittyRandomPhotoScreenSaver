@@ -120,86 +120,65 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ## 1. Order of work (strict)
 
-- **Where it stands (24 Dec, morning):** [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md) is in main `[~]`; the
-  operator tried it live; the rain has its whole range since, its frame cost is down (6e), its lit windows pulse with
-  the drums and sink gently, and its grass is a setting that stands at none (operator, 24 Dec). Extruded Bubble's ice
-  goes on since. In main and waiting for the operator `[~]`: Neon Lake's [Crescent
+- **Where it stands (25 Dec, night):** 5.2.1 is public since 24 Dec, Concrete Rain included. **No further product build
+  without the operator's word,** and none while a significant bug is open ([the
+  rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)); core and audio module builds go on as the
+  work needs them. Not seen in any built product: a resize with DLSS or FSR, the Visualizer without a Media card, the
+  Steam switch, the Theme Studio's window (its Vulkan picture reads back blank), the installers, the Linux packages. In
+  main and waiting for the operator `[~]`: [Concrete Rain](Docs/Tasks/Design/Concrete_Rain.md), Neon Lake's [Crescent
   Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), the [Theme Studio](Docs/Tasks/Design/Theme_Studio.md), the
   layout slots' previews, layout loads that keep the windows ([QoL](Docs/Tasks/QoL.md)), the Settings pages' alignment,
-  Extruded Spectrum's shadow and Sphere's fragments. **Products of 24 Dec**, from `65a68b32c`, are in the release gate
-  `[~]`: all three Windows builds passed `tools/built_product_run.py`; the installers and the Linux packages were not
-  run. **One more build is ordered** (operator, 24 Dec: "Another build the next safe checkpoint after Theme cleaning
-  lands. Minimal testing of the frozen results on that one (just the changes and most likely problem areas)"). The order
-  is: the code audit's batch 2 (in main), then [the older theme pairs](Docs/Tasks/Appearance.md) (gone, in main), then
-  every job of Build Runner's GitHub tab:
-  `tools/build_runner.py --run --select screensaver dashboard reddit_helper screensaver_installer dashboard_installer linux_dashboard native_module native_module_linux`.
-  The Reddit helper and the two installers are made on this PC, all else on GitHub. Looked at on it: each product starts
-  and draws, on OpenGL too (the first package without PyOpenGL and the old drawing stage); the theme list, the Theme
-  Studio and an older profile's theme files; the Visualizer without a Media card, the Steam switch, the two opaque Neon
-  Lake looks. **Held** (operator, 24 Dec: "Fix those bugs before a build"; the
-  [rule](Docs/Guides/Orchestrator_Handbook.md)): started at 13:00 and stopped. All of these were closed and in main, and
-  **the build is complete `[~]`** (24 Dec, 16:56, from `2c6739791`, 5.2.0, all eight parts, packages in
-  `release/gitpack`). Seen in the built products, out of sight: all three start; the Screensaver on Vulkan and OpenGL;
-  Waveform on OpenGL, Extruded Bubble, Concrete Rain, Neon Lake with its two opaque looks; every Settings page and the
-  theme list. Not seen: a resize with DLSS or FSR, the Visualizer without a Media card and the Steam switch in a built
-  product, the Theme Studio's window (its Vulkan picture reads back blank), the installers and the Linux packages. What
-  had held it:
-  - [x] Resizing a Visualizer card with DLSS or FSR on made the upscaler anew at every step ([step 1 of the core's one
-    build](Docs/Tasks/NativeCoreOneBuild.md)). In main (ABI 89,
-    [R-315](Docs/Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)). Left open, not holding:
-    one longer frame once the size has settled, and 1.1 to 1.6 ms a frame in a slow drag.
-  - [x] A process whose render thread never came back from the driver crashed as it closed
-    ([R-314](Docs/Historical_Bugs/R-314_A_Capture_Compiled_A_New_Program_Inside_One_Hidden_Frame.md)); mended and in
-    main. So is the 60 s stall of a script that never chose Vulkan for Qt's windows: the Vulkan start does it now.
-  - [x] The motion of Concrete Rain, Neon Lake and Extruded Bubble grew coarse after a day of running ([cure and
-    proof](Docs/Tasks/SideDefects.md)). Concrete Rain is cured and in main (`995627fcd`); Neon Lake too (`05e84c8a3`),
-    its clouds, nebula and count of steps included (`4c387afd9`). Extruded Bubble as well, all of it (`77a0d2614`).
-  - [x] Waveform drew nothing on OpenGL (24 Dec): one pass of 22 December did not link there
-    ([R-255](Docs/Historical_Bugs.md)). Mended and in main; every mode OpenGL has draws there, looks and presets, and a
-    test links their programs.
-  - [x] The whole suite (operator, 24 Dec), on `995627fcd`: 25,648 passed, 90 skipped, 14 failed. Mended and passing on
-    today's code: Concrete Rain's division by zero (the one real bug), the slot preview's key inset, five stale or too
-    strict checks. Three wanted song recordings and two a second display. The paced session of Extruded Bubble, known
-    since 22 December, was a real fault too and is cured (its first step loaded files for .23 s); a mode switch's
-    cadence passes alone.
-
-  "Only request a non-module build when we've closed the worst offenders and do not settle for cheap bandages, we root
-  cause or problems come back bigger later" (operator, 24 Dec). Any later build waits for the operator's word again.
-  Native core and audio module builds go on as the work needs them.
+  Extruded Spectrum's shadow and Sphere's fragments.
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
-- **The lead's own work now:** [layout loads that keep the windows](Docs/Tasks/QoL.md) (operator, 23 Dec). The native
-  core's freezes before them are in main (ABI 88,
-  [R-312](Docs/Historical_Bugs/R-312_A_Layout_Load_During_A_Heavy_Compile_Froze_Or_Ended_The_Saver.md)).
+- **The lead's own work now (order agreed with the operator, 25 Dec):**
+  - [ ] [The stored reactivity proofs](Docs/Tasks/SideDefects.md#stored-proofs) say what they can judge again. Before
+    the proofs of the core's one build. New captures only on the operator's ruling.
+  - [ ] The ice film's cost at 4K, alone on the card, before its look is polished further
+    ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
+  - [ ] Whether what one process compiled is ready for the next, then the design of [shaders that prepare
+    themselves](Docs/Tasks/QoL.md), before the core's one build is cut: what it needs of the core goes into that build.
 - Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
-- **Who works on what (operator, 23 Dec): two builders**, one for SMP and one for visual and general work, and in the
-  week after 25 Dec a third slot for code only (operator, 24 Dec), which begins with [steps 2 to 6 of the core's one
-  build](Docs/Tasks/NativeCoreOneBuild.md); auditors and runs do not count, and each new task in a slot goes to a fresh
-  successor with the last one's handover page.
-  - *SMP:* the equalizer, [speakers and
-    upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) and
-    [the Visualizers' ring](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#5-the-ring-for-the-visualizers)
-    are in main, and the Visualizers hear it (step 4). One pass over a song that measures its loudness, its true height
-    and the seek bar's waveform is in main too, and so are the audio audit's cures (ABI 12). Next: the audit's parked
-    last step [(g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md). The groundwork of the player's own process: [A3,
-    A4 and A5 of the code audit](Docs/Audits/Code_Audit_Python_2026-12-24.md) are in main; quiet evenings next, by a
-    fresh builder once the week's usage allows it. [FFmpeg leaves all
-    products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss) after
-    that.
-  - *Visual and general:* one heavy visualizer job at a time (operator, 23 Dec: two at once "is not ideal"). Now
-    Extruded Bubble's ice from its [handover](Docs/Tasks/Design/N6_8_Frost.md): its film is in main. The correction
-    round after it is parked unmerged since the week's 97 % (24 Dec; branch `worktree-agent-aeed89f1f1092a800`,
-    `63363ec71`, journal `.artifacts/handover/JOURNAL_ice.md` in the main checkout). Its cost is not measured, and a
-    small bubble changes its drawing within a frame when a beat makes it grow. A fresh builder takes three faults of it
-    in one short round, then a bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box
-    13), then [standing ice crystals as geometry](Docs/Tasks/Design/N6_8_Crystals.md) (operator, 23 Dec: "a bit low
-    fidelity on the bubbles", "You don't think work on the primitive is needed?"), then the ice's sheet, chunks and
-    preset; Smoke Signals' new design, only once the ice is completely finished; then shaders that prepare themselves
-    ([QoL](Docs/Tasks/QoL.md)).
+- **Who works on what:** two builders, one for the player and one for visual and general work (operator, 23 Dec), and in
+  the week after 25 Dec a third for code only, without 3D tests or captures (operator, 24 Dec; the lead runs those for
+  it). Auditors and runs do not count. Each new task in a slot goes to a fresh successor with the last one's handover
+  page. The order in each slot is the lead's, agreed with the operator on 25 Dec. If the week's usage runs ahead, the
+  player's slot pauses first, for it is the last step of this plan.
+  - *Visual and general,* one heavy visualizer job at a time:
+    1. [ ] The ice film's correction round, from branch `worktree-agent-aeed89f1f1092a800` (`63363ec71`) and
+       `.artifacts/handover/JOURNAL_ice.md` ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
+    2. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
+       [bubble before the lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat: one glass, one
+       film.
+    3. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
+    4. [ ] [Standing ice crystals](Docs/Tasks/Design/N6_8_Crystals.md): the four proofs, then a stop for the lead. Not
+       in main before the core prepares mesh pipelines ahead ([step 7](Docs/Tasks/NativeCoreOneBuild.md)).
+    5. [ ] The ice's sheet, chunks, break-up and preset; then, only once the ice is finished, Smoke Signals' new design.
+  - *Code only:*
+    1. [ ] [Looking through the Visualizers in Settings](Docs/Tasks/QoL.md) does not change the open one.
+    2. [ ] [Steps 2 to 7 of the core's one build](Docs/Tasks/NativeCoreOneBuild.md), with what the shaders' preparation
+       needs of the core.
+    3. [ ] [Shaders prepare themselves ahead](Docs/Tasks/QoL.md). The next public release waits for it.
+    4. [ ] [The GPU on the System Stats card, then a GPU figure for any clock](Docs/Tasks/QoL.md).
+    5. [ ] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
+       order 3), then the Python audit's C5, D3 and B5.
+  - *The player's audio core:*
+    1. [ ] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), branch
+       `worktree-agent-a3066dd13e6bf2f6e` (`1b222798f`).
+    2. [ ] The searching job for damaged files (the same page, E1): before the core ships in every product with step 5.
+    3. [ ] Quiet evenings.
+    4. [ ] One fixed level of every song for the Visualizers.
+    5. [ ] [FFmpeg leaves all
+       products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss).
+    6. [ ] HE-AAC, last of the formats.
+  - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's round spots
+    ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then [Sphere's stored
+    proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all shader packs baked
+    without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`).
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.

@@ -25,6 +25,8 @@ its card is being resized.
 - [Step 4. The core names the limits Python repeats](#step-4-the-core-names-the-limits-python-repeats)
 - [Step 5. The upscaler probe's own answer (finding 17)](#step-5-the-upscaler-probes-own-answer-finding-17)
 - [Step 6. The small ones (finding 18)](#step-6-the-small-ones-finding-18)
+- [Step 7. Mesh pipelines are made ahead, with the core's
+  cache](#step-7-mesh-pipelines-are-made-ahead-with-the-cores-cache)
 - [What every step owes](#what-every-step-owes)
 
 ## Order and rules
@@ -228,7 +230,26 @@ the same value. Control: one of them changed in Python.
 - **Left out on purpose:** a kept `QVulkanDeviceFunctions` for the barriers of our own (`targets.cpp`). The lookup is a
   lock and a hash, some 10 to 30 times a frame, a few microseconds together; a pointer kept past its device is a crash.
 
+## Step 7. Mesh pipelines are made ahead, with the core's cache
+
+- [ ] The pipeline of the Waveform's stones is made in the window's frame: no recipe for it reaches the compile threads
+  (`mode_content.cpp`, `queuePrimes`), and it is created without a pipeline cache (`mesh_shader_pass.cpp:546`). One
+  frame of 378 ms with a shader new to the driver, 1.5 ms with a known one ([found with R-314](SideDefects.md)). It is
+  primed beside the others and gets the core's cache. General, for any mesh pass: the [ice
+  crystals](Design/N6_8_Crystals.md) are its next user.
+- [ ] What the design of [shaders that prepare themselves](QoL.md) needs of the core goes into this same build. The lead
+  writes that list here before the build is cut.
+
+**Proof:** a mesh pass with a shader new to the driver: the build runs on the service's thread and no frame waits for
+it. Control: the core before the change. The lead runs what draws.
+
 ## What every step owes
+
+**Before it is sent off** (the lead's gate, 25 Dec). *Runs:* the named test files, minutes each; one module build on
+GitHub, some four minutes, twice at most; the lead's pictures. *The results* are used once, at the merge. *What cannot
+judge:* the stored compares of Extruded Bubble, Neon Lake, Waveform and Extruded Spectrum, until [the
+stores](SideDefects.md#stored-proofs) are put right; Spectrum's, Bubble's, Oscilloscope's and Spline Curve's can.
+*Everyday check:* the GPU-free tests of the step in hand. *Debt:* none of the limits bends the design.
 
 - [ ] `tests/test_native_core_build.py`, `test_native_module_build.py`, `test_native_core_host.py`,
   `test_native_core_timer.py`, `test_native_upscale_step.py`, `test_run_drawable.py` and the guard files, on the module

@@ -35,7 +35,8 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       the steady one (Indie Gogo over 14 seconds of the showcase's recording: median 1.45, one frame in twenty 2.9), so
       a shell drawn over half of the view counts as a small one and stands there whole. Fused groups already go by the
       drawn radius. Cure to weigh: judge the fade by the radius at the top of the preset's breath, which is as steady
-      over a beat as today's. Owner: Extruded Bubble's builder.
+      over a beat as today's. Owner: Extruded Bubble's builder, together with the [dissolve](VisualImprovements.md)
+      (box 13): the same glass, one film for the operator.
 - [ ] **Hidden solids may be shaded all the same (23 Dec, found on Waveform's stones, worth 9 of 17 ms there at 4K).** A
       fragment drawn into the scene's shared target ends in `srpssItemOnly`, which may throw the pixel away; with a
       depth write the driver then tests depth after shading, so drawing front to back saves nothing. Extruded Bubble's
@@ -64,13 +65,22 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       `frostOver` (`rendering/gl_programs/extruded_bubble_frost.py`), which lets the rime go by nearly half at the very
       outline so that the glass keeps its hairline, also where the outline is one of the pair's inner ones. Cure to try:
       ask there whether water or the other shell lies behind. Owner: the ice's builder, with the crystals.
-- [ ] **Extruded Bubble's stored reactivity check refuses before it replays (23 Dec, found on main).**
-      `native_record_identity --mode extruded_bubble --store compare --layers L` stops with "missing or stale material
-      provenance" for all 13 stored runs: their `settings_sha256` is no longer the mode's. The recordings and the
-      fixture are the same. The mode has gained settings since the capture (`5ffbe8489`), Abyssal Lanterns' thirteen
-      among them, which is likely the cause and not proven. Until it is mended the store can neither pass nor fail a
-      change to this mode. Fix: `--readmit-provenance` if every judged value is unchanged, else a capture
-      ([the rule](../Guides/Fast_Reactivity_Baselines.md)). Owner: the lead, before Extruded Bubble's next acceptance.
+- [ ] <a id="stored-proofs"></a>**Four of the eight stored reactivity checks can judge nothing today (25 Dec, each
+      mode's 60 s take `nightsolong_acousticsoft1`, layer L, on main).** Bubble, Spectrum, Oscilloscope and Spline Curve
+      are the same as their stores. Sphere and Concrete Rain have none. Owner: the lead, before the proofs of the
+      [core's one build](NativeCoreOneBuild.md) and before Extruded Bubble's next acceptance.
+      - [ ] *Neon Lake* differs from its store at the first input, in the record, the settings and the blocks. Likely
+        the steady clock of 24 Dec, whose whole ticks stand where seconds stood; not proven. Name each column that
+        differs.
+      - [ ] *Waveform* differs from the first drawn input (7), in the record and the blocks, not in the settings. Its
+        stores replayed unchanged on 22 Dec (`36e94f3da`), so a change since then did it. Name the columns and the
+        commit; a column that reacts to music would be a defect.
+      - [ ] *Extruded Bubble* refuses before it replays ("missing or stale material provenance", all 13 runs): the mode
+        has gained settings since the capture (`5ffbe8489`), and since 24 Dec its record is version 12.
+      - [ ] *Extruded Spectrum* refuses too, and waits for the next batch the operator orders ([why](
+        ../Guides/Fast_Reactivity_Baselines.md)).
+      - Then: `--readmit-provenance` where every judged value is unchanged. A new capture only on the operator's ruling,
+        with the causes in front of them ([the rule, 9.2](../Guides/Fast_Reactivity_Baselines.md)).
 - [x] **Extruded Bubble's paced session lost 0.05 to 0.17 s of audio (22 Dec, cured 24 Dec).** Its first step loaded 33
       modules, shader texts among them, in .23 to .27 s while the music played on; the app's own sessions take the same
       way. Bubble (30 ms) and Waveform (43 ms) did it too. Each mode's registry entry now names what its steps import

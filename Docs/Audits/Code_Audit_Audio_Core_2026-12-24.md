@@ -22,8 +22,12 @@ what was left out. A5's bound for ALAC was measured and cannot be had.
 - [~] **E1 and the rest of E2, step (g).** Built and parked, not compiled since it was moved: `1b222798f` on
   `worktree-agent-a3066dd13e6bf2f6e`. Damaged files differ from build to build, each with limits of time, memory and
   loudness. Owed: its page, its six controls, a full run and both checkers. The thread checker has not run on C1's last
-  part, C3, B1 and the correction for a song that is far too loud throughout either.
-- [ ] **E1, the searching job:** a fuzzer in a GitHub workflow of its own, started by hand.
+  part, C3, B1 and the correction for a song that is far too loud throughout either. *Before it is sent off* (the
+  lead's gate, 25 Dec): the tests and controls run on Debian (allowed for this step, one run at a time), then one GitHub
+  build of both systems, some 25 minutes, twice at most. No device is opened and nothing is played. The random damage is
+  bounded by a count and a time; the long search is the next box's.
+- [ ] **E1, the searching job:** a fuzzer in a GitHub workflow of its own, started by hand. Right after (g) (lead, 25
+  Dec): when FFmpeg leaves, this core reads files the user picks in every product.
 - [ ] **D2, the ring's name:** the Screensaver can find where the sound lies. With the music's own process (plan step
       5).
 - [ ] **D3, a volume for each device:** remembered by device; an unknown device starts softly. With the same step.

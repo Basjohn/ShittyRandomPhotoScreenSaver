@@ -156,6 +156,20 @@ beside the mock, `5` a join before and now, `6` the four ways of fusing, `7` the
 `9` five views, `10` sixty bubbles, `11` the motion page, and what the proofs and timings said. The state before the
 round is main at 43bb0f9fa, the state before the body d250b5ed8.
 
+**The correction round** (25 Dec, from the parked branch of the round of the whole sheet). Order:
+
+1. Merge main (steady clock, record version 12, core ABI 89); the only conflicts are baked packs, which are baked again.
+2. The cost, measured by the lead alone on the card while the merge goes on. The parked round read dearer than main in
+   all three turns on a shared card. If it is, that is mended before the look is taken further.
+3. A small bubble keeps its drawing within a frame: `frostSmall(span)` takes its size at rest, not the beaten one.
+4. Wood grain beside deep bays; more joins with a fern, without the ways that failed (the journal lists them).
+5. The film again, the lead's look, the Visual Auditor, merge, then the operator sees it.
+
+*Before it is sent off* (the lead's gate): bakes and pictures some 5 minutes a round, the film 12, the proofs with their
+controls once at the end; three picture rounds at most. The everyday check is the ice's own test file and one picture of
+the group. What cannot judge: the stored compare of Extruded Bubble, so the other presets are proven by pictures of both
+trees, as before. No limit bends the design.
+
 **What comes next, in order.**
 
 1. The film's three faults (joins like fur, blue liquid near the surface, bare small bubbles) are handed in, [as told

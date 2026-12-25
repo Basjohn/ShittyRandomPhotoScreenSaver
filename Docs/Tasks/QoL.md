@@ -397,9 +397,11 @@ Guided Setup follow-ups and a theme catalogue release question.
       of them lies on an import cycle). Measure a start before and after.
 - [ ] **Shaders prepare themselves ahead (operator, 23 Dec):** "That could be accomplished in the background or a
       visible small themed Shader Compilation step which is increasingly common nowadays. Could even compile in the
-      settings menu but would need interupption and resume resilience." Before the next public release; does not hold
-      the operator's own builds. Concrete Rain's 6e ([page](Design/Concrete_Rain.md)) has split its two compiles of
-      20 s (24 Dec; the longest now takes about 5): one shader is the smallest piece that can be stopped or resumed.
+      settings menu but would need interupption and resume resilience." Before the next public release (5.2.1 went out
+      on 24 Dec without it); does not hold the operator's own builds. Built in the code-only slot after the core's one
+      build, which carries what it needs of the core; the lead's design comes first. Concrete Rain's 6e
+      ([page](Design/Concrete_Rain.md)) has split its two compiles of 20 s (24 Dec; the longest now takes about 5): one
+      shader is the smallest piece that can be stopped or resumed.
   - **Today:** a mode's shaders compile when it is first shown, up to three at once on the core's own threads, while the
     old picture plays on ([as built, ABI 59](../Future_Work/Native_Core_P3_Decisions.md)). Nothing is prepared ahead,
     nothing says why a mode is late, the result is saved only when a window closes, and leaving the app waits for the
@@ -512,6 +514,9 @@ Guided Setup follow-ups and a theme catalogue release question.
     (`entry_view_state`). The pill of the one that is open says so, quietly, in the house's style.
   - [ ] Read [Settings architecture](../Architecture/Settings_Architecture.md) first; its guards and cost contracts
     stay. Test with a control that puts the fault back; audit by someone who did not build it.
+  - *Before it is sent off* (the lead's gate, 25 Dec): named test files only, minutes; no picture, no 3D. The likeliest
+    waste is a second store of the open mode, or edits landing in the wrong mode's Custom: the trap above is tested
+    first.
 
 #### Accepted 24 Dec (operator: "I accept all those new QoL Suggestions from you")
 
