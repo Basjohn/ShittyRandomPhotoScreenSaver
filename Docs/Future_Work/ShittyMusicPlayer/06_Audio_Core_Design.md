@@ -1595,4 +1595,7 @@ these runs. It is the first real stream all the same (23 December, Windows, shar
 | Windows, what happens to a device | three minutes, with the operator's hands | another default, unplugged, pulled out, plugged in again, another format in Windows' settings |
 | Windows, shared, long | 30 minutes | no gap while the machine works, and the clock still at the ear |
 | Windows, alone | a minute, everything else is silent | which formats are taken, the exact numbers, the device given back |
-| Linux on a real device | a minute, on a machine of its own, not WSL | delay and drift; the rest is proven on the null sink |
+
+Linux has no row, because [no such machine will ever be here](../../Guardrails.md#hardware-we-never-have). Everything
+the core decides there is proven on pretended devices and on the null sink; delay and drift on a real Linux device are
+the one thing nobody has measured, and a user's report is what would open it.

@@ -34,6 +34,13 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
 - Windows must remain independently buildable and runnable at every Linux merge/checkpoint, even on
   interruption. Follow [Linux Compatibility](Guardrails/Linux_Compatibility.md) for platform/build/WSL
   isolation and evidence limits; `Linux_Plan.md` owns live Linux work.
+- <a id="hardware-we-never-have"></a>**A native Linux machine, an AMD card and an Intel card are never a test, a box or
+  a gate** (operator, 26 Dec: "impossible and will never be done, we do best effort, test that code is correct and wsl2
+  what we can"; said before on 8 and 23 Dec). Nothing is "owed", "awaiting validation" or `[~]` for want of one, and
+  nothing waits for one. In its place: code written from the makers' own pages; its decisions proved on pretended
+  devices and on GitHub's Windows and Linux machines; Debian under WSL2 for what it can show, where Mesa's software
+  driver is the second opinion on anything a driver may decide for itself; and a gentle end with one plain log line, so
+  a user's report says where to start. A page names such a limit once, as a limit.
 - **The Visualizer runs in the engine worker by default (every platform; Linux runtime proof in
   `Linux_Plan.md` §2 C / Phase 4, not inferred from selection):** capture, DSP and the tick live in
   `WorkerType.VISUALIZER`; in process is the bounded automatic fallback and the `--viz-in-process` diagnostic

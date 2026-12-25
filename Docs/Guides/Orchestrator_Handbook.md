@@ -512,13 +512,13 @@ defaults, the installer script) are committed and pushed at once, silently.
   open audits and what the builders reported last, and writes what holds the build into the plan's build entry, each
   with what closes it. While one is open nothing is dispatched, and the operator hears which it is. A bug found while a
   build runs stops that build. Core module builds go on: they are how such bugs are closed.
-- Linux remains bounded best effort, with Debian WSL2 available for actual local tests. The former native-port
-  global gate is complete; follow `Linux_Plan.md` only for residual Linux-specific work and
-  `Docs/Guardrails/Linux_Compatibility.md` for the Windows continuity/isolation contract. Lead owns WSL lane
-  admission, exact revision staging, bounded hidden verification, evidence and Debian-only cleanup when safe;
-  commands and limits are in `Docs/Guides/Linux_Guide.md` §10. Native compilation stays GitHub-only and
-  frozen/visible/load permissions remain unchanged. Physical Linux desktop validation may remain pending and does
-  not reorder the Windows/Settings queue. At every merge Windows remains independently buildable/runnable with
+- Linux remains bounded best effort, with Debian WSL2 available for actual local tests. The former native-port global
+  gate is complete; follow `Linux_Plan.md` only for residual Linux-specific work and
+  `Docs/Guardrails/Linux_Compatibility.md` for the Windows continuity/isolation contract. Lead owns WSL lane admission,
+  exact revision staging, bounded hidden verification, evidence and Debian-only cleanup when safe; commands and limits
+  are in `Docs/Guides/Linux_Guide.md` §10. Native compilation stays GitHub-only and frozen/visible/load permissions
+  remain unchanged. No brief, box or proof asks for a native Linux machine, an AMD or an Intel card ([the
+  rule](../Guardrails.md#hardware-we-never-have)). At every merge Windows remains independently buildable/runnable with
   coherent source and accepted native artifacts.
 - Verification is the lead's job: what can be proved by a harness, a hidden run, a Display 1 run or a frozen build
   is proved, not handed to the operator; what has no simple test goes to the Watchlist and holds nothing open.
