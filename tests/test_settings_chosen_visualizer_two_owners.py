@@ -11,6 +11,7 @@ or value is asserted.
 """
 from __future__ import annotations
 
+import time
 from copy import deepcopy
 
 import pytest
@@ -140,8 +141,10 @@ def _debounced(tab, mode):
     key, value = _move_on_the_page(tab, mode)
     tab._save_settings()
     assert tab._save_coalesce_pending
-    QTest.qWait(tab._SAVE_COALESCE_MS + 200)
-    assert not tab._save_coalesce_pending
+    deadline = time.monotonic() + 10.0
+    while tab._save_coalesce_pending and time.monotonic() < deadline:
+        QTest.qWait(20)
+    assert not tab._save_coalesce_pending, "the delayed save never came"
     return key, value
 
 

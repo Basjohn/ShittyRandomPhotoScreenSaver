@@ -430,7 +430,7 @@ def test_disabling_active_mode_substitutes_without_constructing_replacement(
         tab.deleteLater()
 
 
-def test_switch_flushes_outgoing_edit_before_new_mode_becomes_authoritative(
+def test_switch_flushes_outgoing_edit_before_the_new_page_shows_and_leaves_the_chosen_mode(
     qt_app, settings_manager, monkeypatch
 ):
     _install_counters(monkeypatch)
@@ -442,7 +442,7 @@ def test_switch_flushes_outgoing_edit_before_new_mode_becomes_authoritative(
 
         tab._select_mode_page("bubble")
         persisted = settings_manager.get("widgets", {})["spotify_visualizer"]
-        assert persisted["mode"] == "bubble"
+        assert persisted["mode"] == "spectrum"
         assert "spectrum_drop_speed" in persisted
 
         tab._select_mode_page("spectrum")
