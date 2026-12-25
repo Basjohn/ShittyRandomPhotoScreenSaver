@@ -19,12 +19,14 @@ graphics backend once, and every answer about it comes from here (:func:`active_
   show (D6 points 1 and 2: :func:`host_or_quit_quick_window`); the process's Vulkan instance is the module's, made
   after the application and before any window (:func:`start_quick_backend`).
 - The start-up fallback (D6 point 5): a Vulkan start that cannot load the module or create the instance runs on
-  OpenGL at once, before any window exists, and says so. A Vulkan start that did not complete (a handled failure,
-  or a process that died before its first frame, as a driver crashing at device creation would leave it) is
-  remembered in one owned place, a small record per start in the state folder beside the settings
-  (``<data root>/state/graphics_backend/``), and the next start runs on OpenGL and says why; the one after tries
-  Vulkan again. There is never a teardown from Vulkan to OpenGL in a running process. Every fallback is loud: the
-  failed start logs CRITICAL, a start sent to OpenGL by an earlier failure logs ERROR (operator, 29 Nov).
+  OpenGL at once, before any window exists, and says so; the next start asks for Vulkan again, since that failure
+  costs it nothing (operator, 26 Dec: OpenGL is the last resort). Only a Vulkan start that could show no picture (a
+  window the core could not host, or a process that died before its first frame, as a driver crashing at device
+  creation would leave it) is remembered in one owned place, a small record per start in the state folder beside the
+  settings (``<data root>/state/graphics_backend/``): the next start runs on OpenGL and says why, and the one after
+  tries Vulkan again. The Graphics Backend setting is never written by any of this. There is never a teardown from
+  Vulkan to OpenGL in a running process. Every fallback is loud: the failed start logs CRITICAL, a start sent to
+  OpenGL by an earlier failure logs ERROR (operator, 29 Nov).
   Only the product start reads and writes those records (a caller naming its own ``start_state_dir`` keeps its own);
   every other Vulkan caller keeps none and is never sent to OpenGL by one, so a tool's failure is its own and loud.
   A record is pending only while the start can still crash: the first frame, Qt's quit, or a normal interpreter
@@ -833,16 +835,18 @@ def _record_failed_start(reason: str) -> None:
     _owner.record = None
 
 
-def _forget_start_record(how: str) -> None:
-    """The start completed (or the process quit cleanly): its record goes."""
+def _drop_start_record() -> bool:
     record, _owner.record = _owner.record, None
     if record is None:
-        return
-    try:
-        record.unlink()
-    except FileNotFoundError:
-        pass
-    _logger().info("[QUICK_BACKEND] Vulkan start complete (%s)", how)
+        return False
+    record.unlink(missing_ok=True)
+    return True
+
+
+def _forget_start_record(how: str) -> None:
+    """The start completed (or the process quit cleanly): its record goes."""
+    if _drop_start_record():
+        _logger().info("[QUICK_BACKEND] Vulkan start complete (%s)", how)
 
 
 _exit_hook_registered = False
@@ -912,6 +916,8 @@ def _hold_windows_to_vulkan() -> None:
 
 
 def _fall_back_before_any_window(reason: str) -> None:
+    """This process alone runs OpenGL: it shows its pictures, so nothing is remembered and the next start asks for Vulkan
+    again."""
     if not _put_windows_on("opengl"):
         # Never a teardown from Vulkan to OpenGL in a running process (D6 point 5): too late to change.
         _record_failed_start(reason)
@@ -919,9 +925,9 @@ def _fall_back_before_any_window(reason: str) -> None:
     requested = _owner.backend.requested
     _owner.backend = QuickBackend("opengl", requested, f"the Vulkan start failed: {reason}",
                                   _owner.backend.requested_by)
-    _record_failed_start(reason)
-    _logger().critical("[QUICK_BACKEND] Vulkan start failed (%s): this process runs on OpenGL, and so does the next "
-                       "start", reason)
+    _drop_start_record()
+    _logger().critical("[QUICK_BACKEND] Vulkan start failed (%s): this process runs on OpenGL; the next start tries "
+                       "Vulkan again", reason)
 
 
 def _degrade(reason: str) -> None:
@@ -951,7 +957,7 @@ def _refuse_linux_start(api: str, reason: str, *, window_failure: bool = False) 
 
 def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
     """After the application and before any Qt Quick window: on Vulkan, load the native core and create the process
-    instance (D6 point 1). A failure falls back to OpenGL here, before any window exists, and is remembered.
+    instance (D6 point 1). A failure falls back to OpenGL here, before any window exists, for this process alone.
     ``load_core`` returns the ``rendering.native.NativeCore`` to use (tests and tools; the product loads its own).
     N5.2h: on OpenGL the core is loaded too (the background family is native on both APIs); a Vulkan start that fails
     falls back to native OpenGL with the core it loaded. A module that loads on neither leaves the process on the

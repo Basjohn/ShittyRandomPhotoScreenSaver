@@ -28,7 +28,7 @@ routine Vulkan baseline set.
 | Layer | Question | Fast-baseline rule |
 | --- | --- | --- |
 | **L, logic/reactivity** | Did the music drive a different native state? | Per-input digests of record, settings, card, packed blocks and geometry. No rendering. Exact identity. |
-| **P, pixels/fidelity** | Given the accepted state, did the native renderer draw something different? | Vulkan 4K render hashes. Full canonical take once per mode plus short challenge / branch windows where they add distinct coverage. |
+| **P, pixels/fidelity** | Did a change that should leave the picture alone draw something different? | Nothing is stored. The tree before against the tree after, one mode, at most 30 s, only for such a change (9). |
 | **T, timing/smoothness** | Was accepted state delivered and presented at the authored cadence? | Live-process cadence/freshness proof. Hashes do not substitute for it. |
 | **C, cost** | Did the change alter GPU/CPU cost or headroom? | Targeted timing/cost runs only when the change can affect cost. |
 
@@ -40,14 +40,14 @@ name.
 
 ### 1.1 When each proof runs (the one owner of these triggers)
 
-L and P are the two stored proofs. T and C are never answered by them: T runs when the change touches the render
-thread, uploads, synchronisation, threads or scheduling; C runs when cost is claimed (an optimisation shows its gain).
-The runs are named by the tool's own flags:
+L is the stored proof. P compares two trees on the spot (9). T and C are never answered by them: T runs when the change
+touches the render thread, uploads, synchronisation, threads or scheduling; C runs when cost is claimed (an optimisation
+shows its gain). The runs are named by the tool's own flags:
 
 - **Canonical run:** the scoped compare of one admitted take or window (`--recording TAKE [--window NAME --role ROLE
-  --run KEY] --store compare --layers L` or `P`, or `reactivity_plan --case NAME --execute`); the canonical take is
+  --run KEY] --store compare --layers L`, or `reactivity_plan --case NAME --execute`); the canonical take is
   the mode's fixed 60 s take (4.1). No acknowledgement flag is needed under an estimated 10 minutes.
-- **`--full`:** the complete admitted set of one mode (`--stored --layers L P`), required when the printed estimate is
+- **`--full`:** the complete admitted set of one mode (`--stored --layers L`), required when the printed estimate is
   over 10 minutes or unknown.
 - **`--milestone-reason TEXT`:** required with `--full` when the estimate is over 15 minutes for one mode; it records
   the milestone decision. A multi-mode run over 30 minutes needs the same lead/operator decision before it starts
@@ -56,11 +56,12 @@ The runs are named by the tool's own flags:
 | Change | Layer | Run | When |
 | --- | --- | --- | --- |
 | Logic, reactivity, settings or packing edit inside one mode | L: the one take or window that can falsify it | Canonical run, scoped | Every edit of the pass; stop at the first differing input |
-| Shader, resource or render edit inside one mode | P: the smallest challenge window or branch sentinel; canonical P is deferred | Canonical run, scoped | Every edit of the pass; canonical P at the end of the pass unless the change is broad |
+| Shader, resource or render edit that should leave the picture alone (an optimisation) | P: before against after (9) | One mode, at most 30 s | Once, when the change is finished |
+| An edit meant to change the picture | None | Looked at, before and after | When it is finished |
 | A known challenge regression (for example `samesea`) | The layer that owns it (4.2) | Canonical run, scoped to that window | Every edit that can reach it |
-| Render thread, uploads, synchronisation, threads, scheduling | T (live process); no L or P | Live cadence proof | When the change touches them |
-| One mode's pass ends (its plan boxes pass, `Docs/Tasks/Performance.md` 8.8) | L and P: all admitted material, its canonical P take, challenge windows and sentinels | `--stored --layers L P`, with `--full` over 10 minutes | Once per mode pass, before the merge that closes it, on the module that merges; never after each build |
-| Milestone: a Vulkan, Qt, driver or shader-compiler change; a native ABI or core packet change that reaches every mode; a shared DSP or reactivity owner with verified broad reach | L and P, every protected mode, one command per mode | `--stored --layers L P`, `--full`, and `--milestone-reason` over 15 minutes | Once per milestone, never after every agent or build |
+| Render thread, uploads, synchronisation, threads, scheduling | T (live process); no L, no P | Live cadence proof | When the change touches them |
+| One mode's pass ends (its plan boxes pass, `Docs/Tasks/Performance.md` 8.8) | L: all admitted material, challenge windows and sentinels | `--stored --layers L`, with `--full` over 10 minutes | Once per mode pass, before the merge that closes it, on the module that merges; never after each build |
+| Milestone: a Vulkan, Qt, driver or shader-compiler change; a native ABI or core packet change that reaches every mode; a shared DSP or reactivity owner with verified broad reach | L, every protected mode, one command per mode, and one real frame of each looked at | `--stored --layers L`, `--full`, and `--milestone-reason` over 15 minutes | Once per milestone, never after every agent or build |
 | A mode-local change | Never all modes | The scoped rows above | Always |
 | A change that can touch the OpenGL fallback | The fallback API, explicitly | Scoped, `--apis opengl` | Only then; Vulkan is the routine backend |
 | Sphere | None (intentionally unprotected, 8) | Refused | Never |
@@ -72,27 +73,19 @@ of this table: it is a re-baseline (9.2).
 ### 1.2 Growing the stores without recapturing them (operator, 19 Dec 2026)
 
 The stores grow with the product: primitives, modes and optimisations keep landing, and an uplift is usually backported
-to the existing modes (operator, 19 Dec). So the two layers do different jobs.
+to the existing modes (operator, 19 Dec).
 
 - **L is the behaviour guard, and it grows by adding.** The named digests judge over their own names, so a new feature
   adds its own admitted sentinel, captured with its names, and nothing older is re-run. The refusal of a run that sets
   a newer feature to anything but off (11.2) keeps that safe.
-- **P is only a small identity gate.** A backported uplift moves P by design, so P judges no look and protects little
-  across feature work. Its value is proving that pixel-preserving work stays pixel-identical: optimisations, refactors,
-  the settings rework. There it is exact, covers every frame of its window, runs unattended in minutes, and sees a
-  one-level or one-frame difference no 3x sheet shows.
+- **P is not stored** (operator, 26 Dec; 9). A backported uplift moves the picture by design, so stored pixels were out
+  of date after nearly every landing.
 - **Screenshots accept a look.** A change meant to alter pixels is judged on before/after 3x sheets of the named area
-  over the operator's wallpapers, never by P.
-- **P stays minimal and is re-captured in batches.** Per mode it is the canonical window plus a pairwise branch set
-  (decided 19 Dec, the operator asking for a middle ground): every value of every branch switch, and every pair of
-  values of any two switches, appears in some run. Neon Lake's full product of 192 becomes 9 runs (about 19 min to about
-  1 min) (384 and 12 since rain, its eighth switch, 22 Dec), Extruded Spectrum's 24 becomes 6 (7 before redundant rows
-  were dropped; 40 and 7 since the cast shadow, its fifth switch, 22 Dec). A drawing break that needs one switch or two
-  switches together is caught; only one that needs three or more at once can pass. The ladder it was chosen from,
-  cheapest first: the canonical window alone (misses any break in a branch drawing); plus all switches on and all off
-  (each switch drawn both ways, but a break visible only in a mix passes); pairwise; the full product. It is re-captured
-  once after each accepted batch of uplifts, or after a milestone (a Vulkan, Qt, driver or shader-compiler change),
-  queued with the displays off; never per feature.
+  over the operator's wallpapers.
+- **L's branch set is pairwise** (decided 19 Dec, the operator asking for a middle ground): every value of every branch
+  switch, and every pair of values of any two switches, appears in some run. Neon Lake's full product of 192 becomes 9
+  runs (384 and 12 since rain, its eighth switch, 22 Dec), Extruded Spectrum's 24 becomes 6 (40 and 7 since the cast
+  shadow, its fifth switch, 22 Dec).
 - **The branch coverage contract (built 19 Dec).** `reactivity_settings.pairwise_rows` builds each set (a deterministic
   greedy pick, first row in product order that covers the most uncovered pairs) and
   `reactivity_store.uncovered_variants` judges it. For Neon Lake (`_neon_edges`: glow, sky, celestial body/rays, marks,
@@ -419,119 +412,51 @@ not by multiplying every full-song run.
 
 ---
 
-## 9. P: one full canonical take plus short high-value windows
+## 9. Pixels: compared before against after, never stored
 
-P remains 4K because the purpose is product-scale fidelity. Its admitted virtual display, DPR and style come from
-`reactivity_store.P_PRESENTATIONS` for that mode; the current Oscilloscope definition is 3840 x 2160 display pixels,
-DPR 1, default style. A separate actual expanded production owner resolves the mode's drawn card and all
-geometry-dependent state from input zero. The player uses `--scale card` to retain that record's exact device size;
-it must not project or rescale an ordinary delivery stream. `native_stream_cost.SCALES["4k"]` is only a target-size
-diagnostic, not this presentation authority. A compare refuses a different stored render definition or window.
-Sections 17 D and 18.4 own the implementation and native proof of this contract.
+Decided by the operator on 26 Dec 2026: a pixel proof "only really matters when we're optimizing and thus risking said
+pixels"; stored captures "are almost always out of date" and cost far too much for something that ages that fast,
+"because we keep improving visuals/performance when we can". So the repository holds no pixel references any more (the
+eight files of layer P went that day), nothing captures or compares them, and a P that differs from an old one is no
+finding.
 
-### Permanent P set per mode
+**When.** Only for a change that is meant to leave the picture alone and touches what draws: a shader, a pass, a target,
+a buffer, culling, the order of drawing, in a mode or in the core. Everything else has none:
+- a change meant to alter the picture is looked at (before and after at 3x, over the operator's wallpapers);
+- logic, settings, packing: L;
+- interface, tools, reports, a core change that draws nothing: their tests;
+- a new core module: the lead draws real frames and looks at them. That is no comparison.
 
-1. **One fixed 60 s canonical P take** for broad renderer fidelity.
-   - Tier 2 defaults to `nightsolong_acousticsoft1` because of its actual regression history.
-   - Tier 1 uses the mode's fixed P stress take (currently `human_heavy1` for Bubble-family modes where appropriate).
-2. **Short P challenge windows** only where a known failure class is not guaranteed by the canonical take.
-   `samesea_sustainedchallenge` qualifies if the current smoothing gap is presentation/renderer-side.
-3. **Short P branch sentinels** for materially distinct render variants/settings branches.
+**How.** The tree before the change draws the frames and keeps their hashes, the changed tree draws the same and is
+compared, on one machine in one sitting: `owner_render_parity.py --native --native-only --api vulkan --mode M
+--recording TAKE --seconds 30 --runs M [--against BEFORE/native_render_parity.json] --out DIR`
+([how much](Native_Parity_And_Timing_Proof.md#3-how-much-to-run)). About 80 s a run on Neon Lake.
+- One mode, the one the change can reach; one take of at most 30 s, the part where the changed thing is on the screen.
+- Once when the change is finished, not after every edit. While working, one still is enough.
+- Every frame is equal, or the difference is explained and shown. Accepted speckle (Waveform: one level at two pixels of
+  single frames, about one play in four) is not a difference and is not chased.
+- The outputs are scratch and are deleted once the figure stands in the commit or on the plan page.
 
-Do not add a second 60 s P take merely because another recording is useful. Promote the smallest fixed P window that
-captures the missing failure regime.
-
-### First capture determinism
-
-A mode's first accepted P capture draws its canonical P material twice to establish run-to-run determinism on the
-current driver. A challenge/sentinel that uses the same deterministic path does not automatically need two full
-pre-roll runs forever; the capture tool may verify the new window twice once when it is admitted.
-
-A tolerated nondeterministic effect follows the existing explicit tolerance rule. Never broaden tolerance because a
-new baseline is inconvenient.
-
-**Accepted speckle (Vulkan).** A mode the operator accepted as speckle is named, with its evidence, in
-`reactivity_store.ACCEPTED_SPECKLE`; nothing else is. Its Vulkan takes play whole (no stop at the first differing
-frame), and a P run, the capture's repeat included, passes with at most that many differing frames when each is
-isolated: both neighbours equal the stored run. A reactivity change carries on over the frames after it, so neighbouring
-differences, or more than the allowance, still fail. Today: Waveform, 2 frames (8 Dec: 1 level at 2 pixels of input
-1406 of the canonical take, about 1 play in 4; synchronisation validation with shader accesses found no hazard and its
-negative control found 12). Every other mode stays byte identity.
-
-### 9.1 What a P frame is, and references captured before ABI 62
-
-**What P hashes.** `native_stream_player.py` draws each delivery in the native core's hidden host (`core.hidden_host`)
-and hashes the frame `scene.read(card)` returns: Qt Quick's composed frame of the native item alone, over a bare
-transparent root (`SCENE_QML`; Spectrum's own scene the same; "the player's alpha belongs to the native item"). The
-product's card fill, shadow and frame are Qt Quick items (`Docs/Architecture/Compositor_Architecture.md`), so they are
-not in the frame: wherever a carded mode draws nothing, its P frame is alpha 0, and every pixel a mode leaves below
-alpha 255 (a translucent sky, a glow over nothing, an antialiased edge) is judged as the mode drew it. The core clears
-its own surface at every drawn record. The product's window clears its swapchain image every frame, and the Studio draws
-over an opaque backing (`ui/studio/native_viewport.py`, `SCENE_BACKING`).
-
-**Before ABI 62 the hidden host never cleared.** From the hidden host's first form (13 Nov, a137e1087) until ABI 62
-(e27a94ff6, 8 Dec), its Qt Quick target was made with `PreserveColorContents`, so Qt Quick's clear never ran. Each
-frame blended the item's premultiplied content over the previous frame. An opaque pixel was overwritten and stayed
-exact. A pixel below alpha 255 summed every earlier frame's light: alpha tends to 1 - (1 - a)^n and colour to c / a,
-stopping at 254 or 255. An alpha-0 pixel kept whatever any earlier frame had left there. The sums are deterministic,
-so every capture's repeat agreed and nothing flagged them. Neon Lake's sky (alpha 94) showed it: at input 600 its
-frame held only alpha 0, 254 and 255, and 177 graded values once cleared
-(`.artifacts/evidence/visualizers/msaa_2x_vs_4x/20261208/fringe/`). Every stored P reference on 11 Dec was captured
-before 62. Each one holds those sums wherever its mode leaves pixels below alpha 255, and is exact wherever every
-pixel is opaque.
-
-**What this changes, and what it does not.**
-- L is untouched. Its digests are records, settings, card, packed blocks and geometry, made without rendering; ABI 62
-  changed only the hidden host's target and a log line. No L reference is compared or replaced for it.
-- A P reference re-taken for ABI 62 is a measurement correction, not a reactivity re-baseline. The product's pixels
-  never held the sum.
-- Section 11's rule still holds: a P mismatch on the 62 module is investigated before anything is captured.
-
-**The re-proof, P only, one mode at a time:**
-1. Compare the mode's stored P on the 62 module (`--store compare --layers P --apis vulkan`). A pass ends it: the
-   mode's frames are opaque wherever it ever drew.
-2. A failure is attributed before anything is captured. On 11 Dec every stored mode failed, and the attribution was:
-   - **The fingerprint.** Frame 0 equal in every mode (no earlier frame to sum), every first difference at the first
-     frame the sum can reach (frame 1; Waveform's 17 differing frames are its fade-in, 8-24, and the other 5,430 are
-     equal; Extruded Spectrum's first is 416), and every failing frame translucent wherever it draws (Spectrum,
-     Oscilloscope, Bubble and Spline Curve: no pixel at alpha 255).
-   - **The L compare as the reactivity guard.** L is run on every mode before its capture, and a mode whose L fails is
-     not captured.
-   - **The operator's ruling (11 Dec):** "The failures are not true failures. I have had experience with all modes
-     lately and they are properly reactive". That ruling stands in for the ABI 61 module the earlier form of this step
-     asked for, for the 1-2 Dec stores. A difference at an opaque pixel would still be a defect.
-3. Capture only the modes that pass step 2: `--store capture --layers P --apis vulkan`, the reason naming ABI 62
-   (e27a94ff6) and this section. Then compare once against the published files (section 11.1, steps 3-5); on 11 Dec,
-   each mode's canonical run (`.artifacts/evidence/native_core/fast_proof/20261211_abi62_p_recapture/run_all.sh`).
-4. A decision that rested on a stream-player still of a pixel below alpha 255 before 62 is re-taken from 62 stills.
-   Example: the 8 Dec 2x-against-4x MSAA figures for Neon Lake and Extruded Spectrum.
-
-`Docs/Tasks/Performance.md` (8.3) holds each mode's expectation and status.
+Sections 10, 14.2, 17 D and 18 still describe the code that stored them. It goes with the old stage's reference code
+([the plan](../../Current_Plan.md), the core's line); until then it refuses to work on the repository's store.
 
 ### 9.2 Re-baselining: its two grounds, who decides, what is recorded (the one owner of this rule)
 
-Re-baselining, replacing a stored L or P reference with `--store capture`, is an extremely rare event (operator,
-11 Dec). Every other document points here.
+Re-baselining, replacing a stored L reference with `--store capture`, is a rare event (operator, 11 Dec). Every other
+document points here.
 
-**The first ground** is a proven fault in the measurement itself, a harness or render-target fault that made the stored
-reference wrong while the product was right. The model is ABI 62's every-frame clear (9.1): the hidden host's target
-never cleared, every P reference summed translucent pixels across frames, and the product never did.
+**The first ground** is a proven fault in the measurement itself: a harness fault made the stored reference wrong while
+the product was right. It is fixed at its owner first, and the first difference is attributed to it.
 
-**The second ground** is an intended visible change to one mode that the operator has judged and accepted (8 Dec: MSAA
-2x, the Extruded Bubble formation fix): only that mode's P is re-captured, its L passing first, and only the layer the
-change was meant to move. Nothing else is a ground: not a moved hash from a change meant to be faster or architecturally
-different (an optimisation keeps the hashes); not a failure nobody has attributed; not a new mode, window or sentinel
-(that is admission, 2.3 and 4); not a driver, Qt or ABI change (a compare is permitted across those, 11); not a feature
-added after the capture (the check leaves it out, 11.2); not a run that is inconvenient or nondeterministic (no
-tolerance is broadened, 15). 11.1 opens only on the operator's ruling on one of the two grounds.
+**The second ground** is that what is recorded has changed while the reaction has not, or has changed as the operator
+wanted. The store is replayed on the tree it was captured from, the columns that moved are named, and the operator rules
+that today's state is the good one (25 Dec: clocks in whole ticks, a ribbon divided finer, a cast shadow). Then that
+mode alone is captured, as small as its admitted material.
 
-**Conditions for the first ground, all required, in this order** (what 9.1 did; the second ground needs its L compare
-and the operator's acceptance):
-1. The fault is proven and fixed at its owner (ABI 62, e27a94ff6), and each failing reference's first difference is
-   attributed to it by its fingerprint (9.1 step 2).
-2. The L compare passes first. L is the reactivity guard; a mode whose L fails is not captured, and an L reference is
-   never captured for a fault that cannot move L.
-3. The operator rules, in chat, that the failures are not true failures (9.1 step 2 quotes the 11 Dec ruling).
+Nothing else is a ground: not a moved hash from a change meant to be faster; not a failure nobody has attributed; not a
+new mode, window or sentinel (that is admission, 2.3 and 4); not a driver, Qt or ABI change (a compare is permitted
+across those, 11); not a feature added after the capture (the check leaves it out, 11.2); not a run that is
+inconvenient. 11.1 opens only on the operator's ruling on one of the two grounds.
 
 **Who decides:** the operator. The lead brings the evidence and runs the capture only on that ruling. An agent never
 decides, proposes a capture as its own step, or starts one (15).
@@ -557,9 +482,14 @@ Compute blocks are now digested by member (`_neon_layouts`), and the old L then 
 Evidence `.artifacts/evidence/visualizers/shockwave_grid/reactivity_rebaseline/20261222_capture_crescent_gap/`,
 `20261222_compare_crescent_gap/`.
 
-**Extruded Spectrum waits for the next batch the operator orders (23 Dec 2026).** Its cast shadow (22 Dec) gave the
-option a picture. The frozen fixture has had it on since 1 Dec, when nothing drew it, so the canonical window (and the
-three L windows' own records) now holds a shadow its stored proof does not: a compare there differs by that. Three
+**Three L stores re-captured (25 and 26 Dec 2026, the operator's ruling that today's reactions are the good states).**
+Extruded Spectrum (11 runs), Neon Lake (13) and Waveform (6), each captured once and compared once, all the same. What
+had moved was traced first and is no reaction: clocks in whole ticks, a ribbon divided finer, the cast shadow ([each
+cause](../Tasks/SideDefects.md#stored-proofs)). Their P stores are the older ones and were not compared.
+
+**Why Extruded Spectrum had to wait (23 Dec 2026; its L store is taken again, above).** Its cast shadow (22 Dec) gave
+the option a picture. The frozen fixture has had it on since 1 Dec, when nothing drew it, so the canonical window (and
+the three L windows' own records) now holds a shadow its stored proof does not: a compare there differs by that. Three
 branch runs carry it by name and have no stored proof (`es_smooth0_opaque_reflection0_ghost1_shadow1`,
 `es_smooth0_translucent_reflection1_ghost1_shadow1`, `es_smooth1_opaque_reflection1_ghost0_shadow1`), nor has
 `es_smooth0_opaque_reflection0_ghost0`; the stored `es_smooth0_opaque_reflection0_ghost1`,

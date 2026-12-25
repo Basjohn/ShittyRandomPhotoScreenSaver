@@ -5935,6 +5935,13 @@ bool ModeSource::sync()
     return changed;
 }
 
+void ModeSource::noteRecorded(bool drawn, const QString &reason, const QJsonObject &facts)
+{
+    QMutexLocker lock(&m_reportMutex);
+    StreamSource::noteRecorded(drawn, reason);
+    m_recordedFacts = facts;
+}
+
 void ModeSource::stateInto(QJsonObject &o) const
 {
     o.insert(QStringLiteral("schema"), m_schema ? QJsonValue(m_schema->toJson()) : QJsonValue());

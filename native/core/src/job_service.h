@@ -1,7 +1,7 @@
 // The async job service (D9; Current_Plan.md item 8b, N3.8): GPU work that must not lengthen one frame's command buffer
 // runs on a job thread with its own queue, and is published to the frame by a latch. D9's "As built (N3.8)" is the
-// contract; N0.7 (native/spike_p1 vk_n07.cpp) is the proof it is built to. The first job is a photo's upload and its GPU
-// mips into one of N4.a's core-owned textures (mode_content.h).
+// contract, N0.7 the proof it is built to. The first job is a photo's upload and its GPU mips into one of N4.a's
+// core-owned textures (mode_content.h).
 //
 // - One service per Vulkan device (vulkan_context.h asks for the second queue of Qt's graphics family; a family with one
 //   queue gets no service and every job runs in its in-frame form). The service object exists from the device's

@@ -1,7 +1,7 @@
 @echo off
 rem SRPSS native core build (MSVC x64 + Ninja): the one CMake invocation, run by .github/workflows/native-module.yml on
 rem GitHub's Windows runner (builds happen only through GitHub workflows, operator 12 Nov 2026). The arguments are the
-rem workflow's one call for every native source (native/spike_p1/build.cmd takes the same four):
+rem workflow's one call for every native source:
 rem   build.cmd <build dir> <Qt Quick part: ON> <repo .venv dir> <SDK root>
 rem The core always has its Qt Quick part (the host adapter), so the second argument must be ON. The SDK root holds the
 rem Qt SDK prefix (qt\), Vulkan-Headers and the tool venv (venv\ with ninja), the layout tools/native_sdk_fetch.py

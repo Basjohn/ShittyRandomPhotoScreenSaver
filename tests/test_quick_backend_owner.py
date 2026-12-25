@@ -2,7 +2,7 @@
 
 In process: the owner's choice and its remembered starts (no Qt application is created or changed). In subprocesses
 (the graphics API is process-wide): the real product window on Vulkan, hosted on the native core's device, the
-start-up fallback to OpenGL before any window exists, and the forced failures whose next start runs on OpenGL. No
+start-up fallback to OpenGL before any window exists, and which failures send the next start to OpenGL. No
 window is ever shown (N5.2h): a probe's first presented frame is its window's frameSwapped edge, emitted by the probe;
 the frames themselves are the hidden-host harnesses' and the lead's display runs'. The subprocess tests
 need the built module (``release/native_module``, a GitHub build) and skip without it.
@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[1]
 from tests._native_module import BUILT as MODULE_BUILT, NOT_BUILT  # noqa: E402
 BUILT = MODULE_BUILT
 needs_module = pytest.mark.skipif(not BUILT, reason=f"{NOT_BUILT} (only GitHub builds it)")
-#: Windows' recovery: a failed or unfinished Vulkan start falls back to OpenGL and is remembered by a start record.
+#: Windows' recovery: a failed Vulkan start runs on OpenGL; one that could show no picture is remembered by a record.
 #: Linux refuses a failed selected API instead, with no record and no fallback (``start_quick_backend``,
 #: ``_choose_quick_backend``); ``test_a_module_that_cannot_load_refuses_the_linux_start`` holds that.
 windows_fallback = pytest.mark.skipif(sys.platform != "win32", reason="Linux refuses a failed selected API: no "
@@ -572,12 +572,12 @@ def test_the_default_path_without_a_module_runs_the_degraded_display(tmp_path):
     (tmp_path / "no_module").mkdir()
     report = _probe(_PRELUDE + _DEFAULT_PATH, tmp_path, step="no_module")
     # The default asks for Vulkan; with no core the start falls back to OpenGL and says why (the fallback, never the
-    # default), and the failed start is recorded.
+    # default), and nothing is remembered: the next start asks for Vulkan again.
     assert report["configured_api"] == "Vulkan" and report["backend"][:2] == ["opengl", "vulkan"]
     assert "not built" in report["backend"][2]
     assert report["core"] is False and "did not load" in report["degraded"]
     assert report["hosts"] == 0 and report["visible"] is False
-    assert [record["state"] for record in report["records"]] == ["failed"]
+    assert report["records"] == []
 
 
 _PLAIN_START = r'''
@@ -629,12 +629,12 @@ def test_a_module_that_cannot_load_falls_back_to_opengl_before_any_window(tmp_pa
     # its OpenGL context check (at that edge) does not run here.
     assert report["host"] is None and report["visible"] is False
     assert report["binding_lost"] is False and report["gl_validations_at_exit"] == []
-    [record] = report["records_after_first_frame"]
-    assert record["state"] == "failed" and "not built" in record["reason"]
-    # ... and the next start runs on OpenGL and says so (then the one after tries Vulkan again).
+    assert report["records_after_first_frame"] == []
+    # This process showed its pictures, so nothing is remembered: the next start asks for Vulkan again.
     nxt = _probe(_PRELUDE + _CONFIGURE_VULKAN + 'emit({"api": configured.graphics_api, '
                  '"reason": bootstrap.active_quick_backend().reason, "records": records()})\n', tmp_path)
-    assert nxt["api"] == "OpenGL" and "not built" in nxt["reason"] and nxt["records"] == []
+    assert nxt["api"] == "Vulkan" and nxt["reason"] == ""
+    assert [record["state"] for record in nxt["records"]] == ["pending"]
 
 
 
@@ -736,8 +736,7 @@ def test_a_vulkan_start_whose_instance_fails_runs_native_opengl_with_the_core_it
     host = report["host"]
     assert host is not None and host["kind"] == "window" and host["attached"]       # hosted on the core it loaded
     assert report["hidden_api"] == "opengl" and report["hidden_edges"] == 2 and report["hidden_python_edges"] == 0
-    [record] = report["records_after_first_frame"]                    # remembered: the next start runs OpenGL
-    assert record["state"] == "failed" and "forced instance refusal" in record["reason"]
+    assert report["records_after_first_frame"] == []                  # not remembered: the next start asks for Vulkan
     assert report["quits"] == [] and report["hosts_left"] == 0 and report["visible"] is False
 
 

@@ -279,6 +279,15 @@ def test_the_resources_are_the_variants_meshes_and_terrain_textures():
     assert item.textures["terrain_delta"][1] == "r32f"
 
 
+@pytest.mark.parametrize("scene", sorted(_SCENES))
+@pytest.mark.parametrize("tier", ["High", "Balanced", "Performance", "KAK"])
+def test_every_3d_quality_builds_the_program_of_every_scene(tier, scene):
+    """A tier without multisampling asked for a target of no samples, which is refused: the mode drew nothing there."""
+    from rendering.native.shockwave_grid_program import program, variant_of
+
+    assert program(variant_of(_with(_snapshot(scene), scene3d_detail=tier)))["passes"]
+
+
 def test_the_resources_key_follows_a_tier_a_painted_tile_and_a_stroke_and_nothing_else():
     from rendering.gl_programs.scene3d import SCENE3D_DETAIL_TIERS
     from rendering.native.shockwave_grid_program import resources

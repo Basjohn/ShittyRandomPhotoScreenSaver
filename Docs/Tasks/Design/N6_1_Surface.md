@@ -36,10 +36,10 @@ The native compute declarations live in `rendering/native/mode.py` and `native/c
   for a field of 1008 by 576 cells.
 - [~] **Read by the water's fragment, not by the mesh.** The lake's cells are several times coarser than a ring, so
   displacing them would only step the rings; the slope and bend tilt the mirror and carry the light instead
-  (`rendering/gl_programs/neon_struck_water.py`). A crest is followed
-  along the water's own sharpest bend, and its light dissolves where rings meet and in their middles, where the water
-  bends as much both ways: a line by height or by level water broke into dashes there. Still owed: the cost by
-  resolution.
+  (`rendering/gl_programs/neon_struck_water.py`). A crest is followed along the water's own sharpest bend, and its light
+  dissolves where rings meet and in their middles, where the water bends as much both ways: a line by height or by level
+  water broke into dashes there. [Its cost](../../Reference/Benchmarks.md#what-each-visualizer-costs) hardly follows the
+  resolution: .21 ms at 2560x1440, .23 at 4K (26 Dec).
 
 ## Rainfall Echo
 

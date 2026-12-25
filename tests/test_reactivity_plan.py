@@ -84,7 +84,7 @@ def checked_open(path, *args, **kwargs):
     return real_open(path, *args, **kwargs)
 Path.open = checked_open
 from tools.visualizer_replay.reactivity_plan import describe_selection
-result = describe_selection('oscilloscope', recording='nightsolong_acousticsoft1', layers=('L', 'P'))
+result = describe_selection('oscilloscope', recording='nightsolong_acousticsoft1', layers=('L',))
 from PySide6.QtWidgets import QApplication
 assert QApplication.instance() is None
 import sys

@@ -35,7 +35,7 @@ def checked_open(path, *args, **kwargs):
     return real_open(path, *args, **kwargs)
 Path.open = checked_open
 report = plan.describe_selection('shockwave_grid',
-    case='test_neon_branch', layers=('P',))
+    case='test_neon_branch', layers=('L',))
 assert len(report['selected']) == 1
 assert report['selected'][0]['window'] == 'test_neon_branch'
 assert report['selected'][0]['run'] == ':test_neon_branch'

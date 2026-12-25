@@ -158,7 +158,7 @@ bool StreamSource::syncStream()
     bool accepted = false;
     bool rejected = false;
     bool changed = false;
-    QString result = QStringLiteral("unbound");
+    const char *result = "unbound";
     PacketReaderSnapshot readerSnapshot;
     bool snapshot = false;
     m_streamBound = current != nullptr;
@@ -173,7 +173,7 @@ bool StreamSource::syncStream()
             changed = true;
         }
         const ReadResult read = current->read(); // the accept edge (D2), on the render thread
-        result = QString::fromLatin1(readResultName(read));
+        result = readResultName(read);
         SlotHead head;
         const QByteArray *retained = nullptr;
         const bool holds = current->retained(&head, &retained);
@@ -231,9 +231,8 @@ bool StreamSource::syncStream()
     return changed;
 }
 
-void StreamSource::noteRecorded(bool drawn, const QString &reason, const QJsonObject &facts)
+void StreamSource::noteRecorded(bool drawn, const QString &reason)
 {
-    QMutexLocker lock(&m_reportMutex);
     ++m_records;
     m_failing = false;      // the content built and recorded (M4)
     if (drawn) {
@@ -252,7 +251,6 @@ void StreamSource::noteRecorded(bool drawn, const QString &reason, const QJsonOb
         }
     }
     m_lastReason = reason;
-    m_lastFacts = facts;
 }
 
 void StreamSource::noteRefused(const QString &reason)
@@ -274,10 +272,6 @@ void StreamSource::noteFailure(const QString &reason, qint64 failures)
     m_contentFailures = failures;
     m_contentFailure = reason;
     m_lastReason = QStringLiteral("the content failed: %1").arg(reason);
-    QJsonObject facts;
-    facts.insert(QStringLiteral("content_failed"), true);
-    facts.insert(QStringLiteral("content_failures"), double(failures));
-    m_lastFacts = facts;
 }
 
 void StreamSource::noteWarm(const WarmCounts &counts)
@@ -378,7 +372,7 @@ QJsonObject StreamSource::stateJson() const
     o.insert(QStringLiteral("syncs_with_python_thread_state"),
              double(m_syncProbe.callsWithPythonThreadState.loadRelaxed()));
     o.insert(QStringLiteral("has_frame"), m_reportedFrame);
-    o.insert(QStringLiteral("last_read"), m_lastResult);
+    o.insert(QStringLiteral("last_read"), QString::fromLatin1(m_lastResult));
     o.insert(QStringLiteral("records"), double(m_records));
     o.insert(QStringLiteral("draws"), double(m_draws));
     o.insert(QStringLiteral("drawn_bind"), double(m_drawnBind)); // ABI 53: the drawn edge
@@ -404,7 +398,11 @@ QJsonObject StreamSource::stateJson() const
     o.insert(QStringLiteral("content_failing"), m_failing);
     o.insert(QStringLiteral("refused_run"), double(m_refusedRun));
     o.insert(QStringLiteral("last_reason"), m_lastReason);
-    o.insert(QStringLiteral("last_facts"), m_lastFacts);
+    // A failed build is the last word until a record is noted again.
+    o.insert(QStringLiteral("last_facts"),
+             m_failing ? QJsonObject { { QStringLiteral("content_failed"), true },
+                                       { QStringLiteral("content_failures"), double(m_contentFailures) } }
+                       : recordedFacts());
     return o;
 }
 

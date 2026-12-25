@@ -67,6 +67,41 @@ ledger) was deleted at N5.2h with the Python renderers; the native core's own ch
 - The control is Crossfade: a change to Crossfade itself shifts every relative figure together;
   that shows as every row moving the same way.
 
+## What each Visualizer costs
+
+Measured 25 and 26 Dec 2026 on the RTX 4090 with nothing beside it (`python -m tools.visualizer_replay.mode_load`):
+Preset 1, 2560x1440, no upscaler, a recorded song. The card's time is brought to one clock (2.5 GHz), because a light
+load leaves a card at its idle clocks where milliseconds say nothing. The step is one thread's work a frame. Two runs of
+the same mode lie up to 17 % apart. **Load** is the pill's value in Guided Setup: 1 to 5, whichever of card and step
+asks for more. For the card it is the share of a 90 Hz frame on one a fifth as fast (below .11 ms, .33, .78, 1.55,
+above); for the step below 2 ms, 3, 4.5, 6.5, above.
+
+| Visualizer | Card, High | Balanced | Performance | Step | Load |
+| --- | --- | --- | --- | --- | --- |
+| Spectrum | .03 ms | | | 1.7 ms | 1 |
+| Extruded Spectrum | .06 ms | | | 1.3 ms | 1 |
+| Voxel Sphere | .09 ms | | | .9 ms | 1 |
+| Spline Curve | .13 ms | | | 2.3 ms | 2 |
+| Oscilloscope | .15 ms | | | 1.3 ms | 2 |
+| Bubble | .19 ms | | | 3.8 ms | 3 |
+| Neon Lake | 1.20 ms | 1.05 ms | not drawn then ([R-316](../Historical_Bugs/R-316_Two_Modes_Drew_Nothing_On_Performance_And_KAK.md)) | 1.6 ms | 4 |
+| Concrete Rain | 2.66 ms | 2.04 ms | 2.76 ms | .9 ms | 5 |
+| Waveform Ribbon | 2.68 ms | 2.75 ms | 2.73 ms | 2.7 ms | 5 |
+| Extruded Bubble | 3.03 ms | 2.74 ms | 2.44 ms | 2.9 ms | 5 |
+
+The last three with Variable Rate Shading, as the app draws them. Without it: Concrete Rain 2.37, Waveform 3.15,
+Extruded Bubble 2.92 ms, so at this size it gives little beyond what two runs differ by. Waveform's own Quality (Low,
+High) changes nothing that can be measured here: 2.68 and 2.73 ms.
+
+Whole pictures at 3840x2160, High, camera still, two rounds each unless one figure stands:
+
+| Preset | Card | Without its own part |
+| --- | --- | --- |
+| Waveform, Rain Slick | 5.09, 5.01 ms | 2.94, 2.94 ms without stones |
+| Extruded Bubble, Abyssal Lanterns, six colonies | 2.68, 2.78 ms | 2.53, 2.64 ms without lanterns |
+| Extruded Bubble, Canopy Cut | 4.79, 5.08 ms | |
+| Neon Lake, Rainfall Echo | 1.70 ms (1.05 at 2560x1440) | 1.48 ms (.85) without rain |
+
 ## Recorded sessions (moved from `Current_Plan.md`, 11 Nov 2026)
 
 **7 Nov quiet-machine session** (stopped early by the lead; receipts under

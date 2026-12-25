@@ -26,11 +26,11 @@ Admitted 23 Dec 2026, waits for its
 **M5 | Internal SMP Media adapter and outbound Windows SMTC**
 
 - [ ] Add explicit in-process `smp` Media provider, external providers remain available, source selector chooses one
-      analysis owner. Outbound SMTC belongs to the music's process, so it lives through every window that comes and goes
-      and the Screensaver can steer it
-      ([2B](Reentry.md#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)); proved first, because that
-      process has no visible window. Own session filtered from external GSMTC reading, except in the Screensaver, where
-      it is the source.
+      analysis owner. Outbound SMTC belongs to the music's process, so it lives through every window that comes and
+      goes; proved first, because that process has no visible window. Own session filtered from external GSMTC reading
+      in every program of ours: all of them, the Screensaver too, know our player through [our own
+      connection](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026), which also says who gets a media
+      key.
 - [ ] **Gate M5:** both ways of the [switch](#42-source-and-media-provider-arbitration), library commands target SMP,
       Windows key handler has exactly one recipient, no feedback loops/stale sessions.
 
@@ -86,6 +86,8 @@ boundary, leaving all existing external IDs/behaviour intact.
 - [ ] Publish track/artist/album/artwork, playing/paused/stopped, position, duration, capabilities; receive Windows
       play/pause/skip/seek into the **single** service command owner. Generation-fence every callback, unsubscribe at
       shutdown.
+- [ ] The session is there only while SMP is the chosen player; relaying another one takes it away
+      ([why](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026)).
 - [ ] Mark the player's published AUMID/session as owned; exclude it from *external* source discovery while keeping
       internal `smp` Media adapter functional. No self-reading feedback or global blanket browser exclusion.
 - [ ] Playback never depends on an SMTC consumer: if OS integration fails, local player/queue/visualizer keep working

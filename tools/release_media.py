@@ -356,13 +356,14 @@ def whole_picture(size: tuple[int, int]) -> tuple[float, float]:
     return height * size[0] / size[1], height
 
 
-def showcase_snapshot(snapshot, presentation, *, backdrop=None):
+def showcase_snapshot(snapshot, presentation, *, backdrop=None, quality=None):
     """One replayed production snapshot as the showcase renders it: Scene3D High, the fixture backdrop for
-    reflection-capable modes, the showcase presentation. Nothing else about the mode state is touched."""
+    reflection-capable modes, the showcase presentation. Nothing else about the mode state is touched. ``quality``: the
+    3D Quality fields a tool measures instead (``scene3d_detail``, ``scene3d_vrs``)."""
     from widgets.spotify_visualizer.render_state import freeze_render_fields
 
     state = snapshot.logical.mode_state
-    parameters = {**dict(state.parameters), "scene3d_detail": "High"}
+    parameters = {**dict(state.parameters), "scene3d_detail": "High", **(quality or {})}
     if backdrop is not None:
         parameters["backdrop"] = backdrop
     state = replace(state, parameters=freeze_render_fields(parameters))

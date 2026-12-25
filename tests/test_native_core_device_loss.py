@@ -56,6 +56,25 @@ def test_loss_fixture_keeps_black_nonwarming_output_as_a_failed_draw():
     assert not calls and drawn is image and drawn[..., :3].max() == 0
 
 
+def test_loss_fixture_waits_by_the_clock_for_a_unit_its_thread_still_compiles():
+    busy = ({"last_reason": "warming: pipeline", "draws": 0, "warm": {"build_units": 1, "units_pending": 1}}, 0)
+    drawn = ({"last_reason": "", "draws": 1, "warm": {"build_units": 1, "units_pending": 0}}, 123)
+    scene, image, calls = _warm_scene([busy] * 20 + [drawn])      # far more frames than the build has units
+    image, observations = dlc.complete_fixture_warming(scene, image)
+    assert image[..., :3].max() == 123 and calls.count("read") == 20
+    assert [item["draws"] for item in observations] == [1]
+
+
+def test_loss_fixture_gives_up_on_a_unit_that_stays_pending(monkeypatch):
+    import host_check
+
+    monkeypatch.setattr(host_check, "SETTLE_S", 0.02)
+    stuck = ({"last_reason": "warming: stuck", "draws": 0, "warm": {"build_units": 1, "units_pending": 1}}, 0)
+    scene, image, _calls = _warm_scene([stuck] * 200)
+    with pytest.raises(RuntimeError, match="did not complete"):
+        dlc.complete_fixture_warming(scene, image)
+
+
 def test_loss_fixture_never_waits_forever_for_pipeline_warming():
     state = ({"last_reason": "warming: stuck", "draws": 0, "warm": {"build_units": 1}}, 0)
     scene, image, _calls = _warm_scene([state] * 4)
@@ -362,7 +381,6 @@ def test_a_failed_replacement_is_retried_and_the_lost_device_never_handed_to_qt_
         "the next frame tries again\")\n                         .arg(reason, loss.value(QStringLiteral(\"error\"))"
         ".toString());\n            return false;", "the next frame tries again\");", 1)
     assert stays != body and pending_problems(stays)
-    # Both platform arms describe this same retry; remove the call from each without pinning guard placement.
     no_retry = body.replace("replaceDevice(window, reallyLost, &device, &lostDevice, &loss",
                             "retryDisabled(window, reallyLost, &device, &lostDevice, &loss")
     assert no_retry != body and pending_problems(no_retry)
@@ -425,6 +443,7 @@ def test_the_face_sends_the_injected_loss_the_create_failures_and_the_wrapper_co
     module = SimpleNamespace(host_attach=record("host_attach", 7),
                              host_inject_device_lost=record("host_inject_device_lost"),
                              vulkan_device_create_failures=record("vulkan_device_create_failures", '{"remaining": 2}'),
+                             vulkan_extension_list_failures=record("vulkan_extension_list_failures", '{"failures": {}}'),
                              rhi_owned_counts=record("rhi_owned_counts", '{"live_total": 0}'))
     core = loader.NativeCore(module, {"abi": loader.EXPECTED_ABI})
     host = core.hidden_host(16, 16)
@@ -432,9 +451,12 @@ def test_the_face_sends_the_injected_loss_the_create_failures_and_the_wrapper_co
     host.inject_device_loss(sticky=True)
     assert core.device_create_failures(2) == {"remaining": 2}
     core.device_create_failures()
+    assert core.extension_list_failures(failures=1) == {"failures": {}}
+    core.extension_list_failures(incomplete=3)
     assert core.rhi_owned_counts() == {"live_total": 0}
-    assert calls[-5:] == [("host_inject_device_lost", (7, False)), ("host_inject_device_lost", (7, True)),
+    assert calls[-7:] == [("host_inject_device_lost", (7, False)), ("host_inject_device_lost", (7, True)),
                           ("vulkan_device_create_failures", (2,)), ("vulkan_device_create_failures", (-1,)),
+                          ("vulkan_extension_list_failures", (1, -1)), ("vulkan_extension_list_failures", (-1, 3)),
                           ("rhi_owned_counts", ())]
     # Negative control: a module without the entries (an ABI 30 build) cannot take the calls.
     old = loader.NativeCore(SimpleNamespace(host_attach=record("host_attach", 8)), {"abi": loader.EXPECTED_ABI})
@@ -443,7 +465,8 @@ def test_the_face_sends_the_injected_loss_the_create_failures_and_the_wrapper_co
     with pytest.raises(AttributeError):
         old.device_create_failures(1)
     text = (CORE / "src" / "module.cpp").read_text(encoding="utf-8")
-    for name in ("host_inject_device_lost", "vulkan_device_create_failures", "rhi_owned_counts"):
+    for name in ("host_inject_device_lost", "vulkan_device_create_failures", "vulkan_extension_list_failures",
+                 "rhi_owned_counts"):
         assert f'{{ "{name}", {name}, ' in text, name
 
 
@@ -627,12 +650,44 @@ def test_each_changed_mesh_fact_fails_its_own_check(name, absent, change):
     assert dlc.judge_mesh(mesh, absent=absent)[name] is False
 
 
+# ------------------------------------------------------------------------- ABI 90: lists of extensions that fail
+
+EXTENSIONS = ["VK_KHR_swapchain", "VK_EXT_device_fault"]
+LISTS = {"instance_refused": {"ok": False, "instance": {"error": "the instance's extension list: VkResult -1"}},
+         "device_refused": {"error": "the device's extension list: VkResult -1", "live_hosts": 0, "job_services": 0},
+         "plain": {"probe": True, "extensions": EXTENSIONS},
+         **{f"grown_{count}": {"probe": True, "extensions": EXTENSIONS, "forced": count} for count in dlc.LIST_GROWTHS}}
+LIST_CASES = [
+    ("instance_refused_with_its_reason", lambda f: f["instance_refused"].update(ok=True)),
+    ("instance_refused_with_its_reason", lambda f: f["instance_refused"]["instance"].update(error="vkCreateInstance")),
+    ("device_refused_with_its_reason", lambda f: f["device_refused"].update(error=None)),
+    ("refusal_left_nothing", lambda f: f["device_refused"].update(live_hosts=1)),
+    ("refusal_left_nothing", lambda f: f["device_refused"].update(job_services=1)),
+    ("next_device_draws", lambda f: f["plain"].update(probe=False)),
+    ("grown_lists_were_asked_again", lambda f: f["grown_3"].update(forced=1)),
+    ("grown_lists_make_the_same_device", lambda f: f["grown_1"].update(extensions=[])),
+    ("grown_lists_draw", lambda f: f["grown_3"].update(probe=False)),
+]
+
+
+def test_the_lists_round_passes_when_refused_with_its_reason_and_asked_again_when_grown():
+    checks = dlc.judge_lists(copy.deepcopy(LISTS))
+    assert checks and all(checks.values()), checks
+
+
+@pytest.mark.parametrize("name, change", LIST_CASES, ids=[f"{i}-{c[0]}" for i, c in enumerate(LIST_CASES)])
+def test_each_changed_list_fact_fails_its_own_check(name, change):
+    facts = copy.deepcopy(LISTS)
+    change(facts)
+    assert dlc.judge_lists(facts)[name] is False
+
+
 def mesh_probe_problems(source: str) -> list[str]:
     """D6 / N6.7: the extension enabled only with meshShader supported, its feature structure unhooked otherwise (the
     device still starts), the extra bits off, the draw command resolved on the created device, the facts reported,
     and the harness's control read at creation."""
     problems = []
-    create = _body(source, "std::unique_ptr<VulkanDevice> VulkanDevice::create(QString *error)")
+    create = _body(source, "std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admission")
     enable = re.search(r"if \(meshEnable\) \{(.*?)\} else if \(meshLink\) \{(.*?)\}", create, re.S)
     if not enable or "extensions.append(meshName);" not in enable.group(1):
         problems.append("the extension is not enabled where it is supported")
@@ -695,9 +750,17 @@ def test_single_queue_loss_requires_in_frame_recovery_and_valid_queue_facts():
     assert not dlc.resent_in_frame(services, counts, dict(after, in_frame_uploads=1), 2)
     assert not dlc.resent_in_frame(services, {"job_services": 1}, after, 2)
     assert not dlc.resent_in_frame({}, counts, after, 2)
-    for invalid in (None, 0, 3, True, "1"):
+    for invalid in (None, 0, -1, True, "1"):
         state["device"]["queues"] = invalid
         assert not dlc.judge_loss(loss, state, vulkan=True, swap=True)["valid_queue_count"]
     state["device"]["queues"] = 1
     loss["lost_device_teardown"] = TEARDOWN
+    assert not dlc.judge_loss(loss, state, vulkan=True, swap=True)["job_service_told_whether_the_device_was_lost"]
+
+
+def test_a_device_with_compile_queues_is_judged_as_one_with_a_job_service():
+    loss, state = _vulkan_swap()
+    state["device"]["queues"] = 5
+    assert all(dlc.judge_loss(loss, state, vulkan=True, swap=True).values())
+    loss["lost_device_teardown"] = TEARDOWN[1:]        # its service's stop is missing
     assert not dlc.judge_loss(loss, state, vulkan=True, swap=True)["job_service_told_whether_the_device_was_lost"]

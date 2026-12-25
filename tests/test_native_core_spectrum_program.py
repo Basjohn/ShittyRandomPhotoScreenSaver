@@ -129,6 +129,34 @@ def test_a_kept_length_beyond_the_record_is_clamped(core, qt_app):
 
 
 @pytest.mark.qt
+def test_the_facts_are_the_drawn_blocks_own_values(core, qt_app):
+    """A record keeps its facts as plain fields and their JSON is made on request: each names the block's own member,
+    and a record that draws nothing has none."""
+    from core.visualizer_engine import spectrum_native_schema as spectrum
+    from rendering.native.program_values import mode_fragment_pack
+
+    record, card, settings = _frame()
+    pack = mode_fragment_pack("spectrum")
+    block, facts = core.spectrum_block(record, card, pack, settings)
+    offsets = {row[0]: row[2] for row in core.spectrum_block_layout(pack)["members"]}
+    members = {"bars_left": "u_bars_left", "bar_width": "u_bar_width_px", "bar_gap": "u_bar_gap_px",
+               "bar_span": "u_bar_span_px", "hue": "u_rainbow_hue_offset"}
+
+    def wrong(said: dict) -> list[str]:
+        return [name for name, member in members.items()
+                if struct.pack("<f", said[name]) != block[offsets[member]:offsets[member] + 4]]
+
+    assert wrong(facts) == [] and facts["block_bytes"] == len(block)
+    assert facts["bar_count"] == struct.unpack_from("<i", block, offsets["u_bar_count"])[0] > 0
+    # Negative control: two facts exchanged are both found.
+    assert wrong(dict(facts, bar_width=facts["bar_span"], bar_span=facts["bar_width"])) == ["bar_width", "bar_span"]
+    silent = bytearray(record)
+    struct.pack_into("<I", silent, spectrum.LAYOUT.field("bar_count").offset, 0)
+    block, facts = core.spectrum_block(bytes(silent), card, pack, settings)
+    assert block is None and list(facts) == ["reason"] and facts["reason"]
+
+
+@pytest.mark.qt
 def test_an_unknown_name_or_a_frame_member_is_refused(core, qt_app):
     from rendering.native.program_values import mode_fragment_pack
 
