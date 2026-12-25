@@ -16,14 +16,17 @@
 //
 // Results are latched, never waited for: each frame's queries live in one of kRingFrames slots, and at every later edge
 // the timer reads the slots whose results are available (Vulkan without VK_QUERY_RESULT_WAIT_BIT, with availability;
-// OpenGL GL_QUERY_RESULT_AVAILABLE first). A slot is reused only once its frame completed (QRhi never runs more than
-// FramesInFlight frames ahead, and the ring is longer); a slot whose results are still not available when its turn comes
-// again is skipped for that frame, never overwritten, until it has stayed unread for more frames than the ring is long:
-// then it is abandoned (counted, reused, its late result never read; R-223: a GPU that falls behind without bound, as
-// the OpenGL hidden host's did, left every slot pending for good). `waitForResults` is the harness's negative control: the blocking
-// read the service never does (Vulkan: every earlier frame's results with VK_QUERY_RESULT_WAIT_BIT at the edge; OpenGL
-// also the naive read right after the pass in its own frame, because Qt's OpenGL loop has already finished the previous
-// frame on the GPU by the next edge, so a wait there has nothing to show).
+// OpenGL GL_QUERY_RESULT_AVAILABLE first). On Vulkan "later" is FramesInFlight edges, when QRhi has waited for the
+// frame's fence: before that a slot in use again may still answer with its round before, whose availability stands
+// until the GPU reaches the frame's reset (gpuReadEdges). A slot is reused only once its frame completed (QRhi never
+// runs more than FramesInFlight frames ahead, and the ring is longer); a slot whose results are still not available
+// when its turn comes again is skipped for that frame, never overwritten, until it has stayed unread for more frames
+// than the ring is long: then it is abandoned (counted, reused, its late result never read; R-223: a GPU that falls
+// behind without bound, as the OpenGL hidden host's did, left every slot pending for good). `waitForResults` is the
+// harness's negative control: the blocking read the service never does (Vulkan: every earlier frame's results with
+// VK_QUERY_RESULT_WAIT_BIT at the edge; OpenGL also the naive read right after the pass in its own frame, because Qt's
+// OpenGL loop has already finished the previous frame on the GPU by the next edge, so a wait there has nothing to
+// show).
 //
 // Off is free: the frame driver holds no timer at all while it is off, so there is no query object and no per-frame call
 // (process-wide counts: liveJson()). Switched off, the timer stops recording at once and its query objects go once the
@@ -138,16 +141,25 @@ private:
 // late result is never read: the slot's queries are reused), so the timer keeps timing every frame it can.
 enum class GpuSlotUse { Take, Busy, Abandon };
 GpuSlotUse gpuSlotUse(bool pending, qint64 slotEdge, qint64 edge, int ringFrames);
+// The rule for reading one: from how many edges after its own. `framesInFlight` where an edge waits for its frame's
+// fence and a query answers for the round before until the GPU resets it (Vulkan), 0 where the driver never does
+// (OpenGL): the next edge.
+int gpuReadEdges(int framesInFlight);
+bool gpuSlotReadable(qint64 slotEdge, qint64 edge, int readEdges);
 // GPU-free: the ring over `frames` edges whose results become available `lag` edges after their frame (lag < 0: never),
-// abandoning or not (the safety net's negative control); the counts the tests read.
+// abandoning or not (the safety net's negative control). `framesInFlight` > 0 is Vulkan's: no frame is later than its
+// fence. Slots are read from `readEdges` edges on (0: gpuReadEdges' own; 1 beside Vulkan's fence is the control). The
+// counts the tests read.
 struct GpuRingSimulation
 {
     int timed = 0;      // frames whose pass was bracketed
     int results = 0;    // results read
+    int stale = 0;      // of them, the slot's round before taken for its frame
     int busy = 0;       // frames left untimed, their slot unread
     int abandoned = 0;  // slots given up on
 };
-GpuRingSimulation simulateGpuRing(int ringFrames, int frames, int lag, bool abandon);
+GpuRingSimulation simulateGpuRing(int ringFrames, int frames, int lag, bool abandon, int framesInFlight = 0,
+                                  int readEdges = 0);
 
 struct GpuTimerConfig
 {
@@ -267,6 +279,7 @@ private:
 
     bool ensure(QRhi *rhi);
     bool ensureCounters();
+    int readEdges() const; // gpuReadEdges for this backend; the waiting control reads at the next edge
     void resolve(QRhi *rhi, QRhiCommandBuffer *cb, qint64 edge);
     bool resolveSlot(int index, qint64 edge);
     void readFrameFigure(QRhiCommandBuffer *cb, qint64 edge);
@@ -298,7 +311,7 @@ private:
     qint64 m_timedPasses = 0;      // brackets recorded
     qint64 m_results = 0;          // per-pass results read
     qint64 m_frameFigures = 0;     // QRhi frame figures read
-    qint64 m_notReadyReads = 0;    // a slot read whose results were not all available yet (read again later)
+    qint64 m_notReadyReads = 0;    // a slot read whose results were not all available yet (read again later; OpenGL)
     qint64 m_blockingReads = 0;    // reads that waited (the negative control only)
     qint64 m_slotBusyFrames = 0;   // frames left untimed because their slot still held unread results
     qint64 m_abandonedSlots = 0;   // slots given up on, unread for more frames than the ring (R-223's safety net)

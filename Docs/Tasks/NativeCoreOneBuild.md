@@ -229,23 +229,35 @@ them. On the module `tests/test_quick_backend_owner.py` asks a real card. **Meas
 
 ## Step 6. The small ones (finding 18)
 
-- [ ] **A view kept under a number.** `SceneUpscale::View` gains `quint64 resource`, and `ensureView` (`:104`) compares
-  `texture->globalResourceId()` as well, as `MeshShaderPass::ensureView` (`mesh_shader_pass.cpp:575`) already does. The
-  audit named both; only this one is wrong.
-- [ ] **A timer's slot read too early.** `GpuTimer::resolve` (`gpu_timer.cpp:536`) reads a slot on Vulkan only from
-  `rhi->resourceLimit(QRhi::FramesInFlight)` edges after its own: QRhi's `beginFrame` has then waited for that frame's
-  fence. Before, a slot taken again may still answer with the round before, whose availability is still set.
-  `simulateGpuRing` counts a `stale` read, which the test asserts to be none at every lag. The reads never become later
-  than they are now where the card keeps up: they came at the next edge and were not ready.
-- [ ] **A storage buffer that could not be made** (`mode_content.cpp:8302`) is noted in the latch, but the latch is
-  asked only in `ensure()` (`:7136`). `syncStorage` asks `m_latch.mayBuild(latchKey(rhi, target))` before
-  `m_storage.sync` and fails with the kept reason. Proof: a program whose image is larger than the device allows;
-  `failures` stays 1 over 30 records, and a new program tries again.
-- [ ] **The phase stamps' connections** (`frame_driver.cpp:98` to `:120`, `:189`) are taken out of the list under
-  `m_mutex` and disconnected outside it.
-- [ ] **Three wrong comments:** `job_service.cpp:529` and `:998`, `job_service.h:393`. Qt 6.12's `finish()` waits for
-  its own queue only. `m_primerEndMutex` guards nothing then and goes, if the primers' end is still in order without it:
-  `native/core/python/pipeline_prime_check.py`.
+**Written on 26 December (ABI 91), [~] until the module is built and proved.**
+
+- [~] **A view kept under a number.** `SceneUpscale`'s views compare the texture's `globalResourceId()` beside the
+  image's handle, as the mesh shader's do.
+- [~] **A timer's slot read too early.** On Vulkan a slot is read from `FramesInFlight` edges after its own on, when
+  QRhi has waited for that frame's fence. Before that, a slot in use again may still answer with its round before. The
+  rule is one function (`gpuReadEdges`) for the timer and its simulation, which counts such a `stale` read; the timer's
+  state names the rule's number (`read_edges`), and `timer_analysis.py` judges the reads by it: on Vulkan every read
+  finds its result, on OpenGL a late one is read again.
+- [~] **A storage buffer that could not be made. Not as planned.** `syncStorage` asking the latch would have held a
+  failure for ever: the tries are counted in `keepsTarget`, which asked the latch only while no pipelines stood, and a
+  failed storage leaves the last program's standing. So `keepsTarget` asks it whatever failed. The storage is tried
+  again like everything else, three times, some four seconds apart, or at once with other inputs.
+- [~] **A failure's tries had no end, found beside it.** A build cleared the latch before its pipelines were made, so
+  one that a driver refuses was tried every four seconds for the rest of the run. The latch is cleared now by a record
+  whose storage, targets and pipelines all stand.
+- [~] **The phase stamps' connections** are taken out of the list under the mutex and disconnected outside it, in one
+  function for both threads.
+- [~] **The prime threads end beside the job thread and each other.** Qt 6.12's QRhi waits for its own queue only, at
+  `finish()` and at its end, so the mutex, the second flag and the three comments that said otherwise are gone.
+- [~] **A job thread that cannot start, found beside it:** the units its service still had waiting were given back to
+  nobody, and their card waited 15 s for each. They go back at once.
+
+**Proof:** `tests/test_native_core_timer.py` (no stale read at any lag; its control reads at the next edge, as the timer
+did) and `tests/test_native_core_jobs.py` (the units given back) on the module. For the lead, on a card:
+`compute_pass_check.py --rounds latch`, new, where a buffer no device can make fails once in 30 records, not 30 times;
+`timer_check.py`; `pipeline_prime_check.py` and `job_service_check.py` for the threads' end. The control of the latch's
+round is a core before this step with its own tree, `compute_pass_check.py` copied into it.
+
 - **Left out on purpose:** a kept `QVulkanDeviceFunctions` for the barriers of our own (`targets.cpp`). The lookup is a
   lock and a hash, some 10 to 30 times a frame, a few microseconds together; a pointer kept past its device is a crash.
 
@@ -268,10 +280,8 @@ it. Control: the core before the change. The lead runs what draws.
 
 **Before it is sent off** (the lead's gate, 25 Dec). *Runs:* the named test files, minutes each; module builds on
 GitHub, some four minutes each, as many as the work needs; the lead's pictures. *The results* are used once, at the
-merge. *What cannot judge:* the stored compare of Extruded Bubble, until [its store](SideDefects.md#stored-proofs) is
-taken again after the ice film's merge, and any of Sphere and Concrete Rain, which have none; the other seven modes' can
-(layer L, 26 Dec). *Everyday check:* the GPU-free tests of the step in hand. *Debt:* none of the limits bends the
-design.
+merge. *What cannot judge:* a compare against stored pixels; there are none any more (26 Dec). *Everyday check:* the
+GPU-free tests of the step in hand. *Debt:* none of the limits bends the design.
 
 - [ ] `tests/test_native_core_build.py`, `test_native_module_build.py`, `test_native_core_host.py`,
   `test_native_core_timer.py`, `test_native_upscale_step.py`, `test_run_drawable.py` and the guard files, on the module

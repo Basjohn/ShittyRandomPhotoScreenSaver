@@ -408,6 +408,9 @@ deleted rather than taught to import `tools/gl_reference`.
 
 ### 18. Small ones, for when the file is open
 
+**Built, 26 Dec,** but for the barriers, [step 6](../Tasks/NativeCoreOneBuild.md#step-6-the-small-ones-finding-18) of
+the small changes, [~] until its module is proved.
+
 - **A view kept under a number.** `SceneUpscale::ensureView` (`:104`) keeps an image view while the image's handle is
   the same number. A target made again while frames are lifted can get an old number back, and the old image's view
   would be used. Compare the texture's `globalResourceId()` as well, as `MeshShaderPass::ensureView` (`:575`) does

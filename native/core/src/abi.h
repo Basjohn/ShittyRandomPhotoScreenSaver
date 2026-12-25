@@ -507,5 +507,7 @@
 //    the same instance and the same device.
 // 91 (Docs/Tasks/NativeCoreOneBuild.md steps 4 to 6, 26 Dec): runtime_info()'s "limits", every limit both sides name
 //    under Python's name. upscale_availability(physical_device), the upscalers' probe asked alone; a host's device state
-//    carries physical_device instead of the answer (dlss, fsr). Backward compatible for a program.
+//    carries physical_device instead of the answer (dlss, fsr). A Vulkan timer's slot is read once its frame's fence
+//    was waited for (its state's read_edges; gpu_timer_ring_simulation(..., frames_in_flight, read_edges) and stale).
+//    A storage that could not be made is latched as every other failure. Backward compatible for a program.
 #define SRPSS_NATIVE_CORE_ABI 91

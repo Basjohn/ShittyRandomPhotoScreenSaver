@@ -274,7 +274,7 @@ public:
     static constexpr int kRetries = 3;      // retries of one key
 
     // keepsTarget's question, once per record: whether the content may build now. Counts a held record; true for a
-    // due retry, which then holds until the build's result.
+    // due retry, which then holds until the result.
     bool admit(const LatchKey &key);
     // ensure's question (no count): the same answer admit gave this record.
     bool mayBuild(const LatchKey &key) const { return !m_latched || key != m_key || m_retryGranted; }

@@ -95,23 +95,26 @@ QList<GpuTimingSample> FrameDriver::takeGpuSamples()
 
 void FrameDriver::setPhaseStamps(bool on)
 {
-    if (on == !m_phaseConnections.isEmpty() || (on && (!m_window || m_disconnected.loadAcquire())))
+    bool stamping = false;
+    {
+        QMutexLocker lock(&m_mutex);
+        stamping = !m_phaseConnections.isEmpty();
+    }
+    if (on == stamping || (on && (!m_window || m_disconnected.loadAcquire())))
         return;
     if (!on) {
-        m_stampPhases.storeRelease(0);
-        for (const QMetaObject::Connection &c : std::as_const(m_phaseConnections))
-            QObject::disconnect(c);
-        m_phaseConnections.clear();
+        dropPhaseConnections();
         return;
     }
     m_phaseStamps.reset();
     QQuickWindow *window = m_window.data();
     // The ring is shared with the lambdas through the driver they own (as the frame edge's connection does).
     const std::shared_ptr<FrameDriver> self = shared_from_this();
+    QList<QMetaObject::Connection> connections;
     const auto stampOn = [&](auto signal, FramePhase phase) {
-        m_phaseConnections.append(QObject::connect(window, signal, window,
-                                                   [self, phase]() { self->m_phaseStamps.stamp(phase); },
-                                                   Qt::DirectConnection));
+        connections.append(QObject::connect(window, signal, window,
+                                            [self, phase]() { self->m_phaseStamps.stamp(phase); },
+                                            Qt::DirectConnection));
     };
     stampOn(&QQuickWindow::beforeFrameBegin, FramePhase::BeforeFrameBegin);
     stampOn(&QQuickWindow::beforeSynchronizing, FramePhase::BeforeSynchronizing);
@@ -120,7 +123,25 @@ void FrameDriver::setPhaseStamps(bool on)
     stampOn(&QQuickWindow::afterRenderPassRecording, FramePhase::AfterRenderPassRecording);
     stampOn(&QQuickWindow::afterRendering, FramePhase::AfterRendering);
     stampOn(&QQuickWindow::frameSwapped, FramePhase::FrameSwapped);
+    {
+        QMutexLocker lock(&m_mutex);
+        m_phaseConnections = connections;
+    }
     m_stampPhases.storeRelease(1);
+    if (m_disconnected.loadAcquire())
+        dropPhaseConnections();               // the render thread let the window go meanwhile
+}
+
+void FrameDriver::dropPhaseConnections()
+{
+    m_stampPhases.storeRelease(0);
+    QList<QMetaObject::Connection> connections;
+    {
+        QMutexLocker lock(&m_mutex);
+        connections.swap(m_phaseConnections);
+    }
+    for (const QMetaObject::Connection &c : std::as_const(connections)) // outside the lock: each holds this driver
+        QObject::disconnect(c);
 }
 
 QList<PhaseStamp> FrameDriver::takePhaseStamps(qint64 *dropped)
@@ -185,9 +206,7 @@ void FrameDriver::disconnectEdges()
     if (m_disconnected.testAndSetOrdered(0, 1)) {
         QObject::disconnect(m_beforeRendering);
         QObject::disconnect(m_invalidated);
-        m_stampPhases.storeRelease(0);
-        for (const QMetaObject::Connection &c : std::as_const(m_phaseConnections))
-            QObject::disconnect(c);
+        dropPhaseConnections();
         if (m_surfaces)
             m_surfaces->driverDetached();
     }

@@ -263,7 +263,7 @@ void SceneUpscale::refuse(const SceneUpscaleFrame &f, const QString &why)
 bool SceneUpscale::ensureView(View &view, QRhiTexture *texture, bool depth, qint64 edge, QString *error)
 {
     const quint64 image = quint64(texture->nativeTexture().object);
-    if (view.view && view.image == image)
+    if (view.view && view.image == image && view.resource == texture->globalResourceId())
         return true;
     retireView(view, edge); // the target was made again (a resize): its old image's view goes with the frames using it
     VkImageViewCreateInfo info = {};
@@ -284,6 +284,7 @@ bool SceneUpscale::ensureView(View &view, QRhiTexture *texture, bool depth, qint
     }
     view.image = image;
     view.view = quint64(reinterpret_cast<quintptr>(made));
+    view.resource = texture->globalResourceId();
     return true;
 }
 

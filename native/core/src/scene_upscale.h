@@ -152,6 +152,7 @@ private:
     {
         quint64 image = 0;
         quint64 view = 0;
+        quint64 resource = 0; // the texture's globalResourceId: a new image may come under an old one's number
     };
     bool ensureView(View &view, QRhiTexture *texture, bool depth, qint64 edge, QString *error);
     // The scaled scene's content blitted onto the card's, bilinearly (no DLSS this frame).

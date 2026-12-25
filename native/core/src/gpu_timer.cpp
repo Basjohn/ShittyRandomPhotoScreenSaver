@@ -189,19 +189,38 @@ GpuSlotUse gpuSlotUse(bool pending, qint64 slotEdge, qint64 edge, int ringFrames
     return edge - slotEdge > qint64(ringFrames) ? GpuSlotUse::Abandon : GpuSlotUse::Busy;
 }
 
-GpuRingSimulation simulateGpuRing(int ringFrames, int frames, int lag, bool abandon)
+int gpuReadEdges(int framesInFlight)
+{
+    return qMax(1, framesInFlight);
+}
+
+bool gpuSlotReadable(qint64 slotEdge, qint64 edge, int readEdges)
+{
+    return edge - slotEdge >= qint64(readEdges);
+}
+
+GpuRingSimulation simulateGpuRing(int ringFrames, int frames, int lag, bool abandon, int framesInFlight, int readEdges)
 {
     GpuRingSimulation out;
     const int ring = qBound(1, ringFrames, 64);
-    qint64 slotEdge[64];
+    const bool fenced = framesInFlight > 0;
+    const int from = readEdges > 0 ? readEdges : gpuReadEdges(framesInFlight);
+    const int late = fenced && (lag < 0 || lag > framesInFlight) ? framesInFlight : lag;
+    qint64 slotEdge[64] = {};
     bool pending[64] = {};
+    int rounds[64] = {};
     for (qint64 edge = 0; edge < frames; ++edge) {
-        // beginFrame's read: every earlier pending slot whose result has arrived.
+        // beginFrame's read: every pending slot that may be read. Until the GPU has reached a frame, a fenced query
+        // answers with its round before, if it had one.
         for (int i = 0; i < ring; ++i) {
-            if (pending[i] && slotEdge[i] < edge && lag >= 0 && edge >= slotEdge[i] + lag) {
-                pending[i] = false;
-                ++out.results;
-            }
+            if (!pending[i] || !gpuSlotReadable(slotEdge[i], edge, from))
+                continue;
+            const bool arrived = late >= 0 && edge >= slotEdge[i] + late;
+            if (!arrived && !(fenced && rounds[i] > 1))
+                continue;                     // not ready: read again at a later edge
+            pending[i] = false;
+            ++out.results;
+            out.stale += arrived ? 0 : 1;
         }
         const int index = int(edge % ring);
         GpuSlotUse use = gpuSlotUse(pending[index], pending[index] ? slotEdge[index] : -1, edge, ring);
@@ -215,6 +234,7 @@ GpuRingSimulation simulateGpuRing(int ringFrames, int frames, int lag, bool aban
             ++out.abandoned;
         slotEdge[index] = edge;
         pending[index] = true;
+        ++rounds[index];
         ++out.timed;
     }
     return out;
@@ -533,12 +553,18 @@ void GpuTimer::readFrameFigure(QRhiCommandBuffer *cb, qint64 edge)
     m_queue->append(sample);
 }
 
+int GpuTimer::readEdges() const
+{
+    return gpuReadEdges(m_vk && !m_config.waitForResults ? m_framesInFlight : 0);
+}
+
 void GpuTimer::resolve(QRhi *rhi, QRhiCommandBuffer *cb, qint64 edge)
 {
     Q_UNUSED(cb);
+    const int from = readEdges();
     bool any = false;
     for (const Slot &slot : m_slots)
-        any = any || (slot.pending && slot.edge < edge);
+        any = any || (slot.pending && gpuSlotReadable(slot.edge, edge, from));
     if (!any)
         return;
     QElapsedTimer clock;
@@ -548,7 +574,7 @@ void GpuTimer::resolve(QRhi *rhi, QRhiCommandBuffer *cb, qint64 edge)
         return;
     }
     for (int i = 0; i < kRingFrames; ++i) {
-        if (m_slots[i].pending && m_slots[i].edge < edge && !resolveSlot(i, edge))
+        if (m_slots[i].pending && gpuSlotReadable(m_slots[i].edge, edge, from) && !resolveSlot(i, edge))
             ++m_notReadyReads;
     }
     const qint64 ns = clock.nsecsElapsed();
@@ -837,6 +863,7 @@ QJsonObject GpuTimer::stateJson() const
     o.insert(QStringLiteral("created"), m_created);
     o.insert(QStringLiteral("stopped"), m_stopped);
     o.insert(QStringLiteral("frames_in_flight"), m_framesInFlight);
+    o.insert(QStringLiteral("read_edges"), readEdges());
     o.insert(QStringLiteral("ring_frames"), kRingFrames);
     o.insert(QStringLiteral("max_scopes"), kMaxScopes);
     o.insert(QStringLiteral("query_pools"), m_pools);

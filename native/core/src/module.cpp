@@ -1901,16 +1901,18 @@ PyObject *job_counts(PyObject *, PyObject *)
 }
 
 // R-223, GPU-free: the GPU timer's ring over `frames` edges whose results arrive `lag` edges late (< 0: never), with or
-// without abandoning a slot unread for longer than the ring.
+// without abandoning a slot unread for longer than the ring; ABI 91: with Vulkan's fence, and read from any edge.
 PyObject *gpu_timer_ring_simulation(PyObject *, PyObject *args)
 {
-    int ring = 0, frames = 0, lag = 0, abandon = 1;
-    if (!PyArg_ParseTuple(args, "iiip", &ring, &frames, &lag, &abandon))
+    int ring = 0, frames = 0, lag = 0, abandon = 1, framesInFlight = 0, readEdges = 0;
+    if (!PyArg_ParseTuple(args, "iiip|ii", &ring, &frames, &lag, &abandon, &framesInFlight, &readEdges))
         return nullptr;
-    const srpss_core::GpuRingSimulation s = srpss_core::simulateGpuRing(ring, frames, lag, abandon != 0);
+    const srpss_core::GpuRingSimulation s =
+        srpss_core::simulateGpuRing(ring, frames, lag, abandon != 0, framesInFlight, readEdges);
     QJsonObject o;
     o.insert(QStringLiteral("timed"), s.timed);
     o.insert(QStringLiteral("results"), s.results);
+    o.insert(QStringLiteral("stale"), s.stale);
     o.insert(QStringLiteral("busy"), s.busy);
     o.insert(QStringLiteral("abandoned"), s.abandoned);
     o.insert(QStringLiteral("ring_frames"), srpss_core::GpuTimer::kRingFrames);
@@ -4122,9 +4124,10 @@ PyMethodDef methods[] = {
       "() -> JSON str: audit N38 M1, GPU-free: a window's frame count with two drivers' edges in each of two frames "
       "(edges seen, total): one per frame." },
     { "gpu_timer_ring_simulation", gpu_timer_ring_simulation, METH_VARARGS,
-      "(ring, frames, lag, abandon) -> JSON str: R-223, GPU-free: the GPU timer's ring over frames whose results "
-      "arrive lag edges late (< 0: never), with or without abandoning a slot unread longer than the ring "
-      "({timed, results, busy, abandoned, ring_frames})." },
+      "(ring, frames, lag, abandon, frames_in_flight=0, read_edges=0) -> JSON str: R-223, GPU-free: the GPU timer's "
+      "ring over frames whose results arrive lag edges late (< 0: never), with or without abandoning a slot unread "
+      "longer than the ring; ABI 91: frames_in_flight > 0 with Vulkan's fence, read_edges > 0 in place of the timer's "
+      "own rule ({timed, results, stale, busy, abandoned, ring_frames})." },
     { "job_counts", job_counts, METH_NOARGS,
       "() -> JSON str: N3.8, the job services' process-wide counts (services, threads, jobs queued and running, images "
       "held and their bytes, releases pending, wake-ups) and the windows' retiring images." },
