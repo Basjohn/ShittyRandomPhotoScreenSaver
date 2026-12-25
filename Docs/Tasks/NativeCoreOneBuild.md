@@ -25,8 +25,8 @@ is being resized.
 - [Step 4. The core names the limits Python repeats](#step-4-the-core-names-the-limits-python-repeats)
 - [Step 5. The upscaler probe's own answer (finding 17)](#step-5-the-upscaler-probes-own-answer-finding-17)
 - [Step 6. The small ones (finding 18)](#step-6-the-small-ones-finding-18)
-- [Step 7. Mesh pipelines are made ahead, with the core's
-  cache](#step-7-mesh-pipelines-are-made-ahead-with-the-cores-cache)
+- [Step 7. Mesh pipelines are made ahead, and the core notes and remakes its
+  pipelines](#step-7-mesh-pipelines-are-made-ahead-and-the-core-notes-and-remakes-its-pipelines)
 - [What every step owes](#what-every-step-owes)
 
 ## Order and rules
@@ -232,17 +232,17 @@ the same value. Control: one of them changed in Python.
 - **Left out on purpose:** a kept `QVulkanDeviceFunctions` for the barriers of our own (`targets.cpp`). The lookup is a
   lock and a hash, some 10 to 30 times a frame, a few microseconds together; a pointer kept past its device is a crash.
 
-## Step 7. Mesh pipelines are made ahead, with the core's cache
+## Step 7. Mesh pipelines are made ahead, and the core notes and remakes its pipelines
 
 - [ ] The pipeline of the Waveform's stones is made in the window's frame: no recipe for it reaches the compile threads
   (`mode_content.cpp`, `queuePrimes`), and it is created without a pipeline cache (`mesh_shader_pass.cpp:546`). One
   frame of 378 ms with a shader new to the driver, 1.5 ms with a known one ([found with R-314](SideDefects.md)). It is
-  primed beside the others and gets the core's cache. General, for any mesh pass: the [ice
-  crystals](Design/N6_8_Crystals.md) are its next user.
+  primed beside the others. (The core's cache stays out: QRhi has no public way to share its own, and a driver that
+  knows the shader answers in 1.5 ms.) General, for any mesh pass: the [ice crystals](Design/N6_8_Crystals.md) are its
+  next user.
 - [ ] What the [design of shaders that prepare themselves](Design/Shader_Preparation.md#what-the-core-gives) needs of
-  the core goes into the same step, each with its control: one door every pipeline is made through, which notes it; a
-  recipe as bytes with a key that is the same in every process; compile a list of recipes without a scene, in a process
-  with nothing but a device and on a running app's threads; one count of the compiles in flight.
+  the core goes into the same step, each with its control: the six points there, the second audit's answers included (26
+  Dec).
 
 **Proof:** a mesh pass with a shader new to the driver: the build runs on the service's thread and no frame waits for
 it. Control: the core before the change. The lead runs what draws.

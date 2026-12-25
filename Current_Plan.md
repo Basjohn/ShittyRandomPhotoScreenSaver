@@ -145,7 +145,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - [x] [What each Visualizer costs](Docs/Reference/Benchmarks.md#what-each-visualizer-costs), for Guided Setup's pill
         (26 Dec).
   - [x] The [design of shaders that prepare themselves](Docs/Tasks/Design/Shader_Preparation.md): audited against the
-        core and rewritten round a list of what was really asked (25 Dec); the second audit runs.
+        core and rewritten round a list of what was really asked (25 Dec), and its second audit is answered on the page
+        (26 Dec).
 - Open defects are in [SideDefects](Docs/Tasks/SideDefects.md). The operator leaves the order to the lead (19 Dec).
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive
@@ -175,8 +176,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     ready and waits for no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
     1. [ ] [Steps 2 to 6](Docs/Tasks/NativeCoreOneBuild.md): reports nobody reads, one admission on both systems, the
        core's own limits, the small faults.
-    2. [ ] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and what the shaders' preparation
-       needs, once the design's second audit is answered.
+    2. [ ] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
+           preparation needs. The design's second audit is answered (26 Dec).
     3. [ ] The count of what a frame does (the [drawing core's
        audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), 6), and what it proves: a transition's frame no longer
        checks its whole program (7, with 14's first cut).
