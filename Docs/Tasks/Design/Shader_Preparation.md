@@ -4,7 +4,7 @@
 
 The lead's design (25 Dec 2026) for the box of that name in [QoL](../QoL.md): the app notes every pipeline it ever asks
 the driver for, a finished list ships with it, and a small process of its own compiles what is on the lists before
-anyone waits for it, quietly while Settings is open. The saver says what it waits for when it must. Not started. It is
+anyone waits for it, quietly while Settings is open. The saver says what it waits for when it must. Being built. It is
 built after step 7 of the core's small changes, which carries the six things it needs of the core. The next public
 release waits for it. Rewritten the same day after an audit against the code ([what
 changed](#what-the-first-audit-changed)); a second audit found the approach sound, and its points are in the text (26
@@ -18,6 +18,7 @@ Dec).
 - [What the core gives](#what-the-core-gives)
   - [Where the core differs from these words](#where-the-core-differs-from-these-words)
   - [What the first audit changed](#what-the-first-audit-changed)
+- [As built](#as-built)
 - [Steps](#steps)
 - [Proof](#proof)
 - [Left out on purpose](#left-out-on-purpose)
@@ -205,15 +206,30 @@ the whole kind, needs less of the core, and serves the transitions besides. Kept
 the preparer, no record of a start, the running saver's real name, one compile at a time, and who notices a forgetful
 driver.
 
+## As built
+
+- **`core/shader_preparation/`** holds no graphics: `lists.py` (both lists and what is ready: the one owner of the
+  files), `shader_index.py`, `labels.py`, `order.py`, `notes.py`. The files lie in `prepared`, in the folder of the
+  core's own cache files, so a harness that gives the core another folder gets lists of its own: `noted.json`, and
+  `ready-<program's file name>.json` for each program. Both programs may write at once; a lock of the system's keeps
+  them apart and goes with a process that is killed.
+- **Labels** are `visualizer/<mode>/<preset's name>`, `transition/<id>` and `photo`. The name and not the number,
+  because a preset put in between renumbers the rest. The render bridge carries the Visualizer's, since the activation
+  knows the preset and the route does not.
+- **The notes are taken** (`rendering/quick/shader_notes.py`) at a Visualizer's first drawn frame, at a transition's end
+  and at the end of the run. The interface only hands the work to the pool; a start that asked for nothing new writes
+  nothing. What the app's own list already says is not repeated in the user's.
+- **The index** (`shader_index.json`, beside the packs) is written and checked by `tools/regen_qrc.py --shaders`.
+
 ## Steps
 
 - [x] The core's six, with step 7, each with its control (ABI 92, in main since 26 December).
 - [x] [What its audit
   asks](../NativeCoreOneBuild.md#step-7-mesh-pipelines-are-made-ahead-and-the-core-notes-and-remakes-its-pipelines) of
   the core before the first list is handed over (ABI 93, in main since 26 December).
-- [ ] The two lists and their one owner: read, joined, written, a changed head, an entry without its shader, a wrong
-  mark. An index from a shader's hash to its pack, made where the packs are baked; what is in no pack the core finds
-  itself. No graphics in its tests.
+- [~] The two lists and their one owner ([how](#as-built)): read, joined, written, a changed head, an entry without its
+  shader, a wrong mark. An index from a shader's hash to its pack, made where the packs are baked; what is in no pack
+  the core finds itself. No graphics in its tests.
 - [ ] The tool that makes the app's list. It says beforehand how many runs and minutes; by default only the modes whose
   packs changed. The lead runs it before a release.
 - [ ] The preparer, started by hand first, killed at random moments and started again.

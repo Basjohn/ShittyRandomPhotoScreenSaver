@@ -571,6 +571,10 @@ def _learn_device_abilities(host: Any) -> None:
     from core.settings.graphics_abilities import MESH_SHADERS, UPSCALERS
 
     device = (host.state() or {}).get("device") or {}
+    if device.get("vk_device"):
+        from rendering.quick import shader_notes
+
+        shader_notes.follow(_owner.core, int(device["vk_device"]))
     mesh = device.get("mesh_shader") or {}
     if "available" not in mesh:
         return
@@ -879,7 +883,8 @@ def _native_module_dir() -> Path | None:
     return candidate if candidate.is_dir() else None
 
 
-def _load_native_core() -> Any:
+def load_native_core() -> Any:
+    """The core this process has to use, loaded; ``NativeCoreUnavailable`` with the one reason it cannot be."""
     from rendering.native import load
 
     return load(_native_module_dir())
@@ -969,7 +974,7 @@ def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
         raise RuntimeError("the Qt Quick backend starts after the application is created")
     _owner.started = True
     _connect_quit_edge(app)
-    loader = load_core or _load_native_core
+    loader = load_core or load_native_core
     if backend.api != "vulkan":
         try:
             _owner.core = loader()
@@ -1302,7 +1307,7 @@ def native_hidden_host(width: int, height: int, *, dpr: float = 1.0, timestamps:
         if _owner.started:
             # The started process runs the degraded display (no core loaded): one-way, never a reload here.
             raise RuntimeError(f"no native core: the process runs the degraded display ({_owner.degraded_reason})")
-        core = _load_native_core()       # a tool or test process that never starts the backend
+        core = load_native_core()       # a tool or test process that never starts the backend
         _owner.core = core
     from PySide6.QtCore import QCoreApplication
 

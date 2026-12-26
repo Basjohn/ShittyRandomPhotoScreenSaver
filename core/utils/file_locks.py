@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import os
+import sys
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 #: Longest a credential operation waits for another saver/Dashboard/worker.
 #: Kept well inside the 5 s Secret Service budget; never used on the GUI thread.
@@ -45,3 +48,37 @@ def path_lock(path: str | os.PathLike[str]) -> threading.RLock:
     """The one lock of a file in this process: who reads, merges and writes it holds it meanwhile."""
     with _PATH_LOCKS_GUARD:
         return _PATH_LOCKS.setdefault(path_key(path), threading.RLock())
+
+
+@contextmanager
+def system_lock(path: str | os.PathLike[str], wait: float = LOCK_WAIT_SECONDS) -> Iterator[None]:
+    """Hold ``path`` against every other thread and process, on both systems. The system drops it with the process, so
+    one that was killed holds nothing; the empty file stays. ``TimeoutError`` once ``wait`` seconds have passed: never
+    call it on a thread somebody waits for."""
+    deadline = time.monotonic() + wait
+    if not path_lock(path).acquire(timeout=max(0.0, wait)):
+        raise TimeoutError("file lock is busy")
+    try:
+        with open(path, "a+b") as file:
+            if sys.platform != "win32":
+                flock_exclusive(file.fileno(), max(0.0, deadline - time.monotonic()))
+                yield
+                return
+            import msvcrt
+
+            while True:
+                try:
+                    file.seek(0)
+                    msvcrt.locking(file.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("file lock is busy") from None
+                    time.sleep(_RETRY_SECONDS)
+            try:
+                yield
+            finally:
+                file.seek(0)
+                msvcrt.locking(file.fileno(), msvcrt.LK_UNLCK, 1)
+    finally:
+        path_lock(path).release()

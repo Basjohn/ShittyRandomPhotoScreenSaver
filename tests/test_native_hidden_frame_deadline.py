@@ -29,7 +29,7 @@ app = QApplication([])
 from rendering.native import NativeCoreUnavailable
 from rendering.quick import bootstrap
 try:
-    core = bootstrap._load_native_core()
+    core = bootstrap.load_native_core()
 except NativeCoreUnavailable as exc:
     print("PROBE " + json.dumps({"skip": str(exc)})); raise SystemExit(0)
 out = {}
@@ -104,7 +104,7 @@ from core.settings.settings_manager import SettingsManager
 settings = SettingsManager(organization="WedgedExit", application="WedgedExit", storage_base_dir=Path(sys.argv[3]))
 from PySide6.QtQuick import QQuickItem
 from rendering.quick import bootstrap
-core = bootstrap._load_native_core()
+core = bootstrap.load_native_core()
 
 
 class Stuck(QQuickItem):                        # as a driver's compile that outlives the program
@@ -176,7 +176,7 @@ sys.path.insert(0, sys.argv[1])
 from PySide6.QtWidgets import QApplication
 app = QApplication([])
 from rendering.quick import bootstrap
-core = bootstrap._load_native_core()
+core = bootstrap.load_native_core()
 host = core.hidden_host(64, 48)
 host.frames(1)
 print("PROBE exiting with the host open", flush=True)

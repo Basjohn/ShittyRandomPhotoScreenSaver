@@ -16,6 +16,7 @@ import weakref
 from typing import Any, Callable, NamedTuple
 
 from core.logging.logger import get_logger
+from core.shader_preparation.labels import visualizer_label
 
 logger = get_logger(__name__)
 
@@ -60,6 +61,7 @@ class _Frames:
 
     def __init__(self) -> None:
         self.pending: Any = None
+        self.label = ""
         self._drift: Any = None
 
     def _drift_stream(self) -> Any:
@@ -80,6 +82,7 @@ class _Frames:
         if hasattr(getattr(snapshot.logical, "mode_state", None), "drift_families"):
             snapshot = self._drift_stream().admit(snapshot)
         self.pending = snapshot
+        self.label = visualizer_label(str(snapshot.logical.mode_id), "")     # a picture of the mode, of no preset by name
 
     def close(self) -> None:
         drift, self._drift = self._drift, None

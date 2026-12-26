@@ -6891,8 +6891,10 @@ class DisplayManager(QObject):
         for display in self.displays:
             display.quiesce()
         logger.info("All displays quiesced")
+        from rendering.quick import shader_notes
         from rendering.quick.bootstrap import report_upscalers
         report_upscalers(frames=True)
+        shader_notes.quiet_moment()
     
     def hide_all(self) -> None:
         """Hide all display widgets (for showing dialogs on top)."""

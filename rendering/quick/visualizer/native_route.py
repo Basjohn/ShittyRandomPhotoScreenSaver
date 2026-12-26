@@ -44,6 +44,7 @@ from PySide6.QtCore import QObject
 
 from core.logging.logger import get_logger, is_viz_diagnostics_enabled
 from core.performance.frame_trace import FrameTraceEvent, current_frame_trace, logical_timestamp_ns
+from rendering.quick import shader_notes
 from widgets.spotify_visualizer.quick_display_visualizer_owner import ACTIVATION_SCENE_FADE_DURATION_S
 
 logger = get_logger(__name__)
@@ -1395,6 +1396,7 @@ class NativeVisualizerRoute:
         prepared = status.binds > 0 and status.drawn_bind == status.binds
         if prepared and not self._prepared_reported:
             self._prepared_reported = True
+            shader_notes.quiet_moment()
             if is_viz_diagnostics_enabled():
                 _log_warm_up(identity, status)
         return prepared
@@ -1924,6 +1926,10 @@ class NativeVisualizerRoute:
                 sent_bits |= 1
             settings = self.settings(drawn, full)
             if settings != self._settings or content.program_changed(drawn):
+                if self._settings is None:
+                    # An activation's first: what the core draws with from here on is noted under it, and that is a
+                    # program that stands, too.
+                    content.composite.label(bridge.label)
                 content.settings(settings, drawn)    # by name; re-packed by the core only when they change
                 self._settings = settings
                 sent = True
