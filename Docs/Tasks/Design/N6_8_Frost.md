@@ -359,14 +359,18 @@ than complimenting them. It is messy. The surface ice is low quality and low lig
   ms at 4K.
 - **Gaps** straight overhead show the sky, broken by the waves in them, as far as Ice Sheet closes the water. Their
   tint ends well above the horizon: below it the water is as it is without ice.
-- **Cost** at 4K, the card held at 2775 MHz, scene with and without ice in turn: 4.8 against 4.7 ms. Ice also makes some
-  passes cheaper, so by itself: the rays .7, the water the lumps move .4, their edges and the copy of the water .2.
-- **Measured** (26 Dec, home view at 20, 24, 28 and 32 s): 1.6 to 1.7 % of the pixels over 235, nearly all in the
-  ceiling (the mock: 1.8), mean 65 to 68. Without bubbles no area changes by more than 5 % in a tenth of a second;
+- **Cost** at 4K, the card held at 2780 MHz, scene with and without ice in turn: 4.8 to 5.3 against 4.7 to 5.2 ms. Ice
+  also makes some passes cheaper, so by itself: the rays .7, the water the lumps move .4, their edges and the copy of
+  the water .2.
+- **Measured** (26 Dec, sixth round, home view at 20, 24, 28 and 32 s; in brackets the fifth): a slab far from the sun
+  has a median of 87 to 92 (31) and its 95th of 100 at 188 to 206 (96); 1.9 to 2.0 % of the pixels over 235, nearly all
+  in the ceiling; mean 91 to 94 (65 to 68; the mock 78, whose ceiling is smaller). Without bubbles and lumps no area
+  changes by more than 6 % in a tenth of a second and no point goes dark and light again more than 0.6 times a second;
   with them one in front of an area changes it far more, being a body that passes and no flash.
-- **Open:** away from the sun the ceiling is darker and flatter than the mock's and still has something of slate; lumps
-  low in the picture are dull; the trails are thinner than the mock's, and behind the smallest lumps a string of dots.
-  Under the whole-scene upscale the lumps' own motion is not told to it. Break-up and the preset are still to come.
+- **Open:** the net of light in the ice is still too even, near to a pool's floor; the cover is cracked in plates of
+  one kind, where the mock has a few thick floes that hang down; trails are thinner than the mock's; a lump's trail
+  shows on another lump behind it. Under the whole-scene upscale the lumps' own motion is not told to it. Break-up and
+  the preset are still to come.
 
 ## Demonstration 7 · Ice chunks below the surface
 

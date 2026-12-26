@@ -189,6 +189,15 @@ def test_drawn_the_lumps_drift_in_the_water_turn_and_are_gone_at_nothing(drawn):
 
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_light_spreads_in_the_ice_so_no_plate_is_dark_where_one_looks_away_from_the_sun(drawn):
+    picture = drawn(1.0, ice_sheet=1.0, identity=None, frost=(0.0, 0.0), light_type="Sunlit Surface", light_fixed=True, rays_enabled=False, tilt=-0.17, turn=1.0).sum(-1)
+    ceiling, water = picture[:picture.shape[0] // 7], picture[round(0.55 * picture.shape[0]):round(0.65 * picture.shape[0])]
+    # Its darkest places too; by a lens alone they were black under the critical angle.
+    assert np.percentile(ceiling, 5) > 2.8 * np.median(water)
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_the_sheet_draws_no_line_across_the_water_at_the_horizon(drawn):
     # Seen from here the horizon lies about the middle, with nothing but far water above it.
     picture = drawn(1.0, ice_sheet=1.0, identity=None, frost=(0.0, 0.0), light_type="Sunlit Surface", light_fixed=True, rays_enabled=False, tilt=-0.17, exposure=3.0)
