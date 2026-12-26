@@ -54,7 +54,8 @@ LAYOUT = Layout(PREFIX, (
         Panel("Bubbles", "dots", "Counts and sizes", (
             "large_bubbles", "mid_bubbles", "large_size", "small_size", "size_variety", "doublets", "bubble_spread")),
         Panel("Beads & Wakes", "strand", "Chains and trails", (
-            "bead_chains", "bead_size", "bead_scatter", "wake_trails", "wake_tint")),
+            "bead_chains", "bead_size", "bead_scatter", "wake_trails", "trail_opacity",
+            "wake_tint")),
         Panel("Collision", "grid", "Fuse, pop, bounce", ("collision", "collision_scope")))),
     Page("stream", "Stream", "flow",
          "The stream that carries the bubbles: its speed, the particles' and microbubbles', its lanes, and how each "

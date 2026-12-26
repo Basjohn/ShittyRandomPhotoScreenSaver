@@ -659,28 +659,4 @@ void main() {
 }
 """
 
-#: A bubble's usual tail (Wake Trails) as it lies under its dust: the water it moved, not a sheet of glass. No walls, no edge,
-#: its threads faint, brightest at the bubble and gone sooner than the sheet. (what the tail's text says, what is drawn here)
-_TAIL_UNDER_DUST = (
-    ("    float body = 1.0 - smoothstep(1.0 - 1.5 * pixel - blur, 1.0, abs(x));\n", "    float body = 1.0 - smoothstep(0.05, 0.95, abs(x));\n"),
-    ("    float rim = exp(", "    float rim = 0.0 * exp("),
-    # Its lines are as wide as a pixel at any size: a small one's fill it, across a wide one they were scratches.
-    ("    float strands = pow(web, 5.0) * body * sharp;\n", "    float strands = pow(web, 5.0) * body * sharp * (1.0 - smoothstep(0.008, 0.022, vWidthPx / max(uTargetSize.y, 1.0)));\n"),
-    ("    fine *= body * smoothstep(0.85, 0.55, abs(x)) * sharp;\n", "    fine *= 0.55 * body * sharp * (1.0 - 0.8 * s) * (1.0 - smoothstep(0.008, 0.022, vWidthPx / max(uTargetSize.y, 1.0)));\n"),
-    ("(1.0 - smoothstep(TRAIL_FADE, 1.0, s));\n", "pow(1.0 - s, 1.6);\n"),
-    ("smoothstep(0.06, 0.16, vWidthPx / ", "smoothstep(0.14, 0.26, vWidthPx / "),                     # as wide as the bubble that leads
-    ("    float fill = body * (0.03 + 0.14 * ", "    float fill = body * (0.05 + 0.10 * "),
-    ("    vec3 glow = light * tint * (", "    vec3 glow = 0.7 * light * tint * ("),
-)
-
-
-def tail_under_dust(fragment: str) -> str:
-    """The wake trail's own fragment for a scene with Ice Dust (``eb_trails_ice``): every other scene runs the text as it is."""
-    for says, drawn in _TAIL_UNDER_DUST:
-        if fragment.count(says) != 1:
-            raise ValueError(f"the wake trail's text has changed where the dust's tail takes it up: {says.strip()[:60]}")
-        fragment = fragment.replace(says, drawn)
-    return fragment
-
-
-__all__ = ["DUST_FRAGMENT", "DUST_INSTANCES", "DUST_VERTEX", "FREE_BUBBLES", "LUMPS", "LUMP_FRAGMENT", "LUMP_VERTEX", "LUMP_VERTICES", "TROUGH_FRAGMENT", "TROUGH_PIECES", "TROUGH_VERTEX", "WAKE_GRAINS", "WAKE_VERTEX", "LumpsUnderWay", "tail_under_dust"]
+__all__ = ["DUST_FRAGMENT", "DUST_INSTANCES", "DUST_VERTEX", "FREE_BUBBLES", "LUMPS", "LUMP_FRAGMENT", "LUMP_VERTEX", "LUMP_VERTICES", "TROUGH_FRAGMENT", "TROUGH_PIECES", "TROUGH_VERTEX", "WAKE_GRAINS", "WAKE_VERTEX", "LumpsUnderWay"]

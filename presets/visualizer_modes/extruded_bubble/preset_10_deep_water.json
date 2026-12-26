@@ -276,6 +276,7 @@
         "extruded_bubble_surface_style": "Wavelets",
         "extruded_bubble_sustained": 0.6,
         "extruded_bubble_sway": 0.4,
+        "extruded_bubble_trail_opacity": 1.0,
         "extruded_bubble_veils": 0.0,
         "extruded_bubble_wake_tint": 0.0,
         "extruded_bubble_wake_trails": 0.1,
