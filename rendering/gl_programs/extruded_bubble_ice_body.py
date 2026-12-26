@@ -2,7 +2,7 @@
 
 Two things are seen in it. **What spreads** (``iceSpreads``) is the most of it: day that came in above is turned over and over by
 air, cracks and clouds, takes the colour of its way and leaves on every side alike, so it does not depend on where one looks. Thin
-ice is nearly white, thick ice a deep blue. Toward the sun a part goes straight on, close round it through thin ice and wide
+ice is nearly white, thick ice a deep blue. Toward the sun it is whiter, for a part goes straight on, close round it through thin ice and wide
 round it through thick. **What one sees through it** lies over that, the more the clearer it is: the water, the day and the sun
 behind, bent by its worn skin. Nothing in it switches: a skin is many slopes and never one, so what comes through a face comes
 and goes softly (``iceOpens``).
@@ -17,9 +17,9 @@ vec3 iceThrough(float way) { return exp(-vec3(1.75, 0.74, 0.34) * max(way, 0.0))
 // its disc.
 vec3 iceSpreads(float way, float milk, vec3 lobe) {
     float turned = 1.0 - exp(-(4.5 + 9.0 * milk) * way), thick = smoothstep(0.08, 0.85, way);
-    float on = mix(0.25 * lobe.x + 0.9 * lobe.y + 1.2 * lobe.z, 0.65 * lobe.x + 0.35 * lobe.y, thick);
+    float on = mix(0.25 * lobe.x + 0.9 * lobe.y + 1.2 * lobe.z, 0.45 * lobe.x + 0.20 * lobe.y, thick);
     // The day it takes in has come through the ice about it: the thinnest is a pale cyan, never grey.
-    return exp(-vec3(2.10, 0.62, 0.30) * (0.22 + way)) * turned * (mix(0.42, 1.0, milk) + on);
+    return exp(-vec3(1.55, 0.60, 0.28) * (0.22 + way) * (1.0 - 0.25 * lobe.y)) * turned * (mix(0.42, 1.0, milk) + on);
 }
 // How much comes through a face that is not one slope but many. ``k``: 1 less the sine beyond it, squared (below 0 one smooth
 // face would let nothing through); ``rough``: how far its slopes lean apart.

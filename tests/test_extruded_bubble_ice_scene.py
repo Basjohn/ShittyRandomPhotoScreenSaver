@@ -192,8 +192,19 @@ def test_drawn_the_lumps_drift_in_the_water_turn_and_are_gone_at_nothing(drawn):
 def test_drawn_light_spreads_in_the_ice_so_no_plate_is_dark_where_one_looks_away_from_the_sun(drawn):
     picture = drawn(1.0, ice_sheet=1.0, identity=None, frost=(0.0, 0.0), light_type="Sunlit Surface", light_fixed=True, rays_enabled=False, tilt=-0.17, turn=1.0).sum(-1)
     ceiling, water = picture[:picture.shape[0] // 7], picture[round(0.55 * picture.shape[0]):round(0.65 * picture.shape[0])]
-    # Its darkest places too; by a lens alone they were black under the critical angle.
-    assert np.percentile(ceiling, 5) > 2.8 * np.median(water)
+    # Its darkest places too; by a lens alone they were black under the critical angle. Thick ice and the gaps between the floes lie
+    # deep there, but never under the water's own light.
+    assert np.percentile(ceiling, 5) > 1.3 * np.median(water)
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_the_ceiling_falls_off_from_the_sun(drawn):
+    picture = drawn(1.0, ice_sheet=1.0, identity=None, frost=(0.0, 0.0), light_type="Sunlit Surface", light_fixed=True, rays_enabled=False, tilt=-0.17,
+                    light_direction=[1.0, 1.0, -0.4, -0.2, -1.0, 0.2], light_width=1.25).sum(-1)
+    ceiling, wide = picture[:picture.shape[0] // 6], picture.shape[1]
+    parts = [float(np.median(ceiling[:, round(a * wide):round(b * wide)])) for a, b in ((0.0, 0.30), (0.40, 0.65), (0.75, 0.95))]
+    assert parts[1] > 1.25 * parts[0] and parts[2] > 1.25 * parts[1] and parts[2] > 2.5 * parts[0]
 
 
 @pytest.mark.qt
