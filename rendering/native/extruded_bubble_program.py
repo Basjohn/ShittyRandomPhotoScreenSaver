@@ -186,13 +186,13 @@ def _sheet(pack) -> tuple:
     return entry, StorageImage(name, size, texels), (PassSampler(sheet.SHEET_SAMPLER, name, filter="linear", wrap="repeat"),)
 
 
-def _lumps(pack, replace, light, shafts):
+def _lumps(pack, body, light, shafts):
     """The drifting ice's one draw (``rendering.gl_programs.extruded_bubble_ice_lumps``), into the scene after the water."""
     from rendering.gl_programs.extruded_bubble_ice_lumps import LUMPS, LUMP_VERTICES
     from rendering.native.mode import ModePass, PassGeometry, PassOutput
 
     return ModePass("ice_lumps", pack("eb_lumps.frag"), "replace", target=SCENE, samplers=(shafts,),
-                    outputs=(PassOutput(True, replace), PassOutput(True, light)), depth_test="less", depth_write=True,
+                    outputs=(PassOutput(True, body), PassOutput(True, light)), depth_test="less", depth_write=True,
                     geometry=PassGeometry(pack("eb_lumps.vert"), vertices=LUMP_VERTICES, instances=LUMPS))
 
 

@@ -74,6 +74,7 @@ layout(std140, binding = 14) uniform EbLumps {
     vec4 ice_now;
     vec4 ice_drift;
     vec4 ice_chunks;
+    vec2 u_target_px;
 };
 #define uEye specks_u_eye
 #define uLightPlace backdrop_u_light_place

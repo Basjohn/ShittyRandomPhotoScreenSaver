@@ -15,6 +15,7 @@ mock, with any remaining gap kept explicit.
 - [Research and isolated proofs](#research-and-isolated-proofs)
 - [Shell frost as built](#shell-frost-as-built)
 - [For the builder of the crystals](#for-the-builder-of-the-crystals)
+- [The scene as built, rough](#the-scene-as-built-rough)
 - [Demonstration 7 · Ice chunks below the surface](#demonstration-7--ice-chunks-below-the-surface)
   - [Lumps, not shards](#lumps-not-shards)
   - [The work](#the-work)
@@ -370,6 +371,30 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
 - **Two traps.** The map's fourth channel is the distance to the nearest stem again, in radians and capped at `GAP`
   (.11). And the film is read with a wobble of up to .004 radians, so its line lies that much beside its twig.
 - **The rig** is `tools/labs/extruded_bubble_ice_stage.py`: bubbles where one wants them in a real song's water.
+
+## The scene as built, rough
+
+**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first): the sheet, the rays from its gap and the
+lumps, off in every preset and not yet seen by the operator.
+
+- **One body of light** (`extruded_bubble_ice_body.py`) for the floes and the lumps. The light that comes through the
+  ice carries the look: near white after a short way, cyan after more, dark blue at last. The surface's own shading only
+  helps. The first form, lit from outside, read as limestone.
+- **The sheet** (`extruded_bubble_ice_sheet.py`) is one map of 48 by 48 units, 2048 a side, made once in 32 steps of the
+  frost's trigger: how far inside a floe, relief, threads of light, thickness. Its gap lies round the light's place, and
+  the farther from it the more open water. The backdrop and the bubbles' cube march each ray through it; the shafts ask
+  the same map, so every ray starts at a gap. Ice Sheet moves the floes' edge and nothing is made again. It needs the
+  Sunlit Surface and is not on the shelf.
+- **The lumps** (`extruded_bubble_ice_lumps.py`) are one draw of up to 52, about half of them in the picture, from the
+  stones' shape with planes all round. Nothing is stored: place, size and shape follow from a lump's number and the
+  stream's travel, so no compute entry was needed. `core.extruded_ice` sums how long they have turned.
+- **Controls:** Ice Sheet, Ice Chunks (quiet and loud), Chunk Rotation. A part at nothing is not in the program, and
+  hands the core no value: the core refuses one that no pass reads.
+- **Cost** at 4K, with and without ice in turn in one run, the card at 600 to 855 MHz: sheet and lumps .15 ms, the
+  shafts through it .15, the bubbles' cube .12. The frost has no figure of its own here: a scene with it draws the clear
+  glass, which is cheaper than the glass it replaces.
+- **Open:** the lumps' and floes' edges are not smoothed; under the whole-scene upscale the lumps' own motion is not
+  told to it; break-up, dust and the preset are still to come.
 
 ## Demonstration 7 · Ice chunks below the surface
 
