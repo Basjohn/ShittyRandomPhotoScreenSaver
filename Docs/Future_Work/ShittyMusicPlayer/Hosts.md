@@ -401,6 +401,9 @@ Use the later section-tree direction below for Full mode at every window size.
   (play/seek/volume), the search/filter bar, the status/audio-path readout, toasts (placement only, SMP profile). The
   browse-mode sidebar (All / Artists / Genres / Favourites / Groups) is a region of the library pane, not a separate
   identity.
+- [ ] **What stands inside a panel can be shown, hidden and moved as well** (operator, 26 Dec):
+  [A10](04_Full_Player_Mock_2026-11-11.md#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements),
+  with the buttons and lamps of the transport as its first case. Kept in the same layout record and slots.
 - [ ] **In Dashboard:** the two workspace panes are ordinary CUSTOM widgets (M1): move, resize, per-display route, saved
   layout slots, Arrange, Edit-only keyboard controls, reset, exactly like every other family. Expanded Media (M6)
   collapses to the saved layout.
@@ -525,6 +528,16 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
 - **Reflow:** each content reflows to its rect instead of scaling. Library switches between grid and list by width,
   Transport compresses to icons, Artwork fits its aspect, and the Visualizer fills its section through plan 01's
   viewport owner.
+- **What lays out what** (lead, 26 Dec, on the operator's question whether panels should be Flow containers):
+  - *The panels:* the tree above, by its own ratios. A Flow would leave holes and cannot be dragged by an edge.
+  - *Inside a panel:* Qt's row, column and grid layouts. There every part has a smallest, a wanted and a largest width,
+    so a seek bar stretches and a button does not, and all stand on one line (R14). A panel picks its form by its own
+    size, never the window's. What no longer fits goes in a declared order, a part the user has hidden is not laid out
+    ([A10](04_Full_Player_Mock_2026-11-11.md#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements)).
+    From a bar to a rail the same controls move over and are not built anew, so nothing loses its state.
+  - *Flow:* only where things are alike and may wrap: genre and mood boxes, filter chips, tags.
+  - *Long lists and walls of covers:* list and grid views, which build only what is seen.
+  - *Not used:* `FlexboxLayout`, a technology preview still in Qt 6.12, whose interface may change.
 
 **Editing and persistence:**
 - **Arrange:** SMP fullscreen gets its own Arrange: section outlines and labels, edge handles, drag-to-swap, and a
