@@ -450,7 +450,7 @@ host's and still open.
   words: whether an amplifier makes the subwoofer's channel 10 dB louder, as those for films do.
 - [~] **Small ones:** left and right balance, swapped sides, everything in mono (for one ear), and for headphones a
   little of each side on the other one (crossfeed), all off by default.
-- [ ] **Night Mode** (loud places down, quiet ones up), off by default and behind the Visualizers' tap: the picture
-  keeps the music's own dynamics.
+- [~] **Night Mode** (loud places down, quiet ones up), off by default and behind the Visualizers' tap: the picture
+  keeps the music's own dynamics. Built in the core ([how](06_Audio_Core_Design.md#night-mode)) and not listened to yet.
 - [~] Each is neutral to the last bit when it is off, warms up as the page on [the filters'
   memory](06_Audio_Core_Design.md#13-the-resampler-and-the-filters-memory) says, and has one row in Settings.
