@@ -186,8 +186,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        verdicts of this round in `20261226_ice_clear_nine` beside it.
     3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
        along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
-       [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (nothing holds them any more; whether any
-       stand on the bubbles, whose ice is closed, is the operator's to say first), the break-up last.
+       [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (nothing holds them any more), the break-up
+       last.
     4. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
        [bubble before the lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat: one glass, one
        film.

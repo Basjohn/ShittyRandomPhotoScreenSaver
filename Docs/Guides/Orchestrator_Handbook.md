@@ -64,9 +64,11 @@ only the last column changes.
 - **A mock is matched object by object:** one close-up pair for each object and each light, beside the mock's, before
   the whole picture is judged.
 - **A fault is isolated by switching layers off** before anything is changed.
-- **The operator's requests are written down in our own words, with every detail** (operator, 25 Dec). Nothing asks for
-  a quotation. Quote only where the exact wording decides something: a limit on sound, health or the machine, an
-  approval, or a judgement of a picture whose words are the measure.
+- **The operator's requests are written down with every detail,** in our own words as a rule (operator, 25 Dec). A
+  quotation is neither demanded nor forbidden.
+- **A rule the operator drops is gone; its opposite does not take its place** (26 Dec: they dropped the rule that they
+  must be quoted, and we made one that forbade it, with a hook that refused commits). A correction is as large as what
+  it corrects: one remark on one thing makes no general rule, no gate and no refusal.
 - **Whoever finds a defect records it,** in the same turn, where the next one will look.
 
 **Learnt from the first review of the helpers (23 Dec 2026):**
@@ -218,13 +220,10 @@ section records why. The rules check and the compaction line spend no model toke
     a height map with no word of mesh shaders; a builder's brief without a line `Asked for: ...` (what the operator
     wants, retold with every detail they gave, or `none` and why the work is done) or, when it draws, without a line
     `Drawn with: ...`. `[operator-ok: <what they allowed>]` lets one through. Every builder is also told to stop, before
-    any work, at a brief that goes against Guardrails or against what it says was asked for. A ruling the lead breaks
-    once becomes a refusal here, the same day.
+    any work, at a brief that goes against Guardrails or against what it says was asked for.
   - **A third round on one thing needs its reason.** Two rounds that fall short put the way in question, not only the
     result (26 Dec: eight on the ice's height map). The brief says `New way: ...`, or `Same way because: ...` with what
     the last two gained against the goal.
-  - **A commit that quotes the operator in a page is refused** (their order of 25 Dec, broken in 20 places by the next
-    day). `[quote-ok]` where the wording itself decides: a limit, an approval, a verdict on a picture.
   - An Agent work brief gets the standing rules appended (`CORE_RULES` for every brief, then each `TOPIC_RULES` line
     whose words the brief uses: presets, cadence, reactivity, saver runs, windows, pictures, proof presets and uplift,
     Extruded Bubble, docs, media, worktrees, Linux, `--isolated`), through the hook's `updatedInput`. The helper reads
@@ -370,8 +369,8 @@ The operator caught five of these. Prose rules did not hold, so these are gates 
    for a run to end.
 4. **Behaviour is read in the code** (26 Dec: a plan of the ice's music and settings, never built, stood in the present
    tense, passed the audits, and the lead briefed from it). A page says "planned, not built" where that is so. An audit
-   of documents takes each sentence on what a mode does, reacts to or offers, and names the line of code that does it;
-   links, dates and form alone are not an audit. No brief states a behaviour the lead has not read in the code.
+   of documents holds what a page says a mode does against the code, not only links, dates and form; and the lead reads
+   the code before briefing from such a page.
 5. **Check before asserting.** A claim about what a tool or a proof covers (the hashes, a cache, a guard) is read
    from the tool's help or source before it goes into a plan, a brief or a reply. "I believe" is said as such.
 6. **Open items either get done or get closed.** A lead "open" line that survives one summary gets a box or a ruling

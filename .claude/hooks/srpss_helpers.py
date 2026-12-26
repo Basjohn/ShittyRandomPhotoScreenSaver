@@ -15,8 +15,6 @@ Modes:
            you"): a brief or a message to a builder that asks for what the operator has ruled out (``RULED_OUT``), and a
            builder's brief that does not say what the operator asked for or what a shape is drawn with
            (``brief_refusal``). "[operator-ok: <what they allowed>]" in the text lets it through.
-           The fourth (operator, 25 Dec and again 26 Dec): a commit whose pages quote the operator. They are retold with
-           every detail; "[quote-ok]" where the wording itself decides (a limit, an approval, a verdict on a picture).
   tested   PostToolUse(Bash|PowerShell): notes the test files a pytest run left failed, and clears those that pass.
   digest   rebuild srpss_plan_toc.md (the plan's outline).
   push     PostToolUse(Bash|PowerShell), wired only while the doc keeper is on: silent unless the keeper is
@@ -256,22 +254,6 @@ ASKED = re.compile(r"^[^\w\n]*asked for\W*?:[\s*]*(.+)$", re.I | re.M)
 #: A third round, or a later one: by then the way is in question and not only its last result (26 Dec: the ice went eight
 #: rounds on a height map, and the rule to stop after two stood in the handbook all the while).
 LATER_ROUND = re.compile(r"\bround (?:three|four|five|six|seven|eight|nine|ten|eleven|twelve|[3-9]|1\d)\b", re.I)
-#: A page that quotes the operator: the word, then an opening quotation mark close behind it.
-QUOTES_OPERATOR = re.compile(r"\boperator\b[^\"\u201c\n]{0,60}[\"\u201c]\w", re.I)
-
-
-def quoted_pages(payload):
-    """The lines a commit would add to pages (.md) that quote the operator, against the last commit."""
-    cwd = str(payload.get("cwd") or REPO)
-    try:
-        out = subprocess.run(["git", "-C", cwd, "diff", "HEAD", "-U0", "--", "*.md"], capture_output=True, text=True,
-                             encoding="utf-8", errors="replace", timeout=6).stdout
-    except (OSError, subprocess.SubprocessError):
-        return []
-    gone = {line[1:].strip() for line in out.splitlines() if line.startswith("-")}
-    return [line[1:].strip() for line in out.splitlines() if line.startswith("+") and not line.startswith("+++")
-            and QUOTES_OPERATOR.search(line) and line[1:].strip() not in gone]
-
 
 def brief_refusal(raw, tool, title=""):
     """Why a brief (Agent) or a message (SendMessage) may not go out, or None."""
@@ -504,12 +486,6 @@ def mode_check(payload):
         if refusal:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                      "permissionDecisionReason": refusal}}))
-            return
-    if tool in ("Bash", "PowerShell") and re.search(r"\bgit\b[^\n;&|]*\bcommit\b", raw) and "[quote-ok]" not in full:
-        lines = quoted_pages(payload)
-        if lines:
-            _deny(f"This commit quotes the operator: \"{lines[0][:160]}\". Retell it in our own words with every detail (their order of "
-                  "25 Dec; Orchestrator_Handbook.md, section 1). [quote-ok] only where the wording itself decides.")
             return
     if tool in ("Bash", "PowerShell") and payload.get("agent_id") and only_waits(raw):
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",

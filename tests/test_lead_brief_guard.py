@@ -1,10 +1,9 @@
 """The lead's hook refuses a brief that asks for what the operator has ruled out, that does not say what they
-asked for, and a commit whose pages quote them (26 Dec 2026)."""
+asked for (26 Dec 2026)."""
 from __future__ import annotations
 
 import importlib.util
 import json
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -86,19 +85,3 @@ def test_an_audit_and_a_lookup_need_no_such_lines(refusal):
     assert not refusal("Where is the ice drawn?", tool="Agent", subagent_type="Explore")
 
 
-@pytest.mark.parametrize("line, command, refused", [
-    ('- [ ] A row for the GPU (operator, 26 Dec: "show me the load").', "git add Page.md && git commit -m x", True),
-    ("- [ ] A row for the GPU: its load in per cent, styled as the others (operator, 26 Dec).", "git commit -am x", False),
-    ('- [ ] A row that reads "GPU LOAD 22%" (operator, 26 Dec).', "git commit -am x", False),
-    ('- The volume stays low (operator: "never above -40 dB").', "git commit -am x  # [quote-ok]", False),
-    ('- [ ] A row for the GPU (operator, 26 Dec: "show me the load").', "git status", False),
-])
-def test_a_commit_retells_the_operator(hook, capsys, tmp_path, line, command, refused):
-    run = lambda *args: subprocess.run(["git", "-C", str(tmp_path), *args], check=True, capture_output=True)
-    run("init", "-q")
-    page = tmp_path / "Page.md"
-    page.write_text('An older line (operator: "already there").\n', encoding="utf-8")
-    run("add", ".")
-    run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "first")
-    page.write_text('An older line (operator: "already there").\n' + line + "\n", encoding="utf-8")
-    assert ("quotes the operator" in _denied(hook, capsys, "Bash", {"command": command}, cwd=str(tmp_path))) is refused
