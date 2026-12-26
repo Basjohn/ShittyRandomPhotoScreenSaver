@@ -540,8 +540,9 @@ without an engine or a device, and `stop()` ends it at once, whatever it is at.
 
 - **It hears what is played:** the core's own decoders, all [parts of a song](#a-song-of-several-parts), without the
   encoder's delay and padding, silence where the file is damaged. Of a song that breaks off it measures what is there,
-  and the rest of the waveform is silent. It knows no ranges inside a file, because the core has none yet; a cue sheet's
-  tracks will need it to begin and end at a frame.
+  and the waveform is silent behind that, as far as the file says how much is missing. A WAV or AIFF is always as long
+  as what is in it. It knows no ranges inside a file, because the core has none yet; a cue sheet's tracks will need it
+  to begin and end at a frame.
 - **An album's loudness** is `album_loudness([blocks, ...])`, from the songs' `blocks`, without unpacking anything
   again. All pieces of all songs together, as the standard counts them, within 0.05 LU of the exact sum.
 - **One channel counts from both sides,** 3 LU more than the channel alone, because that is how it is played. FFmpeg

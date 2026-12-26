@@ -2961,6 +2961,13 @@
     "test": "the_waveform_has_the_lowest_and_the_highest_value_of_every_place"
   },
   {
+    "name": "measure: behind the place where a song breaks off its waveform is silent",
+    "file": "src/measure.cpp",
+    "code": "const double each = double(frames) / double(places_) / size_;",
+    "without": "const double each = double(all_.size()) / double(places_);",
+    "test": "the_waveform_has_the_lowest_and_the_highest_value_of_every_place"
+  },
+  {
     "name": "measure: a part that cannot be played is told",
     "file": "src/measure.cpp",
     "code": "song.lose(part, std::move(reason));",
