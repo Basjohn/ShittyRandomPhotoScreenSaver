@@ -70,7 +70,6 @@ public:
 
     Step next(Packet &packet, Reason &reason) override
     {
-        settle();
         if (lost_) {
             reason = damagedHere();
             return Step::Failed;
@@ -100,7 +99,9 @@ public:
         packet.frame = position(frame);
         packet.frames = frame.samples;
         packet.fresh = packet.guessed = false;
-        given_ = packet.frame + packet.frames;
+        reached_ = std::max(reached_, packet.frame + packet.frames);
+        if (isOnWay_)
+            heard_ = std::max(heard_, reached_);
         at_ += packet.data.size();
         lost_ = extent == Extent::Open;
         return Step::Packet;
@@ -108,7 +109,6 @@ public:
 
     void correct(Contents &contents) override
     {
-        settle();
         if (!next_ && at_ < end_ && reached_ >= frames_ && isMark(at_)) // as long as this one, or it would have been seen before
             next_ = end_ = at_;
         if (next_)
@@ -122,7 +122,6 @@ public:
         FlacFrame frame;
         std::vector<uint8_t> bytes;
         lost_ = false;
-        given_ = 0; // the codec could make nothing of it
         at_ = tried_ + 1;
         for (const uint64_t limit = std::min(end_, at_ + reach); findHead(at_, limit, frame); ++at_)
             if (!isOther(frame) || isWhole(readFrame(at_, frame, bytes)))
@@ -134,9 +133,7 @@ public:
     // the file is heard. A jump keeps to that: where playing on has been, it goes the same way once more.
     Reason seek(int64_t frame) override
     {
-        settle();
         lost_ = false;
-        given_ = 0;
         isOnWay_ = frame < heard_;
         const Place from = isOnWay_ ? *std::prev(std::upper_bound(way_.begin(), way_.end(), frame, isBefore)) : ahead(frame);
         reached_ = from.reached, at_ = from.at;
@@ -192,14 +189,6 @@ private:
     // Where this sound ends if another one begins at `begins`: there. But if that one counts anew, it ends where it had come
     // to, or where the description says, for then something is missing.
     int64_t endBefore(int64_t begins, int64_t reached) const { return begins < reached ? std::max(reached, told_) : begins; }
-
-    // What was handed out last is heard, or skip() would have said otherwise.
-    void settle()
-    {
-        reached_ = std::max(reached_, given_);
-        if (isOnWay_)
-            heard_ = std::max(heard_, reached_);
-    }
 
     // Where to read on from to come to a frame that playing on has not come to yet. The frames' numbers show the way there as
     // long as they rise from one end of the file to the other. Once two of them say that they do not, or that more bytes lie
@@ -471,10 +460,9 @@ private:
     uint64_t end_ = 0, firstFrame_ = 0, at_ = 0;
     uint64_t next_ = 0;  // where the song goes on with sound of another kind. 0: nowhere, as far as that is known
     int64_t reached_ = 0; // how far the sound has come
-    int64_t given_ = 0;   // the end of what was handed out last, as long as nobody knows what became of it
     uint64_t tried_ = 0; // where the frame handed out last begins
     std::vector<Place> way_; // the places that playing on from the beginning has come to, one for so many bytes
-    int64_t heard_ = 0;      // how far it was heard there
+    int64_t heard_ = 0;      // how far the sound came there
     bool isOnWay_ = true;    // and whether it goes on from there now, and not behind a jump beyond it
     bool lost_ = false; // the last frame handed out had no visible end
     FlacInfo info_;

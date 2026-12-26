@@ -58,7 +58,7 @@
   {
     "name": "flac: a seek point is believed only when its frame is there",
     "file": "src/containers/flac_file.cpp",
-    "code": "&& isWhole(readFrame(at, found, bytes)) && begins() == best.frame)",
+    "code": "&& isWhole(readFrame(at, found, bytes)) && !isOther(found) && position(found) == best.frame && rises(at))",
     "without": ")",
     "test": "flac_seek_tables_help_and_wrong_ones_do_not_mislead"
   },
@@ -751,8 +751,8 @@
   {
     "name": "flac: a file as long as the first one is found behind it",
     "file": "src/containers/flac_file.cpp",
-    "code": "if (!next_ && at_ < end_ && isMark(at_))",
-    "without": "if (!next_ && at_ > end_ && isMark(at_))",
+    "code": "if (!next_ && at_ < end_ && reached_",
+    "without": "if (!next_ && at_ > end_ && reached_",
     "test": "flac_files_put_together_are_parts_of_one_song"
   },
   {
@@ -772,14 +772,14 @@
   {
     "name": "flac: a jump stays in front of another kind of sound",
     "file": "src/containers/flac_file.cpp",
-    "code": "return isOther(found) ? std::numeric_limits<int64_t>::max() : position(found);",
-    "without": "return position(found);",
+    "code": "if (!findFrame(at, high, found, bytes) || isOther(found))",
+    "without": "if (!findFrame(at, high, found, bytes))",
     "test": "flac_a_jump_stays_in_front_of_another_kind_of_sound"
   },
   {
     "name": "flac: a last frame that counts to before the first one is another stream's",
     "file": "src/containers/flac_file.cpp",
-    "code": "!isAlike || ends <= 0 || (",
+    "code": "!isAlike || position(last) < 0 || (",
     "without": "!isAlike || (",
     "test": "flac_streams_put_together_without_descriptions_are_parts_too"
   },
@@ -796,6 +796,48 @@
     "code": "isOther(frame) && !next_) {",
     "without": "isOther(frame)) {",
     "test": "flac_a_jump_finds_no_other_end_than_the_way_there_did"
+  },
+  {
+    "name": "flac: a jump goes the way that playing on has gone",
+    "file": "src/containers/flac_file.cpp",
+    "code": "isOnWay_ = frame < heard_;",
+    "without": "isOnWay_ = false;",
+    "test": "flac_where_two_frames_count_to_one_place_a_jump_takes_the_same_one_as_playing_on"
+  },
+  {
+    "name": "flac: numbers that do not rise lead no jump",
+    "file": "src/containers/flac_file.cpp",
+    "code": "            else if (!rises(at))\n                return known;\n",
+    "without": "",
+    "test": "flac_a_jump_into_the_first_of_two_files_does_not_land_in_the_second"
+  },
+  {
+    "name": "flac: nor do they with more bytes between them than their sound can have",
+    "file": "src/containers/flac_file.cpp",
+    "code": "position(found) < above\n                && (at - low.at) / (uint64_t(first_.channels) * ((width_ + 7) / 8 + 1)) <= uint64_t(more);",
+    "without": "position(found) < above && at;",
+    "test": "flac_a_jump_into_the_first_of_two_files_does_not_land_in_the_second"
+  },
+  {
+    "name": "flac: a stream behind this one is another part only once this one has ended",
+    "file": "src/containers/flac_file.cpp",
+    "code": " && reached_ >= frames_ && isMark(at_))",
+    "without": " && isMark(at_))",
+    "test": "flac_a_jump_does_not_change_how_long_the_song_is"
+  },
+  {
+    "name": "ogg: a jump goes to a page that was passed",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "isOnWay_ = frame < heard_;",
+    "without": "isOnWay_ = false;",
+    "test": "flac_inside_ogg_a_jump_goes_by_the_sound_that_was_heard_and_not_by_what_a_page_says_of_it"
+  },
+  {
+    "name": "ogg: and what is only looked at was not heard",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "std::exchange(isOnWay_, false);",
+    "without": "isOnWay_;",
+    "test": "flac_inside_ogg_a_jump_goes_by_the_sound_that_was_heard_and_not_by_what_a_page_says_of_it"
   },
   {
     "name": "wavpack: the next packet behind damage is looked for",

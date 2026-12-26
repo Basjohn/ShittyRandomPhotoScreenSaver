@@ -174,8 +174,8 @@ std::vector<Mark> frameMarks(const Bytes &file)
     return marks;
 }
 
-// The same frames in Ogg, each on a page of its own.
-Bytes inOgg(const Bytes &plain)
+// The same frames in Ogg, each on a page of its own, or behind the first two so many together.
+Bytes inOgg(const Bytes &plain, size_t together = 1)
 {
     Writer head;
     head.le(0x7F, 1).text("FLAC").le(1, 1).le(0, 1).be(1, 2).text("fLaC").be(0x00000022, 4);
@@ -190,9 +190,32 @@ Bytes inOgg(const Bytes &plain)
     for (size_t i = 0; i < pieces.size(); ++i) {
         place += pieces[i].head.samples;
         ogg.packet(pieces[i].data, place, i + 1 == pieces.size());
-        append(file, ogg.pages(true));
+        if (i < 2 || (i - 1) % together == 0)
+            append(file, ogg.pages(true));
     }
+    append(file, ogg.pages(true));
     return file;
+}
+
+// Jumps to all over the song give what playing on gives there, before it was played and afterwards, and leave its length alone.
+void proveSameFrames(const Bytes &file, const Bytes &wanted, size_t frameBytes)
+{
+    const auto frames = int64_t(wanted.size() / frameBytes);
+    for (const bool isPlayed : { false, true }) {
+        Reason reason;
+        const auto track = openTrack(file, reason);
+        CHECK(track != nullptr);
+        CHECK_SAME(track->frames(), frames);
+        if (isPlayed)
+            checkBytes(readOn(*track), wanted, frameBytes, "from the beginning");
+        for (int64_t i = 0; i < 40; ++i) {
+            const int64_t jump = frames * (i * 27 % 40) / 40 + 100;
+            const Case at((isPlayed ? "played, to frame " : "to frame ") + std::to_string(jump));
+            track->seek(jump);
+            checkBytes(readOn(*track, 7, 5000), slice(wanted, frameBytes, jump, 5000), frameBytes, "after a jump");
+        }
+        CHECK_SAME(track->frames(), frames);
+    }
 }
 
 const AddFileKind flacFiles({ "FLAC", [](const Sound &sound, const std::vector<std::string> &notes) {
@@ -540,45 +563,121 @@ TEST(flac_a_frame_header_inside_the_sound_is_not_believed)
 
 TEST(flac_a_jump_stays_in_front_of_another_kind_of_sound)
 {
-    const Sound first = makeLoud(44100, 2, 16, 30000), other = makeLoud(48000, 1, 16, 40000);
-    const Bytes one = encode(first), two = encode(other);
-    Bytes file = one;
-    append(file, two), append(file, one); // as long as the first, so nothing seems odd until the second one is reached
-    for (const int64_t jump : { int64_t(20000), int64_t(29000), int64_t(9000) }) {
-        const Case at("to frame " + std::to_string(jump));
-        Reason reason;
-        const auto track = openTrack(file, reason);
-        CHECK(track != nullptr);
-        track->seek(jump);
-        CHECK_SAME(track->position(), jump);
-        checkBytes(readOn(*track), slice(first.stored(), 4, jump, first.frames()), 4, "the first file");
-        CHECK_SAME(track->next(), uint64_t(one.size()));
+    // Behind a long silence, which takes hardly any bytes, the other one's count passes for this one's going on.
+    Sound late = makeLoud(44100, 2, 16, 240000);
+    std::fill_n(late.samples.begin(), 2 * 180000, 0);
+    for (const auto &[first, other] : { std::pair { makeLoud(44100, 2, 16, 30000), makeLoud(48000, 1, 16, 40000) }, std::pair { late, makeLoud(48000, 1, 16, 150000) } }) {
+        const Bytes one = encode(first), two = encode(other);
+        Bytes file = one;
+        append(file, two), append(file, one); // as long as the first, so nothing seems odd until the second one is reached
+        for (const int64_t part : { 20, 29, 9 }) {
+            const int64_t jump = first.frames() * part / 30;
+            const Case at("to frame " + std::to_string(jump) + " of " + std::to_string(first.frames()));
+            Reason reason;
+            const auto track = openTrack(file, reason);
+            CHECK(track != nullptr);
+            track->seek(jump);
+            CHECK_SAME(track->position(), jump);
+            checkBytes(readOn(*track), slice(first.stored(), 4, jump, first.frames()), 4, "the first file");
+            CHECK_SAME(track->next(), uint64_t(one.size()));
+        }
     }
 }
 
 TEST(flac_streams_put_together_without_descriptions_are_parts_too)
 {
-    // The first one was cut out of a longer stream, so it counts higher than the one behind it ever does.
-    const Sound first = makeLoud(44100, 2, 16, 5 * 4096 + 700), second = makeLoud(44100, 2, 16, 3 * 4096, 2);
-    Bytes file;
-    size_t border = 0;
-    for (const auto &[sound, number] : { std::pair { &first, 10000 }, std::pair { &second, 0 } }) {
-        border = file.size();
-        const std::vector<Piece> pieces = framesOf(encode(*sound, { .blockSize = 4096 }));
-        for (size_t i = 0; i < pieces.size(); ++i)
-            append(file, renumbered(pieces[i], uint64_t(number) + i, false));
+    // The first one was cut out of a longer stream, so it counts higher than the one behind it ever does. Of the shorter one
+    // only the last frame is left, and by that one's length the whole second stream lies less than one of its frames before it.
+    const Sound second = makeLoud(44100, 2, 16, 3 * 4096, 2);
+    for (const auto &[first, begins] : { std::pair { makeLoud(44100, 2, 16, 5 * 4096 + 700), 10000 }, std::pair { makeLoud(44100, 2, 16, 700), 5 } }) {
+        Bytes file;
+        size_t border = 0;
+        for (const auto &[sound, number] : { std::pair { &first, begins }, std::pair { &second, 0 } }) {
+            border = file.size();
+            const std::vector<Piece> pieces = framesOf(encode(*sound, { .blockSize = 4096 }));
+            for (size_t i = 0; i < pieces.size(); ++i)
+                append(file, renumbered(pieces[i], uint64_t(number) + i, false));
+        }
+        for (const auto &[sound, place, behind] : { std::tuple { &first, size_t(0), border }, std::tuple { &second, border, size_t(0) } }) {
+            const Case at("behind " + std::to_string(first.frames()) + " frames, the one at byte " + std::to_string(place));
+            Reason reason;
+            const auto track = openTrack(file, reason, place);
+            CHECK(track != nullptr);
+            CHECK_SAME(track->frames(), sound->frames());
+            checkBytes(readOn(*track), sound->stored(), 4, "the stream");
+            CHECK(!track->ending().failed() && track->gaps().empty());
+            CHECK_SAME(track->next(), uint64_t(behind));
+            const int64_t jump = std::min<int64_t>(3000, sound->frames() / 2);
+            track->seek(jump);
+            checkBytes(readOn(*track), slice(sound->stored(), 4, jump, sound->frames()), 4, "after a jump");
+        }
     }
-    for (const auto &[sound, place, behind] : { std::tuple { &first, size_t(0), border }, std::tuple { &second, border, size_t(0) } }) {
-        const Case at("the one at byte " + std::to_string(place));
+}
+
+TEST(flac_where_two_frames_count_to_one_place_a_jump_takes_the_same_one_as_playing_on)
+{
+    // A piece of another sound put in, with the numbers it had there. What counts back is passed over.
+    const Sound song = makeLoud(44100, 2, 16, 24 * 4096), other = makeLoud(44100, 2, 16, 24 * 4096, 2);
+    const std::vector<Piece> own = framesOf(encode(song, { .blockSize = 4096 })), foreign = framesOf(encode(other, { .blockSize = 4096 }));
+    for (const size_t behind : { size_t(12), size_t(20) }) {
+        const Case at("a piece behind frame " + std::to_string(behind));
+        Bytes file = encode(song, { .blockSize = 4096, .lengthUnknown = true });
+        file.resize(firstFrame(file));
+        for (size_t i = 0; i < own.size(); ++i) {
+            append(file, own[i].data);
+            for (size_t k = 3; i == behind && k < 11; ++k)
+                append(file, foreign[k].data);
+        }
+        proveSameFrames(file, song.stored(), 4);
+    }
+    // Two streams that do not say how long they are, and nothing else shows that they are two: once the first one has ended,
+    // the second one is heard from where that was.
+    const Sound shorter = makeLoud(44100, 2, 16, 10 * 4096, 3);
+    Bytes file = encode(shorter, { .blockSize = 4096, .lengthUnknown = true });
+    append(file, encode(song, { .blockSize = 4096, .lengthUnknown = true }));
+    Bytes wanted = shorter.stored();
+    append(wanted, slice(song.stored(), 4, shorter.frames(), song.frames()));
+    proveSameFrames(file, wanted, 4);
+}
+
+TEST(flac_a_jump_into_the_first_of_two_files_does_not_land_in_the_second)
+{
+    // Of the same length, so that nothing shows on opening that there are two. The second one may fill more bytes.
+    const int64_t frames = 60 * 4096;
+    const Sound loud = makeLoud(44100, 2, 16, frames), alike = makeLoud(44100, 2, 16, frames, 2), mixed = makeSound(44100, 2, 16, frames);
+    for (const auto &[first, second] : { std::pair { &loud, &alike }, std::pair { &loud, &mixed }, std::pair { &mixed, &loud } }) {
+        const Case at(first == &mixed ? "the first one is smaller" : second == &mixed ? "the second one is smaller" : "as large");
+        Bytes file = encode(*first, { .blockSize = 4096 });
+        append(file, encode(*second, { .blockSize = 4096 }));
+        proveSameFrames(file, first->stored(), 4);
+    }
+}
+
+TEST(flac_a_jump_does_not_change_how_long_the_song_is)
+{
+    // The second stream's last frame begins where the first one's does and ends earlier, and neither says how long it is.
+    const Sound first = makeLoud(44100, 2, 16, 3 * 4096), second = makeLoud(44100, 2, 16, 2 * 4096 + 808, 2);
+    const Sound longer = makeLoud(44100, 2, 16, 6 * 4096, 2); // the way to a jump to its end stops where it begins
+    for (const Sound *behind : { &second, &longer }) {
+        Bytes file = encode(first, { .blockSize = 4096, .lengthUnknown = true });
+        append(file, encode(*behind, { .blockSize = 4096, .lengthUnknown = true }));
         Reason reason;
-        const auto track = openTrack(file, reason, place);
+        const auto track = openTrack(file, reason);
         CHECK(track != nullptr);
-        CHECK_SAME(track->frames(), sound->frames());
-        checkBytes(readOn(*track), sound->stored(), 4, "the stream");
-        CHECK(!track->ending().failed() && track->gaps().empty());
-        CHECK_SAME(track->next(), uint64_t(behind));
-        track->seek(3000);
-        checkBytes(readOn(*track), slice(sound->stored(), 4, 3000, sound->frames()), 4, "after a jump");
+        const Bytes straight = readOn(*track);
+        const int64_t frames = track->frames();
+        const uint64_t next = track->next();
+        for (const bool isPlayed : { true, false }) {
+            const auto other = openTrack(file, reason);
+            Track &same = isPlayed ? *track : *other;
+            for (const int64_t jump : { int64_t(5000), frames - 700, frames, int64_t(100) }) {
+                const Case at((isPlayed ? "played, before " : "before ") + std::to_string(behind->frames()) + " frames, to frame " + std::to_string(jump));
+                same.seek(jump);
+                checkBytes(readOn(same), slice(straight, 4, jump, frames), 4, "after a jump");
+                CHECK_SAME(same.frames(), frames);
+                CHECK_SAME(same.next(), next);
+            }
+        }
     }
 }
 
@@ -692,6 +791,43 @@ TEST(flac_inside_ogg)
         const std::vector<Mark> marks = marksOf(file);
         proveDamage(file, sound.stored(), 0, mostLost(marks), {}, 30);
         proveGaps(file, sound.stored(), marks, { .goneFirst = false });
+    }
+}
+
+TEST(flac_inside_ogg_a_jump_goes_by_the_sound_that_was_heard_and_not_by_what_a_page_says_of_it)
+{
+    const Sound sound = makeLoud(44100, 2, 16, 24 * 4096);
+    Bytes file = inOgg(encode(sound, { .blockSize = 4096 }));
+    const std::vector<size_t> pages = pagesOf(file);
+    for (const auto &[page, by] : { std::pair { size_t(9), 5 }, std::pair { size_t(15), -9 }, std::pair { size_t(20), 4096 } }) {
+        const int64_t granule = granuleOf(file, pages[page]) + by;
+        for (int i = 0; i < 8; ++i)
+            file[pages[page] + 6 + size_t(i)] = uint8_t(uint64_t(granule) >> (8 * i));
+    }
+    mendPages(file);
+    Reason reason;
+    const auto track = openTrack(file, reason);
+    CHECK(track != nullptr);
+    checkBytes(readOn(*track), sound.stored(), 4, "from the beginning");
+    for (int64_t jump = 50; jump < sound.frames(); jump += 2048) {
+        const Case at("to frame " + std::to_string(jump));
+        track->seek(jump);
+        checkBytes(readOn(*track, 7, 5000), slice(sound.stored(), 4, jump, 5000), 4, "after a jump");
+    }
+    CHECK(track->gaps().empty());
+
+    // The second page is damaged, and what the one behind it says of its place is found by looking at more than was heard so far.
+    const Bytes good = inOgg(encode(sound, { .blockSize = 1024 }), 4);
+    const std::vector<size_t> places = pagesOf(good);
+    const auto broken = openTrack(destroyed(good, places[3] + 100, places[3] + 108), reason);
+    CHECK(broken != nullptr);
+    const Bytes straight = readOn(*broken);
+    CHECK_SAME(straight.size(), sound.stored().size());
+    CHECK_SAME(broken->gaps().size(), size_t(1));
+    for (const int64_t jump : { int64_t(7000), int64_t(12000), int64_t(50000) }) {
+        const Case at("behind damage, to frame " + std::to_string(jump));
+        broken->seek(jump);
+        checkBytes(readOn(*broken, 7, 5000), slice(sound.stored(), 4, jump, 5000), 4, "after a jump");
     }
 }
 
