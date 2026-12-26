@@ -85,7 +85,7 @@ Usage (repository venv, from the checkout holding the built module):
   [--scenes program spectrum background]
   [--photos A.png B.png] [--label n36_device_loss]
 Evidence: .artifacts/evidence/native_core/n3_6/<date>_<label>/ (summary.json; one PNG sheet per API: the frame before
-each loss, the lost frame, the frame after). Exit 0 whenever the harness ran; the verdict is the last printed line
+each loss, the lost frame, the frame after). Exit 0 for PASS, 1 for FAIL; the verdict is the last printed line
 ("N36 LOSS VERDICT PASS" or "N36 LOSS VERDICT FAIL: ...").
 """
 from __future__ import annotations
@@ -1375,7 +1375,7 @@ def main(argv: list[str] | None = None) -> int:
     missing = [p for p in args.photos if not Path(p).is_file()]
     if missing:
         print(f"N36 LOSS VERDICT FAIL: the photos are missing ({', '.join(missing)})")
-        return 0
+        return 1
     vk_validation.use_layer_path(args.layer_path, _ALLOWED_ENV)
     root = host_check._root(args.repo)
     from tools import artifact_paths
@@ -1427,7 +1427,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{name}: {reason}")
     print(f"evidence: {out / 'summary.json'}")
     print("N36 LOSS VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

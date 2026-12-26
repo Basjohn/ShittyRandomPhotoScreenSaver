@@ -16,7 +16,7 @@
       "window.titlebar.button.hover": [89, 50, 47, 188],
       "window.titlebar.button.pressed": [129, 69, 64, 218],
       "window.titlebar.close.hover": [95, 74, 34, 230],
-      "navigation.sidebar.surface": [13, 18, 30, 64],
+      "navigation.sidebar.surface": [86, 119, 199, 70],
       "navigation.tab.surface": [22, 31, 47, 74],
       "navigation.tab.text": [238, 240, 245, 255],
       "navigation.tab.hover_surface": [89, 50, 47, 118],
@@ -37,7 +37,7 @@
       "bucket.open.text": [238, 240, 245, 255],
       "bucket.open.border": [221, 151, 144, 215],
       "bucket.open.hover_surface": [89, 50, 47, 246],
-      "content.surface": [13, 18, 30, 0],
+      "content.surface": [86, 121, 200, 70],
       "panel.group.surface": [24, 34, 56, 112],
       "panel.subsection.surface": [24, 34, 56, 100],
       "panel.border": [221, 151, 144, 255],
@@ -203,44 +203,44 @@
     "shadows": {
       "input.spin_combo": {
         "blur_radius": 0.0,
-        "offset_x": 6.0,
-        "offset_y": 8.0,
-        "color": [4, 6, 11, 120],
+        "offset_x": 8.0,
+        "offset_y": 10.0,
+        "color": [4, 6, 11, 235],
         "disabled_alpha_scale": 0.4
       },
       "button.pill": {
         "blur_radius": 0.0,
-        "offset_x": 5.0,
-        "offset_y": 6.0,
-        "color": [4, 6, 11, 95],
+        "offset_x": 7.0,
+        "offset_y": 8.0,
+        "color": [4, 6, 11, 235],
         "disabled_alpha_scale": 0.4
       },
       "navigation.tab": {
         "blur_radius": 0.0,
-        "offset_x": 5.0,
-        "offset_y": 6.0,
-        "color": [4, 6, 11, 110],
+        "offset_x": 7.0,
+        "offset_y": 8.0,
+        "color": [4, 6, 11, 235],
         "disabled_alpha_scale": 0.4
       },
       "bucket.closed": {
         "blur_radius": 0.0,
-        "offset_x": 3.0,
-        "offset_y": 4.0,
-        "color": [4, 6, 11, 60],
+        "offset_x": 5.0,
+        "offset_y": 6.0,
+        "color": [4, 6, 11, 235],
         "disabled_alpha_scale": 0.4
       },
       "bucket.open": {
         "blur_radius": 0.0,
-        "offset_x": 5.0,
-        "offset_y": 6.0,
-        "color": [4, 6, 11, 105],
+        "offset_x": 7.0,
+        "offset_y": 8.0,
+        "color": [4, 6, 11, 235],
         "disabled_alpha_scale": 0.4
       },
       "text.section": {
         "blur_radius": 0.0,
         "offset_x": 2.0,
         "offset_y": 2.0,
-        "color": [4, 6, 11, 125],
+        "color": [4, 6, 11, 140],
         "disabled_alpha_scale": 0.4
       },
       "text.page": {
@@ -261,28 +261,28 @@
         "blur_radius": 0.0,
         "offset_x": 6.0,
         "offset_y": 8.0,
-        "color": [4, 6, 11, 96],
+        "color": [4, 6, 11, 235],
         "disabled_alpha_scale": 0.4
       },
       "scrollbar": {
         "blur_radius": 0.0,
         "offset_x": 4.0,
         "offset_y": 5.0,
-        "color": [4, 6, 11, 110],
+        "color": [4, 6, 11, 235],
         "disabled_alpha_scale": 0.4
       },
       "panel.group": {
         "blur_radius": 0.0,
         "offset_x": 6.0,
         "offset_y": 8.0,
-        "color": [4, 6, 11, 90],
+        "color": [4, 6, 11, 235],
         "disabled_alpha_scale": 0.4
       },
       "popup.dialog": {
         "blur_radius": 20.0,
         "offset_x": 0.0,
         "offset_y": 4.0,
-        "color": [4, 6, 11, 150],
+        "color": [4, 6, 11, 235],
         "disabled_alpha_scale": 0.4
       }
     },

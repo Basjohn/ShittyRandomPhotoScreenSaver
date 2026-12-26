@@ -51,8 +51,8 @@ Usage (repository venv, from the checkout holding the built module):
   python native/core/python/generic_mode_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds blocks reader draw framebuffer] [--label n29_generic_mode]
-Evidence: .artifacts/evidence/native_core/n2_9/<date>_<label>/ (summary.json; one PNG sheet per API). Exit 0 whenever
-the harness ran; the verdict is the last printed line ("N29 VERDICT PASS" or "N29 VERDICT FAIL: ...").
+Evidence: .artifacts/evidence/native_core/n2_9/<date>_<label>/ (summary.json; one PNG sheet per API). Exit 0 for
+PASS, 1 for FAIL; the verdict is the last printed line ("N29 VERDICT PASS" or "N29 VERDICT FAIL: ...").
 """
 from __future__ import annotations
 
@@ -1652,7 +1652,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"vulkan against opengl: {cross}")
     print(f"evidence: {out / 'summary.json'} (the work folder holds the frames: delete it once judged)")
     print("N29 VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

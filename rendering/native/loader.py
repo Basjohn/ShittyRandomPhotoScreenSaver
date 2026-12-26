@@ -44,12 +44,13 @@ from rendering.native.packet_reader import (
     schema_table_differences,
 )
 from rendering.native.mode import NativeMode, mode_blocks, program_json, schema_table_entry
+from rendering.native.pipelines import Pipelines
 from rendering.native.spectrum import NativeSpectrum, spectrum_block
 
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 91  # the core names the limits both sides hold, and answers for a card's upscalers alone (26 Dec).
+EXPECTED_ABI = 92  # every pipeline noted as a recipe, and made again from a list (rendering/native/pipelines.py; 26 Dec).
 HOST_KINDS = ("window", "hidden")
 
 
@@ -138,6 +139,11 @@ class NativeCore:
             raise TypeError(f"a backdrop is placed in a live QQuickItem, not {type(parent).__name__}")
         handle, address = self.module.backdrop_create(shiboken6.getCppPointer(parent)[0], bool(parked))
         return NativeBackdrop(self.module, handle, address)
+
+    @property
+    def pipelines(self) -> Pipelines:
+        """Every pipeline the core makes, noted, and made again from the notes (ABI 92)."""
+        return Pipelines(self.module)
 
     def composite_live(self) -> dict:
         """Composite items, surfaces and their QRhi objects alive in the process, the native Spectrum's and the generic

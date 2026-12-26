@@ -56,6 +56,16 @@ SETTINGS_TEXT_STACKS: tuple[tuple[str, tuple[str, ...], bool], ...] = (
     ("about.notice.text", (*_CONTENT, "about.card.surface", "about.notice.surface"), False),
 )
 
+# (shadow token, the surfaces its shadow falls on). A shadow falls on every stack named for it. The scrollbar casts none.
+SETTINGS_SHADOW_STACKS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("button.pill", _CONTENT), ("button.pill", _GROUP), ("button.pill", _SUBSECTION),
+    ("input.spin_combo", _GROUP), ("input.spin_combo", _SUBSECTION),
+    ("navigation.tab", _SIDEBAR), ("bucket.closed", _GROUP), ("bucket.open", _GROUP),
+    ("panel.group", _CONTENT), ("shell.panel", _SHELL), ("popup.dialog", _CONTENT),
+    ("text.title", (*_SHELL, "window.titlebar.surface")), ("text.page", _CONTENT),
+    ("text.section", _CONTENT), ("text.section", _GROUP),
+)
+
 
 # Neutral fill parents follow the existing QSS/component owners. Shared controls
 # keep their independent state recipe where they occur under different parents.

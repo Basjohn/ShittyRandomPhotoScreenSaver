@@ -17,8 +17,9 @@ Display 0 is rare: the lead only, through ``--allow-primary``, never in a test, 
   input, and the system cursor is never moved; an event filter records what the window received;
 * **logs and the frame trace** (``--frame-trace`` is always on) in the run folder, ``d1_state.json`` (reveal, every
   step and its result, the self-exit), ``summary.json`` and a verdict;
-* **cold native pipelines** with ``--salt-packs``: every shader pack the saver hands the native core salted with one
-  salt for the run (``tools/pack_salt.py``, harness only), recorded in ``plan.json`` and ``pack_salt.json``.
+* **cold native pipelines** with ``--salt``: every shader the native core gives the driver carries one number for the run
+  (the core's own among them; recipes, keys and pictures stay), so no cache has seen them. The number is in
+  ``plan.json``, what the core made of them, and who waited, in ``pipelines.json``.
 
 Fail closed, everything torn down on every path:
 
@@ -60,6 +61,7 @@ import json
 import os
 import re
 import runpy
+import secrets
 import subprocess
 import sys
 import threading
@@ -71,7 +73,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from tools import artifact_paths, evidence_media, pack_salt  # noqa: E402
+from tools import artifact_paths, evidence_media  # noqa: E402
 from tools import visualizer_live_check as live_check  # noqa: E402
 from tools.live_check_settings_roundtrip import EXIT_AFTER_REASON  # noqa: E402
 from tools.run_matrix import FAULT_RE, SAFE_FLAGS  # noqa: E402
@@ -1542,11 +1544,9 @@ def _runner(args) -> int:
     if getattr(args, "showcase_session", None):
         from tools import showcase_session         # a showcase's slides, one after the other, inside this saver process
         showcase_session.install(args.showcase_session, out=out, driver=driver)
-    salter = None
-    if getattr(args, "salt_packs", None) is not None:
-        # Step 6 rung 3: every pack this process hands the native core salted (tools/pack_salt.py), before the app.
-        salter, _uninstall = pack_salt.install(args.salt_packs, floats=args.salt_floats,
-                                               record_path=out / pack_salt.RECORD_NAME)
+    salted: list = []
+    if getattr(args, "salt", None) is not None:
+        salt_the_core(args.salt, salted)
     try:
         with contextlib.ExitStack() as stack:
             if args.clip != "system":
@@ -1555,9 +1555,35 @@ def _runner(args) -> int:
                                                   seconds=args.seconds, app_args=args.app_arg)
             runpy.run_path(str(ROOT / entry), run_name="__main__")
     finally:
-        if salter is not None:
-            salter.write(out / pack_salt.RECORD_NAME)
+        for core in salted:
+            (out / "pipelines.json").write_text(json.dumps(core.pipelines.state(), indent=1), encoding="utf-8")
     return 0
+
+
+def salt_the_core(salt: int, cores: list) -> None:
+    """The salt set on the native core as the app loads it, before it makes a device; the core goes into ``cores``."""
+    from rendering.native import loader
+
+    checked = loader.checked
+
+    def salted(*args, **kwargs):
+        core = checked(*args, **kwargs)
+        if not cores:
+            core.pipelines.salt(salt)
+            cores.append(core)
+        return core
+
+    loader.checked = salted
+
+
+def parse_salt(text: str) -> int:
+    """``random``, or a nonzero 32-bit number (decimal or 0x hex), as ``--salt`` takes it."""
+    if text.strip().lower() == "random":
+        return secrets.randbelow(0xFFFFFFFF) + 1
+    value = int(text, 0)
+    if not 0 < value <= 0xFFFFFFFF:
+        raise ValueError(f"a salt is a nonzero 32-bit number, not {text}")
+    return value
 
 
 # -- parent: launch, guard, watchdog, teardown, verdict -----------------------------------------------------------------
@@ -1579,8 +1605,8 @@ def runner_command(args, out: Path) -> list[str]:
     command += [f"--step={step.text()}" for step in args.step]
     command += [f"--crop={name}" for name in args.crop]
     command += [f"--setting={key}={json.dumps(value)}" for key, value in args.setting]
-    if getattr(args, "salt_packs", None) is not None:
-        command += [f"--salt-packs={args.salt_packs}"] + (["--salt-floats"] if args.salt_floats else [])
+    if getattr(args, "salt", None) is not None:
+        command += [f"--salt={args.salt}"]
     if getattr(args, "studio_session", None):
         command += [f"--studio-session={args.studio_session}"]
     if getattr(args, "showcase_session", None):
@@ -1887,15 +1913,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--out", type=artifact_paths.evidence_arg,
                         help="output folder (default .artifacts/evidence/display/d1_run/<YYYYMMDD>_<label>)")
     parser.add_argument("--label", help="run label for the default output folder")
-    parser.add_argument("--salt-packs", nargs="?", const="random", metavar="SALT",
-                        help="harness (step 6 rung 3): every shader pack the saver hands the native core salted with "
-                             "one salt for the run (default random; or 1..0xFFFFFFFF to repeat one), so its native "
-                             "pipelines are new to every cache (tools/pack_salt.py; the salt is in plan.json and "
-                             "pack_salt.json; the core's built-in shaders, QML's packs and OpenGL are not salted)")
-    parser.add_argument("--salt-floats", action="store_true",
-                        help="with --salt-packs: also flip the low mantissa bit of every float constant (rung 1's "
-                             "third salt; changes the drawn image by one ulp, so only when the first two did not "
-                             "make the pipelines cold)")
+    parser.add_argument("--salt", nargs="?", const="random", metavar="NUMBER",
+                        help="harness: every shader the native core gives the driver carries NUMBER (default a random "
+                             "one; 1..0xFFFFFFFF repeats one), so its pipelines are new to every cache. Vulkan's only; "
+                             "not Qt Quick's own. In plan.json; pipelines.json says who made them and who waited")
     parser.add_argument("--studio-session", metavar="JSON",
                         help="harness: the Studio session tools/studio_harness.py drives inside the saver (Settings "
                              "opened by the run's key step, the Studio button, a mode switch, the exits); set by that "
@@ -1951,13 +1972,11 @@ def parse_args(argv=None):
     if args.private_desktop and (args.hidden or args.allow_primary or args.second_display_visible):
         parser.error("--private-desktop shows nothing on any display: it needs none of --hidden, --allow-primary and "
                      "--second-display-visible")
-    if args.salt_floats and args.salt_packs is None:
-        parser.error("--salt-floats needs --salt-packs")
-    if args.salt_packs is not None:
+    if args.salt is not None:
         try:
-            args.salt_packs = pack_salt.parse_salt(args.salt_packs)     # "random" drawn once, in the parent
+            args.salt = parse_salt(args.salt)                    # "random" drawn once, in the parent
         except ValueError as exc:
-            parser.error(f"--salt-packs: {exc}")
+            parser.error(f"--salt: {exc}")
     if not args.updates and not args.runner:
         # No automatic Gmail, Reddit or Weather retrieval unless asked (main.py's documented scope). News feeds still
         # fetch live under --noupdates: a run that must be offline turns its Feeds widgets off by --setting.
@@ -2044,7 +2063,7 @@ def main(argv=None) -> int:
                 "hidden": args.hidden, "private_desktop": desktop.name if desktop is not None else None,
                 "with_hidden_display": args.with_hidden_display,
                 "diag": args.diag, "app_arg": args.app_arg, "clip": args.clip,
-                "salt_packs": args.salt_packs, "salt_floats": args.salt_floats,
+                "salt": args.salt,
                 "studio_session": json.loads(args.studio_session) if args.studio_session else None,
                 "destination": str(destination)}
         (out / "plan.json").write_text(json.dumps(plan, indent=1), encoding="utf-8")

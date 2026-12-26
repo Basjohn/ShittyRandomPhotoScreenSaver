@@ -45,7 +45,7 @@ Usage (repository venv, from the checkout holding the built module):
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan d3d11 d3d12] [--rounds off scaling window trace] [--label n26_timer]
 Evidence: .artifacts/evidence/native_core/n2_6/<date>_<label>/ (summary.json, one frame-trace report per API). Exit 0
-whenever the harness ran; the verdict is the last printed line ("N26 VERDICT PASS" or "N26 VERDICT FAIL: ...").
+for PASS, 1 for FAIL; the verdict is the last printed line ("N26 VERDICT PASS" or "N26 VERDICT FAIL: ...").
 """
 from __future__ import annotations
 
@@ -676,7 +676,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"forms: {'PASS' if forms['pass'] else 'FAIL'} (Vulkan over OpenGL per draw: {forms.get('ratio')})")
     print(f"evidence: {out / 'summary.json'}")
     print("N26 VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

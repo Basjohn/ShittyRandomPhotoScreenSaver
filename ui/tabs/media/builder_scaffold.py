@@ -58,42 +58,28 @@ def bind_color_button(
     button.color_changed.connect(_on_color)
 
 
-def _build_collapsible_bucket_core(
+def build_collapsible_bucket(
     tab: "VisualizerSettingsContextMixin",
     target_layout: QVBoxLayout,
     *,
-    mode_provider: Callable[[], str],
-    host_mode_key: str,
+    mode_key: str,
     bucket_key: str,
     title: str,
     helper_text: str,
-    initial_expanded: bool | None = None,
-) -> tuple[QWidget, QVBoxLayout, QToolButton]:
-    """Create one Visualizer Custom bucket using the shared accordion contract."""
+) -> QVBoxLayout:
+    """One persisted Visualizer bucket under the shared accordion contract; the layout of its body is returned.
 
-    host = QWidget()
-    host.setObjectName(f"{host_mode_key}_bucket_{bucket_key}")
-    host.setProperty("bucketTitle", title)
+    Its rows stand in ``target_layout``'s own widget, never in one that is only as high as they are: Qt cuts what a widget
+    draws at its parent's edge, and a closed bucket then lost the shadow below it."""
 
-    host_layout = QVBoxLayout(host)
-    host_layout.setContentsMargins(0, 0, 0, 0)
-    host_layout.setSpacing(8)
-
-    # Stable accessory buckets are constructed before any lazy mode body exists.
-    # Their active mode may not own this bucket at all (for example Bubble does
-    # not own Bar Appearance, and Sphere does not own Rainbow).  In that case
-    # the caller supplies an inert bootstrap state; the real per-mode state is
-    # applied synchronously when the accessory is placed into a compatible body.
-    mode = str(mode_provider()).strip().lower()
-    expanded = (
-        bool(tab.get_visualizer_bucket_state(mode, bucket_key))
-        if initial_expanded is None
-        else bool(initial_expanded)
-    )
+    rows = QVBoxLayout()
+    rows.setSpacing(8)
+    target_layout.addLayout(rows)
+    expanded = bool(tab.get_visualizer_bucket_state(mode_key, bucket_key))
 
     toggle_row = QHBoxLayout()
-    toggle_row.setContentsMargins(0, 0, 0, 0)
     toggle_row.setSpacing(8)
+    rows.addLayout(toggle_row)
 
     toggle = BucketToggle()
     toggle.setText(title)
@@ -109,14 +95,13 @@ def _build_collapsible_bucket_core(
     helper.setWordWrap(True)
     toggle_row.addWidget(helper, 1)
     toggle_row.addStretch()
-    host_layout.addLayout(toggle_row)
 
     body = BucketTreeBody()
     toggle._srpss_bucket_body = body
     body_layout = QVBoxLayout(body)
     body_layout.setContentsMargins(BUCKET_CHILD_INDENT, 0, 0, 8)
     body_layout.setSpacing(shared_styles.BUCKET_ROW_SPACING)
-    host_layout.addWidget(body)
+    rows.addWidget(body)
 
     def _apply_visual_state(checked: bool) -> None:
         toggle.setArrowType(Qt.DownArrow if checked else Qt.RightArrow)
@@ -127,7 +112,7 @@ def _build_collapsible_bucket_core(
         toggle,
         scope_owner=tab,
         apply_visual_state=_apply_visual_state,
-        scope_key=lambda: ("visualizer", str(mode_provider()).strip().lower()),
+        scope_key=("visualizer", mode_key),
     )
 
     def _apply_state(checked: bool) -> None:
@@ -137,64 +122,11 @@ def _build_collapsible_bucket_core(
         _apply_visual_state(checked)
         setter = getattr(tab, "set_visualizer_bucket_state", None)
         if callable(setter):
-            setter(str(mode_provider()).strip().lower(), bucket_key, checked)
+            setter(mode_key, bucket_key, checked)
 
     toggle.toggled.connect(_apply_state)
     _apply_visual_state(expanded)
-
-    target_layout.addWidget(host)
-    return host, body_layout, toggle
-
-
-def build_collapsible_bucket(
-    tab: "VisualizerSettingsContextMixin",
-    target_layout: QVBoxLayout,
-    *,
-    mode_key: str,
-    bucket_key: str,
-    title: str,
-    helper_text: str,
-) -> tuple[QWidget, QVBoxLayout]:
-    """Create a persisted Visualizer Custom bucket for one canonical mode."""
-
-    host, body_layout, _toggle = _build_collapsible_bucket_core(
-        tab,
-        target_layout,
-        mode_provider=lambda _mode=mode_key: _mode,
-        host_mode_key=mode_key,
-        bucket_key=bucket_key,
-        title=title,
-        helper_text=helper_text,
-    )
-    return host, body_layout
-
-
-def build_dynamic_collapsible_bucket(
-    tab: "VisualizerSettingsContextMixin",
-    target_layout: QVBoxLayout,
-    *,
-    mode_provider: Callable[[], str],
-    host_mode_key: str,
-    bucket_key: str,
-    title: str,
-    helper_text: str,
-) -> tuple[QWidget, QVBoxLayout, QToolButton]:
-    """Create a stable accessory bucket whose persistence follows active mode."""
-
-    return _build_collapsible_bucket_core(
-        tab,
-        target_layout,
-        mode_provider=mode_provider,
-        host_mode_key=host_mode_key,
-        bucket_key=bucket_key,
-        title=title,
-        helper_text=helper_text,
-        # Dynamic accessories begin parked and hidden.  Do not consult the
-        # currently persisted mode here: it may not own this accessory.
-        # _place_custom_accessories() applies the canonical state once the
-        # accessory is attached to a compatible lazy body.
-        initial_expanded=False,
-    )
+    return body_layout
 
 
 def build_mode_body(

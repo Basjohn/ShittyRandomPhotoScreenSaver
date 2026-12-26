@@ -132,6 +132,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
+- **Until the operator is back (26 Dec, night; their displays are off):** "I am going to trust the judgement of the both
+  of you and when I return simply show me a comparison series of panels for theme shadows. You can freely merge and push
+  in that time". So the lead and the Visual Auditor decide together, the dark themes' shadows and the near-black panels
+  included; everything that passes both looks and its tests is merged and pushed. Still their word alone: what is closed
+  (the ice on the bubbles, the glass), reactivity, sound, a product build. Kept ready for their return: the shadows
+  before and after, four pages (`.artifacts/evidence/settings/20261226_dark_shadows_series/`).
 - **What waits for an answer from the operator (never nag):** whether each bubble also starts clear and freezes as it
   rises (on a yes: an own Studio setting, old ice never regrown); a page of general lessons from Concrete Rain, offered;
   pictures without a reaction yet (Crescent Gap, the slots' previews, the Settings pages' alignment, the alley's smooth
@@ -182,8 +188,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     core is to be improved and refined, "the whole reason we built the native cores"). Each change is built when it is
     ready and waits for no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
     1. [x] [Steps 2 to 6](Docs/Tasks/NativeCoreOneBuild.md): in main since 26 Dec (ABI 90 and 91).
-    2. [ ] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
-           preparation needs. The design's second audit is answered (26 Dec).
+    2. [x] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
+           preparation needs (ABI 92, 26 Dec: a cold first start of Rain Slick holds the window 49 ms, before 335).
+           First in line now: [ ] what its audit asks before the first list, one small change of the core, on the same
+           page.
     3. [ ] The count of what a frame does (the [drawing core's
        audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), 6), and what it proves: a transition's frame no longer
        checks its whole program (7, with 14's first cut).
@@ -205,8 +213,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [x] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
        Dec).
     3. [x] [Concrete Rain's small controls](Docs/Tasks/Design/Concrete_Rain.md) and its darker pipe (26 Dec).
-    4. [ ] The dark themes' [shadows that cannot be seen](Docs/Tasks/SideDefects.md) (operator, 26 Dec: "Why is there no
-       shadow in the dark version there?"): before and after as pictures to the operator first.
+    4. [x] The dark themes' [shadows that could not be seen](Docs/Tasks/SideDefects.md) (26 Dec): every one is clear
+       now, eight near-black themes got lighter panels for it, and closed buckets and group titles keep their whole
+       edge.
     5. [ ] [Idle or Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) for a Visualizer
        while nothing plays (operator, 26 Dec; decision 22), with its one question in Guided Setup. The player's open
        Settings use the same thing later.

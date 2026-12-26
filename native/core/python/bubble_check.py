@@ -26,7 +26,7 @@ Usage (repository venv, from the checkout holding the built module):
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers [--label n51_bubble]
   python native/core/python/bubble_check.py ... --label n51_bubble --control skipped_release
 Evidence: .artifacts/evidence/native_core/n5_1_bubble/<date>_<label>/ (summary.json, summary_control_<name>.json).
-Exit 0 whenever the harness ran; the verdict is the last printed line.
+Exit 0 for PASS, 1 for FAIL; the verdict is the last printed line.
 """
 from __future__ import annotations
 

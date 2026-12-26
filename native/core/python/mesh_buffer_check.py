@@ -78,8 +78,8 @@ Usage (repository venv, from the checkout holding the built module):
    stream_ring]
   [--label n32_mesh_buffers]
   [--ring-payloads waveform_288KiB waveform_288KiB_used_4KiB ...]
-Evidence: .artifacts/evidence/native_core/n3_2/<date>_<label>/ (summary.json; sheet_<api>.png). Exit 0 whenever the
-harness ran; the verdict is the last printed line ("N32 VERDICT PASS" or "N32 VERDICT FAIL: ...").
+Evidence: .artifacts/evidence/native_core/n3_2/<date>_<label>/ (summary.json; sheet_<api>.png). Exit 0 for PASS,
+1 for FAIL; the verdict is the last printed line ("N32 VERDICT PASS" or "N32 VERDICT FAIL: ...").
 """
 from __future__ import annotations
 
@@ -1705,7 +1705,7 @@ def main(argv: list[str] | None = None) -> int:
                                       and "pass" in v}))
     print(f"evidence: {out / 'summary.json'} (the work folder holds the frames and packs: delete it once judged)")
     print("N32 VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

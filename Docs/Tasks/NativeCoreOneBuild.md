@@ -278,7 +278,7 @@ did), `tests/test_native_core_jobs.py` (the units given back) and `tests/test_na
 tried again) on the module. For the lead, on a card: `tests/test_eb_whole_scene_upscale.py`, where after 25 resizes
 with the frames lifted each view must be of the targets that stand;
 `compute_pass_check.py --rounds latch`, new, where a buffer no device can make fails once in 30 records, not 30 times;
-`timer_check.py`; `pipeline_prime_check.py` and `job_service_check.py` for the threads' end. The control of the latch's
+`timer_check.py`; `job_service_check.py` for the threads' end. The control of the latch's
 round is a core before this step with its own tree, `compute_pass_check.py` copied into it.
 
 - **Left out on purpose:** a kept `QVulkanDeviceFunctions` for the barriers of our own (`targets.cpp`). The lookup is a
@@ -286,18 +286,55 @@ round is a core before this step with its own tree, `compute_pass_check.py` copi
 
 ## Step 7. Mesh pipelines are made ahead, and the core notes and remakes its pipelines
 
-- [ ] The pipeline of the Waveform's stones is made in the window's frame: no recipe for it reaches the compile threads
-  (`mode_content.cpp`, `queuePrimes`), and it is created without a pipeline cache (`mesh_shader_pass.cpp:546`). One
-  frame of 378 ms with a shader new to the driver, 1.5 ms with a known one ([found with R-314](SideDefects.md)). It is
-  primed beside the others. (The core's cache stays out: QRhi has no public way to share its own, and a driver that
-  knows the shader answers in 1.5 ms.) General, for any mesh pass: the [ice crystals](Design/N6_8_Crystals.md) are its
-  next user.
-- [ ] What the [design of shaders that prepare themselves](Design/Shader_Preparation.md#what-the-core-gives) needs of
-  the core goes into the same step, each with its control: the six points there, the second audit's answers included (26
-  Dec).
+Built as ABI 92 on 26 December and read, audited and proved on the card the same day.
 
-**Proof:** a mesh pass with a shader new to the driver: the build runs on the service's thread and no frame waits for
-it. Control: the core before the change. The lead runs what draws.
+- [x] **Mesh pipelines are made ahead, for any mesh pass.** The Waveform's stones were compiled in the window's frame:
+  no recipe for them reached the compile threads. One frame of 378 ms with a shader new to the driver, 1.5 ms with a
+  known one ([found with R-314](SideDefects.md)). A mesh pass's state is now a recipe like any other's
+  (`pipeline_recipe.h`), so it is primed beside the others. (The core's cache stays out: QRhi has no public way to share
+  its own, and a driver that knows the shader answers in 1.5 ms.) The [ice crystals](Design/N6_8_Crystals.md) are its
+  next user.
+- [x] **The six points of the [design of shaders that prepare
+  themselves](Design/Shader_Preparation.md#what-the-core-gives),** each with its control. Where the core differs from
+  the design's words, [the design says so](Design/Shader_Preparation.md#where-the-core-differs-from-these-words).
+- [x] **What it replaces is gone:** the test probe in the core with its check script, and `tools/pack_salt.py`, whose
+  salt changed the shaders' names and did not reach the core's own. `tools/d1_run.py --salt` asks the door instead.
+
+**Proof without a card:** `tests/test_native_core_pipelines.py` and the lists in `tests/test_native_core_jobs.py`.
+
+**For the lead, on a card:** `pipeline_door_check.py` (its first lines say what each round shows), and the gain itself:
+`tools/d1_run.py --salt` with the Waveform's stones, whose `pipelines.json` must count no `long` pipeline of the
+window's, where the core before the change counts one of some 378 ms.
+
+**Proved by the lead, 26 Dec, on the 4090:** a cold first start of Rain Slick (the Waveform with stones), every shader
+new to the driver: the window's thread was held 335 ms at the longest with ABI 91 and 49 ms with ABI 92; all 16 long
+compiles (11.3 s together) ran on the compile threads, none in the window's frame. The door's rounds, the mesh, job
+service and device-loss checks pass, and each of the ten modes draws.
+
+**Its audit (26 Dec): nothing breaks what the product does.** Threads, lifetimes, twins, the key, parity and debt are
+sound. Before the app hands over its first list, in one small change of the core:
+
+- [ ] **A recipe from outside is believed about its own shaders.** `readRecipe` lets every kind carry any stage, also
+      twice, and the capabilities and mesh limits come from the bytes, never compared with the code that is found, so
+      one changed word lets a shader the card cannot do reach the driver. Each kind only its own stages, each once; the
+      code found decides what is asked of the card; a list's entry carries its key and is refused when the bytes hash
+      to another.
+- [ ] **Lists fill the compile threads' cache files.** `savePipelineCache` has no limit, and the next start throws away
+      a file over 32 MB, with what the modes had in it. Lists compile without a file, or a blob over the limit is not
+      written.
+- [ ] A second label is not told of its field's keys (`pipelinesUsedBy` finds only what belongs to the content); a
+      dropped list keeps its packs until its ticket is given back; stand-ins that fail say "failed" though the driver
+      was never asked; `_listed` in `rendering/native/pipelines.py` turns a single pack into zero bytes.
+- [ ] The device's function table is fetched once when a compile thread is set up, not in every mesh layout, outside the
+      lock of the instance that all windows share.
+- [ ] **Tests that would fail if it were wrong, without a card:** the render pass in the key, a mesh pass handed to the
+      compile threads, damaged recipes all the way to `supply`, a stop with a list in flight, the preparer's thread.
+- [ ] `pipeline_door_check.py --rounds prepare` looks for the prepared pipelines in a program that ran before them,
+      which no driver answers ([measured](Design/Shader_Preparation.md#what-was-measured-first)): it must start a new
+      one. Its two `is_found_by_the_next_window` checks fail until then; a new program finds them in 9 ms instead of
+      525.
+- [ ] The app's end must not wait for a list's compile: it is the app's part of the design (its end by
+      `pipelines_in_flight`), and comes before the first list too.
 
 ## What every step owes
 

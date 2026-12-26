@@ -39,8 +39,8 @@ Usage (repository venv, from the checkout holding the built module):
   python native/core/python/fullscreen_pass_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds shape draw textures timing] [--photos A.png B.png] [--label n4a_fullscreen_pass]
-Evidence: .artifacts/evidence/native_core/n4_a/<date>_<label>/ (summary.json; one PNG sheet per API). Exit 0 whenever
-the harness ran; the verdict is the last printed line ("N4A VERDICT PASS" or "N4A VERDICT FAIL: ...").
+Evidence: .artifacts/evidence/native_core/n4_a/<date>_<label>/ (summary.json; one PNG sheet per API). Exit 0 for
+PASS, 1 for FAIL; the verdict is the last printed line ("N4A VERDICT PASS" or "N4A VERDICT FAIL: ...").
 """
 from __future__ import annotations
 
@@ -1162,7 +1162,7 @@ def main(argv: list[str] | None = None) -> int:
     missing = [p for p in args.photos if not Path(p).is_file()]
     if missing:
         print(f"N4A VERDICT FAIL: the photos are missing ({', '.join(missing)}); pass two with --photos")
-        return 0
+        return 1
     vk_validation.use_layer_path(args.layer_path, _ALLOWED_ENV)
     root = host_check._root(args.repo)
     from tools import artifact_paths
@@ -1214,7 +1214,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"vulkan against opengl: { {k: v for k, v in cross.items() if k != 'differing'} }")
     print(f"evidence: {out / 'summary.json'} (the work folder holds the frames: delete it once judged)")
     print("N4A VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
