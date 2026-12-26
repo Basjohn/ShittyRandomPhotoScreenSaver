@@ -84,17 +84,6 @@ OverlayWidget {
             ? String(value.alignment) : String(fallback || "left")
     }
     readonly property bool headerFlipped: childAlignment("header", "left") === "right"
-    // One family-authored left/right rail projection for the painted metric
-    // internals. The only editable metric role is their common outer stack.
-    // No mirror transforms, scene lookup, polling or second layout authority.
-    function metricRoleX(roleId, panelWidth, roleWidth) {
-        if (roleId === "metric_labels" || roleId === "metric_details")
-            return headerFlipped ? panelWidth - 18.0 - roleWidth : 18.0
-        if (roleId === "metric_values")
-            return headerFlipped ? 16.0 : panelWidth - 16.0 - valueLaneWidth
-        // Tracks remain a full-width authored rail in either orientation.
-        return 18.0
-    }
     function childAnchor(roleId) {
         const value = childRecord(roleId)
         return value && value.anchor !== undefined ? String(value.anchor) : ""
@@ -130,10 +119,6 @@ OverlayWidget {
     readonly property real metricPanelX: 16.0 + childOffsetX("metric_panels")
     readonly property real metricPanelYOffset: childOffsetY("metric_panels")
     readonly property real metricStep: metricPanelHeight + metricGap
-    readonly property real valueLaneWidth: Math.min(
-        190.0,
-        118.0 + Math.max(0.0, metricPanelWidth + 32.0 - 520.0) * 0.20
-    )
     readonly property real representativePanelY: metricAreaTop + metricPanelYOffset
     // The parent/custom owner may shorten the authored content extent without
     // changing which metrics the user chose to monitor. Admit complete painted
@@ -284,167 +269,12 @@ OverlayWidget {
         height: Math.max(6.0, headerSeparator.height)
     }
 
-    component MetricPanel: Rectangle {
-        id: panel
-        required property string objectPrefix
-        required property string metricLabel
-        required property string metricValue
-        required property string metricDetail
-        required property real metricPercent
-        required property color accentColor
-        property bool showTrack: true
-        property real rowShare: 1.0
-
+    component MetricPanel: SystemStatsRow {
+        systemStatsModel: statsRoot.systemStatsModel
         width: statsRoot.metricPanelWidth
-        height: statsRoot.metricPanelHeight * rowShare
-        clip: rowShare < 1.0
-        radius: 10.0
-        color: statsRoot.systemStatsModel.tileColor
-        // The runs below sit on this fill: their ink is judged on it with its row (ShadowedText).
-        readonly property Item textLegibilityRow: panelLegibilityRow
-        // The Feed tile's hairline (invisible under Borderless), not an accent-tinted stroke.
-        border.color: statsRoot.systemStatsModel.headerBorderColor
-        border.width: statsRoot.scaleAwareStrokeWidth(1.0)
-
-        // On a surface material: one rounded row filling the panel (its fill is the
-        // underlay), drawn over the panel fill and under the
-        // text, concentric with the panel's corners. Inactive on Normal.
-        LegibilityRow {
-            id: panelLegibilityRow
-            objectName: panel.objectPrefix + "LegibilityRow"
-            readonly property real inset: panel.border.width + 2.0
-            x: inset
-            y: inset
-            z: 0
-            width: Math.max(0.0, panel.width - 2.0 * inset)
-            height: Math.max(0.0, panel.height - 2.0 * inset)
-            radius: Math.max(0.0, panel.radius - inset)
-            primaryColor: statsRoot.systemStatsModel.textColor
-            secondaryColor: statsRoot.systemStatsModel.mutedTextColor
-            tertiaryColor: panel.accentColor
-            underlayColor: panel.color
-        }
-
-        ShadowedText {
-            objectName: panel.objectPrefix + "Label"
-            readonly property real baseY: Math.min(
-                18.0, 9.0 + Math.max(0.0, panel.height - 72.0) * 0.10
-            )
-            readonly property real baseWidth: Math.max(
-                180.0, parent.width - statsRoot.valueLaneWidth - 54.0
-            )
-            x: statsRoot.metricRoleX("metric_labels", panel.width, width)
-            y: baseY
-            width: Math.max(1.0, baseWidth)
-            height: Math.max(1.0, 22.0)
-            text: panel.metricLabel
-            color: panel.accentColor
-            font.family: statsRoot.systemStatsModel.fontFamily
-            font.pointSize: statsRoot.systemStatsModel.fontSize * 0.80
-            font.bold: true
-            horizontalAlignment: statsRoot.headerFlipped
-                ? Text.AlignRight : Text.AlignLeft
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            shadowEnabled: statsRoot.systemStatsModel.textShadowEnabled
-            shadowSoft: statsRoot.systemStatsModel.textShadowSoft
-            shadowColor: statsRoot.systemStatsModel.textShadowColor
-            shadowOffsetX: statsRoot.systemStatsModel.textShadowOffsetX
-            shadowOffsetY: statsRoot.systemStatsModel.textShadowOffsetY
-        }
-
-        // Where the name, the detail and the value end.
-        readonly property real textBottom: detailText.y + detailText.height
-
-        ShadowedText {
-            id: detailText
-            objectName: panel.objectPrefix + "Detail"
-            readonly property real baseY: Math.min(
-                parent.height - 31.0,
-                31.0 + Math.max(0.0, panel.height - 72.0) * 0.30
-            )
-            readonly property real baseWidth: Math.max(
-                100.0, parent.width - statsRoot.valueLaneWidth - 54.0
-            )
-            x: statsRoot.metricRoleX("metric_details", panel.width, width)
-            y: baseY
-            width: Math.max(1.0, baseWidth)
-            height: Math.max(1.0, 22.0)
-            text: panel.metricDetail
-            color: statsRoot.systemStatsModel.mutedTextColor
-            font.family: statsRoot.systemStatsModel.fontFamily
-            font.pointSize: statsRoot.systemStatsModel.fontSize * 0.70
-            horizontalAlignment: statsRoot.headerFlipped
-                ? Text.AlignRight : Text.AlignLeft
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            shadowEnabled: statsRoot.systemStatsModel.textShadowEnabled
-            shadowSoft: statsRoot.systemStatsModel.textShadowSoft
-            shadowColor: statsRoot.systemStatsModel.textShadowColor
-            shadowOffsetX: statsRoot.systemStatsModel.textShadowOffsetX
-            shadowOffsetY: statsRoot.systemStatsModel.textShadowOffsetY
-        }
-
-        ShadowedText {
-            objectName: panel.objectPrefix + "Value"
-            readonly property real baseY: Math.min(
-                17.0, 8.0 + Math.max(0.0, panel.height - 72.0) * 0.10
-            )
-            x: statsRoot.metricRoleX("metric_values", panel.width, width)
-            y: baseY
-            width: Math.max(1.0, statsRoot.valueLaneWidth)
-            height: Math.max(1.0, 37.0)
-            text: panel.metricValue
-            color: statsRoot.systemStatsModel.textColor
-            font.family: statsRoot.systemStatsModel.fontFamily
-            font.pointSize: statsRoot.systemStatsModel.fontSize * 1.58
-            font.bold: true
-            horizontalAlignment: !statsRoot.headerFlipped
-                ? Text.AlignRight : Text.AlignLeft
-            verticalAlignment: Text.AlignVCenter
-            fontSizeMode: Text.HorizontalFit
-            minimumPointSize: 9.0
-            shadowEnabled: statsRoot.systemStatsModel.textShadowEnabled
-            shadowSoft: statsRoot.systemStatsModel.textShadowSoft
-            shadowColor: statsRoot.systemStatsModel.textShadowColor
-            shadowOffsetX: statsRoot.systemStatsModel.textShadowOffsetX
-            shadowOffsetY: statsRoot.systemStatsModel.textShadowOffsetY
-        }
-
-        Rectangle {
-            id: metricTrack
-            objectName: panel.objectPrefix + "Track"
-            readonly property real baseBottomMargin: Math.min(
-                14.0, 8.0 + Math.max(0.0, panel.height - 72.0) * 0.08
-            )
-            readonly property real baseY: panel.height - baseBottomMargin - 6.0
-            visible: panel.showTrack
-            x: statsRoot.metricRoleX("metric_tracks", panel.width, width)
-            y: baseY
-            width: Math.max(1.0, parent.width - 34.0)
-            height: Math.max(1.0, 6.0)
-            radius: height / 2.0
-            color: statsRoot.systemStatsModel.trackColor
-            border.color: statsRoot.systemStatsModel.metricBorderColor
-            border.width: statsRoot.scaleAwareStrokeWidth(1.0)
-
-            Rectangle {
-                width: Math.max(
-                    0.0,
-                    Math.min(parent.width, parent.width * panel.metricPercent / 100.0)
-                )
-                height: parent.height
-                radius: parent.radius
-                color: panel.accentColor
-
-                Behavior on width {
-                    NumberAnimation {
-                        duration: 420
-                        easing.type: Easing.OutCubic
-                    }
-                }
-            }
-        }
+        rowHeight: statsRoot.metricPanelHeight
+        flipped: statsRoot.headerFlipped
+        strokeWidth: statsRoot.scaleAwareStrokeWidth(1.0)
     }
 
     MetricPanel {

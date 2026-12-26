@@ -55,12 +55,13 @@ def test_system_stats_uses_shared_content_extent_reflow_contract() -> None:
     assert "Math.abs(width - systemStatsModel.authoredWidth) > 0.5" not in qml
     assert "contentExtentChanged = Signal()" in model
     assert "@Property(float, notify=contentExtentChanged)" in model
-    assert "valueLaneWidth" in qml
+    row = _text("rendering/quick/qml/SystemStatsRow.qml")
+    assert "component MetricPanel: SystemStatsRow" in qml and "valueLaneWidth" in row
     assert "systemStatsModel.showCpu" in qml
     assert "systemStatsModel.showMemory" in qml
     assert "systemStatsModel.showUptime" in qml
     assert "systemStatsModel.showNetwork" in qml
-    assert "border.color: statsRoot.systemStatsModel.headerBorderColor" in qml
+    assert "edgeColor: systemStatsModel.headerBorderColor" in row and "border.color: edgeColor" in row
 
 
 def test_widgets_nav_pills_reserve_full_label_width() -> None:
@@ -109,13 +110,15 @@ def test_system_stats_metrics_are_one_editable_stack_with_authored_flipped_child
     assert "bottom > metricContentPaintBottom + 0.01" in qml
     assert "authoredMetricStackHeight, metricContentPaintBottom - representativePanelY" in qml
     assert "height: statsRoot.visibleMetricStackHeight" in qml
-    assert qml.count("function metricRoleX(roleId, panelWidth, roleWidth)") == 1
+    # The row is one file, the card's and the one over the fullscreen Visualizer alike.
+    row = _text("rendering/quick/qml/SystemStatsRow.qml")
+    assert row.count("function metricRoleX(roleId, panelWidth, roleWidth)") == 1 and "metricRoleX" not in qml
     # Every real metric still shares the same QML flip rails, with no extra
     # delegate for its label, value, accent, detail or track.
     for id_ in ("metric_labels", "metric_details", "metric_values", "metric_tracks"):
-        assert qml.count(f'statsRoot.metricRoleX("{id_}", panel.width, width)') == 1
+        assert row.count(f'panel.metricRoleX("{id_}", panel.width, width)') == 1
     # The tile has no accent bar at its left edge: the accent colours the label and the track only.
-    assert "metric_accents" not in qml
-    assert 'objectPrefix + "Accent"' not in qml
+    assert "metric_accents" not in qml + row
+    assert 'objectPrefix + "Accent"' not in qml + row
     for forbidden in ("Timer {", "Connections {", "Qt.callLater", "SettingsManager"):
-        assert forbidden not in qml, forbidden
+        assert forbidden not in qml + row, forbidden

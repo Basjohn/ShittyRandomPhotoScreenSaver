@@ -15,6 +15,7 @@ AchievementCapsule 1.0 AchievementCapsule.qml
 AbandonmentIssuesPresentation 1.0 AbandonmentIssuesPresentation.qml
 FriendPulsePresentation 1.0 FriendPulsePresentation.qml
 SystemStatsPresentation 1.0 SystemStatsPresentation.qml
+SystemStatsRow 1.0 SystemStatsRow.qml
 MediaMetadataColumn 1.0 MediaMetadataColumn.qml
 MediaMetadataText 1.0 MediaMetadataText.qml
 MediaSeekBar 1.0 MediaSeekBar.qml

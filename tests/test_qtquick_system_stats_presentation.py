@@ -247,7 +247,9 @@ def test_system_stats_registry_icon_and_qml_are_presentation_only() -> None:
     from ui.resources.assets import resource_path
 
     assert QFile.exists(resource_path("widgets/system/system_stats_tools.svg"))
-    qml = (QML_ROOT / descriptor.qml_filename).read_text(encoding="utf-8")
+    # The card and its row (one file, the fullscreen overlay's too).
+    qml = "".join((QML_ROOT / name).read_text(encoding="utf-8")
+                  for name in (descriptor.qml_filename, "SystemStatsRow.qml"))
     for forbidden in (
         "Timer {",
         "psutil",
