@@ -436,8 +436,7 @@ def waveform_variant(snapshot: Any) -> tuple:
     """Waveform's program variant for the drawn snapshot: its clear backdrop (a constant in production; a change is a
     new program, D17 choice E). Every stage's passes are in the one program, each drawing nothing while its stage is
     off (its count 0: ``waveform_settings_values``, the record's counts), so a Setting turning a stage on or off builds
-    nothing: the core's unread list holds at most 16 record fields, and a program leaving a stage out would leave its
-    members' fields unread. Whether its floor shades at a coarse rate (``scene3d_vrs``, the 3D Quality toggle
+    nothing. Whether its floor shades at a coarse rate (``scene3d_vrs``, the 3D Quality toggle
     resolved at the activation: Native_Core_Vulkan_Performance_Research 6.2), a new program at that Settings edge. And
     whether the ribbons cast a shadow (N4.h): a program without one holds no pass, target or sampler of it."""
     from rendering.quick.visualizer.implementation_values import parameter

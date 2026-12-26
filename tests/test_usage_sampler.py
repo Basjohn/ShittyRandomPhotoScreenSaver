@@ -696,12 +696,12 @@ class _FakeNvml:
         return 0
 
 
-def test_nvml_clock_reads_the_highest_device_clock_and_restarts_after_close():
-    from core.performance.nvml_clock import NvmlGraphicsClock
+def test_the_driver_reads_the_highest_device_clock_and_restarts_after_close():
+    from core.gpu_load.nvml import NvmlGpu
 
     lib = _FakeNvml([210, 2775])
     loads = []
-    reader = NvmlGraphicsClock(library_paths=("nvml.dll",), loader=lambda path: loads.append(path) or lib)
+    reader = NvmlGpu(library_paths=("nvml.dll",), loader=lambda path: loads.append(path) or lib)
     assert reader.read_mhz() == 2775 and reader.state == "ok"
     assert reader.read_mhz() == 2775 and loads == ["nvml.dll"]       # one load, one init
     reader.close()
@@ -711,10 +711,10 @@ def test_nvml_clock_reads_the_highest_device_clock_and_restarts_after_close():
 
 def test_the_drivers_own_load_and_power_reach_the_sample_beside_the_clock():
     """The Windows counter reads about double for a display-wide window on a display; this is what to judge by."""
-    from core.performance.nvml_clock import NvmlGraphicsClock
+    from core.gpu_load.nvml import NvmlGpu
 
     lib = _FakeNvml([210, 2775])
-    reader = NvmlGraphicsClock(library_paths=("nvml.dll",), loader=lambda _path: lib)
+    reader = NvmlGpu(library_paths=("nvml.dll",), loader=lambda _path: lib)
     assert reader.read_load() == (None, None)          # the clock read starts the library, never this one
     collector = WindowsGpuUsageCollector(refresh_seconds=300.0, clock_reader=reader)
     collector._pdh = None
@@ -726,19 +726,19 @@ def test_the_drivers_own_load_and_power_reach_the_sample_beside_the_clock():
 
 
 def test_nvml_absence_and_read_failures_are_logged_once(caplog, tmp_path):
-    from core.performance.nvml_clock import NvmlGraphicsClock
+    from core.gpu_load.nvml import NvmlGpu
 
     def refuse(_path):
         raise OSError("not found")
 
-    with caplog.at_level(logging.INFO, logger="core.performance.nvml_clock"):
-        missing = NvmlGraphicsClock(library_paths=(str(tmp_path / "absent" / "nvml.dll"), "nvml.dll"), loader=refuse)
+    with caplog.at_level(logging.INFO, logger="core.gpu_load.nvml"):
+        missing = NvmlGpu(library_paths=(str(tmp_path / "absent" / "nvml.dll"), "nvml.dll"), loader=refuse)
         assert [missing.read_mhz() for _ in range(3)] == [None, None, None]
         assert missing.state == "unavailable"
-        failing_init = NvmlGraphicsClock(library_paths=("nvml.dll",), loader=lambda _p: _FakeNvml([1], init_code=9))
+        failing_init = NvmlGpu(library_paths=("nvml.dll",), loader=lambda _p: _FakeNvml([1], init_code=9))
         assert failing_init.read_mhz() is None and failing_init.read_mhz() is None
         lib = _FakeNvml([900])
-        lost = NvmlGraphicsClock(library_paths=("nvml.dll",), loader=lambda _p: lib)
+        lost = NvmlGpu(library_paths=("nvml.dll",), loader=lambda _p: lib)
         assert lost.read_mhz() == 900
         lib.fail = True
         assert [lost.read_mhz() for _ in range(3)] == [None, None, None]

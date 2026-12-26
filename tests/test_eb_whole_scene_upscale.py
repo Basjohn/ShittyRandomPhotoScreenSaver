@@ -431,6 +431,24 @@ def test_a_resized_card_shows_its_scene_and_gets_one_feature_when_it_stops(resiz
     assert max(steps) < 0.03, [round(v, 2) for v in levels]
 
 
+def test_after_a_resize_the_method_reads_the_targets_that_stand(resized_card, native_core):
+    """A resize makes the targets again inside the same texture objects, and no view is asked for while the frames are
+    lifted, so an image could come back under the number a view was kept for: the method read and wrote one that was
+    gone. DLSS alone holds views. How often a number did come back is in ``view_same_image`` (the driver's matter)."""
+    player, _level = resized_card("DLSS")
+    larger = _drag(CARD, 1)[0]
+    for _ in range(12):
+        player.frame(larger)
+        player.frame(CARD)
+    lifted = player.counts()
+    player.frame(larger)
+    _hold(player, larger, 3)
+    state = json.loads(native_core.module.upscale_state())
+    stand = player.capture.route._content.item.state()["scene_targets"]["object_generation"]
+    assert player.counts()["evaluated"] > lifted["evaluated"]
+    assert state["view_generations"] == [stand] * 4, state["view_same_image"]
+
+
 @pytest.mark.parametrize("method", ["DLSS", "FSR"])
 def test_a_card_that_rests_after_a_resize_ends_sharp_and_then_rests(resized_card, method):
     """Paused, nothing brings another frame: the card's last size step stayed lifted. It records by itself until the

@@ -19,6 +19,7 @@ def test_system_stats_defaults_and_settings_expose_metric_selection() -> None:
         "show_memory": True,
         "show_uptime": True,
         "show_network": True,
+        "show_gpu": True,
     }.items() <= defaults.items()
     settings = _text("ui/tabs/widgets_tab_system_stats.py")
     for attr in (
@@ -26,6 +27,7 @@ def test_system_stats_defaults_and_settings_expose_metric_selection() -> None:
         "system_stats_show_memory",
         "system_stats_show_uptime",
         "system_stats_show_network",
+        "system_stats_show_gpu",
     ):
         assert attr in settings
 
@@ -45,7 +47,8 @@ def test_system_stats_uses_shared_content_extent_reflow_contract() -> None:
     qml = _text("rendering/quick/qml/SystemStatsPresentation.qml")
     assert "visibleMetricCount" in qml
     assert "metricPanelHeight" in qml
-    assert "Math.max(statsRoot.systemStatsModel.baseAuthoredHeight," in qml
+    assert "Math.max(statsRoot.rowsHeight, statsRoot.cardHeight)" in qml
+    assert "rowsHeight: systemStatsModel.baseAuthoredHeight + systemStatsModel.extraRowHeight" in qml
     # Reuse the canonical shared content-root transform, never guess gesture
     # type from asynchronous outer/logical width and height snapshots.
     assert "uniformScaleTransform: true" in qml

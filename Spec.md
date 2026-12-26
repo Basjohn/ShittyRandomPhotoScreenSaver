@@ -665,7 +665,7 @@ Current proven patterns are deliberately heterogeneous:
 - Friend Pulse: one runtime-generation Steam friend/cache/avatar owner shared by display leases; cache-first FriendList
   + bounded PlayerSummaries, account-private pin persistence and retained Grid/Rows presentation. No
   Steam-chat/message-session backend is part of the product;
-- System Stats: one runtime-generation low-priority sampler shared by display leases; CPU/Memory/Uptime/Network
+- System Stats: one runtime-generation low-priority sampler shared by display leases; CPU/Memory/Uptime/Network/GPU
   selection suppresses unused underlying observations inside that same owner rather than creating per-metric
   timers/services.
 - FEEDS CUSTOM 1–4: one generation-scoped family owner with endpoint-deduplicated source leases, endpoint-isolated
@@ -1318,6 +1318,9 @@ geometry; those remain live route and layout authority across every preset trans
 replaces only `widgets.spotify_visualizer` plus the canonical `visualizer_custom_presets` cache in one Settings
 transaction; it must not refresh the whole widgets map or disturb Media. A same-mode preset activation reuses the one
 Visualizer owner, controller, BeatEngine/source, logical-runtime slot, retained presentation and display frame pacer.
+
+In Settings one looks at and edits any mode's page without choosing that mode. Closing Settings on a mode's page makes
+it the one the saver shows; closing anywhere else leaves the chosen one.
 
 A mode request (double-click, context menu) takes the target's canonical activation and settings model from the
 Settings owner, `SettingsManager.resolve_visualizer_mode_activation`. It keeps each mode's result while the stored

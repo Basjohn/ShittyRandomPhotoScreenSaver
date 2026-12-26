@@ -221,6 +221,7 @@ namespace srpss_core {
 // missing-mesh mask is a bit set of this size (PassMask), so the limit is the only number.
 constexpr int kMaxModePasses = 128;
 constexpr int kPassMaskWords = (kMaxModePasses + 63) / 64;
+static_assert(kPassMaskWords * 64 >= kMaxModePasses, "every pass has its bit");
 // A bit a pass, as wide as the pass limit. Words of its own, not std::bitset: the core imports no STL DLL, and
 // bitset's checked set() imports msvcp140's out-of-range thrower (the import check refuses that module).
 struct PassMask {
@@ -1323,7 +1324,9 @@ private:
     QHash<QByteArray, QByteArray> m_lastValues;
     QSize m_upscaleRender;
     QSize m_upscaleCard;
-    quint64 m_textureObjects = 0;           // a texture object created or released: the bindings are rebuilt
+    // A texture or storage object made, made again or released, whoever owns it (this content, its targets, stages or
+    // storage): the bindings are rebuilt, and a mesh pass's own views and descriptors with them.
+    quint64 m_textureObjects = 0;
     QStringList m_textureFailures;           // "<name> could not be created ...", until a new image of that name
     QStringList m_texturesLost;
     QStringList m_lostNames;                 // the names last reported lost (the edge fires for a new one)

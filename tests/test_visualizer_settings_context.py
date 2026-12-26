@@ -99,8 +99,9 @@ def test_unhydrated_visualizer_merge_preserves_stored_mapping_exactly():
     assert preset == 0
 
 
-def test_hydrated_visualizer_merge_keeps_inactive_mode_state():
+def test_hydrated_visualizer_merge_saves_the_pages_mode_and_keeps_the_chosen_one_and_its_state():
     owner = _ContextHarness()
+    owner._active_visualizer_mode_id = "bubble"             # the page's; the stored one is the chosen Visualizer
     existing = {
         "media": {"enabled": True},
         "spotify_visualizer": {
@@ -114,13 +115,13 @@ def test_hydrated_visualizer_merge_keeps_inactive_mode_state():
 
     saved, mode, preset = owner._merge_visualizer_section_save(
         existing,
-        {"mode": "bubble", "preset_bubble": 0},
+        {"preset_bubble": 0},
         hydrated=True,
     )
 
     assert existing["spotify_visualizer"] is saved
     assert saved["spectrum_drop_speed"] == 1.85
-    assert saved["mode"] == "bubble"
+    assert saved["mode"] == "spectrum"
     assert saved["mode_activation"] == build_visualizer_mode_activation(("spectrum", "bubble"))
     assert mode == "bubble"
     assert preset == 0

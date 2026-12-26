@@ -39,6 +39,9 @@ Rounds:
   retire     (each API) the item destroyed, a program without storage after one holding an image and after one holding
              buffers (audit 5 M1), a destroy between a resize's allocation and its copy: storage back to zero; control:
              the release skipping the storage (counted left behind).
+  latch      (each API) a storage buffer that cannot be made, beside pipelines that stand: one failure over 30 records,
+             the frame before it kept; other settings draw again; the same program sent again fails once more, not
+             thirty times.
   barriers   (each API; on Vulkan under synchronisation validation) consecutive records of every scene with no readback
              between them (phase "n33 barriers": clean, the ping-pong included); the controls in their own phases:
              written bindings recorded as reads ("n33 control write_as_read": SYNC-HAZARD-READ-AFTER-WRITE) and the
@@ -56,7 +59,8 @@ Rounds:
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/compute_pass_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
-  [--apis opengl vulkan] [--rounds facts parity trigger war copy rest steady retire barriers cost] [--label n33_compute]
+  [--apis opengl vulkan] [--rounds facts parity trigger war copy rest steady retire latch barriers cost]
+  [--label n33_compute]
 Evidence: .artifacts/evidence/native_core/n3_3/<date>_<label>/ (summary.json). Exit 0 whenever the harness ran; the
 verdict is the last printed line ("N33 VERDICT PASS" or "N33 VERDICT FAIL: ...").
 """
@@ -84,13 +88,14 @@ import host_check  # noqa: E402
 import mesh_buffer_check as mbc  # noqa: E402  (its stream, scene host and timing helpers)
 
 APIS = ("opengl", "vulkan")
-ROUNDS = ("facts", "parity", "trigger", "war", "copy", "rest", "steady", "retire", "barriers", "cost")
+ROUNDS = ("facts", "parity", "trigger", "war", "copy", "rest", "steady", "retire", "latch", "barriers", "cost")
 CHILD_TIMEOUT_S = 2400
 PARITY_SCENES = ("field", "chain", "volume", "population")
 PARITY_RECORDS = 3
 TRIGGER_RECORDS = 200
 REST_SECONDS = 60.0
 STEADY_SECONDS = 10.0
+LATCH_RECORDS = 30                    # far below the latch's first retry (240 held records)
 BARRIER_RECORDS = 40
 COST_HOSTS = ((2560, 1440), (3840, 2160))
 COST_FRAMES = 240
@@ -1101,6 +1106,56 @@ def round_retire(core, engine, app, api: str, packs: dict) -> dict:
     return {"pass": all(checks.values()), "checks": checks, "facts": facts}
 
 
+# --------------------------------------------------------------------------------------------------- latch
+
+def round_latch(core, engine, app, api: str, packs: dict) -> dict:
+    """The storage is made before the pipelines and fails beside the ones that stand, so the build's own latch never saw
+    it: each record tried again."""
+    checks, facts = {}, {}
+    host = mbc._host(core)
+    try:
+        scene = Scene(core, engine, host, spec_for("state", packs))
+        spec, settings = scene.spec, dict(scene.spec.settings)
+        broken = dict(settings, state_bytes=settings["state_bytes"] + 2)        # no buffer holds half a word
+        step = 0
+
+        def after(name: str, records: int) -> dict:
+            nonlocal step
+            _records(scene, records, change=lambda i: {"step": step + 1 + i, "u_frame": float(step + 1 + i)})
+            step += records
+            state = scene.mode.state()
+            facts[name] = {key: state.get(key) for key in ("draws", "content_failures", "content_failure")}
+            return facts[name]
+
+        def program(values: dict) -> None:
+            scene.mode.program(spec.passes, values, targets=spec.targets, streams=spec.streams, buffers=spec.buffers,
+                               images=spec.images)
+
+        try:
+            stands = after("stands", 3)
+            scene.mode.settings(broken)
+            failed = after("failed", LATCH_RECORDS)
+            scene.mode.settings(settings)
+            mended = after("mended", 3)
+            program(broken)
+            again = after("another_program", LATCH_RECORDS)
+            program(settings)
+            last = after("mended_again", 3)
+        finally:
+            _close(scene, host, app)
+        checks["the_scene_draws_first"] = stands["draws"] > 0 and not stands["content_failures"]
+        checks["one_failure_for_thirty_records"] = failed["content_failures"] == 1
+        checks["the_failure_names_its_buffer"] = "storage buffer 'state'" in (failed["content_failure"] or "")
+        checks["nothing_is_drawn_meanwhile"] = failed["draws"] == stands["draws"]
+        checks["other_settings_draw_again"] = mended["draws"] > failed["draws"] and mended["content_failures"] == 1
+        checks["a_new_program_tries_again_once"] = again["content_failures"] == 2 and again["draws"] == mended["draws"]
+        checks["and_draws_with_its_storage"] = last["draws"] > again["draws"] and last["content_failures"] == 2
+    finally:
+        host.close()
+        host_check._flush_deletes(app)
+    return {"pass": all(checks.values()), "checks": checks, "facts": facts}
+
+
 # --------------------------------------------------------------------------------------------------- barriers
 
 def round_barriers(core, engine, app, api: str, packs: dict) -> dict:
@@ -1296,6 +1351,7 @@ def child(args) -> dict:
                       "rest": lambda: round_rest(core, engine, app, args.api, packs),
                       "steady": lambda: round_steady(core, engine, app, args.api, packs),
                       "retire": lambda: round_retire(core, engine, app, args.api, packs),
+                      "latch": lambda: round_latch(core, engine, app, args.api, packs),
                       "barriers": lambda: round_barriers(core, engine, app, args.api, packs),
                       "pingpong": lambda: round_pingpong(core, engine, app, args.api, packs),
                       "indirect": lambda: round_indirect(core, engine, app, args.api, packs),

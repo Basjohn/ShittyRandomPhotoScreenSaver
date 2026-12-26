@@ -4,7 +4,8 @@
 
 Standing ice crystals as real geometry, for Extruded Bubble's ice: on the bubbles first, then on the sheet's broken rim,
 and nowhere else. Designed by the lead on 23 Dec 2026, not started; it follows the [frost
-film](N6_8_Frost.md#shell-frost-as-built), which stays as the ground they stand on.
+film](N6_8_Frost.md#shell-frost-as-built), which stays as the ground they stand on, and comes after the [whole scene
+stands rough](N6_8_Frost.md#whole-scene-first).
 
 ## Index
 

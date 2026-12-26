@@ -91,7 +91,7 @@ class GpuUsageSnapshot:
     clock_mhz: int | None = None
     system_3d_pct: float | None = None
     # The NVIDIA driver's own load and power for the whole GPU at the time stamp: the Windows counters above read about
-    # double for a display-wide window on a display (``nvml_clock``).
+    # double for a display-wide window on a display (``core.gpu_load.nvml``).
     nvidia_pct: int | None = None
     power_w: float | None = None
 
@@ -527,9 +527,9 @@ class WindowsGpuUsageCollector:
         self._last_rebuild = 0.0
         self._query_generation = 0
         if clock_reader is _DEFAULT_CLOCK_READER:
-            from core.performance.nvml_clock import NvmlGraphicsClock
+            from core.gpu_load.nvml import NvmlGpu
 
-            clock_reader = NvmlGraphicsClock()
+            clock_reader = NvmlGpu()
         self._clock_reader = clock_reader
         self._load: tuple[int | None, float | None] = (None, None)     # the sample's NVIDIA load and power
         try:

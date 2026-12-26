@@ -424,7 +424,8 @@ Extruded Bubble's P1-P2.3 found:
         default; the run carries `scene3d_render_method`). Availability is the graphics ability `dlss`: NGX's
         requirements on the device's GPU, asked on the core's probe thread from the device's start (the first answer
         takes about 1.6 s, NGX loading itself; on the GUI thread it would have delayed every start), `pending` until it
-        answers, and not NVIDIA unavailable at once; where the run lacks it the DLSS choice shows disabled with the
+        answers, and not NVIDIA unavailable at once (ABI 91: asked of the graphics card, `upscale_availability`, so a
+        display that closes takes no answer with it); where the run lacks it the DLSS choice shows disabled with the
         reason and draws Native (sheets, 3x over the operator's wallpapers in a light and a low-contrast theme:
         `settings/scene3d_quality/20261219_render_method_dlss` and `_no_dlss`, by
         `tools/scene3d_quality_sheet.py --run-abilities`). Prepared at launch: on ABI 77 the probe loaded NGX ahead of
@@ -453,23 +454,23 @@ Extruded Bubble's P1-P2.3 found:
      DLSS is far superior). FFX's Vulkan upscaler is FSR 3.1.6 on this GPU (FSR 4's ML upscaler runs on RDNA 4 only).
      1. *Availability.* The probe answers `fsr` beside `dlss` per physical device (the FFX loader beside the module and
         a Vulkan upscaler among its versions; on Linux the library built from source, Steps 2): the graphics ability
-        `fsr`, the hosts' device state `"fsr"`.
+        `fsr`, read with the core's `upscale_availability(physical_device)` (ABI 91).
      2. *Initialisation off the frame.* FFX's first context costs about 0.9 s (P1: 912 ms, the runtime's load), later
         ones about 13 ms. A warm context is made and destroyed on an initialisation thread per device (FFX's upscaler
         backend is given no queue, so it never submits; Vulkan's creates are free-threaded), at `upscale_prepare` or the
         first request, as NGX's; until ready the card is lifted, as DLSS's.
      3. *The step.* `"upscale": "dlss" | "fsr"`, one `SceneUpscale` with two backends, the FFX context made on the
-        render thread at a size change (deferred destroy as a feature's). FFX reads and writes from (0, 0) while the
-        card sits at its allocation's bottom left (bucketed, so its base is usually nonzero): there FSR writes a scratch
-        image, copied back. **ABI 85 (22 Dec): a scaled target is allocated at its exact size**, so both methods read
-        every input from its image's first row, and an input of any other size is refused, its frame lifted instead (a
-        refused frame drew no scene at all until 22 Dec). Before, FSR copied its three inputs, and DLSS was told their
-        base (32 rows at 4K: 1440 in 1472) but drew wrongly from it: notched kelp stalks and a speckled leaf tip on
-        Extruded Bubble's preset 9. Output 2176 (input base 21) was wrong too, 2112 (base 0) clean, FSR clean on the
-        same images. Its flags as DLSS's inputs are (HDR linear colour, depth not inverted); its jitter sign measured as
-        DLSS's was; the camera's near, far and vertical field of view read each frame from the projection the step names
-        (`"camera": "<pass>.<member>"`: Extruded Bubble's `scene_motion.shells_u_projection`, GL-style, so near
-        `P14 / (P10 - 1)`, far `P14 / (P10 + 1)`, the field `2 atan(1 / P5)`).
+        render thread once a card has kept its size (deferred destroy as a feature's). FFX reads and writes from (0, 0)
+        while the card sits at its allocation's bottom left (bucketed, so its base is usually nonzero): there FSR writes
+        a scratch image, copied back. **ABI 85 (22 Dec): a scaled target is allocated at its exact size**, so both
+        methods read every input from its image's first row, and an input of any other size is refused, its frame lifted
+        instead (a refused frame drew no scene at all until 22 Dec). Before, FSR copied its three inputs, and DLSS was
+        told their base (32 rows at 4K: 1440 in 1472) but drew wrongly from it: notched kelp stalks and a speckled leaf
+        tip on Extruded Bubble's preset 9. Output 2176 (input base 21) was wrong too, 2112 (base 0) clean, FSR clean on
+        the same images. Its flags as DLSS's inputs are (HDR linear colour, depth not inverted); its jitter sign
+        measured as DLSS's was; the camera's near, far and vertical field of view read each frame from the projection
+        the step names (`"camera": "<pass>.<member>"`: Extruded Bubble's `scene_motion.shells_u_projection`, GL-style,
+        so near `P14 / (P10 - 1)`, far `P14 / (P10 + 1)`, the field `2 atan(1 / P5)`).
      4. *The row.* Native | DLSS | FSR; FSR disabled with the ability's reason where the run lacks it; NGX or FFX
         prepared at launch for the method a mode draws.
      Proof: the FSR frames' PSNR and 3x crops against native and DLSS on the 4K Kelp orbit takes, ghosting on the

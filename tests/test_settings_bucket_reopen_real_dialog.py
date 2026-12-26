@@ -207,10 +207,10 @@ def test_visualizers_tab_opens_on_the_stored_mode_over_another_remembered_mode_p
 
 
 def test_visualizers_tab_opens_on_the_active_mode_and_its_preset(manager):
-    """Operator, 7 Dec: entering the Visualizers tab preselects the active Visualizer's mode and preset. A visit
-    (first or a return from another tab, also after the Setup page was left current) opens the active mode's page with
-    its preset row on the stored preset; with Enable Visualizers off there is no active Visualizer and the remembered
-    page (Setup) stays (the control)."""
+    """Operator, 7 Dec: entering the Visualizers tab preselects the active Visualizer's mode and preset. The first entry
+    of a visit to Settings (also after the Setup page was left current the last time) opens the active mode's page with
+    its preset row on the stored preset, and a later one comes back to the page left (24 Dec); with Enable Visualizers
+    off there is no active Visualizer and the remembered page (Setup) stays (the control)."""
     from core.settings.visualizer_presets import get_preset_names
     widgets = thaw(manager.get("widgets", {}))
     preset = min(1, len(get_preset_names("extruded_bubble")) - 1)       # an index, never an authored value
@@ -229,7 +229,7 @@ def test_visualizers_tab_opens_on_the_active_mode_and_its_preset(manager):
     assert tab.get_view_state() == {"page": "setup"}
     _page(dialog, "display")
     _page(dialog, "visualizers")
-    assert tab.get_view_state() == {"page": "mode", "mode_id": "extruded_bubble"}
+    assert tab.get_view_state() == {"page": "setup"}                    # the same visit: the page one left
 
     tab._setup_pill.click()                                             # Settings reopening on the tab is a visit
     QCoreApplication.processEvents()
@@ -243,7 +243,8 @@ def test_visualizers_tab_opens_on_the_active_mode_and_its_preset(manager):
     QCoreApplication.processEvents()
     tab.visualizers_enabled.setChecked(False)                           # no active Visualizer: the remembered page
     QCoreApplication.processEvents()
-    _page(dialog, "display")
-    _page(dialog, "visualizers")
+    _close(dialog)
+    dialog = _dialog(manager)
+    _view, tab = _visualizers_view(dialog)
     assert tab.get_view_state() == {"page": "setup"}
     _close(dialog)

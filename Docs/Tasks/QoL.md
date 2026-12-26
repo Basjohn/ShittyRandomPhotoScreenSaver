@@ -468,7 +468,7 @@ Guided Setup follow-ups and a theme catalogue release question.
         frame of the mode shown, the clock, the load at full clock (the System Stats card's number, one owner) and the
         watts. The same four go in the log's usage line.
       - The parts exist: the core's timer (`native/core/src/gpu_timer.cpp`), clock, use and power
-        (`core/performance/nvml_clock.py`). Diagnostics only: nothing is read or timed while the performance text is
+        (`core/gpu_load/`). Diagnostics only: nothing is read or timed while the performance text is
         off.
       - Say which are ours alone: the ms are the mode's; %, clock and watts are the whole card's, other programs
         included. On AMD and Intel show the ms, and leave out what the driver does not tell.
@@ -478,7 +478,7 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [ ] **The System Stats card shows the GPU (operator, 24 Dec; first asked long ago and turned down as too costly).**
       The refusal of September was right about the way tried (Windows' own counters: a query error and 363 ms to set up)
       and wrong as a last word. Measured 24 Dec on the operator's RTX 4090 through the driver's own library
-      (`core/performance/nvml_clock.py`): 23 ms once, then 0.04 ms a reading of clock, load and power (60 readings,
+      (`core/gpu_load/nvml.py`): 23 ms once, then 0.04 ms a reading of clock, load and power (60 readings,
       longest 0.47 ms), less than the card's processor and memory reading costs.
       - **Order (lead, 25 Dec), each slice merged by itself:** the reader, the number and the card's row for NVIDIA; the
         line in the performance text (the box above, same reader); the fullscreen overlay; AMD and Intel.
@@ -486,10 +486,11 @@ Guided Setup follow-ups and a theme catalogue release question.
         names 3135 MHz and runs a full load at about 2775, so a card with nothing left would read 88 %. A card that is
         busy all the time and cannot clock higher reads 100 %; the same work at a low clock reads low. The rule that
         gives this comes from measured readings, not from a guess, and stands in one place.
-      - [ ] NVIDIA first, Windows and Linux: one row that reads "GPU LOAD: X%" in the style of the card's other entries
-        (operator, 26 Dec), load at full clock. Its tooltip says how we get the number and why it is truer than the Task
-        Manager's; clock and watts stand there, not on the card. Same sampler pulse, off the GUI thread, dormant without
-        a card. The reader moves to a place both the card and `--usage` own.
+      - [~] NVIDIA first, Windows and Linux (built 26 Dec): one row that reads "GPU LOAD 22%" in the style of the card's
+        other entries (operator, 26 Dec), with a small line under its name as they have; clock, watts and how the number
+        comes about, and why it is truer than the Task Manager's, stand in its tooltip. Same sampler pulse, off the GUI
+        thread, dormant without a card, 0.08 ms a reading. The rule of the number and its readings:
+        [System Stats Widget](../Reference/System_Stats_Widget.md), 4.5. Open: hardly any reading near full load yet.
       - [ ] AMD and Intel, best effort (operator, 24 Dec: "it could just gently fail and not show a section then for
         that hardware if something goes wrong"). **One rule for all makers:** the row shows only while load, clock and
         highest clock all read well; watts may be missing. Anything else (no library, a call that fails, a number out of
@@ -520,27 +521,31 @@ Guided Setup follow-ups and a theme catalogue release question.
         costs more than this, measured, is not used. One reading every ten seconds is a snapshot: see first whether the
         driver gives the average since the last one in one call as cheap (NVIDIA: `nvmlDeviceGetSamples`).
       - Settings as the card's other rows have them ([Settings architecture](../Architecture/Settings_Architecture.md)).
-- [ ] **Looking at a Visualizer's page in Settings does not choose it (operator, 24 Dec; early):** "Right now you can
+- [x] **Looking at a Visualizer's page in Settings does not choose it (operator, 24 Dec; early):** "Right now you can
   fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when you come back."
   Nothing runs or is kept because of this: while Settings is open the Visualizer is parked as before, and there is one
   stored choice, as before. Decided by the lead from the operator's two ways: the chosen one changes **only when
   Settings closes while a Visualizer's own page is showing**, and then to that one; so one tunes a mode, closes and sees
   it.
-  - [ ] Cause, read in the source: `VisualizersTab._select_mode_page` ends in `_save_settings_now()`, and each save of
+  - [x] Cause, read in the source: `VisualizersTab._select_mode_page` ends in `_save_settings_now()`, and each save of
     the section writes `mode` from the page that is showing (`collect_visualizer_mode_selection`,
     `_active_visualizer_mode_id`). One name stands for two things: the page one edits and the Visualizer that runs.
-  - [ ] Two owners: the page's mode stays with the tab; `widgets.spotify_visualizer.mode` is written once, at the close,
+  - [x] Two owners: the page's mode stays with the tab; `widgets.spotify_visualizer.mode` is written once, at the close,
     by one place, and not when nothing changed. **Trap:** the save path takes the mode whose preset and Custom it stores
     from that same key (`visualizer_settings_context.py`, `current_vis_mode`), so it has to be given the page's mode, or
     edits land in the wrong mode's Custom.
-  - [ ] Every other way stays as it is: double click on the card, the context menu, Guided Setup, a disabled mode's
+  - [x] Every other way stays as it is: double click on the card, the context menu, Guided Setup, a disabled mode's
     substitute, a layout slot. Leaving from another tab, from Setup or from the Fullscreen page changes nothing, and a
     dialog that is not closed in order (crash, logoff) changes nothing either.
-  - [ ] Within one visit to Settings the tab comes back to the page one left; a fresh visit opens on the chosen
+  - [x] Within one visit to Settings the tab comes back to the page one left; a fresh visit opens on the chosen
         Visualizer (`entry_view_state`). The pill of the chosen one says so, quietly, in the house's style; never with
         the word "open", which reads as running.
   - [ ] Read [Settings architecture](../Architecture/Settings_Architecture.md) first; its guards and cost contracts
     stay. Test with a control that puts the fault back; audit by someone who did not build it.
+  - Built 26 Dec; its audit found two faults that lost settings (a visited page filled with stored values instead of
+    its preset's; a layout slot's Visualizer undone at the close), both mended. The rule and its owners stand in the
+    [Settings contract](../Architecture/Settings_Bucket_Persistence_Contract.md) ("The page looked at and the chosen
+    Visualizer"); proof `tests/test_settings_chosen_visualizer_two_owners.py`.
   - *Before it is sent off* (the lead's gate, 25 Dec): named test files only, minutes; no picture, no 3D. The likeliest
     waste is a second store of the open mode, or edits landing in the wrong mode's Custom: the trap above is tested
     first.

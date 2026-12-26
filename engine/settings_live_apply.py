@@ -496,7 +496,7 @@ _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
         "sound_file_path", "sound_volume_percent", "width"}),
     "system_stats": _CARD_SURFACE_LEAVES | _HEADER_LEAVES | {
         "cpu_accent_color", "metric_capacity", "preferred_width", "ram_accent_color", "sample_interval_seconds",
-        "show_cpu", "show_memory", "show_network", "show_uptime"},
+        "show_cpu", "show_gpu", "show_memory", "show_network", "show_uptime"},
     "system_audio_osd": frozenset({"accent_color", "bar_thickness", "bg_color", "border_color", "color",
                                    "preferred_height", "preferred_width", "show_background", "text_position",
                                    "track_color"}),

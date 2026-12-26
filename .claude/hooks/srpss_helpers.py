@@ -60,12 +60,19 @@ PLAN_TOC = os.path.join(HERE, "srpss_plan_toc.md")
 FWD = lambda p: p.replace("\\", "/")
 WAIT_RE = re.compile(r"\b(wait(?:ing)?|still running|running in the background|completion notice|notification|"
                      r"until it (?:ends|finishes|completes|exits))\b", re.I)
+#: The same in a longer report: it says that a notice will wake it (26 Dec 2026: two interim reports in five minutes).
+WAKES_RE = re.compile(r"\b(?:notice|completion|notification)\b[^.\n]{0,40}\bwakes? me\b|\bending my turn\b|"
+                      r"\bwaiting (?:for|on) (?:it|(?:its|the|that|this|their|my)\b[^.\n]{0,40}\b(?:notice|run|runs|result|results))\b", re.I)
+#: What waiting costs (measured 26 Dec 2026): nothing while it lasts, one reading of the whole context at each wake. A
+#: helper's stop wakes the lead too, whose context is the larger; a look every few minutes wakes the helper each time.
+HOW_TO_WAIT = (
+    "`F:/Programming/Apps/ShittyRandomPhotoScreenSaver/tools/run_turn.py --until \"<the run's --what>\"` (timeout 600000), "
+    "three to six calls of it in ONE message, enough for the run's whole length: they go one after another and return as "
+    "soon as it is over, so you wake once")
 WAIT_REASON = (
-    "Don't end your turn to wait: every helper stop wakes the lead's much larger context (operator, 12 Dec: "
-    "\"It is costing us usage. Keep us lean\"). Wait in the foreground instead: find your run's PID with PowerShell "
-    "`Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*<your script>*' } | "
-    "Select-Object ProcessId, CommandLine`, then `Wait-Process -Id <PID> -Timeout 590`, repeated until it exits; "
-    "then read its output and carry on. If nothing of yours is still running, end with your final report.")
+    "Don't end your turn to wait: every helper stop wakes the lead's larger context (operator, 12 Dec: \"It is costing us "
+    f"usage. Keep us lean\"). First do what needs no run. Then wait with {HOW_TO_WAIT}. If nothing of yours is still "
+    "running, end with your final report.")
 LOOKUP_TYPES = {"Explore", "web-fetch", "claude-code-guide", "statusline-setup"}
 
 
@@ -122,7 +129,7 @@ CHECKS = [
      True),
     (lambda t: re.search(r"run_chunked|suite|build_runner|studio_harness|d1_run|capture|soak", t),
      lambda t: "background" in t,
-     "Long runs: run_in_background, wait for the completion notice; no polling loop, no short timeout.",
+     "Long runs: run_in_background, no polling loop, no short timeout.",
      False),
     (lambda t: re.search(r"qt_qpa_platform\s*=", t),
      lambda t: re.search(r"(no|never|not)\W[^.\n]{0,20}qt_qpa_platform", t),
@@ -156,13 +163,14 @@ CORE_RULES = (
     "No commits, git stash, checkout or reset unless the brief says so; a negative control copies the file aside, "
     "breaks it, runs, copies it back and checks with cmp.",
     "Run only named test files (`.venv/Scripts/python.exe -m pytest <files> -q -p no:cacheprovider`), never the whole "
-    "suite; long runs in the background, then wait for the completion notice; no polling loops. With test changes add "
+    "suite; long runs in the background; no polling loops, no sleeps. With test changes add "
     "tests/unit/test_policy_compliance.py tests/test_lifecycle_hygiene_guards.py tests/test_plan_index.py "
     "tests/test_doc_wrap.py tests/test_no_visible_test_windows.py.",
     "The operator is using this machine: start every test, capture, bake and measuring run through "
     "`F:/Programming/Apps/ShittyRandomPhotoScreenSaver/tools/run_turn.py -- <command>`, one of yours at a time; narrow a "
     "search instead of widening it. One slow test file: `tests/run_chunked.py --split 4 --jobs 2 <file>`. A hung "
     "process is a finding: dump it before you stop it.",
+    f"Waiting: first do what needs no run, then {HOW_TO_WAIT}. Never end your turn to wait: that wakes the lead.",
     "No QT_QPA_PLATFORM and no environment flags for product configuration; tests judge behaviour, not exact values; "
     "never loosen an assertion to pass.",
     "Shell: call Python by its absolute path (F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe, "
@@ -345,6 +353,25 @@ def push_refusal(payload, command):
     return None
 
 
+WAIT_NOTE = ("Refused: a sleep of a guessed length wakes you too early or too late, and each wake reads your whole context "
+             f"again. First do what needs no run. Then wait with {HOW_TO_WAIT}. Do not end your turn to wait.")
+_SLEEP_RE = re.compile(r"\b(?:sleep|start-sleep(?:\s+-(?:seconds|s))?)\s+(\d+)", re.I)
+_POLL_RE = re.compile(r"\b(?:until|while)\b[^\n]*\bsleep\b", re.I)
+_STARTS_RE = re.compile(r"(?:^|[;&|\n(]\s*)[\"']|\bpython(?:\.exe)?\b|\bpytest\b|\S\.exe\b|\bstart-process\b|\b(?:bash|sh|cmake|"
+                        r"ninja|gh|ffmpeg)\s", re.I)
+
+
+def only_waits(command):
+    """Whether ``command`` sleeps half a minute or more, or polls, and has started nothing that it could be waiting for:
+    what a helper does while its own run goes on elsewhere (26 Dec 2026)."""
+    long_sleep = next((m for m in _SLEEP_RE.finditer(command) if int(m.group(1)) >= 30), None)
+    waits = [m.start() for m in (long_sleep, _POLL_RE.search(command)) if m]
+    if not waits:
+        return False
+    before = command[:min(waits)]
+    return not _STARTS_RE.search(re.sub(r"(?<=[\w\s(=])(\"[^\"]*\"|'[^']*')", " ", before))
+
+
 def mode_check(payload):
     tool = payload.get("tool_name") or ""
     inp = payload.get("tool_input") or {}
@@ -365,6 +392,10 @@ def mode_check(payload):
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                      "permissionDecisionReason": refusal}}))
             return
+    if tool in ("Bash", "PowerShell") and payload.get("agent_id") and only_waits(raw):
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                                 "permissionDecisionReason": WAIT_NOTE}}))
+        return
     if "[rules-ok]" in text or "[rules-checker]" in text:
         return
     if tool in ("Bash", "PowerShell"):
@@ -570,7 +601,7 @@ def mode_substop(payload):
     if payload.get("stop_hook_active"):
         return
     text = _last_assistant_text(payload)
-    if text and len(text) <= 400 and WAIT_RE.search(text):
+    if text and (len(text) <= 400 and WAIT_RE.search(text) or WAKES_RE.search(text)):
         print(json.dumps({"decision": "block", "reason": WAIT_REASON}))
 
 

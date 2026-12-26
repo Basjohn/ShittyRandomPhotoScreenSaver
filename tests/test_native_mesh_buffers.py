@@ -136,8 +136,6 @@ def test_a_record_that_names_too_many_fields_is_refused_before_the_core_sees_it(
     assert len(NativeLayout.build(fields[:-1]).fields) == MAX_FIELDS + 2         # and the two header words
     with pytest.raises(ValueError, match="at most"):
         NativeLayout.build(fields)
-    schema = (CORE / "mode_schema.cpp").read_text(encoding="utf-8")
-    assert f"constexpr int kMaxFields = {MAX_FIELDS};" in schema                 # the reader's own limit
 
 
 def test_the_core_reads_as_many_fields_as_the_layout_may_name(core, monkeypatch):
@@ -165,11 +163,7 @@ def test_the_generated_header_and_the_runtime_reader_know_the_f32_kind():
     header = (CORE / "frame_abi_generated.h").read_text(encoding="utf-8")
     assert "enum class FieldKind : quint8 { U32, F64, F64x4, F32 };" in header
     schema = (CORE / "mode_schema.cpp").read_text(encoding="utf-8")
-    assert 'kind == QLatin1String("f32")' in schema and "kMaxStreamCount = 262144" in schema
-    from core.visualizer_engine import native_schema
-
-    assert native_schema.MAX_STREAM_FIELD_COUNT == 262144 and native_schema.MAX_RECORD_BYTES == 1 << 21
-    assert "constexpr quint32 kMaxRecordBytes = 1u << 21;" in schema
+    assert 'kind == QLatin1String("f32")' in schema
 
 
 # --------------------------------------------------------------------------------------------- the program

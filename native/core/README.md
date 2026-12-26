@@ -32,7 +32,8 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
   - `gpu_timer.*` (N2.6, D8 plus 2): the per-pass GPU timer in the frame driver: each pass bracketed whole, outside
     any render pass, through `beginExternal` (raw timestamps on Vulkan, `GL_TIME_ELAPSED` on OpenGL), QRhi's
     whole-frame figure where the host's QRhi has timestamps (the only figure on D3D11 and D3D12); results read latched,
-    never waited for. Off, the driver holds no timer and no query object. `rendering/native/gpu_timing.py` writes the
+    never waited for (on Vulkan once QRhi has waited for the frame's fence: before, a query may answer with its round
+    before). Off, the driver holds no timer and no query object. `rendering/native/gpu_timing.py` writes the
     figures into the frame trace.
   - `load_pass.*`: the timer's known-cost pass (N full-target draws of a fixed fragment loop), a harness's only.
   - `packet_reader.*` (N2.3, D1 and D2): the core's one consuming reader of a Visualizer frame stream, on its own view
@@ -98,8 +99,9 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     the render-thread retire job, the accept edge with the admission rule, the state report) under `SpectrumSource` and
     `ModeSource`. `ContentLatch`: a content whose pipelines fail to build fails closed for the same key (recorded once,
     nothing created again) and is tried again when the key changes (the QRhi, the target's generation, the program,
-    the settings and the stream; not the card, which no pipeline reads) or, bounded, after a run of held records
-    (round 2, L4). A target the content never wrote is cleared to transparent by the surface (never undefined texels);
+    the settings and the stream; not the card, which no pipeline reads), three times after a run of held records
+    (round 2, L4), and then once a minute. A target the content never wrote is cleared to transparent by the surface
+    (never undefined texels);
     a frame it did draw stays through a failure, for the route's fade (round 2, M4). A refused frame (a value with no
     defined conversion) never blanks the card: the last drawn frame stays and the refusal is counted with its reason.
     An unbound stream keeps its last frame for the fade; a new stream clears it (round 2, L3). The status
@@ -276,8 +278,9 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
   draw, a write-after-read pair): every storage resource read back, rule (a) against the Python owners' compute calls
   and rule (b), exact; the qualifiers and their admission refusals; the triggers (no dispatch for a card, settings or
   readback re-record; the state against a CPU reference; the fresh dispatch and the lost edge of a node made again);
-  copy and clear; nothing at rest; no object in steady records; retirement; synchronisation validation over consecutive
-  records with the two controls' hazards in their own phases; cost against the Python path).
+  copy and clear; nothing at rest; no object in steady records; retirement; a storage that cannot be made fails once,
+  not once a record; synchronisation validation over consecutive records with the two controls' hazards in their own
+  phases; cost against the Python path).
 - `python/post_stage_check.py`: N3.4's proof on the harness scenes `python/post_stages/` (Extruded Bubble's shape:
   opaque with emission, a capture, three transparent discs, the resolve, a near layer and its defocus, bloom, the HDR
   composite; the Oscilloscope's: MAX blends and glow; an opaque scene with glow; a one-attachment owner for the sorted

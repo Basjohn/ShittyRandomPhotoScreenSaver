@@ -371,6 +371,16 @@ def estimate_gmail_size(font_size: int, item_count: int, width: int = 600) -> Tu
     )
 
 
+def _system_stats_extra_height(section: Mapping[str, Any]) -> int:
+    """What the GPU's row adds to a System Stats card that shows every other row too."""
+    from core import gpu_load
+    from rendering.quick.widgets.system_stats import EXTRA_ROW_HEIGHT
+
+    rows = ("show_cpu", "show_memory", "show_uptime", "show_network", "show_gpu")
+    full = all(bool(section[row]) for row in rows)
+    return EXTRA_ROW_HEIGHT if full and gpu_load.driver_present() else 0
+
+
 def estimate_steam_card_size(font_size: int, width: int = 420, height: int = 180) -> Tuple[int, int]:
     """Estimate a Steam card scaffold size for settings stack prediction."""
     scaled_height = max(int(height), int(font_size * 7.5))
@@ -621,7 +631,7 @@ def build_widget_estimates(
         w, h = estimate_steam_card_size(
             int(system_stats["font_size"]),
             int(system_stats["preferred_width"]),
-            int(system_stats["preferred_height"]),
+            int(system_stats["preferred_height"]) + _system_stats_extra_height(system_stats),
         )
         estimates.append(
             WidgetEstimate(

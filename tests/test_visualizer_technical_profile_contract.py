@@ -408,7 +408,7 @@ def test_sphere_shared_bar_appearance_ui_load_and_save_do_not_touch_retired_keys
         "_VIS_MODE_CONTAINER_ATTR": {"sphere": "_sphere_settings_container"},
     })
     saved = saver(_FakeVisualSaveTab())
-    assert saved["mode"] == "sphere"
+    assert "mode" not in saved                  # the page's mode; the chosen Visualizer is the store's
     assert not any(key.startswith("sphere_bar_") for key in saved), saved
 
 def test_all_resolved_shared_bar_profiles_point_at_canonical_owned_keys() -> None:

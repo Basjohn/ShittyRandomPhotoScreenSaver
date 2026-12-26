@@ -265,3 +265,25 @@ def test_a_program_is_looked_for_before_the_wait_and_a_relative_path_works(tmp_p
     monkeypatch.chdir(program.parent.parent)
     assert run_turn.main(["--", f"{program.parent.name}/{program.name}", "x.py"]) == 0
     assert Path(started[0][0]) == Path(os.path.abspath(program)) and started[0][1:] == ["x.py"]
+
+
+def test_until_ends_with_the_run_it_names_and_not_before(tmp_path):
+    turns = run_turn.Turns(tmp_path, free_gb=lambda: 99.0, busy=lambda: 0.0, settle=0.0)
+    late = threading.Timer(0.3, lambda: holder.append(turns.wait("ice: tests", 0.1)))
+    holder: list = []
+    late.start()                                    # started in the background: not in the queue yet when --until begins
+    threading.Timer(1.2, lambda: holder[0].drop()).start()
+    began = time.monotonic()
+    assert turns.until("ice: tests", 10.0, appear=5.0, pause=0.05)
+    assert 1.0 < time.monotonic() - began < 4.0
+
+
+def test_until_says_when_the_time_is_up_and_knows_a_run_that_is_over(tmp_path):
+    turns = run_turn.Turns(tmp_path, free_gb=lambda: 99.0, busy=lambda: 0.0, settle=0.0)
+    held = turns.wait("core: build", 0.1)
+    assert not turns.until("core: build", 0.4, pause=0.05)
+    held.drop()
+    turns.remember(f"{time.strftime('%Y-%m-%d %H:%M:%S')},0,0,9.0,1,core: build")
+    began = time.monotonic()
+    assert turns.until("core: build", 10.0, appear=8.0, pause=0.05) and time.monotonic() - began < 2.0
+    assert turns.last("core: build").split(",")[4] == "1"

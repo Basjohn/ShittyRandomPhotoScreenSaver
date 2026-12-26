@@ -27,6 +27,13 @@
 
 namespace srpss_core {
 
+// A record's limits, native_schema.py's too (runtime_info()'s "limits"). D15 choice B: a record may carry f32 streams
+// (Waveform's packet and cohorts, 288 KiB): 2 MiB at most; a slot must hold it anyway.
+constexpr quint32 kMaxRecordBytes = 1u << 21;
+constexpr int kMaxRecordFields = 1024;             // the two header words not counted
+constexpr quint32 kMaxFieldCount = 4096;           // one field's elements
+constexpr quint32 kMaxStreamFieldCount = 262144;   // an f32 stream's
+
 class RuntimeSchema
 {
 public:
