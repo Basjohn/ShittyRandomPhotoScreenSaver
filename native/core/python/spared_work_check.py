@@ -11,6 +11,9 @@ Rounds (each API, one hidden child process each; Vulkan under the validation lay
             ``surface_clear_draw``): each clear counted by its route, every texel of the whole allocation equal, whatever
             the first pass leaves unwritten: past a few quads, where it discards, an output it masks, all of it where it
             draws nothing, round the content of an awkward card. The pictures before differ there: one left would show.
+  rates     a pass shaded in blocks of 2x1 and 2x2 (Vulkan) against the same one pixel by pixel, on a card of odd width
+            and height: every pixel of the scene written, the last column and row too, which a block shares with what
+            lies beyond (``srpssItemOnly``); by the rule as it was until 26 Dec they are lost.
   runs      a run whose one pass draws no instance: not opened (counted), its frame the program's without that pass, a
             later reader of the depth and of the mipped colour served; an instance drawn opens it and changes the frame.
   capture   a capture's colour with and without a reader of its depth: the same, the depth read back only with one.
@@ -129,6 +132,17 @@ void main()
     colour = vec4(fract(vUv * 3.0 + u_turn), 0.15 * float(%(face)d) + 0.1 * u_turn, 1.0);
 }
 """
+#: A pass that keeps to the scene's own pixels by the shaders' shared rule (``conventions.py``), and by the rule as it was.
+ITEM_FRAG = """#version 440
+layout(location = 0) out vec4 colour;
+layout(std140, binding = 18) uniform Item { vec4 u_scene_item; vec2 u_target_px; };
+%(conventions)s
+void main()
+{
+    srpssItemOnly(u_scene_item.zw, u_target_px);
+    colour = vec4(1.0);
+}
+"""
 LATTICE = 24
 WAVE_VERT = """#version 440
 // A lattice standing in waves; a facet's flat colour is its last vertex's, so the order of the vertices is in the frame.
@@ -167,7 +181,14 @@ def bake(folder: Path, rounds: tuple[str, ...]) -> dict:
     import post_stages
     import probe_rings
 
-    texts = {"quads.vert": QUADS_VERT, "quads.frag": QUADS_FRAG, "holes.frag": HOLES_FRAG, "other.frag": OTHER_FRAG, "read.frag": READ_FRAG,
+    from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_GLSL
+
+    rule = "return p.x > viewport.x || p.y > viewport.y;"
+    if SRPSS_TARGET_CLIP_GLSL.count(rule) != 1:
+        raise ValueError("the rule of the scene's own pixels has another form: say here what it must not be")
+    own = SRPSS_CONVENTIONS_FRAGMENT_GLSL + "#define SRPSS_SCENE_ITEM_ONLY\n" + SRPSS_TARGET_CLIP_GLSL
+    texts = {"item.frag": ITEM_FRAG % {"conventions": own}, "item_was.frag": ITEM_FRAG % {"conventions": own.replace(rule, rule.replace(">", ">="))},
+             "quads.vert": QUADS_VERT, "quads.frag": QUADS_FRAG, "holes.frag": HOLES_FRAG, "other.frag": OTHER_FRAG, "read.frag": READ_FRAG,
              "look.frag": LOOK_FRAG, "all.frag": ALL_FRAG, "band.frag": BAND_FRAG, "show.frag": SHOW_FRAG,
              "wave.vert": WAVE_VERT % {"index": ""},
              "wave_index.vert": WAVE_VERT % {"index": " + vec3(float(gl_VertexIndex) * 0.01)"},
@@ -318,6 +339,34 @@ def round_clears(bench: Bench) -> dict:
                 and (scene_pass, scene_draw) == (4 * records - by_draw, by_draw)
             checks[f"{label}_and_by_its_draw_under_the_control"] = counts["draw"][0] == counts["draw"][2] == 0 \
                 and counts["draw"][1] == 4 * counts["draw"][3] > 0
+    return {"pass": all(checks.values()), "checks": checks, "facts": facts}
+
+
+def round_rates(bench: Bench) -> dict:
+    import numpy as np
+
+    from rendering.native.mode import ModePass, ModeTarget, PassSampler, TargetAttachment
+
+    def written(frag: str, rate: str | None, samples: int, card) -> "np.ndarray":
+        targets = (ModeTarget("scene", (TargetAttachment("colour", "rgba16f"),), samples=samples),)
+        passes = (ModePass("item", bench.packs[frag], "replace", target="scene", shading_rate=rate),
+                  ModePass("look", bench.packs["look.frag"], "replace", samplers=(PassSampler("u_scene", "scene.colour", "nearest"),)))
+        with Run(bench, passes, targets, {}, card=card) as run:
+            return np.asarray(run.read()["scene.colour"]["array"])[..., 0] > 0.999
+
+    checks, facts = {}, {}
+    for card in ((83, 47), (84, 48)):
+        for samples in (1, 2):
+            label = f"{card[0]}x{card[1]}_{samples}x"
+            fine = written("item.frag", None, samples, card)
+            facts[label] = {"fine": int(fine.sum())}
+            checks[f"{label}_pixel_by_pixel_it_is_the_scene"] = int(fine.sum()) == card[0] * card[1]
+            for rate in ("2x1", "2x2"):
+                now, was = (int((fine & ~written(frag, rate, samples, card)).sum()) for frag in ("item.frag", "item_was.frag"))
+                facts[label][rate] = {"left_out": now, "by_the_rule_as_it_was": was}
+                checks[f"{label}_{rate}_leaves_nothing_out"] = now == 0
+                if card[0] % 2:
+                    checks[f"{label}_{rate}_control_the_old_rule_does"] = was >= card[1]
     return {"pass": all(checks.values()), "checks": checks, "facts": facts}
 
 
@@ -616,7 +665,7 @@ def round_numbers(bench: Bench) -> dict:
 
 HARNESS = round_harness.Harness(
     script=Path(__file__).resolve(), doc=__doc__, title="SPARED WORK", evidence="spared_work", bake=bake,
-    rounds={"tiles": (round_tiles, APIS), "clears": (round_clears, APIS), "runs": (round_runs, APIS), "capture": (round_capture, APIS),
+    rounds={"tiles": (round_tiles, APIS), "clears": (round_clears, APIS), "rates": (round_rates, ("vulkan",)), "runs": (round_runs, APIS), "capture": (round_capture, APIS),
             "levels": (round_levels, APIS), "resolves": (round_resolves, APIS), "weld": (round_weld, APIS),
             "numbers": (round_numbers, APIS)})
 

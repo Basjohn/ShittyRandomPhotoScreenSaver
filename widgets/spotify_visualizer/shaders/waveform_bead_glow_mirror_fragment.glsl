@@ -82,9 +82,11 @@ vec2 srpssGlFragPixel(vec2 targetPx) {
 vec2 srpssGlFragUv(vec2 viewport, vec2 targetPx) { return srpssGlFragPixel(targetPx) / viewport; }
 vec4 srpssSceneLod(sampler2D scene, vec2 glUv, float lod) { return textureLod(scene, srpssSceneUv(glUv), lod); }
 #ifdef SRPSS_SCENE_ITEM_ONLY
+// A pixel's middle never lies on the edge; that of a block of two (VRS) does where the last pixel of an odd size is
+// one of them, and that pixel is the scene's.
 bool srpssOutsideItem(vec2 viewport, vec2 targetPx) {
     vec2 p = srpssGlFragPixel(targetPx);
-    return p.x >= viewport.x || p.y >= viewport.y;
+    return p.x > viewport.x || p.y > viewport.y;
 }
 #define srpssItemOnly(viewport, targetPx) if (srpssOutsideItem(viewport, targetPx)) discard
 #else

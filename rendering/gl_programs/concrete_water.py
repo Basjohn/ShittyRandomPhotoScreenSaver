@@ -636,7 +636,9 @@ def open_text() -> str:
     """Open water at the card's size, laid over what an upscaler made of it. It has no history there (``motion_text``), so
     both only enlarge, and their filters turn a glint of one bright pixel into a round bead (FSR) or a dim one (DLSS). Here
     the small picture is enlarged as it will be seen, not as light, and never past the pixels it lies between. It replaces,
-    not blends: FSR leaves a pixel here and there that is no number, which a blend keeps."""
+    not blends: FSR leaves a pixel here and there that is no number, which a blend keeps. Round the card, where its target
+    goes on to a whole step and no upscaler writes, it lays the picture's edge: the glow reads there, and with nothing in
+    it the first rows of the picture lost some of theirs."""
     return """#version 440
 layout(location = 0) in vec2 v_uv;
 layout(location = 0) out vec4 colour;
@@ -646,7 +648,11 @@ layout(binding = 2) uniform sampler2D uMotion;
 """ + SHOWN_GLSL + _SEEN + """
 vec4 cubic(float t) { float u = t * t, v = u * t; return vec4(-0.5 * v + u - 0.5 * t, 1.5 * v - 2.5 * u + 1.0, -1.5 * v + 2.0 * u + 0.5 * t, 0.5 * v - 0.5 * u); }
 void main() {
-    vec2 small = vec2(textureSize(uWet, 0)); if (textureLod(uMotion, v_uv, 0.0).x < 2.0 * u_target_px.x) discard;
+    vec2 small = vec2(textureSize(uWet, 0));
+    if (textureLod(uMotion, v_uv, 0.0).x < 2.0 * u_target_px.x) {
+        if (v_uv == clamp(v_uv, vec2(0.0), vec2(1.0))) discard;      // the upscaler's own
+        colour = textureLod(uWet, v_uv, 0.0); return;
+    }
     vec2 at = (2.0 * v_uv - shownAt(v_uv)) * small - 0.5, part = fract(at); ivec2 from = ivec2(floor(at)), last = ivec2(small) - 1;
     vec4 across = cubic(part.x), down = cubic(part.y); vec3 sum = vec3(0.0), low = vec3(1e9), high = vec3(0.0);
     for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) {
