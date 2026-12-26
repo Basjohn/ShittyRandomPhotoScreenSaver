@@ -240,7 +240,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     8. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
     1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
-    2. [ ] The searching job for damaged files (the same page, E1): before the core ships in every product with step 5.
+    2. [ ] The searching job for damaged files (the same page, E1; a builder since 26 Dec): before the core ships in
+           every product with step 5.
     3. [ ] Quiet evenings.
     4. [ ] One fixed level of every song for the Visualizers.
     5. [ ] [FFmpeg leaves all
