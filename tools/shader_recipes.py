@@ -310,14 +310,15 @@ def noted_in(core_files: Path) -> Entries:
 
 
 def run(part: str, left: Sequence[Cell], *, clip: Path, salt: int, core_files: Path, out: Path, play_s: float = PLAY_S,
-        more: Mapping[str, Any] | None = None) -> int:
-    """One hidden saver that plays ``left`` from its first on, with the settings ``more`` besides; how many it played."""
+        more: Mapping[str, Any] | None = None, ahead: Mapping[str, Any] | None = None) -> int:
+    """One hidden saver that plays ``left`` from its first on, with the settings ``more`` besides; how many it played.
+    ``ahead``: what the session does after that (``shader_recipes_session``)."""
     from tools import d1_run
     from tools.shader_recipes_session import REPORT_NAME
 
     out.parent.mkdir(parents=True, exist_ok=True)
     plan = out.with_suffix(".json")
-    plan.write_text(json.dumps({"cells": [cell.as_row() for cell in left], "play_s": play_s,
+    plan.write_text(json.dumps({"cells": [cell.as_row() for cell in left], "play_s": play_s, "ahead": ahead,
                                 "begin_until_s": d1_run.MAX_SECONDS - 2 * RUN_OVERHEAD_S}), encoding="utf-8")
     settings: dict[str, Any] = {"timing.interval": 3600, "sources.folders": [str(_pictures(out.parent))],
                                 "sources.rss_feeds": [], "sources.wallpaper_pools.enabled": False,

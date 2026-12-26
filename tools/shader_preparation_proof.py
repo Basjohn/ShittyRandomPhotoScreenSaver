@@ -12,6 +12,11 @@ half the list's time was not ready, and one that is not on the list nobody could
 The driver keeps what it compiled by the program's file name, and gives two programs of one name that run at once a store
 each. So the whole proof runs in a Python under a name of its own, which no test or tool beside it has.
 
+``--beside PART=WHAT``: no preparer. A saver that shows this compiles the list itself while it plays, as the app does while
+Settings is open, on its window's compile threads; its frames in that time are held against the 15 seconds before. The
+savers after it find everything ready, as after a preparer. A second program of the name, started beside that one, has to
+neither judge nor prepare. It makes no difference to ``--control``, which uses the preparer.
+
 ``--control``: the same once more with another salt for the first thing shown, and its longest entry left out of the list.
 Exactly that one takes its full time then. Exit 1 if either is otherwise.
 """
@@ -37,6 +42,7 @@ from core.shader_preparation.lists import JUDGED_MS, Entries, Entry  # noqa: E40
 from tools import artifact_paths, shader_recipes  # noqa: E402
 
 PLAY_S = 15.0
+QUIET_S = 15.0
 OWN_NAME = "SRPSS_PROOF_OWN_NAME"                       # set for the copy: it does not copy itself again
 WHOLE_DISPLAY = {"widgets.spotify_visualizer.expanded_display_requested": True}
 
@@ -89,6 +95,90 @@ def _preparer(folder: str, salt: str) -> int:
     return prepare_shaders.main([])
 
 
+def prepare_beside(entries: Mapping[bytes, Entry], shown_: tuple[str, shader_recipes.Cell], salt: int, clip: Path,
+                   work: Path) -> dict:
+    """The running app's own compiling, and what it cost the frames."""
+    from rendering.quick.shader_notes import FOLDER
+    from tools.shader_recipes_session import REPORT_NAME
+
+    part, cell = shown_
+    folder = work / "core_files"
+    (folder / FOLDER).mkdir(parents=True)
+    (folder / FOLDER / "noted.json").write_text(lists.entries_text(entries), encoding="utf-8")
+    second = work / "second.json"
+    ahead = {"quiet_s": QUIET_S, "second": [sys.executable, str(Path(__file__).resolve()), "--second", str(folder),
+                                            str(salt), str(second)]}
+    if not shader_recipes.run(part, [cell], clip=clip, salt=salt, core_files=folder, out=work / "run",
+                              more=WHOLE_DISPLAY, ahead=ahead):
+        raise RuntimeError(f"{cell.label} was not played; see {work}")
+    report = json.loads((work / "run" / REPORT_NAME).read_text(encoding="utf-8"))
+    trace = next((work / "run" / "logs").glob("*frame_trace.bin"))
+    windows = report["windows"]
+    row = {"beside": cell.label, **report["prepared"], "seconds": round((windows["compiles"][1] - windows["compiles"][0]) / 1e9, 1),
+           "frames": {name: frames(swaps_of(trace), *window) for name, window in windows.items()},
+           "second": json.loads(second.read_text(encoding="utf-8")) if second.is_file() else None}
+    print("[PROOF]", json.dumps(row), flush=True)
+    return row
+
+
+def swaps_of(trace: Path) -> list[int]:
+    """When each frame of the Visualizer's window was handed over, in order."""
+    from tools.frame_trace_cadence import SWAPS, _records
+
+    return sorted(ts for ts, event, *_rest in _records(trace) if event in SWAPS)
+
+
+def frames(swaps: Sequence[int], began: int, ended: int) -> dict:
+    """The gaps between the frames of that time, in ms: how many, and the usual and the longest ones."""
+    inside = [ts for ts in swaps if began <= ts <= ended]
+    gaps = sorted((later - earlier) / 1e6 for earlier, later in zip(inside, inside[1:]))
+    if not gaps:
+        return {"frames": len(inside)}
+    usual = gaps[len(gaps) // 2]
+    return {"frames": len(inside), "usual_ms": round(usual, 2), "p99_ms": round(gaps[int(len(gaps) * 0.99)], 2),
+            "longest_ms": [round(gap, 1) for gap in gaps[-3:]], "late": sum(gap > 1.5 * usual for gap in gaps)}
+
+
+def no_later(times: Mapping[str, dict]) -> bool:
+    """Whether the frames came as they do without the compiling: no greater share of them late."""
+    quiet, compiles = times["quiet"], times["compiles"]
+    return compiles["late"] * quiet["frames"] <= quiet["late"] * compiles["frames"]
+
+
+def _second(folder: str, salt: str, report: str) -> int:
+    """Another program of the name, beside the saver: a window of its own, and the wish to prepare."""
+    from PySide6.QtCore import QEventLoop, QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from core.shader_preparation.order import Order
+    from core.threading.manager import ThreadManager
+    from rendering.quick import bootstrap, shader_notes, shaders_ahead
+    from tools import tool_backend
+
+    lists.SHIPPED_PATH = Path(folder) / "no list ships in this run.json"
+    bootstrap.configure_quick_graphics(reason="shader-proof")
+    app = QApplication([sys.argv[0]])
+    ThreadManager.set_app_shared(ThreadManager())
+    tool_backend.take_the_core(Path(folder), int(salt))
+    bootstrap.start_app_backend()
+    bootstrap.native_hidden_host(320, 180)
+    ready = shader_notes.store_of(bootstrap.native_core()).ready_path
+    before = ready.read_bytes() if ready.is_file() else b""
+    ahead = shaders_ahead.shaders_ahead()
+    ahead.prepare(Order())
+    shader_notes.quiet_moment()
+    loop = QEventLoop()
+    QTimer.singleShot(1500, loop.quit)
+    loop.exec()
+    after = ready.read_bytes() if ready.is_file() else b""
+    Path(report).write_text(json.dumps({"holds": shader_notes.followed().holds, "at_work": ahead.at_work,
+                                        "why_not": ahead._why_not, "handed_over": ahead._helpings is not None,
+                                        "left_the_marks_alone": before == after}), encoding="utf-8")
+    ThreadManager.get_app_shared().shutdown(wait=True)
+    app.quit()
+    return 0
+
+
 def play(part: str, cell: shader_recipes.Cell, salt: int, clip: Path, work: Path) -> tuple[Entries, dict]:
     """A saver's own word of what it asked for, and the core's counts at its end."""
     more = {} if part == shader_recipes.TRANSITIONS else WHOLE_DISPLAY
@@ -132,11 +222,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     given = list(sys.argv[1:] if argv is None else argv)
     if given[:1] == ["--prepare"]:                         # the child
         return _preparer(*given[1:])
+    if given[:1] == ["--second"]:
+        return _second(*given[1:])
     if sys.platform == "win32" and OWN_NAME not in os.environ:
         return under_a_name_of_its_own(given)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--list", type=Path, default=lists.SHIPPED_PATH)
     parser.add_argument("--show", action="append", required=True, type=shown, metavar="PART=WHAT")
+    parser.add_argument("--beside", type=shown, metavar="PART=WHAT")
     parser.add_argument("--control", action="store_true")
     parser.add_argument("--clip", type=Path, default=artifact_paths.main_checkout() / shader_recipes.DEFAULT_CLIP)
     parser.add_argument("--label", default="proof")
@@ -146,7 +239,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     rows, good = [], True
     with artifact_paths.scratch("shader_proof") as work:
         salt = secrets.randbelow(0xFFFFFFFF) + 1
-        seconds = prepare(known, salt, work / "prepared")
+        if options.beside is None:
+            seconds = prepare(known, salt, work / "prepared")
+        else:
+            rows.append(prepare_beside(known, options.beside, salt, options.clip, work / "beside"))
+            seconds, second = rows[0]["seconds"], rows[0]["second"]
+            good = (rows[0]["left"] == 0 and no_later(rows[0]["frames"]) and second is not None and second["left_the_marks_alone"]
+                    and not (second["holds"] or second["at_work"] or second["handed_over"]))
         print(f"[PROOF] {len(known)} pipelines prepared in {seconds:.0f} s", flush=True)
         first: Entries = {}
         for number, (part, cell) in enumerate(options.show):

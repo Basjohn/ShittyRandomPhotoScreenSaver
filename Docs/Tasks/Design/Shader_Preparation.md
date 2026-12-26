@@ -319,7 +319,8 @@ Other makers' drivers and Linux are not measured, as [above](#what-was-measured-
 - [~] The preparer ([how](#as-built)), started by hand first, killed at random moments and started again.
 - [~] The saver's call that ends it, and the app's end that waits for nothing ([how](#as-built)).
 - [~] [The first proof](#proof), for three Visualizers and one transition.
-- [~] Who compiles and who judges ([how](#as-built)), with the audit's eleven points on the first part.
+- [~] Who compiles and who judges ([how](#as-built)), with the audit's eleven points on the first part. **Its
+  [proof](#proof) does not hold:** frames come late while the running app compiles. The steps below wait for the lead.
 - [ ] The strip in Settings and in Guided Setup, and the one setting.
 - [ ] The saver's line and bar on the card.
 - [ ] The next transition's recipes during the photo before it.
@@ -347,6 +348,27 @@ Other makers' drivers and Linux are not measured, as [above](#what-was-measured-
 
     The first try did not hold, and showed [two of one name](#two-of-one-name): another tool's Python ran beside it. The
     proof runs under a name of its own since. Left: the other modes, another display and scale.
+  - *The running app compiles for itself, 26 December: it does not hold.* (The same tool with `--beside`,
+    `.artifacts/evidence/native_core/shader_preparation/20261226_running_app`.) Two runs: a hidden saver shows
+    Spectrum's Organs over the whole display, 15 seconds without and then some 41 seconds while it compiles a list of
+    161 pipelines.
+    - What it is for holds: Night Water, Amber Night and Exploding Tiles, each in a new saver after the first run, had
+      nothing in full and nothing that was not listed (6.4, 18.7 and 0.4 s in the list; 0.4, 0.4 and 0.1 s taken).
+    - **The frames do not:** a frame counts as late above one and a half times the usual gap.
+
+      | Run | Late without | Longest without, ms | Late while it compiles | Longest, ms | 99 of 100 within, ms |
+      | --- | --- | --- | --- | --- | --- |
+      | 1 | 0 of 1350 | 13.8 | 83 of 3589 | 63.3 | 12.8, then 23.1 |
+      | 2 | 0 of 1349 | 16.2 | 80 of 3709 | 64.1 | 13.0, then 22.4 |
+
+      In run 2, 29 of the 80 lie within 20 ms of the moment one helping is counted and the next handed over, 17 of
+      the 23 above 30 ms among them; chance would put some five there. The other 51 lie elsewhere, 6 of them above 30
+      ms. In most late ones it is the Visualizer's own next step that comes late, not the drawing. Taken alone, without
+      a window and with a stand-in for the core, the Python of a step takes up to 116 ms and keeps other threads out for
+      2.5 ms at most, so what holds them up is not shown yet: the core's `submit` and the compile threads were not in
+      that measurement.
+    - **The control is missing:** the second program of the name ended with an error of the tool's own (it had no hosted
+      window yet when it was asked), so that it neither judges nor prepares is shown by tests only.
 - **The app's list is not stale:** every shader it names exists, every shipped mode and transition is in it. A changed
   preset or a pass's state alters a pipeline without touching a pack, so the list also stores a fingerprint of the
   packs, the core with its built-in shaders, `rendering/native` and the presets, and the release step refuses another.

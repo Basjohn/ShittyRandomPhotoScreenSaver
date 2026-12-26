@@ -73,6 +73,24 @@ def test_a_part_that_was_played_again_replaces_all_it_had_asked_for():
                     "other": ("visualizer/spectrum/Two", "visualizer/sphere/One")}
 
 
+def test_a_late_frame_is_seen_in_its_own_time_only():
+    from tools.shader_preparation_proof import frames
+
+    swaps = [number * 11_000_000 for number in range(200)]
+    swaps = [*swaps[:150], *(swap + 30_000_000 for swap in swaps[150:])]
+    assert frames(swaps, 0, 1_000_000_000)["late"] == 0
+    held = frames(swaps, 1_000_000_000, 3_000_000_000)
+    assert held["late"] == 1 and held["longest_ms"][-1] == 41.0 and held["usual_ms"] == 11.0
+
+
+def test_late_frames_while_it_compiles_fail_the_proof():
+    from tools.shader_preparation_proof import no_later
+
+    assert no_later({"quiet": {"frames": 1000, "late": 0}, "compiles": {"frames": 3000, "late": 0}})
+    assert no_later({"quiet": {"frames": 1000, "late": 1}, "compiles": {"frames": 3000, "late": 3}})
+    assert not no_later({"quiet": {"frames": 1000, "late": 0}, "compiles": {"frames": 3000, "late": 1}})
+
+
 def test_a_built_module_beside_the_sources_is_none_of_them(tmp_path):
     """It is another file on every machine, and would make a good list stale."""
     folder = tmp_path / recipes.NATIVE

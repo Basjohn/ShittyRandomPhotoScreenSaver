@@ -5,6 +5,10 @@ The plan is one Visualizer mode's presets at chosen 3D Qualities, or transitions
 screen; every next one is chosen as the context menu's Select Preset does, and a transition is the next image. Each plays
 until no pipeline of it is being compiled, and then for the plan's ``play_s``. The app notes what it asks the driver for by
 itself (``rendering/quick/shader_notes.py``); the session notes nothing.
+
+With ``ahead`` in the plan (``tools/shader_preparation_proof.py``) the last thing plays on for ``quiet_s`` seconds, and then
+as long as it takes the app to compile the lists in its folder itself, as it does while Settings is open. The report says
+when both were, on the frame trace's clock. ``second``: a command that runs once before all that, beside this saver.
 """
 from __future__ import annotations
 
@@ -30,6 +34,10 @@ class ShaderSession:
         self.play_s = float(plan["play_s"])
         self.begin_until_s = float(plan["begin_until_s"])
         self.out, self.driver = Path(out), driver
+        self.ahead = plan.get("ahead")
+        self.windows: dict[str, tuple[int, int]] = {}
+        self.prepared: dict = {}
+        self.steps: list[tuple[int, int]] = []              # when so many were done
         self.done: list[dict] = []
         self.failure: str | None = None
         self.index = -1
@@ -78,7 +86,7 @@ class ShaderSession:
     def _next(self) -> None:
         self.index += 1
         if self.index >= len(self.cells) or time.monotonic() - self.began > self.begin_until_s:
-            self._end()
+            self._end() if self.ahead is None else self._run_the_second()
             return
         self._cell_began = self._quiet_since = time.monotonic()
         self._ran = False
@@ -131,6 +139,49 @@ class ShaderSession:
         owner = manager._quick_visualizer_owner
         return owner is None or owner._mode_transition_phase != "idle"
 
+    # -- the app compiles ahead ---------------------------------------------------------------------------------------
+
+    def _run_the_second(self) -> None:
+        import subprocess
+
+        command = self.ahead.get("second")
+        second = None
+        if command:
+            with open(self.out / "second.txt", "w", encoding="utf-8") as said:
+                second = subprocess.Popen(command, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), stdout=said,
+                                          stderr=subprocess.STDOUT)
+
+        def wait() -> None:
+            if second is not None and second.poll() is None:
+                self._after(TICK_S, wait)
+                return
+            began = time.perf_counter_ns()
+            self._after(float(self.ahead["quiet_s"]), lambda: self._prepare(began))
+
+        wait()
+
+    def _prepare(self, quiet_began: int) -> None:
+        from core.shader_preparation.order import Order
+        from rendering.quick.shaders_ahead import shaders_ahead
+
+        ahead, began = shaders_ahead(), time.perf_counter_ns()
+        self.windows["quiet"] = (quiet_began, began)
+        ahead.changed.connect(lambda: self.steps.append((time.perf_counter_ns(), ahead.progress.done)))
+        ahead.prepare(Order())
+
+        def wait() -> None:
+            now = time.perf_counter_ns()
+            if ahead.at_work or not ahead.progress.done:
+                if ahead._why_not or now - began > CELL_LIMIT_S * 1e9:
+                    raise RuntimeError(f"nothing more is prepared: {ahead._why_not or 'it takes too long'}")
+                self._after(TICK_S, wait)
+                return
+            self.windows["compiles"] = (began, now)
+            self.prepared = {"done": ahead.progress.done, "left": ahead.progress.left}
+            self._end()
+
+        self._after(TICK_S, wait)
+
     # -- its end -------------------------------------------------------------------------------------------------------
 
     def _end(self) -> None:
@@ -144,7 +195,8 @@ class ShaderSession:
 
     def _write(self) -> None:
         (self.out / REPORT_NAME).write_text(json.dumps(
-            {"done": self.done, "failure": self.failure, "seconds": round(time.monotonic() - self.began, 1)}, indent=1),
+            {"done": self.done, "failure": self.failure, "seconds": round(time.monotonic() - self.began, 1),
+             "windows": self.windows, "prepared": self.prepared, "steps": self.steps}, indent=1),
             encoding="utf-8")
 
 
