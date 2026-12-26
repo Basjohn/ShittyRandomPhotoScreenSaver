@@ -512,7 +512,8 @@ Guided Setup follow-ups and a theme catalogue release question.
         switched on in System Stats and only together with the widget. One more overlay of the kind that is there
         (`core/settings/fullscreen_overlays.py`, beside Preset top left and Now Playing bottom left): `system_stats`.
         Its switch stands on the System Stats page; corner, card and size stand with the others on the Fullscreen page
-        and in Fullscreen Edit. It shows the same rows as the card and takes the card's own snapshot: no second reader.
+        and in Fullscreen Edit. It shows the card's rows in a narrower shape and takes the card's own snapshot: no
+        second reader. GPU LOAD stands second, on the card too, and without the card each row keeps its own section.
         In a layout slot and in Reset it is kept as the other overlays are. The contract:
         [System Stats](../Reference/System_Stats_Widget.md) 9.1.
       - **The lowest cost there is, as a rule** (operator, 24 Dec: "we must use the lowest cost way yes?"): the driver's
