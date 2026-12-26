@@ -109,7 +109,7 @@ void place(ivec2 texel) {
     great.x = min(great.x, gap);
     middling.x = min(min(middling.x, -great.x - 0.30), gap + 0.75);
     brash.x = min(min(brash.x, -max(great.x, middling.x) - 0.12), gap + 1.0);
-    float broken = 0.42 * bite(uv, 34, 661u) + 0.22 * bite(uv, 96, 663u) + 0.10 * bite(uv, 260, 665u);
+    float broken = 0.46 * bite(uv, 23, 661u) + 0.12 * bite(uv, 71, 663u) + 0.07 * bite(uv, 210, 665u);
     vec2 floe = great.x - broken > -0.02 ? vec2(great.x - broken, mix(0.62, 1.0, great.y)) : middling.x - 0.8 * broken > -0.02 ? vec2(middling.x - 0.8 * broken, mix(0.30, 0.62, middling.y))
               : vec2(brash.x - 0.25 * broken, mix(0.12, 0.26, brash.y));
     floe.x = max(floe.x, max(great.x, middling.x) - broken);
@@ -158,7 +158,7 @@ _SHEET_SEEN_GLSL = """
 // How far the ice hangs down at a place: a slab as deep as it lies, with a broken, sloping side.
 float sheetHangs(vec4 map) {
     if (map.x <= 0.0) return 0.0;
-    float in_ = 1.0 - min(map.x / (0.12 + 0.50 * map.w), 1.0);
+    float in_ = 1.0 - min(map.x / ((0.10 + 0.44 * map.w) * (0.45 + 1.1 * map.y)), 1.0);
     return ice_sheet.y * map.w * (0.10 + 0.90 * (1.0 - in_ * in_)) * (0.80 + 0.40 * map.y);
 }
 // The ice a view ray meets before the surface (its light, how much of the pixel it takes).
@@ -208,15 +208,15 @@ vec4 sheetSeen(vec3 ray, vec3 from, float whole, float footprint, vec3 medium) {
     under += sun * iceThread(1.0 - map.z, 0.80) * (0.16 + 0.85 * smoothstep(0.35, 1.2, sunlit)) * music;
     under += sun * iceThrough(0.25) * iceGlint(ray, 0.80 * vec3(slope.x, 0.0, slope.y), toSun) * music * 0.8;
     // The side: pale broken ice, lit from the gap where it is turned to it, light through its thin upper part elsewhere.
-    float turned_ = clamp(dot(vec3(n.x, 0.25, n.z), toward) * 0.5 + 0.36, 0.0, 1.0), up = 1.0 - clamp(hangs / max(deep, 0.05), 0.0, 1.0);
-    vec3 wall = medium * 0.40 + sun * mix(vec3(0.20, 0.62, 0.86), vec3(0.86, 0.97, 1.0), smoothstep(0.35, 0.95, turned_ * 0.6 + rough * 0.6)) * (0.12 + 0.50 * turned_ + 0.24 * up) * mix(0.60, 1.30, rough);
+    float turned_ = clamp(dot(vec3(n.x, 0.25, n.z), toward) * 0.35 + 0.35, 0.0, 1.0), up = 1.0 - clamp(hangs / max(deep, 0.05), 0.0, 1.0);
+    vec3 wall = medium * 0.40 + sun * mix(vec3(0.20, 0.62, 0.86), vec3(0.86, 0.97, 1.0), smoothstep(0.35, 0.95, turned_ * 0.6 + rough * 0.6)) * (0.02 + 0.46 * turned_ + 0.22 * up) * mix(0.45, 1.40, rough);
     vec3 light = mix(under, wall, side);
     // The sun behind it: the ice hides the disc and spreads its light, a wide white glow in the thin and cloudy places, blue in
     // the deep ones.
     float aim = uLightPlace.w > 0.0 ? max(dot(ray, toSun), 0.0) : 0.0, a4 = aim * aim * aim * aim, a32 = a4 * a4;
     a32 *= a32; a32 *= a32;
     float a128 = a32 * a32 * a32 * a32;
-    light += mix(uSkyTint, vec3(1.0), 0.7) * iceThrough(0.10 + 1.5 * hangs) * (0.16 * a32 + 0.26 * a128 + 0.34 * a128 * a128 * a128 * a128) * mix(0.30, 1.45, mix(cloudy, rough, side));
+    light += mix(uSkyTint, vec3(1.0), 0.7) * iceThrough(0.10 + 1.5 * hangs) * (0.18 * a32 + 0.22 * a128 + 0.20 * a128 * a128 * a128 * a128) * mix(0.30, 1.45, mix(cloudy, rough, side));
     // The broken rim, where the side turns under: bright, here and there more.
     float rim = 4.0 * side * (1.0 - side);
     light += sun * vec3(0.85, 0.96, 1.0) * rim * mix(0.10, 0.75, rough * rough) * music;
@@ -297,9 +297,9 @@ def iced_water(fragment: str) -> str:
     if (uLightPlace.w > 0.0) {
         float aim = max(dot(ray, normalize(vec3(uLightPlace.x, uSurfaceY, uLightPlace.z) - rayOrigin)), 0.0), a4 = aim * aim * aim * aim, a32 = a4 * a4, glare;
         a32 *= a32; a32 *= a32; glare = a32 * a32;
-        float hot = glare * glare * glare * glare; hot *= hot; hot *= hot;
+        float hot = glare * glare * glare * glare; hot *= hot; hot *= hot; hot *= hot;
         water += mix(uSkyTint, vec3(1.0), 0.85) * uSurfaceGain * 2.8 * hot;
-        water += mix(uSkyTint, vec3(1.0), 0.6) * uSurfaceGain * 0.40 * glare * glare * glare;
+        water += mix(uSkyTint, vec3(1.0), 0.6) * uSurfaceGain * 0.28 * glare * glare * glare;
     }
     return mix(water, ice.rgb, ice.a);
 }

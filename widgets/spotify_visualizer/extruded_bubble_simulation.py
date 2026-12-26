@@ -339,6 +339,11 @@ def idle_activity(level: float) -> float:
     return amount * amount * (3.0 - 2.0 * amount)
 
 
+def share_at_rest(breathing: tuple[float, float], small_pulse: tuple[float, float]) -> float:
+    """The least of its own radius any bubble rests at, large or small."""
+    return min(_reaction_scale(breathing, 0.0, *_LARGE_REACTION), _reaction_scale(small_pulse, 0.0, *_SMALL_REACTION))
+
+
 def _passage_curve(intensity: float) -> float:
     """EB's body-derived passage intensity (0 near-silence, ~0.65 a usual passage, 1 loud) as where a Range sits: a usual
     passage a little past the middle, the quietest music near the quiet handle, the loudest at the loud one."""
@@ -1590,4 +1595,4 @@ class ExtrudedBubbleSimulation:
 
 
 __all__ = ["BUBBLE_STRIDE", "CLUSTER_MAX", "CLUSTER_STRIDE", "ExtrudedBubbleControls", "ExtrudedBubbleSimulation",
-           "ExtrudedBubbleSnapshot", "MAX_BUBBLES", "MusicInput", "stream_vector"]
+           "ExtrudedBubbleSnapshot", "MAX_BUBBLES", "MusicInput", "share_at_rest", "stream_vector"]

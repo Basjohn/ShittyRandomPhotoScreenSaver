@@ -435,33 +435,32 @@ def lantern_look(parameters) -> dict[str, Any]:
 
 
 #: A row of the bubbles that leave a trail of ice dust: its place and its radius at rest; who it is, how much of it is there,
-#: its radius as drawn.
-ICE_WAKE_FLOATS = 8
+#: its radius as drawn, and how much smaller it is drawn for standing near the eye.
+ICE_WAKE_FLOATS, LEAST_WAKE = 8, 0.6
 
 
 def ice_wakes(state: Any, shells, clusters):
     """Those rows, from the bubbles as they are drawn: each on its own and each of a fused formation, by its radius at rest (so a
-    trail starts at the smallest it is drawn and never beats with the music) and by one number for life."""
+    trail starts at the smallest it is drawn and never beats with the music), though never less than ``LEAST_WAKE`` of its own
+    radius: a trail as thin as a deep breath's end would lie inside the bubble for most of the music."""
     import numpy as np
 
-    from widgets.spotify_visualizer.extruded_bubble_simulation import _LARGE_REACTION, _SMALL_REACTION
-    from widgets.spotify_visualizer.large_body_breathing import reaction_scale
+    from widgets.spotify_visualizer.extruded_bubble_simulation import share_at_rest
 
-    rest = min(reaction_scale(tuple(_own(state.parameters, "breathing")), 0.0, *_LARGE_REACTION),
-               reaction_scale(tuple(_own(state.parameters, "small_pulse")), 0.0, *_SMALL_REACTION))
+    rest = max(share_at_rest(tuple(_own(state.parameters, "breathing")), tuple(_own(state.parameters, "small_pulse"))), LEAST_WAKE)
     records = np.asarray(state.bubbles, dtype=np.float64).reshape(-1, 8)
-    calm = np.maximum(1.0 + records[:, 5], 0.05)
+    steady = records[:, 3] / np.maximum(1.0 + records[:, 5], 0.05)
     rows = np.zeros((len(records), ICE_WAKE_FLOATS), np.float32)
-    rows[:, 4] = np.mod(records[:, 6], 4096.0)
+    rows[:, 3], rows[:, 4] = steady * rest, np.mod(records[:, 6], 4096.0)
     alone = np.flatnonzero((records[:, 7] < 0.0) & (records[:, 4] > 0.0))
-    rows[alone, :3], rows[alone, 3], rows[alone, 5], rows[alone, 6] = shells[:, :3], shells[:, 7] * rest, shells[:, 6], shells[:, 3]
+    rows[alone, :3], rows[alone, 5], rows[alone, 6], rows[alone, 7] = shells[:, :3], shells[:, 6], shells[:, 3], shells[:, 7] / np.maximum(steady[alone], 1e-6)
     formations = [f for f in (state.clusters[i:i + 4] for i in range(0, len(state.clusters), 4)) if int(f[0]) >= 2]
     for held, formation in zip(clusters, formations):
         for place in range(int(formation[0])):
             who = int(formation[1 + place])
-            rows[who, :3], rows[who, 3], rows[who, 5] = held[4 * place:4 * place + 3], held[4 * place + 3] / calm[who] * rest, held[16 + place]
-            rows[who, 6] = held[4 * place + 3]
-    return rows[rows[:, 3] > 0.0]
+            rows[who, :3], rows[who, 5], rows[who, 6] = held[4 * place:4 * place + 3], held[16 + place], held[4 * place + 3]
+            rows[who, 7] = held[4 * place + 3] / max(records[who, 3], 1e-6)
+    return rows[(rows[:, 3] > 0.0) & (rows[:, 5] > 0.0)]
 
 
 def ice_parts(parameters) -> tuple[str, ...]:
