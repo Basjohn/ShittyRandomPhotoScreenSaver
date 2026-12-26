@@ -158,7 +158,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   the lead's, agreed with the operator on 25 Dec. If the week's usage runs ahead, the player's slot pauses first, for it
   is the last step of this plan.
   - *Visual and general,* one heavy visualizer job at a time:
-    1. [ ] The ice film's correction round is handed in as it stands, looked at and merged, off in every preset
+    1. [ ] The ice film gets its frozen joins back (operator, 26 Dec: "The fuse point looks worse than it did a week
+       ago, the rest looks decent", "It used to come out a bit like proper ice"), then it is merged, off in every preset
        ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
