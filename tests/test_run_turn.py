@@ -13,6 +13,7 @@ import pytest
 from tools import run_turn
 
 ROOT = Path(__file__).resolve().parents[1]
+IN_A_TURN = run_turn.INSIDE in os.environ         # before the fixture below takes it away
 HOLD = """
 import sys, time
 sys.path.insert(0, sys.argv[1])
@@ -221,7 +222,7 @@ def test_the_command_runs_once_with_its_exit_code_and_its_temp_off_the_system_dr
 @pytest.mark.parametrize("alone, expected", [(False, 0), (True, 2)], ids=["beside others", "timing alone"])
 def test_a_helpers_programs_come_last_on_the_graphics_card(tmp_path, alone, expected):
     """0 is the lowest class and 2 the ordinary one, which a run that times the card keeps."""
-    if alone and os.environ.get(run_turn.INSIDE):
+    if alone and IN_A_TURN:
         pytest.skip("this test runs inside another's turn, whose watcher sets every program below it last")
     note = tmp_path / "note.txt"
     code = f"""
