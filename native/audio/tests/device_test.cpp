@@ -1103,10 +1103,10 @@ TEST(what_is_heard_fades_before_the_engine_ends_if_the_device_still_answers)
             engine.reset();
             over.store(true);
         });
-        for (int ticks = 0; !over.load();) { // the device plays on by itself, and half a second is enough
-            if (answers && ticks < 50 && world->streaming() && world->calm())
-                world->tick(), ++ticks;
-            std::this_thread::yield();
+        while (!over.load()) { // the device plays on by itself, and no faster than one does: the engine may need a while to begin
+            if (answers && world->streaming() && world->calm())
+                world->tick();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
         somebody.join();
         CHECK(!world->streaming());

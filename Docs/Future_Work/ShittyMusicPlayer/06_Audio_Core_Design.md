@@ -1562,7 +1562,8 @@ Tech 3342: the last three seconds each, from the tenth to the 95th of a hundred.
 - **The limiter** had nothing to do in any of the recordings.
 - **Behind a jump** the gain is within 1 dB of what playing on would have brought, and three seconds later within 0.3.
   Switched on in the middle it is within 1 dB as soon as it is there.
-- **What it takes:** 0.02 % of one core for stereo at 48 kHz, 0.08 % at 192 kHz, 0.3 % for eight channels.
+- **What it takes** of one core of GitHub's Windows machine: 0.03 % for stereo at 48 kHz, 0.12 % at 192 kHz, 0.36 %
+  for eight channels at 192 kHz. That is 0.3, 1.2 and 3.6 ms for a second of music.
 - *Keeps open:* another strength, if somebody has a use for it; a way that follows the volume and not a switch.
 
 ## 14. For the next builder
@@ -1639,6 +1640,8 @@ the stored loudness may change (chained Ogg has comments in every recording).
 - **A file that begins or ends with an edge rings** when its rate is converted: up to 0.6 dB too loud for less than a
   tenth of a millisecond, which is right. Tests of loudness begin softly or at the output's own rate.
 - **A pause lets go of the device after three seconds,** not at once.
+- **A pretended device plays at a device's pace,** 10 ms of sound in 10 ms, until the engine has ended. One that played
+  50 pieces as fast as it could was done before a slow machine had asked for the fade.
 - **A library's own threads, files and lengths** decide whether it may ship. ALAC's reference and Monkey's SDK failed
   that and are encoders in the tests only.
 - **Until the new modules have landed,** `tests/test_smp_gate.py` fails here after a change of the ABI: the installed
