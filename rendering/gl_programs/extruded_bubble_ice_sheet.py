@@ -508,7 +508,7 @@ def iced_water(fragment: str) -> str:
         seen += cover * 0.40 * basinMedium(ray, 0.0) * smoothstep(0.02, 0.15, ray.y);
         // An opening is where the day comes in: never darker than the ice round it.
         seen += smoothstep(0.45, 0.95, cover) * farDay(there, lobe) * (1.0 - off) * clamp(0.80 + 1.5 * dot(waveletNormal(there, uSurfaceTravel, wide).xz, normalize(toSun.xz + 1e-4)), 0.45, 2.2);
-        seen += cover * uSurfaceGain * vec3(0.84, 0.97, 1.0) * BLAZE * 1.2 * (0.16 + 0.84 * exp(-dot(there - uLightPlace.xz, there - uLightPlace.xz) / 60.0)) * sunBlaze(there, waveletNormal(there, uSurfaceTravel, wide).xz, wide);
+        seen += cover * uSurfaceGain * vec3(0.84, 0.97, 1.0) * BLAZE * 1.2 * (0.16 + 0.84 * exp(-dot(there - uLightPlace.xz, there - uLightPlace.xz) / 60.0)) * sunBlaze(there, waveletNormal(there, uSurfaceTravel, wide).xz, wide) * (1.0 - smoothstep(20.0, 60.0, s));
     }
     seen += day * vec3(0.72, 0.96, 1.0) * 0.05 * lobe.x * (1.0 - off) * smoothstep(0.02, 0.15, ray.y) * cover;
     seen = mix(seen, farCeiling(ray, rayOrigin, s, shafts, lobe), 0.92 * off * cover);

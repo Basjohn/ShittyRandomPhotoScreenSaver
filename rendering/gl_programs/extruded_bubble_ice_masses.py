@@ -383,7 +383,7 @@ void main() {
     // Far off it is thin to the eye: the day that lies in the water beside it lies in it too, and at last both go into one ceiling.
     float past = max(uSurfaceY - uEye.y, 0.1) / max(ray.y, 0.015);
     vec3 thin_ = 0.50 * medium + 0.40 * basinMedium(ray, 0.0) * smoothstep(0.02, 0.15, ray.y) + farDay(vWorld.xz, lobe) * (1.0 - smoothstep(24.0, 78.0, past));
-    colour = mix(mix(colour + thin_ * smoothstep(12.0, 28.0, far) * (0.55 * facet * grain + 0.40 * pits) * exp(-1.6 * colour.g), thin_, 0.75 * smoothstep(32.0, 52.0, far)), farCeiling(ray, uEye, past, shafts, lobe), 0.92 * smoothstep(24.0, 78.0, past));
+    colour = mix(mix(colour + thin_ * smoothstep(12.0, 28.0, far) * (0.44 * facet * grain + 0.24 * pits) * exp(-2.6 * colour.g), thin_, 0.75 * smoothstep(32.0, 52.0, far)), farCeiling(ray, uEye, past, shafts, lobe), 0.92 * smoothstep(24.0, 78.0, past));
     FragColor = vec4(colour, 1.0);
     vec3 glow = max(colour - 1.2, 0.0) * 0.12;
     Emission = vec4(glow, dot(glow, vec3(0.2126, 0.7152, 0.0722)));
