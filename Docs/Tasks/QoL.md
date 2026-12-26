@@ -486,11 +486,11 @@ Guided Setup follow-ups and a theme catalogue release question.
         names 3135 MHz and runs a full load at about 2775, so a card with nothing left would read 88 %. A card that is
         busy all the time and cannot clock higher reads 100 %; the same work at a low clock reads low. The rule that
         gives this comes from measured readings, not from a guess, and stands in one place.
-      - [~] NVIDIA first, Windows and Linux (built 26 Dec): one row that reads "GPU LOAD 22%" in the style of the card's
-        other entries (operator, 26 Dec), with a small line under its name as they have; clock, watts and how the number
-        comes about, and why it is truer than the Task Manager's, stand in its tooltip. Same sampler pulse, off the GUI
-        thread, dormant without a card, 0.08 ms a reading. The rule of the number and its readings:
-        [System Stats Widget](../Reference/System_Stats_Widget.md), 4.5. Open: hardly any reading near full load yet.
+      - [x] NVIDIA first, Windows and Linux (in main, 26 Dec): one row that reads "GPU LOAD 22%" in the style of the
+        card's other entries (operator, 26 Dec), with a small line under its name as they have; clock, watts and how the
+        number comes about, and why it is truer than the Task Manager's, stand in its tooltip. Same sampler pulse, off
+        the GUI thread, dormant without a card, 0.08 ms a reading. The rule of the number and its readings: [System
+        Stats Widget](../Reference/System_Stats_Widget.md), 4.5. Open: hardly any reading near full load yet.
       - [ ] AMD and Intel, best effort (operator, 24 Dec: "it could just gently fail and not show a section then for
         that hardware if something goes wrong"). **One rule for all makers:** the row shows only while load, clock and
         highest clock all read well; watts may be missing. Anything else (no library, a call that fails, a number out of
