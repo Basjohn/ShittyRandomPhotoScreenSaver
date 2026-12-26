@@ -50,8 +50,12 @@ if not isinstance(_DEFAULTS, Mapping):
     raise TypeError("Canonical System Stats defaults must be a mapping")
 
 
-#: What a row over the authored four adds to the card: a panel and its gap as they stand with four, so that no other row
-#: moves when it comes.
+#: The rows from top to bottom, on the card and over the fullscreen Visualizer: the one place that says so. A card too
+#: low for all of them drops them from the end, so the GPU's is among the last to go.
+ROW_ORDER = ("cpu", "gpu", "memory", "uptime", "network")
+
+#: What a row over the authored four adds to the card: a panel and its gap as they stand with four, so that every row
+#: keeps its height when it comes.
 EXTRA_ROW_HEIGHT = 83
 
 
@@ -388,6 +392,9 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
         self._active = False
         self._retired = False
         self._work_suspension = ProviderWorkSuspension("System Stats")
+        self._covered = False
+        #: Its rows are on screen over the fullscreen Visualizer (the scene controller says so at the overlay's edges).
+        self._overlay_shown = False
 
     @property
     def is_active(self) -> bool:
@@ -413,7 +420,22 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
         """The display's widget work suspension edge (the Expanded Visualizer's cover, or the saver paused): the
         provider's cadence stops while suspended and refreshes once at resume if one fell due
         (``rendering.quick.widgets.work_suspension``). Bound by the retained presentation to its widget's cover edge."""
-        return self._work_suspension.apply(covered, self._runtime_service, active=self._active and not self._retired)
+        self._covered = bool(covered)
+        return self._apply_work_suspension()
+
+    def set_overlay_shown(self, shown: bool) -> bool:
+        """The rows appear over the fullscreen Visualizer, or are gone from it: while they are up this card's own lease
+        goes on although the card is covered, so nothing reads a second time and nothing reads for nobody."""
+        if self._retired:
+            return False
+        self._overlay_shown = bool(shown)
+        if self._overlay_shown:
+            self.card_shown()
+        return self._apply_work_suspension()
+
+    def _apply_work_suspension(self) -> bool:
+        return self._work_suspension.apply(self._covered and not self._overlay_shown, self._runtime_service,
+                                           active=self._active and not self._retired)
 
     def activate(self, thread_manager: Any | None = None) -> bool:
         if self._retired:
@@ -615,6 +637,11 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
         return f"↓ {_format_rate(self._sample.network_rx_bps)}"
 
     @Property(str, notify=sampleChanged)
+    def networkUpValue(self) -> str:
+        """The upload beside ``networkValue``; none until both are read."""
+        return f"↑ {_format_rate(self._sample.network_tx_bps)}" if self._sample.network_status == "ok" else ""
+
+    @Property(str, notify=sampleChanged)
     def networkDetail(self) -> str:
         if self._sample.network_status == "warming":
             return "Measuring"
@@ -657,6 +684,11 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     @Property(int, notify=stateChanged)
     def enabledMetricCount(self) -> int:
         return self.enabled_metric_count
+
+    @Property("QStringList", notify=stateChanged)
+    def rowOrder(self) -> list[str]:
+        """The rows the user chose, top to bottom. The GPU's is in it whenever it may show."""
+        return [row for row in ROW_ORDER if getattr(self.config, f"show_{row}")]
 
     @Property(bool, notify=stateChanged)
     def showCpu(self) -> bool:

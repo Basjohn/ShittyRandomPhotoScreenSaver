@@ -45,6 +45,14 @@ def _set_controls_visible(tab: "WidgetsTab") -> None:
         controls.setVisible(bool(enabled and enabled.isChecked()))
 
 
+def _sync_over_fullscreen(tab: "WidgetsTab") -> None:
+    """The rows over the fullscreen Visualizer are this widget's: without it the switch is greyed and says why."""
+
+    enabled = tab.system_stats_enabled.isChecked()
+    tab.system_stats_show_over_fullscreen.setEnabled(enabled)
+    tab.system_stats_over_fullscreen_reason.setVisible(not enabled)
+
+
 def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     """Build the small, intentionally knob-light System Stats section."""
 
@@ -62,6 +70,20 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab.system_stats_enabled.stateChanged.connect(tab._save_settings)
     tab.system_stats_enabled.stateChanged.connect(tab._update_stack_status)
     root.addWidget(tab.system_stats_enabled)
+
+    # Outside the controls below, which are away while the widget is off: the switch stays, greyed, with its reason.
+    tab.system_stats_show_over_fullscreen = QCheckBox("Show Over Fullscreen Visualizer")
+    tab.system_stats_show_over_fullscreen.setProperty("circleIndicator", True)
+    tab.system_stats_show_over_fullscreen.setChecked(tab._default_bool("system_stats", "show_over_fullscreen"))
+    tab.system_stats_show_over_fullscreen.setToolTip(
+        "Show the same rows over the Visualizer while it fills the display. Their corner, card and size are under "
+        "Visualizers, Fullscreen Mode; Edit moves and sizes them there too."
+    )
+    tab.system_stats_show_over_fullscreen.stateChanged.connect(tab._save_settings)
+    root.addWidget(tab.system_stats_show_over_fullscreen)
+    tab.system_stats_over_fullscreen_reason = QLabel("Needs System Stats turned on.")
+    apply_shared_label_style(tab.system_stats_over_fullscreen_reason, "INFO_LABEL_STYLE")
+    root.addWidget(tab.system_stats_over_fullscreen_reason)
 
     tab._system_stats_controls_container = QWidget()
     controls = QVBoxLayout(tab._system_stats_controls_container)
@@ -113,10 +135,10 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab.system_stats_show_gpu.setToolTip(f"{GPU_LOAD_EXPLAINED}\nShown on NVIDIA cards. On others the row stays away.")
     for checkbox, key in (
         (tab.system_stats_show_cpu, "show_cpu"),
+        (tab.system_stats_show_gpu, "show_gpu"),
         (tab.system_stats_show_memory, "show_memory"),
         (tab.system_stats_show_uptime, "show_uptime"),
         (tab.system_stats_show_network, "show_network"),
-        (tab.system_stats_show_gpu, "show_gpu"),
     ):
         checkbox.setProperty("circleIndicator", True)
         checkbox.setChecked(tab._default_bool("system_stats", key))
@@ -195,7 +217,9 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
 
     root.addWidget(tab._system_stats_controls_container)
     tab.system_stats_enabled.stateChanged.connect(lambda: _set_controls_visible(tab))
+    tab.system_stats_enabled.stateChanged.connect(lambda: _sync_over_fullscreen(tab))
     _set_controls_visible(tab)
+    _sync_over_fullscreen(tab)
 
     return page
 
@@ -206,6 +230,9 @@ def load_system_stats_settings(tab: "WidgetsTab", widgets: Mapping[str, Any]) ->
         values = {}
     tab.system_stats_enabled.setChecked(
         tab._config_bool("system_stats", values, "enabled")
+    )
+    tab.system_stats_show_over_fullscreen.setChecked(
+        tab._config_bool("system_stats", values, "show_over_fullscreen")
     )
     tab._set_combo_text(
         tab.system_stats_position,
@@ -240,6 +267,7 @@ def load_system_stats_settings(tab: "WidgetsTab", widgets: Mapping[str, Any]) ->
         tab._config_bool("system_stats", values, "show_gpu")
     )
     _set_controls_visible(tab)
+    _sync_over_fullscreen(tab)
 
 
 def save_system_stats_settings(tab: "WidgetsTab") -> dict[str, Any]:
@@ -247,6 +275,7 @@ def save_system_stats_settings(tab: "WidgetsTab") -> dict[str, Any]:
     payload.update(
         {
             "enabled": bool(tab.system_stats_enabled.isChecked()),
+            "show_over_fullscreen": bool(tab.system_stats_show_over_fullscreen.isChecked()),
             "position": tab.system_stats_position.currentText(),
             "monitor": tab._monitor_value_from_combo(
                 "system_stats", tab.system_stats_monitor_combo

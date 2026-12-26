@@ -499,6 +499,8 @@ class QuickCustomLayoutOwner:
         item.removed = before.removed
         if before.visualizer_pixels_per_world is not None:
             self._visualizer_pixels_per_world[item.source_key] = before.visualizer_pixels_per_world
+        if self._fullscreen is not None:
+            self._fullscreen.restored(item)
         session.refresh_duplicate_state()
         session.notify_all_items_changed()
         self._note_fullscreen_draft()

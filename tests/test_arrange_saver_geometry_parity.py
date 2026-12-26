@@ -690,7 +690,7 @@ def test_a_system_stats_card_scaled_before_the_gpu_row_keeps_its_drawn_size(qt_a
         live.model._gpu_awaited = True                                        # a driver is there, in this session
         live.model.gpuShownChanged.emit()
         deadline = time.monotonic() + 20.0
-        while live.item.property("gpuFits") and live.item.property("gpuPlace") < 1.0:       # it comes in a fade
+        while live.item.property("gpuPlace") < 1.0:       # it comes in a fade
             assert time.monotonic() < deadline
             qt_app.processEvents()
         assert drawn(unit) == pytest.approx(scaled, rel=0.01)

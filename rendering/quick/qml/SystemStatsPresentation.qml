@@ -1,4 +1,5 @@
 import QtQuick
+import "SystemStatsRowOrder.js" as RowOrder
 
 OverlayWidget {
     id: statsRoot
@@ -16,14 +17,11 @@ OverlayWidget {
     preferredContentWidth: systemStatsModel.authoredWidth
     preferredContentHeight: cardHeight
 
-    // The GPU row is there only while the GPU is read, so it comes last. Its place is kept while the first reading is
-    // awaited. Where it makes the card taller no other row moves: it fades, and the card gives the height back when the
-    // fade is over. Where it shares a height that stays (a box the user made, or fewer other rows than the authored
-    // card holds) the others take its place as it fades. A box too low for one row more never counts it.
-    readonly property bool gpuFits: !systemStatsModel.contentExtentHeld
-        || systemStatsModel.authoredHeight >= systemStatsModel.baseAuthoredHeight + systemStatsModel.extraRowHeight
-            * Math.max(0, systemStatsModel.enabledMetricCount + 1 - systemStatsModel.metricCapacity) - 0.5
-    property real gpuPresence: systemStatsModel.gpuShown && gpuFits ? 1.0 : 0.0
+    // The GPU row is there only while the GPU is read. Its place is kept while the first reading is awaited. When it goes
+    // for good it fades and the rows after it close up; the card gives the height back when that is over. Where it
+    // shares a height that stays (a box the user made, or fewer other rows than the authored card holds) the rows share
+    // it anew. A box too low for every row drops them from the end (``paintedMetricCount``).
+    property real gpuPresence: systemStatsModel.gpuShown ? 1.0 : 0.0
     Behavior on gpuPresence {
         enabled: statsRoot.visible                  // a card nobody sees yet is as it will be shown
         NumberAnimation {
@@ -31,7 +29,7 @@ OverlayWidget {
             easing.type: Easing.OutCubic
         }
     }
-    property real gpuPlace: systemStatsModel.gpuPlaceKept && gpuFits ? 1.0 : 0.0
+    property real gpuPlace: systemStatsModel.gpuPlaceKept ? 1.0 : 0.0
     Behavior on gpuPlace {
         enabled: statsRoot.visible
         NumberAnimation {
@@ -42,12 +40,12 @@ OverlayWidget {
     readonly property bool gpuRowHeld: gpuPlace > 0.0
     readonly property bool gpuSharesHeight: systemStatsModel.contentExtentHeld
         || systemStatsModel.enabledMetricCount < systemStatsModel.metricCapacity
-    // How much of its place the GPU row has given to the others.
+    // How much of its place the GPU row has given to the others' height.
     readonly property real gpuPlaceGiven: gpuRowHeld && gpuSharesHeight && systemStatsModel.enabledMetricCount > 0
         ? 1.0 - gpuPlace : 0.0
     // The height for the rows shown: the authored one holds ``metricCapacity``.
     readonly property real rowsHeight: systemStatsModel.baseAuthoredHeight + systemStatsModel.extraRowHeight
-        * Math.max(0.0, (gpuFits ? metricShares : systemStatsModel.enabledMetricCount) - systemStatsModel.metricCapacity)
+        * Math.max(0.0, metricShares - systemStatsModel.metricCapacity)
     readonly property real cardHeight: systemStatsModel.contentExtentHeld
         ? systemStatsModel.authoredHeight : rowsHeight
 
@@ -84,17 +82,6 @@ OverlayWidget {
             ? String(value.alignment) : String(fallback || "left")
     }
     readonly property bool headerFlipped: childAlignment("header", "left") === "right"
-    // One family-authored left/right rail projection for the painted metric
-    // internals. The only editable metric role is their common outer stack.
-    // No mirror transforms, scene lookup, polling or second layout authority.
-    function metricRoleX(roleId, panelWidth, roleWidth) {
-        if (roleId === "metric_labels" || roleId === "metric_details")
-            return headerFlipped ? panelWidth - 18.0 - roleWidth : 18.0
-        if (roleId === "metric_values")
-            return headerFlipped ? 16.0 : panelWidth - 16.0 - valueLaneWidth
-        // Tracks remain a full-width authored rail in either orientation.
-        return 18.0
-    }
     function childAnchor(roleId) {
         const value = childRecord(roleId)
         return value && value.anchor !== undefined ? String(value.anchor) : ""
@@ -130,10 +117,6 @@ OverlayWidget {
     readonly property real metricPanelX: 16.0 + childOffsetX("metric_panels")
     readonly property real metricPanelYOffset: childOffsetY("metric_panels")
     readonly property real metricStep: metricPanelHeight + metricGap
-    readonly property real valueLaneWidth: Math.min(
-        190.0,
-        118.0 + Math.max(0.0, metricPanelWidth + 32.0 - 520.0) * 0.20
-    )
     readonly property real representativePanelY: metricAreaTop + metricPanelYOffset
     // The parent/custom owner may shorten the authored content extent without
     // changing which metrics the user chose to monitor. Admit complete painted
@@ -154,21 +137,37 @@ OverlayWidget {
         ? visibleMetricCount * metricPanelHeight
             + Math.max(0, visibleMetricCount - 1) * metricGap - gpuPlaceGiven * metricStep
         : 0.0
+    // The rows that are there, top to bottom, and how many of them fit from the top.
+    readonly property var heldRows: systemStatsModel.rowOrder.filter(id => id !== "gpu" || gpuRowHeld)
     readonly property int paintedMetricCount: {
         if (visibleMetricCount === 0 || metricPanelHeight < 50.0
                 || representativePanelY < -0.01)
             return 0
         let count = 0
-        for (let index = 0; index < visibleMetricCount; ++index) {
-            // The GPU's row is the last one, and may hold less than a whole row's place.
-            const bottom = index < systemStatsModel.enabledMetricCount
-                ? representativePanelY + index * metricStep + metricPanelHeight
-                : representativePanelY + authoredMetricStackHeight
+        for (const id of heldRows) {
+            const bottom = rowY(id) + metricPanelHeight * rowShare(id)
             if (bottom > metricContentPaintBottom + 0.01)
                 break
             ++count
         }
         return count
+    }
+    function rowY(id) {
+        return representativePanelY + RowOrder.before(systemStatsModel.rowOrder, id, gpuPlace) * metricStep
+    }
+    // The GPU's row gives its place away as the others close up; with no other row there is nothing to close up.
+    function rowShare(id) { return id === "gpu" && systemStatsModel.enabledMetricCount > 0 ? gpuPlace : 1.0 }
+    // A row there was no room for beside the GPU's comes out from under the card's lower edge as that one leaves, and
+    // goes back there: how much of it is in view, and how strongly. 0 for a row that has its room, or never gets it.
+    function emergingShare(id) {
+        if (gpuPlace <= 0.0 || gpuPlace >= 1.0 || id === "gpu" || paintedRow(id) || paintedMetricCount === 0)
+            return 0.0
+        const over = rowY(id) + metricPanelHeight - metricContentPaintBottom
+        return over - gpuPlace * metricStep > 0.01 ? 0.0 : Math.max(0.0, 1.0 - over / metricPanelHeight)
+    }
+    function paintedRow(id) {
+        const place = heldRows.indexOf(id)
+        return place >= 0 && place < paintedMetricCount
     }
     // The edit surface is a continuously bounded portion of the requested
     // full stack. Its height does not jump when an entire trailing panel is
@@ -284,176 +283,26 @@ OverlayWidget {
         height: Math.max(6.0, headerSeparator.height)
     }
 
-    component MetricPanel: Rectangle {
-        id: panel
-        required property string objectPrefix
-        required property string metricLabel
-        required property string metricValue
-        required property string metricDetail
-        required property real metricPercent
-        required property color accentColor
-        property bool showTrack: true
-        property real rowShare: 1.0
-
+    component MetricPanel: SystemStatsRow {
+        required property string rowId
+        readonly property real emerging: statsRoot.emergingShare(rowId)
+        systemStatsModel: statsRoot.systemStatsModel
+        x: statsRoot.metricPanelX
+        y: statsRoot.rowY(rowId)
         width: statsRoot.metricPanelWidth
-        height: statsRoot.metricPanelHeight * rowShare
-        clip: rowShare < 1.0
-        radius: 10.0
-        color: statsRoot.systemStatsModel.tileColor
-        // The runs below sit on this fill: their ink is judged on it with its row (ShadowedText).
-        readonly property Item textLegibilityRow: panelLegibilityRow
-        // The Feed tile's hairline (invisible under Borderless), not an accent-tinted stroke.
-        border.color: statsRoot.systemStatsModel.headerBorderColor
-        border.width: statsRoot.scaleAwareStrokeWidth(1.0)
-
-        // On a surface material: one rounded row filling the panel (its fill is the
-        // underlay), drawn over the panel fill and under the
-        // text, concentric with the panel's corners. Inactive on Normal.
-        LegibilityRow {
-            id: panelLegibilityRow
-            objectName: panel.objectPrefix + "LegibilityRow"
-            readonly property real inset: panel.border.width + 2.0
-            x: inset
-            y: inset
-            z: 0
-            width: Math.max(0.0, panel.width - 2.0 * inset)
-            height: Math.max(0.0, panel.height - 2.0 * inset)
-            radius: Math.max(0.0, panel.radius - inset)
-            primaryColor: statsRoot.systemStatsModel.textColor
-            secondaryColor: statsRoot.systemStatsModel.mutedTextColor
-            tertiaryColor: panel.accentColor
-            underlayColor: panel.color
-        }
-
-        ShadowedText {
-            objectName: panel.objectPrefix + "Label"
-            readonly property real baseY: Math.min(
-                18.0, 9.0 + Math.max(0.0, panel.height - 72.0) * 0.10
-            )
-            readonly property real baseWidth: Math.max(
-                180.0, parent.width - statsRoot.valueLaneWidth - 54.0
-            )
-            x: statsRoot.metricRoleX("metric_labels", panel.width, width)
-            y: baseY
-            width: Math.max(1.0, baseWidth)
-            height: Math.max(1.0, 22.0)
-            text: panel.metricLabel
-            color: panel.accentColor
-            font.family: statsRoot.systemStatsModel.fontFamily
-            font.pointSize: statsRoot.systemStatsModel.fontSize * 0.80
-            font.bold: true
-            horizontalAlignment: statsRoot.headerFlipped
-                ? Text.AlignRight : Text.AlignLeft
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            shadowEnabled: statsRoot.systemStatsModel.textShadowEnabled
-            shadowSoft: statsRoot.systemStatsModel.textShadowSoft
-            shadowColor: statsRoot.systemStatsModel.textShadowColor
-            shadowOffsetX: statsRoot.systemStatsModel.textShadowOffsetX
-            shadowOffsetY: statsRoot.systemStatsModel.textShadowOffsetY
-        }
-
-        // Where the name, the detail and the value end.
-        readonly property real textBottom: detailText.y + detailText.height
-
-        ShadowedText {
-            id: detailText
-            objectName: panel.objectPrefix + "Detail"
-            readonly property real baseY: Math.min(
-                parent.height - 31.0,
-                31.0 + Math.max(0.0, panel.height - 72.0) * 0.30
-            )
-            readonly property real baseWidth: Math.max(
-                100.0, parent.width - statsRoot.valueLaneWidth - 54.0
-            )
-            x: statsRoot.metricRoleX("metric_details", panel.width, width)
-            y: baseY
-            width: Math.max(1.0, baseWidth)
-            height: Math.max(1.0, 22.0)
-            text: panel.metricDetail
-            color: statsRoot.systemStatsModel.mutedTextColor
-            font.family: statsRoot.systemStatsModel.fontFamily
-            font.pointSize: statsRoot.systemStatsModel.fontSize * 0.70
-            horizontalAlignment: statsRoot.headerFlipped
-                ? Text.AlignRight : Text.AlignLeft
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
-            shadowEnabled: statsRoot.systemStatsModel.textShadowEnabled
-            shadowSoft: statsRoot.systemStatsModel.textShadowSoft
-            shadowColor: statsRoot.systemStatsModel.textShadowColor
-            shadowOffsetX: statsRoot.systemStatsModel.textShadowOffsetX
-            shadowOffsetY: statsRoot.systemStatsModel.textShadowOffsetY
-        }
-
-        ShadowedText {
-            objectName: panel.objectPrefix + "Value"
-            readonly property real baseY: Math.min(
-                17.0, 8.0 + Math.max(0.0, panel.height - 72.0) * 0.10
-            )
-            x: statsRoot.metricRoleX("metric_values", panel.width, width)
-            y: baseY
-            width: Math.max(1.0, statsRoot.valueLaneWidth)
-            height: Math.max(1.0, 37.0)
-            text: panel.metricValue
-            color: statsRoot.systemStatsModel.textColor
-            font.family: statsRoot.systemStatsModel.fontFamily
-            font.pointSize: statsRoot.systemStatsModel.fontSize * 1.58
-            font.bold: true
-            horizontalAlignment: !statsRoot.headerFlipped
-                ? Text.AlignRight : Text.AlignLeft
-            verticalAlignment: Text.AlignVCenter
-            fontSizeMode: Text.HorizontalFit
-            minimumPointSize: 9.0
-            shadowEnabled: statsRoot.systemStatsModel.textShadowEnabled
-            shadowSoft: statsRoot.systemStatsModel.textShadowSoft
-            shadowColor: statsRoot.systemStatsModel.textShadowColor
-            shadowOffsetX: statsRoot.systemStatsModel.textShadowOffsetX
-            shadowOffsetY: statsRoot.systemStatsModel.textShadowOffsetY
-        }
-
-        Rectangle {
-            id: metricTrack
-            objectName: panel.objectPrefix + "Track"
-            readonly property real baseBottomMargin: Math.min(
-                14.0, 8.0 + Math.max(0.0, panel.height - 72.0) * 0.08
-            )
-            readonly property real baseY: panel.height - baseBottomMargin - 6.0
-            visible: panel.showTrack
-            x: statsRoot.metricRoleX("metric_tracks", panel.width, width)
-            y: baseY
-            width: Math.max(1.0, parent.width - 34.0)
-            height: Math.max(1.0, 6.0)
-            radius: height / 2.0
-            color: statsRoot.systemStatsModel.trackColor
-            border.color: statsRoot.systemStatsModel.metricBorderColor
-            border.width: statsRoot.scaleAwareStrokeWidth(1.0)
-
-            Rectangle {
-                width: Math.max(
-                    0.0,
-                    Math.min(parent.width, parent.width * panel.metricPercent / 100.0)
-                )
-                height: parent.height
-                radius: parent.radius
-                color: panel.accentColor
-
-                Behavior on width {
-                    NumberAnimation {
-                        duration: 420
-                        easing.type: Easing.OutCubic
-                    }
-                }
-            }
-        }
+        rowHeight: statsRoot.metricPanelHeight
+        rowShare: emerging > 0.0 ? emerging : statsRoot.rowShare(rowId)
+        opacity: emerging > 0.0 ? Math.min(emerging, 1.0 - statsRoot.gpuPlace) : 1.0
+        visible: statsRoot.paintedRow(rowId) || emerging > 0.0
+        flipped: statsRoot.headerFlipped
+        strokeWidth: statsRoot.scaleAwareStrokeWidth(1.0)
     }
 
     MetricPanel {
         id: cpuPanel
         objectName: "systemStatsCpuPanel"
         objectPrefix: "systemStatsCpu"
-        x: statsRoot.metricPanelX
-        y: statsRoot.metricAreaTop + statsRoot.metricPanelYOffset
-        visible: statsRoot.systemStatsModel.showCpu && statsRoot.paintedMetricCount > 0
+        rowId: "cpu"
         metricLabel: "CPU LOAD"
         metricValue: statsRoot.systemStatsModel.cpuValue
         metricDetail: statsRoot.systemStatsModel.cpuDetail
@@ -462,75 +311,12 @@ OverlayWidget {
     }
 
     MetricPanel {
-        id: ramPanel
-        objectName: "systemStatsRamPanel"
-        objectPrefix: "systemStatsRam"
-        x: statsRoot.metricPanelX
-        y: statsRoot.metricAreaTop + statsRoot.metricPanelYOffset
-            + (statsRoot.systemStatsModel.showCpu ? statsRoot.metricStep : 0.0)
-        visible: statsRoot.systemStatsModel.showMemory && statsRoot.paintedMetricCount > (
-            statsRoot.systemStatsModel.showCpu ? 1 : 0)
-        metricLabel: "MEMORY"
-        metricValue: statsRoot.systemStatsModel.ramValue
-        metricDetail: statsRoot.systemStatsModel.ramDetail
-        metricPercent: statsRoot.systemStatsModel.ramPercent
-        accentColor: statsRoot.systemStatsModel.ramAccentColor
-    }
-
-    MetricPanel {
-        id: uptimePanel
-        objectName: "systemStatsUptimePanel"
-        objectPrefix: "systemStatsUptime"
-        x: statsRoot.metricPanelX
-        y: statsRoot.metricAreaTop + statsRoot.metricPanelYOffset + (
-            (statsRoot.systemStatsModel.showCpu ? 1 : 0)
-            + (statsRoot.systemStatsModel.showMemory ? 1 : 0)
-        ) * statsRoot.metricStep
-        visible: statsRoot.systemStatsModel.showUptime && statsRoot.paintedMetricCount > (
-            (statsRoot.systemStatsModel.showCpu ? 1 : 0)
-            + (statsRoot.systemStatsModel.showMemory ? 1 : 0)
-        )
-        metricLabel: "UPTIME"
-        metricValue: statsRoot.systemStatsModel.uptimeValue
-        metricDetail: statsRoot.systemStatsModel.uptimeDetail
-        metricPercent: 0.0
-        accentColor: statsRoot.systemStatsModel.uptimeAccentColor
-        showTrack: false
-    }
-
-    MetricPanel {
-        id: networkPanel
-        objectName: "systemStatsNetworkPanel"
-        objectPrefix: "systemStatsNetwork"
-        x: statsRoot.metricPanelX
-        y: statsRoot.metricAreaTop + statsRoot.metricPanelYOffset + (
-            (statsRoot.systemStatsModel.showCpu ? 1 : 0)
-            + (statsRoot.systemStatsModel.showMemory ? 1 : 0)
-            + (statsRoot.systemStatsModel.showUptime ? 1 : 0)
-        ) * statsRoot.metricStep
-        visible: statsRoot.systemStatsModel.showNetwork && statsRoot.paintedMetricCount > (
-            (statsRoot.systemStatsModel.showCpu ? 1 : 0)
-            + (statsRoot.systemStatsModel.showMemory ? 1 : 0)
-            + (statsRoot.systemStatsModel.showUptime ? 1 : 0)
-        )
-        metricLabel: "NETWORK"
-        metricValue: statsRoot.systemStatsModel.networkValue
-        metricDetail: statsRoot.systemStatsModel.networkDetail
-        metricPercent: 0.0
-        accentColor: statsRoot.systemStatsModel.networkAccentColor
-        showTrack: false
-    }
-
-    MetricPanel {
         id: gpuPanel
         objectName: "systemStatsGpuPanel"
         objectPrefix: "systemStatsGpu"
-        x: statsRoot.metricPanelX
-        y: statsRoot.representativePanelY + statsRoot.authoredMetricStackHeight - height
-        rowShare: 1.0 - statsRoot.gpuPlaceGiven
+        rowId: "gpu"
         opacity: statsRoot.gpuPresence
-        visible: statsRoot.gpuRowHeld
-            && statsRoot.paintedMetricCount > statsRoot.systemStatsModel.enabledMetricCount
+        visible: statsRoot.gpuRowHeld && statsRoot.paintedRow(rowId)
         metricLabel: "GPU LOAD"
         metricValue: statsRoot.systemStatsModel.gpuValue
         metricDetail: statsRoot.systemStatsModel.gpuDetail
@@ -545,8 +331,46 @@ OverlayWidget {
         }
     }
 
-    // What the GPU row's number means, with the clock and the watts of the moment: inside the card, over the rows above
-    // its own, and under the number where it is the only row.
+    MetricPanel {
+        id: ramPanel
+        objectName: "systemStatsRamPanel"
+        objectPrefix: "systemStatsRam"
+        rowId: "memory"
+        metricLabel: "MEMORY"
+        metricValue: statsRoot.systemStatsModel.ramValue
+        metricDetail: statsRoot.systemStatsModel.ramDetail
+        metricPercent: statsRoot.systemStatsModel.ramPercent
+        accentColor: statsRoot.systemStatsModel.ramAccentColor
+    }
+
+    MetricPanel {
+        id: uptimePanel
+        objectName: "systemStatsUptimePanel"
+        objectPrefix: "systemStatsUptime"
+        rowId: "uptime"
+        metricLabel: "UPTIME"
+        metricValue: statsRoot.systemStatsModel.uptimeValue
+        metricDetail: statsRoot.systemStatsModel.uptimeDetail
+        metricPercent: 0.0
+        accentColor: statsRoot.systemStatsModel.uptimeAccentColor
+        showTrack: false
+    }
+
+    MetricPanel {
+        id: networkPanel
+        objectName: "systemStatsNetworkPanel"
+        objectPrefix: "systemStatsNetwork"
+        rowId: "network"
+        metricLabel: "NETWORK"
+        metricValue: statsRoot.systemStatsModel.networkValue
+        metricDetail: statsRoot.systemStatsModel.networkDetail
+        metricPercent: 0.0
+        accentColor: statsRoot.systemStatsModel.networkAccentColor
+        showTrack: false
+    }
+
+    // What the GPU row's number means, with the clock and the watts of the moment: inside the card, over the rows after
+    // its own, over those before it where there is no room below, and under the number where it is the only row.
     Rectangle {
         id: gpuTip
         objectName: "systemStatsGpuTip"
@@ -561,9 +385,11 @@ OverlayWidget {
             }
         }
         x: statsRoot.metricPanelX + 10.0
+        readonly property real underRow: gpuPanel.y + gpuPanel.height + 6.0
         readonly property real overRow: gpuPanel.y - height - 6.0
-        y: overRow >= 14.0 ? overRow
-            : Math.max(0.0, Math.min(gpuPanel.y + gpuPanel.textBottom + 6.0, statsRoot.metricContentPaintBottom - height))
+        readonly property real lowest: statsRoot.metricContentPaintBottom - height
+        y: underRow <= lowest ? underRow : overRow >= 14.0 ? overRow
+            : Math.max(0.0, Math.min(gpuPanel.y + gpuPanel.textBottom + 6.0, lowest))
         width: Math.max(1.0, statsRoot.metricPanelWidth - 20.0)
         height: gpuTipText.implicitHeight + 20.0
         radius: 8.0

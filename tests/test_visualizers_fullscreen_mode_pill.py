@@ -13,7 +13,7 @@ from copy import deepcopy
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
-from PySide6.QtWidgets import QApplication, QCheckBox, QToolButton
+from PySide6.QtWidgets import QApplication, QCheckBox, QSlider, QToolButton
 
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.default_contract import require_canonical_default
@@ -115,7 +115,8 @@ def test_every_control_writes_the_one_canonical_value_and_keeps_what_it_does_not
 
     checks = {
         (overlay, key): getattr(page, f"{overlay}_{key}")
-        for overlay in OVERLAY_IDS for key in ("always_show", "card", "media_controls", "seek_bar", "hover_reveal")
+        for overlay in OVERLAY_IDS
+        for key in ("always_show", "card", "border", "media_controls", "seek_bar", "hover_reveal")
         if hasattr(page, f"{overlay}_{key}")
     }
     assert len(checks) == sum(1 for overlay in OVERLAY_IDS for key, value in canonical[overlay].items()
@@ -125,6 +126,17 @@ def test_every_control_writes_the_one_canonical_value_and_keeps_what_it_does_not
         check.click()
         _flush(tab)
         assert _stored(manager)[overlay][key] is (not canonical[overlay][key]), (overlay, key)
+    # Each fill's slider writes its own value and no other one's.
+    fills = {(overlay, key): value for overlay in OVERLAY_IDS for key, value in canonical[overlay].items()
+             if key.endswith("_fill_opacity_adjust")}
+    sliders = {field: page.findChild(QSlider, "fullscreen_{}_{}".format(*field)) for field in fills}
+    assert len(sliders) == 3 and all(sliders.values())
+    for amount, (field, slider) in enumerate(sliders.items(), start=1):
+        slider.setValue(-10 * amount)
+        fills[field] = -0.1 * amount
+        _flush(tab)
+        stored = _stored(manager)
+        assert {field: stored[field[0]][field[1]] for field in fills} == pytest.approx(fills)
     page.font_size.setValue(page.font_size.value() + 1)
     _flush(tab)
     assert _stored(manager)["font_size"] == canonical["font_size"] + 1
@@ -137,7 +149,7 @@ def test_every_control_writes_the_one_canonical_value_and_keeps_what_it_does_not
         assert {key: stored[overlay][key] for key in PLACEMENT_KEYS[overlay]} == {
             key: normal[overlay][key] for key in PLACEMENT_KEYS[overlay]}, overlay
     # Each moved overlay reads CUSTOM; a corner chosen from it returns only the position to the corner.
-    for overlay, combo in (("preset", page.preset_corner), ("now_playing", page.now_playing_corner)):
+    for overlay, combo in _corners(page).items():
         assert [combo.itemData(index) for index in range(len(CORNERS))] == list(CORNERS)
         assert combo.currentText() == CUSTOM_POSITION_OPTION_LABEL
         other = next(corner for corner in CORNERS if corner != canonical[overlay]["corner"])
@@ -154,6 +166,11 @@ def test_every_control_writes_the_one_canonical_value_and_keeps_what_it_does_not
         assert stored[overlay]["scale"] == 1.25
     assert stored["now_playing"]["child_geometry"]["artwork"]["width_scale"] == 1.5
     _destroy(dialog)
+
+
+def _corners(page) -> dict:
+    """Every overlay's Corner choice on the page."""
+    return {overlay: getattr(page, f"{overlay}_corner") for overlay in OVERLAY_IDS}
 
 
 def _custom_item(combo):
@@ -200,7 +217,7 @@ def test_a_corner_keeps_size_and_layout_and_custom_restores_the_moved_position(m
     try:
         page = tab._fullscreen_page
         tab._fullscreen_pill.click()
-        combo = page.preset_corner if overlay == "preset" else page.now_playing_corner
+        combo = _corners(page)[overlay]
         other_combo = page.now_playing_corner if overlay == "preset" else page.preset_corner
         index, item = _custom_item(combo)
         assert combo.currentIndex() == index and item.isEnabled()
@@ -245,7 +262,7 @@ def test_a_sized_overlay_that_was_not_moved_reads_its_corner(manager, overlay, m
     """1D.14: "moved" is the position only. Fullscreen Edit's size and layout members alone never read CUSTOM, and a
     corner chosen then keeps them."""
     if member == "children" and CHILD_GEOMETRY_KEY not in PLACEMENT_KEYS[overlay]:
-        pytest.skip("the preset toast has no parts")
+        pytest.skip("only Now Playing has parts")
     canonical = canonical_fullscreen_overlays()
     seeded = deepcopy(canonical)
     seeded[overlay].update(deepcopy(_SIZE_MEMBERS[member]))
@@ -254,7 +271,7 @@ def test_a_sized_overlay_that_was_not_moved_reads_its_corner(manager, overlay, m
     dialog, tab = _dialog(manager)
     try:
         page = tab._fullscreen_page
-        combo = page.preset_corner if overlay == "preset" else page.now_playing_corner
+        combo = _corners(page)[overlay]
         _index, item = _custom_item(combo)
         assert combo.currentData() == seeded[overlay]["corner"] and not item.isEnabled()
         other = next(c for c in CORNERS if c != seeded[overlay]["corner"])
@@ -295,7 +312,7 @@ def test_an_unmoved_overlay_never_offers_custom(manager):
     dialog, tab = _dialog(manager)
     try:
         page = tab._fullscreen_page
-        for overlay, combo in (("preset", page.preset_corner), ("now_playing", page.now_playing_corner)):
+        for overlay, combo in _corners(page).items():
             index, item = _custom_item(combo)
             assert combo.currentData() == canonical[overlay]["corner"] and not item.isEnabled()
             other = next(corner for corner in CORNERS if corner != canonical[overlay]["corner"])

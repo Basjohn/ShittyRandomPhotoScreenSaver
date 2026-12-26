@@ -104,11 +104,13 @@ def test_media_friend_stats_project_widget_flip_from_existing_header_record_only
     stats = source('SystemStatsPresentation.qml')
     assert 'readonly property bool headerFlipped: childAlignment("header", "left") === "right"' in stats
     assert 'statsRoot.headerFlipped' in stats
-    assert 'function metricRoleX(roleId, panelWidth, roleWidth)' in stats
-    assert 'headerFlipped ? 16.0 : panelWidth - 16.0 - valueLaneWidth' in stats
-    assert 'headerFlipped ? panelWidth - 18.0 - roleWidth : 18.0' in stats
-    assert 'statsRoot.metricRoleX("metric_values", panel.width, width)' in stats
-    assert 'statsRoot.metricRoleX("metric_labels", panel.width, width)' in stats
+    assert 'flipped: statsRoot.headerFlipped' in stats
+    row = source('SystemStatsRow.qml')
+    assert 'function metricRoleX(roleId, panelWidth, roleWidth)' in row
+    assert 'flipped ? 16.0 : panelWidth - 16.0 - valueLaneWidth' in row
+    assert 'flipped ? panelWidth - 18.0 - roleWidth : 18.0' in row
+    assert 'panel.metricRoleX("metric_values", panel.width, width)' in row
+    assert 'panel.metricRoleX("metric_labels", panel.width, width)' in row
     media = source('MediaPresentation.qml')
     assert 'mediaRoot.headerFlipped && mediaRoot.artworkOnAuthoredRail' in media
     assert 'artworkFrame.authoredArtworkWidth + 16.0' in media
