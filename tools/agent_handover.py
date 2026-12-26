@@ -272,12 +272,13 @@ def drive_targets(worktree: Path, drive_root: Path | None = None) -> list[str]:
     return found
 
 
-def retire(worktree: Path, keep: list[str] | None = None, nothing_to_merge: bool = False) -> int:
+def retire(worktree: Path, keep: list[str] | None = None, nothing_to_merge: bool = False, park: bool = False) -> int:
     """Copy a merged agent's evidence into this checkout, then remove its worktree and branch.
 
     ``nothing_to_merge``: a tree whose branch holds nothing main lacks, so there is no merge commit to find: the lead's
     wide-gate tree cut at main, or a stopped helper whose work is already in main. Its tip must be in main; every other
-    check stays. Passed by name only: a helper that has just started has the same shape."""
+    check stays. Passed by name only: a helper that has just started has the same shape.
+    ``park``: work that is not going in for now: only the folder goes, the branch with its commits always stays."""
     if not (worktree / ".git").exists():
         print(f"{worktree.name}: not a worktree")
         return 1
@@ -287,7 +288,11 @@ def retire(worktree: Path, keep: list[str] | None = None, nothing_to_merge: bool
     tip = git(worktree, "rev-parse", "HEAD")
     merged_in = {parent for line in git(ROOT, "log", "main", "--merges", "-n", "2000", "--format=%P").splitlines()
                  for parent in line.split()[1:]}
-    if nothing_to_merge:
+    if park:
+        if branch == "HEAD":
+            print(f"{worktree.name}: REFUSED, a detached worktree has no branch that could keep its commits")
+            return 1
+    elif nothing_to_merge:
         in_main = subprocess.run(["git", "merge-base", "--is-ancestor", tip, "main"], cwd=ROOT,
                                  capture_output=True).returncode == 0
         if not in_main:
@@ -346,6 +351,9 @@ def retire(worktree: Path, keep: list[str] | None = None, nothing_to_merge: bool
     if branch == "HEAD":                          # a detached worktree has no branch of its own to delete
         print(f"{worktree.name}: removed; detached HEAD, no branch to delete")
         return 0
+    if park:
+        print(f"{worktree.name}: removed; branch {branch} kept at {tip[:9]}")
+        return 0
     git(ROOT, "branch", "-D", branch)
     print(f"{worktree.name}: removed; branch {branch} deleted")
     return 0
@@ -363,7 +371,11 @@ def main() -> int:
     parser.add_argument("--nothing-to-merge", action="store_true",
                         help="with --retire: the branch holds nothing main lacks (the lead's wide-gate tree, or a "
                              "stopped helper whose work is in main); refused if it holds a commit main lacks")
+    parser.add_argument("--park", action="store_true",
+                        help="with --retire: work that is not merged; the folder goes, the branch always stays")
     args = parser.parse_args()
+    if args.park and (not args.retire or args.nothing_to_merge):
+        parser.error("--park is only for --retire, without --nothing-to-merge")
     if args.nothing_to_merge and not args.retire:
         parser.error("--nothing-to-merge is only for --retire")
     if args.keep and not args.retire:
@@ -377,7 +389,7 @@ def main() -> int:
                 keep = read_keep_list(args.keep)
             except (OSError, ValueError) as exc:
                 parser.error(f"--keep: {exc}")
-        return max(retire(WORKTREES / name, keep, args.nothing_to_merge) for name in args.worktrees)
+        return max(retire(WORKTREES / name, keep, args.nothing_to_merge, args.park) for name in args.worktrees)
     if not WORKTREES.is_dir():
         print("no agent worktrees")
         return 0

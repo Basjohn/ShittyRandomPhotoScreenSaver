@@ -246,8 +246,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - *The player's audio core:*
     1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
     2. [~] The searching job for damaged files (the same page, E1): in main since 26 Dec. Its first long search went
-           through 1.97 million files and found three faults in FLAC and ALAC, all mended. The next search has to come
-           out empty before the core ships in every product with step 5.
+           through 1.97 million files and found three faults in FLAC and ALAC, all mended. The second one (26 Dec) was
+           empty in eight kinds and found [one more in FLAC](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), a jump
+           that lands elsewhere: the first job when this line goes on. The next search has to come out empty before the
+           core ships in every product with step 5.
     3. [ ] Night Mode: loud places down and quiet ones up inside a song, for listening at low volume. Off by default.
        Not the same as ReplayGain, which gives a whole song one level and is built.
     4. [ ] One fixed level of every song for the Visualizers.
