@@ -10,7 +10,8 @@ drawn. This module resolves, at event edges only, the two inputs that are not al
   SRPSS typography rule (``utils.text_utils.title_case``).
 
 The border colour, width and radius, the card surface, its material and the card shadow are the Visualizer card's
-own (the one card-chrome owner, already on the card); the Media source is the model the Visualizer already binds.
+own (the one card-chrome owner, already on the card); the Media source is the model the Visualizer already binds, and
+System Stats' rows and card are its widget's own model.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ def resolve_expanded_overlay_config(section: Mapping[str, Any] | None, *, card_t
     Edit projects a draft per gesture sample and resolves the theme once per session).
     """
 
-    from core.settings.fullscreen_overlays import normalize_fullscreen_overlays
+    from core.settings.fullscreen_overlays import canonical_fullscreen_overlays, normalize_fullscreen_overlays
     from rendering.quick.widgets.surface_material import surface_text_color
 
     values = normalize_fullscreen_overlays(section.get("fullscreen_overlays") if isinstance(section, Mapping) else None)
@@ -68,9 +69,12 @@ def resolve_expanded_overlay_config(section: Mapping[str, Any] | None, *, card_t
     return {
         "fontFamily": str(values["font_family"]),
         "fontSize": int(values["font_size"]),
+        # The size without a choice of the user's: a name set larger may shrink to it, never below.
+        "usualFontSize": int(canonical_fullscreen_overlays()["font_size"]),
         "cardTextColor": surface_text_color() if card_text_color is None else card_text_color,
         "preset": overlay("preset"),
         "nowPlaying": overlay("now_playing"),
+        "systemStats": overlay("system_stats"),
         # The Volume OSD's placement over the expanded card (applied by the scene controller to the OSD's geometry).
         "volumeOsd": {"offsetX": float(values["volume_osd"]["offset_x"]),
                       "offsetY": float(values["volume_osd"]["offset_y"]),

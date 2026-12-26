@@ -510,6 +510,8 @@ duration (02_E0 "Built (30 Nov)"); other displays keep the authored effect.
 - **Options (operator, 8 Nov, later the same night; maximum customizability):**
   - **Corner:** each overlay picks any of the four corners. The defaults are the placements above: preset top left,
     now playing bottom left. Two overlays in one corner stack without overlapping, the newer one nearer the edge.
+    System Stats is the third overlay, top right by choice (26 Dec):
+    [System Stats](../../Reference/System_Stats_Widget.md) 9.1.
   - **Always Show:** an overlay can stay up permanently instead of fading out. A change still crossfades its content
     gently; it never pops. Off by default.
   - **Media Controls:** previous / play-pause / next shown with the now-playing overlay, off by default. They drive

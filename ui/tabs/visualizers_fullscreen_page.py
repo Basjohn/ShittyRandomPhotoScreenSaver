@@ -1,7 +1,8 @@
 """Visualizers → Fullscreen Mode: the full-display overlays' options (plan 01 §G, M3b) and the display style (1D.2).
 
 One page, placed first after Setup, for the overlays the Expanded Visualizer shows on the full display: the preset's
-name and Now Playing (Artist, Song and Artwork), and how the expanded card meets the display's edges (Display Style,
+name, Now Playing (Artist, Song and Artwork) and System Stats (the rows of that widget; whether they are shown is the
+widget's own switch, on its page), and how the expanded card meets the display's edges (Display Style,
 built from its one spec declaration ``DISPLAY_STYLE_CONTROL``). Every value is ``widgets.spotify_visualizer.fullscreen_overlays``
 (``core.settings.fullscreen_overlays``: one canonical owner, persisted with the Visualizer section, reset and imported
 with it); this page holds no other state. Placement offsets and scales (Fullscreen Edit, M3c) have no control here:
@@ -53,7 +54,7 @@ if TYPE_CHECKING:
 #: The bucket scope of this page in ``ui.visualizer_bucket_states`` (``fullscreen:<bucket>``).
 FULLSCREEN_BUCKET_SCOPE = "fullscreen"
 #: The buckets this page builds, in order (their open state is ``fullscreen:<bucket>``).
-FULLSCREEN_BUCKETS = ("display", "preset", "now_playing", "text")
+FULLSCREEN_BUCKETS = ("display", "preset", "now_playing", "system_stats", "text")
 _CORNER_LABELS = {
     "top_left": "Top Left",
     "top_right": "Top Right",
@@ -158,9 +159,24 @@ class FullscreenModePage(QWidget):
             "Adjust only the fullscreen Now Playing card's Normal surface fill. "
             "Zero uses the theme's current Normal-card opacity; text, artwork, border and shadow are unaffected.")
 
+        stats_layout = build_collapsible_bucket(
+            tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[3],
+            title="System Stats",
+            helper_text="The rows of your System Stats widget. Show Over Fullscreen Visualizer, on the widget's own "
+                        "page, turns them on.")
+        self.system_stats_corner = self._corner_row(stats_layout, "system_stats")
+        stats_shown = add_check_columns(stats_layout)
+        self.system_stats_always_show = self._check(
+            stats_shown, "Always Show", "system_stats", "always_show",
+            "Keep the rows on screen. Off, they show for a moment when the Visualizer fills the display, a preset or "
+            "track changes, or playback resumes.")
+        self.system_stats_card = self._check(
+            stats_shown, "Card", "system_stats", "card",
+            "Show the rows on the widget's own card. Off, each stands on a dark strip of its own.")
+
         text_layout = build_collapsible_bucket(
-            tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[3], title="Text",
-            helper_text="The font both overlays use.")
+            tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[4], title="Text",
+            helper_text="The font of the preset's name and Now Playing, and the size of everything shown here.")
         self.font_combo = StyledFontComboBox()
         self.font_combo.setToolTip("The overlays' font. Text is white, with a soft shadow over bright visuals.")
         self.font_combo.currentFontChanged.connect(self._on_font_changed)
@@ -168,7 +184,7 @@ class FullscreenModePage(QWidget):
         self.font_size.setRange(FONT_SIZE_MIN, FONT_SIZE_MAX)
         self.font_size.setAccelerated(True)
         self.font_size.setSuffix(" px")
-        self.font_size.setToolTip("The song and preset size; the artist line and the artwork follow it.")
+        self.font_size.setToolTip("The song and preset size; the artist line, the artwork and System Stats follow it.")
         self.font_size.valueChanged.connect(lambda value: self._set_value(("font_size",), int(value)))
         add_font_row(text_layout, self.font_combo, self.font_size)
 
@@ -187,7 +203,7 @@ class FullscreenModePage(QWidget):
         # Fullscreen Edit moved it off its bare corner (plan 1D.12 A2): shown then, and enabled while a custom position
         # is kept (1D.14), as ordinary widgets show their CUSTOM slot.
         combo.addItem(CUSTOM_POSITION_OPTION_LABEL, _CUSTOM)
-        combo.setToolTip("Which corner of the display it sits in. Two overlays in one corner stack, the newer "
+        combo.setToolTip("Which corner of the display it sits in. Overlays in one corner stack, the newer "
                          "one nearer the edge. Custom: where Fullscreen Edit moved it; a corner moves it back and "
                          "keeps its size, and Custom returns it to where it was moved.")
         combo.currentIndexChanged.connect(
@@ -251,7 +267,7 @@ class FullscreenModePage(QWidget):
 
         if self._loading:
             return
-        combo = self.preset_corner if overlay == "preset" else self.now_playing_corner
+        combo = getattr(self, f"{overlay}_corner")
         before = self._values[overlay]
         if corner == _CUSTOM:
             after = restore_custom_position(before)
@@ -283,7 +299,8 @@ class FullscreenModePage(QWidget):
         values = self._values
         self._loading = True
         try:
-            for combo, overlay in ((self.preset_corner, "preset"), (self.now_playing_corner, "now_playing")):
+            for combo, overlay in ((self.preset_corner, "preset"), (self.now_playing_corner, "now_playing"),
+                                   (self.system_stats_corner, "system_stats")):
                 self._sync_corner(combo, overlay)
             for check, overlay, key in (
                 (self.preset_always_show, "preset", "always_show"),
@@ -293,6 +310,8 @@ class FullscreenModePage(QWidget):
                 (self.now_playing_media_controls, "now_playing", "media_controls"),
                 (self.now_playing_seek_bar, "now_playing", "seek_bar"),
                 (self.now_playing_card, "now_playing", "card"),
+                (self.system_stats_always_show, "system_stats", "always_show"),
+                (self.system_stats_card, "system_stats", "card"),
             ):
                 with QSignalBlocker(check):
                     check.setChecked(bool(values[overlay][key]))
