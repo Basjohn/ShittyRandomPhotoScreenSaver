@@ -97,7 +97,9 @@ def _build_widgets(dialog: Any) -> "QWidget":
 
 def _build_visualizers(dialog: Any) -> "QWidget":
     from ui.tabs.visualizers_tab import VisualizersTab
-    return VisualizersTab(dialog._settings, parent=dialog.content_stack)
+    tab = VisualizersTab(dialog._settings, parent=dialog.content_stack)
+    tab.mode_page_opened.connect(dialog._on_visualizer_page_opened)
+    return tab
 
 
 def _build_scene3d(dialog: Any) -> "QWidget":

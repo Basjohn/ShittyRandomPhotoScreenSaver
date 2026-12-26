@@ -29,7 +29,7 @@ STUDIO_OPEN_MODULES: tuple[str, ...] = (
     "ui.studio.adapter",
     "ui.studio.transport",
     "ui.studio.clip_loop",
-    "ui.studio.worker_lifetime",
+    "core.process.worker_lifetime",
     "ui.studio.replay_engine",
     "ui.studio.environment",
     "ui.studio.engine_answers",

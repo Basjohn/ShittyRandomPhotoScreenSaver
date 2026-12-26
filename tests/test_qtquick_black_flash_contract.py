@@ -27,6 +27,9 @@ class _Composite:
     def set(self, **_config) -> None:
         pass
 
+    def label(self, _label) -> None:
+        pass
+
     def window_pixels(self):
         return (8, 4)
 

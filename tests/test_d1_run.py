@@ -14,8 +14,7 @@ from pathlib import Path
 import psutil
 import pytest
 
-from tools import artifact_paths
-from tools import d1_run
+from tools import artifact_paths, d1_run, tool_backend
 
 D0 = d1_run.Display(0, "MSI", True, 0, 0, 1707, 960, 1.5)
 D1 = d1_run.Display(1, "LG TV", False, 2560, 0, 2560, 1440, 1.5)
@@ -85,15 +84,29 @@ def test_one_salt_is_drawn_in_the_parent_and_given_to_the_core_before_it_makes_a
         with pytest.raises(SystemExit):
             d1_run.parse_args(["--display", "1", f"--salt={bad}"])
 
-    given: list[int] = []
-    core = SimpleNamespace(pipelines=SimpleNamespace(salt=given.append))
+    given: list = []
+    core = SimpleNamespace(pipelines=SimpleNamespace(salt=given.append), pipeline_cache_directory=given.append)
     monkeypatch.setattr(loader, "checked", lambda *_args, **_kwargs: core)
-    salted: list = []
-    d1_run.salt_the_core(0x1234, salted)
+    cores: list = []
+    tool_backend.take_the_core(tmp_path / "files", 0x1234, cores)
     assert given == []                                                       # the app loads the core, not the harness
-    assert loader.checked(None, "6.x") is core and given == [0x1234] and salted == [core]
+    assert loader.checked(None, "6.x") is core and given == [tmp_path / "files", 0x1234] and cores == [core]
     loader.checked(None, "6.x")
-    assert given == [0x1234] and salted == [core]
+    assert len(given) == 2 and cores == [core]
+
+
+def test_a_run_never_keeps_the_cores_files_in_the_users_folder(tmp_path):
+    out = tmp_path / "out"
+    with artifact_paths.use_root(tmp_path / ".artifacts"):
+        def files(*more):
+            return d1_run.core_files(d1_run.parse_args(["--display", "1", *more]), out)
+
+        assert files() == tool_backend.pipeline_cache_home()
+        assert files("--salt=7") == out / "core_files"                         # shaders nobody has seen, and no file of them
+        assert files("--salt=7", f"--core-files={tmp_path / 'x'}") == tmp_path / "x"
+        command = d1_run.runner_command(d1_run.parse_args(["--display", "1", f"--core-files={tmp_path / 'x'}"]),
+                                        artifact_paths.scratch_root("d1_run") / "run" / "out")
+        assert d1_run.parse_args(command[2:]).core_files == tmp_path / "x"
 
 
 def test_a_run_that_names_no_recording_hears_silence_and_opens_no_sound_device(monkeypatch):

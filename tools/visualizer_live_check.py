@@ -789,6 +789,9 @@ def _runner(out: Path, seconds: float, visible: bool, clip: Path | None, clip_st
     # ``display``: the product's RUN flag naming one screen (the saver's logs number them), so a run measures one size.
     sys.argv = saver_argv(seconds, display, no_updates, app_args)
     phases.production_startup()
+    from tools import tool_backend
+
+    tool_backend.take_the_core(tool_backend.pipeline_cache_home())
     if gpu_units is not None:
         from tools import live_check_gpu_units
 

@@ -59,6 +59,10 @@ def _guid(data1: int, data2: int, data3: int, data4: tuple[int, ...]) -> GUID:
 GUID_CONSOLE_DISPLAY_STATE = _guid(0x6FE69556, 0x704A, 0x47A0, (0x8F, 0x24, 0xC2, 0x8D, 0x93, 0x6F, 0xDA, 0x47))
 
 
+# {5D3E9A59-E9D5-4B00-A6BD-FF34FF516548}: 0 the mains, 1 the battery, 2 a UPS (``core.power_source``)
+GUID_ACDC_POWER_SOURCE = _guid(0x5D3E9A59, 0xE9D5, 0x4B00, (0xA6, 0xBD, 0xFF, 0x34, 0xFF, 0x51, 0x65, 0x48))
+
+
 class POWERBROADCAST_SETTING(ctypes.Structure):
     """The fixed-size form of the payload Windows sends for a DWORD setting."""
 
@@ -75,13 +79,13 @@ def display_state_payload(state: int, *, setting: GUID | None = None) -> POWERBR
     return POWERBROADCAST_SETTING(setting or GUID_CONSOLE_DISPLAY_STATE, 4, int(state))
 
 
-def parse_console_display_state(wparam: int, lparam: int) -> int | None:
-    """Return the console display state carried by one ``WM_POWERBROADCAST``, or None."""
+def parse_console_display_state(wparam: int, lparam: int, wanted: GUID = GUID_CONSOLE_DISPLAY_STATE) -> int | None:
+    """Return the console display state (or ``wanted``'s) carried by one ``WM_POWERBROADCAST``, or None."""
 
     if int(wparam) != PBT_POWERSETTINGCHANGE or not lparam:
         return None
     setting = ctypes.cast(ctypes.c_void_p(int(lparam)), ctypes.POINTER(POWERBROADCAST_SETTING)).contents
-    if bytes(setting.PowerSetting) != bytes(GUID_CONSOLE_DISPLAY_STATE) or setting.DataLength < 4:
+    if bytes(setting.PowerSetting) != bytes(wanted) or setting.DataLength < 4:
         return None
     return int(setting.Data)
 
@@ -90,12 +94,14 @@ class WindowsDisplayPowerNotifier:
     """Own one message-only window registered for the console display state."""
 
     name = "windows_console_display_state"
+    #: The one setting it is registered for (``core.power_source`` has another).
+    setting, window_class, label = GUID_CONSOLE_DISPLAY_STATE, WINDOW_CLASS_PREFIX, "[DISPLAY_POWER]"
 
     def __init__(self, on_state: Callable[[int], None]) -> None:
         if not callable(on_state):
             raise TypeError("display power notifier needs a state callback")
         self._on_state = on_state
-        self._window = MessageOnlyWindow(WINDOW_CLASS_PREFIX, self._on_message, label="[DISPLAY_POWER]")
+        self._window = MessageOnlyWindow(self.window_class, self._on_message, label=self.label)
         self._registration = None
         self.received = 0
 
@@ -117,31 +123,30 @@ class WindowsDisplayPowerNotifier:
         user32.RegisterPowerSettingNotification.restype = wintypes.HANDLE
         user32.UnregisterPowerSettingNotification.argtypes = [wintypes.HANDLE]
         registration = user32.RegisterPowerSettingNotification(
-            self._window.hwnd, ctypes.byref(GUID_CONSOLE_DISPLAY_STATE), DEVICE_NOTIFY_WINDOW_HANDLE)
+            self._window.hwnd, ctypes.byref(self.setting), DEVICE_NOTIFY_WINDOW_HANDLE)
         if not registration:
-            logger.warning("[DISPLAY_POWER] RegisterPowerSettingNotification failed error=%s",
-                           ctypes.get_last_error())
+            logger.warning("%s RegisterPowerSettingNotification failed error=%s", self.label, ctypes.get_last_error())
             self.close()
             return False
         self._registration = registration
-        logger.info("[DISPLAY_POWER] Registered for console display state (hwnd=%#x)", self._window.hwnd)
+        logger.info("%s Registered for %s (hwnd=%#x)", self.label, self.name, self._window.hwnd)
         return True
 
     def close(self) -> None:
         registration, self._registration = self._registration, None
         if registration:
             if not self._window.user32.UnregisterPowerSettingNotification(registration):
-                logger.warning("[DISPLAY_POWER] UnregisterPowerSettingNotification failed error=%s",
+                logger.warning("%s UnregisterPowerSettingNotification failed error=%s", self.label,
                                ctypes.get_last_error())
         hwnd = self._window.hwnd
         self._window.close()
         if hwnd:
-            logger.info("[DISPLAY_POWER] Unregistered console display state (hwnd=%#x)", hwnd)
+            logger.info("%s Unregistered from %s (hwnd=%#x)", self.label, self.name, hwnd)
 
     def _on_message(self, message: int, wparam: int, lparam: int) -> int | None:
         if message != WM_POWERBROADCAST:
             return None
-        state = parse_console_display_state(wparam, lparam)
+        state = parse_console_display_state(wparam, lparam, self.setting)
         if state is None:
             return None
         self.received += 1
@@ -176,6 +181,7 @@ __all__ = [
     "CONSOLE_DISPLAY_DIMMED",
     "CONSOLE_DISPLAY_OFF",
     "CONSOLE_DISPLAY_ON",
+    "GUID_ACDC_POWER_SOURCE",
     "GUID_CONSOLE_DISPLAY_STATE",
     "PBT_POWERSETTINGCHANGE",
     "POWERBROADCAST_SETTING",

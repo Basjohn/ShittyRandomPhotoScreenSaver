@@ -16,7 +16,8 @@ renderers' own text, N5.2a) are baked the same way into ``rendering/quick/qml/sh
 It covers every shader the product ships: Waveform's files are first written from their texts, and the modes that bake
 from texts made in memory (``tools/<mode>_native_shaders.py``, discovered) are baked or checked by their own tools.
 Mesh and task stages, which ``qsb`` does not know, are baked or checked by ``tools/mesh_shader_bake.py``; checking needs
-no compiler, baking a stale one needs shaderc (a Vulkan SDK's or a Blender install's).
+no compiler, baking a stale one needs shaderc (a Vulkan SDK's or a Blender install's). Last comes the index from a
+shader's code to its pack (``core/shader_preparation/shader_index.py``), by which a list of pipelines finds its shaders.
 """
 from __future__ import annotations
 
@@ -809,6 +810,20 @@ def mesh_shader_status(*, bake: bool) -> list[tuple[str, str]]:
     return mesh_shader_bake.statuses(folder)
 
 
+def shader_index_status(*, bake: bool) -> str:
+    """Why the index from a shader's code to its pack (``core/shader_preparation/shader_index.py``) is not the packs';
+    "" when it is. ``bake``: written first."""
+    from core.shader_preparation import shader_index
+
+    fresh = shader_index.text(shader_index.build())
+    path = shader_index.INDEX_PATH
+    held = path.read_text(encoding="utf-8") if path.is_file() else ""
+    if held != fresh and bake:
+        path.write_text(fresh, encoding="utf-8", newline="\n")
+        held = fresh
+    return "" if held == fresh else f"{path.name}: it is not the packs' own"
+
+
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--python", type=Path, default=Path(sys.executable))
@@ -843,6 +858,8 @@ def _main_shaders(args: argparse.Namespace) -> int:
     stale += [f"{status.pack.name}: {status.reason}" for status in statuses if not status.current]
     stale += [f"{name}: {reason}" for name, current, reason in modes if not current]
     stale += [f"{name}: {why}" for name, why in meshes if why]
+    if not stale:                                            # the index names the packs' code, so it comes last
+        stale += [why for why in (shader_index_status(bake=not args.check),) if why]
     if stale:
         print("\n".join((*stale, "run tools/regen_qrc.py --shaders" if args.check else "the bake left these")),
               file=sys.stderr)

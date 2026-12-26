@@ -14,6 +14,7 @@ from enum import Enum
 from typing import Any, Callable
 
 from core.logging.logger import get_logger
+from core.shader_preparation import running
 from widgets.spotify_visualizer.logical_edges import park_logical_side, unpark_logical_side
 
 logger = get_logger(__name__)
@@ -127,6 +128,9 @@ class VisualizerPark:
         if self._park_frame_owed is not None:
             return ParkState.FRAME_OWED
         return ParkState.RENEWING if self._renewing and self._renewal_waits() else ParkState.RUNNING
+
+    def _say_whether_it_runs(self) -> None:
+        running.tell(self, self._started and self._unparked and not self._retired)
 
     def _reasons_text(self) -> str:
         return ",".join(sorted(self._park_reasons)) or "none"
@@ -382,6 +386,9 @@ class VisualizerPark:
             return False
         controller = self._controller
         self._unparked = on
+        self._say_whether_it_runs()
+        if not on:
+            self._stop_saying_preparing()              # no presentation would end it
         self._project_expanded_overlays()
         if self._recovery_stage:
             # An engine-worker recovery in flight (on the worker, or after its fallback in process): no held frame
@@ -479,6 +486,8 @@ class VisualizerPark:
             if callable(end_session):
                 end_session()
         self._unparked = False
+        self._say_whether_it_runs()
+        self._stop_saying_preparing()
         self._project_expanded_overlays()
         if self._first_preparation_held:
             self._release_first_preparation()          # nothing draws while parked: no maps held for a draw
@@ -503,6 +512,7 @@ class VisualizerPark:
         on_worker, self._renew_on_worker = self._renew_on_worker, False
         self._session_ended = False
         self._unparked = True
+        self._say_whether_it_runs()
         self._project_expanded_overlays()
         if self._worker_recovery is None and self._bound and self._mode_transition_phase != "failed":
             self._begin_worker_recovery()             # none began at the session's end (a phase that had none then)

@@ -18,8 +18,9 @@ Display 0 is rare: the lead only, through ``--allow-primary``, never in a test, 
 * **logs and the frame trace** (``--frame-trace`` is always on) in the run folder, ``d1_state.json`` (reveal, every
   step and its result, the self-exit), ``summary.json`` and a verdict;
 * **cold native pipelines** with ``--salt``: every shader the native core gives the driver carries one number for the run
-  (the core's own among them; recipes, keys and pictures stay), so no cache has seen them. The number is in
-  ``plan.json``, what the core made of them, and who waited, in ``pipelines.json``.
+  (the core's own among them; recipes, keys and pictures stay), so no cache has seen them, and the core's files start
+  empty. The number is in ``plan.json``. What the core made of any run's pipelines, and who waited, is in
+  ``pipelines.json``; its files are never the user's (``--core-files``).
 
 Fail closed, everything torn down on every path:
 
@@ -73,7 +74,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from tools import artifact_paths, evidence_media  # noqa: E402
+from tools import artifact_paths, evidence_media, tool_backend  # noqa: E402
 from tools import visualizer_live_check as live_check  # noqa: E402
 from tools.live_check_settings_roundtrip import EXIT_AFTER_REASON  # noqa: E402
 from tools.run_matrix import FAULT_RE, SAFE_FLAGS  # noqa: E402
@@ -1544,9 +1545,11 @@ def _runner(args) -> int:
     if getattr(args, "showcase_session", None):
         from tools import showcase_session         # a showcase's slides, one after the other, inside this saver process
         showcase_session.install(args.showcase_session, out=out, driver=driver)
-    salted: list = []
-    if getattr(args, "salt", None) is not None:
-        salt_the_core(args.salt, salted)
+    if getattr(args, "shader_session", None):
+        from tools import shader_recipes_session   # what the app's list of pipelines is made of, one after the other
+        shader_recipes_session.install(args.shader_session, out=out, driver=driver)
+    cores: list = []
+    tool_backend.take_the_core(core_files(args, out), args.salt or 0, cores)
     try:
         with contextlib.ExitStack() as stack:
             if args.clip != "system":
@@ -1555,25 +1558,17 @@ def _runner(args) -> int:
                                                   seconds=args.seconds, app_args=args.app_arg)
             runpy.run_path(str(ROOT / entry), run_name="__main__")
     finally:
-        for core in salted:
-            (out / "pipelines.json").write_text(json.dumps(core.pipelines.state(), indent=1), encoding="utf-8")
+        for core in cores:
+            state = {**core.pipelines.state(), "app_returned": time.time()}
+            (out / "pipelines.json").write_text(json.dumps(state, indent=1), encoding="utf-8")
     return 0
 
 
-def salt_the_core(salt: int, cores: list) -> None:
-    """The salt set on the native core as the app loads it, before it makes a device; the core goes into ``cores``."""
-    from rendering.native import loader
-
-    checked = loader.checked
-
-    def salted(*args, **kwargs):
-        core = checked(*args, **kwargs)
-        if not cores:
-            core.pipelines.salt(salt)
-            cores.append(core)
-        return core
-
-    loader.checked = salted
+def core_files(args, out: Path) -> Path:
+    """Never the user's: the folder a run names, one of its own for a run whose shaders nobody has seen, else the tools'."""
+    if args.core_files is not None:
+        return Path(args.core_files)
+    return tool_backend.pipeline_cache_home() if args.salt is None else out / "core_files"
 
 
 def parse_salt(text: str) -> int:
@@ -1607,10 +1602,14 @@ def runner_command(args, out: Path) -> list[str]:
     command += [f"--setting={key}={json.dumps(value)}" for key, value in args.setting]
     if getattr(args, "salt", None) is not None:
         command += [f"--salt={args.salt}"]
+    if getattr(args, "core_files", None) is not None:
+        command += [f"--core-files={args.core_files}"]
     if getattr(args, "studio_session", None):
         command += [f"--studio-session={args.studio_session}"]
     if getattr(args, "showcase_session", None):
         command += [f"--showcase-session={args.showcase_session}"]
+    if getattr(args, "shader_session", None):
+        command += [f"--shader-session={args.shader_session}"]
     if getattr(args, "cpu_attribution", None):
         command += [f"--cpu-attribution={args.cpu_attribution}"]
     if getattr(args, "watch", None):
@@ -1778,7 +1777,7 @@ def supervise(command: list[str], *, log_path: Path, deadline_s: float, guard=No
                     process.kill()
                     process.wait(timeout=15)
     return {"ended": ended, "returncode": process.returncode, "violation": violation, "pid": process.pid,
-            "seconds": round(time.monotonic() - started, 1)}
+            "seconds": round(time.monotonic() - started, 1), "gone": time.time()}
 
 
 def analyse_run(out: Path, outcome: dict, steps: list[Step], *, hidden: bool = False) -> dict:
@@ -1917,6 +1916,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="harness: every shader the native core gives the driver carries NUMBER (default a random "
                              "one; 1..0xFFFFFFFF repeats one), so its pipelines are new to every cache. Vulkan's only; "
                              "not Qt Quick's own. In plan.json; pipelines.json says who made them and who waited")
+    parser.add_argument("--core-files", type=lambda text: Path(text).resolve(), metavar="DIR",
+                        help="harness: the core's pipeline cache and the lists of prepared shaders lie here (default the "
+                             "tools' own folder; with --salt an empty one in the run's), never in the user's")
     parser.add_argument("--studio-session", metavar="JSON",
                         help="harness: the Studio session tools/studio_harness.py drives inside the saver (Settings "
                              "opened by the run's key step, the Studio button, a mode switch, the exits); set by that "
@@ -1924,6 +1926,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--showcase-session", metavar="FILE",
                         help="harness: the slides tools/showcase_core.py shows one after the other in this one run (each "
                              "a wallpaper, theme, Visualizer preset and arrangement); set by that tool, never by hand")
+    parser.add_argument("--shader-session", metavar="FILE",
+                        help="harness: the presets or transitions tools/shader_recipes.py has the app note the pipelines "
+                             "of, one after the other in this one run; set by that tool, never by hand")
     parser.add_argument("--cpu-attribution", metavar="START:END", type=parse_attribution_window,
                         help="per-thread CPU and sampled Python stacks between START and END seconds after the first "
                              "reveal, written as cpu_attribution.json/.txt (tools/cpu_attribution.py; keep the window "
@@ -2063,7 +2068,7 @@ def main(argv=None) -> int:
                 "hidden": args.hidden, "private_desktop": desktop.name if desktop is not None else None,
                 "with_hidden_display": args.with_hidden_display,
                 "diag": args.diag, "app_arg": args.app_arg, "clip": args.clip,
-                "salt": args.salt,
+                "salt": args.salt, "core_files": str(args.core_files) if args.core_files else None,
                 "studio_session": json.loads(args.studio_session) if args.studio_session else None,
                 "destination": str(destination)}
         (out / "plan.json").write_text(json.dumps(plan, indent=1), encoding="utf-8")
@@ -2081,6 +2086,10 @@ def main(argv=None) -> int:
     summary = analyse_run(out, outcome, args.step, hidden=args.hidden)
     (out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     print(f"ended={outcome['ended']} returncode={outcome['returncode']} seconds={outcome['seconds']}")
+    if (out / "pipelines.json").is_file():
+        held = json.loads((out / "pipelines.json").read_text(encoding="utf-8"))
+        print(f"the process went {outcome['gone'] - held['app_returned']:.1f} s after the app had returned, with "
+              f"{held['in_flight']} pipelines still being compiled")
     for row in summary["results"]:
         print(f"step {row['step']}: {'ok' if row.get('ok') else 'FAILED ' + str(row.get('error'))}")
     print(f"frames: {len(summary['frames'])}  received: {summary['received']}")

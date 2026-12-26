@@ -505,6 +505,8 @@ def _open_settings_after_runtime_destroyed(
             initial_target=str(target or "").strip() or None,
         )
         engine._active_settings_dialog = dialog
+        from ui import settings_preparation
+        settings_preparation.attach(dialog)
         _record_diagnostic_stage(
             "settings_dialog_constructor_complete",
             generation=dialog_generation,

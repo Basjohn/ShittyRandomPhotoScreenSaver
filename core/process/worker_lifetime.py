@@ -1,11 +1,11 @@
-"""Studio clip workers never outlive the Studio process (mode-neutral).
+"""A helper process never outlives the one that started it: a Studio's clip worker (``waveform_recorded_inputs``), the
+Theme Studio's preview, and the preparer of the shaders (``core/shader_preparation``).
 
-A Studio analyses recorded clips in a separate process (``waveform_recorded_inputs.ClipLoadJob``). That process must
-end with the job that started it, however the job ends: a cancel, the Studio closing, the app quitting, or the app
-itself crashing.
+It ends with the job that started it, however the job ends: a cancel, the Studio closing, the app quitting, or the app
+itself crashing. (A ``multiprocessing`` child has its own way: ``parent_watch``.)
 
 * **Windows (parent side).** Each worker runs in its own Job Object with ``JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE``
-  (``WorkerTree``). The job handle lives only in the Studio process (never inherited), so the OS kills every process
+  (``WorkerTree``). The job handle lives only in the parent (never inherited), so the OS kills every process
   in the job when that handle closes: on completion, on the parent's exit and on a crash alike. ``terminate`` ends the
   whole tree at once. A tree, not one process: a virtual environment's ``python.exe`` is a launcher that starts the
   real interpreter *suspended* and resumes it after its own setup; killing only the launcher in that window (a cancel
@@ -14,7 +14,7 @@ itself crashing.
   everything it starts afterwards inherits the job.
 * **Linux (child side).** The worker asks the kernel for ``SIGKILL`` when its parent dies (``die_with_parent``:
   ``prctl(PR_SET_PDEATHSIG)``) and exits at once if the parent is already gone. On Linux the venv interpreter is the
-  worker itself (no launcher), so its parent is the Studio process. The death signal follows the parent *thread* that
+  worker itself (no launcher), so its parent is ours. The death signal follows the parent *thread* that
   started it; ``QProcess`` starts workers from the GUI thread, which lives as long as the app.
 * **Elsewhere** (macOS): both are inert; a cancel still kills the worker, a parent crash does not (documented limit).
 

@@ -6,6 +6,7 @@ import ast
 import dataclasses
 import inspect
 from dataclasses import FrozenInstanceError, replace
+from types import SimpleNamespace
 
 import pytest
 
@@ -121,6 +122,17 @@ def test_render_values_are_deeply_detached_from_mutable_sources() -> None:
     assert direct["direct"] == (5.0,)
     with pytest.raises(FrozenInstanceError):
         frame.playing = True  # type: ignore[misc]
+
+
+def test_the_bridge_names_the_preset_that_was_activated() -> None:
+    """The lists of prepared shaders go by the preset's name; the route knows only its mode."""
+    from widgets.spotify_visualizer.runtime_controller import VisualizerRuntimeController
+
+    controller = VisualizerRuntimeController(runtime_generation=0, bar_count=32, initial_mode="bubble")
+    for activation, name in enumerate(("First", "Second"), start=1):
+        controller.record_resolved_activation(SimpleNamespace(preset_name=name))
+        controller.begin_render_activation(engine_generation=1, activation_id=activation)
+        assert controller.render_bridge.label == f"visualizer/bubble/{name}"
 
 
 def test_bridge_is_one_latest_slot_with_exact_zero_identity_fencing() -> None:

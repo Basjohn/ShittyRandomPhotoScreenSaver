@@ -294,6 +294,14 @@ def test_interactive_request_uses_the_same_session_and_keeps_display_owners(
     assert rig.stops == [] and rig.continued() == []
 
 
+def test_the_sessions_dialog_prepares_visualizers_from_before_it_shows(rig, monkeypatch):
+    events: list = []
+    monkeypatch.setattr(_Dialog, "attach_shader_preparation", lambda _dialog: events.append("attach"), raising=False)
+    _HOOKS["show"] = lambda _dialog: events.append("show")
+    rig.open()
+    assert events == ["attach", "show"]
+
+
 def test_a_dialog_constructor_that_raises_leaves_nothing_behind(rig):
     def boom(_rig):
         raise RuntimeError("constructor failed")

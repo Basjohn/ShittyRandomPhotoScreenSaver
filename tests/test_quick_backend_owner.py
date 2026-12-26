@@ -260,13 +260,13 @@ def test_hosting_a_window_on_opengl_hosts_it_on_the_core_or_degrades_that_window
         # One-way: a started process with no core runs the degraded display; a hidden host never reloads one.
         bootstrap._owner.core, bootstrap._owner.started = None, True
         loads: list = []
-        original = bootstrap._load_native_core
-        bootstrap._load_native_core = lambda: loads.append(1)
+        original = bootstrap.load_native_core
+        bootstrap.load_native_core = lambda: loads.append(1)
         try:
             with pytest.raises(RuntimeError, match="degraded display"):
                 bootstrap.native_hidden_host(16, 16)
         finally:
-            bootstrap._load_native_core = original
+            bootstrap.load_native_core = original
         assert loads == [] and bootstrap._owner.core is None
     finally:
         refused.deleteLater()

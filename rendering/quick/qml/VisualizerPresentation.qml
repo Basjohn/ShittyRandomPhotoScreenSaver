@@ -598,6 +598,46 @@ Item {
         }
     }
 
+    // The line and the bar while the driver still makes this Visualizer's pipelines (the owner tells it, past a second):
+    // they fade in and out, also from part way, and exist only as long as something of them shows.
+    property bool preparing: false
+    property string preparingName: ""
+    property real preparingShare: 0.0
+    property color preparingTextColor: "#ffffffff"
+    property real preparingPresence: preparing ? 1.0 : 0.0
+    Behavior on preparingPresence { NumberAnimation { duration: 700; easing.type: Easing.InOutSine } }
+    Loader {
+        id: preparingLoader
+        objectName: "visualizerPreparing"
+        parent: visualizerSceneOverLayer
+        anchors.centerIn: parent
+        z: 5
+        enabled: false                               // no input
+        opacity: visualizerPresentationRoot.preparingPresence
+        active: visualizerPresentationRoot.preparingPresence > 0.0 && visualizerPresentationRoot.presentationActive
+        sourceComponent: VisualizerPreparingNotice {
+            name: visualizerPresentationRoot.preparingName
+            share: visualizerPresentationRoot.preparingShare
+            textColor: visualizerPresentationRoot.preparingTextColor
+            roomWidth: visualizerPresentationRoot.width
+            roomHeight: visualizerPresentationRoot.height
+            onCard: visualizerPresentationRoot.cardShellEnabled
+            onCardMaterial: visualizerPresentationRoot.cardSurfaceMaterialActive
+            // No shadow: it would show through the card while that fades.
+            plate: OverlayCard {
+                backgroundColor: visualizerPresentationRoot.cardNormalSurfaceColor
+                borderColor: visualizerPresentationRoot.overlayCardBorderColor
+                borderWidth: visualizerPresentationRoot.overlayCardBorderWidth
+                cornerRadius: visualizerPresentationRoot.overlayCardCornerRadius
+                surfaceMaterial: visualizerPresentationRoot.cardSurfaceMaterial
+                surfaceBackdrop: visualizerPresentationRoot.cardSurfaceBackdrop
+                surfaceOpacityAdjust: visualizerPresentationRoot.cardSurfaceOpacityAdjust
+                surfaceTextColor: visualizerPresentationRoot.preparingTextColor
+                shadowEnabled: false
+            }
+        }
+    }
+
     HoverHandler {
         id: cameraResetHover
         enabled: visualizerPresentationRoot.alwaysShowGlyphs

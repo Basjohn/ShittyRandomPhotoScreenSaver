@@ -302,6 +302,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                 'layout': False,
                                 'separators': False,
                                 'sound': False},
+        'prepare_visualizers': True,
         'settings_borders': 'theme',
         'visualizer_bucket_states': {'bubble:appearance': False,
                                      'bubble:bounce': False,

@@ -47,6 +47,7 @@ class VisualizerSnapshotBridge:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._identity: VisualizerRenderIdentity | None = None
+        self._label = ""
         self._snapshot: VisualizerRenderSnapshot | None = None
         self._protected_edges: dict[str, VisualizerProtectedEdge] = {}
         self._last_revision = 0
@@ -61,6 +62,12 @@ class VisualizerSnapshotBridge:
     def identity(self) -> VisualizerRenderIdentity | None:
         with self._lock:
             return self._identity
+
+    @property
+    def label(self) -> str:
+        """What draws, as the lists of prepared shaders name it (``core.shader_preparation.order.visualizer_label``)."""
+        with self._lock:
+            return self._label
 
     @property
     def is_open(self) -> bool:
@@ -95,6 +102,7 @@ class VisualizerSnapshotBridge:
         engine_generation: int,
         activation_id: int,
         mode_id: str,
+        label: str = "",
     ) -> VisualizerRenderIdentity:
         """Open admission for one exact generation-scoped activation."""
 
@@ -105,6 +113,7 @@ class VisualizerSnapshotBridge:
             mode_id=mode_id,
         )
         with self._lock:
+            self._label = str(label)
             if self._identity == identity:
                 return identity
             self._identity = identity

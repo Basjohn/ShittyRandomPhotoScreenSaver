@@ -2593,6 +2593,7 @@ class QuickSceneController(QObject):
         if root is not None:
             root.setProperty("customLayoutWorkingVisible", False)
             root.setProperty("presentationActive", False)
+            root.setProperty("preparing", False)
         item.clear_render_source()
         self._visualizer_bridge = None
         self._visualizer_double_click_admission = None
@@ -2713,6 +2714,7 @@ class QuickSceneController(QObject):
         )
         root.setProperty("customLayoutWorkingVisible", False)
         root.setProperty("presentationActive", False)
+        root.setProperty("preparing", False)         # the source's; where it goes, its owner says it anew
         item.clear_render_source()
         # Admission moves; the display-local shell/render item lives until its
         # scene retires. Deleting this Python-created child mid-generation can
@@ -3374,6 +3376,16 @@ class QuickSceneController(QObject):
             return
         self._visualizer_control_hint_shown_modes.add(mode)
         self._project_visualizer_control_hint_shown()
+
+    def show_visualizer_preparation(self, name: str, share: float) -> None:
+        """The card's line and bar while its Visualizer cannot be drawn yet; no name: they fade out as they stand."""
+        if name:
+            from .widgets.surface_material import surface_text_color
+
+            self._project_visualizer_root_property("preparingTextColor", surface_text_color())
+            self._project_visualizer_root_property("preparingName", name)
+            self._project_visualizer_root_property("preparingShare", float(share))
+        self._project_visualizer_root_property("preparing", bool(name))
 
     def set_visualizer_presentation_active(self, active: bool) -> None:
         """Change retained presentation visibility without rebuilding it."""
