@@ -179,6 +179,7 @@ def _found_again(bench: Bench, checks: dict, facts: dict, name: str, salt: int, 
 # ---------------------------------------------------------------------------------------------------------- the rounds
 
 def round_ahead(bench: Bench) -> dict:
+    """The first of a process: the door tells each pipeline once, so nothing of this program may have been told yet."""
     checks, facts = {}, {}
     pipelines = bench.core.pipelines
     _notes(bench)
@@ -314,6 +315,9 @@ def round_absent(bench: Bench) -> dict:
         with _program(bench, "no mesh shaders", mesh=None) as run:
             _drawn_status(bench, run)
             taken, facts["refusal"] = bench.core.pipelines.submit(_listed(bench))
+            checks["a_running_window_takes_it"] = taken is not None
+            if taken is None:
+                return verdict(checks, facts)
             deadline = time.monotonic() + DRAWN_TIMEOUT_S
             while (state := taken.state())["left"] and time.monotonic() < deadline:
                 time.sleep(0.004)
