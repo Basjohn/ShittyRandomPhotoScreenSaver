@@ -156,19 +156,22 @@ ivec3 stoneTriangle(int level, int index) {
 }
 int stoneVertices(int level) { return 1+stoneRound(level)*STONE_LEVEL[level].y; }
 int stoneTriangles(int level) { return STONE_LEVEL[level].x*(2*STONE_LEVEL[level].y-1); }
-// Tile `index` of all the grades': its grade and its first cell; grade 3 past the last. The nearest come first (a clip
-// position's w is how deep a point lies in the view), so what they cover is never shaded: a stone's pixel is a dear one.
-ivec3 stoneTile(int index) {
+// Which of `size.x` by `size.y` places comes at `index`, row by row away from the eye (a clip position's w is how deep a
+// point lies in the view). Tiles come so and a tile's stones too, so what the nearer cover is never shaded: a stone's
+// pixel is a dear one.
+ivec2 stoneNearest(int index, ivec2 size) {
     vec2 deeper=vec2(uMvp[0][3],uMvp[2][3]);
+    ivec2 at=abs(deeper.x)>abs(deeper.y)?ivec2(index/size.y,index%size.y):ivec2(index%size.x,index/size.x);
+    if(deeper.x<0.0) at.x=size.x-1-at.x;
+    if(deeper.y<0.0) at.y=size.y-1-at.y;
+    return at;
+}
+// Tile `index` of all the grades': its grade and its first cell; grade 3 past the last.
+ivec3 stoneTile(int index) {
     for(int grade=0;grade<3;grade++) {
         ivec4 tiles=ivec4(uStoneTiles[grade]);
         int count=tiles.z*tiles.w;
-        if(index<count) {
-            ivec2 at=abs(deeper.x)>abs(deeper.y)?ivec2(index/tiles.w,index%tiles.w):ivec2(index%tiles.z,index/tiles.z);
-            if(deeper.x<0.0) at.x=tiles.z-1-at.x;
-            if(deeper.y<0.0) at.y=tiles.w-1-at.y;
-            return ivec3((tiles.xy+at)*STONE_TILE_CELLS,grade);
-        }
+        if(index<count) return ivec3((tiles.xy+stoneNearest(index,tiles.zw))*STONE_TILE_CELLS,grade);
         index-=count;
     }
     return ivec3(0,0,3);
@@ -187,7 +190,7 @@ taskPayloadSharedEXT StoneTile tile;
 STONES_TASK_MAIN = """
 layout(local_size_x=64) in;
 """ + _PAYLOAD + """
-shared uint kept;
+shared uint standing[2];             // a bit for each place of the tile where a stone stands
 shared uint list[64];
 bool tileSeen(vec3 middle, float radius) {
     vec4 rows[4];
@@ -200,7 +203,7 @@ bool tileSeen(vec3 middle, float radius) {
 }
 void main() {
     int me=int(gl_LocalInvocationIndex);
-    if(me==0) kept=0u;
+    if(me<2) standing[me]=0u;
     barrier();
     ivec3 place=stoneTile(int(gl_WorkGroupID.x));
     int grade=place.z;
@@ -208,10 +211,16 @@ void main() {
     vec3 middle=vec3((vec2(place.xy)+0.5*float(STONE_TILE_CELLS))*wide,0.0).xzy;
     float away=max(dot(vec4(uMvp[0][3],uMvp[1][3],uMvp[2][3],uMvp[3][3]),vec4(middle,1.0))-span,1e-2);
     float pixels=2.0*(grade<3?STONE_GRADE[grade].z*wide:0.0)*stonePixels(middle);
+    ivec2 at=stoneNearest(me,ivec2(STONE_TILE_CELLS));
+    bool stands=false;
     if(grade<3 && tileSeen(middle,1.6*span+wide) && (pixels>2.0 || away<span)) {
         Stone stone;
-        if(stoneIn(grade,place.xy+ivec2(me%STONE_TILE_CELLS,me/STONE_TILE_CELLS),stone)) list[atomicAdd(kept,1u)]=uint(me);
+        stands=stoneIn(grade,place.xy+at,stone);
     }
+    if(stands) atomicOr(standing[me>>5],1u<<(me&31));
+    barrier();
+    uint kept=uint(bitCount(standing[0])+bitCount(standing[1]));
+    if(stands) list[bitCount(standing[me>>5]&((1u<<(me&31))-1u))+(me<32?0:bitCount(standing[0]))]=uint(at.x+at.y*STONE_TILE_CELLS);
     barrier();
     if(me<16) {
         uint word=0u;

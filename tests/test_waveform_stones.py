@@ -104,6 +104,39 @@ def test_a_floor_without_stones_draws_none():
     assert not any(any(v) for key, v in values.items() if key.lower().endswith("uStoneTiles".lower()))
 
 
+@pytest.fixture(scope="module")
+def told(native_core, tmp_path_factory):
+    """The stones' own stages drawing a list of what they send (``_stones_told``)."""
+    from tests._stones_told import Told
+
+    with Told(native_core, tmp_path_factory.mktemp("stones_told")) as stages:
+        yield stages
+
+
+def _over(turn: float, grade: int, *, size: float = 1., high: float = 1.3, away: float = 1.):
+    """A camera that looks over the whole patch the list is drawn from, toward ``turn`` degrees (0: along -z)."""
+    wide = GRADES[grade][0]*size*TILE_CELLS*3
+    way = np.array((-np.sin(np.radians(turn)), 0., -np.cos(np.radians(turn))))
+    mvp, _eye, height = _looking(-away*wide*way+(0., high*wide, 0.), (0., 0., 0.), 2160.)
+    axis = np.eye(3)[int(np.abs(way).argmax())]*np.sign(way)
+    return grade, size, np.asarray(mvp).reshape(4, 4, order="F"), axis[[0, 2]]
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not _MODULE.is_file(), reason="the native core module is not built here")
+@pytest.mark.parametrize("turn", (0., 30., 90., 115., 180., 205., 270., 300.))
+def test_a_tiles_stones_come_nearest_first_and_each_once_whichever_way_the_camera_looks(told, turn):
+    """What a nearer stone covers is not shaded only while the nearer is drawn first (26 Dec: .3 ms of the stones' 2)."""
+    for grade in range(3):
+        got = told.read(*_over(turn, grade))
+        stands = got["each"][..., 0]
+        assert 100 < stands.sum() < stands.size-100 and stands.max() == 1              # some cells hold one, some none
+        np.testing.assert_array_equal(got["sent"][..., 0], stands)                     # each of them once, no other
+        kept = got["order"][::TILE_CELLS, ::TILE_CELLS, 0]
+        some = stands.reshape(6, TILE_CELLS, 6, TILE_CELLS).any(axis=(1, 3))
+        np.testing.assert_array_equal(kept, some.astype(int))                          # none nearer came after another
+
+
 @pytest.mark.qt
 @pytest.mark.skipif(not _MODULE.is_file(), reason="the native core module is not built here")
 def test_stones_stand_on_the_ground_and_what_they_hide_does_not_glow(native_core):
