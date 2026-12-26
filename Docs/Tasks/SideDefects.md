@@ -402,6 +402,14 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   is no graphics device being made, which holds every frame about as long: each run makes its one before the first
   frame. Evidence: `.artifacts/evidence/native_core/core_count/20261226_live_bubble_*`. Fix: find it with the trace and
   let that work wait for the transition's end. Owner: whoever takes the start next.
+- [ ] **An image that two stages of one run sample is made ready for the first of them only (26 Dec, Concrete Rain).**
+  The water's fragments read `street` and `skin`, written by compute; the sparks' vertices read `skin` in the same run.
+  Qt gives one barrier for the run and names the earlier stage alone (`QRhiPassResourceTracker::registerTexture`), so
+  the layer reports a read after write for the water's fragments (SYNC-HAZARD-READ-AFTER-WRITE, under every Render
+  Method, as before ABI 96). No wrong pixel was seen on the lead's card; another driver may show an old one. Fix (C++):
+  before a run, one barrier of the core's own into both stages for a storage image that both sample, as
+  `makeMeshReadsReady` does for mesh stages; proof with the layer over the real program. Owner: whoever makes the core's
+  next build.
 - [ ] **Counting a mesh pass's fragments breaks Vulkan's rules (26 Dec, a tool's control only).** `count_scene_passes`
   holds two queries open around a whole scene run (`gpu_timer.cpp:726` begins them). A run with a mesh pass is recorded
   into a command buffer of its own that Qt makes without saying that it inherits them, so the validation layer gives

@@ -1473,6 +1473,40 @@ def test_each_upscaler_draws_the_same_street(native_core):
         assert np.abs(shown[method] - shown["Native"]).mean() < 0.3 * level, method
 
 
+@pytest.mark.parametrize("method", ("DLSS", "FSR"))
+def test_the_upscaled_street_goes_on_past_the_card_as_its_own_edge(native_core, method):
+    """An upscaler writes the card's pixels and no more, and the picture it writes to is larger, made in whole steps of 64. The
+    glow is spread from all of it: with nothing beyond the card the first rows of the street lost up to 22 levels of theirs."""
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    size, capture = (500, 300), NativeFrameCapture()
+    native_core.module.stage_control("upscale_wait_ready", True)
+    try:
+        def drawn(step):
+            snapshot = _snapshot(_parameters(scene3d_detail="Performance", scene3d_render_method=method), tuple(map(float, size)), time=5.0 + step / 90.0, loud=0.5)
+            capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)
+            return capture.route._content.item
+
+        for step in range(4):
+            drawn(step).read_targets()
+        held = next(p for p in (drawn(step).target_pixels() for step in range(4, 12)) if p is not None)
+        under = next(p for p in held if p["name"] == "under.colour")
+    finally:
+        native_core.module.stage_control("upscale_wait_ready", False)
+        capture.close()
+    wide, high = under["size"]
+    picture = np.frombuffer(under["data"], np.float16).reshape(high, -1, 4)[:, :wide].astype(np.float32)
+    assert (wide, high) == (512, 320)
+    beside, beyond = picture[-size[1]:, size[0]:], picture[:-size[1]]                        # the card stands at the left, at the last rows
+    assert beside.shape[1] == 12 and beyond.shape[0] == 20
+    assert (beside[..., 3] == 1.0).all() and (beyond[..., 3] == 1.0).all()                   # cleared alone it is 0
+    assert (beyond[..., :3] == beyond[-1:, :, :3]).all() and (beside[..., :3] == beside[:, :1, :3]).all()
+    edge = picture[-size[1], :size[0], :3]
+    assert 0.8 < beyond[-1, :size[0], :3].mean() / edge.mean() < 1.25                       # as bright as the row it goes on from
+
+
 def test_a_spectrum_whose_block_is_not_known_yet_is_read_as_the_reference_block():
     """The worker forgets its block when it starts over, while the engine's last spectrum still stands: the glints' bands
     and the band centres every mode asks for are then the reference block's, and nothing divides by zero."""
