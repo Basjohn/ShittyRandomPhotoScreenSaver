@@ -202,14 +202,16 @@ def _lumps(pack, body, light, shafts):
                     geometry=PassGeometry(pack("eb_lumps.vert"), vertices=LUMP_VERTICES, instances=LUMPS))
 
 
-def _troughs(pack, background, card: str):
-    """The water the lumps move: a trough behind each, that bends what the copy just taken shows there."""
+def _troughs(pack) -> tuple:
+    """The water the lumps move: a trough behind each, that bends the water, its rays and its surface. It reads a copy of them
+    alone, taken before any lump or dust is drawn, so it never shows either a second time."""
     from rendering.gl_programs.extruded_bubble_ice_lumps import LUMPS, TROUGH_PIECES
-    from rendering.native.mode import ModePass, PassGeometry, PassOutput
+    from rendering.native.mode import CapturePass, ModePass, PassGeometry, PassOutput, PassSampler
 
-    return ModePass("ice_troughs", pack("eb_lump_trough.frag"), "premultiplied", target=card, samplers=(background,),
-                    outputs=(PassOutput(True, "premultiplied"), PassOutput(False)), depth_test="less",
-                    geometry=PassGeometry(pack("eb_lump_trough.vert"), topology="triangle_strip", vertices=2 * (TROUGH_PIECES + 1), instances=LUMPS))
+    return (CapturePass("ice_water", SCENE),
+            ModePass("ice_troughs", pack("eb_lump_trough.frag"), "premultiplied", target=SCENE, samplers=(PassSampler("uBackground", f"{SCENE}.capture_colour", filter="linear"),),
+                     outputs=(PassOutput(True, "premultiplied"), PassOutput(False)), depth_test="less",
+                     geometry=PassGeometry(pack("eb_lump_trough.vert"), topology="triangle_strip", vertices=2 * (TROUGH_PIECES + 1), instances=LUMPS)))
 
 
 def _ice_dust(pack, light, card: str, lumps: bool, solid: bool) -> tuple:
@@ -440,7 +442,7 @@ def program(variant: tuple) -> dict:
                         samplers=(PassSampler("uSource", f"{SHAFTS_A}.colour", **linear),)),
                ModePass("blur_y", qsb("eb_blur.frag"), "replace", target=SHAFTS_A, geometry=full("blur"),
                         samplers=(PassSampler("uSource", f"{SHAFTS_B}.colour", **linear),))]
-    lumps = [_lumps(qsb, replace, light, shafts)] if "lumps" in flags else []
+    lumps = [*_troughs(qsb), _lumps(qsb, replace, light, shafts)] if "lumps" in flags else []
     solid = habitat or bool(lumps)                           # what is drawn after it is tested against what stands there
     dust, dust_streams = _ice_dust(qsb, light, card, bool(lumps), solid) if "dust" in flags else ([], [])
     # The scene: colour replaced and emission added (``SceneTarget.emission_writes``); the scope leaves the depth test
@@ -473,7 +475,6 @@ def program(variant: tuple) -> dict:
         # just taken (a floe is drawn in the water's own pass, so no sample count smooths it; DLSS does under the upscale)
         passes.append(ModePass("kelp_edges", qsb("eb_kelp_edges.frag"), "replace", target=SCENE, geometry=full("kelp_edges"),
                                outputs=(PassOutput(True, replace), PassOutput(False)), samplers=(background,)))
-    passes += [_troughs(qsb, background, card)] if lumps else []
     # Its own glow is added. What it covers of the scene it covers of the glow behind it too: the glow's alpha is
     # multiplied by what it lets through, the same in whatever order the bubbles are drawn (``_glow_files``).
     lets_through = BlendState(("add", "one", "one"), ("add", "zero", "one_minus_src_alpha"))

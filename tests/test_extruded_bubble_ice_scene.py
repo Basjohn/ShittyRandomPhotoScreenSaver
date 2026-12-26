@@ -54,7 +54,7 @@ def test_the_sheet_and_the_lumps_leave_a_scene_without_them_alone():
     from rendering.native.extruded_bubble_program import program
 
     plain = program((4, False, True))
-    for part, own, changed in (("sheet", {"sheet_map", "sheet_skin", "sheet_light", "kelp_edges"}, {"backdrop", "shafts"}), ("lumps", {"ice_lumps", "ice_troughs", "kelp_edges"}, {"specks"}),
+    for part, own, changed in (("sheet", {"sheet_map", "sheet_skin", "sheet_light", "kelp_edges"}, {"backdrop", "shafts"}), ("lumps", {"ice_lumps", "ice_water", "ice_troughs", "kelp_edges"}, {"specks"}),
                                ("dust", {"ice_wakes"}, set())):
         iced = program((4, False, True, part))
         assert {entry.name for entry in iced["passes"]} - {entry.name for entry in plain["passes"]} == own
@@ -189,7 +189,7 @@ def test_drawn_the_lumps_drift_in_the_water_turn_and_are_gone_at_nothing(drawn):
 
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
-def test_drawn_a_lump_bends_the_water_behind_it_and_adds_no_light(drawings, monkeypatch):
+def test_drawn_a_lump_bends_the_water_behind_it_never_a_lump_and_adds_no_light(drawings, monkeypatch):
     from rendering.native import extruded_bubble_program as programs
 
     scene = {"identity": None, "frost": (0.0, 0.0), "ice_chunks": (1.0, 1.0), "ice_sheet": 1.0, "light_type": "Sunlit Surface", "light_fixed": True, "tilt": 0.1}
@@ -201,7 +201,13 @@ def test_drawn_a_lump_bends_the_water_behind_it_and_adds_no_light(drawings, monk
         return {**made, "passes": [entry for entry in made["passes"] if entry.name != "ice_troughs"]}
 
     monkeypatch.setattr(programs, "program", still)
-    change = moved - drawings()(1.0, **scene)
+    still_ = drawings()(1.0, **scene)
+    change = moved - still_
+    # Where a lump stands nothing is bent, neither it nor what another moves (but for its outline, smoothed into the water).
+    lumps = inside = np.abs(still_ - drawings()(1.0, **{**scene, "ice_chunks": (0.0, 0.0)})).sum(-1) > 40
+    for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)) * 3:
+        inside = inside & np.roll(inside, step, axis)
+    assert inside.sum() > 0.1 * lumps.sum() > 0 and np.abs(change)[inside].max() <= 3
     # What stands behind a trough stands elsewhere: some of the picture lighter and as much of it darker.
     assert (np.abs(change).sum(-1) > 12).mean() > 0.002
     assert abs(change.sum()) < 0.5 * np.abs(change).sum()

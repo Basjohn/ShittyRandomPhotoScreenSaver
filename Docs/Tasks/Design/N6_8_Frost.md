@@ -342,10 +342,13 @@ than complimenting them. It is messy. The surface ice is low quality and low lig
 - **The lumps** (`extruded_bubble_ice_lumps.py`), up to 72, are melting ice from a grain to nearly the size of the
   bubble that leads: dark and blue where thick, bright where thin, pitted, with bites out of them. They turn once in 12
   to 30 seconds, so that it is seen.
-- **The water a lump moves** (`ice_troughs`) is a trough behind it that winds and closes. It bends what is seen through
-  it and has no colour of its own. It took the place of the white wisps; the dust has half as many grains.
-- **Ice Dust** (0 by default) is the trail of tiny bubbles behind each lump and each bubble, stirred by eddies that stay
-  in the water where they were left, and the microbubbles all through the water (stream `ice_wakes`, schema 14).
+- **The water a lump moves** (`ice_troughs`) is a trough behind it that winds and closes. It bends the water, its rays
+  and its surface, read from a copy taken before any lump or dust is drawn (`ice_water`), so it never shows a lump or a
+  grain a second time, and it darkens nothing.
+- **Ice Dust** (0 by default) is the trail behind each lump and each bubble: dense and fine at the source, rolled up by
+  eddies that stay in the water where they were left, drawn together after three to four lengths of the body. Its grains
+  are of every size, few of them large, and the largest are little bubbles with a rim. The microbubbles all through the
+  water come with it (stream `ice_wakes`, schema 14).
 - **Light Veils under ice** are the water's own long currents (`currents`): the open water's net of light costs some 3
   ms at 4K.
 - **Cost** at 4K, the card at 2595 MHz, scene with and without ice in turn: 4.1 against 2.9 ms, so 1.2 for all of the
