@@ -159,13 +159,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   [Settings architecture](Docs/Architecture/Settings_Architecture.md), its guards and cost contracts, gates every step
   that touches settings, new primitives' controls included; the [primitive
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
-- **Who works on what:** two builders, one for the player and one for visual and general work (operator, 23 Dec), and in
-  the week after 25 Dec a third for code only, without 3D tests or captures (operator, 24 Dec; the lead runs those for
-  it). Since 26 Dec the native core has a line of its own beside it, under the same condition. At most three do real
-  work at any time (operator, 26 Dec), so the free line that stands higher in this list starts first and the rest wait.
-  Auditors, captures and runs do not count. Each new task in a slot goes to a fresh successor with the last one's
-  handover page. The order in each slot is the lead's, agreed with the operator on 25 Dec. If the week's usage runs
-  ahead, the player's slot pauses first, for it is the last step of this plan.
+- **Who works on what:** at most three do real work at any time (operator, 26 Dec). Once the three at work that evening
+  have ended their tasks, they are one builder for the cores and complex tasks, one for everything else and the
+  Workhorse, whose milestones are audited ([roster](Docs/Guides/Orchestrator_Handbook.md#which-model-takes-which-role)).
+  One heavy visualizer job runs at a time. The lines below stay the order of the work, so the free line that stands
+  higher in this list starts first and the rest wait. Auditors, captures and runs do not count. Each new task in a slot
+  goes to a fresh successor with the last one's handover page. The order in each slot is the lead's, agreed with the
+  operator on 25 Dec. If the week's usage runs ahead, the player's slot pauses first, for it is the last step of this
+  plan.
   - *Visual and general,* one heavy visualizer job at a time:
     1. [x] The ice on the bubbles and in their joins is the one of 23 Dec again, off in every preset (operator, 26 Dec:
            "The first image is better than all the work any of you have done"). Its look is
