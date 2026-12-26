@@ -163,8 +163,10 @@ def _frost(pack) -> tuple[list, list, list, tuple]:
 
     twigs, landed = ("FrostTwigs", "frost_twigs", "buffer"), ("FrostPhotons", "frost_photons", "buffer")
     entries = [entry(f"frost_grow_{level}", (*twigs, "read_write"), groups=(cells // 8, cells // 8, 1)) for level, cells in enumerate(frost.LEVELS)]
-    entries += [entry("frost_map", (*twigs, "read"), ("uFrostMapOut", "frost_map", "image", "write"), groups=part("frost_map", frost.MAP_SIDE)),
-                entry("frost_copies", ("uFrostMapIn", "frost_map", "image", "read"), ("uFrostSmallOut", "frost_small", "image", "write"), over="frost_small"),
+    entries += [entry("frost_map", (*twigs, "read"), ("uFrostMapOut", "frost_map", "image", "write"), ("uFrostGapsOut", "frost_gaps", "image", "write"),
+                      groups=part("frost_map", frost.MAP_SIDE)),
+                entry("frost_copies", ("uFrostMapIn", "frost_map", "image", "read"), ("uFrostSmallOut", "frost_small", "image", "write"),
+                      ("uFrostGapsIn", "frost_gaps", "image", "read"), ("uFrostGapsSmallOut", "frost_gaps_small", "image", "write"), over="frost_small"),
                 entry("frost_plates", ("uFrostPlatesOut", "frost_plates", "image", "write"), groups=part("frost_plates", frost.PLATES_SIDE)),
                 entry("frost_photons", (*landed, "read_write"), groups=part("frost_photons", frost.PHOTONS)),
                 entry("frost_light", (*landed, "read"), ("uFrostLightOut", "frost_light", "image", "write"), over="frost_light"),

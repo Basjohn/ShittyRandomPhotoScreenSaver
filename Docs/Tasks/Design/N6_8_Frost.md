@@ -101,17 +101,32 @@ surface and the floating pieces are good and stay as they are; the film on the b
 bubbles, which read as one solid pale sheet low down, open into finer branches. This must not cost the ice as a whole:
 the general coverage stays close to what it is now.
 
-- [ ] Finer branches in the tall bowls. Measure the covered share of each bubble before and after, at the same view and
-  moment, and keep it close; no bubble goes bare, small ones least of all. The openings show water between twigs, never
-  a thinner film. Only the inside of the bowl changes: its place, its climb on the side opposite the sun, the torn edge
-  and the joins stay. Laid beside `orbit_3_12s.png` and `orbit_3_28s.png` of `20261226_ice_clear_nine`, all eight views.
-  - *What closes them (lead, 26 Dec, read in `frostRime`; to be proved first by switching each part off):* from .34 rad
-    inside the bowl on, `mat_ = max(mat_, smoothstep(0.34, 0.60, deep))` closes the mat by depth alone, whatever the map
-    says there. `film` then evens out the height (`here.y`), halves the slope and adds .42 to `dense`. A tall bowl is
-    deep nearly everywhere, so its twigs are painted over; only its upper fringe is shallow and shows them. `frostOver`
-    has the same film on the far wall, so an opening in the near wall alone would show the far wall's sheet.
-  - *Runs:* one bubble and the two orbit moments, about 3 minutes a round; the full orbit once a round, at its end. Two
-    rounds at most, then the lead judges the whole scene again.
+- [~] Finer branches in the tall bowls ([as built](#shell-frost-as-built), the point on open bowls). Measure the covered
+  share of each bubble before and after, at the same view and moment, and keep it close; no bubble goes bare, small ones
+  least of all. The openings show water between twigs, never a thinner film. Only the inside of the bowl changes: its
+  place, its climb on the side opposite the sun, the torn edge and the joins stay. Laid beside `orbit_3_12s.png` and
+  `orbit_3_28s.png` of `20261226_ice_clear_nine`, all eight views.
+  - *What closes them, proved by switching each part off:* the map itself. Every twig goes on widening behind the front
+    for ever, so half a radian on the fine ones fill all between them, and the mat's own time has run out there too. The
+    film that depth lays over it (`mat_`, the evened height, the halved slope, the added density) only pales it: with
+    all of it off, and even with no mat, the bowl stays closed. Behind it lies the far wall's ice.
+  - *Shares kept,* at 12 s and 1920 x 1080, places more than half covered by either wall inside today's outline (in
+    brackets the mean cover): view 7 low left .89 (.86), under the sun .88 (.86); view 6 low .93 (.88), its upper one
+    .90 (.87); view 0 .91 (.90); view 4 .90 (.89). Five small ones .998 to 1.
+  - *Judged (26 Dec):* the lead, and an auditor who did not know which was which, both put it before the closed bowls;
+    no ball is bare and nothing outside the ice differs. Built in as round one. **Shown to the operator, no word yet.**
+  - *Short, worst first:* many openings are round pocks and not long slots between branches (of those of 6 pixels and
+    more 32 % long, 25 % round); the ball under the sun is still pale over much of its bowl, for its ice and the bright
+    water are nearly one tone; at 1920 x 1080 the finest twigs are about a pixel, so between the glades their pieces
+    still read as solid.
+  - *Round two made slots of them and did not go in:* 42 % long and 19 % round, but in view 6 they read as cracks in a
+    sheet, and both balls of view 7 closed again (under the sun .93 covered). Not plainly better, so round one stands;
+    its branch `worktree-agent-a8423f4f434e40d6f` is kept. Tried there and no use: openings where the stems lie farther
+    off than a slowly changing width (a few bays, for the widest place between stems is a blob); slots with sides of
+    their own (stamped); single barbs missing with all that springs from them (wide holes, .75 kept). No third round
+    without the operator's word: what is left is a matter of taste.
+  - *Pictures:* `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_finer_branches/`, `1_named_real_size.png`
+    first.
 
 **The ice on the bubbles and in their joins is the one of 23 Dec 2026** (`98ae1a2e9`; operator, 26 Dec, before the four
 rounds side by side: "The first image is better than all the work any of you have done"). It is the bar, and it stands:
@@ -168,6 +183,7 @@ the ice of 23 Dec does not have.
 | Deep bays in every cap | Took frost from caps that never reach the plane. Now only where a cap would end on it |
 | A join with parts as narrow as its floor of .10 radians | Bare there: the map's sheet closes from about .19 on. The floor is .25 |
 | The rime closed to a milky sheet with veins (24 to 26 Dec) | Smooth, like a leaf or a skin. The operator: the ice of 23 Dec is better than all of it. Taken out whole |
+| Tall bowls opened by taking the depth's film off | Hardly a change: the map closes them. Opened by leaving out whole twigs instead |
 | Leaving out parts to save time | Each saves at most .14 ms on the 24 pairs and would be seen: none left out |
 
 **At 3840 x 2160** (operator's card, 24 Dec, whole frame in ms, the mean of each frame's least; `cost7.py`, output in
@@ -300,6 +316,13 @@ holds how the music moves it, `rendering/gl_programs/extruded_bubble_frost.py` t
 - **The rime's look** is that of 23 Dec, the operator's choice (see the [handover](#handover)): twigs that branch and
   stand apart, white where they are lit, hollows and water between them, torn tips at the edge; pale and thick only
   where it is oldest and at the rim. It is never closed to a smooth sheet.
+- **A large ball's bowl opens** (26 Dec, `[~]`). Which twigs are missing is told when they grow: in glades of unlike
+  size (`inGlade`) most of the two finest levels and a few of the third, each with all that springs from it, so an
+  opening ends in twig tips and branches cross it. A map of its own (`frost_gaps`, with smaller copies) holds how far a
+  place is from the ice that stays; `frostStays` makes twigs thicker with depth, `frostOpens` brings it in with the
+  ball's radius on screen, from a twentieth of the picture's height to an eighth, and behind the torn edge alone. The
+  far wall opens less and stands in the near ice's shade; where no ice lies behind, the near twigs are a little thicker.
+  Joins do not open. Smaller balls read none of it.
 - **Each bubble** has its own turn of the map, amount, bays and tongues, and its climb leans up to five degrees its own
   way. The noise shapes the fringe alone: a bowl of about four fifths of the front is always whole, so none is bare
   while Frost is above 0. When it is loudest the cap fills its half (`frostReach`); nothing stands more than 17 degrees
@@ -335,7 +358,9 @@ third round's look (at most 0.11 of 255 a frame, 0.01 idle) and not since.
 (26 Dec): every other pack is the same to the byte, so no other preset's picture can differ.
 
 **Cost** at 3840 x 2160: see the [handover](#handover). Making the frost costs under 0.8 ms in most of its frames, 1.4
-in the dearest.
+in the dearest. The open bowls cost nothing that can be measured (26 Dec, view 7 of the orbit, drawn in turn with the
+closed ones): the pass of the balls took 2.33 to 2.32 ms and 2.14 to 2.23. Making the whole map at once took 4.9 and 5.1
+ms, before it 6.1 and 8.9 on the same busy card: no dearer.
 
 **Short of the mock**, worst first:
 
@@ -355,8 +380,10 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
 - **A twig's row** in the buffer `frost_twigs` is two `vec4`, at `2 * (FIRST[level] + y * CELLS[level] + x)`; 16, 32,
   64, 128 and 256 cells a side. The first: where it starts and where it ends, in the map's flat plane. The second: the
   angle it leaves at, the angle it arrives at, when its start freezes, when its end does; `NEVER` (90) there means no
-  twig. Its bend is `bendAt(a, b, wayOf(leaves) * len, wayOf(arrives) * len, t)`, `len` from a to b, and the place at
-  `t` freezes at `mix(starts, ends, t)`. All rows are whole once `frost_step` is 42.
+  twig. The way it leaves by has `FRAIL` (four whole turns, so it is the same way) added when an open bowl leaves the
+  twig out, the way it arrives by when it stands among many. Its bend is
+  `bendAt(a, b, wayOf(leaves) * len, wayOf(arrives) * len, t)`, `len` from a to b, and the place at `t` freezes at
+  `mix(starts, ends, t)`. All rows are whole once `frost_step` is 42.
 - **From the plane to the bubble:** `world = capWay(p) * own.turn`, with `own = frostSettle(who, away)`. The rows of
   `turn` hold the bubble's turn, mirror and side (it takes the world to the map). `who` and `away`, the way from the
   light, come in the shell's own row (`aAway`; for a formation `aAway0` to `2`).
