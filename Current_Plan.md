@@ -170,13 +170,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            [closed](Docs/Tasks/Design/N6_8_Frost.md#handover): no change without the operator's word.
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
-       form. The operator sees it at that point. Four rounds built (branch `worktree-agent-aaf26b65c29e849f1`, off in
-       every preset): depth, one light from every side, order and lumps stand; the ceiling stays stone and has no sun in
-       it, because nothing is ever seen through the ice. Round five, a fresh builder, draws it as a wet lens before the
-       day, and stops after its first two looks if that fails. Both verdicts, the cause and the order: `AUDIT.md` and
-       `BRIEF_round_five.md` in
-       `D:/Temp/Scratch/SRPSS/worktrees/agent-aaf26b65c29e849f1/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_four`;
-       the operator's words to the builder of round three: `AUDIT.md` in `20261226_whole_scene_three` beside it.
+       form. The operator sees it at that point. Five rounds built (branch `worktree-agent-a40fcb30a7cf1f6e4`, off in
+       every preset): since the fifth it is one place from every side, with a sun behind the ice; light does not spread
+       in it yet, so far from the sun it is slate and the big lumps are stones. The cause is read (the ice looks up
+       through a smooth surface at its critical angle) and the sixth round, the same builder's, gives it the light that
+       spreads. Both verdicts, the numbers beside the mock and the order: `AUDIT.md` and `BRIEF_round_six.md` in
+       `.claude/worktrees/agent-a40fcb30a7cf1f6e4/.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_five`;
+       the operator's words to the builder of round three: `AUDIT.md` in `20261226_whole_scene_three` in
+       `D:/Temp/Scratch/SRPSS/worktrees/agent-aaf26b65c29e849f1/evidence/visualizers/extruded_bubble/ice`.
     3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
        along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
        [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh
