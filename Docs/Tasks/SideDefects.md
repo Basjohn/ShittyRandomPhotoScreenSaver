@@ -70,9 +70,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       Oscilloscope and Spline Curve were the same as their stores; Extruded Spectrum, Neon Lake and Waveform are taken
       again. Sphere and Concrete Rain have none. Owner: the lead, before the proofs of the [core's one
       build](NativeCoreOneBuild.md) and before Extruded Bubble's next acceptance.
-      - *Ruling (operator, 25 Dec):* "No modes currently react differently than expected, anything outside the
-        reactivity proofs is likely an additive need and if it isn't these states are good ones. But do not run long
-        bloated captures, the proofs are small, tight and additive for a reason." So today's states may be captured, one
+      - *Ruling (operator, 25 Dec):* no mode reacts otherwise than expected now; what lies outside the reactivity proofs
+        is most likely something to add, and if not, these states are good ones. No long, bloated captures: the proofs
+        are small, tight and additive for a reason. So today's states may be captured, one
         mode at a time, as small as the guide admits.
       - [x] *Neon Lake:* traced 25 Dec. The tree of 22 Dec (`36e94f3da`) with today's core is the same as the store; of
         the 5,455 inputs' stored values only clocks and drifts moved. The steady clock (`4d27b8d59`, `83a8f28a6`) sends
@@ -118,14 +118,12 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's
       border, the Volume display's speaker the accent). They stay in the format because shipped themes author them.
       Owner: the format's next version drops them, with the themes rewritten by the converter.
-- [ ] **The live matrix has a control nobody writes (22 Dec, the [doc
-  sweep](../Audits/Docs_Sweep_2026-12-22.md#found-in-the-tools-and-the-code)).** `tools/preflip_pack.py` reads load
-  figures nobody writes, so its control is always None. The tool itself stays while [the table after the
-  flip](NativeModes.md) is open, which it measures; with that table it goes, or the control does.
-  (`tools/overhead_baseline.py` is mended since 23 Dec, `tools/frame_trace_report.py` since 24 Dec.) Owner: whoever
-  takes that table, with the core's own count of passes, draws, dispatches and uploads per frame, which replaces the
-  lost call counts as the proof that an addition costs other modes nothing. The sweep also lists unused code and
-  comments that describe the old path.
+- [x] **The live matrix has a control nobody writes (22 Dec, the [doc
+  sweep](../Audits/Docs_Sweep_2026-12-22.md#found-in-the-tools-and-the-code)).** Gone on 26 Dec with what it read:
+  each row of `tools/preflip_pack.py` holds the core's own count of its work a frame (`Host.work_counts()`, ABI 94)
+  and a comparison says "the same work" or what differs. That count replaces the lost call counts as the proof that
+  an addition costs other modes nothing. The tool goes with [the table after the flip](NativeModes.md), which it
+  measures.
 - [ ] **What is left of the odd files other players play (23 Dec, SMP slot).** The FLAC testbench and the MPEG vectors
       play and stand in `native/audio/judge.py`
       ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-song-of-several-parts)). Left, all small: MPEG
@@ -135,7 +133,27 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       is refused although its frames could say all of it (the lead's decision, 23 Dec). A change of rate inside one song
       leaves a small tick (22 dB below the music from 44.1 to 48 kHz, louder where the rate halves or triples). Read in
       the code, not met in a file: a FLAC cut off exactly behind a whole frame ends without a word; two FLACs without
-      lengths put together, the longer one first, end too early; an odd FLAC is read through once when it is opened.
+      lengths put together, the longer one first, end too early; an odd FLAC is read through once when it is opened; in
+      two FLACs of one kind and exactly the same length put together, a jump before the first one has been played
+      through may land in the second; so it may in two Ogg recordings that carry the same number, when the second is
+      over 128 KB.
+- [ ] **A test of the audio core that a busy machine can upset (26 Dec, once).**
+      `volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer` failed at "no longer muted"
+      (`native/audio/tests/device_test.cpp`) while eight test programs ran side by side, and passed five times in a row
+      alone. Whether it waits by the clock was not looked at. Owner: whoever touches that file next.
+- [ ] **An AIFF file whose program never came to fill in its length (26 Dec, read in the code).** A WAV of that kind
+      plays to its end since 26 December; an AIFF is called damaged, or plays nothing and counts as played
+      (`native/audio/src/containers/pcm_file.cpp`, `AiffFile::open`). Rare: such programs mostly write WAV. Owner:
+      whoever touches that reader next.
+- [ ] **The module's workflow builds any commit that GitHub finds by its number (26 Dec, read).** That is also one of a
+      stranger's copy of the repository, if its number is given by mistake (`audio-module.yml`, "Validate inputs", and
+      the product workflows). `audio-search.yml` asks since 26 December whether the commit lies on a branch of ours;
+      the same four lines would do there. Only the lead starts them. Owner: whoever touches those workflows next.
+- [ ] **The audio core's tests do not compile with GCC 13 and newer (26 Dec, found in WSL).** Two of its new warnings
+      are wrong about older lines (`Writer::text` in `native/audio/tests/support.h`, called by `makeWav`: "writing 1
+      byte into a region of size 0"; `loudness_test.cpp` 94 and 198: "possibly dangling reference"), and warnings are
+      errors there. The runner has Ubuntu 22.04 with GCC 11, so nothing is broken today. Owner: whoever moves the audio
+      module to a newer Ubuntu.
 - [ ] **The bars hear other frequencies on a device that does not run at 48 kHz (23 Dec, SMP audio core, read in the
       code, not measured).** The capture opens at the device's own rate (`utils/audio_capture.py`), but
       `widgets/spotify_visualizer/bar_computation.py` spreads the bars over the transform's bins by number, so for one
@@ -272,6 +290,10 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   mended).** The title's box reached into the frame, and Qt leaves the border out there but not the fill. The title now
   stands above the frame, 11 px higher, and the frame is whole (`QGroupBox::title` in `ui/settings_theme.py` and
   `ui/tabs/shared_styles.py`).
+- [ ] **Ghost's own window buttons vanish over a bright wallpaper (26 Dec, seen beside the strip in Settings' title
+      bar).** Minimise, maximise and close are white strokes on clear glass with nothing behind them. Cure: the surface
+      the mode buttons have there. Pictures: `.artifacts/evidence/settings/shader_strip/20261226_strip`. Owner: the next
+      theme round.
 - [ ] **Words in Ghost's sidebar look smeared over a bright wallpaper (26 Dec, the Visual Auditor's find, older than the
   shadows' change).** The shadow of the words, not of the buttons, is strong there against a pale panel. Look at the
   text shadows of the clear-glass themes over a bright desktop (`text.*` in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
@@ -356,16 +378,12 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   swap`, `image_change_frames_cheaper_than_in_frame`: medians of 5 and 10 frames jump between 0.7 and 3.7 ms with the
   card's clock (ABI 92 and 93 alike, 1 of 17 runs failed). Fix: more frames of each kind in turn. Owner: the next core
   builder.
-- [ ] <a id="qt-ends-on-a-worker"></a>**A Qt object may be ended by a background thread, and the program dies of it (26
-  Dec, seen once, in a test process).** Python's cyclic garbage collection runs on whichever thread allocates at that
-  moment. A `QObject`, `QTimer`, `QQmlEngine`, `QQmlComponent` or `QQuickRenderControl` that hangs in a cycle and that
-  Python owns is then destroyed right there (measured with PySide 6.12.1; `QQuickItem` and `QQuickWindow` wait for the
-  main thread). The dump shows exactly that: `~QQmlEngine` under a collection on a worker, then "heap corruption"
-  (0xC0000374). By a probe of the same tests it was the display factory's engine
-  (`rendering/quick/scene_controller.py`): the test rig lets it go without an end. The app ends its factory with
-  `deleteLater`, but holds nothing until then, and keeps other such objects, so the same can happen there, rarely. Fix:
-  every such object has an owner until it is destroyed on its own thread; a census says which have none. Evidence:
-  `.artifacts/evidence/runtime/gc_thread`. Owner: a builder, since 26 Dec.
+- [x] <a id="qt-ends-on-a-worker"></a>**A Qt object could be ended by a background thread, and the program dies of it
+  (26 Dec, seen once, in a test process; mended the same day).** Python's garbage collection runs on whichever thread
+  allocates, and it destroys a Qt object that has no owner right there. A census of the real owners found such objects
+  in the product at every replaced display generation, every closed Studio, every retired Visualizer route and every
+  ended session of the engine worker; each has an owner now, and a test counts what is left over. What was found and how
+  each was mended: [R-318](../Historical_Bugs/R-318_A_Qt_Object_Could_End_On_A_Background_Thread.md).
 - [ ] **Concrete Rain's Variable Rate Shading switch does nothing (26 Dec).** `config_applier.concrete_rain_parameters`
   never passes it on. Mending it changes the picture and what it costs, so it wants a look and a time at 4K, both ways.
   Owner: the core's third item, which counts what a frame does.
@@ -375,3 +393,52 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   saved". Fix: the Save is done before the pause takes the card, and the slot waits for the card. Owner: the lead.
 - [ ] **Letters show through Guided Setup's picture of Spectrum (26 Dec, Visual Auditor).** The preview has another
   text's lettering behind it. Owner: whoever takes those pictures next.
+- [ ] **One step of the Studio's warm-up holds Settings for 0.15 to 0.2 s (26 Dec).** `ui/studio/warm_up.py` imports
+  `rendering.quick.visualizer.native_route` with 47 modules in one idle slice, some 0.8 s after the window is there: a
+  fade that runs then jumps to its middle. Cure: its larger imports as steps of their own before it
+  (`rendering.native.extruded_spectrum_values`, 70 to 100 ms, likewise). Owner: the lead.
+- [ ] **The opening transition drops one frame of 80 to 150 ms where the Visualizer joins (26 Dec).** In all four live
+  runs with Extruded Bubble, before and after the core's count alike, 0.9 to 1.0 s into the start's own transition, as
+  the Visualizer publishes its first frames; one of 300 to 480 ms follows at the transition's end, on a still picture.
+  Four runs without a Visualizer have no frame over 21 ms in that transition. Who holds the frame is not known yet. It
+  is no graphics device being made, which holds every frame about as long: each run makes its one before the first
+  frame. Evidence: `.artifacts/evidence/native_core/core_count/20261226_live_bubble_*`. Fix: find it with the trace and
+  let that work wait for the transition's end. Owner: whoever takes the start next.
+- [ ] **Counting a mesh pass's fragments breaks Vulkan's rules (26 Dec, a tool's control only).** `count_scene_passes`
+  holds two queries open around a whole scene run (`gpu_timer.cpp:726` begins them). A run with a mesh pass is recorded
+  into a command buffer of its own that Qt makes without saying that it inherits them, so the validation layer gives
+  three errors a run (VUID-vkCmdExecuteCommands-commandBuffer-00102, -00103, -00104); a run without a mesh pass gives
+  none. The counts came out right on the lead's card (41,848 fragments both ways), which another driver need not do.
+  Only `native_pass_waste.py` asks for them, the product never. Fix (C++): begin and end the queries inside the mesh
+  pass's own commands (`MeshShaderPass::draw`), or answer "not counted" for such a run. It wants no build of its own.
+  Owner: whoever makes the core's next build.
+- [ ] **Two things of the core have no switch that takes them away, so no check fails without them (26 Dec, audit of ABI
+  95).** The DLSS refusal where the driver lacks an extension: no test on Windows fails if it is taken out. The barrier
+  before what a mesh pass reads (`makeMeshReadsReady`): all rounds of `mesh_shader_check.py` are clean under the layer's
+  shader-access checks, and that the layer sees such reads was shown once by hand, on the core's device (a mesh draw
+  recorded without its barrier is reported for the task and the mesh stage, one with it is not;
+  `.artifacts/evidence/native_core/mesh_shaders/20261226_abi95_layer_control`). Fix (C++): a harness control for each in
+  `stage_control`, as `device_without_mesh_shader`, and a check that must fail under it. Owner: whoever makes the
+  core's next build.
+- [ ] **A texture that an ordinary pass samples too costs a mesh pass a barrier in every record (26 Dec, audit of ABI
+  95).** Qt notes it as read by the fragment stage alone, `noteMeshReads` (`mesh_shader_pass.cpp:877`) leaves it so, and
+  the next record's mesh pass waits for all earlier commands again although nothing wrote to it. Correct, but perhaps
+  a stall. First time it once, with such a texture and without; mend it only if it shows. Owner: whoever makes the
+  core's next build.
+- [ ] **`shadow_map_check.py` fails on a soft edge since 22 Dec (found 26 Dec).** Round `through`,
+  `no_step_in_the_soft_edge`: the largest step from pixel to pixel is 0.062 where 0.06 is allowed. The core is not the
+  cause: the same build with the shadow's text of before `65c8caf98` (the levels read as a smooth curve) gives 0.045,
+  as ABI 84 did. Look at the edge first; then mend the text, or say why this step is right. Owner: whoever holds
+  Shadow Theatre.
+- [ ] **Our runs share NVIDIA's store of compiled shaders with the screensaver (26 Dec).** It is one for all programs
+  (`%LOCALAPPDATA%\NVIDIA\GLCache`) and ends at 1 GB here. While it stood there it kept nothing new, and
+  `pipeline_door_check.py --rounds prepare` failed three times on a sound core; later that day the driver had made room
+  (889 MB) and the same check passed. In that state a program compiles anew at each start what it could not store, a
+  mesh pipeline about 0.75 s; what the app's own preparation does then was not looked at. That round has a store of its
+  own now. Fix: `tools/run_turn.py` gives every run one on D: (`__GL_SHADER_DISK_CACHE_PATH`, beside its `TEMP`), which
+  also makes the first runs in it slow. Owner: the lead.
+- [ ] **Some tests of the core never run on Linux (26 Dec).** They name the Windows folder and the `.pyd` themselves
+  (`test_neon_*`, `test_waveform_cloth_mirror`, `_puddles`, `_smoke`, `test_extruded_bubble_ice`, `_lanterns` and a few
+  more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.
+  `test_native_gl_warm.py` is mended; its nine live tests pass in Debian at the first try. Owner: the next builder with
+  a Linux run.

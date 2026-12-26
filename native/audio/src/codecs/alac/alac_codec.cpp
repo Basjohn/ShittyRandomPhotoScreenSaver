@@ -126,10 +126,10 @@ private:
         }
 
         if (flags & 1) { // plain numbers
-            for (uint32_t i = 0; i < frames; ++i)
+            for (uint32_t i = 0; i < frames && !in.past(); ++i)
                 for (uint32_t c = 0; c < width; ++c)
                     put(block, i, channel + c, in.read(bits_));
-            return true;
+            return !in.past();
         }
 
         const uint32_t bits = bits_ - lowBits + (width - 1); // mixing a pair takes one more
@@ -174,11 +174,13 @@ private:
     }
 
     // The predictor's errors. `mean` follows their size and chooses the code for the next one; a run of zeros has a code of
-    // its own.
+    // its own. False: the packet does not hold as many as it says, and it is not asked for the rest.
     bool errors(Bits &in, int32_t *to, uint32_t frames, uint32_t history, uint32_t bits) const
     {
         uint32_t mean = start_, behindRun = 0;
         for (uint32_t i = 0; i < frames;) {
+            if (in.past())
+                return false;
             const uint32_t k = std::min(31u - uint32_t(std::countl_zero((mean >> 9) + 3)), limit_);
             const uint32_t coded = number(in, k, (1u << k) - 1, bits), value = coded + behindRun;
             const uint32_t size = (value + 1) >> 1;

@@ -410,6 +410,15 @@ CONTRACTS: dict[str, dict[str, int]] = {
     # stored root nor a section beside those the slot writes is copied.
     "layout_slot_load": dict(normalisations=1, shared_passes=0, own_passes=0, other_passes=0, model_builds=0,
                              model_kwargs=0, section_copies=0),
+    # What Settings tells whoever prepares Visualizers ahead (``ui/settings_preparation.py``), at its opening, at another
+    # mode's page and at every stored change of what it follows: single leaves are read, none is copied or normalised,
+    # and nothing is written. What a preset click or a look at a page pays stays theirs.
+    "preparation_order": dict(normalisations=0, shared_passes=0, own_passes=0, other_passes=0, model_builds=0,
+                              model_kwargs=0, section_copies=0),
+    # "Prepare Visualizers Ahead" switched on the Visualizers' page: a leaf of ``ui``, which no Visualizer section is
+    # beside, and what follows from it.
+    "prepare_ahead_switch": dict(normalisations=0, shared_passes=0, own_passes=0, other_passes=0, model_builds=0,
+                                 model_kwargs=0, section_copies=0),
     # Every load's Visualizer migration (proposal 5), saver launches included, on a profile already current: it reads
     # the stored section and Custom cache without copying them, migrates nothing and writes nothing (the Custom
     # entry's own copy is under the floor). Measured on the frozen profiles: about 1 ms of a 12 ms load (evidence
@@ -920,6 +929,52 @@ def test_a_look_at_a_page_and_its_choice_at_the_close_pay_what_their_contracts_a
     else:
         _assert_contract("visualizer_page_look", look)
         _assert_contract("visualizer_page_choice", choice)
+
+
+@pytest.mark.parametrize("control", (None, "asks_the_memo", "copies_the_section"))
+def test_what_settings_tells_whoever_prepares_ahead_pays_what_its_contracts_allow(
+        visualizers_tab, app_shared_thread_manager, qtbot, monkeypatch, control):
+    """Neither path writes a Visualizer section, so the controls at the store's write cannot reach them: theirs sit where
+    the order is read."""
+    from tests.test_settings_preparation import _Ahead, _Dialog, _Power
+    from ui.settings_preparation import SettingsPreparation
+    mode, chosen = _steppable_modes()[:2]
+    tab = visualizers_tab(mode, chosen)
+    settings, dialog, ahead = tab._settings, _Dialog(), _Ahead()
+    preparation = SettingsPreparation(dialog, settings, ahead=ahead, power=lambda _parent: _Power())
+    try:
+        preparation.begin()
+        qtbot.waitUntil(lambda: len(ahead.orders) == 1)
+        preparation.show_mode(mode)
+        qtbot.waitUntil(lambda: len(ahead.orders) == 2)
+        costs = cost_counters.install(monkeypatch, _floor(settings))
+        if control:
+            now = preparation._now
+
+            def dearer():
+                section = settings.get("widgets.spotify_visualizer")
+                (settings.prepare_visualizer_section_for_write if control == "asks_the_memo" else deepcopy)(section)
+                return now()
+            monkeypatch.setattr(preparation, "_now", dearer)
+        spent = {}
+        before = costs.snapshot()
+        preparation.show_mode(chosen)
+        qtbot.waitUntil(lambda: len(ahead.orders) == 3)
+        spent["preparation_order"] = costs.since(before, own=(mode, chosen))
+        before = costs.snapshot()
+        tab.prepare_ahead_checkbox.setChecked(False)
+        assert ahead.orders[-1] is None
+        tab.prepare_ahead_checkbox.setChecked(True)
+        qtbot.waitUntil(lambda: ahead.orders[-1] is not None)
+        spent["prepare_ahead_switch"] = costs.since(before, own=(mode, chosen))
+        for path, paid in spent.items():
+            if control:
+                assert _breaks(path, paid, ("normalisations" if control == "asks_the_memo" else "section_copies",)), paid
+            else:
+                _assert_contract(path, paid)
+    finally:
+        dialog.done(0)
+        dialog.deleteLater()
 
 
 @pytest.mark.parametrize("mutation", (None, "shared_pass", "other_pass", "section_copy"))

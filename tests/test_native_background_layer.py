@@ -19,6 +19,7 @@ import pytest
 from rendering.quick import background_placement as placement_module
 from rendering.quick.background_placement import background_placement
 from rendering.quick.image_state import PresentationImage
+from tests.native_core_sources import mode_source
 
 
 def _image(identity: str, size: tuple[int, int] = (8, 4), value: int = 40) -> PresentationImage:
@@ -65,6 +66,9 @@ class _Composite:
 
     def set(self, **config) -> None:
         self.calls.append(("set", config))
+
+    def label(self, label) -> None:
+        self.calls.append(("label", label))
 
     def window_pixels(self):
         return (16, 8)
@@ -296,6 +300,37 @@ def test_a_layer_that_draws_again_is_opaque_and_recovered_only_once_its_fade_in_
     assert made.opaque and told == [now["ns"]]
     made._verdict()
     assert told == [now["ns"]]                                # once
+
+
+def test_what_the_core_is_handed_is_said_to_be_the_transitions_or_the_photos(clocked_layer, monkeypatch):
+    """Its lists of what to prepare ahead go by these words, and a word said after the program names the next one's."""
+    from rendering.quick import shader_notes
+    from rendering.quick.render import native_background as nb
+
+    quiet: list = []
+    monkeypatch.setattr(shader_notes, "quiet_moment", lambda: quiet.append(True))
+    made, _mode, calls, _window, now = clocked_layer
+    source, destination = _image("a", value=40), _image("b", value=200)
+
+    def handed():
+        """Each program with the word that stood when it came."""
+        word, out = None, []
+        for call in calls:
+            if call[0] == "label":
+                word = call[1]
+            elif call[0] == "program":
+                out.append((word, call[1][0].name))
+        return out
+
+    made.present(source)
+    run = _run("burn", source, destination)
+    now["ns"] = run.start_ns
+    made.transition(run)
+    assert handed()[-1] == ("transition/burn", "burn") and quiet == []
+    now["ns"] = run.end_ns
+    made.transition(None)
+    assert handed()[-1] == ("photo", nb.PASS_NAME) and quiet == [True]
+    assert {word for word, name in handed() if name == nb.PASS_NAME} == {"photo"}
 
 
 def test_a_run_is_drawn_by_the_core_from_its_own_pack_and_the_python_renderers_values(clocked_layer):
@@ -819,7 +854,7 @@ def test_a_content_waiting_for_its_textures_keeps_its_frame_instead_of_a_black_o
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
-    source = (root / "native" / "core" / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    source = mode_source()
     assert _keeps_the_frame_while_waiting(source)
     assert '"waiting_kept"' in source                     # counted in the content's state
     # Control: the old record (no keep while waiting) is caught.
@@ -853,7 +888,7 @@ def test_a_record_that_keeps_its_frame_still_reports_why():
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
-    source = (root / "native" / "core" / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    source = mode_source()
     assert _kept_records_note_their_reason(source)
     # Control: the 22 Nov record (the waiting return with no note) is caught.
     skipped = source.replace("        m_source->noteRecorded(false, m_reason, m_facts);\n        return true;", "        return true;", 1)

@@ -735,6 +735,16 @@ Segment placeNow(Player &player)
     return now.where(now.clock.at(player.output.now()));
 }
 
+// What was heard just now goes on from this frame of a song, and is `wanted` from there on.
+void checkLanding(Player &player, const Bytes &got, uint64_t track, int64_t place, const Numbers &wanted)
+{
+    const Numbers sound = numbers(got, SampleType::F32);
+    const int64_t from = 2 * (player.begins(track, place).sound - placeNow(player).sound) + int64_t(sound.size());
+    CHECK(from >= 0 && from < kSecond / 4);
+    for (size_t i = size_t(from + 2 * kFade); i < sound.size(); ++i)
+        CHECK(std::abs(sound[i] - wanted[i - size_t(from)]) <= kRounded);
+}
+
 } // namespace
 
 TEST(a_song_that_changes_on_the_way_is_what_its_parts_are_when_they_are_joined)
@@ -819,13 +829,7 @@ TEST(a_jump_into_another_part_of_a_song_and_back)
     player.settle();
     CHECK(player.state().phase == State::Phase::Playing && player.state().frames == length && player.state().format == first.format());
     const Bytes got = player.run(kSecond / 2);
-    const Numbers wanted = mixed(part(second, steps * 160, second.frames() - steps * 160));
-    const Segment lands = player.begins(1, first.frames() + steps * 147);
-    const int64_t from = 2 * (lands.sound - placeNow(player).sound + kSecond / 2); // in what was heard just now
-    const Numbers sound = numbers(got, SampleType::F32);
-    CHECK(from >= 0 && from < kSecond / 4);
-    for (size_t i = size_t(from + 2 * kFade); i < sound.size(); ++i)
-        CHECK(std::abs(sound[i] - wanted[i - size_t(from)]) <= kRounded);
+    checkLanding(player, got, 1, first.frames() + steps * 147, mixed(part(second, steps * 160, second.frames() - steps * 160)));
     // To the third, back to the first, and to the very end.
     for (const int64_t place : { length - 30000, int64_t(1000), first.frames() - 1, first.frames(), length - 100 }) {
         const Case at("jump to " + std::to_string(place));
@@ -840,6 +844,79 @@ TEST(a_jump_into_another_part_of_a_song_and_back)
     CHECK(player.state().phase == State::Phase::Ended && ended(player.state()).size() == 1 && player.state().frames == length);
     CHECK_SAME(player.output.opened(), 1u);
     player.clean();
+}
+
+TEST(a_jump_into_a_part_that_nobody_has_seen_yet)
+{
+    // The file does not say that its sound changes on the way. The jump itself finds out, and by then it is under way.
+    const Sound first = makeLoud(44100, 1, 16, 90 * 4096), second = makeLoud(48000, 2, 16, 40 * 4096, 2), third = makeLoud(44100, 2, 16, 40000, 3);
+    const int64_t steps = 200, place = first.frames() + steps * 147;
+    const Numbers wanted = mixed(part(second, steps * 160, second.frames() - steps * 160));
+    for (const std::vector<Sound> &parts : { std::vector { first, second }, std::vector { first, second, first }, std::vector { first, second, third } })
+        for (const bool heard : { false, true }) {
+            const Case at(std::to_string(parts.size()) + " parts, " + (heard ? "while it is heard" : "at once"));
+            Player player({ kSecond, 2, usualLayout(2), SampleType::F32, 32, false });
+            player.track(makeChangingFlac(parts), 1, heard ? 0 : place);
+            player.send(Kind::Play);
+            if (heard) {
+                player.run(kSecond / 10);
+                player.send(Kind::Seek, place);
+            }
+            checkLanding(player, player.run(kSecond / 2), 1, place, wanted);
+            CHECK(player.state().phase == State::Phase::Playing && ended(player.state()).empty());
+            // And no further than there: what follows is joined to it as always.
+            player.send(Kind::Seek, first.frames() + (second.frames() - 4800) * 147 / 160);
+            player.run(kSecond / 2);
+            CHECK_SAME(int(ended(player.state()).size()), parts.size() == 2 ? 1 : 0);
+            player.clean();
+        }
+}
+
+TEST(a_place_in_the_last_song_is_none_in_the_next_one)
+{
+    // The second song changes its rate long before the place to which somebody had jumped in the first one.
+    const Sound first = loud(40, 1, 44100), one = makeLoud(44100, 2, 16, 45 * 4096, 2), two = makeLoud(48000, 2, 16, 40000, 3);
+    Player player({ kSecond, 2, usualLayout(2), SampleType::F32, 32, false });
+    player.track(makeWav(first), 1);
+    player.next(makeChangingFlac({ one, two }), 2, 1);
+    player.send(Kind::Play);
+    player.send(Kind::Seek, first.frames() - 44100);
+    player.run(2 * kSecond);
+    const Segment now = placeNow(player);
+    CHECK(now.track == 2 && now.frame > 40000 && now.frame < 48000);
+    CHECK_SAME(player.begins(2).frame, int64_t(0));
+    CHECK_SAME(ended(player.state()).size(), size_t(1));
+    player.clean();
+}
+
+TEST(a_jump_behind_what_a_file_still_has_leads_to_the_next_song)
+{
+    // Half of a file is there, and it still says how long all of it was.
+    for (const uint32_t rate : { 48000u, 44100u }) {
+        const Sound first = loud(6, 1, rate), second = loud(2, 2, rate);
+        std::vector<Mark> marks;
+        Bytes file = makeFlac(first, marks);
+        file.resize(marks[marks.size() / 2].at + 10);
+        for (const bool follows : { true, false }) {
+            const Case at(std::to_string(rate) + " Hz" + (follows ? "" : ", and nothing follows"));
+            Player player({ kSecond, 2, usualLayout(2), SampleType::F32, 32, false });
+            player.track(file, 1);
+            if (follows)
+                player.next(makeWav(second), 2, 1);
+            player.send(Kind::Play);
+            player.run(kSecond / 10);
+            CHECK_SAME(player.state().frames, first.frames());
+            player.send(Kind::Seek, first.frames() - rate / 2);
+            const Bytes got = player.run(kSecond / 2);
+            CHECK_SAME(ended(player.state()).size(), size_t(1));
+            CHECK(player.state().results.back().reason.failed()); // it was not over there
+            if (follows)
+                checkLanding(player, got, 2, 0, mixed(second));
+            else
+                CHECK(player.state().phase == State::Phase::Ended);
+            player.clean();
+        }
+    }
 }
 
 TEST(a_song_ends_with_a_reason_before_a_part_that_cannot_be_played)

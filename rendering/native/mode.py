@@ -1,4 +1,4 @@
-"""A generic mode's Python face (Current_Plan.md item 8b, N2.9; ``native/core/src/mode_content.h``).
+"""A generic mode's Python face (Current_Plan.md item 8b, N2.9; ``native/core/src/mode_program.h``).
 
 A Visualizer mode drawn by the native core from data alone, so a new mode, or a port of a 2D mode, needs no per-mode
 C++ and no module build; the Python renderer and the core draw the same shader file:
@@ -70,7 +70,7 @@ from typing import Any, Callable, Mapping, Sequence
 from rendering.native.composite import CompositeItem
 from rendering.native.packet_reader import reader_config
 
-#: How a pass's colour meets the target (``PassBlend`` in ``mode_content.h``).
+#: How a pass's colour meets the target (``PassBlend`` in ``mode_program.h``).
 PASS_BLENDS = ("replace", "alpha", "premultiplied", "add", "additive")  # N3.1: "additive" is ONE, ONE
 #: N3.1: a scene target's attachment formats (``TargetFormat`` in ``scene_targets.h``) and a pass's depth tests.
 #: ABI 37 (N4.i): "r8", the motion trails' ghost buffer (Python's GL_R8).
@@ -93,7 +93,7 @@ MAX_UNREAD = 64
 TEXTURE_FORMATS = ("rgba8", "rgba16f", "rgba32f", "r32f")
 #: ABI 37 (N5.2d): "rgba32f" (floats, 16 bytes a texel, never with mips: Crumble's motion table).
 #: ABI 48 (N5.5): "r32f" (one float, 4 bytes a texel, never with mips: Neon Lake's one-channel heightfield).
-#: The core's conventions (``kModeCoreMembers`` in ``mode_content.cpp``; a test holds the two equal): name ->
+#: The core's conventions (``kModeCoreMembers`` in ``mode_program.cpp``; a test holds the two equal): name ->
 #: (components, read from the card). Every other member of a pass's block is a setting or a record field.
 MODE_CORE_MEMBERS = {
     "uMatrix": (16, False),
@@ -164,7 +164,7 @@ def mode_card(presentation: Any, geometry: Any, *, window_size: tuple[float, flo
     return values
 
 
-#: A sampler's state (``PassSampler`` in ``mode_content.h``): its filter, its wrap and its mip filter.
+#: A sampler's state (``PassSampler`` in ``mode_program.h``): its filter, its wrap and its mip filter.
 SAMPLER_FILTERS = ("nearest", "linear")
 SAMPLER_WRAPS = ("clamp", "repeat", "mirror")
 SAMPLER_MIPS = ("none", "nearest", "linear")
@@ -465,12 +465,19 @@ class ModeStream:
 @dataclass(frozen=True)
 class MeshShader:
     """ABI 86 (N6.7): a mesh stage (and a task stage) as SPIR-V (``tools/mesh_shader_bake.py``), drawing ``groups``
-    workgroups (each a number or a name, as a compute entry's) in a pass's vertex stage's place where the device has mesh
-    shaders; elsewhere the pass draws its vertex form. They read the uniform blocks and storage the pass's packs declare."""
+    workgroups (each a number or a name, as a compute entry's). Beside a vertex pack it draws in that one's place where
+    the device has mesh shaders; without one it is the pass (ABI 95), and a device without them refuses the program. Its
+    stages read the uniform blocks, storage and textures the pass's packs declare.
+
+    ``depth_first`` (ABI 95): the pass's depth is drawn alone first, by the same stages, and its colour then where that
+    depth stood, so nothing it hides is shaded. ``per_triangle`` (ABI 95): the fragment's inputs that hold one value for
+    each triangle (``perprimitiveEXT``). Docs/Tasks/Design/N6_7_Mesh.md says how a shader is written for each."""
 
     mesh: bytes
     groups: tuple[int | str, int | str, int | str]
     task: bytes = b""
+    depth_first: bool = False
+    per_triangle: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.mesh or len(self.groups) != 3:
@@ -480,6 +487,10 @@ class MeshShader:
         entry: dict[str, Any] = {"groups": [g if isinstance(g, str) else int(g) for g in self.groups]}
         if self.task:
             entry["task"] = True
+        if self.depth_first:
+            entry["depth_first"] = True
+        if self.per_triangle:
+            entry["per_triangle"] = [str(name) for name in self.per_triangle]
         return entry
 
     def packs(self) -> list[bytes]:
@@ -493,9 +504,11 @@ class PassGeometry:
     source's; the default with one: an instance stream's used records this record). ``front_face`` is ``ccw``, ``cw`` or a name choosing per record (0 ccw, 1 cw). An
     indirect draw names an indirect stream and its ``draw_count``; a batched draw (D15 point 6) names the record's u32
     {first, count} pairs and its ``batch_count``, and may give a ``draw_parameters_pack`` (one multi-draw where the
-    device reports the features; the plain ``vertex_pack`` draws one draw a batch with ``u_srpss_batch`` set)."""
+    device reports the features; the plain ``vertex_pack`` draws one draw a batch with ``u_srpss_batch`` set). ABI 95: a
+    pass that is its ``mesh_shader`` alone has no ``vertex_pack`` and declares its ``storage``, ``cull`` and
+    ``front_face`` only."""
 
-    vertex_pack: bytes
+    vertex_pack: bytes = b""
     topology: str = "triangles"
     vertices: int | str | None = None
     instances: int | str | None = None
@@ -523,9 +536,17 @@ class PassGeometry:
             raise ValueError("a draw-parameters pack belongs to a batched draw")
         if self.mesh_shader is not None and (self.batches or self.indirect or self.front_face not in ("ccw", "cw")):
             raise ValueError("a mesh shader replaces a plain draw with one front face")
+        if not self.vertex_pack:
+            if self.mesh_shader is None:
+                raise ValueError("a pass's geometry comes from its vertex pack or its mesh shader")
+            if (self.vertices, self.instances, self.mesh, self.instance_from, self.first_vertex) != (None,) * 4 + (0,):
+                raise ValueError("a mesh shader that stands alone has its triangles from its own stages")
+        elif self.mesh_shader is not None and self.mesh_shader.per_triangle:
+            raise ValueError("a vertex pack has no value for a triangle: per_triangle is a mesh shader's that stands "
+                             "alone")
 
     def declaration(self) -> dict:
-        entry: dict[str, Any] = {"vertex": True, "topology": self.topology}
+        entry: dict[str, Any] = {"vertex": True, "topology": self.topology} if self.vertex_pack else {}
         for key, value in (("vertices", self.vertices), ("instances", self.instances), ("mesh", self.mesh),
                            ("instance_from", self.instance_from), ("indirect", self.indirect),
                            ("draw_count", self.draw_count), ("batches", self.batches),
@@ -545,9 +566,9 @@ class PassGeometry:
         return entry
 
     def packs(self) -> list[bytes]:
-        """The packs after the fragment's: the vertex pack, a batched draw's draw-parameters pack (empty: none), and a
-        mesh shader's stages (the mesh stage, then the task stage it has)."""
-        packs = [bytes(self.vertex_pack)]
+        """The packs after the fragment's: the vertex pack where there is one, a batched draw's draw-parameters pack
+        (empty: none), and a mesh shader's stages (the mesh stage, then the task stage it has)."""
+        packs = [bytes(self.vertex_pack)] if self.vertex_pack else []
         if self.batches is not None:
             packs.append(bytes(self.draw_parameters_pack))
         if self.mesh_shader is not None:
@@ -1113,6 +1134,7 @@ class NativeMode:
     def __init__(self, module: ModuleType, composite: CompositeItem) -> None:
         self._module = module
         self.composite = composite
+        self._held: Any = None                # the settings as the core holds them (program_values.HeldSettings)
         # The core's one lost edge carries textures' names and (N3.3) "state:<resource>" names: split here.
         self._textures_lost: Callable[[list[str]], None] | None = None
         self._state_lost: Callable[[list[str]], None] | None = None
@@ -1181,11 +1203,22 @@ class NativeMode:
         if settings is None:
             self._module.composite_mode_program(self._handle(), declared, packs)
         else:
-            self._module.composite_mode_program(self._handle(), declared, packs, _settings(settings))
+            self._hold(self._module.composite_mode_program(self._handle(), declared, packs, _settings(settings)),
+                       settings)
 
     def settings(self, values: Mapping[str, Any]) -> None:
-        """The settings by name; unchanged settings record nothing."""
-        self._module.composite_mode_settings(self._handle(), _settings(values))
+        """The settings by name; unchanged settings record nothing. Under the names and shapes the core holds, their
+        numbers go over alone (a transition gives new ones every frame); any others are checked against the program."""
+        held = self._held
+        numbers = None if held is None else held.numbers(values)
+        if numbers is not None and self._module.composite_mode_numbers(self._handle(), held.shape, numbers):
+            return
+        self._hold(self._module.composite_mode_settings(self._handle(), _settings(values)), values)
+
+    def _hold(self, shape: int, values: Mapping[str, Any]) -> None:
+        from rendering.native.program_values import HeldSettings
+
+        self._held = HeldSettings(shape, values)
 
     def card(self, card: Mapping[str, Any]) -> None:
         """The item as shown (``MODE_CARD_KEYS``; :func:`mode_card`); an unchanged card records nothing."""

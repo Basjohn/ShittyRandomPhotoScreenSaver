@@ -56,6 +56,7 @@ class BackgroundRenderItem(QQuickItem):
         # then runs alone: (transition id, weak reporter, ticket) while one is armed.
         self._gui_warm_pending: tuple[str, weakref.ref, int] | None = None
         self._gui_warm_edge = None
+        self._closed = False
         self.windowChanged.connect(self._cancel_warm_up)
 
     @property
@@ -152,7 +153,13 @@ class BackgroundRenderItem(QQuickItem):
             self._native_layer.geometry_changed()
 
     def close_native_layer(self) -> None:
-        """The native background layer goes with the display generation, before its scene root (idempotent)."""
+        """The native background layer goes with the display generation, before its scene root, and the warm-up's window
+        edge with it: its receiver is the application's child and ends only when it is closed (R-318). Idempotent."""
+        self._closed = True                      # nothing is armed any more
+        self._gui_warm_pending = None
+        edge, self._gui_warm_edge = self._gui_warm_edge, None
+        if edge is not None:
+            edge.close()
         layer, self._native_layer = self._native_layer, None
         self._native_layer_wanted = False
         if layer is not None:
@@ -179,7 +186,7 @@ class BackgroundRenderItem(QQuickItem):
         retiring window must fail closed instead of creating a repaint loop.
         """
         window = self.window()
-        if window is None or not window.isExposed() or self._transition_run is not None:
+        if self._closed or window is None or not window.isExposed() or self._transition_run is not None:
             return False
         if self._gui_warm_unit(str(transition_id)) is not None:
             # One GUI-thread unit first (the module's import before any GL step resolves the renderer on the render

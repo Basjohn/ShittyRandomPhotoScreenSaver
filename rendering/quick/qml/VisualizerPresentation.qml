@@ -75,7 +75,7 @@ Item {
         ctx.stroke()
         ctx.restore()
     }
-    // Full-display overlays (plan 01 §G, M3b): the preset toast and Now Playing. The owner sets
+    // Full-display overlays (plan 01 §G, M3b): the preset toast, Now Playing and System Stats. The owner sets
     // expandedOverlaysDrawn exactly while the display-wide card is drawn (and the displays are on); otherwise the
     // overlay Loader below is inactive and nothing of them exists. The rest are retained inputs the display manager
     // publishes at its edges (options per generation, the preset's name at activations, the Media model the
@@ -85,6 +85,9 @@ Item {
     property string expandedOverlayPresetName: ""
     property int expandedOverlayPresetSerial: 0
     property var expandedOverlayMediaModel: null
+    property var expandedOverlayStatsModel: null
+    // The display's pixels to one of ours, of the record that is drawn.
+    property real pixelRatio: 1.0
     property Item expandedOverlayOsdHost: null
     signal expandedOverlayTransportRequested(string key)
     signal expandedOverlaySeekRequested(real fraction)
@@ -562,6 +565,8 @@ Item {
             presetName: visualizerPresentationRoot.expandedOverlayPresetName
             presetSerial: visualizerPresentationRoot.expandedOverlayPresetSerial
             mediaModel: visualizerPresentationRoot.expandedOverlayMediaModel
+            statsModel: visualizerPresentationRoot.expandedOverlayStatsModel
+            pixelRatio: visualizerPresentationRoot.pixelRatio
             osdHost: visualizerPresentationRoot.expandedOverlayOsdHost
             revealOpen: visualizerPresentationRoot.startupRevealOpacity > 0.0
             inputAdmitted: visualizerPresentationRoot.widgetGlowAdmitted
@@ -583,7 +588,7 @@ Item {
             cardShadowOffsetY: visualizerPresentationRoot.overlayCardShadowOffsetY
             // The card's own controls: the 3D control hint (top right); the glyph row (the preset steps, Edit's
             // Rotate Widget Content, Reset Camera, the collapse glyph) and their tips (bottom right).
-            topRightReserve: controlHintImage.y + controlHintImage.height + 10.0
+            controlHintReach: controlHintImage.y + controlHintImage.height + 10.0
             bottomRightReserve: visualizerPresentationRoot.height
                 - Math.min(cameraResetTooltip.y, expandTooltip.y) + 10.0
             rightControlsLeft: visualizerPresentationRoot.expandedOverlayControlsLeft
@@ -595,6 +600,46 @@ Item {
                 visualizerPresentationRoot.expandedOverlayTransportRequested(key)
             }
             onEditGeometryChanged: visualizerPresentationRoot.expandedOverlayEditGeometryChanged()
+        }
+    }
+
+    // The line and the bar while the driver still makes this Visualizer's pipelines (the owner tells it, past a second):
+    // they fade in and out, also from part way, and exist only as long as something of them shows.
+    property bool preparing: false
+    property string preparingName: ""
+    property real preparingShare: 0.0
+    property color preparingTextColor: "#ffffffff"
+    property real preparingPresence: preparing ? 1.0 : 0.0
+    Behavior on preparingPresence { NumberAnimation { duration: 700; easing.type: Easing.InOutSine } }
+    Loader {
+        id: preparingLoader
+        objectName: "visualizerPreparing"
+        parent: visualizerSceneOverLayer
+        anchors.centerIn: parent
+        z: 5
+        enabled: false                               // no input
+        opacity: visualizerPresentationRoot.preparingPresence
+        active: visualizerPresentationRoot.preparingPresence > 0.0 && visualizerPresentationRoot.presentationActive
+        sourceComponent: VisualizerPreparingNotice {
+            name: visualizerPresentationRoot.preparingName
+            share: visualizerPresentationRoot.preparingShare
+            textColor: visualizerPresentationRoot.preparingTextColor
+            roomWidth: visualizerPresentationRoot.width
+            roomHeight: visualizerPresentationRoot.height
+            onCard: visualizerPresentationRoot.cardShellEnabled
+            onCardMaterial: visualizerPresentationRoot.cardSurfaceMaterialActive
+            // No shadow: it would show through the card while that fades.
+            plate: OverlayCard {
+                backgroundColor: visualizerPresentationRoot.cardNormalSurfaceColor
+                borderColor: visualizerPresentationRoot.overlayCardBorderColor
+                borderWidth: visualizerPresentationRoot.overlayCardBorderWidth
+                cornerRadius: visualizerPresentationRoot.overlayCardCornerRadius
+                surfaceMaterial: visualizerPresentationRoot.cardSurfaceMaterial
+                surfaceBackdrop: visualizerPresentationRoot.cardSurfaceBackdrop
+                surfaceOpacityAdjust: visualizerPresentationRoot.cardSurfaceOpacityAdjust
+                surfaceTextColor: visualizerPresentationRoot.preparingTextColor
+                shadowEnabled: false
+            }
         }
     }
 
@@ -1234,7 +1279,10 @@ Item {
         anchors.right: parent.right
         readonly property real inset: Math.max(12, visualizerPresentationRoot.cardBorderWidth + 6)
         anchors.margins: inset
-        // The upper-right corner is the hint's alone: the expand glyph sits at the bottom-right glyph row's corner.
+        // The upper-right corner is the hint's: the expand glyph sits at the bottom-right glyph row's corner. Only an
+        // overlay over the expanded display can stand there; the hint then comes beside it.
+        anchors.rightMargin: Math.max(inset, expandedOverlayLoader.item
+            ? expandedOverlayLoader.item.topRightTaken + 10.0 : 0.0)
         width: Math.min(Math.max(0, parent.width - 2 * inset),
                         Math.max(0, parent.height - 2 * inset) * artworkAspect,
                         Math.round(Math.max(48, Math.min(84, Math.min(parent.width, parent.height) * 0.085))))

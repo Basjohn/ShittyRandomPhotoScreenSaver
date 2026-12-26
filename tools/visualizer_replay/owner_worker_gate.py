@@ -160,6 +160,18 @@ def activation_inputs(widgets: dict, mode: str, *, acceptance_presentation: Any 
 RETIREMENT_BOUND_S = 15.0
 
 
+def end_now(obj: Any) -> None:
+    """``obj`` ends here, on this thread: its own deferred deletion, delivered (nothing delivers one outside an event
+    loop). An engine or a factory left in the rig's cycles without one is Python's to destroy, on whichever thread
+    collects next (R-318)."""
+    import shiboken6
+    from PySide6.QtCore import QCoreApplication, QEvent
+
+    if shiboken6.isValid(obj):
+        obj.deleteLater()
+        QCoreApplication.sendPostedEvents(obj, QEvent.Type.DeferredDelete)
+
+
 def finish_runtime_retirement(runtime: Any, window: Any) -> None:
     """After ``runtime.close_runtime()`` outside an event loop: pump until ``runtime`` reports ``retirement_completed``
     (its window destroyed), delivering the deferred deletion of that runtime's own window only (a global
@@ -375,13 +387,14 @@ class OwnerRig:
         # and the QML objects retired before the runtime queues the window's ``deleteLater``), and outside an event loop
         # nothing delivers that deletion (R-173). Left alive, the window and its hosted device on the native core are
         # still there when the interpreter exits, and on Vulkan that crashes the process (0xC0000005).
+        self._stack.callback(end_now, factory)                  # after everything made with its engine
         self._stack.callback(finish_runtime_retirement, runtime, runtime.window)
-        self._stack.callback(factory.deleteLater)
         self._stack.callback(runtime.close_runtime)
         if self.virtual_display is not None:
             self.virtual_display.install(runtime, self._stack)
         if self.scene_mirror is not None:
             self.scene_mirror.attach(runtime)           # before the owner binds its render source to the scene
+        self._stack.callback(self._end_engines)                 # after the manager has joined their lanes
         manager = ThreadManager()
         self._stack.callback(manager.shutdown, wait=True, timeout=30.0)
         self._stack.callback(self._stop_engines)
@@ -494,6 +507,10 @@ class OwnerRig:
                 engine.force_stop()
             except Exception:
                 pass
+
+    def _end_engines(self) -> None:
+        for engine in self.engines:
+            end_now(engine)
 
     def close(self) -> None:
         self._stack.close()

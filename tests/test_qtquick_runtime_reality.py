@@ -151,6 +151,9 @@ def test_successive_visualizer_revisions_reach_retained_sync_item(
                 self.synced.append(0 if bridge is None else bridge.last_revision)
                 return True
 
+            def renderer_prepared(self, _identity):
+                return True
+
             def close(self):
                 pass
 

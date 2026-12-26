@@ -45,8 +45,8 @@ player will need.
 | [3](#3-the-start-of-a-transition) | A transition's start reads packs from disk, copies whole photos and loses its first frames | user | S + M + M | low |
 | [4](#4-what-smp-needs-of-the-core) | SMP: resting devices are never let go; what a move between hosts keeps and what it does not | SMP | S + M | low |
 | [5](#5-the-watchlists-access-violation-is-explained) | The Watchlist's access violation in the Concrete Rain tests is explained; the release media can meet it too | tests, tools | S | low |
-| [6](#6-a-count-of-what-a-frame-does-a-design) | Design: passes, draws, dispatches and uploads per frame, counted by the core | every later proof | M | low |
-| [7](#7-every-frame-of-a-transition-checks-the-whole-program-again) | Every frame of a transition sends its settings as JSON and checks the whole program again | user | S to M | low |
+| [6](#6-a-count-of-what-a-frame-does-a-design) | Design, built and proved 26 Dec: passes, draws, dispatches and uploads per frame, counted by the core | every later proof | M | low |
+| [7](#7-every-frame-of-a-transition-checks-the-whole-program-again) | Built and proved 26 Dec: every frame of a transition sent its settings as JSON and checked the whole program again | user | S to M | low |
 | [8](#8-reports-nobody-reads-are-written-in-every-frame) | Reports nobody reads are built as JSON in every sync and every Spectrum record | user | S | very low |
 | [9](#9-a-refused-dlss-feature-is-asked-for-again-in-every-frame) | A refused DLSS feature or FSR context is asked for again in every frame, and nobody hears of it | user, rare | S | low |
 | [10](#10-a-new-mode-is-described-in-one-place) | 1,090 of the route's 2,663 lines belong to single modes; one description per mode | next mode, SMP | M | low |
@@ -229,6 +229,25 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   give the same lines, which is the proof the old call counts gave ("an addition costs other modes nothing").
 - **Cost:** a few additions of plain numbers a frame, always on. **Size:** M with the guard, the entry, an ABI step and
   the live check's column. **Risk:** low. **Then** `tools/preflip_pack.py`'s empty control has a value.
+- **Built and proved, 26 Dec (ABI 94):** `native/core/src/frame_work.h` has the numbers, the wrappers and the scope;
+  `Host.work_counts()` (`rendering/native/frame_work.py`) reads them. Otherwise than designed:
+  - A window's surfaces keep the tally, not its frame driver, so a driver attached again goes on with the same
+    numbers. Any thread reads it whole, as of one frame, without a lock.
+  - A frame without work is no frame: at rest the last one stands, and what a frame costs stays readable. A record
+    that only readied its target and handed back an empty batch (a content waits, warms or keeps its picture) has no
+    work and is counted nowhere, its barrier neither: how often that happens is the machine's (the audit of 26 Dec).
+  - The trace takes the totals when they changed, not the last frame. A reader that comes late loses nothing, and
+    whatever lies between two readings gives the usual frame's work and the total (`work_between`).
+  - The bytes are counted by the wrappers of each upload, for a batch cannot be asked what it carries.
+  - The matrix of the live saver has no control beside it any more: each row keeps the core's work, and two
+    runs of one row have "the same work" or are told what differs. That is what the control was there to say. What came
+    once in the window (a mesh, a picture's levels) is not held against the number of frames the machine managed.
+- **Proof, 26 Dec:** `native/core/python/frame_work_check.py` on Vulkan (validated) and OpenGL: a cube worked out by
+  hand gives exactly its passes, draws and copies, and an item's line is the same alone and beside another. The count
+  itself does not show: a record of Extruded Bubble's shape takes 105 to 108 microseconds before and 104 after (the
+  quiet tenth of 3,000 records, four runs each). In the running saver Extruded Bubble on Night Water is 76 passes, 100
+  draws and 11 dispatches a frame, with frame times as before. Debian loads the module, and the core's tests that need
+  no graphics card pass there.
 
 ### 7. Every frame of a transition checks the whole program again
 
@@ -244,6 +263,32 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
 - **Gain:** GUI time in each frame of a transition, on each display. **Measured by:** `composite_mode_settings` timed
   over a run, scene transitions first (they have the most values). **Risk:** low. **Size:** S to M. **Collides:**
   nothing.
+- **Built and proved, 26 Dec (ABI 94).** The settings are held as names, shapes and numbers. Whole settings go as
+  JSON once and come back with the number of their shape; while names, shapes and program stay, a tick sends the numbers
+  alone (`composite_mode_numbers`), and a kept list (`SettingPlaces`) says where each goes. Another
+  shape, another program or a value the list has no place for takes the whole way. A number the core refuses changes
+  nothing, and it asks every setting so, also one that each pass has a value of its own for; a list for a draw's number
+  is refused by name (it drew nothing, without a word). The build's generation rises only with names, shapes, the
+  program, or a number a build reads (a storage buffer's size, the level the defocus reads).
+- **Before and after, of one tick on the GUI thread,** microseconds, median and the 99th of 100 (240 frames, hidden
+  Vulkan host, 2560 x 1440). Both cores ran in turn, before, after, after, before, with the machine to themselves; the
+  table has the quieter run of each (`.artifacts/evidence/native_core/core_count/20261226_pairs`):
+
+  | Transition | Settings given to the core, before | After | Whole tick, before | After |
+  | --- | --- | --- | --- | --- |
+  | Jigsaw | 360 / 640 | 12 / 51 | 470 / 804 | 115 / 247 |
+  | Crumble, both, 4x | 161 / 314 | 10 / 28 | 245 / 494 | 96 / 222 |
+  | Glass Shatter, both, 4x | 135 / 254 | 9 / 20 | 212 / 418 | 81 / 216 |
+  | Exploding Tiles | 129 / 235 | 8 / 19 | 212 / 376 | 73 / 171 |
+  | Volumetric Dissolve | 121 / 201 | 7 / 20 | 177 / 292 | 59 / 140 |
+  | Burn | 95 / 141 | 5 / 14 | 147 / 226 | 39 / 98 |
+  | Cube Turn | 41 / 92 | 6 / 16 | 83 / 150 | 61 / 184 |
+  | Crossfade | 21 / 37 | 4 / 7 | 42 / 74 | 26 / 50 |
+
+  What is left of a tick is the transition's own arithmetic in Python (Jigsaw's values alone 72).
+- **The picture is the same:** 180 frames of ten transitions, native against native, not one byte different, and so
+  again on the core with the audit's mends. On OpenGL 10 of the 180 differ by one step in 248 values, less than one
+  core differs from itself there (13 frames, 2,806 values).
 
 ### 8. Reports nobody reads are written in every frame
 
@@ -362,6 +407,10 @@ deleted rather than taught to import `tools/gl_reference`.
   4](../Tasks/NativeCoreOneBuild.md#step-4-the-core-names-the-limits-python-repeats) of the small changes, proved on 26
   December (ABI 91).
 - **Size:** M for the cut, S for the constants. **Risk:** low. **Collides:** any core change under way.
+- **The first cut is made, 26 Dec:** `mode_program.h` and `.cpp` hold the program's description, 5,600 lines moved and
+  none rewritten; six small functions both halves read are declared in the header. The helper is
+  `tests/native_core_sources.py`: 24 test files ask it for a generic mode's sources by what they define. The second
+  cut, `mode_source.cpp`, waits for a change that needs it.
 
 ### 15. The stones' pipeline is compiled in the frame and never kept
 
@@ -458,7 +507,7 @@ the small changes, proved on 26 December (ABI 91).
 | --- | --- |
 | How many frames a transition loses at its start (3), warm and after a driver update | `warming_kept` around a run, once with the pipeline files moved aside |
 | Whether the copy of a 4K photo is seen (3) | `composite_mode_texture` timed at a start |
-| How long one tick's settings take (7), scene transitions against flat ones | `composite_mode_settings` timed over one run each |
+| How long one tick's settings take (7), scene transitions against flat ones | Settled 26 Dec: 41 to 360 microseconds against 21 to 95 before the change, 6 to 12 against 4 to 5 after it ([finding 7](#7-every-frame-of-a-transition-checks-the-whole-program-again)) |
 | How much a resting device holds after a Studio closed (4), with DLSS and without | the process's counters before, open and after, twice |
 | How long the stones' pipeline takes on a cold driver (15) | `content_status()` of a first run after the driver's store was cleared |
 

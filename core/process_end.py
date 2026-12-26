@@ -12,6 +12,7 @@ import logging
 import os
 import sys
 from contextlib import suppress
+from typing import NoReturn
 
 _end: tuple[str, int] | None = None
 
@@ -20,8 +21,6 @@ def end_without_unloading(why: str, exit_code: int) -> None:
     """After every other exit handler this process ends itself with ``exit_code``, its libraries still loaded. The first
     call stands. Whoever calls it writes ``why`` to the log: at the last act the log is closed."""
     global _end
-    if exit_code < 2:                                # on Windows ``os.kill`` sends 0 and 1 to the console as Ctrl events
-        raise ValueError(f"an exit code of {exit_code} does not say why a process ended itself")
     if _end is None:
         _end = (str(why), int(exit_code))
 
@@ -31,17 +30,24 @@ def reason() -> str:
     return "" if _end is None else _end[0]
 
 
+def end_now(exit_code: int) -> NoReturn:
+    """This process is gone, whatever its threads are at, and no library is unloaded under them. No exit handler runs."""
+    if sys.platform == "win32":
+        import _winapi
+
+        # Not ``os._exit``, which still unloads every library, nor ``os.kill``, which makes a Ctrl event of a code of 0 or 1.
+        _winapi.TerminateProcess(_winapi.GetCurrentProcess(), exit_code)
+    os._exit(exit_code)
+
+
 def _last_act() -> None:
     if _end is None:
         return
-    exit_code = _end[1]
     logging.shutdown()                               # Python's own handler, the one registered before this one
     for stream in (sys.stdout, sys.stderr):
         with suppress(Exception):                    # a windowed build has neither
             stream.flush()
-    if sys.platform == "win32":
-        os.kill(os.getpid(), exit_code)              # TerminateProcess: ``os._exit`` still unloads every library
-    os._exit(exit_code)
+    end_now(_end[1])
 
 
 atexit.register(_last_act)

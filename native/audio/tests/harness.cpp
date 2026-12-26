@@ -1,4 +1,5 @@
 // srpss_audio_tests [--json FILE] [--scratch DIR] [--effort N] [--seed WORD [--round N]] [--only NAME]...
+// srpss_audio_tests --starts DIR --only NAME...    (what survive() would damage goes into this folder: search.py)
 // srpss_audio_tests --unpack FILE --to FILE [--again FILE] [--jumps N]        (unpack.cpp)
 #include "harness.h"
 
@@ -13,8 +14,7 @@
 #include <thread>
 #include <vector>
 
-#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
-#define SRPSS_AUDIO_CHECKER
+#ifdef SRPSS_AUDIO_CHECKER
 #include <sanitizer/common_interface_defs.h>
 #endif
 
@@ -26,10 +26,6 @@ struct Entry {
     const char *name;
     void (*run)();
 };
-struct Failure {
-    std::string text;
-};
-
 std::vector<Entry> &entries()
 {
     static std::vector<Entry> all;
@@ -73,7 +69,7 @@ void sayWhereItBreaks()
 #endif
 }
 
-std::string scratchFolder = ".", notes, runsWord = "always";
+std::string scratchFolder = ".", starts, notes, runsWord = "always";
 int howMany = 20, oneRound = -1;
 
 std::string inQuotes(const std::string &text)
@@ -147,6 +143,7 @@ std::string scratch() { return scratchFolder; }
 int effort() { return howMany; }
 const std::string &wordOfRun() { return runsWord; }
 int onlyRound() { return oneRound; }
+const std::string &startsFolder() { return starts; }
 
 uint64_t seedOf(const std::string &text)
 {
@@ -182,6 +179,8 @@ int program(int argc, char **argv)
             howMany = std::atoi(value.c_str());
         else if (option == "--seed")
             runsWord = value;
+        else if (option == "--starts")
+            starts = value;
         else if (option == "--round")
             oneRound = std::atoi(value.c_str());
         else if (option == "--only")

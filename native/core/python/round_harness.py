@@ -58,12 +58,13 @@ class Bench:
 class Run:
     """One still program on a host: its targets, its frame, its counts."""
 
-    def __init__(self, bench: Bench, passes, targets, settings, *, card=CARD, meshes=(), buffers=()) -> None:
+    def __init__(self, bench: Bench, passes, targets, settings, *, card=CARD, meshes=(), buffers=(),
+                 images=()) -> None:
         self.bench, self.card = bench, card
         self.host = psc._host(bench.core, card)
         try:
             self.scene = stc.Scene(bench.core, bench.engine, self.host, card, 1.0, bench.packs, passes=passes,
-                                   targets=targets, settings=settings, buffers=buffers)
+                                   targets=targets, settings=settings, buffers=buffers, images=images)
         except Exception:                     # a program refused: a host left open kept the child from ever ending
             self.host.close()
             raise
@@ -158,9 +159,15 @@ def _child(harness: Harness, args) -> dict:
 
     keep_pipelines_in_scratch(core)
     if vulkan:
-        record["instance"] = core.vulkan_instance(validation=True)
+        # The layer looks for a barrier missing before a shader's read only when asked; a clean run without that proves
+        # nothing of the barriers, so under the layer it is needed.
+        record["instance"] = core.vulkan_instance(validation=True, shader_accesses=True)
         if not record["instance"].get("ok"):
             return {**record, "error": "the Vulkan instance failed"}
+        told = record["instance"].get("instance") or {}
+        if told.get("validation_layer_loaded") and not told.get("synchronisation_shader_accesses"):
+            return {**record, "error": "the layer's shader-access checks are off: "
+                                       f"{told.get('synchronisation_shader_accesses_note')}"}
         record["instance_created"] = True
     engine = QQmlEngine()
     with tempfile.TemporaryDirectory(prefix=f"srpss_{harness.evidence}_") as scratch:

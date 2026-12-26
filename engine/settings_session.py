@@ -561,6 +561,8 @@ def _build_and_show(engine: ScreensaverEngine, session: SettingsSession) -> None
     dialog._session_exit_hook = partial(request_terminal_exit, engine)
     from engine.settings_session_revert import attach_revert_link
     attach_revert_link(engine, session, dialog)       # Revert Changes exists only on this route (plan L2-d)
+    from ui import settings_preparation
+    settings_preparation.attach(dialog)
     serial = session.serial
     dialog.finished.connect(lambda _result, _engine=engine, _serial=serial: _on_dialog_finished(_engine, _serial))
     h._record_diagnostic_stage("settings_session_show", generation=dialog_generation)

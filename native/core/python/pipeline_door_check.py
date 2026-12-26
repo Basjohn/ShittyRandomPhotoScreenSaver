@@ -16,7 +16,7 @@ Rounds:
                 skipped, each by its reason, and nothing is asked of the driver for them.
   prepare       the same in a process that has nothing but a device, which a program started after it then finds in the
                 driver's store; and there again on a card with one graphics queue.
-  absent        a card without mesh shaders skips the mesh recipe and makes the others.
+  absent        a card without mesh shaders skips the mesh recipes and makes the others.
   capabilities  whatever SPIR-V capability a shipped shader asks for is in the core's table of the device's; one that is
                 not would skip its recipes for no reason.
 
@@ -32,6 +32,7 @@ import dataclasses
 import functools
 import hashlib
 import json
+import os
 import random
 import struct
 import subprocess
@@ -90,6 +91,10 @@ def bake(folder: Path, rounds: tuple[str, ...]) -> dict:
 
 #: Every recipe this process has noted, by its key.
 _recipes: dict[bytes, bytes] = {}
+#: What the lists hold: the cells as they come, and with their depth drawn alone first (ABI 95: a mesh recipe without a
+#: fragment stage). Drawn in this process once.
+_KNOWN = {"known": {}, "known, depth first": {"mesh": "still.mesh", "depth_first": True}}
+_known: set[str] = set()
 
 
 def _notes(bench: Bench):
@@ -136,11 +141,11 @@ def _kinds(bench: Bench) -> dict[bytes, str]:
 
 
 def _ensure_recipes(bench: Bench) -> None:
-    _notes(bench)
-    if "mesh" not in _kinds(bench).values():
-        with _program(bench, "known") as run:
+    for label in _KNOWN.keys() - _known:
+        with _program(bench, label, **_KNOWN[label]) as run:
             _drawn_status(bench, run)
-        _notes(bench)
+        _known.add(label)
+    _notes(bench)
 
 
 def _listed(bench: Bench) -> list[Listed]:
@@ -299,14 +304,21 @@ def round_list(bench: Bench) -> dict:
     return verdict(checks, facts)
 
 
-def _started_after(bench: Bench, salt: int) -> dict:
+def _own_store(folder: str) -> dict[str, str]:
+    """A process's environment with NVIDIA's store of compiled shaders in ``folder``. The machine's own is one for all
+    programs, and at its limit it takes nothing until the driver makes room (26 Dec: this round failed at 1024 MB and
+    passed at 889)."""
+    return {**os.environ, "__GL_SHADER_DISK_CACHE_PATH": folder}
+
+
+def _started_after(bench: Bench, salt: int, store: dict[str, str]) -> dict:
     """``_drawn_after`` of a program started now: one that runs already never sees what another process stored in the
     driver (measured: 525 ms in the preparer, 9 ms in a program started after it, 525 ms in one that ran before)."""
     with tempfile.TemporaryDirectory(prefix="srpss_after_") as folder:
         path = Path(folder) / "after.json"
         run = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--after", str(salt), "--child", "--api",
                               "vulkan", "--module-dir", str(bench.core.path.parent), "--child-json", str(path)],
-                             capture_output=True, text=True, timeout=300, cwd=str(ROOT), check=False)
+                             capture_output=True, text=True, timeout=300, cwd=str(ROOT), check=False, env=store)
         record = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     after = record.get("after") or {}
     validation = record.get("validation") or {}
@@ -315,7 +327,7 @@ def _started_after(bench: Bench, salt: int) -> dict:
             "error": record.get("error") or after.get("error") or (run.stderr[-2000:] if run.returncode else "")}
 
 
-def _prepared(bench: Bench, checks: dict, facts: dict, name: str, control: str | None) -> None:
+def _prepared(bench: Bench, checks: dict, facts: dict, name: str, control: str | None, store: dict[str, str]) -> None:
     """The list compiled by a process of its own (``_prepare``), then looked for by a program started after it."""
     salt, refused = _new_salt(), _refused(bench)
     wanted = [*_listed(bench), *(entry for entry, _reason in refused.values())]
@@ -329,7 +341,7 @@ def _prepared(bench: Bench, checks: dict, facts: dict, name: str, control: str |
                          [packs.index(pack) for pack in held]] for key, recipe, held in wanted]}), encoding="utf-8")
         started = time.monotonic()
         run = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--prepare", str(asked), str(answered)],
-                             capture_output=True, text=True, timeout=300, cwd=str(ROOT), check=False)
+                             capture_output=True, text=True, timeout=300, cwd=str(ROOT), check=False, env=store)
         seconds = round(time.monotonic() - started, 2)
         answer = json.loads(answered.read_text(encoding="utf-8")) if answered.exists() else {}
     facts[name] = {"seconds": seconds, "exit_code": run.returncode, "stderr": run.stderr[-2000:], **answer}
@@ -347,7 +359,7 @@ def _prepared(bench: Bench, checks: dict, facts: dict, name: str, control: str |
         device = window.host.state()["device"]["vk_device"]
         facts[f"{name}_head"] = bench.core.pipelines.head(device)
     checks[f"{name}_is_told_the_same_head"] = bool(answer.get("head")) and answer["head"] == facts[f"{name}_head"]
-    then = _started_after(bench, salt)
+    then = _started_after(bench, salt, store)
     checks[f"{name}_and_the_program_after_it_end_well"] = (then["exit_code"] == 0 and not then["error"]
                                                            and then["unexplained"] == [0, 0])
     _judge_found(checks, facts, name, sum(recipe["ms"] for recipe in made), then)
@@ -356,8 +368,9 @@ def _prepared(bench: Bench, checks: dict, facts: dict, name: str, control: str |
 def round_prepare(bench: Bench) -> dict:
     checks, facts = {}, {}
     _ensure_recipes(bench)
-    _prepared(bench, checks, facts, "a_process", None)
-    _prepared(bench, checks, facts, "one_queue", ONE_QUEUE)
+    with tempfile.TemporaryDirectory(prefix="srpss_store_", ignore_cleanup_errors=True) as folder:
+        _prepared(bench, checks, facts, "a_process", None, _own_store(folder))
+        _prepared(bench, checks, facts, "one_queue", ONE_QUEUE, _own_store(folder))
     return verdict(checks, facts)
 
 
@@ -385,8 +398,8 @@ def round_absent(bench: Bench) -> dict:
     finally:
         bench.core.module.stage_control(NO_MESH, False)
     facts["recipes"] = [dict(recipe, kind=kind) for recipe, kind in zip(state["recipes"], kinds)]
-    checks["the_mesh_recipe_is_skipped"] = [
-        recipe["state"] for recipe, kind in zip(state["recipes"], kinds) if kind == "mesh"] == ["skipped"]
+    checks["the_mesh_recipes_are_skipped"] = kinds.count("mesh") >= 3 and {
+        recipe["state"] for recipe, kind in zip(state["recipes"], kinds) if kind == "mesh"} == {"skipped"}
     checks["the_others_are_made"] = {
         recipe["state"] for recipe, kind in zip(state["recipes"], kinds) if kind != "mesh"} == {"made"}
     return verdict(checks, facts)

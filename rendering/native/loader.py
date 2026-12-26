@@ -50,7 +50,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 93  # a list's entry carries its key and is judged by its code (rendering/native/pipelines.py; 26 Dec).
+EXPECTED_ABI = 95  # a mesh pass stands alone, may draw its depth first and hand over values a triangle (26 Dec).
 HOST_KINDS = ("window", "hidden")
 
 
@@ -324,6 +324,11 @@ class NativeCore:
     def job_services_state(self, *, with_log: bool = False) -> dict:
         """Every device's job service: its QRhi's facts, its counts and (``with_log``) the last jobs' times."""
         return json.loads(self.module.job_services_state(bool(with_log)))
+
+    def compiles_waiting(self) -> int:
+        """How many batches and recipes wait for a compile thread: between two of them ``pipelines.in_flight`` is 0."""
+        return sum(int(service["primes"]["queued_batches"]) + int(service["lists"]["waiting"])
+                   for service in self.job_services_state().get("services", ()))
 
     def wait_jobs_idle(self, timeout_ms: int = 5000) -> bool:
         """A harness's wait (never the product's): until no job is queued, running or waiting for its release."""

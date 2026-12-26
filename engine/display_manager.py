@@ -380,7 +380,7 @@ class _PreparedStepInputsWatch(QObject):
     posted = Signal()
 
     def __init__(self, manager: Any) -> None:
-        super().__init__()
+        super().__init__(manager)
         self._manager = weakref.ref(manager)
         self.posted.connect(self._run, Qt.ConnectionType.QueuedConnection)
 
@@ -400,8 +400,8 @@ class _PresentedFrameCountdown(QObject):
     is a weak method, so the countdown never keeps its owner alive (``DisplayManager._prepare_quick_visualizer_
     next_steps``). One class for every countdown: a class made per use is a Shiboken type the process keeps."""
 
-    def __init__(self, fired: "weakref.WeakMethod") -> None:
-        super().__init__()
+    def __init__(self, fired: "weakref.WeakMethod", parent: QObject) -> None:
+        super().__init__(parent)
         self._fired = fired
         self._window: Any = None
         self._left = 0
@@ -739,7 +739,7 @@ class DisplayManager(QObject):
         self._quick_batch_published_screens: set[int] = set()
         # One owner across *all* displays: idle GL jobs never overlap and never
         # begin before the last selected display completes its transition.
-        self._idle_warm_reporter = _IdleTransitionWarmReporter()
+        self._idle_warm_reporter = _IdleTransitionWarmReporter(self)
         self._idle_warm_shot = None
         self._idle_warm_reporter.finished.connect(
             self._on_idle_warm_step_finished, Qt.ConnectionType.QueuedConnection,
@@ -2303,7 +2303,7 @@ class DisplayManager(QObject):
         countdown = self._quick_visualizer_settle_edge
         if countdown is None:
             countdown = self._quick_visualizer_settle_edge = _PresentedFrameCountdown(
-                weakref.WeakMethod(self._submit_quick_visualizer_next_steps))
+                weakref.WeakMethod(self._submit_quick_visualizer_next_steps), self)
         unit = self._quick_visualizer_unit
         try:
             window = unit.runtime.window if unit is not None else None
@@ -2319,8 +2319,10 @@ class DisplayManager(QObject):
         if countdown is not None:
             countdown.disarm()
         watch, self._prepared_step_inputs_watch = self._prepared_step_inputs_watch, None
-        if watch is not None and callable(watch[1]):
-            watch[1]()
+        if watch is not None:
+            if callable(watch[1]):
+                watch[1]()
+            watch[0].deleteLater()                          # the next admission makes its own
 
     def _watch_prepared_step_inputs(self) -> None:
         """Observe the store for writes of a prepared step's inputs (``_PreparedStepInputsWatch``), once per admission."""
@@ -5309,6 +5311,7 @@ class DisplayManager(QObject):
         if callable(announce):
             announce(resolve_active_preset_display_name(self._active_preset_name_inputs()), reveal=False)
         self._publish_expanded_overlay_media(self._quick_visualizer_media_model)
+        self._publish_expanded_overlay_stats()
 
     def refresh_expanded_display_style(self) -> bool:
         """Hand the admitted Visualizer owner the stored display style (1D.2, ``fullscreen_overlays.display_style``).
@@ -5336,6 +5339,24 @@ class DisplayManager(QObject):
         setter = getattr(unit.runtime.scene_controller, "set_visualizer_overlay_media_model", None)
         if callable(setter):
             setter(model)
+
+    def _publish_expanded_overlay_stats(self) -> None:
+        """The System Stats card whose rows stand over the full display: the card's own model, with the widget and its
+        "Show Over Fullscreen Visualizer" on, else none. Never a second reader."""
+
+        unit = self._quick_visualizer_unit
+        if unit is None or unit.is_retired:
+            return
+        setter = getattr(unit.runtime.scene_controller, "set_visualizer_overlay_stats_model", None)
+        if not callable(setter):
+            return
+        from core.settings.fullscreen_overlays import system_stats_overlay_wanted
+
+        settings = self.settings_manager
+        section = settings.get("widgets.system_stats") if settings is not None else None
+        if not isinstance(section, Mapping):
+            section = self._widgets_config_snapshot.get("system_stats")
+        setter(self._card_model("system_stats", unit) if system_stats_overlay_wanted(section) else None)
 
     def _announce_expanded_overlay_preset(self) -> None:
         """A preset (or mode) activation completed: the preset toast shows the new preset's name."""
@@ -5463,17 +5484,22 @@ class DisplayManager(QObject):
         presentation; it never constructs or mirrors a Media card.
         """
 
+        return self._card_model("media", preferred_unit)
+
+    def _card_model(self, widget_id: str, preferred_unit: QuickDisplayUnit) -> Any | None:
+        """The model of ``widget_id``'s admitted card: the preferred unit's, else the first other display's."""
+
         units = [preferred_unit]
         units.extend(
             unit for unit in self.displays if unit is not preferred_unit
         )
         for unit in units:
-            presentation = unit.presenter.presentation_for_widget_id("media")
+            presentation = unit.presenter.presentation_for_widget_id(widget_id)
             if presentation is None:
                 continue
             model = getattr(presentation, "model", None)
             if model is None:
-                raise RuntimeError("Quick Media presentation has no model authority")
+                raise RuntimeError(f"Quick {widget_id} presentation has no model authority")
             return model
         return None
 
@@ -5481,6 +5507,8 @@ class DisplayManager(QObject):
         """The Media card whose state the full-display Now Playing on *unit* shows; without a card it shows nothing.
         Whether music plays the Visualizer hears itself (``follow_playback``)."""
 
+        if _takeover_coordinator(self) is not None:
+            self._publish_expanded_overlay_stats()      # that card comes and goes at the same edges
         model = self._resolve_quick_visualizer_media_model(unit)
         if model is None:
             self._release_now_playing_media()
@@ -6969,8 +6997,10 @@ class DisplayManager(QObject):
         for display in self.displays:
             display.quiesce()
         logger.info("All displays quiesced")
+        from rendering.quick import shader_notes
         from rendering.quick.bootstrap import report_upscalers
         report_upscalers(frames=True)
+        shader_notes.quiet_moment()
     
     def hide_all(self) -> None:
         """Hide all display widgets (for showing dialogs on top)."""

@@ -35,7 +35,7 @@ if not importing_parents_main(__name__):
     from rendering.quick.bootstrap import (
         configure_quick_environment,
         configure_quick_graphics,
-        start_quick_backend,
+        start_app_backend,
     )
 
     # The render loop and QML import root must be fixed before importing Qt.
@@ -71,6 +71,12 @@ if not importing_parents_main(__name__):
     from versioning import APP_VERSION, APP_EXE_NAME
 
     logger = get_logger(__name__)
+
+
+def _attach_shader_preparation(dialog) -> None:
+    from ui.settings_preparation import attach
+
+    attach(dialog)
 
 
 def _settings_dialog_class():
@@ -514,6 +520,7 @@ def _run_missing_sources_onboarding(app: QApplication, settings: SettingsManager
 
     try:
         dialog = _settings_dialog_class()(settings)
+        _attach_shader_preparation(dialog)
         dialog.exec()
     except Exception as exc:
         logger.exception("Failed to open source onboarding Settings: %s", exc)
@@ -582,6 +589,10 @@ def run_screensaver(
     except Exception as e:
         logger.debug("[MAIN] Exception suppressed: %s", e)
         interaction_mode_enabled = False
+
+    # The backend owner's second step, before any Qt Quick window (D6 point 1): on Vulkan the native core's instance
+    # (or the OpenGL fallback with the reason logged); on OpenGL the core alone (N5.2h). Settings by itself has none.
+    start_app_backend()
 
     # Create and start screensaver engine
     try:
@@ -725,6 +736,7 @@ def run_config_session(app: QApplication) -> tuple[int, bool]:
     settings = SettingsManager()
     try:
         dialog = _settings_dialog_class()(settings)
+        _attach_shader_preparation(dialog)
         dialog.show()
         logger.info("Configuration dialog opened - entering event loop")
         exit_code = app.exec()
@@ -765,6 +777,7 @@ def default_diagnostic_launch_to_run() -> None:
 
 STUDIO_CLIP_WORKER_FLAG = "--studio-clip-worker"      # ui.studio.waveform_recorded_inputs.WORKER_FLAG
 THEME_PREVIEW_HOST_FLAG = "--theme-preview-host"      # ui.studio.appearance.preview_link.PREVIEW_HOST_FLAG
+PREPARE_SHADERS_FLAG = "--prepare-shaders"            # core.shader_preparation.preparer.FLAG
 
 
 def main(*, entrypoint: str = "main"):
@@ -786,6 +799,11 @@ def main(*, entrypoint: str = "main"):
         from ui.studio.appearance.preview_host import main as preview_host_main
 
         return preview_host_main(sys.argv[2:3])
+    # And its own preparer of the shaders: the driver keeps them for a program of this file name.
+    if len(sys.argv) > 1 and sys.argv[1] == PREPARE_SHADERS_FLAG:
+        from rendering.native.prepare_shaders import main as prepare_shaders_main
+
+        return prepare_shaders_main(sys.argv[2:])
     entrypoint_token = str(entrypoint).strip().lower()
     if entrypoint_token == "main_diagnostic":
         activate_diagnostic_build()
@@ -1021,10 +1039,7 @@ def main(*, entrypoint: str = "main"):
     from core.screen_labels import follow_screens
 
     follow_screens(app)         # before anything else listens to the screens: they ask it whose monitor each one is
-    # The backend owner's second step, before any Qt Quick window (D6 point 1): on Vulkan the native core's instance
-    # (or the OpenGL fallback with the reason logged); on OpenGL the core alone (N5.2h).
-    start_quick_backend()
-    app.setApplicationName(APP_EXE_NAME)
+    app.setApplicationName(APP_EXE_NAME)                    # the two name the folder of the core's files
     app.setOrganizationName("ShittyRandomPhotoScreenSaver")
     try:
         app.setApplicationVersion(APP_VERSION)
@@ -1228,6 +1243,9 @@ def main(*, entrypoint: str = "main"):
             int(settings_persistence.get("last_durable_revision", 0)),
         )
 
+    from rendering.quick.bootstrap import leave_compiles_behind
+
+    leave_compiles_behind(exit_code)
     logger.info("=" * 60)
     logger.info(f"ShittyRandomPhotoScreenSaver Exiting (code={exit_code})")
     logger.info("=" * 60)

@@ -69,23 +69,33 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   little softer and holds longer (`_VOICE_LIGHT_*`): its colour is whole after some 35 ms and it breathes with the
   syllables. The voice's colour (`VOICE_SHOWN`) and the core read these lights; how high the voice's blocks stand
   (`VOICE_WHOLE`) reads its drive.
-- **The tracer travels round the picture** (`_trigger_tracer`, `tracerField`): every event queues a stretch of its way
-  and speeds it up; without events it lies still. While it travels it is carried against the ball's own turn, so its
-  speed is what the viewer sees: the turn used to cancel it and it stood in one place of the picture. Its course swings
-  42 degrees north and south and never closes (`TRACER_COURSE`), so each lap takes another way.
+- **The tracer is three single blocks at most** (`_trigger_tracer`, `TracerBlocks` in `sphere_blocks.py`, `tracerField`;
+  asked for by the operator on 26 Dec, before that it was one patch of six to nine). Every event queues a stretch of its
+  way and speeds it up; without events it lies still. The three move on in turn, one coming up as another goes out, so
+  their light stays even and none flashes. Where two come close they part outward, each in a direction of its own by
+  chance (the same chances in every run). They keep off the voice's blocks, and turn back before they wander out of
+  sight behind the ball.
 - **Five lanes** of the analysis spectrum own them, chosen by frequency so a changed block size keeps a lane's music
   (`lane_bands`): low (below 240 Hz), mid (240-820 Hz), snap (2.7-6.2 kHz) and air, seven patches each, and vowel
   (820-2700 Hz), the voice's four places. Sizes were read at Sphere's own 512-sample block. A 128-sample block cannot
   tell the mid lane from the bass: that lane then rests and the vowel lane alone hears the singing.
-- **The voice travels from phrase to phrase** (`open_voice_place`). A phrase opens one place of six to nine blocks, on a
-  block of the shell that faces the viewer and at least sixty degrees from the last phrase's; it then belongs to the
-  ball and turns with it. A phrase ends after 0.4 s without voice; in unbroken singing an onset moves on after 2.4 s, or
-  as soon as the ball has carried the place to its edge. The last place eases home meanwhile (`_VOICE_LEAVES_S`). No
-  place moves while it stands.
+- **The voice stands on three blocks** (`VoiceBlocks` in `sphere_blocks.py`; asked for by the operator on 26 Dec, before
+  that it was a hill of six to nine). All three are surface blocks (`surface_blocks`: 126 of the 278, those no neighbour
+  stands farther out than), side by side: the bright one shares a whole face with each of the other two
+  (`leading_blocks`: 78 blocks have two such neighbours). It alone has the full light and the full height; its
+  companions have half of the light or less, most of the voice's colour (`VOICE_SHARE_SHOWN`) and three quarters of the
+  height or more. A block of the voice never flies: a travelling piece leaves it at home, and a copy that breaks off the
+  ball carries none of the voice's colour.
+- **It travels from phrase to phrase** (`open_voice_place`). A phrase opens on a surface block that faces the viewer, at
+  least sixty degrees from the last phrase's; it then belongs to the ball and turns with it. The way there is walked:
+  the two companions go out (0.10 s), the bright one goes over the shell one block at a time (0.06 s each, low), and the
+  next two come up beside it (0.22 s). A phrase ends after 0.4 s without voice; in unbroken singing an onset moves on
+  after 2.4 s, or as soon as the ball has carried the place to its edge. The last place's drive eases home meanwhile
+  (`_VOICE_LEAVES_S`).
 - **It rises and falls with the singing** (`_hear_voice`): the vowel lane's level and half the mid lane's while the
   vowel lane is heard, in a straight line from heard to full, up to 0.54 radii, and less in quiet music (`_SUNG_QUIET`),
   so a soft passage stays calmer than a loud one. Between syllables its height sinks and its colour stays. Its blocks
-  stand alone: a patch under them gives way as the voice rises (`VOICE_QUIETS`, never at once), and hits near it are
+  stand alone: a patch round them gives way as the voice rises (`VOICE_QUIETS`, never at once), and hits near it are
   rare and low.
 - **The voice is the ball's own colour** (`sungColour`), computed from what is seen of each block: lighter the louder it
   sings (5 to 175 %), paler, most at the edge, its hue turned at most 34 degrees towards the warm side; on a grey ball,
@@ -96,7 +106,8 @@ outside of rare cases)", smooth and never pinned, with vocals always first. `sph
   whole rainbow at once (surfaces on, a wide extent) has no hue of its own: there the voice is all but white
   (`VOICE_PALE_RAINBOW`), each face still by its own shade; over a rose, orange or gold band, where a warm white is no
   contrast, a clear and brighter white (`VOICE_CLEARER`). It comes over the phrase's first quarter of a second, as its
-  light does, and fades in across the place's rim. The tracers pass under it, tinted deep in the block's hue.
+  light does. Its two companions take it by their share of the light. The tracers stay off it, tinted deep in the
+  block's hue.
 - **The ball is solid**: under each of the 278 shell blocks stand two more (`build_voxel_instances`, `aInstanceFill`,
   834 instances), near the foot of a raised column and a little over halfway up it (`FILL_STANDS`), where the two close
   a column at every height a place can have. On a calm ball only the foot is drawn: it closes the gaps between the
@@ -246,7 +257,8 @@ usability and standard-mode promotion have now received operator physical accept
 ### Shared frame upload and retirement
 
 Hero and shadow programs declare the same `SphereFrameBlock` through `Scene3DBlockLayout`. Its fixed-size section/cohort
-arrays use standard std140 strides: **54 fields / 1616 bytes**, including the 32 zone drives and the voice's places.
+arrays use standard std140 strides: **56 fields / 2560 bytes**, including the 32 zone drives, the voice's places and the
+voice's and the tracer's blocks.
 Shadow layer overrides and outtake pass selection are separate copies, so every draw keeps its own projection/pass
 values. The native core owns the block, the mesh, the scene target and the wallpaper's copy, allocates them at the
 prepared reveal or first draw and retires them with the mode. Shader arithmetic, mesh/instance identity, draw order and
@@ -472,6 +484,11 @@ differ (it comes in 0.16 s and leaves over 0.80 s); heights, body, turn and coho
 
 **Re-recorded on 23 Dec for the livelier lights:** only the tracer's brightness (0.08 s and 0.50 s) and the places'
 lights differ; heights, body, turn and cohorts are the same to the last digit.
+
+**Re-recorded on 26 Dec for the single blocks:** two new entries (`voice_blocks`, `tracer_blocks`) and where on the
+shell a phrase opens, now always a surface block. Hits keep away from where the voice sings, so other patches answer
+some of them; how strongly a passage moves the ball stayed. With the places as before, only the two new entries
+differed.
 
 Presets are authored content and never tested against (operator 2026-10-04). Every case is wholly test-owned:
 its resolved Sphere settings are frozen in the historical reference and replayed unchanged even when using `--write`.

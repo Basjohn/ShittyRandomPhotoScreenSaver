@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.native_core_sources import mode_source
+
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core"
 SHADERS = CORE / "shaders"
@@ -70,7 +72,7 @@ def test_the_core_resolve_is_pythons_with_the_coverage_read_as_stored(python_nam
 def test_the_transparent_pass_blends_store_coverage_inverted_and_equal_the_textbook_revealage() -> None:
     """D17 choice B: ONE, ONE_MINUS_SRC_COLOR from a clear of 0 is c' = a + c (1 - a), so 1 - c is Python's revealage
     (ZERO, ONE_MINUS_SRC_COLOR from a clear of 1) on any stack, in exact arithmetic."""
-    source = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    source = mode_source()
     state = source[source.index("bool transparentPassState("):source.index("bool checkSortedPack(")]
     assert ("pass.outputs[1] = customOutput(blendOf(QRhiGraphicsPipeline::One, QRhiGraphicsPipeline::OneMinusSrcColor,"
             in state)
@@ -233,28 +235,27 @@ def test_the_defocus_layer_alone_takes_generate_mips() -> None:
     adds one other scene-target chain, a self-mipped target's read attachments after its run, made by the core's box
     kernel (shaders/mip_box.comp, the Python reference's text too), not generateMips: never a bloom or HDR chain.
     ABI 35: the item textures' chains are the box kernel's too (the lead's decision of 21 Nov), on both upload routes."""
-    content = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     record = content[content.index("void ModeContent::recordDefocus("):content.index("bool ModeContent::syncTargets(")]
-    assert record.count("->generateMips(") == 2
+    assert record.count("generateMipsCounted(") == 2
     # ABI 35: no other generateMips: an item texture's chain (in the frame, or after a job's import) is the kernel's.
-    assert content.count("->generateMips(") == 2
-    assert "generateMips(" not in (CORE / "src" / "job_service.cpp").read_text(encoding="utf-8")
-    assert "generateMips(" not in (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8").replace(
-        "never generateMips", "")
+    assert content.count("generateMipsCounted(") == 2
+    assert "generateMipsCounted(" not in (CORE / "src" / "job_service.cpp").read_text(encoding="utf-8")
+    assert "generateMipsCounted(" not in (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
     # ABI 33: the scene targets' one chain is generateSelfMips, gated on a self-mipped single-sampled target and an
     # attachment read at its levels, through the core's one kernel owner (mip_chain.h, ABI 35), called once, after a
     # run of passes on a target; the kernel dispatches once a level, each level its own compute pass.
     targets = (CORE / "src" / "scene_targets.cpp").read_text(encoding="utf-8")
     own = targets[targets.index("int SceneTargets::generateSelfMips("):
                   targets.index("int SceneTargets::Target::chainBindings(")]
-    assert "generateMips(" not in targets
+    assert "generateMipsCounted(" not in targets
     assert "!t->decl.selfMips" in own and ".mipsRead" in own and "m_chainKernel.record(cb, t->chain[c]);" in own
     kernel = (CORE / "src" / "mip_chain.cpp").read_text(encoding="utf-8")
     recorded = kernel[kernel.index("void MipChainKernel::record("):kernel.index("void MipChainKernel::release(")]
-    assert recorded.count("cb->dispatch(") == recorded.count("cb->beginComputePass();") == 1
+    assert recorded.count("dispatchCounted(cb, ") == recorded.count("beginComputePassCounted(cb);") == 1
     assert "for (int level = 1; level < chain.levels; ++level)" in recorded
     assert "imageStore(1, cs, texture, level)" in kernel and "imageLoad(0, cs, texture, level - 1)" in kernel
-    assert "mip_box_comp_qsb" in kernel and "mip_box_rgba8_comp_qsb" in kernel and "generateMips(" not in kernel
+    assert "mip_box_comp_qsb" in kernel and "mip_box_rgba8_comp_qsb" in kernel and "generateMipsCounted(" not in kernel
     passes = content[content.index("void ModeContent::recordPasses("):content.index("bool ModeContent::record(")]
     assert content.count("generateSelfMips(") == passes.count("generateSelfMips(") == 1
     # ABI 36 (N5.2c): the photo environment's copy gets its levels from the same kernel, after its copy pass, its
@@ -262,7 +263,7 @@ def test_the_defocus_layer_alone_takes_generate_mips() -> None:
     stages = (CORE / "src" / "post_stages.cpp").read_text(encoding="utf-8")
     environment = stages[stages.index("bool PostStages::recordEnvironment("):]
     environment = environment[:environment.index("\n}\n")]
-    assert environment.index("cb->endPass();") < environment.index("m_environmentChains.record(cb, e->chain);")
+    assert environment.index("endPassCounted(cb);") < environment.index("m_environmentChains.record(cb, e->chain);")
     synced = stages[stages.index("bool PostStages::syncEnvironments("):stages.index("bool PostStages::environmentBindings(")]
     assert "m_environmentChains.bind(rhi, e.texture.get(), spec.size, &e.chain," in synced
     assert "QRhiTexture::UsedWithLoadStore" in synced and "UsedWithGenerateMips" not in synced
@@ -351,9 +352,9 @@ def test_the_defocus_run_chains_its_two_stage_reads() -> None:
     """Qt 6.12.0's pass tracker keeps the earlier stage of a texture read in two stages of one pass, so the defocus
     run (the gather reads the layer in the fragment stage, the sprites in the vertex stage) is followed by the core's
     execution dependency from both stages (targets.cpp chainShaderReads), unless the harness's control skips it."""
-    content = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     defocus = content[content.index("void ModeContent::recordDefocus("):content.index("bool ModeContent::syncTargets(")]
-    end = defocus.index("cb->endPass();")
+    end = defocus.index("endPassCounted(cb);")
     assert "if (!skipReadChain())\n        chainShaderReads(rhi, cb);" in defocus[end:]
     targets = (CORE / "src" / "targets.cpp").read_text(encoding="utf-8")
     chain = targets[targets.index("bool chainShaderReads("):]
@@ -444,8 +445,8 @@ def test_the_defocus_draw_timer_is_opengl_only_and_off_by_default() -> None:
     assert boundary.index("cb->beginExternal();") < boundary.index("cb->endExternal();") < boundary.index("return;")
     assert "kGlQueryResultAvailable" in mark and "GL_QUERY_RESULT_NO_WAIT" not in mark
     onto = stages[stages.index("void PostStages::recordDefocusOnto("):]
-    assert onto.index("markDefocus(cb, 0);") < onto.index("cb->draw(3);") < onto.index("markDefocus(cb, 1);") \
-        < onto.index("cb->draw(4, sprites);") < onto.index("markDefocus(cb, 2);")
+    assert onto.index("markDefocus(cb, 0);") < onto.index("drawCounted(cb, 3);") < onto.index("markDefocus(cb, 1);") \
+        < onto.index("drawCounted(cb, 4, sprites);") < onto.index("markDefocus(cb, 2);")
     assert "QAtomicInteger<int> g_timeDefocusDraws { 0 };" in stages
     assert "if (control & (2 << mark))" in boundary
 
@@ -468,7 +469,7 @@ def test_the_core_reads_every_stage_shader_it_bakes() -> None:
 
 
 def test_n31_per_attachment_check_reads_the_core_device_facts() -> None:
-    content = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     build = content[content.index("bool ModeContent::build("):]
     start = build.index("N3.1: differing attachment states")
     check = build[start:build.index("if (!ok)", start)]
@@ -670,7 +671,7 @@ def test_a_pass_mixing_blended_and_unblended_attachments_is_refused_and_no_harne
     import waveform_primitives as wp
     from rendering.native.mode import ModePass, PassOutput, program_json
 
-    content = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     assert mixed_blend_is_refused(content)
     packs = defaultdict(lambda: b"X")
     for variant in post_stages.EB_VARIANTS:

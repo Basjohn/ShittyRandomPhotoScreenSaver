@@ -252,11 +252,13 @@ Extruded Bubble's P1-P2.3 found:
      `tools/ffx_shader_permutations.py` with DXC; Linux_Plan). The runtimes and both licences are staged beside the
      module (`upscaler_runtime`, `licences/`). NGX's Vulkan instance and device extensions
      (`NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements`, `...DeviceExtensionRequirements`) are enabled where
-     offered at the core's instance and device creation (`native/core/src/vulkan_context.cpp`); absent, DLSS is only
-     unavailable. The device's are asked **once a graphics card** (22 Dec): NGX loads itself to answer (0.57 to 0.74 s
-     on the RTX 4090, and 0.38 to 0.48 s again after its requirements were asked), so a thread of its own asks from the
-     instance's creation and every device takes the kept answer; a window wanted sooner waits for the rest. Only an
-     NVIDIA card is asked. `upscale_state()`'s `device_extension_questions` counts the answers.
+     offered at the core's instance and device creation (`native/core/src/vulkan_context.cpp`). Where the driver lacks
+     one of the device's, DLSS is unavailable and says which (ABI 95): NGX judges the card alone, answers yes and then
+     refuses every feature, as Debian under WSL2 showed on 26 Dec. The device's are asked **once a graphics card** (22
+     Dec): NGX loads itself to answer (0.57 to 0.74 s on the RTX 4090, and 0.38 to 0.48 s again after its requirements
+     were asked), so a thread of its own asks from the instance's creation and every device takes the kept answer; a
+     window wanted sooner waits for the rest. Only an NVIDIA card is asked. `upscale_state()`'s
+     `device_extension_questions` counts the answers.
    - **Stage 1 result (19 Dec, build of `kelp-habitat` with the bridge; `tools/upscaler_facts.py`,
      `.artifacts/evidence/performance/upscalers/20261219_facts`):** on the RTX 4090 NGX initialises on the core's own
      device (init, capability and feature-init results 0x1) and DLSS Super Resolution is available (driver minimum
@@ -312,7 +314,7 @@ Extruded Bubble's P1-P2.3 found:
      (step 4) the bubbles', specks' and kelp's own motion or DLSS's bias-current-colour mask where the sheets ghost.
    - **P1 as built (19 Dec, ABI 69; the scaled scene with a bilinear lift, DLSS next):** the core's target `"scale"`
      ([n, d], one a program; a transparency target takes its owner's) draws a surface-sized target under
-     `scaledSceneCard` (`native/core/src/mode_content.cpp`: round(item * n / d) a side, half up, the allocation that
+     `scaledSceneCard` (`native/core/src/mode_program.cpp`: round(item * n / d) a side, half up, the allocation that
      exact size since ABI 85 (below), the window map taking the scaled content exactly onto the scene's), its passes
      packed with that card and drawn with its own triangle; the targets' sync sizes it from the scaled scene. Python:
      the quality feature `upscale` (`core/settings/scene3d_quality_features.py`, Auto Off, `shown=False` until accepted:
@@ -418,7 +420,22 @@ Extruded Bubble's P1-P2.3 found:
         [R-315](../Historical_Bugs/R-315_Every_Step_Of_A_Resize_Made_A_New_Upscaler_Feature.md)): a card whose size
         changes is lifted until it has kept its size for 250 ms, then one feature is made; the method takes over in a
         fade of 12 records, after its own start too. A size the method refuses is lifted and asked for once;
-        `report_upscalers` logs it. A paused card records by itself until its picture is whole.
+        `report_upscalers` logs it. A paused card records by itself until its picture is whole. *Beside a device's
+        making* (ABI 94, 26 Dec). NVIDIA's driver can stand still for good where NGX starts on one device while another
+        is made: each side holds the lock the other wants, one in the driver's Vulkan part, one in its CUDA part (seen
+        once, in a test run; stacks in
+        `.artifacts/evidence/native_core/driver_hang/20261226_ngx_beside_device_creation`). So a device's making and end
+        never run beside NGX's start, questions, features and end (`UpscaleDriverScope`, `upscalers.h`). It is a lock of
+        its own, taken before NGX's: under NGX's lock a picture DLSS draws on another display would jump to the lifted
+        one at each making. The driver itself lets no frame through while it makes a device (about 130 ms) or ends one
+        (75), with Native as with DLSS; the live runs of 26 Dec made none after their start, but a display plugged in
+        costs the others that. And no window waits for NGX's first two seconds: neither a start nor the probe begins
+        before the GUI thread is back in its event loop, by when every window of a start has its device
+        (`DisplayManager.initialize_displays` makes them in one turn). A display plugged in while NGX starts waits for
+        that start. *Proved* on the built core, 26 Dec, by `native/core/python/device_start_check.py`: 52 devices made
+        and ended around NGX's starts, 24 of them beside one, and nothing stood still; a start's second window has its
+        device 131 ms after the first, as before (139); a window made one turn later has it after 677 instead of 194 ms;
+        beside 16 makings no frame was lifted, where the core before lifted 477 of 918.
      3. *The row* (built, ABI 77, accepted). The 3D Quality card's per-mode Render Method (Native, DLSS; FSR when built:
         a third choice) replaces the hidden toggle (`render_method`, a `method` feature stored explicitly, `Native` by
         default; the run carries `scene3d_render_method`). Availability is the graphics ability `dlss`: NGX's

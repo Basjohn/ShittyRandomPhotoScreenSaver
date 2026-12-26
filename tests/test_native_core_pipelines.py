@@ -23,6 +23,7 @@ import pytest
 from rendering.native import loader
 from rendering.native.pipelines import Listed, Pipelines
 from tests._native_module import BUILT, MODULE_DIR, NOT_BUILT
+from tests.native_core_sources import mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core"
@@ -32,9 +33,9 @@ SALT = 0x5A17_0001
 needs_module = pytest.mark.skipif(not BUILT, reason=NOT_BUILT)
 
 
-def _code(path: Path) -> str:
-    """A C++ file without its comments."""
-    text = path.read_text(encoding="utf-8")
+def _code(source: Path | str) -> str:
+    """A C++ file, or a text of the core, without its comments."""
+    text = source if isinstance(source, str) else source.read_text(encoding="utf-8")
     return re.sub(r"//[^\n]*|/\*.*?\*/", "", text, flags=re.S)
 
 
@@ -67,7 +68,7 @@ def _hands_mesh_passes_over(mode_content: str) -> bool:
 
 
 def test_a_mesh_passs_pipeline_is_handed_to_the_compile_threads():
-    source = _code(CORE / "src" / "mode_content.cpp")
+    source = _code(mode_source())
     assert _hands_mesh_passes_over(source)
     left_to_the_frame = re.sub(r"unit\.mesh\s*\?\s*unit\.mesh->recipe\(\)\s*:", "", source)
     assert left_to_the_frame != source and not _hands_mesh_passes_over(left_to_the_frame)
@@ -478,6 +479,7 @@ HOSTILE: dict[str, tuple[str, Callable[[_Recipe, dict], object], str]] = {
     "a mesh stage's limits": ("mesh", lambda r, _: _set(r.rest, -7, r.rest[-7] - 1), "limits are not those of the code"),
     "a task stage said and not there": ("mesh", lambda r, _: _set(r.rest, -6, 1), "limits without their stage"),
     "a mesh stage without its limits": ("mesh", lambda r, _: _set(r.rest, -12, 0), "without its limits"),
+    "colours of a depth alone": ("mesh", lambda r, _: r.stages.pop(0), "colours written without a fragment stage"),
 }
 
 
@@ -529,7 +531,7 @@ def test_bytes_of_another_key_and_missing_packs_are_skipped(preparer, known):
 
 
 @needs_module
-@pytest.mark.parametrize("name", ["compute", "render pass", "mesh", "mesh task"])
+@pytest.mark.parametrize("name", ["compute", "render pass", "mesh", "mesh task", "mesh depth alone"])
 def test_no_changed_word_reaches_a_driver_that_would_refuse_it(preparer, known, name):
     """Every word of a recipe damaged, one after the other: under its old key nothing is read, and under a key made of the
     damaged bytes it is another recipe that a driver makes, or it is skipped and says why."""

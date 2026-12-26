@@ -192,6 +192,24 @@ def test_a_mode_switch_never_evaluates_a_shell_with_studio_missing(settings_tab,
     assert errors == [], f"{len(errors)} TypeErrors by (window, phase) {warnings.summary()}; first: {errors[:3]}"
 
 
+def test_the_process_knows_that_the_studios_scene_plays_before_and_after_a_mode_switch(
+        settings_tab, native_calls_recorded, no_gl_checks):
+    """Nothing is compiled ahead beside a playing scene (``core/shader_preparation/running.py``)."""
+    from core.shader_preparation import running
+    controller, made = _open(settings_tab, QmlWarnings())
+    for switched in (False, True):
+        if switched:
+            _switch_as_the_mode_picker_does(controller, made[0].host.root, SECOND)
+            made[1].presented.emit()
+        controller.transport.pause()
+        assert not running.any_runs()
+        controller.transport.play()
+        assert running.any_runs()
+    controller.close()
+    assert not running.any_runs()
+    _drain()
+
+
 @pytest.mark.parametrize("greyed", [False, True])
 def test_the_switcher_never_offers_a_mode_the_tab_greys_on_its_backend(settings_tab, native_calls_recorded,
                                                                       no_gl_checks, greyed):

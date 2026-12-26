@@ -287,7 +287,7 @@
 // families) no longer waits the frame: the buffer binds a 16-byte zero placeholder (compute_passes.cpp emptyGeometry,
 // never a residency) and the entries that bind it hold as before, so the first frame draws and fades in. Backward
 // compatible (a record naming its keys is unchanged). And a pass writing an attachment with blending off beside one
-// with it on is refused with a named error ("mixed blend", mode_content.cpp mixedBlendRefusal; R-256: OpenGL draws the
+// with it on is refused with a named error ("mixed blend", mode_program.cpp mixedBlendRefusal; R-256: OpenGL draws the
 // unblended one with stale factors), on its own outputs and on its sorted pack's; a replace there is an enabled ONE,
 // ZERO blend. Not backward compatible for such a program (none ships: the harness's two moved to ONE, ZERO).
 // And defocusReadLevelCap is the layer's chain (its last level less two), no longer the even-built levels: Python reads
@@ -524,4 +524,23 @@
 //    pipeline, or says of its shaders what their code does not, is skipped. A list compiles on a QRhi that keeps no
 //    file. A field's pipelines are told under a later label too. prepare_open(null_backend) (harness only). Backward
 //    compatible for a program.
-#define SRPSS_NATIVE_CORE_ABI 93
+// 94 (Docs/Audits/Code_Audit_Native_Core_2026-12-24.md findings 6 and 7, 26 Dec): what the core records in a frame is
+//    counted where it is recorded, always on (frame_work.h): host_work_counts(handle) gives a window's frames with
+//    work, the last of them, their totals and each surface's and backdrop's share. The order of the counts is part of
+//    this number (rendering/native/frame_work.py NAMES). A mode's settings are held as names, shapes and numbers, each
+//    number's place in the blocks found once for a program (mode_program.h SettingPlaces); composite_mode_program and
+//    composite_mode_settings return the number of the held names and shapes, and composite_mode_numbers(handle, shape,
+//    doubles) gives new numbers under them: no text, no check of the program, and only what changed is written. A build
+//    that failed is tried again for a number only when a build reads it (a storage buffer's size, a defocus step's
+//    level). A list given for a draw's number is refused (it drew nothing). Backward compatible for a program.
+//    And a device is made and ended under a lock with NGX's start, questions, features and end, and no upscaler starts
+//    before the windows of a start have their devices (upscalers.h UpscaleDriverScope; Docs/Guides/Upscalers_DLSS_FSR.md).
+// 95 (Docs/Tasks/Design/N6_7_Mesh.md, "What a mesh pass may ask for", 26 Dec): a mesh pass may stand alone (no vertex
+//    pack; refused by name on a device without mesh shaders) and no ordinary pipeline or bindings are made beside a
+//    mesh form that is drawn. "mesh_shader" takes "depth_first" (the same mesh stage without a fragment stage first,
+//    the colours then where the depth is equal; its gl_Position must be invariant) and "per_triangle" (the names its
+//    mesh stage hands over once a triangle, checked against the shaders' reflection). Its task and mesh stages may read
+//    textures, made ready for those stages. stage_control's time_scene_run_parts times a run's passes on Vulkan too, a
+//    depth-only first run as the part "run_depth". DLSS is refused where the device was made without an extension NGX
+//    asks for, with the extension's name (upscalers.h). Backward compatible for a program.
+#define SRPSS_NATIVE_CORE_ABI 95

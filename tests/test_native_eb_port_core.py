@@ -16,6 +16,8 @@ import re
 import struct
 from pathlib import Path
 
+from tests.native_core_sources import mode_header, mode_source
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
 SHADERS = ROOT / "native" / "core" / "shaders"
@@ -117,7 +119,7 @@ def cube_target_is_wired(targets_h: str, targets_cpp: str, prefilter_cpp: str) -
             and "QRhiTexture::CubeMap | QRhiTexture::RenderTarget" in step
             and "generateMips" not in prefilter_cpp
             and "description.setDestinationLevel(level);" in prefilter_cpp
-            and "copy->copyTexture(t.colour[0].get(), t.stage[level].get(), description);" in prefilter_cpp
+            and "copyTextureCounted(copy, t.colour[0].get(), t.stage[level].get(), description);" in prefilter_cpp
             and "description.setLayer(texture.layer);" in targets_cpp
             and "RhiOwned<QRhiTextureRenderTarget> faceTarget[kCubeFaces];" in targets_h)
 
@@ -126,8 +128,9 @@ def test_a_cube_target_is_six_face_targets_and_a_prefiltered_chain():
     h, cpp, pre = _source("scene_targets.h"), _source("scene_targets.cpp"), _source("cube_prefilter.cpp")
     assert cube_target_is_wired(h, cpp, pre)
     # Negative controls: QRhi's generateMips for the chain; the faces drawn into one layer.
-    assert not cube_target_is_wired(h, cpp, pre.replace("cb->resourceUpdate(copy);",
-                                                        "copy->generateMips(t.colour[0].get());\n        cb->resourceUpdate(copy);"))
+    assert not cube_target_is_wired(h, cpp, pre.replace("resourceUpdateCounted(cb, copy);",
+                                                        "generateMipsCounted(copy, t.colour[0].get());\n"
+                                                        "        resourceUpdateCounted(cb, copy);"))
     assert not cube_target_is_wired(h, cpp.replace("attachment.setLayer(f);\n                    attachment.setLevel(0);",
                                                    "attachment.setLevel(0);"), pre)
 
@@ -159,7 +162,7 @@ def cube_passes_are_wired(mode_cpp: str) -> bool:
 
 
 def test_a_cube_face_run_draws_its_face_rows_up_and_is_cleared():
-    cpp = _source("mode_content.cpp")
+    cpp = mode_source()
     assert cube_passes_are_wired(cpp)
     # Negative controls: the faces merged into one run; the face drawn in the core's own rows (no flip).
     assert not cube_passes_are_wired(cpp.replace("\n               && program.passes.at(last + 1).face == pass.face)",
@@ -177,13 +180,13 @@ def test_the_rows_up_triangle_puts_uv_zero_at_the_faces_bottom_row():
 
 
 def test_a_face_pass_and_the_prefilter_are_checked_at_the_parse():
-    cpp = _source("mode_content.cpp")
+    cpp = mode_source()
     assert 'QStringLiteral("face"), // N3.4; ABI 42' in cpp
     assert "a pass into a cube target declares its \\\"face\\\" (0 to 5)" in cpp
     assert "each of its six faces is drawn by a pass, then one prefilter step" in cpp
     assert "a transparency, mipped, cube or depth-only target has no capture" in cpp
     assert "type == QShaderDescription::SamplerCube ? kCubeSamplerDimensions" in cpp
-    assert "|| prefilter                      // ABI 42" in _source("mode_content.h")
+    assert "|| prefilter                      // ABI 42" in mode_header()
 
 
 def test_the_abi_is_42_and_the_loader_speaks_it():
@@ -299,7 +302,7 @@ def residency_holds(cpp: str) -> bool:
     read = sync.find("arena->read(key, &bytes, &readError)")
     made = sync.find("rhi->newBuffer(QRhiBuffer::Static, QRhiBuffer::StorageBuffer")
     moved = sync.find("slot->previous = slot->current;")
-    failure = sync[sync.find("if (!ok) {"):sync.find("updates->uploadStaticBuffer(")]
+    failure = sync[sync.find("if (!ok) {"):sync.find("uploadStaticBufferCounted(updates, ")]
     keys = sync[sync.find("for (const StorageBufferDeclaration &decl : declared) {\n        if (!decl.geometry)"):]
     return (0 <= held < read and 0 <= failed < read and 0 <= read < made < moved
             and "releaseGeometryBuffer" not in failure and "slot->failed.append(key);" in failure
@@ -333,7 +336,7 @@ def retire_follows_a_recorded_frame(mode_cpp: str, storage_cpp: str) -> bool:
 
 
 def test_the_old_key_retires_only_after_a_frame_using_the_new_one_was_recorded():
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     storage_cpp = _source("compute_passes.cpp")
     assert retire_follows_a_recorded_frame(mode_cpp, storage_cpp)
     # Negative controls: retired at a record that drew nothing (waiting or kept), released in the same record.
@@ -359,7 +362,7 @@ def a_record_naming_no_key_draws(storage_cpp: str) -> bool:
     return ("*waiting = *waiting || !slot->current;" not in absent
             and "slot->empty = emptyGeometry(rhi, updates, decl);" in absent
             and "g_geometryResident" not in absent and "g_geometryResident" not in empty
-            and "updates->uploadStaticBuffer(made.get(), 0, 16, zeros);" in empty
+            and "uploadStaticBufferCounted(updates, made.get(), 0, 16, zeros);" in empty
             and "b = slot->empty;" in lookup
             and "return slot->current != nullptr && slot->currentKey == key;" in resident)
 
@@ -395,7 +398,7 @@ def teardown_releases_every_residency(storage_cpp: str, mode_cpp: str) -> bool:
 
 def test_teardown_a_mode_switch_and_a_new_activation_release_every_residency():
     storage_cpp = _source("compute_passes.cpp").replace("\r\n", "\n")
-    mode_cpp = _source("mode_content.cpp").replace("\r\n", "\n")
+    mode_cpp = mode_source().replace("\r\n", "\n")
     assert teardown_releases_every_residency(storage_cpp, mode_cpp)
     # A program no longer declaring the buffer drops its slot (the mode switch); a program without storage still syncs
     # while residencies remain; the content's live objects count them.
@@ -411,7 +414,7 @@ def test_teardown_a_mode_switch_and_a_new_activation_release_every_residency():
 
 def test_a_geometry_buffer_is_read_only_its_key_a_record_array_and_previous_bindable():
     storage_cpp = _source("compute_passes.cpp").replace("\r\n", "\n")
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     parse = _function(storage_cpp, "bool parseStorageBuffer(", "const bool withUsage")
     assert "family >= double(kMaxGeometryFamilies)" in parse and "!identifier(b.geometryKey)" in parse
     assert "key->kind != fa::FieldKind::U32 || key->count != quint32(kGeometryKeyWords)" in mode_cpp
@@ -433,7 +436,7 @@ def test_a_geometry_buffer_is_read_only_its_key_a_record_array_and_previous_bind
 # ------------------------------------------------------------------ box 3: the drift pair check's readback
 
 def _record_compute(mode_cpp: str) -> str:
-    return _function(mode_cpp, "    cb->dispatch(int(groups[0]), int(groups[1]), int(groups[2]));",
+    return _function(mode_cpp, "    dispatchCounted(cb, int(groups[0]), int(groups[1]), int(groups[2]));",
                      "bool ModeContent::build(")
 
 
@@ -447,9 +450,9 @@ def check_is_one_shot(mode_cpp: str) -> bool:
     decide = _function(mode_cpp, "void ModeContent::decideDispatches()", "quint64 ModeContent::entryFreshKey(")
     after = _record_compute(mode_cpp)
     report = _report_check(mode_cpp)
-    read = after.find("read->readBackBuffer(results->buffer.get(), 0, results->bytes, &check->result);")
+    read = after.find("readBackBufferCounted(read, results->buffer.get(), 0, results->bytes, &check->result);")
     return ("const bool due = drawn || (once ? (fresh || t.changed)\n" in decide
-            and 0 < read < after.find("cb->endComputePass(read);")
+            and 0 < read < after.find("endComputePassCounted(cb, read);")
             and "check->result.completed = [raw]() { raw->done.storeRelease(1); };" in after
             and "keepReadbackUntilDone(check," in after         # the one keeper holds it until QRhi completed it
             and "if (!m_check || m_check->done.loadAcquire() == 0)\n        return;" in report
@@ -458,7 +461,7 @@ def check_is_one_shot(mode_cpp: str) -> bool:
 
 
 def test_the_check_is_read_once_after_its_dispatch_and_never_waited_on():
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     assert check_is_one_shot(mode_cpp)
     assert "reportCheck();                            // ABI 42" in _function(
         mode_cpp, "bool ModeContent::syncStorage(", "bool ModeContent::syncGeometry(")
@@ -477,11 +480,12 @@ def test_the_check_is_read_once_after_its_dispatch_and_never_waited_on():
 def storage_reads_are_named(sources: dict) -> bool:
     """The product reads storage back in two places only: the harness's startReadback and the check (N3.3's L5 rule
     with its one named exception)."""
-    found = {name: text.count("readBackBuffer(") for name, text in sources.items() if "readBackBuffer(" in text}
+    found = {name: text.count("readBackBufferCounted(") for name, text in sources.items()
+             if "readBackBufferCounted(" in text}
     harness = _function(sources["compute_passes.cpp"], "std::shared_ptr<StorageReadback> ModeStorage::startReadback(",
                         "ModeStorage::~ModeStorage()")
-    return (found == {"compute_passes.cpp": 1, "mode_content.cpp": 1} and "readBackBuffer(" in harness
-            and "readBackBuffer(" in _record_compute(sources["mode_content.cpp"]))
+    return (found == {"compute_passes.cpp": 1, "mode_content.cpp": 1} and "readBackBufferCounted(" in harness
+            and "readBackBufferCounted(" in _record_compute(sources["mode_content.cpp"]))
 
 
 def test_nothing_else_in_the_product_reads_storage_back():
@@ -489,13 +493,13 @@ def test_nothing_else_in_the_product_reads_storage_back():
     assert storage_reads_are_named(sources)
     # Negative control: a second product readback (a mesh buffer read back) is found.
     mutated = dict(sources)
-    mutated["mesh_buffers.cpp"] = sources["mesh_buffers.cpp"] + "\n// u->readBackBuffer(b, 0, n, &r);\n"
+    mutated["mesh_buffers.cpp"] = sources["mesh_buffers.cpp"] + "\n// readBackBufferCounted(u, b, 0, n, &r);\n"
     assert not storage_reads_are_named(mutated)
 
 
 def test_a_check_entry_is_once_writes_its_readback_and_is_one_a_program():
     storage_cpp = _source("compute_passes.cpp")
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     header = _source("compute_passes.h")
     assert "enum class Kind { Frame = 0, Field = 1, Draw = 2, Once = 3 };" in header
     assert "constexpr quint32 kMaxCheckReadbackBytes = 4096;" in header
@@ -535,7 +539,7 @@ def one_bit_a_pass(mode_cpp: str) -> bool:
 
 
 def test_the_mask_of_missing_meshes_has_one_bit_a_pass():
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     assert one_bit_a_pass(mode_cpp)
     # Negative control: two bits a pass, as it was while Waveform's 28 passes were the most.
     assert not one_bit_a_pass(mode_cpp.replace("mask.set(i);\n        }\n        // N3.3",
@@ -567,7 +571,7 @@ def skip_is_wired(mode_cpp: str) -> bool:
 
 
 def test_a_record_with_no_work_skips_the_entries_that_say_so():
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     assert skip_is_wired(mode_cpp)
     # Negative control (the box's): the program-only form, whose zero-shell record still pays (the defocus step and the
     # draws recorded whatever the record holds).
@@ -599,7 +603,7 @@ def test_a_persistent_target_run_is_kept_by_its_key_or_drawn_whole():
     one run of draw passes without "when"; the accept checks the key; a refused draw or a gone source holds nothing.
     Controls: a run kept on its hold alone (the key ignored) and one held after a missed draw are told apart. The built
     proof is eb_core_check.py --rounds persistent."""
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     assert persistent_is_wired(mode_cpp)
     assert not persistent_is_wired(mode_cpp.replace("if (held && h.key == key) {", "if (held) {"))
     assert not persistent_is_wired(mode_cpp.replace(
@@ -624,7 +628,7 @@ def test_a_persistent_target_run_is_kept_by_its_key_or_drawn_whole():
 
 
 def test_when_is_a_record_u32_on_a_draw_or_a_defocus_step_only():
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     rule = mode_cpp[mode_cpp.index("    // ABI 42 (N5.6): \"when\" skips a draw pass"):]
     rule = rule[:rule.index("    // ABI 42 (N5.6): at most one check entry")]
     for refused in ("pass.compute", "pass.capture", "pass.face >= 0", "pass.prefilter", "pass.stage == StageKind::Bloom",
@@ -648,7 +652,7 @@ def core_reads_own_their_fields(mode_cpp: str) -> bool:
 
 
 def test_a_when_field_and_a_geometry_key_are_fields_the_program_reads():
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     assert core_reads_own_their_fields(mode_cpp)
     # Negative control: the built module's form (6e9093f7a), where such a field was refused as unknown.
     assert not core_reads_own_their_fields(mode_cpp.replace(
@@ -657,7 +661,7 @@ def test_a_when_field_and_a_geometry_key_are_fields_the_program_reads():
 
 
 def test_a_cube_is_sampled_with_mips_and_primed_on_every_layer():
-    mode_cpp = _source("mode_content.cpp")
+    mode_cpp = mode_source()
     rule = "if (t >= 0 && !program.targets.at(t).selfMips && !program.targets.at(t).cube) {"
     assert rule in mode_cpp
     targets = _source("targets.cpp")
@@ -698,7 +702,7 @@ def geometry_hold_is_wired(mode_cpp: str, storage_cpp: str) -> bool:
 
 
 def test_a_compute_entry_over_a_geometry_key_not_yet_resident_is_held_with_its_trigger_kept():
-    mode_cpp, storage_cpp = _source("mode_content.cpp"), _source("compute_passes.cpp")
+    mode_cpp, storage_cpp = mode_source(), _source("compute_passes.cpp")
     assert geometry_hold_is_wired(mode_cpp, storage_cpp)
     assert "compute_geometry_holds" in _source("module.cpp")
     # Negative controls: no hold (the ABI 45 core dispatched a new epoch's steps over the old key's geometry); a hold

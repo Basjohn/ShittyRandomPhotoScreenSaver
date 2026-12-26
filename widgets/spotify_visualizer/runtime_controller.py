@@ -26,6 +26,7 @@ from core.settings.visualizer_mode_registry import (
     load_mode_logical_tick_hook,
     get_visualizer_presentation_policy,
 )
+from core.shader_preparation.labels import visualizer_label
 from widgets.spotify_visualizer.logical_runtime import (
     LatestStateMailbox,
     VisualizerLogicalRuntime,
@@ -804,6 +805,7 @@ class VisualizerRuntimeController:
             engine_generation=engine_generation,
             activation_id=activation_id,
             mode_id=self._mode_id,
+            label=visualizer_label(self._mode_id, getattr(self._resolved_activation, "preset_name", "")),
         )
 
     def close_render_admission(self) -> None:

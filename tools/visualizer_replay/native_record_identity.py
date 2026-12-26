@@ -504,6 +504,9 @@ class _Composite:
     def content_status(self):
         return None
 
+    def label(self, label) -> None:
+        pass
+
 
 class _Item:
     """What a native item was handed (the route's deliveries): its settings, card, target sizes and program."""

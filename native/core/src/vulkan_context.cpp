@@ -1178,10 +1178,14 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
         if (!extensions.contains(w) && available.contains(w))
             extensions.append(w);
     }
-    // The upscalers' device extensions (upscalers.h), where the device offers them: absent, DLSS is only unavailable.
+    // The upscalers' device extensions (upscalers.h), where the device offers them: absent, DLSS is only unavailable,
+    // and says which are missing (upscaleDeviceKnown below).
+    QByteArrayList upscalersLack;
     for (const QByteArray &w : upscalerDeviceExtensions(quint64(reinterpret_cast<quintptr>(vk)),
                                                         quint64(reinterpret_cast<quintptr>(physDev)), props.vendorID)) {
-        if (!extensions.contains(w) && available.contains(w))
+        if (!available.contains(w))
+            upscalersLack.append(w);
+        else if (!extensions.contains(w))
             extensions.append(w);
     }
 
@@ -1317,7 +1321,11 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
             + QStringLiteral(" (forced by the harness)");
         return {};
     }
-    const VkResult created = createDevice(physDev, &dci, nullptr, &device);
+    VkResult created = VK_ERROR_INITIALIZATION_FAILED;
+    {
+        const UpscaleDriverScope alone;       // never beside NGX's start on another device
+        created = createDevice(physDev, &dci, nullptr, &device);
+    }
     if (created != VK_SUCCESS) {
         *error = QStringLiteral("vkCreateDevice: ") + vkResultName(created);
         return {};
@@ -1544,11 +1552,12 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
         out->m_jobs = JobService::create(createRhiUploadBackend(jobDevice), out->m_device,
                                          QStringLiteral("device %1").arg(out->m_device));
     }
-    // ABI 75 (upscalers.h): the device known to the upscalers, NGX starting on it now when it is in use or wanted.
+    // ABI 75 (upscalers.h): the device known to the upscalers, NGX starting on it when it is in use or wanted, once the
+    // windows of this start have their devices.
     upscaleDeviceKnown(quint64(reinterpret_cast<quintptr>(vk)), out->m_physicalDevice, out->m_device,
                     reinterpret_cast<void *>(inst->loader.getInstanceProcAddr),
                     reinterpret_cast<void *>(inst->loader.get<PFN_vkGetDeviceProcAddr>(vk, "vkGetDeviceProcAddr")),
-                    props.vendorID);
+                    props.vendorID, upscalersLack);
     ++inst->liveDevices;
     return out;
 }
@@ -2187,6 +2196,7 @@ QStringList VulkanDevice::destroy()
             steps << QStringLiteral("NGX shut down");
         objectsMs = timer.restart();
         if (destroyDevice) {
+            const UpscaleDriverScope alone;   // as at its creation; NGX's release on it above is over
             destroyDevice(device, nullptr);
             steps << QStringLiteral("vkDestroyDevice");
         }

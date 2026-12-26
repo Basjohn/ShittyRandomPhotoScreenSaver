@@ -3,8 +3,7 @@
 #include <FLAC/stream_encoder.h>
 
 #include "../src/containers/flac_header.h"
-#include "flac_frames.h"
-#include "ogg.h"
+#include "mend.h"
 #include "tags.h"
 
 using namespace srpss_audio;
@@ -175,10 +174,39 @@ std::vector<Mark> frameMarks(const Bytes &file)
     return marks;
 }
 
+// The same frames in Ogg, each on a page of its own.
+Bytes inOgg(const Bytes &plain)
+{
+    Writer head;
+    head.le(0x7F, 1).text("FLAC").le(1, 1).le(0, 1).be(1, 2).text("fLaC").be(0x00000022, 4);
+    head.bytes(Bytes(plain.begin() + 8, plain.begin() + 8 + ptrdiff_t(kFlacInfoBytes)));
+    OggWriter ogg(3);
+    ogg.packet(head.data);
+    Bytes file = ogg.pages(true);
+    ogg.packet({ 0x84, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0 }); // empty comments, the last block
+    append(file, ogg.pages(true));
+    const std::vector<Piece> pieces = framesOf(plain);
+    int64_t place = 0;
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        place += pieces[i].head.samples;
+        ogg.packet(pieces[i].data, place, i + 1 == pieces.size());
+        append(file, ogg.pages(true));
+    }
+    return file;
+}
+
 const AddFileKind flacFiles({ "FLAC", [](const Sound &sound, const std::vector<std::string> &notes) {
     Bytes file = encode(sound);
-    const Bytes text = vorbisComments(notes), block = Writer().be(4, 1).be(text.size(), 3).bytes(text).data;
-    file.insert(file.begin() + 42, block.begin(), block.end()); // behind the first one, which every file has
+    Notes others;
+    Writer blocks;
+    for (const std::string &note : notes)
+        if (const auto [name, picture] = halves(note); name == kCover)
+            blocks.be(6, 1).be(pictureBlock(picture).size(), 3).bytes(pictureBlock(picture));
+        else
+            others.push_back(note);
+    const Bytes text = vorbisComments(others);
+    blocks.be(4, 1).be(text.size(), 3).bytes(text);
+    file.insert(file.begin() + 42, blocks.data.begin(), blocks.data.end()); // behind the first one, which every file has
     return file;
 } });
 
@@ -510,6 +538,113 @@ TEST(flac_a_frame_header_inside_the_sound_is_not_believed)
     proveExact(file, sound.format(), sound.stored());
 }
 
+TEST(flac_a_jump_stays_in_front_of_another_kind_of_sound)
+{
+    const Sound first = makeLoud(44100, 2, 16, 30000), other = makeLoud(48000, 1, 16, 40000);
+    const Bytes one = encode(first), two = encode(other);
+    Bytes file = one;
+    append(file, two), append(file, one); // as long as the first, so nothing seems odd until the second one is reached
+    for (const int64_t jump : { int64_t(20000), int64_t(29000), int64_t(9000) }) {
+        const Case at("to frame " + std::to_string(jump));
+        Reason reason;
+        const auto track = openTrack(file, reason);
+        CHECK(track != nullptr);
+        track->seek(jump);
+        CHECK_SAME(track->position(), jump);
+        checkBytes(readOn(*track), slice(first.stored(), 4, jump, first.frames()), 4, "the first file");
+        CHECK_SAME(track->next(), uint64_t(one.size()));
+    }
+}
+
+TEST(flac_streams_put_together_without_descriptions_are_parts_too)
+{
+    // The first one was cut out of a longer stream, so it counts higher than the one behind it ever does.
+    const Sound first = makeLoud(44100, 2, 16, 5 * 4096 + 700), second = makeLoud(44100, 2, 16, 3 * 4096, 2);
+    Bytes file;
+    size_t border = 0;
+    for (const auto &[sound, number] : { std::pair { &first, 10000 }, std::pair { &second, 0 } }) {
+        border = file.size();
+        const std::vector<Piece> pieces = framesOf(encode(*sound, { .blockSize = 4096 }));
+        for (size_t i = 0; i < pieces.size(); ++i)
+            append(file, renumbered(pieces[i], uint64_t(number) + i, false));
+    }
+    for (const auto &[sound, place, behind] : { std::tuple { &first, size_t(0), border }, std::tuple { &second, border, size_t(0) } }) {
+        const Case at("the one at byte " + std::to_string(place));
+        Reason reason;
+        const auto track = openTrack(file, reason, place);
+        CHECK(track != nullptr);
+        CHECK_SAME(track->frames(), sound->frames());
+        checkBytes(readOn(*track), sound->stored(), 4, "the stream");
+        CHECK(!track->ending().failed() && track->gaps().empty());
+        CHECK_SAME(track->next(), uint64_t(behind));
+        track->seek(3000);
+        checkBytes(readOn(*track), slice(sound->stored(), 4, 3000, sound->frames()), 4, "after a jump");
+    }
+}
+
+TEST(flac_a_jump_finds_no_other_end_than_the_way_there_did)
+{
+    // A single frame of another kind, and behind it a stream that counts from anywhere. Nothing proves that the frame is
+    // whole, so it is damage. Once the stream behind it is known, its bytes end where that one begins.
+    const Sound first = makeLoud(44100, 2, 16, 8 * 4096), single = makeLoud(48000, 1, 16, 4096), other = makeLoud(32000, 1, 16, 3 * 4096);
+    const Bytes front = makeChangingFlac({ first, single }), whole = makeChangingFlac({ first, single, first });
+    Bytes file = front;
+    const std::vector<Piece> pieces = framesOf(encode(other, { .blockSize = 4096 }));
+    for (size_t i = 0; i < pieces.size(); ++i)
+        append(file, renumbered(pieces[i], 500 + i, false));
+    file.insert(file.end(), whole.begin() + ptrdiff_t(front.size()), whole.end());
+    Reason reason;
+    const auto track = openTrack(file, reason);
+    CHECK(track != nullptr);
+    const Bytes straight = readOn(*track);
+    checkBytes(slice(straight, 4, 0, first.frames() - 441), slice(first.stored(), 4, 0, first.frames() - 441), 4, "the first sound");
+    const int64_t frames = track->frames();
+    const uint64_t next = track->next();
+    CHECK_SAME(next, uint64_t(front.size()));
+    CHECK(track->ending().fault == Fault::Damaged);
+    for (const int64_t jump : { int64_t(9000), int64_t(0) }) {
+        track->seek(jump);
+        checkBytes(readOn(*track), slice(straight, 4, jump, first.frames()), 4, "after a jump");
+        CHECK(track->ending().fault == Fault::Damaged);
+        CHECK_SAME(track->frames(), frames);
+        CHECK_SAME(track->next(), next);
+    }
+}
+
+TEST(flac_damage_in_front_of_another_kind_of_sound_costs_nothing_else)
+{
+    const Sound first = makeLoud(44100, 2, 16, 8 * 4096), other = makeLoud(48000, 1, 16, 40000);
+    const Bytes one = encode(first), two = encode(other);
+    // Files behind each other: the second one counts from its own beginning.
+    Bytes files = one;
+    append(files, two), append(files, one);
+    files[one.size() - 100] ^= 0xFF;
+    // A stream that goes on counting, with something else in it where the kind changes.
+    Bytes stream = makeChangingFlac({ first, other, first });
+    const auto place = std::search(stream.begin(), stream.end(), two.begin() + ptrdiff_t(firstFrame(two)) + 6, two.begin() + ptrdiff_t(firstFrame(two)) + 100);
+    CHECK(place != stream.end());
+    stream.insert(place - 6, 1000, 0x55);
+
+    for (const Bytes *file : { &files, &stream }) {
+        const Case at(file == &files ? "files" : "a stream");
+        const int64_t good = file == &files ? 7 * 4096 : 8 * 4096;
+        Reason reason;
+        const auto track = openTrack(*file, reason);
+        CHECK(track != nullptr);
+        const Bytes straight = readOn(*track), wanted = first.stored();
+        CHECK_SAME(int64_t(straight.size() / 4), good);
+        checkBytes(slice(straight, 4, 0, good - 441), slice(wanted, 4, 0, good - 441), 4, "what is good"); // the rest fades out
+        CHECK(track->ending().fault == Fault::Damaged);
+        CHECK_SAME(track->frames(), first.frames());
+        for (const int64_t jump : { int64_t(5000), int64_t(0), good - 1000 }) {
+            track->seek(jump);
+            CHECK_SAME(track->position(), jump);
+            checkBytes(readOn(*track), slice(straight, 4, jump, good), 4, "after a jump");
+            CHECK(track->ending().fault == Fault::Damaged);
+        }
+    }
+}
+
 TEST(flac_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on)
 {
     for (const uint32_t bits : { 16u, 24u }) {
@@ -551,22 +686,7 @@ TEST(flac_inside_ogg)
     for (const uint32_t bits : { 16u, 24u }) {
         const Case at(std::to_string(bits) + " bit");
         const Sound sound = makeSound(bits == 16 ? 44100 : 192000, bits == 16 ? 2 : 6, bits, 70000);
-        const Bytes plain = encode(sound);
-        Writer head;
-        head.le(0x7F, 1).text("FLAC").le(1, 1).le(0, 1).be(1, 2).text("fLaC").be(0x00000022, 4);
-        head.bytes(Bytes(plain.begin() + 8, plain.begin() + 8 + ptrdiff_t(kFlacInfoBytes)));
-        OggWriter ogg(3);
-        ogg.packet(head.data);
-        Bytes file = ogg.pages(true);
-        ogg.packet({ 0x84, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0 }); // empty comments, the last block
-        append(file, ogg.pages(true));
-        const std::vector<Piece> pieces = framesOf(plain);
-        int64_t place = 0;
-        for (size_t i = 0; i < pieces.size(); ++i) {
-            place += pieces[i].head.samples;
-            ogg.packet(pieces[i].data, place, i + 1 == pieces.size());
-            append(file, ogg.pages(true));
-        }
+        const Bytes file = inOgg(encode(sound));
         proveExact(file, sound.format(), sound.stored());
         proveCuts(file, sound.stored(), 20);
         const std::vector<Mark> marks = marksOf(file);
@@ -580,4 +700,6 @@ TEST(flac_broken_files_harm_nobody)
     const Sound sound = makeSound(44100, 2, 16, 12000);
     survive(encode(sound, { .blockSize = 1152, .seekEvery = 2000 }), 14000, mendFlac);
     survive(encode(makeSound(48000, 3, 24, 9000)), 10000, mendFlac);
+    survive(inOgg(encode(makeSound(44100, 2, 16, 5000), { .blockSize = 1152 })), 7000, mendFlacInPages);
+    survive(makeChangingFlac({ makeSound(44100, 2, 16, 3000), makeSound(48000, 1, 16, 3000, 2) }), 7000, mendFlac);
 }

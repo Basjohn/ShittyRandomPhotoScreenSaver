@@ -566,11 +566,17 @@ def quick_backend_abilities() -> frozenset[str]:
 
 def _learn_device_abilities(host: Any) -> None:
     """What the device under ``host`` lacks, read from the core's own probe once a process (Vulkan only)."""
-    if _owner.backend.api != "vulkan" or _owner.missing_abilities is not None:
+    if _owner.backend.api != "vulkan":
         return
     from core.settings.graphics_abilities import MESH_SHADERS, UPSCALERS
 
     device = (host.state() or {}).get("device") or {}
+    if device.get("vk_device"):
+        from rendering.quick import shader_notes
+
+        shader_notes.follow(_owner.core, int(device["vk_device"]))
+    if _owner.missing_abilities is not None:
+        return
     mesh = device.get("mesh_shader") or {}
     if "available" not in mesh:
         return
@@ -879,7 +885,8 @@ def _native_module_dir() -> Path | None:
     return candidate if candidate.is_dir() else None
 
 
-def _load_native_core() -> Any:
+def load_native_core() -> Any:
+    """The core this process has to use, loaded; ``NativeCoreUnavailable`` with the one reason it cannot be."""
     from rendering.native import load
 
     return load(_native_module_dir())
@@ -950,10 +957,12 @@ def _refuse_linux_start(api: str, reason: str, *, window_failure: bool = False) 
     raise RuntimeError(f"Linux {api} start refused: {reason}")
 
 
-def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
+def start_quick_backend(*, load_core: Any = None, before_instance: Any = None) -> QuickBackend:
     """After the application and before any Qt Quick window: on Vulkan, load the native core and create the process
     instance (D6 point 1). A failure falls back to OpenGL here, before any window exists, for this process alone.
     ``load_core`` returns the ``rendering.native.NativeCore`` to use (tests and tools; the product loads its own).
+    ``before_instance`` is called with the core just before its Vulkan instance is made, from which on the driver reads
+    and writes its store for this process.
     N5.2h: on OpenGL the core is loaded too (the background family is native on both APIs); a Vulkan start that fails
     falls back to native OpenGL with the core it loaded. A module that loads on neither leaves the process on the
     degraded display (``native_core()`` None: the photos through Qt's own image node, hard cuts, one logged error).
@@ -969,7 +978,7 @@ def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
         raise RuntimeError("the Qt Quick backend starts after the application is created")
     _owner.started = True
     _connect_quit_edge(app)
-    loader = load_core or _load_native_core
+    loader = load_core or load_native_core
     if backend.api != "vulkan":
         try:
             _owner.core = loader()
@@ -982,6 +991,8 @@ def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
     core = None
     try:
         core = loader()
+        if before_instance is not None:
+            before_instance(core)
         created = core.vulkan_instance()
         if not created.get("ok"):
             detail = created.get("error") or dict(created.get("instance") or {}).get("error") or "no reason given"
@@ -1004,6 +1015,19 @@ def start_quick_backend(*, load_core: Any = None) -> QuickBackend:
     return _owner.backend
 
 
+def start_app_backend() -> QuickBackend:
+    """``start_quick_backend`` for a program of ours, called where its first Qt Quick window is about to be made and never
+    earlier: from the instance on the driver has a store for this process, and a process that shows no such window
+    (Settings by itself) leaves it to the one that compiles ahead (``shader_notes.take_the_name``)."""
+    from rendering.quick.shader_notes import take_the_name
+
+    return start_quick_backend(before_instance=take_the_name)
+
+
+def backend_started() -> bool:
+    return _owner.started
+
+
 def _connect_quit_edge(app: Any) -> None:
     if not _owner.quit_edge_connected:
         _owner.quit_edge_connected = True
@@ -1019,6 +1043,17 @@ def close_native_hidden_host() -> None:
     _owner.hidden_host_size = None
     if host is not None:
         host.close()
+
+
+def leave_compiles_behind(exit_code: int) -> None:
+    """At the process's end: a compile that still runs is the driver's, for as long as it takes, and nobody waits for it.
+    The process then ends itself with ``exit_code``, the driver still loaded (``core/process_end.py``)."""
+    running = 0 if _owner.core is None else _owner.core.pipelines.in_flight() + _owner.core.compiles_waiting()
+    if running:
+        from core import process_end
+
+        _logger().info("[QUICK_BACKEND] %d pipelines are still being compiled or wait for it: the process ends without them", running)
+        process_end.end_without_unloading("pipelines were still being compiled", exit_code)
 
 
 def _on_about_to_quit() -> None:
@@ -1148,7 +1183,7 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
             return None
         _hosted(window, host)
         _admit_gpu_pass_timing(window, host)
-        _admit_frame_phase_stamps(window, host)
+        _admit_native_frame_trace(window, host)
         return host
     if sys.platform == "linux":
         _connect_linux_vulkan_failure(window)
@@ -1174,7 +1209,7 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
         _owner.completion_windows.append(weakref.ref(window))
     _learn_device_abilities(host)
     _admit_gpu_pass_timing(window, host)
-    _admit_frame_phase_stamps(window, host)
+    _admit_native_frame_trace(window, host)
     return host
 
 
@@ -1235,10 +1270,11 @@ def _admit_gpu_pass_timing(window: Any, host: Any) -> None:
     window.frameSwapped.connect(drain.drain, Qt.ConnectionType.QueuedConnection)
 
 
-def _admit_frame_phase_stamps(window: Any, host: Any) -> None:
-    """A frame trace (Native_Parity_And_Timing_Proof, a stall's kind, ABI 81): the host's frame phases stamped in C++, switched on here at the
-    host's attach so they run before the scene's own Python trace slots on each signal, drained into the trace on the GUI
-    thread at each presented frame (queued). No frame trace, nothing is switched on or connected."""
+def _admit_native_frame_trace(window: Any, host: Any) -> None:
+    """A frame trace: the host's frame phases stamped in C++ (Native_Parity_And_Timing_Proof, a stall's kind, ABI 81),
+    switched on here at the host's attach so they run before the scene's own Python trace slots on each signal, and what
+    the core recorded (ABI 94, which it counts always), both drained into the trace on the GUI thread at each presented
+    frame (queued). No frame trace, nothing is switched on or connected."""
     from core.performance.frame_trace import current_frame_trace
 
     sink = current_frame_trace()
@@ -1247,17 +1283,20 @@ def _admit_frame_phase_stamps(window: Any, host: Any) -> None:
     from PySide6.QtCore import QObject, Qt, Slot
 
     from rendering.native.frame_phases import drain_to_frame_trace
+    from rendering.native.frame_work import TraceDrain
 
     screen_index = int(getattr(window, "screen_index", -1))
+    work = TraceDrain(sink, screen_index=screen_index)
 
-    class _PhaseStampDrain(QObject):
+    class _NativeFrameDrain(QObject):
         @Slot()
         def drain(self) -> None:
             if not host.closed:
                 drain_to_frame_trace(sink, host, screen_index=screen_index)
+                work.drain(host)
 
     host.set_phase_stamps(True)
-    drain = _PhaseStampDrain(window)         # lives (and goes) with the window, on the GUI thread
+    drain = _NativeFrameDrain(window)        # lives (and goes) with the window, on the GUI thread
     window.frameSwapped.connect(drain.drain, Qt.ConnectionType.QueuedConnection)
 
 
@@ -1302,7 +1341,7 @@ def native_hidden_host(width: int, height: int, *, dpr: float = 1.0, timestamps:
         if _owner.started:
             # The started process runs the degraded display (no core loaded): one-way, never a reload here.
             raise RuntimeError(f"no native core: the process runs the degraded display ({_owner.degraded_reason})")
-        core = _load_native_core()       # a tool or test process that never starts the backend
+        core = load_native_core()       # a tool or test process that never starts the backend
         _owner.core = core
     from PySide6.QtCore import QCoreApplication
 

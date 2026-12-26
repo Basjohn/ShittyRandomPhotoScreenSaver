@@ -9,7 +9,7 @@ there as a body (``waveform_*.glsl``, its version line left to the pass file) an
 text (``tests/test_waveform_shader_files.py``), so the two renderers draw one source.
 
 The pass files: the core fills a block member by its name, from one source for every pass that declares it
-(``native/core/src/mode_content.cpp``), while Waveform's programs share member names that hold other values in other
+(``native/core/src/mode_program.cpp``), while Waveform's programs share member names that hold other values in other
 passes (``uMvp`` is the ribbons' rebased clip matrix, the floor's world one and the sparks' history one; the mirrored
 camera's passes and the floor's reduced pre-pass draw a program with other values again). So each pass file is
 ``#version``, a ``#define`` per member of its block giving it its pass's prefix (``uMvp`` -> ``ribbon_uMvp``), and

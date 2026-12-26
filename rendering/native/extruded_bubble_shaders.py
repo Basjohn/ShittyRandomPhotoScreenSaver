@@ -4,7 +4,7 @@ checklist 16: the native core draws the Python renderer's own texts).
 The Python renderer (``rendering.quick.visualizer.implementations.extruded_bubble``) draws twelve programs from four
 portable families (``rendering.gl_programs.extruded_bubble_program``: one std140 pass block a family), each program
 holding its own values of its family's block. The core fills a block member by name from one source for every pass
-that declares it (``native/core/src/mode_content.cpp``), so each program's texts here name its members for it
+that declares it (``native/core/src/mode_program.cpp``), so each program's texts here name its members for it
 (``uTime`` -> ``shells_u_time``, the core's own members kept: ``member_name``), as Waveform's pass files do
 (``rendering.gl_programs.waveform_shader_files``): the arithmetic is the Python text's, only the names differ, and the
 Python renderer packs by its layouts' offsets, which the renames leave as they are.
@@ -280,7 +280,7 @@ def _instanced(text: str, program: str) -> str:
     a fragment block of different types that happen to share an id fail to link: the trails program's pipeline could
     not be created (its vertex ``EbTrails`` and its fragment's ``SrpssConventions`` were both ``_449``, 28 Nov). A
     named instance is translated under its own name, the same in both stages. The core reads blocks by their block and
-    member names, never the instance's (``mode_content.cpp``), and SPIR-V's arithmetic is unchanged.
+    member names, never the instance's (``mode_program.cpp``), and SPIR-V's arithmetic is unchanged.
 
     Each member is defined to its instance's member after the declaration (``#define trails_u_time
     blk_EbTrails.trails_u_time``): the declaration itself keeps the plain name, and ``_renamed``'s own define (``uTime``
@@ -329,7 +329,7 @@ def unemitted_text(fragment: str) -> str:
 
 
 #: The programs drawn into the core's surface-sized scene targets (the scene, its transparency target and the near
-#: layer), each its 64-pixel bucket (``mode_content.cpp`` sceneAnchor), where Python's SceneTarget draws them through a
+#: layer), each its 64-pixel bucket (``mode_program.cpp`` sceneAnchor), where Python's SceneTarget draws them through a
 #: viewport of the scene's own pixels (``SceneTarget.scope``). The shafts, their blur and the probe draw into exact
 #: targets (the viewport is the target) and stay as they are.
 PLACED = ("backdrop", "specks", "shells", "clusters", "beads", "trails", "near", "near_clusters")

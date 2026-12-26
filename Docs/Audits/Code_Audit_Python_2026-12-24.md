@@ -67,7 +67,9 @@ Checked against the source before deciding: the modules of C3 by name, every PyO
       guard reads `widgets/` too, with a planted shader in each folder; 56 stored baselines nobody cites are deleted (24
       Dec).
 - [x] **D6, left:** `tools/preflip_pack.py` and its three tests stay. The audit overlooked that [the table after the
-      flip](../Tasks/NativeModes.md) is still open and is measured with it; the tool goes with that table.
+      flip](../Tasks/NativeModes.md) is still open and is measured with it; the tool goes with that table. Its empty
+      control went on 26 Dec: a row holds the [core's own count of its
+      work](Code_Audit_Native_Core_2026-12-24.md#6-a-count-of-what-a-frame-does-a-design) instead.
 
 ### Batch 2, built
 

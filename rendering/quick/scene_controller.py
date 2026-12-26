@@ -189,9 +189,9 @@ class QuickSceneFactory(QObject):
     """One display generation's QML engine and compiled-component cache, with no display-runtime refs.
 
     ``DisplayManager`` builds one per display generation (a Settings round trip or a topology change builds the next),
-    not one per process. Its ``QQmlComponent``s are Python-owned (a component made with ``QQmlComponent(engine, url)``
-    has no QObject parent), so they are not children of the engine and outlive it until their wrappers are collected
-    (R-175: ``RuntimeGCPolicy.collect_retired_generations`` runs that collection after each destruction barrier)."""
+    not one per process. Its ``QQmlComponent``s are the engine's children and end with it, on the GUI thread: a component
+    made with ``QQmlComponent(engine, url)`` alone has no QObject parent, and Python's collector destroyed it on whichever
+    thread it ran (R-318)."""
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -211,7 +211,7 @@ class QuickSceneFactory(QObject):
             self._media_artwork_provider.provider_id,
             self._media_artwork_provider,
         )
-        self._component = QQmlComponent(self._engine, self._qml_url)
+        self._component = QQmlComponent(self._engine, self._qml_url, self._engine)
         if self._component.status() != QQmlComponent.Status.Ready:
             raise RuntimeError(self._component_error("DisplayScene.qml failed to load"))
         # Shared retained ordinary-widget presentation primitive. Compiled once
@@ -221,7 +221,7 @@ class QuickSceneFactory(QObject):
             str(self._qml_root / "OverlayWidget.qml")
         )
         self._overlay_widget_component = QQmlComponent(
-            self._engine, self._overlay_widget_url
+            self._engine, self._overlay_widget_url, self._engine
         )
         if self._overlay_widget_component.status() != QQmlComponent.Status.Ready:
             raise RuntimeError(
@@ -234,7 +234,7 @@ class QuickSceneFactory(QObject):
             str(self._qml_root / "OverlayCardShadow.qml")
         )
         self._overlay_card_shadow_component = QQmlComponent(
-            self._engine, self._overlay_card_shadow_url
+            self._engine, self._overlay_card_shadow_url, self._engine
         )
         if self._overlay_card_shadow_component.status() != QQmlComponent.Status.Ready:
             raise RuntimeError(
@@ -250,6 +250,7 @@ class QuickSceneFactory(QObject):
                 QUrl.fromLocalFile(
                     str(self._qml_root / descriptor.qml_filename)
                 ),
+                self._engine,
             )
             if component.status() != QQmlComponent.Status.Ready:
                 raise RuntimeError(
@@ -555,6 +556,9 @@ class QuickSceneController(QObject):
         self._visualizer_overlay_config: dict[str, object] = {}
         self._visualizer_overlay_preset: tuple[str, int] = ("", 0)
         self._visualizer_overlay_media_model: QObject | None = None
+        # System Stats' rows: the card's own model, and the model that was told its rows are on screen.
+        self._visualizer_overlay_stats_model: QObject | None = None
+        self._visualizer_overlay_stats_reading: QObject | None = None
         self._visualizer_overlay_editing = False
         self._visualizer_quiet = False
         self._visualizer_control_hints_available = False
@@ -1657,7 +1661,8 @@ class QuickSceneController(QObject):
         Read on demand at Edit edges (never cached, never per frame): the stage (the overlays' item over the expanded
         card) and its safe area, each overlay's rectangle, its stage position, its corner anchor (``anchoredX`` /
         ``anchoredY``: where it sits at a zero offset, its stacking included), its font size, card padding and text box,
-        and the Edit parts' rectangles: the preset toast and Now Playing's block (its whole overlay). None while the
+        and the Edit parts' rectangles: the preset toast, Now Playing's block (its whole overlay) and System Stats' rows
+        while they are shown. None while the
         overlays are not drawn.
         """
 
@@ -1678,10 +1683,13 @@ class QuickSceneController(QObject):
             return (mapped.x(), mapped.y(), mapped.width(), mapped.height())
 
         slots: dict[str, dict[str, tuple[float, ...]]] = {}
-        for name, object_name in (("preset", "expandedOverlayPreset"), ("now_playing", "expandedOverlayNowPlaying")):
+        for name, object_name in (("preset", "expandedOverlayPreset"), ("now_playing", "expandedOverlayNowPlaying"),
+                                  ("system_stats", "expandedOverlaySystemStats")):
             slot = stage.findChild(QQuickItem, object_name)
             if slot is None:
                 return None
+            if name == "system_stats" and not bool(slot.property("shown")):
+                continue        # switched off, or without its widget: no part of this Edit
             slots[name] = {
                 "rect": rect(slot),
                 "pos": (float(slot.x()), float(slot.y())),
@@ -1711,7 +1719,13 @@ class QuickSceneController(QObject):
                                                    float(now_playing.property("artHeight")))
         # The Edit parts: the preset toast and Now Playing's block (its whole overlay; its parts are the block's
         # children, edited by ordinary Edit's child editor through the slot as the block's presentation).
-        parts = {"preset": slots["preset"]["rect"], "now_playing": slots["now_playing"]["rect"]}
+        parts = {name: slot["rect"] for name, slot in slots.items()}
+        if "system_stats" in slots:
+            # Its rows stop growing where they would reach the other half or the card's controls, and stop shrinking
+            # where they could not be read: the scales between which a change shows.
+            stats = stage.findChild(QQuickItem, "expandedOverlaySystemStats")
+            slots["system_stats"]["scale_range"] = (float(stats.property("scaleFloor")),
+                                                    float(stats.property("scaleCeiling")))
         # The Volume OSD (when this display has one): drawn at its expanded placement; its anchor is where a zero
         # offset puts it (its ordinary rectangle scaled about its centre), in the coordinates its position is in.
         osd = self._volume_osd_widget()
@@ -2593,6 +2607,7 @@ class QuickSceneController(QObject):
         if root is not None:
             root.setProperty("customLayoutWorkingVisible", False)
             root.setProperty("presentationActive", False)
+            root.setProperty("preparing", False)
         item.clear_render_source()
         self._visualizer_bridge = None
         self._visualizer_double_click_admission = None
@@ -2713,6 +2728,7 @@ class QuickSceneController(QObject):
         )
         root.setProperty("customLayoutWorkingVisible", False)
         root.setProperty("presentationActive", False)
+        root.setProperty("preparing", False)         # the source's; where it goes, its owner says it anew
         item.clear_render_source()
         # Admission moves; the display-local shell/render item lives until its
         # scene retires. Deleting this Python-created child mid-generation can
@@ -2816,6 +2832,7 @@ class QuickSceneController(QObject):
             and root.property("drawnCardRect") == drawn_rect
         ):
             return
+        root.setProperty("pixelRatio", float(presentation.dpr))
         loader.setX(outer_x)
         loader.setY(outer_y)
         loader.setWidth(outer_width)
@@ -3011,6 +3028,7 @@ class QuickSceneController(QObject):
         host = self._ordinary_widget_host
         if host is not None:
             host.set_ordinary_widgets_held(held)
+        self._sync_overlay_stats_reading()
         return True
 
     def set_hover_edit_held(self, held: bool) -> bool:
@@ -3212,6 +3230,7 @@ class QuickSceneController(QObject):
             return
         self._visualizer_overlays_drawn = drawn
         self._project_visualizer_root_property("expandedOverlaysDrawn", drawn)
+        self._sync_overlay_stats_reading()
 
     def set_visualizer_quiet(self, quiet: bool, fade_s: float) -> None:
         """The quiet paused state (Pause_Controls_and_Hidden_Work.md decisions 14 and 22): the Visualizer alone dims, as
@@ -3304,7 +3323,11 @@ class QuickSceneController(QObject):
             signal = getattr(stage, "volumeOsdPlacementChanged", None)
             if signal is not None and hasattr(signal, "connect"):
                 signal.connect(self._on_expanded_osd_placement_changed)
+            stats = getattr(stage, "systemStatsShownChanged", None)
+            if stats is not None and hasattr(stats, "connect"):
+                stats.connect(self._on_overlay_stats_shown_changed)
         self._project_expanded_osd_placement()
+        self._sync_overlay_stats_reading()
 
     def _on_expanded_osd_placement_changed(self) -> None:
         # A QML signal's handler: a plain method.
@@ -3338,6 +3361,38 @@ class QuickSceneController(QObject):
     @property
     def visualizer_overlay_media_model(self) -> QObject | None:
         return self._visualizer_overlay_media_model
+
+    def set_visualizer_overlay_stats_model(self, model: QObject | None) -> None:
+        """The System Stats card's model whose rows stand over the full display, or None (they fade out)."""
+
+        if model is self._visualizer_overlay_stats_model:
+            return
+        self._visualizer_overlay_stats_model = model
+        self._project_visualizer_root_property("expandedOverlayStatsModel", model)
+        self._sync_overlay_stats_reading()
+
+    def _on_overlay_stats_shown_changed(self) -> None:
+        # A QML signal's handler: a plain method.
+        self._sync_overlay_stats_reading()
+
+    def _sync_overlay_stats_reading(self) -> None:
+        """The card's model reads on under the cover exactly while its rows are on screen (``set_overlay_shown``): not
+        while they are faded out, nor while the saver is paused or the displays are off. Edges only."""
+
+        model = self._visualizer_overlay_stats_model
+        if model is not None and (self._ordinary_widgets_held or not self._visualizer_overlays_drawn):
+            model = None
+        if model is not None:
+            stage = self._expanded_overlay_stage()
+            if stage is None or not bool(stage.property("systemStatsShown")):
+                model = None
+        told = self._visualizer_overlay_stats_reading
+        if model is told:
+            return
+        self._visualizer_overlay_stats_reading = model
+        for target, shown in ((told, False), (model, True)):
+            if target is not None and _qobject_is_alive(target):
+                target.set_overlay_shown(shown)
 
     @property
     def ordinary_widgets_covered(self) -> bool:
@@ -3374,6 +3429,16 @@ class QuickSceneController(QObject):
             return
         self._visualizer_control_hint_shown_modes.add(mode)
         self._project_visualizer_control_hint_shown()
+
+    def show_visualizer_preparation(self, name: str, share: float) -> None:
+        """The card's line and bar while its Visualizer cannot be drawn yet; no name: they fade out as they stand."""
+        if name:
+            from .widgets.surface_material import surface_text_color
+
+            self._project_visualizer_root_property("preparingTextColor", surface_text_color())
+            self._project_visualizer_root_property("preparingName", name)
+            self._project_visualizer_root_property("preparingShare", float(share))
+        self._project_visualizer_root_property("preparing", bool(name))
 
     def set_visualizer_presentation_active(self, active: bool) -> None:
         """Change retained presentation visibility without rebuilding it."""
@@ -3617,6 +3682,7 @@ class QuickSceneController(QObject):
         root.setProperty("expandedOverlayPresetName", self._visualizer_overlay_preset[0])
         root.setProperty("expandedOverlayPresetSerial", self._visualizer_overlay_preset[1])
         root.setProperty("expandedOverlayMediaModel", self._visualizer_overlay_media_model)
+        root.setProperty("expandedOverlayStatsModel", self._visualizer_overlay_stats_model)
         root.setProperty("expandedOverlaysDrawn", self._visualizer_overlays_drawn)
         root.setProperty("expandedOverlayEditing", self._visualizer_overlay_editing)
         root.setProperty("quiet", self._visualizer_quiet)
@@ -4206,6 +4272,8 @@ class QuickSceneController(QObject):
         self._visualizer_overlays_drawn = False
         self._visualizer_quiet = False
         self._visualizer_overlay_media_model = None
+        self._visualizer_overlay_stats_model = None
+        self._sync_overlay_stats_reading()
         self._visualizer_overlay_config = {}
         self._context = None
         self._publish_readiness(

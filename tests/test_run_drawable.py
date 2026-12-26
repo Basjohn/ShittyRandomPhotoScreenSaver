@@ -128,7 +128,7 @@ class _Core:
 _PENDING = {"available": False, "why": "", "pending": True}
 
 
-def test_the_device_is_asked_once_and_only_on_vulkan(monkeypatch):
+def test_what_the_device_lacks_is_learned_once_and_only_on_vulkan(monkeypatch):
     class Host:
         asked = 0
 
@@ -151,9 +151,9 @@ def test_the_device_is_asked_once_and_only_on_vulkan(monkeypatch):
     bootstrap._learn_device_abilities(Host({"available": False, "why_unavailable": "invented"}))
     assert owner.missing_abilities == {MESH_SHADERS}
     assert MESH_SHADERS not in bootstrap.quick_backend_abilities() and VULKAN in bootstrap.quick_backend_abilities()
-    asked = Host.asked
+    cards = list(owner.core.asked)
     bootstrap._learn_device_abilities(Host({"available": True}))
-    assert Host.asked == asked and owner.missing_abilities == {MESH_SHADERS}
+    assert owner.missing_abilities == {MESH_SHADERS} and owner.core.asked == cards
 
 
 def test_a_vulkan_only_transition_is_never_picked_on_opengl_and_runs_as_crossfade_when_stored(run_on, monkeypatch):
@@ -386,7 +386,10 @@ def test_an_upscaler_unanswered_when_the_last_display_goes_is_still_answered(mon
     bootstrap._close_window_host(first.handle)
     assert not {DLSS, FSR} & bootstrap.quick_backend_abilities() and not owner.upscalers_pending
     bootstrap._learn_device_abilities(second)
-    assert set(core.asked) == {7} and first.asked == 1 and second.asked == 0
+    answered = len(core.asked)
+    assert set(core.asked) == {7} and first.asked == 1
+    bootstrap._learn_device_abilities(_AskedOnce(3))        # each display says only which device is its own
+    assert len(core.asked) == answered and owner.missing_abilities is not None
 
 
 def test_an_upscaler_pending_counts_as_present_until_its_probe_answers(monkeypatch):

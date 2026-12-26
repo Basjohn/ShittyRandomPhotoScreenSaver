@@ -7,6 +7,7 @@
 #include <map>
 
 #include "../src/base/bytes.h"
+#include "player.h"
 
 using namespace srpss_audio;
 using namespace test;
@@ -488,6 +489,26 @@ TEST(ape_files_of_more_than_4_gigabytes)
         track->seek(place);
         proveHere(*track, whole, place, 2500);
     }
+}
+
+TEST(ape_a_length_beyond_all_numbers_does_not_end_the_song_early)
+{
+    // Its head claims more packets than there ever were. Counted for a device of another rate their frames run over the end
+    // of the numbers, and the song would be over at once, but only if another one waits for its end.
+    const Sound sound = makeLoud(11025, 1, 16, int64_t(1) << 21), other = makeLoud(44100, 2, 16, 44100, 2);
+    const ApeShape shape { .level = 1000, .perPacket = sound.frames() };
+    const Bytes file = changed(makeApe(sourceOf(sound), shape, ownPackets(sourceOf(sound), shape)), 64, 0xFFFFFFFF, 4);
+    Reason reason;
+    const auto track = openTrack(file, reason);
+    CHECK(track != nullptr);
+    CHECK_SAME(track->frames(), kFarthest);
+    Player player({ 96000, 2, usualLayout(2), SampleType::F32, 32, false });
+    player.track(file, 1);
+    player.next(makeWav(other), 2, 1);
+    player.send(Kind::Play);
+    player.run(96000 / 20);
+    CHECK_SAME(player.state().track, uint64_t(1));
+    CHECK(ended(player.state()).empty());
 }
 
 TEST(ape_a_jump_inside_the_packet_that_is_there_costs_nothing)

@@ -82,6 +82,11 @@ class LinuxMutterDisplayPowerWatcher:
     """GNOME/Mutter display power over D-Bus: one blocking listener, no wake cadence."""
 
     name = "linux_mutter_power_save_mode"
+    #: The one property that is watched, and what its value means (``core.power_source`` watches another).
+    bus, bus_name, path, interface, member = ("SESSION", MUTTER_BUS_NAME, MUTTER_PATH, MUTTER_INTERFACE,
+                                              "PowerSaveMode")
+    read = staticmethod(mutter_power_save_mode_is_on)
+    lane_id, category, worker = "display_power_mutter_observe", "display_power_observation", "display_power_observer"
 
     def __init__(self, deliver: Callable[[bool], None], thread_manager: Any) -> None:
         self._deliver = deliver
@@ -90,29 +95,28 @@ class LinuxMutterDisplayPowerWatcher:
         self._lane = None
         self._connection = None
 
-    @staticmethod
-    def _properties_address():
+    def _properties_address(self):
         from jeepney import DBusAddress
 
-        return DBusAddress(MUTTER_PATH, bus_name=MUTTER_BUS_NAME, interface="org.freedesktop.DBus.Properties")
+        return DBusAddress(self.path, bus_name=self.bus_name, interface="org.freedesktop.DBus.Properties")
 
     def available(self) -> bool:
-        """The session bus answers and Mutter publishes PowerSaveMode."""
+        """The bus answers and the property is published."""
 
         try:
             from jeepney import new_method_call
             from jeepney.io.blocking import open_dbus_connection
 
-            with open_dbus_connection(bus="SESSION") as connection:
+            with open_dbus_connection(bus=self.bus) as connection:
                 reply = connection.send_and_get_reply(
-                    new_method_call(self._properties_address(), "Get", "ss", (MUTTER_INTERFACE, "PowerSaveMode")),
+                    new_method_call(self._properties_address(), "Get", "ss", (self.interface, self.member)),
                     timeout=_DBUS_TIMEOUT_S,
                 )
             value = reply.body[0][1] if reply.body and isinstance(reply.body[0], tuple) else None
         except Exception as exc:
-            logger.info("[DISPLAY_POWER] Mutter PowerSaveMode unavailable: %s", exc)
+            logger.info("[PLATFORM] %s %s unavailable: %s", self.interface, self.member, exc)
             return False
-        state = mutter_power_save_mode_is_on(value)
+        state = self.read(value)
         if state is not None:
             self._deliver(state)
         return True
@@ -122,13 +126,13 @@ class LinuxMutterDisplayPowerWatcher:
             return False
         try:
             lane = self._thread_manager.create_affinity_lane(
-                lane_id="display_power_mutter_observe",
-                category="display_power_observation",
+                lane_id=self.lane_id,
+                category=self.category,
                 owner=self,
-                worker="display_power_observer",
+                worker=self.worker,
             )
         except Exception:
-            logger.exception("[DISPLAY_POWER] Could not create the Mutter observation lane")
+            logger.exception("[PLATFORM] Could not create the lane %s", self.lane_id)
             return False
         self._lane = lane
         if not lane.submit(self._listen):
@@ -142,9 +146,9 @@ class LinuxMutterDisplayPowerWatcher:
         from jeepney.io.blocking import open_dbus_connection
 
         rule = MatchRule(type="signal", interface="org.freedesktop.DBus.Properties",
-                         member="PropertiesChanged", path=MUTTER_PATH)
+                         member="PropertiesChanged", path=self.path)
         try:
-            with open_dbus_connection(bus="SESSION") as connection:
+            with open_dbus_connection(bus=self.bus) as connection:
                 self._connection = connection
                 if self._stop.is_set():
                     return
@@ -159,16 +163,16 @@ class LinuxMutterDisplayPowerWatcher:
                             raise
                         while changes:
                             body = changes.popleft().body
-                            if len(body) < 2 or body[0] != MUTTER_INTERFACE:
+                            if len(body) < 2 or body[0] != self.interface:
                                 continue
-                            changed = body[1].get("PowerSaveMode") if isinstance(body[1], dict) else None
+                            changed = body[1].get(self.member) if isinstance(body[1], dict) else None
                             value = changed[1] if isinstance(changed, tuple) else changed
-                            state = mutter_power_save_mode_is_on(value)
+                            state = self.read(value)
                             if state is not None:
                                 self._deliver(state)
         except Exception as exc:
             if not self._stop.is_set():
-                logger.warning("[DISPLAY_POWER] Mutter display power observation ended: %s", exc)
+                logger.warning("[PLATFORM] %s observation ended: %s", self.member, exc)
         finally:
             self._connection = None
 

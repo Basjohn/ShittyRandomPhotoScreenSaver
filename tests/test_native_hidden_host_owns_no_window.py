@@ -40,7 +40,7 @@ def windows_of(thread):
     return found
 
 try:
-    core = bootstrap._load_native_core()
+    core = bootstrap.load_native_core()
 except NativeCoreUnavailable as exc:
     print(json.dumps({"skip": str(exc)})); raise SystemExit(0)
 gui = ctypes.WinDLL("kernel32").GetCurrentThreadId()

@@ -10,12 +10,12 @@ product code. Tests and tools may still set child-process environments for isola
 from __future__ import annotations
 
 import ast
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 _EXCLUDED_TOP_LEVEL = {
-    ".git", ".venv", ".claude", "tests", "tools", "scripts", "build", "dist", "tmp", "logs",
-    "node_modules", "__pycache__", "Docs", "assets",
+    "tests", "tools", "scripts", "build", "dist", "tmp", "logs", "node_modules", "Docs", "assets",
 }
 _ENV_FUNCTIONS = {"getenv", "putenv", "unsetenv"}
 _ENV_METHODS = {"get", "pop", "setdefault", "__getitem__", "__setitem__", "__contains__"}
@@ -66,11 +66,14 @@ def srpss_environment_reads(source: str) -> list[tuple[int, str]]:
 
 
 def _product_sources():
-    for path in sorted(ROOT.rglob("*.py")):
-        relative = path.relative_to(ROOT)
-        if relative.parts[0] in _EXCLUDED_TOP_LEVEL or "__pycache__" in relative.parts:
-            continue
-        yield path, relative
+    """Never into a folder that is left out: scratch, evidence and old builds hold whole copies of the tree."""
+    for folder, dirs, files in os.walk(ROOT):
+        here = Path(folder)
+        dirs[:] = sorted(name for name in dirs if not name.startswith(".") and name != "__pycache__"
+                         and not (here == ROOT and name in _EXCLUDED_TOP_LEVEL))
+        for name in sorted(files):
+            if name.endswith(".py"):
+                yield here / name, (here / name).relative_to(ROOT)
 
 
 def test_product_code_reads_no_srpss_environment_variable():

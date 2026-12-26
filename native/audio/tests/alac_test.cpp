@@ -5,6 +5,7 @@
 #include <dplib.h>
 
 #include <atomic>
+#include <ctime>
 
 #include "../src/base/bytes.h"
 #include "../src/measure.h"
@@ -278,6 +279,40 @@ TEST(alac_damaged_packets_are_damaged_and_never_silent)
     CHECK(isDamaged(*codecFor(mono), stereo.packets[0]));
 }
 
+TEST(alac_a_packet_that_claims_more_than_it_holds_costs_no_time)
+{
+    // A damaged packet of some hundred frames says that it has a million. Whoever wants to stop waits for a packet's end.
+    for (const uint32_t bits : { 16u, 24u }) {
+        const Case at(std::to_string(bits) + " bit");
+        Packed packed = encode(makeSound(44100, 2, bits, 1000));
+        std::copy_n(Bytes { 0, 16, 0, 0 }.begin(), 4, packed.config.begin()); // so many may be in a packet
+        const auto codec = codecFor(packed);
+        const Bytes good = packed.packets.front();
+        CHECK(flagsOf(good) & 8); // it says how many it has, behind the first 23 bits
+        Bytes claims = good;
+        const auto put = [&claims](size_t bit, bool value) {
+            claims[bit / 8] = uint8_t((claims[bit / 8] & ~(0x80 >> bit % 8)) | (value ? 0x80 >> bit % 8 : 0));
+        };
+        for (size_t i = 0; i < 32; ++i)
+            put(23 + i, i == 11); // 2^20
+        Block block; // one for all packets, as a track has it
+        const auto seconds = [&](const Bytes &packet, Fault fault) {
+            Packet given;
+            given.data = packet;
+            std::clock_t from = 0;
+            for (int i = 0; i <= 200; ++i) {
+                CHECK(codec->decode(given, block).fault == fault);
+                if (i == 0)
+                    from = std::clock(); // its memory is there from now on
+            }
+            return double(std::clock() - from) / CLOCKS_PER_SEC;
+        };
+        const double usual = seconds(good, Fault::None), claimed = seconds(claims, Fault::Damaged);
+        note("a good one " + std::to_string(int(usual * 5000)) + ", the damaged one " + std::to_string(int(claimed * 5000)) + " microseconds");
+        CHECK(claimed < 20 * usual + 0.05);
+    }
+}
+
 TEST(alac_a_damaged_packet_is_silent_as_long_as_it_was_and_the_song_goes_on)
 {
     const Sound sound = makeLoud(44100, 2, 16, 50000), longer = makeLoud(8000, 1, 16, 8000 * 13);
@@ -390,6 +425,10 @@ TEST(mp4_what_cannot_be_played_is_refused_with_a_reason)
     const Bytes type = box("ftyp", Writer().text("M4A ").be(0, 4).data);
     refused(joined({ type, box("moov", box("mvhd", Bytes(100, 0))) }), Fault::Unsupported);
     refused(joined({ type, box("mdat", Bytes(5000, 1)) }), Fault::Damaged);
+    // A rate that nobody plays, and an edit whose length cannot even be counted at it.
+    Packed wild = packed;
+    std::fill_n(wild.config.end() - 4, 4, uint8_t(0xFF));
+    refused(makeMp4(wild, sound, { .units = 1, .kept = int64_t(0xFFFFFFFF) * 44100, .clock = 1 }), Fault::Unsupported);
     // Made for streaming: the list is empty, and the packets are told with each piece.
     Bytes movie = makeMovie({ packed.config, {}, {} }, sound, {}, 0);
     movie = box("moov", joined({ Bytes(movie.begin() + 8, movie.end()), box("mvex", Bytes(8, 0)) }));

@@ -114,9 +114,8 @@ repair, not a choice) reads as the default once and is stamped. The key is per m
 transfer.
 
 The native core's current ABI is owned by `native/core/src/abi.h`. It probes `VK_EXT_mesh_shader`, reports it in the
-device facts and draws a pass's mesh-shader form where the device has it, its vertex form elsewhere
-(`Docs/Tasks/Design/N6_7_Mesh.md`; Waveform's floor stones are the first use), and it recovers from device loss on Qt's
-threaded render loop.
+device facts and draws mesh-shader passes (`Docs/Tasks/Design/N6_7_Mesh.md`; Waveform's floor stones are the first use,
+the ice ceiling is the next), and it recovers from device loss on Qt's threaded render loop.
 
 Native program, shader-interface, target, mesh/buffer, compute and post-stage contracts are in
 `Docs/Future_Work/Native_Core_P3_Decisions.md` D12–D17. `Docs/Tasks/NativeCore.md` and `NativeModes.md` own their
@@ -1476,14 +1475,14 @@ writes, EOF at its death), so both platforms and every start method behave alike
   `os._exit(0)` (it holds no file, shared memory or state of its own).
 - Every new multiprocessing child uses one of these two. Never a polling timer, a zero-timeout `is_alive()` loop, a
   heartbeat-from-parent deadline or a copy of the watch. (The diagnostics handle-attribution sidecar already waits on
-  its target's process handle and needs neither; Studio clip workers are `QProcess` children with their own
-  `ui/studio/worker_lifetime.py`.)
-- Decided (lead's helper, 12 Dec): no Windows Job object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) for supervisor or
-  parser children, because every observed orphan was idle in a queue wait (not native code), the sentinel covers both
-  platforms where a Job object would be a Windows-only second mechanism, worker native work (decode, prescale, capture
-  reads) returns in bounded time and then reaches the watch, and the one unbounded exit wait we can name (the response
-  feeder flushing into a pipe nobody reads) is cancelled. Reopen only on a worker seen alive after its parent with a
-  native stack; then move `ui/studio/worker_lifetime.WorkerTree` into `core/process` and share it, never copy it.
+  its target's process handle and needs neither; Studio clip workers, the Theme Studio's preview and the preparer of the
+  shaders are bound by `core/process/worker_lifetime.py`.)
+- Decided (lead's helper, 12 Dec): no Windows Job object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) for supervisor or parser
+  children, because every observed orphan was idle in a queue wait (not native code), the sentinel covers both platforms
+  where a Job object would be a Windows-only second mechanism, worker native work (decode, prescale, capture reads)
+  returns in bounded time and then reaches the watch, and the one unbounded exit wait we can name (the response feeder
+  flushing into a pipe nobody reads) is cancelled. Reopen only on a worker seen alive after its parent with a native
+  stack; then use `core/process/worker_lifetime.WorkerTree`, never a copy of it.
 - Bars: `tests/test_worker_parent_death.py` (a real supervised parent hard-killed, every child gone within 5 s; the
   negative control with the watch disabled in its children only outlives the bound).
 

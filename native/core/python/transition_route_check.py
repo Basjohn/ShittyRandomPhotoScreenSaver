@@ -988,18 +988,18 @@ def _program_pass_names(scene) -> tuple[list, str]:
     return [], "none"
 
 
-def _scene_passes(core, scene, host, clock, run, api: str = "opengl") -> tuple[dict, dict]:
+def _scene_passes(core, scene, host, clock, run) -> tuple[dict, dict]:
     """N5.2h: the record timed per unit (``stage_control("time_scene_passes")``: each run with its primes, passes and
     the pass's own resolves; its nearest copies; its self mips; each compute, step and the texture chains) against the
     whole record (the Surface figure) in alternating blocks over the same frames. The off blocks are the control: no
     scene-pass figure without the switch, and the Surface figure with it off only. A module without the switch:
     ``available`` False, nothing judged."""
-    from rendering.native.gpu_timing import GPU_UNIT_PARTS
+    from rendering.native.gpu_timing import GPU_RUN_PARTS, GPU_UNIT_PARTS
 
     if not core.module.stage_control("time_scene_passes", False):
         return {"available": False}, {}
-    # N5.2h successor: a scene run's parts (its opening, each pass, its end-of-pass resolves; OpenGL) as a third block,
-    # against the runs timed whole (the units block) on the same frames; a module without the control runs two blocks.
+    # N5.2h successor: a scene run's parts (its opening, each pass, its end-of-pass resolves) as a third block, against
+    # the runs timed whole (the units block) on the same frames; a module without the control runs two blocks.
     parts_available = bool(core.module.stage_control("time_scene_run_parts", False))
     names, names_from = _program_pass_names(scene)
     modes = ("units", "parts", "off") if parts_available else ("units", "off")
@@ -1055,22 +1055,21 @@ def _scene_passes(core, scene, host, clock, run, api: str = "opengl") -> tuple[d
               "scene_passes_control_has_none": not any(s.kind == 5 for s in timed["off"]) and bool(whole)}
     if parts_available:
         part_units, part_frames, _count = by_units(timed["parts"])
-        run_parts = {5, 6, 7}
-        has_parts = any(s.kind == 5 and s.part in run_parts for s in timed["parts"])
+        has_parts = any(s.kind == 5 and s.part in GPU_RUN_PARTS for s in timed["parts"])
         record["run_parts"] = part_units
         record["run_parts_sum_per_frame"] = blc._ms_stats(list(part_frames.values()))
         record["qrhi_frame_gpu_run_parts"] = blc._ms_stats(
             [s.nanoseconds / 1e6 for s in timed["parts"] if s.kind == 0])
-        # The parts are OpenGL's only (Vulkan keeps the unit: a bracket inside its pass needs an ExternalContent pass).
         # The control: the units block (runs timed whole) holds no part, and the parts cover the units (no work of a
         # run left outside its parts: their sum per frame is no less than the units' median, less timing noise,
         # RUN_PARTS_SUM_TOLERANCE). Brackets inside a pass serialise it, so the parts add time that grows with the
-        # pass (measured +0.04-0.05 ms at 1440p, +0.15-0.17 ms at 4K on crumble_both_4x): reported as
+        # pass (measured +0.04-0.05 ms at 1440p, +0.15-0.17 ms at 4K on crumble_both_4x, on OpenGL): reported as
         # run_parts_overhead_ms, never judged, as the parts are attribution and the units carry the cost.
         units_ms = record["units_sum_per_frame"].get("median_ms")
         parts_ms = record["run_parts_sum_per_frame"].get("median_ms")
-        checks["run_parts_on_opengl_only"] = has_parts == (api == "opengl")
-        checks["run_parts_control_has_none"] = not any(s.kind == 5 and s.part in run_parts for s in timed["units"])
+        checks["run_parts_timed"] = has_parts
+        checks["run_parts_control_has_none"] = not any(
+            s.kind == 5 and s.part in GPU_RUN_PARTS for s in timed["units"])
         if has_parts:
             record["run_parts_sum_against_units"] = round(parts_ms / units_ms, 4) if units_ms and parts_ms else None
             record["run_parts_overhead_ms"] = round(parts_ms - units_ms, 4) if units_ms and parts_ms else None
@@ -1278,7 +1277,7 @@ def round_cost(core, engine, app, api: str, variants) -> dict:
                     facts[f"{label}_{variant}"]["scene_clear_control"] = control
                     checks.update({f"{label}_{variant}_scene_{k}": v for k, v in control_checks.items()})
                 if variant in SCENE_PASS_VARIANTS:
-                    units, unit_checks = _scene_passes(core, scene, host, clock, run, api)
+                    units, unit_checks = _scene_passes(core, scene, host, clock, run)
                     facts[f"{label}_{variant}"]["scene_passes"] = units
                     checks.update({f"{label}_{variant}_{k}": v for k, v in unit_checks.items()})
                 checks[f"{label}_{variant}_timed"] = len(surface) >= COST_FRAMES // 2

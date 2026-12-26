@@ -1,5 +1,6 @@
 // The native Spectrum (N2.5): spectrum.h has the contract.
 #include "spectrum.h"
+#include "frame_work.h"
 #include "gl_sampler_state.h"
 #include "job_service.h" // jobClockNs
 
@@ -821,30 +822,30 @@ bool SpectrumContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &targ
     Resources &r = *m_res;
     QRhiResourceUpdateBatch *updates = rhi->nextResourceUpdateBatch();
     if (!r.staticUploaded) {
-        updates->uploadStaticBuffer(r.vertices.get(), kFullTriangle);
+        uploadStaticBufferCounted(updates, r.vertices.get(), kFullTriangle);
         const ConventionsBlock conventions = targetConventions(rhi); // F1, F2: a target the core owns
-        updates->updateDynamicBuffer(r.conventions.get(), 0, sizeof(ConventionsBlock), &conventions);
+        updateDynamicBufferCounted(updates, r.conventions.get(), 0, sizeof(ConventionsBlock), &conventions);
         r.staticUploaded = true;
     }
     if (draw)
-        updates->updateDynamicBuffer(r.uniforms.get(), 0, quint32(m_block.size()), m_block.constData());
+        updateDynamicBufferCounted(updates, r.uniforms.get(), 0, quint32(m_block.size()), m_block.constData());
     const QSize size = target.texture->pixelSize();
     const QRhiViewport viewport(0, 0, float(size.width()), float(size.height()));
     const QRhiCommandBuffer::VertexInput input(r.vertices.get(), 0);
-    cb->beginPass(target.renderTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, updates);
+    beginPassCounted(cb, target.renderTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, updates);
     setGraphicsPipelineAdopting(cb, r.clearPipeline.get());
     cb->setViewport(viewport);
     cb->setShaderResources();
     cb->setVertexInput(0, 1, &input);
-    cb->draw(3);
+    drawCounted(cb, 3);
     if (draw) {
         setGraphicsPipelineAdopting(cb, r.pipeline.get());
         cb->setViewport(viewport);
         cb->setShaderResources();
         cb->setVertexInput(0, 1, &input);
-        cb->draw(3);
+        drawCounted(cb, 3);
     }
-    cb->endPass();
+    endPassCounted(cb);
     if (draw) {
         m_drawnTexture = target.texture.get();
         m_drawnSize = size;

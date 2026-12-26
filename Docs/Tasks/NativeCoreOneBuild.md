@@ -211,7 +211,7 @@ ABI 90 and 91.
   ten. `core/visualizer_engine/native_schema.py` and `geometry_arena.py` repeated the core's numbers as `mode.py` and
   `scene_targets.py` did, and a list of some of them would have left the next one out unseen.
 - [x] The core's record limits have a name in `mode_schema.h`, and one bit a pass is held by the compiler
-  (`static_assert` in `mode_content.h`). The samples' limit had its name already, `kMaxSceneSamples`.
+  (`static_assert` in `mode_program.h`). The samples' limit had its name already, `kMaxSceneSamples`.
 - [x] Eight test files read limits out of the C++ text. That is gone: the numbers are compared once, by the module, and
   what a program needs is held against Python's name, without a card.
 
@@ -334,7 +334,8 @@ module is not built yet, so nothing of it has run):
       list in flight, a listed compile that fails, the preparer's thread.
 - [x] `pipeline_door_check.py --rounds prepare` looked for the prepared pipelines in a program that ran before them,
       which no driver answers ([measured](Design/Shader_Preparation.md#what-was-measured-first)). It starts a new one.
-- [ ] The app's end must not wait for a list's compile: it is the app's part of the design (its end by
+- [~] The app's end must not wait for a list's compile (built 26 December, [what was
+  measured](Design/Shader_Preparation.md#as-built)): it is the app's part of the design (its end by
       `pipelines_in_flight`), and comes before the first list too.
 
 **For the lead:** `tests/test_native_core_pipelines.py` and `tests/test_native_core_jobs.py` on the new module, then on

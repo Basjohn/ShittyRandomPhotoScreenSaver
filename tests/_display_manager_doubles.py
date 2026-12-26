@@ -202,6 +202,7 @@ def visualizer_host_double(**members: Any) -> SimpleNamespace:
             presentation=None, renderer_prepared=lambda _mode, _activation: True,
             renderer_preparation_progress=lambda _mode, _activation: 0,
             renderer_preparation_running=lambda _mode, _activation: False,
+            renderer_units_left=lambda _mode, _activation: (0, 0),
             renderer_reveals_on_drawn_frame=lambda _mode: False))
     surface.update(members)
     return SimpleNamespace(**surface)

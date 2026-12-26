@@ -150,6 +150,7 @@ class EngineSession:
         # activation, technical cache, logical and presentation kwargs. None: the offline request (the gates).
         self._activation = dict(activation) if activation is not None else None
         self._stack = contextlib.ExitStack()
+        self._stack.callback(self._end_engine)     # LIFO: the last, when nothing of the session runs any more
         # The session's authored clock follows its inputs' own timestamps (each input carries the time it was
         # produced), so the worker ticks the same frames whatever its scheduling. Live sessions pin only
         # the authored clock: ``time.*`` stays the process's own (audit H6), so a tick that read a wall clock would
@@ -968,6 +969,17 @@ class EngineSession:
 
     def close(self) -> None:
         self._stack.close()
+
+    def _end_engine(self) -> None:
+        """The beat engine is a ``QObject`` in this session's and its controller's cycles, and no event loop runs here to
+        end it later: it ends now, on the thread that made it, never on whichever thread collects next (R-318)."""
+        engine = self.__dict__.get("_engine")
+        if engine is None:
+            return                                 # it failed before it had one
+        import shiboken6
+
+        if shiboken6.isValid(engine):
+            shiboken6.delete(engine)
 
 
 class VisualizerEngineWorker(BaseWorker):

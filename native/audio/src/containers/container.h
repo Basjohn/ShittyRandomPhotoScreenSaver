@@ -7,6 +7,14 @@
 
 namespace srpss_audio {
 
+// On the way to a place a file is halved until so few bytes are left, and read from there on. The files of the search that
+// learns are small, and it is to find its way through the halving, too.
+#ifdef SRPSS_AUDIO_SEARCH
+constexpr uint64_t kReadThrough = 1024;
+#else
+constexpr uint64_t kReadThrough = 65536;
+#endif
+
 enum class Step : uint8_t { Packet, End, Failed };
 
 // Behind a damaged place a song goes on if good sound comes again within this many seconds of its own time. Where a single

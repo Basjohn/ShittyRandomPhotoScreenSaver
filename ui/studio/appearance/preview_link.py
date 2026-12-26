@@ -24,6 +24,7 @@ from PySide6.QtGui import QGuiApplication, QImage
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from core.logging.logger import get_logger
+from core.shader_preparation import running
 from ui.studio.appearance.preview_protocol import (
     Finding, FrameNotice, ProtocolError, Search, Unpacker, ViewRequest, pack,
 )
@@ -124,7 +125,7 @@ class PreviewLink(QObject):
         self._search: Search | None = None                  # asked and not yet answered
         self._searches = 0
         self._last_words: list[str] = []
-        from ui.studio.worker_lifetime import WorkerTree
+        from core.process.worker_lifetime import WorkerTree
 
         self._tree = WorkerTree()
         self._server = QLocalServer(self)
@@ -162,6 +163,7 @@ class PreviewLink(QObject):
         for variable in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
             environment.insert(variable, str(folder / "user"))
         self._process.setProcessEnvironment(environment)
+        running.tell(self, True, running.A_THEME_PREVIEW)   # whoever compiles ahead stops: they share a program's name
         self._starting = True                               # a process that cannot be started says so in here
         self._process.start(*host_command(start_file))
         self._starting = False
@@ -392,6 +394,7 @@ class PreviewLink(QObject):
 
     def _forget(self) -> None:
         """The process is gone: so are its block, its folder and the hold on this object."""
+        running.tell(self, False, running.A_THEME_PREVIEW)
         self._quit_bound.stop()
         self._tree.close()
         self._release_memory()

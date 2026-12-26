@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
+
+
+def _sources(root: Path):
+    """Never into a folder whose name begins with a dot: scratch, evidence and worktrees hold whole copies of the tree."""
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = [name for name in dirs if not name.startswith(".") and name != "__pycache__"]
+        yield from (Path(folder) / name for name in files if name.endswith(".py"))
 
 
 def test_no_widgetposition_prefixes_outside_tests() -> None:
     repo_root = Path(__file__).resolve().parents[1]
     violations: list[Path] = []
 
-    for path in repo_root.rglob("*.py"):
+    for path in _sources(repo_root):
         # Allow dedicated regression tests to exercise legacy strings explicitly.
         try:
             rel = path.relative_to(repo_root)

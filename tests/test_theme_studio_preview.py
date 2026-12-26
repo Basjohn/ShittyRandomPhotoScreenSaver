@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+from types import SimpleNamespace
 
 import numpy as np
 from PySide6.QtCore import QCoreApplication, QEventLoop, QProcess
@@ -253,6 +254,67 @@ def test_a_process_that_cannot_start_raises_and_leaves_nothing(app, cache, monke
     with pytest.raises(RuntimeError):
         link.start()
     assert said == [] and link._folder is None and not link.running
+
+
+def test_the_preview_takes_no_programs_name(monkeypatch, tmp_path):
+    """Its lists' folder is not known yet where its instance is made, and it judges and prepares nothing. Told by what it
+    starts its backend with, in this process: a real one that took it would do so in the user's own cache."""
+    import json
+
+    from rendering.quick import bootstrap
+    from ui.studio.appearance import preview_host
+
+    class FarEnough(Exception):
+        pass
+
+    started: list = []
+
+    def start_quick_backend(**how):
+        started.append(how.get("before_instance"))
+        raise FarEnough
+
+    start_file = tmp_path / "start.json"
+    start_file.write_text(json.dumps({"backend": "vulkan"}), encoding="utf-8")
+    with monkeypatch.context() as here, pytest.raises(FarEnough):
+        here.setattr("core.process.worker_lifetime.die_with_parent", lambda: None)
+        here.setattr("PySide6.QtWidgets.QApplication", lambda _arguments: SimpleNamespace(
+            setQuitOnLastWindowClosed=lambda _on: None, setEffectEnabled=lambda *_effect: None))
+        here.setattr(bootstrap, "configure_quick_graphics", lambda **_how: None)
+        here.setattr(bootstrap, "start_quick_backend", start_quick_backend)
+        here.setattr(preview_host.logging, "basicConfig", lambda **_how: None)
+        preview_host.main([str(start_file)])
+    assert started == [None]
+
+
+@pytest.mark.parametrize("end", ("asked to go", "gone by itself", "never there"))
+def test_as_long_as_the_preview_lives_the_process_knows_it(app, cache, monkeypatch, tmp_path, end):
+    """Nothing is compiled ahead meanwhile (``shaders_ahead``): it draws under this program's name."""
+    from core.shader_preparation import running
+
+    script = tmp_path / "preview.py"
+    script.write_text("import time\ntime.sleep(60)" if end == "asked to go" else "", encoding="utf-8")
+    monkeypatch.setattr(pl, "host_command", lambda start: (
+        str(tmp_path / "no such program.exe") if end == "never there" else sys.executable, [str(script)]))
+    heard: list = []
+    hear_no_more = running.on_change(lambda what, runs: heard.append((what, runs)))
+    link = pl.PreviewLink(pipeline_cache=cache, themes=ROOT / "themes", backend="vulkan")
+    try:
+        if end == "never there":
+            with pytest.raises(RuntimeError):
+                link.start()
+        else:
+            link.start()
+            assert running.any_runs(running.A_THEME_PREVIEW)
+            if end == "asked to go":
+                link.close()
+        until = time.monotonic() + 20.0
+        while running.any_runs(running.A_THEME_PREVIEW):
+            assert time.monotonic() < until
+            QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 20)
+        assert not link.running
+        assert heard == [(running.A_THEME_PREVIEW, True), (running.A_THEME_PREVIEW, False)]
+    finally:
+        hear_no_more()
 
 
 def test_the_executable_is_its_own_preview_process(start, monkeypatch):

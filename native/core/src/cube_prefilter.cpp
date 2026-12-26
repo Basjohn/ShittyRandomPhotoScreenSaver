@@ -1,5 +1,6 @@
 // The scene probe's prefilter (ABI 42): cube_prefilter.h has the contract.
 #include "cube_prefilter.h"
+#include "frame_work.h"
 #include "gl_sampler_state.h"
 
 #include "conventions.h"
@@ -189,12 +190,12 @@ bool CubePrefilter::record(QRhi *rhi, QRhiCommandBuffer *cb, SceneTargets::Targe
                 std::memcpy(block + kRotations + 4, &sourceLod, 4);
                 std::memcpy(block + kRotations + 8, &face, 4);
                 std::memcpy(block + kRotations + 12, &levelSide, 4);
-                updates->updateDynamicBuffer(m_block.get(), quint32((level * kCubeFaces + f)) * m_slot, kBlockBytes,
-                                             block);
+                updateDynamicBufferCounted(updates, m_block.get(), quint32((level * kCubeFaces + f)) * m_slot,
+                                           kBlockBytes, block);
             }
         }
         const ConventionsBlock conventions = targetConventions(rhi);
-        updates->updateDynamicBuffer(m_block.get(), m_slot * kSlots, kConventionsBytes, &conventions);
+        updateDynamicBufferCounted(updates, m_block.get(), m_slot * kSlots, kConventionsBytes, &conventions);
         m_written = true;
         m_generation = t.generation;
     }
@@ -205,15 +206,15 @@ bool CubePrefilter::record(QRhi *rhi, QRhiCommandBuffer *cb, SceneTargets::Targe
         const int levelSide = qMax(1, side >> level);
         const QRect whole(0, 0, levelSide, levelSide);
         for (int f = 0; f < kCubeFaces; ++f) {
-            cb->beginPass(t.stageTarget[level][f].get(), QColor(0, 0, 0, 255), { 1.0f, 0 }, updates);
+            beginPassCounted(cb, t.stageTarget[level][f].get(), QColor(0, 0, 0, 255), { 1.0f, 0 }, updates);
             updates = nullptr;
             setGraphicsPipelineAdopting(cb, m_pipeline.get());
             setViewportAndScissor(cb, whole);
             const QRhiCommandBuffer::DynamicOffset offset { 0, quint32((level * kCubeFaces + f)) * m_slot };
             adoptMultisampleSamplerState(m_bindings.get());
             cb->setShaderResources(m_bindings.get(), 1, &offset);
-            cb->draw(3);
-            cb->endPass();
+            drawCounted(cb, 3);
+            endPassCounted(cb);
         }
         // The level's six faces into the cube (its level L - 1 was copied before this level's passes read it).
         QRhiResourceUpdateBatch *copy = rhi->nextResourceUpdateBatch();
@@ -222,13 +223,13 @@ bool CubePrefilter::record(QRhi *rhi, QRhiCommandBuffer *cb, SceneTargets::Targe
             description.setSourceLayer(f);
             description.setDestinationLayer(f);
             description.setDestinationLevel(level);
-            copy->copyTexture(t.colour[0].get(), t.stage[level].get(), description);
+            copyTextureCounted(copy, t.colour[0].get(), t.stage[level].get(), description);
             ++copies;
         }
-        cb->resourceUpdate(copy);
+        resourceUpdateCounted(cb, copy);
     }
     if (updates)
-        cb->resourceUpdate(updates);          // nothing was drawn (no level to make): the uploads still go
+        resourceUpdateCounted(cb, updates);   // nothing was drawn (no level to make): the uploads still go
     countCubePrefilter(copies);
     return true;
 }

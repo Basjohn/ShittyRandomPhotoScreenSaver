@@ -1,4 +1,5 @@
 #include "backdrop.h"
+#include "frame_work.h"
 #include "gl_sampler_state.h"
 
 #include "composite.h"    // windowFramebufferPixels
@@ -496,7 +497,7 @@ void BackdropPyramid::writeBlocks(QRhiResourceUpdateBatch *updates, const QSize 
                 float(origin.y()));
         putVec4(&block, r.offsets.seedLayer, float(layer.width()), float(layer.height()), rowsUp ? 1.0f : 0.0f,
                 float(m_request.dimmingKeep));
-        updates->updateDynamicBuffer(r.blocks[i].get(), 0, quint32(block.size()), block.constData());
+        updateDynamicBufferCounted(updates, r.blocks[i].get(), 0, quint32(block.size()), block.constData());
     }
     QMutexLocker lock(&m_mutex);
     m_lastLayer = layer;
@@ -509,21 +510,22 @@ bool BackdropPyramid::clearOutput(QRhi *rhi, QRhiCommandBuffer *cb, QString *err
     Resources &r = *m_res;
     QRhiResourceUpdateBatch *updates = rhi->nextResourceUpdateBatch();
     if (!r.staticUploaded) {
-        updates->uploadStaticBuffer(r.vertices.get(), kFullTriangle);
+        uploadStaticBufferCounted(updates, r.vertices.get(), kFullTriangle);
         r.staticUploaded = true;
     }
     primeForLoad(rhi, cb, QList<QRhiTexture *> { r.output.get() });
     const QRhiCommandBuffer::VertexInput input(r.vertices.get(), 0);
     for (int level = 0; level < 2; ++level) {
         const QSize size = r.outputTarget[level]->pixelSize();
-        cb->beginPass(r.outputTarget[level].get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, level == 0 ? updates : nullptr);
+        beginPassCounted(cb, r.outputTarget[level].get(), QColor(0, 0, 0, 0), { 1.0f, 0 },
+                         level == 0 ? updates : nullptr);
         setGraphicsPipelineAdopting(cb, r.clearPipeline.get());
         cb->setViewport(QRhiViewport(0, 0, float(size.width()), float(size.height())));
         adoptMultisampleSamplerState(r.clearBindings.get());
         cb->setShaderResources(r.clearBindings.get());
         cb->setVertexInput(0, 1, &input);
-        cb->draw(3);
-        cb->endPass();
+        drawCounted(cb, 3);
+        endPassCounted(cb);
     }
     Q_UNUSED(error);
     m_outputClear = true;
@@ -595,7 +597,7 @@ bool BackdropPyramid::record(QRhi *rhi, QRhiCommandBuffer *cb, const Surface *so
     }
     QRhiResourceUpdateBatch *updates = rhi->nextResourceUpdateBatch();
     if (!r.staticUploaded) {
-        updates->uploadStaticBuffer(r.vertices.get(), kFullTriangle);
+        uploadStaticBufferCounted(updates, r.vertices.get(), kFullTriangle);
         r.staticUploaded = true;
     }
     writeBlocks(updates, layer, source->origin());
@@ -621,14 +623,14 @@ bool BackdropPyramid::record(QRhi *rhi, QRhiCommandBuffer *cb, const Surface *so
                                    : p.destination == kOutputHeavy ? r.outputTarget[1].get()
                                                                    : r.targets[p.destination].renderTarget.get();
         const QSize size = target->pixelSize();
-        cb->beginPass(target, QColor(0, 0, 0, 0), { 1.0f, 0 }, i == 0 ? updates : nullptr);
+        beginPassCounted(cb, target, QColor(0, 0, 0, 0), { 1.0f, 0 }, i == 0 ? updates : nullptr);
         setGraphicsPipelineAdopting(cb, r.pipelines[int(p.kind)].get());
         cb->setViewport(QRhiViewport(0, 0, float(size.width()), float(size.height())));
         adoptMultisampleSamplerState(r.bindings[i].get());
         cb->setShaderResources(r.bindings[i].get());
         cb->setVertexInput(0, 1, &input);
-        cb->draw(3);
-        cb->endPass(i == kPassCount - 1 ? readbacks : nullptr);
+        drawCounted(cb, 3);
+        endPassCounted(cb, i == kPassCount - 1 ? readbacks : nullptr);
     }
     m_builtFrom = drawn;
     m_outputClear = false;
@@ -662,11 +664,11 @@ void BackdropPyramid::startReadback(QRhi *rhi, QRhiResourceUpdateBatch *updates)
     for (int i = 0; i < count; ++i) {
         raw->results[i].completed = [raw]() { raw->pending.fetchAndAddOrdered(-1); };
         if (i < kTargets) {
-            updates->readBackTexture(QRhiReadbackDescription(r.targets[i].texture.get()), &raw->results[i]);
+            readBackTextureCounted(updates, QRhiReadbackDescription(r.targets[i].texture.get()), &raw->results[i]);
         } else {
             QRhiReadbackDescription description(r.output.get());
             description.setLevel(i == int(BackdropLevel::Light) ? 0 : 1);
-            updates->readBackTexture(description, &raw->results[i]);
+            readBackTextureCounted(updates, description, &raw->results[i]);
         }
     }
     // R-282 audit: whoever drops it, QRhi completes it

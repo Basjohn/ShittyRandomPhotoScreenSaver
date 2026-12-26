@@ -15,6 +15,12 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   Settings window: the [Visualizer Studio](Reference/Visualizer_Studio.md), saving through Settings' canonical
   preset/Custom authority, and the [Theme Studio](Architecture/Settings_Theme_Architecture.md#theme-studio). No
   retired presenter fallback, duplicated scene authority or new presentation polling loop.
+- **Every QObject has an owner that ends it (R-318):** one that Python made without a C++ parent is ended by Python's
+  collector as soon as it hangs in a cycle, on whichever thread collects, and that corrupts the heap. Give it a parent
+  that lives as long, or end it with a Python call of `deleteLater()` (never a signal connected to `obj.deleteLater`,
+  which leaves it Python's). A child of the application stays until the program ends: whoever makes one closes it.
+  `tests/test_qt_objects_end_on_their_thread.py` counts what is left over; `tools/qt_garbage_census.py` does so for any
+  test.
 - **PySide tree walks and delayed callbacks (R-270, AC-10):** `findChildren`/`findChild` are not read-only: they
   re-parent every wrapper they return under the walked one, so never walk a whole tree with them from a long-lived root
   or while a child awaits `deleteLater`; use `engine.runtime_destruction.qobject_descendants`. Likewise `.screen()`
@@ -35,9 +41,9 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
   interruption. Follow [Linux Compatibility](Guardrails/Linux_Compatibility.md) for platform/build/WSL
   isolation and evidence limits; `Linux_Plan.md` owns live Linux work.
 - <a id="hardware-we-never-have"></a>**A native Linux machine, an AMD card and an Intel card are never a test, a box or
-  a gate** (operator, 26 Dec: "impossible and will never be done, we do best effort, test that code is correct and wsl2
-  what we can"; said before on 8 and 23 Dec). Nothing is "owed", "awaiting validation" or `[~]` for want of one, and
-  nothing waits for one. In its place: code written from the makers' own pages; its decisions proved on pretended
+  a gate** (operator, 8, 23 and 26 Dec: such tests are impossible and will never be done; we do our best, check that the
+  code is right and use WSL2 for what it can show). Nothing is "owed", "awaiting validation" or `[~]` for want of one,
+  and nothing waits for one. In its place: code written from the makers' own pages; its decisions proved on pretended
   devices and on GitHub's Windows and Linux machines; Debian under WSL2 for what it can show, where Mesa's software
   driver is the second opinion on anything a driver may decide for itself; and a gentle end with one plain log line, so
   a user's report says where to start. A page names such a limit once, as a limit.
@@ -61,8 +67,14 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
     transition names its backends (Vulkan alone unless it says otherwise); a control names what it needs. A mode or
     preset that needs more than this run has is stepped over, shown greyed with its reason, and the stored choice is
     never rewritten. Owner: [What this run can draw](Contracts.md#what-this-run-can-draw).
-  - **A Vulkan card may lack an ability too** (mesh shaders): the same declaration covers it, and a declared limit is
-    read from the device, never assumed from this machine's card.
+  - **One version of everything (operator, 26 Dec 2026): stop thinking about graphics cards that do not exist, do not
+    cover every possible weakness of one, make no two versions of an effect or mode, and let nothing of the kind hold
+    the product back.** Mesh shaders, variable rate shading and whatever else the core uses count as present: every card
+    that matters has them. No effect or mode gets a second, simpler form; no design, brief, proof or report weighs a
+    card that lacks one. A missing ability is only declared, as above, so that the feature is greyed and never crashes.
+    **What exists stays:** no working function or finished work is removed unless it is debt or useless; OpenGL is not
+    made worse and no time goes into making it better: it is kept working and gets no new Vulkan features (operator, the
+    same day).
   - A Python-driven Vulkan or D3D renderer stays forbidden. Variable rate shading, DLSS and FSR, and what counts as a
     loss, follow the [performance contract](Guardrails/Performance_Optimization_Contract.md).
 - **Native core first (operator, 16 Dec 2026: "We moved to the core for a reason, we built it for a reason, to avoid

@@ -1,5 +1,6 @@
 // Compute passes (N3.3, D16): compute_passes.h has the contract.
 #include "compute_passes.h"
+#include "frame_work.h"
 #include "gl_sampler_state.h"
 #include "rhi_owned.h"
 
@@ -583,7 +584,7 @@ std::shared_ptr<StorageReadback> ModeStorage::startReadback(QRhiResourceUpdateBa
         set->firstResult.append(r);
         set->resultCount.append(1);
         set->results[r].completed = completed;
-        updates->readBackBuffer(b->buffer.get(), 0, b->bytes, &set->results[r]);
+        readBackBufferCounted(updates, b->buffer.get(), 0, b->bytes, &set->results[r]);
         ++r;
     }
     for (const Image *i : m_images) {
@@ -602,7 +603,7 @@ std::shared_ptr<StorageReadback> ModeStorage::startReadback(QRhiResourceUpdateBa
             QRhiReadbackDescription rb(i->texture.get());
             rb.setLayer(slice);              // a 3D image's slice (the harness box settles QRhi's reading of it)
             set->results[r].completed = completed;
-            updates->readBackTexture(rb, &set->results[r]);
+            readBackTextureCounted(updates, rb, &set->results[r]);
             ++r;
         }
     }
@@ -631,7 +632,7 @@ QList<QByteArray> ModeStorage::seed(QRhiResourceUpdateBatch *updates, const QLis
                     m_ops[kept++] = m_ops[k];
             }
             m_opCount = kept;
-            updates->uploadStaticBuffer(b->buffer.get(), 0, b->bytes, p.data.constData());
+            uploadStaticBufferCounted(updates, b->buffer.get(), 0, b->bytes, p.data.constData());
             m_uploaded = true;                // the batch goes to the command buffer even with no kernel left
             seeded.append(name);
         }
@@ -703,7 +704,7 @@ ModeStorage::Buffer *emptyGeometry(QRhi *rhi, QRhiResourceUpdateBatch *updates, 
     if (!made->create())
         return nullptr;
     static const char zeros[16] = {};
-    updates->uploadStaticBuffer(made.get(), 0, 16, zeros);
+    uploadStaticBufferCounted(updates, made.get(), 0, 16, zeros);
     ModeStorage::Buffer *b = new ModeStorage::Buffer;
     b->decl = decl;
     b->bytes = 16;
@@ -824,7 +825,7 @@ bool ModeStorage::syncGeometry(QRhi *rhi, QRhiResourceUpdateBatch *updates, cons
             *waiting = *waiting || !slot->current;
             continue;
         }
-        updates->uploadStaticBuffer(made.get(), 0, quint32(bytes.size()), bytes.constData());
+        uploadStaticBufferCounted(updates, made.get(), 0, quint32(bytes.size()), bytes.constData());
         g_geometryUploads.fetchAndAddRelaxed(1);
         g_geometryResident.fetchAndAddRelaxed(1);
         Buffer *b = new Buffer;
@@ -1260,7 +1261,7 @@ bool ModeStorage::sync(QRhi *rhi, QRhiResourceUpdateBatch *updates, const QList<
             entries.append(QRhiTextureUploadEntry(s, 0, QRhiTextureSubresourceUploadDescription(zeros)));
         QRhiTextureUploadDescription description;
         description.setEntries(entries.cbegin(), entries.cend());
-        updates->uploadTexture(m->texture.get(), description);
+        uploadTextureCounted(updates, m->texture.get(), description);
         m_uploaded = true;
         g_imageZeroUploads.fetchAndAddRelaxed(1);
         Image *i = new Image;
@@ -1345,7 +1346,7 @@ QRhiResourceUpdateBatch *ModeStorage::recordEdges(QRhi *rhi, QRhiCommandBuffer *
     const auto groupsOf = [maxGroups](quint32 words) {
         return qMin((words + kStorageKernelGroup - 1) / kStorageKernelGroup, maxGroups);
     };
-    char *p = m_opBlocks ? m_opBlocks->beginFullDynamicBufferUpdateForCurrentFrame() : nullptr;
+    char *p = m_opBlocks ? beginBufferWriteCounted(m_opBlocks.get(), qint64(m_opCount) * m_opStride) : nullptr;
     if (p) {
         for (int k = 0; k < m_opCount; ++k) {
             const Op &op = m_ops[k];
@@ -1376,14 +1377,14 @@ QRhiResourceUpdateBatch *ModeStorage::recordEdges(QRhi *rhi, QRhiCommandBuffer *
             continue;
         // One QRhi compute pass an operation (D16 choice A): the clear before the copy into the same buffer is a
         // write-after-write QRhi barriers at the boundary.
-        cb->beginComputePass(pending);
+        beginComputePassCounted(cb, pending);
         pending = nullptr;
         setComputePipelineAdopting(cb, op.copy ? m_copy.get() : m_clear.get());
         const QRhiCommandBuffer::DynamicOffset offset { 0, quint32(k) * m_opStride };
         adoptMultisampleSamplerState(bindings.get());
         cb->setShaderResources(bindings.get(), 1, &offset);
-        cb->dispatch(int(groupsOf(op.words)), 1, 1);
-        cb->endComputePass();
+        dispatchCounted(cb, int(groupsOf(op.words)), 1, 1);
+        endComputePassCounted(cb);
         countComputePass();
         (op.copy ? g_copies : g_clears).fetchAndAddRelaxed(1);
     }

@@ -1,6 +1,9 @@
 // The upscalers (19 Dec 2026): see upscalers.h and Docs/Guides/Upscalers_DLSS_FSR.md.
 #include "upscalers.h"
 
+#include "frame_work.h"
+
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
@@ -12,6 +15,7 @@
 #include <QtCore/QList>
 #include <QtCore/QAtomicInteger>
 #include <QtCore/QHash>
+#include <QtCore/QMetaObject>
 #include <QtCore/QMutex>
 #include <QtCore/QThread>
 #include <QtCore/QDeadlineTimer>
@@ -1047,6 +1051,7 @@ namespace {
 // P3/P4: NGX is not thread safe (the SDK guide 5.2.4) and FFX's loader keeps process state, so each method's calls run
 // under its own process lock (UpscaleCallScope).
 QMutex *const g_upscaleCalls = new QMutex[kUpscaleMethodCount];
+QMutex &g_driverTurn = *new QMutex;                // UpscaleDriverScope's: taken before NGX's, never after it
 QAtomicInteger<int> g_upscaleWaitReady { 0 };      // stage_control upscale_wait_ready
 QAtomicInteger<int> g_upscaleLiftOnly { 0 };       // stage_control upscale_lift_only
 QAtomicInteger<int> g_upscaleRefuse { 0 };         // stage_control upscale_refuse_feature (ABI 89)
@@ -1120,14 +1125,33 @@ void dropFsrContext(void *context)
 }
 #endif
 
+struct Known
+{
+    quint64 instance = 0;
+    quint64 physical = 0;
+    void *gipa = nullptr;
+    void *gdpa = nullptr;
+    quint32 vendorId = 0;  // 0: a device the core did not make, whose card is not probed
+    QByteArrayList lacks;  // what NGX asked for and the device was made without (vulkan_context.cpp)
+    bool begun = false;    // methods may start on it: the windows of its start have their devices (startsDue)
+};
+
+// Why there is no DLSS on a device whose driver lacks what NGX asks for; empty where nothing is missing.
+[[maybe_unused]] QString dlssLacks(const Known &known)
+{
+    return known.lacks.isEmpty() ? QString()
+                                 : QStringLiteral("this graphics driver lacks %1, which DLSS needs")
+                                       .arg(QString::fromLatin1(known.lacks.join(QByteArrayLiteral(", "))));
+}
+
 // P3/P4: a method's initialisation on one device, off every frame path (low priority: CPU work the frames outrank).
 // DLSS: NGX initialised on the device (about 2 s). FSR: a warm context made and destroyed, so the render thread's
 // context is the runtime's later, quick one (FFX's upscaler backend is given no queue: it never submits).
 class UpscaleInitThread final : public QThread
 {
 public:
-    UpscaleInitThread(UpscaleMethod method, quint64 instance, quint64 physical, quint64 device, void *gipa, void *gdpa)
-        : m_method(method), m_instance(instance), m_physical(physical), m_device(device), m_gipa(gipa), m_gdpa(gdpa)
+    UpscaleInitThread(UpscaleMethod method, const Known &known, quint64 device)
+        : m_method(method), m_known(known), m_device(device)
     {
         setObjectName(method == UpscaleMethod::Dlss ? QStringLiteral("srpss-core-ngx-init")
                                                     : QStringLiteral("srpss-core-ffx-init"));
@@ -1138,11 +1162,8 @@ protected:
 
 private:
     UpscaleMethod m_method;
-    quint64 m_instance;
-    quint64 m_physical;
+    Known m_known;
     quint64 m_device;
-    void *m_gipa;
-    void *m_gdpa;
 };
 
 struct Held
@@ -1150,13 +1171,6 @@ struct Held
     UpscaleHold state = UpscaleHold::Pending;
     QString why;
     UpscaleInitThread *thread = nullptr; // joined and deleted at the device's release
-};
-struct Known
-{
-    quint64 instance = 0;
-    quint64 physical = 0;
-    void *gipa = nullptr;
-    void *gdpa = nullptr;
 };
 // g_held, g_known and g_wanted, held briefly (never across a method's call or a join).
 QMutex &g_heldMutex = *new QMutex;
@@ -1186,8 +1200,7 @@ QWaitCondition &g_initSettled = *new QWaitCondition;
 class UpscaleProbeThread final : public QThread
 {
 public:
-    UpscaleProbeThread(const Known &known, quint64 device, quint32 vendorId)
-        : m_known(known), m_device(device), m_vendorId(vendorId)
+    UpscaleProbeThread(const Known &known, quint64 device) : m_known(known), m_device(device)
     {
         setObjectName(QStringLiteral("srpss-core-upscale-probe"));
     }
@@ -1198,11 +1211,11 @@ protected:
 private:
     Known m_known;
     quint64 m_device;                  // a device on the physical device (FFX asks its versions through one)
-    quint32 m_vendorId;
 };
 
-struct Probe
+struct Probe                           // from the first device on its card
 {
+    bool begun = false;
     bool done = false;
     QJsonObject answer;                // {"dlss": {"available", "why"}, "fsr": {...}} once done
     UpscaleProbeThread *thread = nullptr; // joined and deleted at the release of a device on its physical device
@@ -1215,9 +1228,9 @@ QJsonObject probeAnswer(bool available, const QString &why)
     return QJsonObject { { QStringLiteral("available"), available }, { QStringLiteral("why"), why } };
 }
 
-QJsonObject probeDlss(const Known &known, quint32 vendorId)
+QJsonObject probeDlss(const Known &known)
 {
-    if (vendorId != kNvidia)
+    if (known.vendorId != kNvidia)
         return probeAnswer(false, QStringLiteral("DLSS needs an NVIDIA RTX graphics card"));
 #if defined(SRPSS_HAS_DLSS)
     const Bridge &b = bridge();
@@ -1239,10 +1252,11 @@ QJsonObject probeDlss(const Known &known, quint32 vendorId)
     if (supported & 2u)
         return probeAnswer(false, QStringLiteral("the graphics driver is too old for DLSS"));
     if (supported & 8u)
-        return probeAnswer(false, QStringLiteral("this Windows version is too old for DLSS"));
+        return probeAnswer(false, QStringLiteral("the operating system is too old for DLSS"));
     if (supported != 0u)
         return probeAnswer(false, QStringLiteral("the graphics driver offers no DLSS (0x%1)").arg(supported, 0, 16));
-    return probeAnswer(true, QString());
+    // NGX judged the card, its driver's version and the system, not what the driver has.
+    return probeAnswer(known.lacks.isEmpty(), dlssLacks(known));
 #else
     Q_UNUSED(known)
     return probeAnswer(false, QStringLiteral("DLSS is not built into this core"));
@@ -1285,7 +1299,7 @@ void UpscaleProbeThread::run()
         while (initPendingLocked(m_known.physical) && !deadline.hasExpired())
             g_initSettled.wait(&g_heldMutex, deadline);
     }
-    const QJsonObject answer { { QStringLiteral("dlss"), probeDlss(m_known, m_vendorId) },
+    const QJsonObject answer { { QStringLiteral("dlss"), probeDlss(m_known) },
                                { QStringLiteral("fsr"), probeFsr(m_known, m_device) } };
     QMutexLocker lock(&g_probeMutex);
     Probe &probe = g_probes[m_known.physical];
@@ -1293,34 +1307,61 @@ void UpscaleProbeThread::run()
     probe.done = true;
 }
 
-// Under no lock of ours: the probe of `physical` started once (a core with neither method answers at once).
-void startProbe(const Known &known, quint64 device, quint32 vendorId)
+// Under g_heldMutex (the device stays known meanwhile): its card's probe started once (a core with neither method answers
+// at once).
+void startProbeLocked(const Known &known, quint64 device)
 {
     QMutexLocker lock(&g_probeMutex);
-    if (g_probes.contains(known.physical))
-        return;
     Probe &probe = g_probes[known.physical];
+    if (probe.begun)
+        return;
+    probe.begun = true;
 #if defined(SRPSS_HAS_DLSS) || defined(SRPSS_HAS_FSR)
-    probe.thread = new UpscaleProbeThread(known, device, vendorId);
+    probe.thread = new UpscaleProbeThread(known, device);
     probe.thread->start(QThread::LowPriority);
 #else
-    probe.answer = QJsonObject { { QStringLiteral("dlss"), probeDlss(known, vendorId) },
+    probe.answer = QJsonObject { { QStringLiteral("dlss"), probeDlss(known) },
                                  { QStringLiteral("fsr"), probeFsr(known, device) } };
     probe.done = true;
 #endif
 }
 
-// Under g_heldMutex: the method's initialisation started on every known device not yet held.
+// Under g_heldMutex: the method's initialisation started on every device it may start on and not yet held.
 void startKnownLocked(UpscaleMethod method)
 {
     QHash<quint64, Held> &held = g_held[int(method)];
     for (auto it = g_known.cbegin(); it != g_known.cend(); ++it) {
-        if (held.contains(it.key()))
+        if (!it->begun || held.contains(it.key()))
             continue;
         Held h;
-        h.thread = new UpscaleInitThread(method, it->instance, it->physical, it.key(), it->gipa, it->gdpa);
+        h.thread = new UpscaleInitThread(method, *it, it.key());
         held.insert(it.key(), h).value().thread->start(QThread::LowPriority);
     }
+}
+
+// The windows made so far have their devices: the methods in use or wanted start on each, then the probe of its card.
+void startsDue()
+{
+    QMutexLocker lock(&g_heldMutex);
+    for (Known &known : g_known)
+        known.begun = true;
+    for (int m = 0; m < kUpscaleMethodCount; ++m) {
+        if (g_wanted[m] || !g_held[m].isEmpty())
+            startKnownLocked(UpscaleMethod(m));
+    }
+    for (auto it = g_known.cbegin(); it != g_known.cend(); ++it) {
+        if (it->vendorId != 0)
+            startProbeLocked(*it, it.key());
+    }
+}
+
+// Under no lock of ours, on any thread: startsDue once the GUI thread is back in its event loop (upscalers.h); now where
+// there is none.
+void startsSoon()
+{
+    QCoreApplication *app = QCoreApplication::instance();
+    if (!app || !QMetaObject::invokeMethod(app, []() { startsDue(); }, Qt::QueuedConnection))
+        startsDue();
 }
 
 void UpscaleInitThread::run()
@@ -1332,12 +1373,15 @@ void UpscaleInitThread::run()
         const Bridge &b = bridge();
         if (!b.init) {
             why = b.why.isEmpty() ? QStringLiteral("the NGX bridge is not loaded") : b.why;
+        } else if (!m_known.lacks.isEmpty()) {
+            why = dlssLacks(m_known);         // NGX would start, and refuse every feature
         } else {
             unsigned result = 0;
             UpscaleCallScope calls(UpscaleMethod::Dlss, false);
-            ok = b.init(reinterpret_cast<void *>(quintptr(m_instance)), reinterpret_cast<void *>(quintptr(m_physical)),
-                        reinterpret_cast<void *>(quintptr(m_device)), m_gipa, m_gdpa, WidePath { coreModuleDir() }.text,
-                        WidePath { ngxDataPath() }.text, &result);
+            ok = b.init(reinterpret_cast<void *>(quintptr(m_known.instance)),
+                        reinterpret_cast<void *>(quintptr(m_known.physical)),
+                        reinterpret_cast<void *>(quintptr(m_device)), m_known.gipa, m_known.gdpa,
+                        WidePath { coreModuleDir() }.text, WidePath { ngxDataPath() }.text, &result);
             if (!ok)
                 why = QStringLiteral("NGX refused the device (%1)").arg(hexResult(result));
         }
@@ -1347,14 +1391,13 @@ void UpscaleInitThread::run()
     } else {
 #if defined(SRPSS_HAS_FSR)
         UpscaleCallScope calls(UpscaleMethod::Fsr, false);
-        void *warm = makeFsrContext(m_physical, m_device, m_gdpa, QSize(64, 64), QSize(96, 96), &why);
+        void *warm = makeFsrContext(m_known.physical, m_device, m_known.gdpa, QSize(64, 64), QSize(96, 96), &why);
         ok = warm != nullptr;
         dropFsrContext(warm);
 #else
         why = QStringLiteral("AMD FSR is not built into this core");
 #endif
     }
-    Q_UNUSED(m_instance) Q_UNUSED(m_physical) Q_UNUSED(m_gipa) Q_UNUSED(m_gdpa)
     QMutexLocker lock(&g_heldMutex);
     QHash<quint64, Held> &held = g_held[int(m_method)];
     const auto it = held.find(m_device);
@@ -1376,43 +1419,54 @@ QLatin1String upscaleMethodName(UpscaleMethod method)
     return method == UpscaleMethod::Fsr ? QLatin1String("fsr") : QLatin1String("dlss");
 }
 
-UpscaleCallScope::UpscaleCallScope(UpscaleMethod method, bool tryOnly) : m_method(method)
+UpscaleCallScope::UpscaleCallScope(UpscaleMethod method, bool tryOnly, bool makes) : m_method(method)
 {
     QMutex &calls = g_upscaleCalls[int(method)];
+    const bool driver = method == UpscaleMethod::Dlss && (makes || !tryOnly);
     if (tryOnly) {
-        m_held = calls.tryLock();
-    } else {
-        calls.lock();
-        m_held = true;
+        m_driver = driver && g_driverTurn.tryLock();
+        m_held = m_driver == driver && calls.tryLock();
+        return;
     }
+    if (driver) {
+        g_driverTurn.lock();
+        m_driver = true;
+    }
+    calls.lock();
+    m_held = true;
 }
 
 UpscaleCallScope::~UpscaleCallScope()
 {
     if (m_held)
         g_upscaleCalls[int(m_method)].unlock();
+    if (m_driver)
+        g_driverTurn.unlock();
 }
 
+UpscaleDriverScope::UpscaleDriverScope() { g_driverTurn.lock(); }
+UpscaleDriverScope::~UpscaleDriverScope() { g_driverTurn.unlock(); }
+
 void upscaleDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
-                        void *getDeviceProcAddr, quint32 vendorId)
+                        void *getDeviceProcAddr, quint32 vendorId, const QByteArrayList &lacks)
 {
-    const Known known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr };
     {
         QMutexLocker lock(&g_heldMutex);
-        g_known.insert(device, known);
-        for (int m = 0; m < kUpscaleMethodCount; ++m) {
-            if (g_wanted[m] || !g_held[m].isEmpty())
-                startKnownLocked(UpscaleMethod(m)); // in use or wanted: a new device (a loss's replacement) is ready soonest
-        }
+        g_known.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr, vendorId,
+                                       lacks });
+        QMutexLocker probes(&g_probeMutex);
+        g_probes[physicalDevice];             // asked for from here on, and pending
     }
-    startProbe(known, device, vendorId);  // the methods' availability, after any initialisation started here
+    startsSoon();
 }
 
 void upscalePrepare(UpscaleMethod method)
 {
-    QMutexLocker lock(&g_heldMutex);
-    g_wanted[int(method)] = true;
-    startKnownLocked(method);
+    {
+        QMutexLocker lock(&g_heldMutex);
+        g_wanted[int(method)] = true;
+    }
+    startsSoon();
 }
 
 QJsonObject upscaleAvailability(quint64 physicalDevice)
@@ -1430,9 +1484,9 @@ QJsonObject upscaleAvailability(quint64 physicalDevice)
     return QJsonObject { { QStringLiteral("dlss"), pending }, { QStringLiteral("fsr"), pending } };
 }
 
-bool upscaleCallsIdle(UpscaleMethod method)
+bool upscaleCallsIdle(UpscaleMethod method, bool makes)
 {
-    const UpscaleCallScope probe(method, true);
+    const UpscaleCallScope probe(method, true, makes);
     return probe.held();
 }
 
@@ -1442,8 +1496,10 @@ UpscaleHold upscaleDeviceRequest(UpscaleMethod method, quint64 instance, quint64
     UpscaleInitThread *running = nullptr;
     {
         QMutexLocker lock(&g_heldMutex);
-        if (!g_known.contains(device))   // a device the core did not make (a harness's): known from its request
-            g_known.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr });
+        auto known = g_known.find(device);
+        if (known == g_known.end())      // a device the core did not make (a harness's): known from its request
+            known = g_known.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr });
+        known->begun = true;             // its window draws
         startKnownLocked(method);
         const auto it = g_held[int(method)].find(device);
         if (it->state != UpscaleHold::Pending || g_upscaleWaitReady.loadAcquire() == 0) {
@@ -1524,6 +1580,7 @@ void setUpscaleRefuseFeature(bool refuse) { g_upscaleRefuse.storeRelease(refuse 
 
 void noteUpscaleFrame(bool evaluated)
 {
+    countWork(evaluated ? FrameWork::Upscales : FrameWork::Lifts);
     if (evaluated)
         g_upscaleEvaluated.fetchAndAddRelaxed(1);
     else

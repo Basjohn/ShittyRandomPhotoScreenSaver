@@ -100,6 +100,12 @@ class VisualizerRenderItem(QQuickItem):
         identity = self._native_activation(mode_id, activation_id)
         return False if identity is None else self._native_route.renderer_preparation_running(identity)
 
+    def renderer_units_left(self, mode_id: str, activation_id: int) -> tuple[int, int]:
+        """GUI thread: how many of this activation's pipelines are still to be made, and of how many; ``(0, 0)`` while
+        none is."""
+        identity = None if self._native_route is None else self._native_activation(mode_id, activation_id)
+        return (0, 0) if identity is None else self._native_route.renderer_units_left(identity)
+
     def renderer_reveals_on_drawn_frame(self, mode_id: str) -> bool:
         """GUI thread (audit M1): whether ``mode_id`` draws through the native route here, so its reveal's fade waits
         for the core's first drawn frame (``renderer_prepared``) whatever its descriptor says: the core's first records

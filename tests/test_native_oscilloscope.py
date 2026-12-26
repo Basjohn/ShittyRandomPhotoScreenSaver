@@ -331,6 +331,9 @@ class _Composite:
     def content_status(self):
         return self.status
 
+    def label(self, label):
+        self.log.append(("label", label))
+
 
 class _Mode:
     def __init__(self, log: list) -> None:
@@ -375,6 +378,8 @@ class _Core:
 
 
 class _Bridge:
+    label = "visualizer/oscilloscope/First"
+
     def __init__(self, snapshots) -> None:
         self.snapshots = list(snapshots)
 

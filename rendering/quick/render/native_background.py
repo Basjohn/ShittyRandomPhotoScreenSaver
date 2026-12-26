@@ -46,6 +46,8 @@ from pathlib import Path
 from typing import Any, Callable
 
 from core.logging.logger import get_logger
+from core.shader_preparation.labels import PHOTO, transition_label
+from rendering.quick import shader_notes
 
 logger = get_logger(__name__)
 
@@ -605,6 +607,7 @@ class NativeBackgroundLayer:
             mode.composite.set(rect=[0.0, 0.0, 0.0, 0.0], coverage=None, quarters=0, visible=False, opacity=1.0,
                                layer="background", opaque=True)
             mode.still(True)
+            mode.composite.label(PHOTO)
             mode.program(background_layer_program())
             mode.on_textures_lost(self._textures_lost)
             mode.on_meshes_lost(self._meshes_lost)                # N5.2c: a scene run's meshes after a remake
@@ -733,6 +736,7 @@ class NativeBackgroundLayer:
         mode.texture(other, destination.rgba8, destination.pixel_size)
         self.sent += 1
         self._run, self._renderer, self._next_image = run, renderer, destination
+        mode.composite.label(transition_label(transition_id))    # before its fields, which go before its program
         self._trace_draws_seen = 0
         self._clock_offset_ns = 0
         if scene_run:
@@ -958,8 +962,10 @@ class NativeBackgroundLayer:
             return
         settings = background_layer_settings(self._image.pixel_size,
                                              (float(self._item.width()), float(self._item.height())))
+        self._mode.composite.label(PHOTO)
         self._mode.program(background_layer_program(texture=self._slot), settings)
         self._settings = settings
+        shader_notes.quiet_moment()                               # the transition is over, and its photo stands
         if destination is not None:
             self._mode.remove_texture(previous)                   # the source goes once the destination is drawn
         for name in meshes:
@@ -1230,7 +1236,7 @@ class NativeBackgroundLayer:
         self._field_textures, self._fields_pending, self._field_program = [], set(), None   # N5.2g
         for edge in self._edges.values():
             try:
-                edge.disarm()
+                edge.close()
             except Exception:
                 pass
         mode, self._mode = self._mode, None

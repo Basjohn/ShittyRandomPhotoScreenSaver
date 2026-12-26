@@ -369,6 +369,15 @@ def _the_quick_backend_owner_is_restored():
     owner.backend, owner.missing_abilities, owner.record = kept
 
 
+@pytest.fixture(autouse=True)
+def _no_preparer_beside_a_test(monkeypatch):
+    """Settings opened the product's way has a process compile for the user's driver (``shaders_ahead``): none that can
+    start here. A test that wants one gives its own command."""
+    from rendering.quick import shaders_ahead
+
+    monkeypatch.setattr(shaders_ahead, "process_command", lambda: ("no-preparer-beside-a-test", []))
+
+
 @pytest.fixture
 def run_on(monkeypatch):
     """``run_on(api, missing)``: this process draws on ``api`` with a device known to lack ``missing``.

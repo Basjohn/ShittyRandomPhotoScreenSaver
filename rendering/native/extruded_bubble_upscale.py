@@ -1,7 +1,7 @@
 """Extruded Bubble's whole-scene upscale (Docs/Guides/Upscalers_DLSS_FSR.md, Steps 3, the build plan).
 
 The opaque scene (the kelp, the backdrop, the terrain) is drawn at a render scale of the card (``SCALE``) under the
-core's scaled card (ABI 69: a surface-sized target's ``"scale"``, ``mode_content.cpp`` ``scaledSceneCard``), then
+core's scaled card (ABI 69: a surface-sized target's ``"scale"``, ``mode_program.cpp`` ``scaledSceneCard``), then
 brought to the card's size in ``UPSCALED``; the specks, the glass and the near layer then draw on ``UPSCALED`` as they
 draw on the scene without the upscale, and the bloom and the composite read it exactly as they read the scene. P2.3 (19
 Dec): what moves on its own (the specks, the bubbles) lost its grain and ghosted through DLSS, and DLSS's current models

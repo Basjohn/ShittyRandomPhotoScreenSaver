@@ -20,11 +20,12 @@ namespace srpss_core {
 QByteArrayList upscalerInstanceExtensions();
 
 // Before a device is created on (instance, physical device): the device extensions NGX asks for (empty without DLSS, and on
-// a card that is not NVIDIA's). The caller enables those the device offers. NGX loads itself to answer: about 0.6 s on the
-// RTX 4090, and about 0.4 s again after its requirements were asked (the probe below). The answer never changes for a
-// physical device, so it is asked once, on a thread of its own from the instance's creation (upscalerAskDevice), and
-// kept until the instance goes (upscalerForgetDevices, before vkDestroyInstance: a question still running ends first). A
-// device wanted before the answer waits for the rest of it: without these extensions it would have no DLSS for its life.
+// a card that is not NVIDIA's). The caller enables those the device offers and tells which it has not
+// (upscaleDeviceKnown). NGX loads itself to answer: about 0.6 s on the RTX 4090, and about 0.4 s again after its
+// requirements were asked (the probe below). The answer never changes for a physical device, so it is asked once, on a
+// thread of its own from the instance's creation (upscalerAskDevice), and kept until the instance goes
+// (upscalerForgetDevices, before vkDestroyInstance: a question still running ends first). A device wanted before the
+// answer waits for the rest of it: without these extensions it would have no DLSS for its life.
 void upscalerAskDevice(quint64 instance, quint64 physicalDevice, quint32 vendorId);
 QByteArrayList upscalerDeviceExtensions(quint64 instance, quint64 physicalDevice, quint32 vendorId);
 void upscalerForgetDevices();
@@ -52,11 +53,12 @@ QLatin1String upscaleMethodName(UpscaleMethod method); // "dlss", "fsr"
 
 // P3 (ABI 74): NGX is not thread safe (the SDK guide 5.2.4), so every NGX call runs under one process lock; P4: FFX's
 // calls under one of their own. The render thread only tries it (tryOnly) and lifts a frame it could not take; every
-// other caller waits.
+// other caller waits. ABI 94: whoever waits for NGX's turn holds the driver's too (UpscaleDriverScope, taken first), and
+// a frame that `makes` a feature tries both.
 class UpscaleCallScope
 {
 public:
-    UpscaleCallScope(UpscaleMethod method, bool tryOnly);
+    UpscaleCallScope(UpscaleMethod method, bool tryOnly, bool makes = false);
     ~UpscaleCallScope();
     UpscaleCallScope(const UpscaleCallScope &) = delete;
     UpscaleCallScope &operator=(const UpscaleCallScope &) = delete;
@@ -64,7 +66,22 @@ public:
 
 private:
     UpscaleMethod m_method;
+    bool m_driver = false;
     bool m_held = false;
+};
+
+// ABI 94: a device made or ended (vulkan_context.cpp) and NGX's start, questions, features and end are never under way
+// at once. NVIDIA's driver holds the lock of its Vulkan part and wants the one of its CUDA part where a device is made,
+// and the other way round where NGX starts on one: on 26 Dec each waited for the other for good. NGX's own lock is not
+// this one, because a frame's evaluate holds that: a device takes about 0.13 s, and the picture DLSS draws on another
+// display would be the plainly enlarged scene for as long. Taken before NGX's lock, or tried; held over one call.
+class UpscaleDriverScope
+{
+public:
+    UpscaleDriverScope();
+    ~UpscaleDriverScope();
+    UpscaleDriverScope(const UpscaleDriverScope &) = delete;
+    UpscaleDriverScope &operator=(const UpscaleDriverScope &) = delete;
 };
 
 // P2.1 (ABI 70), P3 (ABI 74), P4 (ABI 79): a method on a device the core made, held per (device, method). Its
@@ -76,22 +93,29 @@ private:
 // initialisation and probe end first), and a method starts on every known device together: at the first request (a
 // step's), at upscalePrepare (Python, when a mode draws with it: the first switch finds it ready), or at a device's
 // creation while the method is in use or wanted (a device replaced after a loss).
+// ABI 94: no window waits for a method. NGX's first call takes about two seconds, and a device made meanwhile waits for
+// it, so neither a start nor the probe begins before the GUI thread is back in its event loop: a start makes its windows
+// one after the other in one turn of it, and the core learns of a window by giving it its device, so nothing else says
+// that one is still to come. A window whose frame asks for the method is past that (a harness without an event loop).
 enum class UpscaleHold { Pending, Ready, Failed };
+// `lacks`: the extensions NGX asked for and the driver has not. NGX judges the card alone and would say yes, and then
+// refuse every feature: with one missing, DLSS's start fails and its availability is no, both with the names (ABI 95).
 void upscaleDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
-                        void *getDeviceProcAddr, quint32 vendorId);
+                        void *getDeviceProcAddr, quint32 vendorId, const QByteArrayList &lacks);
 void upscalePrepare(UpscaleMethod method);
 // ABI 76, 79: each method's availability on a physical device, asked on a thread of its own from the first device the
 // core makes on it and kept for the process: DLSS's NGX requirements (no initialisation; not NVIDIA: unavailable with no
 // NGX call), FSR's Vulkan upscaler among FFX's versions. {"dlss": {"available", "why"}, "fsr": {...}}, each with
-// "pending": true until the answer comes. ABI 91: an entry of its own (upscale_availability), of the card and not of a
-// host, so it answers after every window has gone; Python's graphics abilities ``dlss`` and ``fsr`` read it.
+// "pending": true from the device's creation until the answer comes. ABI 91: an entry of its own
+// (upscale_availability), of the card and not of a host, so it answers after every window has gone; Python's graphics
+// abilities ``dlss`` and ``fsr`` read it.
 QJsonObject upscaleAvailability(quint64 physicalDevice);
 UpscaleHold upscaleDeviceRequest(UpscaleMethod method, quint64 instance, quint64 physicalDevice, quint64 device,
                                  void *getInstanceProcAddr, void *getDeviceProcAddr, QString *why);
 UpscaleHold upscaleDeviceState(UpscaleMethod method, quint64 device, QString *why = nullptr); // never asked: Pending
 bool upscaleDeviceRelease(quint64 device);                     // true when NGX was held on it (shut down here)
-// Whether no thread holds the method's lock now (a probe; the render thread's frame decision, SceneUpscale::decide).
-bool upscaleCallsIdle(UpscaleMethod method);
+// Whether a frame's UpscaleCallScope would be held now (a probe; the frame's decision, SceneUpscale::decide).
+bool upscaleCallsIdle(UpscaleMethod method, bool makes);
 // The harness controls (stage_control): upscale_wait_ready (a request waits for the initialisation: a take's frames
 // are DLSS's from its first, as before ABI 74) and upscale_lift_only (DLSS treated as unavailable: the lift's proof).
 // ABI 89: upscale_refuse_feature (no feature and no context is made: the refusal's proof).

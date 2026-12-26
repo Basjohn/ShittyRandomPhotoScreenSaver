@@ -57,6 +57,7 @@ from widgets.spotify_visualizer.transient_bus import (
     musical_weight,
     passage_ramp,
 )
+from widgets.spotify_visualizer.sphere_blocks import TRACER_OUT, TracerBlocks, VoiceBlocks
 from widgets.spotify_visualizer.sphere_zones import (
     AIR, LANES, LANE_ZONES, LOW, MID, SHELL_ZONES, SNAP, SUNG_LANES, VOICE_ZONES, VOWEL, ZONE_COUNT, ZONE_DIRECTIONS,
     LIGHT_BY_STRENGTH, SPIN_AXES, SPIN_DEFAULT, ZONE_LANES, alignment_row, lane_bands, open_voice_place, patch_blocks, picture_on_shell, seen_on_shell, zone_bands,
@@ -371,6 +372,8 @@ class SphereResolvedFrame:
     tracer_phase: float
     section_drives: tuple[float, ...]
     voice_places: tuple[float, ...]
+    voice_blocks: tuple[float, ...]
+    tracer_blocks: tuple[float, ...]
     zone_lights: tuple[float, ...]
     incoming_drive: float
     incoming_density: float
@@ -668,6 +671,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._stands_from = [_EDGE_STANDS[0] - _NARROW_STANDS[0] * narrow for narrow in self._narrow]
         self._voice_places = [0.0] * (3 * len(VOICE_ZONES))
         self._voice_slot = -1
+        self._voice_blocks, self._tracer_blocks = VoiceBlocks(), TracerBlocks()
+        self._tracer_travelled = 0.0
         self._voice_peak = 0.0
         self._parameters, self._fields = FrozenFields(), {}
         self._view = (0.0, 0.0)
@@ -705,6 +710,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             0.0,
             tuple(0.0 for _ in range(SECTION_COUNT)),
             tuple(self._voice_places),
+            (),
+            (),
             tuple(self._zone_lights),
             0.0,
             1.0,
@@ -867,6 +874,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             lambda seen: seen_on_shell(seen, self._rotation_phase, spin, turn, tilt),
             lambda seen: seen_on_shell(seen, ahead, spin, turn, tilt))
         self._section_targets[VOICE_ZONES[slot]] = 0.0
+        self._voice_blocks.go_to(tuple(self._voice_places[3 * slot:3 * slot + 3]))
         self._voice_slot = slot
         self._voice_peak = 0.0
 
@@ -1179,6 +1187,14 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         self._tracer_impulse = max(self._tracer_impulse, 0.30 + 0.70 * value)
         self._last_tracer_event_ts = now
 
+    def _tracer_on_its_blocks(self) -> tuple[float, ...]:
+        """The tracer's three blocks, on by what it travelled this frame; none while it is out."""
+        travelled, self._tracer_travelled = self._tracer_travelled, 0.0
+        if self._tracer_drive <= TRACER_OUT:
+            self._tracer_blocks.rest()
+            return ()
+        return self._tracer_blocks.step(travelled, self._viewer(), self._voice_blocks.blocks)
+
     @retirement_fenced
     def resolve(
         self,
@@ -1269,6 +1285,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._last_big_ts = -1.0e9
             self._sung = self._voice_peak = self._turning = 0.0
             self._voice_slot = -1
+            self._voice_blocks, self._tracer_blocks = VoiceBlocks(), TracerBlocks()
             self._recent = _bounded_nonnegative(musical_level[0], 1.0e6) if active else 0.0
             self._phrase_open = False
             self._phrase_started = -1.0e9
@@ -1700,6 +1717,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                 _clamp01(self._sustained_drive) * _smooth_gate(self._sustained_drive, 0.02, 0.10))
             self._size_pulse = body_top(fields["sphere_size_response"]) * relative_fullness
 
+            self._tracer_travelled = 0.0
             tracer_enabled = active and bool(fields["sphere_light_tracer_enabled"])
             if not tracer_enabled:
                 self._tracer_impulse = self._tracer_queued = self._tracer_speed = 0.0
@@ -1713,6 +1731,7 @@ class SphereFrameRuntime(RetirableFrameRuntime):
                     self._tracer_speed = _ema(self._tracer_speed, wanted, dt, _TRACER_LEAVES_S)
                     travelled = min(self._tracer_queued, self._tracer_speed * dt)
                     self._tracer_queued -= travelled
+                    self._tracer_travelled = travelled
                     self._tracer_phase += travelled
                     tracer_target = max(0.30 + 0.42 * self._intensity_now, self._tracer_impulse)
                 else:
@@ -1765,6 +1784,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
         section_tuple = self._eased_at_the_outline()
         zone_lights = tuple(self._zone_lights)
         voice_places = tuple(self._voice_places)
+        voice_blocks = self._voice_blocks.step(dt)
+        tracer_blocks = self._tracer_on_its_blocks()
         particle_cohorts = self._particle_cohort_snapshot()
         resolved = SphereResolvedFrame(
             authored_time,
@@ -1775,6 +1796,8 @@ class SphereFrameRuntime(RetirableFrameRuntime):
             self._tracer_phase,
             section_tuple,
             voice_places,
+            voice_blocks,
+            tracer_blocks,
             zone_lights,
             self._incoming_drive,
             self._incoming_density,

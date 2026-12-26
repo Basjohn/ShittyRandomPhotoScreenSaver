@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -38,6 +38,8 @@ from PySide6.QtWidgets import (
 from core.logging.logger import get_logger
 from core.settings.defaults import get_default_settings
 from core.settings.models import normalize_when_nothing_plays
+from core.settings.prepare_ahead import PREPARE_AHEAD_KEY, read_prepare_ahead
+from core.settings.scene3d_quality import is_scene3d_key, read_scene3d_section
 from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import (
     apply_visualizer_mode_disable,
@@ -80,12 +82,17 @@ from ui.widgets.nothing_plays_choice import LABEL as NOTHING_PLAYS_LABEL, PAUSE_
 logger = get_logger(__name__)
 
 _CHOSEN_TIP = "The chosen mode: the one the saver shows."
+#: Among the words at the page's head; it names the tick, so it is true while that is off too.
+PREPARE_AHEAD_NOTE = ("Prepare Visualizers Ahead makes each ready while Settings is open, so it starts right away the "
+                      "first time. The one you chose goes first.")
 
 
 class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
     """Top-level Settings owner for Visualizer presentation and persistence."""
 
     _SAVE_COALESCE_MS = 200
+    #: The user opened this mode's page.
+    mode_page_opened = Signal(str)
 
     def __init__(
         self,
@@ -124,6 +131,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._stand_over_choice()
         self._select_setup_page()
         self._loading = False
+        settings.settings_changed.connect(self._on_store_changed)
 
         logger.debug("VisualizersTab created")
 
@@ -182,8 +190,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
 
         intro = QLabel(
             "Configure Visualizer availability and appearance, then go to an enabled mode "
-            "to edit its presets and mode-specific controls. The dot marks the mode the saver "
-            "shows. To switch, close Settings on another mode's page."
+            "to edit its presets and controls. The dot marks the mode the saver "
+            "shows. To switch, close Settings on another mode's page. " + PREPARE_AHEAD_NOTE
         )
         intro.setWordWrap(True)
         shared_styles.apply_shared_label_style(intro, "INFO_LABEL_STYLE")
@@ -199,7 +207,19 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self.visualizers_enabled.stateChanged.connect(
             lambda _state: _update_visualizers_enabled_visibility(self)
         )
-        root.addWidget(self.visualizers_enabled)
+        # Not the Visualizer section's: only Settings reads it, and a saver draws the same either way. Both ticks are about
+        # all Visualizers, so they share a line: a group of its own would make Setup scroll at the window's smallest size.
+        self.prepare_ahead_checkbox = QCheckBox("Prepare Visualizers Ahead")
+        self.prepare_ahead_checkbox.setProperty("circleIndicator", True)
+        self.prepare_ahead_checkbox.setChecked(read_prepare_ahead(self._settings))
+        self.prepare_ahead_checkbox.setAccessibleDescription(PREPARE_AHEAD_NOTE)
+        self.prepare_ahead_checkbox.toggled.connect(self._on_prepare_ahead_toggled)
+        all_line = QHBoxLayout()
+        all_line.setSpacing(14)
+        all_line.addWidget(self.visualizers_enabled)
+        all_line.addStretch()
+        all_line.addWidget(self.prepare_ahead_checkbox)
+        root.addLayout(all_line)
 
         self._visualizers_controls_container = QWidget()
         detail_layout = QVBoxLayout(self._visualizers_controls_container)
@@ -317,6 +337,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             behavior_layout.addWidget(greyed)
 
         modes = shared_styles.add_check_columns(behavior_layout, columns=3, mark_width=LoadPill.WIDTH)
+        scene3d = read_scene3d_section(self._settings.get)
         for descriptor in iter_all_visualizer_mode_descriptors():
             if not is_mode_active(descriptor.mode_id):
                 continue
@@ -329,16 +350,21 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
                     mode, checked
                 )
             )
-            checkbox.setAccessibleDescription(load_words(descriptor.mode_id))
+            checkbox.setAccessibleDescription(load_words(descriptor.mode_id, scene3d))
             self._mode_admission_checkboxes[descriptor.mode_id] = checkbox
             modes.addWidget(checkbox)
-            pill = LoadPill(descriptor.mode_id)
+            pill = LoadPill(descriptor.mode_id, scene3d)
+            pill.words_changed.connect(checkbox.setAccessibleDescription)
             modes.addWidget(pill)
             modes.setAlignment(pill, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
         layout.addWidget(behavior_group)
         layout.addStretch()
         return page
+
+    def _on_prepare_ahead_toggled(self, checked: bool) -> None:
+        if not self._loading:
+            self._settings.set(PREPARE_AHEAD_KEY, bool(checked))
 
     def _build_mode_page(self) -> QWidget:
         page = QWidget()
@@ -578,6 +604,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._reset_view_scroll()
         if not self._loading:                       # opened by the user, not a page put back
             self._stand_over_choice()
+            self.mode_page_opened.emit(target)
 
     def _prepare_mode_hydration_config(self, mode_id: str) -> dict[str, Any]:
         # The section alone, never the whole widgets root: the stored section is frozen (``SettingsManager.get``),
@@ -662,6 +689,13 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
                 pill.setToolTip(tip)
                 pill.setAccessibleDescription(tip)
         return chosen
+
+    def _on_store_changed(self, key, _value) -> None:
+        """Variable Rate Shading, DLSS and FSR make a Visualizer lighter: its load pills follow them."""
+        if is_scene3d_key(key):
+            scene3d = read_scene3d_section(self._settings.get)
+            for pill in self.findChildren(LoadPill):
+                pill.set_scene3d(scene3d)
 
     def showEvent(self, event) -> None:  # noqa: N802
         """Another tab can choose a Visualizer (a layout slot applied in Arrange): the mark is read at each entry."""
@@ -842,6 +876,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._active_visualizer_mode_id = effective
         self._sync_mode_admission_controls()
         self._sync_mode_pills()
+        self.prepare_ahead_checkbox.setChecked(read_prepare_ahead(self._settings))
 
     def load_from_settings(self) -> None:
         """Explicit full reload after preset/import changes without eager bodies."""

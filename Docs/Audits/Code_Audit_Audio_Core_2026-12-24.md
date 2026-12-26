@@ -32,10 +32,13 @@ mended two faults of the core (E1). What is open has its own box.
 - [ ] **A Monkey's Audio file of 32 bit numbers without the head of its WAV file** is believed when one wrong bit calls
   them floats, and is noise at the level of loud music. Only the sum over the whole file, which its head holds, could
   tell. The pass that measures a song reads all of it anyway and could ask. Very rare files, so last of these.
-- [ ] **E1, the searching job:** a fuzzer in a GitHub workflow of its own, started by hand. Right after (g) (lead, 25
-  Dec): when FFmpeg leaves, this core reads files the user picks in every product.
-- [ ] **[F's](#7-f-small-ones) two small ones** (a WAV that claims more than it holds, a jump to the far end of all
-  numbers): look whether C1 and B1 mended them already, else mend them, with the searching job.
+- [~] **E1, the searching job:** a fuzzer in a GitHub workflow of its own, started by hand. Right after (g) (lead, 25
+      Dec): when FFmpeg leaves, this core reads files the user picks in every product. Built on 26 December
+      ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-search-that-learns)), read by an auditor and
+      mended the same day, with seven more faults of the core beside it; searched for 20 minutes in each kind on GitHub.
+      Its three finds are mended; the next search has to come out empty.
+- [~] **[F's](#7-f-small-ones) two small ones** (a WAV that claims more than it holds, a jump to the far end of all
+      numbers): neither C1 nor B1 had mended them; both are, since 26 December.
 - [ ] **D2, the ring's name:** the Screensaver can find where the sound lies. With the music's own process (plan step
       5).
 - [ ] **D3, a volume for each device:** remembered by device; an unknown device starts softly. With the same step.
@@ -449,6 +452,10 @@ the Vorbis, Opus, WavPack and FLAC libraries, whose sources were not part of thi
 - *Stores:* the smallest set of files that reaches all the code, in GitHub's cache (some MB). Downloaded is only a file
   that fails; when it is mended it becomes a small test.
 
+**Built** `[~]` as said here: [how, and what it found
+first](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-search-that-learns). The files' own tags and
+pictures are searched with them, because the same core reads them.
+
 ### E2. Tests and controls that are missing
 
 Each belongs to a finding above and would have shown it: a reader that fails in the middle, for every container, with a
@@ -466,9 +473,12 @@ such a file may be at most is a limit of the damaged files now (E1).
 ## 7. F: small ones
 
 - The length of a WAV whose size field claims more than there is: the claimed one is shown until the end is reached
-  (`pcm_file.cpp` 54). The file's own size is known when it is opened.
+  (`pcm_file.cpp` 54). The file's own size is known when it is opened. **Mended** `[~]`: such a WAV or AIFF is as long
+  as what is in it, nobody can jump behind that, and at its end it still says that it was cut off.
 - A jump to the far end of all numbers in a song of unknown length calculates near the limit of 64 bits (`engine.cpp`
-  649). Clamp the command's frame to 2^42, as a song's parts are.
+  649). Clamp the command's frame to 2^42, as a song's parts are. **Mended** `[~]` in just that way, for every command
+  (`Engine::carryOut`). The same bound now holds for every length a file claims and for a track's own jumps. On a stream
+  of another rate it can be heard without it: the song begins anew instead of being over.
 - `track.cpp` 231: the budget for useless packets does not count those that give no frames at all, so an MP4 with 8
   million of them is walked through to its end. C1's budget ends it.
 - `utils/audio_capture.py` 74 to 81 takes the two loudest of more than two channels anew for each block, so the picture

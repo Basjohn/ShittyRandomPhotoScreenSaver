@@ -38,10 +38,10 @@ only the last column changes.
 | Role | What it needs | Today |
 | --- | --- | --- |
 | Lead | the strongest reasoning there is, on extra effort, and a judge of pictures | Claude Opus 5.6 |
-| Builders of the cores | the strongest reasoning, on extra effort: C++ and the two cores, and nothing else (operator, 26 Dec: "Extra is for you and extremely complex work like C++ and Cores") | Claude Opus 5.6 |
+| Builders of the cores | the strongest reasoning, on extra effort: C++ and the two cores, and nothing else (operator, 26 Dec) | Claude Opus 5.6 |
 | Builders of everything else, the visual slot included | the strongest reasoning, on high effort, or medium for a [small task](#4-audit-checklist-every-merge-an-audit-agent-only-where-the-risk-pays) (operator, 24 and 26 Dec) | Claude Opus 5.6 |
 | Visual Auditor | a critical second pair of eyes beside the lead's, on high effort (operator, 26 Dec, for visual results of every kind, the Visualizers' included). On 22 Dec the operator found 80 % of a lighter model's report wrong, so it refutes its own findings and the lead checks them in the picture | Claude Sonnet 5.6 |
-| Auditor, the usual one | careful reading, on high effort: sensitive work, once it is built (operator, 26 Dec: such audits "tend to find slip ups well") | Claude Sonnet 5.6 |
+| Auditor, the usual one | careful reading, on high effort: sensitive work, once it is built (operator, 26 Dec: they find slips well) | Claude Sonnet 5.6 |
 | Auditor of complex work | the strongest reasoning, on high effort: the cores and what is as complex, nothing else (operator, 26 Dec) | Claude Opus 5.6 |
 | Workhorse | exact work to a finished design, on medium effort | Claude Sonnet 5.6 |
 | One-time audit of the architecture | another strong model than the lead's, only when the operator asks | Claude Fable 5.2 |
@@ -210,7 +210,21 @@ section records why. The rules check and the compaction line spend no model toke
 - **Plan outline.** `srpss_plan_toc.md` sits beside the script, generated, never edited by hand: the plan's headings
   with line numbers, rebuilt at each compaction (`digest` rebuilds it by hand).
 - **Rules check (12 Dec, the operator: "remind you of relevant memories/rules you are leaving out"; rebuilt 20 Dec).**
-  The PreToolUse `check` uses no model and denies nothing but an untested push (section 1).
+  The PreToolUse `check` uses no model. It denies an untested push (section 1), a picture nobody judged (section 3) and,
+  since 26 Dec, a brief that breaks the operator's word (next line).
+    - **A brief that breaks the operator's word does not go out** (operator, 26 Dec: they must not have to watch every
+    piece of work; the rule on OpenGL had stood in Guardrails for nine days while briefs broke it). Refused: a sentence
+    in a brief or message that asks for OpenGL work, for a second version or for care of lesser cards; a shape made from
+    a height map with no word of mesh shaders; a builder's brief without a line `Asked for: ...` (what the operator
+    wants, retold with every detail they gave, or `none` and why the work is done) or, when it draws, without a line
+    `Drawn with: ...`. `[operator-ok: <what they allowed>]` lets one through. Every builder is also told to stop, before
+    any work, at a brief that goes against Guardrails or against what it says was asked for. A ruling the lead breaks
+    once becomes a refusal here, the same day.
+  - **A third round on one thing needs its reason.** Two rounds that fall short put the way in question, not only the
+    result (26 Dec: eight on the ice's height map). The brief says `New way: ...`, or `Same way because: ...` with what
+    the last two gained against the goal.
+  - **A commit that quotes the operator in a page is refused** (their order of 25 Dec, broken in 20 places by the next
+    day). `[quote-ok]` where the wording itself decides: a limit, an approval, a verdict on a picture.
   - An Agent work brief gets the standing rules appended (`CORE_RULES` for every brief, then each `TOPIC_RULES` line
     whose words the brief uses: presets, cadence, reactivity, saver runs, windows, pictures, proof presets and uplift,
     Extruded Bubble, docs, media, worktrees, Linux, `--isolated`), through the hook's `updatedInput`. The helper reads
@@ -287,7 +301,7 @@ section records why. The rules check and the compaction line spend no model toke
    the worktrees).
 4. **While it runs:** do not poll. If it seems stuck, `tools/agent_handover.py <worktree>` shows its journal,
    commits and live processes.
-   **What it uses** (operator, 26 Dec: "keep a better eye on subagents for this sort of bad behaviour"):
+   **What it uses** (operator, 26 Dec: keep a better eye on helpers that waste usage):
    `tools/agent_cost.py --hours 5` whenever one reports. It names each helper's share and how much of it was waking up
    only to look whether a run is done; above 5 % of its own, or a share out of proportion to its work, it is told once
    and the cause (a hook, a brief, a slow tool) is mended here. The lead's own line counts first: it is the largest.
@@ -298,25 +312,24 @@ section records why. The rules check and the compaction line spend no model toke
      bubble's join for a thin line and called it progress; the lead accepted it unseen, and the operator saw it). **The
      best stored round is the bar, not the last one:** a new round that is not plainly better than it does not replace
      it, and once two rounds fall short of it, go back to it. (26 Dec: the ice of 23 Dec was right, a round on the 24th
-     smoothed it into a milky sheet, and eight rounds, four of them the lead's own, polished that. The operator: "The
-     first image is better than all the work any of you have done".) What the operator calls good is written down as the
-     bar the same hour, with its commit and pictures, and its look is then closed.
-   - **Two pairs of eyes before the operator's** (operator, 26 Dec: "this kind of issue is best shown to a critical
-     visual [...] auditor. This also includes visual results from visualizer work. You can judge as well, two 'eyes'
-     catch more"): the Visual Auditor gets the pictures, the goal or yardstick and the best round so far, and neither
-     the builder's words nor the lead's. The lead writes down its own look first and only then reads the auditor's. What
-     either sees counts until the picture refutes it; both verdicts go into `AUDIT.md` beside the pictures, and a page
-     that fails goes back to the builder, not to the operator. The hook refuses to send a picture without that file. The
-     rule is from 21 Dec; on 26 Dec the lead skipped it twice and was wrong twice (the ice's joins, the dark themes'
-     shadows).
+     smoothed it into a milky sheet, and eight rounds, four of them the lead's own, polished that. To the operator the
+     first picture was better than all of it.) What the operator calls good is written down as the bar the same hour,
+     with its commit and pictures, and its look is then closed.
+   - **Two pairs of eyes before the operator's** (operator, 26 Dec: anything visible, Visualizers included, goes to a
+     critical visual auditor; the lead judges as well, because two see more than one): the Visual Auditor gets the
+     pictures, the goal or yardstick and the best round so far, and neither the builder's words nor the lead's. The lead
+     writes down its own look first and only then reads the auditor's. What either sees counts until the picture refutes
+     it; both verdicts go into `AUDIT.md` beside the pictures, and a page that fails goes back to the builder, not to
+     the operator. The hook refuses to send a picture without that file. The rule is from 21 Dec; on 26 Dec the lead
+     skipped it twice and was wrong twice (the ice's joins, the dark themes' shadows).
    - **Then the independent audit** (section 4): the diff, numbered questions, "read, do not run". Its findings go back
      to the same builder by SendMessage (it holds the context; a fresh agent would rebuild it). A fix round that adds
      substantial new logic (new geometry, a new owner, a new lifecycle) gets a delta audit of that range only (12 Dec:
      Auto-Zoom's delta audit found the content volume missing two offsets the fix round had introduced); a small fix
      round the lead reviews itself.
-   - **What it noticed for the user** (operator, 25 Dec: "if there are any UX/UI improvements you notice a need for be
-     pro-active about them"): a small cure goes into the next item that touches that page, a larger one becomes a box in
-     [QoL](../Tasks/QoL.md) with its cure decided, and the operator hears of both.
+   - **What it noticed for the user** (operator, 25 Dec: be proactive about improvements to the interface): a small cure
+     goes into the next item that touches that page, a larger one becomes a box in [QoL](../Tasks/QoL.md) with its cure
+     decided, and the operator hears of both.
    - **Calm-machine hold:** when the lead needs the machine quiet for timing runs, the brief or a message says "no
      tests, runs or captures until the lead says go"; reading, design, docs and code continue, and the lead sends "go"
      when its runs end.
@@ -364,9 +377,9 @@ The operator caught five of these. Prose rules did not hold, so these are gates 
 An audit agent is scaled to risk: core, lifecycle and concurrency changes get one; small slices are batched into
 one audit; docs, tests and tooling merges get none (the lead's own check below suffices).
 
-**The effort fits the job (operator, 26 Dec: "The GPU system stats task was tiny. All of these small tasks taking
-mammoth effort").** A row on a card had a builder, an audit with nine findings, a round of repairs, sixteen controls and
-hours in the queue. Before a dispatch the lead writes down what the task is worth in time and holds to it:
+**The effort fits the job (operator, 26 Dec: tiny tasks took enormous effort).** A row on a card had a builder, an audit
+with nine findings, a round of repairs, sixteen controls and hours in the queue. Before a dispatch the lead writes down
+what the task is worth in time and holds to it:
 - **A small task** (one card, one page, one control, one line) is one builder and one commit, the tests of its own
   behaviour and the files it touches, one picture, and the lead's own read before the merge. No audit, no wide run, no
   second round for what a user would never meet; that becomes a line on the list.
@@ -658,9 +671,8 @@ still never shows a window.
   upscaled frame, a black scene in main, and an agent had been told to take it). The lead draws the affected scenes at
   3840x2160 with each method, reads the core's own reason and counters, looks at the pictures, and only then names the
   module by its hash. The change's test draws a frame at an awkward size; parsing a declaration proves nothing.
-- <a id="core-changes"></a>**What a change of the core owes** (operator, 26 Dec: core builds are always fine "when they
-  are genuinely positive, additive only when it doesn't leave debt"; they are free on GitHub, so nothing is saved by
-  fewer).
+- <a id="core-changes"></a>**What a change of the core owes** (operator, 26 Dec: core builds are always fine when they
+  are a real gain, and additions only where they leave no debt; they are free on GitHub, so nothing is saved by fewer).
   - *It is built when it stands.* No bundling, no counting of builds, no waiting for a neighbour. The audio core the
     same.
   - *It names its gain:* a user's wait, a frame's cost, a fault gone, or code that is gone. "Tidier" alone is a gain
@@ -668,6 +680,13 @@ still never shows a window.
   - *It takes away what it replaces,* in the same change: the old way, its switch, its tests, its page. Two ways for one
     thing are a debt, and a branch that leaves them is not done.
   - *Both systems,* Windows and Linux, from one body wherever the system does not force two.
+  - *Windows carries the proof, Linux gets its build and one short check* (operator, 26 Dec). It has to work there, but
+    it is not tested nearly as much: the Linux module builds on GitHub with its own tests, and Debian loads it once and
+    draws one frame. More only for code that is Linux's own (its windows, its sound, its files). A Debian run never
+    holds up a merge. The same for the audio core.
+  - *Each proof runs once,* on the rounds and tests that the change can break, and again only if the code changed since.
+    A builder's passed run is not repeated by the lead; the lead looks at the drawn frames and runs the named tests on
+    the merged tree.
   - *What stays costly is not the build but the proof:* a new module draws real frames before anyone takes it. It is
     copied into `release/` of main in the same step as the merge, and into an open worktree together with main's merge
     there, never before: a tree refuses a module whose number is not its own, so a copy put there early stops every run

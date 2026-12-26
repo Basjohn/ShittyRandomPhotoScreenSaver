@@ -38,8 +38,8 @@
     "name": "track: a cut-off file says so",
     "file": "src/track.cpp",
     "code": "return finish(trouble_.failed() ? trouble_ : all ? contents_.missing : cutShort());",
-    "without": "return finish(all ? Reason {} : Reason {});",
-    "test": "wav_every_storage_gives_every_sample_and_every_jump"
+    "without": "return finish(trouble_.failed() ? trouble_ : contents_.missing);",
+    "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
   {
     "name": "track: a jump drops what lies before its frame",
@@ -58,7 +58,7 @@
   {
     "name": "flac: a seek point is believed only when its frame is there",
     "file": "src/containers/flac_file.cpp",
-    "code": "&& isWhole(readFrame(at, found, bytes)) && position(found) == best.frame)",
+    "code": "&& isWhole(readFrame(at, found, bytes)) && begins() == best.frame)",
     "without": ")",
     "test": "flac_seek_tables_help_and_wrong_ones_do_not_mislead"
   },
@@ -378,6 +378,20 @@
     "test": "opus_beside_a_stream_of_another_kind_and_before_another_recording"
   },
   {
+    "name": "ogg: a recording ends with its last page, whatever number the next one has",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "if (found && ((last.flags & kLast) || (page.flags & kFirst)))",
+    "without": "if (found && page.serial != serial_ && (page.flags & kFirst))",
+    "test": "opus_two_recordings_with_the_same_number_are_two_parts"
+  },
+  {
+    "name": "ogg: a longer one with the same number is found when the first one has ended",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "        contents.next = end_ = at_;\n",
+    "without": "        end_ = at_;\n",
+    "test": "opus_two_recordings_with_the_same_number_are_two_parts"
+  },
+  {
     "name": "opus: the pre-skip is taken off",
     "file": "src/codecs/opus/opus_codec.cpp",
     "code": "contents.delay = le16(head.data() + 10);",
@@ -467,6 +481,13 @@
     "code": "kind == End && channel == channels_ && ",
     "without": "kind == End && ",
     "test": "alac_damaged_packets_are_damaged_and_never_silent"
+  },
+  {
+    "name": "alac: a packet that is used up ends",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "            if (in.past())\n                return false;\n",
+    "without": "",
+    "test": "alac_a_packet_that_claims_more_than_it_holds_costs_no_time"
   },
   {
     "name": "mp4: the last packet says how long it is",
@@ -667,7 +688,7 @@
   {
     "name": "flac: the last frame says how long the sound is, not the description",
     "file": "src/containers/flac_file.cpp",
-    "code": "const int64_t known = isClean ? ends : told_ >= ends ? told_ : -1;",
+    "code": "const int64_t known = isClean && ends > 0 ? ends : told_ >= ends ? told_ : -1;",
     "without": "const int64_t known = told_ >= 0 ? told_ : ends;",
     "test": "flac_the_last_frame_knows_the_length_and_not_the_description"
   },
@@ -723,7 +744,7 @@
   {
     "name": "flac: or on the way, where nothing had looked odd",
     "file": "src/containers/flac_file.cpp",
-    "code": "if (isWhole(extent) && isOther(frame)) {",
+    "code": "if (isWhole(extent) && isOther(frame) && !next_) {",
     "without": "if (isWhole(extent) && at_ == 0 && isOther(frame)) {",
     "test": "flac_a_change_of_rate_or_channels_begins_a_further_part"
   },
@@ -740,6 +761,41 @@
     "code": "const bool isFile = isMark(behind);",
     "without": "const bool isFile = behind == 0;",
     "test": "flac_files_put_together_are_parts_of_one_song"
+  },
+  {
+    "name": "flac: a sound that counts anew does not shorten the one before it",
+    "file": "src/containers/flac_file.cpp",
+    "code": "return begins < reached ? std::max(reached, told_) : begins;",
+    "without": "return begins < reached ? std::min(reached, begins) : begins;",
+    "test": "flac_damage_in_front_of_another_kind_of_sound_costs_nothing_else"
+  },
+  {
+    "name": "flac: a jump stays in front of another kind of sound",
+    "file": "src/containers/flac_file.cpp",
+    "code": "return isOther(found) ? std::numeric_limits<int64_t>::max() : position(found);",
+    "without": "return position(found);",
+    "test": "flac_a_jump_stays_in_front_of_another_kind_of_sound"
+  },
+  {
+    "name": "flac: a last frame that counts to before the first one is another stream's",
+    "file": "src/containers/flac_file.cpp",
+    "code": "!isAlike || ends <= 0 || (",
+    "without": "!isAlike || (",
+    "test": "flac_streams_put_together_without_descriptions_are_parts_too"
+  },
+  {
+    "name": "flac: a stream that begins ends the frame before it",
+    "file": "src/containers/flac_file.cpp",
+    "code": "                    || next.number == 0)) {",
+    "without": "                    )) {",
+    "test": "flac_streams_put_together_without_descriptions_are_parts_too"
+  },
+  {
+    "name": "flac: a known end is not looked for again",
+    "file": "src/containers/flac_file.cpp",
+    "code": "isOther(frame) && !next_) {",
+    "without": "isOther(frame)) {",
+    "test": "flac_a_jump_finds_no_other_end_than_the_way_there_did"
   },
   {
     "name": "wavpack: the next packet behind damage is looked for",
@@ -1540,6 +1596,27 @@
     "test": "a_computer_without_a_device_says_why_and_takes_the_first_that_comes"
   },
   {
+    "name": "search that learns: a jump has to give what was there before",
+    "file": "tests/support.h",
+    "code": "trial.wrong = unlike(*track, straight, isAll, got, first);",
+    "without": "unlike(*track, straight, isAll, got, first);",
+    "test": "a_jump_that_gives_another_sound_than_the_straight_way_is_told"
+  },
+  {
+    "name": "search that learns: whoever is stopped has to stop",
+    "file": "tests/search/stopped.h",
+    "code": "if (late > most)",
+    "without": "if (late > most + 1e9)",
+    "test": "a_song_that_goes_on_when_nobody_wants_it_any_more_is_told"
+  },
+  {
+    "name": "search that learns: a file is first of all measured to its end",
+    "file": "tests/search/input.h",
+    "code": "out.push_back(11);",
+    "without": "out.push_back(0xFF);",
+    "test": "a_file_the_search_begins_with_is_measured_to_its_end"
+  },
+  {
     "name": "listing: only a workflow starts it",
     "file": "tests/listing/guard.h",
     "code": "if (computer.actions != \"true\")",
@@ -2161,6 +2238,13 @@
     "code": "contents_.longest ? contents_.longest + contents_.format.rate : 0);",
     "without": "int64_t(0));",
     "test": "ape_one_lost_packet_never_ends_a_song_however_long_it_is"
+  },
+  {
+    "name": "track: what ended a song ends it the next time too",
+    "file": "src/track.cpp",
+    "code": "            if (all && trouble_.failed())\n                contents_.missing = trouble_;",
+    "without": "            if (all && trouble_.failed())\n                {}",
+    "test": "flac_damage_in_front_of_another_kind_of_sound_costs_nothing_else"
   },
   {
     "name": "track: a jump inside a long packet that is there",
@@ -2905,6 +2989,13 @@
     "test": "the_waveform_has_the_lowest_and_the_highest_value_of_every_place"
   },
   {
+    "name": "measure: behind the place where a song breaks off its waveform is silent",
+    "file": "src/measure.cpp",
+    "code": "const double each = double(frames) / double(places_) / size_;",
+    "without": "const double each = double(all_.size()) / double(places_);",
+    "test": "the_waveform_has_the_lowest_and_the_highest_value_of_every_place"
+  },
+  {
     "name": "measure: a part that cannot be played is told",
     "file": "src/measure.cpp",
     "code": "song.lose(part, std::move(reason));",
@@ -3213,6 +3304,41 @@
     "test": "wav_numbers_in_more_bytes_than_they_need_are_no_noise"
   },
   {
+    "name": "wav: a file is as long as what is in it",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "std::min(std::min(dataBytes, there) / frameBytes_, kMostFrames)",
+    "without": "std::min(dataBytes / frameBytes_, kMostFrames)",
+    "test": "a_file_that_claims_more_sound_than_it_holds_is_as_long_as_what_is_there"
+  },
+  {
+    "name": "wav: and that it claims more is told",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "dataBytes / frameBytes_ > there / frameBytes_ ? cutShort() : Reason {}",
+    "without": "Reason {}",
+    "test": "a_file_that_claims_more_sound_than_it_holds_is_as_long_as_what_is_there"
+  },
+  {
+    "name": "wav: a byte that belongs to no frame is not missed",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "dataBytes / frameBytes_ > there / frameBytes_",
+    "without": "dataBytes > there",
+    "test": "a_wav_file_whose_length_counts_a_byte_that_belongs_to_no_frame_is_whole"
+  },
+  {
+    "name": "wav: one that was never finished plays to its end",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "uint64_t(le32(file + 4)) + 8 <= body",
+    "without": "uint64_t(le32(file + 4)) + 8 < 8",
+    "test": "a_wav_file_that_was_never_finished_plays_to_its_end"
+  },
+  {
+    "name": "wav: but a finished one without sound has none",
+    "file": "src/containers/pcm_file.cpp",
+    "code": "uint64_t(le32(file + 4)) + 8 <= body",
+    "without": "uint64_t(le32(file + 4)) + 8 >= 8",
+    "test": "a_wav_file_that_was_never_finished_plays_to_its_end"
+  },
+  {
     "name": "the last guard: no number beyond full scale, with no consent either",
     "file": "src/device/device_output.cpp",
     "code": " || format.type == SampleType::F32 || format.type == SampleType::F64",
@@ -3229,9 +3355,51 @@
   {
     "name": "track: what cannot be read while it is opened is told",
     "file": "src/track.cpp",
-    "code": "    reason = track->why(std::move(reason));\n    if (!reason.failed() && !track->contents_.format.usable())",
-    "without": "    if (!reason.failed() && !track->contents_.format.usable())",
+    "code": "    reason = track->why(std::move(reason));\n    track->bound();",
+    "without": "    track->bound();",
     "test": "a_file_that_can_be_read_no_further_ends_its_song_and_says_so_in_every_format"
+  },
+  {
+    "name": "track: no file is longer than can be counted",
+    "file": "src/track.cpp",
+    "code": "    contents_.frames = std::min(contents_.frames, kFarthest);",
+    "without": "    contents_.frames = std::min(contents_.frames, std::numeric_limits<int64_t>::max());",
+    "test": "ape_a_length_beyond_all_numbers_does_not_end_the_song_early"
+  },
+  {
+    "name": "track: and nobody is taken further than that",
+    "file": "src/track.cpp",
+    "code": "std::clamp<int64_t>(frame, 0, kFarthest)",
+    "without": "std::max<int64_t>(frame, 0)",
+    "test": "a_jump_beyond_everything_ends_a_song_whose_length_nobody_knows"
+  },
+  {
+    "name": "engine: a place is one that can be counted at another rate",
+    "file": "src/engine/engine.cpp",
+    "code": "std::clamp<int64_t>(command.frame, 0, kFarthest)",
+    "without": "std::max<int64_t>(command.frame, 0)",
+    "test": "a_jump_beyond_everything_ends_a_song_whose_length_nobody_knows"
+  },
+  {
+    "name": "engine: a jump that finds a part's end goes on in the next one",
+    "file": "src/engine/engine.cpp",
+    "code": "planDue_ = planDue_ || deck_->song()->partAt(from_) > deck_->part();",
+    "without": "",
+    "test": "a_jump_into_a_part_that_nobody_has_seen_yet"
+  },
+  {
+    "name": "engine: a place belongs to the song it was wanted in",
+    "file": "src/engine/engine.cpp",
+    "code": "        deck_ = std::move(following_.front().deck);\n        from_ = deck_->song()->toSong(deck_->part(), 0);\n",
+    "without": "        deck_ = std::move(following_.front().deck);\n",
+    "test": "a_place_in_the_last_song_is_none_in_the_next_one"
+  },
+  {
+    "name": "reel: a sound that ends before the wanted place has ended",
+    "file": "src/engine/reel.cpp",
+    "code": "        if (strand.read < 0)\n            return silence(-strand.read);\n",
+    "without": "",
+    "test": "a_jump_behind_what_a_file_still_has_leads_to_the_next_song"
   },
   {
     "name": "reader: what cannot be read ahead ends nothing yet",
@@ -3561,6 +3729,13 @@
     "code": "if (page_.size() == 0)",
     "without": "if (page_.size() == 1)",
     "test": "a_jump_ends_in_words_at_whichever_of_its_reads_the_file_goes_away"
+  },
+  {
+    "name": "ogg: a page that counts further than any recording counts nothing",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "if (page.granule > kMostGranule)",
+    "without": "if (page.granule == -kMostGranule)",
+    "test": "ogg_a_page_that_counts_to_where_no_recording_is_counts_nothing"
   },
   {
     "name": "damage: a sound that is far too loud is noticed",

@@ -516,6 +516,7 @@ class SphereFrame:
     ``section_drives`` are mode-owned 3D spatial reaction envelopes.  The renderer
     consumes them passively; it does not derive motion from absolute audio levels.
     ``voice_places`` is where on the shell the voice's of them stand: x, y and z of each, one after the other.
+    ``voice_blocks`` and ``tracer_blocks`` are the single blocks the two light (``sphere_blocks``), three at the most.
     ``zone_lights`` is each place's light, which swells and dims gently beside its drive (empty: the drives).
     """
 
@@ -527,6 +528,8 @@ class SphereFrame:
     tracer_phase: float = 0.0
     section_drives: tuple[float, ...] = ()
     voice_places: tuple[float, ...] = ()
+    voice_blocks: tuple[float, ...] = ()
+    tracer_blocks: tuple[float, ...] = ()
     zone_lights: tuple[float, ...] = ()
     incoming_drive: float = 0.0
     incoming_density: float = 1.0
@@ -560,6 +563,8 @@ class SphereFrame:
             self, "section_drives", _float_tuple(self.section_drives, name="sphere section drive")
         )
         object.__setattr__(self, "voice_places", _float_tuple(self.voice_places, name="sphere voice place"))
+        object.__setattr__(self, "voice_blocks", _float_tuple(self.voice_blocks, name="sphere voice block"))
+        object.__setattr__(self, "tracer_blocks", _float_tuple(self.tracer_blocks, name="sphere tracer block"))
         object.__setattr__(self, "zone_lights", _float_tuple(self.zone_lights, name="sphere zone light"))
         incoming_drive = _finite(self.incoming_drive, name="sphere incoming drive")
         if incoming_drive < 0.0 or incoming_drive > 1.0:

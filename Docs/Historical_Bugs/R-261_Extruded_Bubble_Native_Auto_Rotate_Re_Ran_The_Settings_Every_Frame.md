@@ -39,6 +39,10 @@ Nothing failed loudly. Layer L stayed IDENTICAL, because the values were right. 
   member's passes), the record's field names hashed once, and the settings' names kept as a set. Each name is then a
   lookup instead of a scan.
 
+Since 26 December (ABI 94) numbers alone have a short way of their own (`composite_mode_numbers`), made for what a
+transition moves in every frame. A mode's animation still belongs in the record: a changed name or shape takes the
+whole way.
+
 After the Python fix, on studio_growing_pains (8 s, 586 frames): the settings were computed once in 587 syncs and sent
 to the core once. Per frame, the settings call costs 0.08 ms median and the pose 0.07 ms. L stayed IDENTICAL.
 
