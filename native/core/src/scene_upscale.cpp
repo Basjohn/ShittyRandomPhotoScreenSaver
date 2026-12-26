@@ -1,6 +1,7 @@
 #include "scene_upscale.h"
 
 #include "core_shader_files.h" // shaders/upscale_fade.comp
+#include "frame_work.h"
 #include "gl_sampler_state.h"
 #include "pipeline_door.h"
 #include "upscalers.h"
@@ -329,7 +330,7 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
     m_drewStep = true;
     std::optional<UpscaleCallScope> calls;
     if (m_methodFrame)
-        calls.emplace(f.method, true);
+        calls.emplace(f.method, true, !hasFeature(f.render, f.card, f.quality));
     if (!calls || !calls->held()) {
         m_rule.lifted(m_step);
         return lift(cb, f, error);
@@ -364,7 +365,7 @@ bool SceneUpscale::recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f,
         return false;
     }
     const VkCommandBuffer vcb = native->commandBuffer;
-    if (!m_feature || m_render != f.render || m_card != f.card || m_quality != f.quality) {
+    if (!hasFeature(f.render, f.card, f.quality)) {
         if (m_feature) {
             RawVulkanObject object;           // the frames in flight may still evaluate it
             object.device = m_device;
@@ -423,8 +424,8 @@ bool SceneUpscale::recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f,
         imageBarrier(f.motion, false, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL),
         imageBarrier(f.out, false, VK_IMAGE_LAYOUT_GENERAL),
     };
-    m_functions->vkCmdPipelineBarrier(vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
-                                      0, nullptr, 0, nullptr, 4, in);
+    pipelineBarrierCounted(m_functions, vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
+                           0, nullptr, 0, nullptr, 4, in);
     const auto image = [](QRhiTexture *texture, const View &view) {
         DlssImage i;
         i.image = quint64(texture->nativeTexture().object);
@@ -441,8 +442,8 @@ bool SceneUpscale::recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f,
     // what QRhi records next (its own barriers know nothing of the evaluate's stages).
     VkImageMemoryBarrier shown = imageBarrier(f.out, false, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
     shown.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
-    m_functions->vkCmdPipelineBarrier(vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
-                                      0, nullptr, 0, nullptr, 1, &shown);
+    pipelineBarrierCounted(m_functions, vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
+                           0, nullptr, 0, nullptr, 1, &shown);
     cb->endExternal();
     for (QRhiTexture *t : { f.colour, f.depth, f.motion, f.out })
         t->setNativeLayout(int(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
@@ -482,7 +483,8 @@ bool SceneUpscale::decide(QRhi *rhi, const UpscaleAsk &ask)
     if (!m_clock.isValid())
         m_clock.start();
     m_step = m_rule.next(ask, hold, upscaleWaitReady(), m_clock.nsecsElapsed());
-    m_methodFrame = m_step == UpscaleStep::Method && upscaleCallsIdle(ask.method);
+    m_methodFrame = m_step == UpscaleStep::Method
+        && upscaleCallsIdle(ask.method, !hasFeature(ask.render, ask.card, ask.quality));
     return m_methodFrame;
 }
 
@@ -546,12 +548,12 @@ bool SceneUpscale::fade(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFram
     block.jitter[1] = float(f.shift.y() / qMax(1, f.render.height()));
     block.share[0] = share;
     QRhiResourceUpdateBatch *updates = rhi->nextResourceUpdateBatch();
-    updates->updateDynamicBuffer(m_fadeBlock.get(), 0, quint32(sizeof(block)), &block);
-    cb->beginComputePass(updates);
+    updateDynamicBufferCounted(updates, m_fadeBlock.get(), 0, quint32(sizeof(block)), &block);
+    beginComputePassCounted(cb, updates);
     setComputePipelineAdopting(cb, m_fadePipeline.get());
     cb->setShaderResources();
-    cb->dispatch((f.card.width() + 7) / 8, (f.card.height() + 7) / 8, 1);
-    cb->endComputePass();
+    dispatchCounted(cb, (f.card.width() + 7) / 8, (f.card.height() + 7) / 8, 1);
+    endComputePassCounted(cb);
     return true;
 }
 
@@ -579,8 +581,8 @@ bool SceneUpscale::lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QStri
         imageBarrier(f.colour, false, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL),
         imageBarrier(f.out, false, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL),
     };
-    m_functions->vkCmdPipelineBarrier(vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
-                                      0, nullptr, 0, nullptr, 2, in);
+    pipelineBarrierCounted(m_functions, vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
+                           0, nullptr, 0, nullptr, 2, in);
     VkImageBlit region = {};
     region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     region.srcSubresource.layerCount = 1;
@@ -590,18 +592,18 @@ bool SceneUpscale::lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QStri
     region.dstSubresource.layerCount = 1;
     region.dstOffsets[0] = { 0, shown.height() - f.card.height(), 0 };
     region.dstOffsets[1] = { f.card.width(), shown.height(), 1 };
-    m_functions->vkCmdBlitImage(vcb, reinterpret_cast<VkImage>(quintptr(f.colour->nativeTexture().object)),
-                                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                                reinterpret_cast<VkImage>(quintptr(f.out->nativeTexture().object)),
-                                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_LINEAR);
+    blitImageCounted(m_functions, vcb, reinterpret_cast<VkImage>(quintptr(f.colour->nativeTexture().object)),
+                     VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                     reinterpret_cast<VkImage>(quintptr(f.out->nativeTexture().object)),
+                     VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region, VK_FILTER_LINEAR);
     VkImageMemoryBarrier back[2] = {
         imageBarrier(f.colour, false, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL),
         imageBarrier(f.out, false, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL),
     };
     back[0].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     back[1].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-    m_functions->vkCmdPipelineBarrier(vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
-                                      0, nullptr, 0, nullptr, 2, back);
+    pipelineBarrierCounted(m_functions, vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0,
+                           0, nullptr, 0, nullptr, 2, back);
     cb->endExternal();
     f.colour->setNativeLayout(int(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
     f.out->setNativeLayout(int(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL));
@@ -698,8 +700,8 @@ bool SceneUpscale::recordFsr(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscal
         uint32_t count = 0;
         for (const auto &entry : list)
             barriers[count++] = imageBarrier(entry.first, entry.first->format() == QRhiTexture::D32F, entry.second);
-        m_functions->vkCmdPipelineBarrier(vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                          0, 0, nullptr, 0, nullptr, count, barriers);
+        pipelineBarrierCounted(m_functions, vcb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                               0, 0, nullptr, 0, nullptr, count, barriers);
         for (const auto &entry : list)
             entry.first->setNativeLayout(int(entry.second));
     };
@@ -715,10 +717,10 @@ bool SceneUpscale::recordFsr(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscal
         region.dstSubresource.layerCount = 1;
         region.dstOffset = { toAt.x(), toAt.y(), 0 };
         region.extent = { uint32_t(size.width()), uint32_t(size.height()), 1 };
-        m_functions->vkCmdCopyImage(vcb, reinterpret_cast<VkImage>(quintptr(from->nativeTexture().object)),
-                                    VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                                    reinterpret_cast<VkImage>(quintptr(to->nativeTexture().object)),
-                                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
+        copyImageCounted(m_functions, vcb, reinterpret_cast<VkImage>(quintptr(from->nativeTexture().object)),
+                         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                         reinterpret_cast<VkImage>(quintptr(to->nativeTexture().object)),
+                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
     };
     // FSR's states: the inputs shader-read, the out general (FFX hands them back in those).
     transition({ { f.colour, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL },

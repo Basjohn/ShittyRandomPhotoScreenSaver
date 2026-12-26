@@ -15,6 +15,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests.native_core_sources import mode_source
+
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core" / "src"
 
@@ -226,7 +228,7 @@ def test_the_python_face_refuses_what_the_core_refuses():
 def test_the_python_core_members_hold_the_per_batch_member():
     from rendering.native.mode import MODE_CORE_MEMBERS
 
-    source = (CORE / "mode_content.cpp").read_text(encoding="utf-8")
+    source = mode_source()
     rows = dict(re.findall(r'\{ "(\w+)", (\d+), (?:true|false), \w+ \},', source))
     assert "u_srpss_batch" in rows and MODE_CORE_MEMBERS["u_srpss_batch"][0] == int(rows["u_srpss_batch"])
     assert (CORE / "mesh_buffers.cpp").read_text(encoding="utf-8").count('kBatchMember[] = "u_srpss_batch"') == 1
@@ -292,7 +294,7 @@ def _mb():
 
 
 def _item_clip(card, target):
-    """itemClipMatrix's arithmetic (mode_content.cpp), uncorrected, as rows: item pixels to the target's clip space."""
+    """itemClipMatrix's arithmetic (mode_program.cpp), uncorrected, as rows: item pixels to the target's clip space."""
     ox, oy = card["oriented_size"]
     r, t = [1, 0, 0, 1], [0, 0]
     quarters = card["quarters"] & 3

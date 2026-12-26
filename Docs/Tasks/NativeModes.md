@@ -124,7 +124,8 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
     first consumer.
   - [ ] <a id="sphere-proof"></a>**Sphere gets its stored proof (operator, 25 Dec: some night, in the background, by the
     same rules as the others).** This lifts the deferral of 1 December.
-    1. First the [round spots](VisualImprovements.md) (box 14), for they move its pictures; then the material is frozen.
+    1. The [gloss in lines](VisualImprovements.md) (box 14) is in main since 26 Dec; once the operator has judged it,
+       the material is frozen.
     2. By day, about as long as another Tier 2 mode took: a frozen fixture `sphere_tier2_fixture.json`; the windows and
        sentinels chosen once from Sphere's own responses (its zones, the voice's places, the hits' lights, the
        fragments), as the [guide](../Guides/Fast_Reactivity_Baselines.md) says in 4 to 9 and shows for the others in
@@ -155,7 +156,8 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
   - [ ] One post-flip table, taken once: every Visualizer mode (its default preset) and the transitions as one set, on
     Display 1 at 3840 x 2160, idle, invisible saver, recorded music (`anything_mixed2`) over the Usu wallpaper: fps,
     render time median/p90, swap gap, late %, hitches a minute, saver CPU % of a core, GPU ms per frame, RSS and private
-    memory, first-2-seconds frames.
+    memory, first-2-seconds frames. Since 26 Dec each row also holds the core's work a frame (passes, draws,
+    dispatches, bytes: `Host.work_counts()`), so two tables can say whether the same was drawn.
   - [ ] Step 8 reruns only the rows of the mode being optimised, on Vulkan and on native OpenGL, as its optimisations
     land, and reports the gain per row in `Docs/Reference/Benchmarks.md`. Loaded rows (game60 only with the operator's
     yes on the day, 10 minutes at most, lead only) are taken for that mode alone.

@@ -1,9 +1,8 @@
 """Pre-flip reference pack: the same matrix before and after the flip, gain per row.
 
-A thin driver over ``tools/visualizer_live_check.py`` (the invisible saver on recorded music, one process per row) and
-``tools/overhead_baseline.py`` (the offscreen Crossfade control that makes sessions comparable). It adds no
-measurement of its own: it enumerates the matrix from the registries, runs each row through the live check, stores
-the figures with the conditions they were taken under, and compares two stored baselines.
+A thin driver over ``tools/visualizer_live_check.py`` (the invisible saver on recorded music, one process per row). It
+adds no measurement of its own: it enumerates the matrix from the registries, runs each row through the live check,
+stores the figures with the conditions they were taken under, and compares two stored baselines.
 
 The matrix (``--list`` prints it and the time it needs, starting nothing):
 
@@ -42,8 +41,14 @@ transition row), swap gap, late %, hitches a minute, the saver tree's CPU % of a
 the tree's GPU engine utilisation over the frame rate, ``null`` when the counters are unavailable), RSS and private
 memory and the frames in the first 2 s after startup, plus the conditions: which displays were present, the busiest
 other processes by CPU and GPU, the GPU's clock and ``nvidia-smi`` state before the row, and the system sampler's
-medians during it. A baseline also carries the offscreen Crossfade control per size, so a comparison can say how far
-the session itself moved (``Docs/Reference/Benchmarks.md``: compare within a session, control-relative).
+medians during it.
+
+The control is each row's own: what the native core recorded (``core_work``: passes, draws, dispatches, bytes uploaded;
+``rendering.native.frame_work``), its usual frame and all of the window's together. It is counted, not timed. The machine
+decides how many frames there are, never what a usual one records; what comes once in a window (a mesh, a picture and its
+levels) comes once whatever that number is. So two rows are compared as such (``work_differences``). Where they hold the
+same work, a time that moved is the machine's, or the cost of that same work; where the work differs, the comparison
+names what did.
 """
 from __future__ import annotations
 
@@ -91,8 +96,10 @@ TRANSITION_SECONDS = 75.0           # a per-row transition run: several repeats 
 TRANSITION_INTERVAL_S = 8           # fallback image interval when a transition's duration is unknown
 ROW_OVERHEAD_S = 30.0               # profile copy, startup, teardown (the live check's own figure)
 LOAD_CALIBRATION_S = 25.0           # game60's calibration before the saver starts (an estimate)
-CONTROL_SECONDS = 60.0              # the offscreen control run, estimated
 GAIN_BAND_PCT = 5.0                 # a row's figure counts as moved only beyond this
+WORK_BAND_PCT = 1.0                 # a count of work differs beyond this, and beyond the floor of its window:
+WORK_FLOOR = 10                     # a picture's passes, copies and chains more or less, or what the window's ends cut
+WORK_FLOOR_BYTES = 1 << 20
 SCHEMA = 1
 RESOURCE_GROWTH_EXIT = 4        # the live check's exit when --resource-readings finds growth
 LOADS = ("game60",)
@@ -373,6 +380,11 @@ def _stat(block, key):
     return block.get(key) if isinstance(block, dict) else None
 
 
+def _one_screens(work: dict | None) -> dict | None:
+    """A row runs on one display; should two be there, the one that recorded more frames."""
+    return max(work.values(), key=lambda screen: screen["frames"]) if work else None
+
+
 def extract_figures(summary: dict) -> dict:
     """The row's stored figures from the live check's ``summary.json``. The render time is the Visualizer's own draw
     (``render_mode_ms``) where there is one, else Quick's render phase (``quick_render_ms``); ``render_source`` says which."""
@@ -392,6 +404,7 @@ def extract_figures(summary: dict) -> dict:
         "rss_mb": process.get("rss_mb"), "private_mb": process.get("private_mb"),
         "first2s_frames": summary.get("post_startup_frames"), "first2s_late_pct": summary.get("post_startup_late_pct"),
         "steady_seconds": summary.get("steady_seconds"),
+        "core_work": _one_screens(summary.get("core_work")),
     }
 
 
@@ -499,27 +512,6 @@ def system_nvidia_state() -> dict:
     return {"available": True, **values}
 
 
-# -- the session control (the offscreen Crossfade control of tools/overhead_baseline.py) ---------------------------------
-
-def control_from_baseline(data: dict) -> dict:
-    """The control figures from an ``overhead_baseline`` result: its load block (control GPU time, other processes' CPU,
-    GPU clock) and the renderer."""
-    load = data.get("load", {}) or {}
-    return {"size": data.get("size"), "renderer": data.get("renderer"), "commit": data.get("commit"),
-            "control_gpu_quiet_ms": load.get("control_gpu_quiet"), "control_gpu_min_ms": load.get("control_gpu_min"),
-            "control_gpu_max_ms": load.get("control_gpu_max"), "admitted": load.get("admitted"),
-            "controls": load.get("controls"), "cpu_others_median": load.get("cpu_others_median"),
-            "gpu_clock_mhz_median": load.get("gpu_clock_mhz_median")}
-
-
-def measure_control(size: Size, out: Path) -> dict:
-    """Run the offscreen Crossfade control at the size (``overhead_baseline.py --match crossfade``) and read it back."""
-    command = [sys.executable, str(ROOT / "tools" / "overhead_baseline.py"), "--only", "transitions", "--match",
-               "crossfade", "--size", f"{size.width}x{size.height}", "--out", str(out)]
-    subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=CONTROL_SECONDS * 5, check=True)
-    return control_from_baseline(json.loads(out.read_text(encoding="utf-8")))
-
-
 # -- baseline storage ---------------------------------------------------------------------------------------------------
 
 def baseline_path(name: str) -> Path:
@@ -529,7 +521,7 @@ def baseline_path(name: str) -> Path:
 def new_baseline(name: str, *, commit: str, load: str | None, backend: str | None, now=None) -> dict:
     stamp = (now or _dt.datetime.now()).isoformat(timespec="seconds")
     return {"schema": SCHEMA, "name": name, "commit": commit, "created": stamp, "updated": stamp, "backend": backend,
-            "clip": CLIP.name, "wallpaper": str(WALLPAPER), "load": load, "controls": {}, "rows": {},
+            "clip": CLIP.name, "wallpaper": str(WALLPAPER), "load": load, "rows": {},
             "settings": {"viz_seconds": VIZ_SECONDS, "transition_seconds": TRANSITION_SECONDS,
                          "transition_interval_s": TRANSITION_INTERVAL_S,
                          "session_transitions": list(SESSION_TRANSITIONS)}}
@@ -612,6 +604,7 @@ def session_figures(window: dict) -> dict:
         "gap_ms": window.get("gap_ms"), "first_frame_ms": window.get("first_frame_ms"),
         "gaps_over_limit": window.get("gaps_over_limit"), "gap_limit_ms": window.get("gap_limit_ms"),
         "hitch_verdict": window.get("hitch_verdict"),
+        "core_work": window.get("core_work"),
     }
 
 
@@ -716,17 +709,46 @@ def _env_differs(old: dict, new: dict) -> list[str]:
     return environment_differs(old or {}, new or {})
 
 
+def _a_frame(value: float) -> str:
+    """A count over the frames, short: whole numbers and what is rarer than once a frame both stay readable."""
+    return f"{round(value, 2):.10g}" if value >= 1 else f"{value:.2g}"
+
+
+def work_differences(old: dict | None, new: dict | None, band: float = WORK_BAND_PCT) -> list[str] | None:
+    """What the core recorded otherwise in the new figures, over a frame: nothing named is the same work. None when either
+    row was measured without the counts.
+
+    The old row says what the new one's frames would come to: the usual frame's work for each of them, and beside it
+    what was not usual, which came once (a picture) or every so many frames (a card's clock), so anywhere between the
+    two. A total beyond that by more than ``band`` and the floor is other work."""
+    if not old or not new:
+        return None
+    frames, ratio = new["frames"], new["frames"] / old["frames"]
+    named = []
+    for name in {**old["total"], **new["total"]}:
+        was, now = old["total"].get(name, 0), new["total"].get(name, 0)
+        usual = old["usual"].get(name, 0)
+        beside = was - usual * old["frames"]
+        least, most = sorted(usual * frames + beside * share for share in (1.0, ratio))
+        off = max(least - now, now - most)
+        if off > max(WORK_FLOOR_BYTES if name == "upload_bytes" else WORK_FLOOR, band / 100.0 * max(now, most)):
+            named.append(f"{name} {_a_frame(was / old['frames'])}->{_a_frame(now / frames)}")
+    return named
+
+
 def compare_baselines(old: dict, new: dict, *, band: float = GAIN_BAND_PCT) -> dict:
     """The gain per row between two stored baselines: ``rows[key] = {metric: {old, new, gain_pct, verdict}}`` for the
-    rows both measured ``ok``, ``added`` and ``removed`` keys, the session control's movement per size and the rows whose
-    conditions differ enough to mislead. Nothing is thresholded into a pass or fail: the flip's acceptance reads it."""
+    rows both measured ``ok``, ``added`` and ``removed`` keys, each row's work of the core beside it
+    (``work_differences``) and the rows whose conditions differ enough to mislead. Nothing is thresholded into a pass or
+    fail: the flip's acceptance reads it."""
     old_rows, new_rows = old.get("rows", {}), new.get("rows", {})
     usable = lambda record: record.get("status") == "ok" and record.get("figures")      # noqa: E731
     both = [key for key in new_rows if key in old_rows and usable(new_rows[key]) and usable(old_rows[key])]
-    rows, differing = {}, {}
+    rows, differing, work = {}, {}, {}
     for key in both:
         old_fig, new_fig = old_rows[key]["figures"], new_rows[key]["figures"]
         rows[key] = {}
+        work[key] = work_differences(old_fig.get("core_work"), new_fig.get("core_work"))
         for name, _heading, better in METRICS:
             gain = gain_pct(old_fig.get(name), new_fig.get(name), better)
             rows[key][name] = {"old": old_fig.get(name), "new": new_fig.get(name), "gain_pct": gain,
@@ -734,10 +756,6 @@ def compare_baselines(old: dict, new: dict, *, band: float = GAIN_BAND_PCT) -> d
         notes = _env_differs(old_rows[key].get("conditions_during"), new_rows[key].get("conditions_during"))
         if notes:
             differing[key] = notes
-    controls = {}
-    for size in sorted(set(old.get("controls", {})) & set(new.get("controls", {}))):
-        a, b = old["controls"][size].get("control_gpu_quiet_ms"), new["controls"][size].get("control_gpu_quiet_ms")
-        controls[size] = {"old_ms": a, "new_ms": b, "ratio": round(b / a, 2) if a and b else None}
     summary = {}
     for name, _heading, better in METRICS:
         gains = [rows[key][name]["gain_pct"] for key in rows if rows[key][name]["gain_pct"] is not None]
@@ -748,24 +766,29 @@ def compare_baselines(old: dict, new: dict, *, band: float = GAIN_BAND_PCT) -> d
             "band_pct": band, "rows": rows, "added": sorted(set(new_rows) - set(old_rows)),
             "removed": sorted(set(old_rows) - set(new_rows)),
             "unmeasured": sorted(key for key in set(old_rows) & set(new_rows) if key not in rows),
-            "controls": controls, "conditions_differ": differing, "summary": summary}
+            "work": work, "conditions_differ": differing, "summary": summary}
+
+
+def _work_said(differs: list[str] | None) -> str:
+    if differs is None:
+        return ""
+    return "  [other work: " + ", ".join(differs) + "]" if differs else "  [the same work]"
 
 
 def format_compare(report: dict) -> list[str]:
     lines = [f"Compare {report['old']} ({report['old_commit']}, {report['old_backend']}) -> {report['new']} "
              f"({report['new_commit']}, {report['new_backend']}); gain is positive when better, flat within "
              f"{report['band_pct']:g} %"]
-    for size, control in report["controls"].items():
-        lines.append(f"  control {size}: Crossfade control {control['old_ms']} -> {control['new_ms']} ms "
-                     f"(x{control['ratio']}): the session itself moved by that much")
-    if not report["controls"]:
-        lines.append("  WARNING: no session control in both baselines; the figures cannot be read control-relative")
+    uncounted = sorted(key for key, differs in report["work"].items() if differs is None)
+    if uncounted:
+        lines.append(f"  WARNING: the core's work was not counted in both baselines for {len(uncounted)} of "
+                     f"{len(report['work'])} rows; a time that moved there may be the machine's")
     for key, notes in sorted(report["conditions_differ"].items()):
         lines.append(f"  WARNING {key}: conditions differed ({', '.join(notes)})")
     for key, rec in report["rows"].items():
         parts = [f"{name} {rec[name]['old']}->{rec[name]['new']} ({rec[name]['gain_pct']:+.1f}%)"
                  for name, _h, _b in METRICS if rec[name]["gain_pct"] is not None and rec[name]["verdict"] != "flat"]
-        lines.append(f"  {key:52s} " + ("; ".join(parts) if parts else "flat"))
+        lines.append(f"  {key:52s} " + ("; ".join(parts) if parts else "flat") + _work_said(report["work"][key]))
     for label, keys in (("added", report["added"]), ("removed", report["removed"]), ("not measured", report["unmeasured"])):
         for key in keys:
             lines.append(f"  {key:52s} {label}")
@@ -792,11 +815,7 @@ def baseline_markdown(data: dict) -> str:
     lines = [f"### Pre-flip reference pack: {data['name']} ({data.get('commit')}, {data.get('backend') or 'backend not stated'})",
              "", f"Recorded {data.get('created')} to {data.get('updated')}; load {data.get('load') or 'none (idle)'}; "
              f"clip `{data.get('clip')}`; wallpaper `{data.get('wallpaper')}`. Invisible saver, recorded music, "
-             f"`--noupdates`. Compare within a session and control-relative (the control row below).", ""]
-    for size, control in sorted(data.get("controls", {}).items()):
-        lines.append(f"- Control {size} ({control.get('renderer')}): offscreen Crossfade control "
-                     f"{_cell(control.get('control_gpu_quiet_ms'), 4)} ms quiet GPU, admitted "
-                     f"{control.get('admitted')}/{control.get('controls')}.")
+             f"`--noupdates`. Compare within a session, and a row's times only where its work is the same.", ""]
     sample = next((r["conditions_before"] for r in data["rows"].values() if r.get("conditions_before")), None)
     if sample:
         smi = sample.get("nvidia_smi") or {}
@@ -816,6 +835,13 @@ def baseline_markdown(data: dict) -> str:
                      f"{_pair(fig['swap_gap_median_ms'], fig['swap_gap_p90_ms'])} | {_cell(fig['late_pct'])} | "
                      f"{_cell(fig['hitches_per_min'], 2)} | {_cell(fig['cpu_core_pct'])} | {_cell(fig['gpu_ms_per_frame'], 3)} | "
                      f"{_pair(fig['rss_mb'], fig['private_mb'], 0)} | {_cell(fig['first2s_frames'], 0)} |")
+    counted = [(key, record["figures"]["core_work"]) for key, record in sorted(data["rows"].items())
+               if (record.get("figures") or {}).get("core_work")]
+    if counted:
+        lines += ["", "What the native core recorded in a usual frame (counted, so the machine does not move it):", "",
+                  "| Row | the core's work in a usual frame |", "|---|---|"]
+        lines += [f"| `{key}` | " + ", ".join(f"{name} {_a_frame(value)}" for name, value in work["usual"].items()
+                                              if value) + " |" for key, work in counted]
     hitches = [(key, record["figures"]) for key, record in sorted(data["rows"].items())
                if record.get("status") == "ok" and (record.get("figures") or {}).get("hitch_verdict")]
     if hitches:
@@ -834,12 +860,12 @@ def compare_markdown(report: dict) -> str:
     lines = [f"### Pre-flip gain: {report['old']} -> {report['new']}", "",
              f"{report['old_commit']} ({report['old_backend']}) -> {report['new_commit']} ({report['new_backend']}). Gain is "
              f"positive when better; flat within {report['band_pct']:g} %.", ""]
-    for size, control in report["controls"].items():
-        lines.append(f"- Control {size}: {control['old_ms']} -> {control['new_ms']} ms (x{control['ratio']}).")
-    heads = [heading for _n, heading, _b in METRICS]
-    lines += ["", "| Row | " + " | ".join(heads) + " |", "|---|" + "---|" * len(heads)]
+    heads = [heading for _n, heading, _b in METRICS] + ["the core's work"]
+    lines += ["| Row | " + " | ".join(heads) + " |", "|---|" + "---|" * len(heads)]
     for key, rec in report["rows"].items():
         cells = [("n/a" if rec[name]["gain_pct"] is None else f"{rec[name]['gain_pct']:+.1f}%") for name, _h, _b in METRICS]
+        differs = report["work"][key]
+        cells.append("not counted" if differs is None else ", ".join(differs) or "the same")
         lines.append(f"| `{key}` | " + " | ".join(cells) + " |")
     for label, keys in (("added", report["added"]), ("removed", report["removed"]), ("not measured", report["unmeasured"])):
         if keys:
@@ -877,7 +903,6 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--viz-seconds", type=float, default=VIZ_SECONDS)
     parser.add_argument("--transition-seconds", type=float, default=TRANSITION_SECONDS,
                         help="run time of a per-row transition process (a session sizes itself)")
-    parser.add_argument("--no-control", action="store_true", help="skip the offscreen Crossfade session control")
     parser.add_argument("--keep-logs", action="store_true", help="keep each row's logs and frame trace")
     parser.add_argument("--list", action="store_true", help="print the rows and the time they need; start nothing")
     parser.add_argument("--compare", type=Path, metavar="BASELINE",
@@ -906,8 +931,8 @@ def stamp_new_rows(baseline: dict, keys, *, commit: str, backend: str | None) ->
 
 
 def open_baseline(path: Path, name: str, *, commit: str, load: str | None, backend: str | None) -> dict:
-    """The named baseline: loaded when it exists (new rows are added to it, its other rows and its own commit, backend and
-    controls untouched), else new. ``--backend`` labels a new file only; rows say their own backend (``stamp_new_rows``)."""
+    """The named baseline: loaded when it exists (new rows are added to it, its other rows and its own commit and
+    backend untouched), else new. ``--backend`` labels a new file only; rows say their own backend (``stamp_new_rows``)."""
     if path.exists():
         return load_baseline(path)
     return new_baseline(name, commit=commit, load=load, backend=backend)
@@ -934,18 +959,18 @@ def print_plan(rows: list[Row], *, loaded: bool, per_row: bool = False, log=prin
     for row in rows:
         by_size.setdefault(row.size, []).append(row)
     for size, group in by_size.items():
-        seconds = estimate_seconds(group, loaded=loaded, per_row=per_row) + CONTROL_SECONDS
+        seconds = estimate_seconds(group, loaded=loaded, per_row=per_row)
         units = plan_units(group, per_row=per_row)
         log(f"{size} ({SIZES[size].width}x{SIZES[size].height} on Display {SIZES[size].display}): {len(group)} rows in "
             f"{len(units)} saver processes ({sum(r.kind == 'visualizer' for r in group)} Visualizer, "
-            f"{sum(r.kind == 'transition' for r in group)} transition), about {seconds / 60:.0f} min including the control")
+            f"{sum(r.kind == 'transition' for r in group)} transition), about {seconds / 60:.0f} min")
     for kind, payload in plan_units(rows, per_row=per_row):
         if kind == "session":
             log(f"  session {payload[0].size}/{payload[0].state}: " + ", ".join(r.label for r in payload)
                 + f"  every {session_interval([r.label for r in payload])} s, {unit_seconds((kind, payload)):g} s")
         else:
             log(f"  {payload.key}  {payload.seconds:g} s")
-    log(f"total about {(estimate_seconds(rows, loaded=loaded, per_row=per_row) + CONTROL_SECONDS * len(by_size)) / 60:.0f} min")
+    log(f"total about {estimate_seconds(rows, loaded=loaded, per_row=per_row) / 60:.0f} min")
 
 
 def parse_setting(token: str) -> tuple[str, object]:
@@ -988,16 +1013,6 @@ def main(argv: list[str] | None = None) -> int:
     todo = pending_rows(rows, baseline, redo=args.redo)
     print(f"{len(rows)} rows, {len(rows) - len(todo)} already stored ok; about "
           f"{estimate_seconds(todo, loaded=bool(args.load), per_row=args.per_row) / 60:.0f} min to run -> {path.relative_to(ROOT)}")
-    if not args.no_control:
-        for size in required:
-            if size not in baseline["controls"]:
-                scratch = artifact_paths.scratch_root("preflip_pack") / f"control_{size}.json"
-                try:
-                    baseline["controls"][size] = measure_control(SIZES[size], scratch)
-                except (OSError, subprocess.SubprocessError, ValueError) as exc:
-                    print(f"WARNING: no session control for {size}: {exc}")
-                else:
-                    save_baseline(path, baseline)
     fresh = {row.key for row in todo}
 
     def save_stamped(target, data):

@@ -1,4 +1,4 @@
-"""N2.9's proof of generic mode content (Current_Plan.md item 8b; ``native/core/src/mode_content.h``), through
+"""N2.9's proof of generic mode content (Current_Plan.md item 8b; ``native/core/src/mode_program.h``), through
 ``rendering.native``, on the harness-only mode Probe Rings (``native/core/python/probe_rings``: a Python simulation, two
 fragment shaders in the product 2D shaders' shape and a spec; never registered, never in Settings, no preset).
 

@@ -788,15 +788,27 @@ void main() {
         // A face is a little domed, so its reflection runs from dark to bright across it.
         // Every tile sits a little askew, its own way, so no two carry the same glint.
         vec3 askew = fract(vRainbowCoordinate * vec3(417.31, 733.97, 951.73)) - 0.5;
-        vec3 mirrors = reflect(-viewDir, normalize(worldNormal + 0.42 * outward + 0.30 * faceOffset + 0.55 * askew));
+        vec3 stands = worldNormal + 0.42 * outward + 0.55 * askew;
+        vec3 mirrors = reflect(-viewDir, normalize(stands + 0.30 * faceOffset));
         float sky = smoothstep(-0.15, 0.85, mirrors.y - 0.35 * mirrors.x);
-        float strips = smoothstep(0.86, 0.95, sin(6.0 * mirrors.y - 5.0 * mirrors.x + 0.6));
-        float glintHere = smoothstep(0.976, 0.993, dot(mirrors, light)) * (0.35 + 1.3 * fract(askew.x * 7.0 + askew.y * 5.0));
+        // What is seen in it has straight sides, for a block has: the mirrored direction as it changes from the face's
+        // middle on, evenly across it, so a line of light is a line on the block and never bends into an arc or a disc.
+        vec3 middle = normalize(stands), bends = 0.30 / length(stands) * (faceOffset - middle * dot(middle, faceOffset));
+        vec3 seen = reflect(-viewDir, middle);
+        vec3 straight = seen + 2.0 * (dot(bends, viewDir) * middle + dot(middle, viewDir) * bends);
+        float strips = smoothstep(0.86, 0.95, sin(6.0 * straight.y - 5.0 * straight.x + 0.6));
+        // The key light is a long pane and a narrow one beside it, across the way it comes from: a line over the face from
+        // edge to edge, and where only a corner catches it a bright triangle there. How much of it is seen is one for the
+        // whole face, so that no line ends in the middle of one.
+        float pane = dot(straight.xy - light.xy, lightXY);
+        float faces = (1.0 - smoothstep(0.15, 0.75, abs(dot(seen.xy - light.xy, lightPerp)))) * smoothstep(0.35, 0.80, dot(seen, light));
+        float glintHere = max(1.0 - smoothstep(0.050, 0.068, abs(pane)), 0.5 * (1.0 - smoothstep(0.010, 0.024, abs(pane + 0.125))))
+                        * faces * (0.35 + 1.3 * fract(askew.x * 7.0 + askew.y * 5.0));
         float shows = min(1.0, polished);
         // Metal goes dark where the room is; tinted glass keeps the light that comes through it.
         float tinted = 1.0 - min(base.r, min(base.g, base.b)) / max(base.r, max(base.g, base.b));
         studio = mix(1.0, mix(0.15, 0.62, smoothstep(0.25, 0.70, tinted)) + 1.50 * sky * sky, shows);
-        glints = shows * (0.42 * strips * sky + 2.4 * glintHere);
+        glints = shows * (0.42 * strips * sky + 1.6 * glintHere);
         color = color * studio + vec3(1.0, 0.985, 0.95) * glints;
     }
 

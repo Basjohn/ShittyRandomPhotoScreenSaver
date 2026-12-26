@@ -1,6 +1,9 @@
 // The upscalers (19 Dec 2026): see upscalers.h and Docs/Guides/Upscalers_DLSS_FSR.md.
 #include "upscalers.h"
 
+#include "frame_work.h"
+
+#include <QtCore/QCoreApplication>
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
@@ -12,6 +15,7 @@
 #include <QtCore/QList>
 #include <QtCore/QAtomicInteger>
 #include <QtCore/QHash>
+#include <QtCore/QMetaObject>
 #include <QtCore/QMutex>
 #include <QtCore/QThread>
 #include <QtCore/QDeadlineTimer>
@@ -1047,6 +1051,7 @@ namespace {
 // P3/P4: NGX is not thread safe (the SDK guide 5.2.4) and FFX's loader keeps process state, so each method's calls run
 // under its own process lock (UpscaleCallScope).
 QMutex *const g_upscaleCalls = new QMutex[kUpscaleMethodCount];
+QMutex &g_driverTurn = *new QMutex;                // UpscaleDriverScope's: taken before NGX's, never after it
 QAtomicInteger<int> g_upscaleWaitReady { 0 };      // stage_control upscale_wait_ready
 QAtomicInteger<int> g_upscaleLiftOnly { 0 };       // stage_control upscale_lift_only
 QAtomicInteger<int> g_upscaleRefuse { 0 };         // stage_control upscale_refuse_feature (ABI 89)
@@ -1157,6 +1162,8 @@ struct Known
     quint64 physical = 0;
     void *gipa = nullptr;
     void *gdpa = nullptr;
+    quint32 vendorId = 0;  // 0: a device the core did not make, whose card is not probed
+    bool begun = false;    // methods may start on it: the windows of its start have their devices (startsDue)
 };
 // g_held, g_known and g_wanted, held briefly (never across a method's call or a join).
 QMutex &g_heldMutex = *new QMutex;
@@ -1186,8 +1193,7 @@ QWaitCondition &g_initSettled = *new QWaitCondition;
 class UpscaleProbeThread final : public QThread
 {
 public:
-    UpscaleProbeThread(const Known &known, quint64 device, quint32 vendorId)
-        : m_known(known), m_device(device), m_vendorId(vendorId)
+    UpscaleProbeThread(const Known &known, quint64 device) : m_known(known), m_device(device)
     {
         setObjectName(QStringLiteral("srpss-core-upscale-probe"));
     }
@@ -1198,11 +1204,11 @@ protected:
 private:
     Known m_known;
     quint64 m_device;                  // a device on the physical device (FFX asks its versions through one)
-    quint32 m_vendorId;
 };
 
-struct Probe
+struct Probe                           // from the first device on its card
 {
+    bool begun = false;
     bool done = false;
     QJsonObject answer;                // {"dlss": {"available", "why"}, "fsr": {...}} once done
     UpscaleProbeThread *thread = nullptr; // joined and deleted at the release of a device on its physical device
@@ -1215,9 +1221,9 @@ QJsonObject probeAnswer(bool available, const QString &why)
     return QJsonObject { { QStringLiteral("available"), available }, { QStringLiteral("why"), why } };
 }
 
-QJsonObject probeDlss(const Known &known, quint32 vendorId)
+QJsonObject probeDlss(const Known &known)
 {
-    if (vendorId != kNvidia)
+    if (known.vendorId != kNvidia)
         return probeAnswer(false, QStringLiteral("DLSS needs an NVIDIA RTX graphics card"));
 #if defined(SRPSS_HAS_DLSS)
     const Bridge &b = bridge();
@@ -1285,7 +1291,7 @@ void UpscaleProbeThread::run()
         while (initPendingLocked(m_known.physical) && !deadline.hasExpired())
             g_initSettled.wait(&g_heldMutex, deadline);
     }
-    const QJsonObject answer { { QStringLiteral("dlss"), probeDlss(m_known, m_vendorId) },
+    const QJsonObject answer { { QStringLiteral("dlss"), probeDlss(m_known) },
                                { QStringLiteral("fsr"), probeFsr(m_known, m_device) } };
     QMutexLocker lock(&g_probeMutex);
     Probe &probe = g_probes[m_known.physical];
@@ -1293,34 +1299,61 @@ void UpscaleProbeThread::run()
     probe.done = true;
 }
 
-// Under no lock of ours: the probe of `physical` started once (a core with neither method answers at once).
-void startProbe(const Known &known, quint64 device, quint32 vendorId)
+// Under g_heldMutex (the device stays known meanwhile): its card's probe started once (a core with neither method answers
+// at once).
+void startProbeLocked(const Known &known, quint64 device)
 {
     QMutexLocker lock(&g_probeMutex);
-    if (g_probes.contains(known.physical))
-        return;
     Probe &probe = g_probes[known.physical];
+    if (probe.begun)
+        return;
+    probe.begun = true;
 #if defined(SRPSS_HAS_DLSS) || defined(SRPSS_HAS_FSR)
-    probe.thread = new UpscaleProbeThread(known, device, vendorId);
+    probe.thread = new UpscaleProbeThread(known, device);
     probe.thread->start(QThread::LowPriority);
 #else
-    probe.answer = QJsonObject { { QStringLiteral("dlss"), probeDlss(known, vendorId) },
+    probe.answer = QJsonObject { { QStringLiteral("dlss"), probeDlss(known) },
                                  { QStringLiteral("fsr"), probeFsr(known, device) } };
     probe.done = true;
 #endif
 }
 
-// Under g_heldMutex: the method's initialisation started on every known device not yet held.
+// Under g_heldMutex: the method's initialisation started on every device it may start on and not yet held.
 void startKnownLocked(UpscaleMethod method)
 {
     QHash<quint64, Held> &held = g_held[int(method)];
     for (auto it = g_known.cbegin(); it != g_known.cend(); ++it) {
-        if (held.contains(it.key()))
+        if (!it->begun || held.contains(it.key()))
             continue;
         Held h;
         h.thread = new UpscaleInitThread(method, it->instance, it->physical, it.key(), it->gipa, it->gdpa);
         held.insert(it.key(), h).value().thread->start(QThread::LowPriority);
     }
+}
+
+// The windows made so far have their devices: the methods in use or wanted start on each, then the probe of its card.
+void startsDue()
+{
+    QMutexLocker lock(&g_heldMutex);
+    for (Known &known : g_known)
+        known.begun = true;
+    for (int m = 0; m < kUpscaleMethodCount; ++m) {
+        if (g_wanted[m] || !g_held[m].isEmpty())
+            startKnownLocked(UpscaleMethod(m));
+    }
+    for (auto it = g_known.cbegin(); it != g_known.cend(); ++it) {
+        if (it->vendorId != 0)
+            startProbeLocked(*it, it.key());
+    }
+}
+
+// Under no lock of ours, on any thread: startsDue once the GUI thread is back in its event loop (upscalers.h); now where
+// there is none.
+void startsSoon()
+{
+    QCoreApplication *app = QCoreApplication::instance();
+    if (!app || !QMetaObject::invokeMethod(app, []() { startsDue(); }, Qt::QueuedConnection))
+        startsDue();
 }
 
 void UpscaleInitThread::run()
@@ -1376,43 +1409,53 @@ QLatin1String upscaleMethodName(UpscaleMethod method)
     return method == UpscaleMethod::Fsr ? QLatin1String("fsr") : QLatin1String("dlss");
 }
 
-UpscaleCallScope::UpscaleCallScope(UpscaleMethod method, bool tryOnly) : m_method(method)
+UpscaleCallScope::UpscaleCallScope(UpscaleMethod method, bool tryOnly, bool makes) : m_method(method)
 {
     QMutex &calls = g_upscaleCalls[int(method)];
+    const bool driver = method == UpscaleMethod::Dlss && (makes || !tryOnly);
     if (tryOnly) {
-        m_held = calls.tryLock();
-    } else {
-        calls.lock();
-        m_held = true;
+        m_driver = driver && g_driverTurn.tryLock();
+        m_held = m_driver == driver && calls.tryLock();
+        return;
     }
+    if (driver) {
+        g_driverTurn.lock();
+        m_driver = true;
+    }
+    calls.lock();
+    m_held = true;
 }
 
 UpscaleCallScope::~UpscaleCallScope()
 {
     if (m_held)
         g_upscaleCalls[int(m_method)].unlock();
+    if (m_driver)
+        g_driverTurn.unlock();
 }
+
+UpscaleDriverScope::UpscaleDriverScope() { g_driverTurn.lock(); }
+UpscaleDriverScope::~UpscaleDriverScope() { g_driverTurn.unlock(); }
 
 void upscaleDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                         void *getDeviceProcAddr, quint32 vendorId)
 {
-    const Known known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr };
     {
         QMutexLocker lock(&g_heldMutex);
-        g_known.insert(device, known);
-        for (int m = 0; m < kUpscaleMethodCount; ++m) {
-            if (g_wanted[m] || !g_held[m].isEmpty())
-                startKnownLocked(UpscaleMethod(m)); // in use or wanted: a new device (a loss's replacement) is ready soonest
-        }
+        g_known.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr, vendorId });
+        QMutexLocker probes(&g_probeMutex);
+        g_probes[physicalDevice];             // asked for from here on, and pending
     }
-    startProbe(known, device, vendorId);  // the methods' availability, after any initialisation started here
+    startsSoon();
 }
 
 void upscalePrepare(UpscaleMethod method)
 {
-    QMutexLocker lock(&g_heldMutex);
-    g_wanted[int(method)] = true;
-    startKnownLocked(method);
+    {
+        QMutexLocker lock(&g_heldMutex);
+        g_wanted[int(method)] = true;
+    }
+    startsSoon();
 }
 
 QJsonObject upscaleAvailability(quint64 physicalDevice)
@@ -1430,9 +1473,9 @@ QJsonObject upscaleAvailability(quint64 physicalDevice)
     return QJsonObject { { QStringLiteral("dlss"), pending }, { QStringLiteral("fsr"), pending } };
 }
 
-bool upscaleCallsIdle(UpscaleMethod method)
+bool upscaleCallsIdle(UpscaleMethod method, bool makes)
 {
-    const UpscaleCallScope probe(method, true);
+    const UpscaleCallScope probe(method, true, makes);
     return probe.held();
 }
 
@@ -1442,8 +1485,10 @@ UpscaleHold upscaleDeviceRequest(UpscaleMethod method, quint64 instance, quint64
     UpscaleInitThread *running = nullptr;
     {
         QMutexLocker lock(&g_heldMutex);
-        if (!g_known.contains(device))   // a device the core did not make (a harness's): known from its request
-            g_known.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr });
+        auto known = g_known.find(device);
+        if (known == g_known.end())      // a device the core did not make (a harness's): known from its request
+            known = g_known.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr });
+        known->begun = true;             // its window draws
         startKnownLocked(method);
         const auto it = g_held[int(method)].find(device);
         if (it->state != UpscaleHold::Pending || g_upscaleWaitReady.loadAcquire() == 0) {
@@ -1524,6 +1569,7 @@ void setUpscaleRefuseFeature(bool refuse) { g_upscaleRefuse.storeRelease(refuse 
 
 void noteUpscaleFrame(bool evaluated)
 {
+    countWork(evaluated ? FrameWork::Upscales : FrameWork::Lifts);
     if (evaluated)
         g_upscaleEvaluated.fetchAndAddRelaxed(1);
     else

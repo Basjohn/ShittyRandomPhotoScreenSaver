@@ -174,6 +174,13 @@ class Host:
         stamps, dropped = self._module.host_take_phase_stamps(self._live())
         return [tuple(stamp) for stamp in stamps], int(dropped)
 
+    def work_counts(self):
+        """What the core recorded in the window's frames, always on (ABI 94, ``frame_work``): how many had work,
+        the last of them, all of them, and each surface's share."""
+        from rendering.native.frame_work import window_work
+
+        return window_work(self._module.host_work_counts(self._live()))
+
     def close(self) -> dict:
         """Detaches (a hidden host also tears down its window and device); returns what was done. Idempotent."""
         if self._closed is None:

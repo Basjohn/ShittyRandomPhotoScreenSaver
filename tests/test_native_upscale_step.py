@@ -3,9 +3,12 @@ with its step, the out's attachment derived load/store and the scene's depth sam
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
+
+from tests import native_core_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 from tests._native_module import MODULE_DIR  # noqa: E402
@@ -137,6 +140,40 @@ def test_the_upscale_state_and_its_harness_controls(core):
     state = json.loads(module.upscale_state())
     assert state["wait_ready"] is False and state["lift_only"] is False
     assert not module.stage_control("upscale_no_such_control", True)      # an unknown control is refused
+
+
+# ABI 94: NVIDIA's driver stood still for good where a device was made while NGX started on another one.
+#: The calls into NGX that take the driver's two locks as a device's making does. A frame's evaluate is none of them.
+NGX_CALLS = ("b.deviceExtensions(reinterpret_cast", "b.facts(instance", "b.requirements(reinterpret_cast",
+             "b.init(reinterpret_cast", "b.init(vkInstance", "bridge().shutdown(", "bridge().release(feature")
+
+
+def _device_calls_are_alone(text: str) -> bool:
+    return all(text.count(call) == 1
+               and re.search(r"const UpscaleDriverScope \w+;[^\n]*\n[^\n{}]*" + re.escape(call), text)
+               for call in ("createDevice(physDev", "destroyDevice(device"))
+
+
+def _ngx_waits_its_turn(text: str) -> bool:
+    scope = re.escape("UpscaleCallScope calls(UpscaleMethod::Dlss, false);")
+    return all(text.count(call) == 1 and re.search(scope + r"(?:[^\n]*\n){1,4}[^\n]*" + re.escape(call), text)
+               for call in NGX_CALLS)
+
+
+def test_a_device_is_never_made_or_ended_beside_ngxs_own_calls():
+    """One lock over both, and one order of the two locks a caller holds. What the driver does with it is
+    ``native/core/python/device_start_check.py``'s, on an RTX card."""
+    context = (native_core_sources.SRC / "vulkan_context.cpp").read_text(encoding="utf-8")
+    upscalers = (native_core_sources.SRC / "upscalers.cpp").read_text(encoding="utf-8")
+    assert _device_calls_are_alone(context) and _ngx_waits_its_turn(upscalers)
+    others = [path.name for path in native_core_sources.SRC.glob("*.cpp")
+              if re.search(r"PFN_vk(?:Create|Destroy)Device\b", path.read_text(encoding="utf-8"))]
+    assert others == ["vulkan_context.cpp"]
+    taken = native_core_sources.body("UpscaleCallScope::UpscaleCallScope(")
+    assert 0 < taken.index("g_driverTurn.lock();") < taken.index("calls.lock();")
+    # The controls: a call that lost its scope, on either side.
+    assert not _device_calls_are_alone(re.sub(r"const UpscaleDriverScope alone;", "", context, count=1))
+    assert not _ngx_waits_its_turn(upscalers.replace("UpscaleCallScope calls(UpscaleMethod::Dlss, false);", "", 1))
 
 
 # ABI 89: when a feature is made, and how the method takes over (scene_upscale.h UpscaleRule, no GPU).

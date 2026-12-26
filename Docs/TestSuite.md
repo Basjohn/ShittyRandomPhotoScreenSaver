@@ -696,7 +696,9 @@ The same tests run on Linux through `tools/linux_pytest.py` (private Xvfb displa
 the child; `--chunked …` drives `tests/run_chunked.py`). Linux-only tests are `tests/test_linux_*.py` and are never
 selected, collected or run off Linux. A test that loads the built native module takes it from `tests/_native_module.py`
 (`MODULE_DIR`, `MODULE_FILE`, `BUILT`): the module the bootstrap loads on this platform, so Linux loads the one image it
-holds rather than the Windows payload's name (20 Dec). Windows-branch owner selection is pinned in
+holds rather than the Windows payload's name (20 Dec). A test that reads the core's C++ as text names a function or a
+class, never the file: `tests/native_core_sources.py` (`mode_source()`, `mode_header()`, `body(signature)`) finds it, so
+a source can be cut without touching a test (26 Dec). Windows-branch owner selection is pinned in
 `tests/test_platform_selection.py`. A test that pins a Windows contract opts into it with the `windows_platform` fixture
 or skips off Windows with a stated reason; rules in `Docs/Guardrails/Linux_Compatibility.md` §7, current triage in
 `Linux_Plan.md` §2 Phase 3. For the admitted Linux port use the isolated Debian WSL2 lane (`Docs/Guides/Linux_Guide.md`

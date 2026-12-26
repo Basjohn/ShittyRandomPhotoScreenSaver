@@ -1,5 +1,6 @@
 #include "mesh_shader_pass.h"
 
+#include "frame_work.h"
 #include "pipeline_door.h"
 #include "vulkan_context.h"
 
@@ -637,6 +638,7 @@ bool MeshShaderPass::draw(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshValu
     functions->vkCmdSetScissor(vcb, 0, 1, &cut);
     reinterpret_cast<PFN_vkCmdDrawMeshTasksEXT>(m_drawMeshTasks)(vcb, groups[0], groups[1], groups[2]);
     cb->endExternal();
+    countWork(FrameWork::MeshDraws);
     g_draws.fetchAndAddRelaxed(1);
     g_groups.fetchAndAddRelaxed(qint64(groups[0]) * groups[1] * groups[2]);
     return true;
@@ -655,11 +657,11 @@ bool MeshShaderPass::recordStorageBarrier(QRhi *rhi, QRhiCommandBuffer *cb, bool
         barrier.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER;
         barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT;
         barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-        functions->vkCmdPipelineBarrier(native->commandBuffer,
-                                        VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                                        VK_PIPELINE_STAGE_MESH_SHADER_BIT_EXT
-                                            | (task ? VK_PIPELINE_STAGE_TASK_SHADER_BIT_EXT : 0),
-                                        0, 1, &barrier, 0, nullptr, 0, nullptr);
+        pipelineBarrierCounted(functions, native->commandBuffer,
+                               VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                               VK_PIPELINE_STAGE_MESH_SHADER_BIT_EXT
+                                   | (task ? VK_PIPELINE_STAGE_TASK_SHADER_BIT_EXT : 0),
+                               0, 1, &barrier, 0, nullptr, 0, nullptr);
     }
     cb->endExternal();
     return native && native->commandBuffer;

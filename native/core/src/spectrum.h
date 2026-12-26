@@ -183,6 +183,7 @@ public:
     bool keepsTarget(QRhi *rhi, ColorTarget &target) override;
     bool record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, QString *error) override;
     bool holdsFrame(const ColorTarget &target) const override;
+    QByteArray label() const override { return m_source->label(); }
     void release() override;
     int liveResources() const override;
     const SpectrumSource *source() const { return m_source.get(); }

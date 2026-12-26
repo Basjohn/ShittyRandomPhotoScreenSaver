@@ -12,9 +12,11 @@
 // is set (SurfaceContent; N2.5's Spectrum, spectrum.h), which then records into the same target.
 #pragma once
 
+#include "frame_work.h"
 #include "targets.h"
 
 #include <QtCore/QAtomicInteger>
+#include <QtCore/QByteArray>
 #include <QtCore/QList>
 #include <QtCore/QMetaObject>
 #include <QtCore/QMutex>
@@ -84,6 +86,8 @@ public:
     // After a record that returned true: whether it recorded no pass and the target keeps what it holds (N5.7a: a
     // still whose drawn inputs did not change; its new image handed to its job). The surface then counts no pass.
     virtual bool keptTargetLastRecord() const { return false; }
+    // What the app calls what is drawn (StreamSource::setLabel): the name of its share of the window's work.
+    virtual QByteArray label() const { return QByteArray(); }
     // Every QRhi object of the content goes (the surface's release, or the content replaced).
     virtual void release() = 0;
     virtual int liveResources() const = 0;
@@ -146,6 +150,12 @@ public:
     // while its QRhi still exists).
     void release();
 
+    // Render thread, after its record: what that came to (frame_work.h). Any thread: its share, under the label of
+    // the content that recorded last.
+    void addWork(const FrameWork &done);
+    FrameWorkTally::Reading work() const { return m_work.read(); }
+    QByteArray workLabel() const;
+
     // Any thread: the surfaces alive in the process and the QRhi objects they hold (lifecycle proofs).
     static int liveSurfaces();
     static int liveResourcesTotal();
@@ -170,8 +180,25 @@ private:
     QAtomicInteger<qint64> m_kept { 0 };
     QAtomicInteger<qint64> m_clears { 0 };
     QAtomicInteger<int> m_live { 0 };
-    mutable QMutex m_mutex; // guards m_lastPrime (read from the GUI thread)
+    FrameWorkTally m_work;
+    mutable QMutex m_mutex; // guards the two below (read from the GUI thread)
     QString m_lastPrime;
+    QByteArray m_workLabel;
+};
+
+// What the core recorded in a window (frame_work.h): the whole, and the share of each surface and backdrop on it now.
+// What one that left recorded stays in the whole.
+struct WindowWork
+{
+    struct Share
+    {
+        QByteArray kind;                       // "content", "background" or "backdrop"
+        QByteArray label;
+        FrameWorkTally::Reading work;
+    };
+
+    FrameWorkTally::Reading whole;
+    QList<Share> shares;
 };
 
 // The surfaces of one Qt Quick window and the frame drivers connected to it. Entries are made on the GUI thread (a
@@ -242,6 +269,10 @@ public:
     void add(const std::shared_ptr<Surface> &surface);
     void remove(const Surface *surface);
     int count() const;
+    // Render thread, at the end of a frame edge: what it recorded. Any thread: the window's work and its shares. The
+    // tally is the window's and not the driver's, so a driver attached again goes on with the same numbers.
+    void addWork(const FrameWork &done) { m_work.add(done); }
+    WindowWork work() const;
     // The surfaces with content to record this frame (empty at rest), the background layer's first (D5.2's order).
     QList<std::shared_ptr<Surface>> dirtySurfaces() const;
 
@@ -286,6 +317,7 @@ private:
     QList<Retired> m_retired; // under m_mutex
     QList<std::shared_ptr<BackdropPyramid>> m_backdrops; // under m_mutex (N5.7b)
     QAtomicInteger<int> m_backdropWanted { 0 };
+    FrameWorkTally m_work;
 };
 
 } // namespace srpss_core

@@ -1,5 +1,6 @@
 // Transparency and post-processing stages (N3.4, D17): post_stages.h has the contract.
 #include "post_stages.h"
+#include "frame_work.h"
 #include "gl_sampler_state.h"
 
 #include "conventions.h"
@@ -904,17 +905,17 @@ bool PostStages::recordEnvironment(QRhi *rhi, QRhiCommandBuffer *cb, int pass,
         // Python's uStep (environment.py _copy): a quarter of one copy texel in uv, divided in double, packed as float.
         const float step[4] = { float(0.25 / double(e->size.width())), float(0.25 / double(e->size.height())), 0.0f,
                                 0.0f };
-        updates->uploadStaticBuffer(e->block.get(), step);
+        uploadStaticBufferCounted(updates, e->block.get(), step);
         e->blockWritten = true;
     }
-    cb->beginPass(e->target.get(), QColor(0, 0, 0, 255), { 1.0f, 0 }, updates);
+    beginPassCounted(cb, e->target.get(), QColor(0, 0, 0, 255), { 1.0f, 0 }, updates);
     setGraphicsPipelineAdopting(cb, e->pipeline.get());
     setViewportAndScissor(cb, QRect(QPoint(), e->size));
     adoptMultisampleSamplerState(e->bindings.get());
     cb->setShaderResources(e->bindings.get());
     cb->setVertexInput(0, 1, &triangle);
-    cb->draw(3);
-    cb->endPass();
+    drawCounted(cb, 3);
+    endPassCounted(cb);
     // ABI 36: the owned copy's levels by the box kernel, one compute pass a level (Python's PhotoEnvironment dispatches
     // the same text, rendering/gl_programs/mip_chain.py); the photograph itself never gets mip levels here.
     m_environmentChains.record(cb, e->chain);
@@ -1683,15 +1684,15 @@ void PostStages::recordBloom(QRhi *rhi, QRhiCommandBuffer *cb, int pass, const Q
         // Rule C: the level was sampled (or read back) since it was last drawn, and its render pass loads it.
         if (prime)
             primeForLoad(rhi, cb, b->levels[k].get());
-        cb->beginPass(b->targets[k].get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, *pending);
+        beginPassCounted(cb, b->targets[k].get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, *pending);
         *pending = nullptr;
         setGraphicsPipelineAdopting(cb, pipeline);
         setViewportAndScissor(cb, QRect(QPoint(), b->sizes[k]));
         adoptMultisampleSamplerState(bindings);
         cb->setShaderResources(bindings);
         cb->setVertexInput(0, 1, &input);
-        cb->draw(3);
-        cb->endPass();
+        drawCounted(cb, 3);
+        endPassCounted(cb);
     };
     // post.py BloomChain.apply: four downsamples (the first with the bright pass, from the item's own pixel: ABI 27),
     // then three upsamples, each added onto the next larger level; the glow is level 0.
@@ -1709,19 +1710,19 @@ void PostStages::recordDefocusClip(QRhi *rhi, QRhiCommandBuffer *cb, int pass,
     Defocus *d = defocusFor(pass);
     if (!d || !d->clip) {
         if (mips)
-            cb->resourceUpdate(mips);
+            resourceUpdateCounted(cb, mips);
         return;
     }
     primeForLoad(rhi, cb, d->below.get());
-    cb->beginPass(d->belowTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, mips);
+    beginPassCounted(cb, d->belowTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, mips);
     setGraphicsPipelineAdopting(cb, d->clip.get());
     setViewportAndScissor(cb, QRect(QPoint(), d->belowSize));
     const QRhiCommandBuffer::DynamicOffset offsets[2] = { { 0, blockOffset }, { kConventionsBinding, conventionsOffset } };
     adoptMultisampleSamplerState(d->clipBindings.get());
     cb->setShaderResources(d->clipBindings.get(), 2, offsets);
     cb->setVertexInput(0, 1, &triangle);
-    cb->draw(3);
-    cb->endPass();
+    drawCounted(cb, 3);
+    endPassCounted(cb);
 }
 
 void PostStages::recordDefocusCull(QRhiCommandBuffer *cb, int pass, quint32 blockOffset, bool sprites)
@@ -1735,21 +1736,21 @@ void PostStages::recordDefocusCull(QRhiCommandBuffer *cb, int pass, quint32 bloc
         && !d->tileGroups.isEmpty() && !g_defocusGatherWhole.loadAcquire();
     if (!d->culled && !d->tiled)
         return;
-    cb->beginComputePass();
+    beginComputePassCounted(cb);
     const QRhiCommandBuffer::DynamicOffset offset { 0, blockOffset };
     if (d->culled) {
         setComputePipelineAdopting(cb, d->cull.get());
         adoptMultisampleSamplerState(d->cullBindings.get());
         cb->setShaderResources(d->cullBindings.get(), 1, &offset);
-        cb->dispatch(int(d->spriteSegments), 1, 1);
+        dispatchCounted(cb, int(d->spriteSegments), 1, 1);
     }
     if (d->tiled) {
         setComputePipelineAdopting(cb, d->tiles.get());
         adoptMultisampleSamplerState(d->tileBindings.get());
         cb->setShaderResources(d->tileBindings.get(), 1, &offset);
-        cb->dispatch(d->tileGroups.width(), d->tileGroups.height(), 1);
+        dispatchCounted(cb, d->tileGroups.width(), d->tileGroups.height(), 1);
     }
-    cb->endComputePass();
+    endComputePassCounted(cb);
 }
 
 void PostStages::recordDefocusOnto(QRhiCommandBuffer *cb, int pass, const QRhiCommandBuffer::VertexInput &triangle,
@@ -1768,15 +1769,15 @@ void PostStages::recordDefocusOnto(QRhiCommandBuffer *cb, int pass, const QRhiCo
         setViewportAndScissor(cb, whole, scissor);
         adoptMultisampleSamplerState(d->gatherTileBindings.get());
         cb->setShaderResources(d->gatherTileBindings.get(), 2, offsets);
-        cb->drawIndirect(d->tileCommands.get(), 0, quint32(d->tileGroups.width()) * quint32(d->tileGroups.height()),
-                         kIndirectCommandBytes);
+        drawIndirectCounted(cb, d->tileCommands.get(), 0,
+                            quint32(d->tileGroups.width()) * quint32(d->tileGroups.height()), kIndirectCommandBytes);
     } else {
         setGraphicsPipelineAdopting(cb, d->gather.get());
         setViewportAndScissor(cb, whole, scissor);
         adoptMultisampleSamplerState(d->gatherBindings.get());
         cb->setShaderResources(d->gatherBindings.get(), 2, offsets);
         cb->setVertexInput(0, 1, &triangle);
-        cb->draw(3);
+        drawCounted(cb, 3);
     }
     markDefocus(cb, 1);
     // The highlight sprites (Python draws them for a radius of half a pixel or more): one per texel of the read level,
@@ -1789,9 +1790,9 @@ void PostStages::recordDefocusOnto(QRhiCommandBuffer *cb, int pass, const QRhiCo
         adoptMultisampleSamplerState(d->spriteBindings.get());
         cb->setShaderResources(d->spriteBindings.get(), 1, offsets);
         if (d->culled)   // the cull's commands: today's instances from each segment's first candidate to its last
-            cb->drawIndirect(d->spriteCommands.get(), 0, d->spriteSegments, kIndirectCommandBytes);
+            drawIndirectCounted(cb, d->spriteCommands.get(), 0, d->spriteSegments, kIndirectCommandBytes);
         else
-            cb->draw(4, sprites);
+            drawCounted(cb, 4, sprites);
     }
     markDefocus(cb, 2);
     d->culled = false;

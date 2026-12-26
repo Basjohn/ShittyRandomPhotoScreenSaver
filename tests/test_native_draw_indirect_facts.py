@@ -6,6 +6,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests.native_core_sources import mode_source
+
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core" / "src"
 
@@ -55,13 +57,13 @@ def test_the_device_facts_report_draw_indirect_and_multi():
 
 
 def test_admission_facts_and_draw_parameters_take_one_answer():
-    assert one_answer_everywhere(_source("mesh_buffers.cpp"), _source("mode_content.cpp"))
+    assert one_answer_everywhere(_source("mesh_buffers.cpp"), mode_source())
     # Control: the admission reading QRhi directly (the hide control would no longer refuse it) is caught.
-    assert not one_answer_everywhere(_source("mesh_buffers.cpp"), _source("mode_content.cpp").replace(
+    assert not one_answer_everywhere(_source("mesh_buffers.cpp"), mode_source().replace(
         "!drawIndirectAvailable(rhi)", "!rhi->isFeatureSupported(QRhi::DrawIndirect)"))
     # Control: the helper ignoring the control is caught.
     assert not one_answer_everywhere(_source("mesh_buffers.cpp").replace(
-        "rhi && !hideDrawIndirect() &&", "rhi &&"), _source("mode_content.cpp"))
+        "rhi && !hideDrawIndirect() &&", "rhi &&"), mode_source())
 
 
 def test_the_hide_draw_indirect_control_is_wired():

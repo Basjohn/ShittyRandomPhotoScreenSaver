@@ -495,6 +495,11 @@ the card edge).
   (`visualizer_live_check._prepare_profile`), `--setting DOTTED.KEY=JSON` goes through the copy's real `SettingsManager`
   and is read back. The runner reuses `visualizer_live_check.isolate_profile_paths` / `install_recorded_music` /
   `install_invisible_windows`.
+- **Three things a run does not say aloud** (26 Dec): the Visualizer is left out when its media card belongs to a
+  display that is not there (`visualizer suppressed` in the log; `--setting widgets.media.monitor=1` brings it to the
+  first one); a transition that is switched off in the profile is replaced by one that is on; and a picture asked for
+  while a transition runs is refused (`transition_work_pending`). What really ran is in `screensaver_perf.log`,
+  `stage=transition_resolved`.
 - **Steps** `AT:KIND:ARG`, AT seconds after the first reveal: `grab:LABEL` (the next frame the window renders, read back
   from its swap chain through QRhi on its render thread inside `afterRendering`, at the window's device pixels, on
   OpenGL and Vulkan; the image is made and encoded on a writer thread, and the step records `render_thread_ms`;
@@ -1379,9 +1384,23 @@ python native/core/python/post_stage_check.py --module-dir release/native_module
 # byte: tiles (the near blur's gather over its lit tiles; stage_control defocus_gather_whole), runs (a run that draws
 # nothing is not opened), capture (its depth copied only while a pass reads it), levels (a reflection cube's levels to
 # the deepest read), resolves (a run resolves only what is read before the target's next run; resolve_every_run), weld (a
-# mesh's shared corners once). Half a minute, both APIs side by side.
+# mesh's shared corners once), numbers (ABI 94: a mode's numbers put straight into their places against the same numbers
+# sent whole; which change builds again and which does not; a refused number leaves everything as it was). Half a
+# minute, both APIs side by side.
 python native/core/python/spared_work_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
-    [--apis vulkan opengl] [--rounds tiles runs capture levels resolves weld] [--label spared_work]
+    [--apis vulkan opengl] [--rounds tiles runs capture levels resolves weld numbers] [--label spared_work]
+# The count of a frame's work (ABI 94): known (a cube of six faces, its filtered levels and the surface: every pass, draw
+# and copy is the number worked out by hand, and at rest no frame is counted), alone (one item's share alone, beside a
+# heavier item, alone again: the same; one more pass is another number) and kept (a record that keeps its picture is no
+# frame and in no total, alone and beside an item that draws). A few seconds, both APIs side by side.
+python native/core/python/frame_work_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
+    [--apis vulkan opengl] [--rounds known alone kept] [--label frame_work]
+# Devices made and ended while NVIDIA's NGX starts on another one (ABI 94; an RTX card, Vulkan): apart (at every point of
+# NGX's starts, in processes of their own under a watchdog: one that stands still is ended and named), second (how long a
+# start takes until its second window has its device: held against another module's figure by hand) and running (DLSS,
+# then Native, draws on while another thread makes devices: no frame is lifted, and how long frames take beside a making,
+# beside an ending and apart from both is told). Two minutes.
+python native/core/python/device_start_check.py [--rounds apart second running] [--label device_start]
 # Shadow maps (N4.h, ABI 83; Vulkan, and OpenGL's refusals): compare (the four comparisons a texel), runs (a depth-only
 # target cleared a frame and kept between two runs), persistent, bias, refusals (each by its reason), solid (a depth map
 # against rays cast at the same shapes: no speckle, no light at a contact, still as the bounds breathe) and through (a
@@ -1389,7 +1408,7 @@ python native/core/python/spared_work_check.py --module-dir release/native_modul
 # the summary. Half a minute.
 python native/core/python/shadow_map_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
     [--apis vulkan opengl] [--rounds compare runs persistent bias refusals solid through refused] [--label shadow_maps]
-# Both take their run (a child an API, side by side, the verdict) from round_harness.py: a new harness of named rounds
+# All three take their run (a child an API, side by side, the verdict) from round_harness.py: a new harness of named rounds
 # writes its shaders and rounds alone.
 ```
 

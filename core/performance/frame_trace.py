@@ -169,6 +169,10 @@ class FrameTraceEvent(IntEnum):
     # ABI 81 (Native_Parity_And_Timing_Proof, a stall's kind): a render-thread frame phase stamped in C++ before any Python slot on its signal ran
     # (``rendering.native.frame_phases``): revision = the native frame cycle, auxiliary = the phase (``PHASES``).
     NATIVE_FRAME_PHASE = 91
+    # ABI 94: what the native core recorded in a window since it has one (``rendering.native.frame_work``), written at a
+    # presented frame for each count that changed: revision = the window's frames with work, auxiliary = which count and
+    # its total (``frame_work.packed``). Totals, so the work of any stretch is exact whatever was dropped inside it.
+    NATIVE_FRAME_WORK = 92
 
 
 _MAGIC: Final[bytes] = b"SRPSSFT1"

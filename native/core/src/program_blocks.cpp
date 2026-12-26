@@ -70,6 +70,23 @@ QString mat3LayoutError(const BlockMember &member)
     return QString();
 }
 
+// How a member's numbers lie in the block: its elements (an array's), each of columns (a mat3's three) of rows.
+struct MemberShape
+{
+    explicit MemberShape(const BlockMember &member)
+        : elementStride(member.count > 1 ? member.stride : 0),
+          columns(member.type == QShaderDescription::Mat3 ? 3 : 1),
+          rows(columns == 3 ? 3 : member.components()),
+          columnStride(columns == 3 ? member.matrixStride : 0)
+    {
+    }
+
+    const int elementStride;
+    const int columns;
+    const int rows;
+    const int columnStride;
+};
+
 } // namespace
 
 int BlockMember::components() const
@@ -187,69 +204,75 @@ bool BlockValues::set(const QByteArray &name, const double *values, int count, Q
     return false;
 }
 
-bool BlockValues::setAt(int index, const double *values, int count, QString *error)
+bool BlockValues::takesAt(int index, const double *values, int count, QString *error) const
 {
     const QList<BlockMember> &members = m_layout.members();
-    if (index >= 0 && index < members.size()) {
-        const BlockMember &member = members.at(index);
-        const QByteArray &name = member.name;
-        const int components = member.components();
-        if (components == 0) {
-            *error = QStringLiteral("'%1' is not a packable member of %2")
-                         .arg(QString::fromLatin1(name), QString::fromLatin1(m_layout.name()));
-            return false;
-        }
-        const qint64 whole = qint64(components) * member.count;
-        const bool array = member.count > 1;
-        if (count <= 0 || count > whole || (!array && count != whole) || count % components != 0) {
-            *error = QStringLiteral("'%1' takes %2 number(s), not %3")
-                         .arg(QString::fromLatin1(name)).arg(whole).arg(count);
-            return false;
-        }
-        const bool mat3 = member.type == QShaderDescription::Mat3;
-        if (mat3) {
-            const QString invalid = mat3LayoutError(member);
-            if (!invalid.isEmpty()) {
-                *error = invalid;
-                return false;
-            }
-        }
-        // Everything checked before any byte is written (audit 14 Nov, L2): a value without a defined conversion, or a
-        // write past the block, refuses the whole call and fills nothing.
-        for (int i = 0; i < count; ++i) {
-            if (!scalarFits(member.type, values[i])) {
-                *error = QStringLiteral("'%1' element %2 (%3) does not fit the member's type")
-                             .arg(QString::fromLatin1(name)).arg(i).arg(values[i]);
-                return false;
-            }
-        }
-        const int elements = count / components;
-        const int elementStride = array ? member.stride : 0;
-        const int columns = mat3 ? 3 : 1;
-        const int rows = mat3 ? 3 : components;
-        const int columnStride = mat3 ? member.matrixStride : 0;
-        const qint64 elementBytes = qint64(columns - 1) * columnStride + 4 * rows;
-        const qint64 span = qint64(elements - 1) * elementStride + elementBytes;
-        if (member.offset < 0 || (array && elementStride < elementBytes)
-            || (mat3 && (span > member.size || elementStride % 16 != 0))
-            || qint64(member.offset) + span > qint64(m_bytes.size())) {
-            *error = QStringLiteral("'%1' does not fit the %2-byte block at its reflected offset and stride")
-                         .arg(QString::fromLatin1(name)).arg(m_bytes.size());
-            return false;
-        }
-        char *data = m_bytes.data() + member.offset;
-        for (int element = 0; element < elements; ++element) {
-            for (int column = 0; column < columns; ++column) {
-                char *start = data + qint64(element) * elementStride + qint64(column) * columnStride;
-                for (int row = 0; row < rows; ++row)
-                    writeScalar(start + row * 4, member.type, *values++);
-            }
-        }
-        m_filled[index] = true;
-        return true;
+    if (index < 0 || index >= members.size()) {
+        *error = QStringLiteral("%1 has no member %2").arg(QString::fromLatin1(m_layout.name())).arg(index);
+        return false;
     }
-    *error = QStringLiteral("%1 has no member %2").arg(QString::fromLatin1(m_layout.name())).arg(index);
-    return false;
+    const BlockMember &member = members.at(index);
+    const QByteArray &name = member.name;
+    const int components = member.components();
+    if (components == 0) {
+        *error = QStringLiteral("'%1' is not a packable member of %2")
+                     .arg(QString::fromLatin1(name), QString::fromLatin1(m_layout.name()));
+        return false;
+    }
+    const qint64 whole = qint64(components) * member.count;
+    const bool array = member.count > 1;
+    if (count <= 0 || count > whole || (!array && count != whole) || count % components != 0) {
+        *error = QStringLiteral("'%1' takes %2 number(s), not %3")
+                     .arg(QString::fromLatin1(name)).arg(whole).arg(count);
+        return false;
+    }
+    const bool mat3 = member.type == QShaderDescription::Mat3;
+    if (mat3) {
+        const QString invalid = mat3LayoutError(member);
+        if (!invalid.isEmpty()) {
+            *error = invalid;
+            return false;
+        }
+    }
+    for (int i = 0; i < count; ++i) {
+        if (!scalarFits(member.type, values[i])) {
+            *error = QStringLiteral("'%1' element %2 (%3) does not fit the member's type")
+                         .arg(QString::fromLatin1(name)).arg(i).arg(values[i]);
+            return false;
+        }
+    }
+    const MemberShape shape(member);
+    const qint64 elementBytes = qint64(shape.columns - 1) * shape.columnStride + 4 * shape.rows;
+    const qint64 span = qint64(count / components - 1) * shape.elementStride + elementBytes;
+    if (member.offset < 0 || (array && shape.elementStride < elementBytes)
+        || (mat3 && (span > member.size || shape.elementStride % 16 != 0))
+        || qint64(member.offset) + span > qint64(m_bytes.size())) {
+        *error = QStringLiteral("'%1' does not fit the %2-byte block at its reflected offset and stride")
+                     .arg(QString::fromLatin1(name)).arg(m_bytes.size());
+        return false;
+    }
+    return true;
+}
+
+bool BlockValues::setAt(int index, const double *values, int count, QString *error)
+{
+    // Everything checked before any byte is written (audit 14 Nov, L2): a value without a defined conversion, or a write
+    // past the block, refuses the whole call and fills nothing.
+    if (!takesAt(index, values, count, error))
+        return false;
+    const BlockMember &member = m_layout.members().at(index);
+    const MemberShape shape(member);
+    const int elements = count / member.components();
+    char *data = m_bytes.data() + member.offset;
+    for (int element = 0; element < elements; ++element) {
+        for (int column = 0; column < shape.columns; ++column) {
+            char *start = data + qint64(element) * shape.elementStride + qint64(column) * shape.columnStride;
+            for (int row = 0; row < shape.rows; ++row)
+                writeScalar(start + row * 4, member.type, *values++);
+        }
+    }
+    m_filled[index] = true;
+    return true;
 }
 
 bool settingNumber(const QJsonValue &value, double *out)

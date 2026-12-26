@@ -197,22 +197,22 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     5. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
     6. [ ] Smoke Signals' new design, only once the ice is finished.
   - *The native core, a job always in it* (operator, 26 Dec: core builds are always fine when they are a real gain; the
-    core is to be improved and refined, "the whole reason we built the native cores"). Each change is built when it is
-    ready and waits for no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
+    core is to be improved and refined, which is why it was built). Each change is built when it is ready and waits for
+    no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
     1. [x] [Steps 2 to 6](Docs/Tasks/NativeCoreOneBuild.md): in main since 26 Dec (ABI 90 and 91).
     2. [x] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
            preparation needs (ABI 92, 26 Dec: a cold first start of Rain Slick holds the window 49 ms, before 335).
            What its audit asked before the first list is in main too (ABI 93, 26 Dec).
-    3. [~] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
-       6), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut). Built
-       26 Dec (ABI 94, `worktree-agent-acb7001e9227d3ad9`); audited, its four mends accepted. The same build also cures
-       a hang it found in NVIDIA's driver: DLSS starting on one window's device while the next display's is being made
-       can stop both for good, on any NVIDIA card with two displays ([side defects](Docs/Tasks/SideDefects.md)). Then
-       one proof on the final module, and the merge. The compile threads keep their usual priority: at the lowest one a
-       list made as many frames late beside a playing Visualizer (68 and 68 of some 3,300, before 68 and 85).
-    4. [ ] [What the ice asks of the mesh pass](Docs/Tasks/Design/N6_7_Mesh.md#what-the-core-learns-next), one build: it
+    3. [x] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
+       6), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut). In main
+       since 26 Dec (ABI 94). The same build cures a hang in NVIDIA's driver: DLSS starting on one window's device while
+       the next display's was being made could stop both for good, on any NVIDIA card with two displays (52 devices made
+       beside it: none hangs, no frame is only enlarged). The compile threads keep their usual priority: at the lowest
+       one a list made as many frames late beside a playing Visualizer (68 and 68 of some 3,300, before 68 and 85).
+    4. [~] [What the ice asks of the mesh pass](Docs/Tasks/Design/N6_7_Mesh.md#what-the-core-learns-next), one build: it
        stands alone, its time is told for each pass, a depth-only first run, a texture and values for each triangle. The
-       stones gain by it too.
+       stones gain by it too. With it: [DLSS on offer where the driver lacks what it
+       needs](Docs/Tasks/SideDefects.md). In work since 26 Dec (`worktree-agent-abe20b508a9804d24`).
     5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
        every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
        after; the picture stays the same. With them [the upscalers that do not
@@ -262,8 +262,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's). In main since 26 Dec: the
     card's row, and the figure in the performance text and the usage log. In work: the same rows over a fullscreen
     Visualizer, fading in at the top right, a user's choice. Left: AMD and Intel.
-  - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's round spots
-    ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then [Sphere's stored
+  - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's gloss in lines is in main, to
+    be judged by the operator ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then [Sphere's stored
     proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all shader packs baked
     without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`).
 
