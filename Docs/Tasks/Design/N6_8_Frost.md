@@ -523,6 +523,11 @@ Proved in this order, each alone before the next:
 
 ## Ice Passage composition
 
+- [ ] **There is no ice preset yet** (26 Dec): none of the twelve shipped ones uses the ice. Every picture so far is a
+  test look, `.artifacts/handover/ice_tools/ice_passage.json` (local). The preset starts from its values.
+- [ ] **A bubble's trail has no tail.** The operator noticed it (26 Dec): behind the bubbles lies Ice Dust alone, for
+  the test look has Wake Trails, which draws the usual tail with its fine strands, at 0. Both can be on together and
+  nobody has looked at that yet. Try a faint tail under the dust, beside the mock.
 - [ ] Fill the picture by number and by spread in the middle distance. No value of this preset may bring a bubble near
   the eye; the mock's corner bubble is an example of one bubble's look, never of its place or size (operator, 23 Dec).
 - [ ] Match the [operator target](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png)
