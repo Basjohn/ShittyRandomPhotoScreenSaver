@@ -141,8 +141,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   shadows (`.artifacts/evidence/settings/20261226_dark_shadows_series/`); System Stats over the fullscreen Visualizer;
   Idle or Pause with a real player running; the strip that tells shaders are being prepared, and the line on the card;
   the ice as it is in main.
-- **What waits for an answer from the operator (never nag):** whether each bubble also starts clear and freezes as it
-  rises (on a yes: an own Studio setting, old ice never regrown); a page of general lessons from Concrete Rain, offered;
+- **What waits for an answer from the operator (never nag):** a page of general lessons from Concrete Rain, offered;
   pictures without a reaction yet (Crescent Gap, the slots' previews, the Settings pages' alignment, the alley's smooth
   edges, the new sources page, the two opaque Neon Lake looks); whether lamp glints and rain glitter move to a fixed
   scale; crisper wall lettering in Concrete Rain's Preset 2 under VRS; a friend's name on a public page; the silent
@@ -171,19 +170,20 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     1. [x] The ice on the bubbles and in their joins is the one of 23 Dec again, off in every preset (operator, 26 Dec:
            "The first image is better than all the work any of you have done"). Its look is
            [closed](Docs/Tasks/Design/N6_8_Frost.md#handover): no change without the operator's word.
-    2. [~] [The ice's whole scene](Docs/Tasks/Design/N6_8_Frost.md#handover), about 60 % done: in main since 26 Dec as a
-       candidate, off in every preset. It has a ceiling of ice floes drawn with mesh shaders, lit by the whole surface,
-       lumps that travel and dissolve below it, their dust, and the film on the bubbles in its right place (over the
-       whole bottom, up the side opposite the sun). The operator (26 Dec): the surface light is good now, better than in
-       a long time, and so are the floating pieces; both stay. Visual Auditor: ceiling 5, scene 6.5, film 7 of 10. The
-       tall bowls on the large bubbles open into twigs since 26 Dec, evening (the operator: not perfect, the right
-       direction). **At work: the ice as one finished preset** (operator, 26 Dec, evening: [Ice
-       Passage](Docs/Tasks/Design/N6_8_Frost.md#ice-passage-composition), judged whole and in motion, no more rounds on
-       single parts; the floes' light is closed). Behind it, only where the preset asks for it: the ceiling's faults,
-       then the water (shafts from the open places, disturbed water round the lumps, currents), then what is owed with
-       the merge (one text for floes and stones, the mode's proofs, Ice Sheet's step at 0). The least it may look like
-       is `f6_own_12`, in `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_light_everywhere`; pictures and
-       verdicts of this round in `20261226_ice_clear_nine` beside it.
+    2. [~] [The ice's whole scene](Docs/Tasks/Design/N6_8_Frost.md#handover), about 60 % done: in main since 26 Dec. It
+       has a ceiling of ice floes drawn with mesh shaders, lit by the whole surface, lumps that travel and dissolve
+       below it, their dust, and the film on the bubbles in its right place (over the whole bottom, up the side opposite
+       the sun). The operator (26 Dec): the surface light is good now, better than in a long time, and so are the
+       floating pieces; both stay. Visual Auditor: ceiling 5, scene 6.5, film 7 of 10. The tall bowls on the large
+       bubbles open into twigs since 26 Dec, evening (the operator: not perfect, the right direction). **Ice Passage is
+       preset 13 and in main as a checkpoint** (operator, 26 Dec: generally good). **At work: [their list on top of
+       it](Docs/Tasks/Design/N6_8_Frost.md#what-comes-next-on-top-of-the-checkpoint)** (the hitch, two pictures, drift,
+       ice that grows, the dissolve, lumps that fall apart); the floes' light is closed. Behind it, only where the
+       preset asks for it: the ceiling's faults, then the water (shafts from the open places, disturbed water round the
+       lumps, currents), then what is owed with the merge (one text for floes and stones, the mode's proofs, Ice Sheet's
+       step at 0). The least it may look like is `f6_own_12`, in
+       `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_light_everywhere`; pictures and verdicts of this
+       round in `20261226_ice_clear_nine` beside it.
     3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
        along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
        [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (nothing holds them any more), the break-up

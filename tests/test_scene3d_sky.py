@@ -35,6 +35,12 @@ def test_noise_and_octave_sums_equal_their_mirrors_including_negative_cells(prob
     assert values[:, 0].std() > 0.15, "the noise varies"
 
 
+def test_the_lattice_of_many_cells_is_the_one_of_each():
+    cells = np.random.default_rng(3).integers(-2000, 2000, (200, 2))
+    for seed in (0, 821, 4095):
+        assert sky.sky_lattice2(cells[:, 0], cells[:, 1], seed).tolist() == [sky._lattice2(int(x), int(y), seed) for x, y in cells]
+
+
 def test_a_drifted_mirror_is_caught(probe):
     rng = random.Random(5)
     points = _points(rng, 64, 10.0)

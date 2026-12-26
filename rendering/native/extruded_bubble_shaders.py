@@ -428,6 +428,9 @@ def shader_files() -> dict[str, str]:
               for program, name, vertex, fragment in texts if program in FROSTED and name == f"{program}_clear"]
     texts += [(program, f"{name}_lanterns", *_lantern_lit(program, vertex, fragment))
               for program, name, vertex, fragment in texts if program in LANTERN_LIT]
+    from rendering.gl_programs.extruded_bubble_ice_lumps import tail_under_dust
+
+    texts += [(program, "trails_ice", vertex, tail_under_dust(fragment)) for program, name, vertex, fragment in texts if name == "trails"]
     for program, name, vertex, fragment in texts:
         if program in PLACED:
             vertex, fragment = placed_vertex(vertex), placed_fragment(fragment)
@@ -445,8 +448,8 @@ def shader_files() -> dict[str, str]:
             files[f"eb_{name}_sorted.frag"] = _instanced(
                 _renamed(_covering(_located(vertex, sorted_text(fragment))[1]), program), program)
     del files["eb_specks_lanterns.frag"]    # the specks take the light in their vertex stage: the same fragment
-    for name in [name for name in files if "_ledge" in name and name.endswith(".vert")]:
-        del files[name]                     # the clear glass's own, to the byte
+    for name in [name for name in files if ("_ledge" in name or name == "eb_trails_ice.vert") and name.endswith(".vert")]:
+        del files[name]                     # the clear glass's own (the wake trail's), to the byte
     from rendering.native.extruded_bubble_drift import compute_texts
 
     files.update(compute_texts())       # the drift entries (eb_drift_*.comp)
