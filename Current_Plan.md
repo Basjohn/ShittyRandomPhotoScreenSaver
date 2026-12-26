@@ -227,12 +227,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     5. [~] [Idle or Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) for a Visualizer
            while nothing plays (operator, 26 Dec; decision 22), with its one question in Guided Setup: in main since 26
            Dec, the operator has yet to see it. The player's open Settings use the same thing later.
-    6. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side: the first part
-           holds (26 Dec: 6.5 and 12.4 seconds of compiles became 0.3 and 0.4), the second (the app prepares itself only
-           while its Visualizer stands still, the strip in Settings, the line on the card) is built and audited, its
-           mends are under way in `worktree-agent-aba4bb0fc06898c58`; after its merge: every mode's first preset,
-           another size and scale, the whole list (36 minutes, the lead's), `--check` in the release build. The next
-           public release waits for it.
+    6. [~] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side: in main since 26
+           Dec, both parts (6.5 and 12.4 seconds of compiles became 0.3 and 0.4), with the strip in Settings and the
+           line on the card, which the operator has yet to see. A list made at one size and scale serves every other.
+           Left before the next public release, in the page's eight steps: the whole list on an idle machine (36
+           minutes, the lead's, last of all because every change of the core makes it stale), then `--check` in the
+           release build.
     7. [ ] [A Qt object is never ended by a background thread](Docs/Tasks/SideDefects.md#qt-ends-on-a-worker) (26 Dec).
     8. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
