@@ -463,12 +463,16 @@ built for a product. GitHub starts it only once the workflow's file is on `main`
 gh workflow run audio-search.yml --ref main -f commit=FULL_SHA -f kind=all -f minutes=20
 ```
 
+- **`commit`** has to lie on a branch of this repository. GitHub finds the commits of strangers' copies by their number,
+  too, and those are refused.
 - **`kind`** is `all` or one of `pcm`, `flac`, `mp3`, `opus`, `vorbis`, `alac`, `wavpack`, `aac` and `ape`; `minutes` (1
   to 45) counts for each. One machine builds, then one searches in each kind: about four hours of machine time for all
-  of them at 20 minutes, which cost nothing for a public repository, and half an hour by the clock.
-- **Red means that a file was found.** Its machine's log names the cause, and the artifact `failing-KIND` (30 days) has
-  a folder for each cause: `file`, and `what.txt` with the words and the way there. In a searched build on a Linux with
-  clang `python native/audio/search.py again FILE --build-dir DIR` asks it again.
+  of them at 20 minutes, which cost nothing for a public repository, and half an hour by the clock. Behind the search
+  each machine has up to 16 minutes more for the files it has found.
+- **Red means that a file was found,** or that a machine has not searched at all; the last lines of its log say which.
+  For a file it names the cause, and the artifact `failing-KIND` (30 days) has a folder for each cause: `file`, and
+  `what.txt` with the words and the way there. In a searched build on a Linux with clang
+  `python native/audio/search.py again FILE --build-dir DIR` asks it again.
 - **What was learnt** stays in GitHub's cache under `audio-search-KIND-…`, and the next run goes on from the newest. A
   cache that nobody asks for in seven days is thrown away; then the search begins anew with the tests' own files.
 

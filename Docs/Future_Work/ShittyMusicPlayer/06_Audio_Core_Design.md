@@ -225,7 +225,8 @@ songs](#from-one-track-to-the-next) and with no other.
   frames are counted at the rate it begins with. The state's format is the first part's.
 - **The parts are found** when the file is opened, if its last frame is of another kind than its first or its length
   does not fit. A FLAC that changes and changes back shows that only on the way; until then its length is counted as if
-  it did not. Parts that are known are looked at in a quiet moment, so the length is whole soon after the beginning.
+  it did not. A jump may be what shows it: then the engine asks once more which part holds the wanted place, and goes
+  there. Parts that are known are looked at in a quiet moment, so the length is whole soon after the beginning.
 - **What is heard at a change of rate:** no pause. Over 130 frames of the lower rate on each side of the cut (3 ms at
   44.1 kHz) the old filter dies away while the new one comes in. It is the join of two tracks of unlike rates, so where
   the music goes on over the cut its [short trace](#from-one-track-to-the-next) stays: a tick, the louder the further
@@ -237,7 +238,8 @@ songs](#from-one-track-to-the-next) and with no other.
 - **A part that cannot be played** ends the song before it, with its reason, and the next song follows. More than 1000
   parts are refused.
 - **Not seen:** two FLAC files put together that both do not say how long they are, the longer one first. It ends where
-  the shorter one would.
+  the shorter one would. The same holds for two Ogg recordings of one number, when the second is shorter and still over
+  128 KB.
 - **What an odd file costs:** it is read through once while it is opened, and each further part once more in a quiet
   moment. A deck has four seconds in hand for that, enough for some hundred megabytes on a slow disk.
 - **What a file costs that is not odd:** one look at its last 64 KB while it is opened, as in Ogg.
@@ -1215,8 +1217,8 @@ for it, and no product knows of it.
 
 - **One program for all nine kinds of files** (`tests/search/main.cpp`). In front of a file stand eleven bytes that say
   where four jumps go and when nobody wants the song any more. The file is opened, 24,000 frames of it are played, after
-  each jump 5,000 more, and then it is measured. The core and every library in it are watched by the memory checker and
-  by the one for what C++ leaves undefined.
+  each jump 5,000 more, and then it is measured, the files it begins with to their end. The core and every library in it
+  are watched by the memory checker and by the one for what C++ leaves undefined.
 - **It asks for more than "no crash".** All that the table above says, and beside it: a jump gives the sound that was
   there without it; no more than 512 MB are held at one time; what is measured is a number; and whoever stops the
   measuring is heard within 100 ms of the program's own time. The jumps of two kinds of songs are not compared: Opus,
@@ -1229,16 +1231,24 @@ for it, and no product knows of it.
 - **It begins with files of our own.** `srpss_audio_tests --starts DIR` writes the good files that `survive` would
   damage: small ones, of sounds the tests compute, with notes and a picture. No music and nothing of the operator's
   machine goes to GitHub, not even a name.
+- **It halves, too.** On the way to a place FLAC, Ogg and WavPack halve the file until 64 KB are left and read on from
+  there. The search's files are smaller than that, so in its build they halve down to 1 KB.
 - **What it has learnt stays:** the smallest set of files that reaches everything, some MB for each kind, in GitHub's
   cache. The next search goes on from there.
 - **Only a file that fails is handed out,** one for each cause, the smallest, with what was wrong in words
   (`native/audio/search.py` sorts them). `search.py again FILE` asks it once more. When it is mended, the smallest thing
   that shows the fault is made by a test's generator, and the file itself is thrown away.
-- **Numbers that run over their end inside a library.** Damage makes decoders add and multiply past what a number
-  holds, and their authors let it: the sound is wrong and nothing else. C calls that undefined, so on Linux the
-  libraries are compiled with `-fwrapv`, in the module too, and it means what they think. In our own code it is a fault.
-- **What it does not see:** the engine (joins, devices, the ring), a song's later parts, and what comes behind the first
-  half second of sound that is only reached by reading on.
+- **Numbers that run over their end inside a library.** Damage makes decoders add and multiply past what a number holds,
+  and their authors let it: the sound is wrong and nothing else. C calls that undefined, so on Linux the libraries are
+  compiled with `-fwrapv`, in the module too, and it means what they think. In our own code it is a fault, and so is a
+  number that is turned into a kind that cannot hold it.
+- **It is green only when it has searched.** The program has to start, to stop because its time is over, to have tried a
+  file and to have something to keep. Behind it eight minutes are for making the kept files fewer and eight for sorting
+  what fails, first what stops at once and last what never ends. What is not looked at any more is told and handed out
+  like a cause of its own. Should the machine be taken away in the middle, what is new and what fails already lies where
+  it is saved from.
+- **What it does not see:** the engine (joins, devices, the ring), jumps into a song's later parts, and how a song
+  sounds behind its first half second: it is measured to its end, but there only the numbers are asked.
 
 **The damage by chance stays beside it.** `survive` runs at every build, on Windows too, within seconds and for each
 kind of file the tests can make; it lets the drive fail, which the search does not; and it counts every piece of memory
@@ -1253,6 +1263,24 @@ them faults were planted on purpose in the code of six places, and within a minu
 | FLAC, damaged just in front of sound of another kind (two rips put together) | The song was then as long as the other sound's own count said, often nothing: after a jump back nothing was heard | The length never falls below what has been played |
 | FLAC, a jump in such a file before its end was known | It could land in the other sound | Sound of another kind always lies behind the wanted place |
 | Every format: a song that ends in damage | A second time it ended as if nothing had been wrong, with a click instead of a fade | The reason of the end is kept |
+
+An auditor then read the job and the code beside it, and each fault was shown by a test before it was mended `[~]`. The
+second one turned up in the test for the first:
+
+| Where | What | Mended |
+| --- | --- | --- |
+| A jump into a later part of a song that nobody had looked at yet | That part was joined from its beginning, as if the song had simply gone on | The engine looks for the place once more as soon as the jump has shown where the part before it ends |
+| A jump behind the sound that a file still has (half a download, say), on a stream of another rate | Silence until the player was closed, and one processor core busy. A filter is fed from before the wanted place, the sound had ended even there, and the mixer never came back | Up to the wanted place there is silence; then the song is over, and the next one begins with its first frame |
+| Monkey's Audio with a claimed length near the end of all numbers, on a stream of another rate | The song was over at once when another one waited for its end | No song is longer than 2^42 frames, months of sound, and nobody is taken further: one bound for every format (`Track::bound`) |
+| MP4 with a rate that nobody plays | An edit's length was first counted at that rate, over the end of the number | The rate is asked before anything is counted at it |
+| WAV whose length counts an odd last byte that is not there | It was called cut off, and its last 10 ms faded | Whole frames are compared |
+| WAV with a length of 0, because its program never came to fill it in | It played nothing and counted as played | It plays to the end of the file, unless the file's own length says that something else follows |
+
+With the halving, three more minutes for each of the nine kinds (360,000 files) found one thing in Vorbis, and after its
+mend `[~]` four more for Vorbis, Opus and FLAC found nothing: two Ogg recordings that carry the same number, one behind
+the other. The end of the second one was taken for that of the first, so a jump could land in the second, and the second
+was never played by itself. A recording now ends with the page that says it is the last, whatever number the next one
+has.
 
 ## 13. The resampler and the filters' memory
 
