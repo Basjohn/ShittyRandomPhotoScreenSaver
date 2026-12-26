@@ -25,6 +25,9 @@ enum Speaker : uint32_t {
 constexpr uint32_t kLeastRate = 1000;
 constexpr uint32_t kMostRate = 768000;
 constexpr uint32_t kMostChannels = 32;
+// More frames than any song has: months. A file that claims more has this many, and whoever asks for one behind it is taken
+// there, so that places can still be added up, and counted at any other rate.
+constexpr int64_t kFarthest = int64_t(1) << 42;
 
 // The layout a channel count usually means where a file names none. 0: no layout.
 constexpr uint32_t usualLayout(uint32_t channels)

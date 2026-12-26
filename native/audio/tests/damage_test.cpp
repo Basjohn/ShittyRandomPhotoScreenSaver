@@ -121,6 +121,15 @@ TEST(a_jump_that_gives_another_sound_than_the_straight_way_is_told)
     CHECK(wrong.find("behind a jump to frame 19000 ") == 0);
 }
 
+TEST(a_file_the_search_begins_with_is_measured_to_its_end)
+{
+    const Bytes file = makeWav(makeLoud(48000, 2, 16, 30000)), packed = Input::packed(file, { 1, 0xFF00, 3, 0x1234 }, 5);
+    const Input input(packed.data(), packed.size());
+    CHECK(input.file == file && input.reads == 5);
+    CHECK(input.places == (std::array<int64_t, 4> { 1, std::numeric_limits<int64_t>::max(), 3, 0x1234 }));
+    CHECK(input.patience >= 1000); // milliseconds: many times what a small file takes, under the checkers, too
+}
+
 TEST(a_song_that_goes_on_when_nobody_wants_it_any_more_is_told)
 {
     // A disk on which each reading takes the processor 60 ms.

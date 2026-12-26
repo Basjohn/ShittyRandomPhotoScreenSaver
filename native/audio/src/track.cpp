@@ -96,11 +96,12 @@ std::unique_ptr<Track> Track::open(std::unique_ptr<Reader> reader, Reason &reaso
         track->codec_ = makeCodec(track->contents_.codec);
         reason = track->codec_ ? track->codec_->open(track->contents_) : unsupported("This kind of sound is not supported yet.");
     } while (reason.fault == Fault::Damaged && track->container_->another(track->contents_));
+    if (!reason.failed() && !track->contents_.format.usable()) // before anything is counted at that rate
+        reason = unsupported("The file's rate or number of channels is not supported.");
     if (!reason.failed())
         reason = track->container_->measure(*track->codec_, track->contents_);
     reason = track->why(std::move(reason));
-    if (!reason.failed() && !track->contents_.format.usable())
-        reason = unsupported("The file's rate or number of channels is not supported.");
+    track->bound();
     track->edge_ = track->contents_.format.rate / 100;
     return reason.failed() ? nullptr : std::move(track);
 }
@@ -134,7 +135,7 @@ size_t Track::read(void *to, size_t wanted)
 void Track::seek(int64_t frame)
 {
     const int64_t before = position_;
-    position_ = std::max<int64_t>(frame, 0);
+    position_ = std::clamp<int64_t>(frame, 0, kFarthest);
     if (contents_.frames >= 0)
         position_ = std::min(position_, contents_.frames);
     // A long packet that was unpacked last is still there: a jump inside it costs nothing, and what comes behind it goes on.
@@ -180,6 +181,12 @@ int64_t Track::mostLost() const
     return std::max(kMostLost * int64_t(contents_.format.rate), contents_.longest ? contents_.longest + contents_.format.rate : 0);
 }
 
+// The numbers in a file say anything, and only here does everyone learn a length.
+void Track::bound()
+{
+    contents_.frames = std::min(contents_.frames, kFarthest);
+}
+
 // The next packet, unless it is already there.
 void Track::take()
 {
@@ -217,6 +224,7 @@ void Track::advance()
     const uint64_t reach = uint64_t(mostLost()) * contents_.format.frameBytes() + 65536;
     if (wanted >= end) {
         container_->correct(contents_);
+        bound();
         return finish(contents_.missing);
     }
     for (;;) {
@@ -229,6 +237,7 @@ void Track::advance()
                 contents_.frames = reached_;
                 position_ = std::min(position_, reached_);
             }
+            bound();
             const bool all = position_ + int64_t(ready_) >= contents_.frames;
             if (all && trouble_.failed())
                 contents_.missing = trouble_; // or the next time it would end as if nothing had been wrong

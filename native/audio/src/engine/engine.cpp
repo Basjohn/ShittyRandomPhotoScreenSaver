@@ -503,6 +503,7 @@ void Engine::arrive(uint64_t heard)
             continue;
         end();
         deck_ = std::move(following_.front().deck);
+        from_ = deck_->song()->toSong(deck_->part(), 0);
     }
 }
 
@@ -725,6 +726,8 @@ void Engine::reconcile()
     while (deck_) {
         const Deck::Stage stage = deck_->stage();
         if (stage == Deck::Stage::Open) {
+            // The way to a place may be what shows that the song changes before it. The deck then stands at its own end.
+            planDue_ = planDue_ || deck_->song()->partAt(from_) > deck_->part();
             if (!planDue_ || !turn())
                 break;
         } else if (stage == Deck::Stage::Opening) {

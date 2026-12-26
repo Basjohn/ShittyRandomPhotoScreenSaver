@@ -39,7 +39,9 @@ else()
         add_link_options(-fsanitize=address,undefined)
     endif()
     if(SRPSS_AUDIO_SEARCH)
-        list(APPEND _options -fsanitize=fuzzer-no-link -gline-tables-only) # it is told which code a file has reached
+        # It is told which code a file has reached. A number too large for the kind it is turned into is a fault of its own.
+        list(APPEND _options -fsanitize=fuzzer-no-link,float-cast-overflow -fno-sanitize-recover=float-cast-overflow -gline-tables-only)
+        add_compile_definitions(SRPSS_AUDIO_SEARCH)
     endif()
 endif()
 

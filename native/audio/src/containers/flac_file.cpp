@@ -139,7 +139,7 @@ public:
         if (const uint64_t at = low + best.offset; best.offset < high - low && best.offset
             && isWhole(readFrame(at, found, bytes)) && begins() == best.frame)
             low = at;
-        while (high - low > 4 * uint64_t(kStride)) {
+        while (high - low > kReadThrough) {
             const uint64_t middle = low + (high - low) / 2;
             uint64_t at = middle;
             if (!findFrame(at, high, found, bytes) || begins() > frame)

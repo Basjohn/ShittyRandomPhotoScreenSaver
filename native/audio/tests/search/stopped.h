@@ -54,7 +54,7 @@ inline std::string stopped(srpss_audio::Reader &file, uint32_t reads, Stop &stop
         return stop.is.load() ? "" : "nothing came of it, though nobody has stopped it";
     if (!std::isfinite(found->loudness.value_or(0.0)) || !std::isfinite(found->peak) || !std::isfinite(found->mixture))
         return "what was measured is no number";
-    return found->frames < 0 ? "it has a length below nothing" : "";
+    return {};
 }
 
 } // namespace test

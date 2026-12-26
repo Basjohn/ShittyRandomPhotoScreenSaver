@@ -30,13 +30,14 @@ struct Input {
         patience = 1u << (data[10] % 12);
     }
 
+    // Nobody gives up before a small file is measured from its beginning to its end, its later parts and its picture, too.
     static std::vector<uint8_t> packed(const std::vector<uint8_t> &file, const std::array<uint16_t, 4> &places, uint16_t reads)
     {
         std::vector<uint8_t> out;
         for (const uint16_t place : places)
             out.push_back(uint8_t(place)), out.push_back(uint8_t(place >> 8));
         out.push_back(uint8_t(reads)), out.push_back(uint8_t(reads >> 8));
-        out.push_back(0xFF);
+        out.push_back(11);
         out.insert(out.end(), file.begin(), file.end());
         return out;
     }
