@@ -17,15 +17,25 @@ ready test.
 Linux 346, the memory checker, 511 controls): A4, A5, B1, C1, C2, C3, C4 and D1. Each stands under its finding, with
 what was left out. A5's bound for ALAC was measured and cannot be had.
 
+**Built on 26 December** `[~]`, step (g): E2, and the first step of E1. 353 tests and 526 controls. On Debian every test
+passes, under the memory checker too, and the sixteen new or changed controls are caught. It found and mended two faults
+of the core (E1). What is open has its own box.
+
 **What is left, as boxes** (lead, 24 Dec):
 
-- [~] **E1 and the rest of E2, step (g).** Built and parked, not compiled since it was moved: `1b222798f` on
-  `worktree-agent-a3066dd13e6bf2f6e`. Damaged files differ from build to build, each with limits of time, memory and
-  loudness. Owed: its page, its six controls, a full run and both checkers. The thread checker has not run on C1's last
-  part, C3, B1 and the correction for a song that is far too loud throughout either. *Before it is sent off* (the
-  lead's gate, 25 Dec): the tests and controls run on Debian (allowed for this step, one run at a time), then one GitHub
-  build of both systems, some 25 minutes, twice at most. No device is opened and nothing is played. The random damage is
-  bounded by a count and a time; the long search is the next box's.
+- [~] **E1 and the rest of E2, step (g).** Built, and run on Debian with every library of the module
+  ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#damaged-files-made-by-chance)). Damaged files differ
+  from build to build, each with limits of time, memory and loudness. The memory checker ran over all of it. Owed: one
+  GitHub build of both systems. The long search is the next box's.
+- [ ] **The thread checker over C1's last part, C3, B1 and the correction for a song that is far too loud throughout.**
+  It has seen the first 30 tests only (AAC, ALAC, MP4 and the beginning of Monkey's Audio), and nothing was wrong there
+  but a flag inside the Monkey's Audio SDK, which only the tests link. Then one slow test met the tests' limit of 60 s.
+  With `--effort 200` the limit is 900 s, but the tests that take memory away skip themselves above 100, so they run
+  apart; a first try at that crashed at once and said nothing, cause not read. It is a build of one's own on Linux
+  (`CXXFLAGS=-fsanitize=thread`), some half an hour.
+- [ ] **A Monkey's Audio file of 32 bit numbers without the head of its WAV file** is believed when one wrong bit calls
+  them floats, and is noise at the level of loud music. Only the sum over the whole file, which its head holds, could
+  tell. The pass that measures a song reads all of it anyway and could ask. Very rare files, so last of these.
 - [ ] **E1, the searching job:** a fuzzer in a GitHub workflow of its own, started by hand. Right after (g) (lead, 25
   Dec): when FFmpeg leaves, this core reads files the user picks in every product.
 - [ ] **[F's](#7-f-small-ones) two small ones** (a WAV that claims more than it holds, a jump to the far end of all
@@ -422,6 +432,13 @@ long it took, how much memory it asked for, or how loud it was. This is why A1, 
 and APE are mended too; each file has a limit of time, of memory (a sum beside the counter in `base/memory_watch.cpp`)
 and of loudness; every tenth reader fails from some byte on, for ever or once.
 
+**Built** `[~]`, the first step: [how, and with which
+limits](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#damaged-files-made-by-chance). The damaged tags are
+drawn from the token, too. It found two faults at once, [both
+mended](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#damaged-files-made-by-chance): numbers taken for floats
+in Monkey's Audio, and a crash in a jump in an Ogg file. Left out: Monkey's Audio's checksum. It is the one of the
+finished sound, so all of the decoder has seen the damage before it is asked, and whole numbers cannot get too loud.
+
 **The searching job, M.** Random damage does not know what it has reached. A fuzzer (libFuzzer, part of clang) does: it
 keeps each file that reaches new code and goes on from there. It would find more than this reading did, above all inside
 the Vorbis, Opus, WavPack and FLAC libraries, whose sources were not part of this reading.
@@ -444,6 +461,11 @@ of an ALAC packet of one channel; a song of which one sample is far too high kee
 a raise nobody can mean; an exception on the control and the mixer thread; volume and mute while a device answers
 slowly; a read that fails once. The two judges compare good files and files cut short with FFmpeg. They never see a file
 with a wrong bit, so they cannot notice what is loud there: ten such files a format without checksums would do.
+
+**Built** `[~]`, each with its control; most of them came with the finding they belong to. New here is the wrong bit in
+an ALAC packet of one channel: it is heard in that packet or told, and nowhere else. Left out: files with a wrong bit
+for the two judges. FFmpeg hides damage in its own way, so the sounds would differ although both are right. How loud
+such a file may be at most is a limit of the damaged files now (E1).
 
 ## 7. F: small ones
 
