@@ -170,12 +170,13 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            [closed](Docs/Tasks/Design/N6_8_Frost.md#handover): no change without the operator's word.
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
-       form. The operator sees it at that point. Three rounds built (branch `worktree-agent-aaf26b65c29e849f1`,
-       `8d0cfccc6`, not in main). The third is the first that reads as one place under ice, from most angles; back on 26
-       Dec for its depth (a third brighter than the mock), ice that looks cut out, objects in a heap and lumps like
-       pebbles. Round four runs. The operator's words to the builder, both verdicts and the brief: `AUDIT.md` and
-       `BRIEF_round_four.md` in
-       `D:/Temp/Scratch/SRPSS/worktrees/agent-aaf26b65c29e849f1/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_three/`.
+       form. The operator sees it at that point. Four rounds built (branch `worktree-agent-aaf26b65c29e849f1`, off in
+       every preset): depth, one light from every side, order and lumps stand; the ceiling stays stone and has no sun in
+       it, because nothing is ever seen through the ice. Round five, a fresh builder, draws it as a wet lens before the
+       day, and stops after its first two looks if that fails. Both verdicts, the cause and the order: `AUDIT.md` and
+       `BRIEF_round_five.md` in
+       `D:/Temp/Scratch/SRPSS/worktrees/agent-aaf26b65c29e849f1/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_four`;
+       the operator's words to the builder of round three: `AUDIT.md` in `20261226_whole_scene_three` beside it.
     3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
        along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
        [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh
