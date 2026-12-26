@@ -424,6 +424,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         return str(effective or "").strip().lower()
 
     def restore_view_state(self, state: Dict[str, Any]) -> None:
+        self._flush_pending_visualizer_save()       # the page opens as a load, which saves nothing: a waiting edit first
         if not isinstance(state, dict):
             self._select_setup_page()
             return

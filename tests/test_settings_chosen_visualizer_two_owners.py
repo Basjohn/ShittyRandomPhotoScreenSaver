@@ -637,6 +637,17 @@ def test_a_launch_target_asked_for_after_it_is_chosen_by_the_close(opened, monke
     assert manager.get(MODE_KEY) == "extruded_bubble"
 
 
+def test_a_page_put_back_right_after_an_edit_saves_the_edit_first(opened):
+    """``restore_view_state`` opens its page as a load, during which no save runs: the waiting one went with the page."""
+    _dialog_, tab, manager = opened("bubble", "spectrum")
+    key, value = _move_on_the_page(tab, "spectrum")
+    tab._save_settings()
+    assert tab._save_coalesce_pending
+    tab.restore_view_state({"page": "mode", "mode_id": "extruded_bubble"})
+    tab.flush_pending_changes()
+    assert _custom(manager, "spectrum")[key] == value == _slice(manager, "spectrum")[key]
+
+
 # --------------------------------------------------------------------------- the page a visit opens on
 
 @pytest.mark.parametrize("leave", [None, _to_setup, _to_fullscreen])
