@@ -134,6 +134,23 @@ def test_a_runs_figures_count_only_its_own_screens_frames():
     assert other["gap_ms"]["count"] < 60 and other["hitch_verdict"].startswith("fail")
 
 
+def test_a_runs_row_holds_what_the_core_recorded_a_frame_on_its_own_screen():
+    from core.performance.frame_trace import FrameTraceEvent
+    from rendering.native.frame_work import NAMES, packed
+
+    def counted(at_ms, screen, frame, draws):
+        return at_ms * MS, FrameTraceEvent.NATIVE_FRAME_WORK, screen, frame, packed(NAMES.index("draws"), draws)
+
+    run = frames(1, 200, 60, screen=1)
+    bare = by_name(session.analyse_session(trace(run), state((1, "Name A")), ["Name A"]))["Name A"]
+    assert bare["core_work_per_frame"] is None                                          # an uncounted run says so
+    work = [counted(150, 1, 5, 100), counted(300, 1, 10, 120), counted(900, 1, 45, 260),  # four draws a frame
+            counted(300, 0, 10, 50), counted(900, 0, 45, 5000)]                          # the other window's
+    row = by_name(session.analyse_session(trace(run, work), state((1, "Name A")), ["Name A"]))["Name A"]
+    assert row["core_work_per_frame"]["frames"] == 40 and row["core_work_per_frame"]["draws"] == 4.0
+    assert pack.session_figures(row)["core_work"] == row["core_work_per_frame"]
+
+
 # -- attribution ---------------------------------------------------------------------------------------------------------------
 
 def test_runs_are_attributed_to_the_planned_names_by_what_they_resolved_to_and_startup_runs_are_not_session_runs():

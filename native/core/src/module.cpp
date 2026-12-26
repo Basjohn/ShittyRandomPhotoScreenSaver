@@ -927,6 +927,47 @@ PyObject *host_take_phase_stamps(PyObject *, PyObject *args)
     return result;
 }
 
+PyObject *workNumbers(const srpss_core::FrameWork &work)
+{
+    PyObject *numbers = PyTuple_New(srpss_core::FrameWork::Counts);
+    for (int k = 0; numbers && k < srpss_core::FrameWork::Counts; ++k) {
+        PyObject *number = PyLong_FromLongLong(work.n[k]);
+        if (!number) {
+            Py_DECREF(numbers);
+            return nullptr;
+        }
+        PyTuple_SetItem(numbers, k, number); // steals the reference
+    }
+    return numbers;
+}
+
+PyObject *host_work_counts(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    if (!PyArg_ParseTuple(args, "L", &handle))
+        return nullptr;
+    srpss_core::Host *host = hostOf(handle);
+    if (!host)
+        return nullptr;
+    const srpss_core::WindowWork work = host->work();
+    PyObject *shares = PyList_New(Py_ssize_t(work.shares.size()));
+    if (!shares)
+        return nullptr;
+    for (qsizetype i = 0; i < work.shares.size(); ++i) {
+        const srpss_core::WindowWork::Share &share = work.shares.at(i);
+        PyObject *row = Py_BuildValue("(ssLNN)", share.kind.constData(), share.label.constData(),
+                                      (long long)share.work.frames, workNumbers(share.work.last),
+                                      workNumbers(share.work.total));
+        if (!row) {
+            Py_DECREF(shares);
+            return nullptr;
+        }
+        PyList_SetItem(shares, Py_ssize_t(i), row); // steals the reference
+    }
+    return Py_BuildValue("(LNNN)", (long long)work.whole.frames, workNumbers(work.whole.last),
+                         workNumbers(work.whole.total), shares);
+}
+
 PyObject *monotonic_ns(PyObject *, PyObject *)
 {
     return PyLong_FromLongLong(srpss_core::monotonicNs());
@@ -4238,6 +4279,10 @@ PyMethodDef methods[] = {
     { "host_take_phase_stamps", host_take_phase_stamps, METH_VARARGS,
       "(handle) -> ([(phase, cycle, ns), ...], dropped): the phase stamps since the last call, oldest first (phase: "
       "phase_stamps.h FramePhase; ns: monotonic_ns's clock)." },
+    { "host_work_counts", host_work_counts, METH_VARARGS,
+      "(handle) -> (frames, last, total, [(kind, label, frames, last, total), ...]): ABI 94, what the core recorded in "
+      "the window's frames (frame_work.h FrameWork::Count's order): how many recorded anything, the last of them, all "
+      "of them, and the share of each surface (content, background) and backdrop on it now." },
     { "monotonic_ns", monotonic_ns, METH_NOARGS,
       "() -> int: the clock the phase stamps use, the one time.perf_counter_ns reads." },
     { "host_gpu_samples", host_gpu_samples, METH_VARARGS,

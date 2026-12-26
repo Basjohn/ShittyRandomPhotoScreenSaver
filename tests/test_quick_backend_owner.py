@@ -307,6 +307,8 @@ def test_gpu_pass_timing_is_switched_on_and_drained_only_when_admitted(admitted,
     from core.diagnostics import experiment_flags as ef
     import core.performance.frame_trace as frame_trace
     import rendering.native.gpu_timing as gpu_timing
+    from rendering.native.frame_work import NAMES
+    from types import SimpleNamespace
 
     calls: list = []
 
@@ -328,6 +330,10 @@ def test_gpu_pass_timing_is_switched_on_and_drained_only_when_admitted(admitted,
         def phase_stamps(self):
             return [], 0
 
+        def work_counts(self):
+            calls.append(("work",))
+            return SimpleNamespace(frames=0, total=dict.fromkeys(NAMES, 0))
+
         def close(self):
             return {}
 
@@ -344,10 +350,12 @@ def test_gpu_pass_timing_is_switched_on_and_drained_only_when_admitted(admitted,
         bootstrap.host_quick_window(window)
         window.frameSwapped.emit()
         qt_app.processEvents()
-        timing = [call for call in calls if call[0] != "stamps"]
+        timing = [call for call in calls if call[0] in ("timer", "drain")]
         assert timing == ([("timer", True), ("drain", True, ("sample",))] if admitted else [])
         # Native_Parity_And_Timing_Proof, a stall's kind: a frame trace switches the C++ phase stamps on whether or not the GPU timer is admitted.
         assert [call for call in calls if call[0] == "stamps"] == [("stamps", True)]
+        # What the core recorded is counted always; the trace takes it at a presented frame.
+        assert calls.count(("work",)) == 1
         # Step 8.0: Qt's whole frame is timed too (its QRhi created with EnableTimestamps), only when admitted.
         assert window.graphicsConfiguration().timestampsEnabled() is admitted
     finally:

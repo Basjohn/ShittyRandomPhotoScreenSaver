@@ -178,7 +178,7 @@ def box_chain_is_wired(targets_cpp: str, mode_cpp: str, kernel: str, chain_cpp: 
         return False                          # no kernel owner of the core's own (before ABI 35)
     chain = _function(targets_cpp, "int SceneTargets::generateSelfMips(", "int SceneTargets::Target::chainBindings(")
     parse = _function(mode_cpp, "bool ModeProgram::fromJson(", "QJsonObject ModeProgram::toJson(")
-    return (kernel == MIP_BOX_COMP and "generateMips(" not in targets_cpp and "generateMips(" not in chain_cpp
+    return (kernel == MIP_BOX_COMP and "generateMipsCounted(" not in targets_cpp and "generateMipsCounted(" not in chain_cpp
             and "m_chainKernel.bind(rhi, t->colour[c].get(), t->allocation, &t->chain[c], error)" in chain
             and "mip_box_comp_qsb" in chain_cpp and "imageLoad(0, cs, texture, level - 1)" in chain_cpp
             and "flags |= QRhiTexture::UsedWithLoadStore;" in targets_cpp
@@ -195,9 +195,9 @@ def test_a_self_mipped_targets_chain_is_the_shared_box_kernel():
                                   kernel.replace("precise vec4 sum", "vec4 sum"))
     assert not box_chain_is_wired(_source("scene_targets.cpp"), mode_source(), kernel,
                                   _source("mip_chain.cpp").replace(
-                                      "        cb->beginComputePass();\n",
-                                      "        cb->resourceUpdate(nullptr); // generateMips(\n"
-                                      "        cb->beginComputePass();\n"))
+                                      "        beginComputePassCounted(cb);\n",
+                                      "        resourceUpdateCounted(cb, nullptr); // generateMipsCounted(\n"
+                                      "        beginComputePassCounted(cb);\n"))
 
 
 def half_float_is_wired(mode_cpp: str, jobs_cpp: str) -> bool:

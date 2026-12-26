@@ -47,7 +47,7 @@ def test_retired_composite_refuses_before_policy_is_changed():
 
 def _no_frame_or_readback_requests(body):
     return all(token not in body for token in ("->update(", "requestFrame(", "askWarmRecord(", "requestTargetRead(",
-                                               "requestStorageRead(", "readBackTexture(", "m_generation"))
+                                               "requestStorageRead(", "readBackTextureCounted(", "m_generation"))
 
 
 def test_policy_api_is_source_owned_default_off_and_never_requests_a_frame_or_readback():

@@ -1,5 +1,6 @@
 #include "host_adapter.h"
 
+#include "frame_work.h"
 #include "rhi_owned.h"
 #include "surfaces.h"
 #include "targets.h"
@@ -199,6 +200,12 @@ QList<PhaseStamp> Host::takePhaseStamps(qint64 *dropped)
     if (m_driver)
         return m_driver->takePhaseStamps(dropped);
     return m_lastDriver ? m_lastDriver->takePhaseStamps(dropped) : QList<PhaseStamp>();
+}
+
+WindowWork Host::work() const
+{
+    const std::shared_ptr<FrameDriver> &driver = m_driver ? m_driver : m_lastDriver;
+    return driver ? driver->work() : WindowWork();
 }
 
 QList<GpuTimingSample> Host::takeGpuSamples()
@@ -1348,8 +1355,8 @@ bool HiddenHost::renderFrames(int count, QuickReadback *readLast, QString *error
             if (read) {
                 // Qt Quick's target at the end of its pass, in this frame (outside any pass).
                 QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
-                batch->readBackTexture(QRhiReadbackDescription(s.target.texture.get()), &result);
-                cb->resourceUpdate(batch);
+                readBackTextureCounted(batch, QRhiReadbackDescription(s.target.texture.get()), &result);
+                resourceUpdateCounted(cb, batch);
             }
             s.step.storeRelease("endFrame");
             s.control->endFrame(); // an offscreen frame: Vulkan's waits for the GPU, readbacks complete

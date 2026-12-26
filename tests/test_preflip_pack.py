@@ -252,7 +252,6 @@ def test_a_row_is_recorded_on_its_own_into_an_existing_baseline_without_touching
     first = pack.new_baseline("named", commit="old1234", load=None, backend="python-gl")
     first["rows"]["transition/t_one/2160p/idle"] = {"key": "transition/t_one/2160p/idle", "status": "ok",
                                                     "figures": _figures()}
-    first["controls"]["2160p"] = {"control_gpu_quiet_ms": 1.0}
     pack.save_baseline(path, first)
     before = json.dumps(pack.load_baseline(path)["rows"], sort_keys=True)
 
@@ -265,7 +264,7 @@ def test_a_row_is_recorded_on_its_own_into_an_existing_baseline_without_touching
                       save=lambda p, d: (pack.stamp_new_rows(d, {row.key}, commit="new5678", backend="native-vulkan"),
                                          pack.save_baseline(p, d)))
     merged = pack.load_baseline(path)
-    assert merged["commit"] == "old1234" and merged["backend"] == "python-gl" and merged["controls"]["2160p"]
+    assert merged["commit"] == "old1234" and merged["backend"] == "python-gl"
     assert merged["rows"][row.key]["status"] == "ok"
     assert (merged["rows"][row.key]["commit"], merged["rows"][row.key]["backend"]) == ("new5678", "native-vulkan")
     assert "commit" not in merged["rows"]["transition/t_one/2160p/idle"]     # the stored row was not restamped
@@ -332,8 +331,8 @@ def test_gain_is_positive_when_better_in_either_direction_and_none_without_a_rat
     assert pack.verdict(None) == "n/a"
 
 
-def _baseline(name, rows_, controls=None):
-    return {"name": name, "commit": name, "backend": name, "controls": controls or {}, "rows": rows_}
+def _baseline(name, rows_):
+    return {"name": name, "commit": name, "backend": name, "rows": rows_}
 
 
 def _row(**figures):
@@ -342,31 +341,56 @@ def _row(**figures):
 
 def test_compare_reports_gain_per_row_and_per_metric_direction():
     old = _baseline("old", {"k/1": _row(fps=50.0, render_median_ms=10.0, late_pct=4.0),
-                            "k/2": _row(), "k/gone": _row()},
-                    {"2160p": {"control_gpu_quiet_ms": 0.010}})
+                            "k/2": _row(), "k/gone": _row()})
     new = _baseline("new", {"k/1": _row(fps=60.0, render_median_ms=5.0, late_pct=4.0),
-                            "k/2": {"status": "failed", "figures": None}, "k/added": _row()},
-                    {"2160p": {"control_gpu_quiet_ms": 0.012}})
+                            "k/2": {"status": "failed", "figures": None}, "k/added": _row()})
     report = pack.compare_baselines(old, new)
     row = report["rows"]["k/1"]
     assert row["fps"]["gain_pct"] == 20.0 and row["fps"]["verdict"] == "better"
     assert row["render_median_ms"]["gain_pct"] == 50.0
     assert row["late_pct"]["gain_pct"] == 0.0 and row["late_pct"]["verdict"] == "flat"
     assert report["added"] == ["k/added"] and report["removed"] == ["k/gone"] and report["unmeasured"] == ["k/2"]
-    assert report["controls"]["2160p"]["ratio"] == 1.2
     assert report["summary"]["fps"] == {"rows": 1, "median_gain_pct": 20.0, "better": 1, "worse": 0}
     text = "\n".join(pack.format_compare(report))
-    assert "k/1" in text and "k/added" in text and "x1.2" in text
+    assert "k/1" in text and "k/added" in text
     assert "| `k/1` |" in pack.compare_markdown(report)
 
 
-def test_compare_flags_rows_measured_under_different_conditions_and_a_missing_control():
+def test_compare_flags_rows_measured_under_different_conditions():
     quiet = {"status": "ok", "figures": _figures(), "conditions_during": {"cpu_others_median": 3.0, "gpu_clock_mhz_median": 2700.0}}
     busy = {"status": "ok", "figures": _figures(), "conditions_during": {"cpu_others_median": 60.0, "gpu_clock_mhz_median": 900.0}}
     report = pack.compare_baselines(_baseline("o", {"k": quiet}), _baseline("n", {"k": busy}))
     notes = report["conditions_differ"]["k"]
     assert any("other processes" in n for n in notes) and any("GPU clock" in n for n in notes)
-    assert "no session control" in "\n".join(pack.format_compare(report))
+
+
+def test_a_rows_work_is_its_control_a_moved_time_is_judged_beside_what_the_core_recorded():
+    work = {"frames": 1500, "render_passes": 6.0, "draws": 12.0, "upload_bytes": 4000.0, "dispatches": 0.0}
+    more = dict(work, frames=1400, draws=15.0, dispatches=2.0, upload_bytes=4010.0)      # 0.25 % more bytes: the same
+    old = _baseline("o", {"slower": _row(render_median_ms=2.0, core_work=work), "grown": _row(core_work=work),
+                          "uncounted": _row(core_work=None)})
+    new = _baseline("n", {"slower": _row(render_median_ms=4.0, core_work=dict(work, frames=1200)),
+                          "grown": _row(core_work=more), "uncounted": _row(core_work=work)})
+    report = pack.compare_baselines(old, new)
+    assert report["rows"]["slower"]["render_median_ms"]["verdict"] == "worse" and report["work"]["slower"] == []
+    assert report["work"]["grown"] == ["draws 12->15", "dispatches 0->2"]
+    assert report["work"]["uncounted"] is None                                  # never read as the same work
+    lines = {line.split()[0]: line for line in pack.format_compare(report)[1:]}
+    assert "the same work" in lines["slower"] and "draws 12->15" in lines["grown"]
+    assert "work" not in lines["uncounted"] and "not counted" in lines["WARNING:"]
+    table = {line.split("`")[1]: line for line in pack.compare_markdown(report).splitlines() if line.startswith("| `")}
+    assert "the same" in table["slower"] and "dispatches 0->2" in table["grown"] and "not counted" in table["uncounted"]
+
+
+def test_a_rows_work_is_its_one_displays():
+    summary = _summary(core_work_per_frame={"0": {"frames": 2, "draws": 90.0}, "1": {"frames": 1500, "draws": 12.0}})
+    assert pack.extract_figures(summary)["core_work"]["draws"] == 12.0
+    assert pack.extract_figures(_summary())["core_work"] is None
+    baseline = pack.new_baseline("n", commit="abc", load=None, backend="x")
+    baseline["rows"]["a/row"] = {"status": "ok", "figures": pack.extract_figures(_summary())}
+    assert "core recorded" not in pack.baseline_markdown(baseline)                 # nothing counted, no empty table
+    baseline["rows"]["a/row"]["figures"] = pack.extract_figures(summary)
+    assert "| `a/row` | draws 12 |" in pack.baseline_markdown(baseline)
 
 
 # -- conditions block ------------------------------------------------------------------------------------------------------
@@ -401,12 +425,6 @@ def test_a_missing_or_resized_display_reads_as_off_and_a_failing_source_never_st
     resized = pack.displays_state(required, [{"index": 0, "width": 2560, "height": 1440},
                                              {"index": 1, "width": 1920, "height": 1080}])
     assert resized["displays_on"] is False and "1920 x 1080" in resized["missing"]["2160p"]
-
-
-def test_control_is_read_from_the_overhead_baseline_load_block():
-    control = pack.control_from_baseline({"size": "2560x1440", "renderer": "gpu", "commit": "c",
-                                          "load": {"control_gpu_quiet": 0.009, "admitted": 90, "controls": 100}})
-    assert control["control_gpu_quiet_ms"] == 0.009 and control["admitted"] == 90 and control["size"] == "2560x1440"
 
 
 # -- storage and markdown --------------------------------------------------------------------------------------------------

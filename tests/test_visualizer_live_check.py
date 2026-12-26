@@ -454,6 +454,16 @@ def test_native_visualizer_receipt_counts_drawn_cycles_and_only_their_swaps(tmp_
     assert active["post_startup_frames"] == 1
     assert active["publish_to_swap_ms"] is None          # Render-cycle numbers are not logical revisions.
 
+    # What the core recorded a frame, from its totals: the steady window's alone, on the screen that drew.
+    from rendering.native.frame_work import NAMES, packed
+
+    assert active["core_work_per_frame"] == {}
+    draws = NAMES.index("draws")
+    counted = [(base + at*ms, 92, 1, frame, 0, packed(draws, total))
+               for at, frame, total in ((21, 1, 40), (2101, 2, 43), (2129, 4, 49))]      # 40: the warm-up's frame
+    work = report("counted.bin", sorted(rows + counted))["core_work_per_frame"]
+    assert set(work) == {1} and work[1]["frames"] == 3 and work[1]["draws"] == 3.0
+
     idle = report("idle.bin", [row for row in rows if row[1] != 84])
     assert idle["frames_per_s"] == idle["post_startup_frames"] == 0
     assert idle["native_visualizer_draws"] == idle["native_visualizer_swaps"] == 0

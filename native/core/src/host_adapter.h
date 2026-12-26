@@ -64,6 +64,9 @@ public:
     // call (the attached driver's, else the one detached last) and how many were dropped.
     bool setPhaseStamps(bool on, QString *error);
     QList<PhaseStamp> takePhaseStamps(qint64 *dropped);
+    // ABI 94 (frame_work.h): what the core recorded in the window since it has one, always on (through the attached
+    // driver, else the one detached last; empty before the first).
+    WindowWork work() const;
 
     virtual QJsonObject stateJson() const;
 

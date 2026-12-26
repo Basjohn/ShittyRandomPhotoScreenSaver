@@ -442,6 +442,7 @@ public:
     bool record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, QString *error) override;
     bool holdsFrame(const ColorTarget &target) const override;
     bool keptTargetLastRecord() const override { return m_keptTarget; }
+    QByteArray label() const override { return m_source->label(); }
     void release() override;
     int liveResources() const override;
 

@@ -3,6 +3,7 @@
 
 #include "conventions.h"
 #include "core_shader_files.h" // shaders/mode.vert (the full-target triangle, v_uv) and clear.frag
+#include "frame_work.h"
 #include "gl_sampler_state.h" // N5.2h: Qt 6.12.0 sets no sampler state on a multisampled texture
 #include "gpu_timer.h"    // N5.2h: a record's unit brackets (GpuUnitScope; null unless time_scene_passes)
 #include "item_notifier.h"
@@ -1634,7 +1635,7 @@ bool ModeContent::uploadInFrame(QRhi *rhi, QRhiResourceUpdateBatch *updates, Gpu
     gpu.bytes = bytes;
     // The pixels are implicitly shared with the batch (no copy); the core's copy goes once the batch is done.
     const QRhiTextureSubresourceUploadDescription level(image->pixels);
-    updates->uploadTexture(gpu.texture.get(), QRhiTextureUploadDescription(QRhiTextureUploadEntry(0, 0, level)));
+    uploadTextureCounted(updates, gpu.texture.get(), QRhiTextureUploadDescription(QRhiTextureUploadEntry(0, 0, level)));
     gpu.chain.release();                      // ABI 35: its bindings are made again over this object (the chain's record)
     gpu.chainPending = image->mips;
     gpu.generation = generation;
@@ -1660,7 +1661,7 @@ void ModeContent::recordTextureChains(QRhi *rhi, QRhiCommandBuffer *cb, QRhiReso
             continue;
         }
         if (*pending) {
-            cb->resourceUpdate(*pending);     // its level 0 (and the record's other uploads) before the chain reads it
+            resourceUpdateCounted(cb, *pending); // its level 0 (and the record's other uploads) before the chain
             *pending = nullptr;
         }
         m_textureChains.record(cb, gpu.chain);
@@ -3111,7 +3112,7 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
         setViewportAndScissor(cb, viewport, scissor, r.scissorEnabled);
         cb->setShaderResources(nullptr, count, offsets);
         cb->setVertexInput(0, 1, &triangle);
-        cb->draw(triangleVertices);
+        drawCounted(cb, triangleVertices);
         return;
     }
     const bool clockwise = pass.frontSelector.kind == DrawCount::Kind::Named && resolveCount(pass.frontSelector, 0) == 1;
@@ -3184,8 +3185,8 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
         if (p.drawParameters && m_streams.batchCommands()) {
             // Form 3: one multi-draw; gl_DrawID picks each batch's table entry.
             cb->setShaderResources(nullptr, count, offsets);
-            cb->drawIndirect(m_streams.batchCommands(), quint32(index) * kMaxBatches * kIndirectCommandBytes, batches,
-                             kIndirectCommandBytes);
+            drawIndirectCounted(cb, m_streams.batchCommands(), quint32(index) * kMaxBatches * kIndirectCommandBytes,
+                                batches, kIndirectCommandBytes);
             countIndirectDraw();
             countBatched(true);
             return;
@@ -3199,7 +3200,7 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
             if (instances == 0)
                 continue;
             cb->setShaderResources(nullptr, count, offsets);
-            cb->draw(vertices, instances, pass.firstVertex, 0);
+            drawCounted(cb, vertices, instances, pass.firstVertex, 0);
         }
         countBatched(false);
         return;
@@ -3218,7 +3219,7 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
                 return;
             }
             if (drawn && storageCommands->buffer) {
-                cb->drawIndirect(storageCommands->buffer.get(), 0, drawn, kIndirectCommandBytes);
+                drawIndirectCounted(cb, storageCommands->buffer.get(), 0, drawn, kIndirectCommandBytes);
                 countIndirectDraw();
             }
             return;
@@ -3248,7 +3249,7 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
                 return;
             }
         }
-        cb->drawIndirect(commands->buffer.get(), 0, drawn, kIndirectCommandBytes);
+        drawIndirectCounted(cb, commands->buffer.get(), 0, drawn, kIndirectCommandBytes);
         countIndirectDraw();
         return;
     }
@@ -3267,9 +3268,9 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
         return;
     }
     if (vertices && instances && welded)
-        cb->drawIndexed(vertices, instances, pass.firstVertex, 0, directFirstInstance());
+        drawIndexedCounted(cb, vertices, instances, pass.firstVertex, 0, directFirstInstance());
     else if (vertices && instances)
-        cb->draw(vertices, instances, pass.firstVertex, directFirstInstance()); // 0 but under the harness control
+        drawCounted(cb, vertices, instances, pass.firstVertex, directFirstInstance()); // 0 but for the harness control
 }
 
 // ------------------------------------------------------------------------------------------------- N3.3 (D16)
@@ -3527,7 +3528,7 @@ bool ModeContent::syncStorage(QRhi *rhi, QRhiCommandBuffer *cb, const ColorTarge
     const bool zeros = m_storage.uploadedAtSync();
     QRhiResourceUpdateBatch *left = m_storage.recordEdges(rhi, cb, edgeUpdates);
     if (left && zeros)
-        cb->resourceUpdate(left);             // outside any pass: an image's zeros, before any pass reads it
+        resourceUpdateCounted(cb, left);      // outside any pass: an image's zeros, before any pass reads it
     else if (left)
         left->release();                      // nothing in it (the common record): back to QRhi's pool
     if (m_storage.objects() != m_storageObjectsSeen) {
@@ -3588,7 +3589,7 @@ bool ModeContent::syncGeometry(QRhi *rhi, QRhiCommandBuffer *cb, const ModeProgr
         return false;
     }
     if (changed)
-        cb->resourceUpdate(uploads);          // outside any pass: a new key's bytes, before any pass reads them
+        resourceUpdateCounted(cb, uploads);   // outside any pass: a new key's bytes, before any pass reads them
     else
         uploads->release();
     return true;
@@ -3786,7 +3787,7 @@ void ModeContent::recordCompute(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     if (groups[0] == 0 || groups[1] == 0 || groups[2] == 0)
         return;                               // nothing to do this record
     if (!*open) {
-        cb->beginComputePass(*pending);       // D16 choice A: its own QRhi compute pass
+        beginComputePassCounted(cb, *pending); // D16 choice A: its own QRhi compute pass
         *pending = nullptr;
         *open = true;
         countComputePass();
@@ -3798,7 +3799,7 @@ void ModeContent::recordCompute(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     } else {
         cb->setShaderResources();
     }
-    cb->dispatch(int(groups[0]), int(groups[1]), int(groups[2]));
+    dispatchCounted(cb, int(groups[0]), int(groups[1]), int(groups[2]));
     countDispatch();
     if (!pass.readback.isEmpty()) {
         // ABI 42 (N5.6): the check's results read once, in the batch that ends its compute pass (after the dispatch's
@@ -3812,8 +3813,8 @@ void ModeContent::recordCompute(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
             CheckReadback *raw = check.get();
             check->result.completed = [raw]() { raw->done.storeRelease(1); };
             QRhiResourceUpdateBatch *read = rhi->nextResourceUpdateBatch();
-            read->readBackBuffer(results->buffer.get(), 0, results->bytes, &check->result);
-            cb->endComputePass(read);
+            readBackBufferCounted(read, results->buffer.get(), 0, results->bytes, &check->result);
+            endComputePassCounted(cb, read);
             *open = false;
             // until QRhi completed it
             keepReadbackUntilDone(check, [](const void *p) {
@@ -3830,7 +3831,7 @@ void ModeContent::recordCompute(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
         }
     }
     if (!computeSinglePass()) {
-        cb->endComputePass();
+        endComputePassCounted(cb);
         *open = false;
     }
 }
@@ -4526,14 +4527,14 @@ void ModeContent::recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     if (!defocusRuns(index))
         return;
     if (*pending) {
-        cb->resourceUpdate(*pending);         // the record's uploads before the step's own passes
+        resourceUpdateCounted(cb, *pending);  // the record's uploads before the step's own passes
         *pending = nullptr;
     }
     const QRhiCommandBuffer::VertexInput ownInput(r.vertices.get(), quint32(kTriangleFloats * sizeof(float)));
     // D17 choice G: the layer's mips by QRhi's generateMips (Python's glGenerateTextureMipmap), this layer only.
     QRhiResourceUpdateBatch *mips = rhi->nextResourceUpdateBatch();
-    mips->generateMips(layer->colour[0].get());
-    mips->generateMips(layer->colour[1].get());
+    generateMipsCounted(mips, layer->colour[0].get());
+    generateMipsCounted(mips, layer->colour[1].get());
     countGeneratedMips(2);
     m_post.recordDefocusClip(rhi, cb, index, ownInput, mips, r.passes[index].blockOffset, r.conventionsOffset);
     // The gather's tiles and the sprites' cull, outside the passes (the layer's mips made).
@@ -4547,21 +4548,21 @@ void ModeContent::recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     if (!skipResolvePrime())
         countResolvePrimes(primeResolvesForPass(rhi, cb, textures,
                                                 m_targets.averageResolves(pass.target, textures, resolved)));
-    cb->beginPass(m_targets.targetResolving(rhi, pass.target, resolved), QColor(0, 0, 0, 0), { 1.0f, 0 }, nullptr,
-                  m_post.defocusPassFlags());
+    beginPassCounted(cb, m_targets.targetResolving(rhi, pass.target, resolved), QColor(0, 0, 0, 0), { 1.0f, 0 },
+                     nullptr, m_post.defocusPassFlags());
     if (!cleared[pass.target]) {
         setGraphicsPipelineAdopting(cb, r.targetClears[pass.target].pipeline.get());
         setViewportAndScissor(cb, QRect(QPoint(), onto->allocation));
         const QRhiCommandBuffer::DynamicOffset clearOffset { 0, r.targetClears[pass.target].offset };
         cb->setShaderResources(nullptr, 1, &clearOffset);
         cb->setVertexInput(0, 1, &ownInput);
-        cb->draw(3);
+        drawCounted(cb, 3);
         cleared[pass.target] = true;
     }
     m_post.recordDefocusOnto(cb, index, ownInput, r.passes[index].blockOffset, r.conventionsOffset,
                              defocusRadius(index) >= 0.5f,
                              contentViewport(rhi->isYUpInFramebuffer(), onto->allocation, onto->content));
-    cb->endPass();
+    endPassCounted(cb);
     if (!skipReadChain())
         chainShaderReads(rhi, cb);            // the layer read in two stages: QRhi's next barrier keeps one (targets.h)
     recordNearest(cb, pass.target, index, readback); // D14 point 10: what a later pass or the readback reads
@@ -4671,15 +4672,15 @@ void ModeContent::recordNearest(QRhiCommandBuffer *cb, int target, int last, boo
         const Resources::NearestResolve &n = r.nearest[target][s];
         if (!n.pipeline || !t.nearestTarget[s] || !(needed[s] || (readback && !laterRun)))
             continue;
-        cb->beginPass(t.nearestTarget[s].get(), QColor(255, 0, 0, 255), { 1.0f, 0 });
+        beginPassCounted(cb, t.nearestTarget[s].get(), QColor(255, 0, 0, 255), { 1.0f, 0 });
         adoptMultisampleSamplerState(n.pipeline->rhi(), n.bindings.get()); // the multisampled source: OpenGL only
         setGraphicsPipelineAdopting(cb, n.pipeline.get());
         setViewportAndScissor(cb, whole);
         const QRhiCommandBuffer::DynamicOffset offsets[2] = { { 0, n.offset }, { kConventionsBinding, r.conventionsOffset } };
         cb->setShaderResources(nullptr, 2, offsets); // N3.2: the arena
         cb->setVertexInput(0, 1, &input);
-        cb->draw(3);
-        cb->endPass();
+        drawCounted(cb, 3);
+        endPassCounted(cb);
         countNearestResolve();
     }
 }
@@ -4742,7 +4743,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             continue;
         }
         if (computeOpen) {
-            cb->endComputePass();
+            endComputePassCounted(cb);
             computeOpen = false;
         }
         if (pass.capture) {
@@ -4752,7 +4753,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             const GpuUnitScope timed(brackets, rhi, cb, i, GpuUnitPart::Unit);
             QRhiTexture *const captured[2] = { t.captureColour.get(), t.captureDepth.get() };
             primeForLoad(rhi, cb, captured, t.captureDepth ? 2 : 1); // no list per capture (audit 2, M5)
-            cb->beginPass(t.captureTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);
+            beginPassCounted(cb, t.captureTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);
             pending = nullptr;
             setGraphicsPipelineAdopting(cb, r.passes[i].pipeline.get());
             setViewportAndScissor(cb, QRect(QPoint(), t.allocation));
@@ -4760,8 +4761,8 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                                                                          { kConventionsBinding, r.conventionsOffset } };
             cb->setShaderResources(nullptr, 2, captureOffsets); // N3.2: the arena
             cb->setVertexInput(0, 1, &cardInput);
-            cb->draw(3);
-            cb->endPass();
+            drawCounted(cb, 3);
+            endPassCounted(cb);
             ++i;
             continue;
         }
@@ -4808,7 +4809,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // ABI 70 (the whole-scene upscale, P2.1): DLSS from the scaled scene into the out, outside any run.
             const GpuUnitScope timed(brackets, rhi, cb, i, GpuUnitPart::Unit);
             if (pending) {
-                cb->resourceUpdate(pending);  // the external commands follow what QRhi holds
+                resourceUpdateCounted(cb, pending); // the external commands follow what QRhi holds
                 pending = nullptr;
             }
             SceneUpscaleFrame frame;
@@ -4891,8 +4892,8 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
         if (runTarget < 0) {
             const GpuUnitScope timed(brackets, rhi, cb, i, GpuUnitPart::Unit);
             const bool passClears = !surfaceOpened && clearingTarget;
-            cb->beginPass(passClears ? clearingTarget : target.renderTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 },
-                          pending);
+            beginPassCounted(cb, passClears ? clearingTarget : target.renderTarget.get(), QColor(0, 0, 0, 0),
+                             { 1.0f, 0 }, pending);
             pending = nullptr;
             if (passClears) {
                 g_surfacePassClears.fetchAndAddRelaxed(1);
@@ -4902,7 +4903,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                 setViewportAndScissor(cb, surfaceViewport);
                 cb->setShaderResources();
                 cb->setVertexInput(0, 1, &cardInput);
-                cb->draw(3);
+                drawCounted(cb, 3);
                 g_surfaceDrawClears.fetchAndAddRelaxed(1);
                 surfaceOpened = true;
             }
@@ -4916,7 +4917,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                 drawPass(rhi, cb, k, surfaceViewport, quad ? quadInput : cardInput, surfaceViewport,
                          quad ? quint32(kCardQuadVertices) : 3u); // N3.2
             }
-            cb->endPass();
+            endPassCounted(cb);
         } else {
             // N3.1: a run on a scene target: its attachments primed for the load (rule C, depth too), its average
             // resolves ordered after their last store (audit 2, H1: defect B's UNDEFINED transition), cleared by a draw
@@ -5012,18 +5013,19 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             }
             if (meshStorage) {
                 if (pending)
-                    cb->resourceUpdate(pending);
+                    resourceUpdateCounted(cb, pending);
                 pending = nullptr;
                 MeshShaderPass::recordStorageBarrier(rhi, cb, meshTasks);
             }
             if (passClears)
-                cb->beginPass(t.clearingTarget.get(), t.clearingColour, { 1.0f, 0 }, pending, flags);
+                beginPassCounted(cb, t.clearingTarget.get(), t.clearingColour, { 1.0f, 0 }, pending, flags);
             else if (depthClears)
-                cb->beginPass(t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending, flags);
+                beginPassCounted(cb, t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending, flags);
             else
-                cb->beginPass(cube ? t.faceRenderTarget(pass.face)
-                                   : m_targets.targetResolving(rhi, runTarget, resolved),
-                              QColor(0, 0, 0, 0), { 1.0f, 0 }, pending, flags);
+                beginPassCounted(cb,
+                                 cube ? t.faceRenderTarget(pass.face)
+                                      : m_targets.targetResolving(rhi, runTarget, resolved),
+                                 QColor(0, 0, 0, 0), { 1.0f, 0 }, pending, flags);
             pending = nullptr;
             if (cube) {
                 cleared[runTarget] = false;
@@ -5039,7 +5041,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                 const QRhiCommandBuffer::DynamicOffset clearOffset { 0, r.targetClears[runTarget].offset };
                 cb->setShaderResources(nullptr, 1, &clearOffset); // N3.2: the arena
                 cb->setVertexInput(0, 1, &cardInput);
-                cb->draw(3);
+                drawCounted(cb, 3);
                 cleared[runTarget] = true;
             }
             const QRect v = contentViewport(rhi->isYUpInFramebuffer(), t.allocation, t.content);
@@ -5067,7 +5069,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                 for (int k = i; k <= last; ++k)
                     drawRunPass(k);
             }
-            cb->endPass();
+            endPassCounted(cb);
             // ABI 60: what the persistent target now holds: this run, or nothing when a draw of it was missed (audit).
             if (holds)
                 r.held[runTarget] = m_drawsMissed == missedBefore ? *holds : Resources::Held {};
@@ -5088,13 +5090,13 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
         i = last + 1;
     }
     if (computeOpen)
-        cb->endComputePass();                 // N3.3: the program ended on compute entries
+        endComputePassCounted(cb);            // N3.3: the program ended on compute entries
     if (!surfaceOpened) {
         // The surface is cleared once at least (its frame is what the composite shows): by its pass (N5.2h, OpenGL)
         // or by the clearing draw.
         const GpuUnitScope timed(brackets, rhi, cb, -1, GpuUnitPart::LastClear);
-        cb->beginPass(clearingTarget ? clearingTarget : target.renderTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 },
-                      pending);
+        beginPassCounted(cb, clearingTarget ? clearingTarget : target.renderTarget.get(), QColor(0, 0, 0, 0),
+                         { 1.0f, 0 }, pending);
         if (clearingTarget) {
             g_surfacePassClears.fetchAndAddRelaxed(1);
         } else {
@@ -5102,10 +5104,10 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             setViewportAndScissor(cb, surfaceViewport);
             cb->setShaderResources();
             cb->setVertexInput(0, 1, &cardInput);
-            cb->draw(3);
+            drawCounted(cb, 3);
             g_surfaceDrawClears.fetchAndAddRelaxed(1);
         }
-        cb->endPass();
+        endPassCounted(cb);
     }
 }
 
@@ -5305,18 +5307,18 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
     for (bool &dispatch : m_dispatch)
         dispatch = false;
     if (!syncStorage(rhi, cb, target, error)) {
-        cb->resourceUpdate(updates);          // the uploads stand (their images are taken): nothing is lost
+        resourceUpdateCounted(cb, updates);   // the uploads stand (their images are taken): nothing is lost
         return false;
     }
     // N3.1: the scene targets at this surface's size, made before the pipelines that draw into them.
     if (!syncTargets(rhi, target, error)) {
-        cb->resourceUpdate(updates);          // the uploads stand (their images are taken): nothing is lost
+        resourceUpdateCounted(cb, updates);   // the uploads stand (their images are taken): nothing is lost
         return false;
     }
     // N3.2: every drawn mesh uploaded; ABI 42 (D3): every geometry buffer with a resident key.
     const bool withPasses = texturesReady() && meshesReady() && !m_geometryWaiting;
     if (!ensure(rhi, target, withPasses, error)) {
-        cb->resourceUpdate(updates);          // the uploads stand (their images are taken): nothing is lost
+        resourceUpdateCounted(cb, updates);   // the uploads stand (their images are taken): nothing is lost
         return false;
     }
     // ABI 53 (step 6, N3.6 Lifetime): the build's pipelines are created at the records after it, a record that ran one
@@ -5329,18 +5331,18 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         // The build went under a stage's sync. Ordinary warming defers its fresh units as before; explicit warm-all
         // completes the rebuilt queue here, without another input/frame or a partially prepared draw.
         if (!ensure(rhi, target, withPasses, error)) {
-            cb->resourceUpdate(updates);      // the uploads stand (their images are taken): nothing is lost
+            resourceUpdateCounted(cb, updates); // the uploads stand (their images are taken): nothing is lost
             return false;
         }
         warm = warmAll ? warmStep(rhi, target, warmAll, error) : Warm::Ran;
         if (warm == Warm::Stale) {
             *error = QStringLiteral("diagnostic warm-all pipelines became stale again after their rebuild");
-            cb->resourceUpdate(updates);
+            resourceUpdateCounted(cb, updates);
             return false;
         }
     }
     if (warm == Warm::Failed) {
-        cb->resourceUpdate(updates);          // the uploads stand (their images are taken): nothing is lost
+        resourceUpdateCounted(cb, updates);   // the uploads stand (their images are taken): nothing is lost
         return false;
     }
     // Never drawn with a create still queued; use the same warm-all decision that ran the units in this record.
@@ -5441,7 +5443,7 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         // uploading by its job on Vulkan, the program already the run's) keeps the frame its target holds, as a refused
         // build does (M4), instead of recording no pass over a cleared target: the layer showed one black frame at
         // every run's start. The record after the commit draws the new program (its still signature is new).
-        cb->resourceUpdate(updates);          // the uploads stand (their images are taken): nothing is lost
+        resourceUpdateCounted(cb, updates);   // the uploads stand (their images are taken): nothing is lost
         m_keptTarget = true;
         ++m_report.waitingKept;
         reportTextures();
@@ -5457,7 +5459,7 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         // previous mode's last frame, which the new build's warming record showed under the new card (one stale frame,
         // and which one depended on how many of the retiring stream's frames were recorded, so the worker and in-process
         // paths differed). Such a record draws nothing over the cleared target, as a warming record without a frame does.
-        cb->resourceUpdate(updates);          // the uploads stand (their images are taken): nothing is lost
+        resourceUpdateCounted(cb, updates);   // the uploads stand (their images are taken): nothing is lost
         m_keptTarget = true;
         ++m_report.warmingKept;
         reportTextures();
@@ -5471,7 +5473,7 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         // target holds and records no pass: nothing is drawn again, and the commit's record draws the new picture.
         const QByteArray signature = stillSignature(target, triangle);
         if (!readback && signature == m_stillSignature && holdsFrame(target)) {
-            cb->resourceUpdate(updates);      // nothing to upload that a pass would read; the batch is handed back
+            resourceUpdateCounted(cb, updates); // nothing to upload that a pass would read; the batch is handed back
             m_keptTarget = true;
             ++m_report.stillKept;
             reportTextures();
@@ -5491,7 +5493,7 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
     }
     if (!r.triangleUploaded || std::memcmp(triangle, r.triangle, sizeof(triangle)) != 0) {
         std::memcpy(r.triangle, triangle, sizeof(triangle));
-        updates->uploadStaticBuffer(r.vertices.get(), r.triangle);
+        uploadStaticBufferCounted(updates, r.vertices.get(), r.triangle);
         r.triangleUploaded = true;
     }
     if (!r.staticUploaded) {
@@ -5569,7 +5571,7 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         m_storageReadsDone = m_source->storageReadRequests();
         QRhiResourceUpdateBatch *readbacks = rhi->nextResourceUpdateBatch();
         m_source->setStorageReadback(m_storage.startReadback(readbacks));
-        cb->resourceUpdate(readbacks);
+        resourceUpdateCounted(cb, readbacks);
     }
     if (m_source->storageCaptureRequests() != m_storageCapturesDone) {
         // N3.9 (ABI 58): a display move's capture, every storage buffer as this record left it (its dispatches in).
@@ -5578,7 +5580,7 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         m_storageCapturesDone = m_source->storageCaptureRequests();
         QRhiResourceUpdateBatch *captures = rhi->nextResourceUpdateBatch();
         m_source->setStorageCapture(m_storage.startReadback(captures, true), m_storageCapturesDone);
-        cb->resourceUpdate(captures);
+        resourceUpdateCounted(cb, captures);
     }
     if (m_targets.takeStateChange())          // audit 2, M5: only when it changed (an allocation edge), never per record
         m_source->noteTargets(m_targets.state(rhi));

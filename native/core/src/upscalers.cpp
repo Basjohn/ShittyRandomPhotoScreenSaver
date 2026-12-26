@@ -1,6 +1,8 @@
 // The upscalers (19 Dec 2026): see upscalers.h and Docs/Guides/Upscalers_DLSS_FSR.md.
 #include "upscalers.h"
 
+#include "frame_work.h"
+
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
 #include <QtCore/QJsonArray>
@@ -1524,6 +1526,7 @@ void setUpscaleRefuseFeature(bool refuse) { g_upscaleRefuse.storeRelease(refuse 
 
 void noteUpscaleFrame(bool evaluated)
 {
+    countWork(evaluated ? FrameWork::Upscales : FrameWork::Lifts);
     if (evaluated)
         g_upscaleEvaluated.fetchAndAddRelaxed(1);
     else

@@ -524,4 +524,8 @@
 //    pipeline, or says of its shaders what their code does not, is skipped. A list compiles on a QRhi that keeps no
 //    file. A field's pipelines are told under a later label too. prepare_open(null_backend) (harness only). Backward
 //    compatible for a program.
-#define SRPSS_NATIVE_CORE_ABI 93
+// 94 (Docs/Audits/Code_Audit_Native_Core_2026-12-24.md findings 6 and 7, 26 Dec): what the core records in a frame is
+//    counted where it is recorded, always on (frame_work.h): host_work_counts(handle) gives a window's frames that
+//    recorded anything, the last of them, their totals and each surface's and backdrop's share. The order of the counts
+//    is part of this number (rendering/native/frame_work.py NAMES). Backward compatible for a program.
+#define SRPSS_NATIVE_CORE_ABI 94

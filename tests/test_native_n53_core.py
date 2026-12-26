@@ -251,7 +251,7 @@ def _clear_problems(cpp: str, header: str, targets: str) -> list[str]:
     if "depthClearPending[pass.target] = true;" not in record or not _plain(record, "cleared[pass.target]"):
         problems.append("the entry does not mark its target's next run")
     begin = _block(cpp, "const bool depthClears = ", "else\n")
-    for wanted in ("!passClears", "depthClearPending[runTarget] = false;", "cb->beginPass(t.depthClearTarget.get()"):
+    for wanted in ("!passClears", "depthClearPending[runTarget] = false;", "beginPassCounted(cb, t.depthClearTarget.get()"):
         if wanted not in begin:
             problems.append(f"record: {wanted}")
     for wanted in ("cleared[runTarget]", "depthClearPending[runTarget]"):
@@ -278,7 +278,7 @@ def test_the_core_parses_records_and_describes_the_depth_clear():
     # target, the clearing target made with the depth preserved (no clear), the step joining a run.
     assert _clear_problems(cpp.replace("|| program.targets.at(pass.target).transparency()) {", ") {"), header, targets)
     assert _clear_problems(cpp.replace("depthClearPending[pass.target] = true;", ";"), header, targets)
-    assert _clear_problems(cpp.replace("cb->beginPass(t.depthClearTarget.get()", "cb->beginPass(t.renderTarget.get()"),
+    assert _clear_problems(cpp.replace("beginPassCounted(cb, t.depthClearTarget.get()", "beginPassCounted(cb, t.renderTarget.get()"),
                            header, targets)
     assert _clear_problems(cpp, header, targets.replace(
         "QRhiTextureRenderTarget::PreserveColorContents))",
@@ -466,7 +466,7 @@ def _clear_prime_problems(cpp: str, targets: str) -> list[str]:
     call = "if ((depthClears || depthBegun) && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))"
     if call not in begin:
         problems.append("the run on the depth-clearing target is not primed")
-    elif begin.index(call) > begin.index("cb->beginPass(t.depthClearTarget.get()"):
+    elif begin.index(call) > begin.index("beginPassCounted(cb, t.depthClearTarget.get()"):
         problems.append("the prime comes after the pass's begin")
     return problems
 
@@ -484,8 +484,8 @@ def test_the_depth_clearing_run_is_primed_against_defect_b():
             "                countDepthPrime();\n")
     assert call in cpp
     moved = cpp.replace(call, "").replace(
-        "cb->beginPass(t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);",
-        "cb->beginPass(t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);\n" + call)
+        "beginPassCounted(cb, t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);",
+        "beginPassCounted(cb, t.depthClearTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, pending);\n" + call)
     assert _clear_prime_problems(moved, targets)
 
 

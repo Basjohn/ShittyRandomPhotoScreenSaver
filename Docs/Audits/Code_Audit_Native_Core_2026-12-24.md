@@ -45,7 +45,7 @@ player will need.
 | [3](#3-the-start-of-a-transition) | A transition's start reads packs from disk, copies whole photos and loses its first frames | user | S + M + M | low |
 | [4](#4-what-smp-needs-of-the-core) | SMP: resting devices are never let go; what a move between hosts keeps and what it does not | SMP | S + M | low |
 | [5](#5-the-watchlists-access-violation-is-explained) | The Watchlist's access violation in the Concrete Rain tests is explained; the release media can meet it too | tests, tools | S | low |
-| [6](#6-a-count-of-what-a-frame-does-a-design) | Design: passes, draws, dispatches and uploads per frame, counted by the core | every later proof | M | low |
+| [6](#6-a-count-of-what-a-frame-does-a-design) | Design, built 26 Dec: passes, draws, dispatches and uploads per frame, counted by the core | every later proof | M | low |
 | [7](#7-every-frame-of-a-transition-checks-the-whole-program-again) | Every frame of a transition sends its settings as JSON and checks the whole program again | user | S to M | low |
 | [8](#8-reports-nobody-reads-are-written-in-every-frame) | Reports nobody reads are built as JSON in every sync and every Spectrum record | user | S | very low |
 | [9](#9-a-refused-dlss-feature-is-asked-for-again-in-every-frame) | A refused DLSS feature or FSR context is asked for again in every frame, and nobody hears of it | user, rare | S | low |
@@ -229,6 +229,16 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   give the same lines, which is the proof the old call counts gave ("an addition costs other modes nothing").
 - **Cost:** a few additions of plain numbers a frame, always on. **Size:** M with the guard, the entry, an ABI step and
   the live check's column. **Risk:** low. **Then** `tools/preflip_pack.py`'s empty control has a value.
+- **Built, 26 Dec (ABI 94), `[~]` until its module has run:** `native/core/src/frame_work.h` has the numbers, the
+  wrappers and the scope; `Host.work_counts()` (`rendering/native/frame_work.py`) reads them. Otherwise than designed:
+  - A window's surfaces keep the tally, not its frame driver, so a driver attached again goes on with the same
+    numbers. Any thread reads it whole, as of one frame, without a lock.
+  - A frame that recorded nothing is no frame: at rest the last one stands, and what a frame costs stays readable.
+  - The trace takes the totals when they changed, not the last frame. A reader that comes late loses nothing, and
+    whatever lies between two readings is divided by the frames in it.
+  - The bytes are counted by the wrappers of each upload, for a batch cannot be asked what it carries.
+  - The matrix of the live saver has no control beside it any more: each row keeps the core's work a frame, and two
+    runs of one row have "the same work" or are told what differs. That is what the control was there to say.
 
 ### 7. Every frame of a transition checks the whole program again
 

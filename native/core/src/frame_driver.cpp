@@ -149,6 +149,11 @@ QList<PhaseStamp> FrameDriver::takePhaseStamps(qint64 *dropped)
     return m_phaseStamps.take(dropped);
 }
 
+WindowWork FrameDriver::work() const
+{
+    return m_surfaces ? m_surfaces->work() : WindowWork();
+}
+
 int FrameDriver::timerBegin(QRhi *rhi, QRhiCommandBuffer *cb, GpuPassKind kind, int pass, int part)
 {
     if (!m_timer)
@@ -426,7 +431,9 @@ void FrameDriver::onBeforeRendering()
     }
     // In dependency order (D5.2: background layer, backdrop pyramid, Visualizer scene, overlays): the probe and the
     // known-cost pass, then the composited surfaces (Qt Quick samples those in its own pass, after this edge). Each pass
-    // is bracketed whole by the GPU timer while it is on.
+    // is bracketed whole by the GPU timer while it is on, and what it records is counted (frame_work.h).
+    FrameWork edgeWork;
+    const FrameWorkScope counted(&edgeWork);
     bool recorded = false;
     if (pass) {
         const bool readback = !pass->readbackPending() && m_readbackRequested.testAndSetOrdered(1, 0);
@@ -480,7 +487,7 @@ void FrameDriver::onBeforeRendering()
         backdropsDone = true;
         if (!m_surfaces || !(backgroundRecorded || backdropWanted))
             return;
-        if (recordBackdropPyramids(rhi, cb))
+        if (recordBackdropPyramids(rhi, cb, edgeWork))
             recorded = true;
     };
     for (const std::shared_ptr<Surface> &surface : surfaces) {
@@ -495,7 +502,9 @@ void FrameDriver::onBeforeRendering()
         const int scope = units ? -1 : timerBegin(rhi, cb, GpuPassKind::Surface);
         if (units)
             setGpuUnitBrackets(&m_unitBrackets); // made once with the driver (frame_driver.h)
+        const FrameWork before = edgeWork;
         const bool surfaceOk = surface->record(rhi, cb, &surfaceRecorded, &error);
+        surface->addWork(edgeWork.since(before)); // a record that failed did what it did
         if (units)
             setGpuUnitBrackets(nullptr);
         timerEnd(rhi, cb, scope);
@@ -511,11 +520,13 @@ void FrameDriver::onBeforeRendering()
     }
     if (!backdropsDone)
         recordBackdrops();
+    if (m_surfaces)
+        m_surfaces->addWork(edgeWork);
     if (recorded)
         m_framesRecorded.fetchAndAddRelaxed(1);
 }
 
-bool FrameDriver::recordBackdropPyramids(QRhi *rhi, QRhiCommandBuffer *cb)
+bool FrameDriver::recordBackdropPyramids(QRhi *rhi, QRhiCommandBuffer *cb, const FrameWork &edgeWork)
 {
     const QList<std::shared_ptr<BackdropPyramid>> pyramids = m_surfaces->backdrops();
     if (pyramids.isEmpty())
@@ -528,7 +539,9 @@ bool FrameDriver::recordBackdropPyramids(QRhi *rhi, QRhiCommandBuffer *cb)
         bool built = false;
         QString error;
         const int scope = timerBegin(rhi, cb, GpuPassKind::Backdrop);
+        const FrameWork before = edgeWork;
         const bool ok = pyramid->record(rhi, cb, source.get(), &built, &error);
+        pyramid->addWork(edgeWork.since(before));
         timerEnd(rhi, cb, scope);
         if (!ok)
             setError(QStringLiteral("backdrop: ") + error);

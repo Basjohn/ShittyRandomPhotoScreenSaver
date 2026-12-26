@@ -139,11 +139,11 @@ def test_the_core_records_one_qrhi_compute_pass_per_entry_and_never_a_barrier_of
     entry (the single-pass control aside), and no raw barrier call exists anywhere in the core."""
     for name in ("compute_passes.cpp", "mode_content.cpp"):
         text = (CORE / name).read_text(encoding="utf-8")
-        assert "glMemoryBarrier" not in text and "vkCmdPipelineBarrier" not in text, name
-        assert text.count("beginComputePass(") >= 1, name
+        assert not any(raw in text for raw in ("glMemoryBarrier", "vkCmdPipelineBarrier", "pipelineBarrierCounted")), name
+        assert text.count("beginComputePassCounted(") >= 1, name
     content = mode_source()
     body = content[content.index("void ModeContent::recordCompute("):content.index("bool ModeContent::build(")]
-    assert "if (!computeSinglePass()) {\n        cb->endComputePass();" in body
+    assert "if (!computeSinglePass()) {\n        endComputePassCounted(cb);" in body
 
 
 def _body(text: str, start: str, end: str) -> str:

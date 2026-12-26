@@ -96,6 +96,8 @@ EVENT_NAMES = {
     86: "native_visualizer_logical_draw",
     87: "native_visualizer_logical_swap",
     88: "trace_segment_run_metadata",
+    91: "native_frame_phase",
+    92: "native_frame_work",
 }
 SEGMENT_RUN_EVENT = 88
 # The native core's GPU timer (N2.6): auxiliary = GPU nanoseconds, logical_timestamp_ns = the kind
@@ -159,6 +161,7 @@ def _lifecycle_report(windows, swap_timestamps_by_screen):
 
 RENDER_CYCLE_EVENT_IDS = frozenset(range(48, 55))
 NATIVE_FRAME_PHASE_EVENT = 91
+NATIVE_FRAME_WORK_EVENT = 92
 RENDER_CYCLE_STAGES = (
     (48, 49, "before_frame_begin->before_synchronizing"),
     (49, 50, "before_synchronizing->after_synchronizing"),
@@ -906,6 +909,19 @@ def _print_stall_kinds(screen: int, native: list, python: dict) -> None:
         print(f"screen={screen} stall kind={kind} at={where} ms={length / 1_000_000.0:.1f} t_ns={ns}")
 
 
+def _print_native_work(records: list, start: int, stop: int) -> None:
+    """What the native core recorded a frame, by screen, over the frames with work (``rendering.native.frame_work``)."""
+    if not records:
+        return
+    root = str(Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)            # run as a script: the repository's packages
+    from rendering.native.frame_work import per_frame_between
+
+    for screen, work in sorted(per_frame_between(sorted(records), start, stop + 1).items()):
+        print(f"screen={screen} native_work " + " ".join(f"{name}={value:g}" for name, value in work.items() if value))
+
+
 def _print_render_cycle_attribution(
     *,
     screen: int,
@@ -1109,6 +1125,7 @@ def main() -> int:
     # logical revision. Keep them in a distinct identity namespace.
     native_phase_stamps: dict[int, list[tuple[int, int, int]]] = defaultdict(list)
     python_phase_stamps: dict[int, dict[int, list[int]]] = defaultdict(lambda: defaultdict(list))
+    native_work: list[tuple[int, int, int, int]] = []
     render_cycle_events: dict[tuple[int, int, int], dict[int, list[int]]] = defaultdict(
         lambda: defaultdict(list)
     )
@@ -1139,6 +1156,9 @@ def main() -> int:
         if event == NATIVE_FRAME_PHASE_EVENT and screen >= 0:
             # Native_Parity_And_Timing_Proof, a stall's kind: the render thread's phases stamped in C++ (revision: the native cycle; aux: the phase).
             native_phase_stamps[int(screen)].append((int(revision), int(aux), int(ts_ns)))
+            continue
+        if event == NATIVE_FRAME_WORK_EVENT:
+            native_work.append((int(ts_ns), int(screen), int(revision), int(aux)))
             continue
         if event in RENDER_CYCLE_EVENT_IDS and screen >= 0:
             python_phase_stamps[int(screen)][int(event) - 48].append(int(ts_ns))
@@ -1195,6 +1215,7 @@ def main() -> int:
         print(f"{EVENT_NAMES.get(event, str(event))}: {counts[event]}")
     for line in _gpu_figure_lines(gpu_figures):
         print(line)
+    _print_native_work(native_work, first_ns or 0, last_ns or 0)
     for begin_id, end_id, label in (
         (72, 73, "retained_node_create"),
         (68, 69, "native_texture_change"),

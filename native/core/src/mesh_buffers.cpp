@@ -2,6 +2,7 @@
 #include "mesh_buffers.h"
 
 #include "frame_abi_generated.h"
+#include "frame_work.h"
 #include "mode_schema.h"
 #include "rhi_owned.h"
 
@@ -697,11 +698,11 @@ bool ModeMeshes::upload(QRhi *rhi, QRhiResourceUpdateBatch *updates, Gpu &gpu, c
     }
     // The bytes are implicitly shared with the batch (the QByteArray overload): no copy; the core's copy goes with the
     // image once the batch is done.
-    updates->uploadStaticBuffer(vertices.get(), image->vertices);
+    uploadStaticBufferCounted(updates, vertices.get(), image->vertices);
     if (instances)
-        updates->uploadStaticBuffer(instances.get(), image->instances);
+        uploadStaticBufferCounted(updates, instances.get(), image->instances);
     if (indices)
-        updates->uploadStaticBuffer(indices.get(), image->indices);
+        uploadStaticBufferCounted(updates, indices.get(), image->indices);
     if (gpu.vertices)
         releaseGpu(gpu);                      // the one it replaces (this record draws the new one)
     gpu.name = mesh.name;
@@ -735,7 +736,7 @@ bool ModeMeshes::ensureQuad(QRhi *rhi, QRhiResourceUpdateBatch *updates)
         quad.vertices.reset();
         return false;
     }
-    updates->uploadStaticBuffer(quad.vertices.get(), kQuadVertices);
+    uploadStaticBufferCounted(updates, quad.vertices.get(), kQuadVertices);
     quad.name = kBuiltinQuadMesh;
     quad.generation = 1;
     quad.vertexLayout.stride = 2 * sizeof(float);
@@ -938,10 +939,10 @@ void ModeStreams::write(QRhi *rhi, QRhiResourceUpdateBatch *updates, const QByte
             // batch holds no copy and nothing is allocated (the staging is written again only at the next record, after
             // the batch ran in this record's frame).
             std::memcpy(s->staging.data(), data, bytes);
-            updates->uploadStaticBuffer(s->buffer.get(), 0, QByteArray::fromRawData(s->staging.constData(),
-                                                                                    qsizetype(bytes)));
+            uploadStaticBufferCounted(updates, s->buffer.get(), 0,
+                                      QByteArray::fromRawData(s->staging.constData(), qsizetype(bytes)));
         } else {
-            char *p = s->buffer->beginFullDynamicBufferUpdateForCurrentFrame();
+            char *p = beginBufferWriteCounted(s->buffer.get(), bytes);
             if (p) {
                 std::memcpy(p, data, bytes);
                 if (s->decl.kind == StreamKind::Indirect) {
@@ -963,9 +964,10 @@ void ModeStreams::writeArena(const QByteArray &bytes)
 {
     if (!m_arena)
         return;
-    char *p = m_arena->beginFullDynamicBufferUpdateForCurrentFrame();
+    const quint32 size = qMin(quint32(bytes.size()), m_arenaBytes);
+    char *p = beginBufferWriteCounted(m_arena.get(), size);
     if (p)
-        std::memcpy(p, bytes.constData(), size_t(qMin(quint32(bytes.size()), m_arenaBytes)));
+        std::memcpy(p, bytes.constData(), size_t(size));
     m_arena->endFullDynamicBufferUpdateForCurrentFrame();
     g_arenaWrites.fetchAndAddRelaxed(1);
 }
@@ -974,9 +976,10 @@ void ModeStreams::writeBatchCommands(const char *bytes, quint32 size)
 {
     if (!m_batchCommands)
         return;
-    char *p = m_batchCommands->beginFullDynamicBufferUpdateForCurrentFrame();
+    const quint32 written = qMin(size, m_batchCommands->size());
+    char *p = beginBufferWriteCounted(m_batchCommands.get(), written);
     if (p)
-        std::memcpy(p, bytes, size_t(qMin(size, m_batchCommands->size())));
+        std::memcpy(p, bytes, size_t(written));
     m_batchCommands->endFullDynamicBufferUpdateForCurrentFrame();
 }
 

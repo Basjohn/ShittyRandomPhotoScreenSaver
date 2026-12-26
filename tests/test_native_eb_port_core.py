@@ -119,7 +119,7 @@ def cube_target_is_wired(targets_h: str, targets_cpp: str, prefilter_cpp: str) -
             and "QRhiTexture::CubeMap | QRhiTexture::RenderTarget" in step
             and "generateMips" not in prefilter_cpp
             and "description.setDestinationLevel(level);" in prefilter_cpp
-            and "copy->copyTexture(t.colour[0].get(), t.stage[level].get(), description);" in prefilter_cpp
+            and "copyTextureCounted(copy, t.colour[0].get(), t.stage[level].get(), description);" in prefilter_cpp
             and "description.setLayer(texture.layer);" in targets_cpp
             and "RhiOwned<QRhiTextureRenderTarget> faceTarget[kCubeFaces];" in targets_h)
 
@@ -128,8 +128,9 @@ def test_a_cube_target_is_six_face_targets_and_a_prefiltered_chain():
     h, cpp, pre = _source("scene_targets.h"), _source("scene_targets.cpp"), _source("cube_prefilter.cpp")
     assert cube_target_is_wired(h, cpp, pre)
     # Negative controls: QRhi's generateMips for the chain; the faces drawn into one layer.
-    assert not cube_target_is_wired(h, cpp, pre.replace("cb->resourceUpdate(copy);",
-                                                        "copy->generateMips(t.colour[0].get());\n        cb->resourceUpdate(copy);"))
+    assert not cube_target_is_wired(h, cpp, pre.replace("resourceUpdateCounted(cb, copy);",
+                                                        "generateMipsCounted(copy, t.colour[0].get());\n"
+                                                        "        resourceUpdateCounted(cb, copy);"))
     assert not cube_target_is_wired(h, cpp.replace("attachment.setLayer(f);\n                    attachment.setLevel(0);",
                                                    "attachment.setLevel(0);"), pre)
 
@@ -301,7 +302,7 @@ def residency_holds(cpp: str) -> bool:
     read = sync.find("arena->read(key, &bytes, &readError)")
     made = sync.find("rhi->newBuffer(QRhiBuffer::Static, QRhiBuffer::StorageBuffer")
     moved = sync.find("slot->previous = slot->current;")
-    failure = sync[sync.find("if (!ok) {"):sync.find("updates->uploadStaticBuffer(")]
+    failure = sync[sync.find("if (!ok) {"):sync.find("uploadStaticBufferCounted(updates, ")]
     keys = sync[sync.find("for (const StorageBufferDeclaration &decl : declared) {\n        if (!decl.geometry)"):]
     return (0 <= held < read and 0 <= failed < read and 0 <= read < made < moved
             and "releaseGeometryBuffer" not in failure and "slot->failed.append(key);" in failure
@@ -361,7 +362,7 @@ def a_record_naming_no_key_draws(storage_cpp: str) -> bool:
     return ("*waiting = *waiting || !slot->current;" not in absent
             and "slot->empty = emptyGeometry(rhi, updates, decl);" in absent
             and "g_geometryResident" not in absent and "g_geometryResident" not in empty
-            and "updates->uploadStaticBuffer(made.get(), 0, 16, zeros);" in empty
+            and "uploadStaticBufferCounted(updates, made.get(), 0, 16, zeros);" in empty
             and "b = slot->empty;" in lookup
             and "return slot->current != nullptr && slot->currentKey == key;" in resident)
 
@@ -435,7 +436,7 @@ def test_a_geometry_buffer_is_read_only_its_key_a_record_array_and_previous_bind
 # ------------------------------------------------------------------ box 3: the drift pair check's readback
 
 def _record_compute(mode_cpp: str) -> str:
-    return _function(mode_cpp, "    cb->dispatch(int(groups[0]), int(groups[1]), int(groups[2]));",
+    return _function(mode_cpp, "    dispatchCounted(cb, int(groups[0]), int(groups[1]), int(groups[2]));",
                      "bool ModeContent::build(")
 
 
@@ -449,9 +450,9 @@ def check_is_one_shot(mode_cpp: str) -> bool:
     decide = _function(mode_cpp, "void ModeContent::decideDispatches()", "quint64 ModeContent::entryFreshKey(")
     after = _record_compute(mode_cpp)
     report = _report_check(mode_cpp)
-    read = after.find("read->readBackBuffer(results->buffer.get(), 0, results->bytes, &check->result);")
+    read = after.find("readBackBufferCounted(read, results->buffer.get(), 0, results->bytes, &check->result);")
     return ("const bool due = drawn || (once ? (fresh || t.changed)\n" in decide
-            and 0 < read < after.find("cb->endComputePass(read);")
+            and 0 < read < after.find("endComputePassCounted(cb, read);")
             and "check->result.completed = [raw]() { raw->done.storeRelease(1); };" in after
             and "keepReadbackUntilDone(check," in after         # the one keeper holds it until QRhi completed it
             and "if (!m_check || m_check->done.loadAcquire() == 0)\n        return;" in report
@@ -479,11 +480,12 @@ def test_the_check_is_read_once_after_its_dispatch_and_never_waited_on():
 def storage_reads_are_named(sources: dict) -> bool:
     """The product reads storage back in two places only: the harness's startReadback and the check (N3.3's L5 rule
     with its one named exception)."""
-    found = {name: text.count("readBackBuffer(") for name, text in sources.items() if "readBackBuffer(" in text}
+    found = {name: text.count("readBackBufferCounted(") for name, text in sources.items()
+             if "readBackBufferCounted(" in text}
     harness = _function(sources["compute_passes.cpp"], "std::shared_ptr<StorageReadback> ModeStorage::startReadback(",
                         "ModeStorage::~ModeStorage()")
-    return (found == {"compute_passes.cpp": 1, "mode_content.cpp": 1} and "readBackBuffer(" in harness
-            and "readBackBuffer(" in _record_compute(sources["mode_content.cpp"]))
+    return (found == {"compute_passes.cpp": 1, "mode_content.cpp": 1} and "readBackBufferCounted(" in harness
+            and "readBackBufferCounted(" in _record_compute(sources["mode_content.cpp"]))
 
 
 def test_nothing_else_in_the_product_reads_storage_back():
@@ -491,7 +493,7 @@ def test_nothing_else_in_the_product_reads_storage_back():
     assert storage_reads_are_named(sources)
     # Negative control: a second product readback (a mesh buffer read back) is found.
     mutated = dict(sources)
-    mutated["mesh_buffers.cpp"] = sources["mesh_buffers.cpp"] + "\n// u->readBackBuffer(b, 0, n, &r);\n"
+    mutated["mesh_buffers.cpp"] = sources["mesh_buffers.cpp"] + "\n// readBackBufferCounted(u, b, 0, n, &r);\n"
     assert not storage_reads_are_named(mutated)
 
 

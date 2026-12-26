@@ -48,10 +48,10 @@ def item_chains_are_wired(mode_cpp: str, jobs_cpp: str) -> bool:
     passes = _function(mode_cpp, "void ModeContent::recordPasses(", "bool ModeContent::record(")
     flags = "(QRhiTexture::MipMapped | QRhiTexture::UsedWithLoadStore)"
     return (flags in upload and flags in imported and flags in jobs_cpp
-            and "generateMips(" not in upload and "generateMips(" not in jobs_cpp
+            and "generateMipsCounted(" not in upload and "generateMipsCounted(" not in jobs_cpp
             and "gpu.chainPending = image->mips;" in upload and "gpu.chainPending = job.mips;" in adopt
-            and "cb->resourceUpdate(*pending);" in chains and "m_textureChains.record(cb, gpu.chain);" in chains
-            and chains.index("cb->resourceUpdate(*pending);") < chains.index("m_textureChains.record(")
+            and "resourceUpdateCounted(cb, *pending);" in chains and "m_textureChains.record(cb, gpu.chain);" in chains
+            and chains.index("resourceUpdateCounted(cb, *pending);") < chains.index("m_textureChains.record(")
             and passes.index("recordTextureChains(rhi, cb, &pending);") < passes.index("while (i < count)"))
 
 
@@ -66,16 +66,16 @@ def test_an_item_textures_chain_is_the_box_kernels_on_both_routes():
     assert '"mode_texture_chains"' in _source("module.cpp") and "m_textureChains.release();" in mode_cpp
     # Negative controls: the ABI 33 forms (QRhi's generateMips on the in-frame route, or on the job's) are caught.
     assert not item_chains_are_wired(mode_cpp.replace(
-        "    gpu.chainPending = image->mips;\n", "    if (image->mips)\n        updates->generateMips(gpu.texture.get());\n"),
+        "    gpu.chainPending = image->mips;\n", "    if (image->mips)\n        generateMipsCounted(updates, gpu.texture.get());\n"),
         jobs_cpp)
     assert not item_chains_are_wired(mode_cpp, jobs_cpp.replace(
-        "        cb->resourceUpdate(updates); // the staging copy, on this thread",
-        "        updates->generateMips(texture.get());\n        cb->resourceUpdate(updates); // the staging copy"))
+        "        resourceUpdateCounted(cb, updates); // the staging copy, on this thread",
+        "        generateMipsCounted(updates, texture.get());\n        resourceUpdateCounted(cb, updates); // the staging copy"))
     # ... and the chain recorded after the passes began.
     assert not item_chains_are_wired(mode_cpp.replace(
         "    recordTextureChains(rhi, cb, &pending);\n", "").replace(
-        "    if (computeOpen)\n        cb->endComputePass();                 // N3.3: the program ended on compute entries\n",
-        "    recordTextureChains(rhi, cb, &pending);\n    if (computeOpen)\n        cb->endComputePass();\n"), jobs_cpp)
+        "    if (computeOpen)\n        endComputePassCounted(cb);            // N3.3: the program ended on compute entries\n",
+        "    recordTextureChains(rhi, cb, &pending);\n    if (computeOpen)\n        endComputePassCounted(cb);\n"), jobs_cpp)
 
 
 def test_the_kernel_files_are_the_python_renderers_texts():

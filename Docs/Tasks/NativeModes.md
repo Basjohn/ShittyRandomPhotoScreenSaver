@@ -155,7 +155,8 @@ parity is accepted and its late-frame tail is a post-port optimisation item. The
   - [ ] One post-flip table, taken once: every Visualizer mode (its default preset) and the transitions as one set, on
     Display 1 at 3840 x 2160, idle, invisible saver, recorded music (`anything_mixed2`) over the Usu wallpaper: fps,
     render time median/p90, swap gap, late %, hitches a minute, saver CPU % of a core, GPU ms per frame, RSS and private
-    memory, first-2-seconds frames.
+    memory, first-2-seconds frames. Since 26 Dec each row also holds the core's work a frame (passes, draws,
+    dispatches, bytes: `Host.work_counts()`), so two tables can say whether the same was drawn.
   - [ ] Step 8 reruns only the rows of the mode being optimised, on Vulkan and on native OpenGL, as its optimisations
     land, and reports the gain per row in `Docs/Reference/Benchmarks.md`. Loaded rows (game60 only with the operator's
     yes on the day, 10 minutes at most, lead only) are taken for that mode alone.

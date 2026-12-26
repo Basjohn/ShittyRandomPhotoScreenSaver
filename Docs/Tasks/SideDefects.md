@@ -118,14 +118,12 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's
       border, the Volume display's speaker the accent). They stay in the format because shipped themes author them.
       Owner: the format's next version drops them, with the themes rewritten by the converter.
-- [ ] **The live matrix has a control nobody writes (22 Dec, the [doc
-  sweep](../Audits/Docs_Sweep_2026-12-22.md#found-in-the-tools-and-the-code)).** `tools/preflip_pack.py` reads load
-  figures nobody writes, so its control is always None. The tool itself stays while [the table after the
-  flip](NativeModes.md) is open, which it measures; with that table it goes, or the control does.
-  (`tools/overhead_baseline.py` is mended since 23 Dec, `tools/frame_trace_report.py` since 24 Dec.) Owner: whoever
-  takes that table, with the core's own count of passes, draws, dispatches and uploads per frame, which replaces the
-  lost call counts as the proof that an addition costs other modes nothing. The sweep also lists unused code and
-  comments that describe the old path.
+- [x] **The live matrix has a control nobody writes (22 Dec, the [doc
+  sweep](../Audits/Docs_Sweep_2026-12-22.md#found-in-the-tools-and-the-code)).** Gone on 26 Dec with what it read:
+  each row of `tools/preflip_pack.py` holds the core's own count of its work a frame (`Host.work_counts()`, ABI 94)
+  and a comparison says "the same work" or what differs. That count replaces the lost call counts as the proof that
+  an addition costs other modes nothing. The tool goes with [the table after the flip](NativeModes.md), which it
+  measures.
 - [ ] **What is left of the odd files other players play (23 Dec, SMP slot).** The FLAC testbench and the MPEG vectors
       play and stand in `native/audio/judge.py`
       ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-song-of-several-parts)). Left, all small: MPEG
