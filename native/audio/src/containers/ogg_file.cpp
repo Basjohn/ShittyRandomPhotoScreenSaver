@@ -141,6 +141,8 @@ public:
             if (lastPacket(page, from)) {
                 const int64_t end = page.granule - origin_;
                 start(page.at, end);
+                if (page_.size() == 0)
+                    break; // it was there a moment ago, but nothing can be read any more
                 segment_ = from;
                 for (size_t i = 0; i < from; ++i)
                     offset_ += page_.lacing()[i];

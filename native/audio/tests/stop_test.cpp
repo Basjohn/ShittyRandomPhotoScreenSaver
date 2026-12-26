@@ -18,6 +18,7 @@ constexpr int64_t kSecond = 48000;
 struct Disk {
     uint64_t lost = UINT64_MAX;
     int asked = 0;
+    int spared = 0; // so many reads beyond that byte go well before
 };
 
 class LostReader final : public Reader {
@@ -32,6 +33,10 @@ public:
         n = size_t(std::min<uint64_t>(n, size() - at));
         if (at + n <= disk_.lost)
             return inner_.read(at, to, n);
+        if (!failed_ && disk_.spared > 0) {
+            --disk_.spared;
+            return inner_.read(at, to, n);
+        }
         failed_ = true;
         ++disk_.asked;
         return at < disk_.lost ? inner_.read(at, to, size_t(disk_.lost - at)) : 0;
@@ -132,6 +137,30 @@ TEST(a_file_that_can_be_read_no_further_ends_its_song_and_says_so_in_every_forma
                 const Case tries("asked " + std::to_string(disk.asked) + " times");
                 CHECK(disk.asked < 500); // and not once for every byte that is left
             }
+    }
+}
+
+// A jump reads in several places, and in some of them twice. It is the same when somebody stops the song.
+TEST(a_jump_ends_in_words_at_whichever_of_its_reads_the_file_goes_away)
+{
+    constexpr int64_t kHeard = 5000;
+    for (const FileKind &kind : fileKinds()) {
+        const Bytes file = kind.make(makeLoud(48000, 2, 16, kind.name == "AAC" ? 60000 : 4 * kSecond), {});
+        bool whole = false;
+        for (int spared = 0; !whole; ++spared) {
+            const Case at(kind.name + ", after " + std::to_string(spared) + " reads");
+            CHECK(spared < 1000);
+            Disk disk;
+            Reason reason;
+            const auto track = Track::open(std::make_unique<LostReader>(file, disk), reason);
+            CHECK(track != nullptr);
+            disk.lost = 0, disk.spared = spared;
+            track->seek(track->frames() * 3 / 4);
+            const bool isAll = readOn(*track, 7, kHeard).size() == size_t(kHeard) * track->format().frameBytes();
+            whole = disk.asked == 0;
+            CHECK(isAll || !whole);
+            CHECK(isAll || track->ending().fault == Fault::CannotRead);
+        }
     }
 }
 

@@ -3556,6 +3556,13 @@
     "test": "vorbis_with_far_too_many_words_is_refused"
   },
   {
+    "name": "ogg: a page that cannot be read a second time ends the jump",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "if (page_.size() == 0)",
+    "without": "if (page_.size() == 1)",
+    "test": "a_jump_ends_in_words_at_whichever_of_its_reads_the_file_goes_away"
+  },
+  {
     "name": "damage: a sound that is far too loud is noticed",
     "file": "src/track.cpp",
     "code": "const double most = stored ? kMostSound : kLoudest;",
