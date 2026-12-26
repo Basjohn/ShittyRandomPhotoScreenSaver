@@ -494,29 +494,39 @@ FROST_MEMBERS = ("vec4 ice_now;", "vec4 frost_share;", "vec4 frost_colour;")
 #: From this radius in pixels on, iced glass shows nothing of the smooth glass's own lights.
 ICE_WHOLE = 12.0
 
+#: The whole surface lights a bubble from above, and its brightest spot, the sun, from its side: so the ice lies over the bottom and
+#: climbs from there to the side opposite the sun, whose middle is no farther from the bottom than this (radians).
+FROST_LEAN = 1.05
+
 #: Who a shell is to its frost and how far inside its cap a place lies: the vertex stage asks it for the grooves, the fragment for
 #: every place.
-FROST_OWN_GLSL = """
+FROST_OWN_GLSL = f"const float FROST_LEAN = {FROST_LEAN:.3f};\n" + """
 float frostChance(float seed, float n) { return skyLattice2(ivec2(int(seed * 8192.0 + 0.5), int(n)), 347u); }
-// What a bubble's frost is its own in: how the map lies on it, its side, how far its front has come (radians from that side's
-// middle), and whether it is one of the few that froze in plates.
-struct FrostOwn { mat3 turn; vec3 side; vec3 away; float front; float salt; float plates; };
+// What a bubble's frost is its own in: how the map lies on it; the bowl's middle, at the bottom of the ball (``low``), and how far
+// it climbs, the way turned from the sun (``away``); the middle of the two (``side``); how far its front has come
+// (radians from there), and whether it is one of the few that froze in plates.
+struct FrostOwn { mat3 turn; vec3 side; vec3 low; vec3 away; float front; float salt; float plates; };
 FrostOwn frostSettle(float who, vec3 away) {
     float seed = fract((who + 0.5) / 256.0 * 17.31);
     FrostOwn own;
     own.salt = 40.0 * frostChance(seed, 9.0);
-    own.away = away;
-    // Turned from the light, and leaning up to fifteen degrees its own way.
-    vec3 u = normalize(cross(own.away, abs(own.away.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), v = cross(own.away, u);
+    // Turned from the light, and leaning up to five degrees its own way.
+    vec3 u = normalize(cross(away, abs(away.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), v = cross(away, u);
     float leans = 6.2831853 * frostChance(seed, 5.0);
-    own.side = normalize(own.away + 0.26 * sqrt(frostChance(seed, 4.0)) * (cos(leans) * u + sin(leans) * v));
+    own.away = normalize(away + 0.09 * sqrt(frostChance(seed, 4.0)) * (cos(leans) * u + sin(leans) * v));
+    // From there down to the bottom, as far as the sun can lean it: nothing for a light that shines from below.
+    vec3 down = vec3(0.0, -1.0, 0.0) + own.away * own.away.y;
+    float back = min(acos(clamp(-own.away.y, -1.0, 1.0)), FROST_LEAN) * (1.0 - smoothstep(0.0, 0.6, own.away.y));
+    own.low = normalize(own.away * cos(back) + down / max(length(down), 1e-3) * sin(back));
+    own.side = normalize(own.low + own.away);
     u = normalize(cross(own.side, abs(own.side.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))); v = cross(own.side, u);
     float a = 6.2831853 * frostChance(seed, 1.0), mirror = frostChance(seed, 2.0) < 0.5 ? -1.0 : 1.0;
     own.turn = transpose(mat3(u * cos(a) + v * sin(a), (v * cos(a) - u * sin(a)) * mirror, own.side));
-    // None at 0; from the middle on a good part of its half.
+    // None at 0; with any at all every bubble has its bowl (none stands bare beside the others); from the middle on a good
+    // part of its half.
     float level = clamp(mix(frost_share.x, frost_share.y, ice_now.x), 0.0, 1.0), unlike = frost_share.z * (frostChance(seed, 7.0) - 0.5) * 2.0 * level * (1.0 - level);
     float frozen = clamp(level + unlike, 0.0, 1.0);
-    own.front = mix(-0.60, -0.36 + (4.30 - 2.30 * frozen) * frozen, ice_now.w);
+    own.front = mix(-0.60, mix(-0.60, max(-0.36 + (4.30 - 2.30 * frozen) * frozen, 0.70 + 0.68 * frozen), smoothstep(0.0, 0.04, level)), ice_now.w);
     own.plates = step(0.90, frostChance(seed, 8.0));
     return own;
 }
@@ -528,14 +538,27 @@ vec2 frostSwells(vec3 world, float salt) {
     vec3 q = 2.7 * world.yzx + vec3(1.7, 2.3, 3.1) * salt, one = sin(q + 1.1 * sin(1.3 * world.zxy + 0.7 * salt)), two = sin(2.35 * q.zxy + 1.4 * one + 0.9 * salt);
     return 0.5 + 0.155 * vec2(one.x + one.y + one.z, two.x + two.y + two.z);
 }
-// How far inside its cap a place lies (radians, under 0 outside it): bays and tongues, every bubble's its own, and never past
-// the middle, so that the half that faces the light stays clear.
+// How far inside its cap a place lies (radians, under 0 outside it): a bowl over the bottom that climbs the side turned from the
+// sun; bays and tongues, every bubble's its own, but none through the bowl itself; and never past the middle, so that what faces
+// the light stays clear.
 float frostReach(FrostOwn own, vec3 world) {
-    float inside = own.front - acos(clamp(dot(world, own.side), -1.0, 1.0)), half_ = asin(clamp(dot(world, own.away), -1.0, 1.0)) - 0.20, least = min(inside + 0.62, half_);
+    float low = dot(world, own.low), high = dot(world, own.away);
+    float even = own.front - acos(clamp(max(low, high), -1.0, 1.0)), half_ = asin(clamp(max(low, high), -1.0, 1.0)) - 0.20;
+    // Between the two the bowl goes over into its climb without a waist.
+    vec3 across = cross(own.low, own.away);
+    float wide = length(across), way = dot(cross(own.low, world), across), ahead = dot(cross(world, own.away), across);
+    if (wide > 0.02 && way > 0.0 && ahead > 0.0) {
+        float beside = asin(clamp(abs(dot(world, across)) / wide, 0.0, 1.0));
+        even = own.front - beside; half_ = 1.3708 - beside;
+    }
+    // What looks up at the surface is lit wherever the sun stands.
+    half_ = min(half_, asin(clamp(low, -1.0, 1.0)) + 0.30);
+    float inside = even, least = min(inside + 0.62, half_);
     if (least < -0.40) return least;
     vec2 swells = frostSwells(world, own.salt) - 0.5;
-    inside += 0.86 * swells.x + 0.36 * swells.y;
+    inside += 0.56 * swells.x + 0.30 * swells.y;
     if (abs(inside) < 0.60) inside += 0.11 * (skyNoise3(world * 8.5 + own.salt, 305u) - 0.5) * (1.0 - smoothstep(0.40, 0.60, abs(inside)));
+    inside = frostMost(inside, even - 0.22 * clamp(own.front, 0.0, 1.0), 0.16);
     return frostLeast(inside, half_, 0.24);
 }
 """
@@ -698,6 +721,7 @@ vec3 iceGlass(vec2 at, float r, vec2 lead, vec2 sunny, vec3 power, float pixels,
     return light * power;
 }
 const vec3 LIGHT_OF = vec3(0.30, 0.50, 0.20);
+const vec2 FAR_RIME = vec2(0.86, 0.80);                     // the far wall's ice: how light it is beside the near wall's, and how much of it shows
 // The water straight behind this place, soft: its level, never a speck in it (what is far brighter hardly counts).
 vec3 iceBehind(float pixels) {
     vec2 px = fragUv(uFrameSize) * uFrameSize;
@@ -815,14 +839,30 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
     vec3 teal = mix(there, water * (wants / max(dot(water, LIGHT_OF), 1e-4)), 0.12);
     teal *= wants / max(dot(teal, LIGHT_OF), 1e-4);
     colour = mix(colour, mix(teal, colour * clamp(wants / max(dot(colour, LIGHT_OF), 1e-4), 0.85, 6.0), 0.35), whole);
-    // The far wall's rime, seen through the glass: paler than the water behind it, as whatever scatters light is.
+    // The far wall's rime, seen through the glass: the same ice as the near wall's, white on its ridges and thin in its hollows, a
+    // little dimmed. As a mere tint it was a dark stain in the glass.
     vec3 across_ = normalize(frostMine.from + 2.0 * max(dot(frostMine.from, -rayView), 0.0) * rayView), world = uViewToWorld * across_, m = own.turn * world;
+    float beyond = 0.0;
     if (m.z > cos(CAP)) {
-        vec4 far_ = frostMap(m, min(level + 0.9, 4.99));
-        float front = frostReach(own, world) + acos(clamp(dot(world, own.side), -1.0, 1.0)) - far_.z;
-        float there_ = smoothstep(0.0, 0.10 + 2.5 * foot, front) * (0.04 + 0.42 * smoothstep(0.35, 0.85, far_.y));
-        vec3 pale = glassHaze(mix(RIME_DEEP, RIME_MID, 0.45 + 0.45 * far_.y) * white * lit, pointView);
-        colour += 0.38 * there_ * whole * smoothstep(0.10, 0.5, facing) * max(pale - colour, 0.22 * colour);
+        float coarse = min(level + 0.5, 4.99), deep = frostReach(own, world), at_ = deep + acos(clamp(dot(world, own.side), -1.0, 1.0));
+        vec4 far_ = frostMap(m, coarse);
+        far_ = vec4(at_ - far_.x, clamp(0.52 + (far_.y - 0.52) * (1.0 + 0.14 * coarse), 0.0, 1.0), at_ - far_.z, far_.w);
+        if (far_.x > -0.02) {
+            float step_ = max(1.40 * foot, 2.0 / FROST_TEXELS), edge = max(0.060, 1.9 * foot), sunlit = dot(across_, toLight);
+            vec4 beside = frostMap(own.turn * (uViewToWorld * normalize(across_ + step_ * normalize(toLight - across_ * sunlit + 1e-4))), coarse);
+            beside = vec4(at_ - beside.x, beside.y, at_ - beside.z, beside.w);
+            float slope = 0.0170 * (1.0 + 0.30 * coarse) * (frostHigh(beside, edge) - frostHigh(far_, edge)) / step_, day = max(0.42 - slope, 0.0) / (1.085 * sqrt(1.0 + slope * slope));
+            float aged = smoothstep(0.02, 0.62, far_.z), sinks = smoothstep(0.10, 0.70, far_.y), film = smoothstep(0.12, 0.80, deep);
+            float glows = 0.62 + 0.34 * smoothstep(-1.0, 0.10, sunlit) + 0.42 * smoothstep(0.10, 0.42, dot(there, LIGHT_OF));
+            float tone = 1.0 - exp(-1.15 * glows * (0.08 + (0.46 + 0.22 * far_.w) * far_.y * far_.y + 0.20 * far_.w * far_.w + 0.26 * film) * (0.36 + 1.55 * day));
+            vec3 ice = glassHaze((tone < 0.5 ? mix(RIME_DEEP, RIME_MID, tone * 2.0) : mix(RIME_MID, RIME_PALE, tone * 2.0 - 1.0)) * white * lit * FAR_RIME.x, pointView);
+            float twig = smoothstep(0.0, 0.06 + 2.0 * foot, far_.x) * smoothstep(0.08, 0.50, far_.y);
+            float dense = clamp(mix(0.20 + 0.46 * aged, 0.96, sinks) * mix(0.70, 1.0, far_.w) + 0.42 * film, 0.0, 0.97);
+            beyond = (1.0 - (1.0 - mix(0.30, 0.92, smoothstep(0.0, 0.26, far_.x)) * twig) * (1.0 - smoothstep(0.0, 0.06 + 2.5 * foot, far_.z) * dense)) * FAR_RIME.y * whole * smoothstep(0.02, 0.35, facing);
+            float kept_ = (1.0 - beyond) * alpha;
+            colour = (colour * kept_ + ice * beyond) / max(kept_ + beyond, 1e-3);
+            alpha = kept_ + beyond;
+        }
     }
     colour = mix(colour, 1.05 * there, 1.5 * (1.0 - frostShare) * whole);
     // Where the cap begins, seen from here: as far as the clear glass goes toward the side turned from the light.
@@ -847,7 +887,7 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
     colour = (colour * kept + body * cover) / max(all_, 1e-3);
     alpha = all_;
     // Under the rime the threads are gone; the glass's outline, its streaks and its glint lie over it, but none in a groove.
-    ours = ours * pow(1.0 - cover, 3.0) + iceGlass(at, r, lead, sunny, power, pixels, seed, grain) * mix(1.0, 0.72, cover);
+    ours = ours * pow(1.0 - cover, 3.0) * (1.0 - 0.7 * beyond) + iceGlass(at, r, lead, sunny, power, pixels, seed, grain) * mix(1.0, 0.72, cover);
     ours *= 1.0 - frostGroove;
     glow = mix(glow, vec3(0.0), whole);
     spark = mix(spark, ours, whole);

@@ -538,20 +538,27 @@ def ice_look(parameters) -> dict[str, Any]:
 
 
 def away_from_light(state: Any, knobs: dict):
-    """The way each bubble of the frame is turned from the scene's light, the one its glass is lit by (``eb._glass``: a
-    direction, or a place): the side that freezes. From where the bubble passes the middle of the water, which it keeps for
-    life (``IceClock.shells``), so it never turns while the bubble travels; it turns when the light is moved."""
+    """The way each bubble of the frame is turned from the scene's light: the side its ice climbs, from the bowl over its
+    bottom (``frostSettle``). A light with a place is the brightest spot of a surface that is lit all over: its ice climbs
+    toward the side opposite that spot, but no farther round than ``FROST_LEAN``, also where the bubble is level with it or
+    passes over it. From where the bubble passes
+    the middle of the water, which it keeps for life (``IceClock.shells``), so it never turns while the bubble travels; it
+    turns when the light is moved."""
     import numpy as np
+
+    from rendering.gl_programs.extruded_bubble_frost import FROST_LEAN
 
     records = np.asarray(state.bubbles, dtype=np.float64).reshape(-1, 8)
     if not _positional(knobs):
         away = np.broadcast_to(-np.asarray(knobs["spec_dir"], dtype=np.float64), (len(records), 3))
     else:
         ways = np.asarray(state.ice_ways, dtype=np.float64).reshape(-1, 3) if state.ice_ways else records[:, :3]
-        away = ways - np.asarray(knobs["light_source"], dtype=np.float64)
-        # One whose way leads past the light is frozen behind, as it was when it came toward it.
-        far = np.linalg.norm(away, axis=1, keepdims=True)
-        away = away - np.asarray(state.stream, dtype=np.float64) * np.maximum(1.5 - far, 0.0)
+        spot = np.asarray(knobs["light_source"], dtype=np.float64)
+        up, away = (1.0 if spot[1] >= 0.0 else -1.0), ways - spot
+        aside = np.hypot(away[:, 0], away[:, 2])
+        lean = np.minimum(np.arctan2(aside, np.maximum(-up * away[:, 1], 0.0)), FROST_LEAN)
+        away *= (np.sin(lean) / np.maximum(aside, 1e-6))[:, None]
+        away[:, 1] = -up * np.cos(lean)
     return (away / np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-6)).astype(np.float32)
 
 

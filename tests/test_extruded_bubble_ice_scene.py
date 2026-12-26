@@ -54,7 +54,7 @@ def test_the_sheet_and_the_lumps_leave_a_scene_without_them_alone():
     from rendering.native.extruded_bubble_program import program
 
     plain = program((4, False, True))
-    for part, own, changed in (("sheet", {"ice_masses", "sheet_map", "sheet_light", "kelp_edges"}, {"backdrop", "shafts"}), ("lumps", {"ice_lumps", "ice_water", "ice_troughs", "kelp_edges"}, {"specks"}),
+    for part, own, changed in (("sheet", {"ice_masses", "sheet_map", "sheet_light", "kelp_edges"}, {"backdrop", "shafts", "specks"}), ("lumps", {"ice_lumps", "ice_water", "ice_troughs", "kelp_edges"}, {"specks"}),
                                ("dust", {"ice_wakes"}, set())):
         iced = program((4, False, True, part))
         assert {entry.name for entry in iced["passes"]} - {entry.name for entry in plain["passes"]} == own

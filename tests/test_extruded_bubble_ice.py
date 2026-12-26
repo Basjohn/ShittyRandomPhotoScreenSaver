@@ -181,6 +181,12 @@ def _turned(sphere, ways=(), stream=(0.0, 1.0, 0.0), **changes):
     return np.asarray(away_from_light(SimpleNamespace(bubbles=(*sphere, 1.0, 0.0, 7.0, -1.0), stream=stream, ice_ways=ways), _scene(read)["knobs"])[0], float)
 
 
+def _spot(**changes):
+    from rendering.native.extruded_bubble_values import _scene
+
+    return np.asarray(_scene({**_parameters(ice=True, light_fixed=True, **changes), "scene3d_detail": "High"})["knobs"]["light_source"], float)
+
+
 def test_a_bubble_keeps_the_side_it_froze_on_while_it_passes_the_light_and_moving_the_light_moves_it():
     stream, made = (0.0, 1.0, 0.0), clock.IceClock()
 
@@ -190,10 +196,24 @@ def test_a_bubble_keeps_the_side_it_froze_on_while_it_passes_the_light_and_movin
 
     right, left = [0.9, 1.0, 0.0, -0.9, -1.0, 0.0], [-0.9, 1.0, 0.0, 0.9, -1.0, 0.0]
     first = side(-6.0, light_direction=right)
-    assert np.linalg.norm(first) == pytest.approx(1.0, abs=1e-5) and first[1] < -0.3                  # under a lit surface it is the bottom
+    assert np.linalg.norm(first) == pytest.approx(1.0, abs=1e-5)
     assert all(np.allclose(side(y, light_direction=right), first, atol=1e-6) for y in (-2.0, 0.5, 4.0, 7.5))
     other = side(0.5, light_direction=left)
-    assert first[0] < -0.1 and other[0] > first[0] + 0.3
+    assert first[0] < 0.0 < other[0]
+
+
+def test_the_ice_climbs_the_side_opposite_the_sun_and_never_the_top():
+    """Also beside the sun and over it, in front of it and behind: the surface lights every bubble from above."""
+    from rendering.gl_programs.extruded_bubble_frost import FROST_LEAN
+
+    light = [0.9, 1.0, 0.0, -0.9, -1.0, 0.0]
+    spot = _spot(light_direction=light)
+    for x in (-6.0, 0.0, 6.0):
+        for y in (-6.0, 0.0, 6.0, 12.0):
+            for z in (-20.0, -5.0, 5.0):
+                away, past = _turned((x, y, z, 0.6), light_direction=light), np.array([x, 0.0, z]) - spot * (1.0, 0.0, 1.0)
+                assert away[1] <= -math.cos(FROST_LEAN) + 1e-5, (x, y, z)
+                assert away[[0, 2]] @ past[[0, 2]] == pytest.approx(np.linalg.norm(away[[0, 2]]) * np.linalg.norm(past), rel=1e-4)
 
 
 def test_the_record_holds_whole_rows_of_every_program_with_the_ice_and_without():
@@ -307,7 +327,7 @@ def _disc(with_, without):
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_the_rime_grows_on_the_side_turned_from_the_light_and_never_past_it(drawn):
-    """The half that faces the light stays clear however much there is; moving the light moves the frost."""
+    """What faces the sun or the surface over it stays clear however much there is; moving the light moves the frost."""
     lights = {"right": [1.0, 0.6, 0.0, -1.0, -0.6, 0.0], "left": [-1.0, 0.6, 0.0, 1.0, -0.6, 0.0]}
     sphere, scene = (0.0, 0.0, 6.0, 1.3), {"frost": (0.0, 1.0), "light_type": "Sunlit Surface", "light_fixed": True}
     shown = lambda music, light: drawn(music, sphere=sphere, light_direction=lights[light], **scene)
@@ -319,7 +339,7 @@ def test_drawn_the_rime_grows_on_the_side_turned_from_the_light_and_never_past_i
     sides = {light: _turned(sphere, light_direction=lights[light]) for light in lights}
     assert sides["right"][0] < -0.2 < 0.2 < sides["left"][0]
     for light, side in sides.items():
-        shade, some = ball @ side, []                                        # 1 where it is turned from the light, -1 where it faces it
+        shade, some = np.maximum(ball @ side, ball @ (0.0, -1.0, 0.0)), []   # 1 where it is turned from sun or surface, -1 where it faces both
         for music in (0.3, 0.5, 0.7, 1.0):
             rime = shown(music, light)[..., 0] - bare[light][..., 0] > 30       # what is white is rime, the threads of light are blue
             some.append(rime[inside & (shade > 0.25)].mean())

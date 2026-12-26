@@ -52,7 +52,9 @@ cover in the water's own text. How it works: [the scene as built](#the-scene-as-
 there: "Ice lacks translucency and proper light diffusion, is not broken up in any areas, is too patterned and does not
 feel like genuine geometry floating on the surface"; then "Yes the sun does not just suddenly stop existing, it exists
 on the whole surface, just brighter at points"; then of a later look "is already a positive improvement". Not accepted
-yet: `[~]`, off in every preset.
+yet: `[~]`, off in every preset. The operator on this round's pictures: generally the right direction; the light on the
+surface and the floating pieces are good and stay as they are; the film on the bubbles lay on wrong sides, mended since
+(the side that freezes, below).
 
 - **The bar** is the state called f6 (`8143258de`), home view at 12 s. Every later change is laid beside it at the same
   view and moment.
@@ -101,10 +103,11 @@ and by scores the builders gave themselves, never against the picture that was a
 their guards and their figures; branches `worktree-agent-aa33b6eefd6bf4bb4` and `worktree-agent-a895027f0e4436cca` keep
 them.
 
-**So from here on:** nobody changes the look of the ice on the bubbles without the operator's word. A change that has to
-touch it (cost, a defect) is shown beside the pictures of 23 Dec at the same places, and if it is not plainly as good it
-does not go in. Checked when it came back (26 Dec, on core ABI 91): the four joins and the song's scene at 9.5 s are the
-pictures of 23 Dec again, .03 to .15 of 255 apart on average.
+**So from here on:** nobody changes the look of the ice on the bubbles without the operator's word. On their word of 26
+Dec its *place* changed (the side that freezes, below); the crystals are the same. A change that has to touch it (cost,
+a defect) is shown beside the pictures of 23 Dec at the same places, and if it is not plainly as good it does not go in.
+Checked when it came back (26 Dec, on core ABI 91): the four joins and the song's scene at 9.5 s are the pictures of 23
+Dec again, .03 to .15 of 255 apart on average.
 
 **What went out with the milky ice** (checked change by change, 26 Dec, on the operator's word: "Your blanket reversion
 is dangerous if you don't make sure we don't lose planned work"). Only the frost's shader text went back. How the ice
@@ -112,10 +115,6 @@ grows, draws back, keeps its side for life, is kept when bubbles fuse and freeze
 and was never touched; its tests pass. The scene's whole-tick clocks, the sheet and the lumps are untouched too. Still
 wanted, each shown beside the pictures of 23 Dec before it goes in:
 
-- [ ] **Bubbles between the eye and the light look bare.** Their cap is on the far wall, where the ice of 23 Dec is a
-  stain of at most .17; at 9.5 s of the song that is nearly half of them. The milky version drew it as rime
-  (`frostFar`, `3507b1363`). Wanted: the rime of 23 Dec itself, the same crystals and gaps, seen through the clear
-  glass. Nothing on the near wall changes.
 - [ ] **A full cap under a high sun ends level,** like water in a glass, because it ends on the plane that keeps the lit
   half clear. The milky version's bays hardly helped (.53 of the cap's width to .42). Look first how often the ice of
   23 Dec shows it in the song's scene; no work if it does not.
@@ -208,6 +207,20 @@ hoping these conditions don't kill performance." This stands above the mock, who
 is the one turned from the scene's own light, in the world; the half that faces it stays clear at any Frost value;
 moving the light moves the frost; nothing slides over a bubble while it travels. There is no Freeze Direction.
 
+*Made exact by the operator (26 Dec 2026), and this is what counts:*
+
+- The [whole surface](#handover) is the light, so the film lies over the whole round bottom of every ball. From every
+  orbit angle it looks so, on the wall near the eye and on the far one.
+- The sun is the brightest spot of that surface and shines from its side, so from the bottom the ice climbs up the side
+  opposite the sun. With the sun at the upper left it stands higher on the right.
+- Never toward the sun above the bottom bowl, never on top. No bubble stands bare beside the others.
+
+How it is made: `away_from_light` gives each bubble the side opposite the sun, at most 60 degrees from the bottom
+(`FROST_LEAN`); `frostSettle` finds the bottom from there, and `frostReach` lays one bowl from the bottom to that side.
+What did not work: turned from the sun's place alone, the ice came out toward the eye or on top; a bowl at the bottom
+alone looked as if the sun shone from nowhere; the sun averaged with the surface (36 degrees) was lost in the noise of
+the bowl's own edge.
+
 **When bubbles fuse** *(operator, 23 Dec 2026)*. "For that one at least we need to keep the ice not regrow it. When they
 fuse the fuse point should freeze a little bit too and connect to an already frozen part." So each shell keeps its own
 rime for life, also when a third joins. The join freezes from the contact on as a narrow, uneven collar, a tenth to a
@@ -265,13 +278,15 @@ holds how the music moves it, `rendering/gl_programs/extruded_bubble_frost.py` t
 - **The rime's look** is that of 23 Dec, the operator's choice (see the [handover](#handover)): twigs that branch and
   stand apart, white where they are lit, hollows and water between them, torn tips at the edge; pale and thick only
   where it is oldest and at the rim. It is never closed to a smooth sheet.
-- **Each bubble** has its own turn of the map, amount, bays and tongues, and its middle leans up to fifteen degrees from
-  the way straight away from the light. When it is loudest the cap fills its half (`frostReach`); single tongues
-  reach up to a fifth of the radius past the middle, none a quarter. One in ten shows faint plates in its rime.
-- **On the far wall** the rime is only a faint stain (at most .17 of what lies behind), so a bubble that turns its cap
-  away from the eye looks nearly clear. Known, and part of the ice the operator chose.
+- **Each bubble** has its own turn of the map, amount, bays and tongues, and its climb leans up to five degrees its own
+  way. The noise shapes the fringe alone: a bowl of about four fifths of the front is always whole, so none is bare
+  while Frost is above 0. When it is loudest the cap fills its half (`frostReach`); nothing stands more than 17 degrees
+  above the ball's middle. One in ten shows faint plates in its rime.
+- **On the far wall** it is the same rime, its ridges, hollows and gaps, seen through the glass, a little dimmer
+  (`FAR_RIME`; lead, 26 Dec). As a stain of at most .17 it stood in the glass like dirt.
 - **Its side for life.** `IceClock.shells` keeps where each bubble's way passes the middle of the water, and
-  `away_from_light` takes the side from there. A bubble that passes the light does not drag its frost round itself.
+  `away_from_light` takes the side from there. A bubble that
+  passes the light does not drag its frost round itself.
 - **Fused bubbles** keep each its own rime (`frostOf`, `_FUSED`). `IceClock.shells` counts how far each join has frozen
   since the contact, 2.4 s at Freeze Speed 1 and sooner with hits; `frostJoin` turns that into the collar and, where the
   cap is near, a tongue to it. How wide the collar is, is told by the way round the join and by who the two are, so both

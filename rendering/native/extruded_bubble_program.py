@@ -450,7 +450,7 @@ def program(variant: tuple) -> dict:
                ModePass("blur_y", qsb("eb_blur.frag"), "replace", target=SHAFTS_A, geometry=full("blur"),
                         samplers=(PassSampler("uSource", f"{SHAFTS_B}.colour", **linear),))]
     lumps = [*_troughs(qsb), _lumps(qsb, replace, light, shafts)] if "lumps" in flags else []
-    solid = habitat or bool(lumps)                           # what is drawn after it is tested against what stands there
+    solid = habitat or bool(lumps) or bool(bodies)           # what is drawn after it is tested against what stands there
     dust, dust_streams = _ice_dust(qsb, light, card, bool(lumps), solid) if "dust" in flags else ([], [])
     # The scene: colour replaced and emission added (``SceneTarget.emission_writes``); the scope leaves the depth test
     # off, so neither the backdrop nor the specks write depth. The Kelp Habitat alone does: with it drawn the backdrop
