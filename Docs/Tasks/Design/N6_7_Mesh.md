@@ -123,8 +123,9 @@ it.
 - **The task stage** starts one group per tile of cells. It drops tiles out of view or under water, and picks one of six
   finenesses for its stones by their size on screen (`LEVELS`), the largest in wedges, so that every outline stays
   within about a pixel of round. A stone's sides fall away to the ground as the bank it lies in: straight down, a far
-  one alone stood as a post. The vertex form draws the two larger grades at one fineness: the fallback, and the A/B.
-  Stones shrink to nothing toward the distance, where today's textured ground takes over.
+  one alone stood as a post. Tiles come nearest first, and so do the stones of a tile (26 Dec). The vertex form draws
+  the two larger grades at one fineness: the fallback, and the A/B. Stones shrink to nothing toward the distance, where
+  today's textured ground takes over.
 - **Light:** black rock with a wet coat. A face shows the ribbons' picture from where its own mirrored ray points; the
   ribbons' light falls on it from their side; the gaps between stones are dark.
 - **As built, 22 Dec, `[~]`:** Rain Slick. One the water all but covers is left out (its flat top lay there like a
@@ -140,19 +141,30 @@ it.
   floor 2.8. Without the second pipeline beside them they take what they took (2.3), and the picture is the same to
   the bit. **Drawn depth first they take 3.05 ms** (1.5 their depths, 1.6 the rest) and the record 8.0, so they stay
   as they come: nearest first already hides most of them, and the second run makes each stone again.
-- [ ] **Still over the ceiling of 1 ms.** Their depths alone, which run no fragment stage, take 1.5 of the 2.3 ms: most
-  of it is making and filling the stones, not shading them. So first fewer triangles and tiles that never start for
-  nothing, then the fragment (twelve noise reads and five looks into the mirror for each pixel): the noise from the
-  floor's own maps, and one mirror read for the three soft ones.
-  - *Where the time may go (lead, 26 Dec, read in `stones.py`, not timed):* (1) every stone is worked out twice, noise
-    of the ground included: by the task stage to know that it stands, and again by the mesh stage; (2) every corner
-    works through nine cuts, though a corner's place in its stone follows from shape, fineness and number alone and
-    never changes; (3) nothing smaller than a tile of 64 cells is dropped, so stones out of view, stones too small to
-    show (drawn with no size) and the far half of each stone are all made; (4) the tiles are a rectangle round a view
-    that is a wedge, up to 1,600 a grade, and each one starts its 64 threads only to find that it is not seen.
-  - *How it is judged:* first the split of the 1.5 ms, by switching stages off, so that the largest is cut first. A cut
-    that brings under .1 ms does not go in. The picture is the same; where rounding moves single pixels at an outline,
-    the lead looks before it counts. Runs: the lead's, two at most, a few minutes each; the builder prepares them.
+- [~] **Still over the ceiling of 1 ms.** Timed 26 Dec at 4K, every form as a pass of its own in one program. A game
+  held most of the card, so each form is judged by its least blocks. The stones took **2.02 ms**: .28 to make them all,
+  .21 to give out their 7.1 million triangles, .67 to lay 12.7 million pixels over each other in one plain colour, .86
+  to shade those. Making the stones is a quarter of it, not most, as this page had guessed.
+
+| Form, each by itself | ms | Its picture |
+|---|---|---|
+| As it was | 2.02 | |
+| The nearest stone of a tile first: 6.8 million pixels, not 12.7 | 1.70 | the same but for 1,046 ties in depth, looked at and accepted |
+| No grain read where a pixel is all ground | 1.92 | the same |
+| The mist read once, not twice | 1.94 | the same |
+| Those three together (to be timed once more) | 1.55 | as the first |
+| Each stone as fine as its own size asks for, not as its tile's largest could: half the triangles | 1.54 | outlines move a little |
+
+- **Built in:** the first three. The last is a commit of its own and goes in only if an auditor cannot see it.
+- **Tried, and it brings nothing, so not again:** handing the ground or the whole stone from the task to the mesh
+  stage; the corners from a table made once; dropping single stones out of the picture; workgroups of at most 64
+  corners; corners that carry less; grit whose feet end sooner; asking only the ribbons that are there for their
+  light; no look into the mirror where the coat shows nothing. Dropping triangles that are turned away, out of the
+  picture or between two samples **costs .4 ms**: the card does that faster by itself. Depths first cost .75 (above).
+- **What the remaining 1.55 ms are:** .5 the stones and their triangles, about 1 the 6.8 million pixels still shaded,
+  each with five looks into the mirror and the noise of its grain or its ground. With the last cut the triangles are
+  3.5 million and their share about half. Under 1 ms leads only through the pixel: the noise from the floor's own
+  maps, one look into the mirror for the three soft ones. Both change the picture, so they need an eye.
 
 ## The ice, its second use
 
