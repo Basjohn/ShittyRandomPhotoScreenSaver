@@ -174,10 +174,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        every preset): one place from every side since the fifth, ice with light in it since the sixth. What is missing
        is form (few thick floes that hang down, not a flat cracked field), the mock's fall of light away from the sun
        (the lead's own number flattened it), and pale clear lumps instead of blue stones. The seventh, the same
-       builder's, makes the ceiling's form first and stops for the lead's look. Verdicts, numbers and order: `AUDIT.md`
-       and `BRIEF_round_seven.md` in
-       `.claude/worktrees/agent-a40fcb30a7cf1f6e4/.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_six`;
-       the operator's words to the builder of round three: `AUDIT.md` in `20261226_whole_scene_three` in
+       builder's, has the form (great floes laid by hand, 26 Dec) and goes on with calm faces, a sun that blazes, shafts
+       out of the gaps, lumps and trails. Verdicts, numbers and order: `AUDIT.md` and `BRIEF_round_seven.md` in
+       `.claude/worktrees/agent-a40fcb30a7cf1f6e4/.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_six`,
+       the look at the form in `20261226_whole_scene_seven` beside it; the operator's words to the builder of round
+       three: `AUDIT.md` in `20261226_whole_scene_three` in
        `D:/Temp/Scratch/SRPSS/worktrees/agent-aaf26b65c29e849f1/evidence/visualizers/extruded_bubble/ice`. Not merged:
        its code gets one audit when the look stands.
     3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
@@ -227,7 +228,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            while nothing plays (operator, 26 Dec; decision 22), with its one question in Guided Setup: in main since 26
            Dec, the operator has yet to see it. The player's open Settings use the same thing later.
     6. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side: the first part
-           holds (26 Dec: 6.5 and 12.4 seconds of compiles became 0.3 and 0.4), the second is being built. The next
+           holds (26 Dec: 6.5 and 12.4 seconds of compiles became 0.3 and 0.4), the second (the app prepares itself only
+           while its Visualizer stands still, the strip in Settings, the line on the card) is built and audited, its
+           mends are under way in `worktree-agent-aba4bb0fc06898c58`; after its merge: every mode's first preset,
+           another size and scale, the whole list (36 minutes, the lead's), `--check` in the release build. The next
            public release waits for it.
     7. [ ] [A Qt object is never ended by a background thread](Docs/Tasks/SideDefects.md#qt-ends-on-a-worker) (26 Dec).
     8. [ ] The Python audit's C5, D3 and B5.
