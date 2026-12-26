@@ -17,8 +17,8 @@ Rounds (each API, one hidden child process each; Vulkan under the validation lay
   weld      a lattice sent welded against as sent: the same frame from fewer vertices; a shader reading its vertex
             index, and one drawn from a vertex past the mesh, refused by name.
   numbers   settings changed by their numbers alone (a number, a list, one scoped to a pass, a draw's count) against
-            the same settings given whole with their program; a number that fits nothing refused, the picture kept; a
-            program that failed to build not built again for a number.
+            the same settings given whole with their program; a number that fits nothing, and a list for a draw's
+            count, refused, the picture kept; a program that failed to build not built again for a number.
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/spared_work_check.py --module-dir release/native_module --require-validation
@@ -488,6 +488,8 @@ def round_numbers(bench: Bench) -> dict:
         held = run.state["settings"]
         facts["refused"] = _refusal(lambda: mode.settings(dict(values, u_tint=[0.0] * 4, u_gain=1e60)))
         checks["a_number_that_fits_nothing_is_refused_by_name"] = "u_gain" in facts["refused"]
+        facts["refused_list"] = _refusal(lambda: mode.settings(dict(values, u_quads=[1.0, 2.0])))
+        checks["a_list_for_a_draws_count_is_refused_by_name"] = "u_quads" in facts["refused_list"]
         mode.update()
         checks["and_nothing_of_its_frame_is_taken"] = (run.state["settings"] == held
                                                        and not same(before, run.read())["differ"])

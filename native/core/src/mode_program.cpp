@@ -4413,9 +4413,9 @@ bool ModeProgram::check(const fa::Schema *schema, const SettingValues *settings,
     QSet<QByteArray> settingNames;
     if (settings) {
         settingNames.reserve(settings->names.size());
-        for (const QByteArray &given : settings->names) {
-            QByteArray name = given;
-            const QString key = QString::fromLatin1(given);
+        for (int s = 0; s < int(settings->names.size()); ++s) {
+            QByteArray name = settings->names.at(s);
+            const QString key = QString::fromLatin1(name);
             settingNames.insert(name);
             // ABI 37 (N4.i): "<member>@<pass>" fills that member of that one pass's block over the unscoped setting
             // (the motion trails' ghosts: one pass per ghost, each at its own moment and fade, from one pack).
@@ -4454,6 +4454,11 @@ bool ModeProgram::check(const fa::Schema *schema, const SettingValues *settings,
             }
             if (declaresName(name) && drawsName(name)) {
                 *error = QStringLiteral("'%1' is both a block member and a draw count: one owner a name").arg(key);
+                return false;
+            }
+            if (drawsName(name) && settings->given.at(s) != SettingValues::kPlain) {
+                *error = QStringLiteral("'%1' is a draw's count, a selector or a buffer's size: one number, not a list")
+                             .arg(key);
                 return false;
             }
             for (const ModePass &pass : passes) { // N3.3: new work comes with the record, never with a setting
@@ -4622,7 +4627,7 @@ SettingPlaces ModeProgram::settingPlaces(const SettingValues &settings) const
             places.members.append(SettingPlaces::Member { first, count, p, pass.block.memberIndex(name), overridden,
                                                           build });
         }
-        if (settings.given.at(i) == SettingValues::kPlain && names.drawn.contains(key)) {
+        if (names.drawn.contains(key)) {      // one number (check)
             bool build = false;
             for (const StorageBufferDeclaration &b : buffers)
                 build = build || (b.bytes.kind == DrawCount::Kind::Named && b.bytes.name == key);

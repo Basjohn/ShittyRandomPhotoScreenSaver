@@ -267,8 +267,8 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   JSON once and come back with the number of their shape; while names, shapes and program stay, a tick sends the numbers
   alone (`composite_mode_numbers`), and a kept list (`SettingPlaces`) says where each goes. Another
   shape, another program or a value the list has no place for takes the whole way. A number the core refuses changes
-  nothing, and it asks every setting so, also one that each pass has a value of its own for.
-  The build's generation rises only with names, shapes, the
+  nothing, and it asks every setting so, also one that each pass has a value of its own for; a list for a draw's number
+  is refused by name (it drew nothing, without a word). The build's generation rises only with names, shapes, the
   program, or a number a build reads (a storage buffer's size, the level the defocus reads).
 - **Before and after, of one tick on the GUI thread,** microseconds, median and the 99th of 100 (240 frames, hidden
   Vulkan host, 2560 x 1440). Both cores ran in turn, before, after, after, before, with the machine to themselves; the

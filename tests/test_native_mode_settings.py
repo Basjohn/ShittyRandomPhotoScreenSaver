@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from rendering.native.mode import ModePass, NativeMode
+from rendering.native.mode import ModePass, NativeMode, PassGeometry
 from rendering.native.program_values import HeldSettings
 from tests import native_core_sources
 from tests._native_module import BUILT, MODULE_DIR, NOT_BUILT
@@ -244,6 +244,28 @@ def test_and_so_are_settings_given_whole(still, bad):
     assert _given(mode) == kept
     mode.settings(OVERRIDDEN)
     assert _given(mode)["u_gain@band"] == 0.25
+
+
+CORNERS = """#version 440
+void main() { gl_Position = vec4(gl_VertexIndex % 2, gl_VertexIndex / 2, 0.0, 1.0); }
+"""
+
+
+@pytest.mark.qt
+def test_a_list_given_for_a_draws_count_is_refused_by_name(still, tmp_path):
+    """It was taken, and the draw had no instances: nothing on screen and not a word."""
+    import probe_rings
+
+    _module, mode, pack = still
+    corners = probe_rings.bake(CORNERS, "settings_corners.vert", tmp_path)
+    counted = ModePass("band", pack, "replace", geometry=PassGeometry(corners, topology="triangle_strip", vertices=4,
+                                                                      instances="u_quads"))
+    mode.program((counted,), dict(VALUES, u_quads=2))
+    with pytest.raises(ValueError, match="u_quads"):
+        mode.settings(dict(VALUES, u_quads=[2.0, 2.0]))
+    assert _given(mode)["u_quads"] == 2
+    mode.settings(dict(VALUES, u_quads=3))                                 # the control: one number is taken
+    assert _given(mode)["u_quads"] == 3
 
 
 @pytest.mark.qt
