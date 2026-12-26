@@ -426,6 +426,18 @@ class FullscreenOverlayEdit:
             self._projecting = False
         self._notify(changed, skip=_item)
 
+    def restored(self, item: CustomLayoutSessionItem) -> None:
+        """An undo put an earlier state back: the scale it was drawn at then was no resize, so it is drawn anew.
+
+        What can be drawn may have changed since (a row came or went). The stored scale is the state that returned.
+        """
+
+        part = edit_part(item)
+        if part is None:
+            return
+        stored = item.current_size_payload.get(SCALE_KEY[part], item.resize_scale)
+        item.resize_scale = _clamp_scale(stored, _scale_range(self._geometry(), PARTS[part][0]))
+
     def _apply_edit(self, item: CustomLayoutSessionItem) -> None:
         """Turn ``item``'s edited generic state (frame, ``resize_scale``, content box) into its placement members.
 
