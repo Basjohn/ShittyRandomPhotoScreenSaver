@@ -697,6 +697,7 @@ def test_the_owners_first_mode_reservation_is_released_when_it_settles_or_the_di
     def owner(mode_id):
         made = QuickDisplayVisualizerOwner.__new__(QuickDisplayVisualizerOwner)
         made._retired, made._worker, made._worker_identity = False, None, None
+        made._started = True
         made._sync = SimpleNamespace(sync_latest=lambda: True)
         made._preparation_held, made._first_preparation_held = False, True
         made._mode_transition_phase = "idle"

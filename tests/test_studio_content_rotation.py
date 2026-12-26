@@ -74,7 +74,7 @@ def studio(qt_app, monkeypatch):
         controller.select_framing("card")
         # No worker/source jobs or clock needed: use a sentinel frame for the wrapper-only gate.
         if not real_renderer:
-            surface.viewport.set_frame(SimpleNamespace())
+            surface.viewport.set_frame(SimpleNamespace(mode_id=mode))
         surface.pump(2)
         built.append((controller, surface))
         return controller, surface, draws

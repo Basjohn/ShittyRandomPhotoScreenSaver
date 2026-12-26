@@ -106,6 +106,14 @@ def test_a_visualizer_that_comes_back_is_timed_from_the_close():
     assert back["after_ms"] == 539.0 and back["late"] == 0
 
 
+def test_the_window_is_told_without_what_lies_off_the_display():
+    from tools.shader_preparation_proof import window_in
+
+    line = ("[QUICK_NATIVE_GEOMETRY] screen=0 generation=1 window_device=(0,-1,1920,1081) monitor_device=(0,0,1920,1080) "
+            "overscan_device=(left=0,top=1,right=0,bottom=0) dpr=1.000")
+    assert window_in(f"earlier\n{line}\nlater") == "1920x1080@100" and window_in("nothing of it") == ""
+
+
 def test_a_built_module_beside_the_sources_is_none_of_them(tmp_path):
     """It is another file on every machine, and would make a good list stale."""
     folder = tmp_path / recipes.NATIVE
