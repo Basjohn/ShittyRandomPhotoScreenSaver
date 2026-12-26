@@ -380,9 +380,20 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **The opening transition drops one frame of 80 to 150 ms where the Visualizer joins (26 Dec).** In all four live
   runs with Extruded Bubble, before and after the core's count alike, 0.9 to 1.0 s into the start's own transition, as
   the Visualizer publishes its first frames; one of 300 to 480 ms follows at the transition's end, on a still picture.
-  Four runs without a Visualizer have no frame over 21 ms in that transition. Who holds the frame is not known yet.
-  Evidence: `.artifacts/evidence/native_core/core_count/20261226_live_bubble_*`. Fix: find it with the trace and let
-  that work wait for the transition's end. Owner: whoever takes the start next.
+  Four runs without a Visualizer have no frame over 21 ms in that transition. Who holds the frame is not known yet. It
+  is no graphics device being made, which holds every frame about as long: each run makes its one before the first
+  frame. Evidence: `.artifacts/evidence/native_core/core_count/20261226_live_bubble_*`. Fix: find it with the trace and
+  let that work wait for the transition's end. Owner: whoever takes the start next.
+- [ ] **DLSS is on offer where the graphics driver cannot run it, and the card then stays enlarged (26 Dec, seen in
+  Debian under WSL2).** The core switches on what NGX asks of a device only where the driver has it
+  (`vulkan_context.cpp:1181`: "absent, DLSS is only unavailable"), but `probeDlss` (`upscalers.cpp:1224`) asks NGX
+  alone, which judges the card and says yes, and its start says ready. Each size's feature is then refused
+  (`VK_NVX_binary_import` is missing), and the picture stays the two-thirds one, enlarged, for good. NVIDIA's own
+  drivers have the extension; WSL2's Dozen has not, and whether Mesa's own NVIDIA driver has it is not checked. Fix:
+  keep the names a device was made without, and let the probe and the method's start answer "this graphics driver lacks
+  ..." with them; "this Windows version is too old" beside it names Windows on Linux too. Six tests fail in Debian until
+  then and can skip on that answer: `test_native_core_process_gpu.py` (NGX's extensions) and the five DLSS rounds of
+  `test_eb_whole_scene_upscale.py`. Owner: the next build of the core.
 - [ ] **Some tests of the core never run on Linux (26 Dec).** They name the Windows folder and the `.pyd` themselves
   (`test_neon_*`, `test_waveform_cloth_mirror`, `_puddles`, `_smoke`, `test_extruded_bubble_ice`, `_lanterns` and a few
   more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.

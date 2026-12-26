@@ -286,7 +286,9 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   | Crossfade | 21 / 37 | 4 / 7 | 42 / 74 | 26 / 50 |
 
   What is left of a tick is the transition's own arithmetic in Python (Jigsaw's values alone 72).
-- **The picture is the same:** 180 frames of ten transitions, native against native, not one byte different.
+- **The picture is the same:** 180 frames of ten transitions, native against native, not one byte different, and so
+  again on the core with the audit's mends. On OpenGL 10 of the 180 differ by one step in 248 values, less than one
+  core differs from itself there (13 frames, 2,806 values).
 
 ### 8. Reports nobody reads are written in every frame
 

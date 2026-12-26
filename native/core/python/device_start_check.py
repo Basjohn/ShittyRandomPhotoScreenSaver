@@ -10,7 +10,9 @@ Rounds, each in hidden processes of its own; no window is ever shown:
             first start does it (``plain``), with DLSS asked for before (``asked``: every start after the first), and
             with a turn of the event loop between the two (``turn``: a display that comes while NGX starts; it may wait
             for the start, so it is told and not judged). The figures of two modules are held against each other by hand.
-  running   DLSS draws while another thread makes and ends devices: no frame of it is the plainly enlarged scene.
+  running   DLSS draws while another thread makes and ends devices: no frame of it is the plainly enlarged scene. How
+            long a frame takes beside a making, beside an ending and apart from both is told, and the same for Native,
+            which calls no upscaler and takes no lock of theirs: what holds both is the driver's own.
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/device_start_check.py [--rounds apart second running] [--label <name>]
@@ -116,11 +118,11 @@ def child_second(kind: str) -> None:
          windows=len((first, second)), done=True)
 
 
-def child_running() -> None:
+def child_running(method: str) -> None:
     from tools.visualizer_replay.upscale_resize_cost import Player
 
     core, _app, _began = _start()
-    player, makings, stop = Player("DLSS", core), [], threading.Event()
+    player, makings, stop = Player(method, core), [], threading.Event()
     player.make_ready(CARD)
     _say(ready=player.counts())
 
@@ -147,10 +149,19 @@ def child_running() -> None:
         if len(frames) % 30 == 0:
             _say(frames=len(frames), devices=len(makings))
     maker.join()
-    beside = [lifted for begun, ended, lifted in frames if any(begun < m[2] and ended > m[0] for m in makings)]
+    parts = {"apart": [], "making": [], "ending": []}
+    for frame in frames:                               # each frame to the part it shares the most time with
+        shared = {part: max((min(frame[1], m[at + 1]) - max(frame[0], m[at]) for m in makings), default=0.0)
+                  for at, part in enumerate(("making", "ending"))}
+        most = max(shared, key=shared.get)
+        parts[most if shared[most] > 0.0 else "apart"].append(frame)
+    times = {part: [(ended - begun) * 1e3 for begun, ended, _lifted in rows] for part, rows in parts.items()}
     _say(devices=len(makings), making_ms=round(statistics.median((m[1] - m[0]) * 1e3 for m in makings), 1),
          ending_ms=round(statistics.median((m[2] - m[1]) * 1e3 for m in makings), 1), frames=len(frames),
-         frames_beside=len(beside), lifted_beside=sum(beside), lifted=sum(f[2] for f in frames), done=True)
+         frames_beside=len(parts["making"]) + len(parts["ending"]), lifted=sum(f[2] for f in frames),
+         lifted_beside={part: sum(f[2] for f in parts[part]) for part in ("making", "ending")},
+         frame_ms={part: {"frames": len(ms), "median": round(statistics.median(ms), 1), "longest": round(max(ms), 1)}
+                   for part, ms in times.items() if ms}, done=True)
 
 
 # --------------------------------------------------------------------------------------------------------- the watchdog
@@ -216,10 +227,10 @@ def round_second() -> dict:
 
 
 def round_running() -> dict:
-    run = watched("running", "")
-    return {"run": run, "checks": {
-        "the_picture_ran_beside_the_makings": bool(run.get("done")) and run.get("frames_beside", 0) > 0,
-        "no_frame_was_the_plain_enlargement": run.get("lifted_beside") == 0}}
+    runs = {method: watched("running", method) for method in ("DLSS", "Native")}
+    return {"runs": runs, "checks": {
+        "the_picture_ran_beside_the_makings": all(run.get("done") and run["frames_beside"] > 0 for run in runs.values()),
+        "no_frame_was_the_plain_enlargement": runs["DLSS"].get("lifted") == 0}}
 
 
 def main() -> int:
@@ -231,7 +242,7 @@ def main() -> int:
     if args.child:
         name, argument = args.child
         {"apart": lambda: child_apart(int(argument)), "second": lambda: child_second(argument),
-         "running": child_running}[name]()
+         "running": lambda: child_running(argument)}[name]()
         os._exit(0)
 
     from tools import artifact_paths
@@ -245,9 +256,9 @@ def main() -> int:
         results[name]["seconds"] = round(time.monotonic() - began, 1)
         bad = [check for check, ok in results[name]["checks"].items() if not ok]
         failed += [f"{name}: {check}" for check in bad]
-        told = {key: value for key, value in results[name].items() if key in ("median", "run", "runs")}
+        told = results[name].get("median") or results[name]["runs"]
         print(f"{name:8} {'FAIL ' + ', '.join(bad) if bad else 'pass'} in {results[name]['seconds']} s\n  "
-              f"{json.dumps(told if name != 'second' else told.get('median'))[:1500]}", flush=True)
+              f"{json.dumps(told)[:1500]}", flush=True)
     (out / "summary.json").write_text(json.dumps({"results": results, "failed": failed}, indent=2), encoding="utf-8")
     print("DEVICE START VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)))
     return 1 if failed else 0
