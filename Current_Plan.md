@@ -245,7 +245,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     7. [x] [A Qt object is never ended by a background thread](Docs/Tasks/SideDefects.md#qt-ends-on-a-worker) (R-318, in
            main since 26 Dec): six groups of the app's objects had no owner, and three older ones; a test names the
            next.
-    8. [ ] The Python audit's C5, D3 and B5.
+    8. [ ] The Python audit's C5 and B5. D3 is settled: another order of the tests saves nothing, so [the slowest
+           tests](Docs/Tasks/Hygiene.md) get faster (at work since 27 Dec).
   - *The player's audio core:*
     1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
     2. [~] The searching job for damaged files (the same page, E1): in main since 26 Dec. Its first long search went

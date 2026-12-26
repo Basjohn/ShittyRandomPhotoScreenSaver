@@ -617,15 +617,18 @@ python tests/run_chunked.py --chunks 32 --jobs 3 --log
 ```
 
 Three batches run at a time (20 Dec: 3,164 s wall, every batch green, against 4,813 s at two; GPU-exclusive batches
-still run one at a time, so that lane sets the floor). Every batch runs on the product default, Vulkan. Every batch
-passes pytest `--durations`, and the run folder's `durations.json` ranks every file and test: cut from it, never from a
-guess ([Vulkan_Tool_Migration](Guides/Vulkan_Tool_Migration.md) "Done means" holds what a cut may not remove).
+still run one at a time). On 26 Dec such a run took 4,165 s, all its work spread evenly over three jobs is 4,059 s and
+the one-at-a-time lane alone 4,119 s: another order of the files saves nothing, only faster tests do. Every batch runs
+on the product default, Vulkan. Every batch passes pytest `--durations`, and the run folder's `durations.json` ranks
+every file and test: cut from it, never from a guess ([Vulkan_Tool_Migration](Guides/Vulkan_Tool_Migration.md) "Done
+means" holds what a cut may not remove).
 
 The normal full-suite gate runs **all** `tests/**/test_*.py` files admitted by the
 current platform; the initial pytest collection preflight must pass first. It
 uses the source-owned `tests/chunk_duration_baseline.json` (measured on
-19 Nov 2026), overridden by newer local
-`logs/pytest_isolated_durations.json` values, and estimated weights for
+19 Nov and 26 Dec 2026), overridden by newer local
+`logs/pytest_isolated_durations.json` values (each whole or isolated run writes the times of its files there; a failed
+batch and a run with `--extra` teach nothing), and estimated weights for
 otherwise unknown files. This keeps fresh agent worktrees balanced. The runner writes only below
 `logs/pytest_*/`, and a test's own logging goes to `tests_tmp_logs/` (`tests/conftest.py`): nothing of a test run lands
 beside the product's logs. The 32 batches are balanced

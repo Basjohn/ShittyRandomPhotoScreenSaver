@@ -92,13 +92,14 @@ load session. The boxes own the status.
   deserves inspection, not presumed guilt without reading. Protect the
   operator's mutable files; no auto-repair, no pinning or replacement of curated presets. New Studio integrations must
   not introduce any such test.
-- [ ] **The runner's GPU lane by what a file does, not its name (20 Dec).** `tests/run_chunked.py`'s `_gpu_exclusive`
-  picks the one-at-a-time lane by words in the file name: 151 of its 259 files call no drawing API, and 95 files that
-  draw (872 s, `test_transition_direction_labels.py` among them) run in the parallel lane. A source scan misses indirect
-  drawing (`test_visualizer_owner_render_parity.py`, 473 s). Observe it instead: the process records a file that hosted
-  a window, opened a hidden host or made a GL context, and the runner learns the lane from the last run as it learns
-  durations, the name rule only for a file never run. Done when the lane follows the observation and a test holds a
-  drawing file named otherwise to it.
+- [x] **The runner's GPU lane stays by name (lead, 27 Dec).** Built the other way, by what a file was seen drawing, and
+  not merged: of 32 files picked against their names 25 drew, and the run took 381 s in place of 204. In a whole run
+  the lane (4,119 s) and three evenly filled jobs (4,059 s) take the same, so a file moved either way saves nothing.
+  The files that draw beside others have passed that way for months. The work is on the branch
+  `worktree-agent-a1d960c6fc33bfbec`, the two runs in `.artifacts/evidence/tests/runner_lanes/20261227_two_runs`.
+  Taken from it: a whole run remembers its files' times.
+- [ ] **The slowest tests get faster:** 17 of 1,593 files are a third of a whole run (26 Dec), no check dropped. At work
+  since 27 Dec.
 - [ ] The AC-13 remainder (`Docs/Reference/Architecture_Checklist.md`).
 - [ ] AC-14 (same checklist): taken by the full code audit, step 14b of the live plan.
 - [ ] The Reddit helper's third-party notices (side defect, 9 Dec): its PyInstaller build writes no Nuitka report, so it

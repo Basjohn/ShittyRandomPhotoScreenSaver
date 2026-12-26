@@ -30,6 +30,43 @@ def test_batch_logs_aggregate_into_ranked_per_file_and_per_test_tables(tmp_path)
     assert "tests/test_b.py::test_two[x-1]" in table["per_test"]
 
 
+def _run_of(tmp_path, monkeypatch, exit_codes, extra=()):
+    """A balanced run of test_a (3 s) and test_b (40 s), each in its own batch, without pytest."""
+    learned = tmp_path / "learned.json"
+    folder = tmp_path / "tests"
+    folder.mkdir(exist_ok=True)
+    monkeypatch.setattr(run_chunked, "TESTS_DIR", folder)
+    learned.write_text('{"test_a.py": 9.0, "test_old.py": 7.0}', encoding="utf-8")
+    monkeypatch.setattr(run_chunked, "LOG_DIR", tmp_path)
+    monkeypatch.setattr(run_chunked, "_DURATIONS", learned)
+    monkeypatch.setattr(run_chunked, "_BASELINE_DURATIONS", tmp_path / "none.json")
+    seconds = {"test_a.py": 3, "test_b.py": 40}
+    for name in seconds:
+        (folder / name).write_text("", encoding="utf-8")
+
+    def ran(batch, *, run_dir, **_):
+        (run_dir / f"batch_{batch.number:02d}.log").write_text(
+            "".join(f"{seconds[f.name]:.2f}s call     {f.name}::test_one\n" for f in batch.files), encoding="utf-8")
+        return batch, exit_codes[batch.files[0].name], 1.0, False
+
+    monkeypatch.setattr(run_chunked, "_run_balanced_batch", ran)
+    run_chunked._run_balanced([str(folder / name) for name in seconds], chunks=2, jobs=2, extra=list(extra),
+                              timeout_seconds=None, verbose=False)
+    return run_chunked._load_durations()
+
+
+def test_a_balanced_run_remembers_how_long_its_files_take(tmp_path, monkeypatch):
+    known = _run_of(tmp_path, monkeypatch, {"test_a.py": 0, "test_b.py": 0})
+    assert known == {"test_a.py": 3.0, "test_b.py": 40.0, "test_old.py": 7.0}
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_failed_batch_and_a_part_of_the_tests_teach_no_time(tmp_path, monkeypatch):
+    assert _run_of(tmp_path, monkeypatch, {"test_a.py": 0, "test_b.py": 1}) == {"test_a.py": 3.0, "test_old.py": 7.0}
+    assert _run_of(tmp_path, monkeypatch, {"test_a.py": 0, "test_b.py": 0}, ("-k", "one")) == {
+        "test_a.py": 9.0, "test_old.py": 7.0}
+
+
 def test_every_balanced_batch_asks_pytest_for_its_durations():
     source = Path(run_chunked.__file__).read_text(encoding="utf-8")
     assert '"--durations=0"' in source and "--durations-min=" in source
