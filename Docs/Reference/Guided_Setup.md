@@ -29,11 +29,15 @@ prepositions lowercase, short tags in ALL CAPS, user data (paths, URLs, addresse
   store directly (explicit), and success drops the wizard draft and finishes Guided Setup.
 - Sources is two large buckets, Folders and Online Wallpaper Feeds (feeds need internet). Custom feed addresses are
   added there through the same autocorrect as the Sources tab (`ui/tabs/sources_tab.py:autocorrect_feed_url`).
-- Displays: clicking a display in the diagram switches it on or off (filled when on); one display always stays on.
-  Each is listed with the resolution Windows shows and its scale (`2560 × 1440 · 150%`), read from the monitor
+- Displays: clicking a display in the diagram switches it on or off (filled when on); one display always stays on. Each
+  is listed with the resolution Windows shows and its scale (`2560 × 1440 · 150%`), read from the monitor
   (`core/windows/monitor_resolution.py`), never Qt's rounded logical size. Leaving the page (and Finish) with exactly
-  one display selected routes every widget the saver could not show onto it (`route_widgets_to_single_monitor`:
-  numbered routes elsewhere move; `ALL` stays; authored restore routes follow).
+  one display selected routes every widget the saver could not show onto it (`route_widgets_to_single_monitor`: numbered
+  routes elsewhere move; `ALL` stays; authored restore routes follow). Below, one row each (26 Dec): how a picture fits
+  (`display.mode`; the three names and their words are the Display page's own table,
+  `ui/tabs/display_tab.py:PICTURE_FITS`), the same picture on every display (`display.same_image_all_monitors`; asked
+  only with more than one display connected, greyed while only one is on) and Protect an OLED Screen
+  (`accessibility.pixel_shift.enabled`; its rate stays on the Accessibility page).
 - Interaction: Dashboard builds keep interaction on, so the screensaver-only choice is greyed with a tooltip.
 - Pause (17 Dec, `ui/onboarding/pause_page.py`): Auto-Pause and Auto-Resume side by side, under a strip that draws the
   result (Playing, what pauses it, PAUSED, what resumes it, Playing; by hand where nothing is chosen). The rows are the

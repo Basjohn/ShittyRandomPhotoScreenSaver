@@ -26,6 +26,7 @@ from core.settings.widget_family_catalog import get_widget_family_descriptors, g
 from rendering.transition_registry import iter_transition_descriptors, transition_unavailability_reason
 from ui.onboarding.common import Page, ImagePanel, action, asset_bytes, asset_path, checkbox, CheckList, text_label, font_with_point_delta
 from ui.tabs import shared_styles
+from ui.tabs.display_tab import PICTURE_FITS
 from ui.onboarding.state import current_setup_summary, saved_account_states
 from ui.appearance_catalog import get_current_appearance_catalog
 from ui.appearance_selection import read_appearance_state, select_appearance
@@ -741,18 +742,21 @@ class ReadyPage(Page):
         missing = state["unavailable_displays"]
         if missing and selection:
             displays += f" · {missing} selected display" + ("s" if missing != 1 else "") + " unavailable"
+        pictures = [dict(row[:2] for row in PICTURE_FITS).get(state["picture_fit"], state["picture_fit"]),
+                    *(["The same on every display"] if state["same_picture"] else []),
+                    *(["OLED protection"] if state["oled"] else [])]
         accounts = state["accounts"]
         def count(value, noun):
             return f"{value} {noun}" + ("" if value == 1 else "s")
         from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
         modes = ", ".join(get_visualizer_mode_descriptor(mode).display_name for mode in state["visualizer_modes"])
         pauses, resumes = state["auto_pause"]
-        lines = [f"Displays: {displays}", f"Sources: {count(state['folders'], 'folder')} · {count(state['feeds'], 'wallpaper feed')}",
+        lines = [f"Displays: {displays}", "Pictures: " + " · ".join(pictures), f"Sources: {count(state['folders'], 'folder')} · {count(state['feeds'], 'wallpaper feed')}",
                  "Interaction: " + ("Always on" if state["interaction"] else "Hold Ctrl when needed"),
                  "Widget borders: " + {"bordered": "Shown", "borderless": "Hidden"}.get(state["borders"], "The theme decides"),
                  "Auto-Pause: " + (" · ".join(pauses) or "Off"),
                  *(["Auto-Resume: " + (" · ".join(resumes) or "Off")] if pauses else []),
-                 f"Widget families: {state['families']} · Transitions: {state['transitions']}",
+                 f"Widget families: {state['families']} · Transitions: {state['transitions']} · 3D quality: {state['quality_3d']}",
                  "Steam: " + ("Saved connection" if accounts['steam'] else "Needs setup"),
                  "Gmail: " + ("Saved connection" if accounts['gmail'] else "Needs setup"),
                  "Visualizer: " + (modes or "Off")]
