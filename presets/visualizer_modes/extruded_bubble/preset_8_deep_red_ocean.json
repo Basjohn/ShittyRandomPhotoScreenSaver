@@ -34,6 +34,7 @@
           -4.257267,
           -3.099224
         ],
+        "extruded_bubble_chunk_rotation": 1.0,
         "extruded_bubble_clarity": 0.7403846153846148,
         "extruded_bubble_collision": [
           0.2145,
@@ -95,6 +96,12 @@
         ],
         "extruded_bubble_haze": 0.5288461538461537,
         "extruded_bubble_ice": false,
+        "extruded_bubble_ice_chunks": [
+          0.0,
+          0.0
+        ],
+        "extruded_bubble_ice_dust": 0.0,
+        "extruded_bubble_ice_sheet": 0.0,
         "extruded_bubble_idle": 0.5,
         "extruded_bubble_input_gain": 1.0,
         "extruded_bubble_iridescence": 0.5508241758241752,

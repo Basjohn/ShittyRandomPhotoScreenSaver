@@ -480,12 +480,41 @@ def _frosted(vertex: str, fragment: str) -> tuple[str, str]:
 
 
 def _ice_files() -> dict[str, str]:
-    """The ice's own packs (N6.8): the frost's growth, its maps and their smaller copies, the light the ice throws."""
+    """The ice's own packs (N6.8): the frost's growth, its maps and their smaller copies, the light the ice throws, the sheet on
+    the water, the lumps that drift in it, the water they move and the dust they and the bubbles leave behind."""
     from rendering.gl_programs import extruded_bubble_frost as frost
+    from rendering.gl_programs.extruded_bubble_ice_lumps import DUST_FRAGMENT, DUST_VERTEX, LUMP_FRAGMENT, LUMP_VERTEX, TROUGH_FRAGMENT, TROUGH_VERTEX, WAKE_VERTEX
 
     return {**{f"eb_frost_grow_{level}.comp": text for level, text in enumerate(frost.FROST_GROW)}, "eb_frost_map.comp": frost.FROST_COMPUTE,
             "eb_frost_copies.comp": frost.FROST_COPY_COMPUTE, "eb_frost_plates.comp": frost.FROST_PLATES_COMPUTE, "eb_frost_photons.comp": frost.FROST_PHOTONS,
-            "eb_frost_light.comp": frost.FROST_LIGHT_COMPUTE, "eb_frost_light_copy.comp": frost.FROST_LIGHT_COPY_COMPUTE}
+            "eb_frost_light.comp": frost.FROST_LIGHT_COMPUTE, "eb_frost_light_copy.comp": frost.FROST_LIGHT_COPY_COMPUTE, **_sheet_files(),
+            "eb_lumps.vert": _instanced(placed_vertex(LUMP_VERTEX), HABITAT), "eb_lumps.frag": _instanced(placed_fragment(LUMP_FRAGMENT), HABITAT),
+            "eb_lump_trough.vert": _instanced(placed_vertex(TROUGH_VERTEX), HABITAT), "eb_lump_trough.frag": _instanced(placed_fragment(TROUGH_FRAGMENT), HABITAT),
+            "eb_lump_dust.vert": _instanced(placed_vertex(DUST_VERTEX), HABITAT), "eb_ice_wakes.vert": _instanced(placed_vertex(WAKE_VERTEX), HABITAT),
+            "eb_ice_dust.frag": _instanced(placed_fragment(DUST_FRAGMENT), HABITAT)}
+
+
+def _sheet_files() -> dict[str, str]:
+    """The ice sheet's packs: its map and the light under it, and the water in the picture, in the bubbles' cube and in the light shafts with the
+    sheet over it, over open water and over the kelp's. Their blocks have more members, so their vertex stages are their own."""
+    from rendering.gl_programs import extruded_bubble_ice_sheet as sheet
+    from rendering.gl_programs.extruded_bubble_water_glsl import current_surface
+
+    files = {"eb_sheet_map.comp": sheet.SHEET_COMPUTE, "eb_sheet_light.comp": sheet.SHEET_LIGHT_COMPUTE}
+    for program, iced in (("backdrop", sheet.iced_water), ("probe_backdrop", sheet.iced_water), ("shafts", sheet.iced_shafts)):
+        vertex, water, _layout = _texts()[program]
+        vertex = _with_members(vertex, sheet.SHEET_MEMBERS)
+        for ground in ("", "kelp_"):
+            fragment = water
+            if ground:
+                fragment = _VERSION + "#define KELP_LIGHT_GRID\n" + water[len(_VERSION):] if program == "shafts" else current_surface(water)
+            fragment, stage = iced(_with_members(fragment, sheet.SHEET_MEMBERS)), vertex
+            if program in PLACED:
+                stage, fragment = placed_vertex(vertex), placed_fragment(fragment)
+            stage, fragment = _located(_unread_removed(stage, fragment), fragment)
+            files[f"eb_sheet_{program}.vert"] = _instanced(_renamed(stage, program), program)
+            files[f"eb_sheet_{ground}{program}.frag"] = _instanced(_renamed(fragment, program), program)
+    return files
 
 
 def _lantern_files() -> dict[str, str]:

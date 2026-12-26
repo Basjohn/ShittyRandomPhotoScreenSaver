@@ -41,7 +41,7 @@ from core.settings.visualizer_paths import direction_of, world_point
 from itertools import chain
 
 from core.abyssal_lanterns import LanternControls
-from core.extruded_ice import IceControls
+from core.extruded_ice import IceControls, own_way
 from core.constants.extruded_bubble_world import WAKE_POINTS
 from widgets.spotify_visualizer.extruded_bubble_material_paths import CHAIN_FADE_RATE, CHAINS_PER_STEP
 from widgets.spotify_visualizer.large_body_breathing import (
@@ -141,6 +141,7 @@ class ExtrudedBubbleControls:
     collision_scope: str = "all"            # "all", "big", "small" or "off"
     lanterns: LanternControls | None = None  # Abyssal Lanterns' clock (the frame runtime's); None: off
     ice: IceControls | None = None           # the ice's, the same way
+    led: bool = False                        # the ice scene's order: one bubble leads, the rest keep ways of their own
 
 
 @dataclass(frozen=True, slots=True)
@@ -254,6 +255,13 @@ _LARGEST_SEEN, _ONE_DEPTH, _AS_ONE, _DRIFT_GAP = 0.068, 0.40, 0.12, 0.15
 _FLOCK_FROM, _FLOCK, _FLOCK_STEP, _FLOCK_EVERY = 0.45, (4, 6), (0.03, 0.13), 1.1
 
 
+# The ice scene's order (``led``). One bubble leads: its radius (world units, at Large Size 1), its way through the middle of
+# the water, so it is in the middle distance from every side, and how far along the next one may set out behind it. The other
+# large ones are at most a share of it and go within so far of it; each takes the roomiest of a few places.
+LEADS = 0.216 * WORLD_UNIT
+_LED_MIDDLE, _LED_PAST, _LED_NEXT, _LED_WITHIN, _LED_PLACES = (1.2, 1.8), -2.0, 0.52, 11.0, 6
+
+
 def under_floor(point, radius: float, floor) -> float:
     """How far a bubble's foot lies under the ground (``ExtrudedBubbleControls.floor``); at most 0 clear of it."""
     return floor[0] + floor[1] * point[0] + floor[2] * point[2] + radius - point[1]
@@ -337,6 +345,11 @@ def idle_activity(level: float) -> float:
     """Existing quiet-band visibility/particle response; no independent clock."""
     amount = max(0.0, min(1.0, float(level) / 0.1))
     return amount * amount * (3.0 - 2.0 * amount)
+
+
+def share_at_rest(breathing: tuple[float, float], small_pulse: tuple[float, float]) -> float:
+    """The least of its own radius any bubble rests at, large or small."""
+    return min(_reaction_scale(breathing, 0.0, *_LARGE_REACTION), _reaction_scale(small_pulse, 0.0, *_SMALL_REACTION))
 
 
 def _passage_curve(intensity: float) -> float:
@@ -439,6 +452,7 @@ class ExtrudedBubbleSimulation:
         self._clusters: dict[int, _Cluster] = {}
         self._contacts: dict[tuple[int, int], str] = {}
         self._next_ident = 1
+        self._leader = 0              # which bubble leads (``led``); 0: none yet
         self._time = 0.0
         self._level = 0.0
         self._chain_activity = 0.0
@@ -546,6 +560,43 @@ class ExtrudedBubbleSimulation:
         source = world_point(controls.stream_path[:3], WORLD_HALF)
         return source[0] + (x - source[0]) * share, source[2] + (z - source[2]) * share, max(0.0, min(0.95, up))
 
+    def _led_on(self, direction) -> bool:
+        """Whether the bubble that leads is still on its way through the picture."""
+        return any(b.ident == self._leader and b.popping < 0 and not b.leaving
+                   and sum((p - c) * d for p, c, d in zip((b.x, b.y, b.z), WORLD_CENTER, direction)) < _LED_PAST for b in self._bubbles)
+
+    def _led_place(self, large: bool, leads: bool, controls, direction, faces, anywhere: bool):
+        """Where the next bubble of an ordered scene comes in (or, at activation, is under way): the one that leads through
+        the middle, every other on the ways of its kind (``own_way``), at the roomiest of a few places."""
+        rng = self._rng
+        across, deep = stream_basis(direction)
+
+        def lies(point):
+            rel = tuple(p - c for p, c in zip(point, WORLD_CENTER))
+            return tuple(sum(r * a for r, a in zip(rel, axis)) for axis in (across, deep, direction))
+
+        taken = [lies((b.x, b.y, b.z)) for b in self._bubbles if b.large is large]
+        best, most = None, -1.0
+        for _ in range(1 if leads else _LED_PLACES):
+            u, v, _s = lies(upstream_source(rng, direction, faces))
+            if leads:
+                u, v = (rng.uniform(-half, half) for half in _LED_MIDDLE)
+            else:
+                u, v = own_way(u, v, False)
+                if large and math.hypot(u, v) > _LED_WITHIN:
+                    continue
+            point = box_entry(tuple(c + a * u + e * v for c, a, e in zip(WORLD_CENTER, across, deep)), direction)
+            if point is None:
+                continue
+            if anywhere:
+                on = scene_track_length(point, direction) * (rng.uniform(0.35, 0.55) if leads else rng.uniform(0.025, 0.965))
+                point = tuple(p + d * on for p, d in zip(point, direction))
+            here = lies(point)
+            room = min((math.hypot(here[0] - o[0], here[1] - o[1], 0.6 * (here[2] - o[2])) for o in taken), default=99.0)
+            if room > most:
+                best, most = point, room
+        return best
+
     def _spawn(self, large: bool, controls: ExtrudedBubbleControls, direction, *, anywhere: bool) -> None:
         rng = self._rng
         # Columns are localized BEAM authoring; SCENE has whole-face physical
@@ -557,6 +608,10 @@ class ExtrudedBubbleSimulation:
         # reacted large radii, so apparently well-separated births still clipped
         # and stacked into dense bands on the very next frame.
         radius = self._radius(large, controls.size_variety) * self._applied_sizes[large]
+        led = controls.led and controls.emission_geometry == "SCENE" and controls.stream_path is not None
+        leads = led and large and not self._led_on(direction)
+        if led and large:
+            radius = LEADS * self._applied_sizes[large] if leads else min(radius, _LED_NEXT * LEADS * self._applied_sizes[large])
         envelope = self._breath.envelope if large else self._body_small_envelope
         strength = controls.breathing if large else controls.small_pulse
         prospective = radius * _reaction_scale(strength, envelope, *(_LARGE_REACTION if large else _SMALL_REACTION))
@@ -581,6 +636,10 @@ class ExtrudedBubbleSimulation:
                 point = (x, controls.floor[0] + controls.floor[1] * x + controls.floor[2] * z, z)
                 radius = min(drawn, _LARGEST_SEEN * math.dist(point, eye) / fullest[large])
                 prospective = radius * swell
+            elif led:
+                point = self._led_place(large, leads, controls, direction, face_weights, anywhere)
+                if point is None:
+                    continue
             elif scene:
                 point = upstream_source(rng, direction, face_weights)
                 if anywhere:
@@ -649,6 +708,8 @@ class ExtrudedBubbleSimulation:
                          radius, rng.uniform(0.0, math.tau) if phase is None else phase,
                          current_radius=prospective, visual_radius=prospective,
                          alpha=1.0 if anywhere else 0.0)
+        if leads:
+            self._leader = bubble.ident
         self._next_ident += 1
         self._bubbles.append(bubble)
         # Never draw from the stream when Doublets is 0: the population stays exactly what it was.
@@ -933,7 +994,9 @@ class ExtrudedBubbleSimulation:
                     continue                                # at most one birth a class and step, here too
                 self._flock = 0                             # no room: it goes with its hit, never later
             shortage = targets[large] - len(live[large])
-            if shortage > 0 and present[large] < limits[large]:
+            # The one that leads comes when its turn is, in a quiet passage too: one more for as long as it takes.
+            due = controls.led and large and targets[large] > 0 and not self._led_on(direction)
+            if due or (shortage > 0 and present[large] < limits[large]):
                 # Population handles are an OCCUPANCY ceiling, not permission to
                 # generate an entire deficit in a few frames. The old threshold
                 # 1/target made the inlet deliver O(target) bubbles per second,
@@ -1590,4 +1653,4 @@ class ExtrudedBubbleSimulation:
 
 
 __all__ = ["BUBBLE_STRIDE", "CLUSTER_MAX", "CLUSTER_STRIDE", "ExtrudedBubbleControls", "ExtrudedBubbleSimulation",
-           "ExtrudedBubbleSnapshot", "MAX_BUBBLES", "MusicInput", "stream_vector"]
+           "ExtrudedBubbleSnapshot", "MAX_BUBBLES", "MusicInput", "share_at_rest", "stream_vector"]

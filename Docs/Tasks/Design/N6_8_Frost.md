@@ -15,6 +15,7 @@ mock, with any remaining gap kept explicit.
 - [Research and isolated proofs](#research-and-isolated-proofs)
 - [Shell frost as built](#shell-frost-as-built)
 - [For the builder of the crystals](#for-the-builder-of-the-crystals)
+- [The scene as built, rough](#the-scene-as-built-rough)
 - [Demonstration 7 · Ice chunks below the surface](#demonstration-7--ice-chunks-below-the-surface)
   - [Lumps, not shards](#lumps-not-shards)
   - [The work](#the-work)
@@ -43,7 +44,8 @@ between; idle is slow.
 ## Handover
 
 For a builder who has never seen this work. The first part, frost on the bubbles, is built and sits behind the Ice
-switch, off in every preset; nothing else of the ice exists. How it works: [as built](#shell-frost-as-built).
+switch, off in every preset. How it works: [as built](#shell-frost-as-built). The sheet, the lumps and their dust stand
+as a candidate: [the scene as built](#the-scene-as-built-rough).
 
 **The ice on the bubbles and in their joins is the one of 23 Dec 2026** (`98ae1a2e9`; operator, 26 Dec, before the four
 rounds side by side: "The first image is better than all the work any of you have done"). It is the bar, and it stands:
@@ -183,8 +185,8 @@ rime. The voice moves the light in the sheet, up from its rest and never under i
 **Settings**, in one Ice group under its own switch: Frost (quiet to loud), Freeze Speed, Rime Sparkle, Rime Colour
 *(lead)*; Ice Sheet, Sheet Openings, Sheet Thickness, Trapped Light (quiet to loud, *lead*); Ice Chunks (quiet to loud),
 Chunk Size (smallest to largest), Chunk Speed (quiet to loud), Chunk Melt, Chunk Rotation (0: they do not turn), Chunk
-Break-up, Chill Glow, Ice Dust; Ice Colour. At 0 (Frost, Ice Sheet, Ice Chunks) a part is not in the program. Each joins
-the settings with its part.
+Break-up, Chill Glow, Ice Dust; Ice Colour. At 0 (Frost, Ice Sheet, Ice Chunks, Ice Dust) a part is not in the program.
+Each joins the settings with its part.
 
 **Judged** *(lead)*: each part still and in 40 consecutive frames, from the side, below and above.
 
@@ -292,6 +294,52 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
   film's map as it is. And the film is read with a small wobble, so its line lies that much beside its twig.
 - **The rig** is `tools/labs/extruded_bubble_ice_stage.py`: bubbles where one wants them in a real song's water.
 
+## The scene as built, rough
+
+**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), fourth round, not accepted: off in every
+preset. The operator during the third: "more ice on surface should be blocking [the sun] and letting the light diffuse
+through it"; "Surface ice should be across the whole surface, chunks need more turbulence showing they actually move
+water, bubbles need more size variations and microbubble particles spread throughout the scene at different distances.
+Scene needs to be check from different orbit angles"; and of the version after that: "The light is uneven, it does not
+feel like a real scene, most orbit angles look poor and isolate the light, the objects interfere with each other rather
+than complimenting them. It is messy. The surface ice is low quality and low light diffusion quality."
+
+- **One light for all of it** (`SHEET_LIGHT_COMPUTE` in `extruded_bubble_ice_sheet.py`). The day comes down through the
+  whole sheet. How much of it passes each place is made once from the map and spread at three widths, 512 a side, in the
+  eight steps after the map. The ice's glow, the light on its sides and the rays all read it; the sun only adds to it
+  round its own direction.
+- **Depth.** The water is dark and clear, and only the rays and the gaps near the sun are bright. Measured as the median
+  luma of 4 by 3 parts beside the mock, and from six orbit angles.
+- **The rays** (`iceColumns`) stand under every lead and thin place as many fine shafts with dark water between them.
+- **The sheet** covers all of the water: one map of 48 by 48 units, 2048 a side, that goes on past its edge. A few very
+  large slabs, more of a third of their size and whole small pieces of brash between them, one slab always before the
+  sun. Light passes by thickness: thin edges and small pieces are bright, thick middles dark, the open water near the
+  sun the brightest. No two neighbours have the same side, whiteness or breaks (`floeKind`). Far off slabs and water run
+  together into one soft ceiling.
+- **The defects of round three** had three causes. Torn sides (teeth, the notch): a slab's side was steeper than the
+  march through it looked for, so rays stepped over it; now `SHEET_STEEP` bounds both. Slivers: what was left of a small
+  piece between two slabs was drawn; now a piece is there only whole. Ghost outlines: the depth changed inside the ice,
+  where one slab took over from another; now it changes only in open water.
+- **Order** (`led` in the simulation, only with a sheet or lumps and bubbles all through the water). One bubble leads:
+  always of the same size, through the middle of the water, so in the middle distance from every side, about a sixth of
+  the picture's width; the next one is under way before it leaves. A smaller bubble may be seen only so much smaller,
+  also near the eye (`held_small`, `leads`). Bubbles and lumps go on ways of their own round the stream (`own_way`),
+  each at the roomiest place.
+- **The lumps** (`extruded_bubble_ice_lumps.py`), up to 72, are melting ice from a grain to nearly the size of the
+  bubble that leads: dark and blue where thick, bright where thin, pitted, with bites out of them. They turn once in 12
+  to 30 seconds, so that it is seen.
+- **The water a lump moves** (`ice_troughs`) is a trough behind it that winds and closes. It bends what is seen through
+  it and has no colour of its own. It took the place of the white wisps; the dust has half as many grains.
+- **Ice Dust** (0 by default) is the trail of tiny bubbles behind each lump and each bubble, stirred by eddies that stay
+  in the water where they were left, and the microbubbles all through the water (stream `ice_wakes`, schema 14).
+- **Light Veils under ice** are the water's own long currents (`currents`): the open water's net of light costs some 3
+  ms at 4K.
+- **Cost** at 4K, the card at 2595 MHz, scene with and without ice in turn: 4.1 against 2.9 ms, so 1.2 for all of the
+  ice.
+- **Open:** the ceiling is matt beside the mock's wet, glinting one; the light at the sun is soft and has no hard heart;
+  the wakes are short beside the mock's long diagonal trails. A trough also bends another lump that stands close behind
+  it. Under the whole-scene upscale the lumps' own motion is not told to it. Break-up and the preset are still to come.
+
 ## Demonstration 7 · Ice chunks below the surface
 
 ### Lumps, not shards
@@ -303,20 +351,25 @@ drifts under the sheet: its nine long crystals and its two spiky clumps, at (697
 with its broken floes, stays as the mock shows it. From the mock the lumps keep their light, their glassiness and their
 trails.
 
+**The operator, 26 Dec 2026:** "And the Ice Lumps need a sense of travelling in the water around them, not to simply
+exist."
+
+- [~] In motion one sees where each larger lump came from and where it is going: it goes with the bubbles' stream at a
+      pace of its own by its size, sways a little, turns slowly, and leaves fine bubbles, dust and thin streaks behind
+      it along the way it really went. Built 26 Dec, not yet seen by the operator.
+
 How it is built *(lead, 25 Dec)*:
 
 - **Shape.** An uneven lump with worn edges, no point anywhere, at most about 1.6 times as long as wide; no two
-  neighbours alike. The body exists: `STONE_SHAPE_GLSL` in `rendering/gl_programs/stones.py` is a ball cut by flat
-  planes whose edges are worn by one number, as mesh and in the pixel. It becomes a text of its own that stones and
-  lumps share, never a copy; the lumps bring a table with cuts all round, and Waveform's stones stay the same to the
-  pixel.
+  neighbours alike. The stones' cut ball was tried for it and dropped: its flat faces read as chips of stone, so a lump
+  has a shape of its own and Waveform's stones are untouched.
 - **Size.** Many small ones and few large, between the two ends of Chunk Size. None grows by coming near the eye
   ([no near bubble](#how-the-mock-is-built) holds here too).
 - **Dissolving** goes with the way a lump has come, not with time alone: whole at the stream's source, then its edges
   round off, hollows and thin places open, it shrinks, and it is gone before the stream ends, each at its own point. So
   no lump ever pops in or out, louder music melts it sooner because the stream runs faster, and nothing else has to
   retire it. Chunk Melt says how early; at its lowest they last to the end of the stream.
-- **Turning.** Each about an axis of its own, once in 20 to 60 seconds, large ones slowest, never on a beat. Chunk
+- **Turning.** Each about an axis of its own, once in 12 to 30 seconds, large ones slowest, never on a beat. Chunk
   Rotation scales it. The angle is summed up step by step, so moving the slider changes the speed and never makes a lump
   jump.
 - **Travel** is the bubbles' own stream, Stream Source to End; turning the stream round turns them round.

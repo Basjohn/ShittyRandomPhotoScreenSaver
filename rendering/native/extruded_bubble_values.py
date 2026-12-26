@@ -57,7 +57,7 @@ STATE_MEMBERS: dict[str, frozenset] = {
 }
 #: Abyssal Lanterns' record fields (``core.abyssal_lanterns``): what of the frame is there, how loud each part is held,
 #: and each part's hits by age and strength, two vec4 a part.
-ICE_FIELDS = ("ice_now",)
+ICE_FIELDS = ("ice_now", "ice_drift")
 LANTERN_FIELDS = ("lantern_counts", "lantern_levels", *(f"lantern_ages_{i}" for i in range(6)),
                   *(f"lantern_hits_{i}" for i in range(6)))
 #: The programs whose block takes a pass of its own per draw (the native passes' names).
@@ -300,17 +300,28 @@ def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, d
     return common, view, {**common, "uWorldToView": _floats(world_to_view)}
 
 
-def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clusters) -> tuple:
-    """The shelf's bubbles as near as they may come (``extruded_bubble_shelf.held_small``), and as pale as they are far."""
-    from rendering.native.extruded_bubble_shelf import held_small, paled
+#: How much of the picture's height a bubble of the ice scene covers at most: its largest are far larger than the rest.
+ICE_WIDEST = 0.36
+
+
+def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clusters, pale: bool = True) -> tuple:
+    """The shelf's bubbles as near as they may come (``extruded_bubble_shelf.held_small``), and as pale as they are far; the ice
+    scene's (without ``pale``) only the first."""
+    from rendering.native.extruded_bubble_shelf import WIDEST_SEEN, held_small, paled
 
     tangent = math.tan(math.radians(0.5 * float(_own(parameters, "camera_fov")))) * float(geometry["aperture"])
     card_w, card_h = geometry.get("card_size", geometry["size"])
     turned = pose["uViewToWorld"]
     seen = {"axes": (turned[0:3], turned[3:6], turned[6:9]), "aspect": card_w / card_h}
+    seen["widest"] = WIDEST_SEEN if pale else ICE_WIDEST
+    if not pale and ice_leads(parameters):
+        from widgets.spotify_visualizer.extruded_bubble_simulation import LEADS
+
+        seen["leads"] = LEADS * max(0.5, min(2.0, float(_own(parameters, "large_size"))))
     # A fused one by its first body, then what joins its bodies (its blend) by the same.
-    return (paled(held_small(shells, pose["uEye"], tangent, **seen), pose["uEye"], (6,)),
-            paled(held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(7, 11, 13, 3), **seen), pose["uEye"], (16, 17, 18)))
+    shells = held_small(shells, pose["uEye"], tangent, **seen)
+    clusters = held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(7, 11, 13, 3), **seen)
+    return (paled(shells, pose["uEye"], (6,)), paled(clusters, pose["uEye"], (16, 17, 18))) if pale else (shells, clusters)
 
 
 def _own(parameters, name: str) -> Any:
@@ -427,11 +438,52 @@ def lantern_look(parameters) -> dict[str, Any]:
             "lantern_front@lanterns_behind": 0.0, "lantern_front@lanterns_front": 1.0}
 
 
+#: A row of the bubbles that leave a trail of ice dust: its place and its radius at rest; who it is, how much of it is there,
+#: its radius as drawn, and how much smaller it is drawn for standing near the eye.
+ICE_WAKE_FLOATS, LEAST_WAKE = 8, 0.6
+
+
+def ice_wakes(state: Any, shells, clusters):
+    """Those rows, from the bubbles as they are drawn: each on its own and each of a fused formation, by its radius at rest (so a
+    trail starts at the smallest it is drawn and never beats with the music), though never less than ``LEAST_WAKE`` of its own
+    radius: a trail as thin as a deep breath's end would lie inside the bubble for most of the music."""
+    import numpy as np
+
+    from widgets.spotify_visualizer.extruded_bubble_simulation import share_at_rest
+
+    rest = max(share_at_rest(tuple(_own(state.parameters, "breathing")), tuple(_own(state.parameters, "small_pulse"))), LEAST_WAKE)
+    records = np.asarray(state.bubbles, dtype=np.float64).reshape(-1, 8)
+    steady = records[:, 3] / np.maximum(1.0 + records[:, 5], 0.05)
+    rows = np.zeros((len(records), ICE_WAKE_FLOATS), np.float32)
+    rows[:, 3], rows[:, 4] = steady * rest, np.mod(records[:, 6], 4096.0)
+    alone = np.flatnonzero((records[:, 7] < 0.0) & (records[:, 4] > 0.0))
+    rows[alone, :3], rows[alone, 5], rows[alone, 6], rows[alone, 7] = shells[:, :3], shells[:, 6], shells[:, 3], shells[:, 7] / np.maximum(steady[alone], 1e-6)
+    formations = [f for f in (state.clusters[i:i + 4] for i in range(0, len(state.clusters), 4)) if int(f[0]) >= 2]
+    for held, formation in zip(clusters, formations):
+        for place in range(int(formation[0])):
+            who = int(formation[1 + place])
+            rows[who, :3], rows[who, 5], rows[who, 6] = held[4 * place:4 * place + 3], held[16 + place], held[4 * place + 3]
+            rows[who, 7] = held[4 * place + 3] / max(records[who, 3], 1e-6)
+    return rows[(rows[:, 3] > 0.0) & (rows[:, 5] > 0.0)]
+
+
 def ice_parts(parameters) -> tuple[str, ...]:
-    """The parts of the ice this scene draws ("frost"): one at 0 is not in the program at all."""
+    """The parts of the ice this scene draws ("frost", "sheet", "lumps", "dust"): one at 0 is not in the program at all."""
+    from rendering.native.extruded_bubble_shelf import on_shelf
+
     if not bool(_own(parameters, "ice")):
         return ()
-    return ("frost",) if max(float(v) for v in _own(parameters, "frost")) > 0.0 else ()
+    # Ice lies on a surface in sight, and not on the sunlit shelf's, whose water is its own.
+    water = _own(parameters, "light_type") == "Sunlit Surface" and not on_shelf(parameters)
+    return (*(("frost",) if max(float(v) for v in _own(parameters, "frost")) > 0.0 else ()),
+            *(("sheet",) if float(_own(parameters, "ice_sheet")) > 0.0 and water else ()),
+            *(("lumps",) if max(float(v) for v in _own(parameters, "ice_chunks")) > 0.0 else ()),
+            *(("dust",) if float(_own(parameters, "ice_dust")) > 0.0 else ()))
+
+
+def ice_leads(parameters) -> bool:
+    """Whether the ice scene has its order (the simulation's ``led``): ice on or in the water, and bubbles all through it."""
+    return bool({"sheet", "lumps"} & {*ice_parts(parameters)}) and str(_own(parameters, "emission_geometry")) == "SCENE"
 
 
 def glass_atmosphere(parameters) -> float:
@@ -442,15 +494,18 @@ def glass_atmosphere(parameters) -> float:
     return max(own, float(EB_CLEAR_WHOLE)) if "frost" in ice_parts(parameters) else own
 
 
-def ice_values(numbers: tuple) -> dict[str, Any]:
-    """The record's ice fields from the frame's numbers (none while it is off: all zero): what the drawing reads, and the
-    steps of making the frost that are due (its entries' trigger)."""
+def ice_values(numbers: tuple, travel: float) -> dict[str, Any]:
+    """The record's ice fields from the frame's numbers (none while it is off: all zero): what the drawing reads; how far the
+    stream has come and how long the lumps have turned, each a steady clock; and the steps of making the frost and the
+    sheet that are due (their entries' trigger)."""
     from core.extruded_ice import NUMBERS
+    from rendering.gl_programs.steady_clock import steady
 
     held = tuple(numbers) or (0.0,) * NUMBERS
     if len(held) != NUMBERS:
         raise ValueError(f"the ice's clock gives {NUMBERS} numbers, not {len(held)}")
-    return {"ice_now": held[:4], "frost_step": int(held[4])}
+    drift = (*steady(travel), *steady(held[5])) if numbers else (0.0,) * 4
+    return {"ice_now": held[:4], "ice_drift": drift, "frost_step": int(held[4])}
 
 
 #: How unlike one another the bubbles' frost is: at a middling level some are all but clear and some frozen all round.
@@ -458,10 +513,25 @@ FROST_UNLIKE = 1.0
 
 
 def ice_look(parameters) -> dict[str, Any]:
-    """What the Settings decide of the ice (its programs' members, by name)."""
-    colour = tuple((max(0.0, min(255.0, float(c))) / 255.0) ** 1.6 for c in list(_own(parameters, "rime_colour"))[:3])
-    return {"frost_share": (*(float(v) for v in _own(parameters, "frost")), FROST_UNLIKE, float(_own(parameters, "rime_sparkle"))),
-            "frost_colour": (*colour, 0.0)}
+    """What the Settings decide of the ice (its programs' members, by name): each part's own, for the parts that are drawn (the
+    core refuses a value no pass reads)."""
+    from rendering.gl_programs.extruded_bubble_ice_sheet import SHEET_DEEP, SHEET_INNER
+
+    parts, look = ice_parts(parameters), {}
+    if "frost" in parts:
+        colour = tuple((max(0.0, min(255.0, float(c))) / 255.0) ** 1.6 for c in list(_own(parameters, "rime_colour"))[:3])
+        look.update({"frost_share": (*(float(v) for v in _own(parameters, "frost")), FROST_UNLIKE, float(_own(parameters, "rime_sparkle"))),
+                     "frost_colour": (*colour, 0.0)})
+    if "sheet" in parts:
+        from rendering.gl_programs.extruded_bubble_scene import scene_knobs
+
+        below = [float(v) for v in scene_knobs(parameters)["sun_below"]]         # the light's own way, not the eye's to it
+        look["ice_sheet"] = (SHEET_INNER * (1.0 - float(_own(parameters, "ice_sheet"))) ** 1.5, SHEET_DEEP,
+                             below[0] / max(below[1], 0.35), below[2] / max(below[1], 0.35))
+    if {*parts} & {"lumps", "dust"}:                          # one block, theirs
+        look["ice_chunks"] = (*(float(v) for v in _own(parameters, "ice_chunks")), 0.0, 0.0)
+        look["ice_dust"] = (float(_own(parameters, "ice_dust")), 0.0, 0.0, 0.0)
+    return look
 
 
 def away_from_light(state: Any, knobs: dict):
@@ -492,6 +562,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     from rendering.gl_programs.extruded_bubble_scene import (
         SPECKS_FULL, bubble_instances, cluster_instances, glint_proxies, ray_motion, ray_strength, screen_streak,
         speck_amount, wake_instances)
+    from rendering.gl_programs.extruded_bubble_ice_lumps import FREE_BUBBLES, WAKE_GRAINS
     from rendering.gl_programs.steady_clock import steady
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
@@ -505,12 +576,15 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     knobs = scene["knobs"]
     floats = eb._floats
     # Where frost is drawn a row says which way its shells are turned from the light, and how far their joins have frozen.
-    away = away_from_light(state, knobs) if ice_parts(parameters) else None
+    iced = set(ice_parts(parameters))
+    away = away_from_light(state, knobs) if "frost" in iced else None
     shells = bubble_instances(state.bubbles, away)
     clusters = cluster_instances(state.bubbles, state.clusters, away, state.ice_joins)
     pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
     if on_shelf(parameters):
         shells, clusters = _held_small(parameters, geometry, pose, shells, clusters)
+    elif iced & {"sheet", "lumps"}:                          # no bubble of the ice scene fills the view (operator, 23 Dec)
+        shells, clusters = _held_small(parameters, geometry, pose, shells, clusters, pale=False)
     rows = {"shells": shells[:eb._SHELL_CAPACITY],
             "wakes": wake_instances(state.wakes)[:eb.MAX_BUBBLES * 2],
             "clusters": clusters[:eb._CLUSTER_CAPACITY],
@@ -518,6 +592,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
                                      light_source=(knobs["light_source"] if _positional(knobs) else None)
                                      )[:eb._SHELL_CAPACITY]}
     rows["lantern_glass"] = lantern_glass(rows["shells"], rows["clusters"]) if state.lanterns else np.empty((0, 4), np.float32)
+    rows["ice_wakes"] = ice_wakes(state, shells, clusters)[:eb.MAX_BUBBLES] if "dust" in iced else np.empty((0, ICE_WAKE_FLOATS), np.float32)
     streams = {name: np.ascontiguousarray(r, dtype=np.float32).tobytes() for name, r in rows.items()}
     shell_count, cluster_count, wake_count = len(rows["shells"]), len(rows["clusters"]), len(rows["wakes"])
 
@@ -583,7 +658,8 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         "speck_count": int(specks), "bead_instances": int(beads + snow + wake_count * fizz_per),
         "trail_instances": int(wake_count) if scene["trails"] > 0.0 else 0,
         "near_layer": 1 if shell_count or cluster_count else 0, "kelp_layout": kelp_layout(parameters),
-        **lantern_values(state.lanterns, len(rows["lantern_glass"])), **ice_values(state.ice), **surface_fields(parameters, state)}
+        **lantern_values(state.lanterns, len(rows["lantern_glass"])), **ice_values(state.ice, float(state.travel)),
+        "ice_wake_grains": (FREE_BUBBLES + len(rows["ice_wakes"]) * WAKE_GRAINS) if "dust" in iced else 0, **surface_fields(parameters, state)}
     by_name = {family.family: family for family in families}
     from widgets.spotify_visualizer.extruded_bubble_drift_log import FAMILIES
 

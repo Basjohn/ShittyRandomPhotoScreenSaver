@@ -77,9 +77,9 @@ def test_the_frost_is_made_a_step_at_a_time_and_shown_only_when_it_is_whole():
     assert 0.0 < max(b - a for a, b in zip(shown, shown[1:])) < 0.05                # it comes into sight, it does not appear
     # Another song starts the frost over, not what was made for it; ice that comes on again finds nothing made.
     made.reset()
-    assert step()[3:] == (1.0, float(clock.FROST_STEPS))
+    assert step()[3:5] == (1.0, float(clock.FROST_STEPS))
     made.off()
-    assert step()[3:] == (0.0, 1.0)
+    assert step()[3:5] == (0.0, 1.0)
 
 
 def _shells(made, rows, *formations, stream=(0.0, 1.0, 0.0)):
@@ -139,9 +139,9 @@ def test_the_clock_refuses_time_that_goes_back_and_sound_that_is_no_number(dt, p
 def test_the_record_refuses_a_clock_of_another_length():
     from rendering.native.extruded_bubble_values import ice_values
 
-    assert not any(np.any(value) for value in ice_values(()).values())
+    assert not any(np.any(value) for value in ice_values((), 25.0).values())
     with pytest.raises(ValueError):
-        ice_values((0.0,) * (clock.NUMBERS + 1))
+        ice_values((0.0,) * (clock.NUMBERS + 1), 25.0)
 
 
 def test_the_music_reaches_the_frost_through_the_products_own_frames():
@@ -275,7 +275,7 @@ def _drawing():
     fixture = evaluator.fixtures()[0].id
     base = {**dict(require_canonical_default("widgets.spotify_visualizer")), _P + "ice": True, _P + "bead_chains": (0, 0), _P + "wake_trails": 0.0}
 
-    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), shells=None, joined=None, **changes):
+    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), shells=None, joined=None, turned=0.0, **changes):
         """``shells``: (x, y, z, radius, identity) of several instead of the one; ``joined``: they are one body, and so far have
         its joins frozen."""
         revision = next(counter)
@@ -285,7 +285,7 @@ def _drawing():
         held = shells if shells is not None else () if identity is None else ((*sphere, identity),)
         rows = tuple(float(v) for x, y, z, r, who in held for v in (x, y, z, r, 1.0, 0.0, who, -1.0 if joined is None else 1.0))
         clusters = () if joined is None else (float(len(held)), *(float(k) if k < len(held) else -1.0 for k in range(3)))
-        state = replace(shown.logical.mode_state, bubbles=rows, clusters=clusters, wakes=b"", ice=(music, 0.0, 0.0, 1.0, float(steps)),
+        state = replace(shown.logical.mode_state, bubbles=rows, clusters=clusters, wakes=b"", ice=(music, 0.0, 0.0, 1.0, float(steps), turned),
                         ice_ways=(), ice_joins=() if joined is None else (float(joined),) * 3)
         shown = replace(shown, logical=replace(shown.logical, mode_state=state))
         return np.asarray(capture.capture(shown, CaptureIdentity("extruded_bubble"), _SIZE, dpr=1.0))[..., :3].astype(int)
