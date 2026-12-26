@@ -64,7 +64,7 @@ CURVES: dict[str, dict[str, Any] | None] = {
     "Warm": {"bands": [_band("low_shelf", 180, 3, 2.5), _band("high_shelf", 5000, -4, 2.5)]},
     "Voices": {"bands": [_band("low_shelf", 120, -8, 2), _band("bell", 300, -2, 1), _band("bell", 2800, 5, 1.6)]},
     "Bright": {"bands": [_band("bell", 3500, 2, 1.5), _band("high_shelf", 9000, 6, 2)]},
-    "Quiet evening": {"sliders": [8, 6, 3, 1, 0, 0, 0, 1, 3, 5]},
+    "Low volume": {"sliders": [8, 6, 3, 1, 0, 0, 0, 1, 3, 5]},
 }
 # What becomes of a song in stereo. The two in the middle need more than two speakers.
 SPEAKERS: dict[str, dict[str, Any] | None] = {

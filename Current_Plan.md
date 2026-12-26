@@ -246,7 +246,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [~] The searching job for damaged files (the same page, E1): in main since 26 Dec. Its first long search went
            through 1.97 million files and found three faults in FLAC and ALAC, all mended. The next search has to come
            out empty before the core ships in every product with step 5.
-    3. [ ] Quiet evenings.
+    3. [ ] Night Mode: loud places down and quiet ones up inside a song, for listening at low volume. Off by default.
+       Not the same as ReplayGain, which gives a whole song one level and is built.
     4. [ ] One fixed level of every song for the Visualizers.
     5. [ ] [FFmpeg leaves all
        products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss).
@@ -376,7 +377,7 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     [equalizer](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-equalizer) are in main `[~]`, and so are
     the [speakers and
     upmixing](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-speakers-one-stage-behind-the-ring) and the
-    ring (24 Dec, ABI 10; nobody has heard the speakers yet). Open: quiet evenings, exclusive mode on a real device,
+    ring (24 Dec, ABI 10; nobody has heard the speakers yet). Open: Night Mode, exclusive mode on a real device,
     loudness for songs without tags.
   - [~] Step 4: the Visualizers hear it, with today's reaction
         ([figures](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#what-the-visualizers-hear)). In main since

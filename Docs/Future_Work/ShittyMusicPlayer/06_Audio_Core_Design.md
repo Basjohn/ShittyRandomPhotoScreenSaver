@@ -72,7 +72,7 @@ fades](#from-one-track-to-the-next), the
 [limiter](#the-limiter), the [ring for the Visualizers](#5-the-ring-for-the-visualizers) with its Python reader, the
 [event that wakes Python](#how-python-is-woken), and the outputs of Windows and Linux: everything they decide is proven
 on devices that are only pretended, and [no real one has been opened](#owed-on-a-real-device). To listen to it there is
-a [small test player](#11-both-systems), `tools/smp_player.py`. Still to come: quiet evenings, and the Visualizers' own
+a [small test player](#11-both-systems), `tools/smp_player.py`. Still to come: Night Mode, and the Visualizers' own
 side of the ring. Whoever builds one of them begins at [For the next builder](#14-for-the-next-builder).
 
 ## The path of a sample
@@ -123,7 +123,7 @@ nothing in C++.
 | In the core (C++) | In the media host (Python) |
 | --- | --- |
 | Reading, unpacking, jumping, every join and fade | Which song comes next: queue, shuffle, repeat, sleep timer |
-| Everything done to the sound: ReplayGain, equalizer and its filters' numbers, upmixing and downmixing, each speaker's level, delay and bass, balance, mono, crossfeed, quiet evenings, limiter, resampler, volume, dither | Which of it is on and how far, the presets, what is remembered per device |
+| Everything done to the sound: ReplayGain, equalizer and its filters' numbers, upmixing and downmixing, each speaker's level, delay and bass, balance, mono, crossfeed, Night Mode, limiter, resampler, volume, dither | Which of it is on and how far, the presets, what is remembered per device |
 | Devices: open, follow, lose, recover | What to do about it: pause on unplugged headphones, the message a user reads |
 | Loudness and true peak, the seek bar's peaks, the content hash, all in [one pass over the song](#measuring-a-song) | When a song is measured, and keeping what was found in the library's database |
 | Tags, embedded covers, length and format of a file, thumbnails, many files at a time | Which folders, what changed, search, playlists, looking things up online |
@@ -661,7 +661,7 @@ Shared memory, one writer (the mixer), any number of readers. The layout is plai
 [the Visualizers read it](#what-the-visualizers-hear).
 
 - **What is in it:** the sound as float32, every channel, at the stream's rate, after ReplayGain, equalizer and
-  crossfade and **before the [speakers](#the-speakers-one-stage-behind-the-ring)**, quiet evenings, the limiter, the
+  crossfade and **before the [speakers](#the-speakers-one-stage-behind-the-ring)**, Night Mode, the limiter, the
   player's volume, mute and the play and pause fade. So a song gives the same picture on every device and with every
   setting of the speakers. Each block also says which track, where in the track, what its numbers are multiplied by, the
   song's loudness when it is known, and whether a seek, a new track or a gap begins here.
@@ -1401,7 +1401,7 @@ limit is refused in a plain sentence, and what was set before stays.
 ### The speakers: one stage, behind the ring
 
 Built `[~]` (`native/audio/src/sound/staging.cpp`, `lows.cpp` for the bass and `surround.cpp`). The order is: joined
-songs, equalizer, **ring**, speakers, quiet evenings, limiter, take. The host sends the whole wish as one record in the
+songs, equalizer, **ring**, speakers, Night Mode, limiter, take. The host sends the whole wish as one record in the
 `sound` command, `speakers`. It keeps one for each device, and the core only gets that of the device that is open. What
 is no number or beyond a limit is refused in a plain sentence, and what was set before stays. The state names the
 speakers that are used and says whether anything is done for them and how many dB of the level that takes.
@@ -1496,7 +1496,7 @@ speakers that are used and says whether anything is done for them and how many d
 
 ## 14. For the next builder
 
-Written at the changes of builders on 23 and 24 December 2026. The quiet evenings are a task of their own and begin at
+Written at the changes of builders on 23 and 24 December 2026. Night Mode is a task of its own and begins at
 [what stands behind the reel](#what-stands-behind-the-reel); so is the media host, which sleeps on [the
 event](#how-python-is-woken) and says whose sound the Visualizers hear (`QuickDisplayVisualizerOwner.hear`, with
 `state["ring"]`, and anew whenever another name stands there).
@@ -1667,7 +1667,7 @@ which stand in the judge's table already (`"old_ape"`).
 
 ### What stands behind the reel
 
-For whoever builds the quiet evenings. `Finish` (`src/engine/finish.cpp`) is the joined songs' way to the take: reel,
+For whoever builds Night Mode. `Finish` (`src/engine/finish.cpp`) is the joined songs' way to the take: reel,
 equalizer, [speakers](#the-speakers-one-stage-behind-the-ring), limiter. `Finish::feed` is the one place where frames go
 through them, and one record, `Treatment`, says what is done there. It travels from the engine through the mixer's
 `Plan` to `Finish::change`.
@@ -1679,13 +1679,13 @@ in it (`heard`), so a reader can leave the others out.
 
 **Every song has two levels** (`Cue::level` for the ear, `Cue::seen` for the picture). The reel mixes with the first one
 and says for every frame what it takes to turn it into the second (`Reel::share`); `Finish` multiplies `seen_` with
-that, behind the equalizer. A stage that asks how loud a song is, as the quiet evenings may, reads `Cue::seen.loudness`,
+that, behind the equalizer. A stage that asks how loud a song is, as Night Mode may, reads `Cue::seen.loudness`,
 which is the song's own and never the listener's. A cue that differs in nothing but `seen` is mixed no second time
 (`Cue::soundsAs`). Where that factor changes, the filters still ring with the song before. So from there on the
 picture's frames go through a second memory of the equalizer, until the first song is forgotten (`Finish::curve`, a
 second at most). The rest of the time there is one, and the picture costs nothing more.
 
-**Quiet evenings** come behind the speakers' stage and before the limiter, as one more pointer in `Treatment`. Do it as
+**Night Mode** comes behind the speakers' stage and before the limiter, as one more pointer in `Treatment`. Do it as
 the others do:
 
 - **The filters never change and the control thread makes them.** What is remembered lies outside of them. Either it is

@@ -286,7 +286,7 @@ owner](../Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec)); the song,
 the music's process, which does not know of it. So the saver has nothing to fetch from the paused Dashboard.
 
 - [ ] For that to hold, nothing a song needs may hang on the app's clock or window: the next track, crossfade, sleep
-  timer, quiet evenings, play counts and Windows' media session all belong to the music's process. Tested with the app
+  timer, Night Mode, play counts and Windows' media session all belong to the music's process. Tested with the app
   paused, and with it hung.
 
 **How our apps know of each other,** and the Dashboard's pause under the saver, are needed without SMP too. Both are
