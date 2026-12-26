@@ -211,3 +211,194 @@ def test_a_retired_owner_leaves_no_deadline(qt_app, rigs, monkeypatch):
     assert not armed[0].active
     owner.set_playing(False)
     assert len(armed) == 1
+
+
+# ------------------------------------------------------------------------- what a normal pause does not have (step 2)
+
+
+def _request(rig, owner, kind: str, target: str, done: list) -> bool:
+    from tools.visualizer_replay import owner_worker_gate as gate
+
+    inputs = gate.activation_inputs(rig.widgets, target)
+    return (owner.request_mode_change if kind == "mode" else owner.request_preset_change)(
+        target, **inputs, on_complete=done.append)
+
+
+def _record_drawn(owner) -> list:
+    """(what the eye sees of the card's opacity, whether it is display-wide) of every record drawn from now on."""
+    drawn: list = []
+    for name, wide in (("_apply_resolved_presentation", False), ("_apply_expanded_presentation", True)):
+        commit = getattr(owner, name)
+
+        def recording(presentation, _commit=commit, _wide=wide):
+            drawn.append((float(presentation.scene_fade) * float(presentation.content_fade), _wide))
+            _commit(presentation)
+
+        setattr(owner, name, recording)
+    owner._sync.set_presentation_route(*owner._route_pair())
+    return drawn
+
+
+def _one_fade_out_and_one_in(values: list) -> bool:
+    low = values.index(min(values))
+    out, into = values[:low + 1], values[low:]
+    return (min(values) < 0.05 and values[-1] > 0.99
+            and all(b <= a + 1e-6 for a, b in zip(out, out[1:])) and all(b >= a - 1e-6 for a, b in zip(into, into[1:])))
+
+
+def _stands_still(rig, owner) -> None:
+    _pump(rig, 15.0, until=lambda: owner.park_state is ParkState.ENDED)
+    assert owner.park_state is ParkState.ENDED and owner.park_reasons == {PARK_REASON_NOTHING_PLAYS}
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("song", (False, True))
+def test_nothing_plays_at_the_start_shows_one_full_frame_then_stands_still(qt_app, pcm, monkeypatch, song):  # noqa: F811
+    from widgets.spotify_visualizer import engine_worker_link
+    from widgets.spotify_visualizer import quick_display_visualizer_owner as owner_module
+
+    monkeypatch.setattr(visualizer_park, "NOTHING_PLAYS_HOLD_MS", 1)      # the hold is long over before it has appeared
+    monkeypatch.setattr(owner_module, "_ACTIVATION_SCENE_FADE_DURATION_S", 0.6)
+    with engine_worker_link.recorded_capture_for_testing(pcm=pcm[0], pcm_rate=pcm[1]):
+        stand_in, rig, owner = _stand_in_rig(pcm, playing=False)
+        try:
+            owner.pause_when_nothing_plays(True)
+            _pump(rig, 5.0, until=lambda: owner.park_state is ParkState.FRAME_OWED)
+            assert owner.park_state is ParkState.FRAME_OWED and owner.park_reasons == {PARK_REASON_NOTHING_PLAYS}
+            if song:
+                owner.set_playing(True)                                  # it wins: nothing freezes, nothing restarts
+                _shown(rig, owner)
+                _pump(rig, 0.3)
+                assert owner.park_state is ParkState.RUNNING and owner.park_reasons == frozenset()
+            else:
+                _stands_still(rig, owner)
+                assert owner._activation_scene_fade() == 1.0 and owner._worker_recovery["held"] is not None
+                assert owner._worker_recovery["fade_from"] == 1.0
+            assert _sent(stand_in, "VIS_CONFIGURE") == 1
+        finally:
+            rig.close()
+            stand_in.close()
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("worker", (True, False))
+@pytest.mark.parametrize("kind, target", [("mode", "oscilloscope"), ("preset", "spectrum")])
+def test_a_request_while_it_stands_still_is_shown_with_one_fade_then_it_stands_still_again(
+        qt_app, rigs, worker, kind, target):
+    _stand_in, rig, owner = rigs(worker)
+    _fall_silent(rig, owner)
+    drawn, done = _record_drawn(owner), []
+    assert _request(rig, owner, kind, target, done)
+    assert not _request(rig, owner, kind, target, done)                  # one at a time, as in a mode's own fade
+    _pump(rig, 15.0, until=lambda: bool(done))
+    assert done == [target] and owner.controller.mode_id == target
+    values = [value for value, _wide in drawn]
+    assert _one_fade_out_and_one_in(values), values
+    _stands_still(rig, owner)
+    assert owner.controller.mode_id == target and owner._worker_recovery["held"].state.mode_id == target
+    assert owner._pending_mode_activation is None
+
+
+@pytest.mark.qt
+def test_a_request_in_the_middle_of_its_own_fade_is_never_cut_short_by_the_silence(qt_app, rigs):
+    _stand_in, rig, owner = rigs()
+    done: list = []
+    assert _request(rig, owner, "mode", "oscilloscope", done)
+    owner.set_playing(False)
+    _pump(rig, 0.05)
+    owner._drop_silence_deadline()
+    owner._on_silence()                                                   # falls due while the old mode fades out
+    assert owner._mode_transition_phase == "fading_out" and owner.park_state is ParkState.FRAME_OWED
+    _stands_still(rig, owner)
+    assert done == ["oscilloscope"] and owner._worker_recovery["held"].state.mode_id == "oscilloscope"
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("phase", ("asked", "recovering", "waiting_target", "fading_in"))
+def test_a_song_starting_in_the_middle_of_a_request_wins(qt_app, rigs, phase):
+    stand_in, rig, owner = rigs()
+    _fall_silent(rig, owner)
+    done: list = []
+    assert _request(rig, owner, "mode", "oscilloscope", done)
+    if phase != "asked":
+        _pump(rig, 10.0, until=lambda: owner._mode_transition_phase == phase and not owner._renewal_waits())
+        assert owner._mode_transition_phase == phase
+    opened = _sent(stand_in, "VIS_CONFIGURE")
+    owner.set_playing(True)
+    _pump(rig, 15.0, until=lambda: bool(done))
+    _shown(rig, owner)
+    _pump(rig, HOLD_MS / 1000.0 + 0.2)
+    assert done == ["oscilloscope"] and owner.controller.mode_id == "oscilloscope"
+    assert owner.park_state is ParkState.RUNNING and owner.park_reasons == frozenset()
+    assert _sent(stand_in, "VIS_CONFIGURE") == opened                      # one session, never a second start
+
+
+@pytest.mark.qt
+def test_a_move_to_fullscreen_while_it_stands_still_goes_with_the_one_fade(qt_app, rigs):
+    _stand_in, rig, owner = rigs()
+    _fall_silent(rig, owner)
+    drawn, done = _record_drawn(owner), []
+    assert owner.set_expanded_display(True, animate=True, on_complete=lambda: done.append(owner._mode_transition_phase))
+    _pump(rig, 15.0, until=lambda: bool(done))
+    values = [value for value, _wide in drawn]
+    assert done == ["idle"] and owner.expanded_display, values
+    assert _one_fade_out_and_one_in(values), values
+    turn = [wide for _value, wide in drawn].index(True)
+    assert max(value for value, _wide in drawn[max(0, turn - 1):turn + 1]) < 0.2, drawn       # swapped unseen
+    _stands_still(rig, owner)
+
+
+@pytest.mark.qt
+def test_a_touch_wakes_it_the_hold_runs_from_the_last_one_and_a_held_one_keeps_it_awake(qt_app, rigs, monkeypatch):
+    _stand_in, rig, owner = rigs()
+    _fall_silent(rig, owner)
+    armed = _count_deadlines(monkeypatch, owner)
+    owner.stir()
+    assert owner.is_unparked and owner.returning
+    woken: list = []
+    assert owner.when_awake(lambda: woken.append(owner._mode_transition_phase))
+    for _touch in range(50):                                              # a drag: no timer of its own per step
+        owner.stir()
+    assert len(armed) == 1
+    _pump(rig, 10.0, until=lambda: bool(woken))
+    assert woken == ["idle"]
+    _stands_still(rig, owner)
+    owner.keep_awake("edit", True)
+    owner.keep_awake("orbit keys", True)
+    owner.keep_awake("orbit keys", False)                                # Edit is still open
+    _shown(rig, owner)
+    before = len(armed)
+    _pump(rig, HOLD_MS / 1000.0 + 0.3)
+    assert len(armed) == before and owner.park_state is ParkState.RUNNING
+    owner.keep_awake("edit", False)
+    _stands_still(rig, owner)
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("other", (PARK_REASON_PAUSED, PARK_REASON_SETTINGS_SESSION, PARK_REASON_DISPLAY_POWER))
+def test_a_touch_never_wakes_what_another_reason_holds(qt_app, rigs, other):
+    stand_in, rig, owner = rigs()
+    _fall_silent(rig, owner)
+    owner.set_park_reason(other, True)
+    opened = _sent(stand_in, "VIS_CONFIGURE")
+    owner.stir()
+    owner.keep_awake("edit", True)
+    owner.keep_awake("edit", False)
+    assert not owner.when_awake(lambda: None) and owner.park_state is ParkState.ENDED
+    assert not _request(rig, owner, "mode", "oscilloscope", [])
+    assert _sent(stand_in, "VIS_CONFIGURE") == opened
+
+
+@pytest.mark.qt
+def test_settings_opening_during_the_owed_frame_ends_it_and_completes_nothing_behind_it(qt_app, rigs):
+    _stand_in, rig, owner = rigs()
+    done: list = []
+    owner.set_playing(False)
+    assert _request(rig, owner, "mode", "oscilloscope", done)
+    owner._drop_silence_deadline()
+    owner._on_silence()
+    assert owner.park_state is ParkState.FRAME_OWED
+    owner.set_park_reason(PARK_REASON_SETTINGS_SESSION, True)
+    assert owner.park_state is ParkState.ENDED
+    _pump(rig, 1.0)
+    assert done == [] and owner.controller.mode_id == "spectrum"
