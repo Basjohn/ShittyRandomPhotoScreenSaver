@@ -77,7 +77,12 @@ the page. All changes stay in the wizard draft until Finish/Keep Changes; disabl
 cards retain their settings. These are widget feeds; wallpaper feed addresses
 remain on the Sources page. See [Reddit acquisition and setup](Reddit.md).
 
-Visualizer mode choices use the mode registry and retain at least one mode. Sphere is offered only if already
+Visualizer mode choices use the mode registry and retain at least one mode. How heavy a mode is stands in its row and
+beside the previewed name as one pill of five bars, `ui/widgets/load_pill.py`: the mode's `system_load` in the registry,
+the column Load of [what each Visualizer costs](Benchmarks.md#what-each-visualizer-costs), one value whatever quality or
+preset is chosen. The words are its tooltip and the row's description for a screen reader. A mode with a quality of its
+own also shows 3D Quality, which writes the General tier (`scene3d.detail`); where the mode or the 3D Visualizers have
+chosen their own, the row shows that one, greyed, and says where to change it. Sphere is offered only if already
 admitted. Transition choices edit activation and pool through the existing normalizer, preserving Random behavior.
 Advanced widget, mode and transition controls remain in their full Settings pages.
 
