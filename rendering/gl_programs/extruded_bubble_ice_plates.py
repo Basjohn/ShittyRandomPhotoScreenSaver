@@ -120,12 +120,12 @@ void main() {
     }
     int first = cell * (1 + BLOCKS);
     put(first, vec4(at, up, reach + 0.4).xzyw, vec4(0.0, 0.0, 0.0, 1.0), vec4(0.6 * reach, 0.5 * deep, 0.6 * reach, 0.016), faces);
-    ice_body[first * STRIDE] = vec4(at.x, up, at.y, reach + 0.4);
+    ice_body[first * STRIDE] = vec4(0.0);                    // the masses are bodies of another make
     // Along a border where the ice was pressed blocks were pushed down between the plates.
     int pressed[2], count = 0;
     for (int k = 0; k < SIDES && count < 2; ++k) {
         ivec2 a = me, b = round_(who[k]);
-        if (a.x + CELLS * a.y < b.x + CELLS * b.y && pairOf(me, who[k], 841u) > 0.80) pressed[count++] = k;
+        if (a.x + CELLS * a.y < b.x + CELLS * b.y && pairOf(me, who[k], 841u) > 0.95) pressed[count++] = k;
     }
     for (int i = 0; i < BLOCKS; ++i) {
         vec4 none[FACES];
@@ -138,13 +138,13 @@ void main() {
             float g = dot(along, border[m].xy), room = border[m].z - dot(out_, border[m].xy) * border[side].z;
             if (g > 1e-3) high = min(high, room / g); else if (g < -1e-3) low = max(low, room / g); else if (room < 0.0) high = -1e6;
         }
-        if (count == 0 || high - low < 0.5) { put(body, vec4(0.0), vec4(0.0, 0.0, 0.0, 1.0), vec4(1.0), none); continue; }
+        if (count == 0 || high - low < 0.5 || i > 8) { put(body, vec4(0.0), vec4(0.0, 0.0, 0.0, 1.0), vec4(1.0), none); continue; }
         float r = ownAt(me, i, 851u), size = mix(0.12, 1.05, r * r * r), n = float(BLOCKS / count);
         vec2 place = at + out_ * (border[side].z + (0.30 + 0.5 * size) * (ownAt(me, i, 852u) - 0.5)) + along * mix(low, high, clamp((float(i / count) + 0.5 + 0.9 * (ownAt(me, i, 853u) - 0.5)) / n, 0.0, 1.0));
         vec3 halfs = size * vec3(1.0, mix(0.20, 0.48, ownAt(me, i, 854u)), mix(0.55, 0.95, ownAt(me, i, 855u)));
         float yaw = 6.2831853 * ownAt(me, i, 856u), roll = 6.2831853 * ownAt(me, i, 857u), tips = mix(0.08, 0.80, ownAt(me, i, 858u));
         vec4 turned = mul(quat(vec3(cos(roll), 0.0, sin(roll)), tips), quat(vec3(0.0, 1.0, 0.0), yaw));
-        float down = -max(deep, depth(who[side])) * mix(0.25, 1.05, ownAt(me, i, 859u)) - 0.25 * size * tips;
+        float down = -0.35 * size * mix(0.2, 1.0, ownAt(me, i, 859u));
         for (int k = 0; k < FACES; ++k) {
             vec3 jit = vec3(ownAt(me, i * 32 + k, 861u), ownAt(me, i * 32 + k, 862u), ownAt(me, i * 32 + k, 863u)) - 0.5;
             float a = ownAt(me, i * 32 + k, 864u);
@@ -158,7 +158,8 @@ void main() {
             way = normalize(way);
             none[k] = vec4(way, cut * (k < 6 ? abs(dot(way, halfs * vec3(k / 2 == 0, k / 2 == 1, k / 2 == 2))) : dot(abs(way), halfs)));
         }
-        put(body, vec4(place.x, down, place.y, 1.1 * length(halfs)), turned, vec4(halfs, 0.035 * size), none);
+        bool clear = massesHang(place) + massesHang(place + vec2(0.7, 0.0)) + massesHang(place - vec2(0.7, 0.0)) + massesHang(place + vec2(0.0, 0.7)) + massesHang(place - vec2(0.0, 0.7)) <= 0.0;
+        put(body, clear ? vec4(place.x, down, place.y, 1.1 * length(halfs)) : vec4(0.0), turned, vec4(halfs, 0.035 * size), none);
     }
 }
 """
@@ -450,7 +451,7 @@ void main() {
     vec3 medium = mix((0.90 - 0.55 * lobe.y) * basinMedium(ray, 0.0), basinMedium(ray, shafts), mix(0.10, 1.0, smoothstep(0.24, 0.0, ray.y)));
     light += 0.55 * medium / uSurfaceGain * (1.0 - 0.75 * lobe.y);
     // The farthest are lost in the water before the ceiling ends.
-    float distance_ = 3.0 * smoothstep(24.0, 60.0, far) + (far * SHEET_FAR.x + far * far * SHEET_FAR.y) * hazeAt(vWorld.xz, far);
+    float distance_ = 6.0 * smoothstep(10.0, 46.0, far) + (far * SHEET_FAR.x + far * far * SHEET_FAR.y) * max(hazeAt(vWorld.xz, far), 1.0);
     vec3 colour = waterMedium(light * uSurfaceGain, distance_, mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65), medium);
     FragColor = vec4(colour, 1.0);
     vec3 glow = max(colour - 1.2, 0.0) * 0.12;
