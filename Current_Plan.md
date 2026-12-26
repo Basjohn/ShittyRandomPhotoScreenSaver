@@ -174,13 +174,15 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        candidate, off in every preset. It has a ceiling of ice floes drawn with mesh shaders, lit by the whole surface,
        lumps that travel and dissolve below it, their dust, and the film on the bubbles in its right place (over the
        whole bottom, up the side opposite the sun). The operator (26 Dec): the surface light is good now, better than in
-       a long time, and so are the floating pieces; both stay. Visual Auditor: ceiling 5, scene 6.5, film 7 of 10. Asked
-       for next: finer branches in the tall bowls on the large bubbles, with close to the same coverage. Left, in the
-       page's order: the ceiling's faults worst first, then the water (shafts from the open places, disturbed water
-       round the lumps, currents), then what is owed with the merge (one text for floes and stones, the mode's proofs,
-       Ice Sheet's step at 0). The least it may look like is `f6_own_12`, in
-       `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_light_everywhere`; pictures and verdicts of this
-       round in `20261226_ice_clear_nine` beside it.
+       a long time, and so are the floating pieces; both stay. Visual Auditor: ceiling 5, scene 6.5, film 7 of 10. The
+       tall bowls on the large bubbles open into twigs since 26 Dec, evening (the operator: not perfect, the right
+       direction). **At work: the ice as one finished preset** (operator, 26 Dec, evening: [Ice
+       Passage](Docs/Tasks/Design/N6_8_Frost.md#ice-passage-composition), judged whole and in motion, no more rounds on
+       single parts; the floes' light is closed). Behind it, only where the preset asks for it: the ceiling's faults,
+       then the water (shafts from the open places, disturbed water round the lumps, currents), then what is owed with
+       the merge (one text for floes and stones, the mode's proofs, Ice Sheet's step at 0). The least it may look like
+       is `f6_own_12`, in `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_light_everywhere`; pictures and
+       verdicts of this round in `20261226_ice_clear_nine` beside it.
     3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
        along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
        [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh

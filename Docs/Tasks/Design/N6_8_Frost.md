@@ -74,7 +74,10 @@ surface and the floating pieces are good and stay as they are; the film on the b
   without ice with another checkout. Pictures:
   `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_ice_clear_nine/`.
 
-**Next, in this order.** Nothing of the second point begins before the lead says so.
+**Next: the preset, as one finished scene** ([Ice Passage composition](#ice-passage-composition); operator, 26 Dec).
+Rounds on single parts have ended: one thing got better while another got worse, and the film alone took days. The ice
+on the bubbles gets at most one more pass, inside the preset. Everything below waits behind it, and a point comes
+forward only where it spoils the preset as a whole.
 
 1. The faults of the ceiling, [worst first](#the-scene-as-built-rough).
 2. The water (part B): the shafts start at the open places by the sun and carry its light down, no glow stands alone and
@@ -114,7 +117,8 @@ the general coverage stays close to what it is now.
     brackets the mean cover): view 7 low left .89 (.86), under the sun .88 (.86); view 6 low .93 (.88), its upper one
     .90 (.87); view 0 .91 (.90); view 4 .90 (.89). Five small ones .998 to 1.
   - *Judged (26 Dec):* the lead, and an auditor who did not know which was which, both put it before the closed bowls;
-    no ball is bare and nothing outside the ice differs. Built in as round one. **Shown to the operator, no word yet.**
+    no ball is bare and nothing outside the ice differs. Built in as round one. **The operator on these pictures: not
+    perfect, the right direction.**
   - *Short, worst first:* many openings are round pocks and not long slots between branches (of those of 6 pixels and
     more 32 % long, 25 % round); the ball under the sun is still pale over much of its bowl, for its ice and the bright
     water are nearly one tone; at 1920 x 1080 the finest twigs are about a pixel, so between the glades their pieces
@@ -480,6 +484,13 @@ ran beside it).
   which now have bubbles and grains passing before them, turn more than twice, at most 2.88 times.
 - With the ice off all 82 programs and 12 presets are the same as on the main branch.
 
+**The light of the floes is closed (operator, 26 Dec):** it is extremely important to them and is not to be ruined.
+Nobody changes how the floes are lit, by the sun or elsewhere, without their word: not to come nearer to the mock, not
+for more contrast, not for speed. Where the list below names pale, hazy or flat floes, that is a remark and not a task.
+
+**No part of the ice is worked on by itself any more** (operator, 26 Dec): what follows is a list of remarks. A point is
+taken up only where it spoils the finished [preset](#ice-passage-composition) as a whole.
+
 **Open, worst first.** Round the sun the floes are pale and hazy; the mock's stay dark with hard white lines, and have
 deep water between them. The far floes under the sun are flat, faint patches. The mock's floes are cut finer, with
 thinner edges that glow. The strongest glints on the water are still flat, like scraps of paper. Some floes' lines are a
@@ -571,6 +582,19 @@ Proved in this order, each alone before the next:
   explicit for lead review, even after the best achievable attempt.
 
 ## Ice Passage composition
+
+**The order (operator, 26 Dec):** bring the ice into a proper preset, audit it as a whole until it is as appealing as we
+can get it, with motion and reactivity in all the right places. The scene of that evening (`20261226_finer_branches`)
+was to them not perfect and the right direction.
+
+- **Judged whole, never by parts:** each round is one look at the scene, still and in motion with music, loud and quiet,
+  beside the round before and the target. A change that helps one thing and hurts another goes out. Two rounds without a
+  clear win end it.
+- **Where the music shows** (from fixed scales, up from a rest and never under it): *drums:* the bubbles breathe, each
+  size in its own way, and a burst of fine dust leaves bubble and lump. *The passage:* the frost climbs and draws back,
+  the stream runs faster. *The voice:* the shafts in the water. *High notes:* single grains of the rime glint. *Idle:*
+  everything drifts slowly and nothing stands still. The floes' light is closed and does not take part.
+- **Not in it:** the chunks' break-up and standing crystals; they may follow when the preset stands.
 
 - [ ] **There is no ice preset yet** (26 Dec): none of the twelve shipped ones uses the ice. Every picture so far is a
   test look, `.artifacts/handover/ice_tools/ice_passage.json` (local). The preset starts from its values.
