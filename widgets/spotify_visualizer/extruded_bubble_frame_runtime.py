@@ -104,7 +104,7 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
         collision_scope=_SCOPES[str(parameters["extruded_bubble_collision_scope"])],
         lanterns=LanternControls(float(parameters["extruded_bubble_lanterns_speed"]), float(parameters["extruded_bubble_idle"]))
         if parameters["extruded_bubble_lanterns"] else None,
-        ice=IceControls(float(parameters["extruded_bubble_freeze_speed"]), max(pair("extruded_bubble_frost")) > 0.0)
+        ice=IceControls(float(parameters["extruded_bubble_freeze_speed"]), max(*pair("extruded_bubble_frost"), float(parameters["extruded_bubble_ice_sheet"])) > 0.0)
         if parameters["extruded_bubble_ice"] else None,
     )
 

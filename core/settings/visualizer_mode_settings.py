@@ -2249,7 +2249,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
         Toggle("extruded_bubble_lanterns_hold_colours", "", "Hold Colours", bucket="lanterns", when=_EB_LANTERNS,
                tooltip='Keep each chain in its own colour. Off, the three colours slowly wander from chain to chain.'),
         Toggle("extruded_bubble_ice", "", "Ice", bucket="ice", needs=Needs(VULKAN, off=False),
-               tooltip='Let the water freeze: rime grows over the bubbles while the music is loud and draws back in quiet.'),
+               tooltip='Let the water freeze: rime grows over the bubbles while the music is loud and draws back in quiet, and broken ice lies on the surface.'),
         Range("extruded_bubble_frost", "Frost:", 0.0, 1.0, bucket="ice", when=_EB_ICE,
               tooltip='Set how much of the bubbles is frozen: the lower handle in quiet passages, the upper one in loud ones. It grows on the side turned away from the light, so moving the light moves it; the side that faces the light stays clear. No two bubbles freeze alike. Both at 0 leave the glass bare.'),
         Slider("extruded_bubble_freeze_speed", "Freeze Speed:", 0.2, 4.0, bucket="ice", suffix="x", when=_EB_ICE,
@@ -2258,6 +2258,8 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='Set how brightly single grains in the frost catch the light. High notes wake more of them. 0 leaves the frost still.'),
         Colour("extruded_bubble_rime_colour", "Rime Colour:", "Rime Colour", bucket="ice", alpha=False, when=_EB_ICE,
                tooltip='Choose the colour of the frost in white light.'),
+        Slider("extruded_bubble_ice_sheet", "Ice Sheet:", 0.0, 1.0, bucket="ice", when=(_EB_ICE, _EB_SURFACE),
+               tooltip='Set how much broken ice lies on the water, from single floes to a thick sheet with cracks. One large gap stays open where the light comes in, and the rays stand under the gaps. 0 leaves the water open. The sunlit shelf has none.'),
         # The live view pose (set by orbiting, scrolling and panning inside the card, not from the body).
         Slider("extruded_bubble_turn", "", -1.0, 1.0, bucket=""),
         Slider("extruded_bubble_tilt", "", -0.5, 0.5, bucket=""),

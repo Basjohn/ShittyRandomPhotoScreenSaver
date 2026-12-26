@@ -102,9 +102,10 @@ LAYOUT = Layout(PREFIX, (
         Panel("Colours", "colour", "Voice, bass and highs", (
             "lanterns_voice_colour", "lanterns_bass_colour", "lanterns_highs_colour", "lanterns_hold_colours")))),
     Page("ice", "Ice", "sparkle",
-         "Frost on the bubbles: how much of them freezes with the music, on the side away from the light, and in which colour.", (
+         "Frost on the bubbles, on the side away from the light, growing with the music; and the ice on the water above.", (
         Panel("Frost", "sparkle", "Rime on the glass", (
-            "ice", "frost", "freeze_speed", "rime_sparkle", "rime_colour")),)),
+            "ice", "frost", "freeze_speed", "rime_sparkle", "rime_colour")),
+        Panel("Floating Ice", "cloud", "Broken floes on the surface", ("ice_sheet",)))),
     Page("camera", "Camera & Lens", "camera",
          "Focus, exposure, the framed camera, its view and its own rotation.", (
         Panel("Lens", "lens", "Focus and exposure", ("focus", "aperture", "exposure")),

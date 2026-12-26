@@ -278,7 +278,8 @@
           234,
           255,
           255
-        ]
+        ],
+        "extruded_bubble_ice_sheet": 0.0
       }
     }
   },

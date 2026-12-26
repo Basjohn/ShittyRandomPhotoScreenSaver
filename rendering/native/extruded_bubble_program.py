@@ -168,6 +168,18 @@ def _frost(pack) -> tuple[list, list, list, tuple]:
                   for name, (sampler, _at) in frost.FROST_SAMPLERS.items()))
 
 
+def _sheet(pack) -> tuple:
+    """The ice sheet (``rendering.gl_programs.extruded_bubble_ice_sheet``): the entry that lays out its map, a part a step
+    with the frost's; the map; and what every water text with the sheet over it reads it by."""
+    from rendering.gl_programs import extruded_bubble_ice_sheet as sheet
+    from rendering.native.mode import ComputeBinding, ComputePass, PassSampler, StorageImage
+
+    name, size, texels = sheet.SHEET_IMAGE
+    entry = ComputePass("sheet_map", pack("eb_sheet_map.comp"), groups=(size[0] // 8, size[1] // 8 // sheet.SHEET_PARTS, 1), trigger="frost_step",
+                        bindings=(ComputeBinding("uSheetOut", name, "image", "write"),))
+    return entry, StorageImage(name, size, texels), (PassSampler(sheet.SHEET_SAMPLER, name, filter="linear", wrap="repeat"),)
+
+
 def _lanterns(pack, light, card: str, habitat: bool) -> tuple:
     """Abyssal Lanterns (``rendering.gl_programs.extruded_bubble_lanterns``): the entry that places every link from the
     clock, round the bubbles large enough to stand in their way; the two draws, what stands behind
@@ -359,16 +371,22 @@ def program(variant: tuple) -> dict:
     if "frost" in flags:
         entries, own_buffers, own_images, frosted = _frost(qsb)
         passes, buffers, images = passes + entries, buffers + own_buffers, images + own_images
+    sheeted: tuple = ()
+    ice = ""                                                 # the packs that have the ice sheet over their water
+    if "sheet" in flags:
+        entry, sheet_map, sheeted = _sheet(qsb)
+        passes, images, ice = passes + [entry], images + [sheet_map], "sheet_"
     for face in range(6):
-        passes += [ModePass(f"probe_backdrop_f{face}", qsb(f"eb_{water}probe_backdrop.frag"),
-                            "replace", target=PROBE,
-                            face=face, geometry=full("probe_backdrop")),
+        passes += [ModePass(f"probe_backdrop_f{face}", qsb(f"eb_{ice}{water}probe_backdrop.frag"),
+                            "replace", target=PROBE, samplers=sheeted,
+                            face=face, geometry=full(f"{ice}probe_backdrop")),
                    ModePass(f"proxies_f{face}", qsb("eb_proxies.frag"), light, target=PROBE, face=face,
                             geometry=quads("proxies", instance_from="proxies"))]
     passes.append(PrefilterStep("probe_prefilter", PROBE, deepest=PROBE_DEEPEST))
     # With the habitat drawn the rays stop at what stands in its light grid (the shelf, under the far sun, has none).
-    passes += [ModePass("shafts", qsb("eb_shafts_kelp.frag" if grid else "eb_shafts.frag"), "replace",
-                        target=SHAFTS_A, geometry=full("shafts"), samplers=shade if grid else (),
+    rays = f"eb_sheet_{water}shafts.frag" if ice else "eb_shafts_kelp.frag" if grid else "eb_shafts.frag"
+    passes += [ModePass("shafts", qsb(rays), "replace",
+                        target=SHAFTS_A, geometry=full(f"{ice}shafts"), samplers=(*(shade if grid else ()), *sheeted),
                         shading_rate=rate("shafts")),
                ModePass("blur_x", qsb("eb_blur.frag"), "replace", target=SHAFTS_B, geometry=full("blur"),
                         samplers=(PassSampler("uSource", f"{SHAFTS_A}.colour", **linear),)),
@@ -379,10 +397,10 @@ def program(variant: tuple) -> dict:
     # and the specks are tested against it, as the glass always is.
     # The glow's light alone is added: its alpha is the share the glass lets through (``_glow_files``), 1 until then.
     passes += [*kelp_draws,
-               ModePass("backdrop", qsb(f"eb_{water}backdrop.frag"), "replace", target=SCENE,
+               ModePass("backdrop", qsb(f"eb_{ice}{water}backdrop.frag"), "replace", target=SCENE,
                         outputs=(PassOutput(True, replace), PassOutput(True, light)),
-                        geometry=full("backdrop" if shelf is None else "shelf_backdrop"),
-                        samplers=(shafts,), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
+                        geometry=full(f"{ice}backdrop" if shelf is None else "shelf_backdrop"),
+                        samplers=(shafts, *sheeted), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
                *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss",
                                  None if not habitat else "kelp" if shelf is None else "shelf") if upscale else ()),
                ModePass("specks", qsb("eb_specks.frag"), light, target=card,
@@ -485,7 +503,7 @@ def program(variant: tuple) -> dict:
     streams += lantern_streams
     # The window's first serial travels for the route's own checks (``DriftRecordProjector``); no pass reads it.
     return {"passes": passes, "targets": targets, "streams": streams, "buffers": buffers, "images": images,
-            "unread": ["drift_first_step"] + ([] if habitat else habitat_fields()) + ([] if lit else lantern_fields()) + ([] if frosted else ice_fields())
+            "unread": ["drift_first_step"] + ([] if habitat else habitat_fields()) + ([] if lit else lantern_fields()) + ([] if frosted or sheeted else ice_fields())
             + (["near_layer"] if clear else []) + ([] if shelf is not None else [SURFACE_FIELD])}
 
 

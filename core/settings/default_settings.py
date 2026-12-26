@@ -1268,6 +1268,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'extruded_bubble_frost': [0.1, 0.6],
                                     'extruded_bubble_haze': 0.2,
                                     'extruded_bubble_ice': False,
+                                    'extruded_bubble_ice_sheet': 0.0,
                                     'extruded_bubble_idle': 0.5,
                                     'extruded_bubble_input_gain': 1.0,
                                     'extruded_bubble_iridescence': 0.35,

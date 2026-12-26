@@ -428,10 +428,15 @@ def lantern_look(parameters) -> dict[str, Any]:
 
 
 def ice_parts(parameters) -> tuple[str, ...]:
-    """The parts of the ice this scene draws ("frost"): one at 0 is not in the program at all."""
+    """The parts of the ice this scene draws ("frost", "sheet"): one at 0 is not in the program at all."""
+    from rendering.native.extruded_bubble_shelf import on_shelf
+
     if not bool(_own(parameters, "ice")):
         return ()
-    return ("frost",) if max(float(v) for v in _own(parameters, "frost")) > 0.0 else ()
+    # Ice lies on a surface in sight, and not on the sunlit shelf's, whose water is its own.
+    water = _own(parameters, "light_type") == "Sunlit Surface" and not on_shelf(parameters)
+    return (*(("frost",) if max(float(v) for v in _own(parameters, "frost")) > 0.0 else ()),
+            *(("sheet",) if float(_own(parameters, "ice_sheet")) > 0.0 and water else ()))
 
 
 def glass_atmosphere(parameters) -> float:
@@ -459,9 +464,12 @@ FROST_UNLIKE = 1.0
 
 def ice_look(parameters) -> dict[str, Any]:
     """What the Settings decide of the ice (its programs' members, by name)."""
+    from rendering.gl_programs.extruded_bubble_ice_sheet import SHEET_DEEP, SHEET_INNER
+
     colour = tuple((max(0.0, min(255.0, float(c))) / 255.0) ** 1.6 for c in list(_own(parameters, "rime_colour"))[:3])
     return {"frost_share": (*(float(v) for v in _own(parameters, "frost")), FROST_UNLIKE, float(_own(parameters, "rime_sparkle"))),
-            "frost_colour": (*colour, 0.0)}
+            "frost_colour": (*colour, 0.0),
+            "ice_sheet": (SHEET_INNER * (1.0 - float(_own(parameters, "ice_sheet"))) ** 1.5, SHEET_DEEP, 0.0, 0.0)}
 
 
 def away_from_light(state: Any, knobs: dict):
@@ -505,7 +513,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     knobs = scene["knobs"]
     floats = eb._floats
     # Where frost is drawn a row says which way its shells are turned from the light, and how far their joins have frozen.
-    away = away_from_light(state, knobs) if ice_parts(parameters) else None
+    away = away_from_light(state, knobs) if "frost" in ice_parts(parameters) else None
     shells = bubble_instances(state.bubbles, away)
     clusters = cluster_instances(state.bubbles, state.clusters, away, state.ice_joins)
     pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
