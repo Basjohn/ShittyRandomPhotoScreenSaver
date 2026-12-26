@@ -99,12 +99,18 @@ it.
 
 ## Proofs owed with a mode
 
-Melt Pool was to give these; it is deferred, so they are owed with Waveform's stones, the one mode that draws this way.
+Melt Pool was to give these; it is deferred, so they are owed with Waveform's stones, the first mode that draws this
+way.
 
 - [ ] Prove real producer/consumer barriers, bounds, resize, retirement, device loss/recovery and fidelity
   against its authored goal with the mode. Show a precise availability reason on unsupported devices.
   New modes and effects need no OpenGL twin. An acceleration of existing rendering leaves today's route in place for
   devices without mesh shaders. A new optional effect may be unavailable while the base mode stays intact.
+- [ ] The same proofs for the second mode that draws this way, Extruded Bubble's [ice
+  ceiling](N6_8_Frost.md#handover) (`ice_masses`, 26 Dec). Known so far: its pictures, its cost and that nothing changes
+  with the ice off. It has no buffers of its own, so barriers matter for its map, which compute writes and the water and
+  the light read. Not shown yet: resize, retirement, device loss, and the reason a device without mesh shaders is given.
+- [ ] What the ceiling and Waveform's stones share becomes one text without a mode's name.
 
 ## New-mode views after harness admission
 
