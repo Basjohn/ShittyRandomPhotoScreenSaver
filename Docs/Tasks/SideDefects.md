@@ -35,8 +35,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       the steady one (Indie Gogo over 14 seconds of the showcase's recording: median 1.45, one frame in twenty 2.9), so
       a shell drawn over half of the view counts as a small one and stands there whole. Fused groups already go by the
       drawn radius. Cure to weigh: judge the fade by the radius at the top of the preset's breath, which is as steady
-      over a beat as today's. Owner: Extruded Bubble's builder, together with the [dissolve](VisualImprovements.md)
-      (box 13): the same glass, one film for the operator.
+      over a beat as today's. Beside it (26 Dec, both looks on the ice's orbit): a bubble that eases out before the lens
+      leaves its brightest highlight behind as a loose pale smudge, because that light is many times brighter than white
+      and still shows at a twentieth of its strength; ice on it turns into a dark veil. Cure to weigh: the highlight
+      fades with the square of the glass's share. Owner: Extruded Bubble's builder, together with the
+      [dissolve](VisualImprovements.md) (box 13): the same glass, one film for the operator.
 - [ ] **Hidden solids may be shaded all the same (23 Dec, found on Waveform's stones, worth 9 of 17 ms there at 4K).** A
       fragment drawn into the scene's shared target ends in `srpssItemOnly`, which may throw the pixel away; with a
       depth write the driver then tests depth after shading, so drawing front to back saves nothing. Extruded Bubble's
