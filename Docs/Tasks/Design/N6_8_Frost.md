@@ -91,6 +91,15 @@ surface and the floating pieces are good and stay as they are; the film on the b
      within a tenth of a second, once. The ceiling does not take part (11 %). Known since the eighth round; reactivity
      is not touched without the operator's word.
 
+**Asked for next on the bubbles (operator, 26 Dec, after the orbit of round nine):** the tall bowls on the large
+bubbles, which read as one solid pale sheet low down, open into finer branches. This must not cost the ice as a whole:
+the general coverage stays close to what it is now.
+
+- [ ] Finer branches in the tall bowls. Measure the covered share of each bubble before and after, at the same view and
+  moment, and keep it close; no bubble goes bare, small ones least of all. The openings show water between twigs, never
+  a thinner film. Only the inside of the bowl changes: its place, its climb on the side opposite the sun, the torn edge
+  and the joins stay. Laid beside `orbit_3_12s.png` and `orbit_3_28s.png` of `20261226_ice_clear_nine`, all eight views.
+
 **The ice on the bubbles and in their joins is the one of 23 Dec 2026** (`98ae1a2e9`; operator, 26 Dec, before the four
 rounds side by side: "The first image is better than all the work any of you have done"). It is the bar, and it stands:
 rough, separate, white crystals that branch, torn tips with water between them, on the caps and in a join alike. Its
