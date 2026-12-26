@@ -392,7 +392,7 @@ def test_negative_control_a_retained_route_keeps_every_retired_owner(vrig, monke
 
 # L7-a: the mode activation and the takeover's stored request are read by the Visualizer's admission, so a new owner
 # carries them with the flip (they were the audit's real unnamed leaves; a synthetic one stands for the rule now).
-_ADMISSION_REAL_LEAVES = ("mode_activation", "expanded_display_requested")
+_ADMISSION_REAL_LEAVES = ("mode_activation", "expanded_display_requested", "when_nothing_plays")
 # Geometry (position, monitor, viewport, Arrange) is never a rebuild class: the table names these as geometry leaves and
 # the retained owner is retargeted, so they join the flip's plan instead of rebuilding.
 _GEOMETRY_REAL_LEAVES = ("monitor", "position")
