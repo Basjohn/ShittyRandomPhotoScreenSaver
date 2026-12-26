@@ -111,6 +111,10 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
                             float(parameters["extruded_bubble_ice_dust"])) > 0.0)
         if parameters["extruded_bubble_ice"] else None,
         led=ice_leads(parameters),
+        drift_ice=pair("extruded_bubble_drift_ice") if parameters["extruded_bubble_ice"] and max(
+            *pair("extruded_bubble_ice_chunks"), float(parameters["extruded_bubble_ice_dust"])) > 0.0 else None,
+        leans=float(parameters["extruded_bubble_soft_tails"]) > 0.0 or bool(
+            parameters["extruded_bubble_ice"] and float(parameters["extruded_bubble_ice_dust"]) > 0.0),
         lumps=max(pair("extruded_bubble_ice_chunks")) if parameters["extruded_bubble_ice"] else 0.0,
     )
 

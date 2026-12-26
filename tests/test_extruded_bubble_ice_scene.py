@@ -85,7 +85,7 @@ def _leaving(*bubbles, clusters=(), breathing=(0.2, 0.6)):
     from rendering.native.extruded_bubble_values import ice_wakes
 
     records = tuple(float(v) for x, y, z, r, swell, who, cluster in bubbles for v in (x, y, z, r, 1.0, swell, who, cluster))
-    state = SimpleNamespace(bubbles=records, clusters=clusters, parameters=_parameters(breathing=list(breathing), small_pulse=[0.1, 0.2]))
+    state = SimpleNamespace(bubbles=records, clusters=clusters, leans=(), parameters=_parameters(breathing=list(breathing), small_pulse=[0.1, 0.2]))
     return state, bubble_instances(records), cluster_instances(records, clusters), ice_wakes
 
 
@@ -505,7 +505,7 @@ def test_drawn_a_lump_is_pale_and_lighter_than_the_water_behind_it(drawn):
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_a_lump_is_lit_on_the_side_toward_the_sun(drawn):
-    scene = {"identity": None, "frost": (0.0, 0.0), "light_type": "Sunlit Surface", "light_fixed": True, "tilt": 0.1}
+    scene = {"identity": None, "frost": (0.0, 0.0), "light_type": "Sunlit Surface", "light_fixed": True, "tilt": 0.1, "drift_ice": (0.0, 0.0)}      # the lumps this was measured on
     light = (drawn(1.0, ice_chunks=(1.0, 1.0), **scene) - drawn(1.0, ice_chunks=(0.0, 0.0), **scene)).sum(-1)
     lumps = np.abs(light) > 40
     # The sun stands over the water: the upper edges of the lumps beside their lower ones, a few pixels in.

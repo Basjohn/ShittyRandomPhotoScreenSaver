@@ -637,10 +637,24 @@ gets its control, works live and in every preset, and the preset only holds the 
         The ring left of the leader was a bead in its own trail, so that also settles Bead Size 1.3 inside the trails.
       - *Cost at 4K:* 6.65 to 6.69 ms (6.63 to 6.66 before), and 6.6 with main's cuts of ABI 96; the soft tails beside
         them take .06 ms more. Every other preset is the same to the bit.
-- [ ] **Everything follows the drift controls.** *As built:* the lumps go with the stream's speed and direction, but
-      their sway is a fixed one of their own (`one.sway`): neither Drift, Drift Direction nor any drift share reaches
-      them, and there is no slider for them. The fine free bubbles of Ice Dust and the lumps' trails follow none either.
-      *Wanted:* each hears Drift, and the lumps get their share as the other families have theirs.
+- [~] **Everything follows the drift controls** (built 27 Dec; films of before and after:
+      `.artifacts/evidence/visualizers/extruded_bubble/ice/20261227_drift_growth_dissolve/`).
+      - *The control:* Ice Chunk Drift (`drift_ice`) in Population Drift, beside the other shares, -1 to 2, 1 by
+        default. It moves the lumps, their dust and troughs and the finest free bubbles of Ice Dust. The large lumps
+        are carried a little less, and each keeps the small sway of its own.
+      - *How:* none of these is stored, so no place of theirs could be summed. All kinds of Drift are a few functions of
+        the time that a body mixes by its phase, so the simulation sums those once for all (`DriftCourse` in
+        `extruded_bubble_drift.py`), kept against how far the stream has come, as far back as the slowest lump travels.
+        A lump asks it for now and for when it set out, a grain of its dust for when it was shed. The record carries it
+        as `ice_course`; the shader has the same (`DRIFT_COURSE_GLSL`), so where a lump was a frame ago comes from the
+        same rows with that frame's `ice_drift`.
+      - *No side runs empty:* under Left, Right, Diagonal and the two swirls a lump sets out as far up the way, or as
+        much nearer to the axis, as Drift will take it in half its time.
+      - *Behind a bubble:* dust and soft tail lay straight down the stream and pointed another way than the wake trail
+        as soon as Drift was up. They now lie along the way Drift took the bubble (`leans`).
+      - *Left as it is:* the strings of beads have their own share, Free Microbubble Drift, which is 0 in every preset
+        that never raised it, this one too. With Drift high they go straight on while all else drifts.
+      - *Cost:* none to be measured at 4K, and none for a step of the simulation. Other presets are the same to the bit.
 - [ ] **The ice grows as a bubble travels.** *As built:* all bubbles share one level that follows the passage
       (`IceClock`): it climbs in the first eight seconds or so of a song and then hardly moves, and a new bubble arrives
       as frozen as the old ones, so nobody sees it grow. *Wanted:* a bubble sets out nearly clear and freezes on its

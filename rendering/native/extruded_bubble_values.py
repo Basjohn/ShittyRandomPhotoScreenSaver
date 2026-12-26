@@ -431,9 +431,9 @@ def _has_tail(ident: int, share: float) -> bool:
     return trails(ident, share)
 
 
-def soft_tails(wakes, held, share: float, stream):
-    """The rows of the bubbles with a soft tail at Soft Tails ``share``, laid straight down the stream behind the bubble as it is
-    drawn, and as much shorter as it is drawn smaller. ``held``: ``wakes``, held small. A row says how strong its tail is where a
+def soft_tails(wakes, held, share: float, stream, leans=None):
+    """The rows of the bubbles with a soft tail at Soft Tails ``share``, laid straight behind the bubble as it is drawn, down the
+    stream and aside by as much as Drift has carried it (``leans_of``: as its dust), and as much shorter as it is drawn smaller. ``held``: ``wakes``, held small. A row says how strong its tail is where a
     trail's says that there is one. The simulation keeps these bubbles' way for the length alone: a trail's path sways and the
     water drifts, so of a large slow bubble tail and dust pointed two ways."""
     import numpy as np
@@ -449,7 +449,11 @@ def soft_tails(wakes, held, share: float, stream):
     chain = np.concatenate([rows[:, None, :3], path], 1)
     smaller = rows[:, 7] / np.maximum(wakes[:, 7], 1e-6)
     behind = np.cumsum(np.linalg.norm(np.diff(chain, axis=1), axis=2), 1) * smaller[:, None]
-    rows[:, WAKE_PATH:] = (rows[:, None, :3] - behind[..., None] * np.asarray(stream, np.float32)).reshape(len(rows), -1)
+    goes = np.asarray(stream, np.float32)[None, :]
+    if leans:
+        goes = goes + np.asarray([leans.get(who, _UPRIGHT) for who in wakes[:, 4].tolist()], np.float32)
+        goes /= np.maximum(np.linalg.norm(goes, axis=1, keepdims=True), 1e-6)
+    rows[:, WAKE_PATH:] = (rows[:, None, :3] - behind[..., None] * goes[:, None, :]).reshape(len(rows), -1)
     rows[:, WAKE_SPACING] *= smaller
     rows[:, 8] = min(1.0, 1.5 * share)
     return rows
@@ -569,9 +573,27 @@ def lantern_look(parameters) -> dict[str, Any]:
             "lantern_front@lanterns_behind": 0.0, "lantern_front@lanterns_front": 1.0}
 
 
+@functools.lru_cache(maxsize=1)
+def _still_course() -> bytes:
+    from widgets.spotify_visualizer.extruded_bubble_drift import DriftCourse
+
+    return DriftCourse().rows()
+
+
 #: A row of the bubbles that leave a trail of ice dust: its place and its radius at rest; who it is, how much of it is there,
-#: its radius as drawn, and how much smaller it is drawn for standing near the eye.
-ICE_WAKE_FLOATS, LEAST_WAKE = 8, 0.6
+#: its radius as drawn, and how much smaller it is drawn for standing near the eye; how far aside Drift takes it a unit of the
+#: stream (``leans``), and one free.
+ICE_WAKE_FLOATS, LEAST_WAKE = 12, 0.6
+
+
+_UPRIGHT = (0.0, 0.0, 0.0)
+
+
+def leans_of(state: Any) -> dict[float, tuple[float, float, float]]:
+    """Of each bubble, by who it is, how far aside Drift takes it while the stream takes it a unit on: what it leaves behind lies
+    along the way it came (the simulation's ``leans``)."""
+    held = state.leans
+    return {held[i]: held[i + 1:i + 4] for i in range(0, len(held), 4)}
 
 
 def ice_wakes(state: Any, shells, clusters):
@@ -595,6 +617,9 @@ def ice_wakes(state: Any, shells, clusters):
             who = int(formation[1 + place])
             rows[who, :3], rows[who, 5], rows[who, 6] = held[4 * place:4 * place + 3], held[16 + place], held[4 * place + 3]
             rows[who, 7] = held[4 * place + 3] / max(records[who, 3], 1e-6)
+    leans = leans_of(state)
+    if leans and len(rows):
+        rows[:, 8:11] = [leans.get(who, _UPRIGHT) for who in records[:, 6].tolist()]
     return rows[(rows[:, 3] > 0.0) & (rows[:, 5] > 0.0)]
 
 
@@ -729,7 +754,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes, pale=False)
     rows = {"shells": shells[:eb._SHELL_CAPACITY],
             "wakes": wakes[:eb.MAX_BUBBLES * 2],
-            "soft_tails": soft_tails(came, wakes, scene["soft_tails"], state.stream)[:eb.MAX_BUBBLES * 2],
+            "soft_tails": soft_tails(came, wakes, scene["soft_tails"], state.stream, leans_of(state))[:eb.MAX_BUBBLES * 2],
             "clusters": clusters[:eb._CLUSTER_CAPACITY],
             "proxies": glint_proxies(shells, knobs["sun_below"], float(knobs["proxy_power"]),
                                      light_source=(knobs["light_source"] if _positional(knobs) else None)
@@ -737,6 +762,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     rows["lantern_glass"] = lantern_glass(rows["shells"], rows["clusters"]) if state.lanterns else np.empty((0, 4), np.float32)
     rows["ice_wakes"] = ice_wakes(state, shells, clusters)[:eb.MAX_BUBBLES] if "dust" in iced else np.empty((0, ICE_WAKE_FLOATS), np.float32)
     streams = {name: np.ascontiguousarray(r, dtype=np.float32).tobytes() for name, r in rows.items()}
+    streams["ice_course"] = (state.ice_course or _still_course()) if iced & {"lumps", "dust"} else b""
     shell_count, cluster_count, wake_count = len(rows["shells"]), len(rows["clusters"]), len(rows["wakes"])
 
     # The drift layout the draws read (``drift_layout``: every live family, chain rows first).

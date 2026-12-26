@@ -420,14 +420,15 @@ class DriftStream:
 # how far the beads, the snow and the specks have come is a ``steady_clock``'s two numbers. Version 10: so is how far the
 # surface has gone and the kelp's sway, whose phase is a field of its own. Version 11: so are the scene's time, the
 # wakes' and the shimmer. Version 12: so is how far the lanterns' chains have swum. Version 13 (N6.8): how far the drifting ice
-# has come and turned. Version 14 (N6.8): the bubbles that leave a trail of ice dust. A change to the fields or the layout is a new version.
+# has come and turned. Version 14 (N6.8): the bubbles that leave a trail of ice dust. Version 15 (N6.8): the bubbles with a soft tail. Version 16
+# (N6.8): what Drift has done to the ice that is never stored, and how far aside it takes each bubble that leaves ice dust. A change to the fields or the layout is a new version.
 
 from core.visualizer_engine.native_schema import (  # noqa: E402
     NativeLayout, NativeSchema, native_schema_id, validate_record_head)
 from core.visualizer_engine.packet_abi import MODE_CODES  # noqa: E402
 
 MODE_ID = "extruded_bubble"
-VERSION = 15
+VERSION = 16
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647
@@ -444,17 +445,19 @@ def _capacities() -> dict[str, int]:
     from core.constants.extruded_bubble_world import WAKE_STRIDE
     from rendering.gl_programs.extruded_bubble_scene import CLUSTER_FLOATS, CLUSTER_ICE, PROXY_FLOATS, SHELL_FLOATS, SHELL_ICE
     from rendering.native.extruded_bubble_values import ICE_WAKE_FLOATS, LANTERN_GLASS
+    from widgets.spotify_visualizer.extruded_bubble_drift import COURSE_PLACES
     from widgets.spotify_visualizer.extruded_bubble_simulation import MAX_BUBBLES
 
     return {"shells": _rows_of_either(MAX_BUBBLES, SHELL_FLOATS, SHELL_ICE), "clusters": _rows_of_either(MAX_BUBBLES // 2, CLUSTER_FLOATS, CLUSTER_ICE),
             "proxies": MAX_BUBBLES * PROXY_FLOATS, "wakes": MAX_BUBBLES * 2 * WAKE_STRIDE, "lantern_glass": 4 * LANTERN_GLASS,
-            "ice_wakes": MAX_BUBBLES * ICE_WAKE_FLOATS, "soft_tails": MAX_BUBBLES * 2 * WAKE_STRIDE}
+            "ice_wakes": MAX_BUBBLES * ICE_WAKE_FLOATS, "soft_tails": MAX_BUBBLES * 2 * WAKE_STRIDE,
+            "ice_course": 4 + 16 * (1 + COURSE_PLACES)}
 
 
 CAPACITIES = _capacities()
 #: The float streams, in the program's order (``extruded_bubble_program.INSTANCE_STREAMS``, ``wakes``, the bubbles the
-#: lanterns go round, those that leave ice dust and those with a soft tail).
-INSTANCE_STREAM_NAMES = ("shells", "clusters", "proxies", "wakes", "lantern_glass", "ice_wakes", "soft_tails")
+#: lanterns go round, those that leave ice dust and those with a soft tail) and the ice's drift.
+INSTANCE_STREAM_NAMES = ("shells", "clusters", "proxies", "wakes", "lantern_glass", "ice_wakes", "soft_tails", "ice_course")
 
 
 def field_kind(glsl_type: str, numbers: int) -> tuple[str, int]:

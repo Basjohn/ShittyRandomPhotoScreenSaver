@@ -2035,7 +2035,7 @@ _EXTRUDED_BUBBLE = ModeSettings(
                tooltip='Set how much of each wake trail shows: its sheet of water and the strands in it. Its beads stay as they are. 1 shows a trail as strong as Wake Trails makes it, 0 leaves only the beads. Soft Tails are not changed.'),
         Slider("extruded_bubble_soft_tails", "Soft Tails:", 0.0, 1.0, bucket="bubbles",
                needs=Needs(VULKAN, off=0.0, optional=True),
-               tooltip='Let bubbles trail a short soft glow of stirred water: without edges or beads, brightest at the bubble and straight down the stream, where Wake Trails are long clear sheets along the way it came. A bubble can have both. Higher values give more bubbles a tail and, up to two thirds, make it stronger. 0 draws none.'),
+               tooltip='Let bubbles trail a short soft glow of stirred water: without edges or beads, brightest at the bubble and straight behind it, where Wake Trails are long clear sheets along the way it came. A bubble can have both. Higher values give more bubbles a tail and, up to two thirds, make it stronger. 0 draws none.'),
         Slider("extruded_bubble_wake_tint", "Wake Tint:", 0.0, 1.0, bucket="bubbles",
                tooltip="Colour the fine strands of the wake trails and the soft tails with the Light Colour instead of their own cyan and violet glass tint. 0 keeps the glass tint."),
         Slider("extruded_bubble_doublets", "Doublets:", 0.0, 1.0, bucket="bubbles",
@@ -2076,6 +2076,10 @@ _EXTRUDED_BUBBLE = ModeSettings(
               tooltip="Fused bubbles' share of Drift, moving each joined group as one: 1 follows it fully, 2 doubles "
                       "it, 0 stays with the stream, below 0 goes the other way. Quiet passages use the left handle, "
                       "loud ones the right."),
+        Range("extruded_bubble_drift_ice", "Ice Chunk Drift:", -1.0, 2.0, bucket="drift", suffix="x", when=_EB_ICE,
+              tooltip="The ice chunks' share of Drift, with the dust behind them and the finest bubbles of Ice Dust: 1 "
+                      "follows it fully, 2 doubles it, 0 stays with the stream, below 0 goes the other way. Large "
+                      "chunks are carried a little less. Quiet passages use the left handle, loud ones the right."),
         Range("extruded_bubble_drift_chains", "Free Microbubble Drift:", -1.0, 2.0, bucket="drift", suffix="x",
               tooltip="Free microbubbles' share of Drift (the rising chains and their plumes): 1 follows it fully, 2 "
                       "doubles it, 0 stays with the stream, below 0 goes the other way. Wakes follow their own bubble "

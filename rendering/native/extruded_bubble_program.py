@@ -136,13 +136,14 @@ def ice_fields() -> list[str]:
     """The record's fields the ice alone reads: the program without it reads none of them."""
     from rendering.native.extruded_bubble_values import ICE_FIELDS
 
-    return [*ICE_FIELDS, "frost_step", "ice_wakes", used_field("ice_wakes"), "ice_wake_grains"]
+    return [*ICE_FIELDS, "frost_step", "ice_wakes", used_field("ice_wakes"), "ice_wake_grains", "ice_course", used_field("ice_course")]
 
 
 def _unread_ice(frost: bool, sheet: bool, lumps: bool, dust: bool) -> list[str]:
     """Those of them no part of the ice that is drawn reads."""
     read = ({"ice_now"} if frost or sheet or lumps or dust else set()) | ({"frost_step"} if frost or sheet else set())
     read |= ({"ice_drift"} if sheet or lumps or dust else set()) | ({"ice_wakes", used_field("ice_wakes"), "ice_wake_grains"} if dust else set())
+    read |= {"ice_course", used_field("ice_course")} if lumps or dust else set()
     return [name for name in ice_fields() if name not in read]
 
 
@@ -192,6 +193,10 @@ def _sheet(pack) -> tuple:
             tuple(PassSampler(sampler, image, filter="linear", wrap="repeat") for sampler, image in ((sheet.SHEET_SAMPLER, name), (sheet.LIGHT_SAMPLER, light))))
 
 
+#: What Drift has done to all that is never stored of the drifting ice, its trails and the finest bubbles (``DriftCourse``).
+_COURSE = ("EbIceCourse", "ice_course")
+
+
 def _lumps(pack, body, light, shafts):
     """The drifting ice (``rendering.gl_programs.extruded_bubble_ice_lumps``): the lumps, into the scene after the water."""
     from rendering.gl_programs.extruded_bubble_ice_lumps import LUMPS, LUMP_VERTICES
@@ -199,7 +204,7 @@ def _lumps(pack, body, light, shafts):
 
     return ModePass("ice_lumps", pack("eb_lumps.frag"), "replace", target=SCENE, samplers=(shafts,),
                     outputs=(PassOutput(True, body), PassOutput(True, light)), depth_test="less", depth_write=True,
-                    geometry=PassGeometry(pack("eb_lumps.vert"), vertices=LUMP_VERTICES, instances=LUMPS))
+                    geometry=PassGeometry(pack("eb_lumps.vert"), vertices=LUMP_VERTICES, instances=LUMPS, storage=(_COURSE,)))
 
 
 def _troughs(pack) -> tuple:
@@ -211,23 +216,21 @@ def _troughs(pack) -> tuple:
     return (CapturePass("ice_water", SCENE),
             ModePass("ice_troughs", pack("eb_lump_trough.frag"), "premultiplied", target=SCENE, samplers=(PassSampler("uBackground", f"{SCENE}.capture_colour", filter="linear"),),
                      outputs=(PassOutput(True, "premultiplied"), PassOutput(False)), depth_test="less",
-                     geometry=PassGeometry(pack("eb_lump_trough.vert"), topology="triangle_strip", vertices=2 * (TROUGH_PIECES + 1), instances=LUMPS)))
+                     geometry=PassGeometry(pack("eb_lump_trough.vert"), topology="triangle_strip", vertices=2 * (TROUGH_PIECES + 1), instances=LUMPS, storage=(_COURSE,))))
 
 
 def _ice_dust(pack, light, card: str, lumps: bool, solid: bool) -> tuple:
-    """The trails of dust and tiny bubbles in the water behind each lump and each bubble, on the card with the other specks;
-    and the stream of the bubbles that leave them."""
+    """The trails of dust and tiny bubbles in the water behind each lump and each bubble, on the card with the other specks."""
     from rendering.gl_programs.extruded_bubble_ice_lumps import DUST_INSTANCES
-    from rendering.native.mode import ModePass, ModeStream, PassGeometry, PassOutput
+    from rendering.native.mode import ModePass, PassGeometry, PassOutput
 
     def trail(name, vertex, instances, storage=()):
         return ModePass(name, pack("eb_ice_dust.frag"), light, target=card, outputs=(PassOutput(True, light), PassOutput(True, light)),
                         depth_test="less" if solid else None,
-                        geometry=PassGeometry(pack(vertex), topology="triangle_strip", vertices=4, instances=instances, storage=storage))
+                        geometry=PassGeometry(pack(vertex), topology="triangle_strip", vertices=4, instances=instances, storage=(_COURSE, *storage)))
 
-    return ([*([trail("ice_dust", "eb_lump_dust.vert", DUST_INSTANCES)] if lumps else []),
-             trail("ice_wakes", "eb_ice_wakes.vert", "ice_wake_grains", (("EbIceWakes", "ice_wakes"),))],
-            [ModeStream("ice_wakes", "ice_wakes", "storage", used=used_field("ice_wakes"))])
+    return [*([trail("ice_dust", "eb_lump_dust.vert", DUST_INSTANCES)] if lumps else []),
+             trail("ice_wakes", "eb_ice_wakes.vert", "ice_wake_grains", (("EbIceWakes", "ice_wakes"),))]
 
 
 def _lanterns(pack, light, card: str, habitat: bool) -> tuple:
@@ -453,7 +456,8 @@ def program(variant: tuple) -> dict:
                         samplers=(PassSampler("uSource", f"{SHAFTS_B}.colour", **linear),))]
     lumps = [*_troughs(qsb), _lumps(qsb, replace, light, shafts)] if "lumps" in flags else []
     solid = habitat or bool(lumps) or bool(bodies)           # what is drawn after it is tested against what stands there
-    dust, dust_streams = _ice_dust(qsb, light, card, bool(lumps), solid) if "dust" in flags else ([], [])
+    dust = _ice_dust(qsb, light, card, bool(lumps), solid) if "dust" in flags else []
+    dust_streams = [ModeStream(name, name, "storage", used=used_field(name)) for name, read in (("ice_wakes", dust), ("ice_course", dust or lumps)) if read]
     # The scene: colour replaced and emission added (``SceneTarget.emission_writes``); the scope leaves the depth test
     # off, so neither the backdrop nor the specks write depth. The Kelp Habitat alone does: with it drawn the backdrop
     # and the specks are tested against it, as the glass always is.

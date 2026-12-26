@@ -65,7 +65,7 @@ LAYOUT = Layout(PREFIX, (
         Panel("Lanes", "ribbons", "Where the stream runs", (
             "emission_geometry", "stream_lanes", "lane_count", "stream_wander", "columns")),
         Panel("Population Drift", "wave", "Each population's drift", (
-            "drift_large", "drift_small", "drift_fused", "drift_chains", "drift_snow", "drift_specks", "sway")))),
+            "drift_large", "drift_small", "drift_fused", "drift_ice", "drift_chains", "drift_snow", "drift_specks", "sway")))),
     Page("reactivity", "Reactivity", "bolt",
          "How the music moves the bubbles: breathing, pulse and calm, and the audio analysis feeding them.", (
         Panel("Reaction", "bolt", "Breathing and pulse", (

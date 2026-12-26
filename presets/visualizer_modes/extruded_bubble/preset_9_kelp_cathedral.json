@@ -62,6 +62,10 @@
                     1.0,
                     1.0
                 ],
+                "extruded_bubble_drift_ice": [
+                    1.0,
+                    1.0
+                ],
                 "extruded_bubble_drift_large": [
                     1.0,
                     1.0

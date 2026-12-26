@@ -1255,6 +1255,7 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'extruded_bubble_drift_chains': [0.0, 0.0],
                                     'extruded_bubble_drift_direction': 'Wander',
                                     'extruded_bubble_drift_fused': [1.0, 1.0],
+                                    'extruded_bubble_drift_ice': [1.0, 1.0],
                                     'extruded_bubble_drift_large': [1.0, 1.0],
                                     'extruded_bubble_drift_small': [1.0, 1.0],
                                     'extruded_bubble_drift_snow': [0.0, 0.0],
