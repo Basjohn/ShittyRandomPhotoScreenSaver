@@ -1176,7 +1176,7 @@ or how loud it was.
   controls the word is fixed, so what passed once passes again.
 - **They end by count and by time.** For each kind of file 200 are damaged, in 4 s at most; under the memory checker
   1,500 in 30 s at most. Whichever comes first ends them, and the report says when it was the time. One file takes
-  about a millisecond, twelve under the checker.
+  about a millisecond, about four under the checker.
 - **The damage gets through.** In every second file the checksums of FLAC, Ogg and WavPack are made right again behind
   it. Otherwise most of it would end there and never reach a decoder. Monkey's Audio needs that not: its checksum is
   the one of the finished sound, so everything has seen the damage by then.
