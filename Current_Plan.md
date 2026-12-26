@@ -120,8 +120,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ## 1. Order of work (strict)
 
-- **Where it stands (25 Dec, night):** 5.2.1 is public since 24 Dec, Concrete Rain included. **No further product build
-  without the operator's word,** and none while a significant bug is open ([the
+- **Where it stands (26 Dec, evening):** 5.2.1 is public since 24 Dec, Concrete Rain included. **No further product
+  build without the operator's word,** and none while a significant bug is open ([the
   rule](Docs/Guides/Orchestrator_Handbook.md#7-hard-limits-the-lead-keeps)); core and audio module builds go on as the
   work needs them. Not seen in any built product: a resize with DLSS or FSR, the Visualizer without a Media card, the
   Steam switch, the Theme Studio's window (its Vulkan picture reads back blank), the installers, the Linux packages. In
@@ -132,12 +132,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
-- **While the operator was away (26 Dec, night; back since noon):** the lead and the Visual Auditor judged for them,
-  could merge and push, and owed them one comparison of the theme shadows. So the lead and the Visual Auditor decide
-  together, the dark themes' shadows and the near-black panels included; everything that passes both looks and its tests
-  is merged and pushed. Still their word alone: what is closed (the ice on the bubbles, the glass), reactivity, sound, a
-  product build. Kept ready for their return: the shadows before and after, four pages
-  (`.artifacts/evidence/settings/20261226_dark_shadows_series/`).
+- **At work now (operator, 26 Dec, evening):** the ice and the core, one builder each. The player's Night Mode and the
+  code-only line wait: 27 % of the week was used 18 hours into it, and the player's slot pauses first. They go on, in
+  their order, once the use is back on the week's pace. The operator was offered the player itself earlier and kept the
+  order: Night Mode, the fixed level, FFmpeg out, HE-AAC, then the player.
+- **Shown to the operator, no reaction yet (never nag):** Sphere's line gloss and single blocks; the dark themes'
+  shadows (`.artifacts/evidence/settings/20261226_dark_shadows_series/`); System Stats over the fullscreen Visualizer;
+  Idle or Pause with a real player running; the strip that tells shaders are being prepared, and the line on the card;
+  the ice as it is in main.
 - **What waits for an answer from the operator (never nag):** whether each bubble also starts clear and freezes as it
   rises (on a yes: an own Studio setting, old ice never regrown); a page of general lessons from Concrete Rain, offered;
   pictures without a reaction yet (Crescent Gap, the slots' previews, the Settings pages' alignment, the alley's smooth
