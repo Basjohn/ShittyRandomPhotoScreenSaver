@@ -1,15 +1,17 @@
 """What the native core recorded in a frame, counted in C++ where it records it (ABI 94; ``native/core/src/frame_work.h``).
 
 Passes, draws, dispatches, uploads and what else the core hands the GPU, per window and always on: ``Host.work_counts()``
-gives how many frames recorded anything, the last of them, all of them, and each surface's share by its item's label (a
-mode, a preset, a transition). They are the core's own: Qt Quick's cards, texts and shadows stand in none of them.
+gives how many frames had work, the last of them, all of them, and each surface's share by its item's label (a mode, a
+preset, a transition). They are the core's own: Qt Quick's cards, texts and shadows stand in none of them.
 
 Two readings give the work between them exactly (:meth:`Work.since`), and the same content records the same work whatever
-else is on screen or the machine does: that is the proof that an addition costs the other modes nothing.
+else is on screen or the machine does: that is the proof that an addition costs the other modes nothing. A record that
+drew, computed, copied and sent nothing (a content waits, warms or keeps its picture) is therefore counted nowhere, not
+even its barrier: how often that happens is the machine's.
 
 With a frame trace on, each window's totals go into it at a presented frame, those that changed
 (``FrameTraceEvent.NATIVE_FRAME_WORK``; revision: the window's frames with work; auxiliary: :func:`packed`). They are
-totals, so a frame whose drain came late or never is not lost, and :func:`per_frame_between` reads any stretch of it.
+totals, so a frame whose drain came late or never is not lost, and :func:`work_between` reads any stretch of it.
 """
 from __future__ import annotations
 
@@ -28,7 +30,7 @@ assert len(NAMES) <= 1 << _WHICH_BITS
 
 @dataclass(frozen=True)
 class Work:
-    """``frames``: how many recorded anything; ``last``: that of them which came last; ``total``: all of them."""
+    """``frames``: how many had work; ``last``: that of them which came last; ``total``: all of them."""
 
     frames: int
     last: dict[str, int]
@@ -40,7 +42,7 @@ class Work:
                     {name: value - before.total[name] for name, value in self.total.items()})
 
     def per_frame(self) -> dict[str, float]:
-        """The totals over the frames; empty when none recorded anything."""
+        """The totals over the frames; empty when none had work."""
         return {name: value / self.frames for name, value in self.total.items()} if self.frames else {}
 
 
@@ -99,8 +101,21 @@ class TraceDrain:
                 self._written[which] = total
 
 
-def per_frame_between(records: Iterable[tuple[int, int, int, int]], start: int, stop: int) -> dict[int, dict[str, float]]:
-    """``{screen: {"frames": how many, count: its work a frame, ...}}`` of the stretch ``[start, stop)`` of a trace.
+def _usual(steps: list[tuple[int, list[int]]], frames: int, which: int) -> float:
+    """One count of the middle frame: half the ``frames`` had no more, half no less. A reading of several frames (its
+    drain came late) stands for each of them."""
+    seen = 0
+    for value, passed in sorted((work[which] / passed, passed) for passed, work in steps):
+        seen += passed
+        if seen * 2 >= frames:
+            return value
+    return 0.0
+
+
+def work_between(records: Iterable[tuple[int, int, int, int]], start: int, stop: int) -> dict[int, dict[str, Any]]:
+    """``{screen: {"frames": how many, "usual": {count: ...}, "total": {count: ...}}}`` of the stretch ``[start, stop)`` of
+    a trace: what its middle frame recorded, and all of its frames together. The two apart, for what comes once (a mesh,
+    a picture and its levels) stands in the total and in no usual frame, whatever number of frames it is met among.
 
     ``records``: (time, screen, revision, auxiliary) of the ``NATIVE_FRAME_WORK`` records in time order. Those of one
     number of frames are one reading, and a total they do not name stands as it was. A window made again counts from
@@ -118,22 +133,21 @@ def per_frame_between(records: Iterable[tuple[int, int, int, int]], start: int, 
             run[-1][2][which] = total
         else:
             run.append((int(time), int(frames), {**(run[-1][2] if run else {}), which: total}))
-    out: dict[int, dict[str, float]] = {}
+    out: dict[int, dict[str, Any]] = {}
     for screen, held in runs.items():
-        done, work = 0, [0] * len(NAMES)
+        steps: list[tuple[int, list[int]]] = []                # the frames of each reading, and their work
         for run in held:
             inside = [reading for reading in run if reading[0] < stop]
-            if not inside or inside[-1][0] < start:
-                continue
-            _time, first, before = next((r for r in reversed(inside) if r[0] < start), inside[0])
-            _time, last, now = inside[-1]
-            done += last - first
-            for which, total in now.items():
-                work[which] += total - before.get(which, 0)
+            first = max((k for k, reading in enumerate(inside) if reading[0] < start), default=0)
+            steps += [(frames - before_frames, [now.get(which, 0) - before.get(which, 0) for which in range(len(NAMES))])
+                      for (_, before_frames, before), (_, frames, now) in zip(inside[first:], inside[first + 1:])]
+        done = sum(passed for passed, _work in steps)
         if done:
-            out[screen] = {"frames": done, **{name: round(value / done, 2) for name, value in zip(NAMES, work)}}
+            out[screen] = {"frames": done,
+                           "usual": {name: _usual(steps, done, which) for which, name in enumerate(NAMES)},
+                           "total": {name: sum(work[which] for _passed, work in steps)
+                                     for which, name in enumerate(NAMES)}}
     return out
 
 
-__all__ = ["NAMES", "Share", "TraceDrain", "WindowWork", "Work", "packed", "per_frame_between", "unpacked",
-           "window_work"]
+__all__ = ["NAMES", "Share", "TraceDrain", "WindowWork", "Work", "packed", "unpacked", "window_work", "work_between"]

@@ -156,19 +156,30 @@ def test_a_stretch_of_the_trace_gives_its_own_work_a_frame():
                        (20, 0, 3, {"draws": 56}), (30, 0, 4, {"draws": 59}), (40, 0, 6, {"draws": 65, "readbacks": 1}),
                        (31, 1, 7, {"draws": 900}), (41, 1, 8, {"draws": 1000}))
     records.sort(key=lambda record: record[0])
-    got = fw.per_frame_between(records, 20, 45)
-    assert got[0]["frames"] == 4 and got[0]["draws"] == 3.0 and got[0]["mip_chains"] == 0.0 and got[0]["readbacks"] == 0.25
+    got = fw.work_between(records, 20, 45)
+    assert got[0]["frames"] == 4 and set(got[0]["total"]) == set(got[0]["usual"]) == set(fw.NAMES)
+    assert {name: value for name, value in got[0]["total"].items() if value} == {"draws": 12, "readbacks": 1}
     # The other screen's first reading stands inside the stretch: what it held before is not this stretch's.
-    assert got[1]["frames"] == 1 and got[1]["draws"] == 100.0
-    assert fw.per_frame_between(records, 12, 45)[0]["draws"] == 12.4             # the control: with the warm-up in it
-    assert fw.per_frame_between(records, 50, 90) == {}                 # nothing recorded there: no screen, never zeros
+    assert got[1]["frames"] == 1 and got[1]["total"]["draws"] == 100
+    assert fw.work_between(records, 12, 45)[0]["total"]["draws"] == 62            # the control: with the warm-up in it
+    assert fw.work_between(records, 50, 90) == {}                      # nothing recorded there: no screen, never zeros
+
+
+def test_a_usual_frame_holds_what_every_frame_does_and_not_what_came_once():
+    frames = [(10 * k, 0, k, {"draws": 3 * k + (50 if k > 4 else 0), "mip_chains": int(k > 4)}) for k in range(1, 12)]
+    got = fw.work_between(_records(*frames), 15, 200)[0]
+    assert got["frames"] == 10 and got["total"]["draws"] == 80 and got["total"]["mip_chains"] == 1
+    assert got["usual"]["draws"] == 3 and got["usual"]["mip_chains"] == 0
+    # A drain that came once for five frames is five frames of its work, never one of all of it.
+    late = fw.work_between(_records(*frames[:5], frames[9], frames[10]), 15, 200)[0]
+    assert late["frames"] == 10 and late["total"] == got["total"] and late["usual"]["draws"] == 3
 
 
 def test_a_window_made_again_counts_from_zero_and_nothing_is_taken_away():
     records = _records((10, 0, 100, {"draws": 300}), (20, 0, 110, {"draws": 330}),
                        (30, 0, 1, {"draws": 3}), (40, 0, 11, {"draws": 33}))
-    got = fw.per_frame_between(records, 15, 50)
-    assert got[0]["frames"] == 20 and got[0]["draws"] == 3.0
+    got = fw.work_between(records, 15, 50)
+    assert got[0]["frames"] == 20 and got[0]["total"]["draws"] == 60 and got[0]["usual"]["draws"] == 3
 
 
 # ------------------------------------------------------------------------------------------------------------ the built core

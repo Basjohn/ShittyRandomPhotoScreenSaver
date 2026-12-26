@@ -233,12 +233,15 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   `Host.work_counts()` (`rendering/native/frame_work.py`) reads them. Otherwise than designed:
   - A window's surfaces keep the tally, not its frame driver, so a driver attached again goes on with the same
     numbers. Any thread reads it whole, as of one frame, without a lock.
-  - A frame that recorded nothing is no frame: at rest the last one stands, and what a frame costs stays readable.
+  - A frame without work is no frame: at rest the last one stands, and what a frame costs stays readable. A record
+    that only readied its target and handed back an empty batch (a content waits, warms or keeps its picture) has no
+    work and is counted nowhere, its barrier neither: how often that happens is the machine's (the audit of 26 Dec).
   - The trace takes the totals when they changed, not the last frame. A reader that comes late loses nothing, and
-    whatever lies between two readings is divided by the frames in it.
+    whatever lies between two readings gives the usual frame's work and the total (`work_between`).
   - The bytes are counted by the wrappers of each upload, for a batch cannot be asked what it carries.
-  - The matrix of the live saver has no control beside it any more: each row keeps the core's work a frame, and two
-    runs of one row have "the same work" or are told what differs. That is what the control was there to say.
+  - The matrix of the live saver has no control beside it any more: each row keeps the core's work, and two
+    runs of one row have "the same work" or are told what differs. That is what the control was there to say. What came
+    once in the window (a mesh, a picture's levels) is not held against the number of frames the machine managed.
 - **Proof, 26 Dec:** `native/core/python/frame_work_check.py` on Vulkan (validated) and OpenGL: a cube worked out by
   hand gives exactly its passes, draws and copies, and an item's line is the same alone and beside another. The count
   itself does not show: a record of Extruded Bubble's shape takes 105 to 108 microseconds before and 104 after (the
@@ -264,8 +267,9 @@ Answers D6 of the Python audit and [SideDefects](../Tasks/SideDefects.md) "The l
   JSON once and come back with the number of their shape; while names, shapes and program stay, a tick sends the numbers
   alone (`composite_mode_numbers`), and a kept list (`SettingPlaces`) says where each goes. Another
   shape, another program or a value the list has no place for takes the whole way. A number the core refuses changes
-  nothing. The build's generation rises only with names, shapes, the program, or a number a build reads (a storage
-  buffer's size, the level the defocus reads).
+  nothing, and it asks every setting so, also one that each pass has a value of its own for.
+  The build's generation rises only with names, shapes, the
+  program, or a number a build reads (a storage buffer's size, the level the defocus reads).
 - **Before and after, of one tick on the GUI thread,** microseconds, median and the 99th of 100 (240 frames, hidden
   Vulkan host, 2560 x 1440). Both cores ran in turn, before, after, after, before, with the machine to themselves; the
   table has the quieter run of each (`.artifacts/evidence/native_core/core_count/20261226_pairs`):

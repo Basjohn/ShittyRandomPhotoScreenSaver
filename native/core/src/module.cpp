@@ -4321,7 +4321,7 @@ PyMethodDef methods[] = {
       "phase_stamps.h FramePhase; ns: monotonic_ns's clock)." },
     { "host_work_counts", host_work_counts, METH_VARARGS,
       "(handle) -> (frames, last, total, [(kind, label, frames, last, total), ...]): ABI 94, what the core recorded in "
-      "the window's frames (frame_work.h FrameWork::Count's order): how many recorded anything, the last of them, all "
+      "the window's frames (frame_work.h FrameWork::Count's order): how many had work, the last of them, all "
       "of them, and the share of each surface (content, background) and backdrop on it now." },
     { "monotonic_ns", monotonic_ns, METH_NOARGS,
       "() -> int: the clock the phase stamps use, the one time.perf_counter_ns reads." },

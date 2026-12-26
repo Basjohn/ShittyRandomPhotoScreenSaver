@@ -364,12 +364,23 @@ def test_compare_flags_rows_measured_under_different_conditions():
     assert any("other processes" in n for n in notes) and any("GPU clock" in n for n in notes)
 
 
+def _work(frames, *, once=None, seldom=None, **usual):
+    """A window of ``frames``, each with the usual work; ``once``: beside it in the whole window; ``seldom``: beside it
+    in one frame of ten."""
+    once, seldom = once or {}, seldom or {}
+    names = {**usual, **once, **seldom}
+    return {"frames": frames, "usual": {name: usual.get(name, 0) for name in names},
+            "total": {name: usual.get(name, 0) * frames + once.get(name, 0) + seldom.get(name, 0) * frames // 10
+                      for name in names}}
+
+
 def test_a_rows_work_is_its_control_a_moved_time_is_judged_beside_what_the_core_recorded():
-    work = {"frames": 1500, "render_passes": 6.0, "draws": 12.0, "upload_bytes": 4000.0, "dispatches": 0.0}
-    more = dict(work, frames=1400, draws=15.0, dispatches=2.0, upload_bytes=4010.0)      # 0.25 % more bytes: the same
+    usual = {"render_passes": 6, "draws": 12, "upload_bytes": 4000, "dispatches": 0}
+    work = _work(1500, **usual)
+    more = _work(1400, **dict(usual, draws=15, dispatches=2, upload_bytes=4010))         # 0.25 % more bytes: the same
     old = _baseline("o", {"slower": _row(render_median_ms=2.0, core_work=work), "grown": _row(core_work=work),
                           "uncounted": _row(core_work=None)})
-    new = _baseline("n", {"slower": _row(render_median_ms=4.0, core_work=dict(work, frames=1200)),
+    new = _baseline("n", {"slower": _row(render_median_ms=4.0, core_work=_work(1200, **usual)),
                           "grown": _row(core_work=more), "uncounted": _row(core_work=work)})
     report = pack.compare_baselines(old, new)
     assert report["rows"]["slower"]["render_median_ms"]["verdict"] == "worse" and report["work"]["slower"] == []
@@ -382,9 +393,35 @@ def test_a_rows_work_is_its_control_a_moved_time_is_judged_beside_what_the_core_
     assert "the same" in table["slower"] and "dispatches 0->2" in table["grown"] and "not counted" in table["uncounted"]
 
 
+@pytest.mark.parametrize("frames", (900, 1350, 1500, 2700))
+def test_the_same_content_is_the_same_work_however_many_frames_the_machine_managed(frames):
+    """A picture's levels, a mesh and a clock's card beside a mode: neither once in a window nor once in ten frames is
+    other work because the window held fewer frames, in either direction."""
+    usual = {"draws": 100, "render_passes": 40, "upload_bytes": 20_000}
+    beside = {"once": {"upload_bytes": 60_000_000, "mip_chains": 3, "draws": 12}, "seldom": {"draws": 30, "readbacks": 1}}
+    old, new = _work(1500, **usual, **beside), _work(frames, **usual, **beside)
+    assert pack.work_differences(old, new) == pack.work_differences(new, old) == []
+    # One picture more: a handful of commands is nobody's cost, its bytes are named.
+    twice = _work(frames, **usual, **dict(beside, once={"upload_bytes": 120_000_000, "mip_chains": 6, "draws": 24}))
+    assert [said.split()[0] for said in pack.work_differences(old, twice)] == ["upload_bytes"]
+    # The controls: one draw in every frame more, one pass less, and rare work that came forty times as often.
+    assert [said.split()[0] for said in pack.work_differences(old, _work(frames, **dict(usual, draws=105), **beside))] \
+        == ["draws"]
+    assert pack.work_differences(old, _work(frames, **dict(usual, render_passes=39), **beside)) == ["render_passes 40->39"]
+    often = _work(frames, **usual, **dict(beside, once=dict(beside["once"], mip_chains=120)))
+    assert [said.split()[0] for said in pack.work_differences(old, often)] == ["mip_chains"]
+
+
+def test_more_work_a_frame_is_named_where_fewer_frames_hold_as_much_of_it():
+    """The machine at its limit: a quarter more work, a fifth fewer frames, the same total."""
+    old, new = _work(1500, draws=100, dispatches=8), _work(1200, draws=125, dispatches=10)
+    assert old["total"] == new["total"]
+    assert pack.work_differences(old, new) == ["draws 100->125", "dispatches 8->10"]
+
+
 def test_a_rows_work_is_its_one_displays():
-    summary = _summary(core_work_per_frame={"0": {"frames": 2, "draws": 90.0}, "1": {"frames": 1500, "draws": 12.0}})
-    assert pack.extract_figures(summary)["core_work"]["draws"] == 12.0
+    summary = _summary(core_work={"0": _work(2, draws=90), "1": _work(1500, draws=12, once={"mip_chains": 3})})
+    assert pack.extract_figures(summary)["core_work"]["usual"]["draws"] == 12
     assert pack.extract_figures(_summary())["core_work"] is None
     baseline = pack.new_baseline("n", commit="abc", load=None, backend="x")
     baseline["rows"]["a/row"] = {"status": "ok", "figures": pack.extract_figures(_summary())}

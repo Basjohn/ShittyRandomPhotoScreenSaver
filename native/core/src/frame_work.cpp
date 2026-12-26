@@ -24,7 +24,7 @@ FrameWorkScope::~FrameWorkScope()
 
 void FrameWorkTally::add(const FrameWork &frame)
 {
-    if (!frame.any())
+    if (!frame.isWork())
         return;
     // One writer: what it reads back here is its own.
     const quint32 sequence = m_sequence.loadRelaxed();

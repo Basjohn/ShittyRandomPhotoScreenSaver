@@ -299,9 +299,9 @@ def run_gaps(events, begin_ns: int, end_ns: int, *, screen: int, limit_ms: float
 def window_figures(events, begin_ns: int, end_ns: int, *, screen: int, samples=None, process_summary=None) -> dict:
     """The window's figures on ``screen`` (the run's display), named as ``tools/preflip_pack.extract_figures`` stores
     them: fps, render time (Quick's render phase), frame time (the gap between rendered frames, stored as the swap gap)
-    median and p90, late frames, hitches, the saver's CPU in the window and what the native core recorded a frame."""
+    median and p90, late frames, hitches, the saver's CPU in the window and what the native core recorded in it."""
     from core.performance.frame_trace import FrameTraceEvent
-    from rendering.native.frame_work import per_frame_between
+    from rendering.native.frame_work import work_between
 
     swaps = _screen_frames(events, QUICK_AFTER_RENDERING, begin_ns, end_ns, screen)
     gaps = [(b - a) / 1e6 for a, b in zip(swaps, swaps[1:])]
@@ -324,7 +324,7 @@ def window_figures(events, begin_ns: int, end_ns: int, *, screen: int, samples=N
         "steady_late_pct": round(100.0 * late / len(gaps), 1) if gaps else None,
         "hitches_per_min": round(60.0 * hitches / span, 2) if span > 0 else None,
         "process": None,
-        "core_work_per_frame": per_frame_between(
+        "core_work": work_between(
             [(ts, s, revision, aux) for ts, event, s, revision, aux in events
              if event == FrameTraceEvent.NATIVE_FRAME_WORK and s == screen], begin_ns, end_ns).get(screen),
         **run_gaps(events, begin_ns, end_ns, screen=screen),

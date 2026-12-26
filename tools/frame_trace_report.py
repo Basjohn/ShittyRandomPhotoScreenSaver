@@ -910,16 +910,18 @@ def _print_stall_kinds(screen: int, native: list, python: dict) -> None:
 
 
 def _print_native_work(records: list, start: int, stop: int) -> None:
-    """What the native core recorded a frame, by screen, over the frames with work (``rendering.native.frame_work``)."""
+    """What the native core recorded, by screen: its usual frame, and all with work (``rendering.native.frame_work``)."""
     if not records:
         return
     root = str(Path(__file__).resolve().parents[1])
     if root not in sys.path:
         sys.path.insert(0, root)            # run as a script: the repository's packages
-    from rendering.native.frame_work import per_frame_between
+    from rendering.native.frame_work import work_between
 
-    for screen, work in sorted(per_frame_between(sorted(records), start, stop + 1).items()):
-        print(f"screen={screen} native_work " + " ".join(f"{name}={value:g}" for name, value in work.items() if value))
+    for screen, work in sorted(work_between(sorted(records), start, stop + 1).items()):
+        for title, counts in (("usual_frame", work["usual"]), (f"frames={work['frames']} in_all", work["total"])):
+            print(f"screen={screen} native_work {title} "
+                  + " ".join(f"{name}={value:.10g}" for name, value in counts.items() if value))
 
 
 def _print_render_cycle_attribution(

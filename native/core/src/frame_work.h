@@ -6,9 +6,15 @@
 //   what QRhi's or Vulkan's own do and add to the numbers it points at: a few additions, always on, no lock.
 // - They are the only place that records a pass, a draw, a dispatch, a copy, a barrier or an upload (a test over the
 //   source holds it), so a new pass is counted without a thought.
-// - A tally (FrameWorkTally) keeps the last frame that recorded anything, the totals and the number of such frames; one
-//   thread writes it at the end of its frame, any thread reads all of it as of one frame. The window has one
-//   (WindowSurfaces), and each surface and backdrop has its share: the difference around its record.
+// - A tally (FrameWorkTally) keeps the last frame with work, the totals and the number of such frames; one thread writes
+//   it at the end of its frame, any thread reads all of it as of one frame. The window has one (WindowSurfaces), and
+//   each surface and backdrop has its share: the difference around its record.
+// - Work is what the device draws, computes, copies, reads back or is sent. A record that only readied its target (a
+//   barrier) and handed back an empty batch did none (FrameWork::isWork): a content that waits, warms or keeps its
+//   picture records so at every tick, and how many ticks that takes is the machine's. Such a record is counted nowhere:
+//   it is no frame, stands in no total, and its barriers and batches are not kept for the next frame with work, whose
+//   figure they would change. The window leaves out what the share left out (frame_driver.cpp's shareWork), so its
+//   totals are the sum of its shares'.
 //
 // These are the core's own. Qt Quick's cards, texts and shadows are Qt's and stand in none of them; nor do the OpenGL
 // warmer's links, which draw through OpenGL itself.
@@ -45,10 +51,11 @@ struct FrameWork
 
     qint64 n[Counts] = {};
 
-    bool any() const
+    // Whether it holds work, or at most the barriers and batches of a record that had none (above).
+    bool isWork() const
     {
-        for (const qint64 value : n) {
-            if (value != 0)
+        for (int k = 0; k < Counts; ++k) {
+            if (n[k] != 0 && k != UpdateBatches && k != Barriers)
                 return true;
         }
         return false;
@@ -83,7 +90,7 @@ private:
     FrameWork *const m_outer;
 };
 
-// The last frame, the totals and how many frames recorded anything. One thread adds; any thread reads.
+// The last frame with work, the totals and how many such frames there were. One thread adds; any thread reads.
 class FrameWorkTally
 {
 public:
@@ -94,7 +101,7 @@ public:
         FrameWork total;
     };
 
-    // A frame without work changes nothing: at rest the last frame stands.
+    // A frame without work (isWork) changes nothing: at rest, and while a content waits, the last frame stands.
     void add(const FrameWork &frame);
     Reading read() const;
 

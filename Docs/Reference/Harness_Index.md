@@ -1390,10 +1390,11 @@ python native/core/python/post_stage_check.py --module-dir release/native_module
 python native/core/python/spared_work_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
     [--apis vulkan opengl] [--rounds tiles runs capture levels resolves weld numbers] [--label spared_work]
 # The count of a frame's work (ABI 94): known (a cube of six faces, its filtered levels and the surface: every pass, draw
-# and copy is the number worked out by hand, and at rest no frame is counted) and alone (one item's share alone, beside a
-# heavier item, alone again: the same; one more pass is another number). A few seconds, both APIs side by side.
+# and copy is the number worked out by hand, and at rest no frame is counted), alone (one item's share alone, beside a
+# heavier item, alone again: the same; one more pass is another number) and kept (a record that keeps its picture is no
+# frame and in no total, alone and beside an item that draws). A few seconds, both APIs side by side.
 python native/core/python/frame_work_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
-    [--apis vulkan opengl] [--rounds known alone] [--label frame_work]
+    [--apis vulkan opengl] [--rounds known alone kept] [--label frame_work]
 # Shadow maps (N4.h, ABI 83; Vulkan, and OpenGL's refusals): compare (the four comparisons a texel), runs (a depth-only
 # target cleared a frame and kept between two runs), persistent, bias, refusals (each by its reason), solid (a depth map
 # against rays cast at the same shapes: no speckle, no light at a contact, still as the bounds breathe) and through (a

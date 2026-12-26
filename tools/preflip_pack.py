@@ -43,10 +43,12 @@ memory and the frames in the first 2 s after startup, plus the conditions: which
 other processes by CPU and GPU, the GPU's clock and ``nvidia-smi`` state before the row, and the system sampler's
 medians during it.
 
-The control is each row's own: what the native core recorded a frame (``core_work``: passes, draws, dispatches, bytes
-uploaded; ``rendering.native.frame_work``). It is counted, not timed, so the machine cannot move it. Where two baselines
-hold the same work for a row, a time that moved is the machine's, or the cost of that same work; where the work differs,
-the comparison names what did.
+The control is each row's own: what the native core recorded (``core_work``: passes, draws, dispatches, bytes uploaded;
+``rendering.native.frame_work``), its usual frame and all of the window's together. It is counted, not timed. The machine
+decides how many frames there are, never what a usual one records; what comes once in a window (a mesh, a picture and its
+levels) comes once whatever that number is. So two rows are compared as such (``work_differences``). Where they hold the
+same work, a time that moved is the machine's, or the cost of that same work; where the work differs, the comparison
+names what did.
 """
 from __future__ import annotations
 
@@ -95,7 +97,9 @@ TRANSITION_INTERVAL_S = 8           # fallback image interval when a transition'
 ROW_OVERHEAD_S = 30.0               # profile copy, startup, teardown (the live check's own figure)
 LOAD_CALIBRATION_S = 25.0           # game60's calibration before the saver starts (an estimate)
 GAIN_BAND_PCT = 5.0                 # a row's figure counts as moved only beyond this
-WORK_BAND_PCT = 1.0                 # a count of work differs beyond this: a warm-up or a new picture in the window
+WORK_BAND_PCT = 1.0                 # a count of work differs beyond this, and beyond the floor of its window:
+WORK_FLOOR = 10                     # a picture's passes, copies and chains more or less, or what the window's ends cut
+WORK_FLOOR_BYTES = 1 << 20
 SCHEMA = 1
 RESOURCE_GROWTH_EXIT = 4        # the live check's exit when --resource-readings finds growth
 LOADS = ("game60",)
@@ -400,7 +404,7 @@ def extract_figures(summary: dict) -> dict:
         "rss_mb": process.get("rss_mb"), "private_mb": process.get("private_mb"),
         "first2s_frames": summary.get("post_startup_frames"), "first2s_late_pct": summary.get("post_startup_late_pct"),
         "steady_seconds": summary.get("steady_seconds"),
-        "core_work": _one_screens(summary.get("core_work_per_frame")),
+        "core_work": _one_screens(summary.get("core_work")),
     }
 
 
@@ -600,7 +604,7 @@ def session_figures(window: dict) -> dict:
         "gap_ms": window.get("gap_ms"), "first_frame_ms": window.get("first_frame_ms"),
         "gaps_over_limit": window.get("gaps_over_limit"), "gap_limit_ms": window.get("gap_limit_ms"),
         "hitch_verdict": window.get("hitch_verdict"),
-        "core_work": window.get("core_work_per_frame"),
+        "core_work": window.get("core_work"),
     }
 
 
@@ -705,14 +709,31 @@ def _env_differs(old: dict, new: dict) -> list[str]:
     return environment_differs(old or {}, new or {})
 
 
+def _a_frame(value: float) -> str:
+    """A count over the frames, short: whole numbers and what is rarer than once a frame both stay readable."""
+    return f"{round(value, 2):.10g}" if value >= 1 else f"{value:.2g}"
+
+
 def work_differences(old: dict | None, new: dict | None, band: float = WORK_BAND_PCT) -> list[str] | None:
-    """What the core recorded otherwise a frame in the new figures: nothing named is the same work. None when either
-    row was measured without the counts."""
+    """What the core recorded otherwise in the new figures, over a frame: nothing named is the same work. None when either
+    row was measured without the counts.
+
+    The old row says what the new one's frames would come to: the usual frame's work for each of them, and beside it
+    what was not usual, which came once (a picture) or every so many frames (a card's clock), so anywhere between the
+    two. A total beyond that by more than ``band`` and the floor is other work."""
     if not old or not new:
         return None
-    named = [name for name in {**old, **new} if name != "frames"]
-    return [f"{name} {old.get(name, 0):g}->{new.get(name, 0):g}" for name in named
-            if abs(new.get(name, 0) - old.get(name, 0)) * 100.0 > band * max(abs(old.get(name, 0)), abs(new.get(name, 0)))]
+    frames, ratio = new["frames"], new["frames"] / old["frames"]
+    named = []
+    for name in {**old["total"], **new["total"]}:
+        was, now = old["total"].get(name, 0), new["total"].get(name, 0)
+        usual = old["usual"].get(name, 0)
+        beside = was - usual * old["frames"]
+        least, most = sorted(usual * frames + beside * share for share in (1.0, ratio))
+        off = max(least - now, now - most)
+        if off > max(WORK_FLOOR_BYTES if name == "upload_bytes" else WORK_FLOOR, band / 100.0 * max(now, most)):
+            named.append(f"{name} {_a_frame(was / old['frames'])}->{_a_frame(now / frames)}")
+    return named
 
 
 def compare_baselines(old: dict, new: dict, *, band: float = GAIN_BAND_PCT) -> dict:
@@ -817,10 +838,10 @@ def baseline_markdown(data: dict) -> str:
     counted = [(key, record["figures"]["core_work"]) for key, record in sorted(data["rows"].items())
                if (record.get("figures") or {}).get("core_work")]
     if counted:
-        lines += ["", "What the native core recorded a frame (counted, so the machine does not move it):", "",
-                  "| Row | the core's work a frame |", "|---|---|"]
-        lines += [f"| `{key}` | " + ", ".join(f"{name} {value:g}" for name, value in work.items()
-                                              if value and name != "frames") + " |" for key, work in counted]
+        lines += ["", "What the native core recorded in a usual frame (counted, so the machine does not move it):", "",
+                  "| Row | the core's work in a usual frame |", "|---|---|"]
+        lines += [f"| `{key}` | " + ", ".join(f"{name} {_a_frame(value)}" for name, value in work["usual"].items()
+                                              if value) + " |" for key, work in counted]
     hitches = [(key, record["figures"]) for key, record in sorted(data["rows"].items())
                if record.get("status") == "ok" and (record.get("figures") or {}).get("hitch_verdict")]
     if hitches:

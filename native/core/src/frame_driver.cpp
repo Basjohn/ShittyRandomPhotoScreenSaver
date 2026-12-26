@@ -22,6 +22,18 @@ quint64 rhiVulkanDevice(QRhi *rhi)
     return handles ? quint64(reinterpret_cast<quintptr>(handles->dev)) : 0;
 }
 
+// What the edge counted since `before` is the share of `whose` record; a record without work leaves nothing, there or in
+// the edge's own numbers (frame_work.h).
+template <typename Recorded>
+void shareWork(Recorded &whose, const FrameWork &before, FrameWork &edgeWork)
+{
+    const FrameWork done = edgeWork.since(before);
+    if (done.isWork())
+        whose.addWork(done);
+    else
+        edgeWork = before;
+}
+
 } // namespace
 
 FrameDriver::FrameDriver(std::shared_ptr<const HostFrameSource> source)
@@ -504,7 +516,7 @@ void FrameDriver::onBeforeRendering()
             setGpuUnitBrackets(&m_unitBrackets); // made once with the driver (frame_driver.h)
         const FrameWork before = edgeWork;
         const bool surfaceOk = surface->record(rhi, cb, &surfaceRecorded, &error);
-        surface->addWork(edgeWork.since(before)); // a record that failed did what it did
+        shareWork(*surface, before, edgeWork); // a record that failed did what it did
         if (units)
             setGpuUnitBrackets(nullptr);
         timerEnd(rhi, cb, scope);
@@ -526,7 +538,7 @@ void FrameDriver::onBeforeRendering()
         m_framesRecorded.fetchAndAddRelaxed(1);
 }
 
-bool FrameDriver::recordBackdropPyramids(QRhi *rhi, QRhiCommandBuffer *cb, const FrameWork &edgeWork)
+bool FrameDriver::recordBackdropPyramids(QRhi *rhi, QRhiCommandBuffer *cb, FrameWork &edgeWork)
 {
     const QList<std::shared_ptr<BackdropPyramid>> pyramids = m_surfaces->backdrops();
     if (pyramids.isEmpty())
@@ -541,7 +553,7 @@ bool FrameDriver::recordBackdropPyramids(QRhi *rhi, QRhiCommandBuffer *cb, const
         const int scope = timerBegin(rhi, cb, GpuPassKind::Backdrop);
         const FrameWork before = edgeWork;
         const bool ok = pyramid->record(rhi, cb, source.get(), &built, &error);
-        pyramid->addWork(edgeWork.since(before));
+        shareWork(*pyramid, before, edgeWork);
         timerEnd(rhi, cb, scope);
         if (!ok)
             setError(QStringLiteral("backdrop: ") + error);

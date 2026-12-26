@@ -230,9 +230,10 @@ measures the real process:
   dt gaps. It is compared against the pre-flip baseline with `tools/preflip_pack.py --compare`
   (`tools/baselines/preflip/`). The `--usage` sampler's cost is part of the live shape (compare its collect_ms against
   the stored baselines).
-- **The work itself:** the live check's `core_work_per_frame` is what the core recorded a frame over the measured
-  stretch (passes, draws, dispatches, copies, barriers, bytes: `rendering/native/frame_work.py`). It needs no quiet
-  machine: a change that should not touch a mode leaves its numbers as they were.
+- **The work itself:** the live check's `core_work` is what the core recorded over the measured stretch (passes,
+  draws, dispatches, copies, barriers, bytes: `rendering/native/frame_work.py`): its usual frame, and all of them
+  together with what came once. It needs no quiet machine: a change that should not touch a mode leaves its usual frame
+  as it was.
 - **Frame traces:**
   - `tools/frame_trace_report.py` gives the steady and post-lifecycle lines. Startup and teardown spikes are by design
     and are not counted.

@@ -143,12 +143,12 @@ def test_a_runs_row_holds_what_the_core_recorded_a_frame_on_its_own_screen():
 
     run = frames(1, 200, 60, screen=1)
     bare = by_name(session.analyse_session(trace(run), state((1, "Name A")), ["Name A"]))["Name A"]
-    assert bare["core_work_per_frame"] is None                                          # an uncounted run says so
+    assert bare["core_work"] is None                                                    # an uncounted run says so
     work = [counted(150, 1, 5, 100), counted(300, 1, 10, 120), counted(900, 1, 45, 260),  # four draws a frame
             counted(300, 0, 10, 50), counted(900, 0, 45, 5000)]                          # the other window's
     row = by_name(session.analyse_session(trace(run, work), state((1, "Name A")), ["Name A"]))["Name A"]
-    assert row["core_work_per_frame"]["frames"] == 40 and row["core_work_per_frame"]["draws"] == 4.0
-    assert pack.session_figures(row)["core_work"] == row["core_work_per_frame"]
+    assert row["core_work"]["frames"] == 40 and row["core_work"]["usual"]["draws"] == 4.0
+    assert pack.session_figures(row)["core_work"] == row["core_work"]
 
 
 # -- attribution ---------------------------------------------------------------------------------------------------------------

@@ -163,8 +163,6 @@ QString Surface::lastPrime() const
 
 void Surface::addWork(const FrameWork &done)
 {
-    if (!done.any())
-        return;
     m_work.add(done);
     const QByteArray label = m_content ? m_content->label() : QByteArray();
     if (label == m_workLabel) // only this thread writes it

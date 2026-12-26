@@ -120,7 +120,7 @@ private:
     const GpuUnitBrackets m_unitBrackets { this, &FrameDriver::unitBegin, &FrameDriver::unitEnd };
     // N5.7b: the window's backdrop pyramids after its background layer (each timed whole); true when one built.
     // `edgeWork`: this edge's so far; each pyramid's share is what its record adds.
-    bool recordBackdropPyramids(QRhi *rhi, QRhiCommandBuffer *cb, const FrameWork &edgeWork);
+    bool recordBackdropPyramids(QRhi *rhi, QRhiCommandBuffer *cb, FrameWork &edgeWork);
 
     std::shared_ptr<const HostFrameSource> m_source;
     std::shared_ptr<WindowSurfaces> m_surfaces; // the window's composited surfaces (set once, at connectTo)

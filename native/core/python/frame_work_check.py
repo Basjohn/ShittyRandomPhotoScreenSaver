@@ -7,6 +7,9 @@ Rounds (each API, one hidden child process each; Vulkan under the validation lay
   alone     one item's share alone, beside a heavier one that draws in the same frames, and alone again: the same work a
             frame each time, the window's the sum of the shares, each under its own label. The control: the item with one
             more pass is another number.
+  kept      records that keep the picture they hold: no frame, no total and no share holds one, alone and beside an item
+            that draws in the same frames, and the last frame is still the one that drew. How many there were is asked
+            of the item itself.
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/frame_work_check.py --module-dir release/native_module --require-validation
@@ -103,6 +106,21 @@ def _driven(run: Run, modes) -> dict:
     return {"": after.since(before), **{share.label: share.since(was[share.label]) for share in after.shares}}
 
 
+def _kept(run: Run, mode, settings: dict, beside=None) -> tuple:
+    """``RECORDS`` records of ``mode`` that keep its picture (its ``settings`` changed and given back before the frame),
+    ``beside`` drawing in the same frames: how many it kept, and the readings before and after."""
+    run.host.frames(3)
+    held, before = mode.state()["still_kept"], run.host.work_counts()
+    for _record in range(RECORDS):
+        mode.settings(_turned())
+        mode.settings(settings)
+        if beside is not None:
+            beside.settings(_turned())
+        run.host.frames(1)
+    run.host.frames(3)
+    return int(mode.state()["still_kept"] - held), before, run.host.work_counts()
+
+
 def _named(work: dict) -> dict:
     return {name: value for name, value in work.items() if value and name not in CARRIED}
 
@@ -161,9 +179,38 @@ def round_alone(bench: Bench) -> dict:
     return round_harness.verdict(checks, facts)
 
 
+def round_kept(bench: Bench) -> dict:
+    passes, targets = flat_program(bench)
+    settings = _turned()
+    with Run(bench, passes, targets, settings) as run:
+        first = run.scene.mode
+        first.composite.label("first")
+        _until_drawn(run, first)
+        alone, before, after = _kept(run, first, settings)
+        beside = bench.core.mode(run.scene.content)
+        beside.composite.set(rect=[0.0, 0.0, 64.0, 64.0], coverage=None, quarters=0, visible=True)
+        beside.still()
+        beside.composite.label("beside")
+        beside.program(passes, _turned(), targets=targets)
+        beside.card(stc._card((64, 64), 1.0))
+        _until_drawn(run, beside)
+        together, was, now = _kept(run, first, settings, beside)
+        drawn = _driven(run, (first,))
+    shares = [{share.label: share for share in reading.shares} for reading in (was, now)]
+    window, drew = now.since(was), shares[1]["beside"].since(shares[0]["beside"])
+    facts = {"kept": {"alone": alone, "beside_another": together}, "frames": {"before": before.frames, "after": after.frames},
+             "last": after.last, "window": window.per_frame(), "beside": drew.per_frame()}
+    checks = {"it_kept_its_picture_at_every_record": alone == together == RECORDS,
+              "a_kept_record_is_no_frame": after == before and after.last["draws"] > 0,
+              "nor_part_of_the_frame_another_drew": window.frames == drew.frames == RECORDS and window.total == drew.total
+              and shares[1]["first"] == shares[0]["first"],
+              "control_a_changed_picture_is_a_frame": drawn["first"].frames == RECORDS}
+    return round_harness.verdict(checks, facts)
+
+
 HARNESS = round_harness.Harness(
     script=Path(__file__).resolve(), doc=__doc__, title="FRAME WORK", evidence="frame_work", bake=bake,
-    rounds={"known": (round_known, APIS), "alone": (round_alone, APIS)})
+    rounds={"known": (round_known, APIS), "alone": (round_alone, APIS), "kept": (round_kept, APIS)})
 
 
 def main(argv: list[str] | None = None) -> int:

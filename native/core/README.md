@@ -22,9 +22,9 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     pointer, set by the frame driver for its edge, says whose work it is; thin functions (`beginPassCounted`,
     `drawCounted`, `dispatchCounted`, ...) stand for QRhi's commands and our own Vulkan ones, and no source outside this
     file may call the bare ones (`tests/test_native_frame_work.py`). A job's own command buffer is not counted. The
-    window's surfaces keep the last frame that recorded anything, the totals and each surface's and backdrop's share
-    under the item's label; `Host.work_counts()` (`rendering/native/frame_work.py`) reads them. Qt Quick's own drawing
-    is not in them.
+    window's surfaces keep the last frame with work, the totals and each surface's and backdrop's share
+    under the item's label; `Host.work_counts()` (`rendering/native/frame_work.py`) reads them. A record that keeps its
+    picture has no work and is counted nowhere. Qt Quick's own drawing is not in them.
   - `conventions.*`: N0.3's decided conventions (F1 to F3): the upload correction of a core-owned target, the matrix
     corrected exactly once, the front-face rule on the corrected matrix, the target's conventions block.
   - `targets.*`: the core's render targets and Qt 6.12.0's rules for them (preserving, primed on Vulkan).

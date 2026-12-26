@@ -13,7 +13,8 @@ take) or, live, `tools/visualizer_live_check.py`.
 
 What the core records in a frame needs no clock: `Host.work_counts()` (`rendering/native/frame_work.py`, always on)
 counts passes, draws, dispatches, copies, barriers and bytes for the window and each surface's share. The live check
-reports `core_work_per_frame`, a `--frame-trace` holds the totals, and each row of `tools/preflip_pack.py` keeps them.
+reports `core_work` (the usual frame and the total), a `--frame-trace` holds the totals, and each row of
+`tools/preflip_pack.py` keeps both.
 
 | Tool | Answers | Typical run |
 |---|---|---|
