@@ -283,19 +283,22 @@ ivec3 stoneTriangle(int level, int index) {
 }
 int stoneVertices(int level) { return 1+stoneRound(level)*STONE_LEVEL[level].y; }
 int stoneTriangles(int level) { return STONE_LEVEL[level].x*(2*STONE_LEVEL[level].y-1); }
-// Tile `index` of all the grades': its grade and its first cell; grade 3 past the last. The nearest come first (a clip
-// position's w is how deep a point lies in the view), so what they cover is never shaded: a stone's pixel is a dear one.
-ivec3 stoneTile(int index) {
+// Which of `size.x` by `size.y` places comes at `index`, row by row away from the eye (a clip position's w is how deep a
+// point lies in the view). Tiles come so and a tile's stones too, so what the nearer cover is never shaded: a stone's
+// pixel is a dear one.
+ivec2 stoneNearest(int index, ivec2 size) {
     vec2 deeper=vec2(blk_WaveformStones.uMvp[0][3],blk_WaveformStones.uMvp[2][3]);
+    ivec2 at=abs(deeper.x)>abs(deeper.y)?ivec2(index/size.y,index%size.y):ivec2(index%size.x,index/size.x);
+    if(deeper.x<0.0) at.x=size.x-1-at.x;
+    if(deeper.y<0.0) at.y=size.y-1-at.y;
+    return at;
+}
+// Tile `index` of all the grades': its grade and its first cell; grade 3 past the last.
+ivec3 stoneTile(int index) {
     for(int grade=0;grade<3;grade++) {
         ivec4 tiles=ivec4(blk_WaveformStones.uStoneTiles[grade]);
         int count=tiles.z*tiles.w;
-        if(index<count) {
-            ivec2 at=abs(deeper.x)>abs(deeper.y)?ivec2(index/tiles.w,index%tiles.w):ivec2(index%tiles.z,index/tiles.z);
-            if(deeper.x<0.0) at.x=tiles.z-1-at.x;
-            if(deeper.y<0.0) at.y=tiles.w-1-at.y;
-            return ivec3((tiles.xy+at)*STONE_TILE_CELLS,grade);
-        }
+        if(index<count) return ivec3((tiles.xy+stoneNearest(index,tiles.zw))*STONE_TILE_CELLS,grade);
         index-=count;
     }
     return ivec3(0,0,3);

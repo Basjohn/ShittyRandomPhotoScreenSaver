@@ -207,8 +207,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            alone, its time is told for each pass, a depth-only first run, a texture and values for each triangle. In
            main since 26 Dec (ABI 95), read by an auditor. With it DLSS is no longer on offer where the driver lacks
            what it needs.
-    5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
-       every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
+    5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones are done (26 Dec: 1.36 ms at 4K, 2.01
+       before; [the page](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) has two small faults left), next
+       [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
        after; the picture stays the same. With them [the upscalers that do not
        save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): DLSS and FSR do not make Extruded Bubble or Concrete
        Rain lighter, DLSS makes them heavier (measured twice, 26 Dec).

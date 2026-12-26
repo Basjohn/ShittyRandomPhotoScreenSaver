@@ -266,19 +266,22 @@ ivec3 stoneTriangle(int level, int index) {
 }
 int stoneVertices(int level) { return 1+stoneRound(level)*STONE_LEVEL[level].y; }
 int stoneTriangles(int level) { return STONE_LEVEL[level].x*(2*STONE_LEVEL[level].y-1); }
-// Tile `index` of all the grades': its grade and its first cell; grade 3 past the last. The nearest come first (a clip
-// position's w is how deep a point lies in the view), so what they cover is never shaded: a stone's pixel is a dear one.
-ivec3 stoneTile(int index) {
+// Which of `size.x` by `size.y` places comes at `index`, row by row away from the eye (a clip position's w is how deep a
+// point lies in the view). Tiles come so and a tile's stones too, so what the nearer cover is never shaded: a stone's
+// pixel is a dear one.
+ivec2 stoneNearest(int index, ivec2 size) {
     vec2 deeper=vec2(blk_WaveformStones.uMvp[0][3],blk_WaveformStones.uMvp[2][3]);
+    ivec2 at=abs(deeper.x)>abs(deeper.y)?ivec2(index/size.y,index%size.y):ivec2(index%size.x,index/size.x);
+    if(deeper.x<0.0) at.x=size.x-1-at.x;
+    if(deeper.y<0.0) at.y=size.y-1-at.y;
+    return at;
+}
+// Tile `index` of all the grades': its grade and its first cell; grade 3 past the last.
+ivec3 stoneTile(int index) {
     for(int grade=0;grade<3;grade++) {
         ivec4 tiles=ivec4(blk_WaveformStones.uStoneTiles[grade]);
         int count=tiles.z*tiles.w;
-        if(index<count) {
-            ivec2 at=abs(deeper.x)>abs(deeper.y)?ivec2(index/tiles.w,index%tiles.w):ivec2(index%tiles.z,index/tiles.z);
-            if(deeper.x<0.0) at.x=tiles.z-1-at.x;
-            if(deeper.y<0.0) at.y=tiles.w-1-at.y;
-            return ivec3((tiles.xy+at)*STONE_TILE_CELLS,grade);
-        }
+        if(index<count) return ivec3((tiles.xy+stoneNearest(index,tiles.zw))*STONE_TILE_CELLS,grade);
         index-=count;
     }
     return ivec3(0,0,3);
@@ -287,8 +290,17 @@ ivec3 stoneTile(int index) {
 layout(local_size_x=32) in;
 layout(triangles,max_vertices=133,max_primitives=230) out;
 
-struct StoneTile { ivec2 cell; int grade; int level; uint count; uint cells[16]; };
+// `ends`: where each fineness's stones end in the list of the tile's cells. The finest stand first: they are the largest
+// on screen and hide the most.
+struct StoneTile { ivec2 cell; int grade; uint ends[6]; uint cells[16]; };
 taskPayloadSharedEXT StoneTile tile;
+
+int stonesBefore(int level) { return level+1<STONE_LEVEL.length()?int(tile.ends[level+1]):0; }
+// The workgroups that draw a fineness's stones.
+int stoneGroups(int level) {
+    int each=STONE_LEVEL[level].z;
+    return (int(tile.ends[level])-stonesBefore(level)+each-1)/each*STONE_LEVEL[level].w;
+}
 layout(location=0) out vec3 vWorld[];
 layout(location=1) out vec3 vLocal[];
 layout(location=2) flat out vec4 vStone[];
@@ -297,8 +309,10 @@ layout(location=3) flat out vec4 vReach[];
 shared Stone stones[12];
 
 void main() {
-    int me=int(gl_LocalInvocationIndex), level=tile.level, each=STONE_LEVEL[level].z, parts=STONE_LEVEL[level].w;
-    int part=int(gl_WorkGroupID.x)%parts, first=(int(gl_WorkGroupID.x)/parts)*each, count=min(each,int(tile.count)-first);
+    int me=int(gl_LocalInvocationIndex), group=int(gl_WorkGroupID.x), level=STONE_LEVEL.length()-1;
+    while(level>0 && group>=stoneGroups(level)) group-=stoneGroups(level--);
+    int each=STONE_LEVEL[level].z, parts=STONE_LEVEL[level].w, part=group%parts;
+    int first=stonesBefore(level)+(group/parts)*each, count=min(each,int(tile.ends[level])-first);
     if(me<count) {
         int which=first+me;
         int cell=int((tile.cells[which>>2]>>(8*(which&3)))&255u);

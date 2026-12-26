@@ -578,7 +578,9 @@ void main() {
     float small=1.0/(1.0+30.0*vReach.y*vReach.y);
     vec3 grain=vec3(0.0), at=local*5.0+vStone.w*71.0;
     float each=fine*5.0, deep=mix(0.1,0.3,small), speck=1.0;
-    for(int k=0;k<4;k++) {
+    // Below its widest ring a stone is the grit it lies in: level ground with a grain of its own, and none of the stone's.
+    float below=smoothstep(0.0,0.35*vReach.y,vReach.w-vWorld.y);
+    for(int k=0;k<4 && below<1.0;k++) {
         float seen=1.0-smoothstep(0.3,0.9,each);
         if(seen<=0.0) break;
         at=GRAIN_TURN*at; each*=2.7;
@@ -594,8 +596,6 @@ void main() {
     if(dot(normal,view)<0.0) normal=normalize(normal-1.02*dot(normal,view)*view);
     // Deep between its neighbours a stone sees little of anything.
     float open=mix(0.06,1.0,smoothstep(0.05,0.85,local.y))*exp(-6.0*max(vReach.w-vWorld.y,0.0)/vReach.y);
-    // Below its widest ring a stone is the grit it lies in: level ground with a grain of its own.
-    float below=smoothstep(0.0,0.35*vReach.y,vReach.w-vWorld.y);
     if(below>0.0) {
         float seen=1.0-smoothstep(0.35,1.1,gritWide);
         vec2 one=vec2(wetNoise(grit),wetNoise(grit*1.9+31.0));
@@ -632,8 +632,9 @@ void main() {
     float curl=blk_WaveformStones.uPuddles.x>0.0?(1.0-smoothstep(0.35*high,high,vWorld.y))*(1.0-smoothstep(high,3.0*high,ground)):0.0;
     if(curl>0.0) coat+=mirroredFrom(vWorld,reflect(-view,vec3(0.0,1.0,0.0)),span,CURL_LEVEL,1.0)*CURL_GAIN*curl*min(CURL/high,1.0)*mix(0.35,1.0,speck);
     colour+=coat;
-    float clear=mistTransmittance(vWorld);
-    FragColor=vec4(mistOver(colour,blk_WaveformStones.uBackdrop,vWorld),1.0);
-    vec3 glowing=coat*clear;
+    // The mist read once: its own light before the stone, and how much of the stone's comes through (a).
+    vec4 mist=blk_WaveformStones.uFogRange.w>0.5?fogVolumeAt(vWorld):vec4(mistOver(vec3(0.0),blk_WaveformStones.uBackdrop,vWorld),mistTransmittance(vWorld));
+    FragColor=vec4(colour*mist.a+mist.rgb,1.0);
+    vec3 glowing=coat*mist.a;
     Emission=vec4(glowing,dot(glowing,vec3(0.2126,0.7152,0.0722)));
 }
