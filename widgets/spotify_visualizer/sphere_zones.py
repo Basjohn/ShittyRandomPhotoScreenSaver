@@ -107,10 +107,6 @@ LOW, MID, VOWEL, SNAP, AIR = range(5)
 #: Where a voice is heard to begin: its own lane and the one of its lowest notes, whose places are the instruments'.
 SUNG_LANES = (MID, VOWEL)
 
-#: The tracer's course round the ball: how far it swings north and south of the middle (radians), and how often in one
-#: lap. No whole share of a lap, so every lap takes another way and in time it passes over all of the ball between.
-TRACER_COURSE = (0.74, 0.618)
-
 #: Fragments: single blocks of the shell that break off round a place, or come home to it, for the slightest cohort and
 #: the fullest one: how far from the place (a chord), and which share of the blocks there goes. The ball under them stays
 #: whole.
@@ -216,30 +212,27 @@ def picture_on_shell(phase: float, spin: str, turn: float, tilt: float) -> tuple
     return tuple(axes)
 
 
-#: Where a phrase may open, as the viewer sees it: (right, up, near) on a ring well inside the ball's face, so a place
-#: shows its sides, and on two wider ones for when the last phrase's place has just come to the middle.
-_VOICE_RINGS = tuple((math.sin(off) * math.cos(at * math.pi / 5.0), math.sin(off) * math.sin(at * math.pi / 5.0),
-                      math.cos(off)) for off in (0.62, 0.95, 1.2) for at in range(10))
+#: Where a phrase may open, as the viewer sees it: how far a block faces them (a cosine), from well inside the ball's
+#: outline to a little off its middle, where a place still shows its sides.
+_VOICE_FACES = (0.32, 0.86)
 #: Two phrases that follow one another lie at least this far apart (the cosine of the angle, sixty degrees).
 VOICE_APART = 0.5
 
 
 def open_voice_place(last: tuple[float, float, float] | None, standing: Sequence[tuple[float, float, float]],
                      now: Callable, later: Callable) -> tuple[float, float, float]:
-    """The direction on the shell where a phrase opens: on the ring the viewer sees best, away from the ``last``
-    phrase's and from the ones still ``standing``, and there for the phrase's length though the ball turns. ``now`` and
-    ``later`` take a direction in the picture to the shell's (``seen_on_shell``) at this moment and some way into the
-    phrase. The place is a block's own, so the voice always carries a whole cluster."""
-    right, up, near = now((1.0, 0.0, 0.0)), now((0.0, 1.0, 0.0)), now((0.0, 0.0, 1.0))
-    ahead = later((0.0, 0.0, 1.0))
-    places = []
-    for x, y, z in _VOICE_RINGS:
-        at = tuple(x * r + y * u + z * n for r, u, n in zip(right, up, near))
-        crowd = max((max(0.0, _dot(at, other)) for other in standing), default=0.0)
-        places.append((0.4 * crowd - 0.8 * _dot(at, ahead) - z, at))
-    # The best one that is still far enough away once it is moved onto a block.
-    blocks = (_block_near(at) for _cost, at in sorted(places) if last is None or _dot(at, last) < VOICE_APART + 0.1)
-    return next(block for block in blocks if last is None or _dot(block, last) <= VOICE_APART)
+    """The direction on the shell where a phrase opens: where the viewer sees it best, away from the ``last`` phrase's
+    and from the ones still ``standing``, and there for the phrase's length though the ball turns. ``now`` and ``later``
+    take a direction in the picture to the shell's (``seen_on_shell``) at this moment and some way into the phrase. The
+    place is a surface block's own (``leading_blocks``): nothing beside it stands over the voice."""
+    near, ahead, blocks = now((0.0, 0.0, 1.0)), later((0.0, 0.0, 1.0)), shell_blocks()
+
+    def cost(block: tuple[float, float, float]) -> float:
+        crowd = max((max(0.0, _dot(block, other)) for other in standing), default=0.0)
+        return 0.4 * crowd - 0.8 * _dot(block, ahead) - _dot(block, near)
+
+    return min((blocks[at] for at in leading_blocks() if _VOICE_FACES[0] <= _dot(blocks[at], near) <= _VOICE_FACES[1]
+                and (last is None or _dot(blocks[at], last) <= VOICE_APART)), key=cost)
 
 
 def _dot(a, b) -> float:
@@ -247,14 +240,54 @@ def _dot(a, b) -> float:
 
 
 @lru_cache(maxsize=1)
-def _blocks() -> tuple[tuple[float, float, float], ...]:
-    """Every shell block's direction."""
+def _shell_centres() -> tuple[tuple[float, float, float], ...]:
     from widgets.spotify_visualizer.sphere_voxel_geometry import (
         VOXEL_INSTANCE_STRIDE_FLOATS, build_voxel_shell_instances,
     )
 
     rows = build_voxel_shell_instances().reshape(-1, VOXEL_INSTANCE_STRIDE_FLOATS)[:, :3].tolist()
-    return tuple((x / length, y / length, z / length) for x, y, z in rows if (length := math.sqrt(x * x + y * y + z * z)))
+    return tuple((x, y, z) for x, y, z in rows if x or y or z)
+
+
+@lru_cache(maxsize=1)
+def shell_blocks() -> tuple[tuple[float, float, float], ...]:
+    """Every shell block's direction."""
+    return tuple((x / length, y / length, z / length) for x, y, z in _shell_centres()
+                 if (length := math.sqrt(x * x + y * y + z * z)))
+
+
+@lru_cache(maxsize=1)
+def _shell_cells() -> tuple[tuple[int, ...], ...]:
+    """Every shell block's place in the lattice, counted in blocks from the ball's middle."""
+    centres = _shell_centres()
+    size = min(math.dist(centres[0], other) for other in centres[1:])
+    return tuple(tuple(round(value / size) for value in centre) for centre in centres)
+
+
+@lru_cache(maxsize=1)
+def surface_blocks() -> frozenset[int]:
+    """The blocks of the shell that lie outermost: on the side they face none of the blocks around them stands farther
+    out, so none of them sits at the foot of a step of the ball, half behind its neighbours."""
+    cells = _shell_cells()
+
+    def is_open(cell: tuple[int, ...], axis: int) -> bool:
+        out = 1 if cell[axis] > 0 else -1
+        beside = [at for at in range(3) if at != axis]
+        return not any((other[axis] - cell[axis]) * out > 0 and all(abs(other[at] - cell[at]) <= 1 for at in beside)
+                       for other in cells)
+
+    # On the ball's diagonals a block faces two sides or three alike: one of them open is enough.
+    return frozenset(at for at, cell in enumerate(cells)
+                     if any(abs(cell[axis]) == max(map(abs, cell)) and is_open(cell, axis) for axis in range(3)))
+
+
+@lru_cache(maxsize=1)
+def leading_blocks() -> dict[int, tuple[int, ...]]:
+    """The surface blocks the voice can lead from, and for each the surface blocks that share a whole face with it: two at
+    least, so its group stands side by side and does not come apart over an edge of the ball."""
+    cells, surface = _shell_cells(), sorted(surface_blocks())
+    faces = {at: tuple(other for other in surface if math.dist(cells[at], cells[other]) == 1.0) for at in surface}
+    return {at: others for at, others in faces.items() if len(others) >= 2}
 
 
 @lru_cache(maxsize=1)
@@ -262,12 +295,7 @@ def patch_blocks() -> tuple[int, ...]:
     """How many blocks of each patch stand at more than half of its height (``moundField``'s flank): four where its
     middle lies between them, up to eight."""
     half = PATCH_REACH * (1.0 - 0.5 * (1.0 - PATCH_TOP))
-    return tuple(sum(math.dist(block, zone) < half for block in _blocks()) for zone in ZONE_DIRECTIONS)
-
-
-def _block_near(direction: tuple[float, float, float]) -> tuple[float, float, float]:
-    """The direction of the shell's block nearest to ``direction``."""
-    return max(_blocks(), key=lambda block: _dot(block, direction))
+    return tuple(sum(math.dist(block, zone) < half for block in shell_blocks()) for zone in ZONE_DIRECTIONS)
 
 
 def _lane_zones() -> tuple[tuple[int, ...], ...]:
@@ -342,6 +370,6 @@ def zone_table_glsl() -> str:
 __all__ = ["AIR", "BLOCK_GROWTH", "FILL_BLOCKS", "FILL_STANDS", "FLOW_CLEAR", "FLOW_CORNER", "FLOW_CRUMB", "FLOW_HOLE", "FLOW_HOMEWARD", "FLOW_LATE", "FLOW_LIT", "FLOW_OUT", "FLOW_OWN", "FLOW_REACH",
            "FLOW_SHADE", "FLOW_SHARE", "FLOW_SHRINKS", "FLOW_STRAY", "FLOW_TUMBLE", "FLOW_TURNS", "LANES", "LANE_ZONES", "LOW", "MID",
            "MOUND_FOLLOW", "PATCH_HEIGHT", "PATCH_REACH", "PATCH_RISE", "PATCH_TOP", "SHELL_ZONES", "SNAP",
-           "SUNG_LANES", "TRACER_COURSE", "VOICE_PLACES", "VOICE_ZONES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS",
+           "SUNG_LANES", "VOICE_PLACES", "VOICE_ZONES", "VOWEL", "ZONE_COUNT", "ZONE_DIRECTIONS",
            "ZONE_LANES", "alignment", "alignment_row", "lane_bands", "open_voice_place", "seen_on_shell",
            "zone_bands", "zone_table_glsl"]

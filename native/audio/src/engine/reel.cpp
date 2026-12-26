@@ -281,6 +281,9 @@ int64_t Reel::take(Strand &strand, double *to, int64_t wanted)
             break;
         if (!all)
             return 0;
+        // The filter is fed from before the wanted place, and the sound may have ended even there: nothing lies between.
+        if (strand.read < 0)
+            return silence(-strand.read);
         if (!goOn(strand)) {
             strand.ends = strand.read;
             strand.rings = strand.filter && (&strand != &strands_.back() || !next_.empty()) ? strand.filter->taps / 2 : 0;

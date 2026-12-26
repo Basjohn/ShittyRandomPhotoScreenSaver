@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.native_core_sources import mode_source
+
 ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "native" / "core" / "src"
 SHADERS = ROOT / "native" / "core" / "shaders"
@@ -116,7 +118,7 @@ def test_the_core_member_and_the_abi():
     from rendering.native.loader import EXPECTED_ABI
     from rendering.native.mode import MODE_CORE_MEMBERS
 
-    source = (CORE / "mode_content.cpp").read_text(encoding="utf-8")
+    source = mode_source()
     rows = dict(re.findall(r'\{ "(\w+)", (\d+), (?:true|false), \w+ \},', source))
     assert MODE_CORE_MEMBERS["u_srpss_compute"][0] == int(rows["u_srpss_compute"]) == 4
     assert (CORE / "compute_passes.cpp").read_text(encoding="utf-8").count('kComputeMember[] = "u_srpss_compute"') == 1
@@ -137,11 +139,11 @@ def test_the_core_records_one_qrhi_compute_pass_per_entry_and_never_a_barrier_of
     entry (the single-pass control aside), and no raw barrier call exists anywhere in the core."""
     for name in ("compute_passes.cpp", "mode_content.cpp"):
         text = (CORE / name).read_text(encoding="utf-8")
-        assert "glMemoryBarrier" not in text and "vkCmdPipelineBarrier" not in text, name
-        assert text.count("beginComputePass(") >= 1, name
-    content = (CORE / "mode_content.cpp").read_text(encoding="utf-8")
+        assert not any(raw in text for raw in ("glMemoryBarrier", "vkCmdPipelineBarrier", "pipelineBarrierCounted")), name
+        assert text.count("beginComputePassCounted(") >= 1, name
+    content = mode_source()
     body = content[content.index("void ModeContent::recordCompute("):content.index("bool ModeContent::build(")]
-    assert "if (!computeSinglePass()) {\n        cb->endComputePass();" in body
+    assert "if (!computeSinglePass()) {\n        endComputePassCounted(cb);" in body
 
 
 def _body(text: str, start: str, end: str) -> str:
@@ -154,7 +156,7 @@ def test_a_program_without_storage_releases_the_last_programs_buffers():
     header = (CORE / "compute_passes.h").read_text(encoding="utf-8")
     empty = re.search(r"bool empty\(\) const \{([^}]*)\}", header).group(1)
     assert "m_retiring" in empty and "m_clear" in empty and "holds()" in empty
-    content = (CORE / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     sync = _body(content, "bool ModeContent::syncStorage(", "void ModeContent::decideDispatches(")
     assert "m_storage.empty())\n        return true;" in sync
     assert "!m_storage.empty()" not in sync                      # "held" is declared resources: holds()
@@ -163,7 +165,7 @@ def test_a_program_without_storage_releases_the_last_programs_buffers():
 def test_fresh_is_per_entry_and_a_new_program_keeps_each_entrys_history():
     """Checkpoint audit 5 M2: an entry is fresh from its own storage bindings' serials (a prefix copy keeps its
     source's), never from a content-wide generation, and a new program keeps the track of each entry it names again."""
-    content = (CORE / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     decide = _body(content, "void ModeContent::decideDispatches(", "quint64 ModeContent::entryFreshKey(")
     assert "m_freshGeneration" not in decide and "entryFreshKey(pass)" in decide
     sync = _body(content, "bool ModeContent::syncStorage(", "void ModeContent::decideDispatches(")
@@ -177,7 +179,7 @@ def test_fresh_is_per_entry_and_a_new_program_keeps_each_entrys_history():
 
 def test_one_resource_bound_twice_with_two_accesses_is_refused_with_its_reason():
     """Checkpoint audit 5 M3, and its harness case (the facts round expects it refused)."""
-    content = (CORE / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     assert "earlier.resource == binding.resource && earlier.access != binding.access" in content
     import sys
 
@@ -220,7 +222,7 @@ def test_storage_images_have_a_byte_bound_and_their_format_is_checked_when_made(
     assert "isTextureFormatSupported" not in sync and "storageImageUsable(rhi, decl)" in sync
     usable = _body(storage, "bool storageImageUsable(", "} // namespace")
     assert "vulkanDeviceFacts(" in usable and '"storage_image_formats"' in usable
-    content = (CORE / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     build = _body(content, "bool ModeContent::build(", "const QShader vs = ")
     for limit in ("MaxThreadGroupX", "MaxThreadGroupY", "MaxThreadGroupZ", "MaxThreadsPerThreadGroup"):
         assert limit in build, limit

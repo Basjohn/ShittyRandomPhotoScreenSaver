@@ -4,6 +4,7 @@
 
 #include <bit>
 #include <cstdlib>
+#include <limits>
 #include <string>
 
 #include "flac_header.h"
@@ -82,7 +83,7 @@ public:
             return Step::Failed;
         }
         if (isWhole(extent) && isOther(frame)) {
-            frames_ = position(frame);
+            frames_ = endBefore(position(frame), reached_);
             next_ = end_ = at_;
             return Step::End;
         }
@@ -128,24 +129,26 @@ public:
         uint64_t low = firstFrame_, high = end_;
         std::vector<uint8_t> bytes;
         FlacFrame found;
+        // Sound of another kind lies behind all of this one, wherever its own count has come to.
+        const auto begins = [&] { return isOther(found) ? std::numeric_limits<int64_t>::max() : position(found); };
         // The file's own seek point shortens the search, but only if the frame it promises is really there.
         SeekPoint best { 0, 0 };
         for (const SeekPoint &point : points_)
             if (point.frame <= frame && point.frame > best.frame)
                 best = point;
         if (const uint64_t at = low + best.offset; best.offset < high - low && best.offset
-            && isWhole(readFrame(at, found, bytes)) && position(found) == best.frame)
+            && isWhole(readFrame(at, found, bytes)) && begins() == best.frame)
             low = at;
-        while (high - low > 4 * uint64_t(kStride)) {
+        while (high - low > kReadThrough) {
             const uint64_t middle = low + (high - low) / 2;
             uint64_t at = middle;
-            if (!findFrame(at, high, found, bytes) || position(found) > frame)
+            if (!findFrame(at, high, found, bytes) || begins() > frame)
                 high = middle;
             else
                 low = at;
         }
         lost_ = false;
-        for (at_ = low; readFrame(at_, found, bytes) == Extent::Whole && position(found) + int64_t(found.samples) <= frame;) {
+        for (at_ = low; readFrame(at_, found, bytes) == Extent::Whole && begins() <= frame - int64_t(found.samples);) {
             reader_.anew();
             at_ += bytes.size();
             reached_ = position(found) + int64_t(found.samples);
@@ -184,6 +187,10 @@ private:
     {
         return frame.rate != first_.rate || frame.channels != first_.channels || frame.bits > width_;
     }
+
+    // Where this sound ends if another one begins at `begins`: there. But if that one counts anew, it ends where it had come
+    // to, or where the description says, for then something is missing.
+    int64_t endBefore(int64_t begins, int64_t reached) const { return begins < reached ? std::max(reached, told_) : begins; }
 
     bool isMark(uint64_t at)
     {
@@ -375,7 +382,7 @@ private:
                 // Another kind of sound, or a count that starts again: somebody has put two files together.
                 const bool isFile = isMark(behind);
                 next_ = end_ = isFile ? behind : at;
-                return isFile ? reached : begins < reached ? std::max(reached, told_) : begins;
+                return isFile ? reached : endBefore(begins, reached);
             }
             width_ = std::max(width_, frame.bits);
             reached = begins + int64_t(frame.samples);

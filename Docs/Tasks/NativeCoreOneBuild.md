@@ -211,7 +211,7 @@ ABI 90 and 91.
   ten. `core/visualizer_engine/native_schema.py` and `geometry_arena.py` repeated the core's numbers as `mode.py` and
   `scene_targets.py` did, and a list of some of them would have left the next one out unseen.
 - [x] The core's record limits have a name in `mode_schema.h`, and one bit a pass is held by the compiler
-  (`static_assert` in `mode_content.h`). The samples' limit had its name already, `kMaxSceneSamples`.
+  (`static_assert` in `mode_program.h`). The samples' limit had its name already, `kMaxSceneSamples`.
 - [x] Eight test files read limits out of the C++ text. That is gone: the numbers are compared once, by the module, and
   what a program needs is held against Python's name, without a card.
 

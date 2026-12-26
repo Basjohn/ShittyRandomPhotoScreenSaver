@@ -99,6 +99,11 @@ def read_scene3d_section(get) -> dict[str, Any]:
     return {key: get(f"{SCENE3D_SECTION}.{key}", value) for key, value in canonical.items()}
 
 
+def is_scene3d_key(key: str) -> bool:
+    """Whether a change published under ``key`` can have touched the ``scene3d`` section."""
+    return key in {"*", SCENE3D_SECTION} or key.startswith(f"{SCENE3D_SECTION}.")
+
+
 def resolve_scene3d_tier(section: Mapping[str, Any] | None, family: str, entry: str | None = None, *,
                          gpu: tuple[str, str] | None = None) -> str:
     """The tier for ``family`` ("transitions" / "visualizers"), or one of its entries: the entry's

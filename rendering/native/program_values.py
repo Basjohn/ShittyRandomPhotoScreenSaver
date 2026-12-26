@@ -7,7 +7,8 @@ Studio and Settings work on a Visualizer mode never needs a native build round:
   (:func:`mode_fragment_pack`);
 - every uniform that comes from Settings or the card is resolved here, in Python, from the spec, and handed over by
   name (:func:`settings_json`); the core packs it at the member's reflected offset, type and stride
-  (``native/core/src/program_blocks.h``), refuses an unknown name, and reports a member nobody filled;
+  (``native/core/src/program_blocks.h``), refuses an unknown name, and reports a member nobody filled; under the names
+  and shapes it holds, a frame's new numbers go over alone (:class:`HeldSettings`);
 - the core's hand-written C++ holds only per-frame and simulation arithmetic (Spectrum: ``SPECTRUM_FRAME_MEMBERS``).
 
 A new Settings-only uniform is then a shader line, a spec entry, its resolution in the mode's settings function and a
@@ -17,6 +18,7 @@ from __future__ import annotations
 
 import json
 import math
+import struct
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Mapping
@@ -69,4 +71,36 @@ def settings_json(values: Mapping[str, Any]) -> str:
                       sort_keys=True)
 
 
-__all__ = ["mode_fragment_pack", "mode_fragment_pack_path", "settings_json"]
+class HeldSettings:
+    """The settings the core holds by their names and shapes, and the number it gave those (``ABI 94``): what a frame's
+    new numbers are handed over under, without text and without a check of the program."""
+
+    __slots__ = ("shape", "_places", "_pack")
+
+    def __init__(self, shape: int, values: Mapping[str, Any]) -> None:
+        self.shape = int(shape)
+        # The core's order is a JSON object's, its names sorted; None: one number itself, else a list's length.
+        self._places = tuple((name, len(values[name]) if isinstance(values[name], (tuple, list)) else None)
+                             for name in sorted(values))
+        self._pack = struct.Struct(f"{sum(1 if n is None else n for _name, n in self._places)}d").pack
+
+    def numbers(self, values: Mapping[str, Any]) -> bytes | None:
+        """``values``' numbers as the core takes them; None when these are not the names and shapes held."""
+        if len(values) != len(self._places):
+            return None
+        flat: list[Any] = []
+        for name, length in self._places:
+            value = values.get(name)
+            if length is None:
+                flat.append(value)
+            elif isinstance(value, (tuple, list)) and len(value) == length:
+                flat.extend(value)
+            else:
+                return None
+        try:
+            return self._pack(*flat)
+        except (struct.error, OverflowError):  # a missing name, a list or a text where a number was: given whole
+            return None
+
+
+__all__ = ["HeldSettings", "mode_fragment_pack", "mode_fragment_pack_path", "settings_json"]

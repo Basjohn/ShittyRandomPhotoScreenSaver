@@ -101,12 +101,12 @@ thousands of small additive sprites, thin bright lines, a sky drawn only where i
 changes:** glass traced along several paths, noise stacked octave on octave at every pixel, a scene mirrored in full for
 a faint reflection, leaves and stones of a few pixels a triangle.
 
-**First: draw it as what it is** (operator, 26 Dec: "All relevant graphic cards have mesh shaders, have you been
-avoiding mesh shaders against my orders?!"). A thing with edges, steps, overhangs or pieces that stand in one another is
-a body: it is drawn as geometry, dense or many of them by [mesh shaders](../Tasks/Design/N6_7_Mesh.md), and the brief of
-a new shape names the primitive that draws it before the first round. A height map holds one height a place, so it is
-for soft ground alone. The ice ceiling went eight rounds on one and came out as folded rock beside lumps that were
-bodies and read as ice.
+**First: draw it as what it is** (operator, 26 Dec: every card that matters has mesh shaders, and avoiding them went
+against their orders). A thing with edges, steps, overhangs or pieces that stand in one another is a body: it is drawn
+as geometry, dense or many of them by [mesh shaders](../Tasks/Design/N6_7_Mesh.md), and the brief of a new shape names
+the primitive that draws it before the first round. A height map holds one height a place, so it is for soft ground
+alone. The ice ceiling went eight rounds on one and came out as folded rock beside lumps that were bodies and read as
+ice.
 
 **Rules**
 

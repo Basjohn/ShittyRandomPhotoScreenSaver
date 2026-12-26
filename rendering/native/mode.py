@@ -1,4 +1,4 @@
-"""A generic mode's Python face (Current_Plan.md item 8b, N2.9; ``native/core/src/mode_content.h``).
+"""A generic mode's Python face (Current_Plan.md item 8b, N2.9; ``native/core/src/mode_program.h``).
 
 A Visualizer mode drawn by the native core from data alone, so a new mode, or a port of a 2D mode, needs no per-mode
 C++ and no module build; the Python renderer and the core draw the same shader file:
@@ -70,7 +70,7 @@ from typing import Any, Callable, Mapping, Sequence
 from rendering.native.composite import CompositeItem
 from rendering.native.packet_reader import reader_config
 
-#: How a pass's colour meets the target (``PassBlend`` in ``mode_content.h``).
+#: How a pass's colour meets the target (``PassBlend`` in ``mode_program.h``).
 PASS_BLENDS = ("replace", "alpha", "premultiplied", "add", "additive")  # N3.1: "additive" is ONE, ONE
 #: N3.1: a scene target's attachment formats (``TargetFormat`` in ``scene_targets.h``) and a pass's depth tests.
 #: ABI 37 (N4.i): "r8", the motion trails' ghost buffer (Python's GL_R8).
@@ -93,7 +93,7 @@ MAX_UNREAD = 64
 TEXTURE_FORMATS = ("rgba8", "rgba16f", "rgba32f", "r32f")
 #: ABI 37 (N5.2d): "rgba32f" (floats, 16 bytes a texel, never with mips: Crumble's motion table).
 #: ABI 48 (N5.5): "r32f" (one float, 4 bytes a texel, never with mips: Neon Lake's one-channel heightfield).
-#: The core's conventions (``kModeCoreMembers`` in ``mode_content.cpp``; a test holds the two equal): name ->
+#: The core's conventions (``kModeCoreMembers`` in ``mode_program.cpp``; a test holds the two equal): name ->
 #: (components, read from the card). Every other member of a pass's block is a setting or a record field.
 MODE_CORE_MEMBERS = {
     "uMatrix": (16, False),
@@ -164,7 +164,7 @@ def mode_card(presentation: Any, geometry: Any, *, window_size: tuple[float, flo
     return values
 
 
-#: A sampler's state (``PassSampler`` in ``mode_content.h``): its filter, its wrap and its mip filter.
+#: A sampler's state (``PassSampler`` in ``mode_program.h``): its filter, its wrap and its mip filter.
 SAMPLER_FILTERS = ("nearest", "linear")
 SAMPLER_WRAPS = ("clamp", "repeat", "mirror")
 SAMPLER_MIPS = ("none", "nearest", "linear")
@@ -1113,6 +1113,7 @@ class NativeMode:
     def __init__(self, module: ModuleType, composite: CompositeItem) -> None:
         self._module = module
         self.composite = composite
+        self._held: Any = None                # the settings as the core holds them (program_values.HeldSettings)
         # The core's one lost edge carries textures' names and (N3.3) "state:<resource>" names: split here.
         self._textures_lost: Callable[[list[str]], None] | None = None
         self._state_lost: Callable[[list[str]], None] | None = None
@@ -1181,11 +1182,22 @@ class NativeMode:
         if settings is None:
             self._module.composite_mode_program(self._handle(), declared, packs)
         else:
-            self._module.composite_mode_program(self._handle(), declared, packs, _settings(settings))
+            self._hold(self._module.composite_mode_program(self._handle(), declared, packs, _settings(settings)),
+                       settings)
 
     def settings(self, values: Mapping[str, Any]) -> None:
-        """The settings by name; unchanged settings record nothing."""
-        self._module.composite_mode_settings(self._handle(), _settings(values))
+        """The settings by name; unchanged settings record nothing. Under the names and shapes the core holds, their
+        numbers go over alone (a transition gives new ones every frame); any others are checked against the program."""
+        held = self._held
+        numbers = None if held is None else held.numbers(values)
+        if numbers is not None and self._module.composite_mode_numbers(self._handle(), held.shape, numbers):
+            return
+        self._hold(self._module.composite_mode_settings(self._handle(), _settings(values)), values)
+
+    def _hold(self, shape: int, values: Mapping[str, Any]) -> None:
+        from rendering.native.program_values import HeldSettings
+
+        self._held = HeldSettings(shape, values)
 
     def card(self, card: Mapping[str, Any]) -> None:
         """The item as shown (``MODE_CARD_KEYS``; :func:`mode_card`); an unchanged card records nothing."""

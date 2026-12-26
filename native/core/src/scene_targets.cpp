@@ -1,5 +1,6 @@
 // Scene targets (N3.1, D14): scene_targets.h has the contract.
 #include "scene_targets.h"
+#include "frame_work.h"
 #include "gl_sampler_state.h"
 #include "rhi_owned.h"
 
@@ -607,7 +608,7 @@ bool parseTargetDeclaration(const QJsonValue &value, TargetDeclaration *out, QSt
         // N3.4 (D17 point 6): single-sampled (its chains are generated from the texture drawn), no nearest attachment,
         // no previous_frame. ABI 33: a depth and an explicit size are allowed (a drawable mipped target: Waveform's
         // reflection); the defocus step still takes only a surface-sized, bucketed layer without depth
-        // (mode_content.cpp parseStageStep).
+        // (mode_program.cpp parseStageStep).
         bool nearest = false;
         for (const TargetAttachment &a : d.colour)
             nearest = nearest || a.nearest;
@@ -1799,7 +1800,7 @@ std::shared_ptr<SceneReadback> SceneTargets::startReadback(QRhiCommandBuffer *cb
             QRhiReadbackDescription description(texture.texture);
             description.setLevel(texture.level);
             description.setLayer(texture.layer);
-            updates->readBackTexture(description, &raw->results[r]);
+            readBackTextureCounted(updates, description, &raw->results[r]);
             ++r;
         }
     }
@@ -1807,7 +1808,7 @@ std::shared_ptr<SceneReadback> SceneTargets::startReadback(QRhiCommandBuffer *cb
     keepReadbackUntilDone(set, [](const void *p) {
         return static_cast<const SceneReadback *>(p)->done();
     });
-    cb->resourceUpdate(updates);
+    resourceUpdateCounted(cb, updates);
     if (readContext) {
         // On OpenGL this boundary executes the queued readbacks before restoring the context's pixel-store state.
         cb->beginExternal();

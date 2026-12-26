@@ -51,8 +51,11 @@ protected:
             return unsupported("This kind of unpacked sound is not supported.");
         frameBytes_ = uint32_t(layout.bytes) * format.channels;
         dataAt_ = dataAt;
-        frames_ = int64_t(std::min(dataBytes / frameBytes_, kMostFrames));
-        contents = { CodecId::Pcm, layout.setup(), format, 0, frames_, {} };
+        // The head of a file that was cut off, or never finished, may claim more than there is. A byte that belongs to no
+        // whole frame is no sound, and nobody misses it.
+        const uint64_t there = reader_.size() - std::min(dataAt, reader_.size());
+        frames_ = int64_t(std::min(std::min(dataBytes, there) / frameBytes_, kMostFrames));
+        contents = { CodecId::Pcm, layout.setup(), format, 0, frames_, dataBytes / frameBytes_ > there / frameBytes_ ? cutShort() : Reason {} };
         contents.loudness = notes_.found();
         return {};
     }
@@ -85,7 +88,6 @@ public:
                 break;
             const uint64_t body = at + 8;
             uint64_t size = le32(head + 4);
-            const bool unknown = size == 0xFFFFFFFFu;
             if (isTag(head, "ds64") && size >= 16) {
                 if (const uint8_t *p = window_.at(body, 16))
                     longData = le64(p + 8);
@@ -95,8 +97,10 @@ public:
                     return reason;
                 described = true;
             } else if (isTag(head, "data") && !found) {
-                // A program that could not go back to fill in the length leaves all ones: the sound goes to the end.
-                if (unknown)
+                // A program that could not go back to fill in the length leaves all ones or none: the sound goes to the
+                // end. It has none only if the file's own length, in front of everything, says that it goes on behind that.
+                const uint8_t *file = size == 0 ? window_.at(0, 8) : nullptr;
+                if (size == 0xFFFFFFFFu || (file && uint64_t(le32(file + 4)) + 8 <= body))
                     size = longData ? longData : reader_.size() - body;
                 found = true, dataAt = body, dataBytes = size;
             } else if (isTag(head, "id3 ") || isTag(head, "ID3 ")) {

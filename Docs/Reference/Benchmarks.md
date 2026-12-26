@@ -11,11 +11,16 @@ are kept as history, and a comparison names their cases and judges none. So reco
 commit. A Visualizer mode's cost is `tools/visualizer_replay/native_stream_cost.py` (GPU time per pass on a delivered
 take) or, live, `tools/visualizer_live_check.py`.
 
+What the core records in a frame needs no clock: `Host.work_counts()` (`rendering/native/frame_work.py`, always on)
+counts passes, draws, dispatches, copies, barriers and bytes for the window and each surface's share. The live check
+reports `core_work` (the usual frame and the total), a `--frame-trace` holds the totals, and each row of
+`tools/preflip_pack.py` keeps both.
+
 | Tool | Answers | Typical run |
 |---|---|---|
 | `tools/overhead_baseline.py` | What every showcase transition costs, before and after a change | minutes (all), seconds (`--match`) |
 | `tools/visualizer_replay/native_stream_cost.py` | What one Visualizer mode's take costs on the GPU, by pass, at card size, 1440p or 4K | seconds to minutes a take |
-| `tools/preflip_pack.py` | The live-saver matrix (every mode and transition, two sizes, idle or `--load game60`) stored as a named baseline and compared per row; a thin driver over `visualizer_live_check.py` | `--list` prints rows and minutes; about 64 min a size idle, 79 loaded (lead, real displays) |
+| `tools/preflip_pack.py` | The live-saver matrix (every mode and transition, two sizes, idle or `--load game60`) stored as a named baseline and compared per row, the core's work a frame among the figures; a thin driver over `visualizer_live_check.py` | `--list` prints rows and minutes; about 64 min a size idle, 79 loaded (lead, real displays) |
 | `tools/gl_object_ledger.py` | Which GL objects are alive (usable in any harness) | n/a |
 
 ## Running
@@ -72,10 +77,10 @@ ledger) was deleted at N5.2h with the Python renderers; the native core's own ch
 Measured 25 and 26 Dec 2026 on the RTX 4090 with nothing beside it (`python -m tools.visualizer_replay.mode_load`):
 Preset 1, 2560x1440, no upscaler, a recorded song. The card's time is brought to one clock (2.5 GHz), because a light
 load leaves a card at its idle clocks where milliseconds say nothing. The step is one thread's work a frame. Two runs of
-the same mode lie up to 17 % apart. **Load** is the pill's value in Guided Setup and Settings (`system_load` in the mode
-registry; a new mode is measured here first): 1 to 5, whichever of card and step asks for more. For the card it is the
-share of a 90 Hz frame on one a fifth as fast (below .11 ms, .33, .78, 1.55, above); for the step below 2 ms, 3, 4.5,
-6.5, above.
+the same mode lie up to 17 % apart. **Load** is where the pill in Guided Setup and Settings starts from (`system_load`
+in the mode registry; a new mode is measured here first; it shows one less for each of VRS and DLSS or FSR that is on):
+1 to 5, whichever of card and step asks for more. For the card it is the share of a 90 Hz frame on one a fifth as fast
+(below .11 ms, .33, .78, 1.55, above); for the step below 2 ms, 3, 4.5, 6.5, above.
 
 | Visualizer | Card, High | Balanced | Performance | Step | Load |
 | --- | --- | --- | --- | --- | --- |

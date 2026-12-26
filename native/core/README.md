@@ -18,6 +18,13 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     process).
   - `frame_driver.*`: the frame driver (D5.2), connected in C++ to each window's `beforeRendering` with a direct
     connection; it records the core's work for the frame there and releases on the render thread.
+  - `frame_work.*` (ABI 94): what the core records in a frame, counted where it is recorded, always on. A thread-local
+    pointer, set by the frame driver for its edge, says whose work it is; thin functions (`beginPassCounted`,
+    `drawCounted`, `dispatchCounted`, ...) stand for QRhi's commands and our own Vulkan ones, and no source outside this
+    file may call the bare ones (`tests/test_native_frame_work.py`). A job's own command buffer is not counted. The
+    window's surfaces keep the last frame with work, the totals and each surface's and backdrop's share
+    under the item's label; `Host.work_counts()` (`rendering/native/frame_work.py`) reads them. A record that keeps its
+    picture has no work and is counted nowhere. Qt Quick's own drawing is not in them.
   - `conventions.*`: N0.3's decided conventions (F1 to F3): the upload correction of a core-owned target, the matrix
     corrected exactly once, the front-face rule on the corrected matrix, the target's conventions block.
   - `targets.*`: the core's render targets and Qt 6.12.0's rules for them (preserving, primed on Vulkan).
@@ -79,8 +86,10 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     non-overlapping fields inside the record, range rules on u32 scalars only), its fingerprint recomputed, never
     replacing a compiled schema. The packet reader admits it beside `frame_abi_generated.h`'s table, which keeps only
     the schemas a hand-written consumer reads.
-  - `mode_content.*` (N2.9, widened by N4.a): **generic mode content**, a mode or a fullscreen pass drawn from data
-    alone, in the product fullscreen shaders' shape. `ModeProgram`: one to eight full-target passes, each a fragment
+  - `mode_program.*` and `mode_content.*` (N2.9, widened by N4.a): **generic mode content**, a mode or a fullscreen
+    pass drawn from data alone, in the product fullscreen shaders' shape. `mode_program.*` is the declaration, with no
+    device: parsed, checked, packed and planned; its header is the contract. `mode_content.*` draws it: the item's
+    source on the GUI thread, the content on the render thread. `ModeProgram`: full-target passes, each a fragment
     pack, a blend (replace, alpha, premultiplied, add) and its samplers, drawn in order after a clearing draw with the
     core's triangle (`shaders/mode.vert`). A pass declares one std140 block of its own (any name, any binding but 17),
     optionally the conventions block, a vec2 at location 0 named `v_uv` (the Visualizer quad's uv, y down: the ITEM's
@@ -94,7 +103,10 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     else is refused. One rule fills the block by member name from exactly one of three sources: the core's conventions
     (`kModeCoreMembers`, mirrored as `MODE_CORE_MEMBERS`: what the Python renderers take from the card per frame, read
     from the item's card and the target, each row with its own values: round 2, L6), the settings, and the record's
-    fields.
+    fields. **Settings that move** (a transition's progress; ABI 94): whole settings are JSON, checked against the
+    program, and leave the number of their shape and a list of where each number goes (`SettingPlaces`). While names,
+    shapes and program stay, `composite_mode_numbers` sends the numbers alone and only copies them;
+    `NativeMode.settings` chooses by itself. `LatchKey` counts a change of the settings only when a build reads it.
   - `stream_source.*` (N2.9 round 2): what every mode item shares. `StreamSource`: the bound stream (bind, retire,
     the render-thread retire job, the accept edge with the admission rule, the state report) under `SpectrumSource` and
     `ModeSource`. `ContentLatch`: a content whose pipelines fail to build fails closed for the same key (recorded once,
@@ -331,7 +343,8 @@ worked example (harness-only); a product mode does the same in the product's pla
    bakes with the same baker at run time), handed over as bytes with the pass's blend (`ModePass`).
 4. **Its spec, settings and card.** The controls in its spec (`core/settings/visualizer_mode_settings.py`) and one
    Python function giving every other member by name from the spec, sent with the program
-   (`NativeMode.program(passes, settings)`) and again when Settings change (`NativeMode.settings`); the item as shown
+   (`NativeMode.program(passes, settings)`) and again when Settings change (`NativeMode.settings`; the same names with
+   other numbers cost next to nothing); the item as shown
    (`NativeMode.card(mode_card(...))`) whenever it changes.
 4b. **Its textures** (N4.a, when a pass samples an image): see "Samplers and textures" below. 4c. **Its scene targets**
 (N3.1, when it draws into intermediates: depth, an HDR colour, a second attachment, a capture):

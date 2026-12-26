@@ -245,12 +245,14 @@ shared-primitive or render-host change, measure what does not use it, on the par
 
 - transitions: `tools/overhead_baseline.py`, scoped with `--match <text>` (never a full run by default), then
   `--compare` the two. Judge by the figure relative to its Crossfade control;
-- a Visualizer mode: `tools/visualizer_replay/native_stream_cost.py` on one delivered take, GPU time per pass.
+- a Visualizer mode: `tools/visualizer_replay/native_stream_cost.py` on one delivered take, GPU time per pass;
+- either, without a clock: the core's own count of a frame's work (`Host.work_counts()`: passes, draws, dispatches,
+  copies, barriers, bytes uploaded, for the window and each surface). The live check reports it a frame, and
+  `tools/preflip_pack.py --compare` says "the same work" or what differs. Equal counts prove that nothing was added to
+  what does not use it; they say nothing about what a draw costs.
 
 A rise on an unrelated transition or mode is real added work until shown otherwise; attribute it with the focused
-owner/harness before changing behavior. (Until 28 Nov 2026 `overhead_baseline.py` also measured the Visualizer modes and
-counted GL and Python calls a frame, which proved this without timing. Both went with the Python renderers, and nothing
-counts the native core's work a frame yet.) Procedure, output and limits: `Docs/Reference/Benchmarks.md`.
+owner/harness before changing behavior. Procedure, output and limits: `Docs/Reference/Benchmarks.md`.
 
 The speculative image process remains an approved isolation boundary, not a second presentation owner: foreground image
 work cannot queue behind it; parent-owned generation/byte/backlog bounds admit at most one speculative request at a

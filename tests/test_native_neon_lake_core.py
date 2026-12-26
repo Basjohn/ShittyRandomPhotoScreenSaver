@@ -24,6 +24,7 @@ from types import SimpleNamespace
 import pytest
 
 from rendering.native import loader
+from tests.native_core_sources import mode_header, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
@@ -85,8 +86,8 @@ def test_the_core_maps_red_float_to_r32f_and_refuses_two_flags():
 
 
 def test_the_linear_gate_covers_float32_item_textures_and_builds_are_counted():
-    mode_cpp = _source("mode_content.cpp")
-    header = _source("mode_content.h")
+    mode_cpp = mode_source()
+    header = mode_header()
     gate = mode_cpp[mode_cpp.index("QString ModeContent::itemTextureFilterRefusal("):]
     gate = gate[:gate.index("\n}\n")]
     assert "SamplerFilter::Linear" in gate
@@ -382,7 +383,7 @@ def _parse_problems(cpp: str) -> list[str]:
 
 
 def test_the_core_parses_shafts_on_overlay_glow_alone_with_or_without_a_glow():
-    cpp = _source("mode_content.cpp")
+    cpp = mode_source()
     assert _parse_problems(cpp) == []
     assert 'p.insert(QStringLiteral("shafts"), pass.compositeGlow ? QStringLiteral("with_glow")' in cpp
     stages_h, stages_cpp, warm = _source("post_stages.h"), _source("post_stages.cpp"), _source("gl_warm.cpp")
@@ -422,7 +423,7 @@ def test_the_face_declares_shafts_on_overlay_glow_only():
 
 
 def _core_members() -> set[str]:
-    table = _source("mode_content.cpp")
+    table = mode_source()
     table = table[table.index("const ModeCoreMember kModeCoreMembers[] = {"):]
     table = table[:table.index("\n};")]
     return set(re.findall(r'\{ "(\w+)", \d+, (?:true|false),', table))

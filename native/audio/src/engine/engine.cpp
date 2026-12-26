@@ -312,6 +312,7 @@ Reason Engine::carryOut(Command &command)
     if (command.number <= last_)
         return unsupported("This command is older than one already carried out.");
     last_ = command.number;
+    command.frame = std::clamp<int64_t>(command.frame, 0, kFarthest);
     if (command.kind == Kind::Volume || command.kind == Kind::Mute) {
         if (command.kind == Kind::Volume && !isVolume(command.level))
             return unsupported("A volume lies between 0 and 1.");
@@ -502,6 +503,7 @@ void Engine::arrive(uint64_t heard)
             continue;
         end();
         deck_ = std::move(following_.front().deck);
+        from_ = deck_->song()->toSong(deck_->part(), 0);
     }
 }
 
@@ -724,6 +726,8 @@ void Engine::reconcile()
     while (deck_) {
         const Deck::Stage stage = deck_->stage();
         if (stage == Deck::Stage::Open) {
+            // The way to a place may be what shows that the song changes before it. The deck then stands at its own end.
+            planDue_ = planDue_ || deck_->song()->partAt(from_) > deck_->part();
             if (!planDue_ || !turn())
                 break;
         } else if (stage == Deck::Stage::Opening) {

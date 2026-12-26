@@ -297,6 +297,7 @@ class VisualizerPage(Page):
         self._update_status(effective, active)
         selected = self.rows.currentRow()
         self._default_tags = {}
+        scene3d = read_scene3d_section(self.settings.get)
         with QSignalBlocker(self.rows):
             self.rows.clear()
             for mode in self._offered_modes:
@@ -311,19 +312,19 @@ class VisualizerPage(Page):
                 reason = mode_unmet_reason(mode.mode_id)
                 check.setEnabled(effective and not reason)
                 check.setToolTip(reason)
-                check.setAccessibleDescription(load_words(mode.mode_id))
-                self._default_tags[mode.mode_id] = self._add_row_marks(check, mode.mode_id)
+                check.setAccessibleDescription(load_words(mode.mode_id, scene3d))
+                self._default_tags[mode.mode_id] = self._add_row_marks(check, mode.mode_id, scene3d)
             self.rows.setCurrentRow(max(0, min(selected, self.rows.count() - 1)))
         # Narrow, but never truncating a mode name or its Default tag: fit the longest row.
         widest = max((self.rows.itemWidget(self.rows.item(i)).sizeHint().width() for i in range(self.rows.count())), default=200)
         tag = max((label.sizeHint().width() for label in self._default_tags.values()), default=0)
-        pill = LoadPill(self._offered_modes[0].mode_id).sizeHint().width() if self._offered_modes else 0
+        pill = LoadPill.WIDTH if self._offered_modes else 0
         self.rows.setFixedWidth(min(360, max(220, widest + 2 * self._TAG_GAP + tag + pill + self._PILL_MARGIN + 2 * self.rows.frameWidth() + 36)))
         self._show(self.rows.currentItem(), None)
 
     _TAG_GAP, _PILL_MARGIN = 8, 4
 
-    def _add_row_marks(self, check, mode_id):
+    def _add_row_marks(self, check, mode_id, scene3d):
         """After the row's mode name a small "Default" (returned; shown only on the default mode's row), and at its end
         how heavy the mode is, so that the modes compare at a glance."""
         check.ensurePolished()
@@ -333,7 +334,7 @@ class VisualizerPage(Page):
         tag.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         name_width = check.sizeHint().width() + self._TAG_GAP
         layout = QHBoxLayout(check); layout.setContentsMargins(name_width, 0, self._PILL_MARGIN, 0)
-        pill = LoadPill(mode_id)
+        pill = LoadPill(mode_id, scene3d)
         layout.addWidget(tag); layout.addStretch(); layout.addWidget(pill)
         # Every row keeps room for the tag (the list sizes a row's control from its hint), so moving it shifts nothing.
         check.setMinimumWidth(name_width + tag.sizeHint().width() + self._TAG_GAP + pill.sizeHint().width() + self._PILL_MARGIN)
@@ -381,12 +382,13 @@ class VisualizerPage(Page):
             return
         mode_id = item.data(Qt.ItemDataRole.UserRole)
         self.preview_title.setText(item.text())
+        scene3d = read_scene3d_section(self.settings.get)
         if self.preview_load is None:
-            self.preview_load = LoadPill(mode_id)
+            self.preview_load = LoadPill(mode_id, scene3d)
             self._title_line.layout().insertWidget(1, self.preview_load, 0, Qt.AlignmentFlag.AlignVCenter)
         else:
-            self.preview_load.set_mode(mode_id)
-        self.preview_words.setText(load_words(mode_id))
+            self.preview_load.set_mode(mode_id, scene3d)
+        self.preview_words.setText(load_words(mode_id, scene3d))
         self._show_quality(mode_id)
         path = asset_path(f"onboarding/visualizer_{mode_id}.png")
         if self.preview is None:

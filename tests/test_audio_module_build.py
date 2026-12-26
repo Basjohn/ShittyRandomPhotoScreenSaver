@@ -21,6 +21,7 @@ TOKEN = "20261223_120000_000001"
 COMMIT = "a" * 40
 LINUX = remote.AUDIO_TARGETS["audio_module_linux"]
 WORKFLOW = ROOT / ".github" / "workflows" / remote.AUDIO_WORKFLOW_FILE
+SEARCH = WORKFLOW.with_name("audio-search.yml")
 
 
 #: The runner's other reports, all well.
@@ -277,28 +278,157 @@ def _block(text: str, head: str) -> str:
     return "\n".join(inside)
 
 
-def test_the_workflow_is_started_by_hand_only_and_builds_exactly_the_targets():
-    text = WORKFLOW.read_text(encoding="utf-8")
+def _by_hand_and_pinned(text: str) -> None:
     assert re.findall(r"^  (\w+):", _block(text, "on:"), re.MULTILINE) == ["workflow_dispatch"]
     assert _block(text, "permissions:").strip() == "contents: read"
+    # A workflow input reaches a script only through the environment, never as text inside it; every action is pinned.
+    scripts = re.findall(r"^        run: .*\n(?:(?: {9,}.*)?\n)*", text, re.MULTILINE)
+    assert len(scripts) > 4 and not any("${{" in script for script in scripts)
+    uses = re.findall(r"uses: (\S+)", text)
+    assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", name) for name in uses)
+
+
+def test_the_workflow_is_started_by_hand_only_and_builds_exactly_the_targets():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    _by_hand_and_pinned(text)
     options = re.search(r"options: \[(.+)\]", text)[1]
     assert {name.strip() for name in options.split(",")} == {*remote.AUDIO_TARGETS, "apple_files"}
     title = re.search(r"^run-name: (.+)$", text, re.MULTILINE)[1]
     for target in remote.AUDIO_TARGETS.values():
         assert (title.replace("${{ inputs.target }}", target.key).replace("${{ inputs.token }}", TOKEN)
                 == f"SRPSS native {target.source} ({target.key}-{TOKEN})")
-    # A workflow input reaches a script only through the environment, never as text inside it; every action is pinned.
-    scripts = re.findall(r"^        run: .*\n(?:(?: {9,}.*)?\n)*", text, re.MULTILINE)
-    assert len(scripts) > 4 and not any("${{" in script for script in scripts)
-    uses = re.findall(r"uses: (\S+)", text)
-    assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", name) for name in uses)
-    others = [path for path in WORKFLOW.parent.glob("*.yml") if path != WORKFLOW]
+    others = [path for path in WORKFLOW.parent.glob("*.yml") if path not in (WORKFLOW, SEARCH)]
     assert others and not any("native/audio" in path.read_text(encoding="utf-8") for path in others)
     # What is downloaded comes from the last job, which waits for both of the others and fails with them.
     last = _block(text, "  finish:")
     assert "needs: [build, controls]" in last and "needs.build.result == 'success'" in last
     assert "controls.py --merge" in last and "name: srpss-${{ inputs.target }}\n" in last
     assert text.count("name: srpss-${{ inputs.target }}\n") == 1
+
+
+@pytest.fixture
+def search(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "native" / "audio"))
+    import search
+
+    return search
+
+
+def test_the_search_that_learns_knows_every_kind_of_file_and_hands_out_only_what_fails(search):
+    text = SEARCH.read_text(encoding="utf-8")
+    _by_hand_and_pinned(text)
+    kinds = [name.strip() for name in re.search(r"options: \[(.+)\]", text)[1].split(",")]
+    assert kinds == ["all", *search.FORMATS] and json.loads(re.search(r"'kinds=(\[.+\])'", text)[1]) == list(search.FORMATS)
+    # The folders into which the tests put what the search begins with are named by the codec.
+    codecs = (ROOT / "native/audio/src/codecs/codec.h").read_text(encoding="utf-8")
+    assert [name.strip().lower() for name in re.search(r"enum class CodecId .*?\{(.+?)\}", codecs)[1].split(",")] == list(search.FORMATS)
+    support = (ROOT / "native/audio/tests/support.h").read_text(encoding="utf-8")
+    assert re.findall(r'"(\w+)"', re.search(r"kFolders\[\] = \{(.+)\}", support)[1]) == list(search.FORMATS)
+    # Every test that damages files by chance gives its files, so a new kind of file cannot be forgotten.
+    damaging = set()
+    for path in (ROOT / "native/audio/tests").glob("*_test.cpp"):
+        for one in re.split(r"^TEST\(", path.read_text(encoding="utf-8"), flags=re.MULTILINE)[1:]:
+            if re.search(r"\bsurvive\(", one):
+                damaging.add(one[:one.index(")")])
+    assert damaging == set(search.TESTS)
+    # What leaves the machines: the program for the next job, and what fails.
+    assert re.findall(r"^ +name: (parts-\S+|failing-.+)$", text, re.MULTILINE) == ["parts-search", "parts-search", "failing-${{ matrix.kind }}"]
+    assert text.count("actions/upload-artifact@") == 2
+
+
+def test_the_search_ends_before_the_machine_is_taken_away_and_saves_what_it_has(search):
+    text = SEARCH.read_text(encoding="utf-8")
+    job = text[text.index("\n  search:"):]
+    longest = int(re.search(r"10#\$MINUTES <= (\d+)", text)[1])
+    all_of_it, its_own = (int(one) for one in re.findall(r"^ +timeout-minutes: (\d+)", job, re.MULTILINE))
+    # One more file may have begun in each of the three when its time is over.
+    assert longest + 2 * search.MINUTES_AFTER + 3 * 2 * search.SECONDS_OF_A_FILE / 60 < its_own <= all_of_it - 10
+    # Saved and handed out however the search has ended: a step that is stopped counts as failed, a job as cancelled.
+    behind = job[job.index("id: search\n"):]
+    assert re.findall(r"^ +if: (.+)$", behind, re.MULTILINE) == ["${{ always() && steps.search.outcome != 'skipped' }}"] * 2
+
+
+def test_the_search_builds_only_what_lies_on_a_branch_of_this_repository():
+    """GitHub finds a commit of anybody's copy by its number here, too."""
+    build = SEARCH.read_text(encoding="utf-8").split("\n  search:")[0]
+    check = build.index('for-each-ref --contains "$COMMIT" refs/heads')
+    assert check < build.index("uses: actions/checkout@") and "exit 1" in build[check:build.index("exit 1", check) + 6]
+
+
+@pytest.mark.parametrize("what, code, tried, kept, fails, merged, wrong", [
+    ("all is well", 0, 900, True, False, 0, ""),
+    ("a file fails", 77, 900, True, True, 0, "a cause"),
+    ("the program does not start", 1, 0, True, False, 0, "no file says why"),
+    ("it stops by itself", 1, 900, True, False, 0, "no file says why"),
+    ("nothing was tried", 0, 0, True, False, 0, "tried no file"),
+    ("nothing is kept", 0, 900, False, False, 0, "nothing is kept"),
+    ("what is kept cannot be made fewer", 0, 900, True, False, 1, "could not be made fewer"),
+])
+def test_a_run_that_has_not_searched_is_no_success(search, tmp_path, monkeypatch, capsys, what, code, tried, kept, fails, merged, wrong):
+    folders = {name: tmp_path / name for name in ("starts", "kept", "failing")}
+    (folders["starts"] / "flac").mkdir(parents=True)
+    (folders["starts"] / "flac" / "one").write_bytes(b"12")
+
+    def searching(command):
+        assert command[-2:] == [str(folders["kept"]), str(folders["starts"] / "flac")]
+        if kept:
+            for name in ("new", "same"):
+                (folders["kept"] / name).write_bytes(b"123")
+        if fails:
+            found = next(word for word in command if word.startswith("-artifact_prefix=")).split("=", 1)[1]
+            Path(found + "crash-1").write_bytes(b"1")
+        return code, tried
+
+    def merging(command, **_):
+        if kept and not merged:
+            (Path(command[-2]) / "new").write_bytes((Path(command[-1]) / "new").read_bytes())
+        return search.subprocess.CompletedProcess(command, merged, "", "it stopped")
+
+    monkeypatch.setattr(search, "_search", searching)
+    monkeypatch.setattr(search, "_ask", lambda program, file: ("a cause", "all of it"))
+    monkeypatch.setattr(search.subprocess, "run", merging)
+    assert search.run(tmp_path / "program", "flac", folders["starts"], folders["kept"], folders["failing"], 1, 2) == (1 if wrong else 0), what
+    assert wrong in capsys.readouterr().out
+    # What is kept is made fewer, or all of it stays; and only what fails is left to be handed out.
+    assert {file.name for file in folders["kept"].iterdir()} == (set() if not kept else {"new"} if not merged else {"new", "same"})
+    assert [file.name for file in folders["failing"].iterdir()] == (["01"] if fails else [])
+
+
+def test_the_search_shows_what_its_program_says_and_counts_what_it_has_tried(search, capsys):
+    says = "import sys; print('#7: cov: 3 ft: 4\\nINFO: #99 of them\\n#1200: cov: 5 ft: 6\\nover', file=sys.stderr); sys.exit(3)"
+    assert search._search([sys.executable, "-c", says]) == (3, 1200)
+    assert capsys.readouterr().out.splitlines()[-1] == "over"
+
+
+def test_the_search_sorts_as_long_as_there_is_time_and_the_slow_files_last(search, tmp_path, monkeypatch):
+    files = []
+    for name, size in (("timeout-a", 1), ("crash-b", 9), ("crash-c", 5), ("oom-d", 7)):
+        files.append(tmp_path / name)
+        files[-1].write_bytes(b"1" * size)
+    asked = []
+    monkeypatch.setattr(search, "_ask", lambda program, file: asked.append(file.name) or (f"cause of {file.name}", ""))
+    assert len(search.sort_out(tmp_path, files, tmp_path / "all", 1)) == 4 and asked == ["crash-c", "oom-d", "crash-b", "timeout-a"]
+    # Without time nothing is asked any more, but what there is is told and handed out all the same.
+    asked.clear()
+    told = search.sort_out(tmp_path, files, tmp_path / "none", 1, minutes=0)
+    assert not asked and told == [f"01: 4 files: {search.NOT_ASKED}"] and (tmp_path / "none" / "01" / "file").read_bytes() == b"1" * 5
+
+
+def test_the_search_sorts_what_it_has_found_by_its_cause(search):
+    """Control: other numbers are the same cause, another place in the code is another one."""
+    def stopped(size: int, place: str) -> str:
+        return (f"INFO: Seed: {size}\n==7==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x{size:x}\n"
+                f"    #0 0x5ac250c76aa1 in read /w/native/audio/{place}\n    #1 0x1 in LLVMFuzzerTestOneInput /w/native/audio/tests/search/main.cpp:90\n")
+
+    one, two = search.said(stopped(17, "src/containers/mp4_file.cpp:402:11")), search.said(stopped(99, "src/containers/mp4_file.cpp:402:11"))
+    assert one[0] == two[0] and "src/containers/mp4_file.cpp:402" in one[0] and one[1].startswith("==7==ERROR")
+    assert search.said(stopped(17, "src/containers/ogg_file.cpp:12:1"))[0] != one[0]
+    assert search.said("Running\nWRONG: behind a jump to frame 12 frame 40 is another one\n")[0] == "WRONG: behind a jump to frame N frame N is another one"
+    assert search.said("Executed file in 3 ms\n")[0] == "nothing any more"
+    # What is undefined names its place itself; the way there may begin elsewhere.
+    undefined = ("/w/build/libraries_searched_work/flac/src/libFLAC/fixed.c:594:44: runtime error: index 17 out of bounds\n"
+                 "    #0 0x5 in read /w/build/libraries_searched_work/flac/src/libFLAC/other.c:3:1\n")
+    assert search.said(undefined)[0] == "index N out of bounds flac/src/libFLAC/fixed.c:594"
 
 
 # ------------------------------------------------------------------------------------- the player stays out of products

@@ -689,7 +689,7 @@ void CompositeItem::unbindMode()
     update();
 }
 
-bool CompositeItem::programMode(const ModeProgram &program, const QJsonObject *settings, QString *error)
+bool CompositeItem::programMode(const ModeProgram &program, const SettingValues *settings, QString *error)
 {
     if (modeRefused(error))
         return false;
@@ -701,7 +701,7 @@ bool CompositeItem::programMode(const ModeProgram &program, const QJsonObject *s
     return true;
 }
 
-bool CompositeItem::settingsMode(const QJsonObject &settings, QString *error)
+bool CompositeItem::settingsMode(const SettingValues &settings, QString *error)
 {
     if (!m_mode) {
         *error = QStringLiteral("a mode's settings come after its program");
@@ -710,6 +710,16 @@ bool CompositeItem::settingsMode(const QJsonObject &settings, QString *error)
     if (!m_mode->setSettings(settings, error))
         return false;
     update();
+    return true;
+}
+
+bool CompositeItem::numbersMode(quint64 shape, const double *numbers, qsizetype count, bool *taken, QString *error)
+{
+    *taken = false;
+    if (m_mode && !m_mode->setNumbers(shape, numbers, count, taken, error))
+        return false;
+    if (*taken)
+        update();
     return true;
 }
 

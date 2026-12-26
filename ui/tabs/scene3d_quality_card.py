@@ -27,6 +27,7 @@ from core.logging.logger import get_logger
 from core.settings.scene3d_quality import (
     SCENE3D_SECTION,
     has_own_tier,
+    is_scene3d_key,
     read_scene3d_section,
     scene3d_auto_reason,
     scene3d_auto_tier,
@@ -170,7 +171,7 @@ class Scene3DQualityCard(QFrame):
             self._loading = False
 
     def _on_store_changed(self, key, _value) -> None:
-        if key in {"*", SCENE3D_SECTION} or key.startswith(SCENE3D_SECTION + "."):
+        if is_scene3d_key(key):
             self.load_from_settings()
 
     def _section(self) -> dict:

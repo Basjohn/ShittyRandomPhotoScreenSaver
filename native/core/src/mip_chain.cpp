@@ -1,5 +1,6 @@
 // The core's mip chains (ABI 35): mip_chain.h has the contract.
 #include "mip_chain.h"
+#include "frame_work.h"
 #include "gl_sampler_state.h"
 
 #include "core_shader_files.h" // shaders/mip_box.comp and shaders/mip_box_rgba8.comp
@@ -135,12 +136,12 @@ void MipChainKernel::record(QRhiCommandBuffer *cb, const MipChain &chain) const
     for (int level = 1; level < chain.levels; ++level) {
         const int width = qMax(1, chain.size.width() >> level);
         const int height = qMax(1, chain.size.height() >> level);
-        cb->beginComputePass();
+        beginComputePassCounted(cb);
         setComputePipelineAdopting(cb, k->pipeline.get());
         adoptMultisampleSamplerState(chain.level[level].get());
         cb->setShaderResources(chain.level[level].get());
-        cb->dispatch((width + 7) / 8, (height + 7) / 8, 1);
-        cb->endComputePass();
+        dispatchCounted(cb, (width + 7) / 8, (height + 7) / 8, 1);
+        endComputePassCounted(cb);
     }
 }
 

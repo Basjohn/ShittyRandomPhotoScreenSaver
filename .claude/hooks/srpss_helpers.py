@@ -13,8 +13,10 @@ Modes:
            Visual Auditor has not judged: no AUDIT.md in its folder, or one older than the picture.
            The third (operator, 26 Dec: "how do I ensure you don't go on a confusing rampage again? ... I don't want to nanny
            you"): a brief or a message to a builder that asks for what the operator has ruled out (``RULED_OUT``), and a
-           builder's brief without the operator's own words or without what a shape is drawn with (``brief_refusal``).
-           "[operator-ok: <their words>]" in the text lets it through.
+           builder's brief that does not say what the operator asked for or what a shape is drawn with
+           (``brief_refusal``). "[operator-ok: <what they allowed>]" in the text lets it through.
+           The fourth (operator, 25 Dec and again 26 Dec): a commit whose pages quote the operator. They are retold with
+           every detail; "[quote-ok]" where the wording itself decides (a limit, an approval, a verdict on a picture).
   tested   PostToolUse(Bash|PowerShell): notes the test files a pytest run left failed, and clears those that pass.
   digest   rebuild srpss_plan_toc.md (the plan's outline).
   push     PostToolUse(Bash|PowerShell), wired only while the doc keeper is on: silent unless the keeper is
@@ -168,7 +170,7 @@ STANDING_HEADER = "Standing rules (appended by the lead's hook; they bind unless
 CORE_RULES = (
     "No commits, git stash, checkout or reset unless the brief says so; a negative control copies the file aside, "
     "breaks it, runs, copies it back and checks with cmp.",
-    "If this brief goes against Docs/Guardrails.md or against the operator's words it quotes, stop before any work and say "
+    "If this brief goes against Docs/Guardrails.md or against what it says the operator asked for, stop before any work and say "
     "which line: that is worth more than a finished wrong thing.",
     "Run only named test files (`.venv/Scripts/python.exe -m pytest <files> -q -p no:cacheprovider`), never the whole "
     "suite; long runs in the background; no polling loops, no sleeps. With test changes add "
@@ -248,48 +250,28 @@ SAYS_NO = re.compile(r"\b(?:no|not|never|nor|none|neither|nothing|don't|doesn't|
 OPERATOR_OK = re.compile(r"\[operator-ok:[^\]]{8,}\]", re.I)
 AUDITS = re.compile(r"\byou audit\b|\byou judge\b|\byou are (?:the|an?) [\w ]{0,20}(?:auditor|judge)\b|\bmerge as it is\b", re.I)
 DRAWS = re.compile(r"\b(?:shaders?|glsl|primitives?|geometry|preset's picture|whole scene|new mode|ice)\b", re.I)
-SAID = re.compile(r"^[^\w\n]*operator's words\W*?:[\s*]*(.+)$", re.I | re.M)
-QUOTED = re.compile(r"[\"\u201c]([^\"\u201d]{12,})[\"\u201d]")
+ASKED = re.compile(r"^[^\w\n]*asked for\W*?:[\s*]*(.+)$", re.I | re.M)
+#: A third round, or a later one: by then the way is in question and not only its last result (26 Dec: the ice went eight
+#: rounds on a height map, and the rule to stop after two stood in the handbook all the while).
+LATER_ROUND = re.compile(r"\bround (?:three|four|five|six|seven|eight|nine|ten|eleven|twelve|[3-9]|1\d)\b", re.I)
+#: A page that quotes the operator: the word, then an opening quotation mark close behind it.
+QUOTES_OPERATOR = re.compile(r"\boperator\b[^\"\u201c\n]{0,60}[\"\u201c]\w", re.I)
 
 
-def _letters(text):
-    return re.sub(r"[^a-z0-9]+", "", text.lower())
-
-
-def _said_by_operator(quote, payload):
-    """Whether these words stand in what the operator typed in this session, or in the rules, plans and memory that quote them."""
-    parts = [_letters(part) for part in re.split(r"\.\.\.|\u2026", quote)]
-    parts = [part for part in parts if len(part) > 8]
-    left = set(parts)
-
-    def drop(text):
-        held = _letters(text)
-        left.difference_update([part for part in left if part in held])
-
-    memory = os.path.join(os.path.dirname(str(payload.get("transcript_path") or "")), "memory")
-    places = [os.path.join(REPO, "Current_Plan.md")]
-    for folder in (memory, os.path.join(REPO, "Docs")):
-        for root, _dirs, files in os.walk(folder):
-            places += [os.path.join(root, name) for name in files if name.endswith(".md")]
-    for place in places:
-        if not left:
-            return True
-        try:
-            with open(place, encoding="utf-8", errors="replace") as f:
-                drop(f.read())
-        except OSError:
-            pass
+def quoted_pages(payload):
+    """The lines a commit would add to pages (.md) that quote the operator, against the last commit."""
+    cwd = str(payload.get("cwd") or REPO)
     try:
-        with open(str(payload.get("transcript_path") or ""), encoding="utf-8", errors="replace") as f:
-            for line in f:
-                if left and '"type":"user"' in line and '"tool_result"' not in line:
-                    drop(line.replace("\\n", " "))
-    except OSError:
-        pass
-    return not left
+        out = subprocess.run(["git", "-C", cwd, "diff", "HEAD", "-U0", "--", "*.md"], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=6).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    gone = {line[1:].strip() for line in out.splitlines() if line.startswith("-")}
+    return [line[1:].strip() for line in out.splitlines() if line.startswith("+") and not line.startswith("+++")
+            and QUOTES_OPERATOR.search(line) and line[1:].strip() not in gone]
 
 
-def brief_refusal(raw, tool, payload):
+def brief_refusal(raw, tool, title=""):
     """Why a brief (Agent) or a message (SendMessage) may not go out, or None."""
     if OPERATOR_OK.search(raw):
         return None
@@ -302,18 +284,17 @@ def brief_refusal(raw, tool, payload):
     if AS_GROUND.search(text) and "mesh shader" not in text and not AUDITS.search(raw):
         return ("This has a shape drawn from a height map or by marching and says nothing of mesh shaders. A body with edges is mesh "
                 "shader geometry (Docs/Reference/Primitives.md, \"First: draw it as what it is\"). Say which it is.")
-    if tool != "Agent" or AUDITS.search(raw):
+    if AUDITS.search(raw):
         return None
-    said = SAID.search(raw)
-    if not said:
-        return ("A builder's brief begins with a line \"Operator's words: ...\" that quotes what they asked for, or says \"none\" and "
-                "why the work is done (Orchestrator_Handbook.md, section 1b).")
-    quotes = QUOTED.findall(said.group(1))
-    if not quotes and not re.match(r"none\b", said.group(1).strip(), re.I):
-        return "\"Operator's words:\" holds a quotation in quotation marks, or \"none\" and why the work is done."
-    invented = [quote for quote in quotes if not _said_by_operator(quote, payload)]
-    if invented:
-        return f"The operator never wrote this in these words: \"{invented[0][:160]}\". Quote them, do not retell them."
+    if LATER_ROUND.search(title + "\n" + raw[:300]) and not re.search(r"^[^\w\n]*(?:new way|same way because)\W*:\W*\w", raw, re.I | re.M):
+        return ("A third round or a later one: is the way itself wrong? Say \"New way: ...\", or \"Same way because: ...\" with what the last "
+                "two rounds gained against the goal (Orchestrator_Handbook.md, section 1b).")
+    if tool != "Agent":
+        return None
+    asked = ASKED.search(raw)
+    if not asked or len(asked.group(1)) < 20:
+        return ("A builder's brief begins with a line \"Asked for: ...\": what the operator wants, in our own words with every detail "
+                "they gave, or \"none\" and why the work is done (Orchestrator_Handbook.md, section 1b).")
     if DRAWS.search(raw) and not re.search(r"^[^\w\n]*drawn with\W*:\W*\w", raw, re.I | re.M):
         return ("This work draws something: a line \"Drawn with: ...\" names the primitive (mesh shaders for a body with edges), or says "
                 "\"nothing new is drawn\".")
@@ -522,12 +503,18 @@ def mode_check(payload):
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                      "permissionDecisionReason": refusal}}))
             return
+    if tool in ("Bash", "PowerShell") and re.search(r"\bgit\b[^\n;&|]*\bcommit\b", raw) and "[quote-ok]" not in full:
+        lines = quoted_pages(payload)
+        if lines:
+            _deny(f"This commit quotes the operator: \"{lines[0][:160]}\". Retell it in our own words with every detail (their order of "
+                  "25 Dec; Orchestrator_Handbook.md, section 1). [quote-ok] only where the wording itself decides.")
+            return
     if tool in ("Bash", "PowerShell") and payload.get("agent_id") and only_waits(raw):
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                  "permissionDecisionReason": WAIT_NOTE}}))
         return
     if tool in ("Agent", "SendMessage") and inp.get("subagent_type") not in LOOKUP_TYPES:
-        refusal = brief_refusal(raw, tool, payload)
+        refusal = brief_refusal(raw, tool, str(inp.get("description") or inp.get("summary") or ""))
         if refusal:
             _deny(refusal)
             return

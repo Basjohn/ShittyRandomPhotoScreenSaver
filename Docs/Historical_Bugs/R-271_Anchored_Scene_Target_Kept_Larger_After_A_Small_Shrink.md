@@ -3,7 +3,7 @@
 **Status:** fixed 6 Dec 2026 in the native core (`141d4c721`). Verified on the hidden host: kept and fresh routes
 pixel-identical after the shrink and the overshoot (`.artifacts/evidence/settings/eb_viewport_shrink_fix_20261206/`).
 Owners: `native/core/src/scene_targets.cpp` `anchoredAllocation` and `SceneTargets::sync`, `native/core/src/
-mode_content.cpp` `sceneAnchor`; Python mirror `rendering/native/scene_targets.py` `anchored_allocation`. Regression
+mode_program.cpp` `sceneAnchor`; Python mirror `rendering/native/scene_targets.py` `anchored_allocation`. Regression
 bar: `tests/test_visualizer_edit_save_resize_refresh.py` (the target after an Edit drag equals a fresh activation's;
 control: the shrink rule keeps a target a bucket taller). Operator evidence:
 `.artifacts/evidence/settings/operator_run_20261206_134954_viewport/` (screenshot, logs, SHA-256 manifest).

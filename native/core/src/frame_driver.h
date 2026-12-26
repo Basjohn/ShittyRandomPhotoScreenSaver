@@ -10,12 +10,16 @@
 // each pass above is bracketed whole, outside any render pass, and the results are read at later edges into the driver's
 // queue (takeGpuSamples). While it is off the driver holds no timer: no query object, no call per frame.
 //
+// What the edge records is counted where it is recorded (frame_work.h), always: the window's work, and each surface's
+// and backdrop's share of it (surfaces.h WindowWork).
+//
 // Its GPU resources are created and released on the render thread only: at a frame edge, at the window's
 // sceneGraphInvalidated (the QRhi still exists; Qt's render thread or the hidden host's), or by the hidden host's close.
 // Detaching stops the recording at once; the release then follows at the next edge that has no readback in flight (or at
 // the scene graph's invalidation, whichever comes first), after which the driver disconnects itself.
 #pragma once
 
+#include "frame_work.h"
 #include "gpu_timer.h"
 #include "load_pass.h"
 #include "phase_stamps.h"
@@ -38,6 +42,7 @@ class QRhiCommandBuffer;
 namespace srpss_core {
 
 class WindowSurfaces;
+struct WindowWork;
 
 // What a host gives the core each frame (D5.1): the device and this frame's command buffer. Called on the render
 // thread inside the frame edge only. The Qt Quick window host and the hidden host each implement it.
@@ -83,6 +88,8 @@ public:
     // on, the stamps start empty at cycle 0. Any thread: the stamps since the last call and how many were dropped.
     void setPhaseStamps(bool on);
     QList<PhaseStamp> takePhaseStamps(qint64 *dropped);
+    // Any thread: what the core recorded in the window, whichever driver recorded it.
+    WindowWork work() const;
 
     bool released() const { return m_released.loadAcquire() != 0; }
     bool readbackPending() const;
@@ -112,7 +119,8 @@ private:
     // built per frame at rest).
     const GpuUnitBrackets m_unitBrackets { this, &FrameDriver::unitBegin, &FrameDriver::unitEnd };
     // N5.7b: the window's backdrop pyramids after its background layer (each timed whole); true when one built.
-    bool recordBackdropPyramids(QRhi *rhi, QRhiCommandBuffer *cb);
+    // `edgeWork`: this edge's so far; each pyramid's share is what its record adds.
+    bool recordBackdropPyramids(QRhi *rhi, QRhiCommandBuffer *cb, FrameWork &edgeWork);
 
     std::shared_ptr<const HostFrameSource> m_source;
     std::shared_ptr<WindowSurfaces> m_surfaces; // the window's composited surfaces (set once, at connectTo)

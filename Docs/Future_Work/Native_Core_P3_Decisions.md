@@ -1093,7 +1093,7 @@ only, through its generic mode content").
    N29 M5; it supersedes round 1's two blocks `ModeSettings` and `ModeFrame`, which no product shader has). A pass's
    block (any name, any binding but 17) is the product 2D shaders' own (`OscilloscopeDraw`, `DevcurveDraw`,
    `BubbleDraw`). Each member is filled from exactly one source, by its name: the core's conventions (`kModeCoreMembers`
-   in `mode_content.cpp`, mirrored as `MODE_CORE_MEMBERS` in `rendering/native/mode.py` and held equal by a test: the
+   in `mode_program.cpp`, mirrored as `MODE_CORE_MEMBERS` in `rendering/native/mode.py` and held equal by a test: the
    minimum the Oscilloscope, Spline Curve and Bubble Python renderers take from the card per frame, `uMatrix` (zeros:
    the core draws its own triangle), `uItemSize`, `uContentRotationQuarters`, `u_resolution`, `u_dpr`,
    `u_viewport_origin_px` (0, 0), `u_quick_item_coords` (1), `u_fade`, `u_border_width`, plus Spectrum's target maps
@@ -1796,7 +1796,7 @@ the rules for the GPU-free tests and `scene3d.scene_samples` is the one sampling
 ## D15. Meshes and buffers (N3.2, decided 15 Nov 2026; proposed by the High agent, choices A to J answered by the lead)
 
 *The draft of 15 Nov became this decision: the lead accepted A to J as recommended, with the notes folded in (the list
-at the end). It builds on N3.1's program and pass model (D14, `mode_content.h`, `scene_targets.h`) and on
+at the end). It builds on N3.1's program and pass model (D14, `mode_program.h`, `scene_targets.h`) and on
 `Native_Core_QRhi_Research_N3.md` Q4 to Q7 (Qt 6.12.0 source). The plan's N3.2 boxes carry the steps.*
 
 **What the consumers draw today (read at 98214981).** Static meshes: Extruded Spectrum's box (`SCENE3D_BOX_VERTICES`,

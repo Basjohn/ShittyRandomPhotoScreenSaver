@@ -1,0 +1,6 @@
+# What the checkers do not judge in the search that learns (clang's -fsanitize-ignorelist, native/audio/libraries.py).
+
+# Vorbis' encoder only makes files the search begins with. It reads the number behind a table's last one, inside the same
+# structure, and has no use for it. Nothing of it is in the player.
+[bounds]
+src:*/vorbis/lib/psy.c

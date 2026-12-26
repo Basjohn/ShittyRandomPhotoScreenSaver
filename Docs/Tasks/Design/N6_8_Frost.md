@@ -62,11 +62,11 @@ touch it (cost, a defect) is shown beside the pictures of 23 Dec at the same pla
 does not go in. Checked when it came back (26 Dec, on core ABI 91): the four joins and the song's scene at 9.5 s are the
 pictures of 23 Dec again, .03 to .15 of 255 apart on average.
 
-**What went out with the milky ice** (checked change by change, 26 Dec, on the operator's word: "Your blanket reversion
-is dangerous if you don't make sure we don't lose planned work"). Only the frost's shader text went back. How the ice
-grows, draws back, keeps its side for life, is kept when bubbles fuse and freezes at a join is in `core/extruded_ice.py`
-and was never touched; its tests pass. The scene's whole-tick clocks, the sheet and the lumps are untouched too. Still
-wanted, each shown beside the pictures of 23 Dec before it goes in:
+**What went out with the milky ice** (checked change by change, 26 Dec, because the operator warned that a blanket
+reversion can lose planned work). Only the frost's shader text went back. How the ice grows, draws back, keeps its side
+for life, is kept when bubbles fuse and freezes at a join is in `core/extruded_ice.py` and was never touched; its tests
+pass. The scene's whole-tick clocks, the sheet and the lumps are untouched too. Still wanted, each shown beside the
+pictures of 23 Dec before it goes in:
 
 - [ ] **Bubbles between the eye and the light look bare.** Their cap is on the far wall, where the ice of 23 Dec is a
   stain of at most .17; at 9.5 s of the song that is nearly half of them. The milky version drew it as rime
@@ -296,9 +296,9 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
 
 ### Lumps, not shards
 
-**The operator, 25 Dec 2026:** "when ice chunks below the surface (not the surface) chunks are done they should differ
-from the mock in that they aren't piercing shards but variant size disolving chunks of non-uniform shapes rotating
-slowly and moving in the direction. (Rotation optional in Studio)". This stands above the mock for everything that
+**The operator, 25 Dec 2026:** the chunks below the surface (not the surface itself) differ from the mock: no
+piercing shards but dissolving chunks of varied size and uneven shape, turning slowly while they move in their
+direction; the turning can be switched off in the Studio. This stands above the mock for everything that
 drifts under the sheet: its nine long crystals and its two spiky clumps, at (697,155) and (640,777). The sheet itself,
 with its broken floes, stays as the mock shows it. From the mock the lumps keep their light, their glassiness and their
 trails.

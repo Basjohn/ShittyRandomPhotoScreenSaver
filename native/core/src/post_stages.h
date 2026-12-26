@@ -1,5 +1,5 @@
 // Transparency and post-processing as shared stages (Current_Plan.md item 8b, N3.4; decision D17 in
-// Docs/Future_Work/Native_Core_P3_Decisions.md). Each stage is data in a mode's program (mode_content.h's header,
+// Docs/Future_Work/Native_Core_P3_Decisions.md). Each stage is data in a mode's program (mode_program.h's header,
 // "Stages"), absent unless declared: a program without it holds no object of it and records nothing of it. The Python
 // oracles: rendering/quick/scene3d/target.py (SceneTarget's transparency, composites and HDR tone map), post.py
 // (BloomChain) and defocus.py (DefocusLayer).
@@ -88,7 +88,7 @@ constexpr int kMaxStageAllocationAttempts = 2 * (kMaxBloomStages * kBloomLevels 
 constexpr int kMaxStageBuildAttempts = kMaxBloomStages * (2 * kBloomLevels + 3) + kMaxDefocusStages * 8;
 constexpr int kMaxEnvironmentSide = 4096;
 
-// A pass entry's stage (mode_content.h ModePass::stage); None for a mode's own pass.
+// A pass entry's stage (mode_program.h ModePass::stage); None for a mode's own pass.
 enum class StageKind { None = 0, TransparencyResolve = 1, Bloom = 2, Defocus = 3, Composite = 4, Environment = 5 };
 QString stageKindName(StageKind kind);
 
@@ -232,7 +232,7 @@ void countStageRecordTime(qint64 recordNs);     // a record of a program with st
 // judged by rule (b). A deeper level is refused with a reason.
 int defocusReadLevelCap(const QSize &layer);
 
-// A program's bloom step and defocus step as the stages need them (mode_content.cpp derives them once per program).
+// A program's bloom step and defocus step as the stages need them (mode_program.cpp derives them once per program).
 struct BloomSpec
 {
     int pass = -1;

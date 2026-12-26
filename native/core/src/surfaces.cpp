@@ -1,4 +1,6 @@
 #include "surfaces.h"
+#include "backdrop.h"
+#include "frame_work.h"
 #include "gl_sampler_state.h"
 
 #include "conventions.h"
@@ -157,6 +159,22 @@ QString Surface::lastPrime() const
 {
     QMutexLocker lock(&m_mutex);
     return m_lastPrime;
+}
+
+void Surface::addWork(const FrameWork &done)
+{
+    m_work.add(done);
+    const QByteArray label = m_content ? m_content->label() : QByteArray();
+    if (label == m_workLabel) // only this thread writes it
+        return;
+    QMutexLocker lock(&m_mutex);
+    m_workLabel = label;
+}
+
+QByteArray Surface::workLabel() const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_workLabel;
 }
 
 void Surface::setPattern(SurfacePattern pattern)
@@ -345,9 +363,9 @@ bool Surface::recordPattern(QRhi *rhi, QRhiCommandBuffer *cb, SurfacePattern pat
     const QString prime = primeForLoad(rhi, cb, texture); // rule C: Qt Quick sampled it since our last pass
     QRhiResourceUpdateBatch *updates = rhi->nextResourceUpdateBatch();
     if (!r.staticUploaded) {
-        updates->uploadStaticBuffer(r.vertices.get(), kFullTriangle);
+        uploadStaticBufferCounted(updates, r.vertices.get(), kFullTriangle);
         const ConventionsBlock block = targetConventions(rhi); // F1, F2: the block of a target the core owns
-        updates->updateDynamicBuffer(r.conventions.get(), 0, sizeof(ConventionsBlock), &block);
+        updateDynamicBufferCounted(updates, r.conventions.get(), 0, sizeof(ConventionsBlock), &block);
         r.staticUploaded = true;
     }
     const QSize size = texture->pixelSize();
@@ -355,17 +373,17 @@ bool Surface::recordPattern(QRhi *rhi, QRhiCommandBuffer *cb, SurfacePattern pat
     block.targetSize[0] = float(size.width());
     block.targetSize[1] = float(size.height());
     block.pattern[0] = float(int(pattern));
-    updates->updateDynamicBuffer(r.uniforms.get(), 0, sizeof(PatternBlock), &block);
+    updateDynamicBufferCounted(updates, r.uniforms.get(), 0, sizeof(PatternBlock), &block);
     // The target keeps its contents (rule B): the triangle covers every texel with blending off, so nothing earlier
     // survives the pass.
-    cb->beginPass(r.target.renderTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, updates);
+    beginPassCounted(cb, r.target.renderTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, updates);
     setGraphicsPipelineAdopting(cb, r.pipeline.get());
     cb->setViewport(QRhiViewport(0, 0, float(size.width()), float(size.height())));
     cb->setShaderResources();
     const QRhiCommandBuffer::VertexInput input(r.vertices.get(), 0);
     cb->setVertexInput(0, 1, &input);
-    cb->draw(3);
-    cb->endPass();
+    drawCounted(cb, 3);
+    endPassCounted(cb);
     m_dirty.storeRelease(0);
     m_targetClear = pattern == SurfacePattern::Transparent;
     m_drawnGeneration = m_targetClear ? 0 : nextDrawnGeneration();
@@ -488,6 +506,20 @@ int WindowSurfaces::count() const
 {
     QMutexLocker lock(&m_mutex);
     return int(m_surfaces.size());
+}
+
+WindowWork WindowSurfaces::work() const
+{
+    WindowWork out;
+    out.whole = m_work.read();
+    // Under the lock, so that no reader is ever the last to hold a surface: those go on the render thread.
+    QMutexLocker lock(&m_mutex);
+    out.shares.reserve(m_surfaces.size() + m_backdrops.size());
+    for (const std::shared_ptr<Surface> &s : m_surfaces)
+        out.shares.append(WindowWork::Share { surfaceLayerName(s->layer()).toLatin1(), s->workLabel(), s->work() });
+    for (const std::shared_ptr<BackdropPyramid> &p : m_backdrops)
+        out.shares.append(WindowWork::Share { QByteArrayLiteral("backdrop"), QByteArray(), p->work() });
+    return out;
 }
 
 QList<std::shared_ptr<Surface>> WindowSurfaces::dirtySurfaces() const

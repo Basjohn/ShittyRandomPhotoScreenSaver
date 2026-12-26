@@ -132,12 +132,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
-- **Until the operator is back (26 Dec, night; their displays are off):** "I am going to trust the judgement of the both
-  of you and when I return simply show me a comparison series of panels for theme shadows. You can freely merge and push
-  in that time". So the lead and the Visual Auditor decide together, the dark themes' shadows and the near-black panels
-  included; everything that passes both looks and its tests is merged and pushed. Still their word alone: what is closed
-  (the ice on the bubbles, the glass), reactivity, sound, a product build. Kept ready for their return: the shadows
-  before and after, four pages (`.artifacts/evidence/settings/20261226_dark_shadows_series/`).
+- **While the operator was away (26 Dec, night; back since noon):** the lead and the Visual Auditor judged for them,
+  could merge and push, and owed them one comparison of the theme shadows. So the lead and the Visual Auditor decide
+  together, the dark themes' shadows and the near-black panels included; everything that passes both looks and its tests
+  is merged and pushed. Still their word alone: what is closed (the ice on the bubbles, the glass), reactivity, sound, a
+  product build. Kept ready for their return: the shadows before and after, four pages
+  (`.artifacts/evidence/settings/20261226_dark_shadows_series/`).
 - **What waits for an answer from the operator (never nag):** whether each bubble also starts clear and freezes as it
   rises (on a yes: an own Studio setting, old ice never regrown); a page of general lessons from Concrete Rain, offered;
   pictures without a reaction yet (Crescent Gap, the slots' previews, the Settings pages' alignment, the alley's smooth
@@ -171,10 +171,13 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
        form. The operator sees it at that point. Six rounds built (branch `worktree-agent-a40fcb30a7cf1f6e4`, off in
-       every preset): one place from every side since the fifth, ice with light in it since the sixth. The seventh gave
-       it weight, the mock's fall of light and pale lumps; the eighth closed the ice over the whole surface with the sun
-       behind it, from every angle, but it reads as rock or silk (Visual Auditor 5 of 10, the lead 7). The ninth draws
-       the plates and ridges as real bodies with mesh shaders and [makes the shared mesh work better on the
+       every preset; the minimum bar is `20261226_light_everywhere` in
+       `.artifacts/evidence/visualizers/extruded_bubble/ice`, the operator's words on it: a big step the right way, not
+       the finish. Its rule for all light here: the sun lies on the whole surface, everywhere, and is only brighter
+       where it stands): one place from every side since the fifth, ice with light in it since the sixth. The seventh
+       gave it weight, the mock's fall of light and pale lumps; the eighth closed the ice over the whole surface with
+       the sun behind it, from every angle, but it reads as rock or silk (Visual Auditor 5 of 10, the lead 7). The ninth
+       draws the plates and ridges as real bodies with mesh shaders and [makes the shared mesh work better on the
        way](Docs/Tasks/Design/N6_7_Mesh.md#the-ice-its-second-use), core changes included (operator, 26 Dec: it was
        always meant so; the height map gave folds and stays only as the thin ice behind them), first in a small study
        (26 Dec: the first round that reads as sea ice; lead 6, Visual Auditor 3.5, who is right: flat cards with
@@ -197,25 +200,27 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     5. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
     6. [ ] Smoke Signals' new design, only once the ice is finished.
   - *The native core, a job always in it* (operator, 26 Dec: core builds are always fine when they are a real gain; the
-    core is to be improved and refined, "the whole reason we built the native cores"). Each change is built when it is
-    ready and waits for no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
+    core is to be improved and refined, which is why it was built). Each change is built when it is ready and waits for
+    no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
     1. [x] [Steps 2 to 6](Docs/Tasks/NativeCoreOneBuild.md): in main since 26 Dec (ABI 90 and 91).
     2. [x] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
            preparation needs (ABI 92, 26 Dec: a cold first start of Rain Slick holds the window 49 ms, before 335).
            What its audit asked before the first list is in main too (ABI 93, 26 Dec).
-    3. [~] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
-       6), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut). Built
-       26 Dec (ABI 94, `worktree-agent-acb7001e9227d3ad9`); audited, its four mends accepted. The same build also cures
-       a hang it found in NVIDIA's driver: DLSS starting on one window's device while the next display's is being made
-       can stop both for good, on any NVIDIA card with two displays ([side defects](Docs/Tasks/SideDefects.md)). Then
-       one proof on the final module, and the merge. The compile threads keep their usual priority: at the lowest one a
-       list made as many frames late beside a playing Visualizer (68 and 68 of some 3,300, before 68 and 85).
-    4. [ ] [What the ice asks of the mesh pass](Docs/Tasks/Design/N6_7_Mesh.md#what-the-core-learns-next), one build: it
+    3. [x] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
+       6), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut). In main
+       since 26 Dec (ABI 94). The same build cures a hang in NVIDIA's driver: DLSS starting on one window's device while
+       the next display's was being made could stop both for good, on any NVIDIA card with two displays (52 devices made
+       beside it: none hangs, no frame is only enlarged). The compile threads keep their usual priority: at the lowest
+       one a list made as many frames late beside a playing Visualizer (68 and 68 of some 3,300, before 68 and 85).
+    4. [~] [What the ice asks of the mesh pass](Docs/Tasks/Design/N6_7_Mesh.md#what-the-core-learns-next), one build: it
        stands alone, its time is told for each pass, a depth-only first run, a texture and values for each triangle. The
-       stones gain by it too.
+       stones gain by it too. With it: [DLSS on offer where the driver lacks what it
+       needs](Docs/Tasks/SideDefects.md). In work since 26 Dec (`worktree-agent-abe20b508a9804d24`).
     5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
        every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
-       after; the picture stays the same.
+       after; the picture stays the same. With them [the upscalers that do not
+       save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): DLSS and FSR do not make Extruded Bubble or Concrete
+       Rain lighter, DLSS makes them heavier (measured twice, 26 Dec).
     6. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
            ms a frame more (1d), and the one long frame that makes the settled feature (35 to 45 ms with DLSS).
     7. [ ] A transition is seen from its first frame (the audit's 3: its clock with the shaders' lists, then the photos
@@ -258,11 +263,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     6. [ ] HE-AAC, last of the formats.
   - *Beside them, now:* [ ] [the GPU on the System Stats card, and a GPU figure for any clock](Docs/Tasks/QoL.md). Moved
     up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's). In main since 26 Dec: the
-    card's row, and the figure in the performance text and the usage log. Left: the fullscreen overlay, AMD and Intel.
-  - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's round spots
-    ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then [Sphere's stored
-    proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all shader packs baked
-    without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`).
+    card's row, and the figure in the performance text and the usage log. In work: the same rows over a fullscreen
+    Visualizer, fading in at the top right, a user's choice. Left: AMD and Intel.
+  - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's gloss in lines and its single blocks for tracer
+    and voice are in main, to be judged by the operator ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then
+    [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all
+    shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`).
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
   open side defects.

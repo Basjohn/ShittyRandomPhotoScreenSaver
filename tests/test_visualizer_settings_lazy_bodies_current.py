@@ -292,24 +292,36 @@ def test_a_modes_page_is_its_preset_row_and_its_own_sentence(qt_app, settings_ma
         tab.deleteLater()
 
 
-def test_settings_shows_how_heavy_a_mode_is_where_it_is_chosen_and_on_its_page(qt_app, settings_manager):
-    from PySide6.QtWidgets import QGridLayout
+def test_settings_shows_how_heavy_a_mode_is_where_it_is_chosen_and_on_its_page(qt_app, settings_manager, monkeypatch):
+    from PySide6.QtWidgets import QGridLayout, QLabel
 
-    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+    from core.settings import graphics_abilities
+    from core.settings.scene3d_quality import read_scene3d_section
+    from core.settings.scene3d_quality_features import estimated_system_load, scene3d_feature_key
     from ui.widgets.load_pill import LoadPill, load_words
 
-    modes = list(_MODES)
+    modes = [mode for mode in _MODES if mode != "extruded_bubble"] + ["extruded_bubble"]      # one with a saving last
+    monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((graphics_abilities.VULKAN,)))
     tab = _make_tab(settings_manager, modes[0], enabled_modes=modes)
     try:
+        scene3d = read_scene3d_section(settings_manager.get)
         for mode in modes:
             checkbox = tab._mode_admission_checkboxes[mode]
             grid = next(grid for grid in checkbox.parentWidget().findChildren(QGridLayout) if grid.indexOf(checkbox) >= 0)
             pill = grid.itemAt(grid.indexOf(checkbox) + 1).widget()
-            assert isinstance(pill, LoadPill) and pill.load() == get_visualizer_mode_descriptor(mode).system_load, mode
-            assert checkbox.accessibleDescription() == load_words(mode)
+            assert isinstance(pill, LoadPill) and pill.load() == estimated_system_load(scene3d, mode), mode
+            assert checkbox.accessibleDescription() == load_words(mode, scene3d)
         tab._select_mode_page(modes[-1])
         pills = tab._vis_body_host.body(modes[-1]).findChildren(LoadPill)
-        assert [pill.load() for pill in pills] == [get_visualizer_mode_descriptor(modes[-1]).system_load]
+        assert [pill.load() for pill in pills] == [estimated_system_load(scene3d, modes[-1])]
+        # A saving turned the other way moves both of its pills at once, and their words with them.
+        key = scene3d_feature_key(modes[-1], "vrs")
+        settings_manager.set(f"scene3d.{key}", "Off" if scene3d[key] in ("Auto", "On") else "On")
+        after = read_scene3d_section(settings_manager.get)
+        load, words = estimated_system_load(after, modes[-1]), load_words(modes[-1], after)
+        assert load != estimated_system_load(scene3d, modes[-1])
+        assert pills[0].load() == load and tab._mode_admission_checkboxes[modes[-1]].accessibleDescription() == words
+        assert words in [label.text() for label in tab._vis_body_host.body(modes[-1]).findChildren(QLabel)]
     finally:
         tab.deleteLater()
 

@@ -42,7 +42,7 @@ FOG_SLICE_GLSL = FOG_VOLUME_BLOCK.glsl(SCENE3D_COMPUTE_BLOCK_BINDING) + FOG_DEPT
 # consumer's medium after it). Its images sit at 2 and 3, clear of storage a medium declares at 0 (one namespace on
 # Vulkan); the steady share is one half-float channel (R16F: every shipped backend's target takes an r16f image).
 # The volume's values are loose uniforms here (N5.4): the consumer's conversion (``portable_program``) folds them into
-# its medium's one block, since a native compute entry has one block of its own (``mode_content.cpp``); the owner
+# its medium's one block, since a native compute entry has one block of its own (``mode_program.cpp``); the owner
 # packs them with the medium's (``FogVolume.update``'s ``inject_block``).
 FOG_VOLUME_UNIFORMS = """uniform mat4 uFogInvView;
 uniform vec4 uFogLens;
