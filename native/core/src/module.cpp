@@ -3266,7 +3266,7 @@ PyObject *stage_control(PyObject *, PyObject *args)
         srpss_core::setSceneClearDraw(value);
     else if (control == "time_scene_passes")      // N5.2h: a record's units timed one by one (gpu_timer.h)
         srpss_core::setTimeScenePasses(value);
-    else if (control == "time_scene_run_parts")   // N5.2h: a scene run's opening, passes and resolves apart (OpenGL)
+    else if (control == "time_scene_run_parts")   // N5.2h: a scene run's opening, passes and resolves apart
         srpss_core::setTimeSceneRunParts(value);
     else if (control == "count_scene_passes")     // the waste audit: a unit's fragments and samples (Vulkan)
         srpss_core::setCountScenePasses(value);
@@ -4635,8 +4635,8 @@ PyMethodDef methods[] = {
       "device_with_one_graphics_queue (ABI 88: no uploads off the frame, compiles on another family's queues): read at the next device's "
       "creation; time_scene_passes (N5.2h: while the GPU timer is on, each surface's record is timed per unit as "
       "ScenePass figures in place of its whole Surface figure, read at the next frame); time_scene_run_parts (N5.2h, "
-      "OpenGL, with time_scene_passes: a scene target's run as its opening, each pass and its end-of-pass resolves, "
-      "read at the next record)); False for an unknown "
+      "with time_scene_passes: a scene target's run as its opening, each pass, a mesh pass's depth-only first run and "
+      "its end-of-pass resolves, read at the next record)); False for an unknown "
       "name. fail_allocation (texture/target sync) and fail_build (sampler/bindings/pipeline build or rebind) accept "
       "integer create-attempt ordinals (0: off), bounded by the stage limits." },
     { "scene_depth_prime_control", scene_depth_prime_control, METH_VARARGS,

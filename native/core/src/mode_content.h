@@ -774,11 +774,17 @@ private:
     // Harness (skip_scene_passes): the program's passes named by the control, at the control's and the program's
     // generations; one load a record at rest.
     void syncSkippedPasses();
-    // ABI 86 (N6.7): a geometry pass's mesh form (mesh_shader_pass.h): made at the build, drawn in the pass's place;
-    // drawMeshForm false: this pass has none.
+    // ABI 86 (N6.7): a pass's mesh form (mesh_shader_pass.h), made at the build in place of an ordinary pipeline. A
+    // run's opening takes what each of its mesh passes reads (takeMeshReads) and makes it ready; the pass then draws
+    // with that. ABI 95: `depth`: the form that draws its depth alone, where it has one and draws at this record
+    // (drawsDepthFirst).
     bool buildMeshForm(QRhi *rhi, Resources &r, int index, QRhiRenderPassDescriptor *renderPass, int samples,
-                       const QList<QRhiGraphicsPipeline::TargetBlend> &blends, QString *reason);
-    bool drawMeshForm(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QRect &viewport, const QRect &scissor);
+                       QString *reason);
+    void takeMeshReads(int index);
+    bool drawsDepthFirst(int index) const;
+    void drawMeshForm(QRhi *rhi, QRhiCommandBuffer *cb, int index, bool depth, const QRect &viewport,
+                      const QRect &scissor);
+    QList<MeshRead> m_meshReads;             // of the run being recorded (kept for its room)
     PassMask m_skippedPasses;
     quint64 m_skippedGeneration = 0;
     quint64 m_skippedProgram = 0;

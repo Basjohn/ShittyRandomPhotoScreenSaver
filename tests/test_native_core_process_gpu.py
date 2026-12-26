@@ -94,7 +94,12 @@ windows = [QQuickWindow() for _ in range(3)]
 hosts = [core.attach_host(window) for window in windows]
 raw = [core.module.vulkan_device_facts(int(host.state()["device"]["vk_device"])) for host in hosts]
 devices = [json.loads(facts) if isinstance(facts, str) else facts for facts in raw]
-print(json.dumps({"ahead": ahead, "after": state(), "vendor": int(devices[0]["vendor_id"]),
+after, until = state(), time.monotonic() + 20.0
+answer = lambda: core.upscale_availability(int(hosts[0].state()["device"]["physical_device"]))["dlss"]
+while answer().get("pending") and time.monotonic() < until:
+    app.processEvents()
+    time.sleep(0.02)
+print(json.dumps({"ahead": ahead, "after": after, "vendor": int(devices[0]["vendor_id"]), "dlss": answer(),
                   "extensions": [device["enabled_device_extensions"] for device in devices]}), flush=True)
 os._exit(0)
 """)
@@ -106,8 +111,12 @@ os._exit(0)
         return
     assert seen["ahead"] == 1, "NGX was not asked before the first window"
     assert seen["after"] == 1, "a window's device asked NGX again"
-    assert any(name.startswith("VK_NVX_") for name in seen["extensions"][0]), "the device lacks what NGX asked for"
     assert seen["extensions"][1:] == seen["extensions"][:1] * 2, "a later device was made with other extensions"
+    asked = any(name.startswith("VK_NVX_") for name in seen["extensions"][0])
+    if "driver lacks" in seen["dlss"]["why"]:            # NVIDIA's card on a driver that is not NVIDIA's (WSL2's)
+        assert not seen["dlss"]["available"]
+        pytest.skip(seen["dlss"]["why"])
+    assert asked, "the device lacks what NGX asked for, and the core does not say so"
 
 
 def test_no_upscaler_starts_before_the_windows_of_a_start_have_their_devices():

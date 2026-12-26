@@ -50,7 +50,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 94  # a window's work is counted (frame_work.py); a setting's number goes over alone (26 Dec).
+EXPECTED_ABI = 95  # a mesh pass stands alone, may draw its depth first and hand over values a triangle (26 Dec).
 HOST_KINDS = ("window", "hidden")
 
 

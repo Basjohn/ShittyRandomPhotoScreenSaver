@@ -213,9 +213,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        beside it: none hangs, no frame is only enlarged). The compile threads keep their usual priority: at the lowest
        one a list made as many frames late beside a playing Visualizer (68 and 68 of some 3,300, before 68 and 85).
     4. [~] [What the ice asks of the mesh pass](Docs/Tasks/Design/N6_7_Mesh.md#what-the-core-learns-next), one build: it
-       stands alone, its time is told for each pass, a depth-only first run, a texture and values for each triangle. The
-       stones gain by it too. With it: [DLSS on offer where the driver lacks what it
-       needs](Docs/Tasks/SideDefects.md). In work since 26 Dec (`worktree-agent-abe20b508a9804d24`).
+       stands alone, its time is told for each pass, a depth-only first run, a texture and values for each triangle.
+       With it: [DLSS on offer where the driver lacks what it needs](Docs/Tasks/SideDefects.md). Built and proved on
+       Windows 26 Dec (ABI 95); six tests in Debian are owed. The stones gain no time by it.
     5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
        every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
        after; the picture stays the same. With them [the upscalers that do not

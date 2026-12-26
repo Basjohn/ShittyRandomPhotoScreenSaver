@@ -400,7 +400,7 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   is no graphics device being made, which holds every frame about as long: each run makes its one before the first
   frame. Evidence: `.artifacts/evidence/native_core/core_count/20261226_live_bubble_*`. Fix: find it with the trace and
   let that work wait for the transition's end. Owner: whoever takes the start next.
-- [ ] **DLSS is on offer where the graphics driver cannot run it, and the card then stays enlarged (26 Dec, seen in
+- [~] **DLSS is on offer where the graphics driver cannot run it, and the card then stays enlarged (26 Dec, seen in
   Debian under WSL2).** The core switches on what NGX asks of a device only where the driver has it
   (`vulkan_context.cpp:1181`: "absent, DLSS is only unavailable"), but `probeDlss` (`upscalers.cpp:1224`) asks NGX
   alone, which judges the card and says yes, and its start says ready. Each size's feature is then refused
@@ -409,7 +409,42 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   keep the names a device was made without, and let the probe and the method's start answer "this graphics driver lacks
   ..." with them; "this Windows version is too old" beside it names Windows on Linux too. Six tests fail in Debian until
   then and can skip on that answer: `test_native_core_process_gpu.py` (NGX's extensions) and the five DLSS rounds of
-  `test_eb_whole_scene_upscale.py`. Owner: the next build of the core (step 4, the mesh pass).
+  `test_eb_whole_scene_upscale.py`. **Mended 26 Dec (ABI 95):** the names are kept with the device, and the probe and
+  DLSS's start both answer with them; the operating system is named as that; the six tests skip on that answer and on no
+  other. On Windows DLSS is still on offer and draws (66 tests, none skipped). Owed: the six in Debian. Owner: the lead.
+- [ ] **Counting a mesh pass's fragments breaks Vulkan's rules (26 Dec, a tool's control only).** `count_scene_passes`
+  holds two queries open around a whole scene run (`gpu_timer.cpp:726` begins them). A run with a mesh pass is recorded
+  into a command buffer of its own that Qt makes without saying that it inherits them, so the validation layer gives
+  three errors a run (VUID-vkCmdExecuteCommands-commandBuffer-00102, -00103, -00104); a run without a mesh pass gives
+  none. The counts came out right on the lead's card (41,848 fragments both ways), which another driver need not do.
+  Only `native_pass_waste.py` asks for them, the product never. Fix (C++): begin and end the queries inside the mesh
+  pass's own commands (`MeshShaderPass::draw`), or answer "not counted" for such a run. It wants no build of its own.
+  Owner: whoever makes the core's next build.
+- [ ] **Two things of the core have no switch that takes them away, so no check fails without them (26 Dec, audit of ABI
+  95).** The DLSS refusal where the driver lacks an extension: no test on Windows fails if it is taken out. The barrier
+  before what a mesh pass reads (`makeMeshReadsReady`): all rounds of `mesh_shader_check.py` are clean under the layer's
+  shader-access checks, and that the layer sees such reads was shown once by hand, on the core's device (a mesh draw
+  recorded without its barrier is reported for the task and the mesh stage, one with it is not;
+  `.artifacts/evidence/native_core/mesh_shaders/20261226_abi95_layer_control`). Fix (C++): a harness control for each in
+  `stage_control`, as `device_without_mesh_shader`, and a check that must fail under it. Owner: whoever makes the
+  core's next build.
+- [ ] **A texture that an ordinary pass samples too costs a mesh pass a barrier in every record (26 Dec, audit of ABI
+  95).** Qt notes it as read by the fragment stage alone, `noteMeshReads` (`mesh_shader_pass.cpp:877`) leaves it so, and
+  the next record's mesh pass waits for all earlier commands again although nothing wrote to it. Correct, but perhaps
+  a stall. First time it once, with such a texture and without; mend it only if it shows. Owner: whoever makes the
+  core's next build.
+- [ ] **`shadow_map_check.py` fails on a soft edge since 22 Dec (found 26 Dec).** Round `through`,
+  `no_step_in_the_soft_edge`: the largest step from pixel to pixel is 0.062 where 0.06 is allowed. The core is not the
+  cause: the same build with the shadow's text of before `65c8caf98` (the levels read as a smooth curve) gives 0.045,
+  as ABI 84 did. Look at the edge first; then mend the text, or say why this step is right. Owner: whoever holds
+  Shadow Theatre.
+- [ ] **Our runs share NVIDIA's store of compiled shaders with the screensaver (26 Dec).** It is one for all programs
+  (`%LOCALAPPDATA%\NVIDIA\GLCache`) and ends at 1 GB here. While it stood there it kept nothing new, and
+  `pipeline_door_check.py --rounds prepare` failed three times on a sound core; later that day the driver had made room
+  (889 MB) and the same check passed. In that state a program compiles anew at each start what it could not store, a
+  mesh pipeline about 0.75 s; what the app's own preparation does then was not looked at. That round has a store of its
+  own now. Fix: `tools/run_turn.py` gives every run one on D: (`__GL_SHADER_DISK_CACHE_PATH`, beside its `TEMP`), which
+  also makes the first runs in it slow. Owner: the lead.
 - [ ] **Some tests of the core never run on Linux (26 Dec).** They name the Windows folder and the `.pyd` themselves
   (`test_neon_*`, `test_waveform_cloth_mirror`, `_puddles`, `_smoke`, `test_extruded_bubble_ice`, `_lanterns` and a few
   more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.

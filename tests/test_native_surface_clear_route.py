@@ -134,11 +134,13 @@ class _UnitStand:
     units; ``always``: one whose units ignore the switch."""
 
     def __init__(self, *, known=True, nested=False, always=False, parts_known=False, parts_leak=False,
-                 resolve_ns=30_000, draw_ns=50_000):
+                 parts_silent=False, resolve_ns=30_000, draw_ns=50_000):
         self.known, self.nested, self.always = known, nested, always
         # N5.2h successor: a module with time_scene_run_parts, whose run (pass 0) is then timed in three parts summing
         # to its unit (``resolve_ns`` above 30_000: the brackets' overhead; ``draw_ns`` 0: the run's draw left
-        # untimed); ``parts_leak``: parts in the units block.
+        # untimed); ``parts_leak``: parts in the units block; ``parts_silent``: a module that takes the control and
+        # times the run whole (as Vulkan's did until ABI 95).
+        self.parts_silent = parts_silent
         self.parts_known, self.parts_leak, self.resolve_ns, self.draw_ns = parts_known, parts_leak, resolve_ns, draw_ns
         self.units = False
         self.parts = False
@@ -150,7 +152,7 @@ class _UnitStand:
 
     def _stage_control(self, name, on):
         if self.known and self.parts_known and name == "time_scene_run_parts":
-            self.parts = bool(on)
+            self.parts = bool(on) and not self.parts_silent
             return True
         if not self.known or name != "time_scene_passes":
             return False
@@ -184,11 +186,11 @@ class _UnitStand:
         return taken
 
 
-def _units(stand, api="opengl"):
+def _units(stand):
     import transition_route_check as trc
 
     scene = SimpleNamespace(layer=stand.layer, frames=stand.frames)
-    return trc._scene_passes(stand, scene, stand, SimpleNamespace(at=lambda run, progress: None), object(), api)
+    return trc._scene_passes(stand, scene, stand, SimpleNamespace(at=lambda run, progress: None), object())
 
 
 def test_the_scene_pass_round_names_each_unit_and_fails_on_its_negatives():
@@ -205,9 +207,9 @@ def test_the_scene_pass_round_names_each_unit_and_fails_on_its_negatives():
 
 
 def test_the_run_parts_block_names_each_part_and_fails_on_its_negatives():
-    """N5.2h successor: under ``time_scene_run_parts`` (OpenGL) a scene run is timed as its opening, each pass and its
-    end-of-pass resolves; the parts cover the run timed whole (their overhead reported, not judged), none appears in
-    the units block, none on Vulkan."""
+    """N5.2h successor: under ``time_scene_run_parts`` a scene run is timed as its opening, each pass and its
+    end-of-pass resolves; the parts cover the run timed whole (their overhead reported, not judged), and none appears
+    in the units block."""
     record, checks = _units(_UnitStand(parts_known=True))
     assert record["available"] and all(checks.values()), checks
     assert {"0:underlay:run_open", "0:underlay:run_draw", "0:underlay:run_resolve"} <= set(record["run_parts"])
@@ -218,10 +220,10 @@ def test_the_run_parts_block_names_each_part_and_fails_on_its_negatives():
     assert over_checks["run_parts_cover_the_units"] and abs(over["run_parts_overhead_ms"] - 0.1) < 1e-9
     # A module without the control runs the two blocks of before and judges no part.
     assert "run_parts" not in _units(_UnitStand())[0]
-    # Negatives: parts in the units block; parts that leave part of the run untimed; parts reported on Vulkan.
+    # Negatives: parts in the units block; parts that leave part of the run untimed; the run still timed whole.
     assert not _units(_UnitStand(parts_known=True, parts_leak=True))[1]["run_parts_control_has_none"]
     assert not _units(_UnitStand(parts_known=True, draw_ns=0))[1]["run_parts_cover_the_units"]
-    assert not _units(_UnitStand(parts_known=True), api="vulkan")[1]["run_parts_on_opengl_only"]
+    assert not _units(_UnitStand(parts_known=True, parts_silent=True))[1]["run_parts_timed"]
 
 
 def test_the_vulkan_route_is_judged_only_for_a_selection_holding_a_route_variant():

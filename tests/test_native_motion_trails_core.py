@@ -168,7 +168,7 @@ def test_a_pass_may_draw_over_its_targets_whole_allocation():
     with pytest.raises(ValueError, match="allocation viewport"):
         ModePass("edges", b"", "alpha", viewport="allocation")
     with pytest.raises(ValueError, match="allocation viewport"):
-        ModePass("edges", b"", "alpha", target="scene", viewport="allocation", geometry=PassGeometry(b""))
+        ModePass("edges", b"", "alpha", target="scene", viewport="allocation", geometry=PassGeometry(b"vertex"))
     with pytest.raises(ValueError, match="unknown viewport"):
         ModePass("edges", b"", "alpha", target="scene", viewport="window")
     # Negative control: the ABI 36 run loop (every pass over the content viewport) fails.

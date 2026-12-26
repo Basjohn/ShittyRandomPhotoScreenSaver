@@ -1178,10 +1178,14 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
         if (!extensions.contains(w) && available.contains(w))
             extensions.append(w);
     }
-    // The upscalers' device extensions (upscalers.h), where the device offers them: absent, DLSS is only unavailable.
+    // The upscalers' device extensions (upscalers.h), where the device offers them: absent, DLSS is only unavailable,
+    // and says which are missing (upscaleDeviceKnown below).
+    QByteArrayList upscalersLack;
     for (const QByteArray &w : upscalerDeviceExtensions(quint64(reinterpret_cast<quintptr>(vk)),
                                                         quint64(reinterpret_cast<quintptr>(physDev)), props.vendorID)) {
-        if (!extensions.contains(w) && available.contains(w))
+        if (!available.contains(w))
+            upscalersLack.append(w);
+        else if (!extensions.contains(w))
             extensions.append(w);
     }
 
@@ -1553,7 +1557,7 @@ std::unique_ptr<VulkanDevice> VulkanDevice::create(const DeviceAdmission &admiss
     upscaleDeviceKnown(quint64(reinterpret_cast<quintptr>(vk)), out->m_physicalDevice, out->m_device,
                     reinterpret_cast<void *>(inst->loader.getInstanceProcAddr),
                     reinterpret_cast<void *>(inst->loader.get<PFN_vkGetDeviceProcAddr>(vk, "vkGetDeviceProcAddr")),
-                    props.vendorID);
+                    props.vendorID, upscalersLack);
     ++inst->liveDevices;
     return out;
 }

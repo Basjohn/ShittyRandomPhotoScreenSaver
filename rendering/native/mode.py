@@ -465,12 +465,19 @@ class ModeStream:
 @dataclass(frozen=True)
 class MeshShader:
     """ABI 86 (N6.7): a mesh stage (and a task stage) as SPIR-V (``tools/mesh_shader_bake.py``), drawing ``groups``
-    workgroups (each a number or a name, as a compute entry's) in a pass's vertex stage's place where the device has mesh
-    shaders; elsewhere the pass draws its vertex form. They read the uniform blocks and storage the pass's packs declare."""
+    workgroups (each a number or a name, as a compute entry's). Beside a vertex pack it draws in that one's place where
+    the device has mesh shaders; without one it is the pass (ABI 95), and a device without them refuses the program. Its
+    stages read the uniform blocks, storage and textures the pass's packs declare.
+
+    ``depth_first`` (ABI 95): the pass's depth is drawn alone first, by the same stages, and its colour then where that
+    depth stood, so nothing it hides is shaded. ``per_triangle`` (ABI 95): the fragment's inputs that hold one value for
+    each triangle (``perprimitiveEXT``). Docs/Tasks/Design/N6_7_Mesh.md says how a shader is written for each."""
 
     mesh: bytes
     groups: tuple[int | str, int | str, int | str]
     task: bytes = b""
+    depth_first: bool = False
+    per_triangle: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.mesh or len(self.groups) != 3:
@@ -480,6 +487,10 @@ class MeshShader:
         entry: dict[str, Any] = {"groups": [g if isinstance(g, str) else int(g) for g in self.groups]}
         if self.task:
             entry["task"] = True
+        if self.depth_first:
+            entry["depth_first"] = True
+        if self.per_triangle:
+            entry["per_triangle"] = [str(name) for name in self.per_triangle]
         return entry
 
     def packs(self) -> list[bytes]:
@@ -493,9 +504,11 @@ class PassGeometry:
     source's; the default with one: an instance stream's used records this record). ``front_face`` is ``ccw``, ``cw`` or a name choosing per record (0 ccw, 1 cw). An
     indirect draw names an indirect stream and its ``draw_count``; a batched draw (D15 point 6) names the record's u32
     {first, count} pairs and its ``batch_count``, and may give a ``draw_parameters_pack`` (one multi-draw where the
-    device reports the features; the plain ``vertex_pack`` draws one draw a batch with ``u_srpss_batch`` set)."""
+    device reports the features; the plain ``vertex_pack`` draws one draw a batch with ``u_srpss_batch`` set). ABI 95: a
+    pass that is its ``mesh_shader`` alone has no ``vertex_pack`` and declares its ``storage``, ``cull`` and
+    ``front_face`` only."""
 
-    vertex_pack: bytes
+    vertex_pack: bytes = b""
     topology: str = "triangles"
     vertices: int | str | None = None
     instances: int | str | None = None
@@ -523,9 +536,17 @@ class PassGeometry:
             raise ValueError("a draw-parameters pack belongs to a batched draw")
         if self.mesh_shader is not None and (self.batches or self.indirect or self.front_face not in ("ccw", "cw")):
             raise ValueError("a mesh shader replaces a plain draw with one front face")
+        if not self.vertex_pack:
+            if self.mesh_shader is None:
+                raise ValueError("a pass's geometry comes from its vertex pack or its mesh shader")
+            if (self.vertices, self.instances, self.mesh, self.instance_from, self.first_vertex) != (None,) * 4 + (0,):
+                raise ValueError("a mesh shader that stands alone has its triangles from its own stages")
+        elif self.mesh_shader is not None and self.mesh_shader.per_triangle:
+            raise ValueError("a vertex pack has no value for a triangle: per_triangle is a mesh shader's that stands "
+                             "alone")
 
     def declaration(self) -> dict:
-        entry: dict[str, Any] = {"vertex": True, "topology": self.topology}
+        entry: dict[str, Any] = {"vertex": True, "topology": self.topology} if self.vertex_pack else {}
         for key, value in (("vertices", self.vertices), ("instances", self.instances), ("mesh", self.mesh),
                            ("instance_from", self.instance_from), ("indirect", self.indirect),
                            ("draw_count", self.draw_count), ("batches", self.batches),
@@ -545,9 +566,9 @@ class PassGeometry:
         return entry
 
     def packs(self) -> list[bytes]:
-        """The packs after the fragment's: the vertex pack, a batched draw's draw-parameters pack (empty: none), and a
-        mesh shader's stages (the mesh stage, then the task stage it has)."""
-        packs = [bytes(self.vertex_pack)]
+        """The packs after the fragment's: the vertex pack where there is one, a batched draw's draw-parameters pack
+        (empty: none), and a mesh shader's stages (the mesh stage, then the task stage it has)."""
+        packs = [bytes(self.vertex_pack)] if self.vertex_pack else []
         if self.batches is not None:
             packs.append(bytes(self.draw_parameters_pack))
         if self.mesh_shader is not None:

@@ -420,8 +420,9 @@ This is what the code does; only the NVIDIA card here has been seen doing it.
   `%LOCALAPPDATA%\ShittyRandomPhotoScreenSaver\SRPSS\cache\qtpipelinecache-...`. The core's own files there are older
   than this and hold no list's compiles: 0.5 to 5.5 MB after one Visualizer, 88 MB on the lead's machine, each with its
   limit (64 MB, the job service's 32).
-- **We clear nothing of the driver's.** NVIDIA's lies in `%LOCALAPPDATA%\NVIDIA\GLCache`: 995 MB here, for all programs
-  and every tool's run together. How much it keeps is the driver's own setting. If it is emptied, the app notices by the
+- **We clear nothing of the driver's.** NVIDIA's lies in `%LOCALAPPDATA%\NVIDIA\GLCache`: up to 1 GB here, for all
+  programs and every tool's run together. How much it keeps is the driver's own setting; at the limit it takes nothing
+  new until the driver makes room ([26 Dec](../SideDefects.md)). If it is emptied, the app notices by the
   times at its next start, and prepares once more.
 - **Uninstalling leaves the folder,** as it does the other caches, and Settings has no button for it. Deleting
   `prepared` by hand costs only the user's own entries, until they are drawn again.

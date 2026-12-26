@@ -11,6 +11,7 @@ ceiling's plates are next (26 Dec), and Concrete Rain may.
 
 - [Scope and status](#scope-and-status)
 - [How the core draws one](#how-the-core-draws-one)
+- [What a mesh pass may ask for](#what-a-mesh-pass-may-ask-for)
 - [Stones, its first use](#stones-its-first-use)
 - [The ice, its second use](#the-ice-its-second-use)
   - [What the core learns next](#what-the-core-learns-next)
@@ -55,12 +56,16 @@ Lead, 22 Dec, before code.
   stage, and how many workgroups to start (numbers, or names filled as a compute entry's are). Target, depth, blend,
   order, skip and warm-up stay the pass's own, so nothing else in a mode's program learns a new idea.
 - **The fragment pack declares everything.** It is baked by `qsb` as ever, so its block, samplers and storage are
-  checked and filled as in any pass. The mesh and task stages may use those same bindings and no others. They read
-  blocks and storage streams, never a texture: a texture drawn this frame is made ready for fragments only.
-- **The pass keeps a small ordinary pipeline of the same bindings.** Binding it first makes Qt ready every texture the
-  raw draw reads. Then `beginExternal()`, the core's own pipeline and descriptor set (one per frame slot, rewritten
-  only when what it names changes), `vkCmdDrawMeshTasksEXT`, `endExternal()`. Only a run that holds such a pass is
-  opened with `ExternalContent`.
+  checked and filled as in any pass. The mesh and task stages may use those same bindings and no others: blocks,
+  storage streams and, since ABI 95, samplers.
+- **The core makes ready what they read** (ABI 95). Before a run, outside any render pass, one barrier brings every
+  texture and buffer its mesh passes read to the stages that read it, and only what is not there yet; Qt's own record of
+  each is brought up to date, so Qt's next use and its deferred deletion are right. Then `beginExternal()`, the core's
+  own pipeline and descriptor set (one per frame slot, rewritten only when what it names changes),
+  `vkCmdDrawMeshTasksEXT`, `endExternal()`. Only a run that holds such a pass is opened with `ExternalContent`. Until
+  ABI 94 Qt made the textures ready, for fragments only, by an ordinary pipeline of the same bindings that drew nothing:
+  where a pass draws its mesh form that pipeline is no longer made, the stones' neither. Their vertex form draws where
+  there are no mesh shaders, as ever.
 - **Compiling.** `qsb` knows no mesh stage. Its source is GLSL beside the others; `tools/mesh_shader_bake.py` compiles
   it with the `shaderc` of an installed Blender or Vulkan SDK and commits the SPIR-V, with its source's hash, beside the
   `.qsb` files. No build and no user needs the compiler, and Linux ships the same bytes.
@@ -68,6 +73,41 @@ Lead, 22 Dec, before code.
   device's limits, its bindings against the fragment's. A new mesh pass gets no second, vertex-drawn form ([one version
   of everything](../../Guardrails.md#non-negotiable-boundaries), operator, 26 Dec). The stones have one, which OpenGL
   draws: it stays and keeps working.
+
+## What a mesh pass may ask for
+
+ABI 95 (26 Dec), for whoever draws with it. Everything is said in the pass and checked when its program is loaded; what
+does not fit is refused by name.
+
+- **It stands alone.** `PassGeometry(mesh_shader=MeshShader(...))` with no `vertex_pack`, `vertices`, `instances` or
+  `mesh`. No vertex shader and no ordinary pipeline is made. On a device without mesh shaders the mode refuses, with the
+  reason. The fragment's text then declares every block, storage stream and sampler its mesh and task stages read, at
+  the same bindings and also where it does not read them itself: the core knows a resource by the packs.
+- **A depth-only first run.** `MeshShader(..., depth_first=True)`: the same task and mesh stages first draw depth alone,
+  then the pixels whose depth is equal are shaded. Neighbouring passes of one target that ask for it draw all their
+  depths first, so one hides the other. The mesh stage writes its position as invariant:
+  `out gl_MeshPerVertexEXT { invariant vec4 gl_Position; } gl_MeshVerticesEXT[];`. The pass writes depth, tests `less`
+  or `less_equal`, replaces in every attachment (nothing shines through), and a fragment that discards declares
+  `layout(early_fragment_tests) in;`. "Replaces" is the word `"replace"`: a `BlendState` of one and zero counts as
+  blended and is refused. What the task stage hands over is best whole numbers (a cell, a fineness), so both
+  runs start from the same. Where two surfaces lie at exactly the same depth, `less` shows the last of them drawn, a
+  plain run the first; `less_equal` gives the same picture either way, to the bit. **When it pays:** where pixels are
+  dear and many are hidden (the harness's: 185 to 52 us, at four samples 206 to 87). Every body is made twice, so
+  where the bodies are the cost it loses, [as on the stones](#stones-its-first-use). Time it before keeping it.
+- **A texture in the task or mesh stage.** Declare the sampler in the fragment too, at the same binding, and bind it in
+  the pass's `samplers` as ever: the core finds the read in the stage itself. There are no derivatives there, so read it
+  with `textureLod` or `texelFetch`.
+- **A value for each triangle.** In the mesh stage `layout(location = 3) perprimitiveEXT out int vBody[];`, in the
+  fragment `layout(location = 3) PER_TRIANGLE flat in int vBody;` (`flat` for whole numbers), in the pass
+  `MeshShader(..., per_triangle=("vBody",))`. Such a pass stands alone. `PER_TRIANGLE` is written just so:
+  `tools/regen_qrc.py --shaders` bakes a fragment that has the word with both compilers into one pack, where Qt's gives
+  the declaration and the mesh stages' the code. It is a file beside its mesh stage, not a text made in memory: only the
+  list beside it (`mesh_shaders.json`) tells a stale pack on a machine without the compiler.
+- **Its time.** `stage_control` `time_scene_run_parts` beside `time_scene_passes`: a run is told as its opening, each
+  pass (`run_draw`), each depth-only run (`run_depth`) and its closing resolves, each from the end of the one before to
+  its own end, so they add up to the run.
+  `tools/visualizer_replay/native_stream_cost.py --stage-control time_scene_run_parts --out ...` lists them by pass
+  name.
 
 ## Stones, its first use
 
@@ -96,9 +136,14 @@ it.
   tested depth after shading, and every stone and every wide foot under another was shaded in full. The stones' fragment
   now tests depth first (`early_fragment_tests`) and the nearest tiles are drawn first: the whole preset takes about 8.5
   ms at 1785 MHz, where it took 15.9 at 2775, with the same picture.
-- [ ] **Still over the ceiling of 1 ms.** What is left is the fragment itself: twelve noise reads and five looks into
-  the mirror for each pixel. Next to try: the noise from the floor's own maps, and one mirror read for the three soft
-  ones.
+- **Measured 26 Dec, each pass by itself (ABI 95, 4K, about 2760 MHz):** the stones 2.3 ms of the record's 7.2, the
+  floor 2.8. Without the second pipeline beside them they take what they took (2.3), and the picture is the same to
+  the bit. **Drawn depth first they take 3.05 ms** (1.5 their depths, 1.6 the rest) and the record 8.0, so they stay
+  as they come: nearest first already hides most of them, and the second run makes each stone again.
+- [ ] **Still over the ceiling of 1 ms.** Their depths alone, which run no fragment stage, take 1.5 of the 2.3 ms: most
+  of it is making and filling the stones, not shading them. So first fewer triangles and tiles that never start for
+  nothing, then the fragment (twelve noise reads and five looks into the mirror for each pixel): the noise from the
+  floor's own maps, and one mirror read for the three soft ones.
 
 ## The ice, its second use
 
@@ -116,22 +161,26 @@ later mesh gets from it.
 - [ ] **The core learns what the ice asks for.** Its builder lists what a mesh pass cannot do today with what each would
   bring in picture or time (first candidates: a texture read in the task or mesh stage, tiles hidden by nearer ones
   dropped, a depth-only first run). What is worth it goes into the core's line of the plan at once.
-- [ ] **A new mesh pass may stand alone:** today the core demands a vertex form beside each (`MeshShader`, ABI 86). The
-      demand goes; a pass that has one, as the stones do, keeps it.
-- [ ] **The gain goes back to the stones,** whose fragment is still over its ceiling of 1 ms.
+- [~] **A new mesh pass may stand alone** (ABI 95): until then the core demanded a vertex form beside each. A pass that
+      has one, as the stones do, keeps it.
+- [ ] **The gain goes back to the stones,** still over their ceiling of 1 ms. ABI 95 gave them one pipeline fewer and
+  no time; what they need is in [their own list](#stones-its-first-use).
 
 ### What the core learns next
 
-The list of the ice's builder, weighed by the lead (26 Dec). One job and one build, after the count of a frame's work
-(ABI 94) is in main:
+The list of the ice's builder, weighed by the lead (26 Dec). One job and one build (ABI 95), proved on Windows the same
+day under the validation layer with its shader-access checks, which see a barrier missing before a mesh or task stage
+(`mesh_shader_check.py`, 214 checks, `.artifacts/evidence/native_core/mesh_shaders/20261226_abi95_barriers`), not yet in
+Debian; [what a mesh pass may ask for](#what-a-mesh-pass-may-ask-for) says how each is used.
 
-- [ ] **A mesh pass without a vertex form.** A dead shader and its pipeline go; the stones keep theirs.
-- [ ] **The GPU's time for each pass inside a scene run.** Today the timer names the whole run by its first pass, so
-  plates and water cannot be told apart. First in the job: the next two are judged by it.
-- [ ] **A depth-only first run of the same mesh,** so that hidden ice and hidden stones are never shaded.
-- [ ] **A texture read in the task and mesh stages** (made ready for them, not only for fragments): outlines from a
+- [~] **A mesh pass without a vertex form.** A dead shader and its pipeline go; the stones keep theirs.
+- [~] **The GPU's time for each pass inside a scene run.** The timer named the whole run by its first pass,
+  so plates and water could not be told apart. First in the job: the next two are judged by it.
+- [~] **A depth-only first run of the same mesh,** so that hidden ice is never shaded. The stones lose by it
+  and do without.
+- [~] **A texture read in the task and mesh stages** (made ready for them, not only for fragments): outlines from a
   stored pattern in place of noise, and the Ice Sheet setting draws the plates back by the map.
-- [ ] **Values for each triangle to the pixels:** a body's number goes once, not with every corner.
+- [~] **Values for each triangle to the pixels:** a body's number goes once, not with every corner.
 
 These wait until the timer shows that they pay:
 

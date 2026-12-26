@@ -702,8 +702,13 @@ int GpuTimer::begin(QRhi *rhi, QRhiCommandBuffer *cb, GpuPassKind kind, int pass
         return -1;
     }
     const int s = slot.scopes;
-    const bool count = kind == GpuPassKind::ScenePass && m_vk && countScenePasses() && ensureCounters();
-    cb->beginExternal(); // outside any pass: what QRhi holds is recorded first, so the bracket is in submission order
+    const bool scene = kind == GpuPassKind::ScenePass;
+    const bool inside = scene && insideRun(GpuUnitPart(part));
+    if (inside && s == 0)
+        return -1;                            // the slot's queries are reset by its first scope, outside a pass
+    const bool count = scene && !inside && part != int(GpuUnitPart::RunOpen) && m_vk && countScenePasses()
+        && ensureCounters();
+    cb->beginExternal(); // what QRhi holds is recorded first, so the bracket is in submission order
     if (m_vk) {
         const auto *handles = static_cast<const QRhiVulkanCommandBufferNativeHandles *>(cb->nativeHandles());
         if (!handles || !handles->commandBuffer) {
@@ -721,8 +726,9 @@ int GpuTimer::begin(QRhi *rhi, QRhiCommandBuffer *cb, GpuPassKind kind, int pass
             m_vk->df->vkCmdBeginQuery(handles->commandBuffer, m_vk->statistics, one, 0);
             m_vk->df->vkCmdBeginQuery(handles->commandBuffer, m_vk->occlusion, one, VK_QUERY_CONTROL_PRECISE_BIT);
         }
-        m_vk->df->vkCmdWriteTimestamp(handles->commandBuffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, m_vk->pool,
-                                      base + uint32_t(2 * s));
+        m_vk->df->vkCmdWriteTimestamp(handles->commandBuffer,
+                                      inside ? VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                                      m_vk->pool, base + uint32_t(2 * s));
     } else {
         m_gl->beginQuery(kGlTimeElapsed, m_gl->names[m_current * kMaxScopes + s]);
     }

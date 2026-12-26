@@ -660,6 +660,11 @@ public:
         out.insert(QStringLiteral("mesh"), again(meshRecipe({ stageHead(false) })));
         out.insert(QStringLiteral("mesh limits"), again(meshRecipe({ stageHead(false, 127) })));
         out.insert(QStringLiteral("mesh task"), again(meshRecipe({ stageHead(false), stageHead(true) })));
+        PipelineRecipe depth = meshRecipe({ stageHead(false) });  // a mesh pass's depth-only first run
+        depth.stages.removeFirst();                               // its fragment stage
+        for (P::TargetBlend &blend : depth.blends)
+            blend.colorWrite = P::ColorMask();
+        out.insert(QStringLiteral("mesh depth alone"), again(depth));
         return out;
     }
 

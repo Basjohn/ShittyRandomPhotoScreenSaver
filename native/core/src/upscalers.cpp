@@ -1125,14 +1125,33 @@ void dropFsrContext(void *context)
 }
 #endif
 
+struct Known
+{
+    quint64 instance = 0;
+    quint64 physical = 0;
+    void *gipa = nullptr;
+    void *gdpa = nullptr;
+    quint32 vendorId = 0;  // 0: a device the core did not make, whose card is not probed
+    QByteArrayList lacks;  // what NGX asked for and the device was made without (vulkan_context.cpp)
+    bool begun = false;    // methods may start on it: the windows of its start have their devices (startsDue)
+};
+
+// Why there is no DLSS on a device whose driver lacks what NGX asks for; empty where nothing is missing.
+[[maybe_unused]] QString dlssLacks(const Known &known)
+{
+    return known.lacks.isEmpty() ? QString()
+                                 : QStringLiteral("this graphics driver lacks %1, which DLSS needs")
+                                       .arg(QString::fromLatin1(known.lacks.join(QByteArrayLiteral(", "))));
+}
+
 // P3/P4: a method's initialisation on one device, off every frame path (low priority: CPU work the frames outrank).
 // DLSS: NGX initialised on the device (about 2 s). FSR: a warm context made and destroyed, so the render thread's
 // context is the runtime's later, quick one (FFX's upscaler backend is given no queue: it never submits).
 class UpscaleInitThread final : public QThread
 {
 public:
-    UpscaleInitThread(UpscaleMethod method, quint64 instance, quint64 physical, quint64 device, void *gipa, void *gdpa)
-        : m_method(method), m_instance(instance), m_physical(physical), m_device(device), m_gipa(gipa), m_gdpa(gdpa)
+    UpscaleInitThread(UpscaleMethod method, const Known &known, quint64 device)
+        : m_method(method), m_known(known), m_device(device)
     {
         setObjectName(method == UpscaleMethod::Dlss ? QStringLiteral("srpss-core-ngx-init")
                                                     : QStringLiteral("srpss-core-ffx-init"));
@@ -1143,11 +1162,8 @@ protected:
 
 private:
     UpscaleMethod m_method;
-    quint64 m_instance;
-    quint64 m_physical;
+    Known m_known;
     quint64 m_device;
-    void *m_gipa;
-    void *m_gdpa;
 };
 
 struct Held
@@ -1155,15 +1171,6 @@ struct Held
     UpscaleHold state = UpscaleHold::Pending;
     QString why;
     UpscaleInitThread *thread = nullptr; // joined and deleted at the device's release
-};
-struct Known
-{
-    quint64 instance = 0;
-    quint64 physical = 0;
-    void *gipa = nullptr;
-    void *gdpa = nullptr;
-    quint32 vendorId = 0;  // 0: a device the core did not make, whose card is not probed
-    bool begun = false;    // methods may start on it: the windows of its start have their devices (startsDue)
 };
 // g_held, g_known and g_wanted, held briefly (never across a method's call or a join).
 QMutex &g_heldMutex = *new QMutex;
@@ -1245,10 +1252,11 @@ QJsonObject probeDlss(const Known &known)
     if (supported & 2u)
         return probeAnswer(false, QStringLiteral("the graphics driver is too old for DLSS"));
     if (supported & 8u)
-        return probeAnswer(false, QStringLiteral("this Windows version is too old for DLSS"));
+        return probeAnswer(false, QStringLiteral("the operating system is too old for DLSS"));
     if (supported != 0u)
         return probeAnswer(false, QStringLiteral("the graphics driver offers no DLSS (0x%1)").arg(supported, 0, 16));
-    return probeAnswer(true, QString());
+    // NGX judged the card, its driver's version and the system, not what the driver has.
+    return probeAnswer(known.lacks.isEmpty(), dlssLacks(known));
 #else
     Q_UNUSED(known)
     return probeAnswer(false, QStringLiteral("DLSS is not built into this core"));
@@ -1326,7 +1334,7 @@ void startKnownLocked(UpscaleMethod method)
         if (!it->begun || held.contains(it.key()))
             continue;
         Held h;
-        h.thread = new UpscaleInitThread(method, it->instance, it->physical, it.key(), it->gipa, it->gdpa);
+        h.thread = new UpscaleInitThread(method, *it, it.key());
         held.insert(it.key(), h).value().thread->start(QThread::LowPriority);
     }
 }
@@ -1365,12 +1373,15 @@ void UpscaleInitThread::run()
         const Bridge &b = bridge();
         if (!b.init) {
             why = b.why.isEmpty() ? QStringLiteral("the NGX bridge is not loaded") : b.why;
+        } else if (!m_known.lacks.isEmpty()) {
+            why = dlssLacks(m_known);         // NGX would start, and refuse every feature
         } else {
             unsigned result = 0;
             UpscaleCallScope calls(UpscaleMethod::Dlss, false);
-            ok = b.init(reinterpret_cast<void *>(quintptr(m_instance)), reinterpret_cast<void *>(quintptr(m_physical)),
-                        reinterpret_cast<void *>(quintptr(m_device)), m_gipa, m_gdpa, WidePath { coreModuleDir() }.text,
-                        WidePath { ngxDataPath() }.text, &result);
+            ok = b.init(reinterpret_cast<void *>(quintptr(m_known.instance)),
+                        reinterpret_cast<void *>(quintptr(m_known.physical)),
+                        reinterpret_cast<void *>(quintptr(m_device)), m_known.gipa, m_known.gdpa,
+                        WidePath { coreModuleDir() }.text, WidePath { ngxDataPath() }.text, &result);
             if (!ok)
                 why = QStringLiteral("NGX refused the device (%1)").arg(hexResult(result));
         }
@@ -1380,14 +1391,13 @@ void UpscaleInitThread::run()
     } else {
 #if defined(SRPSS_HAS_FSR)
         UpscaleCallScope calls(UpscaleMethod::Fsr, false);
-        void *warm = makeFsrContext(m_physical, m_device, m_gdpa, QSize(64, 64), QSize(96, 96), &why);
+        void *warm = makeFsrContext(m_known.physical, m_device, m_known.gdpa, QSize(64, 64), QSize(96, 96), &why);
         ok = warm != nullptr;
         dropFsrContext(warm);
 #else
         why = QStringLiteral("AMD FSR is not built into this core");
 #endif
     }
-    Q_UNUSED(m_instance) Q_UNUSED(m_physical) Q_UNUSED(m_gipa) Q_UNUSED(m_gdpa)
     QMutexLocker lock(&g_heldMutex);
     QHash<quint64, Held> &held = g_held[int(m_method)];
     const auto it = held.find(m_device);
@@ -1438,11 +1448,12 @@ UpscaleDriverScope::UpscaleDriverScope() { g_driverTurn.lock(); }
 UpscaleDriverScope::~UpscaleDriverScope() { g_driverTurn.unlock(); }
 
 void upscaleDeviceKnown(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
-                        void *getDeviceProcAddr, quint32 vendorId)
+                        void *getDeviceProcAddr, quint32 vendorId, const QByteArrayList &lacks)
 {
     {
         QMutexLocker lock(&g_heldMutex);
-        g_known.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr, vendorId });
+        g_known.insert(device, Known { instance, physicalDevice, getInstanceProcAddr, getDeviceProcAddr, vendorId,
+                                       lacks });
         QMutexLocker probes(&g_probeMutex);
         g_probes[physicalDevice];             // asked for from here on, and pending
     }

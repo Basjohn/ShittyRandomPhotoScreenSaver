@@ -1213,7 +1213,8 @@ python native/core/python/job_service_check.py --module-dir release/native_modul
 # pass's pipeline made ahead of the frame and told under its label (ahead), the salted picture and keys (salt), a list on
 # a running window's compile threads (list), the same in a process with nothing but a device, and on a card with one
 # graphics queue, looked for by a program started after it (prepare: one that runs already never sees what another process
-# stored), a card without mesh shaders (absent), the shipped shaders' capabilities (capabilities);
+# stored), a card without mesh shaders (absent), the shipped shaders' capabilities (capabilities). The lists hold the mesh
+# pass as it comes and with its depth drawn alone first (ABI 95);
 # Vulkan validated. Needs shaderc (tools/mesh_shader_bake.py)
 python native/core/python/pipeline_door_check.py --module-dir release/native_module --require-validation
     --layer-path <layer dir> [--rounds ahead salt list prepare absent capabilities] [--label pipeline_door]

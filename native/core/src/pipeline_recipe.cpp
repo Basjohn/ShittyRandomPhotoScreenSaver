@@ -406,7 +406,7 @@ KindStages kindStages(PipelineKind kind)
     constexpr quint32 vertex = stageBit(QRhiShaderStage::Vertex), mesh = stageBit(kMeshStage);
     switch (kind) {
     case PipelineKind::Compute: return { kComputeBit, kComputeBit };
-    case PipelineKind::Mesh: return { stageBit(kTaskStage) | mesh | kFragmentBit, mesh | kFragmentBit };
+    case PipelineKind::Mesh: return { stageBit(kTaskStage) | mesh | kFragmentBit, mesh }; // depth alone: no fragment
     default: break;
     }
     return { vertex | kTessellationBits | stageBit(QRhiShaderStage::Geometry) | kFragmentBit, vertex | kFragmentBit };
@@ -442,6 +442,10 @@ QString unlikeAPipeline(const PipelineRecipe &r)
         return QStringLiteral("patches without their two stages, or those without patches");
     if (r.kind == PipelineKind::Mesh && (!r.mesh.valid || r.task.valid != bool(stages & stageBit(kTaskStage))))
         return QStringLiteral("a mesh or task stage without its limits, or limits without their stage");
+    const auto writes = [](const QRhiGraphicsPipeline::TargetBlend &b) { return b.colorWrite.toInt() != 0; };
+    const bool colours = std::any_of(r.blends.cbegin(), r.blends.cend(), writes);
+    if (!(stages & kFragmentBit) && colours)
+        return QStringLiteral("colours written without a fragment stage");
     const qsizetype streams = std::distance(r.input.cbeginBindings(), r.input.cendBindings());
     quint64 locations = 0;                   // 0 to 63 (recipeFields)
     for (auto it = r.input.cbeginAttributes(); it != r.input.cendAttributes(); ++it) {
