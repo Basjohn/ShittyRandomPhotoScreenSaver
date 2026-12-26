@@ -75,7 +75,7 @@ from ui.widget_display_routes import DisplayRouteLeaveGuard
 from ui.widgets.current_page_stack import CurrentPageStack
 from ui.widgets.load_pill import LOAD_LEGEND, LoadPill, load_words
 from ui.widgets.nav_pill import ModePill
-from ui.widgets.nothing_plays_choice import LABEL as NOTHING_PLAYS_LABEL, nothing_plays_choice
+from ui.widgets.nothing_plays_choice import LABEL as NOTHING_PLAYS_LABEL, PAUSE_NOTE, nothing_plays_choice
 
 logger = get_logger(__name__)
 
@@ -289,18 +289,20 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         # smallest size).
         self._nothing_plays = nothing_plays_choice()
         self._nothing_plays.value_changed.connect(self._save_settings)
-        nothing_plays_label = QLabel(f"{NOTHING_PLAYS_LABEL}:")
-        shared_styles.apply_shared_label_style(nothing_plays_label, "FORM_ROW_LABEL_STYLE")
+        self._nothing_plays_label = QLabel(f"{NOTHING_PLAYS_LABEL}:")
+        shared_styles.apply_shared_label_style(self._nothing_plays_label, "FORM_ROW_LABEL_STYLE")
+        self._nothing_plays_label.setContentsMargins(0, 0, 0, 0)    # not the role's lift: on one line with the tick's words
         family_line = QHBoxLayout()
         family_line.setSpacing(14)
         family_line.addWidget(self.vis_enabled_checkbox)
         family_line.addStretch()
-        family_line.addWidget(nothing_plays_label)
+        family_line.addWidget(self._nothing_plays_label)
         family_line.addWidget(self._nothing_plays)
         behavior_layout.addLayout(family_line)
 
         mode_intro = QLabel(
-            "Choose the modes you want: each gets a page of its own above. At least one stays on. " + LOAD_LEGEND
+            f"{PAUSE_NOTE} Choose the modes you want: each gets a page of its own above. At least one stays on. "
+            + LOAD_LEGEND
         )
         mode_intro.setWordWrap(True)
         shared_styles.apply_shared_label_style(mode_intro, "INFO_LABEL_STYLE")

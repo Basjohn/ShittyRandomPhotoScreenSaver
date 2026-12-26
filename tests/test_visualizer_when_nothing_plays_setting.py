@@ -109,7 +109,28 @@ def test_guided_setup_asks_it_once_and_its_last_page_says_a_pause(manager):  # n
         ready.deleteLater()
 
 
-def test_neither_page_scrolls_for_it_at_the_windows_smallest_size(manager):  # noqa: F811
+def _left(page, widget) -> int:
+    from PySide6.QtCore import QPoint
+
+    return widget.mapTo(page, QPoint(0, 0)).x()
+
+
+def _first_letter(dialog, widget, start: int) -> int:
+    """The device row where the first letter of ``widget``'s words stands (its lowest lit row), ``start`` in."""
+    import numpy as np
+    from PySide6.QtCore import QPoint
+    from PySide6.QtGui import QImage
+
+    image = dialog.grab().toImage().convertToFormat(QImage.Format.Format_ARGB32)
+    ratio, at = image.devicePixelRatio(), widget.mapTo(dialog, QPoint(start, 0))
+    pixels = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.width(), 4)[..., :3].max(axis=2)
+    top, bottom = int(at.y() * ratio), int((at.y() + widget.height()) * ratio)
+    lit = pixels[top:bottom, int(at.x() * ratio):int((at.x() + 9) * ratio)].max(axis=1) > 150
+    assert lit.any()
+    return top + int(np.flatnonzero(lit)[-1])
+
+
+def test_neither_page_scrolls_for_it_and_it_stands_in_line_with_its_neighbours(manager):  # noqa: F811
     from ui.settings_dialog import SettingsDialog
 
     from core.settings.default_contract import require_canonical_default
@@ -133,6 +154,9 @@ def test_neither_page_scrolls_for_it_at_the_windows_smallest_size(manager):  # n
         tab.restore_view_state({"page": "setup"})
         settle()
         assert tab._nothing_plays.isVisible() and tab._scroll_area.verticalScrollBar().maximum() == 0
+        tick = _first_letter(dialog, tab.vis_enabled_checkbox, 44)
+        label = _first_letter(dialog, tab._nothing_plays_label, 0)
+        assert abs(tick - label) <= 1                                        # both words stand on one line
         dialog.run_guided_setup()
         panel = dialog._guided_setup_panel
         panel.show_page("visualizer")
@@ -144,6 +168,12 @@ def test_neither_page_scrolls_for_it_at_the_windows_smallest_size(manager):  # n
             assert page.nothing_plays.isVisible() and page.nothing_plays.width() >= page.nothing_plays.sizeHint().width()
             assert scroll.verticalScrollBar().maximum() == 0, page.rows.item(row).text()
             assert scroll.horizontalScrollBar().maximum() == 0
+            assert _left(page, page.nothing_plays_label) == _left(page, page.preview_title)
+            assert page.nothing_plays_note.text() and page.nothing_plays_note.isVisible()
+        dialog.resize(dialog.width() + 500, dialog.height())                 # at every width of the window
+        settle()
+        assert _left(page, page.nothing_plays_label) == _left(page, page.preview_title)
+        dialog.resize(dialog.minimumSize())
         panel.show_page("ready")
         settle()
         assert panel.pages["ready"][1].verticalScrollBar().maximum() == 0

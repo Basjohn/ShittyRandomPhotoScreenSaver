@@ -33,7 +33,8 @@ from ui.appearance_catalog import get_current_appearance_catalog
 from ui.appearance_selection import read_appearance_state, select_appearance
 from ui.widgets.dpr_pixmap import scale_pixmap_for_dpr
 from ui.widgets.load_pill import LoadPill, load_words
-from ui.widgets.nothing_plays_choice import LABEL as NOTHING_PLAYS_LABEL, PAUSE_SUMMARY, nothing_plays_choice
+from ui.widgets.nothing_plays_choice import (
+    LABEL as NOTHING_PLAYS_LABEL, PAUSE_NOTE, PAUSE_SUMMARY, nothing_plays_choice)
 from ui.widgets.segmented_choice import SegmentedChoice
 
 
@@ -213,15 +214,14 @@ class VisualizerPage(Page):
         self.nothing_plays = nothing_plays_choice()
         self.nothing_plays.value_changed.connect(self._set_nothing_plays)
         # Both are about every mode, so they share the line above the modes (a line of its own would make the page scroll
-        # at the window's smallest size).
-        family_line = QHBoxLayout(); family_line.setSpacing(14)
-        family_line.addWidget(self.enabled); family_line.addStretch(1)
-        label = text_label(NOTHING_PLAYS_LABEL); label.setWordWrap(False)
-        family_line.addWidget(label); family_line.addWidget(self.nothing_plays)
-        self.body.addLayout(family_line)
-        row = QHBoxLayout(); row.setSpacing(0)
+        # at the window's smallest size), each at the start of its column: the tick over the list, the choice over the
+        # previewed mode's name.
+        columns = QGridLayout(); columns.setHorizontalSpacing(0); columns.setVerticalSpacing(self.body.spacing())
+        columns.setColumnStretch(1, 1); columns.setRowStretch(1, 1)
+        columns.addWidget(self.enabled, 0, 0)
+        columns.addWidget(self._nothing_plays_row(), 0, 1)
         self.rows = CheckList(); self.rows.setMinimumHeight(290)
-        row.addWidget(self.rows, 0, Qt.AlignmentFlag.AlignTop)
+        columns.addWidget(self.rows, 1, 0, Qt.AlignmentFlag.AlignTop)
         panel = QWidget()
         self._preview_holder = _preview_grid(panel)
         self.preview_title = text_label("", heading=True); self.preview_title.setWordWrap(False)
@@ -235,13 +235,23 @@ class VisualizerPage(Page):
         self.preview = None
         self.quality_row = self._quality_row()
         _fill_preview_grid(self._preview_holder, (self._title_line,), None, (self.make_default, self.quality_row))
-        row.addWidget(panel, 1)
-        self.body.addLayout(row, 1)
+        columns.addWidget(panel, 1, 1)
+        self.body.addLayout(columns, 1)
         self.status = text_label(""); self.body.addWidget(self.status)
         self.rows.itemChanged.connect(self._toggle)
         self.rows.currentItemChanged.connect(self._show)
         self._offered_modes = None
         self._default_tags = {}
+
+    def _nothing_plays_row(self):
+        """When Nothing Plays, and in a few quiet words what Pause does."""
+        row = QWidget()
+        line = QHBoxLayout(row); line.setContentsMargins(PREVIEW_GAP, 0, 0, 0); line.setSpacing(14)
+        self.nothing_plays_label = text_label(NOTHING_PLAYS_LABEL); self.nothing_plays_label.setWordWrap(False)
+        self.nothing_plays_note = text_label(PAUSE_NOTE)
+        line.addWidget(self.nothing_plays_label); line.addWidget(self.nothing_plays)
+        line.addWidget(self.nothing_plays_note, 1)
+        return row
 
     def _quality_row(self):
         """The General 3D quality (the 3D Quality page's "All 3D"), shown with a mode that has one."""

@@ -638,15 +638,22 @@ frame-time jitter never flips it. The frames between return at once. A working t
       freezes. Another mode or preset while it stands frozen: the request is kept, shown with the renewal's own fade,
       and it freezes again. A touch of the picture (camera, gesture, fullscreen, Edit, a move to another display) wakes
       it, and the two seconds run from the last one. A changed setting comes with the Settings close, as always. A song
-      starting in the middle of any of these wins.
+      starting in the middle of any of these wins. A held camera key, an open Edit and a direct gesture (Alt and drag or
+      wheel) keep it awake until they end.
+    - **What waits for the waking** (about a second: a Rotate, a transfer, a move to another display, Save, Cancel) has
+      one way in, `when_awake`, and two ways out: done, in the order asked, once the picture is fully shown, or given up
+      with its asker told when a pause, Settings or dark displays park it, or it retires. A click is judged when it is
+      made. It never freezes while something waits, and a Cancel given up closes Edit at once.
     - **The setting.** `widgets.spotify_visualizer.when_nothing_plays`, `idle` (default) or `pause`: one key for every
       mode, a shared key of the Visualizer section, no preset's. Visualizers, Setup, and once Guided Setup's Visualizer
       page ask it with one control (`ui/widgets/nothing_plays_choice.py`), each on the line of the enable tick: a line
-      of its own made Setup scroll at the smallest window.
+      of its own made Setup scroll at the smallest window. In Guided Setup it starts the right-hand column, over the
+      mode's name. Both pages say what Pause looks like, since the word alone reads like pausing the music.
     - **Measured beside a pause** (median of five, real helper): from play to the first moving frame 1278 and 1271 ms
       for Spectrum on the engine worker, 1254 and 1250 for the Sphere, 280 and 279 in process. Frozen: no step, no
       presentation, and the helper gone. Memory is level over forty rounds.
-    - **Bars:** `tests/test_visualizer_nothing_plays.py`, `tests/test_visualizer_when_nothing_plays_setting.py`.
+    - **Bars:** `tests/test_visualizer_nothing_plays.py`, `tests/test_visualizer_nothing_plays_at_the_desk.py` (the
+      display manager's side), `tests/test_visualizer_when_nothing_plays_setting.py`.
 
 ## 4. Proof
 

@@ -14,8 +14,10 @@ LABEL = "When Nothing Plays"
 IDLE_TIP = "Idle: the Visualizer goes quiet and keeps moving gently."
 PAUSE_TIP = ("Pause: the Visualizer dims and stands still, and uses almost nothing. It comes back when music plays "
              "again.")
-#: What Guided Setup's last page says of Pause.
-PAUSE_SUMMARY = "Pauses when nothing plays"
+#: What a page says of Pause beside the choice, in what is seen: the word alone reads like pausing the music.
+PAUSE_NOTE = "With Pause the Visualizer dims and stands still until music plays."
+#: The same on Guided Setup's last page.
+PAUSE_SUMMARY = "Dims and stands still when nothing plays"
 
 
 def nothing_plays_choice(parent=None) -> SegmentedChoice:

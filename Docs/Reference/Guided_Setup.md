@@ -89,7 +89,8 @@ on the Visualizers page, beside each mode in Setup and on the mode's own page. A
 shows 3D Quality, which writes the General tier (`scene3d.detail`); where the mode or the 3D Visualizers have chosen
 their own, the row shows that one, greyed, and says where to change it. Sphere is offered only if already admitted.
 "When Nothing Plays: Idle / Pause" (`widgets.spotify_visualizer.when_nothing_plays`) stands on the line of Enable
-Visualizer, the same control as in Settings (`ui/widgets/nothing_plays_choice.py`); the last page says a Pause.
+Visualizer at the start of the right-hand column, the same control as in Settings
+(`ui/widgets/nothing_plays_choice.py`), with a few words behind it on what Pause looks like; the last page says a Pause.
 Transition choices edit activation and pool through the existing normalizer, preserving Random behavior. Advanced
 widget, mode and transition controls remain in their full Settings pages.
 
