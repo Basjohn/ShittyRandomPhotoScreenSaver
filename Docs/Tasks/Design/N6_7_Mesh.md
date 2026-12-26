@@ -88,9 +88,12 @@ does not fit is refused by name.
   depths first, so one hides the other. The mesh stage writes its position as invariant:
   `out gl_MeshPerVertexEXT { invariant vec4 gl_Position; } gl_MeshVerticesEXT[];`. The pass writes depth, tests `less`
   or `less_equal`, replaces in every attachment (nothing shines through), and a fragment that discards declares
-  `layout(early_fragment_tests) in;`. What the task stage hands over is best whole numbers (a cell, a fineness), so both
+  `layout(early_fragment_tests) in;`. "Replaces" is the word `"replace"`: a `BlendState` of one and zero counts as
+  blended and is refused. What the task stage hands over is best whole numbers (a cell, a fineness), so both
   runs start from the same. Where two surfaces lie at exactly the same depth, `less` shows the last of them drawn, a
-  plain run the first.
+  plain run the first; `less_equal` gives the same picture either way, to the bit. **When it pays:** where pixels are
+  dear and many are hidden (the harness's: 185 to 52 us, at four samples 206 to 87). Every body is made twice, so
+  where the bodies are the cost it loses, [as on the stones](#stones-its-first-use). Time it before keeping it.
 - **A texture in the task or mesh stage.** Declare the sampler in the fragment too, at the same binding, and bind it in
   the pass's `samplers` as ever: the core finds the read in the stage itself. There are no derivatives there, so read it
   with `textureLod` or `texelFetch`.
@@ -133,9 +136,14 @@ it.
   tested depth after shading, and every stone and every wide foot under another was shaded in full. The stones' fragment
   now tests depth first (`early_fragment_tests`) and the nearest tiles are drawn first: the whole preset takes about 8.5
   ms at 1785 MHz, where it took 15.9 at 2775, with the same picture.
-- [ ] **Still over the ceiling of 1 ms.** What is left is the fragment itself: twelve noise reads and five looks into
-  the mirror for each pixel. Next to try: the noise from the floor's own maps, and one mirror read for the three soft
-  ones.
+- **Measured 26 Dec, each pass by itself (ABI 95, 4K, about 2760 MHz):** the stones 2.3 ms of the record's 7.2, the
+  floor 2.8. Without the second pipeline beside them they take what they took (2.3), and the picture is the same to
+  the bit. **Drawn depth first they take 3.05 ms** (1.5 their depths, 1.6 the rest) and the record 8.0, so they stay
+  as they come: nearest first already hides most of them, and the second run makes each stone again.
+- [ ] **Still over the ceiling of 1 ms.** Their depths alone, which run no fragment stage, take 1.5 of the 2.3 ms: most
+  of it is making and filling the stones, not shading them. So first fewer triangles and tiles that never start for
+  nothing, then the fragment (twelve noise reads and five looks into the mirror for each pixel): the noise from the
+  floor's own maps, and one mirror read for the three soft ones.
 
 ## The ice, its second use
 
@@ -155,18 +163,21 @@ later mesh gets from it.
   dropped, a depth-only first run). What is worth it goes into the core's line of the plan at once.
 - [~] **A new mesh pass may stand alone** (ABI 95): until then the core demanded a vertex form beside each. A pass that
       has one, as the stones do, keeps it.
-- [ ] **The gain goes back to the stones,** whose fragment is still over its ceiling of 1 ms.
+- [ ] **The gain goes back to the stones,** still over their ceiling of 1 ms. ABI 95 gave them one pipeline fewer and
+  no time; what they need is in [their own list](#stones-its-first-use).
 
 ### What the core learns next
 
-The list of the ice's builder, weighed by the lead (26 Dec). One job and one build (ABI 95),
-written 26 Dec and to be proved on it; [what a mesh pass may ask for](#what-a-mesh-pass-may-ask-for) says how each is
-used.
+The list of the ice's builder, weighed by the lead (26 Dec). One job and one build (ABI 95), proved on Windows the
+same day under the validation layer (`mesh_shader_check.py`, 214 checks,
+`.artifacts/evidence/native_core/mesh_shaders/20261226_abi95`), not yet in Debian; [what a mesh pass may ask
+for](#what-a-mesh-pass-may-ask-for) says how each is used.
 
 - [~] **A mesh pass without a vertex form.** A dead shader and its pipeline go; the stones keep theirs.
 - [~] **The GPU's time for each pass inside a scene run.** The timer named the whole run by its first pass,
   so plates and water could not be told apart. First in the job: the next two are judged by it.
-- [~] **A depth-only first run of the same mesh,** so that hidden ice and hidden stones are never shaded.
+- [~] **A depth-only first run of the same mesh,** so that hidden ice is never shaded. The stones lose by it
+  and do without.
 - [~] **A texture read in the task and mesh stages** (made ready for them, not only for fragments): outlines from a
   stored pattern in place of noise, and the Ice Sheet setting draws the plates back by the map.
 - [~] **Values for each triangle to the pixels:** a body's number goes once, not with every corner.

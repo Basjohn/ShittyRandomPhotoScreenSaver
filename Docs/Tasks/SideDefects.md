@@ -409,9 +409,24 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   keep the names a device was made without, and let the probe and the method's start answer "this graphics driver lacks
   ..." with them; "this Windows version is too old" beside it names Windows on Linux too. Six tests fail in Debian until
   then and can skip on that answer: `test_native_core_process_gpu.py` (NGX's extensions) and the five DLSS rounds of
-  `test_eb_whole_scene_upscale.py`. **Written 26 Dec (ABI 95), to be proved on the build:** the names are kept with the
-  device, and the probe and DLSS's start both answer with them; the operating system is named as that; the six tests
-  skip on that answer and on no other. Owner: the core's step 4.
+  `test_eb_whole_scene_upscale.py`. **Mended 26 Dec (ABI 95):** the names are kept with the device, and the probe and
+  DLSS's start both answer with them; the operating system is named as that; the six tests skip on that answer and on no
+  other. On Windows DLSS is still on offer and draws (66 tests, none skipped). Owed: the six in Debian. Owner: the lead.
+- [ ] **Counting a mesh pass's fragments breaks Vulkan's rules (26 Dec, a tool's control only).** `count_scene_passes`
+  holds two queries open around a whole scene run (`gpu_timer.cpp:726` begins them). A run with a mesh pass is recorded
+  into a command buffer of its own that Qt makes without saying that it inherits them, so the validation layer gives
+  three errors a run (VUID-vkCmdExecuteCommands-commandBuffer-00102, -00103, -00104); a run without a mesh pass gives
+  none. The counts came out right on the lead's card (41,848 fragments both ways), which another driver need not do.
+  Only `native_pass_waste.py` asks for them, the product never. Fix (C++): begin and end the queries inside the mesh
+  pass's own commands (`MeshShaderPass::draw`), or answer "not counted" for such a run. It wants no build of its own.
+  Owner: whoever makes the core's next build.
+- [ ] **Our runs share NVIDIA's store of compiled shaders with the screensaver (26 Dec).** It is one for all programs
+  (`%LOCALAPPDATA%\NVIDIA\GLCache`) and ends at 1 GB here. While it stood there it kept nothing new, and
+  `pipeline_door_check.py --rounds prepare` failed three times on a sound core; later that day the driver had made room
+  (889 MB) and the same check passed. In that state a program compiles anew at each start what it could not store, a
+  mesh pipeline about 0.75 s; what the app's own preparation does then was not looked at. That round has a store of its
+  own now. Fix: `tools/run_turn.py` gives every run one on D: (`__GL_SHADER_DISK_CACHE_PATH`, beside its `TEMP`), which
+  also makes the first runs in it slow. Owner: the lead.
 - [ ] **Some tests of the core never run on Linux (26 Dec).** They name the Windows folder and the `.pyd` themselves
   (`test_neon_*`, `test_waveform_cloth_mirror`, `_puddles`, `_smoke`, `test_extruded_bubble_ice`, `_lanterns` and a few
   more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.

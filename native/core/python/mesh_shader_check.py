@@ -51,7 +51,7 @@ layout(std140, binding = 18) uniform Cells { vec4 u_tint; vec4 u_reach; };
 """
 #: Where a corner of a cell stands: a quad wider than its place, at a depth that shuffles which is in front.
 PLACE = """
-float cellDepth(int cell) { return 0.1 + 0.8 * float((cell * 37) %% 64) / 64.0%(height)s; }
+float cellDepth(int cell) { return 0.1 + 0.8 * float((cell * 37 + 40) %% 64) / 64.0%(height)s; }
 vec4 cellCorner(int cell, int corner)
 {
     vec2 side = vec2(float(corner & 1), float(corner >> 1)) - 0.5;
@@ -175,9 +175,12 @@ STORED = " + heights[cell]"
 FIELDED = " + texelFetch(u_field, ivec2(cell, 0), 0).r"
 TINTED = " + 0.5 * texelFetch(u_before, ivec2(cell / 2, corner * 8), 0).rgb"
 CHOSEN = "texelFetch(u_before, ivec2(%s / 2, 0), 0).r > 0.5"
-#: What makes a pixel dear without changing it.
+#: A part of every cell is left out.
+HOLES = "if (vColour.g > 0.3) discard;"
+#: What makes a pixel dear without changing it. Its end asks a uniform: a driver that knows how far a sine goes would
+#: drop the loop.
 DEAR = ("vec3 worn = vColour; for (int k = 0; k < 4000; ++k) worn = sin(worn.yzx * 1.7 + 0.3); "
-        "if (worn.x > 2.0) discard;")
+        "if (worn.x > 2.0 * u_tint.a) discard;")
 
 
 def _place(height: str = "", more: str = "") -> str:
@@ -227,9 +230,8 @@ def texts() -> tuple[dict[str, str], dict[str, str]]:
         "cells.frag": _frag(), "alone.frag": _frag(declares=BLOCK), "stored.frag": _frag(declares=BLOCK + HEIGHTS),
         "fielded.frag": _frag(declares=BLOCK + FIELD), "shaded.frag": _shaded_frag("flat"),
         "triangles.frag": _shaded_frag("PER_TRIANGLE flat", BLOCK), "corners.frag": _shaded_frag("flat", BLOCK),
-        "holes.frag": _frag(declares=BLOCK, first="if (vColour.g > 0.9) discard;"),
-        "early.frag": _frag(modes="layout(early_fragment_tests) in;", declares=BLOCK,
-                            first="if (vColour.g > 0.9) discard;"),
+        "holes.frag": _frag(declares=BLOCK, first=HOLES),
+        "early.frag": _frag(modes="layout(early_fragment_tests) in;", declares=BLOCK, first=HOLES),
         "dear.frag": _frag(modes="layout(early_fragment_tests) in;", declares=BLOCK, first=DEAR),
         "show.frag": SHOW_FRAG, "copy.frag": COPY_FRAG, "heights.comp": HEIGHTS_COMP, "field.comp": FIELD_COMP}
     shades = {"payload": "layout(location = 1) perprimitiveEXT out vec3 vShade[];", "triangles": SHADES}
@@ -527,8 +529,7 @@ def round_depth_first(bench: Bench) -> dict:
             plain, _none = _drawn(bench, row(False, *stages), samples=samples, settings=records)
             mesh, counted = _drawn(bench, row(True, *stages), samples=samples, settings=records)
             _compare(checks, facts, f"{name}_{samples}x", mesh, plain, counted, pipelines=4)
-        # 128 sheets over each other in no order: a pixel is shaded some five times as they come, once behind their
-        # depth.
+        # 128 sheets over each other in no order: as they come a pixel is shaded several times, behind their depth once.
         took = [_run_us(bench, row(first, frag="dear.frag"), samples) for first in (False, True)]
         facts[f"dear_pixels_{samples}x_us"] = {"as_they_come": took[0], "depth_first": took[1]}
         checks[f"what_is_hidden_is_not_shaded_{samples}x"] = 0.0 < took[1] < 0.6 * took[0]
@@ -536,7 +537,8 @@ def round_depth_first(bench: Bench) -> dict:
     plain, _none = _drawn(bench, _alone(bench, "still.mesh", frag="early.frag"))
     mesh, counted = _drawn(bench, _alone(bench, "still.mesh", frag="early.frag", depth_first=True))
     _compare(checks, facts, "holes_tested_early", mesh, plain, counted, pipelines=2)
-    checks["the_holes_are_seen"] = facts["holes_tested_early_0"]["covered"] < facts["alone_1x_0"]["covered"]
+    whole, _none = _drawn(bench, _alone(bench, "still.mesh"))
+    checks["the_holes_are_seen"] = bool((plain[0][0] != whole[0][0]).any())
     return verdict(checks, facts)
 
 

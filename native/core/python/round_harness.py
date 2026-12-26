@@ -58,12 +58,13 @@ class Bench:
 class Run:
     """One still program on a host: its targets, its frame, its counts."""
 
-    def __init__(self, bench: Bench, passes, targets, settings, *, card=CARD, meshes=(), buffers=()) -> None:
+    def __init__(self, bench: Bench, passes, targets, settings, *, card=CARD, meshes=(), buffers=(),
+                 images=()) -> None:
         self.bench, self.card = bench, card
         self.host = psc._host(bench.core, card)
         try:
             self.scene = stc.Scene(bench.core, bench.engine, self.host, card, 1.0, bench.packs, passes=passes,
-                                   targets=targets, settings=settings, buffers=buffers)
+                                   targets=targets, settings=settings, buffers=buffers, images=images)
         except Exception:                     # a program refused: a host left open kept the child from ever ending
             self.host.close()
             raise
