@@ -30,13 +30,18 @@ from spared_work_check import FACE_FRAG, LOOK_FRAG  # noqa: E402
 
 SIDE, FACES = 32, 6
 LEVELS = SIDE.bit_length()
-#: One record of :func:`cube_program`: its faces, every level below them face by face, the surface; a level's faces are
-#: drawn beside the cube and copied into it.
-CUBE_WORK = {"render_passes": FACES + FACES * (LEVELS - 1) + 1, "draws": FACES + FACES * (LEVELS - 1) + 1,
-             "copies": FACES * (LEVELS - 1)}
 #: Counts of how the work was handed over, not of what it is: named, never foretold here.
 CARRIED = {"update_batches", "upload_bytes", "barriers"}
 RECORDS = 6
+
+
+def cube_work(bench: Bench) -> dict:
+    """One record of :func:`cube_program`: its faces, every level below them face by face, the surface; a level's faces
+    are drawn beside the cube and copied into it. A cleared target costs a draw of its own: each face, and the surface on
+    Vulkan (OpenGL's pass clears it as it begins; mode_content.cpp's passClears)."""
+    filtered = FACES * (LEVELS - 1)
+    passes = FACES + filtered + 1
+    return {"render_passes": passes, "draws": passes + FACES + (1 if bench.vulkan else 0), "copies": filtered}
 
 
 def bake(folder: Path, _rounds: tuple[str, ...]) -> dict:
@@ -111,12 +116,12 @@ def round_known(bench: Bench) -> dict:
         rested = run.host.work_counts().frames
         run.host.frames(5)
         still = run.host.work_counts()
-    a_frame = work["cube"].per_frame()
+    a_frame, expected = work["cube"].per_frame(), cube_work(bench)
     checks = {"every_record_was_counted": work["cube"].frames == work[""].frames == RECORDS,
-              "its_work_is_what_was_worked_out_by_hand": _named(a_frame) == CUBE_WORK,
+              "its_work_is_what_was_worked_out_by_hand": _named(a_frame) == expected,
               "its_uploads_are_counted": a_frame.get("upload_bytes", 0) > 0,
-              "at_rest_no_frame_is_counted": still.frames == rested and _named(still.last) == CUBE_WORK}
-    return round_harness.verdict(checks, {"expected": CUBE_WORK, "a_frame": a_frame, "last": still.last})
+              "at_rest_no_frame_is_counted": still.frames == rested and _named(still.last) == expected}
+    return round_harness.verdict(checks, {"expected": expected, "a_frame": a_frame, "last": still.last})
 
 
 def round_alone(bench: Bench) -> dict:
@@ -150,7 +155,8 @@ def round_alone(bench: Bench) -> dict:
               "and_after_the_other_left": facts["again"]["first"] == mine and "beside" not in again,
               "the_window_is_the_sum_of_its_shares": together[""].total == {
                   name: sum(share.total[name] for share in shares) for name in together[""].total},
-              "the_other_is_counted_under_its_own_name": _named(facts["together"].get("beside", {})) == CUBE_WORK,
+              "the_other_is_counted_under_its_own_name": _named(facts["together"].get("beside", {}))
+              == cube_work(bench),
               "control_one_more_pass_is_another_number": facts["control"]["first"]["draws"] == mine["draws"] + 1}
     return round_harness.verdict(checks, facts)
 
