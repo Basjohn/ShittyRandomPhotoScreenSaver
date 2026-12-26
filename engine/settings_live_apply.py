@@ -234,8 +234,7 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
         "rss_rotating_cache_size",
         "rss_save_directory", "rss_save_to_disk", "rss_stale_minutes", "wallpaper_pools", "wallpaper_pools.enabled",
         "wallpaper_pools.selected", "wallpaper_pools.discovery_order")},
-    # ``guided_setup_silenced``: the dialog's no-source decision and onboarding only; ``mode``: no runtime reader.
-    "sources.guided_setup_silenced": DIALOG_READ,
+    # No runtime reader.
     "sources.mode": DIALOG_READ,
     **{key: NEXT_START for key in NEXT_START_KEYS},
 }
@@ -497,7 +496,7 @@ _ADMISSION_READ_LEAVES: dict[str, frozenset[str]] = {
         "sound_file_path", "sound_volume_percent", "width"}),
     "system_stats": _CARD_SURFACE_LEAVES | _HEADER_LEAVES | {
         "cpu_accent_color", "metric_capacity", "preferred_width", "ram_accent_color", "sample_interval_seconds",
-        "show_cpu", "show_memory", "show_network", "show_uptime"},
+        "show_cpu", "show_gpu", "show_memory", "show_network", "show_uptime"},
     "system_audio_osd": frozenset({"accent_color", "bar_thickness", "bg_color", "border_color", "color",
                                    "preferred_height", "preferred_width", "show_background", "text_position",
                                    "track_color"}),

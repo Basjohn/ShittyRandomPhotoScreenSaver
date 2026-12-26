@@ -16,6 +16,9 @@ from core.settings.capability_activation import (
     set_transition_activated, set_widget_family_activated, set_widget_switched_on,
 )
 from core.settings.context_menu_rows import CONTEXT_MENU_SECTIONS
+from core.settings.scene3d_quality import (
+    SCENE3D_GENERAL_CHOICES, SCENE3D_SECTION, follows_general_tier, has_own_tier, read_scene3d_section, resolve_visualizer_tier,
+)
 from core.settings.visualizer_mode_registry import (iter_visualizer_mode_descriptors,
     iter_all_visualizer_mode_descriptors, is_mode_active, mode_unmet_reason, resolve_admissible_enabled_modes,
     resolve_effective_mode)
@@ -23,10 +26,13 @@ from core.settings.widget_family_catalog import get_widget_family_descriptors, g
 from rendering.transition_registry import iter_transition_descriptors, transition_unavailability_reason
 from ui.onboarding.common import Page, ImagePanel, action, asset_bytes, asset_path, checkbox, CheckList, text_label, font_with_point_delta
 from ui.tabs import shared_styles
+from ui.tabs.display_tab import PICTURE_FITS
 from ui.onboarding.state import current_setup_summary, saved_account_states
 from ui.appearance_catalog import get_current_appearance_catalog
 from ui.appearance_selection import read_appearance_state, select_appearance
 from ui.widgets.dpr_pixmap import scale_pixmap_for_dpr
+from ui.widgets.load_pill import LoadPill, load_words
+from ui.widgets.segmented_choice import SegmentedChoice
 
 
 def _check(text, checked, callback):
@@ -188,6 +194,8 @@ class WidgetsPage(Page):
 
 
 VISUALIZER_STATUS_CHOOSE_MODE = "Choose at least one mode."
+QUALITY_NOTE = "For everything 3D. Auto suits your graphics card; lower is lighter."
+QUALITY_NOTE_ELSEWHERE = "Chosen for this Visualizer alone in Settings, 3D Quality."
 VISUALIZER_STATUS_FAMILY_OFF = "Enable Media and Visualizers in the Widgets step to use the Visualizer."
 
 
@@ -196,6 +204,7 @@ class VisualizerPage(Page):
 
     def __init__(self, settings, parent=None):
         super().__init__(settings, parent)
+        self.body.setSpacing(12)                # the 3D Quality row fits the window's smallest size
         self.body.addWidget(text_label("Bring your music to life", heading=True))
         self.body.addWidget(text_label("Choose which Visualizer modes are available. Select a mode to see it. Detailed tuning and presets remain in full Settings."))
         self.enabled = _check("Enable Visualizer", False, self._enable)
@@ -205,13 +214,17 @@ class VisualizerPage(Page):
         row.addWidget(self.rows, 0, Qt.AlignmentFlag.AlignTop)
         panel = QWidget()
         self._preview_holder = _preview_grid(panel)
-        self.preview_title = text_label("", heading=True)
-        self.preview_note = text_label("Resource intensive, but high fidelity.", emphasis=True)
-        self.preview_note.setVisible(False)
+        self.preview_title = text_label("", heading=True); self.preview_title.setWordWrap(False)
+        self.preview_load = None
+        self._title_line = QWidget()
+        title_line = QHBoxLayout(self._title_line); title_line.setContentsMargins(0, 0, 0, 0); title_line.setSpacing(12)
+        self.preview_words = text_label(""); self.preview_words.setWordWrap(False)     # what its pill says
+        title_line.addWidget(self.preview_title); title_line.addWidget(self.preview_words); title_line.addStretch(1)
         # The previewed mode's claim on the starting mode; the preview image is put above it.
         self.make_default = _check("Make Default", False, self._make_default)
         self.preview = None
-        _fill_preview_grid(self._preview_holder, (self.preview_title, self.preview_note), None, (self.make_default,))
+        self.quality_row = self._quality_row()
+        _fill_preview_grid(self._preview_holder, (self._title_line,), None, (self.make_default, self.quality_row))
         row.addWidget(panel, 1)
         self.body.addLayout(row, 1)
         self.status = text_label(""); self.body.addWidget(self.status)
@@ -219,6 +232,31 @@ class VisualizerPage(Page):
         self.rows.currentItemChanged.connect(self._show)
         self._offered_modes = None
         self._default_tags = {}
+
+    def _quality_row(self):
+        """The General 3D quality (the 3D Quality page's "All 3D"), shown with a mode that has one."""
+        row = QWidget()
+        line = QHBoxLayout(row); line.setContentsMargins(0, 0, 0, 0); line.setSpacing(14)
+        label = text_label("3D Quality"); label.setWordWrap(False)
+        self.quality = SegmentedChoice([(name, name) for name in SCENE3D_GENERAL_CHOICES])
+        self.quality.setAccessibleName("3D Quality")
+        self.quality.set_item_tip("KAK", "The bare minimum, for a graphics card that struggles.")
+        self.quality.value_changed.connect(self._set_quality)
+        self.quality_note = text_label("")
+        line.addWidget(label); line.addWidget(self.quality, 3); line.addWidget(self.quality_note, 2)
+        return row
+
+    def _set_quality(self, tier):
+        self.settings.set(f"{SCENE3D_SECTION}.detail", tier)
+
+    def _show_quality(self, mode_id):
+        self.quality_row.setVisible(has_own_tier(mode_id))
+        section = read_scene3d_section(self.settings.get)
+        general = follows_general_tier(section, mode_id)
+        stored = section["detail"] if general else resolve_visualizer_tier(section, mode_id)
+        self.quality.set_value(stored if stored in SCENE3D_GENERAL_CHOICES else SCENE3D_GENERAL_CHOICES[0])
+        self.quality.setEnabled(general)
+        self.quality_note.setText(QUALITY_NOTE if general else QUALITY_NOTE_ELSEWHERE)
 
     def refresh(self):
         widgets = self.settings.get("widgets"); section = widgets["spotify_visualizer"]
@@ -251,28 +289,32 @@ class VisualizerPage(Page):
                 reason = mode_unmet_reason(mode.mode_id)
                 check.setEnabled(effective and not reason)
                 check.setToolTip(reason)
-                self._default_tags[mode.mode_id] = self._add_default_tag(check)
+                check.setAccessibleDescription(load_words(mode.mode_id))
+                self._default_tags[mode.mode_id] = self._add_row_marks(check, mode.mode_id)
             self.rows.setCurrentRow(max(0, min(selected, self.rows.count() - 1)))
         # Narrow, but never truncating a mode name or its Default tag: fit the longest row.
         widest = max((self.rows.itemWidget(self.rows.item(i)).sizeHint().width() for i in range(self.rows.count())), default=200)
         tag = max((label.sizeHint().width() for label in self._default_tags.values()), default=0)
-        self.rows.setFixedWidth(min(360, max(220, widest + self._TAG_GAP + tag + 2 * self.rows.frameWidth() + 44)))
+        pill = LoadPill(self._offered_modes[0].mode_id).sizeHint().width() if self._offered_modes else 0
+        self.rows.setFixedWidth(min(360, max(220, widest + 2 * self._TAG_GAP + tag + pill + self._PILL_MARGIN + 2 * self.rows.frameWidth() + 36)))
         self._show(self.rows.currentItem(), None)
 
-    _TAG_GAP = 8
+    _TAG_GAP, _PILL_MARGIN = 8, 4
 
-    def _add_default_tag(self, check):
-        """A small "Default" text right after the row's mode name, shown only on the default mode's row."""
+    def _add_row_marks(self, check, mode_id):
+        """After the row's mode name a small "Default" (returned; shown only on the default mode's row), and at its end
+        how heavy the mode is, so that the modes compare at a glance."""
         check.ensurePolished()
         tag = text_label("Default")
         tag.setWordWrap(False)
         tag.ensurePolished()
         tag.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         name_width = check.sizeHint().width() + self._TAG_GAP
-        layout = QHBoxLayout(check); layout.setContentsMargins(name_width, 0, 0, 0)
-        layout.addWidget(tag); layout.addStretch()
+        layout = QHBoxLayout(check); layout.setContentsMargins(name_width, 0, self._PILL_MARGIN, 0)
+        pill = LoadPill(mode_id)
+        layout.addWidget(tag); layout.addStretch(); layout.addWidget(pill)
         # Every row keeps room for the tag (the list sizes a row's control from its hint), so moving it shifts nothing.
-        check.setMinimumWidth(name_width + tag.sizeHint().width())
+        check.setMinimumWidth(name_width + tag.sizeHint().width() + self._TAG_GAP + pill.sizeHint().width() + self._PILL_MARGIN)
         tag.setVisible(False)
         return tag
 
@@ -317,12 +359,18 @@ class VisualizerPage(Page):
             return
         mode_id = item.data(Qt.ItemDataRole.UserRole)
         self.preview_title.setText(item.text())
-        self.preview_note.setVisible(mode_id == "extruded_bubble")
+        if self.preview_load is None:
+            self.preview_load = LoadPill(mode_id)
+            self._title_line.layout().insertWidget(1, self.preview_load, 0, Qt.AlignmentFlag.AlignVCenter)
+        else:
+            self.preview_load.set_mode(mode_id)
+        self.preview_words.setText(load_words(mode_id))
+        self._show_quality(mode_id)
         path = asset_path(f"onboarding/visualizer_{mode_id}.png")
         if self.preview is None:
             self.preview = ImagePanel(path, upscale=False, frame_at=PREVIEW_GAP)
             self.preview.setMinimumHeight(220); self.preview.setMaximumHeight(300)
-            self._preview_holder.addWidget(self.preview, 2, 0, 1, 2)
+            self._preview_holder.addWidget(self.preview, 1, 0, 1, 2)
         else:
             self.preview.set_source(path)
         self._mark_default()
@@ -695,18 +743,21 @@ class ReadyPage(Page):
         missing = state["unavailable_displays"]
         if missing and selection:
             displays += f" · {missing} selected display" + ("s" if missing != 1 else "") + " unavailable"
+        pictures = [dict(row[:2] for row in PICTURE_FITS).get(state["picture_fit"], state["picture_fit"]),
+                    *(["The same on every display"] if state["same_picture"] else []),
+                    *(["OLED protection"] if state["oled"] else [])]
         accounts = state["accounts"]
         def count(value, noun):
             return f"{value} {noun}" + ("" if value == 1 else "s")
         from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
         modes = ", ".join(get_visualizer_mode_descriptor(mode).display_name for mode in state["visualizer_modes"])
         pauses, resumes = state["auto_pause"]
-        lines = [f"Displays: {displays}", f"Sources: {count(state['folders'], 'folder')} · {count(state['feeds'], 'wallpaper feed')}",
+        lines = [f"Displays: {displays}", "Pictures: " + " · ".join(pictures), f"Sources: {count(state['folders'], 'folder')} · {count(state['feeds'], 'wallpaper feed')}",
                  "Interaction: " + ("Always on" if state["interaction"] else "Hold Ctrl when needed"),
                  "Widget borders: " + {"bordered": "Shown", "borderless": "Hidden"}.get(state["borders"], "The theme decides"),
                  "Auto-Pause: " + (" · ".join(pauses) or "Off"),
                  *(["Auto-Resume: " + (" · ".join(resumes) or "Off")] if pauses else []),
-                 f"Widget families: {state['families']} · Transitions: {state['transitions']}",
+                 f"Widget families: {state['families']} · Transitions: {state['transitions']} · 3D quality: {state['quality_3d']}",
                  "Steam: " + ("Saved connection" if accounts['steam'] else "Needs setup"),
                  "Gmail: " + ("Saved connection" if accounts['gmail'] else "Needs setup"),
                  "Visualizer: " + (modes or "Off")]

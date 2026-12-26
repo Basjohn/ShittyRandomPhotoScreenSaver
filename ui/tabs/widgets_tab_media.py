@@ -700,17 +700,25 @@ _VIS_MODE_CONTAINER_ATTR = {spec.mode_id: f'_{spec.prefix}_settings_container' f
 
 
 
+def visualizer_page_config(mode_id: str, section) -> dict:
+    """What ``mode_id``'s own page shows of ``section``: the mode's selected preset laid over it. The one owner of that
+    overlay for the pages: under a curated preset the stored values are not the shown ones, and Move To Custom keeps
+    what the page shows."""
+    return apply_preset_to_config(mode_id, resolve_preset_index_from_mapping(mode_id, section), section)
+
+
 def _hydrate_visualizer_mode_body(tab, mode_id: str, config) -> None:
-    """Hydrate exactly one freshly-constructed mode body from the canonical config.
+    """Hydrate exactly one mode body from the canonical config, with its own mode's preset over it
+    (``visualizer_page_config``): the section it is given may show another mode.
 
     Called ONCE at construction (never on reselection of a cached body), so
-    unsaved in-session edits are never overwritten. Uses the canonical per-mode
-    loaders and arguments, so construction remains behavior-neutral.
+    unsaved in-session edits are never overwritten, and for each built body by a
+    reload. Uses the canonical per-mode loaders and arguments, so construction
+    remains behavior-neutral.
     """
     from core.settings.visualizer_mode_registry import get_preset_slider_attr
-    from core.settings.visualizer_presets import resolve_preset_index_from_mapping
 
-    cfg = config or {}
+    cfg = visualizer_page_config(mode_id, config or {})
 
     if mode_id == "bubble":
         load_bubble_mode_settings(tab, cfg)        # Bubble's versioned gradient-direction input migration
@@ -1042,27 +1050,19 @@ def load_visualizer_settings(
     # The resolver already owns canonical default/substitution semantics; do not
     # invent a second Settings-side mode fallback here.
     active_vis_mode = str(_effective_mode).strip().lower()
-    active_preset_index = resolve_preset_index_from_mapping(
-        active_vis_mode,
-        spotify_vis_config,
-    )
     # Runtime applies curated presets before constructing the visualizer.  The
     # Settings controls must display that same authoritative state; otherwise
     # Move To Custom snapshots stale underlying values that were never active
     # in runtime (observed in the 2026-08-08 main_dashboard evidence).
-    resolved_spotify_vis_config = apply_preset_to_config(
-        active_vis_mode,
-        active_preset_index,
-        spotify_vis_config,
-    )
-    if resolved_spotify_vis_config != spotify_vis_config:
+    stored_section = spotify_vis_config
+    spotify_vis_config = visualizer_page_config(active_vis_mode, stored_section)
+    if spotify_vis_config != stored_section:
         logger.debug(
             "[VIS_PRESETS] Settings load applied runtime-authoritative preset "
             "mode=%s index=%d",
             active_vis_mode,
-            active_preset_index,
+            resolve_preset_index_from_mapping(active_vis_mode, stored_section),
         )
-    spotify_vis_config = resolved_spotify_vis_config
     # Canonical hydration source for lazy mode bodies constructed on first select.
     # Stashed before mode selection so the construct-on-select path below
     # can hydrate a freshly-built body from exactly this resolved config.
@@ -1083,14 +1083,15 @@ def load_visualizer_settings(
     # hydrated once on first selection through the lazy body factory, so it runs
     # no loader and requires no QWidget. But this is a FULL reload, so every mode
     # whose body is already built is re-hydrated from the new config (an explicit
-    # reload intentionally replaces in-session UI state). Ordinary mode
+    # reload intentionally replaces in-session UI state), each with its own
+    # preset, not the shown mode's. Ordinary mode
     # *reselection* goes through the cached-body path and never re-hydrates, so
     # unsaved edits survive a plain switch. The shared Bar Appearance and Rainbow
     # families live in the page's value cache (loaded below), never in a widget.
     _vis_host = getattr(tab, "_vis_body_host", None)
     if _vis_host is not None:
         for _built_mode in _vis_host.constructed_modes():
-            _hydrate_visualizer_mode_body(tab, _built_mode, spotify_vis_config)
+            _hydrate_visualizer_mode_body(tab, _built_mode, stored_section)
 
     # V7 lands on SETUP and constructs *zero* mode bodies until a mode pill is
     # explicitly selected. Focused callers may opt into active-body admission,
@@ -1170,7 +1171,9 @@ def save_media_settings(tab: WidgetsTab) -> dict:
 
 
 def save_visualizer_settings(tab: "VisualizerSettingsContextMixin") -> dict:
-    """Return spotify_visualizer config from current UI state."""
+    """What the Visualizers page's controls hold, as section entries. ``mode`` is not one of them: the page shows a
+    mode, and the chosen Visualizer is the store's (``VisualizersTab.choose_shown_visualizer``); the shared Rainbow keys
+    follow that one, so the normaliser derives them."""
     current_mode = collect_visualizer_mode_selection(tab)
     spotify_vis_config = {
         'visualizers_enabled': (
@@ -1179,9 +1182,6 @@ def save_visualizer_settings(tab: "VisualizerSettingsContextMixin") -> dict:
             else tab._default_bool('spotify_visualizer', 'visualizers_enabled')
         ),
         'enabled': tab.vis_enabled_checkbox.isChecked(),
-        'mode': current_mode,
-        'rainbow_enabled': tab._default_bool('spotify_visualizer', 'rainbow_enabled'),
-        'rainbow_speed': tab._default_float('spotify_visualizer', 'rainbow_speed'),
     }
 
     _host = getattr(tab, '_vis_body_host', None)

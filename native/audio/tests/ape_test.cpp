@@ -150,6 +150,33 @@ TEST(ape_floats_keep_every_bit)
         }
 }
 
+// A checksum of the numbers is right whatever they are taken for, and one bit says what they are. The head of the WAV file
+// that lies in the file says it too.
+TEST(ape_whole_numbers_and_floats_are_not_taken_for_each_other)
+{
+    ApeSource source = sourceOf(makeSound(48000, 2, 32, 6000));
+    for (const bool isFloat : { false, true })
+        for (const uint32_t speakers : { 0u, uint32_t(FrontLeft | FrontRight) }) {
+            const Case at(std::string(isFloat ? "floats" : "whole numbers") + (speakers ? ", speakers named" : ""));
+            source.isFloat = isFloat;
+            const Format format { 48000, 2, usualLayout(2), isFloat ? SampleType::F32 : SampleType::S32, 32, false };
+            const Bytes head = wavHead(source, speakers), file = sdkPack(source, 2000, head);
+            proveExact(file, format, source.raw);
+            const size_t flags = le32(file.data() + 8) + 2;
+            Bytes other = file;
+            other[flags + 1] ^= 0x10;
+            Reason reason;
+            CHECK(openTrack(other, reason) == nullptr);
+            CHECK(reason.fault == Fault::Unsupported);
+
+            // A head that names neither of the two decides nothing.
+            const auto found = std::search(file.begin(), file.end(), head.begin(), head.end());
+            CHECK(found != file.end());
+            const size_t kind = size_t(found - file.begin()) + (speakers ? 44 : 20);
+            proveExact(changed(file, kind, 2, 2), format, source.raw);
+        }
+}
+
 TEST(ape_packets_without_numbers_and_with_two_equal_channels)
 {
     for (const uint32_t bits : { 8u, 16u, 24u, 32u })
@@ -567,7 +594,8 @@ TEST(ape_broken_files_harm_nobody)
     survive(inPackets(small, 1500), 7000);
     survive(inPackets(deep, 700, 5000), 3500);
     survive(inPackets(round, 700, 1000), 2500);
-    survive(sdkPack(sourceOf(makeSound(48000, 2, 32, 2500)), 3000), 3000);
+    const ApeSource wide = sourceOf(makeSound(48000, 2, 32, 2500));
+    survive(sdkPack(wide, 3000, wavHead(wide)), 3000);
     ApeShape shape { .version = 3940 };
     shape.head = wavHead(sourceOf(small));
     survive(makeApe(sourceOf(small), shape, ownPackets(sourceOf(small), shape)), 7000);

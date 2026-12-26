@@ -84,7 +84,7 @@ from rendering.widget_descriptors import (
     get_custom_persistence_position_settings_key_for_widget,
 )
 from rendering.quick.custom_layout_hydration import (
-    clock_geometry_variant, geometry_variant_for_presentation,
+    clock_geometry_variant, entry_with_its_box, geometry_variant_for_presentation,
     resolve_committed_visualizer_rect, resolve_visualizer_custom_entry_for_aliases,
 )
 from rendering.quick.widgets.geometry_resolver import resolve_overlay_geometry_policy
@@ -352,7 +352,8 @@ class ArrangeModel:
             return None
         _matched, bucket = get_screen_layout_entries_for_aliases(custom, display.signature_aliases)
         payload = get_widget_layout_variant_payload(bucket, descriptor.widget_id, variant)
-        return deserialize_custom_layout_entry(descriptor.widget_id, variant, payload)
+        entry = deserialize_custom_layout_entry(descriptor.widget_id, variant, payload)
+        return None if entry is None else entry_with_its_box(entry, self.widgets, display.geometry.size())
 
     def _build_session(self) -> None:
         self._refresh_projections()

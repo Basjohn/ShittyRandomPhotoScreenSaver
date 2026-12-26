@@ -153,20 +153,26 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
 - **Who works on what:** two builders, one for the player and one for visual and general work (operator, 23 Dec), and in
   the week after 25 Dec a third for code only, without 3D tests or captures (operator, 24 Dec; the lead runs those for
-  it). Since 26 Dec the native core has a line of its own beside it, under the same condition. Auditors and runs do not
-  count. Each new task in a slot goes to a fresh successor with the last one's handover page. The order in each slot is
-  the lead's, agreed with the operator on 25 Dec. If the week's usage runs ahead, the player's slot pauses first, for it
-  is the last step of this plan.
+  it). Since 26 Dec the native core has a line of its own beside it, under the same condition. At most three do real
+  work at any time (operator, 26 Dec), so the free line that stands higher in this list starts first and the rest wait.
+  Auditors, captures and runs do not count. Each new task in a slot goes to a fresh successor with the last one's
+  handover page. The order in each slot is the lead's, agreed with the operator on 25 Dec. If the week's usage runs
+  ahead, the player's slot pauses first, for it is the last step of this plan.
   - *Visual and general,* one heavy visualizer job at a time:
-    1. [ ] The ice film gets its frozen joins back (operator, 26 Dec: "The fuse point looks worse than it did a week
-       ago, the rest looks decent", "It used to come out a bit like proper ice"), then it is merged, off in every preset
-       ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
+    1. [x] The ice on the bubbles and in their joins is the one of 23 Dec again, off in every preset (operator, 26 Dec:
+           "The first image is better than all the work any of you have done"). Its look is
+           [closed](Docs/Tasks/Design/N6_8_Frost.md#handover): no change without the operator's word.
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
        form. The operator sees it at that point.
-    3. [ ] The ice, the part that spoils the whole most first, until the preset stands; [standing
-       crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh pipelines
-       ahead, [step 7](Docs/Tasks/NativeCoreOneBuild.md)), the break-up last.
+       Two rounds built (branch `worktree-agent-ab4dd8d14db3d1e3c`, `a7090e540`, not in main); the second failed both
+       looks on 26 Dec: dark empty water, a ceiling like foil, lumps like jelly, no wakes. Round three goes to a fresh
+       builder as soon as one of the three places is free; verdicts and brief: `AUDIT.md` and `BRIEF_round_three.md` in
+       `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene/`.
+    3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
+       along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
+       [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh
+       pipelines ahead, [step 7](Docs/Tasks/NativeCoreOneBuild.md)), the break-up last.
     4. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
        [bubble before the lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat: one glass, one
        film.
@@ -195,20 +201,20 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        `reactivity_store.py`, layer P in `recordings.json` and `record.py`, their tests, and the
        [guide's](Docs/Guides/Fast_Reactivity_Baselines.md) sections 10, 14.2, 17 D and 18.
   - *Code only, interface and Python:*
-    1. [ ] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it.
-    2. [ ] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
+    1. [x] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it (26 Dec).
+    2. [x] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
        Dec).
-    3. [ ] [Concrete Rain's small controls](Docs/Tasks/Design/Concrete_Rain.md) and its darker pipe (6h; operator, 25
-       Dec). Moved here from the visual slot (26 Dec), so that it neither waits for the ice nor holds it up; the lead
-       takes its pictures.
+    3. [x] [Concrete Rain's small controls](Docs/Tasks/Design/Concrete_Rain.md) and its darker pipe (26 Dec).
     4. [ ] The dark themes' [shadows that cannot be seen](Docs/Tasks/SideDefects.md) (operator, 26 Dec: "Why is there no
        shadow in the dark version there?"): before and after as pictures to the operator first.
-    5. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side, once step 7 is
+    5. [ ] [Idle or Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) for a Visualizer
+       while nothing plays (operator, 26 Dec; decision 22), with its one question in Guided Setup. The player's open
+       Settings use the same thing later.
+    6. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side, once step 7 is
        in main. The next public release waits for it.
-    6. [ ] The Python audit's C5, D3 and B5.
+        7. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
-    1. [ ] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), branch
-       `worktree-agent-a3066dd13e6bf2f6e` (`1b222798f`).
+    1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
     2. [ ] The searching job for damaged files (the same page, E1): before the core ships in every product with step 5.
     3. [ ] Quiet evenings.
     4. [ ] One fixed level of every song for the Visualizers.
@@ -216,8 +222,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss).
     6. [ ] HE-AAC, last of the formats.
   - *Beside them, now:* [ ] [the GPU on the System Stats card, and a GPU figure for any clock](Docs/Tasks/QoL.md). Moved
-    up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's): it needs no 3D run, no core
-    build and none of the other slots' files.
+    up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's). In main since 26 Dec: the
+    card's row, and the figure in the performance text and the usage log. Left: the fullscreen overlay, AMD and Intel.
   - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's round spots
     ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then [Sphere's stored
     proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all shader packs baked

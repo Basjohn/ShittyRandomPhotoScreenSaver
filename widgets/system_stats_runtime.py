@@ -1,8 +1,11 @@
 """Event-owned shared System Stats sampler leases for the retained card.
 
 One runtime-generation owner samples only while a retained consumer lease is
-active; each display receives the same immutable snapshot. GPU hardware telemetry remains rejected/out of scope; this owner serves only the
-admitted CPU, memory, uptime and aggregate network snapshot.
+active; each display receives the same immutable snapshot: CPU, memory, uptime, aggregate network and the GPU.
+
+The GPU is read through the graphics driver's own library, on the same pulse and worker (Windows' counters were refused:
+363 ms to set up and a query error). Its library is opened only once a card has begun to show, which is after the first
+picture (``_SharedSystemStatsOwner.card_shown``), and given back with the last lease.
 """
 
 from __future__ import annotations
@@ -21,6 +24,8 @@ DEFAULT_SAMPLE_INTERVAL_SECONDS = 10
 MIN_SAMPLE_INTERVAL_SECONDS = 10
 MAX_SAMPLE_INTERVAL_SECONDS = 3_600
 SAMPLE_INTERVAL_MS = DEFAULT_SAMPLE_INTERVAL_SECONDS * 1_000
+#: A rate (CPU, network) needs two readings: the second one after a start comes this soon, and only that one.
+SECOND_SAMPLE_MS = 1_000
 
 
 def normalize_sample_interval_ms(value: Any) -> int:
@@ -108,6 +113,12 @@ class _SharedSystemStatsOwner(SharedRuntimeOwner):
         self._revision = 0
         self._sequence = 0
         self._skipped_edges = 0
+        self._card_shown = False
+        self._sample_soon = False
+        #: A rate that is still warming gets its second reading soon: whether that one is owed, and whether it is the
+        #: one-shot now pending.
+        self._second_owed = False
+        self._second_pending = False
 
     def current_snapshot(self) -> SystemStatsRuntimeSnapshot | None:
         return self._snapshot
@@ -147,11 +158,41 @@ class _SharedSystemStatsOwner(SharedRuntimeOwner):
             self._running = True
             self._owner_generation += 1
             self._token += 1
+            self._sample_soon = False
+            self._second_owed, self._second_pending = True, False
+            if self._card_shown:
+                self._admit_gpu()
             self._schedule_sample(0)
         snapshot = self._snapshot
         if snapshot is not None:
             lease._deliver_snapshot(snapshot)
         return True
+
+    def _admit_gpu(self) -> bool:
+        """Whether the next sample brings a GPU figure for the first time."""
+        admit = getattr(self._source, "admit_gpu", None)
+        return bool(admit()) if callable(admit) else False
+
+    def card_shown(self) -> None:
+        """A card of this generation begins to fade in: the first picture is up, so the GPU may be read.
+
+        That reading is taken now and not at the next pulse, once per generation, so the card fades in with its GPU row
+        and does not grow by one ten seconds later.
+        """
+        if self._card_shown or self._retired:
+            return
+        self._card_shown = True
+        if not self._running:
+            return
+        if not self._admit_gpu():
+            return
+        if self._in_flight:
+            self._sample_soon = True
+            return
+        self._token += 1                # the pending one-shot stands down, and what it was for stays owed
+        self._scheduled = False
+        self._second_owed, self._second_pending = self._second_owed or self._second_pending, False
+        self._schedule_sample(0)
 
     def deactivate(self, lease: "SystemStatsRuntimeService") -> None:
         self._active_leases.discard(lease)
@@ -188,13 +229,26 @@ class _SharedSystemStatsOwner(SharedRuntimeOwner):
 
     def _close_and_clear_source(self) -> None:
         source, self._source = self._source, None
-        if source is not None:
-            close = getattr(source, "close", None)
-            if callable(close):
-                try:
-                    close()
-                except Exception:
-                    pass
+        close = getattr(source, "close", None)
+        if not callable(close):
+            return
+
+        def give_back() -> None:
+            try:
+                close()
+            except Exception:
+                pass
+
+        # Giving a driver's library back can take the driver a while: not on the GUI thread, unless no worker takes it.
+        holds_gpu = getattr(source, "holds_gpu", None)
+        if callable(holds_gpu) and holds_gpu():
+            self._sequence += 1
+            try:
+                self._submit(give_back, lambda _result: None, f"system_stats_close_{id(self)}_{self._sequence}")
+                return
+            except Exception:
+                pass
+        give_back()
 
     def _schedule_sample(self, delay_ms: int) -> None:
         if self._retired or not self._running or self._scheduled:
@@ -206,7 +260,7 @@ class _SharedSystemStatsOwner(SharedRuntimeOwner):
 
         def scheduled() -> None:
             owner = owner_ref()
-            if owner is not None:
+            if owner is not None and token == owner._token:
                 owner._scheduled = False
                 owner._sample_edge(owner_generation, token)
 
@@ -306,10 +360,18 @@ class _SharedSystemStatsOwner(SharedRuntimeOwner):
         ):
             return
         self._in_flight = False
+        soon, self._sample_soon = self._sample_soon, False
+        next_delay_ms = 0 if soon else self._sample_interval_ms
+        self._second_pending = False
+        if self._second_owed and not soon:
+            self._second_owed = False
+            sample = getattr(result, "result", None)
+            if "warming" in (getattr(sample, "cpu_status", None), getattr(sample, "network_status", None)):
+                next_delay_ms, self._second_pending = SECOND_SAMPLE_MS, True
         if not bool(getattr(result, "success", False)) or not isinstance(
             getattr(result, "result", None), CpuRamSample
         ):
-            self._schedule_sample(self._sample_interval_ms)
+            self._schedule_sample(next_delay_ms)
             return
         self._revision += 1
         self._snapshot = SystemStatsRuntimeSnapshot(
@@ -321,7 +383,7 @@ class _SharedSystemStatsOwner(SharedRuntimeOwner):
             lease._deliver_snapshot(self._snapshot)
         # Fixed delay is measured from completion, so there is never a queued
         # telemetry pulse competing with an already-running collection.
-        self._schedule_sample(self._sample_interval_ms)
+        self._schedule_sample(next_delay_ms)
 
 
 class SystemStatsRuntimeService(RuntimeLease[_SharedSystemStatsOwner]):
@@ -362,6 +424,11 @@ class SystemStatsRuntimeService(RuntimeLease[_SharedSystemStatsOwner]):
     @property
     def sample_interval_ms(self) -> int:
         return self._sample_interval_ms
+
+    def card_shown(self) -> None:
+        """This lease's card begins to show (``_SharedSystemStatsOwner.card_shown``)."""
+        if self._owner is not None:
+            self._owner.card_shown()
 
 
 def shared_system_stats_owner_count() -> int:

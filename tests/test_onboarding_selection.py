@@ -241,33 +241,86 @@ def test_every_offered_mode_is_listed_and_can_be_enabled(qapp, settings) -> None
         page.deleteLater()
 
 
-def test_visualizer_guided_setup_prioritizes_bubble_and_marks_extruded_bubble_cost(qapp, settings) -> None:
-    # Defaults, preset names and note wording are authored content (never pinned
-    # here); the page is never shown, so visibility is asked relative to the page.
+def test_visualizer_guided_setup_prioritizes_bubble(qapp, settings) -> None:
     page = VisualizerPage(settings)
     try:
         page.refresh()
-        ordered = [
-            page.rows.item(index).data(Qt.ItemDataRole.UserRole)
-            for index in range(page.rows.count())
-        ]
+        ordered = [page.rows.item(index).data(Qt.ItemDataRole.UserRole) for index in range(page.rows.count())]
         assert ordered[:2] == ["bubble", "extruded_bubble"]
+    finally:
+        page.deleteLater()
 
-        page.rows.setCurrentRow(1)
-        assert page.preview_note.isVisibleTo(page)
-        # The effective weight after the style sheet polishes the label (a setBold under
-        # an info role's own font-weight used to be overridden), against an ordinary
-        # info label on the same page as the negative control.
-        from PySide6.QtGui import QFont, QFontInfo
-        page.preview_note.ensurePolished()
-        page.status.ensurePolished()
-        assert page.preview_note.font().weight() >= QFont.Weight.Bold
-        assert QFontInfo(page.preview_note.font()).weight() >= QFont.Weight.Bold
-        assert page.status.font().weight() < QFont.Weight.Bold
-        assert page.preview_note.text().strip()
 
-        page.rows.setCurrentRow(0)
-        assert not page.preview_note.isVisibleTo(page)
+def test_every_mode_shows_how_heavy_it_is_in_its_row_and_beside_its_name(qapp, settings) -> None:
+    from ui.widgets.load_pill import LoadPill, load_words
+
+    page = VisualizerPage(settings)
+    try:
+        page.refresh()
+        for row in range(page.rows.count()):
+            item = page.rows.item(row)
+            mode_id = item.data(Qt.ItemDataRole.UserRole)
+            load = get_visualizer_mode_descriptor(mode_id).system_load
+            check = page.rows.itemWidget(item)
+            assert [pill.load() for pill in check.findChildren(LoadPill)] == [load], mode_id
+            assert check.accessibleDescription() == load_words(mode_id)      # the row is what a screen reader reads
+            page.rows.setCurrentRow(row)
+            assert page.preview_load.load() == load, mode_id
+            assert page.preview_load.parentWidget() is page.preview_title.parentWidget()
+        assert settings.writes == []
+    finally:
+        page.deleteLater()
+
+
+def test_a_click_on_a_rows_pill_shows_that_mode_and_ticks_nothing(qapp, settings) -> None:
+    from PySide6.QtTest import QTest
+    from ui.widgets.load_pill import LoadPill
+
+    page = VisualizerPage(settings)
+    page.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen, True)
+    page.resize(1180, 620)
+    try:
+        page.show()
+        page.refresh()
+        qapp.processEvents()
+        item = page.rows.item(2)
+        assert page.rows.currentItem() is not item
+        QTest.mouseClick(page.rows.itemWidget(item).findChild(LoadPill), Qt.MouseButton.LeftButton)
+        assert page.rows.currentItem() is item
+        assert settings.writes == []
+    finally:
+        page.close()
+        page.deleteLater()
+
+
+def test_3d_quality_is_asked_with_a_mode_that_has_one_and_is_the_general_one(qapp, settings) -> None:
+    from core.settings.scene3d_quality import has_own_tier, scene3d_entry_key
+
+    page = VisualizerPage(settings)
+    try:
+        page.refresh()
+        rows = {page.rows.item(row).data(Qt.ItemDataRole.UserRole): row for row in range(page.rows.count())}
+        for mode_id, row in rows.items():
+            page.rows.setCurrentRow(row)
+            assert page.quality_row.isVisibleTo(page) == has_own_tier(mode_id), mode_id
+        own = [mode_id for mode_id in rows if has_own_tier(mode_id)]
+        assert own and len(own) < len(rows)
+
+        page.rows.setCurrentRow(rows[own[0]])
+        assert page.quality.isEnabled() and settings.writes == []
+        chosen = next(value for value in page.quality.values() if value != page.quality.value())
+        page.quality._choose(page.quality.values().index(chosen))
+        assert settings.writes == ["scene3d.detail"] and settings.get("scene3d.detail") == chosen
+
+        # A mode with a quality of its own would not follow: the row shows that one, and says where to change it.
+        ordinary = page.quality_note.text()
+        other = next(value for value in page.quality.values()[1:] if value != chosen)
+        settings.set(f"scene3d.{scene3d_entry_key(own[0])}", other)
+        page.refresh()
+        assert not page.quality.isEnabled() and page.quality.value() == other
+        assert page.quality_note.text() not in ("", ordinary)
+        page.rows.setCurrentRow(rows[own[1]])
+        assert page.quality.isEnabled() and page.quality.value() == chosen
     finally:
         page.deleteLater()
 

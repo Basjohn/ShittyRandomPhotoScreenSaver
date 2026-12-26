@@ -874,11 +874,11 @@ Initial/replacement engine initialization retains its existing failure/quit poli
 - **Sources were not live: now they are.** Before, any source write made the close a full rebuild. Every `sources` key
   the engine's initialisation reads (`folders`, `local_ratio`, `rss_feeds`, `rss_background_cap`, `rss_refresh_minutes`,
   `rss_rotating_cache_size`, `rss_save_directory`, `rss_save_to_disk`, `rss_stale_minutes`, the pool leaves and the
-  whole pool map) is the `SOURCES` group; `sources.mode` and `sources.guided_setup_silenced` are `DIALOG_READ` (no
-  runtime reader). `SOURCES` is held while open (`HELD_FOR_CLOSE_GROUPS`, the per-edit drain's hold), and the kept close
-  runs ONE in-place rebuild (`engine_handlers.reinitialize_sources_in_place`) while the Visualizer is still parked,
-  before the snapshot and the unpark. Its steps are a fresh start's (`_initialize_image_sources` with a change pending,
-  then `_start_rss_background_refresh_if_needed`); the engine's no-session source route uses the same function.
+  whole pool map) is the `SOURCES` group; `sources.mode` is `DIALOG_READ` (no runtime reader). `SOURCES` is held while
+  open (`HELD_FOR_CLOSE_GROUPS`, the per-edit drain's hold), and the kept close runs ONE in-place rebuild
+  (`engine_handlers.reinitialize_sources_in_place`) while the Visualizer is still parked, before the snapshot and the
+  unpark. Its steps are a fresh start's (`_initialize_image_sources` with a change pending, then
+  `_start_rss_background_refresh_if_needed`); the engine's no-session source route uses the same function.
 - **Released owners** (reference counting only): the prefetcher's in-flight work is invalidated (`clear_inflight`), the
   cache cleared, the prefetcher replaced and the old one dropped; the old RSS coordinator stopped through `request_stop`
   (late results rejected by identity) and dropped; the refresh timer stopped and deleted through `stop_qtimer_safe`, the

@@ -204,6 +204,7 @@ add_executable(srpss_audio_tests
     tests/ape_pack.cpp
     tests/ape_sdk.cpp
     tests/ape_test.cpp
+    tests/damage_test.cpp
     tests/device_test.cpp
     tests/engine_test.cpp
     tests/equalizer_test.cpp

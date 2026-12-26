@@ -39,14 +39,32 @@ or not yet built has loaded nothing.
   remembered one, and a remembered tab the profile hides keeps its memory while Settings opens on its first tab.
   `ui.last_tab_index` keeps its pre-Themes meaning and is written from the key through that legacy table.
 - **Entry view:** a visited tab reopens on its remembered view state (`ui.tab_state`), unless the tab names an entry
-  rule (`entry_view_state(remembered)`, asked by `SettingsDialog._restore_tab_view_state` on a visit: a tab switch,
-  or Settings opening on the tab; building a tab, by the warm queue or a programmatic access, restores the remembered
-  page only and constructs no mode body). The Visualizers tab's
-  rule: when a Visualizer is active (the family admitted, Enable Visualizers on, its mode enabled and drawable) it
-  opens on that mode's page, whose preset row shows the mode's current preset; otherwise on its remembered page
-  (operator, 7 Dec). The active mode is the stored one (`widgets.spotify_visualizer.mode`), never the tab's page
-  selection, which the build's restore of a remembered mode page moves (8 Dec: Bubble opened over a live Neon Lake).
-  A launch target is never replaced. Bar: `tests/test_settings_bucket_reopen_real_dialog.py`.
+  rule (`entry_view_state(remembered)`, asked by `SettingsDialog._restore_tab_view_state` at the tab's **first** entry
+  while Settings is open: a tab switch, or Settings opening on the tab; later entries come back to the page one left.
+  Building a tab, by the warm queue or a programmatic access, restores the remembered page only and constructs no mode
+  body; a reload of the tabs after Reset, Import, Revert or Guided Setup makes the next entry a first one again, and so
+  does a tab that says its page is outdated, `entry_outdated`: the chosen Visualizer was changed elsewhere since). The
+  Visualizers tab's rule: it opens on the chosen Visualizer's page (the family admitted, Enable Visualizers on, its mode
+  enabled and drawable), whose preset row shows the mode's current preset; otherwise on its remembered page (operator, 7
+  Dec), or on Setup when that is another mode's page. The chosen Visualizer is the stored one
+  (`widgets.spotify_visualizer.mode`), never the tab's page selection (8 Dec: Bubble opened over a live Neon Lake). A
+  launch target's page stands at its own entry; afterwards it is a page like any other. Bar:
+  `tests/test_settings_bucket_reopen_real_dialog.py`, `tests/test_settings_chosen_visualizer_two_owners.py`.
+- **The page looked at and the chosen Visualizer** (operator, 24 Dec) have an owner each. The page's mode is the
+  Visualizers tab's: every save of the page, the Studio's and Custom's included, stores that mode's preset and Custom
+  and leaves `mode` alone. `widgets.spotify_visualizer.mode` is the one the saver shows. Settings writes it for a page
+  in one place, `VisualizersTab.choose_shown_visualizer`, asked once by `SettingsDialog._finish_close`: when Settings
+  closes on a Visualizer's own page that is not the chosen one already. Closing on another tab, on Setup, on Fullscreen
+  Mode or in Guided Setup, and an end that is not the user's (the engine's exit, `close_for_exit`; a logoff,
+  `aboutToQuit`), save the edits and leave the choice. A page chooses only over the choice it was opened over
+  (`_stand_over_choice`): what was chosen elsewhere since (a layout slot, a change the saver finished while Settings was
+  open) stands until the user opens a page again. The pill of the chosen one carries the house's marker dot. Bar:
+  `tests/test_settings_chosen_visualizer_two_owners.py`.
+- **A page shows its own preset.** Every way that fills a mode's page (its first build, a preset moved on any page,
+  Reset, Import, a display switched on leaving) goes through `_hydrate_visualizer_mode_body`, which lays that mode's own
+  preset over the stored section (`visualizer_page_config`, `ui/tabs/widgets_tab_media.py`). Under a curated preset the
+  stored values are not the shown ones, and looking at a page stores nothing, so a page filled with another mode's
+  preset showed the stored values and Move To Custom kept them. Same bar.
 - **Sections as pills:** a tab of a few sections shows one at a time through `ui/tabs/section_pills.py` (`SectionPills`:
   Display, Accessibility), which owns the pills, the pages and the tab's view state; a chosen pill opens its page at the
   top. Its pills, like the Transitions and 3D Quality ones, are `ui/widgets/nav_pill.py`'s `NavPill`, measured in the

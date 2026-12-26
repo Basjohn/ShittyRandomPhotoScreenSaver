@@ -900,3 +900,348 @@ def test_system_stats_tiles_are_the_feed_tile_not_an_opaque_accent_slab(qt_app, 
         engine.deleteLater()
         model.retire()
         qt_app.processEvents()
+
+
+# -- the GPU's row ------------------------------------------------------------------------------------------------------
+
+def _gpu_sample(status="ok", load=22.0, clock=1935, power=118.0) -> CpuRamSample:
+    return CpuRamSample("ok", 36.0, "ok", 5 * 1024**3, 16 * 1024**3, "ok", 3600.0, "ok", 1024.0, 2048.0,
+                        status, load, clock, power)
+
+
+@pytest.fixture(autouse=True)
+def driver(monkeypatch):
+    """Whether this machine has a graphics driver to read is the test's to say; none unless it says so."""
+    def installed(there: bool) -> None:
+        monkeypatch.setattr("core.gpu_load.driver_present", lambda: there)
+
+    installed(False)
+    return installed
+
+
+class _Card:
+    """The real QML card over a model that is fed by hand, in a window that is never shown."""
+
+    def __init__(self, qt_app, **settings) -> None:
+        from PySide6.QtQuick import QQuickWindow
+
+        self.app, self.revision = qt_app, 0
+        config = SystemStatsPresentationConfig.from_widgets_mapping({"system_stats": settings})
+        self.model = SystemStatsPresentationModel(config, SystemStatsPresentationStyle.project(
+            config, dict(require_canonical_default("widgets.shadows"))))
+        self.model.set_runtime_service(_RuntimeService())
+        self.model.activate(object())
+        self.engine = QQmlEngine()
+        self.engine.addImportPath(str(QML_ROOT))
+        self.component = QQmlComponent(self.engine, QUrl.fromLocalFile(str(QML_ROOT / "SystemStatsPresentation.qml")))
+        self.item = self.component.createWithInitialProperties({"systemStatsModel": self.model})
+        assert isinstance(self.item, QQuickItem), [error.toString() for error in self.component.errors()]
+        self.item.setProperty("cardPadding", self.model.style.card_style.padding)     # the host's part
+        self.window = QQuickWindow()
+        self.item.setParentItem(self.window.contentItem())
+        self.fit()
+
+    def fit(self) -> None:
+        self.app.processEvents()
+        self.item.setWidth(float(self.item.property("preferredContentWidth")))
+        self.item.setHeight(float(self.item.property("preferredContentHeight")))
+        self.app.processEvents()
+
+    def feed(self, sample: CpuRamSample) -> None:
+        self.revision += 1
+        self.model.on_system_stats_runtime_snapshot(SimpleNamespace(revision=self.revision, sample=sample))
+
+    def until(self, reached) -> None:
+        import time
+
+        deadline = time.monotonic() + 20.0
+        while not reached():
+            assert time.monotonic() < deadline
+            self.app.processEvents()
+
+    @property
+    def height(self) -> float:
+        return float(self.item.property("preferredContentHeight"))
+
+    def panel(self, name: str) -> QQuickItem:
+        return self.item.findChild(QQuickItem, f"systemStats{name}Panel")
+
+    def boxes(self) -> dict[str, tuple[float, float]]:
+        return {name: (self.panel(name).y(), self.panel(name).height()) for name in ("Cpu", "Ram", "Uptime", "Network")}
+
+    def close(self) -> None:
+        self.item.setParentItem(None)
+        self.item.setParent(None)
+        self.item.deleteLater()
+        self.component.deleteLater()
+        self.engine.deleteLater()
+        self.window.deleteLater()
+        self.model.retire()
+        self.app.processEvents()
+
+
+@pytest.fixture
+def card(qt_app):
+    made = []
+
+    def make(**settings) -> _Card:
+        made.append(_Card(qt_app, **settings))
+        return made[-1]
+
+    yield make
+    for each in made:
+        each.close()
+
+
+@pytest.mark.qt
+def test_the_gpu_row_comes_with_its_first_reading_and_moves_no_other_row(card) -> None:
+    stats = card()
+    before, height = stats.boxes(), stats.height
+    assert not stats.panel("Gpu").isVisible()
+
+    stats.feed(_gpu_sample())
+    stats.until(lambda: stats.panel("Gpu").opacity() == 1.0)
+    stats.fit()
+    gpu, network = stats.panel("Gpu"), stats.panel("Network")
+    assert gpu.isVisible() and stats.height > height
+    for name, (y, tall) in stats.boxes().items():
+        assert (y, tall) == pytest.approx(before[name], abs=0.25), name
+    assert gpu.y() > network.y() + network.height() and gpu.height() == pytest.approx(network.height())
+    assert gpu.mapToItem(stats.item, 0.0, gpu.height()).y() <= float(stats.item.property("metricPaintBottom")) + 0.02
+
+
+@pytest.mark.qt
+def test_where_a_driver_is_installed_the_card_has_its_height_before_the_first_reading(card, driver) -> None:
+    driver(True)
+    stats = card()
+    height, others = stats.height, stats.boxes()
+    assert stats.panel("Gpu").opacity() == 0.0
+    stats.feed(_gpu_sample("warming", None, None, None))
+    stats.feed(_gpu_sample())
+    stats.until(lambda: stats.panel("Gpu").opacity() == 1.0)
+    stats.fit()
+    assert stats.height == height and stats.boxes() == others
+    assert card(show_gpu=False).height < height
+
+
+@pytest.mark.qt
+def test_a_driver_that_cannot_be_read_gives_the_place_back(card, driver) -> None:
+    driver(True)
+    stats = card()
+    height = stats.height
+    stats.feed(_gpu_sample("unavailable", None, None, None))
+    stats.until(lambda: stats.height < height)
+    assert not stats.panel("Gpu").isVisible()
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("extra", (0, 30, 60))
+def test_a_height_too_low_for_the_gpu_row_is_the_other_rows_alone(card, driver, extra) -> None:
+    driver(False)
+    without = card()
+    driver(True)
+    stats = card()
+    for each in (without, stats):
+        each.model.set_content_extent(each.model.authoredWidth, each.model.baseAuthoredHeight + extra)
+        each.fit()
+    stats.feed(_gpu_sample())
+    stats.until(lambda: stats.boxes() == without.boxes())
+    assert not stats.panel("Gpu").isVisible()
+    assert stats.item.property("visibleMetricStackHeight") == without.item.property("visibleMetricStackHeight")
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("settings, held", (({"show_uptime": False}, 0), ({"show_uptime": False, "show_network": False}, 0),
+                                            ({}, 83), ({}, 170)))
+def test_the_others_take_the_place_of_a_gpu_row_as_it_fades_and_never_at_a_jump(card, settings, held) -> None:
+    stats = card(**settings)
+    if held:
+        stats.model.set_content_extent(stats.model.authoredWidth, stats.model.baseAuthoredHeight + held)
+    stats.fit()
+    alone, height = stats.panel("Ram").y(), stats.height
+    stats.feed(_gpu_sample())
+    stats.until(lambda: stats.panel("Gpu").opacity() == 1.0 and stats.item.property("gpuPlace") == 1.0)
+    five = stats.panel("Ram").y()
+    assert five < alone and stats.height == height
+
+    passed = []
+
+    def gone() -> bool:
+        gpu, ram = stats.panel("Gpu"), stats.panel("Ram")
+        if gpu.isVisible():
+            # Where it stands and how much of it there is go together: nothing overlaps, nothing is left empty.
+            assert gpu.y() + gpu.height() == pytest.approx(
+                float(stats.item.property("representativePanelY")) + float(stats.item.property("authoredMetricStackHeight")))
+            passed.append((ram.y() - five) / (alone - five))
+        return not gpu.isVisible()
+
+    stats.feed(_gpu_sample("unavailable", None, None, None))
+    assert stats.panel("Ram").y() == pytest.approx(five, abs=0.5)               # at that moment nothing has moved
+    stats.until(gone)
+    assert stats.panel("Ram").y() == pytest.approx(alone)
+    assert passed == sorted(passed) and any(0.02 < share < 0.98 for share in passed)
+
+
+def test_a_box_saved_before_the_gpu_row_draws_the_card_it_was_saved_as(qt_app) -> None:
+    """The saver's, Edit's and Arrange's one way to a saved layout: from the shape of the saved rectangle."""
+    from PySide6.QtCore import QRect, QSize
+    from rendering.custom_layout_contract import CONTENT_SIZED_PAYLOAD_KEY, CustomLayoutEntry, normalize_local_rect
+    from rendering.quick.custom_layout_hydration import entry_with_its_box
+
+    screen = QSize(2560, 1440)
+
+    def logical(width, height, payload):
+        entry = CustomLayoutEntry(widget_id="system_stats", geometry_variant="default", size_payload=payload,
+                                  rect=normalize_local_rect(QRect(40, 60, width, height), screen))
+        return entry_with_its_box(entry, {}, screen).size_payload.get("content_extent")
+
+    config = SystemStatsPresentationConfig.from_widgets_mapping({})
+    tall, wide = config.authored_height, config.authored_width
+    for scale in (0.61, 0.837, 1.0, 1.373):
+        for rows in (tall, tall + 83):
+            assert logical(round(wide * scale), round(rows * scale), {}) == [wide, rows], (scale, rows)
+    assert logical(wide, 600, {}) == [wide, pytest.approx(600, abs=1)]
+    assert logical(wide, tall, {CONTENT_SIZED_PAYLOAD_KEY: True}) is None                  # such a card follows its rows
+    assert logical(wide, tall, {"content_extent": [700, 500]}) == [700, 500]
+
+
+@pytest.mark.qt
+def test_the_tooltip_leaves_the_number_free_and_wears_the_tooltips_colours(card) -> None:
+    for settings in ({}, {"show_cpu": False, "show_memory": False, "show_uptime": False, "show_network": False}):
+        stats = card(**settings)
+        stats.feed(_gpu_sample())
+        stats.until(lambda: stats.panel("Gpu").opacity() == 1.0)
+        stats.fit()
+        tip, gpu = stats.item.findChild(QQuickItem, "systemStatsGpuTip"), stats.panel("Gpu")
+        value = gpu.findChild(QQuickItem, "systemStatsGpuValue")
+        top, bottom = gpu.y() + value.y(), gpu.y() + value.y() + value.height()
+        assert tip.y() >= bottom or tip.y() + tip.height() <= top
+        assert tip.y() >= 0 and tip.y() + tip.height() <= stats.height
+        assert tip.property("color").rgb() == stats.model.tipSurfaceColor.rgb()
+        assert gpu.findChild(QQuickItem, "systemStatsGpuDetail") is not None
+
+
+@pytest.mark.qt
+def test_the_gpu_row_fades_and_then_the_card_closes_up(card) -> None:
+    stats = card()
+    height = stats.height
+    stats.feed(_gpu_sample())
+    stats.until(lambda: stats.panel("Gpu").opacity() == 1.0)
+    grown = stats.height
+    shown = stats.panel("Gpu").property("metricValue")
+
+    stats.feed(_gpu_sample("unavailable", None, None, None))
+    assert stats.panel("Gpu").isVisible() and stats.height == grown         # it does not vanish
+    assert stats.panel("Gpu").property("metricValue") == shown              # nor say zero on its way out
+    stats.until(lambda: not stats.panel("Gpu").isVisible())
+    assert stats.height == height
+
+
+@pytest.mark.qt
+def test_a_restart_keeps_the_row_while_its_reading_is_awaited(card) -> None:
+    stats = card()
+    stats.feed(_gpu_sample())
+    stats.feed(_gpu_sample("warming", None, None, None))
+    assert stats.model.gpuShown is True
+
+
+@pytest.mark.qt
+def test_a_height_the_user_chose_stays_and_keeps_the_rows_it_had(card) -> None:
+    stats = card()
+    stats.model.set_content_extent(stats.model.authoredWidth, stats.model.baseAuthoredHeight)
+    stats.fit()
+    height = stats.height
+    stats.feed(_gpu_sample())
+    stats.fit()
+    assert stats.model.gpuShown and stats.height == height
+    assert all(stats.panel(name).isVisible() for name in ("Cpu", "Ram", "Uptime", "Network"))
+    assert not stats.panel("Gpu").isVisible()
+    stats.model.set_content_extent(stats.model.authoredWidth, height + 2 * stats.model.extraRowHeight)
+    stats.fit()
+    stats.until(lambda: stats.panel("Gpu").isVisible() and stats.panel("Gpu").opacity() == 1.0)    # taller: it is there
+
+
+@pytest.mark.qt
+def test_a_gpu_row_in_the_place_of_another_leaves_the_card_as_tall_as_it_was(card) -> None:
+    stats = card(show_uptime=False)
+    height = stats.height
+    stats.feed(_gpu_sample())
+    stats.until(lambda: stats.panel("Gpu").opacity() == 1.0)
+    assert stats.panel("Gpu").isVisible() and stats.height == height
+
+
+@pytest.mark.qt
+def test_the_row_says_the_load_and_its_tooltip_the_rest(card) -> None:
+    stats = card()
+    stats.feed(_gpu_sample(load=22.4, clock=1935, power=118.0))
+    gpu = stats.panel("Gpu")
+    assert gpu.property("metricLabel") == "GPU LOAD" and gpu.property("metricValue") == "22%"
+    for name in ("Cpu", "Ram", "Uptime", "Network", "Gpu"):                  # no row is empty under its name
+        assert stats.panel(name).property("metricDetail"), name
+    assert "MHz" not in gpu.property("metricDetail")
+    tip = stats.item.findChild(QQuickItem, "systemStatsGpuTip")
+    assert not tip.isVisible()
+    assert "1935 MHz" in stats.model.gpuTip and "118 W" in stats.model.gpuTip
+    stats.feed(_gpu_sample(power=None))
+    assert "1935 MHz" in stats.model.gpuTip and " W" not in stats.model.gpuTip.split("\n")[0]
+
+
+def test_a_card_told_not_to_show_the_gpu_never_does(qt_app) -> None:
+    config = SystemStatsPresentationConfig.from_widgets_mapping({"system_stats": {"show_gpu": False}})
+    model = SystemStatsPresentationModel(config, SystemStatsPresentationStyle.project(
+        config, dict(require_canonical_default("widgets.shadows"))))
+    model.set_runtime_service(_RuntimeService())
+    model.activate(object())
+    model.on_system_stats_runtime_snapshot(SimpleNamespace(revision=1, sample=_gpu_sample()))
+    assert model.gpuShown is False
+    model.retire()
+
+
+def test_the_runtime_hears_of_the_card_once_whichever_comes_first(qt_app) -> None:
+    for shown_first in (True, False):
+        service, told = _RuntimeService(), []
+        service.card_shown = lambda: told.append(1)
+        model = _model(service)
+        steps = [model.card_shown, lambda: model.activate(object())]
+        for step in steps if shown_first else reversed(steps):
+            step()
+        model.card_shown()
+        assert told == [1]
+        model.retire()
+
+
+@pytest.mark.qt
+def test_a_card_is_shown_when_its_displays_reveal_begins(qt_app) -> None:
+    """Primed at nothing behind the first picture, then faded in with its display: the real card on the real host."""
+    from PySide6.QtQuick import QQuickWindow
+    from rendering.quick.scene_controller import QuickSceneFactory
+    from rendering.quick.widgets.host import OrdinaryWidgetPresentationHost, OverlayWidgetGeometry
+    from rendering.quick.widgets.system_stats import RetainedSystemStatsPresentation
+
+    window = QQuickWindow()
+    factory = QuickSceneFactory()
+    context, root = factory.create_display_root(owner=window, screen_index=0, runtime_generation=43)
+    root.setParent(window.contentItem())
+    root.setParentItem(window.contentItem())
+    host = OrdinaryWidgetPresentationHost(
+        host_item=root.findChild(QQuickItem, "ordinaryWidgetHost"), context=context,
+        create_overlay_item=factory.create_overlay_widget, create_family_item=factory.create_ordinary_widget_family)
+    host.set_startup_reveal_opacity(0.0)
+    service, told = _RuntimeService(), []
+    service.card_shown = lambda: told.append(1)
+    model = _model(service)
+    stats = RetainedSystemStatsPresentation(host=host, model=model, geometry=OverlayWidgetGeometry(0, 0, 520, 430))
+    try:
+        stats.activate(object())
+        qt_app.processEvents()
+        assert told == []
+        host.set_startup_reveal_opacity(0.02)
+        host.set_startup_reveal_opacity(1.0)
+        assert told == [1]
+    finally:
+        stats.retire()
+        host.retire_all() if hasattr(host, "retire_all") else None
+        root.setParentItem(None)
+        root.deleteLater()
+        window.deleteLater()
+        qt_app.processEvents()

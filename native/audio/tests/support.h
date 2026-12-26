@@ -1,6 +1,10 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <climits>
 #include <cmath>
 #include <condition_variable>
 #include <cstdint>
@@ -10,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/base/watch.h"
 #include "../src/io/reader.h"
 #include "../src/track.h"
 #include "harness.h"
@@ -35,6 +40,12 @@ public:
 private:
     uint64_t state_;
 };
+
+// The numbers of one round of chance: others for each word (wordOfRun), each round and each file.
+inline Random numbersOf(const std::string &word, int round, uint64_t salt)
+{
+    return Random(seedOf(word + " " + std::to_string(round) + " " + std::to_string(salt)));
+}
 
 // A computed sound in whole numbers of `bits` bits. Its parts are what a packing format treats differently: tones, loud
 // and quiet noise, silence, one value held, equal channels, and both ends of the scale.
@@ -203,6 +214,64 @@ private:
     MemoryReader inner_;
     std::shared_ptr<Gate> gate_;
 };
+
+// A disk that gives nothing from one byte on for a while: so many times whoever asks for it gets nothing.
+struct Drive {
+    uint64_t lost = UINT64_MAX;
+    int spared = 0; // so many reads beyond that byte go well before
+    int misses = 0;
+    bool isOther = false; // another file lies there when somebody tries again
+    bool isGone = false;  // nobody need try again
+    std::atomic<int> asked { 0 }, tried { 0 };
+};
+
+class TiredReader final : public srpss_audio::Reader {
+public:
+    TiredReader(Bytes data, std::shared_ptr<Drive> drive) : inner_(std::move(data)), drive_(std::move(drive)) { }
+    uint64_t size() const override { return inner_.size(); }
+    bool failed() const override { return failed_; }
+    bool canTry() const override { return !drive_->isGone && tries_ < srpss_audio::kTries; }
+    bool again() override
+    {
+        ++drive_->tried;
+        if (drive_->isOther)
+            tries_ = srpss_audio::kTries;
+        if (!canTry())
+            return false;
+        ++tries_;
+        failed_ = false;
+        return true;
+    }
+    size_t read(uint64_t at, void *to, size_t n) override
+    {
+        if (at >= size() || n == 0)
+            return 0;
+        n = size_t(std::min<uint64_t>(n, size() - at));
+        if (at + n <= drive_->lost)
+            return inner_.read(at, to, n);
+        if (drive_->spared > 0) {
+            --drive_->spared;
+            return inner_.read(at, to, n);
+        }
+        ++drive_->asked;
+        if (!failed_ && drive_->misses == 0) {
+            tries_ = 0;
+            return inner_.read(at, to, n);
+        }
+        if (!failed_)
+            --drive_->misses;
+        failed_ = true;
+        return at < drive_->lost ? inner_.read(at, to, size_t(drive_->lost - at)) : 0;
+    }
+
+private:
+    MemoryReader inner_;
+    const std::shared_ptr<Drive> drive_;
+    bool failed_ = false;
+    int tries_ = 0;
+};
+
+inline const std::atomic<bool> kNoStop { false };
 
 inline std::unique_ptr<srpss_audio::Track> openTrack(Bytes file, srpss_audio::Reason &reason, uint64_t part = 0)
 {
@@ -574,46 +643,172 @@ inline void proveLimit(const Bytes &file, const Bytes &whole, const std::vector<
     }
 }
 
-// Files damaged in every way at once. Nothing is expected of the sound; the track must come to an end, and the
-// memory-checked build stops at the first access outside its memory. `mend` makes a container's checksums right again in
-// every second file, so that the damage gets through to what lies behind them.
+// So many rounds of chance, but no more once they have taken `most` seconds. Each has numbers of its own, so that a failure
+// names all that it takes to do this one alone again.
+template <typename Round>
+int rounds(uint64_t salt, int count, const Round &round, double most = effort() > 100 ? 30 : 4)
+{
+    const auto began = std::chrono::steady_clock::now();
+    const int first = std::max(onlyRound(), 0), end = onlyRound() < 0 ? count : first + 1;
+    int done = 0;
+    for (int i = first; i < end; ++i, ++done) {
+        if (std::chrono::steady_clock::now() - began > std::chrono::duration<double>(most)) {
+            note(std::to_string(done) + " rounds instead of " + std::to_string(count) + ", for want of time");
+            break;
+        }
+        const Case at("--seed " + wordOfRun() + " --round " + std::to_string(i));
+        Random random = numbersOf(wordOfRun(), i, salt);
+        round(random, i);
+    }
+    return done;
+}
+
+// What a damaged file may cost whoever plays it. Memory is what the core asks for by itself. The memory-checked build does
+// not count it: there the checker has a limit, for the libraries too.
+struct Limits {
+    double seconds = effort() > 100 ? 60.0 : 10.0;
+    size_t atOnce = 256 * 1024 * 1024;    // bytes in one piece. The longest packet there is has 80 MB
+    size_t together = 1024 * 1024 * 1024; // bytes in all pieces that were asked for, also those given back since
+};
+
+// Whether a stretch of a track's sound, from frame `first` of it on, is louder than the core allows: 16 times full scale in a
+// lossy format. Where a file holds floats as they are, a few that no sound comes near stay in it, for the mixer to make them
+// silent, but each has to be told. Monkey's Audio has a checksum of them: there they are what went in, and are not told.
+inline std::string tooLoud(const srpss_audio::Track &track, const Bytes &sound, int64_t first)
+{
+    using srpss_audio::CodecId;
+    const srpss_audio::Format &format = track.format();
+    const CodecId codec = track.codec();
+    if ((format.type != srpss_audio::SampleType::F32 && format.type != srpss_audio::SampleType::F64) || codec == CodecId::Ape)
+        return {};
+    const bool isLossy = codec == CodecId::Mp3 || codec == CodecId::Opus || codec == CodecId::Vorbis || codec == CodecId::Aac;
+    const std::vector<srpss_audio::Gap> &gaps = track.gaps();
+    for (size_t i = 0; i < sound.size() / srpss_audio::sampleBytes(format.type); ++i) {
+        const double value = valueAt(sound, format.type, i);
+        if (std::abs(value) <= (isLossy ? 16.0 : 256.0))
+            continue;
+        const int64_t frame = first + int64_t(i / format.channels);
+        if (isLossy || std::none_of(gaps.begin(), gaps.end(), [frame](const srpss_audio::Gap &gap) {
+                return frame >= gap.frame && frame < gap.frame + gap.frames;
+            }))
+            return "frame " + std::to_string(frame) + " is " + std::to_string(value) + " times full scale";
+    }
+    return {};
+}
+
+// What came of one file that may be damaged in any way.
+struct Trial {
+    std::string wrong; // what no file may do, in words. Empty: nothing
+    bool opened = false;
+    Bytes sound;
+    double seconds = 0;
+    size_t atOnce = 0, together = 0;
+};
+
+// Opens a file, plays it, and plays on after each of four jumps, up to so many frames each time. Nothing is expected of the
+// sound but that it is not far too loud. It must come to an end, soon and without much memory, and say why it is refused.
+inline Trial endure(std::unique_ptr<srpss_audio::Reader> file, const std::array<int64_t, 4> &places, int64_t mostFrames,
+                    const Limits &limits = {})
+{
+    using namespace srpss_audio;
+    Trial trial;
+    const auto began = std::chrono::steady_clock::now();
+    watch::largest = 0;
+    const size_t before = watch::taken;
+    Reason reason;
+    if (const auto track = Track::open(std::make_unique<Stoppable>(std::move(file), Reading { kNoStop }), reason)) {
+        trial.opened = true;
+        for (size_t jump = 0; jump <= places.size(); ++jump) {
+            const int64_t first = track->position();
+            const Bytes got = readOn(*track, jump, mostFrames);
+            if (trial.wrong.empty())
+                trial.wrong = tooLoud(*track, got, first);
+            trial.sound.insert(trial.sound.end(), got.begin(), got.end());
+            if (jump < places.size())
+                track->seek(places[jump]);
+        }
+    } else if (!reason.failed() || reason.text.empty()) {
+        trial.wrong = "it is refused without a reason";
+    }
+    trial.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    trial.atOnce = watch::largest;
+    trial.together = watch::taken - before;
+    if (!trial.wrong.empty())
+        return trial;
+    if (trial.seconds > limits.seconds)
+        trial.wrong = "it took " + std::to_string(trial.seconds) + " s";
+    else if (trial.atOnce > limits.atOnce)
+        trial.wrong = "it asked for " + std::to_string(trial.atOnce) + " bytes at once";
+    else if (trial.together > limits.together)
+        trial.wrong = "it asked for " + std::to_string(trial.together) + " bytes in many pieces";
+    return trial;
+}
+
+// Up to twelve places of a file are damaged in one way: bytes of chance, bytes that are full or empty, pieces cut out, pieces
+// put in once more. Every second one is near the beginning, where a file describes itself. Mostly there are few of them, for
+// what is damaged everywhere is refused at once.
+inline Bytes harmed(Bytes file, Random &random)
+{
+    const int64_t kind = random.below(4);
+    for (int64_t left = 1 + random.below(1 + random.below(12)); left > 0 && !file.empty(); --left) {
+        const auto size = int64_t(file.size());
+        const int64_t at = random.below(random.below(2) ? std::min<int64_t>(size, 600) : size);
+        const int64_t n = std::min(random.below(400), size - at);
+        if (kind == 0) {
+            file[size_t(at)] = uint8_t(random.next());
+        } else if (kind == 1) {
+            file[size_t(at)] = uint8_t(random.below(2) ? 0xFF : 0);
+        } else if (kind == 2) {
+            file.erase(file.begin() + at, file.begin() + at + n);
+        } else {
+            const Bytes piece(file.begin() + at, file.begin() + at + n);
+            file.insert(file.begin() + random.below(size), piece.begin(), piece.end());
+        }
+    }
+    return file;
+}
+
+// Files damaged by chance, others in each run, and each within the limits; the memory-checked build stops at the first access
+// outside its memory. `mend` makes a container's checksums right again in every second file, so that the damage gets through
+// to what lies behind them. (Monkey's Audio has one of the finished sound: everything has seen the damage by then.) Of every
+// tenth file the drive does not give all: for ever, or once, and then nothing of it may be heard.
 inline void survive(const Bytes &file, int64_t mostFrames, void (*mend)(Bytes &) = nullptr)
 {
-    Random random(file.size() + 2);
-    for (int i = 0; i < effort(); ++i) {
-        Bytes broken = file;
-        const int64_t kind = random.below(4);
-        for (int64_t k = 0; k <= random.below(12) && !broken.empty(); ++k) {
-            const int64_t head = std::min<int64_t>(int64_t(broken.size()), 600);
-            const int64_t at = random.below(random.below(2) ? head : int64_t(broken.size()));
-            if (kind == 0) {
-                broken[size_t(at)] = uint8_t(random.next());
-            } else if (kind == 1) {
-                broken[size_t(at)] = uint8_t(random.below(2) ? 0xFF : 0);
-            } else if (kind == 2) {
-                const int64_t n = std::min<int64_t>(random.below(400), int64_t(broken.size()) - at);
-                broken.erase(broken.begin() + at, broken.begin() + at + n);
-            } else {
-                const int64_t n = std::min<int64_t>(random.below(400), int64_t(broken.size()) - at);
-                const Bytes piece(broken.begin() + at, broken.begin() + at + n);
-                broken.insert(broken.begin() + random.below(int64_t(broken.size())), piece.begin(), piece.end());
-            }
-        }
+    const Trial good = endure(std::make_unique<MemoryReader>(file), {}, mostFrames);
+    CHECK(good.wrong.empty() && good.opened && !good.sound.empty()); // or damage would prove nothing
+    Trial most;
+    int opened = 0;
+    const auto play = [&](const Bytes &broken, const std::shared_ptr<Drive> &drive, const std::array<int64_t, 4> &places) {
+        const Trial trial = endure(std::make_unique<TiredReader>(broken, drive), places, mostFrames);
+        if (!trial.wrong.empty())
+            fail("a damaged file", 0, trial.wrong);
+        most.opened = trial.opened;
+        most.seconds = std::max(most.seconds, trial.seconds);
+        most.atOnce = std::max(most.atOnce, trial.atOnce);
+        most.together = std::max(most.together, trial.together);
+        return trial.sound;
+    };
+    const int done = rounds(file.size(), std::max(effort(), 200), [&](Random &random, int i) { // one takes about a millisecond
+        Bytes broken = harmed(file, random);
         if (mend && i % 2)
             mend(broken);
-        const Case round("round " + std::to_string(i));
-        srpss_audio::Reason reason;
-        const auto track = openTrack(std::move(broken), reason);
-        if (!track) {
-            CHECK(reason.failed() && !reason.text.empty());
-            continue;
+        std::array<int64_t, 4> places {};
+        for (int64_t &place : places)
+            place = random.below(mostFrames);
+        const auto drive = std::make_shared<Drive>();
+        if (i % 10 == 9) {
+            drive->lost = uint64_t(random.below(int64_t(broken.size())));
+            drive->spared = int(random.below(6)); // the first look at so small a file reads all of it, and nothing is heard of that
+            drive->isGone = random.below(2) == 0;
+            drive->misses = drive->isGone ? INT_MAX : 1;
         }
-        for (int jump = 0; jump < 4; ++jump) {
-            readOn(*track, uint64_t(jump), mostFrames);
-            track->seek(random.below(mostFrames));
-        }
-        readOn(*track, 1, mostFrames);
-    }
+        const Bytes heard = play(broken, drive, places);
+        opened += most.opened;
+        if (drive->misses == 0 && drive->tried.load() > 0)
+            CHECK(heard == play(broken, std::make_shared<Drive>(), places));
+    });
+    note(std::to_string(done) + " files, " + std::to_string(opened) + " opened, at most " + std::to_string(int(most.seconds * 1000)) + " ms, "
+         + std::to_string(most.atOnce >> 10) + " KB at once, " + std::to_string(most.together >> 10) + " KB together");
 }
 
 // A plain WAV file; pcm_test.cpp has every kind of them.

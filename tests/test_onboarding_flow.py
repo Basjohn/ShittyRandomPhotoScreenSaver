@@ -128,11 +128,11 @@ def test_enabled_feeds_setup_publisher_custom_and_layout_stays_staged(qapp, sett
         page.retire(); page.deleteLater()
 
 
-@pytest.mark.parametrize("sources,silenced,expected", [(False,False,"wizard"),(False,True,"popup"),(True,False,None),(True,True,None)])
-def test_one_settings_no_source_decision(settings, sources, silenced, expected):
+@pytest.mark.parametrize("sources,expected", [(False, "wizard"), (True, None)])
+def test_one_settings_no_source_decision(settings, sources, expected):
     from ui.settings_dialog import SettingsDialog
     settings.set("sources.folders", ["C:/Pictures"] if sources else [])
-    settings.set("sources.guided_setup_silenced", silenced)
+    settings.set("sources.guided_setup_silenced", True)     # an older profile's choice no longer keeps it away
     calls = []
     host = SimpleNamespace(_closing=False, _settings=settings, isVisible=lambda: True,
                            _has_image_sources=lambda: has_image_sources(settings),
@@ -514,6 +514,84 @@ def test_display_diagram_click_toggles_a_display(qapp, settings, monkeypatch):
         page.deleteLater()
 
 
+def _two_screens(monkeypatch, count=2):
+    from PySide6.QtCore import QRect
+    from ui.onboarding import basic_pages
+    import core.settings.monitor_routes as identities
+    screens = [SimpleNamespace(name=lambda n=n: f"Screen {n}", geometry=lambda n=n: QRect(1920 * n, 0, 1920, 1080),
+                               devicePixelRatio=lambda: 1.0) for n in range(count)]
+    monkeypatch.setattr(basic_pages.QGuiApplication, "screens", staticmethod(lambda: screens))
+    monkeypatch.setattr(identities, "current_screen_identities", lambda: tuple(f"serial:{n}" for n in range(count)))
+
+
+def test_displays_page_asks_how_pictures_look_and_writes_the_existing_settings(qapp, settings, monkeypatch):
+    from core.settings.models import DisplayMode
+    _two_screens(monkeypatch)
+    settings.set("display.show_on_monitors", "ALL")
+    settings.writes.clear()
+    page = DisplaysPage(settings)
+    try:
+        page.refresh()
+        assert settings.writes == []
+        assert set(page.fit.values()) == {mode.value for mode in DisplayMode}
+        assert page.fit.value() == settings.get("display.mode") and page.fit_note.text()
+        before = page.fit_note.text()
+        other = next(value for value in page.fit.values() if value != page.fit.value())
+        page.fit._choose(page.fit.values().index(other))
+        assert settings.writes == ["display.mode"] and settings.get("display.mode") == other
+        assert page.fit_note.text() and page.fit_note.text() != before      # it says what the chosen one does
+
+        for check, key in ((page.same_picture, "display.same_image_all_monitors"),
+                           (page.oled, "accessibility.pixel_shift.enabled")):
+            settings.writes.clear()
+            was = bool(settings.get(key))
+            assert check.isChecked() == was
+            check.setChecked(not was)
+            assert settings.writes == [key] and settings.get(key) is (not was)
+    finally:
+        page.deleteLater()
+
+
+@pytest.mark.parametrize("connected,shown,offered,usable", [(1, "ALL", False, False), (2, [1], True, False),
+                                                            (2, "ALL", True, True)])
+def test_the_same_picture_is_asked_only_where_there_is_more_than_one_display(qapp, settings, monkeypatch, connected,
+                                                                             shown, offered, usable):
+    _two_screens(monkeypatch, connected)
+    settings.set("display.show_on_monitors", shown)
+    page = DisplaysPage(settings)
+    try:
+        page.refresh()
+        assert page.same_picture.isVisibleTo(page) is offered
+        assert page.same_picture.isEnabled() is usable
+    finally:
+        page.deleteLater()
+
+
+def test_the_choices_wait_in_the_draft_and_finish_changes_nothing_else(qapp, settings_manager, monkeypatch):
+    from ui.onboarding.draft import SettingsDraft
+    _two_screens(monkeypatch)
+    settings = settings_manager                       # the real store: a commit writes the display section in one go
+    settings.set("display.show_on_monitors", [2])
+    before = {key: settings.get(f"display.{key}") for key in get_default_settings()["display"]}
+    shift_rate = settings.get("accessibility.pixel_shift.rate")
+    stored = before["mode"]
+    draft = SettingsDraft(settings)
+    page = DisplaysPage(draft)
+    try:
+        page.refresh()
+        other = next(value for value in page.fit.values() if value != stored)
+        page.fit._choose(page.fit.values().index(other))
+        page.oled.setChecked(not page.oled.isChecked())
+        assert settings.get("display.mode") == stored
+        assert settings.get("accessibility.pixel_shift.enabled") is not page.oled.isChecked()
+        draft.commit()
+        assert {key: settings.get(f"display.{key}") for key in before} == {**before, "mode": other}
+        assert settings.get("accessibility.pixel_shift.enabled") is page.oled.isChecked()
+        assert settings.get("accessibility.pixel_shift.rate") == shift_rate
+    finally:
+        page.deleteLater()
+
+
 def test_widgets_page_names_a_required_family_by_its_label(qapp, settings):
     """A family that needs another one says so with that family's label (what the list shows), never its id."""
     from core.settings.capability_activation import set_widget_family_activated
@@ -583,9 +661,20 @@ def test_widget_setup_weather_section_offers_the_five_day_forecast(qapp, setting
         page.retire(); page.deleteLater()
 
 
-def test_wizard_lazy_rerun_and_manual_launch_ignores_silence(qapp, settings):
+def test_nothing_offers_to_keep_guided_setup_away(qapp, settings):
+    """Its first page and Quick Start had a switch that hid it for good; they ask nothing now."""
+    from PySide6.QtWidgets import QCheckBox
+    from ui.onboarding.basic_pages import WelcomePage
+    from ui.onboarding.quick_start import QuickStartPage
+    for page in (WelcomePage(settings), QuickStartPage(settings, lambda: None)):
+        try:
+            assert page.findChildren(QCheckBox) == []
+        finally:
+            page.deleteLater()
+
+
+def test_wizard_lazy_rerun(qapp, settings):
     from ui.onboarding.wizard import GuidedSetupPanel
-    settings.set("sources.guided_setup_silenced", True)
     settings.set("sources.folders", ["C:/Current"])
     settings.writes.clear()
     wizard = GuidedSetupPanel(settings)

@@ -78,7 +78,7 @@ against 4.2 ms on native OpenGL. The other process's slices are counted in.
 | Shockwave Grid's basin mesh no longer built value by value in Python (R-281) | `0d9651c28` |
 | Waveform's first entry off the GUI thread | `982253a95`, `f1f65b7a0` |
 | Bubble's tile pass | `78c03d1ad` |
-| The GPU clock and the system's 3D share in every usage sample | `core/performance/nvml_clock.py`, `usage_sampler.py` |
+| The GPU clock and the system's 3D share in every usage sample | `core/gpu_load/nvml.py` (then `core/performance/nvml_clock.py`), `usage_sampler.py` |
 
 ## Where a follow-up would start
 

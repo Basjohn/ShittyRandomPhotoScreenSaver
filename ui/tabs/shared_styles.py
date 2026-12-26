@@ -597,19 +597,24 @@ def add_pair_row(parent_layout: QVBoxLayout) -> tuple[QVBoxLayout, QVBoxLayout]:
     return halves[0], halves[1]
 
 
-def add_check_columns(parent_layout: QVBoxLayout, columns: int = 2) -> QGridLayout:
+def add_check_columns(parent_layout: QVBoxLayout, columns: int = 2, *, mark_width: int = 0) -> QGridLayout:
     """A list of check boxes in columns, filled row by row with plain ``addWidget``.
 
-    Two columns stand where a pair's halves stand; three share the narrowest page's width."""
+    Two columns stand where a pair's halves stand; three share the narrowest page's width. With ``mark_width`` each
+    check box is followed by a mark of that width (added after it), and a column's marks stand under each other."""
     grid = QGridLayout()
     grid.setContentsMargins(0, 0, 0, 0)
     grid.setHorizontalSpacing(PAIR_SPACING)
     grid.setVerticalSpacing(BUCKET_ROW_SPACING)
-    grid.setDefaultPositioning(columns, Qt.Orientation.Horizontal)
     width = PAIR_FIRST_WIDTH if columns == 2 else CHECK_COLUMN_WIDTH
-    for column in range(columns - 1):
-        grid.setColumnMinimumWidth(column, width)
-    grid.setColumnStretch(columns - 1, 1)
+    if mark_width:                              # as wide as its names; a mark stands nearer its own than the next one's
+        widths = [0, mark_width + 3 * PAIR_SPACING] * columns
+    else:
+        widths = [width] * columns
+    grid.setDefaultPositioning(len(widths), Qt.Orientation.Horizontal)
+    for column, least in enumerate(widths[:-1]):
+        grid.setColumnMinimumWidth(column, least)
+    grid.setColumnStretch(len(widths) - 1, 1)
     parent_layout.addLayout(grid)
     return grid
 

@@ -56,6 +56,10 @@ _REFLOWING_CARDED_POLICY = VisualizerModePresentationPolicy(
     content_rotation_capable=True,
 )
 
+#: The most ``VisualizerModeDescriptor.system_load`` can say.
+MAX_SYSTEM_LOAD = 5
+
+
 @dataclass(frozen=True)
 class VisualizerModeDescriptor:
     mode_id: str
@@ -70,6 +74,10 @@ class VisualizerModeDescriptor:
     # source of per-mode runtime wiring; the native route draws every mode.
     frame_runtime_module: str
     frame_runtime_class: str
+    # How hard the mode works the computer, 1 (light) to ``MAX_SYSTEM_LOAD`` (very heavy): what the pill beside its name
+    # shows (``ui/widgets/load_pill.py``). The column Load of Docs/Reference/Benchmarks.md, "What each Visualizer costs":
+    # measured there first, never guessed. One value whatever 3D Quality and preset are chosen.
+    system_load: int
     # What the mode does while playback is paused (``widgets/spotify_visualizer/mode_capabilities.py``): True, its
     # motion comes from engine ticks; False, presentation gives it a resting scene that needs no source, and in playback
     # it shows nothing before its first fresh source.
@@ -235,6 +243,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.spectrum_frame_runtime",
         frame_runtime_class="SpectrumFrameRuntime",
+        system_load=1,
         animates_while_paused=False,
         settings_intro="The bars, their shape, colour and reactivity are all edited live in the Studio.",
         draws_bars=True,
@@ -259,6 +268,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.oscilloscope_frame_runtime",
         frame_runtime_class="OscilloscopeFrameRuntime",
+        system_load=2,
         animates_while_paused=True,
         draws_waveform_samples=True,
         settings_intro="The trace, the beam and how it reacts are all edited live in the Studio.",
@@ -288,6 +298,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
                             "widgets.spotify_visualizer.bubble_hero_occlusion",
                             "widgets.spotify_visualizer.bubble_ambient_geometry"),
         frame_runtime_class="BubbleFrameRuntime",
+        system_load=3,
         animates_while_paused=True,
         reads_engine_frame=True,
         settings_intro="The bubbles, their motion, colour and reactivity are all edited live in the Studio.",
@@ -309,6 +320,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.devcurve_frame_runtime",
         frame_runtime_class="DevCurveFrameRuntime",
+        system_load=2,
         animates_while_paused=True,
         settings_intro="Every layer's shape, colour and motion is edited live in the Studio.",
         logical_tick_hook_module="widgets.spotify_visualizer.tick_pipeline",
@@ -333,6 +345,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.sphere_frame_runtime",
         frame_runtime_class="SphereFrameRuntime",
+        system_load=1,
         animates_while_paused=True,
         reads_engine_frame=True,
         settings_intro="The voxels, their finish, colour and reactivity are all edited live in the Studio.",
@@ -383,6 +396,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.spectrum_frame_runtime",
         frame_runtime_class="SpectrumFrameRuntime",
+        system_load=1,
         animates_while_paused=False,
         settings_intro="The bars, their shape, finish and reactivity are all edited live in the Studio.",
         draws_bars=True,
@@ -427,6 +441,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.shockwave_frame_runtime",
         frame_runtime_class="ShockwaveGridFrameRuntime",
+        system_load=4,
         animates_while_paused=False,
         settings_intro="Shape the terrain, water, sky, light, camera and reactivity live in the Studio.",
         technical_controls=True,
@@ -474,6 +489,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         first_step_modules=("rendering.native.extruded_bubble_shelf", "rendering.gl_programs.extruded_bubble_shelf",
                             "rendering.quick.visualizer.implementation_values"),
         frame_runtime_class="ExtrudedBubbleFrameRuntime",
+        system_load=5,
         animates_while_paused=True,
         settings_intro="The light, the bubbles, the water and the camera are all edited live in the Studio.",
         # It reads the passage intensity and onsets on the fixed real-music scale; it owns only the analysis
@@ -513,6 +529,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         frame_runtime_module='widgets.spotify_visualizer.waveform_ribbon_frame_runtime',
         first_step_modules=("widgets.spotify_visualizer.waveform_ribbon_parameters", "numpy.random"),
         frame_runtime_class='WaveformRibbonFrameRuntime',
+        system_load=5,
         animates_while_paused=True,
         source_independent_scene=True, reads_engine_frame=True,
         settings_intro="Shape, colour, reactivity and the world of the Waveform are all edited live in the Studio.",
@@ -552,6 +569,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         _REFLOWING_CARDED_POLICY,
         frame_runtime_module="widgets.spotify_visualizer.concrete_rain_frame_runtime",
         frame_runtime_class="ConcreteRainFrameRuntime",
+        system_load=5,
         animates_while_paused=True,
         source_independent_scene=True, reads_engine_frame=True,
         settings_intro="The rain, the light, the wet street and the camera are all edited live in the Studio.",

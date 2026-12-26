@@ -231,7 +231,7 @@ def test_a_settings_owner_on_the_same_store_sees_the_view_and_its_save_keeps_it(
     told = []
     other.settings_changed.connect(lambda key, _value: told.append(key))
     tab = _ContextHarness()
-    tab._settings = other
+    tab._settings, tab._active_visualizer_mode_id = other, mode
 
     pose_keys = set(get_visualizer_view_pose_keys(mode))
     orbited = {key: value for key, value in _moved_camera(mode, home_view(mode, index)).items() if key in pose_keys}
@@ -243,7 +243,7 @@ def test_a_settings_owner_on_the_same_store_sees_the_view_and_its_save_keeps_it(
 
     widgets = dict(other.get("widgets"))           # the merge assigns the root's section: a top level of its own
     section, _mode, _index = tab._merge_visualizer_section_save(
-        widgets, {"mode": mode, get_preset_key(mode): index}, hydrated=True)
+        widgets, {get_preset_key(mode): index}, hydrated=True)
     other.set("widgets", widgets)
     assert _flat({key: settings.get(f"{_SECTION}.{key}") for key in orbited}) == _close(orbited), \
         f"{mode}: a Settings save put an older view back"

@@ -26,6 +26,10 @@
         "concrete_rain_haze": 0.5,
         "concrete_rain_input_gain": 1.0,
         "concrete_rain_kick_size": 1.0,
+        "concrete_rain_lamp_brightness": [
+          1.0,
+          2.0
+        ],
         "concrete_rain_leaf_drift": 0.4,
         "concrete_rain_leaves": 0.5,
         "concrete_rain_rain": 0.15,
@@ -45,6 +49,7 @@
         "concrete_rain_silhouette": "None",
         "concrete_rain_silhouette_rock": 0.7,
         "concrete_rain_snare_size": 1.0,
+        "concrete_rain_splashes": 1.0,
         "concrete_rain_stir": 0.6,
         "concrete_rain_street": "Corner",
         "concrete_rain_street_lamp_color": [

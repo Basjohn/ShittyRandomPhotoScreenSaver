@@ -2067,9 +2067,30 @@
   {
     "name": "ape: the speakers in the stored head of the WAV file",
     "file": "src/containers/ape_file.cpp",
-    "code": "return le32(p + 20);",
-    "without": "return usualLayout(channels);",
+    "code": "wav = { le32(p + 20), le16(p + 24) };",
+    "without": "wav.kind = le16(p + 24);",
     "test": "ape_up_to_32_channels_and_the_speakers_a_file_names"
+  },
+  {
+    "name": "ape: whole numbers are not taken for floats",
+    "file": "src/containers/ape_file.cpp",
+    "code": "wav.kind == (head.isFloat ? kWhole : kFloating))",
+    "without": "wav.kind == kFloating && !head.isFloat)",
+    "test": "ape_whole_numbers_and_floats_are_not_taken_for_each_other"
+  },
+  {
+    "name": "ape: nor floats for whole numbers",
+    "file": "src/containers/ape_file.cpp",
+    "code": "wav.kind == (head.isFloat ? kWhole : kFloating))",
+    "without": "wav.kind == kWhole && head.isFloat)",
+    "test": "ape_whole_numbers_and_floats_are_not_taken_for_each_other"
+  },
+  {
+    "name": "ape: a WAV head with speakers says the kind of number further on",
+    "file": "src/containers/ape_file.cpp",
+    "code": "wav = { le32(p + 20), le16(p + 24) };",
+    "without": "wav = { le32(p + 20), 0 };",
+    "test": "ape_whole_numbers_and_floats_are_not_taken_for_each_other"
   },
   {
     "name": "ape: the long filters see no number larger than 16 bits",
@@ -3533,6 +3554,90 @@
     "code": " > kMostWords)",
     "without": " > 0 && kMostWords == 0)",
     "test": "vorbis_with_far_too_many_words_is_refused"
+  },
+  {
+    "name": "ogg: a page that cannot be read a second time ends the jump",
+    "file": "src/containers/ogg_file.cpp",
+    "code": "if (page_.size() == 0)",
+    "without": "if (page_.size() == 1)",
+    "test": "a_jump_ends_in_words_at_whichever_of_its_reads_the_file_goes_away"
+  },
+  {
+    "name": "damage: a sound that is far too loud is noticed",
+    "file": "src/track.cpp",
+    "code": "const double most = stored ? kMostSound : kLoudest;",
+    "without": "const double most = stored ? 1e300 : kLoudest;",
+    "test": "broken_wav_and_aiff_files_harm_nobody"
+  },
+  {
+    "name": "damage: a lossy sound that is far too loud is noticed",
+    "file": "src/track.cpp",
+    "code": "const double most = stored ? kMostSound : kLoudest;",
+    "without": "const double most = stored ? kMostSound : kLoudest * 1e300;",
+    "test": "mp3_broken_files_harm_nobody"
+  },
+  {
+    "name": "damage: it ends when its time is over",
+    "file": "tests/support.h",
+    "code": "now() - began > std::chrono::duration<double>(most)",
+    "without": "now() - began > std::chrono::duration<double>(most * 1000)",
+    "test": "rounds_of_chance_end_when_their_time_is_over"
+  },
+  {
+    "name": "damage: a file that takes too long is told",
+    "file": "tests/support.h",
+    "code": "if (trial.seconds > limits.seconds)",
+    "without": "if (trial.seconds > limits.seconds + 1000)",
+    "test": "a_damaged_file_that_costs_too_much_or_is_too_loud_is_told"
+  },
+  {
+    "name": "damage: a file that asks for much memory at once is told",
+    "file": "tests/support.h",
+    "code": "else if (trial.atOnce > limits.atOnce)",
+    "without": "else if (trial.atOnce > limits.atOnce * 1000)",
+    "test": "a_damaged_file_that_costs_too_much_or_is_too_loud_is_told"
+  },
+  {
+    "name": "damage: memory in many pieces is counted",
+    "file": "src/base/memory_watch.cpp",
+    "code": "    srpss_audio::watch::taken += size;\n",
+    "without": "",
+    "test": "a_damaged_file_that_costs_too_much_or_is_too_loud_is_told"
+  },
+  {
+    "name": "damage: a drive that fails once changes nothing",
+    "file": "src/io/reader.cpp",
+    "code": "inner_->read(at + got, out + got, n - got);",
+    "without": "inner_->read(at, out + got, n - got);",
+    "test": "broken_wav_and_aiff_files_harm_nobody"
+  },
+  {
+    "name": "damage: it gets through FLAC's checksums",
+    "file": "tests/flac_frames.h",
+    "code": "        file[end - 2] = uint8_t(sum >> 8), file[end - 1] = uint8_t(sum);\n",
+    "without": "        (void)sum;\n",
+    "test": "damage_in_a_mended_flac_file_gets_through_to_the_decoder"
+  },
+  {
+    "name": "damage: a damaged head is one again",
+    "file": "tests/flac_frames.h",
+    "code": "std::exchange(sum, uint8_t(flacSum(&file[at], n - 1, 0x07, 8)));",
+    "without": "sum;",
+    "test": "damage_in_a_mended_flac_file_gets_through_to_the_decoder"
+  },
+  {
+    "name": "damage: each run has its own",
+    "file": "tests/harness.cpp",
+    "code": "sum = (sum ^ uint8_t(letter)) * 0x100000001B3ull;",
+    "without": "sum = (sum ^ uint8_t(letter & 0)) * 0x100000001B3ull;",
+    "test": "each_run_has_damage_of_its_own_and_can_be_repeated"
+  },
+  {
+    "name": "alac: a wrong bit costs one packet, with one channel, too",
+    "file": "src/track.cpp",
+    "code": "reason.fault == Fault::CannotRead || spent_ >= reach",
+    "without": "missed_ || spent_ >= reach",
+    "test": "alac_one_wrong_bit_in_a_packet_of_one_channel_changes_no_other_packet"
   },
   {
     "name": "song: whoever is stopped has found out nothing about a part",

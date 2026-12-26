@@ -109,8 +109,24 @@ def resolve_quick_custom_entry(
         widget_id,
         geometry_variant,
     )
-    return deserialize_custom_layout_entry(widget_id, geometry_variant, payload)
+    entry = deserialize_custom_layout_entry(widget_id, geometry_variant, payload)
+    return None if entry is None else entry_with_its_box(entry, widgets, screen.geometry().size())
 
+
+def entry_with_its_box(entry: CustomLayoutEntry, widgets: Mapping[str, Any], screen_size: Any) -> CustomLayoutEntry:
+    """``entry`` with the logical box its saved rectangle stands for, where the card's own height depends on what it
+    shows (System Stats' GPU row) and the user fixed the card's size without giving it a box. The saver, Edit and
+    Arrange read the entry through here, so all three keep the saved size. Nothing is written back."""
+
+    payload = entry.size_payload
+    if (entry.widget_id != "system_stats" or payload.get(CONTENT_SIZED_PAYLOAD_KEY) is True
+            or payload.get("content_extent") is not None):
+        return entry
+    from rendering.quick.widgets.system_stats import saved_box_extent
+
+    local = clamp_local_rect_to_bounds(denormalize_local_rect(entry.rect, screen_size), screen_size)
+    extent = saved_box_extent(widgets, float(max(1, local.width())), float(max(1, local.height())))
+    return replace(entry, size_payload={**payload, "content_extent": list(extent)})
 
 
 def resolve_committed_visualizer_rect(entry: CustomLayoutEntry, screen_size: Any) -> Any:
@@ -423,6 +439,7 @@ def apply_quick_committed_payloads(
 __all__ = [
     "apply_quick_committed_payloads",
     "clock_geometry_variant",
+    "entry_with_its_box",
     "resolve_committed_visualizer_rect",
     "geometry_variant_for_presentation",
     "resolve_quick_committed_entry",

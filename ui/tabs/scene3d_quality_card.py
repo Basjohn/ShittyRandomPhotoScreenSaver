@@ -24,9 +24,9 @@ from PySide6.QtGui import QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from core.logging.logger import get_logger
-from core.settings.defaults import get_default_setting
 from core.settings.scene3d_quality import (
     SCENE3D_SECTION,
+    has_own_tier,
     read_scene3d_section,
     scene3d_auto_reason,
     scene3d_auto_tier,
@@ -269,15 +269,12 @@ def mode_card(settings: SettingsManager, mode: str, *, show_title: bool = True,
     from core.settings.scene3d_quality_features import mode_quality_features
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 
-    tier_key = scene3d_entry_key(mode)
-    canonical = get_default_setting(SCENE3D_SECTION, missing=None) or {}
+    tier_key = scene3d_entry_key(mode) if has_own_tier(mode) else None
     name = get_visualizer_mode_descriptor(mode).display_name
     features = tuple((mode, feature, recipe) for feature, recipe in mode_quality_features(mode)
                      if QUALITY_FEATURES[feature].shown)
-    if tier_key not in canonical:
-        tier_key = None               # a mode with no quality of its own follows All 3D Visualizers
-        if not features:
-            return None
+    if tier_key is None and not features:       # without a quality of its own it follows All 3D Visualizers
+        return None
     card = Scene3DQualityCard(
         settings, title=name, tier_key=tier_key, inherit=("Auto", "Same as All"), features=features,
         show_title=show_title, parent=parent,

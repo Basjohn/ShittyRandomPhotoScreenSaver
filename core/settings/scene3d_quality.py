@@ -76,6 +76,19 @@ def scene3d_entry_key(entry: str) -> str:
     return f"{entry}_detail"
 
 
+def has_own_tier(mode: str) -> bool:
+    """Whether a Visualizer mode has a quality of its own (the 3D modes); every other follows its family's."""
+    from core.settings.defaults import get_default_setting
+
+    return scene3d_entry_key(mode) in (get_default_setting(SCENE3D_SECTION, missing=None) or {})
+
+
+def follows_general_tier(section: Mapping[str, Any] | None, mode: str) -> bool:
+    """Whether the General tier is what ``mode`` draws with: neither the mode nor the 3D Visualizers chose their own."""
+    keys = [SCENE3D_FAMILIES["visualizers"], *([scene3d_entry_key(mode)] if has_own_tier(mode) else [])]
+    return all(_value(section, key) not in SCENE3D_DETAIL_NAMES for key in keys)
+
+
 def read_scene3d_section(get) -> dict[str, Any]:
     """The stored ``scene3d`` section through ``get(dotted_key, default)`` (a SettingsManager's)."""
     from core.settings.defaults import get_default_setting
@@ -109,11 +122,7 @@ def resolve_visualizer_tier(section: Mapping[str, Any] | None, mode: str, *,
                             gpu: tuple[str, str] | None = None) -> str:
     """The tier a Visualizer mode draws with: its own entry when the canonical section has one
     (the 3D modes), else the 3D Visualizers family's."""
-    from core.settings.defaults import get_default_setting
-
-    canonical = get_default_setting(SCENE3D_SECTION, missing=None) or {}
-    entry = mode if scene3d_entry_key(mode) in canonical else None
-    return resolve_scene3d_tier(section, "visualizers", entry, gpu=gpu)
+    return resolve_scene3d_tier(section, "visualizers", mode if has_own_tier(mode) else None, gpu=gpu)
 
 
 __all__ = [
@@ -123,6 +132,8 @@ __all__ = [
     "SCENE3D_GENERAL_CHOICES",
     "SCENE3D_SECTION",
     "classify_gpu",
+    "follows_general_tier",
+    "has_own_tier",
     "read_scene3d_section",
     "resolve_scene3d_tier",
     "resolve_visualizer_tier",

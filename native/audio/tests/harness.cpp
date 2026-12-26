@@ -1,9 +1,10 @@
-// srpss_audio_tests [--json FILE] [--scratch DIR] [--effort N] [--only NAME]...
+// srpss_audio_tests [--json FILE] [--scratch DIR] [--effort N] [--seed WORD [--round N]] [--only NAME]...
 // srpss_audio_tests --unpack FILE --to FILE [--again FILE] [--jumps N]        (unpack.cpp)
 #include "harness.h"
 
 #include <chrono>
 #include <condition_variable>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -11,6 +12,11 @@
 #include <mutex>
 #include <thread>
 #include <vector>
+
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+#define SRPSS_AUDIO_CHECKER
+#include <sanitizer/common_interface_defs.h>
+#endif
 
 namespace test {
 
@@ -30,14 +36,45 @@ std::vector<Entry> &entries()
     return all;
 }
 
-std::vector<std::string> &cases()
+// What the program is at just now. The lock is for the watchdog, who looks at it from outside.
+struct Now {
+    std::mutex mutex;
+    std::string test;
+    std::vector<std::string> cases;
+};
+Now &now()
 {
-    static std::vector<std::string> open;
-    return open;
+    static Now all;
+    return all;
 }
 
-std::string scratchFolder = ".", notes;
-int rounds = 20;
+// The last line of a program that does not come to its end: which test it was in, and at what. Whoever makes damaged files
+// by chance needs that to make the same one again. Nothing here takes memory, for there may be none left.
+void lastLine(const char *what)
+{
+    std::printf("%s %s", what, now().test.c_str());
+    for (const std::string &open : now().cases)
+        std::printf(" [%s]", open.c_str());
+    std::printf("\n");
+    std::fflush(stdout);
+}
+
+void sayWhereItBreaks()
+{
+#ifdef SRPSS_AUDIO_CHECKER
+    __sanitizer_set_death_callback([] { lastLine("BREAKS "); }); // it finds what is wrong by itself, and tells it first
+#else
+    for (const int kind : { SIGSEGV, SIGFPE, SIGILL, SIGABRT })
+        std::signal(kind, [](int raised) {
+            std::signal(raised, SIG_DFL);
+            lastLine("BREAKS ");
+            std::raise(raised);
+        });
+#endif
+}
+
+std::string scratchFolder = ".", notes, runsWord = "always";
+int howMany = 20, oneRound = -1;
 
 std::string inQuotes(const std::string &text)
 {
@@ -63,10 +100,9 @@ public:
         changed_.notify_all();
         thread_.join();
     }
-    void begin(const std::string &name)
+    void begin()
     {
         std::lock_guard lock(mutex_);
-        name_ = name;
         ++turn_;
         changed_.notify_all();
     }
@@ -78,8 +114,9 @@ private:
         while (!done_) {
             const int turn = turn_;
             if (!changed_.wait_for(lock, std::chrono::seconds(seconds), [&] { return done_ || turn_ != turn; })) {
-                std::printf("HANGS   %s: no end after %d s\n", name_.c_str(), seconds);
-                std::fflush(stdout);
+                std::printf("No end after %d s:\n", seconds);
+                std::lock_guard still(now().mutex);
+                lastLine("HANGS  ");
                 std::_Exit(3);
             }
         }
@@ -87,7 +124,6 @@ private:
 
     std::mutex mutex_;
     std::condition_variable changed_;
-    std::string name_;
     int turn_ = 0;
     bool done_ = false;
     std::thread thread_;
@@ -96,18 +132,36 @@ private:
 } // namespace
 
 Registration::Registration(const char *name, void (*run)()) { entries().push_back({ name, run }); }
-Case::Case(const std::string &text) { cases().push_back(text); }
-Case::~Case() { cases().pop_back(); }
+Case::Case(const std::string &text)
+{
+    std::lock_guard lock(now().mutex);
+    now().cases.push_back(text);
+}
+Case::~Case()
+{
+    std::lock_guard lock(now().mutex);
+    now().cases.pop_back();
+}
 void note(const std::string &text) { notes += (notes.empty() ? "" : "; ") + text; }
 std::string scratch() { return scratchFolder; }
-int effort() { return rounds; }
+int effort() { return howMany; }
+const std::string &wordOfRun() { return runsWord; }
+int onlyRound() { return oneRound; }
+
+uint64_t seedOf(const std::string &text)
+{
+    uint64_t sum = 0xCBF29CE484222325ull; // FNV-1a
+    for (const char letter : text)
+        sum = (sum ^ uint8_t(letter)) * 0x100000001B3ull;
+    return sum;
+}
 
 void fail(const char *file, int line, const std::string &text)
 {
     std::string name = file;
     name = name.substr(name.find_last_of("/\\") + 1);
     std::string where;
-    for (const std::string &open : cases())
+    for (const std::string &open : now().cases)
         where += "[" + open + "] ";
     throw Failure { where + name + ":" + std::to_string(line) + ": " + text };
 }
@@ -125,7 +179,11 @@ int program(int argc, char **argv)
         else if (option == "--scratch")
             scratchFolder = value;
         else if (option == "--effort")
-            rounds = std::atoi(value.c_str());
+            howMany = std::atoi(value.c_str());
+        else if (option == "--seed")
+            runsWord = value;
+        else if (option == "--round")
+            oneRound = std::atoi(value.c_str());
         else if (option == "--only")
             only.push_back(value);
         else if (option == "--unpack")
@@ -148,7 +206,8 @@ int program(int argc, char **argv)
         }
     }
 
-    Watchdog watchdog(rounds > 100 ? 900 : 60);
+    sayWhereItBreaks();
+    Watchdog watchdog(howMany > 100 ? 900 : 60);
     std::string results;
     int run = 0, failed = 0;
     for (const Entry &entry : entries()) {
@@ -157,7 +216,11 @@ int program(int argc, char **argv)
             wanted = wanted || name == entry.name;
         if (!wanted)
             continue;
-        watchdog.begin(entry.name);
+        {
+            std::lock_guard lock(now().mutex);
+            now().test = entry.name;
+        }
+        watchdog.begin();
         const auto began = std::chrono::steady_clock::now();
         std::string failure;
         notes.clear();
@@ -168,7 +231,6 @@ int program(int argc, char **argv)
         } catch (const std::exception &caught) {
             failure = std::string("exception: ") + caught.what();
         }
-        cases().clear();
         const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
         ++run;
         failed += failure.empty() ? 0 : 1;
@@ -182,7 +244,7 @@ int program(int argc, char **argv)
     }
     // A name nobody knows must not pass as "nothing failed".
     const bool ok = failed == 0 && run > 0 && (only.empty() || run >= int(only.size()));
-    std::printf("%d tests, %d failed\n", run, failed);
+    std::printf("%d tests, %d failed. The damaged files: --seed %s\n", run, failed, runsWord.c_str());
     if (!json.empty()) {
         std::ofstream file(json, std::ios::binary);
         file << "{\n  \"ok\": " << (ok ? "true" : "false") << ",\n  \"tests\": {" << results << "\n  }\n}\n";

@@ -311,16 +311,16 @@ is `Docs/Architecture/Settings_Theme_Architecture.md`.
 
 ## Guided Setup / Quick Start
 
-Settings owns one no-source decision after show: Guided Setup unless `sources.guided_setup_silenced` selects the
-existing popup. Manual Quick Start ignores Hide This From Now On. Both use normal Settings owners and shared
-source/account/theme operations. Guided Setup edits a draft: nothing persists until Finish (or Keep Changes when leaving
-early). Account setup requires the calling thread's interactive Default desktop. Arrange stages the canonical CUSTOM
-session and shared commit (Settings → Layout, or Guided Setup's Arrange step), with content-sized anchored placements
-and Runtime Edit's own sizing functions (one gesture saves one entry in either editor). It draws the saver's own
-geometry: sizes measured through each family's QML on detached items, placement by the saver's anchor, stacking and
-Media-docking functions; once anything is placed, Apply saves the whole canvas because CUSTOM is global. It admits no
-provider, scene or audio runtime. Static previews are release assets, never live render work in Settings. Product and
-ownership details: `Docs/Reference/Guided_Setup.md`.
+With no picture source Settings opens Guided Setup after its show, always; closing without a source is refused by the No
+Image Sources popup. Quick Start reruns it by hand. Both use normal Settings owners and shared source/account/theme
+operations. Guided Setup edits a draft: nothing persists until Finish (or Keep Changes when leaving early). Account
+setup requires the calling thread's interactive Default desktop. Arrange stages the canonical CUSTOM session and shared
+commit (Settings → Layout, or Guided Setup's Arrange step), with content-sized anchored placements and Runtime Edit's
+own sizing functions (one gesture saves one entry in either editor). It draws the saver's own geometry: sizes measured
+through each family's QML on detached items, placement by the saver's anchor, stacking and Media-docking functions; once
+anything is placed, Apply saves the whole canvas because CUSTOM is global. It admits no provider, scene or audio
+runtime. Static previews are release assets, never live render work in Settings. Product and ownership details:
+`Docs/Reference/Guided_Setup.md`.
 
 ## Runtime Widget Themes / semantic visuals
 
@@ -665,7 +665,7 @@ Current proven patterns are deliberately heterogeneous:
 - Friend Pulse: one runtime-generation Steam friend/cache/avatar owner shared by display leases; cache-first FriendList
   + bounded PlayerSummaries, account-private pin persistence and retained Grid/Rows presentation. No
   Steam-chat/message-session backend is part of the product;
-- System Stats: one runtime-generation low-priority sampler shared by display leases; CPU/Memory/Uptime/Network
+- System Stats: one runtime-generation low-priority sampler shared by display leases; CPU/Memory/Uptime/Network/GPU
   selection suppresses unused underlying observations inside that same owner rather than creating per-metric
   timers/services.
 - FEEDS CUSTOM 1–4: one generation-scoped family owner with endpoint-deduplicated source leases, endpoint-isolated
@@ -1318,6 +1318,9 @@ geometry; those remain live route and layout authority across every preset trans
 replaces only `widgets.spotify_visualizer` plus the canonical `visualizer_custom_presets` cache in one Settings
 transaction; it must not refresh the whole widgets map or disturb Media. A same-mode preset activation reuses the one
 Visualizer owner, controller, BeatEngine/source, logical-runtime slot, retained presentation and display frame pacer.
+
+In Settings one looks at and edits any mode's page without choosing that mode. Closing Settings on a mode's page makes
+it the one the saver shows; closing anywhere else leaves the chosen one.
 
 A mode request (double-click, context menu) takes the target's canonical activation and settings model from the
 Settings owner, `SettingsManager.resolve_visualizer_mode_activation`. It keeps each mode's result while the stored
