@@ -28,7 +28,12 @@ def _function(source: str, signature: str) -> str:
 
 # ------------------------------------------------------------------------------------------- the warm units
 
-_PIPELINE_CREATE = re.compile(r"([\w.>\-]+)->create\(\)")
+#: A resource's own create, and the door's of a pipeline (ABI 92, pipeline_door.h).
+_CREATE = re.compile(r"(?:([\w.>\-]+)->create\(\)|createPipeline\(([\w.>\-]+?)(?:\.get\(\))?\))")
+
+
+def _created(text: str) -> list[str]:
+    return [own or doors for own, doors in _CREATE.findall(text)]
 
 
 def _immediate_pipeline_creates(source: str) -> list[str]:
@@ -37,7 +42,7 @@ def _immediate_pipeline_creates(source: str) -> list[str]:
     for line in source.splitlines():
         if "m_warmUnits.push_back" in line or "warm->push_back" in line:
             continue                                  # the unit's own lambda: run by warmStep, never by the build
-        for receiver in _PIPELINE_CREATE.findall(line):
+        for receiver in _created(line):
             if "ipeline" in receiver or receiver in ("queued", "clip", "gather", "sprites"):
                 found.append(receiver)
     return found
@@ -48,10 +53,10 @@ def _builds_queue_their_pipelines(mode_content: str, post_stages: str) -> bool:
     if _immediate_pipeline_creates(mode_content) != ["res->clearPipeline"]:
         return False
     # Each pipeline a stage makes goes through createOrQueue, and the content hands the stages its queue.
-    made = post_stages.count("rhi->newGraphicsPipeline()") + post_stages.count("rhi->newComputePipeline()")
+    made = post_stages.count("doorGraphicsPipeline(rhi)") + post_stages.count("doorComputePipeline(rhi)")
     if made == 0 or post_stages.count("createOrQueue(") != made:
         return False
-    if any("ipeline" in receiver for receiver in _PIPELINE_CREATE.findall(post_stages)):
+    if any("ipeline" in receiver for receiver in _created(post_stages)):
         return False
     return "&m_warmUnits); // ABI 53" in mode_content
 
@@ -61,7 +66,8 @@ def test_a_builds_pipelines_are_queued_as_warm_units_not_created_in_the_build():
     assert _builds_queue_their_pipelines(mode_content, post_stages)
     # Negative controls: a pass pipeline created in the build again (the all-or-nothing build), and a stage's.
     eager = mode_content.replace("created(queued(p.pipeline.get(), QStringLiteral(\"pass '%1'",
-                                 "created(p.pipeline->create() && queued(p.pipeline.get(), QStringLiteral(\"pass '%1'", 1)
+                                 "created(createPipeline(p.pipeline.get()) && queued(p.pipeline.get(), "
+                                 "QStringLiteral(\"pass '%1'", 1)
     assert eager != mode_content and not _builds_queue_their_pipelines(eager, post_stages)
     stage = post_stages.replace("created(createOrQueue(d.clip.get(), warm, label + QByteArrayLiteral(\" clip\")))",
                                 "created(createBuildResource(d.clip.get()))", 1)

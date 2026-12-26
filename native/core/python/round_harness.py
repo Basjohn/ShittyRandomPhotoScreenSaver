@@ -128,7 +128,8 @@ class Harness:
 
 
 def _child(harness: Harness, args) -> dict:
-    names = [name for name in args.rounds if args.api in harness.rounds[name][1]]
+    # In the harness's own order, whatever order they were asked for in: a round may need a process that is still new.
+    names = [name for name, (_runs, apis) in harness.rounds.items() if name in args.rounds and args.api in apis]
     record: dict = {"api": args.api, "rounds": names, "module_loaded": False, "instance_created": False}
     vulkan = args.api == "vulkan"
     if vulkan:

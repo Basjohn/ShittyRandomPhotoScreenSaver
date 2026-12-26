@@ -16,6 +16,7 @@ Dec).
 - [What was measured first](#what-was-measured-first)
 - [How it works](#how-it-works)
 - [What the core gives](#what-the-core-gives)
+  - [Where the core differs from these words](#where-the-core-differs-from-these-words)
   - [What the first audit changed](#what-the-first-audit-changed)
 - [Steps](#steps)
 - [Proof](#proof)
@@ -47,6 +48,9 @@ Every process started with an empty cache folder of ours, so what carries is the
 - **It belongs to the program's file name with its ending.** An update of the app keeps it. The saver (which runs as
   `SRPSS_Screensaver.exe`, unpacked from its `.scr`) and the Dashboard (`SRPSS_Dashboard.exe`) each have their own, and
   what a tool compiled under `python.exe` helps neither.
+- **A program that runs already does not see it** (26 Dec, the same card, salted shaders): 525 ms in the preparer, 9 ms
+  in a program started after it, 525 ms again in one that had started before, also on a new device of that program. The
+  driver reads its store when a program starts.
 - **Not measured:** other makers' drivers, Linux, and a driver whose store is switched off (the switch NVIDIA documents
   for Linux does nothing on Windows).
 
@@ -92,7 +96,9 @@ after each entry that took long, never on the thread that draws or the interface
 **A driver that keeps nothing is noticed by the one who draws.** The core tells how long each pipeline really took, and
 who asked: the window, a compile thread's twin before it, or a list. The window's own time is always short behind its
 twin, so a mark is wrong when either of the two took more than half the listed time, and only entries above 100 ms are
-judged. Then it goes. If that happens to most of a preset, this driver keeps nothing, or somebody emptied its store: the
+judged. Then it goes. A mark made after the judging program started says nothing about it (measured above), so each mark
+holds when it was made, and a program judges only the older ones; what it needs and nobody had ready at its start it
+compiles itself. If that happens to most of a preset, this driver keeps nothing, or somebody emptied its store: the
 preparer starts once more, and if it happens again it stays off for this driver version, with one line in the log.
 
 **Order.** The open mode and preset first, then its other presets, the modes in the cycle, the transitions, the rest. A
@@ -140,8 +146,8 @@ Goes into [step 7](../NativeCoreOneBuild.md) of the core's small changes:
    limits, which has no recipe yet), with a key that is the same in every process and on every start: a hash over all of
    it, the shaders by the code the driver gets. Today's key of the shaders alone stays beside it, because it keeps two
    threads from compiling the same shaders at once.
-3. **Compile these recipes,** without a content or a scene. In two places: in a process with nothing but a device (the
-   test tool `pipelinePrimeProbeJson` already works that way), on a card with a single queue too; and on the compile
+3. **Compile these recipes,** without a content or a scene. In two places: in a process with nothing but a device, on a
+   card with a single queue too; and on the compile
    threads of a running app, so that the next transition is ready while the photo before it stands ([finding
    3](../../Audits/Code_Audit_Native_Core_2026-12-24.md#3-the-start-of-a-transition)). Each answers: made, skipped,
    failed, how long, why. **The core finds its own built-in shaders by the same hash:** about fifty are in no pack,
@@ -156,11 +162,31 @@ Goes into [step 7](../NativeCoreOneBuild.md) of the core's small changes:
    exit code, 0 included). Where the seconds go at the end today is measured first; the core's own teardown is not where
    they are.
 
-6. **A salt for the proof,** a harness entry: a number that changes what the driver gets after the key is made, as
-   `tools/pack_salt.py` does to a pack. A salted pack has a hash no list knows, so the proof would prepare nothing; and
-   the built-in shaders are in no pack.
+6. **A salt for the proof,** a harness entry: a number that changes what the driver gets after the key is made. A salted
+   pack has a hash no list knows, so the proof would prepare nothing; and the built-in shaders are in no pack.
 
 With these, mesh pipelines are prepared like the others (step 7's first box).
+
+### Where the core differs from these words
+
+Built on 26 December as ABI 92; what Python calls is in `rendering/native/pipelines.py`. All six are given. These are
+the places where the app's side must not go by the words above:
+
+- **A label belongs to the item, not to the call that hands over a program** (`CompositeItem.label`). A second preset
+  often keeps the program that stands and only changes its settings, and a transition's fields go to the core before its
+  program does; neither would have been named. It is set just before the settings, the fields or the program, and what
+  the item draws with from then on is told under it, whoever made it.
+- **Four can have asked, not three:** `job` is a field's pipeline, made on the job thread; no frame waits for it. What
+  the OpenGL warmer links counts as `list`.
+- **Notes are fetched** (`take_notes`), at the app's own quiet moments: the first pipeline of each key that each asker
+  made, and each label's keys, each told once a process.
+- **A shader is hashed at its first use,** once a process and by its code, not when it is unpacked: a program built anew
+  at every transition costs a look-up.
+- **The packs come with each recipe,** so a list of a hundred modes is never in memory as a whole, and the app decides
+  what it reads. A pack too many does no harm.
+- **A list on a running app has a ticket** and is asked how far it is; it calls nobody. When its window goes it is
+  dropped, and says so: who still wants it gives it to the next window.
+- **A capability the core does not know is a skip** with its reason, never a try: a driver may crash on it.
 
 ### What the first audit changed
 
@@ -175,7 +201,7 @@ driver.
 
 ## Steps
 
-- [ ] The core's six, with step 7, each with its control.
+- [~] The core's six, with step 7, each with its control. Built, ABI 92; open until the lead has proved it on a card.
 - [ ] The two lists and their one owner: read, joined, written, a changed head, an entry without its shader, a wrong
   mark. An index from a shader's hash to its pack, made where the packs are baked; what is in no pack the core finds
   itself. No graphics in its tests.
