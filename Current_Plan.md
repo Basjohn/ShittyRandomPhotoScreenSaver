@@ -256,8 +256,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            code, came out empty. One over all nine kinds has to do so once more before the core ships in every product
            with step 5.
     3. [~] Night Mode: loud places down and quiet ones up inside a song, for listening at low volume. Off by default.
-       Not the same as ReplayGain, which gives a whole song one level and is built. In the core since 27 Dec; nobody has
-       listened to it yet, and it has no lamp in the player. [ ] Behind it, a trial of a small [Vocal
+       Not the same as ReplayGain, which gives a whole song one level and is built. In the core since 27 Dec; it has no
+       lamp in the player, and the operator's first listening could not judge it, because their PC levels the sound a
+       second time. [ ] **Next, with the first builder that is free:** [a way past the PC's own sound
+       effects](Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#night-mode) (operator, 27 Dec), then the same
+       listening again. [ ] Behind it, a trial of a small [Vocal
        Boost](Docs/Future_Work/ShittyMusicPlayer/03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones)
        without any AI model (operator, 26 Dec: "if it is reliable").
     4. [ ] One fixed level of every song for the Visualizers.

@@ -1574,10 +1574,22 @@ Tech 3342: the last three seconds each, from the tenth to the 95th of a hundred.
   above -26, most likely the Realtek driver's loudness equalization. It moved by 104 dB a minute, Night Mode by 40 with
   its six switchings. Of three sudden soft places one was the PC's (it took 8 dB away, Night Mode 1), one was Night Mode
   being switched off, one both together. So this run says little about Night Mode itself.
-- [ ] **A way past the PC's own sound effects,** proposed 27 Dec, not decided: Windows calls it a raw stream
-      (`AUDCLNT_STREAMOPTIONS_RAW` in the properties that `introduce` in `src/device/wasapi.cpp` sets already), also for
-      a shared device. What a device does always stays. It needs a look at whether the device offers it, and a run on a
-      real one.
+- [ ] **A way past the PC's own sound effects** (operator, 27 Dec: "The player gets an option to skip the PC's
+      effects"). The design is the lead's:
+  - Windows calls it a raw stream: `AUDCLNT_STREAMOPTIONS_RAW` in the properties that `introduce` in
+    `src/device/wasapi.cpp` sets already. The device stays shared, other programs sound as before, and what a device
+    does always stays.
+  - Off by default: who has an equalizer or a correction for headphones in Windows wants it heard. Kept for each device,
+    beside its volume.
+  - The state says for each device whether it offers this, and what the open stream really has. Where it is not on
+    offer, and on Linux, the option is greyed with its reason. A device that refuses plays as before, and the state says
+    so.
+  - Switched while a song plays, the stream opens anew behind the usual fade and goes on at the same frame.
+  - The test player gets it beside Night Mode, and with it another look at the level it begins at: at -20 dB the
+    operator went to 0 at once, and without the PC's 20 dB quiet songs are softer still.
+  - Proof on pretended devices: asked for, not on offer, refused, switched in the middle, another device. Then the
+    operator's own listening with the PC's output read beside it, on their yes for that run: with Night Mode off the
+    output must follow what the player sends.
 - *Keeps open:* another strength, if somebody has a use for it; a way that follows the volume and not a switch.
 
 ## 14. For the next builder
