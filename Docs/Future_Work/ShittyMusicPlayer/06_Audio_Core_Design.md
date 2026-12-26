@@ -1568,6 +1568,16 @@ Tech 3342: the last three seconds each, from the tenth to the 95th of a hundred.
 - **Six of the operator's songs** with much between quiet and loud (27 Dec, `tools/smp_sound_picture.py`): their range
   goes from 11.6 to 17.5 LU down to 6.9 to 9.8. Where a loud part follows a quiet one, its first moment stands out above
   the rest of it; the ear has to say whether that is a beat that lives or a fault.
+- **First heard by the operator (27 Dec, shared, 80 s of one song): "it went randomly soft a few times", "it adjusted
+  softer on its own over time".** The output was read beside it, as numbers. Behind the player something of the PC's own
+  levels the sound a second time, also with Night Mode off: 20 dB more for what is below -34 LUFS, 6 to 8 for what is
+  above -26, most likely the Realtek driver's loudness equalization. It moved by 104 dB a minute, Night Mode by 40 with
+  its six switchings. Of three sudden soft places one was the PC's (it took 8 dB away, Night Mode 1), one was Night Mode
+  being switched off, one both together. So this run says little about Night Mode itself.
+- [ ] **A way past the PC's own sound effects,** proposed 27 Dec, not decided: Windows calls it a raw stream
+      (`AUDCLNT_STREAMOPTIONS_RAW` in the properties that `introduce` in `src/device/wasapi.cpp` sets already), also for
+      a shared device. What a device does always stays. It needs a look at whether the device offers it, and a run on a
+      real one.
 - *Keeps open:* another strength, if somebody has a use for it; a way that follows the volume and not a switch.
 
 ## 14. For the next builder
