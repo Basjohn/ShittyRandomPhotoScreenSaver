@@ -221,9 +221,12 @@ Feeds, Steam and System Stats member. Visualizer-authored colours remain exclude
 The shipped documents are their own source (operator, 24 Dec 2026). A new or changed one is made in the Theme Studio,
 exported, and taken into `themes/` by `tools/ship_theme.py`, which gives it the pack's name, ID and file name and
 refuses one that breaks a rule the shipped themes hold: its card text, its window text on a light theme or on Frosted,
-Mica or Smoked, one material for the window and the cards, a tinted material under a light theme. To take a theme out,
-delete its file. The pack includes genuinely light/white-adjacent and silver/metal themes; the folder owns membership
-and count.
+Mica or Smoked, one material for the window and the cards, a tinted material under a light theme, and under pills,
+fields, page buttons and buckets a shadow clearly darker than the panel it falls on (`shadow_faults`: its colour has at
+most a third of the panel's light, and it shows at its own strength at 1.05:1 or better, over a middle grey desktop;
+which control stands on which surface is `SETTINGS_SHADOW_STACKS` in `ui/settings_surface_composition.py`). To take a
+theme out, delete its file. The pack includes genuinely light/white-adjacent and silver/metal themes; the folder owns
+membership and count.
 
 **Materials and light themes (operator, 8 Nov 2026).** A theme's material is the window's base, not decoration under an
 opaque shell: `window.dialog_glass` stays under half opacity on every theme with a material. Light themes carry a tinted

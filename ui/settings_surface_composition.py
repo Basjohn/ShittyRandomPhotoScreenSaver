@@ -56,6 +56,13 @@ SETTINGS_TEXT_STACKS: tuple[tuple[str, tuple[str, ...], bool], ...] = (
     ("about.notice.text", (*_CONTENT, "about.card.surface", "about.notice.surface"), False),
 )
 
+# (shadow token, the surfaces the control that casts it stands on). A control stands on every stack named for it.
+SETTINGS_SHADOW_STACKS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("button.pill", _CONTENT), ("button.pill", _GROUP), ("button.pill", _SUBSECTION),
+    ("input.spin_combo", _GROUP), ("input.spin_combo", _SUBSECTION),
+    ("navigation.tab", _SIDEBAR), ("bucket.closed", _GROUP), ("bucket.open", _GROUP),
+)
+
 
 # Neutral fill parents follow the existing QSS/component owners. Shared controls
 # keep their independent state recipe where they occur under different parents.

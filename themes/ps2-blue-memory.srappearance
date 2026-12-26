@@ -205,35 +205,35 @@
         "blur_radius": 0.0,
         "offset_x": 6.0,
         "offset_y": 8.0,
-        "color": [18, 41, 76, 102],
+        "color": [2, 5, 12, 102],
         "disabled_alpha_scale": 0.4
       },
       "button.pill": {
         "blur_radius": 0.0,
         "offset_x": 5.0,
         "offset_y": 6.0,
-        "color": [18, 41, 76, 81],
+        "color": [2, 5, 12, 81],
         "disabled_alpha_scale": 0.4
       },
       "navigation.tab": {
         "blur_radius": 0.0,
         "offset_x": 5.0,
         "offset_y": 6.0,
-        "color": [18, 41, 76, 94],
+        "color": [2, 5, 12, 94],
         "disabled_alpha_scale": 0.4
       },
       "bucket.closed": {
         "blur_radius": 0.0,
         "offset_x": 3.0,
         "offset_y": 4.0,
-        "color": [18, 41, 76, 51],
+        "color": [2, 5, 12, 51],
         "disabled_alpha_scale": 0.4
       },
       "bucket.open": {
         "blur_radius": 0.0,
         "offset_x": 5.0,
         "offset_y": 6.0,
-        "color": [18, 41, 76, 89],
+        "color": [2, 5, 12, 89],
         "disabled_alpha_scale": 0.4
       },
       "text.section": {
