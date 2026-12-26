@@ -973,6 +973,10 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
         scoped[f"{member_name(HABITAT, 'uFrameSize')}@kelp_near"] = (float(card_w), float(card_h))
         scoped[f"{member_name(HABITAT, 'uKelpLens')}@kelp_near"] = (
             float(knobs.get("focus", 4.2)), float(knobs.get("aperture", 3.0)), 0.6 * near_coc)
+    # The water a lump moves bends the scene by so many of its own pixels, and under an upscaler it stands in the scaled one:
+    # with the card's its bend was half as strong again, and a bright place of the floe behind a lump showed twice (26 Dec).
+    if "lumps" in ice_parts(parameters) and (card_w, card_h) != (width, height):
+        scoped[f"{member_name('specks', 'uPixel')}@ice_troughs"] = pixel
     face_projection = floats(scene3d_probe_projection(0.05, 200.0))
     for face in range(6):
         rotation = floats(scene3d_probe_face_rotation(face))

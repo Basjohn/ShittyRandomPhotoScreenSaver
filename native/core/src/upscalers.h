@@ -44,7 +44,7 @@ QJsonObject upscalerFacts(quint64 instance, quint64 physicalDevice, quint64 devi
 // draws nothing). DLSS's NGX is initialised for the run and shut down after it.
 QJsonObject upscalerBenchmark(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                               void *getDeviceProcAddr, quint32 family, quint32 queueIndex, int outWidth,
-                              int outHeight, int frames);
+                              int outHeight, int frames, int dlssModel = 0); // ABI 97: the model of DLSS's runs
 
 // P4 (19 Dec, ABI 79): the upscale step's methods. DLSS (NGX) and FSR (FFX's Vulkan upscaler).
 enum class UpscaleMethod { Dlss = 0, Fsr = 1 };
@@ -127,7 +127,10 @@ void setUpscaleRefuseFeature(bool refuse);
 // The upscale steps' frames, process-wide (lifted: no DLSS that frame; evaluated) and every device's hold. ABI 89: the
 // features and contexts made, and the refusals (the last kUpscaleRefusalsKept with their sizes and reason).
 void noteUpscaleFrame(bool evaluated);
+// `asked`: DLSS's model as its feature was asked for (kDlssModelDefault: the library's own choice), `runs`: the letter the
+// library says it runs, both kept for upscale_state()'s "dlss_model" (ABI 97). FSR's context has neither.
 void noteUpscaleMade();
+void noteDlssModel(int asked, char runs);
 // ABI 91: a view of DLSS's made (colour, depth, motion, out): the targets' generation it is of, and whether its image
 // has the number of the one its last view was of (a target made again, or one that stood while another was).
 constexpr int kUpscaleViews = 4;
@@ -139,8 +142,11 @@ QJsonObject upscaleStateJson();
 // (a VkCommandBuffer of the frame); null with the NGX result. The caller holds an UpscaleCallScope (DLSS). Released by
 // dlssReleaseFeature (which takes the scope) once no frame in flight uses it (vulkan_context.h deferRawVulkanDestroy,
 // RawVulkanKind::NgxFeature).
+// `model` (ABI 97): NVSDK_NGX_DLSS_Hint_Render_Preset's number, 'a' being 1. One the library no longer has draws with its
+// own choice and refuses nothing (ngx_bridge.h).
+constexpr int kDlssModelDefault = 0;
 void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render, const QSize &out, int quality,
-                        unsigned *result); // quality: NVSDK_NGX_PerfQuality_Value (MaxQuality 2, Balanced 1)
+                        int model, unsigned *result); // quality: NVSDK_NGX_PerfQuality_Value (MaxQuality 2, Balanced 1)
 void dlssReleaseFeature(void *feature);
 // NGX's last messages (warnings and errors), one a line, for a refusal's reason; empty without DLSS.
 QString dlssMessages();

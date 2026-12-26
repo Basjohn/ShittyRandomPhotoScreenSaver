@@ -862,7 +862,7 @@ SrpssNgxImage ngxImage(const BenchImage &image, bool readWrite)
 constexpr int kDlssMvLowRes = 1 << 1;
 constexpr int kDlssAutoExposure = 1 << 6;
 
-QJsonObject dlssRun(Bench &bench, void *device, int quality, const QString &name, uint32_t outWidth,
+QJsonObject dlssRun(Bench &bench, void *device, int quality, int model, const QString &name, uint32_t outWidth,
                     uint32_t outHeight, int frames, int warmup)
 {
     const Bridge &b = bridge();
@@ -887,8 +887,10 @@ QJsonObject dlssRun(Bench &bench, void *device, int quality, const QString &name
     unsigned created = 0;
     QElapsedTimer clock;
     clock.start();
+    char ran = 0;
     void *feature = b.create(device, cb, rw, rh, outWidth, outHeight, quality, kDlssMvLowRes | kDlssAutoExposure,
-                             &created);
+                             model, &ran, &created);
+    run.insert(QStringLiteral("model"), ran ? QString(QChar(ran)) : QString());
     const bool setUp = bench.submit(&error);
     run.insert(QStringLiteral("create_ms"), double(clock.nsecsElapsed()) / 1.0e6);
     run.insert(QStringLiteral("create_result"), hexResult(created));
@@ -1058,6 +1060,8 @@ QAtomicInteger<int> g_upscaleRefuse { 0 };         // stage_control upscale_refu
 QAtomicInteger<qint64> g_upscaleLifted { 0 };
 QAtomicInteger<qint64> g_upscaleEvaluated { 0 };
 QAtomicInteger<qint64> g_upscaleMade { 0 };        // ABI 89: features and contexts made
+QAtomicInt g_dlssModelAsked { 0 };                // ABI 97: the last feature's model as asked, by its number
+QAtomicInt g_dlssModelRuns { 0 };                 // and the letter of the one the library says it runs
 QAtomicInteger<qint64> g_upscaleRefusals { 0 };
 QAtomicInteger<quint64> g_upscaleViewObjects[kUpscaleViews]; // ABI 91: noteUpscaleView's
 QAtomicInteger<int> g_upscaleViewSameImage[kUpscaleViews];
@@ -1589,6 +1593,12 @@ void noteUpscaleFrame(bool evaluated)
 
 void noteUpscaleMade() { g_upscaleMade.fetchAndAddRelaxed(1); }
 
+void noteDlssModel(int asked, char runs)
+{
+    g_dlssModelAsked.storeRelaxed(asked);
+    g_dlssModelRuns.storeRelaxed(int(runs));
+}
+
 void noteUpscaleView(int index, quint64 objects, bool sameImage)
 {
     g_upscaleViewObjects[index].storeRelaxed(objects);
@@ -1631,7 +1641,12 @@ QJsonObject upscaleStateJson()
         viewGenerations.append(double(g_upscaleViewObjects[i].loadRelaxed()));
         viewSameImage.append(g_upscaleViewSameImage[i].loadRelaxed());
     }
+    const auto letter = [](int value) { return value ? QString(QChar(value)) : QString(); };
+    const int asked = g_dlssModelAsked.loadRelaxed();
     return QJsonObject { { QStringLiteral("devices"), devices },
+                         { QStringLiteral("dlss_model"),
+                           QJsonObject { { QStringLiteral("asked"), letter(asked ? 'a' - 1 + asked : 0) },
+                                         { QStringLiteral("runs"), letter(g_dlssModelRuns.loadRelaxed()) } } },
                          { QStringLiteral("device_extension_questions"), g_deviceExtensionQuestions.loadAcquire() },
                          { QStringLiteral("view_generations"), viewGenerations },
                          { QStringLiteral("view_same_image"), viewSameImage },
@@ -1659,17 +1674,22 @@ SrpssNgxImage frameImage(const DlssImage &image, bool write)
 #endif
 
 void *dlssCreateFeature(quint64 device, void *commandBuffer, const QSize &render, const QSize &out, int quality,
-                        unsigned *result)
+                        int model, unsigned *result)
 {
 #if defined(SRPSS_HAS_DLSS)
     const Bridge &b = bridge();
     if (!b.create || render.isEmpty() || out.isEmpty() || g_upscaleRefuse.loadAcquire() != 0)
         return nullptr;
-    return b.create(reinterpret_cast<void *>(quintptr(device)), commandBuffer, unsigned(render.width()),
-                    unsigned(render.height()), unsigned(out.width()), unsigned(out.height()), quality,
-                    kFrameDlssFlags, result);
+    char ran = 0;
+    void *feature = b.create(reinterpret_cast<void *>(quintptr(device)), commandBuffer, unsigned(render.width()),
+                             unsigned(render.height()), unsigned(out.width()), unsigned(out.height()), quality,
+                             kFrameDlssFlags, model, &ran, result);
+    if (feature)
+        noteDlssModel(model, ran);
+    return feature;
 #else
-    Q_UNUSED(device) Q_UNUSED(commandBuffer) Q_UNUSED(render) Q_UNUSED(out) Q_UNUSED(quality) Q_UNUSED(result)
+    Q_UNUSED(device) Q_UNUSED(commandBuffer) Q_UNUSED(render) Q_UNUSED(out) Q_UNUSED(quality) Q_UNUSED(model)
+    Q_UNUSED(result)
     return nullptr;
 #endif
 }
@@ -1807,8 +1827,9 @@ int fsrDispatch(void *context, void *commandBuffer, const FsrFrame &frame)
 
 QJsonObject upscalerBenchmark(quint64 instance, quint64 physicalDevice, quint64 device, void *getInstanceProcAddr,
                               void *getDeviceProcAddr, quint32 family, quint32 queueIndex, int outWidth,
-                              int outHeight, int frames)
+                              int outHeight, int frames, int dlssModel)
 {
+    Q_UNUSED(dlssModel)    // a core without DLSS
     QJsonObject out { { QStringLiteral("output_size"), QJsonArray { double(outWidth), double(outHeight) } } };
     const auto vkInstance = reinterpret_cast<VkInstance>(quintptr(instance));
     const auto vkPhysical = reinterpret_cast<VkPhysicalDevice>(quintptr(physicalDevice));
@@ -1851,8 +1872,8 @@ QJsonObject upscalerBenchmark(quint64 instance, quint64 physicalDevice, quint64 
             } modes[] = { { 5, "dlaa" }, { 2, "quality" }, { 1, "balanced" }, { 0, "performance" },
                           { 3, "ultra_performance" } };
             for (const auto &mode : modes)
-                runs.append(dlssRun(bench, vkDevice, mode.quality, QString::fromLatin1(mode.name), ow, oh, frames,
-                                    warmup));
+                runs.append(dlssRun(bench, vkDevice, mode.quality, dlssModel, QString::fromLatin1(mode.name), ow, oh,
+                                    frames, warmup));
             b.shutdown(vkDevice);
         } else {
             runs.append(QJsonObject {

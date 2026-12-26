@@ -486,6 +486,32 @@ def test_an_upscaler_that_does_not_start_is_said_and_its_mode_draws_native(monke
     assert level == "WARNING"
 
 
+def test_the_model_dlss_draws_with_is_said_once_and_a_missing_one_by_name(monkeypatch, caplog):
+    from rendering.quick import bootstrap
+
+    state = {"devices": []}
+    owner = bootstrap._BackendOwner()
+    owner.upscalers_prepared = {"dlss"}
+    owner.core = type("Core", (), {"module": type("Module", (), {"upscale_state": staticmethod(lambda: json.dumps(state))})})()
+    monkeypatch.setattr(bootstrap, "_owner", owner)
+    caplog.set_level("INFO")
+
+    def said(asked, runs):
+        state["dlss_model"] = {"asked": asked, "runs": runs}
+        caplog.clear()
+        bootstrap.report_upscalers()
+        bootstrap.report_upscalers()
+        return [(r.levelname, r.getMessage()) for r in caplog.records if "model" in r.getMessage()]
+
+    assert said("", "") == []                                     # no feature made yet
+    (level, line), = said("e", "e")
+    assert level == "INFO" and "model E" in line
+    (level, line), = said("", "k")                                # the library's own choice
+    assert level == "INFO" and "model K" in line
+    (level, line), = said("e", "k")                               # one it no longer has
+    assert level == "WARNING" and "model K" in line and "model E" in line
+
+
 def test_the_card_disables_dlss_with_its_reason_where_the_run_lacks_it(qt_app, tmp_path, monkeypatch):
     from core.settings import graphics_abilities
     from ui.tabs.scene3d_quality_card import mode_card

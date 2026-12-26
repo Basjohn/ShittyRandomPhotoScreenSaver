@@ -97,6 +97,7 @@ struct MeshRead
     QRhiBuffer *buffer = nullptr;
     quint32 stages = 0;
 };
+extern const quint32 kDrawStages;            // a QRhi draw's two, the vertices' and the fragments'
 // Outside any render pass, the record's uploads flushed: every one of `reads` is brought to the stages that read it, by
 // at most one barrier and only what is not there yet.
 void makeMeshReadsReady(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshRead> &reads);

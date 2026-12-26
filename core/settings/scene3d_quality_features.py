@@ -88,7 +88,7 @@ def _render_method() -> QualityFeature:
         "Native draws the 3D scene at full size. DLSS and FSR draw it at two thirds and upscale it, with NVIDIA DLSS or "
         "AMD FSR (Quality), on Vulkan where the graphics card supports it.",
         False, kind="method", choices=("Native", "DLSS", "FSR"), choice_needs=(("DLSS", DLSS), ("FSR", FSR)),
-        backend="vulkan", saving_choices=("FSR",))
+        backend="vulkan", saving_choices=("DLSS", "FSR"))
 
 
 RENDER_METHOD = _render_method()
@@ -166,8 +166,7 @@ def resolved_quality_features(section: Mapping[str, Any] | None, mode: str) -> d
 
 def estimated_system_load(section: Mapping[str, Any] | None, mode: str) -> int:
     """How heavy ``mode`` is as it is set, 1 to ``MAX_SYSTEM_LOAD``: its descriptor's ``system_load``, one less for each
-    saving it draws with in this run (Variable Rate Shading; FSR). DLSS is none: its transformer model takes as long as the
-    smaller picture spares in most scenes (Docs/Tasks/Performance.md). An estimate (operator, 26 Dec 2026)."""
+    saving it draws with in this run (Variable Rate Shading; DLSS or FSR). An estimate (operator, 26 Dec 2026)."""
     from core.settings.graphics_abilities import backend_unmet_reason
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 

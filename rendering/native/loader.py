@@ -50,7 +50,7 @@ from rendering.native.spectrum import NativeSpectrum, spectrum_block
 MODULE_NAME = "_srpss_native_core"
 PACKAGE_MODULE = f"{__package__}.{MODULE_NAME}"
 #: The ABI this package speaks; ``SRPSS_NATIVE_CORE_ABI`` in ``native/core/src/abi.h`` (a test holds them equal).
-EXPECTED_ABI = 96  # a target is cleared as its first pass begins, on Vulkan too, and an upscaler's out needs no pass before it (26 Dec).
+EXPECTED_ABI = 97  # an upscale step names DLSS's model, and upscale_state() says which one runs (27 Dec).
 HOST_KINDS = ("window", "hidden")
 
 

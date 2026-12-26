@@ -43,9 +43,11 @@ struct UpscaleAsk
     int quality = 2;
     QSize render;
     QSize card;
+    int model = kDlssModelDefault; // DLSS's, ABI 97
     bool operator==(const UpscaleAsk &other) const
     {
-        return method == other.method && quality == other.quality && render == other.render && card == other.card;
+        return method == other.method && quality == other.quality && render == other.render && card == other.card
+            && model == other.model;
     }
 };
 
@@ -107,6 +109,7 @@ struct SceneUpscaleFrame
     QPointF jitter;                 // this frame's, in render pixels as NGX reads it
     QPointF shift;                  // ABI 89: how far it moves the scene, in render pixels (right, down)
     int quality = 2;                // NVSDK_NGX_PerfQuality_Value (MaxQuality 2, Balanced 1; ABI 75)
+    int model = kDlssModelDefault;  // ABI 97: DLSS's, NVSDK_NGX_DLSS_Hint_Render_Preset's number
     float frameTimeMs = 1000.0f / 90.0f;
     UpscaleMethod method = UpscaleMethod::Dlss; // ABI 79
     bool cameraKnown = false;       // ABI 79: FSR's camera, from the step's projection this frame
@@ -163,9 +166,9 @@ private:
     bool lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QString *error);
     void retireView(View &view, qint64 edge);
     // Whether DLSS's feature stands for this frame; else it is made in it.
-    bool hasFeature(const QSize &render, const QSize &card, int quality) const
+    bool hasFeature(const QSize &render, const QSize &card, int quality, int model) const
     {
-        return m_feature && m_render == render && m_card == card && m_quality == quality;
+        return m_feature && m_render == render && m_card == card && m_quality == quality && m_model == model;
     }
     // DLSS's frame (the caller holds its call scope); false with the reason, the out untouched or unfinished.
     bool recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, qint64 edge, QString *error);
@@ -187,6 +190,7 @@ private:
     QSize m_render;
     QSize m_card;
     int m_quality = 2;
+    int m_model = kDlssModelDefault;     // as asked for: what runs is the library's word (upscale_state)
     bool m_reset = true;
     int m_evaluations = 0;
     int m_lifted = 0;

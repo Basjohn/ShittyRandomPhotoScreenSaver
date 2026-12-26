@@ -50,13 +50,22 @@ def test_each_saving_that_is_on_takes_one_capsule_away(vulkan, monkeypatch, mode
     for feature in features:
         assert estimated_system_load(_set(mode, feature), mode) == plain - 1, feature
     assert estimated_system_load(_set(mode, *features), mode) == plain - len(features)
-    # A method's choice that spares nothing takes none away (DLSS's transformer model costs what the smaller picture spares).
+    # A method's choice that spares nothing takes none away.
     for feature in features:
         for choice in set(QUALITY_FEATURES[feature].choices) - set(QUALITY_FEATURES[feature].saving_choices):
             assert estimated_system_load({**_set(mode), scene3d_feature_key(mode, feature): choice}, mode) == plain, choice
     # Where the run cannot draw with them nothing is saved.
     monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((graphics_abilities.OPENGL,)))
     assert estimated_system_load(_set(mode, *features), mode) == plain
+
+
+@pytest.mark.parametrize("method", list(QUALITY_FEATURES["render_method"].choices)[1:])
+def test_either_upscaler_spares_the_card(vulkan, method) -> None:
+    """DLSS draws with its light model, which takes less than the smaller picture spares; its transformer took all of it."""
+    for descriptor in iter_all_visualizer_mode_descriptors():
+        if "render_method" in dict(descriptor.quality_features):
+            mode = descriptor.mode_id
+            assert estimated_system_load({**_set(mode), scene3d_feature_key(mode, "render_method"): method}, mode) == estimated_system_load(_set(mode), mode) - 1
 
 
 def test_every_mode_says_how_heavy_it_is_and_a_new_one_cannot_forget() -> None:
