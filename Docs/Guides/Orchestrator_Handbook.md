@@ -15,9 +15,8 @@ research into errors, problems and proposals are its own. Beside it:
   ended their tasks:
   - **one builder on extra effort** for the cores, C++ and complex tasks;
   - **one builder on high effort** for everything else, visual work included;
-  - **the Workhorse, on high effort**: work with a clear design and a clear end, code included, and mechanical fixes,
-    merges and test runs. Its milestones are audited by another agent, or the lead reads them somewhat more carefully
-    than a builder's.
+  - **the Workhorse, on high effort**: code, fixes, merges and test runs. Its milestones are audited by another agent,
+    or the lead reads them somewhat more carefully than a builder's.
 - Auditors, captures and runs do not count against the three, and one heavy visualizer job runs at a time. **A new task
   in a slot goes to a fresh successor** with a short brief and the last one's handover page (operator: "For changing
   tasks though on the same builder we should be using successors as you know"); corrections to its own task stay with
