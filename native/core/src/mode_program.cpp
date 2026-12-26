@@ -469,29 +469,6 @@ bool checkComparing(const ModePass &pass, const QList<const QShader *> &stages, 
     return true;
 }
 
-// A setting's numbers: a number (a boolean as 0 or 1), or a list of them (BlockValues::setJson's reading).
-bool settingNumbers(const QString &key, const QJsonValue &value, QList<double> *out, QString *error)
-{
-    out->clear();
-    double number = 0.0;
-    if (settingNumber(value, &number)) { // a negative zero arrives as "-0" (settingNumber)
-        out->append(number);
-        return true;
-    }
-    if (value.isArray()) {
-        for (const QJsonValue &item : value.toArray()) {
-            if (!settingNumber(item, &number)) {
-                *error = QStringLiteral("'%1' holds a value that is not a number").arg(key);
-                return false;
-            }
-            out->append(number);
-        }
-        return true;
-    }
-    *error = QStringLiteral("'%1' is not a number or a list of numbers").arg(key);
-    return false;
-}
-
 bool readNumbers(const QJsonObject &o, const char *key, double *out, int count, QString *error)
 {
     const QJsonValue value = o.value(QLatin1String(key));
@@ -4133,17 +4110,64 @@ ProgramNames programNames(const ModeProgram &program)
 
 } // namespace
 
-QHash<QByteArray, double> ModeProgram::drawSettingNumbers(const QJsonObject &settings) const
+bool SettingValues::fromJson(const QJsonObject &settings, SettingValues *out, QString *error)
 {
-    const QSet<QByteArray> drawn = programNames(*this).drawn;
-    QHash<QByteArray, double> numbers;
+    SettingValues made;
+    made.names.reserve(settings.size());
+    made.given.reserve(settings.size());
+    made.numbers.reserve(settings.size());
+    // The object's keys are in order (QJsonObject::keys): Python counts on it to hand over the numbers alone.
     for (auto it = settings.begin(); it != settings.end(); ++it) {
-        const QByteArray name = it.key().toLatin1();
+        const QJsonValue value = it.value();
         double number = 0.0;
-        if (drawn.contains(name) && settingNumber(it.value(), &number))
-            numbers.insert(name, number);
+        if (settingNumber(value, &number)) { // a boolean as 0 or 1; a negative zero arrives as "-0"
+            made.given.append(kPlain);
+            made.numbers.append(number);
+        } else if (value.isArray()) {
+            const QJsonArray items = value.toArray();
+            for (const QJsonValue &item : items) {
+                if (!settingNumber(item, &number)) {
+                    *error = QStringLiteral("'%1' holds a value that is not a number").arg(it.key());
+                    return false;
+                }
+                made.numbers.append(number);
+            }
+            made.given.append(int(items.size()));
+        } else {
+            *error = QStringLiteral("'%1' is not a number or a list of numbers").arg(it.key());
+            return false;
+        }
+        made.names.append(it.key().toLatin1());
     }
-    return numbers;
+    *out = made;
+    return true;
+}
+
+QJsonObject SettingValues::toJson() const
+{
+    const auto written = [](double number) { // as it came (settingNumber)
+        return number == 0.0 && std::signbit(number) ? QJsonValue(QStringLiteral("-0")) : QJsonValue(number);
+    };
+    QJsonObject o;
+    int first = 0;
+    for (int i = 0; i < int(names.size()); ++i) {
+        const QString name = QString::fromLatin1(names.at(i));
+        if (given.at(i) == kPlain) {
+            o.insert(name, written(numbers.at(first)));
+        } else {
+            QJsonArray list;
+            for (int k = 0; k < given.at(i); ++k)
+                list.append(written(numbers.at(first + k)));
+            o.insert(name, list);
+        }
+        first += count(i);
+    }
+    return o;
+}
+
+bool SettingValues::holds(const double *other) const
+{
+    return numbers.isEmpty() || std::memcmp(numbers.constData(), other, size_t(numbers.size()) * sizeof(double)) == 0;
 }
 
 namespace {
@@ -4245,7 +4269,7 @@ bool ModeProgram::needsCard() const
     return false;
 }
 
-bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, bool *ready, QString *error) const
+bool ModeProgram::check(const fa::Schema *schema, const SettingValues *settings, bool *ready, QString *error) const
 {
     *ready = false;
     // A core member declared at another size than the core fills it is refused once, here, not per frame.
@@ -4388,9 +4412,10 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
     // The settings' names (each as given, scoped ones whole), for the unfilled part's lookups.
     QSet<QByteArray> settingNames;
     if (settings) {
-        settingNames.reserve(settings->size());
-        for (auto it = settings->begin(); it != settings->end(); ++it) {
-            QByteArray name = it.key().toLatin1();
+        settingNames.reserve(settings->names.size());
+        for (const QByteArray &given : settings->names) {
+            QByteArray name = given;
+            const QString key = QString::fromLatin1(given);
             settingNames.insert(name);
             // ABI 37 (N4.i): "<member>@<pass>" fills that member of that one pass's block over the unscoped setting
             // (the motion trails' ghosts: one pass per ghost, each at its own moment and fade, from one pack).
@@ -4406,7 +4431,7 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
                 if (!scoped || !scoped->block.valid() || !scoped->block.member(member)) {
                     *error = QStringLiteral("'%1' scopes a setting to pass '%2', which %3 (a scoped setting is "
                                             "\"<member>@<pass>\" of a member that pass's block declares)")
-                                 .arg(it.key(), QString::fromLatin1(scope),
+                                 .arg(key, QString::fromLatin1(scope),
                                       scoped ? QStringLiteral("does not declare '%1'").arg(QString::fromLatin1(member))
                                              : QStringLiteral("is no pass of the program"));
                     return false;
@@ -4415,20 +4440,20 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
             }
             if (isModeCoreMember(name)) {
                 *error = QStringLiteral("'%1' is a core member, filled by the core: a setting may not name it")
-                             .arg(it.key());
+                             .arg(key);
                 return false;
             }
             if (fieldNames.contains(name)) {
-                *error = QStringLiteral("'%1' is the record's field: a setting may not name it").arg(it.key());
+                *error = QStringLiteral("'%1' is the record's field: a setting may not name it").arg(key);
                 return false;
             }
             if (!declaresName(name) && !drawsName(name)) {
                 *error = QStringLiteral("'%1' is no pass's member or draw count (an unknown name is refused)")
-                             .arg(it.key());
+                             .arg(key);
                 return false;
             }
             if (declaresName(name) && drawsName(name)) {
-                *error = QStringLiteral("'%1' is both a block member and a draw count: one owner a name").arg(it.key());
+                *error = QStringLiteral("'%1' is both a block member and a draw count: one owner a name").arg(key);
                 return false;
             }
             for (const ModePass &pass : passes) { // N3.3: new work comes with the record, never with a setting
@@ -4436,7 +4461,7 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
                     break;
                 if (pass.compute && pass.trigger.kind == ComputeTrigger::Kind::Field && pass.trigger.field == name) {
                     *error = QStringLiteral("'%1' is compute entry '%2''s trigger: a record field, never a setting")
-                                 .arg(it.key(), QString::fromLatin1(pass.name));
+                                 .arg(key, QString::fromLatin1(pass.name));
                     return false;
                 }
             }
@@ -4569,34 +4594,80 @@ bool ModeProgram::check(const fa::Schema *schema, const QJsonObject *settings, b
     return true;
 }
 
-bool ModeProgram::packSettings(const QJsonObject &settings, QList<BlockValues> *out, QString *error) const
+SettingPlaces ModeProgram::settingPlaces(const SettingValues &settings) const
 {
-    QList<BlockValues> blocks;
-    for (const ModePass &pass : passes)
-        blocks.append(pass.block.valid() ? BlockValues(pass.block) : BlockValues());
     const ProgramNames names = programNames(*this);
-    QList<double> numbers;
-    // ABI 37 (N4.i): the unscoped settings first, then each "<member>@<pass>" over its one pass's member (a scoped value
-    // wins in its pass whatever the keys' order).
-    for (int scopedRound = 0; scopedRound < 2; ++scopedRound) {
-        for (auto it = settings.begin(); it != settings.end(); ++it) {
-            const QByteArray key = it.key().toLatin1();
-            const qsizetype at = key.indexOf('@');
-            if ((at >= 0) != (scopedRound == 1))
-                continue;
-            if (!settingNumbers(it.key(), it.value(), &numbers, error))
-                return false;
-            const QByteArray name = at >= 0 ? key.left(at) : key;
-            const QByteArray scope = at >= 0 ? key.mid(at + 1) : QByteArray();
-            const QList<int> owners = names.owners.value(name);
-            for (int i : owners) {
-                if ((at < 0 || passes.at(i).name == scope)
-                    && !blocks[i].set(name, numbers.constData(), int(numbers.size()), error))
-                    return false;
-            }
-        }
+    // ABI 37 (N4.i): "<member>@<pass>" fills that member of its one pass, where the unscoped setting then has no place:
+    // each member has one, so numbers can be put one by one and in any order.
+    QSet<QByteArray> scoped;
+    for (const QByteArray &name : settings.names) {
+        if (name.contains('@'))
+            scoped.insert(name);
     }
-    *out = blocks;
+    SettingPlaces places;
+    int first = 0;
+    for (int i = 0; i < int(settings.names.size()); ++i) {
+        const QByteArray &key = settings.names.at(i);
+        const int count = settings.count(i);
+        const qsizetype at = key.indexOf('@');
+        const QByteArray name = at >= 0 ? key.left(at) : key;
+        const QByteArray scope = at >= 0 ? key.mid(at + 1) : QByteArray();
+        const QList<int> owners = names.owners.value(name);
+        for (int p : owners) {
+            const ModePass &pass = passes.at(p);
+            if (at >= 0 ? pass.name != scope : scoped.contains(name + '@' + pass.name))
+                continue;
+            const bool build = pass.stage == StageKind::Defocus && name == kDefocusLevelMember;
+            places.members.append(SettingPlaces::Member { first, count, p, pass.block.memberIndex(name), build });
+        }
+        if (settings.given.at(i) == SettingValues::kPlain && names.drawn.contains(key)) {
+            bool build = false;
+            for (const StorageBufferDeclaration &b : buffers)
+                build = build || (b.bytes.kind == DrawCount::Kind::Named && b.bytes.name == key);
+            places.drawn.append(SettingPlaces::Drawn { first, key, build });
+        }
+        first += count;
+    }
+    return places;
+}
+
+bool PackedSettings::put(const double *numbers, const double *before, bool *build, QString *error)
+{
+    const auto differs = [numbers, before](int first, int count) {
+        return !before || std::memcmp(numbers + first, before + first, size_t(count) * sizeof(double)) != 0;
+    };
+    bool built = false;
+    for (const SettingPlaces::Member &at : std::as_const(places.members)) {
+        if (!differs(at.first, at.count))
+            continue;
+        if (!blocks[at.pass].setAt(at.member, numbers + at.first, at.count, error))
+            return false;
+        built = built || at.build;
+    }
+    for (const SettingPlaces::Drawn &at : std::as_const(places.drawn)) {
+        if (!differs(at.number, 1))
+            continue;
+        if (!std::isfinite(numbers[at.number])) {
+            *error = QStringLiteral("'%1' is not a finite number").arg(QString::fromLatin1(at.name));
+            return false;
+        }
+        drawn.insert(at.name, numbers[at.number]);
+        built = built || at.build;
+    }
+    if (build)
+        *build = built;
+    return true;
+}
+
+bool ModeProgram::packSettings(const SettingValues &settings, PackedSettings *out, QString *error) const
+{
+    PackedSettings made;
+    for (const ModePass &pass : passes)
+        made.blocks.append(pass.block.valid() ? BlockValues(pass.block) : BlockValues());
+    made.places = settingPlaces(settings);
+    if (!made.put(settings.numbers.constData(), nullptr, nullptr, error))
+        return false;
+    *out = made;
     return true;
 }
 
@@ -4803,8 +4874,10 @@ bool modeBlocks(const RuntimeSchema &schema, const ModeProgram &program, const Q
                 const ModeCard &card, const QSize &target, const QByteArray &record, QList<QByteArray> *blocksOut,
                 QJsonObject *facts, QString *reason, const float *clipCorrection)
 {
+    SettingValues values;
     bool ready = false;
-    if (!program.check(&schema.schema(), &settings, &ready, reason))
+    if (!SettingValues::fromJson(settings, &values, reason)
+        || !program.check(&schema.schema(), &values, &ready, reason))
         return false;
     if (!ready) {
         *reason = QStringLiteral("not ready");
@@ -4814,7 +4887,8 @@ bool modeBlocks(const RuntimeSchema &schema, const ModeProgram &program, const Q
         *reason = QStringLiteral("no card: a pass declares a core member the card fills");
         return false;
     }
-    QList<BlockValues> blocks;
+    PackedSettings packed;
+    QList<BlockValues> &blocks = packed.blocks;
     // ABI 28: the product's own geometry (sceneAnchor): a pass into a surface-sized scene target at the scene's card and
     // content.
     ModeCard sceneCard;
@@ -4827,7 +4901,7 @@ bool modeBlocks(const RuntimeSchema &schema, const ModeProgram &program, const Q
     if (anchored)
         program.passTargetSizes(target, nullptr, &passTargets, sceneSize, scaled ? scaledSize : QSize());
     FramePlan plan;
-    if (!program.packSettings(settings, &blocks, reason) || !program.planFrame(schema.schema(), &plan, reason)
+    if (!program.packSettings(values, &packed, reason) || !program.planFrame(schema.schema(), &plan, reason)
         || !program.packFrame(schema.schema(), plan, record, card, target, blocks, reason,
                               anchored ? &passTargets : nullptr, clipCorrection, anchored ? &sceneCard : nullptr,
                               scaled ? &scaledCard : nullptr))

@@ -103,7 +103,10 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     else is refused. One rule fills the block by member name from exactly one of three sources: the core's conventions
     (`kModeCoreMembers`, mirrored as `MODE_CORE_MEMBERS`: what the Python renderers take from the card per frame, read
     from the item's card and the target, each row with its own values: round 2, L6), the settings, and the record's
-    fields.
+    fields. **Settings that move** (a transition's progress; ABI 94): whole settings are JSON, checked against the
+    program, and leave the number of their shape and a list of where each number goes (`SettingPlaces`). While names,
+    shapes and program stay, `composite_mode_numbers` sends the numbers alone and only copies them;
+    `NativeMode.settings` chooses by itself. `LatchKey` counts a change of the settings only when a build reads it.
   - `stream_source.*` (N2.9 round 2): what every mode item shares. `StreamSource`: the bound stream (bind, retire,
     the render-thread retire job, the accept edge with the admission rule, the state report) under `SpectrumSource` and
     `ModeSource`. `ContentLatch`: a content whose pipelines fail to build fails closed for the same key (recorded once,
@@ -340,7 +343,8 @@ worked example (harness-only); a product mode does the same in the product's pla
    bakes with the same baker at run time), handed over as bytes with the pass's blend (`ModePass`).
 4. **Its spec, settings and card.** The controls in its spec (`core/settings/visualizer_mode_settings.py`) and one
    Python function giving every other member by name from the spec, sent with the program
-   (`NativeMode.program(passes, settings)`) and again when Settings change (`NativeMode.settings`); the item as shown
+   (`NativeMode.program(passes, settings)`) and again when Settings change (`NativeMode.settings`; the same names with
+   other numbers cost next to nothing); the item as shown
    (`NativeMode.card(mode_card(...))`) whenever it changes.
 4b. **Its textures** (N4.a, when a pass samples an image): see "Samplers and textures" below. 4c. **Its scene targets**
 (N3.1, when it draws into intermediates: depth, an HDR colour, a second attachment, a capture):

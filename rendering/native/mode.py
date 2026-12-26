@@ -1113,6 +1113,7 @@ class NativeMode:
     def __init__(self, module: ModuleType, composite: CompositeItem) -> None:
         self._module = module
         self.composite = composite
+        self._held: Any = None                # the settings as the core holds them (program_values.HeldSettings)
         # The core's one lost edge carries textures' names and (N3.3) "state:<resource>" names: split here.
         self._textures_lost: Callable[[list[str]], None] | None = None
         self._state_lost: Callable[[list[str]], None] | None = None
@@ -1181,11 +1182,22 @@ class NativeMode:
         if settings is None:
             self._module.composite_mode_program(self._handle(), declared, packs)
         else:
-            self._module.composite_mode_program(self._handle(), declared, packs, _settings(settings))
+            self._hold(self._module.composite_mode_program(self._handle(), declared, packs, _settings(settings)),
+                       settings)
 
     def settings(self, values: Mapping[str, Any]) -> None:
-        """The settings by name; unchanged settings record nothing."""
-        self._module.composite_mode_settings(self._handle(), _settings(values))
+        """The settings by name; unchanged settings record nothing. Under the names and shapes the core holds, their
+        numbers go over alone (a transition gives new ones every frame); any others are checked against the program."""
+        held = self._held
+        numbers = None if held is None else held.numbers(values)
+        if numbers is not None and self._module.composite_mode_numbers(self._handle(), held.shape, numbers):
+            return
+        self._hold(self._module.composite_mode_settings(self._handle(), _settings(values)), values)
+
+    def _hold(self, shape: int | None, values: Mapping[str, Any]) -> None:
+        from rendering.native.program_values import HeldSettings
+
+        self._held = HeldSettings(shape, values) if shape else None
 
     def card(self, card: Mapping[str, Any]) -> None:
         """The item as shown (``MODE_CARD_KEYS``; :func:`mode_card`); an unchanged card records nothing."""

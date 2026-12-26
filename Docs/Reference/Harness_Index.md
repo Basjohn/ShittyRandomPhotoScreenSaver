@@ -1379,9 +1379,11 @@ python native/core/python/post_stage_check.py --module-dir release/native_module
 # byte: tiles (the near blur's gather over its lit tiles; stage_control defocus_gather_whole), runs (a run that draws
 # nothing is not opened), capture (its depth copied only while a pass reads it), levels (a reflection cube's levels to
 # the deepest read), resolves (a run resolves only what is read before the target's next run; resolve_every_run), weld (a
-# mesh's shared corners once). Half a minute, both APIs side by side.
+# mesh's shared corners once), numbers (ABI 94: a mode's numbers put straight into their places against the same numbers
+# sent whole; which change builds again and which does not; a refused number leaves everything as it was). Half a
+# minute, both APIs side by side.
 python native/core/python/spared_work_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
-    [--apis vulkan opengl] [--rounds tiles runs capture levels resolves weld] [--label spared_work]
+    [--apis vulkan opengl] [--rounds tiles runs capture levels resolves weld numbers] [--label spared_work]
 # The count of a frame's work (ABI 94): known (a cube of six faces, its filtered levels and the surface: every pass, draw
 # and copy is the number worked out by hand, and at rest no frame is counted) and alone (one item's share alone, beside a
 # heavier item, alone again: the same; one more pass is another number). A few seconds, both APIs side by side.

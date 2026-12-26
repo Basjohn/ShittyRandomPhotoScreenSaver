@@ -213,8 +213,15 @@ public:
     // and the Spectrum item's).
     // A new program with `settings` (null: the settings given before), checked by the one rule; refused, the drawn
     // program kept, when they do not fit.
-    bool setProgram(const ModeProgram &program, const QJsonObject *settings, QString *error);
-    bool setSettings(const QJsonObject &settings, QString *error);
+    bool setProgram(const ModeProgram &program, const SettingValues *settings, QString *error);
+    // Under the names and shapes held (admitted when they came) only the numbers are looked at; any other settings are
+    // checked against the whole program and their places found. Refused, nothing has changed.
+    bool setSettings(const SettingValues &settings, QString *error);
+    // ABI 94: the held names and shapes by their number, one of the process's (0: no settings yet), and new numbers
+    // under them. `taken` false: they are no longer what is held, or no record can be drawn yet; the settings are then
+    // given whole. False with the reason on a refused number.
+    quint64 settingsShape() const;
+    bool setNumbers(quint64 shape, const double *numbers, qsizetype count, bool *taken, QString *error);
     void setCard(const ModeCard &card);
     // N5.7a, GUI thread: the item draws as a still (no stream: the header's "Stills") or not. Refused while a stream is
     // bound, and when the program as it stands cannot be drawn so (the item stays as it was).
@@ -260,6 +267,8 @@ public:
     QString drawnWaiting() const { return m_drawnWaiting; }
     quint64 drawnGeneration() const { return m_takenGeneration; }
     // Everything a build reads but the card (the content's latch key, round 2 L4: a fade's card steps retry nothing).
+    // Nor does a setting's number, unless a build reads it (PackedSettings::put): a transition gives new ones at every
+    // frame, and what failed to build was built again at every one of them.
     quint64 drawnBuildGeneration() const { return m_drawnBuildGeneration; }
     const QList<ModeTexture> &drawnTextures() const { return m_drawnTextures; }
     // The image of the drawn texture `name` (its core copy moves to the caller; null when it was taken before).
@@ -367,15 +376,18 @@ protected:
 
 private:
     bool admit(const ModeProgram &program, const QSharedPointer<const RuntimeSchema> &schema,
-               const QJsonObject *settings, QList<BlockValues> *packed, bool *ready, QString *error) const;
+               const SettingValues *settings, PackedSettings *packed, bool *ready, QString *error) const;
+    void holdSettings(const SettingValues &settings);              // under m_mutex
+    bool takeNumbers(const double *numbers, QString *error);       // under m_mutex: as many as are held
 
     // Under m_mutex.
     QSharedPointer<const RuntimeSchema> m_schema; // the current stream's
     bool m_still = false;                       // N5.7a: drawn with no stream
     ModeProgram m_program;
-    QJsonObject m_settings;
+    SettingValues m_settings;
     bool m_hasSettings = false;
-    QList<BlockValues> m_packedSettings;
+    quint64 m_settingsShape = 0;                // ABI 94: the held names and shapes (settingsShape)
+    PackedSettings m_packed;                    // m_settings in the program's blocks, as last admitted
     bool m_ready = false;
     ModeCard m_card;
     QList<ModeTexture> m_textures;              // N4.a: the item's textures, their images until taken
@@ -383,7 +395,7 @@ private:
     QList<ModeMesh> m_meshes;                   // N3.2: the item's meshes, their bytes until taken
     QList<StorageImageDeclaration> m_imageSizes; // N3.3: sizes set since the program (name and size only)
     quint64 m_generation = 0;                   // a stream, program, settings, card or texture change
-    quint64 m_buildGeneration = 0;              // the same but the card
+    quint64 m_buildGeneration = 0;              // the same but the card, and the settings' numbers no build reads
 
     // Render thread.
     quint64 m_takenGeneration = 0;

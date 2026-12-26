@@ -16,6 +16,9 @@ Rounds (each API, one hidden child process each; Vulkan under the validation lay
             resolves a record leaves out is the number worked out by hand.
   weld      a lattice sent welded against as sent: the same frame from fewer vertices; a shader reading its vertex
             index, and one drawn from a vertex past the mesh, refused by name.
+  numbers   settings changed by their numbers alone (a number, a list, one scoped to a pass, a draw's count) against
+            the same settings given whole with their program; a number that fits nothing refused, the picture kept; a
+            program that failed to build not built again for a number.
 
 Usage (repository venv, from the checkout holding the built module):
   python native/core/python/spared_work_check.py --module-dir release/native_module --require-validation
@@ -34,6 +37,7 @@ if str(HERE) not in sys.path:
 
 import round_harness  # noqa: E402
 from round_harness import APIS, CARD, Bench, Run, same  # noqa: E402
+import host_check  # noqa: E402
 import post_stage_check as psc  # noqa: E402
 import scene_target_check as stc  # noqa: E402
 
@@ -126,7 +130,7 @@ def bake(folder: Path, rounds: tuple[str, ...]) -> dict:
     import probe_rings
 
     texts = {"quads.vert": QUADS_VERT, "quads.frag": QUADS_FRAG, "other.frag": OTHER_FRAG, "read.frag": READ_FRAG,
-             "look.frag": LOOK_FRAG,
+             "look.frag": LOOK_FRAG, "band.frag": BAND_FRAG, "show.frag": SHOW_FRAG,
              "wave.vert": WAVE_VERT % {"index": ""},
              "wave_index.vert": WAVE_VERT % {"index": " + vec3(float(gl_VertexIndex) * 0.01)"},
              "wave.frag": WAVE_FRAG, **{f"face{f}.frag": FACE_FRAG % {"face": f} for f in range(6)}}
@@ -139,6 +143,28 @@ def bake(folder: Path, rounds: tuple[str, ...]) -> dict:
 
         packs["scene"] = scene_targets.bake_all(folder / "scene")
     return packs
+
+
+#: A colour, one number and a list of numbers, each its own part of the texel.
+BAND_FRAG = """#version 440
+layout(location = 0) out vec4 colour;
+layout(std140, binding = 18) uniform Band { vec4 u_tint; float u_gain; float u_steps[3]; };
+void main() { colour = vec4(u_tint.rgb * u_gain + vec3(u_steps[0], u_steps[1], u_steps[2]), u_tint.a); }
+"""
+
+SHOW_FRAG = """#version 440
+layout(location = 0) in vec2 vUv;
+layout(location = 0) out vec4 colour;
+layout(binding = 1) uniform sampler2D u_left;
+layout(binding = 2) uniform sampler2D u_right;
+layout(binding = 3) uniform sampler2D u_scene;
+void main()
+{
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    vec4 band = vUv.x < 0.5 ? texelFetch(u_left, at, 0) : texelFetch(u_right, at, 0);
+    colour = vec4(0.5 * band.rgb + 0.5 * texelFetch(u_scene, at, 0).rgb, 1.0);
+}
+"""
 
 
 def _layout():
@@ -390,12 +416,112 @@ def round_weld(bench: Bench) -> dict:
     return {"pass": all(checks.values()), "checks": checks, "facts": facts}
 
 
+#: What each step changes of the settings, and the textures it may change: a member two passes declare is both's but
+#: where one has a setting of its own.
+BAND_SETTINGS = {"u_tint": [0.5, 0.25, 0.75, 1.0], "u_gain": 0.5, "u_gain@band_right": 0.75, "u_quads": 1,
+                 "u_steps": [0.0, 0.125, 0.0625]}
+BAND_STEPS = (("a_number", {"u_gain": 0.625}, {"left.colour"}),
+              ("a_scoped_number", {"u_gain@band_right": 0.25}, {"right.colour"}),
+              ("a_list", {"u_steps": [0.25, -0.0, 0.5]}, {"left.colour", "right.colour"}),
+              ("a_draw_count", {"u_quads": 3}, {"scene.colour"}),
+              ("several", {"u_tint": [0.125, 0.5, 1.0, 1.0], "u_gain": 1, "u_quads": 2},
+               {"left.colour", "right.colour", "scene.colour"}))
+
+
+class _Heard:
+    """The module, and what it answered each time numbers alone were given."""
+
+    def __init__(self, module) -> None:
+        self.module, self.answers = module, []
+
+    def __getattr__(self, name):
+        return getattr(self.module, name)
+
+    def composite_mode_numbers(self, *arguments):
+        self.answers.append(None)             # what a refusal leaves
+        self.answers[-1] = self.module.composite_mode_numbers(*arguments)
+        return self.answers[-1]
+
+
+def _refusal(call) -> str:
+    try:
+        call()
+    except ValueError as exc:
+        return str(exc)
+    return ""
+
+
+def round_numbers(bench: Bench) -> dict:
+    from generic_mode_check import without_backend_variant
+    from rendering.native.mode import ModePass, ModeTarget, PassGeometry, PassOutput, PassSampler, TargetAttachment
+
+    packs = bench.packs
+    targets = (ModeTarget("left", (TargetAttachment("colour", "rgba16f"),)),
+               ModeTarget("right", (TargetAttachment("colour", "rgba16f"),)),
+               ModeTarget("scene", (TargetAttachment("colour", "rgba16f"), TargetAttachment("emission", "rgba16f"))))
+
+    def program(band):
+        return (ModePass("band_left", band, "replace", target="left"),
+                ModePass("band_right", band, "replace", target="right"),
+                ModePass("quads", packs["quads.frag"], "replace", target="scene",
+                         outputs=(PassOutput(True, "replace"), PassOutput(True, "replace")),
+                         geometry=PassGeometry(packs["quads.vert"], topology="triangle_strip", vertices=4,
+                                               instances="u_quads")),
+                ModePass("show", packs["show.frag"], "replace", samplers=(
+                    PassSampler("u_left", "left.colour", "nearest"), PassSampler("u_right", "right.colour", "nearest"),
+                    PassSampler("u_scene", "scene.colour", "nearest"))))
+
+    checks, facts = {}, {}
+    passes, values, drawn = program(packs["band.frag"]), dict(BAND_SETTINGS), {}
+    with Run(bench, passes, targets, values) as run:
+        mode = run.scene.mode
+        mode._module = heard = _Heard(mode._module)
+        before = run.read()
+        for name, change, touched in BAND_STEPS:
+            values |= change
+            drawn[name] = (dict(values), run.read(values))
+            differ = set(same(before, drawn[name][1])["differ"]) - {"frame", "scene.emission"}
+            checks[f"{name}_changes_what_reads_it_and_nothing_else"] = differ == touched
+            facts[name] = sorted(differ)
+            before = drawn[name][1]
+        checks["every_step_went_over_as_numbers"] = heard.answers == [True] * len(BAND_STEPS)
+        held = run.state["settings"]
+        facts["refused"] = _refusal(lambda: mode.settings(dict(values, u_tint=[0.0] * 4, u_gain=1e60)))
+        checks["a_number_that_fits_nothing_is_refused_by_name"] = "u_gain" in facts["refused"]
+        mode.update()
+        checks["and_nothing_of_its_frame_is_taken"] = (run.state["settings"] == held
+                                                       and not same(before, run.read())["differ"])
+    for name, (given, by_numbers) in drawn.items():
+        with Run(bench, passes, targets, given) as run:
+            whole = run.read()
+        found = same(by_numbers, whole)
+        checks[f"{name}_is_the_picture_of_the_settings_given_whole"] = found["compared"] >= 5 and not found["differ"]
+    # A program that cannot be built is built again for what a build reads, never for a number.
+    broken = program(without_backend_variant(packs["band.frag"], "vulkan" if bench.vulkan else "opengl"))
+    with Run(bench, broken, targets, dict(BAND_SETTINGS)) as run:
+        def failures(**change):
+            run.scene.mode.settings(dict(BAND_SETTINGS, **change))
+            run.scene.mode.update()
+            run.host.frames(2)
+            host_check.settle_build(bench.app, run.host, run.scene.mode.composite)
+            return int(run.state["content_failures"])
+
+        failures()
+        first = failures()
+        facts["failures"] = {"first": first, "numbers": [failures(u_gain=0.1 * i, u_quads=i) for i in range(1, 6)],
+                             "another_setting": failures(**{"u_gain@band_left": 0.5})}
+    checks["a_failed_build_is_not_tried_again_for_a_number"] = first >= 1 and set(facts["failures"]["numbers"]) == {first}
+    checks["control_and_is_for_another_name"] = facts["failures"]["another_setting"] == first + 1
+    return {"pass": all(checks.values()), "checks": checks, "facts": facts}
+
+
 # ------------------------------------------------------------------------------------------------------------- the run
 
 HARNESS = round_harness.Harness(
     script=Path(__file__).resolve(), doc=__doc__, title="SPARED WORK", evidence="spared_work", bake=bake,
     rounds={"tiles": (round_tiles, APIS), "runs": (round_runs, APIS), "capture": (round_capture, APIS),
-            "levels": (round_levels, APIS), "resolves": (round_resolves, APIS), "weld": (round_weld, APIS)})
+            "levels": (round_levels, APIS), "resolves": (round_resolves, APIS), "weld": (round_weld, APIS),
+            "numbers": (round_numbers, APIS)})
 
 
 def main(argv: list[str] | None = None) -> int:

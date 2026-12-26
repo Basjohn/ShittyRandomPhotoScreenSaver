@@ -125,12 +125,11 @@ def test_a_masked_attachment_may_be_left_unwritten_and_its_mask_is_empty():
 # ------------------------------------------------------------------------------------------- scoped settings
 
 def scoped_settings_wired(mode_cpp: str) -> bool:
-    check = _function(mode_cpp, "bool ModeProgram::check(", "bool ModeProgram::packSettings(")
-    pack = _function(mode_cpp, "bool ModeProgram::packSettings(", "bool ModeProgram::packFrame(")
+    check = _function(mode_cpp, "bool ModeProgram::check(", "SettingPlaces ModeProgram::settingPlaces(")
+    places = _function(mode_cpp, "SettingPlaces ModeProgram::settingPlaces(", "bool PackedSettings::put(")
     return ("const qsizetype at = name.indexOf('@');" in check and "name = member;" in check
             and "member.name + '@' + pass.name" in check
-            and "for (int scopedRound = 0; scopedRound < 2; ++scopedRound) {" in pack
-            and "(at < 0 || passes.at(i).name == scope)" in pack)
+            and "if (at >= 0 ? pass.name != scope : scoped.contains(name + '@' + pass.name))" in places)
 
 
 def test_a_setting_scoped_to_one_pass_fills_that_pass_over_the_unscoped_one():
@@ -139,7 +138,7 @@ def test_a_setting_scoped_to_one_pass_fills_that_pass_over_the_unscoped_one():
     # A pass name and a member name are identifiers, so the scope's '@' is never part of either (passName).
     assert "c == '_'" in _function(_source("scene_targets.cpp"), "bool identifier(", "int textureBytesPerSample(")
     # Negative controls: the ABI 36 packing (every key fills every pass declaring it) and check (no scope) fail.
-    flat = mode_cpp.replace("(at < 0 || passes.at(i).name == scope)", "true")
+    flat = mode_cpp.replace("at >= 0 ? pass.name != scope : scoped.contains(name + '@' + pass.name)", "false")
     assert not scoped_settings_wired(flat)
     assert not scoped_settings_wired(mode_cpp.replace("const qsizetype at = name.indexOf('@');", ""))
 

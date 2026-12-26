@@ -140,8 +140,8 @@ def test_every_entry_the_mode_face_calls_is_registered_and_the_sources_are_built
     for path in (ROOT / "rendering" / "native" / "mode.py", ROOT / "rendering" / "native" / "loader.py"):
         called |= set(_CALL.findall(path.read_text(encoding="utf-8")))
     mode_calls = {name for name in called if name.startswith(("composite_mode", "mode_", "program_block"))}
-    assert {"composite_mode_bind", "composite_mode_program", "composite_mode_settings", "mode_blocks",
-            "mode_program_layout", "program_block_pack"} <= mode_calls
+    assert {"composite_mode_bind", "composite_mode_program", "composite_mode_settings", "composite_mode_numbers",
+            "mode_blocks", "mode_program_layout", "program_block_pack"} <= mode_calls
     module = (SRC / "module.cpp").read_text(encoding="utf-8")
     assert mode_calls <= _module_entries(module)
     trimmed = module.replace('{ "mode_blocks", mode_blocks, METH_', "")

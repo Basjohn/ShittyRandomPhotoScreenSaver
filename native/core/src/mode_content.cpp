@@ -59,6 +59,7 @@ QAtomicInteger<qint64> g_surfaceDrawClears { 0 };
 QAtomicInteger<qint64> g_scenePassClears { 0 };   // N5.2h: scene targets' first runs cleared by the pass / the draw
 QAtomicInteger<qint64> g_sceneDrawClears { 0 };
 QAtomicInteger<quint64> g_textureGenerations { 0 };
+QAtomicInteger<quint64> g_settingsShapes { 0 }; // ABI 94: the names and shapes of settings any source holds
 
 // N5.7a: a still's schema (mode_content.h, "Stills"): no field, no record. Its program is checked against it exactly as
 // a stream's (a member the core and the settings do not fill is unfilled), and its frame is packed from it with an
@@ -357,10 +358,10 @@ int ModeSource::liveSources()
 }
 
 bool ModeSource::admit(const ModeProgram &program, const QSharedPointer<const RuntimeSchema> &schema,
-                       const QJsonObject *settings, QList<BlockValues> *packed, bool *ready, QString *error) const
+                       const SettingValues *settings, PackedSettings *packed, bool *ready, QString *error) const
 {
     *ready = false;
-    packed->clear();
+    *packed = PackedSettings();
     if (!program.valid())
         return true;                          // nothing to check against yet
     // A still (N5.7a) is checked against its empty schema: no record, so every member is the core's or a setting.
@@ -375,7 +376,7 @@ bool ModeSource::admit(const ModeProgram &program, const QSharedPointer<const Ru
         return false;
     // Packed now (the settings given, or none when the core and the record fill every member: audit L5).
     if (settings || *ready)
-        return program.packSettings(settings ? *settings : QJsonObject(), packed, error);
+        return program.packSettings(settings ? *settings : SettingValues(), packed, error);
     return true;
 }
 
@@ -393,12 +394,12 @@ bool ModeSource::acceptStream(const PacketReaderConfig &config, QString *error)
         *error = QStringLiteral("pause_in_copy is the reader harness's and the Spectrum item's hook, not a mode's");
         return false;
     }
-    QList<BlockValues> packed;
+    PackedSettings packed;
     bool ready = false;
     if (!admit(m_program, config.runtimeSchema, m_hasSettings ? &m_settings : nullptr, &packed, &ready, error))
         return false;
     m_schema = config.runtimeSchema;
-    m_packedSettings = packed;
+    m_packed = packed;
     m_ready = ready;
     ++m_generation;
     ++m_buildGeneration;
@@ -415,7 +416,15 @@ void ModeSource::streamUnbound()
     ++m_buildGeneration;
 }
 
-bool ModeSource::setProgram(const ModeProgram &program, const QJsonObject *settings, QString *error)
+void ModeSource::holdSettings(const SettingValues &settings)
+{
+    if (!m_hasSettings || !settings.sameShape(m_settings))
+        m_settingsShape = g_settingsShapes.fetchAndAddRelaxed(1) + 1;
+    m_settings = settings;
+    m_hasSettings = true;
+}
+
+bool ModeSource::setProgram(const ModeProgram &program, const SettingValues *settings, QString *error)
 {
     QMutexLocker lock(&m_mutex);
     for (const ModeTexture &texture : m_textures) {
@@ -425,8 +434,8 @@ bool ModeSource::setProgram(const ModeProgram &program, const QJsonObject *setti
             return false;
         }
     }
-    const QJsonObject *kept = settings ? settings : (m_hasSettings ? &m_settings : nullptr);
-    QList<BlockValues> packed;
+    const SettingValues *kept = settings ? settings : (m_hasSettings ? &m_settings : nullptr);
+    PackedSettings packed;
     bool ready = false;
     if (!admit(program, m_schema, kept, &packed, &ready, error)) {
         *error = QStringLiteral("the program does not take %1: %2")
@@ -434,13 +443,11 @@ bool ModeSource::setProgram(const ModeProgram &program, const QJsonObject *setti
                           *error);
         return false;
     }
-    if (kept) {
-        m_settings = *kept;
-        m_hasSettings = true;
-    }
+    if (settings)
+        holdSettings(*settings);
     m_program = program;
-    m_program.drawSettings = program.drawSettingNumbers(kept ? *kept : QJsonObject()); // N3.2
-    m_packedSettings = packed;
+    m_program.drawSettings = packed.drawn;    // N3.2
+    m_packed = packed;
     m_ready = ready;
     // N3.1 audit 2, M3: the new program's declarations size its targets; a size set through setTargetSize before it
     // was the old program's.
@@ -463,40 +470,74 @@ bool ModeSource::setStill(bool still, QString *error)
     // The program as it stands is checked against what the item now draws from (the still's empty schema, or nothing
     // until a stream is bound): refused, the item stays as it was.
     m_still = still;
-    QList<BlockValues> packed;
+    PackedSettings packed;
     bool ready = false;
     if (!admit(m_program, m_schema, m_hasSettings ? &m_settings : nullptr, &packed, &ready, error)) {
         m_still = !still;
         *error = QStringLiteral("the program cannot be drawn as a still: %1").arg(*error);
         return false;
     }
-    m_packedSettings = packed;
+    m_packed = packed;
     m_ready = ready;
     ++m_generation;
     ++m_buildGeneration;
     return true;
 }
 
-bool ModeSource::setSettings(const QJsonObject &settings, QString *error)
+bool ModeSource::setSettings(const SettingValues &settings, QString *error)
 {
     QMutexLocker lock(&m_mutex);
     if (!m_program.valid()) {
         *error = QStringLiteral("a mode's settings come after its program");
         return false;
     }
-    if (m_hasSettings && settings == m_settings)
+    const bool sameShape = m_hasSettings && settings.sameShape(m_settings);
+    if (sameShape && m_ready)
+        return takeNumbers(settings.numbers.constData(), error);
+    if (sameShape && m_settings.holds(settings.numbers.constData()))
         return true;                          // unchanged: nothing is checked or recorded (admitted when they came)
-    QList<BlockValues> packed;
+    PackedSettings packed;
     bool ready = false;
     if (!admit(m_program, m_schema, &settings, &packed, &ready, error))
         return false;
-    m_settings = settings;
-    m_hasSettings = true;
-    m_program.drawSettings = m_program.drawSettingNumbers(settings); // N3.2
-    m_packedSettings = packed;
+    holdSettings(settings);
+    m_program.drawSettings = packed.drawn;    // N3.2
+    m_packed = packed;
     m_ready = ready;
     ++m_generation;
     ++m_buildGeneration;
+    return true;
+}
+
+quint64 ModeSource::settingsShape() const
+{
+    QMutexLocker lock(&m_mutex);
+    return m_settingsShape;
+}
+
+bool ModeSource::setNumbers(quint64 shape, const double *numbers, qsizetype count, bool *taken, QString *error)
+{
+    QMutexLocker lock(&m_mutex);
+    // `m_ready`: the program, the schema (or the still) and these names were admitted together, and nothing since took
+    // one of them away (every change of one admits all again; an unbound stream leaves nothing ready).
+    *taken = m_ready && m_hasSettings && shape == m_settingsShape && count == m_settings.numbers.size();
+    return !*taken || takeNumbers(numbers, error);
+}
+
+bool ModeSource::takeNumbers(const double *numbers, QString *error)
+{
+    if (m_settings.holds(numbers))
+        return true;                          // unchanged: nothing is recorded
+    PackedSettings packed = m_packed;         // shared until written: a refused number leaves what is held as it was
+    bool build = false;
+    if (!packed.put(numbers, m_settings.numbers.constData(), &build, error))
+        return false;
+    std::memcpy(m_settings.numbers.data(), numbers, size_t(m_settings.numbers.size()) * sizeof(double));
+    m_program.drawSettings = packed.drawn;
+    m_packed = packed;
+    ++m_generation;
+    if (build)
+        ++m_buildGeneration;
     return true;
 }
 
@@ -1004,7 +1045,7 @@ bool ModeSource::sync()
             m_takenGeneration = m_generation;
             m_drawnBuildGeneration = m_buildGeneration;
             m_drawnProgram = m_program;
-            m_drawnSettings = m_packedSettings;
+            m_drawnSettings = m_packed.blocks;
             m_drawnSchema = m_schema;
             m_drawnStill = m_still;
             m_drawnCard = m_card;
@@ -1106,7 +1147,7 @@ void ModeSource::stateInto(QJsonObject &o) const
     for (const TargetDeclaration &set : m_targetSizes)
         targetSizes.insert(QString::fromLatin1(set.name), QJsonArray { set.size.width(), set.size.height() });
     o.insert(QStringLiteral("target_sizes"), targetSizes);
-    o.insert(QStringLiteral("settings"), m_hasSettings ? QJsonValue(m_settings) : QJsonValue());
+    o.insert(QStringLiteral("settings"), m_hasSettings ? QJsonValue(m_settings.toJson()) : QJsonValue());
     o.insert(QStringLiteral("ready"), m_ready);
     o.insert(QStringLiteral("card"), m_card.toJson());
     QJsonArray textures;

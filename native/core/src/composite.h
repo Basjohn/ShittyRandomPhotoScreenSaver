@@ -52,6 +52,7 @@ struct CompositeStats;
 struct FieldRecipe; // ABI 43 (field_recipe.h)
 struct ModeCard;
 struct ModeProgram;
+struct SettingValues;
 struct PacketReaderConfig;
 struct SpectrumPresentation;
 
@@ -125,8 +126,11 @@ public:
     // item: a mode is refused on an item that draws Spectrum. mode() is null until a mode call.
     bool bindMode(const QString &mappingName, const PacketReaderConfig &config, QString *error);
     void unbindMode();
-    bool programMode(const ModeProgram &program, const QJsonObject *settings, QString *error);
-    bool settingsMode(const QJsonObject &settings, QString *error);
+    // numbersMode (ABI 94): new numbers under the held names and shapes (ModeSource::setNumbers), else `taken` is false
+    // and nothing was done.
+    bool programMode(const ModeProgram &program, const SettingValues *settings, QString *error);
+    bool settingsMode(const SettingValues &settings, QString *error);
+    bool numbersMode(quint64 shape, const double *numbers, qsizetype count, bool *taken, QString *error);
     bool cardMode(const ModeCard &card, QString *error);
     // N5.7a: the generic mode drawn as a still (no stream; mode_content.h "Stills"): the background layer's photo.
     bool stillMode(bool still, QString *error);

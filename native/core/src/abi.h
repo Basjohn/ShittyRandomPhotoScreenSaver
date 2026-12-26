@@ -527,5 +527,10 @@
 // 94 (Docs/Audits/Code_Audit_Native_Core_2026-12-24.md findings 6 and 7, 26 Dec): what the core records in a frame is
 //    counted where it is recorded, always on (frame_work.h): host_work_counts(handle) gives a window's frames that
 //    recorded anything, the last of them, their totals and each surface's and backdrop's share. The order of the counts
-//    is part of this number (rendering/native/frame_work.py NAMES). Backward compatible for a program.
+//    is part of this number (rendering/native/frame_work.py NAMES). A mode's settings are held as names, shapes and
+//    numbers, each number's place in the blocks found once for a program (mode_program.h SettingPlaces);
+//    composite_mode_program and composite_mode_settings return the number of the held names and shapes, and
+//    composite_mode_numbers(handle, shape, doubles) gives new numbers under them: no text, no check of the program, and
+//    only what changed is written. A build that failed is tried again for a number only when a build reads it (a
+//    storage buffer's size, a defocus step's level). Backward compatible for a program.
 #define SRPSS_NATIVE_CORE_ABI 94

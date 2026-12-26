@@ -36,7 +36,8 @@
 // 1. the core's conventions (kModeCoreMembers, one table for every mode: what the Python renderers compute per frame
 //    from the card and the target: the item's sizes and quarter turns, the dpr, the fade, the border width, the maps
 //    from the target's pixel to the window's and to the item, the target's pixels);
-// 2. the mode's settings (packed when they change, never per frame);
+// 2. the mode's settings (SettingValues: checked when they are given; under names and shapes the core holds, a change is
+//    its numbers alone, each put at a place found once: SettingPlaces);
 // 3. the record's fields (packed per accepted frame; a field fits a member only exactly: recordFieldFits).
 // A setting or a record field no pass declares is refused (unknown); a setting or field that names a core member, or a
 // setting that names a record field, is refused (one owner per member); a member none of the three fills is refused
@@ -596,6 +597,48 @@ struct FramePlan
     QList<Followed> followed;
 };
 
+// A mode's settings as the core holds them: their names (in order, each once), what each was given as, and every number
+// in that order. A transition's frame changes the numbers alone (ABI 94).
+struct SettingValues
+{
+    static constexpr int kPlain = -1; // given as one number itself; any other: the length of the list it was given as
+    QList<QByteArray> names;
+    QList<int> given;
+    QList<double> numbers;
+
+    // From the JSON object Python writes (name -> number or list of numbers); false with `error` for any other value.
+    static bool fromJson(const QJsonObject &settings, SettingValues *out, QString *error);
+    QJsonObject toJson() const;
+    int count(int name) const { return given.at(name) == kPlain ? 1 : given.at(name); }
+    bool sameShape(const SettingValues &other) const { return given == other.given && names == other.names; }
+    // Whether these are the numbers held, bit for bit (a negative zero is another number); as many as `numbers`.
+    bool holds(const double *other) const;
+};
+
+// Where the numbers of a program's settings go: the names looked up once, for one program and one list of names and
+// shapes (ModeProgram::settingPlaces).
+struct SettingPlaces
+{
+    struct Member { int first; int count; int pass; int member; bool build; }; // numbers [first, first + count)
+    struct Drawn { int number; QByteArray name; bool build; };                 // a draw's count, a buffer's size
+    QList<Member> members;
+    QList<Drawn> drawn;
+};
+
+// The settings packed: each pass's block (an empty one for a pass without) and the numbers the draws name.
+struct PackedSettings
+{
+    SettingPlaces places;
+    QList<BlockValues> blocks;
+    QHash<QByteArray, double> drawn;
+
+    // The numbers that differ from `before` (null: every one) to their places; false with the reason for one with no
+    // defined conversion or a list of the wrong length: what was put before it then stands, so a caller puts them
+    // into a copy. `build` (may be null) is set when a build reads one of them (a storage buffer's size, a defocus
+    // step's level): only then may what failed to build with the old numbers come right with these.
+    bool put(const double *numbers, const double *before, bool *build, QString *error);
+};
+
 struct ModeProgram
 {
     QList<ModePass> passes;
@@ -636,8 +679,6 @@ struct ModeProgram
     bool hasCompute() const;
     // ABI 37 (N4.i): every compute entry (if any) is triggered by "draw" (the one trigger a still admits).
     bool computeOnDrawOnly() const;
-    // N3.2: the settings' numbers the draws name, from `settings`.
-    QHash<QByteArray, double> drawSettingNumbers(const QJsonObject &settings) const;
     bool needsCard() const;
     // The item's textures the passes sample (each once, in first-use order).
     QList<QByteArray> sampledTextures() const;
@@ -648,10 +689,12 @@ struct ModeProgram
     // The one rule (the header) for what is known: `schema` and `settings` may be null (not given yet). False with the
     // reason (unknown, unfilled, a field that does not fit, a name with two owners). `ready`: everything a draw needs
     // is known (settings may be absent when the core and the record fill every member).
-    bool check(const frame_abi::Schema *schema, const QJsonObject *settings, bool *ready, QString *error) const;
-    // The settings packed into each pass's block (an empty block for a pass without one); refused on a value of the
-    // wrong size or with no defined conversion.
-    bool packSettings(const QJsonObject &settings, QList<BlockValues> *out, QString *error) const;
+    // Of the settings it reads the names alone: what it admits holds for every number under the same names and shapes.
+    bool check(const frame_abi::Schema *schema, const SettingValues *settings, bool *ready, QString *error) const;
+    SettingPlaces settingPlaces(const SettingValues &settings) const;
+    // The settings packed into new blocks, with their places; refused on a value of the wrong size or with no defined
+    // conversion.
+    bool packSettings(const SettingValues &settings, PackedSettings *out, QString *error) const;
     // The places packFrame fills for records of `schema` (check has admitted the two); false with the reason when a field
     // does not fit the member of its name.
     bool planFrame(const frame_abi::Schema &schema, FramePlan *plan, QString *error) const;
