@@ -296,7 +296,7 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
 
 ## The scene as built, rough
 
-**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), fourth round, not accepted: off in every
+**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), fifth round, not accepted: off in every
 preset. The operator during the third: "more ice on surface should be blocking [the sun] and letting the light diffuse
 through it"; "Surface ice should be across the whole surface, chunks need more turbulence showing they actually move
 water, bubbles need more size variations and microbubble particles spread throughout the scene at different distances.
@@ -304,9 +304,19 @@ Scene needs to be check from different orbit angles"; and of the version after t
 feel like a real scene, most orbit angles look poor and isolate the light, the objects interfere with each other rather
 than complimenting them. It is messy. The surface ice is low quality and low light diffusion quality."
 
+- **The ice is seen through** (`sheetSeen`, fifth round; until then it was a solid that glowed by itself and stayed
+  stone). It is a lens before the day. Its underside is worn into cups that meet in sharp ridges (`SKIN_COMPUTE`: a
+  square of 12 units, 1024 a side, made once, laid on twice in two sizes; what a pixel cannot hold fades out). Each cup
+  bends the sight its own way into the open water's own surface, its sky and its sun (`waveletSurface` and `sunThrough`
+  with the ice's `lens`), and a second layer of cups stands above it for the ice's upper side. The ice dims and colours
+  that light by its thickness. The light spread in the ice is the smaller share; an edge toward the sun has a thin
+  bright rim.
+- **The sun has a heart** again: the open water's own hot light, broken up by the cups, and its glare in the water
+  before it, over ice and gaps alike. Between the eye and the ceiling stands less water than before (`SHEET_FAR`), for
+  gaps and ice alike.
 - **One light for all of it** (`SHEET_LIGHT_COMPUTE` in `extruded_bubble_ice_sheet.py`). The day comes down through the
   whole sheet. How much of it passes each place is made once from the map and spread at three widths, 512 a side, in the
-  eight steps after the map. The ice's glow, the light on its sides and the rays all read it; the sun only adds to it
+  eight steps after the map. The ice's glow, the light on its edges and the rays all read it; the sun only adds to it
   round its own direction.
 - **Depth.** The water is dark and clear, and only the rays and the gaps near the sun are bright. Measured as the median
   luma of 4 by 3 parts beside the mock, and from six orbit angles.
@@ -336,7 +346,7 @@ than complimenting them. It is messy. The surface ice is low quality and low lig
   ms at 4K.
 - **Cost** at 4K, the card at 2595 MHz, scene with and without ice in turn: 4.1 against 2.9 ms, so 1.2 for all of the
   ice.
-- **Open:** the ceiling is matt beside the mock's wet, glinting one; the light at the sun is soft and has no hard heart;
+- **Open:** away from the sun the ice shows hard bright facets on dark; the water in the gaps near the sun is grey;
   the wakes are short beside the mock's long diagonal trails. A trough also bends another lump that stands close behind
   it. Under the whole-scene upscale the lumps' own motion is not told to it. Break-up and the preset are still to come.
 
