@@ -155,8 +155,9 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     and the one door that makes and creates every pipeline of the core (a test over the source holds it). The door notes
     each recipe once, who asked, how long the driver took and which label draws with it, counts the creates in flight,
     and puts a harness's salt into the code. `pipeline_prime.*` makes twins of recipes ahead of the window, a content's
-    (ABI 59) or a list's; `pipeline_prepare.*` does it in a process with nothing but a device. Python:
-    `rendering/native/pipelines.py`.
+    (ABI 59) or a list's; `pipeline_prepare.*` does it in a process with nothing but a device. A list's recipe comes
+    with its key and is judged by the code of its shaders, and it compiles where no file of ours is kept (ABI 93).
+    Python: `rendering/native/pipelines.py`.
   - `core_shader_files.h` (ABI 92): the table of the core's own shaders, which are in no pack, written by the build.
   - `item_notifier.*` (N3.8): how the render and job threads reach an item on the GUI thread (a queued `update()`, the
     owner's lost-texture edge) without ever touching a deleted item.

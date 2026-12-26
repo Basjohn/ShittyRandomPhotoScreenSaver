@@ -343,3 +343,6 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [x] **Preparing a worktree again kept the native module of an older core (26 Dec, mended the same day).** After a
   merge that brought another `native/core`, `tools/worktree_prepare.py` said "native module present" and every test
   that opens the core failed on its number. It compares the module's own manifest now and replaces what does not fit.
+- [ ] **A 33rd shape of a field in the middle of its record frees pipelines the record still uses (26 Dec, read, never
+  seen).** `FieldRecorder::pipelineFor` (`field_recipe.cpp`, `releasePipes()` at `kMaxPipelines`) drops all 32 while
+  `record` holds pointers to those of its earlier dispatches. Cure: make room before the record. Owner: the lead.

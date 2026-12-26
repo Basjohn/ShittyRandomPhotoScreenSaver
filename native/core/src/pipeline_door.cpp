@@ -350,14 +350,21 @@ quint64 createMeshPipeline(const PipelineRecipe &recipe, const MeshPipelineLayou
     return quint64(reinterpret_cast<quintptr>(pipeline));
 }
 
-void pipelineUsed(const void *pipeline, QByteArray *told)
+QByteArray pipelineKey(const void *pipeline)
 {
-    if (!t_scope || t_scope->label == *told)
-        return;
-    *told = t_scope->label;
     Door &d = door();
     QMutexLocker lock(&d.mutex);
-    tellUse(d, t_scope->label, d.held.value(pipeline).key);
+    return d.held.value(pipeline).key;
+}
+
+void pipelinesUsed(const QList<QByteArray> &keys, const QByteArray &label)
+{
+    if (keys.isEmpty())
+        return;
+    Door &d = door();
+    QMutexLocker lock(&d.mutex);
+    for (const QByteArray &key : keys)
+        tellUse(d, label, key);
 }
 
 void pipelinesUsedBy(const void *user, const QByteArray &label)
@@ -544,6 +551,50 @@ const struct { const char *name; void (*change)(P *); } kStates[] = {
       } },
 };
 
+// A render pass that says what it is told: the Null backend's own says nothing, and no key would show it.
+class SaidPass final : public QRhiRenderPassDescriptor
+{
+public:
+    explicit SaidPass(const QList<quint32> &format) : QRhiRenderPassDescriptor(nullptr), m_format(format) {}
+    void destroy() override {}
+    bool isCompatible(const QRhiRenderPassDescriptor *other) const override
+    {
+        return other && other->serializedFormat() == m_format;
+    }
+    QRhiRenderPassDescriptor *newCompatibleRenderPassDescriptor() const override { return new SaidPass(m_format); }
+    QVector<quint32> serializedFormat() const override { return m_format; }
+
+private:
+    const QList<quint32> m_format;
+};
+
+// Qt's form of a Vulkan render pass with one colour attachment of this VkFormat, never resolved.
+QList<quint32> onePass(VkFormat format)
+{
+    return { 0, 1, 1, 0, 0, 0, 0,
+             0, quint32(format), 1, quint32(VK_ATTACHMENT_LOAD_OP_CLEAR), quint32(VK_ATTACHMENT_STORE_OP_STORE),
+             quint32(VK_ATTACHMENT_LOAD_OP_DONT_CARE), quint32(VK_ATTACHMENT_STORE_OP_DONT_CARE),
+             quint32(VK_IMAGE_LAYOUT_UNDEFINED), quint32(VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL),
+             VK_ATTACHMENT_UNUSED, 0, 0, 0, 0, 0, 0, 0, 0 };
+}
+
+// The head of a mesh or task stage as a compiler writes it, without what it would do: the core has none of its own.
+QByteArray stageHead(bool task, quint32 triangles = 126)
+{
+    const auto op = [](quint32 words, quint32 code) { return words << 16 | code; };
+    QList<quint32> words { 0x07230203u, 0x00010400u, 0u, 8u, 0u,   // SPIR-V 1.4
+                           op(2, 17), 5283u,                      // OpCapability MeshShadingEXT
+                           op(3, 14), 0u, 1u,                     // OpMemoryModel Logical GLSL450
+                           op(5, 15), task ? 5364u : 5365u, 1u, 0x6e69616du, 0u, // OpEntryPoint "main"
+                           op(6, 16), 1u, 17u, 32u, 1u, 1u };     // LocalSize
+    if (!task) {
+        words << op(4, 16) << 1u << 26u << 64u                    // OutputVertices
+              << op(4, 16) << 1u << 5270u << triangles            // OutputPrimitivesEXT
+              << op(3, 16) << 1u << 5298u;                        // OutputTrianglesEXT
+    }
+    return QByteArray(reinterpret_cast<const char *>(words.constData()), words.size() * 4);
+}
+
 class SelfTest
 {
 public:
@@ -576,6 +627,14 @@ public:
             state.change(pipeline.get());
             out.insert(QLatin1String(state.name), again(pipelineRecipe(pipeline.get())));
         }
+        const struct { const char *name; VkFormat format; } passes[] = {
+            { "render pass", VK_FORMAT_R8G8B8A8_UNORM }, { "render pass's format", VK_FORMAT_R16G16B16A16_SFLOAT } };
+        for (const auto &row : passes) {
+            SaidPass pass(onePass(row.format));
+            const RhiOwned<P> pipeline = triangle();
+            pipeline->setRenderPassDescriptor(&pass);
+            out.insert(QLatin1String(row.name), again(pipelineRecipe(pipeline.get())));
+        }
         const B::TextureAndSampler one { m_texture.get(), m_sampler.get() };
         const B::TextureAndSampler two[] = { one, one };
         const B texture = B::sampledTexture(1, B::FragmentStage, m_texture.get(), m_sampler.get());
@@ -598,14 +657,9 @@ public:
         compute->setShaderStage({ QRhiShaderStage::Compute, shaderFrom(storage_clear_comp_qsb, storage_clear_comp_qsb_size) });
         compute->setShaderResourceBindings(m_storeSet.get());
         out.insert(QStringLiteral("compute"), again(pipelineRecipe(compute.get())));
-        const PipelineRecipe mesh = meshRecipe();
-        out.insert(QStringLiteral("mesh"), again(mesh));
-        PipelineRecipe other = mesh;
-        other.mesh.maxPrimitives += 1;
-        out.insert(QStringLiteral("mesh limits"), again(other));
-        other = mesh;
-        other.task.valid = other.task.task = true;
-        out.insert(QStringLiteral("mesh task"), again(other));
+        out.insert(QStringLiteral("mesh"), again(meshRecipe({ stageHead(false) })));
+        out.insert(QStringLiteral("mesh limits"), again(meshRecipe({ stageHead(false, 127) })));
+        out.insert(QStringLiteral("mesh task"), again(meshRecipe({ stageHead(false), stageHead(true) })));
         return out;
     }
 
@@ -627,7 +681,7 @@ public:
         other = plain;
         other.backend = int(QRhi::Vulkan);
         tell("backend", other);
-        tell("mesh", meshRecipe());
+        tell("mesh", meshRecipe({ stageHead(false) }));
         return out;
     }
 
@@ -675,17 +729,16 @@ public:
         }
         pipelinesUsedBy(this, QByteArrayLiteral("second"));
         taken("held by its user under another label");
-        {
-            const PipelineScope scope(PipelineAsker::Window, QByteArrayLiteral("third"), nullptr);
-            QByteArray told;
-            pipelineUsed(kept.get(), &told);
-            pipelineUsed(kept.get(), &told);
-            taken("used, not made");
-        }
+        const QList<QByteArray> keys { pipelineKey(kept.get()) };
+        pipelinesUsed(keys, QByteArrayLiteral("third"));
+        pipelinesUsed(keys, QByteArrayLiteral("third"));
+        taken("used, not made");
         kept.reset();
         second.reset();
         pipelinesUsedBy(this, QByteArrayLiteral("fourth"));
         taken("gone");
+        pipelinesUsed(keys, QByteArrayLiteral("fifth"));
+        taken("gone, and what it made still used");
         const RhiOwned<P> pipeline = triangle();
         passThrough(pipelineRecipe(pipeline.get()), pipeline.get(), [] { return false; });
         taken("one that failed");
@@ -767,22 +820,28 @@ private:
         return p;
     }
 
-    // The core has no mesh stage of its own: any code stands for one in the bytes.
-    PipelineRecipe meshRecipe() const
+    // The triangle's recipe with a mesh stage, and a task stage where there is one, for its vertex stage.
+    PipelineRecipe meshRecipe(const QList<QByteArray> &stages) const
     {
         const RhiOwned<P> pipeline = triangle();
         PipelineRecipe r = pipelineRecipe(pipeline.get());
         r.kind = PipelineKind::Mesh;
-        const QShaderKey key(QShader::SpirvShader, QShaderVersion(100));
-        for (RecipeStage &stage : r.stages) {
-            stage.spirv = stage.shader.shader(key).shader();
-            stage.shader = QShader();
+        r.input = QRhiVertexInputLayout();
+        RecipeStage &fragment = r.stages.last();
+        fragment.spirv = fragment.shader.shader(QShaderKey(QShader::SpirvShader, QShaderVersion(100))).shader();
+        fragment.shader = QShader();
+        r.stages.removeFirst();
+        for (RecipeBinding &b : r.bindings) {
+            if (b.stages & quint32(B::VertexStage))
+                b.stages ^= quint32(B::VertexStage) | 1u << kMeshStage;
         }
-        r.stages.first().type = kMeshStage;
-        r.mesh.valid = true;
-        r.mesh.localSize[0] = 32;
-        r.mesh.maxVertices = 64;
-        r.mesh.maxPrimitives = 126;
+        for (qsizetype i = 0; i < stages.size(); ++i) {
+            RecipeStage stage;
+            stage.type = i ? kTaskStage : kMeshStage;
+            stage.spirv = stages.at(i);
+            r.stages.append(stage);
+            readMeshStage(stage.spirv, i > 0, i ? &r.task : &r.mesh, &r.why);
+        }
         return r;
     }
 
@@ -791,18 +850,19 @@ private:
         const QByteArray bytes = recipeBytes(recipe);
         PipelineRecipe read;
         QString why = recipe.why;
-        bool same = false;
-        if (!bytes.isEmpty() && readRecipe(bytes, &read, &why)) {
-            QList<QByteArray> packs;
-            for (const RecipeStage &stage : recipe.stages) {
-                if (!stage.spirv.isEmpty())
-                    packs.append(stage.spirv); // a mesh stage comes as bare code, the others are the core's own
-            }
-            if (supplyRecipe(&read, packs, &why))
-                same = remade(read) == bytes;
+        QList<QByteArray> packs;
+        QJsonArray told;
+        for (const RecipeStage &stage : recipe.stages) {
+            if (stage.spirv.isEmpty())
+                continue;                     // the core's own
+            packs.append(stage.spirv);        // a mesh pass's stages come as bare code
+            told.append(hexOf(stage.spirv));
         }
+        const bool same = !bytes.isEmpty() && readRecipe(bytes, &read, &why) && supplyRecipe(&read, packs, &why)
+            && remade(read) == bytes;
         return { { QStringLiteral("key"), hexOf(recipeKey(bytes)) }, { QStringLiteral("again"), same },
-                 { QStringLiteral("bytes"), hexOf(bytes) }, { QStringLiteral("why"), why } };
+                 { QStringLiteral("bytes"), hexOf(bytes) }, { QStringLiteral("packs"), told },
+                 { QStringLiteral("why"), why } };
     }
 
     // The bytes of a pipeline configured from what was read: nothing of them but its bindings is carried over.
@@ -822,10 +882,11 @@ private:
                 p->setShaderResourceBindings(m_storeSet.get());
                 return pipelineRecipe(p.get());
             }
+            SaidPass pass(read.renderPass);
             const RhiOwned<P> p { doorGraphicsPipeline(m_rhi) };
             configurePipeline(read, p.get());
             p->setShaderResourceBindings(m_set.get());
-            p->setRenderPassDescriptor(m_pass.get());
+            p->setRenderPassDescriptor(&pass);
             return pipelineRecipe(p.get());
         }();
         whole.bindings = read.bindings;       // the workshop makes the set from these (pipeline_prime.cpp)

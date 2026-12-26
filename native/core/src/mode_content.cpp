@@ -6342,6 +6342,7 @@ void ModeContent::releaseFront(GpuTexture &texture)
     }
     texture.frontService.reset();
     texture.frontOutput = 0;
+    texture.fieldPipelines.clear();
     texture.generation = 0;
     texture.bytes = 0;
     ++m_textureObjects;
@@ -6553,8 +6554,12 @@ void ModeContent::adoptImport(GpuTexture &gpu, RhiOwned<QRhiTexture> imported, c
     gpu.generation = job.generation;
     gpu.chainPending = job.mips;              // ABI 35: its levels by the box kernel in this record
     gpu.bytes = job.recipe ? job.fieldOutputs[o].bytes : job.outputBytes;
-    if (job.recipe)
+    gpu.fieldPipelines = job.pipelines;
+    if (job.recipe) {
         ++m_report.fieldsCommitted;
+        if (job.label != m_source->label())
+            m_toldLabel.clear();              // it was told under the label it was asked for with: this one's too
+    }
     g_liveTextures.fetchAndAddRelaxed(1);
     g_textureBytes.fetchAndAddRelaxed(gpu.bytes);
     ++m_textureObjects;
@@ -6856,10 +6861,12 @@ void ModeContent::recordFieldsInFrame(QRhi *rhi, QRhiCommandBuffer *cb, QRhiReso
             ok = m_fieldRecorder.record(rhi, cb, *recipe, input ? input->texture.get() : nullptr, updates, &outputs,
                                         &why);
         }
-        if (ok)
+        if (ok) {
             ++m_report.fieldsInFrame;
-        else
+            pipelinesUsed(outputs.pipelines, m_source->label());
+        } else {
             ++m_report.fieldFailures;
+        }
         for (GpuTexture &gpu : m_textures) {
             if (gpu.field != recipe || gpu.candidate != generation || !gpu.fieldInFrame)
                 continue;
@@ -6867,6 +6874,7 @@ void ModeContent::recordFieldsInFrame(QRhi *rhi, QRhiCommandBuffer *cb, QRhiReso
                 const int o = qBound(0, gpu.fieldOutput, int(recipe->outputs.size()) - 1);
                 releaseFront(gpu);            // the field it replaces (the previous run's), at once or to the retire list
                 gpu.texture = std::move(outputs.textures[o]);
+                gpu.fieldPipelines = outputs.pipelines;
                 gpu.generation = generation;
                 gpu.bytes = recipe->outputBytes(o);
                 gpu.chainPending = false;
@@ -10187,6 +10195,8 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
         if (m_toldLabel != m_source->label()) {
             m_toldLabel = m_source->label();
             pipelinesUsedBy(this, m_toldLabel);
+            for (const GpuTexture &gpu : m_textures)
+                pipelinesUsed(gpu.fieldPipelines, m_toldLabel); // the job thread's recorder holds those
         }
     }
     const bool draw = m_draw && withPasses && !warming; // packed by keepsTarget for this record

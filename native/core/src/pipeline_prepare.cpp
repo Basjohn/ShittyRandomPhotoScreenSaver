@@ -5,6 +5,7 @@
 #include "vulkan_context.h"
 
 #include <rhi/qrhi.h>
+#include <rhi/qrhi_platform.h>
 
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QThread>
@@ -18,7 +19,8 @@ namespace {
 struct Preparer                               // the members go from the last to the first
 {
     const QThread *thread = nullptr;
-    std::unique_ptr<VulkanDevice> device;
+    QJsonObject head;
+    std::unique_ptr<VulkanDevice> device;     // none: the Null backend's
     std::unique_ptr<QRhi> rhi;
     std::unique_ptr<PrimeWorkshop> workshop;
 };
@@ -38,36 +40,59 @@ bool mine(QString *error)
     return true;
 }
 
-} // namespace
-
-QJsonObject openPipelinePreparer(QString *error)
+bool openVulkan(Preparer *preparer, QString *error)
 {
-    if (g_preparer)
-        return mine(error) ? pipelineHeadJson(g_preparer->device->device()) : QJsonObject();
     DeviceAdmission admission;
     if (!processVulkanInstance()) {
         *error = QStringLiteral("no Vulkan process instance: it is made before the preparer");
-        return {};
+        return false;
     }
     if (!admitDevice(&admission, error))
-        return {};
-    auto preparer = std::make_unique<Preparer>();
-    preparer->thread = QThread::currentThread();
+        return false;
     preparer->device = VulkanDevice::create(admission, error);
     if (!preparer->device)
-        return {};
+        return false;
     JobDevice on;
     on.instance = processVulkanInstance();
     on.physicalDevice = preparer->device->physicalDevice();
     on.device = preparer->device->device();
     QJsonObject facts;
     qsizetype fileBytes = 0;
-    preparer->rhi = createServiceRhi(on, preparer->device->family(), 0, QString(), &facts, &fileBytes, error);
+    QVulkanDeviceFunctions *functions = nullptr;
+    preparer->rhi = createServiceRhi(on, preparer->device->family(), 0, QString(), &facts, &fileBytes, &functions,
+                                     error);
     if (!preparer->rhi)
+        return false;
+    preparer->workshop = std::make_unique<PrimeWorkshop>(preparer->rhi.get(), functions);
+    preparer->head = pipelineHeadJson(on.device);
+    return true;
+}
+
+bool openNull(Preparer *preparer, QString *error)
+{
+    QRhiNullInitParams params;
+    preparer->rhi.reset(QRhi::create(QRhi::Null, &params));
+    if (!preparer->rhi) {
+        *error = QStringLiteral("no Null QRhi");
+        return false;
+    }
+    preparer->workshop = std::make_unique<PrimeWorkshop>(preparer->rhi.get(), nullptr);
+    preparer->head.insert(QStringLiteral("backend"), QStringLiteral("null"));
+    return true;
+}
+
+} // namespace
+
+QJsonObject openPipelinePreparer(bool nullBackend, QString *error)
+{
+    if (g_preparer)
+        return mine(error) ? g_preparer->head : QJsonObject();
+    auto preparer = std::make_unique<Preparer>();
+    preparer->thread = QThread::currentThread();
+    if (!(nullBackend ? openNull(preparer.get(), error) : openVulkan(preparer.get(), error)))
         return {};
-    preparer->workshop = std::make_unique<PrimeWorkshop>(preparer->rhi.get());
     g_preparer = preparer.release();
-    return pipelineHeadJson(on.device);
+    return g_preparer->head;
 }
 
 bool prepareRecipe(const ListedRecipe &listed, PreparedRecipe *out, QString *error)
@@ -76,7 +101,7 @@ bool prepareRecipe(const ListedRecipe &listed, PreparedRecipe *out, QString *err
         return false;
     *out = {};
     PipelineRecipe recipe;
-    if (!readRecipe(listed.recipe, &recipe, &out->why)
+    if (!readListed(listed, &recipe, &out->why)
         || !g_preparer->workshop->supply(&recipe, listed.packs, &out->why))
         return true;
     QElapsedTimer timer;

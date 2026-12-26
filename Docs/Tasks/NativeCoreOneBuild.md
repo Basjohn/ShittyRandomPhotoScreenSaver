@@ -312,29 +312,33 @@ compiles (11.3 s together) ran on the compile threads, none in the window's fram
 service and device-loss checks pass, and each of the ten modes draws.
 
 **Its audit (26 Dec): nothing breaks what the product does.** Threads, lifetimes, twins, the key, parity and debt are
-sound. Before the app hands over its first list, in one small change of the core:
+sound. Before the app hands over its first list, in one small change of the core (ABI 93, written on 26 December; its
+module is not built yet, so nothing of it has run):
 
-- [ ] **A recipe from outside is believed about its own shaders.** `readRecipe` lets every kind carry any stage, also
-      twice, and the capabilities and mesh limits come from the bytes, never compared with the code that is found, so
-      one changed word lets a shader the card cannot do reach the driver. Each kind only its own stages, each once; the
-      code found decides what is asked of the card; a list's entry carries its key and is refused when the bytes hash
-      to another.
-- [ ] **Lists fill the compile threads' cache files.** `savePipelineCache` has no limit, and the next start throws away
-      a file over 32 MB, with what the modes had in it. Lists compile without a file, or a blob over the limit is not
-      written.
-- [ ] A second label is not told of its field's keys (`pipelinesUsedBy` finds only what belongs to the content); a
-      dropped list keeps its packs until its ticket is given back; stand-ins that fail say "failed" though the driver
-      was never asked; `_listed` in `rendering/native/pipelines.py` turns a single pack into zero bytes.
-- [ ] The device's function table is fetched once when a compile thread is set up, not in every mesh layout, outside the
-      lock of the instance that all windows share.
-- [ ] **Tests that would fail if it were wrong, without a card:** the render pass in the key, a mesh pass handed to the
-      compile threads, damaged recipes all the way to `supply`, a stop with a list in flight, the preparer's thread.
-- [ ] `pipeline_door_check.py --rounds prepare` looks for the prepared pipelines in a program that ran before them,
-      which no driver answers ([measured](Design/Shader_Preparation.md#what-was-measured-first)): it must start a new
-      one. Its two `is_found_by_the_next_window` checks fail until then; a new program finds them in 9 ms instead of
-      525.
+- [~] **A recipe from outside was believed about its own shaders:** any kind with any stage, also twice, and the
+      capabilities and mesh limits as the bytes said, so one changed word let a shader the card cannot do reach the
+      driver. Now each kind has only its own stages, each once, and what goes with them; the entry points, capabilities
+      and limits are read from the code that is found, and any difference is a skip with its reason. A list's entry
+      carries its key and is refused when the bytes hash to another.
+- [~] **Lists filled the compile threads' cache files,** and the next start throws away a file over 32 MB, with what
+      the modes had in it. A list compiles on a device object of its own that keeps no file, and which goes when no list
+      waits. The other way, not writing what is over the limit, would have lost the modes' own entries of that run. What
+      a list compiles is in the driver's store, where the next program looks.
+- [~] A label is told of its field's keys, whoever made the field and whenever the label comes. A dropped list lets go
+      of its packs at once, and each entry's go once its shaders are found. What fails before the driver was asked says
+      "skipped". `rendering/native/pipelines.py` hands a list on as it is, and the core refuses a wrong type.
+- [~] The device's function table is fetched once when a compile thread is set up, under the lock of the instance that
+      all windows share.
+- [~] **Tests that fail if it is wrong, without a card:** the render pass in the key, a mesh pass handed to the compile
+      threads, damaged and lying recipes all the way (the preparer runs on Qt's Null backend for them), a stop with a
+      list in flight, a listed compile that fails, the preparer's thread.
+- [~] `pipeline_door_check.py --rounds prepare` looked for the prepared pipelines in a program that ran before them,
+      which no driver answers ([measured](Design/Shader_Preparation.md#what-was-measured-first)). It starts a new one.
 - [ ] The app's end must not wait for a list's compile: it is the app's part of the design (its end by
       `pipelines_in_flight`), and comes before the first list too.
+
+**For the lead:** `tests/test_native_core_pipelines.py` and `tests/test_native_core_jobs.py` on the new module, then on
+the card `pipeline_door_check.py`, all rounds, and `job_service_check.py --rounds swap lifetime`.
 
 ## What every step owes
 

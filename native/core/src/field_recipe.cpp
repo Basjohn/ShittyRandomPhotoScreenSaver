@@ -490,22 +490,35 @@ bool FieldRecorder::ensurePlaceholders(QRhi *rhi, QString *error)
     return true;
 }
 
-QRhiComputePipeline *FieldRecorder::pipelineFor(QRhi *rhi, const FieldRecipe &recipe, const FieldDispatch &d,
-                                                QString *error)
+// A dispatch's shape: the pack, its block's binding and every binding's place and kind (a layout compares kinds, not
+// resources), so one pipeline serves every dispatch of that shape in every record.
+static quint64 shapeOf(const FieldRecipe &recipe, const FieldDispatch &d)
 {
-    // The key: the pack, its block's binding and every binding's place and kind (a layout compares kinds, not
-    // resources), so one pipeline serves every dispatch of that shape in every record.
     quint64 key = recipe.packKeys.at(d.pack) ^ (quint64(d.blockBinding + 1) * 0x9e3779b97f4a7c15ull);
     for (const FieldBinding &b : d.bindings)
         key = (key ^ (quint64(b.binding) << 8 | quint64(quint8(bindingKind(b))))) * 1099511628211ull;
+    return key;
+}
+
+QRhiComputePipeline *FieldRecorder::held(quint64 shape) const
+{
     for (int i = 0; i < m_pipeCount; ++i) {
-        if (m_pipes[i].key == key) {
-            pipelineUsed(m_pipes[i].pipeline.get(), &m_pipes[i].toldLabel);
+        if (m_pipes[i].key == shape)
             return m_pipes[i].pipeline.get();
-        }
     }
-    if (m_pipeCount >= kMaxPipelines)
-        releasePipes();                      // bounded: a recorder keeps the shapes of the fields it records
+    return nullptr;
+}
+
+QRhiComputePipeline *FieldRecorder::pipelineFor(QRhi *rhi, const FieldRecipe &recipe, const FieldDispatch &d,
+                                                QString *error)
+{
+    const quint64 key = shapeOf(recipe, d);
+    if (QRhiComputePipeline *made = held(key))
+        return made;
+    if (m_pipeCount >= kMaxPipelines) {
+        *error = QStringLiteral("a field of more than %1 shapes").arg(kMaxPipelines);
+        return nullptr;
+    }
     const QRhiShaderResourceBinding::StageFlags cs = QRhiShaderResourceBinding::ComputeStage;
     QList<QRhiShaderResourceBinding> layout;
     if (d.blockBinding >= 0)
@@ -524,7 +537,6 @@ QRhiComputePipeline *FieldRecorder::pipelineFor(QRhi *rhi, const FieldRecipe &re
     }
     Pipe &pipe = m_pipes[m_pipeCount];
     pipe.key = key;
-    pipe.toldLabel.clear();
     pipe.layout.reset(rhi->newShaderResourceBindings());
     pipe.layout->setBindings(layout.cbegin(), layout.cend());
     pipe.pipeline.reset(doorComputePipeline(rhi));
@@ -564,6 +576,16 @@ bool FieldRecorder::record(QRhi *rhi, QRhiCommandBuffer *cb, const FieldRecipe &
     }
     if (!ensurePlaceholders(rhi, error))
         return false;
+    // Bounded: a recorder keeps the shapes of the fields it records. Room is made here and never inside the record, whose
+    // earlier dispatches hold their pipelines by pointer.
+    QList<quint64> missing;
+    for (const FieldDispatch &d : recipe.dispatches) {
+        const quint64 shape = shapeOf(recipe, d);
+        if (!held(shape) && !missing.contains(shape))
+            missing.append(shape);
+    }
+    if (m_pipeCount + missing.size() > kMaxPipelines)
+        releasePipes();
     // The images of this record (each sampled where it is an output; QRhi tracks them from creation).
     RhiOwned<QRhiTexture> images[kMaxFieldImages];
     for (int n = 0; n < int(recipe.images.size()) && n < kMaxFieldImages; ++n) {
@@ -605,6 +627,8 @@ bool FieldRecorder::record(QRhi *rhi, QRhiCommandBuffer *cb, const FieldRecipe &
         QRhiComputePipeline *pipeline = pipelineFor(rhi, recipe, d, error);
         if (!pipeline)
             return false;
+        if (!pipelines.contains(pipeline))
+            out->pipelines.append(pipelineKey(pipeline));
         pipelines.append(pipeline);
         QByteArray key;
         key.append(reinterpret_cast<const char *>(&d.pack), sizeof(d.pack));

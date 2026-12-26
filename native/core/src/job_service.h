@@ -42,7 +42,10 @@
 // - ABI 92: a list (RecipeList, submitList) is compiled by the prime threads too, and gives way: they take one of its
 //   recipes only while no unit of a content's waits, and never with the last of them that is free, so the next build
 //   finds a thread. A service with fewer than two prime threads takes none. A list is dropped by its owner, and by a
-//   window that goes. The app's lists go to one service of the process (submitRecipeList), named by a ticket.
+//   window that goes. The app's lists go to one service of the process (submitRecipeList), named by a ticket. ABI 93:
+//   a prime thread compiles them on a second QRhi of its own, which keeps no file and goes once no list waits: the
+//   threads' files have a limit past which all in them is lost, and are the contents' alone; what a list compiles is in
+//   the driver's store.
 //
 // The backend is an interface (JobBackend) so the service's thread, latch and cancellation run GPU-free under a scripted
 // backend (jobServiceSelfTestJson: tests/test_native_core_jobs.py); the product's backend is the QRhi upload
@@ -67,6 +70,7 @@
 
 #include <memory>
 
+class QVulkanDeviceFunctions;
 class QVulkanInstance;
 
 namespace srpss_core {
@@ -164,6 +168,7 @@ public:
     int nativeLayout = 0;      // VkImageLayout the job left it in
     qint64 outputBytes = 0;    // every level (a field job: every output)
     JobOutput fieldOutputs[kMaxFieldOutputs]; // ABI 43: a field job's, in its recipe's output order (outputId the first)
+    QList<QByteArray> pipelines;              // ABI 93: a field job's: what made them (FieldOutputs::pipelines)
     QString error;             // failed: why
 
     // Times (ns on one monotonic clock): submitted (consumer), started, recorded (submitted to the GPU), completed (the
@@ -194,9 +199,11 @@ class PrimeBackend
 public:
     virtual ~PrimeBackend() = default;
     virtual bool setUp(QString *error) = 0;
-    // ABI 92: a listed recipe checked against the device and its shaders found (PrimeWorkshop::supply).
+    // ABI 92: a listed recipe's shaders found and what they ask checked against the device (PrimeWorkshop::supply).
     virtual bool supply(ListedUnit *unit, QString *why) = 0;
     virtual bool prime(const PipelineRecipe &recipe, bool *skipped, QString *error) = 0; // as JobBackend::prime
+    // ABI 93: no list waits any more: whatever this thread held for them alone goes.
+    virtual void endLists() {}
     virtual void save() {}      // as JobBackend::save, its own file; never called after a device loss
     virtual void tearDown() = 0; // one prime thread at a time, the job thread gone
     virtual QJsonObject stateJson() const = 0;
@@ -278,10 +285,11 @@ struct JobDevice
 std::unique_ptr<JobBackend> createRhiUploadBackend(const JobDevice &device);
 // A QRhi of the core's own on the module's device and one of its queues, the pipeline cache file it starts from loaded
 // (empty: none); null with the reason. `facts`: the report (create_ms, the queue, pipeline_cache_load); `fileBytes`: the
-// size of the blob the file held.
+// size of the blob the file held; `functions`: the device's, looked up here once for the thread's life (the instance's
+// table of them is every window's, and this is where threads take turns at it).
 std::unique_ptr<QRhi> createServiceRhi(const JobDevice &device, quint32 family, quint32 queueIndex,
                                        const QString &cacheFile, QJsonObject *facts, qsizetype *fileBytes,
-                                       QString *error);
+                                       QVulkanDeviceFunctions **functions, QString *error);
 
 // Process-wide counts (the destruction barrier's reading, lifecycle proofs).
 struct JobCounts

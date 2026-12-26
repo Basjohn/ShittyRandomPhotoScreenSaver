@@ -1129,6 +1129,7 @@ private:
         qint64 bytes = 0;
         std::shared_ptr<JobService> frontService; // an imported front: its output's service and id
         quint64 frontOutput = 0;
+        QList<QByteArray> fieldPipelines;    // ABI 93: a field's front: what made it, by its keys (pipeline_door.h)
         quint64 candidate = 0;               // the image the candidate carries (0: none)
         std::shared_ptr<UploadJob> job;      // a job in flight for it
         std::shared_ptr<JobService> jobService;

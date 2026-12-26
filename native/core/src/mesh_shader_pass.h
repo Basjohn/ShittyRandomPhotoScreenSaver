@@ -38,8 +38,9 @@ bool readMeshStage(const QByteArray &spirv, bool task, MeshStageInfo *out, QStri
 bool meshShadersAvailable(QRhi *rhi, QString *why);
 // Whether it draws these stages: what they ask against its limits. `task` may be none (not valid).
 bool meshStagesFit(QRhi *rhi, const MeshStageInfo &mesh, const MeshStageInfo &task, QString *why);
-// The two layouts a mesh recipe's pipeline is made with. False with the reason; what stands then is the caller's to
-// destroy, as it is after true.
+// The two layouts a mesh recipe's pipeline is made with, through the device's `functions`: a compile thread's were
+// fetched when it was set up, because the instance that looks them up is every window's (createServiceRhi, job_service.h).
+// False with the reason; what stands then is the caller's to destroy, as it is after true.
 struct MeshPipelineLayout
 {
     quint64 device = 0;
@@ -47,7 +48,8 @@ struct MeshPipelineLayout
     quint64 setLayout = 0;
     quint64 layout = 0;
 };
-bool makeMeshPipelineLayout(QRhi *rhi, const PipelineRecipe &recipe, MeshPipelineLayout *out, QString *why);
+bool makeMeshPipelineLayout(QRhi *rhi, QVulkanDeviceFunctions *functions, const PipelineRecipe &recipe,
+                            MeshPipelineLayout *out, QString *why);
 // A twin's layouts and its pipeline (0: none): nothing was ever recorded with them, so they go at once.
 void destroyMeshTwin(const MeshPipelineLayout &layout, quint64 pipeline);
 // The process's counts: draws, workgroups started, pipelines made, passes that drew their vertex form instead.

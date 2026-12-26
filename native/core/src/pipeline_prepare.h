@@ -6,6 +6,8 @@
 //   (vulkan_context.h) and with it Qt's application object; the device is chosen as a windowless host's is.
 // - It compiles on Qt's own queue of that device, on which nothing is submitted, so a card with one queue will do.
 // - One recipe a call, checked, supplied and made as a compile thread does it for a list (PrimeWorkshop, pipeline_prime.h).
+// - On Qt's Null backend (a harness's, ABI 93) the same steps need no device and no driver, so what a damaged recipe
+//   meets is tested without a card (tests/test_native_core_pipelines.py).
 #pragma once
 
 #include "pipeline_prime.h"
@@ -15,8 +17,8 @@
 
 namespace srpss_core {
 
-// The head of the lists that hold here (pipelineHeadJson), or empty with the reason. An open one is kept.
-QJsonObject openPipelinePreparer(QString *error);
+// The head of the lists that hold here (pipelineHeadJson), or empty with the reason. An open one is kept, whichever.
+QJsonObject openPipelinePreparer(bool nullBackend, QString *error);
 
 struct PreparedRecipe
 {

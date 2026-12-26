@@ -11,9 +11,11 @@
 //   the same in every process and at every start. A change of the fields raises kRecipeForm.
 // - Beside it stays the fast `key`, of the shaders alone and of this process: two recipes of one are never compiled at
 //   the same time (job_service.h).
-// - A recipe read from bytes is `foreign`: another card may have written it, so its needs are checked against this one
-//   before the driver is asked (recipeFits). It holds the shaders' names until supplyRecipe finds their code, in the
-//   packs given or among the core's own shaders, which are in no pack.
+// - A recipe read from bytes is `foreign` and holds its shaders' names alone. Nothing of it is believed (ABI 93): it
+//   reads only as a kind with its own stages, each once, and what goes with them; supplyRecipe finds the code by its
+//   name, in the packs given or among the core's own shaders, which are in no pack, and reads the entry points, the
+//   capabilities and the mesh limits from the code itself. A recipe that says anything else of its code is refused, so
+//   what is then asked of this card (recipeFits) is what the driver would really get.
 // Pure functions, any thread.
 #pragma once
 
@@ -101,7 +103,7 @@ struct PipelineRecipe
     QRhiGraphicsPipeline::PolygonMode polygonMode = QRhiGraphicsPipeline::Fill;
     QRhiVertexInputLayout input;
     QList<quint32> renderPass;               // QRhiRenderPassDescriptor::serializedFormat(); OpenGL's is empty
-    // The mesh kind: what its stages ask of the device's limits.
+    // The mesh kind: what its stages ask of the device's limits, as their code says it.
     MeshStageInfo mesh;
     MeshStageInfo task;                      // valid: it has one
     // The shaders' fast hash (0: not known yet, or a self-test's that matches nothing).
@@ -120,11 +122,13 @@ void keyRecipe(PipelineRecipe *recipe);
 // The bytes (empty: the recipe is unusable) and their key (32 bytes).
 QByteArray recipeBytes(const PipelineRecipe &recipe);
 QByteArray recipeKey(const QByteArray &bytes);
-// False with the reason: another form, cut short, or a value no pipeline has. The shaders are names alone.
+// False with the reason: another form, cut short, a value no pipeline has, or values no pipeline has together. The
+// shaders are names alone.
 bool readRecipe(const QByteArray &bytes, PipelineRecipe *out, QString *why);
 // What an owner of a list needs of a recipe: its kind and backend, its shaders' names, what it asks of a card.
 QJsonObject recipeJson(const PipelineRecipe &recipe);
 // The code of every shader a read recipe names: from `packs` (a .qsb or a stage's bare SPIR-V each), else the core's own.
+// False with the reason: nobody holds one, or it is not what the recipe says of it.
 bool supplyRecipe(PipelineRecipe *recipe, const QList<QByteArray> &packs, QString *why);
 // Whether this QRhi's device can compile it, asked of the device's facts and never of the driver.
 bool recipeFits(QRhi *rhi, const PipelineRecipe &recipe, QString *why);

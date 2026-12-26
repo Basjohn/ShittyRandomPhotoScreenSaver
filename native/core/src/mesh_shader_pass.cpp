@@ -254,16 +254,17 @@ bool meshStagesFit(QRhi *rhi, const MeshStageInfo &mesh, const MeshStageInfo &ta
         && !over("mesh's triangles", mesh.maxPrimitives, limit("max_mesh_output_primitives"));
 }
 
-bool makeMeshPipelineLayout(QRhi *rhi, const PipelineRecipe &recipe, MeshPipelineLayout *out, QString *why)
+bool makeMeshPipelineLayout(QRhi *rhi, QVulkanDeviceFunctions *functions, const PipelineRecipe &recipe,
+                            MeshPipelineLayout *out, QString *why)
 {
     const QRhiVulkanNativeHandles *handles = handlesOf(rhi);
     *out = MeshPipelineLayout();
-    out->device = handles ? raw(handles->dev) : 0;
-    out->functions = handles && handles->inst ? handles->inst->deviceFunctions(handles->dev) : nullptr;
-    if (!out->functions) {
+    if (!handles || !functions) {
         *why = QStringLiteral("mesh shaders need the Vulkan backend");
         return false;
     }
+    out->device = raw(handles->dev);
+    out->functions = functions;
     QVarLengthArray<VkDescriptorSetLayoutBinding, 24> entries;
     for (const RecipeBinding &b : recipe.bindings) {
         VkDescriptorSetLayoutBinding entry = {};
@@ -427,11 +428,11 @@ bool MeshShaderPass::prepare(QRhi *rhi, const MeshPipelineState &state, QString 
         release(0);
         return true;
     };
-    if (!makeMeshPipelineLayout(rhi, recipe, &m_made, error)) {
+    QVulkanDeviceFunctions *const functions = handles->inst->deviceFunctions(device);
+    if (!makeMeshPipelineLayout(rhi, functions, recipe, &m_made, error)) {
         release(0);
         return false;
     }
-    QVulkanDeviceFunctions *const functions = m_made.functions;
     const VkDescriptorSetLayout setLayout = vk<VkDescriptorSetLayout>(m_made.setLayout);
     QVarLengthArray<VkDescriptorPoolSize, 3> sizes;
     const VkDescriptorType types[3] = { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,

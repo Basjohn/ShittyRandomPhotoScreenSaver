@@ -197,3 +197,14 @@ def test_native_mode_hands_the_field_and_the_ready_listener_to_the_module():
     assert json.loads(recipe_json) == recipe
     assert without[4] is None and without[5] == (0, 0) and without[7] == 0
     assert ready == ("ready", (7, callback)) and cleared == ("ready", (7, None))
+
+
+def test_a_recorder_makes_room_before_a_record_and_never_inside_it():
+    """A record holds the pipelines of its earlier dispatches by pointer: one that let them all go halfway (26 Dec) would
+    hand the driver freed ones. Read from the source: nothing can fill a recorder with 33 shapes without a card."""
+    source = (Path(__file__).resolve().parents[1] / "native/core/src/field_recipe.cpp").read_text(encoding="utf-8")
+    makes = source.split("QRhiComputePipeline *FieldRecorder::pipelineFor(", 1)[1].split("\n}\n", 1)[0]
+    record = source.split("bool FieldRecorder::record(", 1)[1].split("\n}\n", 1)[0]
+    assert "releasePipes()" not in makes and "m_pipeCount >= kMaxPipelines" in makes
+    assert record.count("releasePipes()") == 1
+    assert record.index("releasePipes()") < record.index("pipelineFor(")
