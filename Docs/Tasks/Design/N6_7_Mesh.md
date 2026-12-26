@@ -161,7 +161,7 @@ later mesh gets from it.
 - [ ] **The core learns what the ice asks for.** Its builder lists what a mesh pass cannot do today with what each would
   bring in picture or time (first candidates: a texture read in the task or mesh stage, tiles hidden by nearer ones
   dropped, a depth-only first run). What is worth it goes into the core's line of the plan at once.
-- [~] **A new mesh pass may stand alone** (ABI 95): until then the core demanded a vertex form beside each. A pass that
+- [x] **A new mesh pass may stand alone** (ABI 95): until then the core demanded a vertex form beside each. A pass that
       has one, as the stones do, keeps it.
 - [ ] **The gain goes back to the stones,** still over their ceiling of 1 ms. ABI 95 gave them one pipeline fewer and
   no time; what they need is in [their own list](#stones-its-first-use).
@@ -170,17 +170,17 @@ later mesh gets from it.
 
 The list of the ice's builder, weighed by the lead (26 Dec). One job and one build (ABI 95), proved on Windows the same
 day under the validation layer with its shader-access checks, which see a barrier missing before a mesh or task stage
-(`mesh_shader_check.py`, 214 checks, `.artifacts/evidence/native_core/mesh_shaders/20261226_abi95_barriers`), not yet in
-Debian; [what a mesh pass may ask for](#what-a-mesh-pass-may-ask-for) says how each is used.
+(`mesh_shader_check.py`, 214 checks, `.artifacts/evidence/native_core/mesh_shaders/20261226_abi95_barriers`), and in
+main since then; [what a mesh pass may ask for](#what-a-mesh-pass-may-ask-for) says how each is used.
 
-- [~] **A mesh pass without a vertex form.** A dead shader and its pipeline go; the stones keep theirs.
-- [~] **The GPU's time for each pass inside a scene run.** The timer named the whole run by its first pass,
+- [x] **A mesh pass without a vertex form.** A dead shader and its pipeline go; the stones keep theirs.
+- [x] **The GPU's time for each pass inside a scene run.** The timer named the whole run by its first pass,
   so plates and water could not be told apart. First in the job: the next two are judged by it.
-- [~] **A depth-only first run of the same mesh,** so that hidden ice is never shaded. The stones lose by it
+- [x] **A depth-only first run of the same mesh,** so that hidden ice is never shaded. The stones lose by it
   and do without.
-- [~] **A texture read in the task and mesh stages** (made ready for them, not only for fragments): outlines from a
+- [x] **A texture read in the task and mesh stages** (made ready for them, not only for fragments): outlines from a
   stored pattern in place of noise, and the Ice Sheet setting draws the plates back by the map.
-- [~] **Values for each triangle to the pixels:** a body's number goes once, not with every corner.
+- [x] **Values for each triangle to the pixels:** a body's number goes once, not with every corner.
 
 These wait until the timer shows that they pay:
 

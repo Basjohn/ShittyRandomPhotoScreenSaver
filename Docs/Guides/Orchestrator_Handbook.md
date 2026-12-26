@@ -680,6 +680,13 @@ still never shows a window.
   - *It takes away what it replaces,* in the same change: the old way, its switch, its tests, its page. Two ways for one
     thing are a debt, and a branch that leaves them is not done.
   - *Both systems,* Windows and Linux, from one body wherever the system does not force two.
+  - *Windows carries the proof, Linux gets its build and one short check* (operator, 26 Dec). It has to work there, but
+    it is not tested nearly as much: the Linux module builds on GitHub with its own tests, and Debian loads it once and
+    draws one frame. More only for code that is Linux's own (its windows, its sound, its files). A Debian run never
+    holds up a merge. The same for the audio core.
+  - *Each proof runs once,* on the rounds and tests that the change can break, and again only if the code changed since.
+    A builder's passed run is not repeated by the lead; the lead looks at the drawn frames and runs the named tests on
+    the merged tree.
   - *What stays costly is not the build but the proof:* a new module draws real frames before anyone takes it. It is
     copied into `release/` of main in the same step as the merge, and into an open worktree together with main's merge
     there, never before: a tree refuses a module whose number is not its own, so a copy put there early stops every run

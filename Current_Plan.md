@@ -212,10 +212,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        the next display's was being made could stop both for good, on any NVIDIA card with two displays (52 devices made
        beside it: none hangs, no frame is only enlarged). The compile threads keep their usual priority: at the lowest
        one a list made as many frames late beside a playing Visualizer (68 and 68 of some 3,300, before 68 and 85).
-    4. [~] [What the ice asks of the mesh pass](Docs/Tasks/Design/N6_7_Mesh.md#what-the-core-learns-next), one build: it
-       stands alone, its time is told for each pass, a depth-only first run, a texture and values for each triangle.
-       With it: [DLSS on offer where the driver lacks what it needs](Docs/Tasks/SideDefects.md). Built and proved on
-       Windows 26 Dec (ABI 95); six tests in Debian are owed. The stones gain no time by it.
+    4. [x] [What the ice asks of the mesh pass](Docs/Tasks/Design/N6_7_Mesh.md#what-the-core-learns-next): it stands
+           alone, its time is told for each pass, a depth-only first run, a texture and values for each triangle. In
+           main since 26 Dec (ABI 95), read by an auditor. With it DLSS is no longer on offer where the driver lacks
+           what it needs.
     5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
        every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
        after; the picture stays the same. With them [the upscalers that do not
@@ -254,8 +254,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     8. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
     1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
-    2. [ ] The searching job for damaged files (the same page, E1; a builder since 26 Dec): before the core ships in
-           every product with step 5.
+    2. [~] The searching job for damaged files (the same page, E1): in main since 26 Dec. Its first long search went
+           through 1.97 million files and found three faults in FLAC and ALAC, all mended. The next search has to come
+           out empty before the core ships in every product with step 5.
     3. [ ] Quiet evenings.
     4. [ ] One fixed level of every song for the Visualizers.
     5. [ ] [FFmpeg leaves all
