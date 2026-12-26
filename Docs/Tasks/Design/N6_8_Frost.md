@@ -90,6 +90,12 @@ surface and the floating pieces are good and stay as they are; the film on the b
    - [ ] On the beat at 28.4 s of the song the large bubble's swelling changes a hundredth of the picture by up to 82 %
      within a tenth of a second, once. The ceiling does not take part (11 %). Known since the eighth round; reactivity
      is not touched without the operator's word.
+   - [ ] *A whole bubble dims and comes back* (found 26 Dec, older than the open bowls): the large low ball of the
+     orbit's view 7 loses about a third of its light and has it back within .65 s, from 12 s on. No strobe, but it draws
+     the eye. Ruled out by reading: for a ball alone the fade near the lens takes its steady size (`aLensRadius`), so
+     swelling cannot do it. Look first at whether that ball belongs to a fused group there: a group's fade
+     (`lensFade` in `extruded_bubble_glass_glsl.py`) takes the size that swells with the music, and it should take the
+     steady one too. Mend it by the size it reads, never by easing the swelling.
 
 **Asked for next on the bubbles (operator, 26 Dec, after the orbit of round nine):** the tall bowls on the large
 bubbles, which read as one solid pale sheet low down, open into finer branches. This must not cost the ice as a whole:
