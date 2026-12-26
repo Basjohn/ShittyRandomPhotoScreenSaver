@@ -480,6 +480,13 @@ ran beside it).
   which now have bubbles and grains passing before them, turn more than twice, at most 2.88 times.
 - With the ice off all 82 programs and 12 presets are the same as on the main branch.
 
+**The light of the floes is closed (operator, 26 Dec):** it is extremely important to them and is not to be ruined.
+Nobody changes how the floes are lit, by the sun or elsewhere, without their word: not to come nearer to the mock, not
+for more contrast, not for speed. Where the list below names pale, hazy or flat floes, that is a remark and not a task.
+
+**At work (from 26 Dec):** the big near floes' edges, as geometry only: thinner, broken rims and flatter bellies under
+the light as it is. A shape that costs any of the light is dropped.
+
 **Open, worst first.** Round the sun the floes are pale and hazy; the mock's stay dark with hard white lines, and have
 deep water between them. The far floes under the sun are flat, faint patches. The mock's floes are cut finer, with
 thinner edges that glow. The strongest glints on the water are still flat, like scraps of paper. Some floes' lines are a
