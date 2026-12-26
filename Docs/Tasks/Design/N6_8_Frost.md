@@ -602,6 +602,9 @@ was to them not perfect and the right direction.
 The operator (26 Dec, evening) had seen round two: generally good, into main as a checkpoint, and refined from there,
 not danced over. Their list, in the order it is worked:
 
+*What a preset can do, the Studio can do* (operator, 26 Dec): nothing below is fixed up inside this preset. Each part
+gets its control, works live and in every preset, and the preset only holds the values.
+
 - [x] **The hitch** (26 Dec): a step in which a bubble sets out costs no more than with round one's order (*Cost*
       below). The choice of a place is the same to the bit, written out and held against what a step keeps; the first
       water is chosen over several steps. Night Water and Kelp make the same bubbles to the bit as before the ice's
@@ -635,6 +638,11 @@ not danced over. Their list, in the order it is worked:
 - [ ] **Lumps fall apart as they travel,** with settings in the Studio for how much and how often. *As built:* they wear
       away and shrink, none breaks, and there is no setting. Pieces are lumps by the same rule, never splinters; they
       inherit the travel and shed dust.
+- [ ] **The bubble that leads gets its controls** (found 26 Dec by the rule above). *As built:* one large bubble leads
+      and the others keep clear of it whenever there is ice on or in the water and bubbles come from all sides
+      (`ice_leads`); nothing in the Studio switches it off, sets its size (`LEADS`) or gives it to another preset.
+      *Wanted:* a control for whether one leads and how large it is, off in every other preset; here the values that
+      give today's picture.
 - [ ] **Bubbles that turn as they move, optional** (the operator asked on 26 Dec whether they should, and at what cost;
       behind all of the above, which it must not hold up). *As built:* each bubble has a turn of its own for its ice,
       drawn once and kept for life (`frostSettle`), and its ice stays over the bottom and up the side opposite the sun
