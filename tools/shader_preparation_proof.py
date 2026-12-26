@@ -18,6 +18,9 @@ no longer than without that, and the Visualizer that comes back in the middle of
 by itself. The savers after it find everything ready, as after a preparer. A second program of the name, started beside that one, has to
 neither judge nor prepare. It makes no difference to ``--control``, which uses the preparer.
 
+``--as-display 1920x1080@100``: the savers take their display for one of this size and scale (``d1_run.py``), another than
+the list was made on.
+
 ``--control``: the same once more with another salt for the first thing shown, and its longest entry left out of the list.
 Exactly that one takes its full time then. Exit 1 if either is otherwise.
 """
@@ -26,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -207,12 +211,32 @@ def _second(folder: str, salt: str, report: str) -> int:
     return 0
 
 
-def play(part: str, cell: shader_recipes.Cell, salt: int, clip: Path, work: Path) -> tuple[Entries, dict]:
+def window_in(log: str) -> str:
+    """The display window as its log tells it: device pixels and scale in percent, ``1920x1080@100``."""
+    found = re.search(r"\[QUICK_NATIVE_GEOMETRY\].*window_device=\(-?\d+,-?\d+,(\d+),(\d+)\).*overscan_device=\(left=(-?\d+),"
+                      r"top=(-?\d+),right=(-?\d+),bottom=(-?\d+)\) dpr=([\d.]+)", log)
+    if found is None:
+        return ""
+    width, height, left, top, right, bottom = map(int, found.groups()[:6])
+    return f"{width - left - right}x{height - top - bottom}@{float(found[7]) * 100:.0f}"
+
+
+def on_disk(folder: Path) -> dict[str, float]:
+    """What lies in the core's folder afterwards, in KB."""
+    return {path.relative_to(folder).as_posix(): round(path.stat().st_size / 1024, 1)
+            for path in sorted(folder.rglob("*")) if path.is_file()}
+
+
+def play(part: str, cell: shader_recipes.Cell, salt: int, clip: Path, work: Path, as_display: str = "") -> tuple[Entries, dict]:
     """A saver's own word of what it asked for, and the core's counts at its end."""
     more = {} if part == shader_recipes.TRANSITIONS else WHOLE_DISPLAY
     if not shader_recipes.run(part, [cell], clip=clip, salt=salt, core_files=work / "core_files", out=work / "run",
-                              play_s=PLAY_S if part != shader_recipes.TRANSITIONS else shader_recipes.PLAY_S, more=more):
+                              play_s=PLAY_S if part != shader_recipes.TRANSITIONS else shader_recipes.PLAY_S, more=more,
+                              as_display=as_display):
         raise RuntimeError(f"{cell.label} was not played; see {work}")
+    windows = {window_in(path.read_text(encoding="utf-8", errors="replace")) for path in (work / "run" / "logs").glob("*.log")}
+    if as_display and windows - {""} != {as_display}:
+        raise RuntimeError(f"the saver's window was {windows - {''}}, not {as_display}")
     return (shader_recipes.noted_in(work / "core_files"),
             json.loads((work / "run" / "pipelines.json").read_text(encoding="utf-8"))["askers"])
 
@@ -259,6 +283,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--show", action="append", required=True, type=shown, metavar="PART=WHAT")
     parser.add_argument("--beside", type=shown, metavar="PART=WHAT")
     parser.add_argument("--control", action="store_true")
+    parser.add_argument("--as-display", default="", metavar="WxH@PERCENT")
     parser.add_argument("--clip", type=Path, default=artifact_paths.main_checkout() / shader_recipes.DEFAULT_CLIP)
     parser.add_argument("--label", default="proof")
     options = parser.parse_args(given)
@@ -278,21 +303,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"[PROOF] {len(known)} pipelines prepared{how}", flush=True)
         first: Entries = {}
         for number, (part, cell) in enumerate(options.show):
-            asked, askers = play(part, cell, salt, options.clip, work / str(number))
+            asked, askers = play(part, cell, salt, options.clip, work / str(number), options.as_display)
             first = first or asked
             rows.append(judge(cell.label, asked, askers, known))
+            rows[-1]["on_disk_kb"] = on_disk(work / str(number) / "core_files")
             good = good and not rows[-1]["in_full"] and not rows[-1]["not_listed"]
         if options.control:
             fewer, left_out = without_the_longest(known, first)
             salt = secrets.randbelow(0xFFFFFFFF) + 1
             prepare(fewer, salt, work / "prepared_control")
             part, cell = options.show[0]
-            asked, askers = play(part, cell, salt, options.clip, work / "control")
+            asked, askers = play(part, cell, salt, options.clip, work / "control", options.as_display)
             rows.append(judge(f"control: {cell.label} without {left_out.key.hex()[:8]}", asked, askers, known))
             good = good and [name for name, _ms, _labels in rows[-1]["in_full"]] == [left_out.key.hex()[:8]]
+        lies = on_disk(work / "prepared")
     out.mkdir(parents=True, exist_ok=True)
     (out / "proof.json").write_text(json.dumps({"good": good, "listed": len(known), "prepared_s": round(seconds, 1),
-                                                "rows": rows}, indent=1), encoding="utf-8")
+                                                "display": options.as_display or "the monitor's own", "rows": rows,
+                                                "prepared_on_disk_kb": lies}, indent=1), encoding="utf-8")
     print(f"[PROOF] {'It holds' if good else 'IT DOES NOT HOLD'}: {out}")
     return 0 if good else 1
 

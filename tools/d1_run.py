@@ -1491,6 +1491,50 @@ def hold_display_listener(holder: list) -> None:
     holder.append(window)
 
 
+def parse_as_display(text: str) -> tuple[int, int, int]:
+    """``1920x1080@100``: device pixels and Windows' scale in percent, as ``--as-display`` takes it."""
+    found = re.fullmatch(r"(\d{3,5})x(\d{3,5})@(\d{3})", text)
+    if found is None:
+        raise argparse.ArgumentTypeError(f"{text!r} is not like 1920x1080@100")
+    width, height, percent = map(int, found.groups())
+    if percent % 100:
+        raise argparse.ArgumentTypeError("a scale of whole hundreds: Qt rounds the display's own to it, to no other")
+    return width, height, percent
+
+
+def stand_in_a_smaller_display(width: int, height: int, percent: int) -> None:
+    """The saver takes its display for one of this size and scale, and its window fills that much of the real one: sizes
+    and scales nobody has a monitor of here. Before the application object. Only for the private desktop."""
+    import math
+
+    from PySide6.QtCore import QRect, Qt
+    from PySide6.QtGui import QGuiApplication, QScreen
+    from PySide6.QtWidgets import QApplication
+
+    from rendering.quick.window import QuickDisplayWindow
+
+    scale = percent // 100
+    rounding = Qt.HighDpiScaleFactorRoundingPolicy
+    whole, native_rects = QScreen.geometry, QuickDisplayWindow._native_rects
+
+    def geometry(screen):
+        return QRect(whole(screen).topLeft(), QRect(0, 0, math.ceil(width / scale), math.ceil(height / scale)).size())
+
+    def rects(window):
+        found = native_rects(window)
+        if found is None:
+            return None
+        hwnd, current, monitor, _virtual = found
+        smaller = (monitor[0], monitor[1], monitor[0] + width, monitor[1] + height)
+        return hwnd, current, smaller, smaller
+
+    set_policy = QGuiApplication.setHighDpiScaleFactorRoundingPolicy
+    policy = rounding.Floor if scale == 1 else rounding.Ceil
+    QApplication.setHighDpiScaleFactorRoundingPolicy = staticmethod(lambda _products: set_policy(policy))
+    QScreen.geometry = QScreen.virtualGeometry = geometry
+    QuickDisplayWindow._native_rects = rects
+
+
 def _runner(args) -> int:
     from tools import eb_live_phases as phases
 
@@ -1529,6 +1573,8 @@ def _runner(args) -> int:
     driver = D1Driver(args.step, display=args.display, out=out, crops=args.crop, item=args.item,
                       crop_size=args.crop_size, zoom=args.zoom, watch=args.watch)
     driver.install()
+    if args.as_display:
+        stand_in_a_smaller_display(*args.as_display)
     if args.private_desktop:
         listener: list = []
         driver.first_reveal_hooks.append(partial(hold_display_listener, listener))
@@ -1591,6 +1637,8 @@ def runner_command(args, out: Path) -> list[str]:
                "--zoom", str(args.zoom)]
     command += ["--hidden"] if args.hidden else []
     command += ["--private-desktop"] if args.private_desktop else []
+    if getattr(args, "as_display", None):
+        command += ["--as-display={}x{}@{}".format(*args.as_display)]
     if getattr(args, "with_hidden_display", None) is not None:
         command += ["--with-hidden-display", str(args.with_hidden_display)]
     if getattr(args, "second_display_visible", False):
@@ -1906,6 +1954,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="the lead's two-display run: the --with-hidden-display window is shown, not invisible "
                              "(always needs --with-hidden-display and --allow-primary, never --hidden; never in tests, "
                              "recipes or automated runs; agents never pass it)")
+    parser.add_argument("--as-display", type=parse_as_display, metavar="WxH@PERCENT",
+                        help="with --private-desktop: the saver takes its display for a smaller one of this size and scale "
+                             "(1920x1080@100), whichever monitor is there")
     parser.add_argument("--startup-grace", type=float, default=90.0, help="watchdog: seconds allowed before the "
                                                                           "self-exit countdown starts (default 90)")
     parser.add_argument("--teardown-grace", type=float, default=45.0, help="watchdog: seconds allowed after it")
@@ -1977,6 +2028,8 @@ def parse_args(argv=None):
     if args.private_desktop and (args.hidden or args.allow_primary or args.second_display_visible):
         parser.error("--private-desktop shows nothing on any display: it needs none of --hidden, --allow-primary and "
                      "--second-display-visible")
+    if args.as_display and not args.private_desktop:
+        parser.error("--as-display needs --private-desktop")
     if args.salt is not None:
         try:
             args.salt = parse_salt(args.salt)                    # "random" drawn once, in the parent

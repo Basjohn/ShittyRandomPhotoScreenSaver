@@ -95,6 +95,18 @@ def test_one_salt_is_drawn_in_the_parent_and_given_to_the_core_before_it_makes_a
     assert len(given) == 2 and cores == [core]
 
 
+def test_a_smaller_display_is_handed_on_and_only_where_nothing_is_shown(tmp_path):
+    given = d1_run.parse_args(["--display", "1", "--private-desktop", "--as-display", "1920x1080@100"])
+    assert given.as_display == (1920, 1080, 100)
+    with artifact_paths.use_root(tmp_path / ".artifacts"):
+        command = d1_run.runner_command(given, artifact_paths.scratch_root("d1_run") / "run" / "out")
+        assert d1_run.parse_args(command[2:]).as_display == given.as_display
+    for refused in (["--as-display", "1920x1080@100"], ["--private-desktop", "--as-display", "1920x1080@125"],
+                    ["--private-desktop", "--as-display", "small"]):
+        with pytest.raises(SystemExit):
+            d1_run.parse_args(["--display", "1", *refused])
+
+
 def test_a_run_never_keeps_the_cores_files_in_the_users_folder(tmp_path):
     out = tmp_path / "out"
     with artifact_paths.use_root(tmp_path / ".artifacts"):

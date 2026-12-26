@@ -310,8 +310,9 @@ def noted_in(core_files: Path) -> Entries:
 
 
 def run(part: str, left: Sequence[Cell], *, clip: Path, salt: int, core_files: Path, out: Path, play_s: float = PLAY_S,
-        more: Mapping[str, Any] | None = None, ahead: Mapping[str, Any] | None = None) -> int:
+        more: Mapping[str, Any] | None = None, ahead: Mapping[str, Any] | None = None, as_display: str = "") -> int:
     """One hidden saver that plays ``left`` from its first on, with the settings ``more`` besides; how many it played.
+    ``as_display``: the size and scale it takes its display for (``d1_run --as-display``).
     ``ahead``: what the session does after that (``shader_recipes_session``)."""
     from tools import d1_run
     from tools.shader_recipes_session import REPORT_NAME
@@ -333,6 +334,7 @@ def run(part: str, left: Sequence[Cell], *, clip: Path, salt: int, core_files: P
     settings.update(more or {})
     d1_run.main(["--private-desktop", "--display", "1", "--seconds", f"{d1_run.MAX_SECONDS:g}", "--clip", str(clip),
                  "--salt", str(salt), "--core-files", str(core_files), "--out", str(out), f"--shader-session={plan}", *what,
+                 *([f"--as-display={as_display}"] if as_display else []),
                  *(f"--setting={key}={json.dumps(value)}" for key, value in settings.items())])
     report_path = out / REPORT_NAME
     report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.is_file() else {"done": [], "failure": None}
