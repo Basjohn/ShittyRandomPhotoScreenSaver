@@ -481,14 +481,15 @@ def _frosted(vertex: str, fragment: str) -> tuple[str, str]:
 
 def _ice_files() -> dict[str, str]:
     """The ice's own packs (N6.8): the frost's growth, its maps and their smaller copies, the light the ice throws, the sheet on
-    the water, the lumps that drift in it and the dust they and the bubbles leave behind."""
+    the water, the lumps that drift in it, the water they move and the dust they and the bubbles leave behind."""
     from rendering.gl_programs import extruded_bubble_frost as frost
-    from rendering.gl_programs.extruded_bubble_ice_lumps import DUST_FRAGMENT, DUST_VERTEX, LUMP_FRAGMENT, LUMP_VERTEX, WAKE_VERTEX
+    from rendering.gl_programs.extruded_bubble_ice_lumps import DUST_FRAGMENT, DUST_VERTEX, LUMP_FRAGMENT, LUMP_VERTEX, TROUGH_FRAGMENT, TROUGH_VERTEX, WAKE_VERTEX
 
     return {**{f"eb_frost_grow_{level}.comp": text for level, text in enumerate(frost.FROST_GROW)}, "eb_frost_map.comp": frost.FROST_COMPUTE,
             "eb_frost_copies.comp": frost.FROST_COPY_COMPUTE, "eb_frost_plates.comp": frost.FROST_PLATES_COMPUTE, "eb_frost_photons.comp": frost.FROST_PHOTONS,
             "eb_frost_light.comp": frost.FROST_LIGHT_COMPUTE, "eb_frost_light_copy.comp": frost.FROST_LIGHT_COPY_COMPUTE, **_sheet_files(),
             "eb_lumps.vert": _instanced(placed_vertex(LUMP_VERTEX), HABITAT), "eb_lumps.frag": _instanced(placed_fragment(LUMP_FRAGMENT), HABITAT),
+            "eb_lump_trough.vert": _instanced(placed_vertex(TROUGH_VERTEX), HABITAT), "eb_lump_trough.frag": _instanced(placed_fragment(TROUGH_FRAGMENT), HABITAT),
             "eb_lump_dust.vert": _instanced(placed_vertex(DUST_VERTEX), HABITAT), "eb_ice_wakes.vert": _instanced(placed_vertex(WAKE_VERTEX), HABITAT),
             "eb_ice_dust.frag": _instanced(placed_fragment(DUST_FRAGMENT), HABITAT)}
 

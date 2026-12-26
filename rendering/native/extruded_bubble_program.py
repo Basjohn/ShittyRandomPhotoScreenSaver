@@ -200,6 +200,16 @@ def _lumps(pack, body, light, shafts):
                     geometry=PassGeometry(pack("eb_lumps.vert"), vertices=LUMP_VERTICES, instances=LUMPS))
 
 
+def _troughs(pack, background, card: str):
+    """The water the lumps move: a trough behind each, that bends what the copy just taken shows there."""
+    from rendering.gl_programs.extruded_bubble_ice_lumps import LUMPS, TROUGH_PIECES
+    from rendering.native.mode import ModePass, PassGeometry, PassOutput
+
+    return ModePass("ice_troughs", pack("eb_lump_trough.frag"), "premultiplied", target=card, samplers=(background,),
+                    outputs=(PassOutput(True, "premultiplied"), PassOutput(False)), depth_test="less",
+                    geometry=PassGeometry(pack("eb_lump_trough.vert"), topology="triangle_strip", vertices=2 * (TROUGH_PIECES + 1), instances=LUMPS))
+
+
 def _ice_dust(pack, light, card: str, lumps: bool, solid: bool) -> tuple:
     """The trails of dust and tiny bubbles in the water behind each lump and each bubble, on the card with the other specks;
     and the stream of the bubbles that leave them."""
@@ -461,6 +471,7 @@ def program(variant: tuple) -> dict:
         # just taken (a floe is drawn in the water's own pass, so no sample count smooths it; DLSS does under the upscale)
         passes.append(ModePass("kelp_edges", qsb("eb_kelp_edges.frag"), "replace", target=SCENE, geometry=full("kelp_edges"),
                                outputs=(PassOutput(True, replace), PassOutput(False)), samplers=(background,)))
+    passes += [_troughs(qsb, background, card)] if lumps else []
     # Its own glow is added. What it covers of the scene it covers of the glow behind it too: the glow's alpha is
     # multiplied by what it lets through, the same in whatever order the bubbles are drawn (``_glow_files``).
     lets_through = BlendState(("add", "one", "one"), ("add", "zero", "one_minus_src_alpha"))
