@@ -12,6 +12,7 @@ are kept nowhere, nor is their sound.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import shutil
 import subprocess
@@ -30,6 +31,7 @@ import numpy as np
 LAYOUTS = {1: "mono", 2: "stereo", 6: "5.1"}
 MASKS = {1: 0x4, 2: 0x3, 6: 0x3F}
 OUTSIDE = Path(__file__).resolve().parent / "tests" / "outside.json"
+ROUNDS, PAUSE = 12, 20.0  # so often a file of others is asked for, and so many seconds lie between
 
 
 @dataclass
@@ -434,37 +436,41 @@ def make_long(maker: Maker, program: Path) -> None:
 
 
 def fetch_outside(maker: Maker) -> None:
-    """Files of others, each exactly the one that is pinned."""
-
-    def fetch(source: str, name: str, sha256: str) -> Path | None:
-        data = b""
-        for turn in range(3):
+    """Files of others, each exactly the one that is pinned. What does not come is asked for again once the others are there:
+    a server that is too busy refuses every second request, and does so for minutes."""
+    sources = json.loads(OUTSIDE.read_text(encoding="utf-8"))["sources"]
+    wanted = [(source["from"], name, about) for source in sources for name, about in source["files"].items() if maker.only in name]
+    missing = {(source, one): sha256 for source, name, about in wanted
+               for one, sha256 in {name: about["sha256"], **about.get("references", {})}.items()}
+    paths: dict[tuple[str, str], Path] = {}
+    problems: dict[tuple[str, str], str] = {}
+    for turn in range(ROUNDS):
+        if turn > 0:
+            time.sleep(PAUSE)
+        for (source, name), sha256 in list(missing.items()):
             try:
                 request = urllib.request.Request(source + urllib.parse.quote(name), headers={"User-Agent": "audio-core-build/1"})
                 with urllib.request.urlopen(request, timeout=60) as response:
                     data = response.read()
-                break
-            except (urllib.error.URLError, OSError) as exc:
-                problem = str(exc)
-                time.sleep(5 * turn)
-        got = hashlib.sha256(data).hexdigest()
-        if got != sha256:
-            maker.problems.append(f"{name}: {f'it is another file: {got}' if data else problem}")
-            return None
-        path = maker.folder / name.replace("/", " ")
-        path.write_bytes(data)
-        return path
-
-    for source in json.loads(OUTSIDE.read_text(encoding="utf-8"))["sources"]:
-        for name, about in source["files"].items():
-            if maker.only not in name:
+            except (urllib.error.URLError, http.client.HTTPException, OSError) as exc:
+                problems[source, name] = str(exc)
                 continue
-            wanted = {name: about["sha256"], **about.get("references", {})}
-            paths = [fetch(source["from"], one, sha256) for one, sha256 in wanted.items()]
-            if all(paths):
-                maker.files.append(File(name, paths[0], "outside", about["judge"], frames=about.get("frames", -1),
-                                        md5=about.get("md5", ""), says=about.get("says", ""), gaps=about.get("gaps", []),
-                                        references=paths[1:]))
+            del missing[source, name]
+            got = hashlib.sha256(data).hexdigest()
+            if got != sha256:
+                maker.problems.append(f"{name}: it is another file: {got}")
+                continue
+            paths[source, name] = maker.folder / name.replace("/", " ")
+            paths[source, name].write_bytes(data)
+        if not missing:
+            break
+    maker.problems += [f"{name}: {problems[source, name]}" for source, name in missing]
+    for source, name, about in wanted:
+        found = [paths.get((source, one)) for one in (name, *about.get("references", {}))]
+        if all(found):
+            maker.files.append(File(name, found[0], "outside", about["judge"], frames=about.get("frames", -1),
+                                    md5=about.get("md5", ""), says=about.get("says", ""), gaps=about.get("gaps", []),
+                                    references=found[1:]))
 
 
 def make(folder: Path, only: str, program: Path) -> Maker:
