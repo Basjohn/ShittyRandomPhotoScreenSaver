@@ -671,8 +671,8 @@ bool checkPass(ModePass &pass, const QList<TargetDeclaration> &targets, QString 
         *error = QStringLiteral("pass '%1': the pack is not a fragment shader").arg(name);
         return false;
     }
-    if (pass.ownVertex())
-        return checkGeometryPass(pass, targets, error); // N3.2: its own vertex stage
+    if (pass.ownGeometry())
+        return checkGeometryPass(pass, targets, error); // N3.2: its own vertex stage (ABI 95: or its mesh stage alone)
     const QShaderDescription d = pass.fragment.description();
     if (!checkResourceDescriptors(d, name, error))
         return false;
@@ -1160,18 +1160,20 @@ const char *sharedStageInterfaceDifference(const QShaderDescription &vertex, con
 // A pass with its own vertex stage (mode_program.h's header): the pass's block in either stage or both (the same block),
 // the conventions block, samplers and storage in either stage, bound by name; the vertex stage's float inputs (bound at
 // the build to its mesh's and instance source's attributes by name); the fragment's inputs carried by the vertex stage's
-// outputs at the same locations; the fragment's outputs as any pass's (checkPassOutputs).
+// outputs at the same locations; the fragment's outputs as any pass's (checkPassOutputs). ABI 95: a mesh shader pass
+// without a vertex stage has the fragment's pack alone, which declares what its mesh stages read (checkMeshStages).
 bool checkGeometryPass(ModePass &pass, const QList<TargetDeclaration> &targets, QString *error)
 {
     const QString name = QString::fromLatin1(pass.name);
-    if (pass.vertex.stage() != QShader::VertexStage
-        || (pass.vertexDrawParameters.isValid() && pass.vertexDrawParameters.stage() != QShader::VertexStage)) {
+    if (pass.ownVertex()
+        && (pass.vertex.stage() != QShader::VertexStage
+            || (pass.vertexDrawParameters.isValid() && pass.vertexDrawParameters.stage() != QShader::VertexStage))) {
         *error = QStringLiteral("pass '%1': its vertex pack (and a batched pass's draw-parameters pack) is a vertex "
                                 "shader").arg(name);
         return false;
     }
     const QShaderDescription f = pass.fragment.description();
-    const QShaderDescription v = pass.vertex.description();
+    const QShaderDescription v = pass.ownVertex() ? pass.vertex.description() : QShaderDescription();
     if (!checkResourceDescriptors(v, name, error) || !checkResourceDescriptors(f, name, error))
         return false;
     if (const char *difference = sharedStageInterfaceDifference(v, f)) {
@@ -1342,7 +1344,7 @@ bool checkGeometryPass(ModePass &pass, const QList<TargetDeclaration> &targets, 
     }
     // The fragment's inputs: the vertex stage's outputs at the same locations, of the same types.
     for (const QShaderDescription::InOutVariable &in : f.inputVariables()) {
-        bool carried = false;
+        bool carried = !pass.ownVertex();     // ABI 95: the mesh stage's, which checkMeshStages asks
         for (const QShaderDescription::InOutVariable &out : v.outputVariables())
             carried = carried || (out.location == in.location && out.type == in.type);
         if (!carried) {
@@ -1371,16 +1373,39 @@ bool checkGeometryPass(ModePass &pass, const QList<TargetDeclaration> &targets, 
     return true;
 }
 
+// ABI 95: "depth_first": why this pass cannot draw its depth alone and then only what stood (empty: it can). The colour
+// is drawn where the depth is equal, so both runs must reach the same bits, and what the depth hides must not matter.
+QString depthFirstRefusal(const ModePass &pass, const MeshFragmentInfo &shaded)
+{
+    if ((pass.depthTest != DepthTest::Less && pass.depthTest != DepthTest::LessOrEqual) || !pass.depthWrite)
+        return QStringLiteral("a depth test less or less_equal that writes");
+    for (const PassOutput &output : pass.outputs) {
+        if (output.write && (output.custom ? output.customBlend.enable : output.blend != PassBlend::Replace))
+            return QStringLiteral("every attachment it writes replaced, not blended");
+    }
+    if (!pass.meshInfo.invariant)
+        return QStringLiteral("a mesh stage whose gl_Position is invariant (out gl_MeshPerVertexEXT { invariant vec4 "
+                              "gl_Position; } gl_MeshVerticesEXT[];)");
+    if (pass.fragDepth || shaded.writesDepth || (shaded.discards && !shaded.testsEarly))
+        return QStringLiteral("a fragment stage that leaves the depth alone: no gl_FragDepth, and no discard or "
+                              "gl_SampleMask without early_fragment_tests");
+    return QString();
+}
+
 // ABI 86 (N6.7): a pass's mesh and task stages (mesh_shader_pass.h): each the stage it is given as, reading only the
-// uniform blocks and storage the pass's packs declare, the mesh stage writing every location the fragment reads.
+// uniform blocks, storage and (ABI 95) textures the pass's packs declare, the mesh stage writing every location the
+// fragment reads, once a triangle where "per_triangle" says so and nowhere else.
 bool checkMeshStages(ModePass &pass, QString *error)
 {
     if (!pass.meshShader())
         return true;
     const QString label = QStringLiteral("pass '%1': ").arg(QString::fromLatin1(pass.name));
     QString why;
+    MeshFragmentInfo shaded;
     if (!readMeshStage(pass.meshStage, false, &pass.meshInfo, &why)
-        || (!pass.taskStage.isEmpty() && !readMeshStage(pass.taskStage, true, &pass.taskInfo, &why))) {
+        || (!pass.taskStage.isEmpty() && !readMeshStage(pass.taskStage, true, &pass.taskInfo, &why))
+        || !readMeshFragment(pass.fragment.shader(QShaderKey(QShader::SpirvShader, QShaderVersion(100))).shader(),
+                             &shaded, &why)) {
         *error = label + why;
         return false;
     }
@@ -1402,14 +1427,53 @@ bool checkMeshStages(ModePass &pass, QString *error)
                 return false;
             }
         }
+        for (const MeshTexture &texture : stage->textures) {
+            const auto same = [&texture](const PassSampler &s) { return s.binding == texture.binding; };
+            const auto declared = std::find_if(pass.samplers.cbegin(), pass.samplers.cend(), same);
+            if (declared == pass.samplers.cend()) {
+                *error = label + QStringLiteral("its %1 stage reads a texture at binding %2, which its packs do not "
+                                                "declare").arg(stage->task ? "task" : "mesh").arg(texture.binding);
+                return false;
+            }
+            if (declared->dimensions != texture.dimensions
+                || (declared->compare != SamplerCompare::None) != texture.compares) {
+                *error = label + QStringLiteral("its %1 stage reads the sampler '%2' as another kind than its packs do")
+                                     .arg(stage->task ? "task" : "mesh").arg(QString::fromLatin1(declared->name));
+                return false;
+            }
+        }
     }
-    const QShaderDescription f = pass.fragment.description();
-    for (const QShaderDescription::InOutVariable &in : f.inputVariables()) {
-        if (!pass.meshInfo.outputs.contains(in.location)) {
-            *error = label + QStringLiteral("the fragment reads '%1' at location %2, which its mesh stage does not write")
-                                 .arg(QString::fromLatin1(in.name)).arg(in.location);
+    const QList<QShaderDescription::InOutVariable> read = pass.fragment.description().inputVariables();
+    for (const QByteArray &name : std::as_const(pass.perTriangle)) {
+        if (std::none_of(read.cbegin(), read.cend(), [&name](const auto &in) { return in.name == name; })) {
+            *error = label + QStringLiteral("\"per_triangle\" names '%1', which its fragment does not read")
+                                 .arg(QString::fromLatin1(name));
             return false;
         }
+    }
+    for (const QShaderDescription::InOutVariable &in : read) {
+        const QString what = QString::fromLatin1(in.name);
+        if (!pass.meshInfo.outputs.contains(in.location)) {
+            *error = label + QStringLiteral("the fragment reads '%1' at location %2, which its mesh stage does not write")
+                                 .arg(what).arg(in.location);
+            return false;
+        }
+        // ABI 95: one value a triangle, said alike by the program, the mesh stage and the fragment.
+        const bool asked = pass.perTriangle.contains(in.name);
+        const bool written = pass.meshInfo.perTriangle.contains(in.location);
+        const bool taken = shaded.perTriangle.contains(in.location);
+        if (asked != written || asked != taken) {
+            const QString stage = written == asked ? QStringLiteral("fragment") : QStringLiteral("mesh");
+            *error = label + (asked ? QStringLiteral("\"per_triangle\" names '%1', and its %2 stage has it for each "
+                                                     "vertex")
+                                    : QStringLiteral("its %2 stage has '%1' for each triangle, and \"per_triangle\" "
+                                                     "does not name it")).arg(what, stage);
+            return false;
+        }
+    }
+    if (pass.depthFirst && !(why = depthFirstRefusal(pass, shaded)).isEmpty()) {
+        *error = label + QStringLiteral("\"depth_first\" needs ") + why;
+        return false;
     }
     return true;
 }
@@ -1417,7 +1481,8 @@ bool checkMeshStages(ModePass &pass, QString *error)
 const char *const kTopologyNames[] = { "triangles", "triangle_strip" };
 const char *const kCullNames[] = { "none", "back", "front" };
 
-// The geometry keys of a pass (mode_program.h's header). `vertex`: the pass declared "vertex": true.
+// The geometry keys of a pass (mode_program.h's header). `vertex`: the pass declared "vertex": true. ABI 95: a mesh
+// shader pass without one has its triangles from its mesh stage and declares only storage, "cull" and "front_face".
 bool parseGeometry(const QJsonObject &o, ModePass &pass, bool vertex, QString *error)
 {
     static const QStringList keys = { QStringLiteral("topology"), QStringLiteral("vertices"), QStringLiteral("instances"),
@@ -1427,16 +1492,20 @@ bool parseGeometry(const QJsonObject &o, ModePass &pass, bool vertex, QString *e
                                       QStringLiteral("draw_count"), QStringLiteral("batches"),
                                       QStringLiteral("batch_count") };
     const QString label = QString::fromLatin1(pass.name);
+    const bool alone = !vertex && pass.meshShader();
+    static const QStringList aloneKeys = { QStringLiteral("storage"), QStringLiteral("cull"),
+                                           QStringLiteral("front_face") };
     bool any = false;
     for (const QString &key : keys)
-        any = any || o.contains(key);
+        any = any || (o.contains(key) && !(alone && aloneKeys.contains(key)));
     if (!vertex) {
         if (any) {
             *error = QStringLiteral("pass '%1' declares geometry without its own vertex stage (\"vertex\": true)")
                          .arg(label);
             return false;
         }
-        return true;
+        if (!alone)
+            return true;
     }
     const QString bad = QStringLiteral("pass '%1': ").arg(label);
     const int topology = nameIndex(o.value(QStringLiteral("topology")).toString(QStringLiteral("triangles")),
@@ -1457,12 +1526,13 @@ bool parseGeometry(const QJsonObject &o, ModePass &pass, bool vertex, QString *e
         return false;
     }
     const QJsonValue vertices = o.value(QStringLiteral("vertices"));
-    if (vertices.isUndefined() ? pass.mesh.isEmpty() : !parseDrawCount(vertices, !pass.mesh.isEmpty(), &pass.vertices)) {
+    if (!alone && (vertices.isUndefined() ? pass.mesh.isEmpty()
+                                          : !parseDrawCount(vertices, !pass.mesh.isEmpty(), &pass.vertices))) {
         *error = bad + QStringLiteral("\"vertices\" is a number, \"mesh\" (with a mesh) or a name the record or the "
                                      "settings fill");
         return false;
     }
-    if (vertices.isUndefined())
+    if (!alone && vertices.isUndefined())
         pass.vertices.kind = DrawCount::Kind::Mesh;
     // Instances: 1 without an instance source; with one, its count by default ("mesh": a mesh's instance stream's, or an
     // instance stream's records).
@@ -2730,7 +2800,7 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
         const bool vertex = e.value(QStringLiteral("vertex")).toBool(false);
         const QJsonObject mesh = e.value(QStringLiteral("mesh_shader")).toObject(); // ABI 86: its stages' SPIR-V
         expectedPacks += 1 + (vertex ? 1 : 0) + (vertex && e.contains(QStringLiteral("batches")) ? 1 : 0)
-            + (vertex && !mesh.isEmpty() ? 1 + (mesh.value(QStringLiteral("task")).toBool(false) ? 1 : 0) : 0)
+            + (!mesh.isEmpty() ? 1 + (mesh.value(QStringLiteral("task")).toBool(false) ? 1 : 0) : 0)
             + (e.value(QStringLiteral("sorted")).toBool(false) ? 1 : 0); // N3.4: a transparent pass's sorted pack
     }
     if (packs.size() != expectedPacks) {
@@ -2901,7 +2971,7 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
         const QByteArray drawParametersPack = vertex && o.contains(QStringLiteral("batches")) ? packs.at(packIndex++)
                                                                                               : QByteArray();
         const QJsonObject meshShader = o.value(QStringLiteral("mesh_shader")).toObject(); // ABI 86
-        if (vertex && !meshShader.isEmpty()) {
+        if (!meshShader.isEmpty()) {
             pass.meshStage = packs.at(packIndex++);
             if (meshShader.value(QStringLiteral("task")).toBool(false))
                 pass.taskStage = packs.at(packIndex++);
@@ -3174,21 +3244,40 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                 return false;
             }
             if (o.contains(QStringLiteral("mesh_shader"))) {
-                // ABI 86 (N6.7): a mesh stage in the vertex stage's place, for a plain draw into a scene target.
+                // ABI 86 (N6.7): a mesh stage, for a plain draw into a scene target.
+                static const QStringList meshKeys = { QStringLiteral("groups"), QStringLiteral("task"),
+                                                      QStringLiteral("depth_first"), QStringLiteral("per_triangle") };
                 const QJsonArray groups = meshShader.value(QStringLiteral("groups")).toArray();
-                const QJsonValue task = meshShader.value(QStringLiteral("task"));
-                bool ok = vertex && groups.size() == 3 && !pass.meshStage.isEmpty() && pass.target >= 0
+                const QJsonValue perTriangle = meshShader.value(QStringLiteral("per_triangle"));
+                bool ok = groups.size() == 3 && !pass.meshStage.isEmpty() && pass.target >= 0
                     && !program.targets.at(pass.target).transparency() && !pass.batched() && pass.indirect.isEmpty()
                     && pass.frontSelector.kind != DrawCount::Kind::Named && sortedPack.isEmpty()
                     && !o.contains(QStringLiteral("shading_rate")) && !o.contains(QStringLiteral("face"))
-                    && (task.isUndefined() || task.isBool()) && meshShader.size() == (task.isUndefined() ? 1 : 2);
+                    && (perTriangle.isUndefined() || perTriangle.isArray());
+                for (auto it = meshShader.begin(); it != meshShader.end(); ++it)
+                    ok = ok && meshKeys.contains(it.key());
+                for (const QString &key : { QStringLiteral("task"), QStringLiteral("depth_first") })
+                    ok = ok && (!meshShader.contains(key) || meshShader.value(key).isBool());
                 for (int a = 0; ok && a < 3; ++a)
                     ok = parseDrawCount(groups.at(a), false, &pass.groups[a]);
+                pass.depthFirst = meshShader.value(QStringLiteral("depth_first")).toBool(false); // ABI 95
+                for (const QJsonValue &entry : perTriangle.toArray()) {
+                    const QByteArray name = entry.toString().toLatin1();
+                    ok = ok && shaderIdentifier(name) && !pass.perTriangle.contains(name);
+                    pass.perTriangle.append(name);
+                }
                 if (!ok) {
                     *error = QStringLiteral("pass '%1': \"mesh_shader\" is {\"groups\": [x, y, z] (numbers or names), "
-                                            "\"task\"?: true} with its SPIR-V packs, on a plain draw with its own vertex "
-                                            "stage into a scene target (not batched, indirect, transparent, a cube's or "
-                                            "at a coarse rate)").arg(QString::fromLatin1(pass.name));
+                                            "\"task\"?: true, \"depth_first\"?: true, \"per_triangle\"?: [names]} with "
+                                            "its SPIR-V packs, on a plain draw into a scene target (not batched, "
+                                            "indirect, transparent, a cube's or at a coarse rate)")
+                                 .arg(QString::fromLatin1(pass.name));
+                    return false;
+                }
+                if (vertex && !pass.perTriangle.isEmpty()) {
+                    *error = QStringLiteral("pass '%1': \"per_triangle\" is a pass's that stands on its mesh stage "
+                                            "alone: its vertex stage has no value for a triangle")
+                                 .arg(QString::fromLatin1(pass.name));
                     return false;
                 }
             }
@@ -3200,7 +3289,8 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
                 const QJsonValue viewport = o.value(QStringLiteral("viewport"));
                 const bool allocation = viewport == QJsonValue(QStringLiteral("allocation"));
                 if ((!allocation && viewport != QJsonValue(QStringLiteral("content")))
-                    || (allocation && (pass.target < 0 || vertex || program.targets.at(pass.target).transparency()))) {
+                    || (allocation && (pass.target < 0 || vertex || pass.meshShader()
+                                       || program.targets.at(pass.target).transparency()))) {
                     *error = QStringLiteral("pass '%1': \"viewport\" is \"content\" or \"allocation\" (the latter only "
                                             "for a pass on the core's triangle into a scene target that is not a "
                                             "transparency target)").arg(QString::fromLatin1(pass.name));
@@ -3724,9 +3814,10 @@ QJsonObject ModeProgram::toJson() const
         p.insert(QStringLiteral("frag_depth"), pass.fragDepth);
         if (pass.customBlend)
             p.insert(QStringLiteral("blend_state"), blendJson(pass.blendState)); // N3.2
-        if (pass.ownVertex()) {
-            // N3.2 (D15): its own vertex stage and geometry.
+        if (pass.ownGeometry()) {
+            // N3.2 (D15): its own vertex stage and geometry (ABI 95: "vertex": false, its mesh stage's alone).
             QJsonObject g;
+            g.insert(QStringLiteral("vertex"), pass.ownVertex());
             g.insert(QStringLiteral("topology"), QLatin1String(kTopologyNames[int(pass.topology)]));
             g.insert(QStringLiteral("vertices"), drawCountJson(pass.vertices));
             g.insert(QStringLiteral("instances"), drawCountJson(pass.instances));
@@ -3762,6 +3853,13 @@ QJsonObject ModeProgram::toJson() const
                                  { QStringLiteral("mesh"), pass.meshInfo.toJson() } };
                 if (pass.taskInfo.valid)
                     ms.insert(QStringLiteral("task"), pass.taskInfo.toJson());
+                if (pass.depthFirst)          // ABI 95
+                    ms.insert(QStringLiteral("depth_first"), true);
+                QJsonArray perTriangle;
+                for (const QByteArray &name : pass.perTriangle)
+                    perTriangle.append(QString::fromLatin1(name));
+                if (!perTriangle.isEmpty())
+                    ms.insert(QStringLiteral("per_triangle"), perTriangle);
                 g.insert(QStringLiteral("mesh_shader"), ms);
             }
             p.insert(QStringLiteral("geometry"), g);
@@ -4703,7 +4801,7 @@ bool ModeProgram::planFrame(const fa::Schema &schema, FramePlan *plan, QString *
         for (int m = 0; m < int(members.size()); ++m) {
             const BlockMember &member = members.at(m);
             const ModeCoreMember *core = coreMember(member.name);
-            if (pass.ownVertex() && member.name == "uMatrix") {
+            if (pass.ownGeometry() && member.name == "uMatrix") {
                 steps.core.append({ nullptr, m, false });
             } else if (core && core->values) {
                 // ABI 49 (N5.3): a composite declared "fade": "none" draws at a constant 1 (its program's own passes

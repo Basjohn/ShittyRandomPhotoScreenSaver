@@ -11,8 +11,8 @@ kind and time but not its pass. Runner side only (no product code changes), this
   as ``tools/visualizer_replay/native_stream_cost.py`` does): from then on a generic mode's surface figure (kind 2) is
   replaced by one figure per unit (kind 5: each pass, its resolves, mips, computes and chains). Before AT the run has
   the whole-surface figure, after it the units, so one run gives both;
-  On Vulkan a scene run (consecutive passes into one target, one render pass) is one unit named by its first pass;
-  on OpenGL ``time_scene_run_parts`` is switched on with it, so a run is its opening, each pass and its resolves;
+  A scene run (consecutive passes into one target, one render pass) is told in parts with it
+  (``time_scene_run_parts``): its opening, each pass, a mesh pass's depth-only first run, and its resolves;
 - keeps each program a native mode item is given (its pass names, in the order the samples index them);
 - creates each hosted window's QRhi with EnableTimestamps, so the timer also reports the whole window frame's GPU time
   (kind 0, ``frame``: Qt Quick's scene graph and every native pass in that frame's command buffer); the frame minus
@@ -36,7 +36,7 @@ ROWS_NAME = "gpu_samples.jsonl"
 SUMMARY_NAME = "gpu_units_summary.json"
 KINDS = {0: "frame", 1: "probe", 2: "surface", 3: "load", 4: "backdrop", 5: "scenepass"}
 PARTS = {0: "unit", 1: "nearest", 2: "self_mips", 3: "chains", 4: "last_clear", 5: "run_open", 6: "run_draw",
-         7: "run_resolve"}
+         7: "run_resolve", 8: "run_depth"}
 
 
 def install(out: Path, units_at: float) -> None:
@@ -63,8 +63,7 @@ def install(out: Path, units_at: float) -> None:
     def units_on() -> None:
         core = bootstrap._owner.core
         ok = bool(core is not None and core.module.stage_control("time_scene_passes", True))
-        # OpenGL only: a scene run's opening, each of its passes and its resolves apart (gpu_timer.h GpuUnitPart);
-        # on Vulkan a run stays one unit named by its first pass.
+        # A scene run's opening, each of its passes and its resolves apart (gpu_timer.h GpuUnitPart).
         parts = bool(ok and core.module.stage_control("time_scene_run_parts", True))
         rows.append({"ns": time.perf_counter_ns(), "event": "units_on", "ok": ok, "run_parts": parts})
 

@@ -32,6 +32,12 @@ namespace srpss_core {
 constexpr quint32 kRecipeForm = 1;
 
 // What a mesh or task stage's SPIR-V says of itself (read by readMeshStage, mesh_shader_pass.h).
+struct MeshTexture
+{
+    int binding = -1;
+    int dimensions = 0;                      // 2 (sampler2D), 3 (sampler3D) or 6 (samplerCube)
+    bool compares = false;                   // a sampler2DShadow
+};
 struct MeshStageInfo
 {
     bool valid = false;
@@ -41,7 +47,11 @@ struct MeshStageInfo
     quint32 maxPrimitives = 0;
     QList<int> uniforms;                     // the bindings it reads, by kind
     QList<int> storage;
+    QList<MeshTexture> textures;             // ABI 95
     QList<int> outputs;                      // the locations a mesh stage writes
+    QList<int> perTriangle;                  // of them, those with one value a triangle (ABI 95)
+    bool invariant = false;                  // its positions are the same bits in every pipeline (ABI 95)
+    bool reads(int binding) const;           // whichever kind it is
     QJsonObject toJson() const;
 };
 

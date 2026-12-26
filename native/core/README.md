@@ -36,12 +36,18 @@ The product's native module (`Current_Plan.md` item 8b, N2; decision D5.7 in
     Its geometry comes from `rendering/native/composite.py`.
   - `surfaces.*`: the composite's target (owned by its node, on the render thread) and the per-window registry the
     frame driver records from; a surface records only when its content changed (nothing at rest).
-  - `gpu_timer.*` (N2.6, D8 plus 2): the per-pass GPU timer in the frame driver: each pass bracketed whole, outside
-    any render pass, through `beginExternal` (raw timestamps on Vulkan, `GL_TIME_ELAPSED` on OpenGL), QRhi's
-    whole-frame figure where the host's QRhi has timestamps (the only figure on D3D11 and D3D12); results read latched,
-    never waited for (on Vulkan once QRhi has waited for the frame's fence: before, a query may answer with its round
-    before). Off, the driver holds no timer and no query object. `rendering/native/gpu_timing.py` writes the
-    figures into the frame trace.
+  - `gpu_timer.*` (N2.6, D8 plus 2): the per-pass GPU timer in the frame driver: each pass bracketed whole, outside any
+    render pass (a harness may ask for a run's parts, which are bracketed inside it: `time_scene_run_parts`, on Vulkan
+    since ABI 95), through `beginExternal` (raw timestamps on Vulkan, `GL_TIME_ELAPSED` on OpenGL), QRhi's whole-frame
+    figure where the host's QRhi has timestamps (the only figure on D3D11 and D3D12); results read latched, never waited
+    for (on Vulkan once QRhi has waited for the frame's fence: before, a query may answer with its round before). Off,
+    the driver holds no timer and no query object. `rendering/native/gpu_timing.py` writes the figures into the frame
+    trace.
+  - `mesh_shader_pass.*` (N6.7, ABI 86 and 95; [what a pass may ask
+    for](../../Docs/Tasks/Design/N6_7_Mesh.md#what-a-mesh-pass-may-ask-for)): a pass drawn by task and mesh stages on
+    Vulkan. It reads their SPIR-V for what they use and hand over, makes the pipeline in the ordinary one's place, makes
+    ready what they read before the run, and records the raw draw. Where the device has mesh shaders nothing of QRhi's
+    is made beside it.
   - `load_pass.*`: the timer's known-cost pass (N full-target draws of a fixed fragment loop), a harness's only.
   - `packet_reader.*` (N2.3, D1 and D2): the core's one consuming reader of a Visualizer frame stream, on its own view
     of the named mapping (retire never waits; the last pin unmaps), the accept-edge acknowledgement, the non-consuming

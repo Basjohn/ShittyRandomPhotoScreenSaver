@@ -16,7 +16,7 @@ Rounds:
                 skipped, each by its reason, and nothing is asked of the driver for them.
   prepare       the same in a process that has nothing but a device, which a program started after it then finds in the
                 driver's store; and there again on a card with one graphics queue.
-  absent        a card without mesh shaders skips the mesh recipe and makes the others.
+  absent        a card without mesh shaders skips the mesh recipes and makes the others.
   capabilities  whatever SPIR-V capability a shipped shader asks for is in the core's table of the device's; one that is
                 not would skip its recipes for no reason.
 
@@ -90,6 +90,10 @@ def bake(folder: Path, rounds: tuple[str, ...]) -> dict:
 
 #: Every recipe this process has noted, by its key.
 _recipes: dict[bytes, bytes] = {}
+#: What the lists hold: the cells as they come, and with their depth drawn alone first (ABI 95: a mesh recipe without a
+#: fragment stage). Drawn in this process once.
+_KNOWN = {"known": {}, "known, depth first": {"mesh": "still.mesh", "depth_first": True}}
+_known: set[str] = set()
 
 
 def _notes(bench: Bench):
@@ -136,11 +140,11 @@ def _kinds(bench: Bench) -> dict[bytes, str]:
 
 
 def _ensure_recipes(bench: Bench) -> None:
-    _notes(bench)
-    if "mesh" not in _kinds(bench).values():
-        with _program(bench, "known") as run:
+    for label in _KNOWN.keys() - _known:
+        with _program(bench, label, **_KNOWN[label]) as run:
             _drawn_status(bench, run)
-        _notes(bench)
+        _known.add(label)
+    _notes(bench)
 
 
 def _listed(bench: Bench) -> list[Listed]:
@@ -385,8 +389,8 @@ def round_absent(bench: Bench) -> dict:
     finally:
         bench.core.module.stage_control(NO_MESH, False)
     facts["recipes"] = [dict(recipe, kind=kind) for recipe, kind in zip(state["recipes"], kinds)]
-    checks["the_mesh_recipe_is_skipped"] = [
-        recipe["state"] for recipe, kind in zip(state["recipes"], kinds) if kind == "mesh"] == ["skipped"]
+    checks["the_mesh_recipes_are_skipped"] = kinds.count("mesh") >= 3 and {
+        recipe["state"] for recipe, kind in zip(state["recipes"], kinds) if kind == "mesh"} == {"skipped"}
     checks["the_others_are_made"] = {
         recipe["state"] for recipe, kind in zip(state["recipes"], kinds) if kind != "mesh"} == {"made"}
     return verdict(checks, facts)

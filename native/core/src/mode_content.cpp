@@ -1264,6 +1264,9 @@ struct ModeContent::Resources
         bool shadingRate = false; // ABI 66: its coarse rate admitted (its pipelines declare UsesShadingRate)
         RhiOwned<QRhiComputePipeline> computePipeline; // N3.3: a compute entry's
         std::unique_ptr<MeshShaderPass> mesh; // ABI 86: its mesh form, where the device draws it
+        std::unique_ptr<MeshShaderPass> meshDepth; // ABI 95: that form's depth alone, drawn before it ("depth_first")
+        QList<MeshValue> meshValues;          // what each reads at this record (takeMeshReads)
+        QList<MeshValue> meshDepthValues;
         // Audit 4 (H2, M1): the last refusal of its draw (a count its buffers do not hold), its reason made once at the
         // refusal's edge (nothing allocated by the records that repeat it).
         int refusal = 0;
@@ -1410,9 +1413,11 @@ void ModeContent::releasePipelines()
     for (int i = m_res->passCount - 1; i >= 0; --i) {
         Resources::Pass &p = m_res->passes[i];
         p.computePipeline.reset();            // N3.3
-        if (p.mesh)
-            p.mesh->release(m_registry ? m_registry->edges() : 0); // ABI 86: after the frames in flight
-        p.mesh.reset();
+        for (std::unique_ptr<MeshShaderPass> *form : { &p.meshDepth, &p.mesh }) {
+            if (*form)
+                (*form)->release(m_registry ? m_registry->edges() : 0); // ABI 86: after the frames in flight
+            form->reset();
+        }
         p.pipelineCw.reset();                 // N3.2
         p.pipeline.reset();
         p.bindings.reset();
@@ -2545,6 +2550,12 @@ bool ModeContent::rebindResources(bool meshesOnly)
         Resources::Pass &p = m_res->passes[i];
         if (resolve && !p.bindings)
             continue;                         // N3.4: a dormant target's resolve has none (the sorted fallback)
+        if (p.mesh) {                         // ABI 95: it takes its textures and buffers at each draw
+            QList<QRhiShaderResourceBinding> read;
+            if (!passBindings(*m_res, i, &read))
+                return false;
+            continue;
+        }
         if (!p.bindings || (!pass.capture && !resolve && p.samplerCount != int(pass.samplers.size())))
             return false;
         // build()'s order exactly (passBindings): the same layout over new objects.
@@ -2959,24 +2970,16 @@ bool ModeContent::buildGeometryPass(QRhi *rhi, Resources &r, int index, QRhiRend
         ++*objects;
         (variant ? p.pipelineCw : p.pipeline) = std::move(pipeline);
     }
-    return buildMeshForm(rhi, r, index, renderPass, samples, blends, reason);
+    return true;
 }
 
-// ABI 86 (N6.7): the pass's mesh form beside its ordinary pipeline, where the device has mesh shaders; elsewhere nothing
-// is made and the pass draws its vertex form (counted, and why said in the state).
+// ABI 86 (N6.7): the pass's mesh form, on a device with mesh shaders (build() asked). ABI 95: with "depth_first" its
+// depth alone before it, from the same mesh and task stage, so both runs place every triangle on the same bits.
 bool ModeContent::buildMeshForm(QRhi *rhi, Resources &r, int index, QRhiRenderPassDescriptor *renderPass, int samples,
-                                const QList<QRhiGraphicsPipeline::TargetBlend> &blends, QString *reason)
+                                QString *reason)
 {
     const ModePass &pass = m_source->drawnProgram().passes.at(index);
     Resources::Pass &p = r.passes[index];
-    p.mesh.reset();
-    QString why;
-    if (!pass.meshShader())
-        return true;
-    if (!meshShadersAvailable(rhi, &why)) {
-        countMeshVertexForm();
-        return true;
-    }
     const QByteArray fragment = pass.fragment.shader(QShaderKey(QShader::SpirvShader, QShaderVersion(100))).shader();
     MeshPipelineState state;
     state.renderPass = renderPass;
@@ -2994,7 +2997,8 @@ bool ModeContent::buildMeshForm(QRhi *rhi, Resources &r, int index, QRhiRenderPa
     recipe.mesh = pass.meshInfo;
     recipe.task = pass.taskInfo;
     recipe.sampleCount = samples;
-    recipe.blends = blends;
+    for (const PassOutput &output : pass.outputs)
+        recipe.blends.append(outputBlend(output));
     recipe.cullMode = pass.cull == PassCull::Back    ? QRhiGraphicsPipeline::Back
                       : pass.cull == PassCull::Front ? QRhiGraphicsPipeline::Front
                                                      : QRhiGraphicsPipeline::None;
@@ -3004,89 +3008,127 @@ bool ModeContent::buildMeshForm(QRhi *rhi, Resources &r, int index, QRhiRenderPa
     recipe.depthOp = rhiCompare(pass.depthTest);
     recipe.depthBias = pass.depthBias;
     recipe.slopeScaledDepthBias = pass.depthSlopeBias;
-    const auto bind = [&state](int binding, MeshBinding::Kind kind, quint32 range = 0) {
+    const auto bind = [&state](int binding, MeshBinding::Kind kind, int packStages, quint32 range = 0) {
         MeshBinding b;
         b.binding = binding;
         b.kind = kind;
+        b.fragment = !packStages || (packStages & int(QRhiShaderResourceBinding::FragmentStage));
         b.range = range;
         state.bindings.append(b);
     };
     if (pass.block.valid())
-        bind(pass.block.binding(), MeshBinding::Kind::UniformDynamic, quint32(pass.block.size()));
+        bind(pass.block.binding(), MeshBinding::Kind::UniformDynamic, pass.blockStages, quint32(pass.block.size()));
     if (pass.conventions)
-        bind(kConventionsBinding, MeshBinding::Kind::UniformDynamic, quint32(sizeof(ConventionsBlock)));
+        bind(kConventionsBinding, MeshBinding::Kind::UniformDynamic, pass.conventionsStages,
+             quint32(sizeof(ConventionsBlock)));
     for (const PassStorage &st : pass.storage)
-        bind(st.binding, MeshBinding::Kind::Storage);
+        bind(st.binding, MeshBinding::Kind::Storage, st.stages);
     for (int s = 0; s < int(pass.samplers.size()); ++s) {
         const QRhiSampler *sampler = p.samplers[s].get();
-        bind(pass.samplers.at(s).binding, MeshBinding::Kind::Texture);
+        bind(pass.samplers.at(s).binding, MeshBinding::Kind::Texture, pass.samplers.at(s).stages);
         MeshBinding &b = state.bindings.last();
         b.filter = sampler->minFilter();
         b.mipFilter = sampler->mipmapMode();
         b.wrap = sampler->addressU();
         b.compare = sampler->textureCompareOp();
     }
-    auto mesh = std::make_unique<MeshShaderPass>();
-    if (fragment.isEmpty() || !mesh->prepare(rhi, state, &why)) {
-        *reason = QStringLiteral("pass '%1': its mesh form cannot be made: %2")
-                      .arg(QString::fromLatin1(pass.name), why.isEmpty() ? QStringLiteral("its fragment pack holds no SPIR-V") : why);
-        return false;
+    const QString label = QString::fromLatin1(pass.name);
+    const auto make = [this, rhi, reason, &label](const MeshPipelineState &made, const QString &what,
+                                                  std::unique_ptr<MeshShaderPass> *form) {
+        auto mesh = std::make_unique<MeshShaderPass>();
+        QString why;
+        if (!mesh->prepare(rhi, made, &why)) {
+            *reason = QStringLiteral("pass '%1': %2 cannot be made: %3").arg(label, what, why);
+            return false;
+        }
+        WarmUnit unit;
+        unit.mesh = mesh.get();
+        unit.what = QStringLiteral("pass '%1': the pipeline of %2 could not be created").arg(label, what);
+        m_warmUnits.push_back(unit);
+        *form = std::move(mesh);
+        return true;
+    };
+    if (pass.depthFirst) {
+        MeshPipelineState depth = state;
+        depth.recipe.stages.removeLast();     // the fragment stage
+        for (QRhiGraphicsPipeline::TargetBlend &blend : depth.recipe.blends) {
+            blend = QRhiGraphicsPipeline::TargetBlend();
+            blend.colorWrite = QRhiGraphicsPipeline::ColorMask();
+        }
+        if (!make(depth, QStringLiteral("its depth alone"), &p.meshDepth))
+            return false;
+        recipe.depthOp = QRhiGraphicsPipeline::Equal;
+        recipe.depthWrite = false;
     }
-    WarmUnit unit;
-    unit.mesh = mesh.get();
-    unit.what = QStringLiteral("pass '%1': its mesh pipeline could not be created").arg(QString::fromLatin1(pass.name));
-    m_warmUnits.push_back(unit);
-    p.mesh = std::move(mesh);
-    return true;
+    return make(state, QStringLiteral("its mesh form"), &p.mesh);
 }
 
-bool ModeContent::drawMeshForm(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QRect &viewport, const QRect &scissor)
+void ModeContent::takeMeshReads(int index)
 {
     const ModePass &pass = m_source->drawnProgram().passes.at(index);
     Resources::Pass &p = m_res->passes[index];
+    const auto take = [&](const MeshShaderPass *form, QList<MeshValue> *values) {
+        if (!form)
+            return;
+        values->clear();
+        for (const MeshBinding &b : form->bindings()) {
+            MeshValue value;
+            if (b.kind == MeshBinding::Kind::UniformDynamic) {
+                value.buffer = m_streams.arena();
+                value.offset = b.binding == kConventionsBinding ? m_res->conventionsOffset : p.blockOffset;
+            } else if (b.kind == MeshBinding::Kind::Storage) {
+                for (const PassStorage &st : pass.storage) {
+                    if (st.binding != b.binding)
+                        continue;
+                    const ModeStreams::Stream *stream = m_streams.find(st.stream);
+                    const ModeStorage::Buffer *storage = stream ? nullptr : m_storage.buffer(st.stream);
+                    value.buffer = stream ? stream->buffer.get() : storage ? storage->buffer.get() : nullptr;
+                }
+            } else {
+                for (const PassSampler &s : pass.samplers) {
+                    if (s.binding == b.binding)
+                        value.texture = samplerTexture(s.texture);
+                }
+            }
+            values->append(value);
+        }
+        form->addReads(*values, &m_meshReads);
+    };
+    take(p.meshDepth.get(), &p.meshDepthValues);
+    take(p.mesh.get(), &p.meshValues);
+}
+
+bool ModeContent::drawsDepthFirst(int index) const
+{
+    return m_res->passes[index].meshDepth && !drawsNothing(index);
+}
+
+void ModeContent::drawMeshForm(QRhi *rhi, QRhiCommandBuffer *cb, int index, bool depth, const QRect &viewport,
+                               const QRect &scissor)
+{
+    const ModePass &pass = m_source->drawnProgram().passes.at(index);
+    Resources::Pass &p = m_res->passes[index];
+    MeshShaderPass *const form = depth ? p.meshDepth.get() : p.mesh.get();
     const SceneTargets::Target *target = m_targets.target(effectiveTarget(index));
-    if (!p.mesh || !target)
-        return false;
+    if (!form || !target)
+        return;
     quint32 groups[3];
     for (int a = 0; a < 3; ++a)
         groups[a] = resolveCount(pass.groups[a], 0);
     if (!groups[0] || !groups[1] || !groups[2])
-        return true;                          // nothing to draw this record
+        return;                               // nothing to draw this record
     quint64 held = 0;
-    if (const quint64 asked = p.mesh->groupsOverLimit(groups, &held)) {
-        refuseDraw(index, RefusedMeshGroups, asked, held);
-        return true;
-    }
-    QList<MeshValue> values;
-    values.reserve(p.mesh->bindings().size());
-    for (const MeshBinding &b : p.mesh->bindings()) {
-        MeshValue value;
-        if (b.kind == MeshBinding::Kind::UniformDynamic) {
-            value.buffer = m_streams.arena();
-            value.offset = b.binding == kConventionsBinding ? m_res->conventionsOffset : p.blockOffset;
-        } else if (b.kind == MeshBinding::Kind::Storage) {
-            for (const PassStorage &st : pass.storage) {
-                if (st.binding != b.binding)
-                    continue;
-                const ModeStreams::Stream *stream = m_streams.find(st.stream);
-                const ModeStorage::Buffer *storage = stream ? nullptr : m_storage.buffer(st.stream);
-                value.buffer = stream ? stream->buffer.get() : storage ? storage->buffer.get() : nullptr;
-            }
-        } else {
-            for (const PassSampler &s : pass.samplers) {
-                if (s.binding == b.binding)
-                    value.texture = samplerTexture(s.texture);
-            }
-        }
-        values.append(value);
+    if (const quint64 asked = form->groupsOverLimit(groups, &held)) {
+        if (!depth)                           // said once, by the form that draws the colour
+            refuseDraw(index, RefusedMeshGroups, asked, held);
+        return;
     }
     QString why;
-    if (!p.mesh->draw(rhi, cb, values, groups, viewport, scissor, target->allocation, m_textureObjects,
-                      m_registry ? m_registry->edges() : 0, &why)) {
+    if (!form->draw(rhi, cb, depth ? p.meshDepthValues : p.meshValues, groups, viewport, scissor, target->allocation,
+                    m_textureObjects, m_registry ? m_registry->edges() : 0, &why)) {
         ++m_drawsMissed;                      // ABI 60: a persistent run holds nothing
         m_reason = QStringLiteral("pass '%1' %2").arg(QString::fromLatin1(pass.name), why);
     }
-    return true;
 }
 
 void ModeContent::syncSkippedPasses()
@@ -3119,6 +3161,10 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
     const ModePass &pass = program.passes.at(index);
     Resources &r = *m_res;
     Resources::Pass &p = r.passes[index];
+    if (p.mesh) {
+        drawMeshForm(rhi, cb, index, false, viewport, scissor); // ABI 86: raw, with nothing of QRhi's set before it
+        return;
+    }
     // ABI 66 (VRS rule 3): a pass at a coarse rate sets it after binding its pipeline and returns to 1x1 after its
     // draws, so no rate outlives the pass on any backend.
     struct ShadingRateReset {
@@ -3160,12 +3206,6 @@ void ModeContent::drawPass(QRhi *rhi, QRhiCommandBuffer *cb, int index, const QR
     setGraphicsPipelineAdopting(cb, clockwise && p.pipelineCw ? p.pipelineCw.get() : p.pipeline.get());
     coarseRate();
     setViewportAndScissor(cb, viewport, scissor, r.scissorEnabled);
-    if (p.mesh) {
-        // ABI 86 (N6.7): the bindings set above are what makes QRhi ready every texture the raw draw's fragment reads.
-        cb->setShaderResources(nullptr, count, offsets);
-        if (drawMeshForm(rhi, cb, index, viewport, scissor))
-            return;
-    }
     const ModeMeshes::Gpu *mesh = p.meshBinding ? m_meshes.find(pass.mesh) : nullptr;
     const ModeStreams::Stream *instanceStream = p.instanceBinding ? m_streams.find(pass.instanceFrom) : nullptr;
     const ModeStorage::Buffer *instanceStorage = p.instanceBinding && !instanceStream ? m_storage.buffer(pass.instanceFrom)
@@ -4359,7 +4399,24 @@ bool ModeContent::build(QRhi *rhi, ColorTarget &target, bool withPasses, QString
             ok = ok && created(p.samplers[s]->create());
         }
         QList<QRhiShaderResourceBinding> bindings;
-        ok = ok && passBindings(*res, i, &bindings);
+        ok = ok && passBindings(*res, i, &bindings); // what it reads is held, whichever way it is drawn
+        if (ok && pass.meshShader()) {
+            // ABI 86 (N6.7): a pass's mesh form where the device draws one, and then (ABI 95) neither QRhi bindings nor
+            // an ordinary pipeline beside it; elsewhere its vertex form (counted, and why said in the state), if it has
+            // one.
+            QString why;
+            if (meshShadersAvailable(rhi, &why)) {
+                ok = scene && buildMeshForm(rhi, *res, i, scene->renderPass.get(), scene->samples, &reason);
+                continue;
+            }
+            if (!pass.ownVertex()) {
+                ok = false;
+                reason = QStringLiteral("pass '%1' is drawn by its mesh stage alone: %2")
+                             .arg(QString::fromLatin1(pass.name), why);
+                break;
+            }
+            countMeshVertexForm();
+        }
         p.bindings.reset(rhi->newShaderResourceBindings());
         p.bindings->setName(label + QByteArrayLiteral(" bindings"));
         p.bindings->setBindings(bindings.cbegin(), bindings.cend());
@@ -4744,9 +4801,10 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                                                    quint32(kCubeTriangle * kTriangleFloats * sizeof(float)));
     QRhiResourceUpdateBatch *pending = updates; // the record's uploads, handed to its first pass
     // N5.2h: the record's unit brackets (null unless time_scene_passes) and whether a scene run is timed in parts
-    // (time_scene_run_parts, OpenGL only), read once per record.
+    // (time_scene_run_parts), read once per record.
     const GpuUnitBrackets *const brackets = gpuUnitBrackets();
-    const bool runParts = brackets && timeSceneRunParts() && rhi->backend() == QRhi::OpenGLES2;
+    const bool runParts = brackets && timeSceneRunParts()
+        && (rhi->backend() == QRhi::OpenGLES2 || rhi->backend() == QRhi::Vulkan);
     const bool splitRuns = splitSceneRuns();  // harness: every pass a run of its own (gpu_timer.h)
     syncSkippedPasses();
     // ABI 35: the item textures committed with mips this record: their chains before any pass samples them.
@@ -4954,7 +5012,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                 // full triangle, and so does every pass under the harness control card_triangle.
                 const ModePass &drawn = program.passes.at(k);
                 const bool quad = m_cardQuad && drawn.uv == PassUv::Down && drawn.stage == StageKind::None
-                    && !drawn.ownVertex() && !cardTriangle();
+                    && !drawn.ownGeometry() && !cardTriangle();
                 drawPass(rhi, cb, k, surfaceViewport, quad ? quadInput : cardInput, surfaceViewport,
                          quad ? quint32(kCardQuadVertices) : 3u); // N3.2
             }
@@ -5003,9 +5061,9 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             const quint64 missedBefore = m_drawsMissed;
             // N5.2h: the run's unit (primes, passes, the pass's own resolves at endPass), then its nearest copies and
             // its self mips, each timed apart under time_scene_passes.
-            // Under time_scene_run_parts too (OpenGL only, gpu_timer.h) the unit is three parts: its opening, each pass
-            // and its end-of-pass resolves, the last two bracketed inside the pass. At rest (null brackets) no scope
-            // is made.
+            // Under time_scene_run_parts too (gpu_timer.h) the unit is told in parts: its opening, each pass and its
+            // end-of-pass resolves, all but the opening bracketed inside the pass. At rest (null brackets) no scope is
+            // made.
             std::optional<GpuUnitScope> timed;
             if (brackets)
                 timed.emplace(brackets, rhi, cb, i, runParts ? GpuUnitPart::RunOpen : GpuUnitPart::Unit);
@@ -5040,23 +5098,23 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // store (targets.h primeDepthForClear; scene_depth_prime_control is its negative control too).
             if ((depthClears || depthBegun) && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))
                 countDepthPrime();
-            // ABI 86 (N6.7): a run that draws a mesh form takes raw commands; what its mesh stages read from storage is
-            // made visible to them before it (the record's uploads first).
+            // ABI 86 (N6.7): a run that draws a mesh form takes raw commands; what its stages read is made ready for
+            // them before it (the record's uploads first). A run told in parts takes them too: its brackets.
             QRhiCommandBuffer::BeginPassFlags flags;
-            bool meshStorage = false;
-            bool meshTasks = false;
+            if (runParts)
+                flags |= QRhiCommandBuffer::ExternalContent;
+            m_meshReads.clear();
             for (int k = i; k <= last; ++k) {
                 if (!r.passes[k].mesh || drawsNothing(k))
                     continue;
                 flags |= QRhiCommandBuffer::ExternalContent;
-                meshStorage = meshStorage || r.passes[k].mesh->readsStorage();
-                meshTasks = meshTasks || r.passes[k].mesh->hasTask();
+                takeMeshReads(k);
             }
-            if (meshStorage) {
+            if (!m_meshReads.isEmpty()) {
                 if (pending)
                     resourceUpdateCounted(cb, pending);
                 pending = nullptr;
-                MeshShaderPass::recordStorageBarrier(rhi, cb, meshTasks);
+                makeMeshReadsReady(rhi, cb, m_meshReads);
             }
             if (passClears)
                 beginPassCounted(cb, t.clearingTarget.get(), t.clearingColour, { 1.0f, 0 }, pending, flags);
@@ -5100,17 +5158,23 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                 else
                     drawPass(rhi, cb, k, viewport, input, v); // N3.2
             };
-            if (runParts) {
-                for (int k = i; k <= last; ++k) {
-                    timed.emplace(brackets, rhi, cb, k, GpuUnitPart::RunDraw);
-                    drawRunPass(k);
+            for (int k = i; k <= last; ++k) {
+                // ABI 95: passes in a row that draw their depth first draw it for them all before the first one's
+                // colour, so nothing one of them hides of another is shaded.
+                const bool rowBegins = drawsDepthFirst(k) && (k == i || !drawsDepthFirst(k - 1));
+                for (int d = k; rowBegins && d <= last && drawsDepthFirst(d); ++d) {
+                    if (runParts)
+                        timed.emplace(brackets, rhi, cb, d, GpuUnitPart::RunDepth);
+                    drawMeshForm(rhi, cb, d, true, viewport, v);
                 }
-                timed.emplace(brackets, rhi, cb, i, GpuUnitPart::RunResolve);
-            } else {
-                for (int k = i; k <= last; ++k)
-                    drawRunPass(k);
+                if (runParts)
+                    timed.emplace(brackets, rhi, cb, k, GpuUnitPart::RunDraw);
+                drawRunPass(k);
             }
+            if (runParts)
+                timed.emplace(brackets, rhi, cb, i, GpuUnitPart::RunResolve);
             endPassCounted(cb);
+            noteMeshReads(m_meshReads);
             // ABI 60: what the persistent target now holds: this run, or nothing when a draw of it was missed (audit).
             if (holds)
                 r.held[runTarget] = m_drawsMissed == missedBefore ? *holds : Resources::Held {};

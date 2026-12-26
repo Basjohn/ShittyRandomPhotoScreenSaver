@@ -602,13 +602,18 @@ def _transition_shader_status(qsb: Path, targets: Sequence[str], run, *, bake: b
 
 def quick_shader_sources(shader_dir: Path | None = None) -> tuple[Path, ...]:
     """Every shader source the product bakes (discovered, never listed): the Qt Quick ``ShaderEffect`` sources and
-    the Visualizer modes' fragment shaders; ``shader_dir``: one folder's instead."""
+    the Visualizer modes' fragment shaders; ``shader_dir``: one folder's instead. What needs a mesh shader compiler is
+    ``tools/mesh_shader_bake.py``'s."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from tools import mesh_shader_bake
+
     if shader_dir is not None:
         folders = (Path(shader_dir),)
     else:
         folders = (quick_shader_dir(), mode_shader_dir())
     return tuple(sorted(path for folder in folders for path in folder.iterdir()
-                        if path.suffix in QUICK_SHADER_SUFFIXES))
+                        if path.suffix in QUICK_SHADER_SUFFIXES and not mesh_shader_bake.owns(path)))
 
 
 def quick_shader_targets() -> tuple[str, ...]:
@@ -710,14 +715,34 @@ def _bake_quick_shader(
     output: Path,
     targets: Sequence[str],
     run: Callable[..., subprocess.CompletedProcess[str]],
+    *,
+    shaderc: Path | None = None,
 ) -> None:
+    """``source`` baked to ``output``. A fragment that takes a value for each triangle (``tools/mesh_shader_bake.py``
+    ``PER_TRIANGLE``) gets its SPIR-V from ``shaderc`` (None: this machine's), which ``qsb`` puts in its pack."""
     import tempfile
+
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from tools import mesh_shader_bake
 
     output.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix="srpss_compose_") as folder:
         baked = _composed_shader(source, Path(folder))
+        text, code = baked.read_text(encoding="utf-8"), Path(folder) / f"{source.name}.spv"
+        if per_triangle := mesh_shader_bake.per_triangle(text):
+            try:
+                plain, whole = mesh_shader_bake.fragment_texts(text)
+                code.write_bytes(mesh_shader_bake.compile_stage(whole, source.name, shaderc=shaderc))
+            except mesh_shader_bake.MeshShaderError as exc:
+                raise QrcRegenerationError(f"shaderc failed for {source.name}: {exc}") from exc
+            baked = Path(folder) / source.name
+            baked.write_text(plain, encoding="utf-8")
         completed = run([str(qsb), *targets, str(baked), "-o", str(output)], cwd=str(ROOT), check=False,
                         capture_output=True, text=True)
+        if per_triangle and completed.returncode == 0:
+            completed = run([str(qsb), "-r", f"spirv,100,{code}", str(output)], cwd=str(ROOT), check=False,
+                            capture_output=True, text=True)
     if completed.returncode != 0 or not output.is_file() or output.stat().st_size <= 0:
         detail = "\n".join(part.strip() for part in (completed.stdout, completed.stderr) if part and part.strip())
         raise QrcRegenerationError(f"qsb failed for {source.name} (exit {completed.returncode})"

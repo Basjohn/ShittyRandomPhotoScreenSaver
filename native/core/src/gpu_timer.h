@@ -3,8 +3,8 @@
 // Its form (D5.6 answer 4, settled from where the core records a pass): the frame driver brackets each whole pass it
 // records, on its beforeRendering edge, outside any render pass, through QRhiCommandBuffer::beginExternal() on the
 // frame's own command buffer. Outside a pass QRhi records what it holds into the primary command buffer first, so the
-// bracket lands exactly between the passes in submission order and no secondary command buffer is involved (the research
-// addendum's worry, A.1, applies only inside a pass, where the core never times):
+// bracket lands exactly between the passes in submission order and no secondary command buffer is involved. Inside a
+// pass it times only when a harness asks for a run's parts (time_scene_run_parts, below):
 // - Vulkan: raw timestamps, vkCmdWriteTimestamp TOP_OF_PIPE before the pass and BOTTOM_OF_PIPE after it, in a query pool
 //   of the timer's own (reset in the frame, before its first write, outside the pass);
 // - OpenGL: timer queries, GL_TIME_ELAPSED begun before the pass and ended after it (QRhi's OpenGL backend issues what it
@@ -62,7 +62,7 @@ enum class GpuPassKind : int {
 QString gpuPassKindName(GpuPassKind kind);
 
 // N5.2h: what a ScenePass figure times inside a mode's record (mode_content.cpp recordPasses), each bracketed between
-// render passes except RunDraw and RunResolve, which open inside the run's render pass (below). `pass` names the
+// render passes except the run's own parts, which open inside its render pass (below). `pass` names the
 // program's first pass of the unit (-1: none).
 enum class GpuUnitPart : int {
     Unit = 0,      // the unit at `pass`: a run (its primes, its passes, the pass's own resolves at its end), a compute
@@ -71,29 +71,39 @@ enum class GpuUnitPart : int {
     SelfMips = 2,  // the run's self-mipped chains
     Chains = 3,    // the item textures' chains before any pass (pass -1)
     LastClear = 4, // the surface's clear when no run drew it (pass -1)
-    // N5.2h, OpenGL only, under the harness control time_scene_run_parts (time_scene_passes on too): a scene target's
-    // run in three parts in place of its Unit, two of them bracketed inside the run's render pass (QRhi's OpenGL
-    // backend issues what it holds at beginExternal inside a pass as outside one; Vulkan would need an ExternalContent
-    // pass and keeps the Unit):
+    // N5.2h, under the harness control time_scene_run_parts (time_scene_passes on too): a scene target's run in parts
+    // in place of its Unit, all but the first bracketed inside the run's render pass. QRhi's OpenGL backend issues what
+    // it holds at beginExternal inside a pass as outside one; on Vulkan (ABI 95) the run is begun with ExternalContent
+    // and each bracket is a secondary command buffer of its own. There a part inside the pass is told from the end of
+    // all the work before it to its own end: the GPU starts a pass's work while the one before is still shading, and
+    // told so the parts add up to the run.
     RunOpen = 5,    // the run's opening: its primes, its pass's begin and clear, its clearing draw (`pass` the run's)
     RunDraw = 6,    // one pass of the run (`pass` that pass)
     RunResolve = 7, // the run's end: QRhi's end-of-pass resolves of its multisampled attachments (`pass` the run's)
+    RunDepth = 8,   // ABI 95: the depth-only first run of a pass (`pass` that pass; mesh_shader's "depth_first")
 };
+// Whether a part's bracket opens inside a render pass.
+constexpr bool insideRun(GpuUnitPart part)
+{
+    return part == GpuUnitPart::RunDraw || part == GpuUnitPart::RunResolve || part == GpuUnitPart::RunDepth;
+}
 
 // N5.2h: the harness control time_scene_passes (stage_control). While it is on and a host's timer runs, the frame driver
 // does not bracket a surface's record whole (OpenGL's GL_TIME_ELAPSED queries cannot nest) but hands the record its unit
 // brackets (below), so each unit is a ScenePass figure. Off (the default) nothing changes: the brackets stay null.
 void setTimeScenePasses(bool on);
 bool timeScenePasses();
-// N5.2h: the harness control time_scene_run_parts: under time_scene_passes on OpenGL, a scene target's run is timed as
-// RunOpen, a RunDraw per pass and RunResolve in place of its Unit. Off (the default) nothing changes.
+// N5.2h: the harness control time_scene_run_parts: under time_scene_passes, a scene target's run is timed as RunOpen, a
+// RunDepth and a RunDraw per pass and RunResolve in place of its Unit. Off (the default) nothing changes.
 void setTimeSceneRunParts(bool on);
 bool timeSceneRunParts();
 
 // Harness control count_scene_passes (the 21 Dec 2026 waste audit): under time_scene_passes on Vulkan each ScenePass scope
 // also holds a pipeline-statistics query and a precise occlusion query, so a unit says how many fragments it shaded and
-// how many samples it left standing, beside its time. Both are begun and ended outside the unit's render passes. Off (the
-// default) there is no such pool and no command. Never with an upscale step in the program: its commands are the SDK's.
+// how many samples it left standing, beside its time. Both are begun and ended outside the unit's render passes, so a
+// run's parts are never counted (a query begun in one secondary command buffer cannot end in another): split_scene_runs
+// gives a pass's counts. Off (the default) there is no such pool and no command. Never with an upscale step in the
+// program: its commands are the SDK's.
 void setCountScenePasses(bool on);
 bool countScenePasses();
 
@@ -118,8 +128,8 @@ void setSkippedScenePasses(const QList<QByteArray> &names);
 QList<QByteArray> skippedScenePasses(quint64 *generation);
 quint64 skippedScenePassesGeneration();
 
-// N5.2h: a unit's bracket for its scope (render thread; outside any pass at construction and destruction, except
-// RunDraw and RunResolve, which open inside the run's pass). `brackets` is the record's gpuUnitBrackets(), read once per
+// N5.2h: a unit's bracket for its scope (render thread; outside any pass at construction and destruction, except the
+// run's parts, insideRun). `brackets` is the record's gpuUnitBrackets(), read once per
 // record by its caller (null: nothing is timed and the scope does nothing).
 class GpuUnitScope
 {
@@ -233,8 +243,9 @@ public:
     // results are available (never waiting, unless the negative control asks) and QRhi's own frame figure, and makes this
     // frame's slot current. The first call creates the query objects (Vulkan, OpenGL).
     void beginFrame(QRhi *rhi, QRhiCommandBuffer *cb, qint64 edge);
-    // Render thread, inside the frame, outside any pass: a bracket around one pass. begin returns its scope, or -1 when
-    // nothing is timed (no per-pass form on this backend, the timer stopped, the frame's slot busy or full, an error).
+    // Render thread, inside the frame, outside any pass but for a run's parts (insideRun): a bracket around one pass.
+    // begin returns its scope, or -1 when nothing is timed (no per-pass form on this backend, the timer stopped, the
+    // frame's slot busy or full, an error).
     int begin(QRhi *rhi, QRhiCommandBuffer *cb, GpuPassKind kind, int pass = -1, int part = 0);
     void end(QRhi *rhi, QRhiCommandBuffer *cb, int scope);
 

@@ -1,9 +1,14 @@
 """Compile mesh and task shaders to SPIR-V (N6.7, Docs/Tasks/Design/N6_7_Mesh.md): ``qsb`` knows neither stage.
 
 A mode's mesh stages are ``*.mesh`` and ``*.task`` files beside its other shaders; each bakes to ``<file>.spv``, and
-``mesh_shaders.json`` in that folder keeps what each was baked from (the composed source's hash and the pack's own), so a
-machine without the compiler can still tell a stale pack. The compiler is shaderc's shared library, from ``--shaderc``, a
-Vulkan SDK or a Blender install (which ships it); nothing is downloaded.
+``mesh_shaders.json`` in that folder keeps what each was baked from (the composed source's hash and the pack's own), so
+a machine without the compiler can still tell a stale pack. The compiler is shaderc's shared library, from
+``--shaderc``, a Vulkan SDK or a Blender install (which ships it); nothing is downloaded.
+
+A fragment shader that takes one value for each triangle writes ``PER_TRIANGLE`` before that input
+(``layout(location = 2) PER_TRIANGLE flat in vec4 vStone;``). ``qsb`` cannot say it, so its pack is baked without the
+word and then given shaderc's SPIR-V with it (``tools/regen_qrc.py`` does both, for a harness's texts too). The
+product's are files here, beside the mesh stage: only this list tells a stale pack where there is no compiler.
 
 Usage (repository venv):
   python tools/mesh_shader_bake.py --write [--shaderc PATH]
@@ -17,6 +22,8 @@ import functools
 import hashlib
 import json
 import os
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -26,8 +33,10 @@ if str(ROOT) not in sys.path:
 
 SUFFIXES = (".mesh", ".task")
 MANIFEST = "mesh_shaders.json"
+#: What a fragment shader writes before an input that holds one value for each triangle.
+PER_TRIANGLE = "PER_TRIANGLE"
 #: shaderc's shader kinds, Vulkan 1.2 and SPIR-V 1.4 (what VK_EXT_mesh_shader needs, and what the core's device has).
-_KINDS = {".task": 26, ".mesh": 27}
+_KINDS = {".frag": 1, ".task": 26, ".mesh": 27}
 _VULKAN_1_2, _SPIRV_1_4 = (1 << 22) | (2 << 12), 0x010400
 
 
@@ -75,7 +84,7 @@ def _library(path: Path | None):
 
 
 def compile_stage(text: str, name: str, *, shaderc: Path | None = None) -> bytes:
-    """``text`` as SPIR-V; its stage is ``name``'s suffix (``.mesh`` or ``.task``)."""
+    """``text`` as SPIR-V; its stage is ``name``'s suffix (``.mesh``, ``.task`` or ``.frag``)."""
     dll, compiler, options = _library(shaderc)
     source = text.encode("utf-8")
     result = dll.shaderc_compile_into_spv(compiler, source, len(source), _KINDS[Path(name).suffix], name.encode(),
@@ -95,21 +104,48 @@ def composed(source: Path) -> str:
     return compose_shader_source(source)
 
 
+def per_triangle(text: str) -> bool:
+    """Whether a fragment shader takes one value for each triangle."""
+    return re.search(rf"\b{PER_TRIANGLE}\b", text) is not None
+
+
+def fragment_texts(text: str) -> tuple[str, str]:
+    """Such a fragment shader as ``qsb`` bakes it, and as shaderc compiles it."""
+    def beginning(lines: str) -> str:
+        made, found = re.subn(r"^#version[^\n]*", lines, text, count=1, flags=re.MULTILINE)
+        if not found:
+            raise MeshShaderError("a fragment shader with a value for each triangle names its #version")
+        return made
+
+    version = re.search(r"^#version[^\n]*", text, re.MULTILINE)
+    return (beginning(f"{version.group(0) if version else ''}\n#define {PER_TRIANGLE}"),
+            beginning(f"#version 460\n#extension GL_EXT_mesh_shader : require\n#define {PER_TRIANGLE} perprimitiveEXT"))
+
+
+def owns(path: Path) -> bool:
+    """Whether a shader file's pack is this tool's."""
+    return path.suffix in SUFFIXES or (path.suffix == ".frag" and per_triangle(path.read_text(encoding="utf-8")))
+
+
+def pack_of(source: Path) -> Path:
+    return source.with_name(source.name + (".spv" if source.suffix in SUFFIXES else ".qsb"))
+
+
 def _hash(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
 def sources(folder: Path) -> list[Path]:
-    return sorted(path for path in folder.iterdir() if path.suffix in SUFFIXES)
+    return sorted(path for path in folder.iterdir() if owns(path))
 
 
 def statuses(folder: Path) -> list[tuple[str, str]]:
-    """(pack, why it is stale; "" when it is its source's) of every mesh stage in ``folder``. Needs no compiler."""
+    """(pack, why it is stale; "" when it is its source's) of every source in ``folder``. Needs no compiler."""
     path = folder / MANIFEST
     held = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     found = []
     for source in sources(folder):
-        pack = source.with_name(source.name + ".spv")
+        pack = pack_of(source)
         entry = held.get(source.name, {})
         why = ("the pack is missing" if not pack.is_file()
                else "its source changed" if entry.get("source") != _hash(composed(source).encode("utf-8"))
@@ -119,13 +155,21 @@ def statuses(folder: Path) -> list[tuple[str, str]]:
 
 
 def bake(folder: Path, *, shaderc: Path | None = None) -> list[str]:
-    """Every stale stage of ``folder`` baked; the packs written."""
+    """Every stale pack of ``folder`` baked; the packs written."""
+    from tools import regen_qrc
+
     stale = {name for name, why in statuses(folder) if why}
     entries = {}
     for source in sources(folder):
-        text, pack = composed(source), source.with_name(source.name + ".spv")
-        if pack.name in stale:
+        text, pack = composed(source), pack_of(source)
+        if pack.name in stale and source.suffix in SUFFIXES:
             pack.write_bytes(compile_stage(text, source.name, shaderc=shaderc))
+        elif pack.name in stale:
+            try:
+                regen_qrc._bake_quick_shader(regen_qrc.quick_shader_baker(sys.executable), source, pack,
+                                             regen_qrc.source_targets(source), subprocess.run, shaderc=shaderc)
+            except regen_qrc.QrcRegenerationError as exc:
+                raise MeshShaderError(str(exc)) from exc
         entries[source.name] = {"source": _hash(text.encode("utf-8")), "pack": _hash(pack.read_bytes())}
     if entries:
         (folder / MANIFEST).write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8", newline="\n")
@@ -150,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
     stale = [f"{name}: {why}" for name, why in statuses(folder) if why]
-    print("\n".join(stale) or "every mesh stage's pack is its source's")
+    print("\n".join(stale) or "every one of these packs is its source's")
     return 1 if stale else 0
 
 

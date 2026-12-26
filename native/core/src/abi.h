@@ -535,4 +535,12 @@
 //    level). A list given for a draw's number is refused (it drew nothing). Backward compatible for a program.
 //    And a device is made and ended under a lock with NGX's start, questions, features and end, and no upscaler starts
 //    before the windows of a start have their devices (upscalers.h UpscaleDriverScope; Docs/Guides/Upscalers_DLSS_FSR.md).
-#define SRPSS_NATIVE_CORE_ABI 94
+// 95 (Docs/Tasks/Design/N6_7_Mesh.md, "What a mesh pass may ask for", 26 Dec): a mesh pass may stand alone (no vertex
+//    pack; refused by name on a device without mesh shaders) and no ordinary pipeline or bindings are made beside a
+//    mesh form that is drawn. "mesh_shader" takes "depth_first" (the same mesh stage without a fragment stage first,
+//    the colours then where the depth is equal; its gl_Position must be invariant) and "per_triangle" (the names its
+//    mesh stage hands over once a triangle, checked against the shaders' reflection). Its task and mesh stages may read
+//    textures, made ready for those stages. stage_control's time_scene_run_parts times a run's passes on Vulkan too, a
+//    depth-only first run as the part "run_depth". DLSS is refused where the device was made without an extension NGX
+//    asks for, with the extension's name (upscalers.h). Backward compatible for a program.
+#define SRPSS_NATIVE_CORE_ABI 95

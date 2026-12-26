@@ -479,6 +479,7 @@ HOSTILE: dict[str, tuple[str, Callable[[_Recipe, dict], object], str]] = {
     "a mesh stage's limits": ("mesh", lambda r, _: _set(r.rest, -7, r.rest[-7] - 1), "limits are not those of the code"),
     "a task stage said and not there": ("mesh", lambda r, _: _set(r.rest, -6, 1), "limits without their stage"),
     "a mesh stage without its limits": ("mesh", lambda r, _: _set(r.rest, -12, 0), "without its limits"),
+    "colours of a depth alone": ("mesh", lambda r, _: r.stages.pop(0), "colours written without a fragment stage"),
 }
 
 
@@ -530,7 +531,7 @@ def test_bytes_of_another_key_and_missing_packs_are_skipped(preparer, known):
 
 
 @needs_module
-@pytest.mark.parametrize("name", ["compute", "render pass", "mesh", "mesh task"])
+@pytest.mark.parametrize("name", ["compute", "render pass", "mesh", "mesh task", "mesh depth alone"])
 def test_no_changed_word_reaches_a_driver_that_would_refuse_it(preparer, known, name):
     """Every word of a recipe damaged, one after the other: under its old key nothing is read, and under a key made of the
     damaged bytes it is another recipe that a driver makes, or it is skipped and says why."""

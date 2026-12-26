@@ -471,13 +471,20 @@ struct ModePass
     // ABI 66 (Small_Changes box 2.2): "shading_rate": "2x1" and so on, a coarse per-draw fragment shading rate (VRS),
     // applied where the device supports it at the pass's sample count; empty: 1x1.
     QSize shadingRate;
-    // ABI 86 (N6.7, mesh_shader_pass.h): "mesh_shader": {"groups": [x, y, z], "task": bool} on a geometry pass: a mesh
-    // stage (and a task stage) as SPIR-V after its vertex packs, drawing `groups` workgroups (numbers or names, as a
-    // compute entry's) in the vertex stage's place where the device has mesh shaders.
+    // ABI 86 (N6.7, mesh_shader_pass.h): "mesh_shader": {"groups": [x, y, z], "task": bool}: a mesh stage (and a task
+    // stage) as SPIR-V after the pass's packs, drawing `groups` workgroups (numbers or names, as a compute entry's).
+    // With a vertex stage of the pass's own it draws in that stage's place where the device has mesh shaders. ABI 95:
+    // without one it stands alone: its program is refused where the device has none. Its stages read what the packs
+    // declare.
     QByteArray meshStage;
     QByteArray taskStage;
     MeshStageInfo meshInfo;
     MeshStageInfo taskInfo;
+    // ABI 95: "depth_first": true: the pass's depth is drawn alone, then its colour where that depth stood, so nothing
+    // it hides is shaded; "per_triangle": the fragment's inputs that hold one value for each triangle
+    // (perprimitiveEXT).
+    bool depthFirst = false;
+    QList<QByteArray> perTriangle;
     // ABI 70 (the whole-scene upscale, P2.1): an upscale step ({"name", "upscale": "dlss", "colour": "<t>.<a>", "depth":
     // "<t>.depth", "motion": "<m>.<a>", "out": "<o>.<a>", "jitter": [[member, x, y, sign], ...], "ngx_jitter_sign":
     // [sx, sy]}, an empty pack): DLSS from the scaled scene (t and m scaled targets of one sample, t with depth) into
@@ -502,6 +509,7 @@ struct ModePass
     bool ownVertex() const { return vertex.isValid(); }
     bool batched() const { return !batches.isEmpty(); }
     bool meshShader() const { return !meshStage.isEmpty(); } // ABI 86
+    bool ownGeometry() const { return ownVertex() || meshShader(); } // ABI 95: not the core's triangle
     // A bloom, defocus or (N5.2c) environment step: recorded outside the runs of passes, with render passes of its own.
     bool stepOfItsOwn() const
     {
