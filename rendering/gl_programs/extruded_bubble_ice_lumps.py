@@ -189,13 +189,13 @@ Lump lumpUnderWay(int lump, out float come) {
 """
 
 
-def _chances(life, salt):
-    """``chances`` of every lump."""
+def _chances(lumps, life, salt):
+    """``chances`` of these lumps."""
     import numpy as np
 
     from rendering.gl_programs.scene3d_sky import sky_lattice2
 
-    return sky_lattice2(np.arange(LUMPS)[:, None], np.asarray(life)[..., None], salt + np.arange(4))
+    return sky_lattice2(lumps[..., None], life[..., None], salt + np.arange(4))
 
 
 @lru_cache(maxsize=2)
@@ -208,7 +208,7 @@ def _lumps_of(along: tuple):
     n, along = np.arange(LUMPS), np.asarray(along) / math.hypot(*along)
     side = np.cross(along, (0.0, 0.0, 1.0) if abs(along[2]) < 0.9 else (0.0, 1.0, 0.0))
     side /= np.linalg.norm(side)
-    own, kind = _chances(np.zeros(LUMPS, int), 821), _chances(np.zeros(LUMPS, int), 861)
+    own, kind = (_chances(n, np.zeros(LUMPS, int), salt) for salt in (821, 861))
     dealt = np.array([int(f"{(5 * k + 3) & 0xFFFFFFFF:032b}"[::-1], 2) >> 8 for k in range(LUMPS)])
     large = ((dealt + 0.5) / 16777216.0) ** 3.6
     whole = 2.0 * float(np.abs(along) @ np.asarray(WORLD_HALF))
@@ -217,34 +217,69 @@ def _lumps_of(along: tuple):
     return along, side, np.cross(along, side), whole, pace, 7.5385973 * n + 0.06 * own[:, 1], lane, large, 0.55 - 0.27 * large, math.tau * kind
 
 
-def lumps_under_way(travel, direction, loud: float):
-    """Where the lumps are when the stream has come ``travel`` (one or more ways, units), and how large: places (each way, each
-    lump, 3), half widths (0: none), at their most for the loud handle of Ice Chunks (those close under the surface with them,
-    where the shader has none), and the most of its distance each is ever seen wide. ``lumpUnderWay`` and ``lumpPath`` on the CPU:
-    the bubbles keep clear of the lumps when they set out."""
+class LumpsUnderWay:
+    """Where the lumps are when the stream has come so far, and how large: ``lumpUnderWay`` and ``lumpPath`` on the CPU, for the
+    loud handle of Ice Chunks. The bubbles keep clear of the lumps when they set out. ``all_of_them``: those this handle never
+    shows too (else they are left out). Where one crosses the water is reckoned once each time it sets out."""
+
+    def __init__(self, direction, loud: float, all_of_them: bool = False) -> None:
+        import numpy as np
+
+        self.asked = (tuple(direction), loud)
+        self._along, self._side, self._deep, self._whole, *each = _lumps_of(tuple(map(float, direction)))
+        share, large = (np.arange(LUMPS) + 0.5) / LUMPS, each[3]
+        many = (0.12 + 1.98 * large) * _eased(share - 0.10, share + 0.02, 1.02 * float(loud))
+        self._which = np.arange(LUMPS) if all_of_them else np.flatnonzero(many)
+        self._pace, self._begun, self._lane, _large, self._sway, self._kind = (v[self._which] for v in each)
+        self._many, self.most = many[self._which], (0.030 + 0.115 * large)[self._which]   # the most of its distance each is ever seen wide
+        self._axes, self._life = np.stack([self._side, self._deep, self._along]), np.empty((0, 0), np.int64)
+
+    def _cross(self, new) -> None:
+        """The lumps that have set out anew: where they cross, and where on their way they are gone."""
+        import numpy as np
+
+        from core.constants.extruded_bubble_world import WORLD_HALF
+
+        _way, which = np.nonzero(new)
+        where = _chances(self._which[which], self._life[new], 831)
+        at = ((self._lane[which] + 0.16 * (where[..., :3] - 0.5)) % 1.0 * 2.0 - 1.0) * WORLD_HALF
+        u, v = at @ self._side, at @ self._deep
+        out = np.sqrt(u * u + v * v + MIDDLE * MIDDLE)
+        turn = (np.arctan2(v, u) / math.tau + WINDS * out) * WAYS
+        lie = np.floor(turn)
+        angle = ((lie + 0.5 * (turn - lie) + 0.5) / WAYS - WINDS * out) * math.tau
+        self._across[new], self._down[new], self._gone[new] = out * np.cos(angle), out * np.sin(angle), 0.62 + 0.35 * where[..., 3]
+
+    def at(self, travel):
+        """Places (each way, each lump, 3) and half widths (0: none) at one or more ways the stream has come (units). Those close
+        under the surface are there too, where the shader has none."""
+        import numpy as np
+
+        from core.constants.extruded_bubble_world import WORLD_CENTER
+
+        way = (np.asarray(travel, float).reshape(-1, 1) * self._pace + self._begun) % 1024.0
+        life = way.astype(np.int64)
+        on = way - life
+        if self._life.shape != life.shape:
+            self._life = np.full(life.shape, -1)
+            self._across, self._down, self._gone = np.zeros((3, *life.shape))
+        new = life != self._life
+        if new.any():
+            self._life = life
+            self._cross(new)
+        s = on * self._whole
+        aside = self._across + self._sway * np.sin(0.43 * s + self._kind[:, 1])
+        inward = self._down + 0.7 * self._sway * np.sin(0.31 * s + self._kind[:, 2])
+        places = np.stack([aside, inward, s - 0.5 * self._whole], -1) @ self._axes + WORLD_CENTER
+        return places, self._many * _eased(0.0, 0.05, on) * np.sqrt(np.maximum(1.0 - _eased(0.35 * self._gone, self._gone, on), 0.0))
+
+
+def _eased(low, high, x):
+    """``smoothstep`` of arrays."""
     import numpy as np
 
-    from core.constants.extruded_bubble_world import WORLD_CENTER, WORLD_HALF
-
-    smooth = lambda a, b, x: (lambda t: t * t * (3.0 - 2.0 * t))(np.clip((x - a) / (b - a), 0.0, 1.0))
-    along, side, deep, whole, pace, begun, lane, large, sway, kind = _lumps_of(tuple(map(float, direction)))
-    way = (np.asarray(travel, float).reshape(-1, 1) * pace + begun) % 1024.0
-    life = way.astype(np.int64)
-    on, where, share = way - life, _chances(life, 831), (np.arange(LUMPS) + 0.5) / LUMPS
-    at = ((lane + 0.16 * (where[..., :3] - 0.5)) % 1.0 * 2.0 - 1.0) * WORLD_HALF
-    u, v = at @ side, at @ deep
-    out = np.sqrt(u * u + v * v + MIDDLE * MIDDLE)
-    turn = (np.arctan2(v, u) / math.tau + WINDS * out) * WAYS
-    lie = np.floor(turn)
-    angle = ((lie + 0.5 * (turn - lie) + 0.5) / WAYS - WINDS * out) * math.tau
-    s = on * whole
-    aside = out * np.cos(angle) + sway * np.sin(0.43 * s + kind[:, 1])
-    inward = out * np.sin(angle) + 0.7 * sway * np.sin(0.31 * s + kind[:, 2])
-    places = np.stack([aside, inward, s - 0.5 * whole], -1) @ np.stack([side, deep, along]) + WORLD_CENTER
-    gone = 0.62 + 0.35 * where[..., 3]
-    wide = ((0.12 + 1.98 * large) * smooth(share - 0.10, share + 0.02, 1.02 * float(loud)) * smooth(0.0, 0.05, on)
-            * np.sqrt(np.maximum(1.0 - smooth(0.35 * gone, gone, on), 0.0)))
-    return places, wide, 0.030 + 0.115 * large
+    t = np.minimum(np.maximum((x - low) / (high - low), 0.0), 1.0)
+    return t * t * (3.0 - 2.0 * t)
 
 
 #: How long a lump's trail is.
@@ -648,4 +683,4 @@ def tail_under_dust(fragment: str) -> str:
     return fragment
 
 
-__all__ = ["DUST_FRAGMENT", "DUST_INSTANCES", "DUST_VERTEX", "FREE_BUBBLES", "LUMPS", "LUMP_FRAGMENT", "LUMP_VERTEX", "LUMP_VERTICES", "TROUGH_FRAGMENT", "TROUGH_PIECES", "TROUGH_VERTEX", "WAKE_GRAINS", "WAKE_VERTEX", "lumps_under_way", "tail_under_dust"]
+__all__ = ["DUST_FRAGMENT", "DUST_INSTANCES", "DUST_VERTEX", "FREE_BUBBLES", "LUMPS", "LUMP_FRAGMENT", "LUMP_VERTEX", "LUMP_VERTICES", "TROUGH_FRAGMENT", "TROUGH_PIECES", "TROUGH_VERTEX", "WAKE_GRAINS", "WAKE_VERTEX", "LumpsUnderWay", "tail_under_dust"]
