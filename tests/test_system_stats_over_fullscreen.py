@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent, QObject, QRect
+from PySide6.QtQuick import QQuickItem
 
 from core.system_stats.source import CpuRamSample
 from tests.test_qtquick_system_stats_presentation import _model
@@ -652,56 +653,90 @@ def test_the_rows_run_no_timer_of_their_own():
         assert "Timer {" not in (qml / name).read_text(encoding="utf-8")
 
 
-def _contrast(ink, ground) -> float:
-    def luminance(channels):
-        linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
-        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
-
-    first, second = sorted((luminance(ink), luminance(ground)), reverse=True)
-    return (first + 0.05) / (second + 0.05)
+def _rows(display) -> list:
+    return [item for item in _visual(_slot(display, STATS)) if item.property("rowId") is not None]
 
 
-def _over(top, under):
-    return tuple(t * top.alphaF() + u * (1.0 - top.alphaF()) for t, u in zip(
-        (top.redF(), top.greenF(), top.blueF()), under))
+def _surface(item) -> tuple:
+    return tuple(item.property(name).name(item.property(name).NameFormat.HexArgb)
+                 for name in ("backgroundColor", "borderColor", "shadowColor"))
 
 
-@pytest.mark.parametrize("on_card", (False, True), ids=("bare", "card"))
-def test_every_text_reads_on_a_white_ground_in_every_shipped_theme(display, card, on_card):
-    from rendering.quick.widgets.sample_content import system_stats_snapshot
-    from tests.test_qtquick_system_stats_presentation import _RuntimeService
-    from tools.shipped_themes import THEMES, shipped_themes
-    from tools.surface_material_capture import DARK_THEME, activate_theme
+def _card_of(display, name):
+    return next(item for item in _visual(_slot(display, name))
+                if item.objectName() == "overlayCard" and item.property("rowId") is None)
 
-    _shown_with(display, None, _config(system_stats={"card": on_card}))
-    for theme in (DARK_THEME, *(shipped.source_path for shipped in shipped_themes(THEMES))):
-        activate_theme(theme)
-        model = _model(_RuntimeService())
-        model.activate(object())
-        model.on_system_stats_runtime_snapshot(system_stats_snapshot())
-        display.scene.set_visualizer_overlay_stats_model(model)
-        _settle(display, lambda: _presence(display) >= 1.0)
-        ground = (1.0, 1.0, 1.0)
-        if on_card:
-            fill = _slot(display, STATS).property("cardFill")
-            assert fill.alphaF() == 1.0                          # what plays under it never tints it
-            ground = _over(fill, ground)
-        rows = 0
-        for row in _visual(_slot(display, STATS)):
-            if row.property("rowId") is None:
-                continue
-            rows += 1
-            section = _over(row.property("color"), ground)
-            if theme == DARK_THEME:              # the card's own colours stand on the row, not white
-                assert row.property("labelColor").rgb() == row.property("accentColor").rgb(), row.objectName()
-            for name in ("textColor", "smallTextColor", "labelColor"):
-                assert _contrast(_over(row.property(name), section), section) >= 4.5, (theme, row.objectName(), name)
-            # A bar is seen on its row, and on a black picture the outline shows where a row stands.
-            assert _contrast(_over(row.property("trackFillColor"), section), section) >= 3.0, (theme, row.objectName())
-            if not on_card and model.headerBorderColor.alpha() > 0:
-                dark = _over(row.property("color"), (0.0, 0.0, 0.0))
-                assert _contrast(_over(row.parentItem().property("outline"), dark), dark) >= 2.5, theme
-        assert rows == 5
-        display.scene.set_visualizer_overlay_stats_model(None)
-        _settle(display, lambda: _slot(display, STATS).property("shown") is False)
-        model.retire()
+
+def test_the_sections_wear_the_card_that_now_playing_wears(display, card):
+    """See-through like it, with its border and round corners; the border and the fill's strength are the user's."""
+
+    def drawn(**options) -> list:
+        display.scene.set_visualizer_expanded_overlay_config(_config(
+            now_playing={"always_show": True, "card": True}, system_stats={"always_show": True, **options}))
+        _settle(display, lambda: _presence(display) >= 1.0 and _presence(display, "expandedOverlayNowPlaying") >= 1.0)
+        rows = _rows(display)
+        assert len(rows) == 5
+        return rows
+
+    _shown_with(display, card, _config(now_playing={"always_show": True, "card": True}), _Media())
+    rows = drawn()
+    pattern = _card_of(display, "expandedOverlayNowPlaying")
+    fill = pattern.property("backgroundColor").alphaF()
+    assert 0.0 < fill < 1.0
+    for row in rows:
+        assert _surface(row) == _surface(pattern)
+        assert row.property("borderWidth") > 0.0 and row.property("cornerRadius") > 0.0
+        assert row.property("shadowEnabled") == pattern.property("shadowEnabled")
+    corner = rows[0].property("cornerRadius")
+
+    for row in drawn(border=False):
+        assert row.property("borderWidth") == 0.0 and row.property("cornerRadius") == corner
+    assert pattern.property("borderWidth") > 0.0
+
+    weaker, stronger = (drawn(card_fill_opacity_adjust=by)[0].property("backgroundColor").alphaF() for by in (-0.5, 0.5))
+    assert weaker < fill < stronger
+    assert pattern.property("backgroundColor").alphaF() == fill
+
+    # Together on one card: that card is Now Playing's too, and only it casts a shadow.
+    rows = drawn(card=True)
+    assert _surface(_card_of(display, STATS)) == _surface(pattern)
+    assert not any(row.property("shadowEnabled") for row in rows)
+    rows = drawn(card=True, border=False)
+    assert _card_of(display, STATS).property("borderWidth") == 0.0
+    assert all(row.property("borderWidth") == 0.0 for row in rows)
+
+
+def test_it_stands_in_the_corner_and_the_control_hint_steps_beside_it(display, card):
+    """The hint shows for a few seconds; what stands there for good does not hang below its place."""
+
+    def placed(**options) -> dict:
+        display.scene.set_visualizer_expanded_overlay_config(_config(
+            now_playing={"always_show": True, "card": True, "corner": "top_right"},
+            system_stats={"always_show": True, **options}))
+        _run(display, 1200)
+        return {name: _slot(display, name).mapRectToScene(_slot(display, name).boundingRect())
+                for name in ("expandedOverlayNowPlaying", STATS)}
+
+    _shown_with(display, card, _config(), _Media())
+    root = _root(display)
+    display.scene.set_visualizer_control_hints_available(True)
+    root.setProperty("show3DControlHints", True)
+    hint = root.findChild(QQuickItem, "visualizerControlHint")
+    layer = _layer(display)
+    inset = float(layer.property("safeInset"))
+    _settle(display, lambda: hint.height() > 0.0)
+
+    here = placed()
+    top = layer.mapRectToScene(layer.boundingRect()).top()
+    stack = sorted(here.values(), key=lambda rect: rect.top())
+    assert stack[0].top() == pytest.approx(top + inset, abs=1.0)
+    assert stack[0].bottom() <= stack[1].top()
+    place = hint.mapRectToScene(hint.boundingRect())
+    assert not any(place.intersects(rect) for rect in stack)
+
+    # Elsewhere, it leaves the corner to the hint, which another overlay keeps below as before.
+    here = placed(corner="bottom_right")
+    place = hint.mapRectToScene(hint.boundingRect())
+    assert place.right() == pytest.approx(layer.mapRectToScene(layer.boundingRect()).right() - hint.property("inset"),
+                                          abs=1.0)
+    assert here["expandedOverlayNowPlaying"].top() > place.bottom()

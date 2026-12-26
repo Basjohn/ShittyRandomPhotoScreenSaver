@@ -53,11 +53,8 @@ Item {
     readonly property color adjustedCardColor: stage ? Qt.rgba(
         stage.cardColor.r, stage.cardColor.g, stage.cardColor.b,
         SurfaceContrast.adjustedDensity(stage.cardColor.a, cardFillOpacityAdjust)) : "transparent"
-    // The card's fill, edge and corners: the widget cards'; System Stats' rows bring their own card's.
-    property color cardFill: adjustedCardColor
-    property color cardEdge: stage ? stage.borderColor : "transparent"
-    property vector4d cardCorners: stage ? Qt.vector4d(stage.cornerRadius, stage.cornerRadius, stage.cornerRadius,
-                                                       stage.cornerRadius) : Qt.vector4d(0, 0, 0, 0)
+    // An overlay with a Border option can go without it; its corners stay round.
+    readonly property real edgeWidth: stage && options.border !== false ? stage.cardBorderWidth : 0.0
     readonly property real unit: {
         const value = Number(options.scale)
         return isFinite(value) && value > 0 ? Math.max(0.5, Math.min(3.0, value)) : 1.0
@@ -71,7 +68,7 @@ Item {
     // white (operator, 8 Nov).
     readonly property color textColor: cardOn && stage ? stage.cardTextColor : "#ffffffff"
     property real contentPadding: Math.round(fontSize * 0.5)
-    readonly property real padding: cardOn && stage ? contentPadding + stage.cardBorderWidth : 0.0
+    readonly property real padding: cardOn && stage ? contentPadding + edgeWidth : 0.0
     // The widest an overlay grows: under half the safe area, so a left and a right overlay never meet and a left one
     // never reaches the right-hand controls.
     readonly property real maxContentWidth: stage ? Math.max(48.0, stage.safeWidth * 0.45 - 2.0 * padding) : 48.0
@@ -358,11 +355,10 @@ Item {
         sourceComponent: OverlayCard {
             shellEnabled: true
             padding: 0.0
-            backgroundColor: slot.cardFill
-            borderColor: slot.cardEdge
-            borderWidth: slot.stage.cardBorderWidth
-            cornerRadius: Math.max(slot.cardCorners.x, slot.cardCorners.y, slot.cardCorners.z, slot.cardCorners.w)
-            cornerRadii: slot.cardCorners
+            backgroundColor: slot.adjustedCardColor
+            borderColor: slot.stage.borderColor
+            borderWidth: slot.edgeWidth
+            cornerRadius: slot.stage.cornerRadius
             surfaceMaterial: slot.cardSurfaceMode === "inherit" ? slot.stage.surfaceMaterial : slot.cardSurfaceMode
             surfaceBackdrop: slot.cardSurfaceMode === "normal" ? null : slot.stage.surfaceBackdrop
             surfaceTextColor: slot.textColor

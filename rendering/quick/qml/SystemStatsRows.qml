@@ -1,5 +1,4 @@
 import QtQuick
-import "SurfaceContrast.js" as SurfaceContrast
 import "SystemStatsRowOrder.js" as RowOrder
 
 // The rows of the System Stats card over the fullscreen Visualizer (ExpandedVisualizerOverlays.qml): the card's model and
@@ -9,8 +8,10 @@ Item {
     id: rows
     objectName: "expandedOverlaySystemStatsRows"
     required property var systemStatsModel
-    // They stand on the card's own fill; otherwise on the bare Visualizer.
-    property bool onCard: false
+    // The overlay they stand in (ExpandedOverlaySlot.qml). With its Card on they are the sections of that card.
+    // Without it each section is a card of its own: the same fill, border, corners and shadow.
+    required property Item slot
+    readonly property bool onCard: slot.cardOn
     // How much of its place, and of its strength, the GPU's row has while it comes or goes.
     property real gpuPlace: 0.0
     property real gpuPresence: 0.0
@@ -29,38 +30,12 @@ Item {
     function rowHeight(id) { return Math.floor((px(RowOrder.compactSizes[id]) + given) * pixelRatio) / pixelRatio }
     implicitHeight: Math.max(1.0, ownHeight)
 
-    // The card's own colours, on a ground they read on at 4.5:1 or better over any picture (Docs/Reference/
-    // System_Stats_Widget.md 9.1). On the card that is its opaque fill. Bare, each row is a dark section of its own in
-    // every theme, dark enough over pure white; an ink that still falls short there (a light theme's) gives way to white.
-    readonly property color fill: onCard ? systemStatsModel.tileColor : "#d9000000"
-    readonly property color plain: onCard ? systemStatsModel.textColor : "#ffffffff"
-    readonly property color text: readable(systemStatsModel.textColor)
-    readonly property color smallText: {
-        const paler = Qt.rgba(text.r, text.g, text.b, 0.88)
-        return contrast(paler) >= 4.5 ? paler : text
-    }
-    // The brightest the row can come out as: over white, or on the card's fill.
-    readonly property var ground: {
-        const base = onCard ? systemStatsModel.cardFillColor : Qt.rgba(1.0, 1.0, 1.0, 1.0)
-        return [base.r + (fill.r - base.r) * fill.a, base.g + (fill.g - base.g) * fill.a,
-                base.b + (fill.b - base.b) * fill.a]
-    }
-    function contrast(ink) {
-        const a = SurfaceContrast.luminance(ground[0] + (ink.r - ground[0]) * ink.a, ground[1] + (ink.g - ground[1]) * ink.a,
-                                            ground[2] + (ink.b - ground[2]) * ink.a)
-        const b = SurfaceContrast.luminance(ground[0], ground[1], ground[2])
-        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
-    }
-    function readable(ink) {
-        const full = Qt.rgba(ink.r, ink.g, ink.b, 1.0)
-        return contrast(full) >= 4.5 ? full : plain
-    }
-    // The outline is what shows a bare row on a black picture: the theme's, or where that is too dark to be seen a pale
-    // one. A theme without outlines has none here either.
-    readonly property color outline: {
-        const own = systemStatsModel.headerBorderColor
-        return onCard || own.a <= 0.0 || contrast(own) >= 3.0 ? own : Qt.rgba(1.0, 1.0, 1.0, 0.5)
-    }
+    readonly property color text: slot.stage.cardTextColor
+    // A section is low, so its corners are held to its height, and on the card its border is finer than the card's.
+    // Round with or without a border.
+    readonly property real corner: Math.min(slot.stage.cornerRadius, rowHeight("uptime") * 0.36)
+    readonly property real edge: slot.edgeWidth > 0.0
+        ? Math.max(1.0 / pixelRatio, onCard ? Math.min(slot.edgeWidth, px(2.4)) : slot.edgeWidth) : 0.0
 
     component StatsRow: SystemStatsCompactRow {
         id: statsRow
@@ -76,17 +51,22 @@ Item {
         unit: rows.unit
         pixelRatio: rows.pixelRatio
         fontFamily: rows.systemStatsModel.fontFamily
-        color: rows.fill
-        border.color: rows.outline
-        border.width: rows.outline.a > 0.0 ? Math.max(1.0 / rows.pixelRatio, rows.px(1.8)) : 0.0
+        backgroundColor: rows.onCard ? rows.systemStatsModel.tileColor : rows.slot.adjustedCardColor
+        borderColor: rows.onCard ? rows.systemStatsModel.headerBorderColor : rows.slot.stage.borderColor
+        borderWidth: rows.edge
+        cornerRadius: rows.corner
+        shadowEnabled: !rows.onCard && rows.slot.stage.cardShadowEnabled
+        shadowColor: rows.slot.stage.cardShadowColor
+        shadowBlur: rows.slot.cardShadowBlur
+        shadowOffsetX: rows.slot.stage.cardShadowOffsetX
+        shadowOffsetY: rows.slot.stage.cardShadowOffsetY
         textColor: rows.text
-        smallTextColor: rows.smallText
-        labelColor: rows.readable(accentColor)
-        trackColor: rows.onCard ? rows.systemStatsModel.trackColor : "#40ffffff"
-        trackEdgeColor: rows.onCard ? rows.systemStatsModel.metricBorderColor : "transparent"
-        trackFillColor: rows.onCard ? accentColor : rows.readable(accentColor)
-        // A dark shadow helps light text only; dark text is read without one.
-        shadowEnabled: SurfaceContrast.luminance(rows.text.r, rows.text.g, rows.text.b) > 0.3
+        smallTextColor: Qt.rgba(rows.text.r, rows.text.g, rows.text.b, rows.text.a * 0.85)
+        labelColor: accentColor
+        trackColor: rows.systemStatsModel.trackColor
+        trackEdgeColor: rows.systemStatsModel.metricBorderColor
+        trackFillColor: accentColor
+        textShadowEnabled: rows.systemStatsModel.textShadowEnabled
     }
     StatsRow {
         rowId: "cpu"

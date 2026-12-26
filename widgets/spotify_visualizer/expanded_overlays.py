@@ -56,8 +56,11 @@ def resolve_expanded_overlay_config(section: Mapping[str, Any] | None, *, card_t
         for key, name in (("card_fill_opacity_adjust", "cardFillOpacityAdjust"),
                           ("bar_fill_opacity_adjust", "barFillOpacityAdjust")):
             if key in options:
-                # Now Playing's card and Media Bar fill density adjustments (already clamped by the normaliser).
+                # Now Playing's and System Stats' card and the Media Bar's fill density adjustments (already clamped by
+                # the normaliser).
                 projected[name] = float(options[key])
+        if "border" in options:
+            projected["border"] = bool(options["border"])
         if "hover_reveal" in options:
             # Show On Hover: the pointer resting where Now Playing is placed fades it back in (QML HoverHandler edges).
             projected["hoverReveal"] = bool(options["hover_reveal"])

@@ -4,8 +4,9 @@ import QtQuick
 // for that place. Narrower than the card's row at the same type size, without the small print that never changes, and
 // lower where it has no bar. Every length is given in the card's units and drawn on whole pixels (``px``), so a bar
 // starts and ends on one.
-Rectangle {
+OverlayCard {
     id: row
+    padding: 0.0
     required property string objectPrefix
     required property string label
     required property string value
@@ -28,8 +29,8 @@ Rectangle {
     property color trackColor: "#40ffffff"
     property color trackEdgeColor: "transparent"
     property color trackFillColor: textColor
-    property color shadowColor: "#99000000"
-    property bool shadowEnabled: true
+    property color textShadowColor: "#99000000"
+    property bool textShadowEnabled: true
 
     function px(length) { return Math.round(length * unit * pixelRatio) / pixelRatio }
     readonly property real sidePadding: px(16.0)
@@ -40,7 +41,6 @@ Rectangle {
 
     height: Math.round(rowHeight * rowShare * pixelRatio) / pixelRatio
     clip: rowShare < 1.0
-    radius: px(8.0)
 
     component Run: ShadowedText {
         height: Math.ceil(implicitHeight)
@@ -49,10 +49,10 @@ Rectangle {
         color: row.textColor
         textFormat: Text.PlainText
         horizontalAlignment: row.flipped ? Text.AlignRight : Text.AlignLeft
-        shadowEnabled: row.shadowEnabled
+        shadowEnabled: row.textShadowEnabled
         // Soft, one pixel down (a soft shadow stands at half its offset).
         shadowSoft: true
-        shadowColor: row.shadowColor
+        shadowColor: row.textShadowColor
         shadowOffsetX: 0.0
         shadowOffsetY: 2.0
     }

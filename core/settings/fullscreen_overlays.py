@@ -44,7 +44,8 @@ layout, so a value stored before it reads as it always drew (no bridge). It is p
 System Stats (``system_stats``) is the rows of the user's System Stats card. Whether it is shown at all is that widget's
 own setting (``widgets.system_stats.show_over_fullscreen``, on its page, and only with the widget on): one page writes one
 value. Here it has the members the preset toast has. One default differs from the others': it has no event of its own (no
-preset, no track), so it stands (``always_show``). Without the card (``card``) each row keeps a dark section of its own.
+preset, no track), so it stands (``always_show``). Without the card (``card``) each row stands on
+a small card of its own. ``border`` and ``card_fill_opacity_adjust`` shape either.
 
 The Volume OSD's placement over the expanded card (``volume_osd``; Fullscreen Edit, operator 8 Nov) mirrors the
 overlays' model: ``offset_x``/``offset_y`` in fractions of the safe area and ``scale``, both relative to where the OSD's
@@ -242,7 +243,7 @@ def normalize_fullscreen_overlays(value: Any, application: str | None = None) ->
                 target[key] = _number(item, float(default), OFFSET_MIN, OFFSET_MAX)
             elif key in SCALE_KEYS:
                 target[key] = _number(item, float(default), SCALE_MIN, SCALE_MAX)
-            elif overlay == "now_playing" and key in ("bar_fill_opacity_adjust", "card_fill_opacity_adjust"):
+            elif key in ("bar_fill_opacity_adjust", "card_fill_opacity_adjust"):
                 target[key] = _number(item, float(default), -1.0, 1.0)
             elif key in TEXT_EXTENT_KEYS or key == BASE_WIDTH_KEY:
                 target[key] = _number(item, float(default), 0.0, TEXT_EXTENT_MAX)

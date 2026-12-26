@@ -143,7 +143,7 @@ class FullscreenModePage(QWidget):
         controls_row.addWidget(self.now_playing_controls_style)
         controls_row.addStretch()
         self.now_playing_bar_fill_opacity = self._opacity_slider(
-            now_playing_layout, "Media Bar Fill Opacity:", "bar_fill_opacity_adjust",
+            now_playing_layout, "Media Bar Fill Opacity:", "now_playing", "bar_fill_opacity_adjust",
             "Adjust only the fullscreen transport bar's Normal surface fill. "
             "Zero uses the theme's current Normal-card opacity; text, separators and borders are unaffected.")
         self.now_playing_seek_bar = self._check(
@@ -155,7 +155,7 @@ class FullscreenModePage(QWidget):
             "Show Now Playing on a Normal, theme-coloured translucent card. The artwork retains its "
             "Media widget border; the card's fill opacity is independently adjustable.")
         self.now_playing_card_fill_opacity = self._opacity_slider(
-            now_playing_layout, self.now_playing_card, "card_fill_opacity_adjust",
+            now_playing_layout, self.now_playing_card, "now_playing", "card_fill_opacity_adjust",
             "Adjust only the fullscreen Now Playing card's Normal surface fill. "
             "Zero uses the theme's current Normal-card opacity; text, artwork, border and shadow are unaffected.")
 
@@ -172,7 +172,14 @@ class FullscreenModePage(QWidget):
             "track changes, or playback resumes.")
         self.system_stats_card = self._check(
             stats_shown, "Card", "system_stats", "card",
-            "Show the rows on the widget's own card. Off, each stands on a dark strip of its own.")
+            "Show the rows together on one card. Off, each stands on a small card of its own.")
+        self.system_stats_border = self._check(
+            stats_shown, "Border", "system_stats", "border",
+            "Draw the theme's border. Off, there is none and the corners stay round.")
+        self.system_stats_fill_opacity = self._opacity_slider(
+            stats_layout, "Fill Opacity:", "system_stats", "card_fill_opacity_adjust",
+            "How solid the fill behind the rows is over the Visualizer. "
+            "Zero uses the theme's current Normal-card opacity; text, bars and border are unaffected.")
 
         text_layout = build_collapsible_bucket(
             tab, group_layout, mode_key=FULLSCREEN_BUCKET_SCOPE, bucket_key=FULLSCREEN_BUCKETS[4], title="Text",
@@ -236,21 +243,22 @@ class FullscreenModePage(QWidget):
             parent.addWidget(check)
         return check
 
-    def _opacity_slider(self, parent: QVBoxLayout, label: str | QCheckBox, key: str, tooltip: str) -> QSlider:
+    def _opacity_slider(self, parent: QVBoxLayout, label: str | QCheckBox, overlay: str, key: str,
+                        tooltip: str) -> QSlider:
         """A fill's strength behind its label, or behind the switch that turns it on."""
         row = add_switch_row(parent, label) if isinstance(label, QCheckBox) else add_aligned_row(parent, label)[0]
         slider = QSlider(Qt.Orientation.Horizontal)
-        slider.setObjectName(f"fullscreen_now_playing_{key}")
+        slider.setObjectName(f"fullscreen_{overlay}_{key}")
         slider.setRange(-100, 100)
         slider.setSingleStep(5)
         slider.setPageStep(10)
         slider.setToolTip(tooltip)
         slider.setAccessibleName("Card Fill Opacity" if isinstance(label, QCheckBox) else label.rstrip(":"))
         label_value = QLabel("+0.00")
-        label_value.setObjectName(f"fullscreen_now_playing_{key}_value")
+        label_value.setObjectName(f"fullscreen_{overlay}_{key}_value")
         label_value.setMinimumWidth(48)
         slider.valueChanged.connect(lambda n, display=label_value: display.setText(f"{n / 100:+.2f}"))
-        slider.valueChanged.connect(lambda n, field=key: self._set_value(("now_playing", field), n / 100))
+        slider.valueChanged.connect(lambda n, field=(overlay, key): self._set_value(field, n / 100))
         row.addWidget(slider, 1)
         row.addWidget(label_value)
         return slider
@@ -312,6 +320,7 @@ class FullscreenModePage(QWidget):
                 (self.now_playing_card, "now_playing", "card"),
                 (self.system_stats_always_show, "system_stats", "always_show"),
                 (self.system_stats_card, "system_stats", "card"),
+                (self.system_stats_border, "system_stats", "border"),
             ):
                 with QSignalBlocker(check):
                     check.setChecked(bool(values[overlay][key]))
@@ -323,13 +332,16 @@ class FullscreenModePage(QWidget):
                 self.now_playing_controls_style.setCurrentIndex(
                     self.now_playing_controls_style.findData(values["now_playing"]["media_controls_style"]))
             self.now_playing_controls_style.setEnabled(bool(values["now_playing"]["media_controls"]))
-            for slider, field in ((self.now_playing_bar_fill_opacity, "bar_fill_opacity_adjust"),
-                                  (self.now_playing_card_fill_opacity, "card_fill_opacity_adjust")):
-                amount = round(float(values["now_playing"][field]) * 100)
+            for slider, overlay, field in (
+                (self.now_playing_bar_fill_opacity, "now_playing", "bar_fill_opacity_adjust"),
+                (self.now_playing_card_fill_opacity, "now_playing", "card_fill_opacity_adjust"),
+                (self.system_stats_fill_opacity, "system_stats", "card_fill_opacity_adjust"),
+            ):
+                amount = round(float(values[overlay][field]) * 100)
                 with QSignalBlocker(slider):
                     slider.setValue(amount)
                 # QSignalBlocker does not update the companion value label.
-                display = self.findChild(QLabel, f"fullscreen_now_playing_{field}_value")
+                display = self.findChild(QLabel, f"fullscreen_{overlay}_{field}_value")
                 if display is not None:
                     display.setText(f"{amount / 100:+.2f}")
             with QSignalBlocker(self.font_size):
