@@ -13,6 +13,7 @@ Fidelity-preserving exact cuts come first and lossy levers last.
 ## Index
 
   - [Step 8: optimisation plan (the 4K survey of 29 Nov)](#step-8-optimisation-plan-the-4k-survey-of-29-nov)
+- [Upscalers that do not save](#upscalers-that-do-not-save)
 - [8.W Waveform reference](#8w-waveform-reference)
 - [Shared runtime and mode switching](#shared-runtime-and-mode-switching)
 - [8.V Vulkan path](#8v-vulkan-path)
@@ -50,6 +51,25 @@ Context
   [proof](NativeModes.md#sphere-proof) is made.
 - The other step 8 items stay in their boxes: the Vulkan path's CPU cost (Performance), the Studio's screen-sized hidden
   host, the json and per-key settings residuals.
+
+## Upscalers that do not save
+
+- [ ] **DLSS and FSR make Extruded Bubble and Concrete Rain no lighter today (lead, 26 Dec, after the operator asked why
+  the load pill stays at five).** Preset 1 at 3840x2160, the card's own time of a whole picture, three seconds of one
+  song, clocks within a tenth of each other:
+
+  | Visualizer | Native with VRS | DLSS | FSR |
+  | --- | --- | --- | --- |
+  | Concrete Rain | 5.6 ms | 7.4 ms | 6.7 ms |
+  | Extruded Bubble | 9.4 ms | 10.4 ms | 10.9 ms |
+
+  At 2560x1440 they lose more. What explains Concrete Rain: VRS shades the street two pixels wide, so half of its cost
+  is gone before; under an upscaler VRS is off, and the upscaler asks 0.5 to 0.9 ms of its own and what moves for it.
+  - [ ] Measure where each passage lies: near glass (there an upscale was worth 4 ms on 19 Dec), quiet water, busy rain.
+  - [ ] VRS under an upscaler too, judged by eye; the passes that only feed the upscaler made as cheap as they can be.
+  - [ ] Waveform has no upscaler: ruled out on 19 Dec at 0.9 ms a picture at 4K. With its stones it is at 5 ms, so the
+    question is open again, after the stones' own cut.
+  - [ ] Until one saves, Settings' words on Render Method promise no speed.
 
 ## 8.W Waveform reference
 

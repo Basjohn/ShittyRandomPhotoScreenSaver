@@ -1,11 +1,14 @@
 """What each Visualizer asks of the machine, side by side: the figures behind the load pill in Guided Setup.
 
     python -m tools.visualizer_replay.mode_load [--modes MODE ...] [--preset 1] [--size 2560x1440]
-        [--details High Balanced ...] [--set KEY=VALUE ...] [--seconds 5] [--recording anything_mixed2]
+        [--details High Balanced ...] [--render-methods Native DLSS FSR] [--set KEY=VALUE ...] [--seconds 5]
+        [--recording anything_mixed2]
 
-One process a mode and 3D Quality, one after another, drawn as the app draws it by default (no upscaler; Variable Rate
-Shading where a mode has it, unless ``--full-rate``). ``--set`` changes one of the mode's own stored settings. Each plays a recorded song through the product's own steps and draws it with the
-native core on a hidden host, nothing shown and nothing heard. Read for each mode:
+One process a mode, 3D Quality and Render Method, one after another, drawn as the app draws it by default (Native;
+Variable Rate Shading where a mode has it, unless ``--full-rate``). ``--render-methods`` names others; a mode without
+that row is left out of them, and a run whose upscaler drew nothing is a failure. ``--set`` changes one of the mode's own
+stored settings. Each plays a recorded song through the product's own steps and draws it with the native core on a hidden
+host, nothing shown and nothing heard. Read for each mode:
 
 * the graphics card's time for a whole record (the core's timer), and that time multiplied by the card's clock while it was
   taken. A light load leaves a card at its idle clocks, where milliseconds say nothing; megacycles compare. ``at 2.5 GHz``
@@ -63,9 +66,11 @@ def child(args) -> dict:
         settings = resolved_settings(mode, args.preset, own)
         coarse = not args.full_rate and any(feature == "vrs" for feature, _recipe in mode_quality_features(mode)) and (
             resolve_quality_feature({}, mode, "vrs"))
-        quality = {"scene3d_detail": args.details[0], **({"scene3d_vrs": True} if coarse else {})}
+        method = args.render_methods[0]
+        quality = {"scene3d_detail": args.details[0], **({"scene3d_vrs": True} if coarse else {}),
+                   **({"scene3d_render_method": method} if method != "Native" else {})}
         clip = load_jsonl(ROOT / "logs" / "visualizer_recordings" / f"{args.recording}.jsonl")
-        samples, clocks, count, stop = [], [], [0], threading.Event()
+        samples, clocks, count, upscaled, stop = [], [], [0], [0], threading.Event()
         eyes = threading.Thread(target=watch_clock, args=(stop, clocks), daemon=True)
 
         def on_frame(_index, _seconds, _rows) -> None:
@@ -73,12 +78,16 @@ def child(args) -> dict:
 
             host = bootstrap.native_hidden_host(*bootstrap.native_hidden_host_size()[:2])
             count[0] += 1
+            module = bootstrap.native_core().module
+            if count[0] == 1 and method != "Native":
+                module.stage_control("upscale_wait_ready", True)     # the next frame is the upscaler's, no plain enlargement
             if count[0] == WARM:
                 host.set_gpu_timer(True)
                 host.gpu_samples()
                 eyes.start()
             elif count[0] > WARM:
                 samples.extend(s.nanoseconds / 1e6 for s in host.gpu_samples() if s.kind == WHOLE_RECORD)
+                upscaled[0] = int(json.loads(module.upscale_state()).get("evaluated") or 0)
 
         draw_clip(clip, mode, settings, start=START_SECONDS, seconds=args.seconds, size=size, on_frame=on_frame,
                   quality=quality)
@@ -89,8 +98,10 @@ def child(args) -> dict:
         replay_clip(short, mode, settings=settings, snapshots_at=(), on_snapshot=lambda *_: None, engine_class=ProductionLaneEngine)
         step = (time.process_time() - before) * 1000.0 / len(short.frames)
         clock = statistics.median(clocks) if clocks else 0
+        if method != "Native" and upscaled[0] < len(samples):
+            samples = []                                 # it was not the upscaler that drew them
         gpu = statistics.median(samples) if samples else 0.0
-        return {"mode": mode, "detail": args.details[0], "coarse": coarse, "frames": len(samples), "gpu_ms": round(gpu, 3), "clock_mhz": clock,
+        return {"mode": mode, "detail": args.details[0], "method": method, "coarse": coarse, "frames": len(samples), "gpu_ms": round(gpu, 3), "clock_mhz": clock,
                 "gpu_megacycles": round(gpu * clock / 1000.0, 3), "step_ms": round(step, 3)}
 
 
@@ -102,6 +113,7 @@ def main(argv=None) -> int:
     parser.add_argument("--preset", type=int, default=1)
     parser.add_argument("--size", default="2560x1440")
     parser.add_argument("--details", nargs="+", default=["High"], choices=SCENE3D_DETAIL_NAMES)
+    parser.add_argument("--render-methods", nargs="+", default=["Native"], choices=("Native", "DLSS", "FSR"))
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="a stored setting of the mode, the value as JSON")
     parser.add_argument("--full-rate", action="store_true", help="without Variable Rate Shading")
     parser.add_argument("--seconds", type=float, default=5.0)
@@ -111,6 +123,7 @@ def main(argv=None) -> int:
     if args.child:
         print("RESULT " + json.dumps(child(args)), flush=True)
         return 0
+    from core.settings.scene3d_quality_features import mode_quality_features
     from core.settings.visualizer_mode_registry import iter_all_visualizer_mode_descriptors
 
     rows, failed = [], 0
@@ -118,22 +131,24 @@ def main(argv=None) -> int:
               "--recording", args.recording, *(["--full-rate"] if args.full_rate else []),
               *(part for item in args.set for part in ("--set", item))]
     modes = args.modes or [d.mode_id for d in iter_all_visualizer_mode_descriptors()]
-    for mode, detail in ((mode, detail) for mode in modes for detail in args.details):
+    for mode, detail, method in ((mode, detail, method) for mode in modes for detail in args.details
+                                 for method in args.render_methods
+                                 if method == "Native" or "render_method" in dict(mode_quality_features(mode))):
         run = subprocess.run([sys.executable, "-m", "tools.visualizer_replay.mode_load", "--child", "--modes", mode,
-                              "--details", detail, *passed],
+                              "--details", detail, "--render-methods", method, *passed],
                              cwd=ROOT, capture_output=True, text=True)
         line = next((x[7:] for x in run.stdout.splitlines() if x.startswith("RESULT ")), None)
         if line is None or not json.loads(line)["frames"]:
             failed += 1
-            print(f"{mode} {detail}: no figure (exit {run.returncode}) {(run.stderr or line or '')[-400:]}", flush=True)
+            print(f"{mode} {detail} {method}: no figure (exit {run.returncode}) {(run.stderr or line or '')[-400:]}", flush=True)
             continue
         row = json.loads(line)
         rows.append(row)
-        print(f"{mode:18} {detail:11} {'coarse' if row['coarse'] else 'full  '} card {row['gpu_ms']:7.3f} ms at {row['clock_mhz']:4.0f} MHz = {row['gpu_megacycles']:7.3f} megacycles, "
+        print(f"{mode:18} {detail:11} {method:6} {'coarse' if row['coarse'] else 'full  '} card {row['gpu_ms']:7.3f} ms at {row['clock_mhz']:4.0f} MHz = {row['gpu_megacycles']:7.3f} megacycles, "
               f"{row['gpu_megacycles'] / COMMON_GHZ:6.3f} ms at {COMMON_GHZ} GHz | step {row['step_ms']:6.3f} ms | {row['frames']} frames", flush=True)
     if rows:
         least = min(r["gpu_megacycles"] for r in rows)
-        print("card, times the lightest: " + ", ".join(f"{r['mode']} {r['detail']} {r['gpu_megacycles'] / least:.1f}" for r in sorted(rows, key=lambda r: r["gpu_megacycles"])))
+        print("card, times the lightest: " + ", ".join(f"{r['mode']} {r['detail']} {r['method']} {r['gpu_megacycles'] / least:.1f}" for r in sorted(rows, key=lambda r: r["gpu_megacycles"])))
     return 1 if failed else 0
 
 
