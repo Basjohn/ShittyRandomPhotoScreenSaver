@@ -114,7 +114,7 @@ public:
         const int64_t wanted = frame + origin_;
         uint64_t low = first_, high = end_;
         Head head;
-        while (high - low > 65536) {
+        while (high - low > kReadThrough) {
             const uint64_t middle = low + (high - low) / 2;
             uint64_t at = middle;
             bool there = false;

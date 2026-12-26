@@ -1,6 +1,6 @@
 #pragma once
 
-#include "support.h"
+#include "tags.h"
 
 namespace test {
 
@@ -97,6 +97,8 @@ inline Bytes makeMovie(const Packed &packed, const Sound &sound, const Shape &sh
     }
     const Bytes other = shape.otherTrack ? box("trak", box("mdia", handler("text"))) : Bytes();
     const auto tag = [](const std::string &name, const std::string &value) {
+        if (name == kCover)
+            return box("covr", box("data", Writer().be(13, 4).be(0, 4).text(value).data)); // 13: a JPEG
         return box("----", joined({ box("mean", Writer().be(0, 4).text("com.apple.iTunes").data), box("name", Writer().be(0, 4).text(name).data),
                                     box("data", Writer().be(1, 4).be(0, 4).text(value).data) }));
     };

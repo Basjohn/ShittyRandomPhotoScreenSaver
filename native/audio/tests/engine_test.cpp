@@ -591,6 +591,39 @@ TEST(hurried_seeks_end_at_the_last_place)
     CHECK_SAME(state.breaches, uint64_t(0));
 }
 
+TEST(a_jump_beyond_everything_ends_a_song_whose_length_nobody_knows)
+{
+    // Without a limit places run over the end of their numbers. At the device's own rate it is the memory-checked build that
+    // stops at that; where the sound is converted they come out at the song's beginning.
+    const Sound sound = song(2);
+    std::vector<Mark> marks;
+    Bytes file = makeFlac(sound, marks);
+    file[21] &= 0xF0, std::fill_n(file.begin() + 22, 4, uint8_t(0)); // as a program leaves it that writes into a pipe
+    file[marks[marks.size() - 2].at] ^= 0xFF;                        // and the last frame, which would tell, is broken
+    Reason reason;
+    const auto alone = openTrack(file, reason);
+    CHECK(alone->frames() < 0);
+    alone->seek(std::numeric_limits<int64_t>::max());
+    CHECK_SAME(alone->position(), kFarthest);
+    for (const int64_t place : { std::numeric_limits<int64_t>::max(), int64_t(1) << 62 })
+        for (const Format &fixed : { Format {}, Format { 96000, 2, usualLayout(2), SampleType::F32, 32, false } }) {
+            const Case at("to " + std::to_string(place) + (fixed.rate ? ", converted" : ""));
+            Player player(fixed);
+            player.track(file, 1);
+            player.send(Kind::Play);
+            player.run(kSecond / 2);
+            player.send(Kind::Seek, place);
+            const Bytes got = player.run(kSecond);
+            checkSilence(slice(got, fixed.rate ? fixed.frameBytes() : kFrame, kSecond / 2, kSecond / 2), "behind the end");
+            CHECK(player.state().results.back().kind == Result::Kind::TrackEnded);
+            player.send(Kind::Seek, std::numeric_limits<int64_t>::min());
+            const Bytes again = player.run(kSecond);
+            if (!fixed.rate)
+                checkBytes(slice(again, kFrame, kFade, kSecond / 2), slice(sound.stored(), kFrame, kFade, kSecond / 2), kFrame, "from its beginning");
+            CHECK(player.state().phase == State::Phase::Playing);
+        }
+}
+
 TEST(what_is_no_number_leaves_the_core_as_silence)
 {
     // The render thread alone: nothing before it is known to make one.

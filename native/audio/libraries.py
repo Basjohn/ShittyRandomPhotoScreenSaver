@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import tarfile
@@ -21,6 +22,7 @@ from pathlib import Path
 from typing import Callable
 
 TABLE = Path(__file__).with_name("libraries.json")
+SPARED = Path(__file__).resolve().parent / "tests" / "search" / "spared.txt"  # what the search does not complain of
 STAMP = "libraries_done.json"
 #: Every library is built with these. The runtime is the module's own; no symbol of theirs is visible outside it.
 OPTIONS = (
@@ -28,6 +30,15 @@ OPTIONS = (
     "CMAKE_C_VISIBILITY_PRESET=hidden", "CMAKE_INSTALL_LIBDIR=lib", "CMAKE_POLICY_VERSION_MINIMUM=3.5",
     "CMAKE_POLICY_DEFAULT_CMP0091=NEW", "CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded",
 )
+
+#: What a damaged file makes a decoder add and multiply runs over the end of a number, and the libraries let it: the sound is
+#: wrong and nothing else. C leaves that undefined, so the compiler is told that such a number begins again from the other
+#: end. Microsoft's documents no such switch.
+C_FLAGS = "" if os.name == "nt" else "-fwrapv"
+_CHECKED = " -fsanitize=address -fno-omit-frame-pointer"
+_SEARCHED = (" -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize=signed-integer-overflow,shift-base"
+             f" -fsanitize-ignorelist={SPARED.as_posix()}"
+             " -fno-sanitize-recover=undefined -fno-omit-frame-pointer -gline-tables-only")
 
 Run = Callable[[list[str]], None]
 
@@ -82,13 +93,15 @@ def _licence(name: str, pin: dict, source: Path, prefix: Path) -> None:
     (prefix / "licences" / f"{name}.txt").write_bytes(head.encode("utf-8") + text)
 
 
-def prepare(prefix: Path, work: Path, run: Run, generator: list[str], *, memory_checked: bool = False) -> list[str]:
+def prepare(prefix: Path, work: Path, run: Run, generator: list[str], *, memory_checked: bool = False,
+            searched: bool = False) -> list[str]:
     """Fill ``prefix``. Gives what went wrong, library by library, so that one build shows every problem; a prefix that
     is already whole is left alone. ``run`` runs a command in the compiler's environment and raises when it fails."""
     options = [f"-D{option}" for option in OPTIONS]
-    if memory_checked:
-        options.append("-DCMAKE_C_FLAGS=-fsanitize=address -fno-omit-frame-pointer")
-    stamp = hashlib.sha256(TABLE.read_bytes() + Path(__file__).read_bytes() + repr(options).encode()).hexdigest()
+    if C_FLAGS:
+        options.append(f"-DCMAKE_C_FLAGS={C_FLAGS}{_SEARCHED if searched else _CHECKED if memory_checked else ''}")
+    stamp = hashlib.sha256(TABLE.read_bytes() + Path(__file__).read_bytes() + repr(options).encode()
+                           + (SPARED.read_bytes() if searched else b"")).hexdigest()
     if (prefix / STAMP).is_file() and (prefix / STAMP).read_text(encoding="utf-8") == stamp:
         print(f"[LIBRARIES] {prefix} is whole", flush=True)
         return []

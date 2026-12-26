@@ -556,6 +556,7 @@ TEST(mp3_broken_files_harm_nobody)
     survive(encode(sound, { .kbps = 64 }), 25000);
     survive(encode(sound, { .kbps = 128, .notes = false, .checksums = true }), 25000);
     survive(encode(sound, { .kbps = 400, .free = true }), 25000);
+    survive(Writer().bytes(encode(makeSound(44100, 1, 16, 5000), { .kbps = 64 })).bytes(encode(makeSound(48000, 2, 16, 5000), { .kbps = 96 })).data, 12000);
     // Noise is no MP3 file, whatever stands in it by chance.
     Random random(8);
     Bytes noise(300000);

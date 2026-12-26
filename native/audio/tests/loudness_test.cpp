@@ -192,7 +192,8 @@ TEST(id3_tags_of_every_kind_are_understood)
 TEST(damaged_tags_never_keep_a_song_from_being_played_as_it_is)
 {
     const Sound sound = loud(0.1);
-    const Notes notes { "REPLAYGAIN_TRACK_GAIN=-7.25 dB", "REPLAYGAIN_TRACK_PEAK=0.9", "NOTES=" + std::string(200, 'x'), "REPLAYGAIN_ALBUM_GAIN=-6 dB" };
+    const Notes notes { "REPLAYGAIN_TRACK_GAIN=-7.25 dB", "REPLAYGAIN_TRACK_PEAK=0.9", "NOTES=" + std::string(200, 'x'),
+                        kCover + ("=" + std::string(3000, 'y')), "REPLAYGAIN_ALBUM_GAIN=-6 dB" };
     for (const char *const name : { "WAV", "MP3", "WavPack" }) {
         const FileKind &kind = kindOf(name);
         const Bytes file = kind.make(sound, notes), whole = unpacked(file);
@@ -211,7 +212,11 @@ TEST(damaged_tags_never_keep_a_song_from_being_played_as_it_is)
     }
     for (const FileKind &kind : fileKinds()) {
         const Case at(kind.name);
-        survive(kind.make(sound, notes), 6000);
+        const Bytes file = kind.make(sound, notes);
+        checkLevel(loudnessOf(file).album, Source::ReplayGain, -6.0); // behind the picture
+        survive(file, 6000);
+        // Little sound, so that most of the damage falls on what the file says of itself.
+        survive(kind.make(makeSound(44100, 1, 16, 1200), { notes.front() }), 2500);
     }
 }
 

@@ -9,6 +9,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <cstring>
+#include <fstream>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -18,6 +19,7 @@
 #include "../src/io/reader.h"
 #include "../src/track.h"
 #include "harness.h"
+#include "search/input.h"
 
 namespace test {
 
@@ -155,7 +157,7 @@ public:
     }
 };
 
-class MemoryReader final : public srpss_audio::Reader {
+class MemoryReader : public srpss_audio::Reader {
 public:
     explicit MemoryReader(Bytes data) : data_(std::move(data)) { }
     uint64_t size() const override { return data_.size(); }
@@ -669,6 +671,8 @@ struct Limits {
     double seconds = effort() > 100 ? 60.0 : 10.0;
     size_t atOnce = 256 * 1024 * 1024;    // bytes in one piece. The longest packet there is has 80 MB
     size_t together = 1024 * 1024 * 1024; // bytes in all pieces that were asked for, also those given back since
+    bool alike = false;                   // asks too whether a jump gives the sound that was there before (unlike)
+    int64_t behindJump = 0;               // frames that are played behind each jump, if fewer than from the beginning
 };
 
 // Whether a stretch of a track's sound, from frame `first` of it on, is louder than the core allows: 16 times full scale in a
@@ -696,6 +700,25 @@ inline std::string tooLoud(const srpss_audio::Track &track, const Bytes &sound, 
     return {};
 }
 
+// Whether the sound behind a jump to `first` is another one than a straight reading had there. Only a file without a gap has
+// to give the same: what fades beside one depends on the way to it. Opus is not asked, for its decoder never quite forgets
+// what came before (opus_test.cpp says how much of that is left).
+inline std::string unlike(const srpss_audio::Track &track, const Bytes &straight, bool isAll, const Bytes &got, int64_t first)
+{
+    if (track.codec() == srpss_audio::CodecId::Opus || !track.gaps().empty() || track.ending().failed())
+        return {};
+    const size_t frame = track.format().frameBytes(), from = std::min(size_t(first) * frame, straight.size());
+    const size_t n = std::min(straight.size() - from, got.size());
+    const auto other = std::mismatch(got.begin(), got.begin() + ptrdiff_t(n), straight.begin() + ptrdiff_t(from)).first;
+    if (const auto at = size_t(other - got.begin()); at < n)
+        return "behind a jump to frame " + std::to_string(first) + " frame " + std::to_string(size_t(first) + at / frame) + " is another one";
+    if (isAll && got.size() > n)
+        return "behind a jump to frame " + std::to_string(first) + " the song is longer than before";
+    if (track.ended() && from + n < straight.size())
+        return "behind a jump to frame " + std::to_string(first) + " the song is shorter than before";
+    return {};
+}
+
 // What came of one file that may be damaged in any way.
 struct Trial {
     std::string wrong; // what no file may do, in words. Empty: nothing
@@ -718,11 +741,17 @@ inline Trial endure(std::unique_ptr<srpss_audio::Reader> file, const std::array<
     Reason reason;
     if (const auto track = Track::open(std::make_unique<Stoppable>(std::move(file), Reading { kNoStop }), reason)) {
         trial.opened = true;
+        Bytes straight;
+        bool isAll = false;
         for (size_t jump = 0; jump <= places.size(); ++jump) {
             const int64_t first = track->position();
-            const Bytes got = readOn(*track, jump, mostFrames);
+            const Bytes got = readOn(*track, jump, jump && limits.behindJump ? limits.behindJump : mostFrames);
             if (trial.wrong.empty())
                 trial.wrong = tooLoud(*track, got, first);
+            if (jump == 0 && limits.alike)
+                straight = got, isAll = track->ended() && !track->ending().failed();
+            else if (limits.alike && trial.wrong.empty())
+                trial.wrong = unlike(*track, straight, isAll, got, first);
             trial.sound.insert(trial.sound.end(), got.begin(), got.end());
             if (jump < places.size())
                 track->seek(places[jump]);
@@ -768,12 +797,30 @@ inline Bytes harmed(Bytes file, Random &random)
     return file;
 }
 
+// A good file goes into the folder of its codec, as something for the search that learns to begin with (search/main.cpp).
+inline void keepStart(const Bytes &file)
+{
+    static constexpr const char *kFolders[] = { "pcm", "flac", "mp3", "opus", "vorbis", "alac", "wavpack", "aac", "ape" };
+    srpss_audio::Reason reason;
+    const auto track = openTrack(file, reason);
+    CHECK(track != nullptr);
+    const auto part = uint16_t(std::clamp<int64_t>(track->frames() / 4, 0, 16000));
+    const Bytes input = Input::packed(file, { uint16_t(2 * part), uint16_t(3 * part + 1), 1, part }, 0);
+    const std::string name = startsFolder() + "/" + kFolders[size_t(track->codec())] + "/" + std::to_string(seedOf({ file.begin(), file.end() }));
+    std::ofstream out(name, std::ios::binary);
+    out.write(reinterpret_cast<const char *>(input.data()), std::streamsize(input.size()));
+    if (!out.flush())
+        fail(name.c_str(), 0, "it cannot be written");
+}
+
 // Files damaged by chance, others in each run, and each within the limits; the memory-checked build stops at the first access
 // outside its memory. `mend` makes a container's checksums right again in every second file, so that the damage gets through
 // to what lies behind them. (Monkey's Audio has one of the finished sound: everything has seen the damage by then.) Of every
 // tenth file the drive does not give all: for ever, or once, and then nothing of it may be heard.
 inline void survive(const Bytes &file, int64_t mostFrames, void (*mend)(Bytes &) = nullptr)
 {
+    if (!startsFolder().empty())
+        return keepStart(file);
     const Trial good = endure(std::make_unique<MemoryReader>(file), {}, mostFrames);
     CHECK(good.wrong.empty() && good.opened && !good.sound.empty()); // or damage would prove nothing
     Trial most;
