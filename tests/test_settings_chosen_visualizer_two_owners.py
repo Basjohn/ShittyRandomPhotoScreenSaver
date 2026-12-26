@@ -584,6 +584,15 @@ def test_what_was_chosen_elsewhere_while_a_page_shows_stands_until_a_page_is_ope
     assert manager.get(MODE_KEY) == "shockwave_grid"
 
 
+def test_a_page_put_back_for_a_switched_display_is_not_one_the_user_opened(opened):
+    dialog, tab, manager = opened("bubble", "spectrum")
+    manager.set(MODE_KEY, "shockwave_grid")
+    dialog._reload_all_tab_settings(keep_pages=True)
+    assert tab.get_view_state() == {"page": "mode", "mode_id": "spectrum"}
+    dialog.close()
+    assert manager.get(MODE_KEY) == "shockwave_grid"
+
+
 @pytest.mark.parametrize("again", ["spectrum", "extruded_bubble"])
 def test_a_page_opened_after_it_is_chosen_by_the_close(opened, again):
     dialog, tab, manager = opened("bubble", "spectrum")
