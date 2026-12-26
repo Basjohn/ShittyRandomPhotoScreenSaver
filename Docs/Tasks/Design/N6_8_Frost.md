@@ -296,7 +296,7 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
 
 ## The scene as built, rough
 
-**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), fifth round, not accepted: off in every
+**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), sixth round, not accepted: off in every
 preset. The operator during the third: "more ice on surface should be blocking [the sun] and letting the light diffuse
 through it"; "Surface ice should be across the whole surface, chunks need more turbulence showing they actually move
 water, bubbles need more size variations and microbubble particles spread throughout the scene at different distances.
@@ -304,13 +304,16 @@ Scene needs to be check from different orbit angles"; and of the version after t
 feel like a real scene, most orbit angles look poor and isolate the light, the objects interfere with each other rather
 than complimenting them. It is messy. The surface ice is low quality and low light diffusion quality."
 
-- **The ice is seen through** (`sheetSeen`, fifth round; until then it was a solid that glowed by itself and stayed
-  stone). It is a lens before the day. Its underside is worn into cups that meet in sharp ridges (`SKIN_COMPUTE`: a
-  square of 12 units, 1024 a side, made once, laid on twice in two sizes; what a pixel cannot hold fades out). Each cup
-  bends the sight its own way into the open water's own surface, its sky and its sun (`waveletSurface` and `sunThrough`
-  with the ice's `lens`), and a second layer of cups stands above it for the ice's upper side. The ice dims and colours
-  that light by its thickness. The light spread in the ice is the smaller share; an edge toward the sun has a thin
-  bright rim.
+- **Light spreads in the ice** (`iceSpreads` in `extruded_bubble_ice_body.py`, sixth round, for the ceiling and the
+  lumps alike). It is the main part and does not depend on where one looks: day from above, coloured by the thickness,
+  more of it where the ice is milky, thin ice pale cyan and thick ice deep blue. Toward the sun a part goes straight on,
+  narrow through thin ice and wide through thick. The ice thins toward its edge over an uneven way, so an edge is
+  bright by itself.
+- **What one sees through it** lies over that, the more the clearer the ice is (`sheetSeen`): the day over the water
+  (`dayThrough`), bent by the cups of its skin and of its upper side (`SKIN_COMPUTE`: a square of 12 units, 1024 a side,
+  laid on twice in two sizes). What a face lets through is averaged over many slopes (`iceOpens`), so at the critical
+  angle nothing switches: with one smooth face everything under that angle was black and every cup across it a paper
+  cut-out (fifth round). A net of light that is uneven in width and strength and old healed cracks hang in it.
 - **The sun has a heart** again: the open water's own hot light, broken up by the cups, and its glare in the water
   before it, over ice and gaps alike. Between the eye and the ceiling stands less water than before (`SHEET_FAR`), for
   gaps and ice alike.

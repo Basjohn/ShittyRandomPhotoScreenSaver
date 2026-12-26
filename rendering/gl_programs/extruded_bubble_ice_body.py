@@ -1,14 +1,29 @@
-"""What light does in ice (N6.8), the one body of the ice sheet's floes and the drifting lumps.
+"""What light does in ice (N6.8), the one body of the ice sheet's plates and the drifting lumps.
 
-Ice is clear: what is seen in it is the dark water behind, and light only where something turns it to the eye. So a body is
-darker and bluer than the water round it, and its light is thin and hard: a worn facet that sends the sun on to the eye, a
-crack that has healed, the rim. Light that has come far through ice is blue; light that has come a little way is white.
+Two things are seen in it. **What spreads** (``iceSpreads``) is the most of it: day that came in above is turned over and over by
+air, cracks and clouds, takes the colour of its way and leaves on every side alike, so it does not depend on where one looks. Thin
+ice is nearly white, thick ice a deep blue. Toward the sun a part goes straight on, close round it through thin ice and wide
+round it through thick. **What one sees through it** lies over that, the more the clearer it is: the water, the day and the sun
+behind, bent by its worn skin. Nothing in it switches: a skin is many slopes and never one, so what comes through a face comes
+and goes softly (``iceOpens``).
 """
 from __future__ import annotations
 
 ICE_BODY_GLSL = """
 // The light left after a way through ice (a way of 1: about a large lump's half): white, then blue, then dark.
 vec3 iceThrough(float way) { return exp(-vec3(1.75, 0.74, 0.34) * max(way, 0.0)); }
+// The day that has spread in the ice and leaves it here, of a day of 1. ``way``: how thick it is (1: about a large lump's half);
+// ``milk``: how much air and cloud is in it (0: clear); ``lobe``: how closely one looks at the sun, over a wide angle, a narrow one,
+// its disc.
+vec3 iceSpreads(float way, float milk, vec3 lobe) {
+    float turned = 1.0 - exp(-(4.5 + 9.0 * milk) * way), thick = smoothstep(0.08, 0.85, way);
+    float on = mix(0.25 * lobe.x + 0.9 * lobe.y + 1.2 * lobe.z, 0.65 * lobe.x + 0.35 * lobe.y, thick);
+    // The day it takes in has come through the ice about it: the thinnest is a pale cyan, never grey.
+    return exp(-vec3(2.10, 0.62, 0.30) * (0.22 + way)) * turned * (mix(0.42, 1.0, milk) + on);
+}
+// How much comes through a face that is not one slope but many. ``k``: 1 less the sine beyond it, squared (below 0 one smooth
+// face would let nothing through); ``rough``: how far its slopes lean apart.
+float iceOpens(float k, float rough) { return smoothstep(-2.4 * rough, 2.4 * rough + 0.10, k); }
 // How much of the sun a place in the ice's skin sends on to the eye, when it turns the sight by ``turn``: a hard glint in a
 // weaker shine round it.
 float iceGlint(vec3 ray, vec3 turn, vec3 toSun) {
