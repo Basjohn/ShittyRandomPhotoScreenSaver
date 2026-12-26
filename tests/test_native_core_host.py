@@ -711,6 +711,64 @@ def test_the_injected_losss_fault_query_is_excused_only_in_the_lost_and_retry_ph
     assert validation.validation_summary(messages("n36 lost", caller="Qt6Gui.dll"))["unexplained_errors"] == 2
 
 
+NVIDIAS_OWN = {"phase": "rain dlss", "source": "our_instance", "severity": "error", "id": "SYNC-HAZARD-WRITE-AFTER-WRITE",
+               "message": "vkCmdClearColorImage(): WRITE_AFTER_WRITE hazard detected.", "count": 10,
+               "stack": ["nvngx_dlss.dll+0xc8d4b", "nvngx_dlss.dll+0xc8c8b", "_nvngx.dll+0xd8aa", "srpss_ngx.dll+0x2e00",
+                         "_srpss_native_core.pyd+0x1ca9c2"],
+               "objects": [{"type": 6, "handle": "0x1"}, {"type": 10, "handle": "0x2", "name": "nv.ngx.dlss.resource"}]}
+
+
+@pytest.mark.parametrize("change", [
+    {"objects": [{"type": 6, "handle": "0x1"}, {"type": 10, "handle": "0x2", "name": "srpss core mode motion"}]},
+    {"objects": [*NVIDIAS_OWN["objects"], {"type": 10, "handle": "0x3", "name": "srpss core mode motion"}]},
+    {"objects": [{"type": 6, "handle": "0x1"}, {"type": 10, "handle": "0x2"}]},
+    {"objects": []},
+    {"stack": NVIDIAS_OWN["stack"][3:]},
+    {"stack": ["Qt6Gui.dll+0x1", *NVIDIAS_OWN["stack"]]},
+    {"id": "SYNC-HAZARD-READ-AFTER-WRITE"},
+], ids=["another_image", "one_of_ours_beside_it", "an_unnamed_image", "no_image", "the_core_called", "qt_called", "another_id"])
+def test_nvidias_message_on_its_own_image_is_excused_and_nothing_of_that_id_with_it(change):
+    """Under DLSS's light model NVIDIA's library breaks a synchronisation rule on an image it made itself. That one is
+    excused; the same id on another image or from another caller counts, also where both come in one phase."""
+    import vk_validation as validation
+
+    own = validation.validation_summary({"errors": 10, "entries": [NVIDIAS_OWN]})
+    assert own["clean"] is True and own["recorded_qt_defects_excused"] == {"N": 10}
+    assert own["groups"][0]["excuse_reason"] == validation.LIBRARY_DEFECTS["N"]
+    other = {**NVIDIAS_OWN, "count": 1, **change}
+    assert validation.validation_summary({"errors": 1, "entries": [other]})["unexplained_errors"] == 1
+    for entries in ([NVIDIAS_OWN, other], [other, NVIDIAS_OWN]):
+        both = validation.validation_summary({"errors": 11, "entries": entries})
+        assert both["unexplained_errors"] == 1 and both["recorded_qt_defects_excused"] == {"N": 10}
+
+
+def _upscale_record(**change) -> dict:
+    import upscale_layer_check as check
+
+    drawn = {scene: {"upscaled": check.FRAMES, "lifted": 0, "mean": 60.0, "moved": 1.0} for scene in check.SCENES}
+    return {"scenes": drawn, "layer": {"loaded": True, "shader_accesses": True}, "teardown": {"ok": True},
+            "model": {"wanted": "k", "asked": "k", "runs": "k"}, "validation": {"groups": [], "unexplained_errors": 0}, **change}
+
+
+def test_the_upscalers_check_passes_only_what_was_drawn_and_seen():
+    import upscale_layer_check as check
+
+    group = {"id": "SYNC-HAZARD-READ-AFTER-WRITE", "phase": "ice transformer", "severity": "error", "count": 3,
+             "caller_modules": ["_srpss_native_core.pyd"], "excused": False}
+    seen = {"groups": [group], "unexplained_errors": 3}
+    assert check.judged("transformer", _upscale_record()) == []
+    assert check.judged("transformer", _upscale_record(validation={**seen, "groups": [{**group, "excused": True}],
+                                                                   "unexplained_errors": 0})) == []
+    for change in ({"validation": seen}, {"validation": {"groups": [], "unexplained_errors": 1}}, {"validation": {}},
+                   {"layer": {"loaded": False, "shader_accesses": False}}, {"layer": {"loaded": True, "shader_accesses": False}},
+                   {"scenes": {}}, {"scenes": {scene: {"upscaled": check.FRAMES, "lifted": 0, "mean": 60.0, "moved": 0.0}
+                                               for scene in check.SCENES}}, {"teardown": {"ok": False}}, {"error": "RuntimeError: DLSS did not become ready"},
+                   {"model": {"wanted": "k", "asked": "k", "runs": "library's own"}}):
+        assert len(check.judged("transformer", _upscale_record(**change))) >= 1, change
+    # Native is asked for no upscaler, so a scene that one drew is not Native's.
+    assert check.judged("native", _upscale_record(model=None)) != []
+
+
 def test_the_loaders_warnings_are_skipped_and_its_errors_counted():
     """Audit 13 Nov, low 1: a "Loader Message" group was skipped at any severity, so a loader error was never
     unexplained. Its warnings stay out (not validation findings); its errors count, even beside a warning."""

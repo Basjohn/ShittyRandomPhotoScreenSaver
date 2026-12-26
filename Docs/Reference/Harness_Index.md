@@ -1404,6 +1404,10 @@ python native/core/python/frame_work_check.py --module-dir release/native_module
 # then Native, draws on while another thread makes devices: no frame is lifted, and how long frames take beside a making,
 # beside an ending and apart from both is told). Two minutes.
 python native/core/python/device_start_check.py [--rounds apart second running] [--label device_start]
+# The Render Methods under the validation layer (an RTX card, Vulkan): Concrete Rain's corner and Extruded Bubble's ice by the
+# product's route, under Native, DLSS, DLSS with the transformer and FSR, a process each. A minute or two.
+python native/core/python/upscale_layer_check.py --layer-path <layer dir> [--methods native dlss transformer fsr]
+    [--module-dir release/native_module] [--label upscale_layer]
 # Shadow maps (N4.h, ABI 83; Vulkan, and OpenGL's refusals): compare (the four comparisons a texel), runs (a depth-only
 # target cleared a frame and kept between two runs), persistent, bias, refusals (each by its reason), solid (a depth map
 # against rays cast at the same shapes: no speckle, no light at a contact, still as the bounds breathe) and through (a

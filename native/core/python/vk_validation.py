@@ -59,6 +59,21 @@ HARNESS_ARTEFACTS = {
 #: The phases each harness artefact is excused in (exact phase names, never a substring).
 HARNESS_ARTEFACT_PHASES = {"E": ("n36 lost", "n36 retry", "n36 mesh", "n36 window_lost", "n36 window_retry")}
 
+#: Messages a graphics vendor's library causes with objects of its own, inside its own call; excused in every phase, and only
+#: where the id, the image and the caller all fit (``classify_group``).
+LIBRARY_DEFECTS = {
+    "N": "SYNC-HAZARD-WRITE-AFTER-WRITE at vkCmdClearColorImage: under DLSS's light model NVIDIA's library "
+         "(nvngx_dlss.dll 310.9.16) clears an image it made itself, 'nv.ngx.dlss.resource', without waiting for the layout "
+         "transition it recorded just before; under the transformer it does not. Nothing of the core's lies between the two. "
+         "Excused only where the library itself is the caller. The layer reports the same fault from one frame to the next at "
+         "the submit, where the caller is Qt, and that is counted. "
+         "It can still hide one of ours: the layer reports an id ten times an instance and this one takes them all, and the "
+         "core's messenger keeps one entry per phase, id and calling module, whatever the image, so a barrier the core left "
+         "out before NVIDIA's evaluate would fall into the same entry. upscale_layer_check.py therefore draws DLSS with the "
+         "transformer too, in a process of its own: the core's barriers are the same there and that id must stay silent.",
+}
+_NGX_IMAGE, _VK_OBJECT_TYPE_IMAGE = "nv.ngx.dlss.resource", 10
+
 #: Why the loader's own warnings (id "Loader Message") are left out of the counts; a loader error is counted.
 LOADER_WARNINGS = (
     "The Vulkan loader's general warnings are not validation findings: environmental. Every Windows run shows one in "
@@ -108,8 +123,8 @@ def environment_record(allowed: set[str] | frozenset[str] = frozenset()) -> dict
 
 
 def classify_group(g: dict) -> str | None:
-    """Which recorded Qt 6.12.0 defect (``QT_DEFECTS``) or harness artefact (``HARNESS_ARTEFACTS``) a message group
-    is, by its id, text and caller; None when it is none."""
+    """Which recorded Qt 6.12.0 defect (``QT_DEFECTS``), harness artefact (``HARNESS_ARTEFACTS``) or library defect
+    (``LIBRARY_DEFECTS``) a message group is, by its id, text, objects and caller; None when it is none."""
     gid, msg, callers = g.get("id") or "", g.get("message") or "", g.get("caller_modules") or []
     if sys.platform == "linux":
         callers = [_linux_caller_role(module) for module in callers]
@@ -127,6 +142,9 @@ def classify_group(g: dict) -> str | None:
     if (gid in ("SYNC-HAZARD-WRITE-AFTER-PRESENT", "SYNC-HAZARD-WRITE-AFTER-READ",
                 "UNASSIGNED-non-acquired-swapchain-image-used") and qt_call and "Qt6Quick.dll" in callers[:3]):
         return "D"
+    images = [o.get("name") for o in g.get("objects") or [] if o.get("type") == _VK_OBJECT_TYPE_IMAGE]
+    if gid == "SYNC-HAZARD-WRITE-AFTER-WRITE" and callers[:1] == ["nvngx_dlss.dll"] and images and set(images) == {_NGX_IMAGE}:
+        return "N"
     return None
 
 
@@ -136,14 +154,16 @@ def excused(g: dict) -> bool:
     defect = g.get("qt_defect")
     if defect in HARNESS_ARTEFACTS:
         return phase in HARNESS_ARTEFACT_PHASES.get(defect, ())
+    if defect in LIBRARY_DEFECTS:
+        return True
     if defect not in QT_DEFECTS:
         return False
     return (defect == "B" and "discard" in phase) or (defect == "D" and "grab" in phase)
 
 
 def message_groups(messages: dict) -> list[dict]:
-    """Errors and warnings grouped by (id, phase, source, severity) with the caller chain below the layer and the
-    loader."""
+    """Errors and warnings grouped by (id, phase, source, severity, recorded defect) with the caller chain below the layer
+    and the loader."""
     groups: dict = {}
     for e in messages.get("entries", []):
         if e.get("qt_known_false_positive"):
@@ -158,17 +178,18 @@ def message_groups(messages: dict) -> list[dict]:
             module = frame.split("+0x")[0]
             if not chain or chain[-1] != module:
                 chain.append(module)
-        # Severity is part of the key: a loader error must never ride in a loader warning's group.
-        key = (e.get("id"), e.get("phase"), e.get("source"), e.get("severity"))
-        g = groups.setdefault(key, {"id": e.get("id"), "phase": e.get("phase"), "source": e.get("source"),
-                                    "severity": e.get("severity"), "count": 0, "threads": [], "caller_modules": chain,
-                                    "caller_frames": stack[last_layer + 1:last_layer + 13],
-                                    "objects": e.get("objects", []), "message": e.get("message", "")[:1500]})
+        found = {"id": e.get("id"), "phase": e.get("phase"), "source": e.get("source"), "severity": e.get("severity"),
+                 "count": 0, "threads": [], "caller_modules": chain,
+                 "caller_frames": stack[last_layer + 1:last_layer + 13], "objects": e.get("objects", []),
+                 "message": e.get("message", "")[:1500]}
+        found["qt_defect"] = classify_group(found)
+        # Severity is part of the key: a loader error must never ride in a loader warning's group. So is the defect: an
+        # error of ours must never ride in the group of an excused one with the same id.
+        key = (e.get("id"), e.get("phase"), e.get("source"), e.get("severity"), found["qt_defect"])
+        g = groups.setdefault(key, found)
         g["count"] += int(e.get("count", 1))   # the module keeps one entry per repeat, with its count
         if e.get("thread") not in g["threads"]:
             g["threads"].append(e.get("thread"))
-    for g in groups.values():
-        g["qt_defect"] = classify_group(g)
     return sorted(groups.values(), key=lambda g: (g["phase"] or "", g["id"] or ""))
 
 
@@ -191,7 +212,7 @@ def validation_summary(messages: dict) -> dict:
             continue  # the loader's general warnings are not validation findings; a loader error is counted
         g["excused"] = excused(g)
         if g["excused"]:
-            g["excuse_reason"] = HARNESS_ARTEFACTS.get(g["qt_defect"]) or QT_DEFECTS.get(g["qt_defect"])
+            g["excuse_reason"] = {**QT_DEFECTS, **HARNESS_ARTEFACTS, **LIBRARY_DEFECTS}[g["qt_defect"]]
             recorded[g["qt_defect"]] = recorded.get(g["qt_defect"], 0) + g["count"]
         elif g.get("severity") == "error":
             unexplained_errors += g["count"]

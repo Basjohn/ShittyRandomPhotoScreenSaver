@@ -649,11 +649,21 @@ is no row for it: `DLSS_MODEL` in `rendering/native/mode.py` names it, and `Upsc
   small strokes instead of sharp points, the finest veins in ice and the grain of rock are softer, and a stalk may show
   a small notch at its side.
 
-- **What the validation layer says** (27 Dec). Under E NVIDIA's library clears an image of its own
-  (`nv.ngx.dlss.resource`) without waiting for the barrier it gave just before (SYNC-HAZARD-WRITE-AFTER-WRITE, called
-  from `nvngx_dlss.dll`); under K it does not. Nothing of ours lies between the two, so there is nothing for us to mend,
-  and no wrong pixel was seen. Under FSR one warning is AMD's own: its shader names the motion image Rg32f while its
-  library makes it R16G16.
+- **What the validation layer says** (27 Dec, `native/core/python/upscale_layer_check.py`: Concrete Rain and Extruded
+  Bubble's ice, each method in a process of its own). Nothing of ours under Native, FSR or the transformer. Under E
+  NVIDIA's library clears an image of its own (`nv.ngx.dlss.resource`) without waiting for the barrier it gave just
+  before (SYNC-HAZARD-WRITE-AFTER-WRITE); under K it does not. Both commands are NVIDIA's, so there is nothing for us to
+  mend, and no wrong pixel was seen. The layer sees it in two places: as the library records it, which
+  `vk_validation.py` excuses (id, image and caller must all fit), and at Qt's submit where the barrier came a frame
+  earlier, which is counted, so the check fails under DLSS until that is decided
+  ([side defects](../Tasks/SideDefects.md#3-side-defects)). It uses up that id's ten messages, so the check draws the
+  transformer too, whose barriers of ours are the same. Under FSR one warning is AMD's own: its shader names the motion
+  image Rg32f while its library makes it R16G16.
+- **A newer library** may no longer have E and F, which NVIDIA marks deprecated. NVIDIA also keeps a copy of the library
+  on the user's PC (`%ProgramData%\NVIDIA\NGX\models`) and can renew it by itself. An app asks for that with
+  `NVSDK_NGX_UpdateFeature`, which we do not call, and a title that names its model keeps it (NVIDIA's programming guide
+  310.9.16, 2.4 and 3.12.1). Should another copy ever run all the same and lack E, the fallback above and its warning in
+  the log apply.
 
 Sheets and figures: `.artifacts/evidence/performance/upscalers/20261227_dlss_models/`.
 
