@@ -275,6 +275,12 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] **Words in Ghost's sidebar look smeared over a bright wallpaper (26 Dec, the Visual Auditor's find, older than the
   shadows' change).** The shadow of the words, not of the buttons, is strong there against a pale panel. Look at the
   text shadows of the clear-glass themes over a bright desktop (`text.*` in `SETTINGS_SHADOW_STACKS`). Owner: the lead.
+- [ ] **The quiet words of Settings and Guided Setup vanish when something plain white lies behind clear glass (26 Dec,
+  seen in Idle or Pause's pictures, older than it).** The panel covers a third, so over white it is 178 and the words
+  (`text.secondary`, 170) stand at about 1.1 to 1, white words at about 2 to 1. Over real wallpapers both read well.
+  First a look at the real window over a white one, because what Windows adds to the glass is not in the pictures; then
+  the panel's cover follows how bright it is behind it, never the words' colour alone. Owner: the lead, with the entry
+  above.
 - [x] **Most native check scripts, and the harness the new ones share, ended with 0 also after a failed round (26 Dec,
   mended the same night).** A chain of them could not be trusted. All of `native/core/python/*_check.py` now end with 1
   for FAIL.
