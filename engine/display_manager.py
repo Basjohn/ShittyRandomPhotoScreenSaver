@@ -1406,9 +1406,11 @@ class DisplayManager(QObject):
             return
         from core.settings.framed_camera import spec_for_mode
         mode_id = str(owner.controller.mode_id)
-        if spec_for_mode(mode_id) is None:
+        framed = spec_for_mode(mode_id) is not None
+        # Said for every mode: the mode may have changed under a held key, and its release counts all the same.
+        owner.keep_awake("flight keys", framed and bool(yaw or pitch or strafe or travel))
+        if not framed:
             return
-        owner.keep_awake("flight keys", bool(yaw or pitch or strafe or travel))
         from widgets.spotify_visualizer.view_orbit import set_framed_flight_rates
         values = set_framed_flight_rates(owner.controller.presentation_state,
                                         mode_id, yaw, pitch, strafe, travel, authored_now())

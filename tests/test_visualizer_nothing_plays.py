@@ -8,6 +8,7 @@ the engine worker behind the supervisor stand-in, and in process; recorded music
 from __future__ import annotations
 
 import itertools
+from types import SimpleNamespace
 
 import pytest
 
@@ -375,6 +376,25 @@ def test_a_touch_wakes_it_the_hold_runs_from_the_last_one_and_a_held_one_keeps_i
     owner._on_silence()                                                   # falls due just after a touch
     assert owner.park_state is ParkState.RUNNING and armed[-1].active     # the rest of the hold, not a freeze
     _stands_still(rig, owner)
+
+
+def test_a_flight_key_released_in_a_mode_without_flight_no_longer_keeps_it_awake(monkeypatch):
+    from core.settings import framed_camera
+    from engine.display_manager import DisplayManager
+    from widgets.spotify_visualizer import view_orbit
+
+    kept = {}
+    controller = SimpleNamespace(mode_id="framed", presentation_state=None)
+    owner = SimpleNamespace(is_retired=False, controller=controller, keep_awake=kept.__setitem__)
+    manager = SimpleNamespace(_quick_visualizer_owner=owner)
+    monkeypatch.setattr(framed_camera, "spec_for_mode", lambda mode: object() if mode == "framed" else None)
+    monkeypatch.setattr(view_orbit, "set_framed_flight_rates", lambda *_args: None)
+
+    DisplayManager._set_quick_framed_flight_rates(manager, 0.0, 0.0, 0.0, 1.0)
+    assert kept == {"flight keys": True}
+    controller.mode_id = "flat"                                          # another mode while the key is down
+    DisplayManager._set_quick_framed_flight_rates(manager, 0.0, 0.0, 0.0, 0.0)
+    assert kept == {"flight keys": False}
 
 
 @pytest.mark.qt
