@@ -1743,15 +1743,16 @@ class SettingsDialog(QDialog):
     def _restore_tab_view_state(self, index: int, widget: Optional[QWidget], *, entering: bool = False) -> None:
         """Restore a tab's remembered page. On the tab's first entry of this visit to Settings (``entering``: a tab
         switch, or Settings opening on the tab) its entry rule may choose another (the Visualizers tab: the chosen
-        mode's); a build alone never asks it, and a later entry comes back to the page one left."""
+        mode's); a build alone never asks it, and a later entry comes back to the page one left, unless the tab says
+        that page is outdated (``entry_outdated``). A launch target's page stands at the first entry."""
         if widget is None or index < 0:
             return
         key = self._tab_key_for_index(index)
-        first_entry = entering and key not in self._entered_tabs
+        visited = key in self._entered_tabs
+        outdated = getattr(widget, "entry_outdated", None) if entering and visited else None
+        first_entry = entering and (not visited or (callable(outdated) and outdated()))
         if entering:
             self._entered_tabs.add(key)
-        if self._launch_target is not None and self._launch_target.tab_key == key:
-            return
         entry = self._tab_state_cache.get(key, {})
         view_state = entry.get('view_state')
         chooser = getattr(widget, "entry_view_state", None) if first_entry else None
@@ -1760,6 +1761,8 @@ class SettingsDialog(QDialog):
                 view_state = chooser(dict(view_state) if isinstance(view_state, dict) else None)
             except Exception:
                 logger.debug("Failed to choose the entry view for tab %s", key, exc_info=True)
+        if not visited and self._launch_target is not None and self._launch_target.tab_key == key:
+            return
         if not view_state:
             return
         restorer = getattr(widget, "restore_view_state", None)
@@ -2064,8 +2067,9 @@ class SettingsDialog(QDialog):
 
     def _choose_shown_visualizer(self) -> None:
         """Settings closing on a Visualizer's own page chooses that one (operator, 24 Dec); closing anywhere else, or
-        because the application ends, leaves the chosen one. A close in Guided Setup has ended it by now, and its reload
-        left no Visualizer's page showing (``_end_guided_setup``)."""
+        because the application ends, leaves the chosen one, and so does a choice made elsewhere since the page was
+        opened. A close in Guided Setup has ended it by now, and its reload left no Visualizer's page showing
+        (``_end_guided_setup``)."""
         if self._application_ending or self._tab_key_for_index(self.content_stack.currentIndex()) != "visualizers":
             return
         choose = getattr(self.__dict__.get("visualizers_tab"), "choose_shown_visualizer", None)

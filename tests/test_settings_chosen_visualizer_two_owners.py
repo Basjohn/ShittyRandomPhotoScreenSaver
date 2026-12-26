@@ -21,6 +21,7 @@ from PySide6.QtWidgets import QApplication
 
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.default_contract import require_canonical_default
+from core.settings.layout_slots import save_layout_slot
 from core.settings.settings_manager import SettingsManager
 from core.settings.stored_values import thaw
 from core.settings.visualizer_mode_registry import (
@@ -34,6 +35,7 @@ from core.settings.visualizer_settings_snapshot import ACTIVE_MODE_MIRROR_VISUAL
 from core.settings.visualizer_view_orbit import visualizer_view_keys
 from tests._invisible_windows import keep_off_screen
 from tests.test_settings_bucket_reopen_real_dialog import _close, _dialog, _page
+from ui.settings_launch_targets import make_studio_launch_target
 from ui.studio.settings_link import VisualizerSettingsStore
 
 pytestmark = pytest.mark.qt
@@ -49,11 +51,11 @@ PAIRS = (("spectrum", "bubble"), ("bubble", "spectrum"), ("spectrum", "shockwave
 @pytest.fixture
 def profile(tmp_path):
     """``profile(chosen_mode, on_custom=...)``: a manager whose chosen Visualizer is ``chosen_mode``, every mode of the
-    test on and on Custom (or on its first curated preset)."""
+    test on and on Custom (or on its first curated preset). ``slot``: section values layout slot 1 holds instead."""
     QApplication.instance() or QApplication([])
     built = []
 
-    def build(chosen_mode, *, on_custom=True, name="two_owners"):
+    def build(chosen_mode, *, on_custom=True, name="two_owners", slot=None):
         manager = SettingsManager(application=name, storage_base_dir=tmp_path / name)
         config = deepcopy(require_canonical_default(SECTION))
         config.update({"enabled": True, "visualizers_enabled": True, "mode": chosen_mode,
@@ -63,6 +65,9 @@ def profile(tmp_path):
         widgets["spotify_visualizer"] = config
         for family in ("media", "visualizers"):
             widgets = set_widget_family_activated(widgets, family, True)
+        if slot is not None:
+            held = save_layout_slot({**widgets, "spotify_visualizer": {**config, **slot}}, "1")
+            widgets = {**held, "spotify_visualizer": config}
         manager.set("widgets", widgets)
         manager.set("sources.folders", [str(tmp_path)])
         built.append(manager)
@@ -109,17 +114,32 @@ def _state(manager, mode):
     return _slice(manager, mode), manager.get(f"{SECTION}.preset_{mode}"), _custom(manager, mode)
 
 
-def _edit(store):
-    """The values of the page with one of the mode's sliders moved (never a view key); the key moved."""
-    mode, values = store._mode, dict(store.snapshot())
+def _moved_slider(mode, values):
+    """One of the mode's sliders (never a view key) and an admitted value it does not have in ``values``."""
     view = set(visualizer_view_keys(mode))
     control = next(control for control in require_mode_settings(mode).controls
                    if isinstance(control, Slider) and control.key not in view)
     for fraction in (0.3, 0.7):
         moved = control.admit(control.low + (control.high - control.low) * fraction, values[control.key])
         if moved != values[control.key]:
-            return {**values, control.key: moved}, control.key
+            return control.key, moved
     raise AssertionError(f"{control.key} has no second value")
+
+
+def _edit(store):
+    """The values of the page with one of the mode's sliders moved; the key moved."""
+    values = dict(store.snapshot())
+    key, moved = _moved_slider(store._mode, values)
+    return {**values, key: moved}, key
+
+
+def _controls(tab, mode):
+    """What the page's controls hold, which is what they show."""
+    from ui.tabs.media.bubble_settings_binding import collect_bubble_mode_settings
+    from ui.tabs.media.spec_mode_builder import collect_spec_mode_settings
+    values = collect_bubble_mode_settings(tab) if mode == "bubble" else collect_spec_mode_settings(tab, mode)
+    return {control.key: values[control.key] for control in require_mode_settings(mode).controls
+            if control.key in values}
 
 
 def _move_on_the_page(tab, mode):
@@ -275,6 +295,42 @@ def test_a_saved_camera_is_the_shown_pages(opened, chosen_mode, page_mode):
     assert store.save_camera(dict(store.snapshot()))
     assert {mode: _state(manager, mode) for mode in others} == others
     assert manager.get(MODE_KEY) == chosen_mode
+
+
+# --------------------------------------------------------------------------- a page looked at keeps what it shows
+
+def _another_pages_preset_moved(_dialog_, tab, other):
+    tab._mode_pills[other].click()
+    row = tab._get_visualizer_preset_slider(other)
+    for index in (row.custom_index(), 0):                   # away, and back: leaving Custom fills the pages again
+        row._slider.setValue(index)
+        tab.flush_pending_changes()
+
+
+def _a_display_switched(dialog, _tab, _other):
+    dialog._reload_all_tab_settings(keep_pages=True)
+
+
+@pytest.mark.parametrize("fill", [_another_pages_preset_moved, _a_display_switched])
+@pytest.mark.parametrize("chosen_mode, page_mode", PAIRS)
+def test_a_page_looked_at_keeps_its_own_presets_values_when_the_pages_are_filled_again(opened, chosen_mode, page_mode,
+                                                                                       fill):
+    """On a curated preset the page shows the preset's values and the store may hold others under them. A page filled
+    without its own preset showed the stored ones beside the preset's name, and Move To Custom kept them."""
+    dialog, tab, manager = opened(chosen_mode, page_mode, on_custom=False)
+    shown = _controls(tab, page_mode)
+    key, other_value = _moved_slider(page_mode, shown)
+    manager.set(f"{SECTION}.{key}", other_value)
+    before = _state(manager, page_mode)
+    fill(dialog, tab, chosen_mode)
+    tab._mode_pills[page_mode].click()
+    assert _controls(tab, page_mode) == shown and _state(manager, page_mode) == before
+
+    tab._get_visualizer_preset_slider(page_mode)._move_to_custom()
+    tab.flush_pending_changes()
+    custom, view = _custom(manager, page_mode), set(visualizer_view_keys(page_mode))
+    assert custom[key] == shown[key]
+    assert [name for name in shown if name in custom and name not in view and custom[name] != shown[name]] == []
 
 
 # --------------------------------------------------------------------------- when the chosen Visualizer changes
@@ -473,6 +529,112 @@ def test_another_modes_rainbow_leaves_the_chosen_ones_mirror(opened):
     assert section["spectrum_rainbow_enabled"] is (not mirror[0])
     assert tuple(section[key] for key in ("rainbow_enabled", "rainbow_speed")) == mirror
     assert mirror == (section["bubble_rainbow_enabled"], section["bubble_rainbow_speed"])
+
+
+# --------------------------------------------------------------------------- chosen elsewhere while Settings is open
+
+def _slot_applied(dialog, _manager):
+    layout = _page(dialog, "layout")
+    layout.arrange_toggle.setChecked(True)
+    layout._open_arrange(True)
+    assert layout.arrange.load_slot("1") and layout.arrange.apply()
+    return "spectrum"
+
+
+def _slot_undone(dialog, manager):
+    _slot_applied(dialog, manager)
+    assert dialog._settings_undo.undo()
+    return "bubble"
+
+
+def _the_savers_own_change(dialog, manager):
+    """A double click on the card, finished by the engine after Settings opened."""
+    _page(dialog, "display")
+    manager.set(MODE_KEY, "shockwave_grid")
+    return "shockwave_grid"
+
+
+def _to_nothing(_dialog_, _tab):
+    pass
+
+
+def _to_a_third_page(_dialog_, tab):
+    tab._mode_pills["extruded_bubble"].click()
+
+
+@pytest.mark.parametrize("chosen_by", [_slot_applied, _slot_undone, _the_savers_own_change])
+@pytest.mark.parametrize("left_on", [_to_nothing, _to_a_third_page, _to_setup, _to_fullscreen])
+def test_what_was_chosen_elsewhere_is_the_page_the_tab_opens_on_and_stands_at_the_close(opened, left_on, chosen_by):
+    """The page left before it is no answer to it: on that page a close undid the choice, and nobody had clicked."""
+    dialog, tab, manager = opened("bubble", slot={"mode": "spectrum"})
+    left_on(dialog, tab)
+    expected = chosen_by(dialog, manager)
+    assert manager.get(MODE_KEY) == expected
+    _page(dialog, "visualizers")
+    assert tab.get_view_state() == {"page": "mode", "mode_id": expected}
+    assert [mode for mode, pill in tab._mode_pills.items() if pill.marked()] == [expected]
+    dialog.close()
+    assert manager.get(MODE_KEY) == expected
+
+
+def test_what_was_chosen_elsewhere_while_a_page_shows_stands_until_a_page_is_opened(opened):
+    dialog, _tab, manager = opened("bubble", "spectrum")
+    manager.set(MODE_KEY, "shockwave_grid")
+    dialog.close()
+    assert manager.get(MODE_KEY) == "shockwave_grid"
+
+
+@pytest.mark.parametrize("again", ["spectrum", "extruded_bubble"])
+def test_a_page_opened_after_it_is_chosen_by_the_close(opened, again):
+    dialog, tab, manager = opened("bubble", "spectrum")
+    manager.set(MODE_KEY, "shockwave_grid")
+    tab._mode_pills[again].click()
+    assert [mode for mode, pill in tab._mode_pills.items() if pill.marked()] == ["shockwave_grid"]
+    dialog.close()
+    assert manager.get(MODE_KEY) == again
+
+
+def test_disabling_the_chosen_one_is_the_tabs_own_doing(opened):
+    """Its substitute is stored by the tab itself: the page left still comes back, and a page opened then is chosen."""
+    dialog, tab, manager = opened("spectrum")
+    tab._setup_pill.click()
+    tab._mode_admission_checkboxes["spectrum"].setChecked(False)
+    substitute = manager.get(MODE_KEY)
+    _page(dialog, "display")
+    _page(dialog, "visualizers")
+    assert tab.get_view_state() == {"page": "setup"}
+    page = next(mode for mode in MODES if mode not in ("spectrum", substitute))
+    tab._mode_pills[page].click()
+    dialog.close()
+    assert manager.get(MODE_KEY) == page
+
+
+def _to_a_launch_targets_page(dialog, monkeypatch, mode):
+    """The Studio glyph on a card, asked of open Settings (the Studio itself stays shut)."""
+    monkeypatch.setattr(dialog, "open_initial_studio", lambda: None)
+    assert dialog.navigate_to_launch_target(make_studio_launch_target(mode, {}))
+
+
+def test_a_launch_targets_page_comes_back_until_another_is_chosen_elsewhere(opened, monkeypatch):
+    dialog, tab, manager = opened("bubble")
+    _to_a_launch_targets_page(dialog, monkeypatch, "extruded_bubble")
+    _page(dialog, "display")
+    _page(dialog, "visualizers")
+    assert tab.get_view_state() == {"page": "mode", "mode_id": "extruded_bubble"}
+    expected = _the_savers_own_change(dialog, manager)
+    _page(dialog, "visualizers")
+    assert tab.get_view_state() == {"page": "mode", "mode_id": expected}
+    dialog.close()
+    assert manager.get(MODE_KEY) == expected
+
+
+def test_a_launch_target_asked_for_after_it_is_chosen_by_the_close(opened, monkeypatch):
+    dialog, tab, manager = opened("bubble")
+    _the_savers_own_change(dialog, manager)
+    _to_a_launch_targets_page(dialog, monkeypatch, "extruded_bubble")
+    assert tab.get_view_state() == {"page": "mode", "mode_id": "extruded_bubble"}
+    dialog.close()
+    assert manager.get(MODE_KEY) == "extruded_bubble"
 
 
 # --------------------------------------------------------------------------- the page a visit opens on

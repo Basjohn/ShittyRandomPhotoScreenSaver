@@ -538,7 +538,8 @@ Guided Setup follow-ups and a theme catalogue release question.
         the word "open", which reads as running.
   - [ ] Read [Settings architecture](../Architecture/Settings_Architecture.md) first; its guards and cost contracts
     stay. Test with a control that puts the fault back; audit by someone who did not build it.
-  - Built 26 Dec, waits for its audit: the rule and its owners stand in the
+  - Built 26 Dec; its audit found two faults that lost settings (a visited page filled with stored values instead of
+    its preset's; a layout slot's Visualizer undone at the close), both mended. The rule and its owners stand in the
     [Settings contract](../Architecture/Settings_Bucket_Persistence_Contract.md) ("The page looked at and the chosen
     Visualizer"); proof `tests/test_settings_chosen_visualizer_two_owners.py`.
   - *Before it is sent off* (the lead's gate, 25 Dec): named test files only, minutes; no picture, no 3D. The likeliest

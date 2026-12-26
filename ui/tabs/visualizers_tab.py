@@ -48,10 +48,6 @@ from core.settings.visualizer_mode_registry import (
     resolve_effective_enabled_modes,
     resolve_effective_mode,
 )
-from core.settings.visualizer_presets import (
-    apply_preset_to_config,
-    resolve_preset_index_from_mapping,
-)
 from core.threading.manager import ThreadManager
 from rendering.widget_descriptors import (
     get_widget_settings_section_descriptor,
@@ -70,6 +66,7 @@ from ui.tabs.widgets_tab_media import (
     _update_visualizers_enabled_visibility,
     load_visualizer_settings,
     save_visualizer_settings,
+    visualizer_page_config,
 )
 from ui.tabs.shared_styles import style_group_box
 from ui.widget_display_routes import DisplayRouteLeaveGuard
@@ -120,6 +117,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._load_settings(construct_active_body=False)
         self._sync_mode_admission_controls()
         self._sync_mode_pills()
+        self._stand_over_choice()
         self._select_setup_page()
         self._loading = False
 
@@ -180,8 +178,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
 
         intro = QLabel(
             "Configure Visualizer availability and appearance, then go to an enabled mode "
-            "to edit its presets and mode-specific controls. The dot marks the chosen mode; "
-            "closing Settings on another mode's page chooses that one."
+            "to edit its presets and mode-specific controls. The dot marks the mode the saver "
+            "shows. To switch, close Settings on another mode's page."
         )
         intro.setWordWrap(True)
         shared_styles.apply_shared_label_style(intro, "INFO_LABEL_STYLE")
@@ -380,7 +378,9 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         current preset) when the family is admitted, Enable Visualizers on and the mode enabled and drawable; otherwise
         the remembered page (operator, 7 Dec), but never another mode's, on which a close would choose that one. The
         chosen Visualizer is the stored mode, never the page's (8 Dec: a remembered Bubble page opened over a live Neon
-        Lake). Asked at the tab's first entry of the visit; later ones come back to the page one left."""
+        Lake). Asked at the tab's first entry of the visit, and again when the choice was made elsewhere since
+        (``entry_outdated``); other entries come back to the page one left."""
+        self._stand_over_choice()
         mode_id = self._stored_visualizer_mode()
         if (self.isEnabled() and self.visualizers_enabled.isChecked()
                 and mode_id in self._mode_pills
@@ -391,13 +391,23 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             return {"page": "setup"}
         return remembered
 
+    def _stand_over_choice(self) -> None:
+        """The page shown stands over the choice as it is stored now: a close may replace this one, no later one."""
+        self._choice_stood_over = self._sync_chosen_mark()
+
+    def entry_outdated(self) -> bool:
+        """The choice was made elsewhere since the page was opened (a layout slot, a change the saver finished): the
+        page one left is no answer to it, so the next entry is a first one, and a close without one leaves it alone."""
+        return self._stored_visualizer_mode() != self._choice_stood_over
+
     def choose_shown_visualizer(self) -> bool:
         """Settings closes with this tab in front: the Visualizer whose own page is showing becomes the chosen one. The
-        one place that writes ``mode`` for a page; nothing is written when it is the chosen one already, or when Setup,
-        Fullscreen Mode or switched-off Visualizers show. True when it wrote."""
+        one place that writes ``mode`` for a page; nothing is written when it is the chosen one already, when Setup,
+        Fullscreen Mode or switched-off Visualizers show, or when the choice was made elsewhere since the page was
+        opened. True when it wrote."""
         mode_id = str(self._active_visualizer_mode_id)
         if (not self.visualizers_enabled.isChecked() or self._page_stack.currentWidget() is not self._mode_page
-                or mode_id == self._stored_visualizer_mode()):
+                or mode_id == self._stored_visualizer_mode() or self.entry_outdated()):
             return False
         self._settings.set("widgets.spotify_visualizer.mode", mode_id)
         return True
@@ -544,6 +554,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._page_stack.setCurrentWidget(self._mode_page)
         self._mode_pills[target].setChecked(True)
         self._reset_view_scroll()
+        if not self._loading:                       # opened by the user, not a page put back
+            self._stand_over_choice()
 
     def _prepare_mode_hydration_config(self, mode_id: str) -> dict[str, Any]:
         # The section alone, never the whole widgets root: the stored section is frozen (``SettingsManager.get``),
@@ -554,8 +566,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         section["mode_activation"] = build_visualizer_mode_activation(
             self._vis_body_host.enabled_modes
         )
-        preset_index = resolve_preset_index_from_mapping(mode_id, section)
-        return apply_preset_to_config(mode_id, preset_index, section)
+        return visualizer_page_config(mode_id, section)
 
     def _on_mode_admission_toggled(self, mode_id: str, checked: bool) -> None:
         if self._loading:
@@ -575,6 +586,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
                 return
             new_enabled = apply_visualizer_mode_disable(current_enabled, target)
 
+        outdated = self.entry_outdated()
         self._flush_pending_visualizer_save()
         host.set_mode_activation(build_visualizer_mode_activation(new_enabled))
 
@@ -596,6 +608,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._sync_mode_admission_controls()
         self._sync_mode_pills()
         self._save_settings_now()
+        if not outdated:                            # a substitute for the chosen one is this tab's own doing
+            self._stand_over_choice()
 
     def _sync_mode_admission_controls(self) -> None:
         enabled = set(self._vis_body_host.enabled_modes)
@@ -616,8 +630,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
                 pill.setChecked(False)
         self._sync_chosen_mark()
 
-    def _sync_chosen_mark(self) -> None:
-        """The chosen Visualizer's pill carries the dot; a greyed one keeps its reason as the tooltip."""
+    def _sync_chosen_mark(self) -> str:
+        """The chosen Visualizer's pill carries the dot; a greyed one keeps its reason as the tooltip. Returns it."""
         chosen = self._stored_visualizer_mode()
         for mode_id, pill in self._mode_pills.items():
             pill.set_marked(mode_id == chosen)
@@ -625,6 +639,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
                 tip = _CHOSEN_TIP if mode_id == chosen else ""
                 pill.setToolTip(tip)
                 pill.setAccessibleDescription(tip)
+        return chosen
 
     def showEvent(self, event) -> None:  # noqa: N802
         """Another tab can choose a Visualizer (a layout slot applied in Arrange): the mark is read at each entry."""
