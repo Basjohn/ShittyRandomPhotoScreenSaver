@@ -898,9 +898,10 @@ Reject spatially disconnected reflections, sliding/teleporting
 puddles, uniform polished mirror and postprocessing pretending
 to be surface physics.
 
-**7. Extruded Bubble · Ice Chunks (N6.8).** Only EB gets ice fragments. Use the existing ice goal
-below. Vary faceted shape and translucency, allow a subtle chill glow, and break moving chunks into
-visible fragments that shed particles. Integrate the controls into EB Studio. Demonstrate the full
+**7. Extruded Bubble · Ice Chunks (N6.8).** Only EB gets ice fragments. Use the existing ice goal below, except for the
+chunks' shape: under the surface they are dissolving, uneven lumps of many sizes that turn slowly, never piercing shards
+([operator, 25 Dec](../Tasks/Design/N6_8_Frost.md#lumps-not-shards)). Vary translucency, allow a subtle chill glow, and
+break moving chunks into smaller lumps that shed particles. Integrate the controls into EB Studio. Demonstrate the full
 break-up sequence within the same whole-scene ice preset.
 
 ### N6 (primitives track, native only; `Current_Plan.md` item 8b, the N6 boxes)
@@ -920,28 +921,27 @@ break-up sequence within the same whole-scene ice preset.
 
 **N6.8 Frost and ice** (operator, 20 Nov).
 
-**Consumer known:** Extruded Bubble's icy-water look, which reads nothing
-like ice today. A surface treatment: a rime or frost layer (a procedural frost normal and scatter, crystalline
-sparkle), refraction through ice (on N4.d's rough receivers and the scene probe), and an ice-to-water edge on N6.1's
-dynamic surface field. Research first: which parts are new and which are compositions of N4.d, N4.j and N6.1. Then its
-harness proof like the other primitives, then the consumer. A step 10 deliverable (operator, 8 Dec; it was "very low
-priority" on 14 Nov, when EB's arctic look had "nothing icey about it"): the work is new EB capabilities plus
-authoring the ice preset with them, judged by the lead against the mock below (4K stills beside it, crops of the
-frosted shells, the chunks and the sheet) and on showcase WebPs over bright and dark wallpapers. Parity+ (operator, 8
-Dec): the mock is the bar, uplift always welcome, and the fidelity check is harsh: crystal detail in the rime, facets
-and refraction in the chunks, the wakes, the sheet's broken underside, caustics and shafts each at least as fine as
-the mock's. The ice preset is a whole scene (operator, 8 Dec; `Extruded_Bubble/Target.md` section 8): from every
-orbitable and travelable direction it feels like a true scene without gaps, never lighting or bands hyper-focused on
-the default view; the mock's look holds from the four sides, above, below and travelled positions, judged on stills
-from each.
+**Consumer known:** Extruded Bubble's icy-water look, which reads nothing like ice today. A surface treatment: a rime or
+frost layer (a procedural frost normal and scatter, crystalline sparkle), refraction through ice (on N4.d's rough
+receivers and the scene probe), and an ice-to-water edge on N6.1's dynamic surface field. Research first: which parts
+are new and which are compositions of N4.d, N4.j and N6.1. Then its harness proof like the other primitives, then the
+consumer. A step 10 deliverable (operator, 8 Dec; it was "very low priority" on 14 Nov, when EB's arctic look had
+"nothing icey about it"): the work is new EB capabilities plus authoring the ice preset with them, judged by the lead
+against the mock below (4K stills beside it, crops of the frosted shells, the chunks and the sheet) and on showcase
+WebPs over bright and dark wallpapers. Parity+ (operator, 8 Dec): the mock is the bar, uplift always welcome, and the
+fidelity check is harsh: crystal detail in the rime, refraction in the chunks, the wakes, the sheet's broken underside,
+caustics and shafts each at least as fine as the mock's. The ice preset is a whole scene (operator, 8 Dec;
+`Extruded_Bubble/Target.md` section 8): from every orbitable and travelable direction it feels like a true scene without
+gaps, never lighting or bands hyper-focused on the default view; the mock's look holds from the four sides, above, below
+and travelled positions, judged on stills from each.
 - **Goal (operator, 8 Dec: "link this image as our goal work (even if it requires more than one primitive")):**
   [Existing EB ice mock](../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png) (local, outside Git). Seen
   from under an ice sheet: the sheet's broken underside with caustics and light shafts through it; bubbles partly
   frozen, rime and frost crystals grown over one side of the shell (the large foreground bubble heavily, small ones
-  barely); flat faceted ice chunks drifting with the bubbles on one diagonal stream, each trailing a wake of ice dust
-  and microbubbles. The research names which parts are compositions (EB's shafts and stream, N4.d refraction, N6.1's
-  surface for the sheet) and which need new primitives (the frost growth on a shell, the faceted chunk), more than one
-  if needed.
+  barely); ice chunks (flat and faceted in the mock, [lumps in ours](../Tasks/Design/N6_8_Frost.md#lumps-not-shards))
+  drifting with the bubbles on one diagonal stream, each trailing a wake of ice dust and microbubbles. The research
+  names which parts are compositions (EB's shafts and stream, N4.d refraction, N6.1's surface for the sheet) and which
+  need new primitives (the frost growth on a shell, the melting lump), more than one if needed.
 - **Every effect customizable (operator, 8 Dec)**, spec-declared in `visualizer_mode_settings.py` like EB's other
   controls: freeze speed, freeze amount (it froze from a chosen side at first; since 23 Dec always on the side turned
   from the light, operator); chunk count, chunk size, chunk reactivity and chunk speed in the form of EB's Stream Speed

@@ -548,8 +548,10 @@ From the audit of the sixth (6.5 against the plate, 7 on its own, nothing that b
 - [~] **Gone with the new front**: the cream shard under the middle slab and the slats below the joint.
 - [~] **Left then**, taken up in the [eighth round](#canopy-cut-eighth-round): hard facets under the nearest slab's lip,
   and shadows that were longer and more even bands than the plate's.
-- [ ] **Cost at 4K** of this and the sixth round: to be timed by the lead. The rock no longer looks for its joints in
-  two rounds of nine cells a pixel, only for three lines; beads are some more, blades and passes the same.
+- [x] **Cost at 4K:** the whole picture 4.8 and 5.1 ms with everything up to today ([26
+  Dec](../../Reference/Benchmarks.md#what-each-visualizer-costs)); the rounds are not timed one by one. The rock no
+  longer looks for its joints in two rounds of nine cells a pixel, only for three lines; beads are some more, blades and
+  passes the same.
 
 ### Canopy Cut, eighth round
 
@@ -567,8 +569,8 @@ Two gains asked for after the audit of the seventh (7 against the plate, 7.5 on 
   the points' jump: the step is gone, a few soft folds are left.
 - [ ] **Left**: the cream fleck at the left of the gap under the slabs, a sunlit scrap of the slab behind with a ragged
   edge; the shadows' leaf shapes are less clear than the plate's; the middle ribbons still cross.
-- [ ] **Cost at 4K**: to be timed by the lead. No pass and no tap was added; a shadow's edge is looked for over a wider
-  disc (`WIDEST`), and each bead's place takes a few more sums.
+- [x] **Cost at 4K:** in the same figure as the seventh round's. No pass and no tap was added; a shadow's edge is looked
+  for over a wider disc (`WIDEST`), and each bead's place takes a few more sums.
 
 ### Canopy Cut, ninth round
 

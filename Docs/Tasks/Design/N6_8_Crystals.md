@@ -3,8 +3,9 @@
 ## Summary
 
 Standing ice crystals as real geometry, for Extruded Bubble's ice: on the bubbles first, then on the sheet's broken rim,
-the white crumbly chunks and the splinters of a break-up. Designed by the lead on 23 Dec 2026, not started; it follows
-the [frost film](N6_8_Frost.md#shell-frost-as-built), which stays as the ground they stand on.
+and nowhere else. Designed by the lead on 23 Dec 2026, not started; it follows the [frost
+film](N6_8_Frost.md#shell-frost-as-built), which stays as the ground they stand on, and comes after the [whole scene
+stands rough](N6_8_Frost.md#whole-scene-first).
 
 ## Index
 
@@ -61,10 +62,10 @@ limit, and no shading of the film gives an outline.
 ## Users, in order
 
 1. The bubbles' frost.
-2. The white star-shaped clumps that drift by themselves in the mock, at (697,155) and (640,777): splinters round a
-   small core. They fly with the chunks.
-3. The [sheet's](N6_8_Frost.md#research-and-isolated-proofs) broken rim and underside, and the chunks' rough skin.
-4. What a break-up sheds: the same splinters let go, turning and melting.
+2. The [sheet's](N6_8_Frost.md#research-and-isolated-proofs) broken rim and underside.
+
+Two users of the first design are gone: the mock's spiky clumps and the splinters of a break-up. Below the surface drift
+[lumps without points](N6_8_Frost.md#lumps-not-shards) (operator, 25 Dec).
 
 It belongs to Extruded Bubble only, as all ice does. Every other preset stays identical to the pixel (operator, 23 Dec:
 "Don't mess with the other presets"): packs of its own, chosen only when the ice is on.

@@ -75,6 +75,13 @@ only the last column changes.
 
 **Learnt in the week that ended 25 Dec 2026** (assessed by the lead at the operator's request; each has cost or saved
 real work that week):
+- After a landing that changes shader packs, run `tools/regen_qrc.py` in the main checkout too. After a core or audio
+  build, copy the modules into the main checkout's `release/` and into your worktree's in the same step: the loader
+  refuses old ones. Nothing lands in the main checkout while a product build reads it.
+- **A scene is built whole and rough before any part of it is polished** (26 Dec, the ice). Its film took some ten drawn
+  rounds in three days while the parts that make the picture had none, and a page of ours had already said the film
+  could not reach the mock. After two drawn rounds on one part the whole is judged again; the full proof is taken once a
+  part, at its merge, not once a round; the operator sees the rough whole, not only the finished part.
 - **A cure is asked one question before it is built: does the cause still exist afterwards?** The first cure for motion
   that grows coarse started the clock over; the operator asked "Is that really a root cause solution?", and it was not.
   The brief names the cause and says what will no longer be possible.
@@ -182,8 +189,8 @@ section records why. The rules check and the compaction line spend no model toke
   - PreToolUse on Agent|SendMessage|Bash|PowerShell runs `check`; PostToolUse on Bash|PowerShell runs `tested`.
   - PostToolUse on Bash|PowerShell runs `push`, only while the doc keeper is on: that block is the separate
     `.claude/hooks/doc_keeper.hooks.settings.json`, merged when the keeper is enabled and removed when it is not.
-  - SubagentStop runs `substop` (a helper that ends its turn only to wait on a run is told once to wait in the
-    foreground instead: every helper stop wakes the lead's far larger context).
+  - SubagentStop runs `substop` (a helper that ends its turn only to wait on a run is told once to [wait once for the
+    whole run](../Guardrails/Agent_Worktree_Rules.md) instead: every helper stop wakes the lead's far larger context).
 
   The script's docstring lists its commands: `digest`, `enable doc_keeper` / `disable doc_keeper`, `set doc_keeper
   <agent id>`, `clear doc_keeper`, `init` (re-arm at `origin/main` after a gap) and `show`. An edit to the script is
@@ -276,14 +283,23 @@ section records why. The rules check and the compaction line spend no model toke
    the worktrees).
 4. **While it runs:** do not poll. If it seems stuck, `tools/agent_handover.py <worktree>` shows its journal,
    commits and live processes.
+   **What it uses** (operator, 26 Dec: "keep a better eye on subagents for this sort of bad behaviour"):
+   `tools/agent_cost.py --hours 5` whenever one reports. It names each helper's share and how much of it was waking up
+   only to look whether a run is done; above 5 % of its own, or a share out of proportion to its work, it is told once
+   and the cause (a hook, a brief, a slow tool) is mended here. The lead's own line counts first: it is the largest.
 5. **Report.** It answers box by box. Check it against the diff, never on trust (section 4).
    - **The lead's look comes first** for anything visible: a 3x contact sheet of the named area, judged before any
-     audit is spent. A failed look goes back to the same builder with what it must show.
+     audit is spent. A failed look goes back to the same builder with what it must show. **Beside the last versions, not
+     only the one before:** a sheet of the same place from every stored round (26 Dec: a round had swapped the ice in a
+     fused bubble's join for a thin line and called it progress; the lead accepted it unseen, and the operator saw it).
    - **Then the independent audit** (section 4): the diff, numbered questions, "read, do not run". Its findings go back
      to the same builder by SendMessage (it holds the context; a fresh agent would rebuild it). A fix round that adds
      substantial new logic (new geometry, a new owner, a new lifecycle) gets a delta audit of that range only (12 Dec:
      Auto-Zoom's delta audit found the content volume missing two offsets the fix round had introduced); a small fix
      round the lead reviews itself.
+   - **What it noticed for the user** (operator, 25 Dec: "if there are any UX/UI improvements you notice a need for be
+     pro-active about them"): a small cure goes into the next item that touches that page, a larger one becomes a box in
+     [QoL](../Tasks/QoL.md) with its cure decided, and the operator hears of both.
    - **Calm-machine hold:** when the lead needs the machine quiet for timing runs, the brief or a message says "no
      tests, runs or captures until the lead says go"; reading, design, docs and code continue, and the lead sends "go"
      when its runs end.
@@ -506,13 +522,13 @@ defaults, the installer script) are committed and pushed at once, silently.
   open audits and what the builders reported last, and writes what holds the build into the plan's build entry, each
   with what closes it. While one is open nothing is dispatched, and the operator hears which it is. A bug found while a
   build runs stops that build. Core module builds go on: they are how such bugs are closed.
-- Linux remains bounded best effort, with Debian WSL2 available for actual local tests. The former native-port
-  global gate is complete; follow `Linux_Plan.md` only for residual Linux-specific work and
-  `Docs/Guardrails/Linux_Compatibility.md` for the Windows continuity/isolation contract. Lead owns WSL lane
-  admission, exact revision staging, bounded hidden verification, evidence and Debian-only cleanup when safe;
-  commands and limits are in `Docs/Guides/Linux_Guide.md` §10. Native compilation stays GitHub-only and
-  frozen/visible/load permissions remain unchanged. Physical Linux desktop validation may remain pending and does
-  not reorder the Windows/Settings queue. At every merge Windows remains independently buildable/runnable with
+- Linux remains bounded best effort, with Debian WSL2 available for actual local tests. The former native-port global
+  gate is complete; follow `Linux_Plan.md` only for residual Linux-specific work and
+  `Docs/Guardrails/Linux_Compatibility.md` for the Windows continuity/isolation contract. Lead owns WSL lane admission,
+  exact revision staging, bounded hidden verification, evidence and Debian-only cleanup when safe; commands and limits
+  are in `Docs/Guides/Linux_Guide.md` §10. Native compilation stays GitHub-only and frozen/visible/load permissions
+  remain unchanged. No brief, box or proof asks for a native Linux machine, an AMD or an Intel card ([the
+  rule](../Guardrails.md#hardware-we-never-have)). At every merge Windows remains independently buildable/runnable with
   coherent source and accepted native artifacts.
 - Verification is the lead's job: what can be proved by a harness, a hidden run, a Display 1 run or a frozen build
   is proved, not handed to the operator; what has no simple test goes to the Watchlist and holds nothing open.
@@ -613,6 +629,20 @@ still never shows a window.
   upscaled frame, a black scene in main, and an agent had been told to take it). The lead draws the affected scenes at
   3840x2160 with each method, reads the core's own reason and counters, looks at the pictures, and only then names the
   module by its hash. The change's test draws a frame at an awkward size; parsing a declaration proves nothing.
+- <a id="core-changes"></a>**What a change of the core owes** (operator, 26 Dec: core builds are always fine "when they
+  are genuinely positive, additive only when it doesn't leave debt"; they are free on GitHub, so nothing is saved by
+  fewer).
+  - *It is built when it stands.* No bundling, no counting of builds, no waiting for a neighbour. The audio core the
+    same.
+  - *It names its gain:* a user's wait, a frame's cost, a fault gone, or code that is gone. "Tidier" alone is a gain
+    only where the next change needs it.
+  - *It takes away what it replaces,* in the same change: the old way, its switch, its tests, its page. Two ways for one
+    thing are a debt, and a branch that leaves them is not done.
+  - *Both systems,* Windows and Linux, from one body wherever the system does not force two.
+  - *What stays costly is not the build but the proof:* a new module draws real frames before anyone takes it. It is
+    copied into `release/` of main in the same step as the merge, and into an open worktree together with main's merge
+    there, never before: a tree refuses a module whose number is not its own, so a copy put there early stops every run
+    of its builder.
 - **Port briefs cite playbook sections, not restated rules**: `Docs/Guides/Native_Port_Playbook.md` holds the port
   checklist, the standard proof and each primitive's contract, traps and proof; a brief names the sections it uses.
 - **A port is audited on both backends.** Beside section 4's checks: the OpenGL parity record against the Python

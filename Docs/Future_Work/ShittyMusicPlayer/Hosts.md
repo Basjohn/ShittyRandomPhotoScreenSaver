@@ -203,8 +203,9 @@ How the switch goes:
       ([D2](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d2-nobody-can-be-told-where-the-sound-lies)).
 - [ ] **It alone numbers the core's commands.** The core refuses a number that is not higher than the last one, so two
       windows would refuse each other. The process keeps each sender's own number beside it for the answer, and gives
-      each window what is new since that window last asked. To be settled before the pipe is designed
-      ([D4](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d4-one-host-only)).
+      each window what is new since that window last heard from it ([what the pipe
+      carries](Reentry.md#2c-three-of-our-programs-open-at-once-lead-26-dec-2026)). To be settled before the pipe is
+      designed ([D4](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d4-one-host-only)).
 - [ ] **Sleep pauses, and the place is kept** (lead, 24 Dec). The process gets the system's message and sends an
       ordinary pause; waking starts nothing. Today a song goes on by itself after the night
       ([D6](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#d6-after-sleep-the-music-goes-on-by-itself)).

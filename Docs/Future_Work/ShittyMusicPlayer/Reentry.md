@@ -23,8 +23,10 @@ leaves no feature code.
   presentations)](#2-target-ownership-map-one-application-many-presentations)
   - [2A. One player per user session (operator-approved, 13 Dec
     2026)](#2a-one-player-per-user-session-operator-approved-13-dec-2026)
-  - [2B. The Screensaver: a remote control, never a player (lead, 23 Dec
+    - [2B. The Screensaver: a remote control, never a player (lead, 23 Dec
     2026)](#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)
+  - [2C. Three of our programs open at once (lead, 26 Dec
+    2026)](#2c-three-of-our-programs-open-at-once-lead-26-dec-2026)
 
 ## Scope and status
 
@@ -249,7 +251,11 @@ that survive shutdown are forbidden.
 - [ ] **Never two layers of signal.** A Visualizer has one source: the music process's memory while SMP plays, Windows'
   output otherwise, never both.
 - [ ] **Never two players on the screen.** The standalone player, started while a Dashboard has SMP on, hands its files
-  over the music's pipe, brings the Dashboard into SMP Mode and ends (lead's proposal).
+      over the music's pipe, brings the Dashboard into SMP Mode and ends (lead's proposal). The other way round: a
+      Dashboard started while the standalone player is open brings up its displays with the small player on them, and
+      when its first picture stands the player's own window fades out and its program ends. The Dashboard is the one
+      that stays both times, because it can show the player and the player's profile cannot show displays. The song does
+      not notice.
 - [ ] The screensaver build is never the owner and never starts one; it is a remote control
       ([2B](#2b-the-screensaver-a-remote-control-never-a-player-lead-23-dec-2026)).
 - [ ] When the last SRPSS window closes, playback fades out, the queue and position are saved and the media host ends.
@@ -267,8 +273,9 @@ job of Windows' own, which ends everything the saver started when the PC is unlo
 
 - [ ] No SMP tab, no Library & Playlists family, no queue, and no module of the player in its import list. A test
   refuses them.
-- [ ] Its Media card shows and controls SMP the way it does Spotify: through Windows' media session and the app's
-  volume. That is one more entry in `core/media/provider_registry.py`, no pipe for commands and no second way.
+- [ ] Its Media card shows and controls SMP through [our own small
+      connection](#2c-three-of-our-programs-open-at-once-lead-26-dec-2026), with the basic set and nothing more. Changed
+      26 Dec: on 23 Dec the lead had put it behind Windows' media session, as Spotify is.
 - [ ] Its Visualizer hears SMP with the same worker the Dashboard uses. The worker reads the music process's shared
   memory when SMP is what plays, and listens to Windows' output otherwise. Reading opens no device and starts nothing.
   It is also the only way while SMP has the device to itself, because then Windows' output has nothing to listen to.
@@ -284,3 +291,64 @@ the music's process, which does not know of it. So the saver has nothing to fetc
 
 **How our apps know of each other,** and the Dashboard's pause under the saver, are needed without SMP too. Both are
 built and have their box in the [quality of life round](../../Tasks/QoL.md). SMP adds no second way of its own.
+
+### 2C. Three of our programs open at once (lead, 26 Dec 2026)
+
+The operator asked what happens with the player, the Dashboard and the Screensaver open together: whether they compete,
+and whether a media key makes all three play. **They cannot, because only one of our processes can play at all, and it
+is none of the three:** the music's process ([2A](#2a-one-player-per-user-session)). The three are windows onto it.
+
+| Who does what | Screensaver on the screen | without it |
+| --- | --- | --- |
+| Sound, queue, library, Windows' media session | the music's process | the music's process |
+| Pictures, Visualizer, listening to the sound | the Screensaver | the Dashboard, or the player's own window |
+| The Dashboard or the player's window | paused, as built (`PAUSE_SAVER`); keeps its connection only | at work |
+
+So at most three processes stand, one of them asleep. Player and Dashboard are never both there for long
+([2A](#2a-one-player-per-user-session)). If they are, because two versions are installed that cannot hand over, the one
+started last shows the Visualizer and the other pauses its own: the same rule, one more reason in
+`engine/pause_owner.py`.
+
+**Our own small connection.** One client, the same code in all three, speaks to the music's process over its local pipe.
+
+- [ ] **Our player through our connection, everybody else's through Windows.** Windows' media session is made for
+  programs that do not know each other. It tells a place now and then and not exactly, knows no queue and no chosen
+  player, and needs proof that a process without a window may use it at all. Then the Screensaver needs no exception of
+  its own ("reads our own session"), and Linux gets the same without a second way.
+- [ ] **A basic set that never changes its meaning:** what plays (title, artist, cover, length, place), the chosen
+  player, play, pause, next, previous, seek, volume. Every version understands it, so an old Screensaver beside a new
+  player still works. The Screensaver gets this set and no more. Everything else (queue, library, equalizer) is for a
+  window of the same version.
+- [ ] **All windows show the same,** because none keeps a state of its own. The process sends what changed, once, to
+  whoever is connected; a window works out the running place from (place, moment, speed). Nobody asks on a timer.
+- [ ] **The chosen player is one choice for all of them.** Whoever picks Spotify in the player sees Spotify on the
+  Screensaver too. Where the music's process does not run, each program keeps its own provider setting, as today.
+- [ ] **Windows send what they want, never "the other way round".** "Play" and "pause", with the number of the state
+  they saw. Two hands at once, or a late command, then cannot undo each other.
+- [ ] **An open connection says who is there,** as in `core/running_apps.py`. No music's process: one attempt at the
+  start of a lease and none after; that link's news says when to try again. The Screensaver never starts it.
+- [ ] The client stands outside `smp/` and imports nothing of it (no codec, no database, no audio core): the test over
+  the Screensaver's import list allows this one module.
+
+**Media keys.** Nobody of ours has to give way, because nobody of ours but one takes them.
+
+- [ ] **No window of ours ever acts on a media key,** in front or not: not the player's window either. It is let through
+  to Windows, which gives each press to one media session. Ours has one, the music's process's. So it does not matter
+  which of our windows is in front, and a press counts once. True today for Dashboard and Screensaver; a test keeps it.
+- [ ] **While another player is relayed, SMP has no session.** Else Windows might give the key to a paused SMP although
+  the user chose Spotify, and two songs sound. It comes back when SMP is chosen again.
+- [ ] **A key starts nothing.** Without the music's process it goes to whom Windows picks.
+
+| Chosen | The Play key |
+| --- | --- |
+| SMP, playing | pauses SMP |
+| SMP, paused, nothing else played since | SMP goes on at its place |
+| SMP, paused, a browser played last | the browser: Windows gives the key to whoever played last, for every player alike. We take no key away from others (no keyboard hook); our list marks what plays, one click away |
+| Spotify | Spotify |
+| Only thin programs of ours are open | as today: they take no part |
+
+- [ ] **To be proved first in step 5,** since the rest leans on it: that Windows accepts the session of a process that
+  shows no window, and gives it the keys. If not, the program with a window that holds the oldest connection publishes
+  it in the process's name; the rules above stay. On Linux the desktop does the same over MPRIS.
+- [ ] **Proof of the whole:** the three started in all six orders over pretended sound, and each killed in turn. Always
+  one open device, one writer of the library, one media session, one Visualizer at work; one press is one command.

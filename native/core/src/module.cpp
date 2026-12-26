@@ -605,6 +605,16 @@ PyObject *vulkan_device_create_failures(PyObject *, PyObject *args)
     return pyJson(o);
 }
 
+PyObject *vulkan_extension_list_failures(PyObject *, PyObject *args)
+{
+    int failures = -1;
+    int incomplete = -1;
+    if (!PyArg_ParseTuple(args, "|ii", &failures, &incomplete))
+        return nullptr;
+    srpss_core::setExtensionListFailures(failures, incomplete);
+    return pyJson(srpss_core::extensionListFailuresJson());
+}
+
 PyObject *rhi_owned_counts(PyObject *, PyObject *)
 {
     QJsonObject o;
@@ -1412,10 +1422,11 @@ PyObject *spectrum_block(PyObject *, PyObject *args)
         return nullptr;
     }
     QByteArray block;
-    QJsonObject facts;
+    srpss_core::SpectrumFacts drawnFacts;
     QString reason;
     const bool drawn = srpss_core::spectrumBlock(QByteArray(record, qsizetype(recordLength)), presentation, program,
-                                                 &block, &facts, &reason);
+                                                 &block, &drawnFacts, &reason);
+    QJsonObject facts = drawnFacts.toJson();
     facts.insert(QStringLiteral("reason"), reason);
     PyObject *bytes = nullptr;
     if (drawn) {
@@ -3935,6 +3946,10 @@ PyMethodDef methods[] = {
     { "vulkan_device_create_failures", vulkan_device_create_failures, METH_VARARGS,
       "(count=-1) -> JSON str: harness (N3.6 audit 11 M2); the next count device creations fail as vkCreateDevice "
       "failing (count < 0 only reads): remaining, forced, and the submit loss injection's counts." },
+    { "vulkan_extension_list_failures", vulkan_extension_list_failures, METH_VARARGS,
+      "(failures=-1, incomplete=-1) -> JSON str: harness (ABI 90); the next lists of extensions (the instance's, a "
+      "layer's, a device's) fail, and the next answers of one say it grew between its two calls (below 0 only reads): "
+      "failures and incomplete, each with remaining and forced." },
     { "rhi_owned_counts", rhi_owned_counts, METH_NOARGS,
       "() -> JSON str: N3.6 audit 11 L1; the core's QRhi resource wrappers live (live_total)." },
     { "host_close", host_close, METH_VARARGS,
@@ -4320,7 +4335,7 @@ PyModuleDef moduleDef = {
 
 PyMODINIT_FUNC PyInit__srpss_native_core(void)
 {
-    // The exact-Qt import guard (carried over from native/spike_p1): QRhi carries limited compatibility guarantees,
+    // The exact-Qt import guard: QRhi carries limited compatibility guarantees,
     // so refuse to run against any Qt other than the exact one this module was compiled for.
     if (std::strcmp(qVersion(), QT_VERSION_STR) != 0) {
         PyErr_Format(PyExc_ImportError, "_srpss_native_core was built for Qt %s but the process runs Qt %s",

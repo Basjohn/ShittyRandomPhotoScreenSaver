@@ -143,7 +143,7 @@ def sphere_mirror(parameters) -> float:
 
 def sphere_samples(parameters) -> int:
     """The scene target's multisampling for the activation's 3D Detail tier (1: single-sampled)."""
-    return scene_samples(scene3d_detail(parameter(parameters, "scene3d_detail")), at_least=1)
+    return scene_samples(scene3d_detail(parameter(parameters, "scene3d_detail")))
 
 
 _SPHERE_FRAME_BLOCK = Scene3DBlockLayout.of("SphereFrameBlock", (

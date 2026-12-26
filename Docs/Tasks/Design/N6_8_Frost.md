@@ -3,9 +3,9 @@
 ## Summary
 
 The checklist for Extruded Bubble frost and ice, the step 10 exit review. Ice belongs to Extruded Bubble only and
-ordinary Bubble stays untouched. It starts with isolated proofs for shell frost and the broken ice sheet, then faceted
-chunks and fracture, then assembly and a whole-scene Ice Passage preset judged against the operator's mock, with any
-remaining gap kept explicit.
+ordinary Bubble stays untouched. It starts with isolated proofs for shell frost and the broken ice sheet, then
+dissolving chunks and their break-up, then assembly and a whole-scene Ice Passage preset judged against the operator's
+mock, with any remaining gap kept explicit.
 
 ## Index
 
@@ -15,7 +15,9 @@ remaining gap kept explicit.
 - [Research and isolated proofs](#research-and-isolated-proofs)
 - [Shell frost as built](#shell-frost-as-built)
 - [For the builder of the crystals](#for-the-builder-of-the-crystals)
-- [Demonstration 7 · Faceted chunks and fracture](#demonstration-7--faceted-chunks-and-fracture)
+- [Demonstration 7 · Ice chunks below the surface](#demonstration-7--ice-chunks-below-the-surface)
+  - [Lumps, not shards](#lumps-not-shards)
+  - [The work](#the-work)
 - [Integration and judgement](#integration-and-judgement)
 - [Ice Passage composition](#ice-passage-composition)
 
@@ -170,16 +172,25 @@ controls once at the end; three picture rounds at most. The everyday check is th
 the group. What cannot judge: the stored compare of Extruded Bubble, so the other presets are proven by pictures of both
 trees, as before. No limit bends the design.
 
-**What comes next, in order.**
+<a id="whole-scene-first"></a>
 
-1. The film's three faults (joins like fur, blue liquid near the surface, bare small bubbles) are handed in, [as told
-   above](#handover), and wait for the lead and the Visual Auditor. Cold, before that round, the auditor gave of ten
-   against the mock: sheet 6.5, light 6.5, front 6, joins 4.
-2. [Standing crystals](N6_8_Crystals.md): its four proofs before anything else, and [what they need to
-   know](#for-the-builder-of-the-crystals) of the twigs.
-3. The broken [sheet](#research-and-isolated-proofs) with the shafts through its gaps.
-4. [Chunks](#demonstration-7--faceted-chunks-and-fracture), then their break-up and dust.
-5. The [preset](#ice-passage-composition).
+**What comes next: the whole scene first, rough** (lead, 26 Dec, when the operator asked why the ice takes so long). The
+film took some ten drawn rounds while the sheet, the rays through its gap and everything adrift, which make up most of
+the mock, had none. The crystals' page had said on 23 December that no film can have the mock's relief, and the film was
+polished on. So:
+
+1. The film's correction round is handed in as it stands and merged, off in every preset. It gets no round of its own
+   any more.
+2. **The whole scene, rough,** in the real mode at 4K: the preset's water, camera, stream and sun from what Extruded
+   Bubble has; the [sheet](#research-and-isolated-proofs) with one gap and the shafts that start at it; the
+   [lumps](#lumps-not-shards) on the stream, from the stones' body; the film on the bubbles. Each part in its simplest
+   form that reads as ice. One picture beside the mock, and a short film, go to the operator at this point, not after.
+3. **Then always the part that spoils the whole picture most,** at most two drawn rounds on it before the whole is
+   judged again. [Standing crystals](N6_8_Crystals.md) come when the bubbles' frost is that part.
+4. The break-up and its dust, then the [preset](#ice-passage-composition).
+
+What a round owes: pictures and the guards of what it touched. The full set (every control, the other presets beside
+main, the cost at 4K) is taken once for each part, when it is about to be merged.
 
 ## How the mock is built
 
@@ -193,14 +204,14 @@ of its own, as Abyssal Lanterns are: with the ice off a scene runs the program, 
 | Threads of light in the glass, with coloured edges | The shelf's traced net of light | The same net read on the far wall, three times for its colours |
 | Thick broken sheet, scalloped, full of trapped light, open water and the sun in a gap | Sunlit Surface, its waves, glare and sun | **Sheet map** (once): floes, gaps, the underside's scallops, cracks. One pass follows each ray through that layer in the world, so it has a real underside, thick edges and depth; the light in it is the net at two depths under its skin |
 | Rays through the gap, light on the water below it | World shafts | The shafts' march asks the sheet's map what the ice lets through, so every ray starts at a gap |
-| Clear faceted chunks, long and blunt, with bright inner cracks | The glass's target, its picture of what lies behind | **Chunks**: a compute entry places up to 48 on the stream from seeds and a clock. Each is a solid of 8 to 14 planes met exactly in the fragment, refracted in and out, edges and cracks lit |
-| White, crumbly ones | | The same solid with a rough skin of rime, thicker and opaque |
-| A chunk breaking up (not in the mock) | | Its cracks are the cuts: each piece is the solid less its neighbours' sides, so before they part the pieces *are* the chunk, to the pixel. They fly on with its travel, turn, shed dust and melt |
+| Below the sheet, long pointed crystals and two spiky white clumps | The glass's target, its picture of what lies behind | **Not as the mock** *(operator, 25 Dec)*: [dissolving lumps](#lumps-not-shards) of uneven shape and size, up to 48, placed on the stream by a compute entry |
+
+| A chunk breaking up (not in the mock) | | It comes apart where it has melted thinnest, into smaller lumps with soft edges, never splinters. Before they part the pieces *are* the chunk, to the pixel; then they drift on with its travel, turn slowly and melt |
 | A trail of ice dust and tiny bubbles behind each | Wake Trails and their beads | **Dust**: grains placed on the path their bubble or chunk came by, thrown aside, glinting as they turn |
 | Soft veils of current | Haze's murk | Long faint threads along the stream in the water behind, in the backdrop's pack |
 
-**Order.** Frost, then the sheet with its shafts, then chunks, then their break-up and dust, then the preset. Each is
-judged alone over two songs, a pause and idle, and from the side, below and above.
+**Order.** [The whole scene first, rough](#whole-scene-first), then the part that spoils it most. Before a part is
+merged it is judged over two songs, a pause and idle, and from the side, below and above.
 
 **Limits taken.** About 5 compute entries (2 of them once), the shelf's 1 or 2 net passes, 3 draws, 3 buffers, 2 images
 with their copies (at most 8 of the 16) and no new target but the net's. The core needs no change as far as the plan
@@ -235,14 +246,15 @@ likely failure.
 
 **Music.** Always from fixed scales, nothing learned from the song. The passage moves the frost's edge (seconds out,
 slower back). A drum hit past a fixed strength cracks one chunk, a harder one a larger; at most one in about a second
-and a half, so it stays an event, and the first strong hit is never delayed. Hits between two breaks light the inner
-cracks of a few chunks for a moment, so the beat stays readable *(lead)*. High notes light single grains of the rime.
-The voice moves the light in the sheet, up from its rest and never under it. The bubbles keep their own reactions.
+and a half, so it stays an event, and the first strong hit is never delayed. Hits between two breaks light a few chunks
+from within for a moment, small and soft, so the beat stays readable *(lead)*. High notes light single grains of the
+rime. The voice moves the light in the sheet, up from its rest and never under it. The bubbles keep their own reactions.
 
-**Settings**, in one Ice group under its own switch: Frost (quiet to loud), Freeze Speed, Rime
-Sparkle, Rime Colour *(lead)*; Ice Sheet, Sheet Openings, Sheet Thickness, Trapped Light (quiet to loud, *lead*); Ice
-Chunks (quiet to loud), Chunk Size, Chunk Speed (quiet to loud), Chunk Break-up, Chill Glow, Ice Dust; Ice Colour. At 0
-(Frost, Ice Sheet, Ice Chunks) a part is not in the program. Each joins the settings with its part.
+**Settings**, in one Ice group under its own switch: Frost (quiet to loud), Freeze Speed, Rime Sparkle, Rime Colour
+*(lead)*; Ice Sheet, Sheet Openings, Sheet Thickness, Trapped Light (quiet to loud, *lead*); Ice Chunks (quiet to loud),
+Chunk Size (smallest to largest), Chunk Speed (quiet to loud), Chunk Melt, Chunk Rotation (0: they do not turn), Chunk
+Break-up, Chill Glow, Ice Dust; Ice Colour. At 0 (Frost, Ice Sheet, Ice Chunks) a part is not in the program. Each joins
+the settings with its part.
 
 **Judged** *(lead)*: each part still and in 40 consecutive frames, from the side, below and above.
 
@@ -359,7 +371,50 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
   (.11). And the film is read with a wobble of up to .004 radians, so its line lies that much beside its twig.
 - **The rig** is `tools/labs/extruded_bubble_ice_stage.py`: bubbles where one wants them in a real song's water.
 
-## Demonstration 7 · Faceted chunks and fracture
+## Demonstration 7 · Ice chunks below the surface
+
+### Lumps, not shards
+
+**The operator, 25 Dec 2026:** "when ice chunks below the surface (not the surface) chunks are done they should differ
+from the mock in that they aren't piercing shards but variant size disolving chunks of non-uniform shapes rotating
+slowly and moving in the direction. (Rotation optional in Studio)". This stands above the mock for everything that
+drifts under the sheet: its nine long crystals and its two spiky clumps, at (697,155) and (640,777). The sheet itself,
+with its broken floes, stays as the mock shows it. From the mock the lumps keep their light, their glassiness and their
+trails.
+
+How it is built *(lead, 25 Dec)*:
+
+- **Shape.** An uneven lump with worn edges, no point anywhere, at most about 1.6 times as long as wide; no two
+  neighbours alike. The body exists: `STONE_SHAPE_GLSL` in `rendering/gl_programs/stones.py` is a ball cut by flat
+  planes whose edges are worn by one number, as mesh and in the pixel. It becomes a text of its own that stones and
+  lumps share, never a copy; the lumps bring a table with cuts all round, and Waveform's stones stay the same to the
+  pixel.
+- **Size.** Many small ones and few large, between the two ends of Chunk Size. None grows by coming near the eye
+  ([no near bubble](#how-the-mock-is-built) holds here too).
+- **Dissolving** goes with the way a lump has come, not with time alone: whole at the stream's source, then its edges
+  round off, hollows and thin places open, it shrinks, and it is gone before the stream ends, each at its own point. So
+  no lump ever pops in or out, louder music melts it sooner because the stream runs faster, and nothing else has to
+  retire it. Chunk Melt says how early; at its lowest they last to the end of the stream.
+- **Turning.** Each about an axis of its own, once in 20 to 60 seconds, large ones slowest, never on a beat. Chunk
+  Rotation scales it. The angle is summed up step by step, so moving the slider changes the speed and never makes a lump
+  jump.
+- **Travel** is the bubbles' own stream, Stream Source to End; turning the stream round turns them round.
+- **Material.** Milky in the middle, clear where it is thin, brightest at the side toward the sun, light through the
+  thin places. Broad soft sheen only: a turning lump must not glint on and off.
+- **The music** still loosens one with a strong hit ([Music](#how-the-mock-is-built)), into smaller lumps. The
+  operator's words do not touch the break-up; the pieces follow the same rule and are never splinters.
+
+Proved in this order, each alone before the next:
+
+- [ ] One lump, still, about 300 pixels across, in the scene's light, beside two or three photographs of melting ice
+  under water that the builder collects (outside Git): shape and material.
+- [ ] The same lump at eight points of its way, whole to gone, then in 40 neighbouring frames: no step, no pop.
+- [ ] Forty-eight on the stream with bubbles before and behind them, turning and with Chunk Rotation at 0, with the
+  stream reversed, and the slider moved while they turn.
+- [ ] The break-up, last.
+
+### The work
+
 
 - [ ] Trace `widgets/spotify_visualizer/extruded_bubble_simulation.py`, `extruded_bubble_frame_runtime.py`,
   `extruded_bubble_drift.py` and `core/visualizer_engine/extruded_bubble_native_schema.py`. Bind thin volumes to the
@@ -367,9 +422,9 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
   entries on the drift's logical steps as the beads are; the Python simulation gains no chunk loop, only the few numbers
   that drive them (the fracture's onset among them). Keep stable seeds, identity, bounded populations, one logical step
   and a single fracture per parent. Preserve existing bubble, particle and wake behaviour.
-- [ ] Show irregular silhouettes, refracting facets, slight translucency and independently switchable subtle
-  chill glow over bright and dark backgrounds. Inspect real shape bounds, edges, shell occlusion and lighting
-  through the camera's orbit. Reject screen-aligned shards and incorrect depth ordering.
+- [ ] Show the [lumps](#lumps-not-shards) with slight translucency and an independently switchable subtle chill glow
+  over bright and dark backgrounds. Inspect real shape bounds, edges, shell occlusion and lighting through the camera's
+  orbit. Reject points, blades, screen-aligned pieces and incorrect depth ordering.
 - [ ] Break a moving chunk into visible fragments with inherited travel, separation and particle shedding.
   Trail ice dust and microbubbles. Reverse the flow, overlap and recycle chunks. Track birth, decay and
   retirement under varied presentation rates, repeated frames, silence, bursts, capacity, resize and replay.
@@ -386,10 +441,10 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
   respond and timing survives changing presentation. Use `eb_core_check.py` and `eb_stream_check.py`.
 - [ ] Compare incremental costs per contribution and combined peaks. Use [shared
   proof](README.md#shared-proof-for-primitive-sheets) and author a new whole-scene ice preset. Judge 4K stills beside
-  the mock, including crops of crystals, refracting facets, wakes, broken sheet, caustics and shafts. Compare four
-  sides, above, below and travelled positions plus showcase WebPs over bright and dark wallpaper. Record each shortfall
-  and iterate to parity or better. A remaining gap stays explicit for lead review, even after the best achievable
-  attempt.
+  the mock, including crops of crystals, wakes, broken sheet, caustics and shafts; the lumps are judged by [the
+  operator's words](#lumps-not-shards) instead. Compare four sides, above, below and travelled positions plus showcase
+  WebPs over bright and dark wallpaper. Record each shortfall and iterate to parity or better. A remaining gap stays
+  explicit for lead review, even after the best achievable attempt.
 
 ## Ice Passage composition
 
@@ -399,6 +454,6 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
   first with Camera Position, Sunlit Surface, Depth Colour, Haze, Light Rays and the existing diagonal
   Stream Source → End. Tune Clarity, Rim Glow, Bead/Wake Size and Wake Trails before adding ice.
 - [ ] In `extruded_bubble_program.py` align the new sheet openings to the underwater light, grade shell-local
-  frost against transparent glass and carry fractured facets through the lit stream. Suppress chunk births
+  frost against transparent glass and carry the lumps through the lit stream. Suppress chunk births
   and watch the last fragments and dust clear. Disable the sheet and shell contributions independently,
   then compare all ice disabled with the original EB frame. Keep the full target in view during the final orbit.

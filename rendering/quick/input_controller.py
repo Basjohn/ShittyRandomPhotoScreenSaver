@@ -290,7 +290,7 @@ class QuickInputController(RuntimeInputOwner):
 
     def handle_key_press(self, event: QKeyEvent) -> bool:
         if not self._state.admission_open:
-            return True
+            return not self._is_media_key(event)          # Windows', at every moment of ours
         provider = self._custom_layout_active_provider
         custom_active = bool(provider is not None and provider())
         if (custom_active and event.key() == Qt.Key.Key_Z

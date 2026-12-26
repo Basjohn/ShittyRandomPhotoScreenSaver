@@ -941,6 +941,8 @@ public:
     // N3.2: the content's meshes, streams and arena as built (render thread, at a build or a mesh change only; never
     // per record: N3.1 audit's lesson), and the meshes found lost.
     void noteMeshBuffers(const QJsonObject &state);
+    // Render thread: a record, with what it drew from (made once a program, a shared copy here).
+    void noteRecorded(bool drawn, const QString &reason, const QJsonObject &facts);
     // The content's texture report (render thread writes, any thread reads).
     void noteTextures(const TextureReport &report);
     // N3.8: a record that changed an image (the last kImageChangeRecords are kept).
@@ -1032,6 +1034,7 @@ protected:
     bool acceptStream(const PacketReaderConfig &config, QString *error) override;
     void streamUnbound() override;
     void stateInto(QJsonObject &o) const override;
+    QJsonObject recordedFacts() const override { return m_recordedFacts; }
 
 private:
     bool admit(const ModeProgram &program, const QSharedPointer<const RuntimeSchema> &schema,
@@ -1075,6 +1078,7 @@ private:
 
     const std::shared_ptr<ItemNotifier> m_notifier;
 
+    QJsonObject m_recordedFacts;                // the last noted record's, under m_reportMutex
     mutable QMutex m_textureReportMutex;        // guards the texture report
     TextureReport m_textureReport;
     QList<ImageChangeRecord> m_imageChanges;

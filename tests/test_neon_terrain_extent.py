@@ -33,7 +33,16 @@ def _assert_the_same_surface(probes: list) -> None:
     assert difference.max() < 0.005
 
 
-_INSIDE = (0.15, 0.15, 0.85, 0.85)        # the basin's interior, away from its border cells
+#: The basin's interior, away from its border cells. A twentieth of a cell aside, so no probed place lies on the line
+#: between two cells: there the cells' own water ends, and which side a filtered read takes is the driver's choice.
+_ASIDE = 0.05 / 64
+_INSIDE = (0.15 + _ASIDE, 0.15 + _ASIDE, 0.85 + _ASIDE, 0.85 + _ASIDE)
+
+
+def _assert_no_place_on_a_cells_line(terrain) -> None:
+    """Every driver has one answer at each probed place: none is as near a line as the filter's coarsest step."""
+    along = np.linspace(_INSIDE[0], _INSIDE[2], _SurfaceProbe.SIZE) * (terrain["size"] - 1)
+    assert np.abs(along - np.round(along)).min() > 1 / 256
 
 
 class _GridProbe(_SurfaceProbe):
@@ -115,6 +124,7 @@ def test_an_extended_grid_keeps_the_basin_and_renders_it_unchanged(qt_app):
     # New cells start as the continuation already drawn there; the stream reaches the new back edge.
     assert extended["heights"][(m - 1) * m + x0 + 4] == 0.0
     assert extended["heights"][(m - 1) * m + 0] > 0.0
+    _assert_no_place_on_a_cells_line(terrain)
     images = []
     for record in (terrain, extended):      # one GL context at a time
         probe = _GridProbe(record)
@@ -133,6 +143,7 @@ def test_a_full_size_basin_extended_past_65_cells_uploads_and_renders_unchanged(
     terrain = normalize_heightfield(basin_profile(65))
     extended = extend_heightfield(terrain, *horizon_extension_cells(terrain))
     assert 65 < extended["size"] <= HEIGHTFIELD_MAX_SIZE == MAX_GRID_SIZE
+    _assert_no_place_on_a_cells_line(terrain)
     images = []
     for record in (terrain, extended):
         probe = _GridProbe(record)

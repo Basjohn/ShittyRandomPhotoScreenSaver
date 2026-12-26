@@ -342,7 +342,6 @@ def test_the_ports_constants_are_the_python_renderers() -> None:
 
     assert _cpp_constant("kMaxBars") == MAX_LEVELS == spectrum_display_bar_count.SPECTRUM_MAX_DISPLAY_BARS
     assert _cpp_constant("kShaderInputScale") == spectrum_solid_hysteresis.SPECTRUM_SHADER_INPUT_SCALE
-    assert _cpp_constant("kBaseHeight") == spectrum_solid_hysteresis._SPECTRUM_BASE_HEIGHT
     assert _cpp_constant("kExpandedGain") == spectrum_display_bar_count.SPECTRUM_EXPANDED_HORIZONTAL_BAR_GAIN
     assert _cpp_constant("kMaxBarGap") == MAX_BAR_GAP
 

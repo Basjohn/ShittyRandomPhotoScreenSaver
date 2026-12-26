@@ -501,4 +501,8 @@
 //    that size. A card that rests records again until its upscaled picture is whole. upscale_state()'s "made",
 //    "refusals" and "refused"; upscale_steps() and stage_control's upscale_refuse_feature (harness only). Backward
 //    compatible: a program without an upscale step draws exactly as before.
-#define SRPSS_NATIVE_CORE_ABI 89
+// 90 (Docs/Tasks/NativeCoreOneBuild.md step 3, 26 Dec): a list of extensions that fails refuses the instance or the
+//    device with its reason, on Windows as on Linux, and one that grew between its two calls is asked again;
+//    vulkan_extension_list_failures(failures, incomplete) (harness only). Backward compatible: a list that answers makes
+//    the same instance and the same device.
+#define SRPSS_NATIVE_CORE_ABI 90

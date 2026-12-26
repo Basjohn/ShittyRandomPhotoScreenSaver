@@ -63,14 +63,20 @@ that never started.
   a run shows and where: `tools/window_watch.py <command>`.
 - **Every run takes a turn:** start each test, capture, bake, compile or measuring run with
   `<python> F:/Programming/Apps/ShittyRandomPhotoScreenSaver/tools/run_turn.py -- <python> <script> ...` (in the
-  background, waiting for its completion notice: it may queue, and a foreground command ends at ten minutes). At most
-  four runs go at once on this machine, whoever starts them, each only while memory and processor have room for it,
-  below normal priority, with `%TEMP%` on D:. `--ahead` goes before all who wait without it: only for the work the lead
-  named to you as the one the operator waits for. `--alone` has nothing beside it: for what measures time (a frame's
-  cost, an encoder's speed), and for that part only, because everybody waits meanwhile. While yours queues, go on with
-  what needs no run. Never have two of yours going at once, and keep one run small: `--jobs 1`, one saver or preview
-  process at a time. (23 Dec: five agents' runs held 73 % of the processor while the operator watched the app draw 50 to
-  77 frames a second; the same night six runs left 0.3 GB of 32 beside a game of 16 GB.)
+  background with a `--what` of your own: it may queue, and a foreground command ends at ten minutes). At most four runs
+  go at once on this machine, whoever starts them, each only while memory and processor have room for it, below normal
+  priority, with `%TEMP%` on D:. `--ahead` goes before all who wait without it: only for the work the lead named to you
+  as the one the operator waits for. `--alone` has nothing beside it: for what measures time (a frame's cost, an
+  encoder's speed), and for that part only, because everybody waits meanwhile. While yours queues, go on with what needs
+  no run. Never have two of yours going at once, and keep one run small: `--jobs 1`, one saver or preview process at a
+  time. (23 Dec: five agents' runs held 73 % of the processor while the operator watched the app draw 50 to 77 frames a
+  second; the same night six runs left 0.3 GB of 32 beside a game of 16 GB.)
+- **Wait once, for the whole run.** Waiting itself costs nothing; every wake reads a whole context again: yours after
+  each look, the lead's larger one each time you end your turn. So first do what needs no run. Then, in one message,
+  call `tools/run_turn.py --until "<the run's --what>"` (timeout 600000) three to six times, enough for its whole
+  length. They go one after another and return as soon as it is over, and you wake once. No `sleep` of a guessed length
+  (the hook refuses it), no polling loop, no ending your turn to wait. (26 Dec: three builders woke 9 to 17 times each
+  to look, for 9 to 13 % of all they used.)
 - **Scratch is yours to delete:** what a run wrote goes when its question is answered, not at the end of the task, and
   never lies in a scratchpad on C: (operator, 23 Dec: "fine if it is cleaned when done").
 - **The operator is using this machine** (22 Dec: one agent's 22-worker search held all 24 threads at 100 %). At most 6
@@ -120,6 +126,10 @@ that never started.
   Evidence below).
 - Side defects you meet are never ignored: fix them if small and in your files, otherwise report them with path, line
   and the command that reproduces them.
+- The same goes for the person using it (operator, 25 Dec: "be pro-active"): where a page or control you worked on would
+  make them guess, wait without a word, click twice or lose something, say so in your report with the cure you would
+  choose; do it at once if it is small and in your files. Two rules or owners that contradict each other are reported
+  with which should win and why, never worked round.
 - Report: for each box of your plan item, "done" with the commit and the evidence path, or "not done" and why; then what
   you did not verify; then side defects. Be plain; the lead checks the report against the boxes and the diff, and
   renders are reviewed pixel by pixel.

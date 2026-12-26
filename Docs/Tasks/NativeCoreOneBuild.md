@@ -1,17 +1,17 @@
-# The native core's small changes, in two builds
+# The native core's small changes
 
 [Return to the live plan](../../Current_Plan.md) · Temporary checklist · Paths start at the root, C++ files at
 `native/core/src/`. Line numbers are of 24 December 2026 (`d820f0a09`).
 
 ## Summary
 
-Order 2 of the [native core's audit](../Audits/Code_Audit_Native_Core_2026-12-24.md): everything small that waits for a
-build of the core. The resize goes first, in a build of its own; the rest follows in a second. The upscaler's feature is
-made once a resize has stopped, not at each of its steps, and one that was refused is not asked for again; reports
-nobody reads are no longer written in every frame; Linux and Windows admit a device through one type; the limits Python
-repeats are named by the core; the upscaler probe's answer has a small entry. The resize is measured before anything is
-written, because the measurement decides how much of step 1 is built. No picture changes, except an upscaled one while
-its card is being resized.
+Order 2 of the [native core's audit](../Audits/Code_Audit_Native_Core_2026-12-24.md): everything small in the core. The
+resize came first, in a build of its own (ABI 89); steps 2 to 6 follow, then step 7. The upscaler's feature is made once
+a resize has stopped, not at each of its steps, and one that was refused is not asked for again; reports nobody reads
+are no longer written in every frame; Linux and Windows admit a device through one type; the limits Python repeats are
+named by the core; the upscaler probe's answer has a small entry. The resize is measured before anything is written,
+because the measurement decides how much of step 1 is built. No picture changes, except an upscaled one while its card
+is being resized.
 
 ## Index
 
@@ -25,21 +25,21 @@ its card is being resized.
 - [Step 4. The core names the limits Python repeats](#step-4-the-core-names-the-limits-python-repeats)
 - [Step 5. The upscaler probe's own answer (finding 17)](#step-5-the-upscaler-probes-own-answer-finding-17)
 - [Step 6. The small ones (finding 18)](#step-6-the-small-ones-finding-18)
-- [Step 7. Mesh pipelines are made ahead, with the core's
-  cache](#step-7-mesh-pipelines-are-made-ahead-with-the-cores-cache)
+- [Step 7. Mesh pipelines are made ahead, and the core notes and remakes its
+  pipelines](#step-7-mesh-pipelines-are-made-ahead-and-the-core-notes-and-remakes-its-pipelines)
 - [What every step owes](#what-every-step-owes)
 
 ## Order and rules
 
 1. Step 0's measurement, on the core that is in main. It needs no build.
 2. Step 1 alone, with ABI 89 (`abi.h`, `EXPECTED_ABI` in `rendering/native/loader.py`): the operator wants the resize
-   right before the next product build, so it is built and proved by itself. Steps 2 to 6 follow in a second build, a
-   commit each, with one ABI step of their own in the last if they need one. They hold nothing up.
+   right before the next product build, so it is built and proved by itself. Steps 2 to 6 follow, a commit each, and
+   step 7 after them. A step is built as soon as it stands; none waits for another to share a build, and an ABI step is
+   taken where the interface changes ([what a change of the core
+   owes](../Guides/Orchestrator_Handbook.md#core-changes)).
 3. The lead pushes the branch and runs the workflow, Windows and Linux ([handbook](../Guides/Orchestrator_Handbook.md),
    section 8). The builder never starts a build. The proofs then run on the module that came back.
-4. The comments that still name `native/spike_p1` (`host_adapter.cpp:767` and `:1518`, `job_service.h:3`,
-   `module.cpp:4302`, `vulkan_context.h:3`) and `native/core/CMakeLists.txt:10`, `build.cmd:4` go along: the folder is
-   gone, and changing them alone would have made every core stale.
+4. No file of the core names the spike's folder any more (with step 3).
 
 Out of bounds: the pacer, vsync and the refresh, how a mode reacts, an approved look, and any upscaler quality but
 DLSS Quality.
@@ -135,7 +135,10 @@ below.
   files, the resize and the resting card pass (367 tests), and each method's takeover is as it was
   (`20261224_second_module`).
 
-**Beside it, not in this build:**
+<a id="beside-step-1"></a>
+
+**Beside it, not in this build.** 1d and the settled feature's frame have their own place in the core's order
+(`Current_Plan.md`, 5); the comments go with the next change that touches the file:
 
 - [ ] **1d, a drag of small steps.** At 6 x 3 pixels a step a frame costs 1.1 to 1.6 ms more than Native's with DLSS and
   FSR, 1.4 to 1.6 times (R-315). Likely the scaled targets, made again at each step because their allocation is exact,
@@ -150,39 +153,53 @@ below.
 
 ## Step 2. Facts are plain fields, and `state()` makes the JSON (finding 8)
 
-- [ ] `CompositeItem::updatePaintNode` (`composite.cpp:921`): a `struct SyncFacts { double dpr; QSizeF logical; QSize
-  device; bool exact; QString error; ... }`, kept where the `QJsonObject` is now, under the same mutex. `state()` builds
-  the object.
-- [ ] The backdrop's node (`backdrop.cpp:903`): `struct NodeFacts { QSize window; bool registered; int drivers; QString
-  error; }`, likewise.
-- [ ] Spectrum (`spectrum.cpp:497` to `:509`, `:682` to `:686`, `:856`): `spectrumBlock` fills a `SpectrumFacts` struct.
-  `SpectrumSource` keeps it under its own report mutex; `StreamSource::noteRecorded` loses nothing, Spectrum hands it an
-  empty object and adds its own in `state()`. `packed.unfilled()` (a list a record) is kept from the program's parse,
-  where it is known.
+**Done, 26 December (ABI 90).** Proved on the operator's card: the composite, backdrop and Spectrum checks pass, and
+91 frames of each of the ten modes are the same bytes on ABI 89 and 90.
+
+- [x] `CompositeItem::updatePaintNode`: `SyncFacts` in `composite.cpp`, kept where the `QJsonObject` was, under the same
+  mutex; its `toJson()` runs in `state()` alone. The window's pixels are read once a sync, not twice.
+- [x] The backdrop's node: `NodeFacts` in `backdrop.cpp`, likewise.
+- [x] Spectrum: `spectrumBlock` fills a `SpectrumFacts`. `StreamSource` keeps no facts of its own any more: it asks its
+  subclass (`recordedFacts()`), and a failed record's two facts come from its own flag. So nothing empty is handed over,
+  and a failure builds no JSON either. The block's members nobody packs are listed once a program, not once a record.
+- **Two facts are gone,** `segments` and `height_scale`: nothing read them, and they were two rules of the bar's height
+  written out a second time beside the shader's.
 - The generic modes stay as they are: theirs is a shared copy made once a program (`mode_content.cpp:7066`).
 
-**Proof:** the same keys and values from `state()` for the same frame, old core and new, for a composite, a backdrop and
-Spectrum (`native/core/python/composite_check.py`, `backdrop_pyramid_check.py`, `spectrum_check.py` read them all).
+**Proof:** `tests/test_native_core_spectrum_program.py` holds every fact of Spectrum against the block it describes, at
+the offsets the shader reflects; its control exchanges two facts, and both are found. For the lead, on a card: the same
+keys and values from `state()` for the same frame, old core and new, for a composite, a backdrop and Spectrum but for
+the two above (`native/core/python/composite_check.py`, `backdrop_pyramid_check.py`, `spectrum_check.py`).
 **Measured by:** `frame_phase_stamps`, from `BeforeSynchronizing` to `AfterSynchronizing`, Spectrum on two displays.
 The gain is small: if it is not to be seen, say so and keep the change for its simplicity.
 
 ## Step 3. One admission on both systems (finding 16)
 
-- [ ] `LinuxVulkanAdmission` (`vulkan_context.h:46`) becomes `DeviceAdmission`, declared on both systems. On Windows its
-  `kind` is a new `Default`, `valid` is true and nothing else is read.
-- [ ] One signature each, no switch around it: `VulkanDevice::create(const DeviceAdmission &, QString *)`
-  (`vulkan_context.h:165`), `takeKeptDevice(const DeviceAdmission &)` (`:243`), `replaceDevice`
-  (`host_adapter.cpp:439`), and their callers (`host_adapter.cpp:250`, `:263`, `:854`, `pipeline_prime.cpp:456`,
-  `vulkan_context.cpp:2029`, `:2037`). The bodies that ask the window's surface stay Linux's own.
-- [ ] The four lists: both calls' results are checked on both systems (`vulkan_context.cpp:462`, `:474`, `:1096`,
-  `:1108`). On Windows a failed instance list warns and goes on with none, as on Linux; a failed device list refuses the
-  device with its reason, which is the way to OpenGL at the next start. `VK_INCOMPLETE` asks again, up to three times:
-  an overlay's layer can add an extension between the two calls.
+**Done, 26 December (ABI 90).** Every round named below passes on the operator's card. The rounds `lost` and `retry` had
+failed on ABI 89 as well: the check counted frames where a compile takes time, and knew no device with compile queues.
+Repaired with this step. *On Linux* (Debian 13, Mesa's software device): `lost`, `retry` and `lists` pass, and the
+Screensaver draws its photo, Visualizer card and clock on Vulkan with no log finding. The two window rounds need a
+second display and did not run there.
 
-**Proof:** `tests/test_native_core_host.py`, `tests/test_native_module_build.py` and
-`native/core/python/device_loss_check.py --hidden` on Windows; the Linux core builds, and the operator's WSL2 run
-answers as before. A failing list has no control on a real driver: `vulkan_device_create_failures`' precedent, a harness
-count that fails the next list.
+- [x] `DeviceAdmission` on both systems, in the place of `LinuxVulkanAdmission`. On Windows its kind is `Default`,
+  `valid` is true and nothing else is read. A host without a window's surface to ask gets it from `admitDevice()` on
+  both.
+- [x] One signature and one body each: `VulkanDevice::create`, `takeKeptDevice`, `replaceDevice` and their callers; an
+  admission that is not valid is refused in `create` itself. What the systems do choose apart, the physical device and
+  the queue family, is one function, `chooseDevice`. 29 platform switches are left of the 50 in these four files.
+- [x] Every list the loader or a driver gives in two calls (extensions, layers, physical devices) goes through one
+  function that checks both answers. `VK_INCOMPLETE` asks again, three times in all; after that what was given is taken,
+  each entry of it being true.
+- [x] **Not as planned: a failed instance list refuses the instance.** Going on with none would have made an instance on
+  Windows that can give no window a surface, found out at the first window; refused with its reason, the same start
+  turns to OpenGL. So does an instance without the window's surface extension, and a device without `VK_KHR_swapchain`
+  is refused on Windows too: both were checked on Linux alone.
+
+**Proof:** `tests/test_native_core_host.py`, `tests/test_native_module_build.py`, `test_native_core_device_loss.py`, and
+for the lead `native/core/python/device_loss_check.py --apis vulkan --rounds lost retry mesh lists window_lost
+window_retry` on Windows; the Linux core builds, and the operator's WSL2 run answers as before. The round `lists` is new
+and carries its controls: `vulkan_extension_list_failures(failures, incomplete)` fails the next lists, or lets them say
+that they grew.
 
 ## Step 4. The core names the limits Python repeats
 
@@ -230,31 +247,35 @@ the same value. Control: one of them changed in Python.
 - **Left out on purpose:** a kept `QVulkanDeviceFunctions` for the barriers of our own (`targets.cpp`). The lookup is a
   lock and a hash, some 10 to 30 times a frame, a few microseconds together; a pointer kept past its device is a crash.
 
-## Step 7. Mesh pipelines are made ahead, with the core's cache
+## Step 7. Mesh pipelines are made ahead, and the core notes and remakes its pipelines
 
 - [ ] The pipeline of the Waveform's stones is made in the window's frame: no recipe for it reaches the compile threads
   (`mode_content.cpp`, `queuePrimes`), and it is created without a pipeline cache (`mesh_shader_pass.cpp:546`). One
   frame of 378 ms with a shader new to the driver, 1.5 ms with a known one ([found with R-314](SideDefects.md)). It is
-  primed beside the others and gets the core's cache. General, for any mesh pass: the [ice
-  crystals](Design/N6_8_Crystals.md) are its next user.
-- [ ] What the design of [shaders that prepare themselves](QoL.md) needs of the core goes into this same build. The lead
-  writes that list here before the build is cut.
+  primed beside the others. (The core's cache stays out: QRhi has no public way to share its own, and a driver that
+  knows the shader answers in 1.5 ms.) General, for any mesh pass: the [ice crystals](Design/N6_8_Crystals.md) are its
+  next user.
+- [ ] What the [design of shaders that prepare themselves](Design/Shader_Preparation.md#what-the-core-gives) needs of
+  the core goes into the same step, each with its control: the six points there, the second audit's answers included (26
+  Dec).
 
 **Proof:** a mesh pass with a shader new to the driver: the build runs on the service's thread and no frame waits for
 it. Control: the core before the change. The lead runs what draws.
 
 ## What every step owes
 
-**Before it is sent off** (the lead's gate, 25 Dec). *Runs:* the named test files, minutes each; one module build on
-GitHub, some four minutes, twice at most; the lead's pictures. *The results* are used once, at the merge. *What cannot
-judge:* the stored compares of Extruded Bubble, Neon Lake, Waveform and Extruded Spectrum, until [the
-stores](SideDefects.md#stored-proofs) are put right; Spectrum's, Bubble's, Oscilloscope's and Spline Curve's can.
-*Everyday check:* the GPU-free tests of the step in hand. *Debt:* none of the limits bends the design.
+**Before it is sent off** (the lead's gate, 25 Dec). *Runs:* the named test files, minutes each; module builds on
+GitHub, some four minutes each, as many as the work needs; the lead's pictures. *The results* are used once, at the
+merge. *What cannot judge:* the stored compare of Extruded Bubble, until [its store](SideDefects.md#stored-proofs) is
+taken again after the ice film's merge, and any of Sphere and Concrete Rain, which have none; the other seven modes' can
+(layer L, 26 Dec). *Everyday check:* the GPU-free tests of the step in hand. *Debt:* none of the limits bends the
+design.
 
 - [ ] `tests/test_native_core_build.py`, `test_native_module_build.py`, `test_native_core_host.py`,
   `test_native_core_timer.py`, `test_native_upscale_step.py`, `test_run_drawable.py` and the guard files, on the module
   the workflow gave back.
-- [ ] The pictures are the same: one short store compare a mode on Vulkan at Native, Extruded Bubble and Spectrum first
-  ([fast reactivity baselines](../Guides/Fast_Reactivity_Baselines.md)). No re-baseline: a difference is a defect.
+- [ ] Steps 2 to 7 change nothing that is drawn, so there is no pixel compare ([the
+      rule](../Guides/Fast_Reactivity_Baselines.md#9-pixels-compared-before-against-after-never-stored)): the lead draws
+      a real frame of each mode and looks, and runs one short L compare of Spectrum and Bubble.
 - [ ] `Docs/Guides/Upscalers_DLSS_FSR.md` ("once per size change"), `native/core/README.md`, the audit's findings 1, 8,
   9, 16, 17 and 18 marked built, this file deleted when its boxes are done.

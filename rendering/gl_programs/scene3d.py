@@ -117,11 +117,12 @@ def scene3d_samples(detail: Scene3DDetail, choice: object) -> int:
     return detail.samples
 
 
-def scene_samples(detail: Scene3DDetail | None, *, fixed: int | None = None, at_least: int = 0) -> int:
+def scene_samples(detail: Scene3DDetail | None, *, fixed: int | None = None) -> int:
     """The one owner of a Visualizer scene target's requested multisampling (N3.1, decision D14 point 7; a transition's
     request is :func:`scene3d_samples`, its Antialiasing choice or the tier's): the tier's ``overlay_samples``, or the
-    mode's declared ``fixed`` count (Waveform Ribbon's 2, the Oscilloscope's 1: declared, choice D), at least
-    ``at_least``.
+    mode's declared ``fixed`` count (Waveform Ribbon's 2, the Oscilloscope's 1: declared, choice D). Never below 1, a
+    single-sampled target: the core refuses a target of no samples, and the mode then draws nothing (Neon Lake and
+    Extruded Spectrum on Performance, until 26 Dec).
     This is the request; the native core clamps it to what the device supports (``scene_targets.h``), the Python
     renderer's ``SceneTarget`` to the GL limits. At most ``SCENE_SAMPLES_MAX`` (8 Dec 2026, D14 point 7's amendment)."""
     if fixed is not None:
@@ -130,7 +131,7 @@ def scene_samples(detail: Scene3DDetail | None, *, fixed: int | None = None, at_
         raise ValueError("a tier-derived sample request needs the 3D Detail tier")
     else:
         requested = int(detail.overlay_samples)
-    return min(SCENE_SAMPLES_MAX, max(int(at_least), requested))
+    return min(SCENE_SAMPLES_MAX, max(1, requested))
 
 
 def scene3d_post_effect(detail: Scene3DDetail, choice: object) -> bool:
