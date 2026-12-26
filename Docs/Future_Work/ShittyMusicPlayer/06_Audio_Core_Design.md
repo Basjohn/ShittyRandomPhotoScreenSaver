@@ -199,7 +199,7 @@ packet takes long, `prepare(packet, block)` does it in small parts ([Monkey's Au
 | --- | --- |
 | MP3 | Its table of frames is our own. A file with a correct LAME or VBRI note opens at once; one without is read through once, because nothing else tells its exact length. So is one whose note cannot be true for the file's size: some programs count packets of eight frames as one. A song that has two channels anywhere is stereo from its first frame, with its single channel on both sides, as loud as in a mono file: some programs pack two equal sides as one. Only in a file with a correct note, which is not read through, such a frame that comes late is still mixed down |
 | Opus | A jump unpacks half a second in front of the wanted frame. The 80 ms the format's text asks for leave a difference that can be measured |
-| FLAC | What the frames say counts, never what the description in front of them says. The last whole frame tells the length; every frame tells its rate, channels, width and size, and room is taken by that, within what the format allows. The description may stand behind other blocks, and a block that is wrong about its own length costs no sound. Where the width changes, all is played in the widest. Frames without a file around them, as cut out of a stream, play too. A file cut off exactly behind a whole frame ends without a word: nothing in it is broken |
+| FLAC | What the frames say counts, never what the description in front of them says. The last whole frame tells the length; every frame tells its rate, channels, width and size, and room is taken by that, within what the format allows. The description may stand behind other blocks, and a block that is wrong about its own length costs no sound. Where the width changes, all is played in the widest. Frames without a file around them, as cut out of a stream, play too. A file cut off exactly behind a whole frame ends without a word: nothing in it is broken. Where several frames count to the same place, as in files put together or a piece that is there twice, the first one in the file is heard, after a jump as well |
 | Ogg | Several recordings behind each other in one file are [parts of one song](#a-song-of-several-parts) |
 | MP4 | The length of the last packet comes from the packet itself, or from the file's table where that says less. What an edit list leaves out at the beginning and at the end is left out; new versions of FFmpeg tell the true end only there. Its units are coarse, so an end that differs from the table's by less than one unit is not believed: it would cost a lossless song its last frames. For AAC iTunes' note (`iTunSMPB`) tells the encoder's delay and the exact length, and wins over the edit list |
 | AAC in a file of its own | Nothing tells the encoder's delay, so all that is there is played. FAAC's files are the exception, in MP4 too: that encoder writes its name into the first packet, and its delay is one packet. It is read through once for its length |
@@ -238,9 +238,9 @@ songs](#from-one-track-to-the-next) and with no other.
   by what they weigh there.
 - **A part that cannot be played** ends the song before it, with its reason, and the next song follows. More than 1000
   parts are refused.
-- **Not seen:** two FLAC files put together that both do not say how long they are, the longer one first. It ends where
-  the shorter one would. The same holds for two Ogg recordings of one number, when the second is shorter and still over
-  128 KB.
+- **Not seen:** two FLAC files put together that both do not say how long they are. With the longer one first the song
+  ends where the shorter one would; with the shorter one first the longer one is heard from there on. The first of these
+  holds for two Ogg recordings of one number, when the second is shorter and still over 128 KB.
 - **What an odd file costs:** it is read through once while it is opened, and each further part once more in a quiet
   moment. A deck has four seconds in hand for that, enough for some hundred megabytes on a slow disk.
 - **What a file costs that is not odd:** one look at its last 64 KB while it is opened, as in Ogg.
@@ -1293,6 +1293,19 @@ both kinds found nothing:
 | FLAC cut out of a stream, and behind it another stream without a description that counts from nought | The last frame counted to before the first one, so the length was below nought: a jump back gave nothing | A last frame of that kind belongs to another stream, and the file is read through. A stream's last frame is whole, too, where another one begins behind it |
 | FLAC with a single frame of another kind that nothing proves to be whole, in front of a further stream | The way there called it damage. After a jump the known beginning of that stream proved it, and the song ended elsewhere and without a reason | Once the end of a sound is known, no other one is looked for on the way there |
 | ALAC, a damaged packet of a few kilobytes that claims a million frames | All of them were unpacked out of nothing: some 17 milliseconds for each such packet, and in the search's slow build a stop came 0.3 s late | A packet that is used up ends |
+
+**The second long search on GitHub** (26 Dec, 20 minutes for each kind) found nothing in eight kinds and one thing in
+FLAC, and its mend `[~]` led to the same thing in Ogg:
+
+| Where | What | Mended |
+| --- | --- | --- |
+| FLAC in which the frames' numbers begin anew without a sign of it: streams put together, or a piece that is there twice | Playing on takes frame after frame as they lie and passes over what counts back. A jump halved the file by the numbers, as if they only rose, and found another frame of the same number | A jump into what was heard goes the way that playing on has gone, from a place that was remembered there. Farther ahead it halves only as long as the numbers rise and no more bytes lie between two of them than their sound can have; else it goes on from the end of what was heard, frame by frame |
+| Ogg with a page that is wrong about its place, its checksum right | Playing on counts the packets, a jump believed the page and gave the sound beside the wanted one | A jump into what was heard goes to a page that was passed there, and counts from where it stood then |
+
+What stays: a jump farther ahead than the song was heard has only the file's own numbers to go by. In an Ogg file with
+such a page it lands beside the wanted place, and in a FLAC whose numbers begin anew it may land in the later stream
+where nothing it meets on the way contradicts (4 of 18,000 such jumps in files made of pieces, 91 before). Once the song
+has been played as far from its beginning, a jump gives what was heard.
 
 ## 13. The resampler and the filters' memory
 
