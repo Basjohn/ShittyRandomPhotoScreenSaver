@@ -20,6 +20,9 @@ Dec).
   - [What the first audit changed](#what-the-first-audit-changed)
 - [As built](#as-built)
   - [Two of one name](#two-of-one-name)
+- [For a release](#for-a-release)
+  - [Another card, an old driver](#another-card-an-old-driver)
+  - [On disk, and what clears it](#on-disk-and-what-clears-it)
 - [Steps](#steps)
 - [Proof](#proof)
 - [Left out on purpose](#left-out-on-purpose)
@@ -348,6 +351,83 @@ out together go one by one after the first.
 
 Other makers' drivers and Linux are not measured, as [above](#what-was-measured-first).
 
+## For a release
+
+The list goes stale with every change of a pack, a preset, the core's source or `rendering/native`, so it is made last,
+when all of that is merged. `PY` is the repository's Python; what draws or measures goes through `tools/run_turn.py`.
+
+1. `PY tools/regen_qrc.py --shaders --check`: the packs and `shader_index.json` are this source's. No graphics.
+2. `PY tools/shader_recipes.py --plan`: what would be played, in how many runs and minutes. The whole list is 311 things
+   in 11 runs, some 36 minutes by the tool's own guess; it has never been run whole. Afterwards only the parts that
+   changed are played, but the core's source, its shaders and the shared files of `rendering/native` are everybody's: a
+   change there makes all of it stale.
+3. `PY tools/run_turn.py --alone --what "shader recipes" -- PY tools/shader_recipes.py`, on an idle machine with its
+   displays on, in the background. Nothing is shown and no sound device opened. Each part is written when it is done, so
+   a run that breaks off costs the part it was at, and the same line goes on from there. Any monitor will do
+   ([proof](#proof)).
+4. `PY tools/shader_recipes.py --check`: two seconds, without graphics; exit 1 with the reasons if the list is not this
+   build's.
+5. The proof on the list that ships, with the control, at a size it was not made at:
+   `PY tools/run_turn.py --what "shader proof" -- PY tools/shader_preparation_proof.py --show concrete_rain=1 --show
+   extruded_bubble=1 --show "transitions=Exploding Tiles" --as-display 1920x1080@100 --control`. Half a minute for each
+   thing shown, and twice the time the whole list takes to compile (161 pipelines: 50 seconds).
+6. Commit `rendering/quick/qml/shaders/shader_recipes.json`. **That is the list that goes into the package,** with
+   `shader_index.json` beside it; both products and both systems take that whole folder already
+   (`--include-data-dir=rendering/quick/qml`, `tools/build_layout.ps1`), so there is nothing to add. The user's list
+   never goes in.
+7. With the first list: the build asks `--check` itself, beside the resource packs' own check
+   (`ensure_selected_qrc_current` in `tools/build_runner.py`), and refuses a stale one. Not built: before there is a
+   list it would refuse every build.
+8. Once with the first frozen build: both files lie in the package, and after one start of each product `prepared` has
+   `ready-SRPSS_Screensaver.exe.json` and `ready-SRPSS_Dashboard.exe.json`. Another name there means that Settings
+   prepares for a program nobody runs.
+
+Without a list, or with a stale one, nothing breaks: what is missing compiles when it is needed, as it always has, and
+the user's own list has it from then on.
+
+### Another card, an old driver
+
+This is what the code does; only the NVIDIA card here has been seen doing it.
+
+- **No compile is shipped, only what to compile.** Another card or driver compiles the same list for itself, at its own
+  speed; the times in the list are this machine's, and the bar needs only their ratio.
+- **A card that lacks something** (mesh shaders, a shading rate, so many samples): the core reads the need from the
+  shaders and does not ask the driver. The entry is skipped with its reason, and not looked at again under that driver
+  and card. The app draws another way there; those pipelines are not on the list that ships. They take their full time
+  once, go into the user's list, and are prepared after the next driver update.
+- **A driver that refuses a recipe** is asked once more in the next run, then no more; three refusals in a row end the
+  run. One that falls twice at the same recipe is never given it again.
+- **A driver that keeps nothing** is found out after two rounds, and nothing is prepared for it.
+- **An update of the driver, another card, another Qt:** nothing counts as ready, and all of it is prepared again the
+  next time Settings is open.
+- **On OpenGL** nothing is prepared.
+
+### On disk, and what clears it
+
+26 December, the first presets of all ten Visualizers and two transitions, 161 pipelines
+(`.artifacts/evidence/native_core/shader_preparation/20261226_first_presets_other_size`):
+
+| What | Size | What clears it |
+| --- | --- | --- |
+| The app's list, in the package | 147 KB, 0.9 KB a pipeline | the next version brings its own |
+| `shader_index.json`, in the package | 74 KB | the same |
+| `prepared/noted.json`, the user's list | 0.9 KB a pipeline; 7 to 47 KB for one Visualizer where no list ships | an entry falls out when this build no longer has its shader |
+| `prepared/ready-<program>.json` | 16 KB, 0.1 KB a pipeline, for each program | starts anew under another driver, card, Qt or form; what is on no list falls out |
+| Beside them: `begun-...`, the locks | under 1 KB | stay |
+| The driver's store | 10 MB, 62 KB a pipeline, for each program's name | the driver |
+
+- `prepared` lies in the folder of the core's cache files, on Windows
+  `%LOCALAPPDATA%\ShittyRandomPhotoScreenSaver\SRPSS\cache\qtpipelinecache-...`. The core's own files there are older
+  than this and hold no list's compiles: 0.5 to 5.5 MB after one Visualizer, 88 MB on the lead's machine, each with its
+  limit (64 MB, the job service's 32).
+- **We clear nothing of the driver's.** NVIDIA's lies in `%LOCALAPPDATA%\NVIDIA\GLCache`: 995 MB here, for all programs
+  and every tool's run together. How much it keeps is the driver's own setting. If it is emptied, the app notices by the
+  times at its next start, and prepares once more.
+- **Uninstalling leaves the folder,** as it does the other caches, and Settings has no button for it. Deleting
+  `prepared` by hand costs only the user's own entries, until they are drawn again.
+- Each run of the proof leaves its 10 MB in the driver's store under a name of its own, and no program asks for them
+  again.
+
 ## Steps
 
 - [x] The core's six, with step 7, each with its control (ABI 92, in main since 26 December).
@@ -359,10 +439,12 @@ Other makers' drivers and Linux are not measured, as [above](#what-was-measured-
   the core finds itself. No graphics in its tests.
 - [~] The tool that makes the app's list ([how](#as-built)). It says beforehand how many runs and minutes; by default
   only the parts that changed. The lead runs it before a release.
-- [ ] The release build asks it (`--check`), once the first list is in.
+- [ ] The release build asks it (`--check`), once the first list is in ([where](#for-a-release)).
 - [~] The preparer ([how](#as-built)), started by hand first, killed at random moments and started again.
 - [~] The saver's call that ends it, and the app's end that waits for nothing ([how](#as-built)).
-- [~] [The first proof](#proof), for three Visualizers and one transition.
+- [~] [The proof](#proof): three Visualizers and one transition, then every mode's first preset at another size and
+      scale.
+- [ ] The whole list, made and proved [for a release](#for-a-release). The lead's.
 - [~] Who compiles and who judges ([how](#as-built)), with the audit's eleven points on the first part. Its
   [first proof](#proof) did not hold, so nothing is compiled while a Visualizer runs; beside Settings it holds.
 - [~] The strip in Settings and in Guided Setup, and the one setting ([how](#as-built)).
@@ -391,7 +473,29 @@ Other makers' drivers and Linux are not measured, as [above](#what-was-measured-
     | Control: Night Water without its longest | 52 | 6.5 | 1.2 | 963 | 1, that one | 0 |
 
     The first try did not hold, and showed [two of one name](#two-of-one-name): another tool's Python ran beside it. The
-    proof runs under a name of its own since. Left: the other modes, another display and scale.
+    proof runs under a name of its own since.
+  - *Every mode's first preset at another size and scale, 26 December: it holds, and **a list made at one size and scale
+    serves another.*** The list of 161 was made in the Visualizers' card on a 3840 x 2160 display at 150%; the savers
+    showed each over the whole of a 1920 x 1080 one at 100% (`--as-display`: the saver takes its display for a smaller
+    one, and its window is that size). Prepared in 49 seconds
+    (`.artifacts/evidence/native_core/shader_preparation/20261226_first_presets_other_size`).
+
+    | Shown | Asked for | In the list, s | Took, s | Longest, ms | In full | Not in the list |
+    | --- | --- | --- | --- | --- | --- | --- |
+    | Spectrum, Organs | 8 | 0.4 | 0.0 | 6 | 0 | 0 |
+    | Oscilloscope, Phosphor | 14 | 0.2 | 0.0 | 6 | 0 | 0 |
+    | Bubble, Deep Sea Abyss | 13 | 0.5 | 0.0 | 7 | 0 | 0 |
+    | Spline Curve, Deep Blue | 8 | 0.2 | 0.0 | 7 | 0 | 0 |
+    | Voxel Sphere, Mirror Ball | 12 | 0.5 | 0.0 | 7 | 0 | 0 |
+    | Extruded Spectrum, Silver Shine | 13 | 0.3 | 0.1 | 26 | 0 | 0 |
+    | Neon Lake, Cloud Haven | 31 | 9.5 | 0.5 | 63 | 0 | 0 |
+    | Extruded Bubble, Night Water | 52 | 6.4 | 0.3 | 23 | 0 | 0 |
+    | Waveform, Night Drive | 52 | 12.2 | 0.6 | 34 | 0 | 0 |
+    | Concrete Rain, Amber Night | 36 | 18.7 | 0.7 | 94 | 0 | 0 |
+    | Exploding Tiles | 18 | 0.4 | 0.1 | 35 | 0 | 0 |
+
+    No entry differs: a size is a number the shaders are given, and no pipeline is made for one. Not shown: a real
+    second monitor.
   - *The running app compiles for itself beside its Settings, 26 December: it holds* (the same tool with `--beside`,
     `.artifacts/evidence/native_core/shader_preparation/20261226_beside_settings`). Settings is open over a hidden saver
     that shows Spectrum's Organs over the whole display, parked, while 161 pipelines new to the driver compile. Every

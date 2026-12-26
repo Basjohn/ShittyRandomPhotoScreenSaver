@@ -81,9 +81,9 @@ from ui.widgets.nothing_plays_choice import LABEL as NOTHING_PLAYS_LABEL, PAUSE_
 logger = get_logger(__name__)
 
 _CHOSEN_TIP = "The chosen mode: the one the saver shows."
-#: What the tick of that name does, said in the page's own words at its head.
-PREPARE_AHEAD_NOTE = ("While Settings is open, your Visualizers are made ready, so each starts right away the first time. "
-                      "The one you chose goes first.")
+#: Among the words at the page's head; it names the tick, so it is true while that is off too.
+PREPARE_AHEAD_NOTE = ("Prepare Visualizers Ahead makes each ready while Settings is open, so it starts right away the "
+                      "first time. The one you chose goes first.")
 
 
 class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
