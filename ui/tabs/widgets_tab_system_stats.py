@@ -135,10 +135,10 @@ def build_system_stats_ui(tab: "WidgetsTab", layout: QVBoxLayout) -> QWidget:
     tab.system_stats_show_gpu.setToolTip(f"{GPU_LOAD_EXPLAINED}\nShown on NVIDIA cards. On others the row stays away.")
     for checkbox, key in (
         (tab.system_stats_show_cpu, "show_cpu"),
+        (tab.system_stats_show_gpu, "show_gpu"),
         (tab.system_stats_show_memory, "show_memory"),
         (tab.system_stats_show_uptime, "show_uptime"),
         (tab.system_stats_show_network, "show_network"),
-        (tab.system_stats_show_gpu, "show_gpu"),
     ):
         checkbox.setProperty("circleIndicator", True)
         checkbox.setChecked(tab._default_bool("system_stats", key))

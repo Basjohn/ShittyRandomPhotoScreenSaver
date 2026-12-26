@@ -137,6 +137,10 @@ def _texts(display) -> dict[str, str]:
             if item.objectName().startswith("expandedOverlayStats") and item.property("text") is not None}
 
 
+def _item(display, name):
+    return next(item for item in _visual(_slot(display, STATS)) if item.objectName() == name)
+
+
 # ----------------------------------------------------------------------------------------------- the rows
 
 
@@ -155,11 +159,15 @@ def test_the_rows_fade_in_with_the_cards_own_numbers_and_stay(display, card):
     assert any(0.0 < value < 1.0 for value in rises) and rises == sorted(rises)
     card.pulse()
     texts, model = _texts(display), card.model
-    for prefix, value, detail in (("Cpu", "cpuValue", "cpuDetail"), ("Memory", "ramValue", "ramDetail"),
-                                  ("Uptime", "uptimeValue", "uptimeDetail"),
-                                  ("Network", "networkValue", "networkDetail"), ("Gpu", "gpuValue", "gpuDetail")):
+    for prefix, value in (("Cpu", "cpuValue"), ("Memory", "ramValue"), ("Uptime", "uptimeValue"),
+                          ("Network", "networkValue"), ("Gpu", "gpuValue")):
         assert texts[f"expandedOverlayStats{prefix}Value"] == getattr(model, value)
-        assert texts[f"expandedOverlayStats{prefix}Detail"] == getattr(model, detail)
+    # Small print only where it says something of the moment; download and upload are a pair of one size.
+    assert texts["expandedOverlayStatsMemoryDetail"] == model.ramDetail
+    assert texts["expandedOverlayStatsNetworkPairedValue"] == model.networkUpValue
+    assert not {model.cpuDetail, model.gpuDetail, model.uptimeDetail} & set(texts.values())
+    pair = [_item(display, "expandedOverlayStatsNetwork" + name) for name in ("Value", "PairedValue")]
+    assert pair[0].property("font").pixelSize() == pair[1].property("font").pixelSize()
     # The default is to stand: well past a passing overlay's whole stay the rows are still up.
     _run(display, 3 * (FAST["holdMs"] + FAST["fadeOutMs"]))
     assert _presence(display) >= 1.0
@@ -190,13 +198,14 @@ def test_the_gpus_row_leaves_and_the_others_stay(display, card):
     slot = _slot(display, STATS)
     tall = slot.height()
     rows = {item.objectName(): item for item in _visual(slot)}
-    top = rows["expandedOverlayStatsNetwork"].y()
+    second, third = rows["expandedOverlayStatsGpu"].y(), rows["expandedOverlayStatsMemory"].y()
+    assert rows["expandedOverlayStatsCpu"].y() < second < third
     card.sources[-1].gpu = "unavailable"
     card.pulse()
     _run(display, 1100)
     assert not rows["expandedOverlayStatsGpu"].isVisible() and slot.height() < tall
-    assert rows["expandedOverlayStatsNetwork"].isVisible() and rows["expandedOverlayStatsNetwork"].y() == \
-        pytest.approx(top, abs=0.6)
+    assert rows["expandedOverlayStatsNetwork"].isVisible()
+    assert rows["expandedOverlayStatsMemory"].y() == pytest.approx(second, abs=1.0)         # the others closed up
 
 
 # ------------------------------------------------------------------------------------- one reader, on screen
@@ -320,10 +329,11 @@ def _draw_on(screen, card, config, preset, media) -> None:
     screen.render()
 
 
-def test_nothing_overlaps_at_any_size(screen, card):
+@pytest.mark.parametrize("on_card", (False, True), ids=("bare", "card"))
+def test_nothing_overlaps_at_any_size(screen, card, on_card):
     from core.settings.fullscreen_overlays import FONT_SIZE_MAX, FONT_SIZE_MIN, SCALE_MAX, SCALE_MIN
 
-    base = {"always_show": True, "card": True}
+    base = {"always_show": True, "card": on_card}
     card.pulse()
     media = _Media(title="A Long Song Title That Goes On For Quite Some While", artist="An Artist")
     seen = {}
@@ -350,6 +360,7 @@ def test_nothing_overlaps_at_any_size(screen, card):
             assert name == STATS or not stats.intersects(other), (font, scale, name)
         for name, control in _controls(root).items():
             assert not stats.intersects(control), (font, scale, name)
+        assert stats.width() <= root.width() / 3.0 + 0.01                   # at most a third of the display
         # Every row is whole, inside the card.
         for item in _visual(_slot(screen, STATS)):
             if item.objectName() in ("expandedOverlayStatsCpu", "expandedOverlayStatsMemory",
@@ -357,6 +368,13 @@ def test_nothing_overlaps_at_any_size(screen, card):
                                      "expandedOverlayStatsGpu"):
                 row = _rect(item, root)
                 assert item.isVisible() and stats.adjusted(-0.5, -0.5, 0.5, 0.5).contains(row), (font, scale)
+        # Every bar starts and ends on a whole pixel of the display.
+        ratio = screen.dpr
+        for item in _visual(_slot(screen, STATS)):
+            if "Track" in item.objectName() and item.isVisible():
+                bar = _rect(item, root)
+                for edge in (bar.left(), bar.right(), bar.top(), bar.bottom()):
+                    assert edge * ratio == pytest.approx(round(edge * ratio), abs=0.01), (font, scale, item.objectName())
         seen[font, scale] = stats.width()
     sizes = list(seen.values())
     assert sizes == sorted(sizes) and sizes[0] < sizes[-1]
@@ -452,6 +470,59 @@ def test_edit_stops_a_scale_where_the_rows_stop_changing(display, card, tmp_path
     edit.owner.cancel()
 
 
+@pytest.mark.parametrize("font", (12, 16, 48))
+def test_edit_resizes_from_the_frame_on_screen_at_any_font(display, card, tmp_path, font):
+    """At a small and at a large font the stored scale of 1 is beyond what the rows are drawn at. A resize starts from
+    the drawn frame all the same, a gesture that cannot show changes nothing, and a move stores no scale."""
+    settings = _manager(tmp_path)
+    value = {**_seed(settings), "font_size": font}
+    settings.set("widgets.spotify_visualizer.fullscreen_overlays", value)
+    _shown_with(display, card, _projection(value), _Media())
+    edit = _Fullscreen(display, settings)
+    assert edit.start()
+    _settle(display, lambda: _presence(display) >= 1.0)
+    item = edit.item("system_stats")
+    start = QRect(item.current_global_rect)
+    grows = font < 30
+    edit.wheel("system_stats", -1 if grows else 1)                      # beyond the bound it stands at
+    if font != 16:
+        assert item.current_size_payload["scale"] == 1.0 and item.current_global_rect.size() == start.size()
+    before = QRect(item.current_global_rect)
+    edit.wheel("system_stats", 1 if grows else -1)                      # one notch back is seen at once
+    after = item.current_global_rect
+    assert (after.width() > before.width()) if grows else (after.width() < before.width())
+    # A corner drag of 60 px along the diagonal shows as such: no dead stretch, no jump.
+    before = QRect(after)
+    change = 60 if grows else -60
+    edit.corner("system_stats", "bottom_left", -change, round(change * before.height() / before.width()))
+    taken = item.current_global_rect.width() - before.width()
+    assert 1.0 <= taken / change <= 1.5
+    assert item.resize_scale == item.current_size_payload["scale"]
+    edit.owner.cancel()
+
+    assert edit.start()
+    item, start = edit.item("system_stats"), QRect(edit.item("system_stats").current_global_rect)
+    assert edit.item("system_stats").authored_reference_size[0] * item.resize_scale == pytest.approx(start.width())
+    edit.drag("system_stats", -40, 30)
+    assert item.current_size_payload["scale"] == 1.0 and item.current_global_rect.size() == start.size()
+    edit.owner.cancel()
+
+
+def test_rows_that_leave_during_an_open_edit_leave_its_gestures_harmless(display, card, tmp_path):
+    settings = _manager(tmp_path)
+    _shown_with(display, card, _projection(_seed(settings)), _Media())
+    edit = _Fullscreen(display, settings)
+    assert edit.start()
+    _settle(display, lambda: _presence(display) >= 1.0)
+    payload = dict(edit.item("system_stats").current_size_payload)
+    display.scene.set_visualizer_overlay_stats_model(None)
+    _settle(display, lambda: _slot(display, STATS).property("shown") is False)
+    edit.drag("system_stats", -60, 40)
+    edit.wheel("system_stats", 1)
+    assert edit.item("system_stats").current_size_payload == payload
+    edit.owner.cancel()
+
+
 def test_edit_has_no_part_for_rows_that_are_not_shown(display, tmp_path):
     settings = _manager(tmp_path)
     _shown_with(display, None, _projection(_seed(settings)), _Media())
@@ -504,12 +575,57 @@ def test_a_setting_that_changes_the_switch_is_applied_live():
     assert plan.groups == {VISUALIZER_HUD}
 
 
-def test_the_rows_items_are_the_cards_own_row():
-    """One row, not a copy of it: the card and the rows over the Visualizer instantiate the same file."""
+def test_the_rows_run_no_timer_of_their_own():
     from pathlib import Path
 
     qml = Path(__file__).resolve().parents[1] / "rendering" / "quick" / "qml"
-    for name in ("SystemStatsPresentation.qml", "SystemStatsRows.qml"):
-        source = (qml / name).read_text(encoding="utf-8")
-        assert ": SystemStatsRow {" in source and "Timer {" not in source
+    for name in ("SystemStatsRows.qml", "SystemStatsCompactRow.qml"):
+        assert "Timer {" not in (qml / name).read_text(encoding="utf-8")
 
+
+def _contrast(ink, ground) -> float:
+    def luminance(channels):
+        linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+    first, second = sorted((luminance(ink), luminance(ground)), reverse=True)
+    return (first + 0.05) / (second + 0.05)
+
+
+def _over(top, under):
+    return tuple(t * top.alphaF() + u * (1.0 - top.alphaF()) for t, u in zip(
+        (top.redF(), top.greenF(), top.blueF()), under))
+
+
+@pytest.mark.parametrize("on_card", (False, True), ids=("bare", "card"))
+def test_every_text_reads_on_a_white_ground_in_every_shipped_theme(display, card, on_card):
+    from rendering.quick.widgets.sample_content import system_stats_snapshot
+    from tests.test_qtquick_system_stats_presentation import _RuntimeService
+    from tools.shipped_themes import THEMES, shipped_themes
+    from tools.surface_material_capture import activate_theme
+
+    _shown_with(display, None, _config(system_stats={"card": on_card}))
+    for theme in shipped_themes(THEMES):
+        activate_theme(theme.source_path)
+        model = _model(_RuntimeService())
+        model.activate(object())
+        model.on_system_stats_runtime_snapshot(system_stats_snapshot())
+        display.scene.set_visualizer_overlay_stats_model(model)
+        _settle(display, lambda: _presence(display) >= 1.0)
+        ground = (1.0, 1.0, 1.0)
+        if on_card:
+            fill = _slot(display, STATS).property("cardFill")
+            assert fill.alphaF() == 1.0                          # what plays under it never tints it
+            ground = _over(fill, ground)
+        rows = 0
+        for row in _visual(_slot(display, STATS)):
+            if row.property("rowId") is None:
+                continue
+            rows += 1
+            section = _over(row.property("color"), ground)
+            for name in ("textColor", "smallTextColor", "labelColor"):
+                assert _contrast(_over(row.property(name), section), section) >= 4.5, (theme, row.objectName(), name)
+        assert rows == 5
+        display.scene.set_visualizer_overlay_stats_model(None)
+        _settle(display, lambda: _slot(display, STATS).property("shown") is False)
+        model.retire()

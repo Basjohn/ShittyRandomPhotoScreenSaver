@@ -122,8 +122,11 @@ Item {
     readonly property real anchoredY: stage ? (bottomSide ? stage.height - cornerBottom - height - stackShift
                                                           : cornerTop + stackShift) : 0.0
     function clamp(value, low, high) { return Math.max(low, Math.min(Math.max(low, high), value)) }
-    x: stage ? clamp(anchoredX + offsetX * stage.safeWidth, stage.safeInset,
-                     stage.width - stage.safeInset - width) : 0.0
+    // An overlay whose lines must end on whole pixels gives the display's pixels to one of ours (0: placed freely).
+    property real pixelGrid: 0.0
+    function onGrid(value) { return pixelGrid > 0.0 ? Math.round(value * pixelGrid) / pixelGrid : value }
+    x: stage ? onGrid(clamp(anchoredX + offsetX * stage.safeWidth, stage.safeInset,
+                            stage.width - stage.safeInset - width)) : 0.0
     // Wherever an overlay reaches into the column of the card's right-hand controls (from any corner), it keeps
     // clear of them vertically: no overlay ever sits under the collapse glyph, Reset Camera or the preset steps.
     readonly property bool reachesControls: stage ? x + width > stage.rightControlsLeft : false
@@ -131,8 +134,8 @@ Item {
                                                               : stage.safeInset) : 0.0
     readonly property real bottomBound: stage ? (reachesControls ? Math.max(stage.safeInset, stage.bottomRightReserve)
                                                                  : stage.safeInset) : 0.0
-    y: stage ? clamp(anchoredY + offsetY * stage.safeHeight, topBound,
-                     stage.height - bottomBound - height) : 0.0
+    y: stage ? onGrid(clamp(anchoredY + offsetY * stage.safeHeight, topBound,
+                            stage.height - bottomBound - height)) : 0.0
     onXChanged: if (editing) stage.noteEditGeometry()
     onYChanged: if (editing) stage.noteEditGeometry()
     onWidthChanged: if (editing) stage.noteEditGeometry()

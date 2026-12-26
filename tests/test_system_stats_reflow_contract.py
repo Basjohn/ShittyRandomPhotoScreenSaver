@@ -57,11 +57,8 @@ def test_system_stats_uses_shared_content_extent_reflow_contract() -> None:
     assert "@Property(float, notify=contentExtentChanged)" in model
     row = _text("rendering/quick/qml/SystemStatsRow.qml")
     assert "component MetricPanel: SystemStatsRow" in qml and "valueLaneWidth" in row
-    assert "systemStatsModel.showCpu" in qml
-    assert "systemStatsModel.showMemory" in qml
-    assert "systemStatsModel.showUptime" in qml
-    assert "systemStatsModel.showNetwork" in qml
-    assert "edgeColor: systemStatsModel.headerBorderColor" in row and "border.color: edgeColor" in row
+    assert "systemStatsModel.rowOrder" in qml
+    assert "border.color: systemStatsModel.headerBorderColor" in row
 
 
 def test_widgets_nav_pills_reserve_full_label_width() -> None:
@@ -110,7 +107,7 @@ def test_system_stats_metrics_are_one_editable_stack_with_authored_flipped_child
     assert "bottom > metricContentPaintBottom + 0.01" in qml
     assert "authoredMetricStackHeight, metricContentPaintBottom - representativePanelY" in qml
     assert "height: statsRoot.visibleMetricStackHeight" in qml
-    # The row is one file, the card's and the one over the fullscreen Visualizer alike.
+    # The row is one file.
     row = _text("rendering/quick/qml/SystemStatsRow.qml")
     assert row.count("function metricRoleX(roleId, panelWidth, roleWidth)") == 1 and "metricRoleX" not in qml
     # Every real metric still shares the same QML flip rails, with no extra

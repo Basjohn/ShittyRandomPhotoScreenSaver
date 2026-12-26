@@ -16,6 +16,7 @@ AbandonmentIssuesPresentation 1.0 AbandonmentIssuesPresentation.qml
 FriendPulsePresentation 1.0 FriendPulsePresentation.qml
 SystemStatsPresentation 1.0 SystemStatsPresentation.qml
 SystemStatsRow 1.0 SystemStatsRow.qml
+SystemStatsCompactRow 1.0 SystemStatsCompactRow.qml
 SystemStatsRows 1.0 SystemStatsRows.qml
 TextHalo 1.0 TextHalo.qml
 MediaMetadataColumn 1.0 MediaMetadataColumn.qml

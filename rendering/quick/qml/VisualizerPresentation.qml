@@ -86,6 +86,8 @@ Item {
     property int expandedOverlayPresetSerial: 0
     property var expandedOverlayMediaModel: null
     property var expandedOverlayStatsModel: null
+    // The display's pixels to one of ours, of the record that is drawn.
+    property real pixelRatio: 1.0
     property Item expandedOverlayOsdHost: null
     signal expandedOverlayTransportRequested(string key)
     signal expandedOverlaySeekRequested(real fraction)
@@ -564,6 +566,7 @@ Item {
             presetSerial: visualizerPresentationRoot.expandedOverlayPresetSerial
             mediaModel: visualizerPresentationRoot.expandedOverlayMediaModel
             statsModel: visualizerPresentationRoot.expandedOverlayStatsModel
+            pixelRatio: visualizerPresentationRoot.pixelRatio
             osdHost: visualizerPresentationRoot.expandedOverlayOsdHost
             revealOpen: visualizerPresentationRoot.startupRevealOpacity > 0.0
             inputAdmitted: visualizerPresentationRoot.widgetGlowAdmitted

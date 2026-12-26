@@ -2832,6 +2832,7 @@ class QuickSceneController(QObject):
             and root.property("drawnCardRect") == drawn_rect
         ):
             return
+        root.setProperty("pixelRatio", float(presentation.dpr))
         loader.setX(outer_x)
         loader.setY(outer_y)
         loader.setWidth(outer_width)
@@ -3369,10 +3370,6 @@ class QuickSceneController(QObject):
         self._visualizer_overlay_stats_model = model
         self._project_visualizer_root_property("expandedOverlayStatsModel", model)
         self._sync_overlay_stats_reading()
-
-    @property
-    def visualizer_overlay_stats_model(self) -> QObject | None:
-        return self._visualizer_overlay_stats_model
 
     def _on_overlay_stats_shown_changed(self) -> None:
         # A QML signal's handler: a plain method.

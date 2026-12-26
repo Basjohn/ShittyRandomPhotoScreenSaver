@@ -1,8 +1,7 @@
 import QtQuick
 
 // One System Stats row: its name, its detail, its number and (where it has one) its track, in the widget's font and
-// theme. The one row of the card (SystemStatsPresentation.qml) and of its rows over the fullscreen Visualizer
-// (ExpandedVisualizerOverlays.qml): the caller places it, sizes it and hands it the model's readings.
+// theme. The card (SystemStatsPresentation.qml) places it, sizes it and hands it the model's readings.
 Rectangle {
     id: panel
     required property var systemStatsModel
@@ -20,22 +19,6 @@ Rectangle {
     property bool flipped: false
     // The width of one line at the row's drawn size.
     property real strokeWidth: 1.0
-    // The inks. A caller whose rows stand on no card gives its own.
-    property color textColor: systemStatsModel.textColor
-    property color mutedTextColor: systemStatsModel.mutedTextColor
-    property color labelColor: accentColor
-    property color fillColor: systemStatsModel.tileColor
-    // The Feed tile's hairline (invisible under Borderless), not an accent-tinted stroke.
-    property color edgeColor: systemStatsModel.headerBorderColor
-    property color trackColor: systemStatsModel.trackColor
-    property color trackEdgeColor: systemStatsModel.metricBorderColor
-    property color trackFillColor: accentColor
-    property bool textShadowEnabled: systemStatsModel.textShadowEnabled
-    property bool textShadowSoft: systemStatsModel.textShadowSoft
-    property color textShadowColor: systemStatsModel.textShadowColor
-    property real textShadowOffsetX: systemStatsModel.textShadowOffsetX
-    property real textShadowOffsetY: systemStatsModel.textShadowOffsetY
-
     // The number's lane widens with a row wider than the authored card's.
     readonly property real valueLaneWidth: Math.min(
         190.0,
@@ -55,10 +38,11 @@ Rectangle {
     height: rowHeight * rowShare
     clip: rowShare < 1.0
     radius: 10.0
-    color: fillColor
+    color: systemStatsModel.tileColor
     // The runs below sit on this fill: their ink is judged on it with its row (ShadowedText).
     readonly property Item textLegibilityRow: panelLegibilityRow
-    border.color: edgeColor
+    // The Feed tile's hairline (invisible under Borderless), not an accent-tinted stroke.
+    border.color: systemStatsModel.headerBorderColor
     border.width: strokeWidth
 
     // On a surface material: one rounded row filling the panel (its fill is the
@@ -74,9 +58,9 @@ Rectangle {
         width: Math.max(0.0, panel.width - 2.0 * inset)
         height: Math.max(0.0, panel.height - 2.0 * inset)
         radius: Math.max(0.0, panel.radius - inset)
-        primaryColor: panel.textColor
-        secondaryColor: panel.mutedTextColor
-        tertiaryColor: panel.labelColor
+        primaryColor: panel.systemStatsModel.textColor
+        secondaryColor: panel.systemStatsModel.mutedTextColor
+        tertiaryColor: panel.accentColor
         underlayColor: panel.color
     }
 
@@ -93,7 +77,7 @@ Rectangle {
         width: Math.max(1.0, baseWidth)
         height: Math.max(1.0, 22.0)
         text: panel.metricLabel
-        color: panel.labelColor
+        color: panel.accentColor
         font.family: panel.systemStatsModel.fontFamily
         font.pointSize: panel.systemStatsModel.fontSize * 0.80
         font.bold: true
@@ -101,11 +85,11 @@ Rectangle {
             ? Text.AlignRight : Text.AlignLeft
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
-        shadowEnabled: panel.textShadowEnabled
-        shadowSoft: panel.textShadowSoft
-        shadowColor: panel.textShadowColor
-        shadowOffsetX: panel.textShadowOffsetX
-        shadowOffsetY: panel.textShadowOffsetY
+        shadowEnabled: panel.systemStatsModel.textShadowEnabled
+        shadowSoft: panel.systemStatsModel.textShadowSoft
+        shadowColor: panel.systemStatsModel.textShadowColor
+        shadowOffsetX: panel.systemStatsModel.textShadowOffsetX
+        shadowOffsetY: panel.systemStatsModel.textShadowOffsetY
     }
 
     // Where the name, the detail and the value end.
@@ -126,18 +110,18 @@ Rectangle {
         width: Math.max(1.0, baseWidth)
         height: Math.max(1.0, 22.0)
         text: panel.metricDetail
-        color: panel.mutedTextColor
+        color: panel.systemStatsModel.mutedTextColor
         font.family: panel.systemStatsModel.fontFamily
         font.pointSize: panel.systemStatsModel.fontSize * 0.70
         horizontalAlignment: panel.flipped
             ? Text.AlignRight : Text.AlignLeft
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
-        shadowEnabled: panel.textShadowEnabled
-        shadowSoft: panel.textShadowSoft
-        shadowColor: panel.textShadowColor
-        shadowOffsetX: panel.textShadowOffsetX
-        shadowOffsetY: panel.textShadowOffsetY
+        shadowEnabled: panel.systemStatsModel.textShadowEnabled
+        shadowSoft: panel.systemStatsModel.textShadowSoft
+        shadowColor: panel.systemStatsModel.textShadowColor
+        shadowOffsetX: panel.systemStatsModel.textShadowOffsetX
+        shadowOffsetY: panel.systemStatsModel.textShadowOffsetY
     }
 
     ShadowedText {
@@ -150,7 +134,7 @@ Rectangle {
         width: Math.max(1.0, panel.valueLaneWidth)
         height: Math.max(1.0, 37.0)
         text: panel.metricValue
-        color: panel.textColor
+        color: panel.systemStatsModel.textColor
         font.family: panel.systemStatsModel.fontFamily
         font.pointSize: panel.systemStatsModel.fontSize * 1.58
         font.bold: true
@@ -159,11 +143,11 @@ Rectangle {
         verticalAlignment: Text.AlignVCenter
         fontSizeMode: Text.HorizontalFit
         minimumPointSize: 9.0
-        shadowEnabled: panel.textShadowEnabled
-        shadowSoft: panel.textShadowSoft
-        shadowColor: panel.textShadowColor
-        shadowOffsetX: panel.textShadowOffsetX
-        shadowOffsetY: panel.textShadowOffsetY
+        shadowEnabled: panel.systemStatsModel.textShadowEnabled
+        shadowSoft: panel.systemStatsModel.textShadowSoft
+        shadowColor: panel.systemStatsModel.textShadowColor
+        shadowOffsetX: panel.systemStatsModel.textShadowOffsetX
+        shadowOffsetY: panel.systemStatsModel.textShadowOffsetY
     }
 
     Rectangle {
@@ -179,8 +163,8 @@ Rectangle {
         width: Math.max(1.0, parent.width - 34.0)
         height: Math.max(1.0, 6.0)
         radius: height / 2.0
-        color: panel.trackColor
-        border.color: panel.trackEdgeColor
+        color: panel.systemStatsModel.trackColor
+        border.color: panel.systemStatsModel.metricBorderColor
         border.width: panel.strokeWidth
 
         Rectangle {
@@ -190,7 +174,7 @@ Rectangle {
             )
             height: parent.height
             radius: parent.radius
-            color: panel.trackFillColor
+            color: panel.accentColor
 
             Behavior on width {
                 NumberAnimation {

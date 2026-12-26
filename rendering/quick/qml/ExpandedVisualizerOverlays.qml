@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import "MediaArtworkRule.js" as ArtworkRule
+import "SystemStatsRowOrder.js" as RowOrder
 
 // The Expanded Visualizer's full-display overlays (plan 01 §G, milestone M3b): the preset's name, Now Playing
 // (Artist, Song and Artwork) and, where the user asks for it, the rows of the System Stats card, each fading in and out
@@ -69,6 +70,8 @@ Item {
     property real cardShadowOffsetY: 4.0
     // How far down (top right) and up (bottom right) the card's own controls reach from its edges.
     property real topRightReserve: 0.0
+    // The display's pixels to one of ours.
+    property real pixelRatio: 1.0
     property real bottomRightReserve: 0.0
 
     signal transportRequested(string key)
@@ -1061,47 +1064,51 @@ Item {
         Behavior on gpuPresence { enabled: systemStatsSlot.visible
             NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
 
-        // ---- size: the card's rows as they are, scaled so that a number of the authored card (32 px) is as tall as the
-        // overlays' text. They stop growing where they would reach the other half of the display or the card's own
-        // controls, and stop shrinking where their small print could not be read (9 px; it is 14 px on the card).
-        readonly property real rowGap: 9.0
-        readonly property real rowWidth: rowsModel ? rowsModel.baseAuthoredWidth - 32.0 : 488.0
-        readonly property real authoredRowHeight: rowsModel ? rowsModel.extraRowHeight - rowGap : 74.0
-        readonly property real rowShares: Math.max(1.0, rowsModel ? rowsModel.enabledMetricCount + gpuPlace : 1.0)
-        readonly property real authoredRowsHeight: rowShares * (authoredRowHeight + rowGap) - rowGap
-        readonly property real margin: cardOn ? 16.0 : 0.0
+        // ---- size: rows at the card's own type sizes, scaled so that a number of the card (32 px) is as tall as the
+        // overlays' text, three quarters as wide as the card's. They stop growing where they would take more than a
+        // third of the display's width or reach the card's own controls, and stop shrinking where their small print
+        // could not be read (9 px; it is 14 px on the card).
+        readonly property real pixelRatio: overlays.pixelRatio
+        pixelGrid: pixelRatio
+        function px(length) { return Math.round(length * pixelRatio) / pixelRatio }
+        readonly property real rowWidth: 0.75 * (rowsModel ? rowsModel.baseAuthoredWidth - 32.0 : 488.0)
+        readonly property real margin: cardOn ? 14.0 : 0.0
         readonly property real edge: cardOn ? overlays.cardBorderWidth : 0.0
+        readonly property real widest: overlays.width / 3.0
         readonly property real clearHeight: Math.max(1.0, overlays.height
             - Math.max(overlays.safeInset, overlays.topRightReserve)
-            - Math.max(overlays.safeInset, overlays.bottomRightReserve) - 2.0 * edge)
+            - Math.max(overlays.safeInset, overlays.bottomRightReserve))
+        // The rows' height at one card unit a pixel; it grows with the scale (each row rounds to a pixel on its own).
+        readonly property real unitHeight: rowsModel ? RowOrder.compactHeight(rowsModel.rowOrder, gpuPlace) : 300.0
         readonly property real largestScale: Math.max(0.05, Math.min(
-            (overlays.safeWidth * 0.45 - 2.0 * edge) / (rowWidth + 2.0 * margin),
-            clearHeight / (authoredRowsHeight + 2.0 * margin)))
+            (widest - 2.0 * edge) / (rowWidth + 2.0 * margin),
+            (clearHeight - 2.0 * edge - 6.0) / (unitHeight + 2.0 * margin)))
         readonly property real smallestScale: Math.min(largestScale, 9.0 / 14.0)
         readonly property real rowScale: Math.max(smallestScale, Math.min(largestScale, fontSize / 32.0))
         // The same two bounds as this overlay's own scale (Fullscreen Edit stops there).
         readonly property real scaleFloor: smallestScale * 32.0 / Math.max(1.0, overlays.fontSize)
         readonly property real scaleCeiling: largestScale * 32.0 / Math.max(1.0, overlays.fontSize)
-        contentPadding: margin * rowScale
+        contentPadding: cardOn ? px(margin * rowScale + edge) - edge : 0.0
         // A set box (Fullscreen Edit's side handles) widens or narrows the rows and gives them height, never less than
-        // the card's own least row, so no row is cut or lost.
-        naturalWidth: setTextWidth > 0.0
-            ? Math.round(Math.min(maxBoxWidth, Math.max(408.0 * rowScale, setTextWidth))) : rowWidth * rowScale
+        // their own, so no row is cut or lost.
+        naturalWidth: Math.floor(Math.min(widest - 2.0 * padding, setTextWidth > 0.0
+            ? Math.max(300.0 * rowScale, setTextWidth) : rowWidth * rowScale) * pixelRatio) / pixelRatio
+        readonly property real rowsHeight: rowsLoader.item ? rowsLoader.item.implicitHeight : 1.0
         naturalHeight: setTextHeight > 0.0
-            ? Math.round(Math.min(clearHeight - 2.0 * contentPadding, Math.max(
-                (rowShares * (58.0 + rowGap) - rowGap) * rowScale, setTextHeight))) : authoredRowsHeight * rowScale
+            ? px(Math.min(clearHeight - 2.0 * padding, Math.max(rowsHeight, setTextHeight))) : rowsHeight
 
         Loader {
+            id: rowsLoader
             active: !!systemStatsSlot.rowsModel
             sourceComponent: SystemStatsRows {
                 systemStatsModel: systemStatsSlot.rowsModel
                 onCard: systemStatsSlot.cardOn
                 gpuPlace: systemStatsSlot.gpuPlace
                 gpuPresence: systemStatsSlot.gpuPresence
-                rowGap: systemStatsSlot.rowGap
-                scale: systemStatsSlot.rowScale
-                width: systemStatsSlot.naturalWidth / systemStatsSlot.rowScale
-                height: systemStatsSlot.naturalHeight / systemStatsSlot.rowScale
+                unit: systemStatsSlot.rowScale
+                pixelRatio: systemStatsSlot.pixelRatio
+                width: systemStatsSlot.naturalWidth
+                setHeight: systemStatsSlot.setTextHeight > 0.0 ? systemStatsSlot.naturalHeight : 0.0
             }
         }
     }

@@ -50,8 +50,12 @@ if not isinstance(_DEFAULTS, Mapping):
     raise TypeError("Canonical System Stats defaults must be a mapping")
 
 
-#: What a row over the authored four adds to the card: a panel and its gap as they stand with four, so that no other row
-#: moves when it comes.
+#: The rows from top to bottom, on the card and over the fullscreen Visualizer: the one place that says so. A card too
+#: low for all of them drops them from the end, so the GPU's is among the last to go.
+ROW_ORDER = ("cpu", "gpu", "memory", "uptime", "network")
+
+#: What a row over the authored four adds to the card: a panel and its gap as they stand with four, so that every row
+#: keeps its height when it comes.
 EXTRA_ROW_HEIGHT = 83
 
 
@@ -633,6 +637,11 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
         return f"↓ {_format_rate(self._sample.network_rx_bps)}"
 
     @Property(str, notify=sampleChanged)
+    def networkUpValue(self) -> str:
+        """The upload beside ``networkValue``; none until both are read."""
+        return f"↑ {_format_rate(self._sample.network_tx_bps)}" if self._sample.network_status == "ok" else ""
+
+    @Property(str, notify=sampleChanged)
     def networkDetail(self) -> str:
         if self._sample.network_status == "warming":
             return "Measuring"
@@ -675,6 +684,11 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     @Property(int, notify=stateChanged)
     def enabledMetricCount(self) -> int:
         return self.enabled_metric_count
+
+    @Property("QStringList", notify=stateChanged)
+    def rowOrder(self) -> list[str]:
+        """The rows the user chose, top to bottom. The GPU's is in it whenever it may show."""
+        return [row for row in ROW_ORDER if getattr(self.config, f"show_{row}")]
 
     @Property(bool, notify=stateChanged)
     def showCpu(self) -> bool:
@@ -774,7 +788,10 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     # The card itself, for its rows' place over the fullscreen Visualizer (the card on the desk gets it from its host).
     @Property(QColor, notify=stateChanged)
     def cardFillColor(self) -> QColor:
-        return QColor(self.style.card_style.background_color)
+        """The card's colour over the Visualizer: opaque there, so that what plays under it never tints it."""
+        color = QColor(self.style.card_style.background_color)
+        color.setAlpha(255)
+        return color
 
     @Property(QColor, notify=stateChanged)
     def cardEdgeColor(self) -> QColor:
