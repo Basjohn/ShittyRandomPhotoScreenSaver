@@ -168,28 +168,16 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     1. [x] The ice on the bubbles and in their joins is the one of 23 Dec again, off in every preset (operator, 26 Dec:
            "The first image is better than all the work any of you have done"). Its look is
            [closed](Docs/Tasks/Design/N6_8_Frost.md#handover): no change without the operator's word.
-    2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
-       rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
-       form. The operator sees it at that point. Six rounds built (branch `worktree-agent-a40fcb30a7cf1f6e4`, off in
-       every preset; the minimum bar is `20261226_light_everywhere` in
-       `.artifacts/evidence/visualizers/extruded_bubble/ice`, the operator's words on it: a big step the right way, not
-       the finish. Its rule for all light here: the sun lies on the whole surface, everywhere, and is only brighter
-       where it stands): one place from every side since the fifth, ice with light in it since the sixth. The seventh
-       gave it weight, the mock's fall of light and pale lumps; the eighth closed the ice over the whole surface with
-       the sun behind it, from every angle, but it reads as rock or silk (Visual Auditor 5 of 10, the lead 7). The ninth
-       draws the plates and ridges as real bodies with mesh shaders and [makes the shared mesh work better on the
-       way](Docs/Tasks/Design/N6_7_Mesh.md#the-ice-its-second-use), core changes included (operator, 26 Dec: it was
-       always meant so; the height map gave folds and stays only as the thin ice behind them), first in a small study
-       (26 Dec: the first round that reads as sea ice; lead 6, Visual Auditor 3.5, who is right: flat cards with
-       knife-cut edges). Now a few great, thick, overlapping masses with melted rims, their relief made in the mesh
-       stage and looked at before any light; then clear ice by the light bent through each body, gaps that glow, and a
-       ceiling that goes on into the haze. Then the shafts from the leads, disturbed water round the lumps, currents.
-       Verdicts, numbers and order: `AUDIT.md` and `BRIEF_round_seven.md` in
-       `.claude/worktrees/agent-a40fcb30a7cf1f6e4/.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_six`,
-       the look at the form in `20261226_whole_scene_seven` beside it; the operator's words to the builder of round
-       three: `AUDIT.md` in `20261226_whole_scene_three` in
-       `D:/Temp/Scratch/SRPSS/worktrees/agent-aaf26b65c29e849f1/evidence/visualizers/extruded_bubble/ice`. Not merged:
-       its code gets one audit when the look stands.
+    2. [~] [The ice's whole scene](Docs/Tasks/Design/N6_8_Frost.md#handover), about 60 % done: in main since 26 Dec as a
+       candidate, off in every preset. It has a ceiling of ice floes drawn with mesh shaders, lit by the whole surface,
+       lumps that travel and dissolve below it, their dust, and the film on the bubbles in its right place (over the
+       whole bottom, up the side opposite the sun). The operator (26 Dec): the surface light is good now, better than in
+       a long time, and so are the floating pieces; both stay. Visual Auditor: ceiling 5, scene 6.5, film 7 of 10. Left,
+       in the page's order: the ceiling's faults worst first, then the water (shafts from the open places, disturbed
+       water round the lumps, currents), then what is owed with the merge (one text for floes and stones, the mode's
+       proofs, Ice Sheet's step at 0). The least it may look like is `f6_own_12`, in
+       `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_light_everywhere`; pictures and verdicts of this
+       round in `20261226_ice_clear_nine` beside it.
     3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
        along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
        [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh
