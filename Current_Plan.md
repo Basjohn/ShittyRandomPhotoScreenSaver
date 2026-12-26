@@ -165,6 +165,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
        form. The operator sees it at that point.
+       Two rounds built (branch `worktree-agent-ab4dd8d14db3d1e3c`, `a7090e540`, not in main); the second failed both
+       looks on 26 Dec: dark empty water, a ceiling like foil, lumps like jelly, no wakes. Round three goes to a fresh
+       builder as soon as one of the three places is free; verdicts and brief: `AUDIT.md` and `BRIEF_round_three.md` in
+       `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene/`.
     3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
        along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
        [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh
