@@ -4,8 +4,8 @@
 
 The checklist for dense procedural geometry using Vulkan mesh shaders (the last of step 10's primitives), proved by a
 native harness. It verifies capability plumbing and refusal, adds mesh and task shader compilation, owns the pipeline
-inside the existing frame graph, and runs a deterministic triangle-count scene. Waveform's stones use it, and Concrete
-Rain may.
+inside the existing frame graph, and runs a deterministic triangle-count scene. Waveform's stones use it, the ice
+ceiling's plates are next (26 Dec), and Concrete Rain may.
 
 ## Index
 
@@ -64,7 +64,8 @@ Lead, 22 Dec, before code.
   `.qsb` files. No build and no user needs the compiler, and Linux ships the same bytes.
 - **Refusals.** The core reads the SPIR-V before a pipeline is made: its stage, workgroup size and outputs against the
   device's limits, its bindings against the fragment's. On a device without mesh shaders the pass draws its ordinary
-  vertex form, which every mesh pass must have.
+  vertex form. That form is owed only where a preset people already have would lose its picture; every card that matters
+  has mesh shaders (operator, 26 Dec), so a new look builds no second, simpler one.
 
 ## Stones, its first use
 

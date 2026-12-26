@@ -173,10 +173,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        form. The operator sees it at that point. Six rounds built (branch `worktree-agent-a40fcb30a7cf1f6e4`, off in
        every preset): one place from every side since the fifth, ice with light in it since the sixth. The seventh gave
        it weight, the mock's fall of light and pale lumps; the eighth closed the ice over the whole surface with the sun
-       behind it, from every angle, but it reads as rock or silk (Visual Auditor 5 of 10, the lead 7). The ninth is the
-       material alone: flat plates frozen together, scallops, rims lit from behind, thickness told by light, a pattern
-       that moves with the ice; it begins with a small study of the form. Then the shafts from the leads, disturbed
-       water round the lumps, currents. Verdicts, numbers and order: `AUDIT.md` and `BRIEF_round_seven.md` in
+       behind it, from every angle, but it reads as rock or silk (Visual Auditor 5 of 10, the lead 7). The ninth draws
+       the plates and ridges as real bodies with [mesh shaders](Docs/Tasks/Design/N6_7_Mesh.md) (operator, 26 Dec; the
+       height map gave folds and stays only as the thin ice behind them), first in a small study; then thickness told by
+       light and a pattern that moves with the ice. Then the shafts from the leads, disturbed water round the lumps,
+       currents. Verdicts, numbers and order: `AUDIT.md` and `BRIEF_round_seven.md` in
        `.claude/worktrees/agent-a40fcb30a7cf1f6e4/.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_six`,
        the look at the form in `20261226_whole_scene_seven` beside it; the operator's words to the builder of round
        three: `AUDIT.md` in `20261226_whole_scene_three` in
