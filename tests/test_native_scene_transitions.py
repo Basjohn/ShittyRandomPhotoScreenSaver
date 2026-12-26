@@ -916,14 +916,15 @@ def _built_core():
     return core
 
 
-def _pass_clears(core, program: dict, packs, samples: int = 0) -> dict:
-    return json.loads(core.module.scene_target_pass_clear(json.dumps(program), packs, samples))
+def _pass_clears(core, program: dict, packs, samples: int = 0, opengl: bool = False) -> dict:
+    return json.loads(core.module.scene_target_pass_clear(json.dumps(program), packs, samples, opengl))
 
 
 def test_the_motion_scene_clears_by_its_pass_and_a_target_the_rule_refuses_keeps_the_draw():
     """N5.2h (audit, behaviour): the core's own scenePassClearColour answers the scene target crumble_both_4x declares
-    (RGBA8 colour, RGBA16F velocity, four samples) with one clear colour, the colour's; each refused shape answers
-    null (the clearing draw). The source is never matched: the module decides."""
+    (RGBA8 colour, RGBA16F velocity, four samples) with one clear colour, the colour's, on OpenGL; on Vulkan, whose pass
+    keeps no samples it resolves (ABI 96), only at one sample. Each refused shape answers null (the clearing draw). The
+    source is never matched: the module decides."""
     from rendering.native.mode import program_json
     from rendering.quick.render import native_background as nb
 
@@ -938,18 +939,22 @@ def test_the_motion_scene_clears_by_its_pass_and_a_target_the_rule_refuses_keeps
     target = program["targets"][index]
     assert target.get("samples", 1) > 1 and velocity_is_one_attachment(target)
     colour = target["colour"][0].get("clear", [0.0, 0.0, 0.0, 0.0])
-    assert _pass_clears(core, program, packs)[nb.SCENE_TARGET] == pytest.approx(colour)
+    assert _pass_clears(core, program, packs, opengl=True)[nb.SCENE_TARGET] == pytest.approx(colour)
+    assert _pass_clears(core, program, packs)[nb.SCENE_TARGET] is None
+    assert _pass_clears(core, program, packs, samples=2)[nb.SCENE_TARGET] is None
+    assert _pass_clears(core, program, packs, samples=1)[nb.SCENE_TARGET] == pytest.approx(colour)
 
-    def answer(**changes) -> list | None:
+    def answer(opengl=True, samples=0, **changes) -> list | None:
         edited = json.loads(declared)
         velocity = edited["targets"][index]["colour"][1]
         velocity.update(changes)
-        return _pass_clears(core, edited, packs)[nb.SCENE_TARGET]
+        return _pass_clears(core, edited, packs, samples, opengl)[nb.SCENE_TARGET]
 
     # Negative controls: the velocity's alpha apart from the colour's (no one clear colour), a clear value other than
     # 0 or 1, and the ABI 37 form's multisampled R16F (measured slower by glClear) each keep the draw.
-    assert answer(clear=[0.0, 0.0, 0.0, 1.0 - colour[3]]) is None
-    assert answer(clear=[0.5, 0.0, 0.0, colour[3]]) is None
+    for one_sample in ({}, {"opengl": False, "samples": 1}):
+        assert answer(**one_sample, clear=[0.0, 0.0, 0.0, 1.0 - colour[3]]) is None
+        assert answer(**one_sample, clear=[0.5, 0.0, 0.0, colour[3]]) is None
     assert answer(format="r16f", clear=[0.0, 0.0, 0.0, colour[3]]) is None
     # ... while the same R16F single-sampled clears by its pass (the rule's multisample clause alone refused it).
     single = json.loads(declared)

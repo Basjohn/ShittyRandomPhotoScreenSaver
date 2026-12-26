@@ -22,7 +22,7 @@
 // once Qt's frames that sampled it completed. A superseded image cancels its job. A texture found lost is an edge to the
 // owner (item_notifier.h), not only a state entry.
 //
-// The passes (ModeContent): the surface's target is cleared by a draw (targets.h rule B), then every pass draws one
+// The passes (ModeContent): the surface's target is cleared by its first run (targets.h rule B), then every pass draws one
 // triangle over the whole target, in order, blended as it says (PassBlend): replace, alpha (straight alpha over:
 // Spectrum's), premultiplied, add (light added, the target's alpha kept). The conventions block is bound only to a pass
 // that declares it. A pass whose textures are not all uploaded (missing, or lost) is not drawn: the target is cleared
@@ -193,9 +193,9 @@ struct ModeTextureCounts
     qint64 imageBytes = 0;
     qint64 uploads = 0;
     qint64 chains = 0;           // ABI 35: item textures' mip chains made by the box kernel
-    qint64 surfacePassClears = 0; // N5.2h: surfaces cleared by their pass's own clear (OpenGL)
+    qint64 surfacePassClears = 0; // N5.2h: surfaces cleared by their pass's own clear
     qint64 surfaceDrawClears = 0; // N5.2h: surfaces cleared by the full-triangle clearing draw
-    qint64 scenePassClears = 0;   // N5.2h: scene targets' first runs cleared by their pass's own clear (OpenGL)
+    qint64 scenePassClears = 0;   // N5.2h: scene targets' first runs cleared by their pass's own clear
     qint64 sceneDrawClears = 0;   // N5.2h: scene targets' first runs cleared by their clearing draw
 };
 ModeTextureCounts modeTextureCounts();
@@ -825,6 +825,12 @@ private:
     // N3.4: the read level of a defocus step (its block's u_defocus_level as packed) and its radius.
     int defocusLevel(int pass) const;
     float defocusRadius(int pass) const;
+    // N3.1: a scene target cleared by its clearing draw, inside its run: every attachment to its clear value, the depth
+    // to the far plane, over the whole allocation.
+    void drawTargetClear(QRhiCommandBuffer *cb, int target);
+    // ABI 96: a scene target cleared by a run of its own, before a step that writes into it outside any run (an upscale
+    // step's out that no pass drew into before it this record).
+    void recordTargetClear(QRhi *rhi, QRhiCommandBuffer *cb, int target, QRhiResourceUpdateBatch **pending);
     // N3.4: a defocus step's record: the layer's mips and the clip, then a run on the onto target with the gather and the
     // sprites (cleared there first when no pass drew it yet this record).
     void recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRhiResourceUpdateBatch **pending, bool *cleared,

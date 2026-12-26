@@ -4614,6 +4614,37 @@ bool ModeContent::syncStages(QRhi *rhi, QString *error)
     return true;
 }
 
+void ModeContent::drawTargetClear(QRhiCommandBuffer *cb, int target)
+{
+    Resources &r = *m_res;
+    g_sceneDrawClears.fetchAndAddRelaxed(1);
+    setGraphicsPipelineAdopting(cb, r.targetClears[target].pipeline.get());
+    setViewportAndScissor(cb, QRect(QPoint(), m_targets.target(target)->allocation));
+    const QRhiCommandBuffer::DynamicOffset clearOffset { 0, r.targetClears[target].offset };
+    cb->setShaderResources(nullptr, 1, &clearOffset); // N3.2: the arena
+    const QRhiCommandBuffer::VertexInput input(r.vertices.get(), 0);
+    cb->setVertexInput(0, 1, &input);
+    drawCounted(cb, 3);
+}
+
+void ModeContent::recordTargetClear(QRhi *rhi, QRhiCommandBuffer *cb, int target, QRhiResourceUpdateBatch **pending)
+{
+    const SceneTargets::Target &t = *m_targets.target(target);
+    QRhiTexture *textures[kMaxTargetColour];
+    const int colours = m_targets.loadedColour(target, textures);
+    if (t.clearingTarget && !sceneClearDraw()) {
+        primeForClear(rhi, cb, textures, colours);
+        beginPassCounted(cb, t.clearingTarget.get(), t.clearingColour, { 1.0f, 0 }, *pending);
+        g_scenePassClears.fetchAndAddRelaxed(1);
+    } else {
+        primeForLoad(rhi, cb, textures, colours);
+        beginPassCounted(cb, t.renderTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, *pending);
+        drawTargetClear(cb, target);
+    }
+    *pending = nullptr;
+    endPassCounted(cb);
+}
+
 void ModeContent::recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRhiResourceUpdateBatch **pending,
                                 bool *cleared, bool readback)
 {
@@ -4649,12 +4680,7 @@ void ModeContent::recordDefocus(QRhi *rhi, QRhiCommandBuffer *cb, int index, QRh
     beginPassCounted(cb, m_targets.targetResolving(rhi, pass.target, resolved), QColor(0, 0, 0, 0), { 1.0f, 0 },
                      nullptr, m_post.defocusPassFlags());
     if (!cleared[pass.target]) {
-        setGraphicsPipelineAdopting(cb, r.targetClears[pass.target].pipeline.get());
-        setViewportAndScissor(cb, QRect(QPoint(), onto->allocation));
-        const QRhiCommandBuffer::DynamicOffset clearOffset { 0, r.targetClears[pass.target].offset };
-        cb->setShaderResources(nullptr, 1, &clearOffset);
-        cb->setVertexInput(0, 1, &ownInput);
-        drawCounted(cb, 3);
+        drawTargetClear(cb, pass.target);
         cleared[pass.target] = true;
     }
     m_post.recordDefocusOnto(cb, index, ownInput, r.passes[index].blockOffset, r.conventionsOffset,
@@ -4815,10 +4841,10 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
         recordTextureChains(rhi, cb, &pending);
     }
     bool surfaceOpened = false;
-    // N5.2h: on OpenGL the surface's first run begins on its clearing render target, whose pass clears the whole
-    // texture (glClear) to the transparent black the clearing draw wrote over the same whole surface (surfaceViewport is
-    // the texture), without the draw's fragments: the draw's share of the record (about 0.02 ms per frame at 4K, a
-    // fifth of Crossfade's) goes. Vulkan keeps the draw (rule B, targets.h), as does the control surface_clear_draw.
+    // N5.2h, on Vulkan since ABI 96: the surface's first run begins on its clearing render target, whose pass clears the
+    // whole texture to the transparent black the clearing draw wrote over the same whole surface (surfaceViewport is the
+    // texture), without the draw's fragments: the draw's share of the record (about 0.02 ms per frame at 4K, a fifth of
+    // Crossfade's) goes. The control surface_clear_draw keeps the draw.
     QString clearingError;
     QRhiTextureRenderTarget *const clearingTarget
         = surfaceClearDraw() ? nullptr : clearingRenderTarget(rhi, &target, &clearingError);
@@ -4907,6 +4933,13 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
         if (pass.upscale) {
             // ABI 70 (the whole-scene upscale, P2.1): DLSS from the scaled scene into the out, outside any run.
             const GpuUnitScope timed(brackets, rhi, cb, i, GpuUnitPart::Unit);
+            if (!cleared[pass.target]) {
+                // ABI 96: no pass drew into the out before the step (the parse: one attachment, no depth, so the step
+                // writes all of its content). It is cleared all the same, for what lies round the content and for a
+                // step that fails.
+                recordTargetClear(rhi, cb, pass.target, &pending);
+                cleared[pass.target] = true;
+            }
             if (pending) {
                 resourceUpdateCounted(cb, pending); // the external commands follow what QRhi holds
                 pending = nullptr;
@@ -4991,6 +5024,8 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
         if (runTarget < 0) {
             const GpuUnitScope timed(brackets, rhi, cb, i, GpuUnitPart::Unit);
             const bool passClears = !surfaceOpened && clearingTarget;
+            if (passClears)
+                primeColorForClear(rhi, cb, target.texture.get());
             beginPassCounted(cb, passClears ? clearingTarget : target.renderTarget.get(), QColor(0, 0, 0, 0),
                              { 1.0f, 0 }, pending);
             pending = nullptr;
@@ -5019,8 +5054,8 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             endPassCounted(cb);
         } else {
             // N3.1: a run on a scene target: its attachments primed for the load (rule C, depth too), its average
-            // resolves ordered after their last store (audit 2, H1: defect B's UNDEFINED transition), cleared by a draw
-            // over the whole allocation at its first run of the record, the passes over its content viewport.
+            // resolves ordered after their last store (audit 2, H1: defect B's UNDEFINED transition), cleared over the
+            // whole allocation at its first run of the record, the passes over its content viewport.
             SceneTargets::Target &t = *m_targets.target(runTarget);
             // A run whose passes all draw nothing (the Bead off, no glass in view) is not opened: it would load and
             // store every sample of the target to leave them as they were (0.1 ms a frame at 4K, the waste audit's
@@ -5068,21 +5103,25 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             if (brackets)
                 timed.emplace(brackets, rhi, cb, i, runParts ? GpuUnitPart::RunOpen : GpuUnitPart::Unit);
             QRhiTexture *textures[kMaxTargetColour];
-            // N3.4: a transparency target's borrowed attachments and depth (the owner's) are loaded and primed too.
-            primeForLoad(rhi, cb, textures, m_targets.loadedColour(runTarget, textures));
-            // ABI 83: a depth-only target's first run loads nothing: it begins on its clearing render target.
-            const bool depthBegun = t.decl.depthOnly() && !cleared[runTarget];
-            if (!depthBegun && t.depthTexture() && !skipDepthPrime() && primeDepthForLoad(rhi, cb, t.depthTexture()))
-                countDepthPrime();
             // ABI 42: a cube's run draws into its face's render target, and every face is cleared at its run (colour to
             // the attachment's clear, depth to 1: probe.py clears both per face).
             const bool cube = t.decl.cube && pass.face >= 0;
-            // N5.2h: on OpenGL a pass-clearable target's first run begins on its clearing render target, whose pass
-            // clears every attachment and the depth (glClear) to what its clearing draw wrote, without the draw's
-            // fragments over the whole allocation (per attachment and per sample). Vulkan, a cube, a transparency
-            // target and the control scene_clear_draw keep the draw.
-            const bool passClears = depthBegun
-                || (!cube && !cleared[runTarget] && t.clearingTarget && !sceneClearDraw());
+            // N5.2h, on Vulkan since ABI 96: a pass-clearable target's first run begins on its clearing render target,
+            // whose pass clears every attachment and the depth to what its clearing draw wrote, without the draw's
+            // fragments over the whole allocation (per attachment and per sample), and loads nothing. What
+            // scenePassClearColour refuses and the control scene_clear_draw keep the draw; a depth-only target has none
+            // (ABI 83).
+            const bool passClears = !cube && !cleared[runTarget] && t.clearingTarget
+                && (t.decl.depthOnly() || !sceneClearDraw());
+            // N3.4: a transparency target's borrowed attachments and depth (the owner's) are loaded and primed too. A run
+            // that clears them has them ordered after their last store instead, as its resolves (defect B).
+            const int colours = m_targets.loadedColour(runTarget, textures);
+            if (!passClears)
+                primeForLoad(rhi, cb, textures, colours);
+            else if (!skipResolvePrime())
+                primeForClear(rhi, cb, textures, colours);
+            if (!passClears && t.depthTexture() && !skipDepthPrime() && primeDepthForLoad(rhi, cb, t.depthTexture()))
+                countDepthPrime();
             // ABI 49 (N5.3): a depth clear before this run (after the first): the depth cleared at the pass's begin.
             const bool depthClears = !passClears && !cube && cleared[runTarget] && depthClearPending[runTarget]
                 && t.depthClearTarget;
@@ -5096,7 +5135,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
             // Its depth is not preserved, so QRhi begins the pass from UNDEFINED with no external dependency (defect B,
             // N3.1 audit 2 H1's resolves): on Vulkan an always-recorded barrier orders that transition after the last
             // store (targets.h primeDepthForClear; scene_depth_prime_control is its negative control too).
-            if ((depthClears || depthBegun) && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))
+            if ((depthClears || passClears) && !skipDepthPrime() && primeDepthForClear(rhi, cb, t.depthTexture()))
                 countDepthPrime();
             // ABI 86 (N6.7): a run that draws a mesh form takes raw commands; what its stages read is made ready for
             // them before it (the record's uploads first). A run told in parts takes them too: its brackets.
@@ -5134,13 +5173,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                 cleared[runTarget] = true;
                 g_scenePassClears.fetchAndAddRelaxed(1);
             } else if (!cleared[runTarget]) {
-                g_sceneDrawClears.fetchAndAddRelaxed(1);
-                setGraphicsPipelineAdopting(cb, r.targetClears[runTarget].pipeline.get());
-                setViewportAndScissor(cb, QRect(QPoint(), t.allocation));
-                const QRhiCommandBuffer::DynamicOffset clearOffset { 0, r.targetClears[runTarget].offset };
-                cb->setShaderResources(nullptr, 1, &clearOffset); // N3.2: the arena
-                cb->setVertexInput(0, 1, &cardInput);
-                drawCounted(cb, 3);
+                drawTargetClear(cb, runTarget);
                 cleared[runTarget] = true;
             }
             const QRect v = contentViewport(rhi->isYUpInFramebuffer(), t.allocation, t.content);
@@ -5197,9 +5230,11 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
     if (computeOpen)
         endComputePassCounted(cb);            // N3.3: the program ended on compute entries
     if (!surfaceOpened) {
-        // The surface is cleared once at least (its frame is what the composite shows): by its pass (N5.2h, OpenGL)
-        // or by the clearing draw.
+        // The surface is cleared once at least (its frame is what the composite shows): by its pass (N5.2h) or by the
+        // clearing draw.
         const GpuUnitScope timed(brackets, rhi, cb, -1, GpuUnitPart::LastClear);
+        if (clearingTarget)
+            primeColorForClear(rhi, cb, target.texture.get());
         beginPassCounted(cb, clearingTarget ? clearingTarget : target.renderTarget.get(), QColor(0, 0, 0, 0),
                          { 1.0f, 0 }, pending);
         if (clearingTarget) {

@@ -283,21 +283,86 @@ def _deep(knobs: dict, eye) -> dict:
 
 # ------------------------------------------------------------------------------------------------- the record
 
-def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, dict]:
+def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, dict, tuple[float, float]]:
     """The camera's pose members (the renderer's ``render``: ``parameter_camera`` at the card's aspect and aperture,
     its deep light toward the emitter from the eye, the light on screen): what every scene program, the glass and
-    trails, and the specks read."""
+    trails, and the specks read; and its lens's tangents."""
     from rendering.gl_programs.extruded_bubble_scene import light_on_screen, parameter_camera
     from rendering.quick.visualizer.implementations.extruded_bubble import _floats
 
     card_w, card_h = geometry.get("card_size", geometry["size"])   # the card's: the glass reads the light on it
-    view_to_world, world_to_view, eye, _tan, projection = parameter_camera(parameters, card_w / card_h,
+    view_to_world, world_to_view, eye, tan, projection = parameter_camera(parameters, card_w / card_h,
                                                                            geometry["aperture"])
     knobs = _deep(scene["knobs"], eye)
     common = {"uViewToWorld": _floats(view_to_world), "uEye": _floats(eye), "uSunBelow": _floats(knobs["sun_below"])}
     view = {**common, "uWorldToView": _floats(world_to_view),
             "uSunScreen": light_on_screen(knobs["sun_below"], world_to_view, projection, (card_w, card_h))}
-    return common, view, {**common, "uWorldToView": _floats(world_to_view)}
+    return common, view, {**common, "uWorldToView": _floats(world_to_view)}, tan
+
+
+#: A lens circle in pixels from which the near layer is drawn, where the glass's own is 1.5: a frame may show the card at
+#: another size than its record was made for. A bubble's square reaches this far past its radius at most (the core's 1.05).
+NEAR_CIRCLE, NEAR_SQUARE = 1.0, 1.06
+
+
+def near_layer_holds(shells, clusters, pose: Mapping[str, Any], tan, knobs: Mapping[str, Any], widest: float) -> bool:
+    """Whether any body of the frame may stand in the glass's near layer: while none does the layer is neither drawn nor
+    spread over the picture. By the glass's own rule (``ebLens`` and the two vertex stages that read it): a body whose lens
+    circle is over 1.5 pixels, for its nearness or for the share of the picture it covers, until the circle comes to
+    EB_LENS_FADE's end and the body has faded out; a fused one by all its members. ``widest``: the layer's widest circle
+    (``_near_spread``). The shells are sifted together by their depth alone; the few left are asked one by one."""
+    import numpy as np
+
+    from rendering.gl_programs.extruded_bubble_shade_glsl import EB_LENS_FADE
+
+    (wide, high), turned = tan, pose["uViewToWorld"]
+    (rx, ry, rz), (ux, uy, uz), (bx, by, bz), (ex, ey, ez) = turned[0:3], turned[3:6], turned[6:9], pose["uEye"]
+    over, up = math.hypot(1.0, wide), math.hypot(1.0, high)
+    scale = max(widest / 1.6 * float(knobs.get("aperture", 3.0)) / 3.0, 1e-6)      # ``settings_values``: near_coc
+    focus, aspect, least, gone = float(knobs.get("focus", 4.2)), wide / high, NEAR_CIRCLE / widest, 1.02 * EB_LENS_FADE[1]
+
+    def front_at(circle: float) -> float:
+        """How near the front of a body is whose circle is this share of the widest."""
+        by_scale = circle * widest / scale
+        return focus / (1.0 + by_scale) if focus > 2.5 * (1.0 + by_scale) else focus - 2.5 * by_scale
+
+    def place(x: float, y: float, z: float) -> tuple[float, float, float]:
+        x, y, z = x - ex, y - ey, z - ez
+        return x * rx + y * ry + z * rz, x * ux + y * uy + z * uz, -(x * bx + y * by + z * bz)
+
+    def on_picture(at: tuple[float, float, float], reach: float) -> bool:
+        return abs(at[0]) - wide * at[2] < over * reach and abs(at[1]) - high * at[2] < up * reach
+
+    def circle(at: tuple[float, float, float], size: float) -> float:
+        """The lens circle of one body as a share of the widest."""
+        away, span = at[2], 1.0
+        front, under = away - size, away * away - size * size
+        for middle, t in ((at[0], wide), (at[1], high)):
+            if away > size * 1.00001:
+                root = size * math.sqrt(middle * middle + under)
+                low, top = max((middle * away - root) / (under * t), -1.0), min((middle * away + root) / (under * t), 1.0)
+            elif (off := math.hypot(middle, away)) <= size:          # round the eye: all of the picture
+                low, top = -1.0, 1.0
+            else:                                                    # across the lens's plane beside it: by its angles
+                aside, half, edge = math.atan2(middle, away), math.asin(size / off), math.atan(t)
+                low, top = (math.tan(min(max(v, -edge), edge)) / t for v in (aside - half, aside + half))
+            span *= max(top - low, 0.0)
+        share = min(max((0.5 * math.sqrt(span * aspect) / min(aspect, 1.0) - 0.30) / 0.22, 0.0), 1.0)
+        return max(scale * max(focus - front, 0.0) / max(front, 2.5) / widest, share * share * (3.0 - 2.0 * share))
+
+    steady, large = shells[:, 7], math.sqrt(over * up) / (0.29 * min(tan))           # nearer than large of it, it covers .30
+    front = (ex * bx + ey * by + ez * bz) - shells[:, :3] @ np.array((bx, by, bz), np.float32) - steady
+    maybe = (front > front_at(gone)) & (front < np.maximum(steady * large, front_at(least)))
+    for x, y, z, radius, _seed, kind, opacity, size in shells[maybe, :8].tolist():
+        at = place(x, y, z)
+        if on_picture(at, NEAR_SQUARE * radius) and kind < 0.5 and opacity > 0.0 and least < circle(at, size) < gone:
+            return True
+    for row in clusters.tolist():
+        members = [(place(*row[k:k + 3]), row[k + 3]) for k in range(0, 4 * int(row[12]), 4)]
+        if (any(on_picture(at, size + row[13]) for at, size in members)              # its blend swells it
+                and least < max(circle(at, size) for at, size in members) < gone):
+            return True
+    return False
 
 
 #: How much of the picture's height a bubble of the ice scene covers at most: its largest are far larger than the rest.
@@ -625,7 +690,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     away = away_from_light(state, knobs) if "frost" in iced else None
     shells = bubble_instances(state.bubbles, away)
     clusters = cluster_instances(state.bubbles, state.clusters, away, state.ice_joins)
-    pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
+    pose, view_pose, speck_pose, tan = _pose_values(parameters, scene, geometry)
     wakes = wake_instances(state.wakes)
     if on_shelf(parameters):
         shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes)
@@ -701,10 +766,16 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     habitat = {**common, **view_pose, "uKelpSway": kelp_sway(state), "uKelpCurrent": kelp_current(parameters, state)}
     values[HABITAT] = {m: habitat[m] for m in STATE_MEMBERS[HABITAT]}
 
+    near = bool(shell_count or cluster_count)
+    # Clear glass has no such layer (``settings_values``); frost's twigs reach past what is asked here.
+    if near and glass_atmosphere(parameters) <= 0.0 and "frost" not in iced:
+        card = geometry.get("card_size", geometry["size"])
+        near = near_layer_holds(rows["shells"], rows["clusters"], pose, tan, knobs,
+                                eb._near_spread(eb._optical_height(parameters, geometry["aperture"], *card)))
     counts: dict[str, Any] = {
         "speck_count": int(specks), "bead_instances": int(beads + snow + wake_count * fizz_per),
         "trail_instances": int(wake_count) if scene["trails"] > 0.0 else 0,
-        "near_layer": 1 if shell_count or cluster_count else 0, "kelp_layout": kelp_layout(parameters),
+        "near_layer": int(near), "kelp_layout": kelp_layout(parameters),
         **lantern_values(state.lanterns, len(rows["lantern_glass"])), **ice_values(state.ice, float(state.travel)),
         "ice_wake_grains": (FREE_BUBBLES + len(rows["ice_wakes"]) * WAKE_GRAINS) if "dust" in iced else 0, **surface_fields(parameters, state)}
     by_name = {family.family: family for family in families}

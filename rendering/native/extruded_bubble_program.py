@@ -519,11 +519,12 @@ def program(variant: tuple) -> dict:
                         BlendState(("subtract", "one", "one_minus_src_alpha"), ("add", "zero", "one")), target=GLOW,
                         viewport="allocation", samplers=(PassSampler("uGlow", f"{card}.emission", filter="nearest"),))]
     near = (PassOutput(True, "premultiplied"), PassOutput(True, maximum))
-    # Clear bubbles soften by themselves (``EB_CLEAR_GLASS``): no near layer, no gather over the whole frame.
+    # Clear bubbles soften by themselves (``EB_CLEAR_GLASS``): no near layer, no gather over the whole frame. Nor in a frame
+    # in which no body stands in it (the record's ``near_layer``: ``near_layer_holds``).
     passes += [] if clear else [
-               ModePass("near", qsb(f"eb_near{glow}.frag"), "premultiplied", target=NEAR, outputs=near,
+               ModePass("near", qsb(f"eb_near{glow}.frag"), "premultiplied", target=NEAR, outputs=near, when="near_layer",
                         samplers=seen, geometry=quads(f"near{glow}", instance_from="shells", storage=lit)),
-               ModePass("near_clusters", qsb(f"eb_near_clusters{glow}.frag"), "premultiplied", target=NEAR, outputs=near,
+               ModePass("near_clusters", qsb(f"eb_near_clusters{glow}.frag"), "premultiplied", target=NEAR, outputs=near, when="near_layer",
                         samplers=seen, geometry=quads(f"near_clusters{glow}", instance_from="clusters", storage=lit)),
                DefocusStep("near_defocus", NEAR, card, when="near_layer"),
                # They stand in front of everything, so they dim all of the glow (``_glow_files``).
@@ -542,7 +543,9 @@ def program(variant: tuple) -> dict:
         ModeTarget(SHAFTS_B, (TargetAttachment("colour", "r16f"),), size=one, allocation="exact"),
         ModeTarget(FRAME_EDGE, (TargetAttachment("colour", "rgba16f"),), size=EB_FRAME_EDGE_SIZE, allocation="exact"),
         ModeTarget(GLOW, (TargetAttachment("colour", "rgba16f"),)),
-        ModeTarget(SCENE, (TargetAttachment("colour", "rgba16f"),
+        # One clear colour for both, so that one pass can clear them (``scenePassClearColour``): the backdrop writes every
+        # pixel of the colour that nothing solid stands before.
+        ModeTarget(SCENE, (TargetAttachment("colour", "rgba16f", clear=(0.0, 0.0, 0.0, 1.0)),
                            TargetAttachment("emission", "rgba16f", clear=(0.0, 0.0, 0.0, 1.0))),
                    depth=True, samples=int(samples), scale=SCALE if upscale else None),
     ]

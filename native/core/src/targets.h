@@ -1,10 +1,11 @@
 // The core's colour render targets and the two Qt 6.12.0 rules they follow (Native_Core_N06_N07_Qt_Facts.md section I):
-// - B: every target keeps its contents (PreserveColorContents), because QRhi gives a non-preserving offscreen render pass
-//   an UNDEFINED initial layout and no external dependency (a write-after-write hazard between frames). A target that
-//   must be cleared is cleared by its first draw, never by an UNDEFINED load. That hazard is Vulkan's: on OpenGL a
-//   target to be cleared at a pass's start is cleared by the pass itself (glClear: clearingRenderTarget, N5.2h). The
-//   one exception, a Qt Quick target (createColorTarget's qtQuickTarget, cleared by Qt Quick's pass), is primed before
-//   every such pass (primeColorForClear).
+// - B: a pass that keeps its target's contents loads them (PreserveColorContents), and one that begins on cleared
+//   contents begins on a second render target over the same textures, without that flag (clearingRenderTarget, and a
+//   scene target's clearingTarget). QRhi gives such a pass an UNDEFINED initial layout and no external dependency (a
+//   write-after-write hazard between frames, Vulkan's), so the core records a barrier before every one of them
+//   (primeForClear, primeDepthForClear), as before a Qt Quick target's pass (createColorTarget's qtQuickTarget). Since
+//   ABI 96 on Vulkan as on OpenGL: a draw over the whole target cost .02 to .08 ms each at 4K. What still clears by a
+//   draw: scene_targets.h scenePassClearColour.
 // - C: on Vulkan a preserving target is primed: the transition to COLOR_ATTACHMENT_OPTIMAL is recorded by the core with
 //   READ and WRITE in its second scope, at creation and again after any other use (a readback), because QRhi's tracker
 //   makes the image visible to the pass's write only, not to its load.
@@ -38,7 +39,7 @@ struct ColorTarget
     RhiOwned<QRhiRenderBuffer> depthStencil; // only a Qt Quick target's (createColorTarget's qtQuickTarget)
     RhiOwned<QRhiRenderPassDescriptor> renderPass;
     RhiOwned<QRhiTextureRenderTarget> renderTarget;
-    // N5.2h, OpenGL only: the same texture's render target without PreserveColorContents (its pass clears the whole
+    // N5.2h: the same texture's render target without PreserveColorContents (its pass clears the whole
     // target at its start) and its own descriptor, made when first asked for (clearingRenderTarget) and again for a
     // later generation; compatible with renderPass's (the load is the only difference). Destroyed first.
     RhiOwned<QRhiRenderPassDescriptor> clearingRenderPass;
@@ -72,10 +73,10 @@ quint64 nextTargetGeneration();
 bool createColorTarget(QRhi *rhi, const QSize &size, const QByteArray &name, ColorTarget *out, QString *error,
                        bool qtQuickTarget = false, QRhiTexture::Format format = QRhiTexture::RGBA8);
 
-// N5.2h: on OpenGL, the target's clearing render target (a pass begun on it clears the whole texture to the pass's clear
-// colour, as a full-target clearing draw did, without that draw's fragments), made for the target's generation when
-// needed; nullptr on every other backend (rule B: Vulkan clears by a draw) or when it cannot be made (`error` set once
-// for that generation, which is then not retried), and the caller clears by its draw. Render thread only.
+// N5.2h, on Vulkan since ABI 96: the target's clearing render target (a pass begun on it clears the whole texture to the
+// pass's clear colour, as a full-target clearing draw did, without that draw's fragments), made for the target's
+// generation when needed; nullptr when it cannot be made (`error` set once for that generation, which is then not
+// retried). The caller primes the texture before each pass begun on it (primeColorForClear). Render thread only.
 QRhiTextureRenderTarget *clearingRenderTarget(QRhi *rhi, ColorTarget *target, QString *error);
 
 // Rule C: on Vulkan, when the texture is not in COLOR_ATTACHMENT_OPTIMAL, records the transition into `cb` (recording,
@@ -97,21 +98,22 @@ int primeForLoad(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *const *textures,
 // many it recorded (0 off Vulkan).
 int primeResolvesForPass(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *const *textures, int count);
 
-// The same for a colour target that does not keep its contents, before every pass begun on it, on Vulkan (rule B's one
-// exception: the hidden host's Qt Quick target, cleared by Qt Quick's pass since ABI 62). QRhi begins that pass from
+// The same for colour targets a pass clears as it begins, before every such pass, on Vulkan (rule B: the hidden host's Qt
+// Quick target since ABI 62, the core's surfaces and scene targets since ABI 96). QRhi begins that pass from
 // UNDEFINED with no VK_SUBPASS_EXTERNAL dependency (defect B), and QRhi's own barrier before it ends at
 // COLOR_ATTACHMENT_OUTPUT, so the transition was unordered against the previous frame's store (synchronisation
 // validation's WRITE_AFTER_WRITE at vkCmdBeginRenderPass on every frame after the first, 19 Dec). This records, every
 // time, a barrier from every earlier write to every later stage (ALL_COMMANDS, as primeResolvesForPass) and tells QRhi
-// the layout; elsewhere nothing. True when it recorded one.
+// the layout; elsewhere nothing. Returns how many it recorded; primeColorForClear, whether it did, for one texture.
+int primeForClear(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *const *textures, int count);
 bool primeColorForClear(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *texture);
 
-// Rule C for a depth texture (N3.1, D14 point 5: depth is preserved and cleared by a draw): on Vulkan, when it is not in
+// Rule C for a depth texture (N3.1, D14 point 5) whose contents a run keeps: on Vulkan, when it is not in
 // DEPTH_STENCIL_ATTACHMENT_OPTIMAL (a capture or a later pass sampled it), records the transition with depth read and
 // write in its second scope and tells QRhi the layout; elsewhere nothing. True when it recorded one.
 bool primeDepthForLoad(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *depth);
 
-// ABI 49 (N5.3): a scene target's depth before a run begun on its depth-clearing render target, on Vulkan. That target
+// ABI 49 (N5.3): a scene target's depth before a run that clears it as it begins, on Vulkan. That run's render target
 // does not preserve depth, so QRhi gives the depth attachment initialLayout UNDEFINED and no VK_SUBPASS_EXTERNAL
 // dependency (defect B), and the run's begin transitions it unordered against the previous run's depth store (the
 // SYNC-HAZARD-WRITE-AFTER-WRITE the depth_clear round saw). This records, every time, a barrier from every earlier write

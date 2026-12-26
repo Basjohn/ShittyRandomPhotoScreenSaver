@@ -382,8 +382,7 @@ def _shaft(parameters, terms: dict, geometry: dict, animation_time: float, sea: 
     its colour times strength (the composite's ``u_shaft_colour``; zero while off), and the beams' part in the picture
     (``rays_u_fan``, ``rays_u_beams``: ``neon_rays``). While off the rays' passes draw
     nothing, but each still opens its run, and a target's first run of every record clears it (``ModeContent::recordPasses``
-    in ``native/core/src/mode_content.cpp``: the clear draw on Vulkan, the pass's clear on OpenGL; ``drawPass`` alone
-    honours ``when``), so the composite
+    in ``native/core/src/mode_content.cpp``; ``drawPass`` alone honours ``when``), so the composite
     reads a zeroed ``shafts_a``, never memory nothing wrote, even on a level made this record (checkpoint audit 13 F1,
     29 Nov: no NaN × 0)."""
     from rendering.quick.visualizer.implementation_values import parameter

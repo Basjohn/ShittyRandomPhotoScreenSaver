@@ -7,6 +7,13 @@ Rounds (each API, one hidden child process each; Vulkan under the validation lay
             with nothing in it, small and large discs over tile edges, corners and the frame's edge, radii from under a
             tile to past the neighbours looked at, one and four samples, and a card that is no whole tiles. OpenGL draws
             the whole frame both ways.
+  clears    a target cleared as its first run begins against its clearing draw (``scene_clear_draw``,
+            ``surface_clear_draw``): each clear counted by its route, every texel of the whole allocation equal, whatever
+            the first pass leaves unwritten: past a few quads, where it discards, an output it masks, all of it where it
+            draws nothing, round the content of an awkward card. The pictures before differ there: one left would show.
+  rates     a pass shaded in blocks of 2x1 and 2x2 (Vulkan) against the same one pixel by pixel, on a card of odd width
+            and height: every pixel of the scene written, the last column and row too, which a block shares with what
+            lies beyond (``srpssItemOnly``); by the rule as it was until 26 Dec they are lost.
   runs      a run whose one pass draws no instance: not opened (counted), its frame the program's without that pass, a
             later reader of the depth and of the mipped colour served; an instance drawn opens it and changes the frame.
   capture   a capture's colour with and without a reader of its depth: the same, the depth read back only with one.
@@ -57,6 +64,16 @@ layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 emission;
 void main() { colour = vec4(0.9, 0.2, 0.1, 1.0); emission = vec4(0.4); }
 """
+HOLES_FRAG = """#version 440
+layout(location = 0) out vec4 colour;
+layout(location = 1) out vec4 emission;
+void main()
+{
+    if (((int(gl_FragCoord.x) >> 2) + (int(gl_FragCoord.y) >> 2)) % 3 == 0) discard;
+    colour = vec4(0.3, 0.6, 0.1, 0.5);
+    emission = vec4(0.7);
+}
+"""
 OTHER_FRAG = """#version 440
 layout(location = 0) in vec2 vUv;
 layout(location = 0) out vec4 colour;
@@ -81,6 +98,30 @@ layout(location = 0) out vec4 colour;
 layout(binding = 1) uniform sampler2D u_scene;
 void main() { colour = vec4(texelFetch(u_scene, ivec2(gl_FragCoord.xy), 0).rgb, 1.0); }
 """
+#: All eight attachments of the clears' round, so each is one something reads and a multisampled one is resolved.
+ALL_FRAG = """#version 440
+layout(location = 0) out vec4 colour;
+layout(binding = 1) uniform sampler2D u_0;
+layout(binding = 2) uniform sampler2D u_1;
+layout(binding = 3) uniform sampler2D u_2;
+layout(binding = 4) uniform sampler2D u_3;
+layout(binding = 5) uniform sampler2D u_4;
+layout(binding = 6) uniform sampler2D u_5;
+layout(binding = 7) uniform sampler2D u_6;
+layout(binding = 8) uniform sampler2D u_7;
+void main()
+{
+    ivec2 at = ivec2(gl_FragCoord.xy);
+    colour = 0.125 * (texelFetch(u_0, at, 0)
+        + texelFetch(u_1, at, 0)
+        + texelFetch(u_2, at, 0)
+        + texelFetch(u_3, at, 0)
+        + texelFetch(u_4, at, 0)
+        + texelFetch(u_5, at, 0)
+        + texelFetch(u_6, at, 0)
+        + texelFetch(u_7, at, 0));
+}
+"""
 FACE_FRAG = """#version 440
 // Face %(face)d: a pattern that turns with u_turn.
 layout(location = 0) in vec2 vUv;
@@ -89,6 +130,17 @@ layout(std140, binding = 18) uniform Face { float u_turn; };
 void main()
 {
     colour = vec4(fract(vUv * 3.0 + u_turn), 0.15 * float(%(face)d) + 0.1 * u_turn, 1.0);
+}
+"""
+#: A pass that keeps to the scene's own pixels by the shaders' shared rule (``conventions.py``), and by the rule as it was.
+ITEM_FRAG = """#version 440
+layout(location = 0) out vec4 colour;
+layout(std140, binding = 18) uniform Item { vec4 u_scene_item; vec2 u_target_px; };
+%(conventions)s
+void main()
+{
+    srpssItemOnly(u_scene_item.zw, u_target_px);
+    colour = vec4(1.0);
 }
 """
 LATTICE = 24
@@ -129,8 +181,15 @@ def bake(folder: Path, rounds: tuple[str, ...]) -> dict:
     import post_stages
     import probe_rings
 
-    texts = {"quads.vert": QUADS_VERT, "quads.frag": QUADS_FRAG, "other.frag": OTHER_FRAG, "read.frag": READ_FRAG,
-             "look.frag": LOOK_FRAG, "band.frag": BAND_FRAG, "show.frag": SHOW_FRAG,
+    from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL, SRPSS_TARGET_CLIP_GLSL
+
+    rule = "return p.x > viewport.x || p.y > viewport.y;"
+    if SRPSS_TARGET_CLIP_GLSL.count(rule) != 1:
+        raise ValueError("the rule of the scene's own pixels has another form: say here what it must not be")
+    own = SRPSS_CONVENTIONS_FRAGMENT_GLSL + "#define SRPSS_SCENE_ITEM_ONLY\n" + SRPSS_TARGET_CLIP_GLSL
+    texts = {"item.frag": ITEM_FRAG % {"conventions": own}, "item_was.frag": ITEM_FRAG % {"conventions": own.replace(rule, rule.replace(">", ">="))},
+             "quads.vert": QUADS_VERT, "quads.frag": QUADS_FRAG, "holes.frag": HOLES_FRAG, "other.frag": OTHER_FRAG, "read.frag": READ_FRAG,
+             "look.frag": LOOK_FRAG, "all.frag": ALL_FRAG, "band.frag": BAND_FRAG, "show.frag": SHOW_FRAG,
              "wave.vert": WAVE_VERT % {"index": ""},
              "wave_index.vert": WAVE_VERT % {"index": " + vec3(float(gl_VertexIndex) * 0.01)"},
              "wave.frag": WAVE_FRAG, **{f"face{f}.frag": FACE_FRAG % {"face": f} for f in range(6)}}
@@ -223,6 +282,91 @@ def round_tiles(bench: Bench) -> dict:
     finally:
         for run, _passes in programs.values():
             run.__exit__()
+    return {"pass": all(checks.values()), "checks": checks, "facts": facts}
+
+
+def round_clears(bench: Bench) -> dict:
+    from rendering.native.mode import ModePass, ModeTarget, PassGeometry, PassOutput, PassSampler, TargetAttachment
+
+    packs, one, zero = bench.packs, (1.0, 1.0, 1.0, 1.0), (0.0, 0.0, 0.0, 0.0)
+    both = (PassOutput(True, "replace"), PassOutput(True, "replace"))
+
+    def target(name, first, second, samples, **more):
+        return ModeTarget(name, (TargetAttachment("colour", "rgba16f", clear=first),
+                                 TargetAttachment("emission", "rgba16f", clear=second)), samples=samples, **more)
+
+    def drawn(name, frag, onto, count, outputs=both, blend="replace", **more):
+        return ModePass(name, packs[frag], blend, target=onto, outputs=outputs, geometry=PassGeometry(
+            packs["quads.vert"], topology="triangle_strip", vertices=4, instances=count), **more)
+
+    checks, facts = {}, {}
+    for card in ((83, 47), CARD):
+        for samples in (1, 4):
+            targets = (target("some", one, one, samples, depth=True), target("masked", zero, zero, samples),
+                       target("none", one, one, samples), target("two", one, zero, samples))
+            passes = (drawn("some", "holes.frag", "some", "u_quads", outputs=(PassOutput(True, "premultiplied"),) * 2,
+                            depth_test="less", depth_write=True),
+                      drawn("masked", "quads.frag", "masked", "u_quads", outputs=(PassOutput(True, "replace"), PassOutput(False))),
+                      drawn("none", "quads.frag", "none", "u_none"), drawn("two", "quads.frag", "two", "u_quads"),
+                      ModePass("show", packs["all.frag"], "replace", samplers=tuple(
+                          PassSampler(f"u_{k}", f"{t.name}.{a.name}", "nearest")
+                          for k, (t, a) in enumerate((t, a) for t in targets for a in t.colour))))
+            few, many = {"u_quads": 1, "u_none": 0}, {"u_quads": 3, "u_none": 3}
+            got, counts = {}, {}
+            with Run(bench, passes, targets, few, card=card) as run:
+                for route, by_draw in (("pass", False), ("draw", True)):
+                    psc._controls(bench.core, ("scene_clear_draw", "surface_clear_draw"), by_draw)
+                    try:
+                        got[route, "many"] = run.read(many)
+                        names = [f"mode_{what}_{how}_clears" for what in ("scene", "surface") for how in ("pass", "draw")]
+                        before = [bench.live(n) for n in names]
+                        got[route, "few"] = run.read(few)
+                        counts[route] = [int(bench.live(n) - b) for n, b in zip(names, before)]
+                    finally:
+                        psc._controls(bench.core, ("scene_clear_draw", "surface_clear_draw"), False)
+            label = f"{card[0]}x{card[1]}_{samples}x"
+            found = same(got["pass", "few"], got["draw", "few"])
+            stale = same(got["pass", "many"], got["pass", "few"])["differ"]
+            facts[label] = {"few": found, "stale_would_show_in": stale, "clears": counts}
+            checks[f"{label}_same_texels"] = found["compared"] >= 9 and not found["differ"] \
+                and not same(got["pass", "many"], got["draw", "many"])["differ"]
+            checks[f"{label}_a_clear_lost_would_show"] = {"some.colour", "masked.colour", "none.colour", "two.colour"} <= set(stale)
+            scene_pass, scene_draw, surface_pass, surface_draw = counts["pass"]
+            records = surface_pass
+            # One clear a target and record: by the pass but for two unlike clears, and Vulkan's samples.
+            by_draw = records * (4 if samples > 1 and bench.vulkan else 1)
+            checks[f"{label}_each_target_is_cleared_once"] = records > 0 and surface_draw == 0 \
+                and (scene_pass, scene_draw) == (4 * records - by_draw, by_draw)
+            checks[f"{label}_and_by_its_draw_under_the_control"] = counts["draw"][0] == counts["draw"][2] == 0 \
+                and counts["draw"][1] == 4 * counts["draw"][3] > 0
+    return {"pass": all(checks.values()), "checks": checks, "facts": facts}
+
+
+def round_rates(bench: Bench) -> dict:
+    import numpy as np
+
+    from rendering.native.mode import ModePass, ModeTarget, PassSampler, TargetAttachment
+
+    def written(frag: str, rate: str | None, samples: int, card) -> "np.ndarray":
+        targets = (ModeTarget("scene", (TargetAttachment("colour", "rgba16f"),), samples=samples),)
+        passes = (ModePass("item", bench.packs[frag], "replace", target="scene", shading_rate=rate),
+                  ModePass("look", bench.packs["look.frag"], "replace", samplers=(PassSampler("u_scene", "scene.colour", "nearest"),)))
+        with Run(bench, passes, targets, {}, card=card) as run:
+            return np.asarray(run.read()["scene.colour"]["array"])[..., 0] > 0.999
+
+    checks, facts = {}, {}
+    for card in ((83, 47), (84, 48)):
+        for samples in (1, 2):
+            label = f"{card[0]}x{card[1]}_{samples}x"
+            fine = written("item.frag", None, samples, card)
+            facts[label] = {"fine": int(fine.sum())}
+            checks[f"{label}_pixel_by_pixel_it_is_the_scene"] = int(fine.sum()) == card[0] * card[1]
+            for rate in ("2x1", "2x2"):
+                now, was = (int((fine & ~written(frag, rate, samples, card)).sum()) for frag in ("item.frag", "item_was.frag"))
+                facts[label][rate] = {"left_out": now, "by_the_rule_as_it_was": was}
+                checks[f"{label}_{rate}_leaves_nothing_out"] = now == 0
+                if card[0] % 2:
+                    checks[f"{label}_{rate}_control_the_old_rule_does"] = was >= card[1]
     return {"pass": all(checks.values()), "checks": checks, "facts": facts}
 
 
@@ -521,7 +665,7 @@ def round_numbers(bench: Bench) -> dict:
 
 HARNESS = round_harness.Harness(
     script=Path(__file__).resolve(), doc=__doc__, title="SPARED WORK", evidence="spared_work", bake=bake,
-    rounds={"tiles": (round_tiles, APIS), "runs": (round_runs, APIS), "capture": (round_capture, APIS),
+    rounds={"tiles": (round_tiles, APIS), "clears": (round_clears, APIS), "rates": (round_rates, ("vulkan",)), "runs": (round_runs, APIS), "capture": (round_capture, APIS),
             "levels": (round_levels, APIS), "resolves": (round_resolves, APIS), "weld": (round_weld, APIS),
             "numbers": (round_numbers, APIS)})
 

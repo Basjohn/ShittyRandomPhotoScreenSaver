@@ -29,9 +29,9 @@ QT_DEFECTS = {
     "B": "SYNC-HAZARD-WRITE-AFTER-WRITE at vkCmdBeginRenderPass: QRhiVulkan::createOffscreenRenderPass gives a texture "
          "target without PreserveColorContents initialLayout UNDEFINED and no VK_SUBPASS_EXTERNAL dependency, so the "
          "pass's layout transition is unordered against the previous frame's storeOp. Excused only in phases named "
-         "'discard' (the evidence hosts that do not preserve); every core target preserves (native/core/src/targets.h) "
-         "but the hidden host's Qt Quick target (ABI 62: Qt Quick's pass clears it), which the host primes before every "
-         "frame's Qt Quick pass (targets.cpp primeColorForClear; never excused, 19 Dec). "
+         "'discard' (the evidence hosts that do not preserve); the core primes every target whose pass clears it as it "
+         "begins (native/core/src/targets.h rule B, targets.cpp primeForClear: the hidden host's Qt Quick target since "
+         "ABI 62, a mode's surface and its scene targets of one sample since ABI 96), and none of them is excused. "
          "A resolve attachment has the same UNDEFINED initial layout whatever the flags: the core orders a scene "
          "target's resolves before every run (targets.cpp primeResolvesForPass, N3.1 audit 2 H1).",
     "C": "SYNC-HAZARD-READ-AFTER-WRITE at vkCmdBeginRenderPass (loadOp LOAD): QRhiVulkan's pass resource tracker "

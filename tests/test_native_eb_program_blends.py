@@ -39,12 +39,13 @@ def _control_module():
     """The program with its backdrop colour declared plain "replace" again (the pre-fix declaration)."""
     source = Path(ebp.__file__).read_text(encoding="utf-8")
     old = 'outputs=(PassOutput(True, replace), PassOutput(True, light))'
-    assert source.count(old) == 1
+    before, backdrop, after = source.partition('ModePass("backdrop",')
+    assert backdrop and old in after
     copy = types.ModuleType(ebp.__name__ + "_control")
     copy.__file__ = ebp.__file__
     sys.modules[copy.__name__] = copy
     try:
-        exec(compile(source.replace(old, 'outputs=(PassOutput(True, "replace"), PassOutput(True, light))'),
+        exec(compile(before + backdrop + after.replace(old, 'outputs=(PassOutput(True, "replace"), PassOutput(True, light))', 1),
                      ebp.__file__, "exec"), copy.__dict__)
     finally:
         sys.modules.pop(copy.__name__, None)

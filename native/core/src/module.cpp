@@ -1105,12 +1105,12 @@ PyObject *composite_live(PyObject *, PyObject *)
     o.insert(QStringLiteral("mode_texture_image_bytes"), double(textures.imageBytes));
     o.insert(QStringLiteral("mode_texture_uploads"), double(textures.uploads));
     o.insert(QStringLiteral("mode_texture_chains"), double(textures.chains)); // ABI 35: the box kernel's item chains
-    // N5.2h: the mode surfaces' clears at a record's first surface run (or its only clear): by the pass's own clear
-    // (OpenGL), or by the full-triangle clearing draw (Vulkan, rule B; the control surface_clear_draw).
+    // N5.2h: the mode surfaces' clears at a record's first surface run (or its only clear): by the pass's own clear, or
+    // by the full-triangle clearing draw (the control surface_clear_draw).
     o.insert(QStringLiteral("mode_surface_pass_clears"), double(textures.surfacePassClears));
     o.insert(QStringLiteral("mode_surface_draw_clears"), double(textures.surfaceDrawClears));
-    // N5.2h: the scene targets' first runs, cleared by the pass's own clear (OpenGL, a pass-clearable declaration) or
-    // by their clearing draw (Vulkan, a cube or transparency target; the control scene_clear_draw).
+    // N5.2h: the scene targets' first runs, cleared by the pass's own clear or by their clearing draw (what
+    // scenePassClearColour refuses; the control scene_clear_draw).
     o.insert(QStringLiteral("mode_scene_pass_clears"), double(textures.scenePassClears));
     o.insert(QStringLiteral("mode_scene_draw_clears"), double(textures.sceneDrawClears));
     // N5.7b: the backdrop items, their pyramids and the pyramids' QRhi objects, and the builds recorded.
@@ -3352,14 +3352,15 @@ PyObject *scene_target_clamp(PyObject *, PyObject *args)
 }
 
 // N5.2h (audit): the pure pass-clear rule (scenePassClearColour, GPU-free) for each scene target a program declares,
-// at `samples` (the effective count) or, when it is 0, at each declaration's own request.
+// at `samples` (the effective count) or, when it is 0, at each declaration's own request; Vulkan's rule, or OpenGL's.
 PyObject *scene_target_pass_clear(PyObject *, PyObject *args)
 {
     const char *json = "";
     Py_ssize_t length = 0;
     PyObject *packs = nullptr;
     int samples = 0;
-    if (!PyArg_ParseTuple(args, "s#O|i", &json, &length, &packs, &samples))
+    int opengl = 0;
+    if (!PyArg_ParseTuple(args, "s#O|ip", &json, &length, &packs, &samples, &opengl))
         return nullptr;
     srpss_core::ModeProgram program;
     if (!programArgument(json, length, packs, &program))
@@ -3367,7 +3368,7 @@ PyObject *scene_target_pass_clear(PyObject *, PyObject *args)
     QJsonObject out;
     for (const srpss_core::TargetDeclaration &decl : program.targets) {
         QColor colour;
-        if (srpss_core::scenePassClearColour(decl, samples > 0 ? samples : decl.samples, &colour))
+        if (srpss_core::scenePassClearColour(decl, samples > 0 ? samples : decl.samples, !opengl, &colour))
             out.insert(QString::fromLatin1(decl.name),
                        QJsonArray { double(colour.redF()), double(colour.greenF()), double(colour.blueF()),
                                     double(colour.alphaF()) });

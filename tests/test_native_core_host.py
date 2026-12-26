@@ -196,8 +196,12 @@ def quick_target_prime_problems(host: str, targets: str) -> list[str]:
     pass clears it): every frame's Qt Quick pass begins from UNDEFINED, so it must follow an always-recorded
     ALL_COMMANDS colour barrier (the WRITE_AFTER_WRITE every hidden-host frame after the first raised, 19 Dec)."""
     problems = []
-    prime = _function_body(targets, "bool primeColorForClear(")
-    if "colourBarriers(rhi, cb, &texture, 1, true, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT," not in prime:
+    # One barrier for all that begins from UNDEFINED (ABI 96): resolves, cleared scene targets, cleared colour targets.
+    if "return primeForClear(rhi, cb, &texture, 1) == 1;" not in _function_body(targets, "bool primeColorForClear(") \
+            or "return primeResolvesForPass(rhi, cb, textures, count);" not in _function_body(targets, "int primeForClear("):
+        problems.append("the clear is not primed as a resolve is")
+    prime = " ".join(_function_body(targets, "int primeResolvesForPass(").split())
+    if "qMin(kArrayBarriers, count - start), true, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT," not in prime:
         problems.append("the barrier is not recorded every time into every later stage")
     if "VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT" not in prime:
         problems.append("the barrier does not make the target visible to every later access")
@@ -214,13 +218,13 @@ def test_the_hidden_hosts_quick_pass_is_primed_against_defect_b():
     host = (CORE / "src" / "host_adapter.cpp").read_text(encoding="utf-8")
     targets = (CORE / "src" / "targets.cpp").read_text(encoding="utf-8")
     assert quick_target_prime_problems(host, targets) == []
-    # Controls: the barrier only when the layout differs (rule C's), its second scope the colour output alone, the call
-    # dropped, the call moved after Qt Quick's pass.
-    assert quick_target_prime_problems(host, targets.replace("colourBarriers(rhi, cb, &texture, 1, true,",
-                                                             "colourBarriers(rhi, cb, &texture, 1, false,"))
-    assert quick_target_prime_problems(host, targets.replace(
-        "&texture, 1, true, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,",
-        "&texture, 1, true, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,"))
+    # Controls: the barrier only when the layout differs (rule C's), its second scope the colour output alone, another
+    # barrier for the clear, the call dropped, the call moved after Qt Quick's pass.
+    for old, new in (("count - start), true,", "count - start), false,"),
+                     ("VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,", "VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,"),
+                     ("return primeResolvesForPass(rhi, cb, textures, count);", "return primeForLoad(rhi, cb, textures, count);")):
+        assert targets.replace(old, new) != targets
+        assert quick_target_prime_problems(host, targets.replace(old, new))
     assert quick_target_prime_problems(host.replace(_QUICK_PRIME_CALL, ""), targets)
     moved = host.replace(_QUICK_PRIME_CALL, "").replace("s.control->render();",
                                                         "s.control->render();\n" + _QUICK_PRIME_CALL)

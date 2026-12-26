@@ -543,4 +543,9 @@
 //    textures, made ready for those stages. stage_control's time_scene_run_parts times a run's passes on Vulkan too, a
 //    depth-only first run as the part "run_depth". DLSS is refused where the device was made without an extension NGX
 //    asks for, with the extension's name (upscalers.h). Backward compatible for a program.
-#define SRPSS_NATIVE_CORE_ABI 95
+// 96 (Docs/Tasks/Performance.md, "Upscalers that do not save", 26 Dec): on Vulkan too a mode's surface, and a scene target
+//    of one sample whose clears are one colour of 0s and 1s, is cleared by its first run's pass instead of by a draw over
+//    its whole allocation (targets.h rule B; scene_targets.h scenePassClearColour; scene_target_pass_clear(program, packs,
+//    samples, opengl) answers Vulkan's rule unless asked for OpenGL's). An upscale step's out may be a target no pass
+//    drew into before it, when the step writes all of it (one attachment, no depth). Backward compatible for a program.
+#define SRPSS_NATIVE_CORE_ABI 96

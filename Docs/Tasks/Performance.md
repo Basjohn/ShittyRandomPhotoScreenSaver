@@ -81,8 +81,51 @@ Context
 
     At real size the lead could not tell it from the full rate; at 3x the glitter is softer. Without VRS both upscalers
     save; with it only FSR does, and only at the corner.
-  - [ ] The passes that only feed the upscaler are timed one by one in both modes and made as cheap as they can be (at
-        work, 26 Dec).
+  - [x] **Where the time goes, pass by pass** (26 Dec; whole frame at 3840x2160, preset 1, VRS on, every form in one
+        process and drawn in turn, the mean of the least one in fifty):
+
+    | Scene | Native | DLSS | FSR | DLSS's own step, FSR's | The smaller picture saves |
+    | --- | --- | --- | --- | --- | --- |
+    | Rain, corner | 3.13 ms | 3.24 ms | 2.81 ms | 1.03, .61 ms | 1.25 ms |
+    | Rain, alley | 2.43 ms | 2.92 ms | 2.55 ms | 1.07, .69 ms | .90 ms |
+    | Bubble, no kelp | 2.50 ms | 3.04 ms | 2.53 ms | .95, .44 ms | .65 ms |
+    | Bubble, kelp | 3.78 ms | 3.69 ms | 3.30 ms | 1.01, .63 ms | 1.35 ms |
+
+    **Why DLSS cannot win where Native is this cheap:** its own step takes .95 to 1.07 ms at 4K whatever the scene, and
+    with VRS the smaller picture saves about as much or less. That step is NVIDIA's; we ask nothing extra of it (no
+    exposure made for us, no sharpening, no masks). The rest it adds is ours and small: the motion .15 ms in the rain,
+    the open water .07. FSR's step costs about half and mostly pays.
+  - [~] **Three exact cuts, for every Render Method** (26 Dec). Before and now, measured as above, the card held by
+        nothing else; the pictures are equal to the pixel in all four scenes under all three, at 3840x2160 and 1531x867:
+
+    | Scene | Native | DLSS | FSR | Now against Native: DLSS, FSR |
+    | --- | --- | --- | --- | --- |
+    | Rain, corner | 3.34 to 3.20 ms | 3.47 to 3.22 ms | 3.06 to 2.79 ms | +.02, -.41 ms |
+    | Rain, alley | 2.62 to 2.51 ms | 3.11 to 2.93 ms | 2.73 to 2.54 ms | +.42, +.03 ms |
+    | Bubble, no kelp | 2.51 to 2.24 ms | 3.06 to 2.73 ms | 2.53 to 2.21 ms | +.49, -.03 ms |
+    | Bubble, kelp | 3.78 to 3.49 ms | 3.69 to 3.19 ms | 3.30 to 2.80 ms | -.29, -.68 ms |
+
+    - *Clears* (ABI 96): a target of one sample is cleared as its first pass begins, no longer by a draw over all of it.
+      .09 to .14 ms under Native, .12 to .20 under an upscaler. Nothing is left uncleared, so no pass has to promise
+      that it covers everything. Waveform, Oscilloscope, Bubble, Neon Lake's shafts and every mode's own surface go the
+      same way.
+    - *`lift`*, the small picture enlarged before an upscaler overwrote it, is gone from Concrete Rain (about .04 ms).
+      What it still did, the picture's edge beyond the card where the glow reads, `open` does now.
+    - *Extruded Bubble's near layer* is drawn and spread only while a body stands in it (`near_layer_holds`, in
+      `extruded_bubble_values.py`): .18 ms under Native, .12 under an upscaler, for .05 to .07 ms of the processor. It
+      is in the Bubble's rows above. Only whole glass with no Atmosphere and no frost has the layer, among the shipped
+      presets Night Water; there it was empty in 59 to 74 % of the frames of three songs, for up to 17 seconds on end.
+  - [ ] **Left alone, with their price:**
+    - *The motion pass ended early where nothing moves:* .01 ms in the rain, .04 in the Bubble.
+    - *A second sample under an upscaler:* there is none, and the edges are as smooth as Native's at 3x. Native's own
+      second sample costs .45 ms with kelp and .30 without.
+    - *Kelp edges under an upscaler:* there are none; drawn after it they cost .12 ms (DLSS) and .11 (FSR) and were no
+      better at 3x.
+    - *Only enlarged, no upscaler:* Bubble without kelp would take 2.03 ms.
+    - Saying where the bodies end to the motion pass made it slower (+.03 ms).
+  - [~] **Found with it and mended:** on a card of odd width Extruded Bubble's last column stayed dark wherever VRS
+        shades in blocks of two, one pixel under Native and up to three under an upscaler (`conventions.py`,
+        `srpssItemOnly`, by which Waveform's floor is drawn too). Held by `spared_work_check.py --rounds rates`.
   - [ ] Waveform has no upscaler: ruled out on 19 Dec at 0.9 ms a picture at 4K. With its stones it is at 5 ms, so the
     question is open again, after the stones' own cut.
   - [x] Settings' words on Render Method say what it does and promise no speed (26 Dec).
@@ -200,16 +243,18 @@ is historical. Separate runs do not establish the cause of the difference.
 - [ ] **Pixel-identical cut candidates from the 18 Dec survey** (operator, 18 Dec: "document any other potential cuts
   you eyeball as you work"; per pass at display-wide 4K, D1 hidden, `live_check/20261218_*`). Waveform: the scene's
   reload around the transparency run (its own render pass borrows the scene's emission and depth), the Vulkan clear draw
-  at the scene's first run (a whole 4K 2x draw where a pass clear would do), the floor pre-pass (0.9 ms), the floor's
-  fog volume read twice. Neon Lake: the basin surface, about a third of the scene run (shader work; the sky behind the
-  basin read as not worth its marking, `shockwave_grid/live_check/20261218_neon_abl_*`, while the clock ramped:
-  overturned on 21 Dec by the [waste audit](Vulkan_Waste_Audit.md), and landed as its finding 4). Extruded Bubble: the
-  shafts' light-grid march (fewer steps where the grid is empty). Landed from the same survey: Waveform's sky after its
-  floor (-8.3 %), the VRS toggles (Waveform's floor 2x1; Extruded Bubble's shafts 2x2, backdrop and kelp rock 2x1),
-  Extruded Bubble's defocus sprite cull ([Upscalers_DLSS_FSR](../Guides/Upscalers_DLSS_FSR.md)). Tried and dropped: a
-  stencil mark for the transparency resolve (identical, no saving), Extruded Bubble's near-layer gate (identical, never
-  closed live), the defocus gather's tile skip or scissor (at most 1.3 ms once the sprites were culled; landed on 21 Dec
-  as the [waste audit](Vulkan_Waste_Audit.md)'s finding 3, since the layer is often empty).
+  at the scene's first run (a whole 4K 2x draw where a pass clear would do; since ABI 96 the pass clears a scene of one
+  sample, one of several keeps the draw), the floor pre-pass (0.9 ms), the floor's fog volume read twice. Neon Lake: the
+  basin surface, about a third of the scene run (shader work; the sky behind the basin read as not worth its marking,
+  `shockwave_grid/live_check/20261218_neon_abl_*`, while the clock ramped: overturned on 21 Dec by the [waste
+  audit](Vulkan_Waste_Audit.md), and landed as its finding 4). Extruded Bubble: the shafts' light-grid march (fewer
+  steps where the grid is empty). Landed from the same survey: Waveform's sky after its floor (-8.3 %), the VRS toggles
+  (Waveform's floor 2x1; Extruded Bubble's shafts 2x2, backdrop and kelp rock 2x1), Extruded Bubble's defocus sprite
+  cull ([Upscalers_DLSS_FSR](../Guides/Upscalers_DLSS_FSR.md)). Tried and dropped: a stencil mark for the transparency
+  resolve (identical, no saving), Extruded Bubble's near-layer gate (identical, never closed live; one that asks the
+  glass's own rule is shut for most of a song, 26 Dec, [above](#upscalers-that-do-not-save)), the defocus gather's tile
+  skip or scissor (at most 1.3 ms once the sprites were culled; landed on 21 Dec as the [waste
+  audit](Vulkan_Waste_Audit.md)'s finding 3, since the layer is often empty).
 
 ## 8.0 Shared per-frame work
 
@@ -222,9 +267,10 @@ is historical. Separate runs do not establish the cause of the difference.
   - [ ] Round 2 residuals (8.6 folded in, same mechanism; exact lobe sharing and opaque-cover rejection are landed; the
     time outside the timed command buffer is attributed, 7 Dec above: ~0.35 ms, and the window is composed by GDI copy,
     not flipped as 29 Nov's DWM reading suggested): (b) every full-screen 4K layer that is static or hidden between
-    Visualizer frames: skip what the mode's output covers opaquely (exact), fold static layers, drop clears a pass fully
-    overwrites (exact); (c) any further provably exact Devcurve per-pixel cut after the landed shared-lobe sampling; a
-    2x2 lobe skip is lossy and waits for 8.9. No mode is "too complex" for a 4090: every figure is our code's.
+    Visualizer frames: skip what the mode's output covers opaquely (exact), fold static layers (the clears that a pass
+    overwrites cost nothing measurable since ABI 96); (c) any further provably exact Devcurve per-pixel cut after the
+    landed shared-lobe sampling; a 2x2 lobe skip is lossy and waits for 8.9. No mode is "too complex" for a 4090: every
+    figure is our code's.
   - [ ] Composite zero-texel discard (built, merged with step 6): its `native_stream_player` identity run; the live A/B
     goes with 8.0's next D1 take.
   - [ ] Lever (c), the mode straight into Qt's pass instead of through the 4K RGBA8 surface (a rounding change that

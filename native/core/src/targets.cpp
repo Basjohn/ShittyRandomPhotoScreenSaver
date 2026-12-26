@@ -83,12 +83,12 @@ bool createColorTarget(QRhi *rhi, const QSize &size, const QByteArray &name, Col
 
 QRhiTextureRenderTarget *clearingRenderTarget(QRhi *rhi, ColorTarget *target, QString *error)
 {
-    if (!rhi || !target || !target->isValid() || rhi->backend() != QRhi::OpenGLES2)
+    if (!rhi || !target || !target->isValid())
         return nullptr;
     if (target->clearingRenderTargetObject && target->clearingGeneration == target->generation)
         return target->clearingRenderTargetObject.get();
     if (target->clearingFailedGeneration != 0 && target->clearingFailedGeneration == target->generation)
-        return nullptr;                       // failed for this generation: the draw clears until the next one
+        return nullptr;                       // failed for this generation: not asked for again until the next one
     // Another generation (a new texture, or the same one resized in place): the old framebuffer is not reused.
     target->clearingRenderTargetObject.reset();
     target->clearingRenderPass.reset();
@@ -289,11 +289,15 @@ int primeResolvesForPass(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *const *t
     return primed;
 }
 
+int primeForClear(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *const *textures, int count)
+{
+    // A resolve attachment and a cleared one begin alike (from UNDEFINED, with no dependency): the same barrier.
+    return primeResolvesForPass(rhi, cb, textures, count);
+}
+
 bool primeColorForClear(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *texture)
 {
-    // ALL_COMMANDS in the second scope, as primeResolvesForPass's: the pass's own layout transition is ordered after it.
-    return colourBarriers(rhi, cb, &texture, 1, true, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                          VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT) == 1;
+    return primeForClear(rhi, cb, &texture, 1) == 1;
 }
 
 namespace {

@@ -590,13 +590,13 @@ def test_an_upscaler_gets_the_street_alone_and_what_moves_by_itself_is_drawn_aft
     built = packs(NAMES[0])
     plain = program.program(built, (640, 360), 192)
     names = [p.name for p in plain["passes"]]
-    assert not {"motion", "lift", "upscale", "open"} & set(names)                                  # Native: nothing of it
+    assert not {"motion", "upscale", "open"} & set(names)                                  # Native: nothing of it
     assert not any(t.scale for t in plain["targets"])
     for method in ("dlss", "fsr"):
         made = program.program(built, (640, 360), 192, method)
         passes, targets = {p.name: p for p in made["passes"]}, {t.name: t for t in made["targets"]}
         order = list(passes)
-        assert [n for n in order if n not in ("motion", "lift", "upscale", "open")] == names
+        assert [n for n in order if n not in ("motion", "upscale", "open")] == names
         step = passes["upscale"]
         assert (step.method, step.camera) == (method, "motion.u_street_lens")
         assert targets["wet"].scale == targets["motion"].scale == program.SCALE and targets["under"].scale is None
@@ -1471,6 +1471,40 @@ def test_each_upscaler_draws_the_same_street(native_core):
     for method in ("DLSS", "FSR"):
         assert abs(shown[method].mean() - level) < 0.1 * level, method
         assert np.abs(shown[method] - shown["Native"]).mean() < 0.3 * level, method
+
+
+@pytest.mark.parametrize("method", ("DLSS", "FSR"))
+def test_the_upscaled_street_goes_on_past_the_card_as_its_own_edge(native_core, method):
+    """An upscaler writes the card's pixels and no more, and the picture it writes to is larger, made in whole steps of 64. The
+    glow is spread from all of it: with nothing beyond the card the first rows of the street lost up to 22 levels of theirs."""
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    size, capture = (500, 300), NativeFrameCapture()
+    native_core.module.stage_control("upscale_wait_ready", True)
+    try:
+        def drawn(step):
+            snapshot = _snapshot(_parameters(scene3d_detail="Performance", scene3d_render_method=method), tuple(map(float, size)), time=5.0 + step / 90.0, loud=0.5)
+            capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)
+            return capture.route._content.item
+
+        for step in range(4):
+            drawn(step).read_targets()
+        held = next(p for p in (drawn(step).target_pixels() for step in range(4, 12)) if p is not None)
+        under = next(p for p in held if p["name"] == "under.colour")
+    finally:
+        native_core.module.stage_control("upscale_wait_ready", False)
+        capture.close()
+    wide, high = under["size"]
+    picture = np.frombuffer(under["data"], np.float16).reshape(high, -1, 4)[:, :wide].astype(np.float32)
+    assert (wide, high) == (512, 320)
+    beside, beyond = picture[-size[1]:, size[0]:], picture[:-size[1]]                        # the card stands at the left, at the last rows
+    assert beside.shape[1] == 12 and beyond.shape[0] == 20
+    assert (beside[..., 3] == 1.0).all() and (beyond[..., 3] == 1.0).all()                   # cleared alone it is 0
+    assert (beyond[..., :3] == beyond[-1:, :, :3]).all() and (beside[..., :3] == beside[:, :1, :3]).all()
+    edge = picture[-size[1], :size[0], :3]
+    assert 0.8 < beyond[-1, :size[0], :3].mean() / edge.mean() < 1.25                       # as bright as the row it goes on from
 
 
 def test_a_spectrum_whose_block_is_not_known_yet_is_read_as_the_reference_block():
