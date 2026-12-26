@@ -171,13 +171,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
        form. The operator sees it at that point. Six rounds built (branch `worktree-agent-a40fcb30a7cf1f6e4`, off in
-       every preset): one place from every side since the fifth, ice with light in it since the sixth. What is missing
-       is form (few thick floes that hang down, not a flat cracked field), the mock's fall of light away from the sun
-       (the lead's own number flattened it), and pale clear lumps instead of blue stones. The seventh, the same
-       builder's, is one place at last, from every angle (Visual Auditor 5 of 10, before 4), but leaves open water
-       between its floes and nothing before the sun; the eighth closes the ceiling first and stops for the lead's look,
-       then the shafts from its leads, disturbed water round the lumps, currents. Verdicts, numbers and order:
-       `AUDIT.md` and `BRIEF_round_seven.md` in
+       every preset): one place from every side since the fifth, ice with light in it since the sixth. The seventh gave
+       it weight, the mock's fall of light and pale lumps; the eighth closed the ice over the whole surface with the sun
+       behind it, from every angle, but it reads as rock or silk (Visual Auditor 5 of 10, the lead 7). The ninth draws
+       the plates and ridges as real bodies with mesh shaders and [makes the shared mesh work better on the
+       way](Docs/Tasks/Design/N6_7_Mesh.md#the-ice-its-second-use), core changes included (operator, 26 Dec: it was
+       always meant so; the height map gave folds and stays only as the thin ice behind them), first in a small study;
+       then thickness told by light and a pattern that moves with the ice. Then the shafts from the leads, disturbed
+       water round the lumps, currents. Verdicts, numbers and order: `AUDIT.md` and `BRIEF_round_seven.md` in
        `.claude/worktrees/agent-a40fcb30a7cf1f6e4/.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_six`,
        the look at the form in `20261226_whole_scene_seven` beside it; the operator's words to the builder of round
        three: `AUDIT.md` in `20261226_whole_scene_three` in

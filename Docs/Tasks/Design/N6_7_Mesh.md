@@ -4,14 +4,15 @@
 
 The checklist for dense procedural geometry using Vulkan mesh shaders (the last of step 10's primitives), proved by a
 native harness. It verifies capability plumbing and refusal, adds mesh and task shader compilation, owns the pipeline
-inside the existing frame graph, and runs a deterministic triangle-count scene. Waveform's stones use it, and Concrete
-Rain may.
+inside the existing frame graph, and runs a deterministic triangle-count scene. Waveform's stones use it, the ice
+ceiling's plates are next (26 Dec), and Concrete Rain may.
 
 ## Index
 
 - [Scope and status](#scope-and-status)
 - [How the core draws one](#how-the-core-draws-one)
 - [Stones, its first use](#stones-its-first-use)
+- [The ice, its second use](#the-ice-its-second-use)
 - [Proofs owed with a mode](#proofs-owed-with-a-mode)
 - [New-mode views after harness admission](#new-mode-views-after-harness-admission)
 
@@ -63,8 +64,9 @@ Lead, 22 Dec, before code.
   it with the `shaderc` of an installed Blender or Vulkan SDK and commits the SPIR-V, with its source's hash, beside the
   `.qsb` files. No build and no user needs the compiler, and Linux ships the same bytes.
 - **Refusals.** The core reads the SPIR-V before a pipeline is made: its stage, workgroup size and outputs against the
-  device's limits, its bindings against the fragment's. On a device without mesh shaders the pass draws its ordinary
-  vertex form, which every mesh pass must have.
+  device's limits, its bindings against the fragment's. A new mesh pass gets no second, vertex-drawn form ([one version
+  of everything](../../Guardrails.md#non-negotiable-boundaries), operator, 26 Dec). The stones have one, which OpenGL
+  draws: it stays and keeps working.
 
 ## Stones, its first use
 
@@ -97,14 +99,29 @@ it.
   the mirror for each pixel. Next to try: the noise from the floor's own maps, and one mirror read for the three soft
   ones.
 
+## The ice, its second use
+
+Operator, 26 Dec: "The ice surface was *always* supposed to use mesh shaders and enhance our mesh shader work." So the
+ceiling of [Extruded Bubble's ice](N6_8_Frost.md#whole-scene-first) is judged on two things: its picture, and what every
+later mesh gets from it.
+
+- [ ] **The ceiling's plates and ridges are mesh shader bodies.** The height map stays as the thin ice behind them.
+- [ ] **One shared body.** Cutting by planes, worn edges, tiles with their culling, fineness by size on screen and
+  nearest-first order become one text without a mode's name. Stones and ice both use it; the stones' picture stays.
+- [ ] **The core learns what the ice asks for.** Its builder lists what a mesh pass cannot do today with what each would
+  bring in picture or time (first candidates: a texture read in the task or mesh stage, tiles hidden by nearer ones
+  dropped, a depth-only first run). What is worth it goes into the core's line of the plan at once.
+- [ ] **A new mesh pass may stand alone:** today the core demands a vertex form beside each (`MeshShader`, ABI 86). The
+      demand goes; a pass that has one, as the stones do, keeps it.
+- [ ] **The gain goes back to the stones,** whose fragment is still over its ceiling of 1 ms.
+
 ## Proofs owed with a mode
 
 Melt Pool was to give these; it is deferred, so they are owed with Waveform's stones, the one mode that draws this way.
 
 - [ ] Prove real producer/consumer barriers, bounds, resize, retirement, device loss/recovery and fidelity
   against its authored goal with the mode. Show a precise availability reason on unsupported devices.
-  New modes and effects need no OpenGL twin. An acceleration of existing rendering leaves today's route in place for
-  devices without mesh shaders. A new optional effect may be unavailable while the base mode stays intact.
+  There is no OpenGL twin and no form for devices without mesh shaders.
 
 ## New-mode views after harness admission
 

@@ -114,9 +114,8 @@ repair, not a choice) reads as the default once and is stamped. The key is per m
 transfer.
 
 The native core's current ABI is owned by `native/core/src/abi.h`. It probes `VK_EXT_mesh_shader`, reports it in the
-device facts and draws a pass's mesh-shader form where the device has it, its vertex form elsewhere
-(`Docs/Tasks/Design/N6_7_Mesh.md`; Waveform's floor stones are the first use), and it recovers from device loss on Qt's
-threaded render loop.
+device facts and draws mesh-shader passes (`Docs/Tasks/Design/N6_7_Mesh.md`; Waveform's floor stones are the first use,
+the ice ceiling is the next), and it recovers from device loss on Qt's threaded render loop.
 
 Native program, shader-interface, target, mesh/buffer, compute and post-stage contracts are in
 `Docs/Future_Work/Native_Core_P3_Decisions.md` D12–D17. `Docs/Tasks/NativeCore.md` and `NativeModes.md` own their
