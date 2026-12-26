@@ -591,6 +591,13 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [ ] **One look for on and off,** on every page: most switches are round dots that look like a choice of one, Variable
   Rate Shading is a real switch. And a page whose folders are all shut opens its first one. Area:
   `ui/settings_theme_spec.py`, the buckets' start state.
+- [ ] **One switch for the Visualizer, not two (26 Dec, the Visual Auditor's find; the lead agrees).** "Enable
+  Visualizers" (`visualizers_enabled`) stands above "Enable Beat Visualizer" (`enabled`) in Setup; the second's words
+  say nothing a user could tell apart, and the family's own switch on the Widgets page is a third. Find out who reads
+  which, keep one with the family's, carry the stored value over by a migration ([Settings
+  architecture](../Architecture/Settings_Architecture.md)), and give Setup the free line. With it Guided Setup's list of
+  modes, which scrolls after six although there is room below. Area: `ui/tabs/visualizers_tab.py`,
+  `core/settings/capability_activation.py`, `ui/onboarding/selection_pages.py`.
 - [ ] **A beat map per song** in our own player: [the audio core's
   design](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-beat-map-per-song) has it, after the player's own
   process.

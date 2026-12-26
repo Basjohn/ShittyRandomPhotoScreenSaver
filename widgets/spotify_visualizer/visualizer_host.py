@@ -132,6 +132,10 @@ class VisualizerHost(Protocol):
         """Nothing of ``name`` can be drawn yet, ``share`` of it is ready: say so where it will stand, fading in; an
         empty name when it is over, fading out."""
 
+    def set_visualizer_quiet(self, quiet: bool, fade_s: float) -> None:
+        """The view stands still by itself, not under a pause: dim it, and nothing around it, over ``fade_s`` seconds,
+        or undim it. No word on it; under a pause's own dim it adds none."""
+
     def discard_unowned_visualizer_admission(self) -> None:
         """Nobody owns what the item still draws: drop it."""
 

@@ -505,13 +505,15 @@ Ordinary Pause/Play preserves:
 
 Pixel-owner changes must not reintroduce playback debounce or recreate the logical runtime on ordinary Pause/Play.
 
-That is Media's Pause/Play. The saver's own pause and displays off are not it: both end the Visualizer's session (no
-capture, analysis or helper) and their end opens a fresh one behind a fade; a pause keeps the last frame on screen, dark
-displays hide it (`widgets/spotify_visualizer/visualizer_park.py`). Only a Settings session's park is warm: it resumes
-behind the fresh-frame fence, rebases every logical last-step clock and starts a fresh deadline sequence, as the
-in-process renewal does. A new dt-integrating mode state implements `rebase_clock()` (reset its last-step timestamp to
-the "no previous step" value) so resume never integrates the parked gap (`Docs/Architecture/Compositor_Architecture.md`
-→ Display power).
+That is Media's Pause/Play with "When Nothing Plays" on Idle. On Pause, two seconds without music end the session as the
+saver's pause does, the last frame dimmed and still, and music brings a fresh one behind the same fade
+(`Docs/Future_Work/Pause_Controls_and_Hidden_Work.md` decision 22). The saver's own pause and displays off are not it:
+both end the Visualizer's session (no capture, analysis or helper) and their end opens a fresh one behind a fade; a
+pause keeps the last frame on screen, dark displays hide it (`widgets/spotify_visualizer/visualizer_park.py`). Only a
+Settings session's park is warm: it resumes behind the fresh-frame fence, rebases every logical last-step clock and
+starts a fresh deadline sequence, as the in-process renewal does. A new dt-integrating mode state implements
+`rebase_clock()` (reset its last-step timestamp to the "no previous step" value) so resume never integrates the parked
+gap (`Docs/Architecture/Compositor_Architecture.md` → Display power).
 
 ## 14. Fidelity
 

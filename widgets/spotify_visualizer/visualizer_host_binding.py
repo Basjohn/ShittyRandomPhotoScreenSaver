@@ -411,6 +411,7 @@ class VisualizerHostBinding:
             )
             return False
 
+        from core.settings.models import WHEN_NOTHING_PLAYS_PAUSE
         from widgets.spotify_visualizer.quick_display_visualizer_owner import QuickDisplayVisualizerOwner
         from widgets.spotify_visualizer.technical_config import (
             build_technical_cache,
@@ -478,6 +479,7 @@ class VisualizerHostBinding:
             )
             playback = services.playback_lease()
             if playback is not None:
+                owner.pause_when_nothing_plays(model.when_nothing_plays == WHEN_NOTHING_PLAYS_PAUSE)
                 owner.follow_playback(playback)
             if not services.display_power_on():
                 # Built while the displays are off: start parked, holding no capture, its session never opened.

@@ -19,8 +19,11 @@ from core.settings.models.visualizer._mode_model import (
 )
 from core.settings.models.visualizer._shared import (
     VISUALIZER_ROUTE_SETTINGS,
+    WHEN_NOTHING_PLAYS_IDLE,
+    WHEN_NOTHING_PLAYS_PAUSE,
     VisualizerSharedModel,
     normalize_expanded_display_requested,
+    normalize_when_nothing_plays,
     visualizer_route_value,
 )
 from core.settings.models.visualizer.bubble import BubbleModel
@@ -88,7 +91,10 @@ __all__ = [
     "WaveformRibbonModel",
     "activation_modes",
     "mode_model",
+    "WHEN_NOTHING_PLAYS_IDLE",
+    "WHEN_NOTHING_PLAYS_PAUSE",
     "normalize_expanded_display_requested",
+    "normalize_when_nothing_plays",
     "plain_copy",
     "shared_bar_rule",
     "visualizer_default",

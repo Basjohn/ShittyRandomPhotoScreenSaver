@@ -618,35 +618,42 @@ frame-time jitter never flips it. The frames between return at once. A working t
     of Visualizers when not playing audio: Idle or Pause. Idle is our current path and Pause is what SMP will use when
     it has its settings open [...] The important part is checking recovery follows the same as a normal pause. And a
     purely paused visualizer will just dim and freeze, fade out and fade in on restart. No need for PAUSED text in the
-    card." `[ ]`
-    - **One more park reason, no second pause.** `nothing_plays` joins `PARK_REASONS` and `SESSION_ENDING_PARK_REASONS`
-      (`widgets/spotify_visualizer/visualizer_park.py`). So everything a normal pause does to the Visualizer comes with
-      it: the last frame stays, the session ends (no capture, analysis, ticks or drawing), and the last reason's end
-      goes through `_renew_session`: the held frame fades out, the fresh session fades in. Nothing about the return is
-      written anew. The pause owner (`engine/pause_owner.py`) hears nothing of it: the slideshow, the widgets, Space and
-      the menu go on as they are.
-    - **Who sets it.** Media stays the one owner of "plays" (`MediaPlaybackLease` to `set_playing`), which already
-      arrives while the session is ended. Not playing for a short, fixed while adds the reason, so that a track change
-      or a seek never freezes; playing takes it away at once. One single-shot deadline, no polling, no timer while it
-      plays or stands. How long a player reports nothing between two songs is measured first; start at 2 s.
+    card." `[~]` Built 26 Dec; the operator has not seen it yet.
+    - **One more park reason, no second pause.** `nothing_plays` is in `PARK_REASONS` and `SESSION_ENDING_PARK_REASONS`
+      (`widgets/spotify_visualizer/visualizer_park.py`): the last frame stays, the session ends, and the last reason's
+      end goes through `_renew_session`, as after a pause. The pause owner (`engine/pause_owner.py`) hears nothing of
+      it: the slideshow, the widgets, Space, the menu and AUTO-PAUSE go on.
+    - **Who sets it.** Media stays the one owner of "plays" (`MediaPlaybackLease` to `set_playing`). Two seconds of
+      silence (`NOTHING_PLAYS_HOLD_MS`) add the reason and playing takes it away at once; one single-shot runs during
+      those two seconds and nothing else. Measured in 41 logs: of 111 changes of song none reported a silence between
+      the two, and the shortest stop within a song was 1.0 s.
     - **It composes.** With PAUSED, Settings or dark displays present as well, ending one never wakes it while another
-      stands, and the dims never add up.
-    - **The look belongs to the Visualizer:** its own rectangle dims in 0.6 s, no word on it, and the dim leaves with
-      the held frame. It is the quiet paused state that decision 14 owes SMP, built once: SMP's open Settings show the
-      same. In fullscreen the Now Playing overlay stays and works.
-    - **Two cases a normal pause does not have.** Nothing plays when the saver starts: one frame is shown in full, then
-      it freezes (`OwedFrame`, there today). Another mode, preset or a changed setting while it stands frozen: it runs
-      until the new picture is shown, then freezes again; today an ended session admits no activation, so this is the
-      new work.
-    - **The setting.** One key for the family, `idle` (default, today's behaviour) or `pause`, by the [settings
-      architecture](../Architecture/Settings_Architecture.md). Visualizers, Setup: "When Nothing Plays: Idle / Pause",
-      with a tooltip that names both. Guided Setup asks it once, as one row on the Visualizers page; a page of its own
-      only if that page would have to scroll at its smallest size.
-    - **Proof.** The return beside a normal pause's: the same steps in the same order, and the time from play to the
-      first moving frame no longer than the pause's, on the engine worker and in process, for a flat and a 3D mode.
-      Nothing runs while frozen (no ticks, no Visualizer drawing, its helper gone), with a control that leaves it
-      running and fails. Memory after twenty rounds. Idle stays as it is. Before and after as a picture of the dimmed
-      card on a dark and a bright wallpaper. No reactivity, cadence or pacing is touched.
+      stands.
+    - **The look belongs to the Visualizer** (`set_visualizer_quiet`, the quiet paused state decision 14 owes SMP). It
+      dims in 0.6 s to PAUSED's strength, without a word, and the dim leaves with the held frame. A card dims as one
+      rectangle, frame included, under Now Playing and every control; a Visualizer without a card dims as its own
+      silhouette, because a rectangle would stand on the wallpaper as a dark box. Under PAUSED or an open Settings it
+      draws only what is missing, so the dims never add up.
+    - **What a normal pause does not have.** Nothing plays when the saver starts: one frame is shown in full, then it
+      freezes. Another mode or preset while it stands frozen: the request is kept, shown with the renewal's own fade,
+      and it freezes again. A touch of the picture (camera, gesture, fullscreen, Edit, a move to another display) wakes
+      it, and the two seconds run from the last one. A changed setting comes with the Settings close, as always. A song
+      starting in the middle of any of these wins. A held camera key, an open Edit and a direct gesture (Alt and drag or
+      wheel) keep it awake until they end.
+    - **What waits for the waking** (about a second: a Rotate, a transfer, a move to another display, Save, Cancel) has
+      one way in, `when_awake`, and two ways out: done, in the order asked, once the picture is fully shown, or given up
+      with its asker told when a pause, Settings or dark displays park it, or it retires. A click is judged when it is
+      made. It never freezes while something waits, and a Cancel given up closes Edit at once.
+    - **The setting.** `widgets.spotify_visualizer.when_nothing_plays`, `idle` (default) or `pause`: one key for every
+      mode, a shared key of the Visualizer section, no preset's. Visualizers, Setup, and once Guided Setup's Visualizer
+      page ask it with one control (`ui/widgets/nothing_plays_choice.py`), each on the line of the enable tick: a line
+      of its own made Setup scroll at the smallest window. In Guided Setup it starts the right-hand column, over the
+      mode's name. Both pages say what Pause looks like, since the word alone reads like pausing the music.
+    - **Measured beside a pause** (median of five, real helper): from play to the first moving frame 1278 and 1271 ms
+      for Spectrum on the engine worker, 1254 and 1250 for the Sphere, 280 and 279 in process. Frozen: no step, no
+      presentation, and the helper gone. Memory is level over forty rounds.
+    - **Bars:** `tests/test_visualizer_nothing_plays.py`, `tests/test_visualizer_nothing_plays_at_the_desk.py` (the
+      display manager's side), `tests/test_visualizer_when_nothing_plays_setting.py`.
 
 ## 4. Proof
 

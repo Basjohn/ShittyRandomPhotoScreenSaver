@@ -259,6 +259,20 @@ Item {
     readonly property real sceneOpacity: authoredSceneOpacity * startupRevealOpacity
     visible: presentationActive && (customLayoutWorkingVisible || prepareOnly) && sceneOpacity > 0.0
 
+    // The quiet paused state (Pause_Controls_and_Hidden_Work.md decisions 14 and 22): this Visualizer stands still by
+    // itself, so it dims and nothing around it does, with no word on it. Whoever holds it still sets quiet, and with it
+    // how long the dim takes to come or go. quietShade is what is drawn: as strong as PAUSED's dim, less whatever
+    // PAUSED draws over it now, so the two never add up.
+    property bool quiet: false
+    property int quietFadeMs: 0
+    property real quietDim: 0.45
+    property real pausedDimOver: 0.0
+    property real quietLevel: quiet ? 1.0 : 0.0
+    Behavior on quietLevel {
+        NumberAnimation { duration: visualizerPresentationRoot.quietFadeMs; easing.type: Easing.InOutQuad }
+    }
+    readonly property real quietShade: Math.max(0.0, (quietLevel * quietDim - pausedDimOver) / (1.0 - pausedDimOver))
+
     // The chrome under the content (its shadow, surface material and fill) and over it (glow, border, frame,
     // overlays, glyphs, tips, hint, HUD): each item names its layer as its visual parent; their z order within a layer
     // is the order they had as the root's children.
@@ -433,6 +447,42 @@ Item {
         z: 2
     }
 
+    // The quiet dim of a Visualizer without a card. It draws past its rectangle, and the wallpaper shows around it: a
+    // dark rectangle would stand there as a box. So its own picture lies over it once more, black, as strong as the dim:
+    // what is drawn darkens and nothing else does. It exists while the dim does; the picture stands still, so it is
+    // drawn once.
+    Loader {
+        id: quietSilhouetteLoader
+        objectName: "visualizerQuietSilhouette"
+        z: 2.2
+        active: !visualizerPresentationRoot.cardShellEnabled && visualizerPresentationRoot.quietShade > 0.0
+        sourceComponent: Item {
+            property rect drawn: Qt.rect(0, 0, 0, 0)
+            Component.onCompleted: {
+                visualizerContentHost.childrenRect          // the first reading makes it, and says so: before the binding
+                drawn = Qt.binding(function() { return visualizerContentHost.childrenRect })
+            }
+            opacity: visualizerPresentationRoot.quietShade
+            ShaderEffectSource {
+                id: quietPicture
+                sourceItem: visualizerContentHost
+                sourceRect: parent.drawn
+                x: parent.drawn.x
+                y: parent.drawn.y
+                width: parent.drawn.width
+                height: parent.drawn.height
+                visible: false
+            }
+            MultiEffect {
+                anchors.fill: quietPicture
+                source: quietPicture
+                autoPaddingEnabled: false
+                colorization: 1.0
+                colorizationColor: "black"
+            }
+        }
+    }
+
     // The Visualizer renderer paints above the card face, so its material *border*
     // must sit above that content. One dormant border-only MaterialSurface is used
     // instead of moving the face over the live pixels. No second backdrop capture.
@@ -479,6 +529,18 @@ Item {
         border.width: visualizerPresentationRoot.cardBorderMaterialActive
             ? 0.0 : visualizerPresentationRoot.cardBorderWidth
         z: 3
+    }
+
+    // The quiet dim lies on the card and its frame, below Now Playing and every control.
+    Rectangle {
+        objectName: "visualizerQuietShade"
+        parent: visualizerSceneOverLayer
+        anchors.fill: parent
+        visible: visualizerPresentationRoot.cardShellEnabled && opacity > 0.0
+        opacity: visualizerPresentationRoot.quietShade
+        color: "black"
+        radius: visualizerPresentationRoot.cardCornerRadius
+        z: 4
     }
 
     // Full-display overlays (plan 01 §G, M3b): above the content and frame, below every control of the card (z 10+),

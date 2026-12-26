@@ -113,6 +113,9 @@ def test_only_preexisting_local_image_multieffects_remain() -> None:
         # 724b4f6b9: a layout slot's picture takes the same local rounded-mask artwork-frame contract (a layer only while
         # the preview is up and its corners are round); no backdrop, card or captured frame.
         "LayoutSlotPreview.qml",
+        # Pause_Controls decision 22: a Visualizer without a card that stands still by itself darkens as its own
+        # silhouette (its own picture in black, while the dim lasts); no backdrop, card or captured frame.
+        "VisualizerPresentation.qml",
     }
     found = set()
     for path in QML.glob("*.qml"):

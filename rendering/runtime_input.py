@@ -300,7 +300,7 @@ class RuntimeInputOwner(QObject):
         if not enabled:
             self.set_framed_flight_enabled(False)
         if not enabled and self._view_orbiting():
-            self._view_orbit_held.clear()
+            self._let_go_of_orbit_keys()
             self._view_orbit_drag = None
             self.view_orbit_finished.emit()
         if not enabled:
@@ -312,13 +312,24 @@ class RuntimeInputOwner(QObject):
         enabled = bool(enabled)
         if enabled and not self._framed_flight_enabled and self._view_orbit_held:
             # Legacy freeform key holds must not become phantom EB orbit intent.
-            self._view_orbit_held.clear()
+            self._let_go_of_orbit_keys()
         if not enabled and self._framed_flight_held:
-            self._framed_flight_held.clear()
-            self._framed_shift = False
-            self.view_framed_flight_rates_changed.emit(0., 0., 0., 0.)
+            self._let_go_of_flight_keys()
             self._finish_view_orbit_if_idle()
         self._framed_flight_enabled = enabled
+
+    def _let_go_of_orbit_keys(self) -> None:
+        """Forget the held orbit keys and say so (zero rates): whoever follows the rates hears no release for them."""
+        if self._view_orbit_held:
+            self._view_orbit_held.clear()
+            self.view_orbit_rates_changed.emit(0.0, 0.0)
+
+    def _let_go_of_flight_keys(self) -> None:
+        """``_let_go_of_orbit_keys``, for the framed camera's flight."""
+        self._framed_shift = False
+        if self._framed_flight_held:
+            self._framed_flight_held.clear()
+            self.view_framed_flight_rates_changed.emit(0.0, 0.0, 0.0, 0.0)
 
     def _framed_flight_rates(self) -> tuple[float, float, float, float]:
         """EB flight: ordinary WASD translates, Shift+WASD rotates; Q/E always yaw.
@@ -347,9 +358,8 @@ class RuntimeInputOwner(QObject):
 
     def cancel_view_orbit_for_camera_reset(self) -> None:
         """Discard held-key and drag intent; reset must not resume the old orbit."""
-        self._view_orbit_held.clear()
-        self._framed_flight_held.clear()
-        self._framed_shift = False
+        self._let_go_of_orbit_keys()
+        self._let_go_of_flight_keys()
         self._view_orbit_drag = None
         self._end_visualizer_gesture()
 
@@ -801,10 +811,9 @@ class RuntimeInputOwner(QObject):
         self._end_visualizer_gesture()
         self._view_orbit_hit_test = None
         self._view_orbit_drag = None
-        self._view_orbit_held.clear()
-        self._framed_flight_held.clear()
+        self._let_go_of_orbit_keys()
+        self._let_go_of_flight_keys()
         self._framed_flight_enabled = False
-        self._framed_shift = False
         self._view_orbit_enabled = False
         if orbiting:
             self.view_orbit_finished.emit()
