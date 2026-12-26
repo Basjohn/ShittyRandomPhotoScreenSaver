@@ -15,6 +15,7 @@ from __future__ import annotations
 import time
 from typing import Any, Callable, ClassVar, Mapping
 
+import shiboken6
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from core.logging.logger import get_logger
@@ -59,6 +60,7 @@ class EditorController(QObject):
         self.session = None
         self.bridge = None
         self.surface = None
+        self._shell_ends_bridge = False      # a shell holds ``bridge`` and ends it with its engine
         self.state = "idle"           # idle -> opening -> presented -> closed
         # The content-ready reveal (Visualizer_Studio.md section 4): the window is put on screen, and Settings
         # concealed, once the preview has drawn, or at the bound after the first frame.
@@ -158,7 +160,10 @@ class EditorController(QObject):
             self._unsubscribe = self.session.subscribe(self._on_session_changed)
             self.bridge.closeRequested.connect(self._on_bridge_close)
             self._start_work()
+            self._shell_ends_bridge = False
             self.surface = self._surface_factory(self)
+            self._shell_ends_bridge = callable(
+                getattr(getattr(self.surface, "host", None), "release_engine", None))
             for signal, slot in self._lifecycle_signals(self.surface):
                 signal.connect(slot)
             if self._outgoing is not None and callable(getattr(self.surface, "inherit_placement", None)):
@@ -352,12 +357,28 @@ class EditorController(QObject):
             self._retire(reveal=self.state == "presented" or bool(getattr(self.presence, "concealed", False)))
         finally:
             self._end()
-            self.failed.emit(str(message))
+            try:
+                self.failed.emit(str(message))
+            finally:
+                self._go_with_the_bridge()
 
     def _end(self) -> None:
         self.state = "closed"
         if EditorController._active is self:
             EditorController._active = None
+
+    def _go_with_the_bridge(self) -> None:
+        """The session is over and said so. Controller and bridge refer to each other, so the last reference to them is
+        never dropped: both would be left to Python's collector, on whichever thread it runs (R-318). The controller
+        becomes the bridge's child (a retiring shell still reads through the bridge), and the bridge goes with the
+        shell's engine, or by itself when no shell took it."""
+        bridge = self.bridge
+        if bridge is None or not shiboken6.isValid(bridge):
+            self.deleteLater()
+            return
+        self.setParent(bridge)
+        if not self._shell_ends_bridge:
+            bridge.deleteLater()
 
     # ---------------------------------------------------------------- close
     def close(self) -> None:
@@ -405,6 +426,7 @@ class EditorController(QObject):
                 self.closed.emit()
             except Exception:
                 logger.exception("[STUDIO] closed notification failed")
+            self._go_with_the_bridge()
 
     def _on_surface_lost(self) -> None:
         """The window disappeared without our close (crash/destroy): recover Settings."""

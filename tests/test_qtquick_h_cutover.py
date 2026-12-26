@@ -1111,9 +1111,12 @@ def test_display_manager_routes_descriptors_and_images_by_screen_identity(qt_app
             {"screen_index": 2},
             {"screen_index": 5},
         )
+        from engine.runtime_destruction import qobject_descendants
+
         qobjects, python_owners = manager.collect_runtime_retirement_roots()
         assert qobjects[0] is manager
         assert qobjects[1:] == [
+            *qobject_descendants(manager),             # its own helpers end with it (R-318)
             manager.displays[0].retirement_qobject,
             manager.displays[1].retirement_qobject,
         ]

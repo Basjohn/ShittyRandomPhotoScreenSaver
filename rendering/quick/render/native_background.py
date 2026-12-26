@@ -1230,7 +1230,7 @@ class NativeBackgroundLayer:
         self._field_textures, self._fields_pending, self._field_program = [], set(), None   # N5.2g
         for edge in self._edges.values():
             try:
-                edge.disarm()
+                edge.close()
             except Exception:
                 pass
         mode, self._mode = self._mode, None

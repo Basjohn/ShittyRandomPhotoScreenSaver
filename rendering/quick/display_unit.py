@@ -410,14 +410,20 @@ class QuickDisplayUnit:
         # real monitor-topology and application-exit timeouts. Capture only a
         # weak reference; the manager owns the unit until this signal fires.
         owner_ref = weakref.ref(self)
+        runtime_ref = weakref.ref(runtime)
 
         def release_retired_owner(generation: int) -> None:
-            owner = owner_ref()
-            if owner is not None:
-                owner._release_terminal_generation_references(generation)
+            owner, retired = owner_ref(), runtime_ref()
+            try:
+                if owner is not None:
+                    owner._release_terminal_generation_references(generation)
+            finally:
+                # Called from Python, which hands the runtime over to Qt. Connected to the signal directly, the runtime
+                # stayed Python's until the event loop came round, and a collection on a worker destroyed it (R-318).
+                if retired is not None:
+                    retired.deleteLater()
 
         runtime.retirement_completed.connect(release_retired_owner)
-        runtime.retirement_completed.connect(runtime.deleteLater)
         closed = runtime.close_runtime()
         self._ctrl_coordinator.forget(self._ctrl_key)
         return closed

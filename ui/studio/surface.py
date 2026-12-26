@@ -135,7 +135,7 @@ class EditorShellHost:
         self.engine.addImportPath(str(QML_DIR))
         self.engine.rootContext().setContextProperty("studio", bridge)
         self._engine_made(self.engine)
-        component = QQmlComponent(self.engine, QUrl.fromLocalFile(str(QML_DIR / self.qml)))
+        component = QQmlComponent(self.engine, QUrl.fromLocalFile(str(QML_DIR / self.qml)), self.engine)
         if component.status() != QQmlComponent.Status.Ready:
             errors = "; ".join(error.toString() for error in component.errors())
             raise RuntimeError(f"{self.qml} failed to load: {errors}")
@@ -208,13 +208,14 @@ class EditorShellHost:
     def release_engine(self) -> None:
         """Queue the engine's destruction after the window's. The shell's ``studio`` lives until the engine is gone:
         a mode switch replaces the controller's bridge while this window and engine still wait for the event loop,
-        and a bridge deleted under them re-evaluated every binding of the retiring shell with ``studio`` null."""
+        and a bridge deleted under them re-evaluated every binding of the retiring shell with ``studio`` null. So the
+        bridge becomes the engine's child: Qt destroys it after every context and binding of the engine is gone."""
+        import shiboken6
         engine, bridge = self.engine, self.bridge
         self.bridge = None                  # from here the engine's lifetime alone holds it
+        if bridge is not None and shiboken6.isValid(bridge):
+            bridge.setParent(engine)
         _keep_until_destroyed(engine)
-        if bridge is not None:
-            _RETIRING.add(bridge)
-            engine.destroyed.connect(lambda *_args, b=bridge: _RETIRING.discard(b))
         engine.deleteLater()
 
 
@@ -694,6 +695,8 @@ class EditorWindowSurface(QObject):
             self._retired = True
             self._stop_fade()                   # lost mid-fade: no finished will come
             self.lost.emit()
+            self.host.release_engine()          # the shell went with its window; its engine is Python's
+            self.deleteLater()
 
     def _stop_fade(self) -> None:
         self.fading_in = False
@@ -732,6 +735,7 @@ class EditorWindowSurface(QObject):
             "[STUDIO] window destroyed %.1f ms after retirement", (time.perf_counter() - t) * 1000.0))
         window.deleteLater()
         self.host.release_engine()
+        self.deleteLater()                      # after its window and its engine
         logger.info("[STUDIO] window hide and destruction queued to the event loop")
 
 
@@ -863,9 +867,7 @@ class HiddenEditorSurface(QObject):
             root.setParentItem(None)            # out of the window: its nodes go at the host's next sync
             _keep_until_destroyed(root)
             root.deleteLater()
-        engine = self.host.engine
-        _keep_until_destroyed(engine)
-        engine.deleteLater()
+        self.host.release_engine()
         # The root and engine go when the event loop runs, as the production window's do (``release_engine``), never
         # forced here: an exit is a QML call into this engine (Escape, the close button), and a destruction sent from
         # inside it freed the engine under the QML call still running, which then wrote into it (20 Dec, glibc's
@@ -873,6 +875,7 @@ class HiddenEditorSurface(QObject):
         if not self.native_host.closed:
             self.native_host.frames(1)          # the native items' nodes go at the host's next sync
         release_hidden_host(self)
+        self.deleteLater()
 
 
 class HiddenStudioSurface(HiddenEditorSurface):

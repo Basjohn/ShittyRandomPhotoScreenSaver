@@ -189,9 +189,9 @@ class QuickSceneFactory(QObject):
     """One display generation's QML engine and compiled-component cache, with no display-runtime refs.
 
     ``DisplayManager`` builds one per display generation (a Settings round trip or a topology change builds the next),
-    not one per process. Its ``QQmlComponent``s are Python-owned (a component made with ``QQmlComponent(engine, url)``
-    has no QObject parent), so they are not children of the engine and outlive it until their wrappers are collected
-    (R-175: ``RuntimeGCPolicy.collect_retired_generations`` runs that collection after each destruction barrier)."""
+    not one per process. Its ``QQmlComponent``s are the engine's children and end with it, on the GUI thread: a component
+    made with ``QQmlComponent(engine, url)`` alone has no QObject parent, and Python's collector destroyed it on whichever
+    thread it ran (R-318)."""
 
     def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -211,7 +211,7 @@ class QuickSceneFactory(QObject):
             self._media_artwork_provider.provider_id,
             self._media_artwork_provider,
         )
-        self._component = QQmlComponent(self._engine, self._qml_url)
+        self._component = QQmlComponent(self._engine, self._qml_url, self._engine)
         if self._component.status() != QQmlComponent.Status.Ready:
             raise RuntimeError(self._component_error("DisplayScene.qml failed to load"))
         # Shared retained ordinary-widget presentation primitive. Compiled once
@@ -221,7 +221,7 @@ class QuickSceneFactory(QObject):
             str(self._qml_root / "OverlayWidget.qml")
         )
         self._overlay_widget_component = QQmlComponent(
-            self._engine, self._overlay_widget_url
+            self._engine, self._overlay_widget_url, self._engine
         )
         if self._overlay_widget_component.status() != QQmlComponent.Status.Ready:
             raise RuntimeError(
@@ -234,7 +234,7 @@ class QuickSceneFactory(QObject):
             str(self._qml_root / "OverlayCardShadow.qml")
         )
         self._overlay_card_shadow_component = QQmlComponent(
-            self._engine, self._overlay_card_shadow_url
+            self._engine, self._overlay_card_shadow_url, self._engine
         )
         if self._overlay_card_shadow_component.status() != QQmlComponent.Status.Ready:
             raise RuntimeError(
@@ -250,6 +250,7 @@ class QuickSceneFactory(QObject):
                 QUrl.fromLocalFile(
                     str(self._qml_root / descriptor.qml_filename)
                 ),
+                self._engine,
             )
             if component.status() != QQmlComponent.Status.Ready:
                 raise RuntimeError(

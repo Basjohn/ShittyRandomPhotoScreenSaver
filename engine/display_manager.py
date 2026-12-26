@@ -366,7 +366,7 @@ class _PreparedStepInputsWatch(QObject):
     posted = Signal()
 
     def __init__(self, manager: Any) -> None:
-        super().__init__()
+        super().__init__(manager)
         self._manager = weakref.ref(manager)
         self.posted.connect(self._run, Qt.ConnectionType.QueuedConnection)
 
@@ -386,8 +386,8 @@ class _PresentedFrameCountdown(QObject):
     is a weak method, so the countdown never keeps its owner alive (``DisplayManager._prepare_quick_visualizer_
     next_steps``). One class for every countdown: a class made per use is a Shiboken type the process keeps."""
 
-    def __init__(self, fired: "weakref.WeakMethod") -> None:
-        super().__init__()
+    def __init__(self, fired: "weakref.WeakMethod", parent: QObject) -> None:
+        super().__init__(parent)
         self._fired = fired
         self._window: Any = None
         self._left = 0
@@ -725,7 +725,7 @@ class DisplayManager(QObject):
         self._quick_batch_published_screens: set[int] = set()
         # One owner across *all* displays: idle GL jobs never overlap and never
         # begin before the last selected display completes its transition.
-        self._idle_warm_reporter = _IdleTransitionWarmReporter()
+        self._idle_warm_reporter = _IdleTransitionWarmReporter(self)
         self._idle_warm_shot = None
         self._idle_warm_reporter.finished.connect(
             self._on_idle_warm_step_finished, Qt.ConnectionType.QueuedConnection,
@@ -2262,7 +2262,7 @@ class DisplayManager(QObject):
         countdown = self._quick_visualizer_settle_edge
         if countdown is None:
             countdown = self._quick_visualizer_settle_edge = _PresentedFrameCountdown(
-                weakref.WeakMethod(self._submit_quick_visualizer_next_steps))
+                weakref.WeakMethod(self._submit_quick_visualizer_next_steps), self)
         unit = self._quick_visualizer_unit
         try:
             window = unit.runtime.window if unit is not None else None
@@ -2278,8 +2278,10 @@ class DisplayManager(QObject):
         if countdown is not None:
             countdown.disarm()
         watch, self._prepared_step_inputs_watch = self._prepared_step_inputs_watch, None
-        if watch is not None and callable(watch[1]):
-            watch[1]()
+        if watch is not None:
+            if callable(watch[1]):
+                watch[1]()
+            watch[0].deleteLater()                          # the next admission makes its own
 
     def _watch_prepared_step_inputs(self) -> None:
         """Observe the store for writes of a prepared step's inputs (``_PreparedStepInputsWatch``), once per admission."""
