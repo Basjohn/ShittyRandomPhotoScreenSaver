@@ -371,6 +371,9 @@ def test_a_touch_wakes_it_the_hold_runs_from_the_last_one_and_a_held_one_keeps_i
     _pump(rig, HOLD_MS / 1000.0 + 0.3)
     assert len(armed) == before and owner.park_state is ParkState.RUNNING
     owner.keep_awake("edit", False)
+    owner._drop_silence_deadline()
+    owner._on_silence()                                                   # falls due just after a touch
+    assert owner.park_state is ParkState.RUNNING and armed[-1].active     # the rest of the hold, not a freeze
     _stands_still(rig, owner)
 
 
