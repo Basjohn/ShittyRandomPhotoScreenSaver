@@ -395,9 +395,9 @@ Guided Setup follow-ups and a theme catalogue release question.
       start, and once more in the engine's process. Load the asked mode's alone; a later mode's then load on the pool
       with its preparation (`native_route.prepare_mode`: 160 ms Extruded Bubble, 85 Neon Lake, 10 to 50 the others; none
       of them lies on an import cycle). Measure a start before and after.
-- [x] **Guided Setup says how heavy each Visualizer is (operator, 25 Dec; in main, 26 Dec):** "a 5 capsule wide
-      (themed) small pill showing the intensity of system performance each mode has instead of the blanket warnings.
-      Users could make a better decision with this." Code only; no picture of a mode is made anew.
+- [x] **Guided Setup says how heavy each Visualizer is (operator, 25 Dec; in main, 26 Dec):** a small themed pill, five
+      capsules wide, shows how hard each mode works the system, in place of the blanket warnings, so that people can
+      choose better. Code only; no picture of a mode is made anew.
   - [x] *The pill:* five small capsules in one pill beside the previewed mode's name, filled from the left, in the
     theme's own roles, with a tooltip in words ("Light on your system" to "Very heavy"). Shape tells it, not colour
     alone. The line "Resource intensive, but high fidelity." goes, with whatever decides who gets it. As built:
@@ -409,12 +409,14 @@ Guided Setup follow-ups and a theme catalogue release question.
   - [x] *One value a mode, whatever 3D Quality says* (lead, 26 Dec, after measuring): High, Balanced and Performance lie
         within a fifth of each other in the heavy modes, less than a capsule, and [by
         intent](../Guardrails/Performance_Optimization_Contract.md). A pill that follows the choice would move for
-        nothing.
+        nothing. Asked again by the operator on 26 Dec for VRS, DLSS and FSR: VRS is in the measured value already; DLSS
+        and FSR had not been measured then, and [do not lower it either](Performance.md#upscalers-that-do-not-save).
+        Once they save a capsule, the pill follows Render Method.
   - [x] *The same pill where Settings lets one choose a Visualizer* (lead, 25 Dec), the same component and field: the
     question comes up there too, and long after setup. It stands beside each mode on the Visualizers page's Setup and on
     the mode's own page.
-  - [x] *"Hide This From Now On" leaves Guided Setup and Quick Start* (operator: "we really do want them to use it when
-    needed"). Then nobody can turn it back on, so the stored `sources.guided_setup_silenced` is retired with it, by the
+  - [x] *"Hide This From Now On" leaves Guided Setup and Quick Start* (operator: people should use it when they need
+    it). Then nobody can turn it back on, so the stored `sources.guided_setup_silenced` is retired with it, by the
     settings architecture's way of retiring a key: with no picture source Settings always opens Guided Setup. The guard
     at closing without a source stays.
   - [x] *Four choices it did not ask* (the operator leaves the pick to the lead; each writes an existing setting,
@@ -521,12 +523,11 @@ Guided Setup follow-ups and a theme catalogue release question.
         costs more than this, measured, is not used. One reading every ten seconds is a snapshot: see first whether the
         driver gives the average since the last one in one call as cheap (NVIDIA: `nvmlDeviceGetSamples`).
       - Settings as the card's other rows have them ([Settings architecture](../Architecture/Settings_Architecture.md)).
-- [x] **Looking at a Visualizer's page in Settings does not choose it (operator, 24 Dec; early):** "Right now you can
-  fiddle with visualizers then do other adjustments, leave and your visualizer mode swapped out when you come back."
-  Nothing runs or is kept because of this: while Settings is open the Visualizer is parked as before, and there is one
-  stored choice, as before. Decided by the lead from the operator's two ways: the chosen one changes **only when
-  Settings closes while a Visualizer's own page is showing**, and then to that one; so one tunes a mode, closes and sees
-  it.
+- [x] **Looking at a Visualizer's page in Settings does not choose it (operator, 24 Dec; early):** one looked at
+  Visualizers, changed other things, left, and came back to another mode than one had. Nothing runs or is kept because
+  of this: while Settings is open the Visualizer is parked as before, and there is one stored choice, as before. Decided
+  by the lead from the operator's two ways: the chosen one changes **only when Settings closes while a Visualizer's own
+  page is showing**, and then to that one; so one tunes a mode, closes and sees it.
   - [x] Cause, read in the source: `VisualizersTab._select_mode_page` ends in `_save_settings_now()`, and each save of
     the section writes `mode` from the page that is showing (`collect_visualizer_mode_selection`,
     `_active_visualizer_mode_id`). One name stands for two things: the page one edits and the Visualizer that runs.

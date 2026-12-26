@@ -329,9 +329,9 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   - **Every reaction has its own row in Studio** (22 Dec): Rain Reactivity, Stir, Kick and Snare Splashes, Voice
     Ripples, Hi-Hat Glitter, Pipe Surge (the corner), Voice, Kick and Snare Light. Strike Size and Hit Light, which
     moved kicks and snares together, hand their value to both (`SPLIT_VISUALIZER_KEYS`).
-- [~] 6h. **A few more controls, nothing else changes** (operator, 25 Dec: "Nothing needs to change in them just those
-  small added controls with base values set to what we have now"). At their base values every picture is the same to the
-  bit, but for the pipe. Kept small on purpose: "Concrete rain tasks take up an exceptional amount of time."
+- [~] 6h. **A few more controls, nothing else changes** (operator, 25 Dec). At their base values, which are what we have
+  now, every picture is the same to the bit, but for the pipe. Kept small on purpose, because Concrete Rain's tasks take
+  exceptionally long.
   - [~] *Lamp Pulse:* how strongly the street's lamps answer. Lamp Sparks ends at 100 %, which is today's strength; it
     goes on to 200 % and keeps its stored value.
   - [~] *Lamp Brightness, lowest and highest:* one range control: what a lamp gives while it rests (100 % is today's),

@@ -11,6 +11,12 @@ Modes:
            nothing between them that stops it on a failure. [tests-ok] lets a push through, the reason said beside it.
            The second (operator, 26 Dec: "two 'eyes' catch more"): a picture sent to the operator (SendUserFile) that the
            Visual Auditor has not judged: no AUDIT.md in its folder, or one older than the picture.
+           The third (operator, 26 Dec: "how do I ensure you don't go on a confusing rampage again? ... I don't want to nanny
+           you"): a brief or a message to a builder that asks for what the operator has ruled out (``RULED_OUT``), and a
+           builder's brief that does not say what the operator asked for or what a shape is drawn with
+           (``brief_refusal``). "[operator-ok: <what they allowed>]" in the text lets it through.
+           The fourth (operator, 25 Dec and again 26 Dec): a commit whose pages quote the operator. They are retold with
+           every detail; "[quote-ok]" where the wording itself decides (a limit, an approval, a verdict on a picture).
   tested   PostToolUse(Bash|PowerShell): notes the test files a pytest run left failed, and clears those that pass.
   digest   rebuild srpss_plan_toc.md (the plan's outline).
   push     PostToolUse(Bash|PowerShell), wired only while the doc keeper is on: silent unless the keeper is
@@ -164,6 +170,8 @@ STANDING_HEADER = "Standing rules (appended by the lead's hook; they bind unless
 CORE_RULES = (
     "No commits, git stash, checkout or reset unless the brief says so; a negative control copies the file aside, "
     "breaks it, runs, copies it back and checks with cmp.",
+    "If this brief goes against Docs/Guardrails.md or against what it says the operator asked for, stop before any work and say "
+    "which line: that is worth more than a finished wrong thing.",
     "Run only named test files (`.venv/Scripts/python.exe -m pytest <files> -q -p no:cacheprovider`), never the whole "
     "suite; long runs in the background; no polling loops, no sleeps. With test changes add "
     "tests/unit/test_policy_compliance.py tests/test_lifecycle_hygiene_guards.py tests/test_plan_index.py "
@@ -201,6 +209,9 @@ TOPIC_RULES = (
     (r"proof preset|uplift",
      "Be very critical: a new proof preset or an older preset's uplift stays open below the mock's detail; only the "
      "operator closes it below the bar."),
+    (r"shader|glsl|primitive|geometry|\bmesh|vulkan|opengl",
+     "Vulkan only and one version of everything: no OpenGL version, proof or run, no thought for cards that lack something, "
+     "and nothing that works today is taken away. A body with edges is mesh shader geometry, never a height map."),
     (r"extruded bubble|\beb\b", "Judge Extruded Bubble on Night Water or Kelp, never the outdated frozen EB."),
     (r"\.md\b|\bdocs?\b",
      "Doc edits: normalise CRLF first, match anchors word by word, run tools/doc_wrap.py --fix on the .md you touched. "
@@ -217,6 +228,77 @@ TOPIC_RULES = (
 def brief_rules(text):
     """The standing rules for a brief: the core, then each topic rule whose words the brief uses."""
     return list(CORE_RULES) + [rule for pattern, rule in TOPIC_RULES if re.search(pattern, text)]
+
+
+#: What the operator has ruled out and the lead's briefs asked for all the same (26 Dec 2026: the rule on OpenGL and lesser
+#: cards had stood in Docs/Guardrails.md since 17 Dec, and the ice went eight rounds without mesh shaders). (what is asked for,
+#: the rule). One sentence is judged at a time, and one that says no to it is no request.
+RULED_OUT = (
+    (re.compile(r"\bboth (?:graphics )?(?:apis|backends)\b|\bopengl (?:twin|version|form|parity|proof|run|port)\b|"
+                r"\b(?:prove|proof|proved|run|test|tests|check|measure|port|build|draw)\b[^.;\n]{0,50}\bopengl\b|"
+                r"\bopengl\b[^.;\n]{0,20}\b(?:too|as well|also)\b"),
+     "New work is Vulkan only: no OpenGL version, proof or run. OpenGL is a static fallback that must not get worse."),
+    (re.compile(r"\b(?:cards|gpus?|devices?|hardware)\b[^.;,\n]{0,20}\b(?:without|lack|lacks|lacking|with no)\b|"
+                r"\b(?:an?|any|every|graphics) card (?:without|that lacks|lacking|with no)\b|"
+                r"\b(?:older|old|weaker|lesser) (?:cards?|gpus?|hardware)\b|"
+                r"\b(?:vertex|simpler|second|lesser|cheaper) (?:form|version)\b"),
+     "One version of everything: nothing is designed, proved or doubled for cards that lack something."),
+)
+#: A shape made as if it were ground. Fine beside mesh shader bodies, never in their place.
+AS_GROUND = re.compile(r"\bheight[ -]?(?:maps?|fields?)\b|\bheight by cells\b|\braymarch\w*|\bray[ -]march\w*|\bmarched\b")
+SAYS_NO = re.compile(r"\b(?:no|not|never|nor|none|neither|nothing|don't|doesn't|without|instead|drop|dropped|cancel\w*|static)\b")
+OPERATOR_OK = re.compile(r"\[operator-ok:[^\]]{8,}\]", re.I)
+AUDITS = re.compile(r"\byou audit\b|\byou judge\b|\byou are (?:the|an?) [\w ]{0,20}(?:auditor|judge)\b|\bmerge as it is\b", re.I)
+DRAWS = re.compile(r"\b(?:shaders?|glsl|primitives?|geometry|preset's picture|whole scene|new mode|ice)\b", re.I)
+ASKED = re.compile(r"^[^\w\n]*asked for\W*?:[\s*]*(.+)$", re.I | re.M)
+#: A third round, or a later one: by then the way is in question and not only its last result (26 Dec: the ice went eight
+#: rounds on a height map, and the rule to stop after two stood in the handbook all the while).
+LATER_ROUND = re.compile(r"\bround (?:three|four|five|six|seven|eight|nine|ten|eleven|twelve|[3-9]|1\d)\b", re.I)
+#: A page that quotes the operator: the word, then an opening quotation mark close behind it.
+QUOTES_OPERATOR = re.compile(r"\boperator\b[^\"\u201c\n]{0,60}[\"\u201c]\w", re.I)
+
+
+def quoted_pages(payload):
+    """The lines a commit would add to pages (.md) that quote the operator, against the last commit."""
+    cwd = str(payload.get("cwd") or REPO)
+    try:
+        out = subprocess.run(["git", "-C", cwd, "diff", "HEAD", "-U0", "--", "*.md"], capture_output=True, text=True,
+                             encoding="utf-8", errors="replace", timeout=6).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    gone = {line[1:].strip() for line in out.splitlines() if line.startswith("-")}
+    return [line[1:].strip() for line in out.splitlines() if line.startswith("+") and not line.startswith("+++")
+            and QUOTES_OPERATOR.search(line) and line[1:].strip() not in gone]
+
+
+def brief_refusal(raw, tool, title=""):
+    """Why a brief (Agent) or a message (SendMessage) may not go out, or None."""
+    if OPERATOR_OK.search(raw):
+        return None
+    text = raw.lower()
+    for sentence in re.split(r"(?<=[.;!?])\s|\n", text):
+        for asked, rule in RULED_OUT:
+            found = asked.search(sentence)
+            if found and not SAYS_NO.search(sentence.replace(found.group(0), " ")):
+                return f"The operator has ruled this out: \"{sentence.strip()[:200]}\". {rule} (Docs/Guardrails.md, Non-negotiable boundaries.)"
+    if AS_GROUND.search(text) and "mesh shader" not in text and not AUDITS.search(raw):
+        return ("This has a shape drawn from a height map or by marching and says nothing of mesh shaders. A body with edges is mesh "
+                "shader geometry (Docs/Reference/Primitives.md, \"First: draw it as what it is\"). Say which it is.")
+    if AUDITS.search(raw):
+        return None
+    if LATER_ROUND.search(title + "\n" + raw[:300]) and not re.search(r"^[^\w\n]*(?:new way|same way because)\W*:\W*\w", raw, re.I | re.M):
+        return ("A third round or a later one: is the way itself wrong? Say \"New way: ...\", or \"Same way because: ...\" with what the last "
+                "two rounds gained against the goal (Orchestrator_Handbook.md, section 1b).")
+    if tool != "Agent":
+        return None
+    asked = ASKED.search(raw)
+    if not asked or len(asked.group(1)) < 20:
+        return ("A builder's brief begins with a line \"Asked for: ...\": what the operator wants, in our own words with every detail "
+                "they gave, or \"none\" and why the work is done (Orchestrator_Handbook.md, section 1b).")
+    if DRAWS.search(raw) and not re.search(r"^[^\w\n]*drawn with\W*:\W*\w", raw, re.I | re.M):
+        return ("This work draws something: a line \"Drawn with: ...\" names the primitive (mesh shaders for a body with edges), or says "
+                "\"nothing new is drawn\".")
+    return None
 
 
 CRLF_NOTE = ("Doc edit: normalise \\r\\n to \\n first; match each anchor word by word with \\s+ between words "
@@ -421,10 +503,21 @@ def mode_check(payload):
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                      "permissionDecisionReason": refusal}}))
             return
+    if tool in ("Bash", "PowerShell") and re.search(r"\bgit\b[^\n;&|]*\bcommit\b", raw) and "[quote-ok]" not in full:
+        lines = quoted_pages(payload)
+        if lines:
+            _deny(f"This commit quotes the operator: \"{lines[0][:160]}\". Retell it in our own words with every detail (their order of "
+                  "25 Dec; Orchestrator_Handbook.md, section 1). [quote-ok] only where the wording itself decides.")
+            return
     if tool in ("Bash", "PowerShell") and payload.get("agent_id") and only_waits(raw):
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                  "permissionDecisionReason": WAIT_NOTE}}))
         return
+    if tool in ("Agent", "SendMessage") and inp.get("subagent_type") not in LOOKUP_TYPES:
+        refusal = brief_refusal(raw, tool, str(inp.get("description") or inp.get("summary") or ""))
+        if refusal:
+            _deny(refusal)
+            return
     if "[rules-ok]" in text or "[rules-checker]" in text:
         return
     if tool in ("Bash", "PowerShell"):

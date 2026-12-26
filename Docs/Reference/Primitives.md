@@ -101,6 +101,13 @@ thousands of small additive sprites, thin bright lines, a sky drawn only where i
 changes:** glass traced along several paths, noise stacked octave on octave at every pixel, a scene mirrored in full for
 a faint reflection, leaves and stones of a few pixels a triangle.
 
+**First: draw it as what it is** (operator, 26 Dec: every card that matters has mesh shaders, and avoiding them went
+against their orders). A thing with edges, steps, overhangs or pieces that stand in one another is a body: it is drawn
+as geometry, dense or many of them by [mesh shaders](../Tasks/Design/N6_7_Mesh.md), and the brief of a new shape names
+the primitive that draws it before the first round. A height map holds one height a place, so it is for soft ground
+alone. The ice ceiling went eight rounds on one and came out as folded rock beside lumps that were bodies and read as
+ice.
+
 **Rules**
 
 1. **An empty effect costs nothing.** Its switch says "something is drawn this frame", never "the feature is on" or "a
@@ -949,18 +956,15 @@ and travelled positions, judged on stills from each.
 
 **N6.7 Dense procedural geometry route** (operator, 13 and 23 Nov: `VK_EXT_mesh_shader` for fidelity, not
 merely speed). **Two distinct consumers, with different compatibility contracts:**
-- **Existing Visualizers during their original port:** preserve Python OpenGL -> native OpenGL ->
-  native Vulkan parity and all accepted rendering. If mesh shaders subsequently **accelerate/rewrite
-  that original accepted rendering**, the route drawn today stays, unchanged, for OpenGL and for Vulkan cards without
-  them; no new twin is built (operator, 17 Dec). Candidates
-  remain existing EB beads/bubbles, Neon Lake terrain/culling and Waveform ribbons.
-  Proof: the same picture as the route it replaces, N2.6 GPU median/p90, clean validation.
-  A **new** optional artistic effect ADDED after native port acceptance (approved N6 Kelp
-  Cathedral, for example) is Vulkan only, with no OpenGL
-  reproduction of its *new art*, and disabled without perturbing the base mode.
-  Neither class changes existing presets or holds up the native Studio or NF flip.
-  N6.2 scene geometry and N6.3 smoke remain shared primitive candidates; their
-  new artistic consumers are in the N4/N6 approved integration box below.
+- **Existing Visualizers during their original port:** preserve Python OpenGL -> native OpenGL -> native Vulkan parity
+  and all accepted rendering. If mesh shaders subsequently **accelerate/rewrite that original accepted rendering**,
+  OpenGL keeps the route it draws today, unchanged; no twin is built (operator, 17 and 26 Dec). Candidates remain
+  existing EB beads/bubbles, Neon Lake terrain/culling and Waveform ribbons. Proof: the same picture as the route it
+  replaces, N2.6 GPU median/p90, clean validation. A **new** optional artistic effect ADDED after native port acceptance
+  (approved N6 Kelp Cathedral, for example) is Vulkan only, with no OpenGL reproduction of its *new art*, and disabled
+  without perturbing the base mode. Neither class changes existing presets or holds up the native Studio or NF flip.
+  N6.2 scene geometry and N6.3 smoke remain shared primitive candidates; their new artistic consumers are in the N4/N6
+  approved integration box below.
 - **New modes authored only after the Vulkan-default flip:** may explicitly require Vulkan and `VK_EXT_mesh_shader` when
   it enables their intended geometry and fidelity; **no OpenGL or non-mesh twin and no pixel-parity obligation to an
   implementation that never existed.** Selectable OpenGL remains for existing modes, not as a mandated renderer for new

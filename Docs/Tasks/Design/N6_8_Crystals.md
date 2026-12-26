@@ -47,9 +47,8 @@ limit, and no shading of the film gives an outline.
 - A pass of its own in the glass's sorted transparent target, opaque where a splinter is, so a nearer bubble hides it
   and it hides what lies behind it without any order of drawing. Only the crystals on the side of the glass that faces
   the eye are geometry; the far wall's stay in the film.
-- **Mesh shader with a vertex form beside it**, as the stones: a task group takes one bubble and one level, sends
-  nothing for a bubble below 60 pixels across, the first level to about 90, two to about 140, three above it. The vertex
-  form draws the first two levels, for OpenGL and for cards without mesh shaders. Both systems.
+- **Mesh shader,** alone: a task group takes one bubble and one level, sends nothing for a bubble below 60 pixels
+  across, the first level to about 90, two to about 140, three above it. Windows and Linux.
 - **Thin things at full size.** The glass is drawn after the upscaler, so nothing smooths a splinter over time. One
   narrower than about 1.2 pixels is drawn that wide and fainter by the same share. Without this the frost crawls.
 - **Light:** each side has its own way it faces. The sun reaches it through the clear half of the glass: near white on
