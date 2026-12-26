@@ -493,9 +493,10 @@ remembered", and the Visualizer's own Expanded state is never decided by a prese
 **Model.** Use one tiling tree for Full mode at every size, including fullscreen.
 - **Structure:** each layout is a guillotine split tree.
   - An internal node is a horizontal or vertical split with one normalised ratio.
-  - A leaf is a section holding exactly one content identity from the §16 inventory: Navigation, Library,
-    Playlist/Queue, Track Information, Artwork, Visualizer, Transport (play/seek/volume), Search/Filter, Status/Audio
-    path.
+  - A leaf is a section holding one content identity from the §16 inventory, or several of which one is shown (tabs,
+    [A11](04_Full_Player_Mock_2026-11-11.md#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements)):
+    Navigation, Library, Playlist/Queue, Track Information, Artwork, Visualizer, Transport (play/seek/volume),
+    Search/Filter, Status/Audio path.
 - **No holes or overlaps by construction:**
   - Leaves always tile the screen and share edges, so there are no gaps or overlaps.
   - Every leaf has content, so there are no empty sections.

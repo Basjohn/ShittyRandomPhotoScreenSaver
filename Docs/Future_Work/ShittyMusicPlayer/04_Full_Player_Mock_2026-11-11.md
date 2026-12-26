@@ -13,6 +13,8 @@ owns the order and SMP awaits renewed operator admission.
 - [1. Layout of the mock](#1-layout-of-the-mock)
 - [2. The operator's annotations, as requirements](#2-the-operators-annotations-as-requirements)
 - [3. Where each requirement lands in plan 02](#3-where-each-requirement-lands-in-plan-02)
+  - [3.1 What the app already has for it (the lead's look through the code, 26
+    December)](#31-what-the-app-already-has-for-it-the-leads-look-through-the-code-26-december)
 - [4. The lead's UX adjustments (proposals, kept apart from the operator's
   requirements)](#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements)
 - [5. Material direction (against the example image)](#5-material-direction-against-the-example-image)
@@ -129,6 +131,49 @@ Each line is the annotation's meaning; the quoted words are the operator's.
 | R12-R14 transport bar | 4 playback phase, 14 Settings tab with pills | `MediaSeekBar.qml` is already one shared component. |
 | R15-R16 materials and colours | 8.2, 15 icon and artwork rules | The widget material system (Card_Surface_Materials.md) and semantic theme tokens. |
 
+### 3.1 What the app already has for it (the lead's look through the code, 26 December)
+
+The player takes what is there before anything new is drawn. Read in the code, nothing was built or run for it.
+
+**Ready to use as it is**
+
+| For the player | What is there |
+|---|---|
+| Tabs and row actions that come with the pointer (A3, A11) | `HoverGlyphReveal.qml`, the one fade of all cards |
+| Previous, play, next | `MediaTransportBar.qml` and `MediaTransportGlyph.qml`, drawn in two places already |
+| Artwork that changes softly | `ArtworkFadeImage.qml` |
+| Panes in the theme's material | `OverlayCard.qml`, `MaterialSurface.qml`, `ChildMaterialSurface.qml` |
+| Right-click menu | `ContextMenu.qml`; it takes its entries and colours from outside |
+| Snapping while a panel is moved or sized | `rendering/custom_layout_contract.py`; Edit and the Arrange page share it |
+| The desktop window: frame, moving, sizing, Windows snap | `EditorShell.qml` and `EditorWindowSurface`, under both Studios |
+
+**There, but it needs work first**
+
+- **Seek bar** (`MediaSeekBar.qml`): it jumps where the button is let go. Nothing shows while dragging, no time is
+  shown, and the keyboard does not reach it. Our own player also knows its place exactly, so the bar can move smoothly.
+- **Volume:** it is written inside the Media card, upright only. It becomes a part of its own that also lies flat.
+- **Track information** (`MediaMetadataColumn.qml`): title, artist and album, but no format line.
+- **Small controls of the Studios** (button, chip, menu, icon, focus ring): they take only colours from their window, so
+  the player's window can feed them the widget theme. The Studio's slider is tied to its edits and is not taken over.
+  Its search field has the right behaviour (Esc empties it, a cross clears it) but is written inside one panel.
+- **Lists:** Friend Pulse shows one set of rows as a list or a grid, which is what the Library needs. It is made for a
+  few dozen rows; the Library needs rows that are reused and read page by page.
+- **Snapping of the parts inside a card** is written inside `CustomLayoutOverlay.qml`, against section 8's rule that
+  snapping stays reusable. A10 needs it, so it moves out beside the shared snapping, once, for both.
+
+**Missing**
+
+- The track table: columns that are sized, sorted and chosen, with several rows selected at once.
+- Dragging songs: into another order, onto a playlist, from the desktop.
+- The A to Z strip.
+- The section tree itself, with edges that are dragged.
+- **The keyboard.** No control on our cards can be reached with it, which suits a screensaver and not a player on the
+  desktop. It goes into each shared part as the player takes it over, and the cards stay as they are.
+
+**Order that follows from it:** the track table first, since it is the largest piece, everything else stands around it
+and it decides whether a large library feels quick; then the section tree; then the parts above as each panel needs
+them.
+
 ## 4. The lead's UX adjustments (proposals, kept apart from the operator's requirements)
 
 Each is a proposal for the operator to accept or strike; none changes plan 02's order.
@@ -179,7 +224,7 @@ Each is a proposal for the operator to accept or strike; none changes plan 02's 
   - A panel with one purpose has no tabs. What is not shown does no work: a hidden Visualizer draws nothing, and comes
     back where the music is.
   - This makes a section hold one content or several, of which one is shown ([the
-    tree](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal) says exactly one). It is
+    tree](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)). It is
     not the wide dock model with floating panels, which stays out.
 
 ## 5. Material direction (against the example image)
