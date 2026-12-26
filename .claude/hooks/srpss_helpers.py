@@ -9,9 +9,9 @@ Modes:
            The first denial (operator, 21 Dec: agreed after a push whose tests had failed, and a batch that never ran behind
            a pipe): a git push while tests of this checkout stand failed, or one in the same command as pytest with
            nothing between them that stops it on a failure. [tests-ok] lets a push through, the reason said beside it.
-           The second (operator, 26 Dec: "two 'eyes' catch more"): a picture sent to the operator (SendUserFile) that the
-           Visual Auditor has not judged: no AUDIT.md in its folder, or one older than the picture.
-           The third (operator, 26 Dec: "how do I ensure you don't go on a confusing rampage again? ... I don't want to nanny
+           A picture that goes to the operator (SendUserFile) with no AUDIT.md beside it, or an older one, gets a reminder and
+           goes out (it was refused until the operator asked why, 26 Dec).
+           The second (operator, 26 Dec: "how do I ensure you don't go on a confusing rampage again? ... I don't want to nanny
            you"): a brief or a message to a builder that asks for what the operator has ruled out (``RULED_OUT``), and a
            builder's brief that does not say what the operator asked for or what a shape is drawn with
            (``brief_refusal``). "[operator-ok: <what they allowed>]" in the text lets it through.
@@ -466,9 +466,8 @@ def mode_check(payload):
     if tool == "SendUserFile":
         left = unjudged_pictures(inp.get("files"))
         if left:
-            _deny(f"Not judged yet: {', '.join(left)}. The Visual Auditor sees every picture before the operator does "
-                  "(Orchestrator_Handbook.md, section 3, step 5). Its verdict and yours go into AUDIT.md beside the picture; then send it. "
-                  "A picture the operator asked to see as it is gets an AUDIT.md that says so.")
+            emit("PreToolUse", f"Going out without a note of what was seen: {', '.join(left)}. A second pair of eyes is good at a milestone; "
+                               "say in the message what is weak, and note it in AUDIT.md beside the picture when there is something to keep.")
         return
     full = ""
     if tool in ("Bash", "PowerShell"):

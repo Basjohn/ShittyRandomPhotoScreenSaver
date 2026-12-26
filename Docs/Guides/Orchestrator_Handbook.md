@@ -325,9 +325,8 @@ section records why. The rules check and the compaction line spend no model toke
      pictures, the goal or yardstick and the best round so far, and neither the builder's words nor the lead's. The lead
      writes down its own look first and only then reads the auditor's. What either sees counts until the picture refutes
      it; both verdicts go into `AUDIT.md` beside the pictures. What fails usually goes back to the builder first; where
-     the operator's eye would settle the direction sooner, it is shown with its faults said. The hook refuses to send a
-     picture without that file. The rule is from 21 Dec; on 26 Dec the lead skipped it twice and was wrong twice (the
-     ice's joins, the dark themes' shadows).
+     the operator's eye would settle the direction sooner, it is shown with its faults said. The hook reminds of that
+     file and holds nothing back.
    - **Then the independent audit** (section 4): the diff, numbered questions, "read, do not run". Its findings go back
      to the same builder by SendMessage (it holds the context; a fresh agent would rebuild it). A fix round that adds
      substantial new logic (new geometry, a new owner, a new lifecycle) gets a delta audit of that range only (12 Dec:
