@@ -1,0 +1,178 @@
+# The search that learns (native/audio/tests/search, native/audio/search.py): files made by chance, each of them asked of the
+# audio core under the memory checker, and each that reaches something new kept as the ground for the next ones
+# (Docs/Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md, "Damaged files made by chance").
+#
+# "build" compiles the program and lets our own tests make the files it begins with: small ones, of sounds they compute. Then
+# one machine searches in each kind of file. The smallest set of files that reaches everything stays in GitHub's cache, and
+# the next run goes on from there. Only a file that fails is handed out: with it the job is red, and the artifact
+# "failing-<kind>" has one folder for each cause, with the file and in words what was wrong.
+#
+# Nothing here opens a sound device, no product build knows of it, and nothing it makes is ever shipped.
+#
+# Trigger: by hand only.
+name: Audio search
+run-name: SRPSS audio search (${{ inputs.kind }}, ${{ inputs.minutes }} min)
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full 40-character SHA of the pushed commit to search in
+        type: string
+        required: true
+      kind:
+        description: The kind of file
+        type: choice
+        options: [all, pcm, flac, mp3, opus, vorbis, alac, wavpack, aac, ape]
+        default: all
+      minutes:
+        description: Minutes on each machine, 1 to 45
+        type: string
+        default: "20"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      kinds: ${{ steps.inputs.outputs.kinds }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      COMMIT: ${{ inputs.commit }}
+      KIND: ${{ inputs.kind }}
+      MINUTES: ${{ inputs.minutes }}
+    steps:
+      - name: Validate inputs
+        id: inputs
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo 'commit must be a full SHA' >&2; exit 1; }
+          [[ "$MINUTES" =~ ^[0-9]{1,2}$ ]] && (( 10#$MINUTES >= 1 && 10#$MINUTES <= 45 )) || { echo 'minutes must lie between 1 and 45' >&2; exit 1; }
+          if [[ "$KIND" == all ]]; then
+            echo 'kinds=["pcm","flac","mp3","opus","vorbis","alac","wavpack","aac","ape"]' >> "$GITHUB_OUTPUT"
+          else
+            [[ "$KIND" =~ ^[a-z0-9]+$ ]] || { echo 'unknown kind' >&2; exit 1; }
+            echo "kinds=[\"$KIND\"]" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.14"
+          architecture: x64
+
+      # The libraries under the same checkers, built once and kept until their table or their builder changes.
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        id: libraries
+        with:
+          path: build/libraries_searched
+          key: audio-libraries-search-${{ hashFiles('native/audio/libraries.json', 'native/audio/libraries.py', 'native/audio/tests/search/spared.txt') }}
+
+      - name: Get the compiler, its checkers and what the sound server's client is compiled against
+        run: |
+          python -m pip install --disable-pip-version-check -r native/audio/requirements.txt
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends clang-18 libclang-rt-18-dev libpulse-dev
+
+      - name: Compile
+        env:
+          CC: clang-18
+          CXX: clang++-18
+        run: |
+          python native/audio/build.py --build-dir build/search --libraries build/libraries_searched --searched
+
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: ${{ steps.libraries.outputs.cache-hit != 'true' }}
+        with:
+          path: build/libraries_searched
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
+
+      # The checkers lay the memory out themselves, and need the system to leave them the room.
+      - name: Make the files to begin with
+        run: |
+          sudo sysctl -q vm.mmap_rnd_bits=28
+          python native/audio/search.py starts --build-dir build/search --to build/starts
+          tar -cf build/program.tar -C build search/srpss_audio_search starts
+
+      # For the machines below, not for anybody else.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: parts-search
+          path: build/program.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  search:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false # what one kind of file shows says nothing of the others
+      matrix:
+        kind: ${{ fromJSON(needs.build.outputs.kinds) }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      KIND: ${{ matrix.kind }}
+      MINUTES: ${{ inputs.minutes }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.14"
+          architecture: x64
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: parts-search
+          path: build
+
+      # A key is written once and never again, so each run has its own and begins with the newest.
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: build/kept
+          key: audio-search-${{ matrix.kind }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: audio-search-${{ matrix.kind }}-
+
+      - name: Get what tells the places in the code
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends llvm-18
+
+      - name: Search
+        id: search
+        env:
+          ASAN_SYMBOLIZER_PATH: /usr/lib/llvm-18/bin/llvm-symbolizer
+        run: |
+          sudo sysctl -q vm.mmap_rnd_bits=28
+          tar -xf build/program.tar -C build
+          python native/audio/search.py run "$KIND" --build-dir build/search --starts build/starts --kept build/kept \
+            --failing build/failing --minutes "$MINUTES"
+
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: ${{ !cancelled() && (steps.search.outcome == 'success' || steps.search.outcome == 'failure') }}
+        with:
+          path: build/kept
+          key: audio-search-${{ matrix.kind }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Hand out what fails
+        if: ${{ !cancelled() && steps.search.outcome == 'failure' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: failing-${{ matrix.kind }}
+          path: build/failing/
+          if-no-files-found: ignore
+          retention-days: 30

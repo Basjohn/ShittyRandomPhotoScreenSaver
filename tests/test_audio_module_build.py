@@ -21,6 +21,7 @@ TOKEN = "20261223_120000_000001"
 COMMIT = "a" * 40
 LINUX = remote.AUDIO_TARGETS["audio_module_linux"]
 WORKFLOW = ROOT / ".github" / "workflows" / remote.AUDIO_WORKFLOW_FILE
+SEARCH = WORKFLOW.with_name("audio-search.yml")
 
 
 #: The runner's other reports, all well.
@@ -277,28 +278,79 @@ def _block(text: str, head: str) -> str:
     return "\n".join(inside)
 
 
-def test_the_workflow_is_started_by_hand_only_and_builds_exactly_the_targets():
-    text = WORKFLOW.read_text(encoding="utf-8")
+def _by_hand_and_pinned(text: str) -> None:
     assert re.findall(r"^  (\w+):", _block(text, "on:"), re.MULTILINE) == ["workflow_dispatch"]
     assert _block(text, "permissions:").strip() == "contents: read"
+    # A workflow input reaches a script only through the environment, never as text inside it; every action is pinned.
+    scripts = re.findall(r"^        run: .*\n(?:(?: {9,}.*)?\n)*", text, re.MULTILINE)
+    assert len(scripts) > 4 and not any("${{" in script for script in scripts)
+    uses = re.findall(r"uses: (\S+)", text)
+    assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", name) for name in uses)
+
+
+def test_the_workflow_is_started_by_hand_only_and_builds_exactly_the_targets():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    _by_hand_and_pinned(text)
     options = re.search(r"options: \[(.+)\]", text)[1]
     assert {name.strip() for name in options.split(",")} == {*remote.AUDIO_TARGETS, "apple_files"}
     title = re.search(r"^run-name: (.+)$", text, re.MULTILINE)[1]
     for target in remote.AUDIO_TARGETS.values():
         assert (title.replace("${{ inputs.target }}", target.key).replace("${{ inputs.token }}", TOKEN)
                 == f"SRPSS native {target.source} ({target.key}-{TOKEN})")
-    # A workflow input reaches a script only through the environment, never as text inside it; every action is pinned.
-    scripts = re.findall(r"^        run: .*\n(?:(?: {9,}.*)?\n)*", text, re.MULTILINE)
-    assert len(scripts) > 4 and not any("${{" in script for script in scripts)
-    uses = re.findall(r"uses: (\S+)", text)
-    assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", name) for name in uses)
-    others = [path for path in WORKFLOW.parent.glob("*.yml") if path != WORKFLOW]
+    others = [path for path in WORKFLOW.parent.glob("*.yml") if path not in (WORKFLOW, SEARCH)]
     assert others and not any("native/audio" in path.read_text(encoding="utf-8") for path in others)
     # What is downloaded comes from the last job, which waits for both of the others and fails with them.
     last = _block(text, "  finish:")
     assert "needs: [build, controls]" in last and "needs.build.result == 'success'" in last
     assert "controls.py --merge" in last and "name: srpss-${{ inputs.target }}\n" in last
     assert text.count("name: srpss-${{ inputs.target }}\n") == 1
+
+
+@pytest.fixture
+def search(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "native" / "audio"))
+    import search
+
+    return search
+
+
+def test_the_search_that_learns_knows_every_kind_of_file_and_hands_out_only_what_fails(search):
+    text = SEARCH.read_text(encoding="utf-8")
+    _by_hand_and_pinned(text)
+    kinds = [name.strip() for name in re.search(r"options: \[(.+)\]", text)[1].split(",")]
+    assert kinds == ["all", *search.FORMATS] and json.loads(re.search(r"'kinds=(\[.+\])'", text)[1]) == list(search.FORMATS)
+    # The folders into which the tests put what the search begins with are named by the codec.
+    codecs = (ROOT / "native/audio/src/codecs/codec.h").read_text(encoding="utf-8")
+    assert [name.strip().lower() for name in re.search(r"enum class CodecId .*?\{(.+?)\}", codecs)[1].split(",")] == list(search.FORMATS)
+    support = (ROOT / "native/audio/tests/support.h").read_text(encoding="utf-8")
+    assert re.findall(r'"(\w+)"', re.search(r"kFolders\[\] = \{(.+)\}", support)[1]) == list(search.FORMATS)
+    # Every test that damages files by chance gives its files, so a new kind of file cannot be forgotten.
+    damaging = set()
+    for path in (ROOT / "native/audio/tests").glob("*_test.cpp"):
+        for one in re.split(r"^TEST\(", path.read_text(encoding="utf-8"), flags=re.MULTILINE)[1:]:
+            if re.search(r"\bsurvive\(", one):
+                damaging.add(one[:one.index(")")])
+    assert damaging == set(search.TESTS)
+    # What leaves the machines: the program for the next job, and what fails.
+    assert re.findall(r"^ +name: (parts-\S+|failing-.+)$", text, re.MULTILINE) == ["parts-search", "parts-search", "failing-${{ matrix.kind }}"]
+    assert text.count("actions/upload-artifact@") == 2
+
+
+def test_the_search_sorts_what_it_has_found_by_its_cause(search):
+    """Control: other numbers are the same cause, another place in the code is another one."""
+    def stopped(size: int, place: str) -> str:
+        return (f"INFO: Seed: {size}\n==7==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x{size:x}\n"
+                f"    #0 0x5ac250c76aa1 in read /w/native/audio/{place}\n    #1 0x1 in LLVMFuzzerTestOneInput /w/native/audio/tests/search/main.cpp:90\n")
+
+    one, two = search.said(stopped(17, "src/containers/mp4_file.cpp:402:11")), search.said(stopped(99, "src/containers/mp4_file.cpp:402:11"))
+    assert one[0] == two[0] and "src/containers/mp4_file.cpp:402" in one[0] and one[1].startswith("==7==ERROR")
+    assert search.said(stopped(17, "src/containers/ogg_file.cpp:12:1"))[0] != one[0]
+    assert search.said("Running\nWRONG: behind a jump to frame 12 frame 40 is another one\n")[0] == "WRONG: behind a jump to frame N frame N is another one"
+    assert search.said("Executed file in 3 ms\n")[0] == "nothing any more"
+    # What is undefined names its place itself; the way there may begin elsewhere.
+    undefined = ("/w/build/libraries_searched_work/flac/src/libFLAC/fixed.c:594:44: runtime error: index 17 out of bounds\n"
+                 "    #0 0x5 in read /w/build/libraries_searched_work/flac/src/libFLAC/other.c:3:1\n")
+    assert search.said(undefined)[0] == "index N out of bounds flac/src/libFLAC/fixed.c:594"
 
 
 # ------------------------------------------------------------------------------------- the player stays out of products
