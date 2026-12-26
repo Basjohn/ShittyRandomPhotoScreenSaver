@@ -41,7 +41,13 @@ Numbers made(uint32_t rate, uint32_t channels, double seconds, const Course &cou
     return all;
 }
 
-Bytes wav(uint32_t rate, uint32_t channels, const Numbers &sound) { return floatWav(rate, channels, { sound.begin(), sound.end() }); }
+Bytes wav(uint32_t rate, uint32_t channels, const Numbers &sound)
+{
+    std::vector<float> all;
+    for (const double value : sound)
+        all.push_back(float(value));
+    return floatWav(rate, channels, all);
+}
 
 // Songs behind one another in their own rate, as the mixer has them, but without its fades.
 struct Row {
@@ -478,17 +484,18 @@ TEST(a_step_back_at_night_gives_the_same_numbers_again)
 
 TEST(another_song_that_comes_after_all_moves_the_gain_without_a_step)
 {
-    // Quiet music, and behind it a loud song that is already on its way to the ear. Then it is a quiet one after all.
+    // Quiet music, and behind it a loud song that is already on its way to the ear, or nothing. Then it is a quiet one after all.
     const Numbers quiet = made(48000, 2, 8.0, steps({ -20 }, 1.0)), loud = made(48000, 2, 8.0, steps({ 8 }, 1.0));
     const Row row({ wav(48000, 2, quiet), wav(48000, 2, loud), wav(48000, 2, made(48000, 2, 8.0, steps({ -20 }, 1.0), 8.0)) });
     const Format format = row.format();
     const Treatment night = row.night();
-    const std::vector<Cue> first { row.cues[0], row.cues[1] }, second { row.cues[0], row.cues[2] };
+    const std::vector<Cue> second { row.cues[0], row.cues[2] };
     Finish finish(format, kSecond / 2);
-    for (const int64_t early : { 1500, 5000, 9000 }) {
-        const Case at("so many frames before the end: " + std::to_string(early));
-        finish.begin(first, 0, night);
-        Mixed got = mixOn(finish, format, 8 * kSecond + 100);
+    const std::vector<std::pair<int64_t, bool>> cases { { 1500, true }, { 5000, true }, { 9000, true }, { 300, false }, { 9000, false } };
+    for (const auto &[early, isLoud] : cases) {
+        const Case at((isLoud ? "a loud song, " : "nothing, ") + std::to_string(early) + " frames before the end");
+        finish.begin({ row.cues.begin(), row.cues.begin() + (isLoud ? 2 : 1) }, 0, night);
+        Mixed got = mixOn(finish, format, 8 * kSecond + (isLoud ? 100 : 0));
         const int64_t place = 8 * kSecond - early;
         const double was = decibels(std::abs(got.sound[size_t(place) * 2 - 480] / quiet[size_t(place) * 2 - 480]));
         CHECK(finish.change(second, night));
@@ -498,7 +505,7 @@ TEST(another_song_that_comes_after_all_moves_the_gain_without_a_step)
         got.sound.resize(size_t(place) * 2);
         got.sound.insert(got.sound.end(), rest.sound.begin(), rest.sound.end());
         const Numbers song = made(48000, 2, 16.0, steps({ -20 }, 1.0)), is = gains(song, got.sound, 48000, 2);
-        CHECK(was < is.back() - 0.5 && std::abs(is[size_t(place / 480) + 2] - was) < 3.0);
+        CHECK((!isLoud || was < is.back() - 0.5) && std::abs(is[size_t(place / 480) + 2] - was) < 3.0);
         CHECK(slopes(is, 300, 10).first < 110.0);
         finish.begin(second, 0, night);
         const Numbers always = gains(song, mixOn(finish, format, 11 * kSecond).sound, 48000, 2);
