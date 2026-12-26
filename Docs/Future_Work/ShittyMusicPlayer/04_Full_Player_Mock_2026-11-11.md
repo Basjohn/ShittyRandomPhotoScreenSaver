@@ -166,6 +166,17 @@ Each is a proposal for the operator to accept or strike; none changes plan 02's 
   Repeat, volume, favourite, queue, time, artwork, NM, VB and what comes later. Every part can be shown or hidden, and
   moved to another place in its section, by drag in SMP Edit and as a plain list in Arrange. Hidden means not drawn, and
   the others close up without a gap. The first layout shows few parts; "Reset Layout" brings it back.
+- A11. **Tabs for a panel with several purposes** (operator, 26 December: "probably have tabs that slide/fade into view
+  when you hover near them", unless a static look is cleaner; the look is still theirs to choose, after a small demo of
+  three). The first such panel is the mock's Visualizer, Lyrics and Artist Collage.
+  - *The lead's proposal:* the name of what is shown always stands there, as the panel's heading, with a faint mark that
+    there is more. Near the pointer the other names fade in beside it. Their place is kept free, so nothing moves and
+    nothing is covered. The keyboard brings them out as well, and in SMP Edit they are always there.
+  - A panel with one purpose has a heading and no tabs. What is not shown does no work: a hidden Visualizer draws
+    nothing, and comes back where the music is.
+  - This makes a section hold one content or several, of which one is shown ([the
+    tree](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal) says exactly one). It is
+    not the wide dock model with floating panels, which stays out.
 
 ## 5. Material direction (against the example image)
 
