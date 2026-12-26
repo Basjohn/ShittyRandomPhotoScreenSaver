@@ -348,8 +348,8 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   - *Built 26 Dec:* one scale for Lamp Brightness, 100 % today's rest and 200 % today's strongest pulse, 20 to 300 %;
     Lamp Pulse over 100 % shows its whole strength only with the highest raised too. The pipe's material gives 0.56 of
     its light, which the picture shows as a fifth darker. At base values Preset 2 is the same to the bit; in Preset 1
-    some pixels beside the pipe differ by 1 or 2 of 255, the newly compiled text's rounding. The presets do not hold the
-    new keys and take the defaults. Evidence `.artifacts/evidence/visualizers/concrete_rain/20261226_small_controls/`.
+    some pixels beside the pipe differ by 1 or 2 of 255, the newly compiled text's rounding. Both presets hold the new
+    keys at those base values. Evidence `.artifacts/evidence/visualizers/concrete_rain/20261226_small_controls/`.
   - *Before it is sent off* (the lead's gate): one bake; proof by one frame of each preset before and after at base
     values, no recordings replayed, no new captures. The likeliest waste is a look at the whole street again.
 - [~] 6b. **Back to the plate** (operator, 22 Dec: the plate is still better in everything but its splashes). Rebuilt:
