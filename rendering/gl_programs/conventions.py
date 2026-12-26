@@ -95,7 +95,7 @@ SRPSS_CONVENTIONS_FRAGMENT_GLSL = "\n#define SRPSS_CONVENTIONS_FRAGMENT" + SRPSS
 # (1 where the target's clip depth runs 0 to 1: the native core's Vulkan targets, ABI 40); this OpenGL renderer writes
 # 0 to both, so each function is its argument, bit for bit. Under the native core the scene is drawn in the core's one
 # row order (ABI 51), top row first, like every other program: a surface-sized scene target is its 64-pixel bucket
-# with the scene at its bottom left (``mode_content.cpp`` sceneAnchor, Python's SceneTarget turned top-first), where
+# with the scene at its bottom left (``mode_program.cpp`` sceneAnchor, Python's SceneTarget turned top-first), where
 # the core's composite and defocus gather read it. ``viewport`` is the scene's pixels and ``targetPx`` the target's (the
 # core's ``u_target_px``; equal for an explicit-size target, whose share is then exactly 1). The vertex stage places
 # with ``srpssTargetClip`` (the share, then the row turn); a fragment stage reads its own pixel in OpenGL's form, rows up

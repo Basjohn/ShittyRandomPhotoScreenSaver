@@ -1,6 +1,6 @@
 """One row order for every native program (Current_Plan.md NF, "One row-order convention again"; ABI 51).
 
-Every program draws its scene top row first, the scene at its bucket's bottom left (``mode_content.cpp`` sceneAnchor),
+Every program draws its scene top row first, the scene at its bucket's bottom left (``mode_program.cpp`` sceneAnchor),
 and the core's composite and defocus gather read it so. No program can declare another row order: the composite step
 has no ``scene_rows``, the core has no ``u_scene_rows_up`` member and refuses the key, and no product source names
 either.
@@ -13,8 +13,9 @@ from pathlib import Path
 
 import pytest
 
+from tests.native_core_sources import mode_source
+
 ROOT = Path(__file__).resolve().parents[1]
-CORE = ROOT / "native" / "core"
 _TOKENS = re.compile(r"scene_rows|u_scene_rows_up|sceneRowsUp")
 # The product's program declarations, the core that reads them and the core's harness scripts.
 _SOURCES = (("rendering", ("*.py",)), ("native/core/src", ("*.cpp", "*.h")),
@@ -36,7 +37,7 @@ def test_the_core_has_no_row_order_member():
     from rendering.native.mode import MODE_CORE_MEMBERS
 
     assert "u_scene_rows_up" not in MODE_CORE_MEMBERS
-    content = (CORE / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    content = mode_source()
     # The composite step's keys are counted, so an undeclared "scene_rows" is refused as an unknown key.
     assert "o.size() != 3 + (withGlow ? 1 : 0) + (withFrame ? 1 : 0) + (withShafts ? 1 : 0)" in content
 

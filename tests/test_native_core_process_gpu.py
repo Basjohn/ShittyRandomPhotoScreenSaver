@@ -1,5 +1,6 @@
 """The native core over a process's whole life, in processes of its own: how one ends with the core's objects still open,
-and that NVIDIA's NGX is asked its one question about the graphics card once, ahead of the first window.
+that NVIDIA's NGX is asked its one question about the graphics card once, ahead of the first window, and that no upscaler
+starts before the windows of a start have their devices.
 
 Hidden only: no window is ever shown. Needs the built module (skipped where there is none).
 """
@@ -107,3 +108,29 @@ os._exit(0)
     assert seen["after"] == 1, "a window's device asked NGX again"
     assert any(name.startswith("VK_NVX_") for name in seen["extensions"][0]), "the device lacks what NGX asked for"
     assert seen["extensions"][1:] == seen["extensions"][:1] * 2, "a later device was made with other extensions"
+
+
+def test_no_upscaler_starts_before_the_windows_of_a_start_have_their_devices():
+    """NGX's first call takes about two seconds and a device made meanwhile waits for it: the second display of a start
+    would come that much later. Asked with FSR, which any card has, by the same order."""
+    code, lines = _run("""
+core.module.upscale_prepare("fsr")
+held = lambda: [entry["state"] for entry in json.loads(core.module.upscale_state())["devices"]]
+windows, hosts, during = [QQuickWindow() for _ in range(2)], [], []
+for window in windows:
+    hosts.append(core.attach_host(window))
+    card = int(hosts[-1].state()["device"]["physical_device"])
+    during.append([len(held()), core.upscale_availability(card)["fsr"].get("pending", False)])
+app.processEvents()
+after, until = len(held()), time.monotonic() + 20.0
+while core.upscale_availability(card)["fsr"].get("pending") and time.monotonic() < until:
+    time.sleep(0.02)
+print(json.dumps({"during": during, "after": after,
+                  "answered": not core.upscale_availability(card)["fsr"].get("pending", False)}), flush=True)
+os._exit(0)
+""")
+    _skip_without_vulkan(lines)
+    assert lines, "the child said nothing"
+    seen = json.loads(lines[-1])
+    assert seen["during"] == [[0, True]] * 2, "an upscaler started while a window of the start had no device"
+    assert seen["after"] == 2 and seen["answered"], "the upscalers did not start once the windows were made"

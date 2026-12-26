@@ -927,6 +927,47 @@ PyObject *host_take_phase_stamps(PyObject *, PyObject *args)
     return result;
 }
 
+PyObject *workNumbers(const srpss_core::FrameWork &work)
+{
+    PyObject *numbers = PyTuple_New(srpss_core::FrameWork::Counts);
+    for (int k = 0; numbers && k < srpss_core::FrameWork::Counts; ++k) {
+        PyObject *number = PyLong_FromLongLong(work.n[k]);
+        if (!number) {
+            Py_DECREF(numbers);
+            return nullptr;
+        }
+        PyTuple_SetItem(numbers, k, number); // steals the reference
+    }
+    return numbers;
+}
+
+PyObject *host_work_counts(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    if (!PyArg_ParseTuple(args, "L", &handle))
+        return nullptr;
+    srpss_core::Host *host = hostOf(handle);
+    if (!host)
+        return nullptr;
+    const srpss_core::WindowWork work = host->work();
+    PyObject *shares = PyList_New(Py_ssize_t(work.shares.size()));
+    if (!shares)
+        return nullptr;
+    for (qsizetype i = 0; i < work.shares.size(); ++i) {
+        const srpss_core::WindowWork::Share &share = work.shares.at(i);
+        PyObject *row = Py_BuildValue("(ssLNN)", share.kind.constData(), share.label.constData(),
+                                      (long long)share.work.frames, workNumbers(share.work.last),
+                                      workNumbers(share.work.total));
+        if (!row) {
+            Py_DECREF(shares);
+            return nullptr;
+        }
+        PyList_SetItem(shares, Py_ssize_t(i), row); // steals the reference
+    }
+    return Py_BuildValue("(LNNN)", (long long)work.whole.frames, workNumbers(work.whole.last),
+                         workNumbers(work.whole.total), shares);
+}
+
 PyObject *monotonic_ns(PyObject *, PyObject *)
 {
     return PyLong_FromLongLong(srpss_core::monotonicNs());
@@ -1297,6 +1338,19 @@ bool settingsArgument(const char *json, Py_ssize_t length, QJsonObject *out)
     }
     *out = document.object();
     return true;
+}
+
+// A generic mode's: the same object, as the core holds a mode's settings.
+bool modeSettingsArgument(const char *json, Py_ssize_t length, srpss_core::SettingValues *out)
+{
+    QJsonObject settings;
+    if (!settingsArgument(json, length, &settings))
+        return false;
+    QString error;
+    if (srpss_core::SettingValues::fromJson(settings, out, &error))
+        return true;
+    PyErr_SetString(PyExc_ValueError, error.toUtf8().constData());
+    return false;
 }
 
 PyObject *composite_spectrum_program(PyObject *, PyObject *args)
@@ -2645,15 +2699,15 @@ PyObject *composite_mode_program(PyObject *, PyObject *args)
     srpss_core::ModeProgram program;
     if (!item || !programArgument(json, length, packs, &program, &item->unpackedShaders()))
         return nullptr;
-    QJsonObject settings;
-    if (settingsJson && !settingsArgument(settingsJson, settingsLength, &settings))
+    srpss_core::SettingValues settings;
+    if (settingsJson && !modeSettingsArgument(settingsJson, settingsLength, &settings))
         return nullptr;
     QString error;
     if (!item->programMode(program, settingsJson ? &settings : nullptr, &error)) {
         PyErr_SetString(PyExc_ValueError, error.toUtf8().constData());
         return nullptr;
     }
-    Py_RETURN_NONE;
+    return PyLong_FromUnsignedLongLong(item->mode()->settingsShape());
 }
 
 PyObject *composite_mode_settings(PyObject *, PyObject *args)
@@ -2664,15 +2718,42 @@ PyObject *composite_mode_settings(PyObject *, PyObject *args)
     if (!PyArg_ParseTuple(args, "Ls#", &handle, &json, &length))
         return nullptr;
     srpss_core::CompositeItem *item = compositeOf(handle);
-    QJsonObject settings;
-    if (!item || !settingsArgument(json, length, &settings))
+    srpss_core::SettingValues settings;
+    if (!item || !modeSettingsArgument(json, length, &settings))
         return nullptr;
     QString error;
     if (!item->settingsMode(settings, &error)) {
         PyErr_SetString(PyExc_ValueError, error.toUtf8().constData());
         return nullptr;
     }
-    Py_RETURN_NONE;
+    return PyLong_FromUnsignedLongLong(item->mode()->settingsShape());
+}
+
+PyObject *composite_mode_numbers(PyObject *, PyObject *args)
+{
+    long long handle = 0;
+    unsigned long long shape = 0;
+    const char *bytes = nullptr;
+    Py_ssize_t length = 0;
+    if (!PyArg_ParseTuple(args, "LKy#", &handle, &shape, &bytes, &length))
+        return nullptr;
+    srpss_core::CompositeItem *item = compositeOf(handle);
+    if (!item)
+        return nullptr;
+    if (length % Py_ssize_t(sizeof(double)) != 0) {
+        PyErr_SetString(PyExc_ValueError, "the settings' numbers are doubles, one after another");
+        return nullptr;
+    }
+    QList<double> numbers(qsizetype(length) / qsizetype(sizeof(double)));
+    if (length > 0)
+        std::memcpy(numbers.data(), bytes, size_t(length));
+    QString error;
+    bool taken = false;
+    if (!item->numbersMode(shape, numbers.constData(), numbers.size(), &taken, &error)) {
+        PyErr_SetString(PyExc_ValueError, error.toUtf8().constData());
+        return nullptr;
+    }
+    return PyBool_FromLong(taken);
 }
 
 PyObject *composite_mode_drop(PyObject *, PyObject *args)
@@ -4238,6 +4319,10 @@ PyMethodDef methods[] = {
     { "host_take_phase_stamps", host_take_phase_stamps, METH_VARARGS,
       "(handle) -> ([(phase, cycle, ns), ...], dropped): the phase stamps since the last call, oldest first (phase: "
       "phase_stamps.h FramePhase; ns: monotonic_ns's clock)." },
+    { "host_work_counts", host_work_counts, METH_VARARGS,
+      "(handle) -> (frames, last, total, [(kind, label, frames, last, total), ...]): ABI 94, what the core recorded in "
+      "the window's frames (frame_work.h FrameWork::Count's order): how many had work, the last of them, all "
+      "of them, and the share of each surface (content, background) and backdrop on it now." },
     { "monotonic_ns", monotonic_ns, METH_NOARGS,
       "() -> int: the clock the phase stamps use, the one time.perf_counter_ns reads." },
     { "host_gpu_samples", host_gpu_samples, METH_VARARGS,
@@ -4440,13 +4525,18 @@ PyMethodDef methods[] = {
     { "composite_mode_unbind", composite_mode_unbind, METH_VARARGS,
       "(handle) -> None: the mode's stream retires at once; the render thread releases it at the next sync." },
     { "composite_mode_program", composite_mode_program, METH_VARARGS,
-      "(handle, program_json, packs, settings_json=None) -> None: the passes ({\"passes\": [{name, blend, samplers?: "
+      "(handle, program_json, packs, settings_json=None) -> int: the passes ({\"passes\": [{name, blend, samplers?: "
       "[{name, texture, filter, wrap, mips}]}]}) and one fragment pack each; with settings (else the ones given "
       "before) packed by name; ValueError when refused (an unbound, unknown or doubly bound sampler among the "
-      "reasons)." },
+      "reasons). Returns the number of the held settings' names and shapes (composite_mode_numbers; 0: none held)." },
     { "composite_mode_settings", composite_mode_settings, METH_VARARGS,
-      "(handle, settings_json) -> None: the ModeSettings members by name; ValueError on an unknown name, a wrong size or "
-      "an unfilled member." },
+      "(handle, settings_json) -> int: the ModeSettings members by name; ValueError on an unknown name, a wrong size or "
+      "an unfilled member. Returns the number of their names and shapes, for composite_mode_numbers." },
+    { "composite_mode_numbers", composite_mode_numbers, METH_VARARGS,
+      "(handle, shape, doubles) -> bool: ABI 94; new numbers under the held names and shapes (`shape`, as the settings' "
+      "own entry returned it): native doubles, the names in order, a list's one after another. Only what changed is "
+      "written. False: that is no longer what is held, or no record can be drawn yet; nothing was done and the settings "
+      "are given whole. ValueError on a number that does not fit its member; nothing was changed." },
     { "composite_mode_drop", composite_mode_drop, METH_VARARGS,
       "(handle) -> None: the drop edge (R-184), applied by the next read." },
     { "composite_mode_head", composite_mode_head, METH_VARARGS,

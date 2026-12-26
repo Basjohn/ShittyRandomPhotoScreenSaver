@@ -1,4 +1,5 @@
 #include "targets.h"
+#include "frame_work.h"
 
 #include <QtCore/QAtomicInteger>
 #include <rhi/qrhi.h>
@@ -142,9 +143,9 @@ QString primeForLoad(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *texture)
         // for the whole image, and setNativeLayout below names it for every level). One level for every other target.
         barrier.subresourceRange.levelCount = VK_REMAINING_MIP_LEVELS;
         barrier.subresourceRange.layerCount = VK_REMAINING_ARRAY_LAYERS; // ABI 42: a cube's six faces too
-        df->vkCmdPipelineBarrier(cbHandles->commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                 VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0, nullptr, 0, nullptr, 1,
-                                 &barrier);
+        pipelineBarrierCounted(df, cbHandles->commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                               VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0, nullptr, 0, nullptr, 1,
+                               &barrier);
     }
     cb->endExternal();
     if (!recorded)
@@ -192,9 +193,9 @@ int primeForLoad(QRhi *rhi, QRhiCommandBuffer *cb, const QList<QRhiTexture *> &t
             barrier.subresourceRange.layerCount = VK_REMAINING_ARRAY_LAYERS; // ABI 42: a cube's six faces too
             barriers.append(barrier);
         }
-        df->vkCmdPipelineBarrier(cbHandles->commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                 VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0, nullptr, 0, nullptr,
-                                 uint32_t(barriers.size()), barriers.constData());
+        pipelineBarrierCounted(df, cbHandles->commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                               VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0, nullptr, 0, nullptr,
+                               uint32_t(barriers.size()), barriers.constData());
     }
     cb->endExternal();
     if (!recorded)
@@ -251,8 +252,8 @@ int colourBarriers(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *const *texture
             // ABI 42: every layer (a cube target's six faces: QRhi's layout is the whole image's, layers included).
             barrier.subresourceRange.layerCount = VK_REMAINING_ARRAY_LAYERS;
         }
-        df->vkCmdPipelineBarrier(cbHandles->commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, dstStage, 0, 0, nullptr,
-                                 0, nullptr, uint32_t(n), barriers);
+        pipelineBarrierCounted(df, cbHandles->commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, dstStage, 0, 0,
+                               nullptr, 0, nullptr, uint32_t(n), barriers);
     }
     cb->endExternal();
     if (!recorded)
@@ -329,8 +330,8 @@ bool depthBarrier(QRhi *rhi, QRhiCommandBuffer *cb, QRhiTexture *depth, bool alw
         barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT; // D32F: depth only
         barrier.subresourceRange.levelCount = 1;
         barrier.subresourceRange.layerCount = 1;
-        df->vkCmdPipelineBarrier(cbHandles->commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, dstStage, 0, 0, nullptr,
-                                 0, nullptr, 1, &barrier);
+        pipelineBarrierCounted(df, cbHandles->commandBuffer, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, dstStage, 0, 0,
+                               nullptr, 0, nullptr, 1, &barrier);
     }
     cb->endExternal();
     if (!recorded)
@@ -373,9 +374,9 @@ bool chainShaderReads(QRhi *rhi, QRhiCommandBuffer *cb)
         // An execution dependency only (a read needs no availability): every earlier vertex and fragment shader read
         // before every later stage, so QRhi's next barrier on those textures (its first scope the earlier stage alone)
         // chains after this one.
-        df->vkCmdPipelineBarrier(cbHandles->commandBuffer,
-                                 VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                                 VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0, nullptr, 0, nullptr);
+        pipelineBarrierCounted(df, cbHandles->commandBuffer,
+                               VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                               VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0, nullptr, 0, nullptr);
     }
     cb->endExternal();
     return recorded;

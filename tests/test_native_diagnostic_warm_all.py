@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from rendering.native.mode import NativeMode
+from tests.native_core_sources import mode_header, mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
@@ -46,11 +47,11 @@ def test_retired_composite_refuses_before_policy_is_changed():
 
 def _no_frame_or_readback_requests(body):
     return all(token not in body for token in ("->update(", "requestFrame(", "askWarmRecord(", "requestTargetRead(",
-                                               "requestStorageRead(", "readBackTexture(", "m_generation"))
+                                               "requestStorageRead(", "readBackTextureCounted(", "m_generation"))
 
 
 def test_policy_api_is_source_owned_default_off_and_never_requests_a_frame_or_readback():
-    header = (SRC / "mode_content.h").read_text(encoding="utf-8")
+    header = mode_header()
     module = (SRC / "module.cpp").read_text(encoding="utf-8")
     setter = re.search(r"void setDiagnosticWarmAll\(bool enabled\) \{([^}]+)\}", header).group(1)
     api = _body(module, "PyObject *composite_mode_diagnostic_warm_all(")
@@ -72,7 +73,7 @@ def _flag_only_while_warming(step):
 
 
 def test_policy_is_sampled_only_with_queued_work_and_shared_with_the_draw_decision():
-    cpp = (SRC / "mode_content.cpp").read_text(encoding="utf-8")
+    cpp = mode_source()
     step = _body(cpp, "ModeContent::Warm ModeContent::warmStep(")
     record = _body(cpp, "bool ModeContent::record(")
     assert _flag_only_while_warming(step)
@@ -96,7 +97,7 @@ def _stale_warm_all_is_bounded_and_refuses_partial_draw(record):
 
 
 def test_stale_diagnostic_preparation_rebuilds_once_and_refuses_a_second_stale_result():
-    cpp = (SRC / "mode_content.cpp").read_text(encoding="utf-8")
+    cpp = mode_source()
     record = _body(cpp, "bool ModeContent::record(")
     assert _stale_warm_all_is_bounded_and_refuses_partial_draw(record)
     assert not _stale_warm_all_is_bounded_and_refuses_partial_draw(record.replace(

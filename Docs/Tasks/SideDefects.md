@@ -118,14 +118,12 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       and a ring marks the chosen row). Each control takes another role today (the mute button the transport bar's
       border, the Volume display's speaker the accent). They stay in the format because shipped themes author them.
       Owner: the format's next version drops them, with the themes rewritten by the converter.
-- [ ] **The live matrix has a control nobody writes (22 Dec, the [doc
-  sweep](../Audits/Docs_Sweep_2026-12-22.md#found-in-the-tools-and-the-code)).** `tools/preflip_pack.py` reads load
-  figures nobody writes, so its control is always None. The tool itself stays while [the table after the
-  flip](NativeModes.md) is open, which it measures; with that table it goes, or the control does.
-  (`tools/overhead_baseline.py` is mended since 23 Dec, `tools/frame_trace_report.py` since 24 Dec.) Owner: whoever
-  takes that table, with the core's own count of passes, draws, dispatches and uploads per frame, which replaces the
-  lost call counts as the proof that an addition costs other modes nothing. The sweep also lists unused code and
-  comments that describe the old path.
+- [x] **The live matrix has a control nobody writes (22 Dec, the [doc
+  sweep](../Audits/Docs_Sweep_2026-12-22.md#found-in-the-tools-and-the-code)).** Gone on 26 Dec with what it read:
+  each row of `tools/preflip_pack.py` holds the core's own count of its work a frame (`Host.work_counts()`, ABI 94)
+  and a comparison says "the same work" or what differs. That count replaces the lost call counts as the proof that
+  an addition costs other modes nothing. The tool goes with [the table after the flip](NativeModes.md), which it
+  measures.
 - [ ] **What is left of the odd files other players play (23 Dec, SMP slot).** The FLAC testbench and the MPEG vectors
       play and stand in `native/audio/judge.py`
       ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#a-song-of-several-parts)). Left, all small: MPEG
@@ -379,3 +377,25 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   `rendering.quick.visualizer.native_route` with 47 modules in one idle slice, some 0.8 s after the window is there: a
   fade that runs then jumps to its middle. Cure: its larger imports as steps of their own before it
   (`rendering.native.extruded_spectrum_values`, 70 to 100 ms, likewise). Owner: the lead.
+- [ ] **The opening transition drops one frame of 80 to 150 ms where the Visualizer joins (26 Dec).** In all four live
+  runs with Extruded Bubble, before and after the core's count alike, 0.9 to 1.0 s into the start's own transition, as
+  the Visualizer publishes its first frames; one of 300 to 480 ms follows at the transition's end, on a still picture.
+  Four runs without a Visualizer have no frame over 21 ms in that transition. Who holds the frame is not known yet. It
+  is no graphics device being made, which holds every frame about as long: each run makes its one before the first
+  frame. Evidence: `.artifacts/evidence/native_core/core_count/20261226_live_bubble_*`. Fix: find it with the trace and
+  let that work wait for the transition's end. Owner: whoever takes the start next.
+- [ ] **DLSS is on offer where the graphics driver cannot run it, and the card then stays enlarged (26 Dec, seen in
+  Debian under WSL2).** The core switches on what NGX asks of a device only where the driver has it
+  (`vulkan_context.cpp:1181`: "absent, DLSS is only unavailable"), but `probeDlss` (`upscalers.cpp:1224`) asks NGX
+  alone, which judges the card and says yes, and its start says ready. Each size's feature is then refused
+  (`VK_NVX_binary_import` is missing), and the picture stays the two-thirds one, enlarged, for good. NVIDIA's own
+  drivers have the extension; WSL2's Dozen has not, and whether Mesa's own NVIDIA driver has it is not checked. Fix:
+  keep the names a device was made without, and let the probe and the method's start answer "this graphics driver lacks
+  ..." with them; "this Windows version is too old" beside it names Windows on Linux too. Six tests fail in Debian until
+  then and can skip on that answer: `test_native_core_process_gpu.py` (NGX's extensions) and the five DLSS rounds of
+  `test_eb_whole_scene_upscale.py`. Owner: the next build of the core.
+- [ ] **Some tests of the core never run on Linux (26 Dec).** They name the Windows folder and the `.pyd` themselves
+  (`test_neon_*`, `test_waveform_cloth_mirror`, `_puddles`, `_smoke`, `test_extruded_bubble_ice`, `_lanterns` and a few
+  more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.
+  `test_native_gl_warm.py` is mended; its nine live tests pass in Debian at the first try. Owner: the next builder with
+  a Linux run.

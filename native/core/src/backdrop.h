@@ -39,6 +39,7 @@
 // the scene graph invalidated) does the same. Counted process-wide (backdropCounts) for the lifecycle proofs.
 #pragma once
 
+#include "frame_work.h"
 #include "targets.h"
 
 #include <QtCore/QAtomicInteger>
@@ -133,6 +134,9 @@ public:
     void setReadyListener(std::shared_ptr<ReadyListener> listener) { m_listener = std::move(listener); }
     int liveResources() const { return m_live.loadRelaxed(); }
     QJsonObject stateJson() const;
+    // Render thread, after its record: what that came to; any thread: its share (surfaces.h WindowWork).
+    void addWork(const FrameWork &done) { m_work.add(done); }
+    FrameWorkTally::Reading work() const { return m_work.read(); }
     // Any thread: the last readback's levels (taken once; false when none completed since).
     bool takeLevels(QList<BackdropLevelPixels> *out);
 
@@ -162,6 +166,7 @@ private:
     QAtomicInteger<int> m_wanting { 1 };
     QAtomicInteger<int> m_ready { 0 };
     QAtomicInteger<int> m_live { 0 };
+    FrameWorkTally m_work;
     std::shared_ptr<ReadyListener> m_listener;
 
     mutable QMutex m_mutex;             // guards the facts below and the readback's results

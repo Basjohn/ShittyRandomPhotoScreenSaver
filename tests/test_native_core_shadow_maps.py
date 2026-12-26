@@ -8,6 +8,7 @@ import pytest
 
 from rendering.native.light_fit import box_corners, fit_light, floor_basis, light_basis, light_block
 from rendering.native.mode import ModePass, ModeTarget, PassSampler, TargetAttachment
+from tests.native_core_sources import mode_source
 
 SUN = (0.4, -1.0, -0.3)
 LOW, HIGH = np.array((-3.0, 0.0, -1.0)), np.array((3.0, 1.5, 1.0))
@@ -126,7 +127,7 @@ def test_the_core_and_the_python_side_name_the_same_comparisons():
 
     from rendering.native.mode import SAMPLER_COMPARES
 
-    source = (Path(__file__).resolve().parents[1] / "native/core/src/mode_content.cpp").read_text(encoding="utf-8")
+    source = mode_source()
     line = next(l for l in source.splitlines() if "kCompareNames[] =" in l)
     assert [part.split('"')[1] for part in line.split("{")[1].split("}")[0].split(",")] == ["none", *SAMPLER_COMPARES]
 

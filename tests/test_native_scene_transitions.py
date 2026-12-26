@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 
 from rendering.quick.image_state import PresentationImage
+from tests.native_core_sources import mode_source
 
 ROOT = Path(__file__).resolve().parents[1]
 HARNESS = ROOT / "native" / "core" / "python"
@@ -309,7 +310,7 @@ def _mips_read_check_exempts_environments(source: str) -> bool:
 
 
 def test_a_sampler_reads_the_environments_levels():
-    source = (ROOT / "native" / "core" / "src" / "mode_content.cpp").read_text(encoding="utf-8")
+    source = mode_source()
     assert _mips_read_check_exempts_environments(source)
     # Negative control: the ABI 36 build's check (no exemption) is caught.
     assert not _mips_read_check_exempts_environments(source.replace(" || environmentOf(s.texture))\n", ")\n", 1))

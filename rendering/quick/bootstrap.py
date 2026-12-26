@@ -1183,7 +1183,7 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
             return None
         _hosted(window, host)
         _admit_gpu_pass_timing(window, host)
-        _admit_frame_phase_stamps(window, host)
+        _admit_native_frame_trace(window, host)
         return host
     if sys.platform == "linux":
         _connect_linux_vulkan_failure(window)
@@ -1209,7 +1209,7 @@ def host_quick_window(window: Any, *, degraded: str = DISPLAY_WINDOW_DEGRADED) -
         _owner.completion_windows.append(weakref.ref(window))
     _learn_device_abilities(host)
     _admit_gpu_pass_timing(window, host)
-    _admit_frame_phase_stamps(window, host)
+    _admit_native_frame_trace(window, host)
     return host
 
 
@@ -1270,10 +1270,11 @@ def _admit_gpu_pass_timing(window: Any, host: Any) -> None:
     window.frameSwapped.connect(drain.drain, Qt.ConnectionType.QueuedConnection)
 
 
-def _admit_frame_phase_stamps(window: Any, host: Any) -> None:
-    """A frame trace (Native_Parity_And_Timing_Proof, a stall's kind, ABI 81): the host's frame phases stamped in C++, switched on here at the
-    host's attach so they run before the scene's own Python trace slots on each signal, drained into the trace on the GUI
-    thread at each presented frame (queued). No frame trace, nothing is switched on or connected."""
+def _admit_native_frame_trace(window: Any, host: Any) -> None:
+    """A frame trace: the host's frame phases stamped in C++ (Native_Parity_And_Timing_Proof, a stall's kind, ABI 81),
+    switched on here at the host's attach so they run before the scene's own Python trace slots on each signal, and what
+    the core recorded (ABI 94, which it counts always), both drained into the trace on the GUI thread at each presented
+    frame (queued). No frame trace, nothing is switched on or connected."""
     from core.performance.frame_trace import current_frame_trace
 
     sink = current_frame_trace()
@@ -1282,17 +1283,20 @@ def _admit_frame_phase_stamps(window: Any, host: Any) -> None:
     from PySide6.QtCore import QObject, Qt, Slot
 
     from rendering.native.frame_phases import drain_to_frame_trace
+    from rendering.native.frame_work import TraceDrain
 
     screen_index = int(getattr(window, "screen_index", -1))
+    work = TraceDrain(sink, screen_index=screen_index)
 
-    class _PhaseStampDrain(QObject):
+    class _NativeFrameDrain(QObject):
         @Slot()
         def drain(self) -> None:
             if not host.closed:
                 drain_to_frame_trace(sink, host, screen_index=screen_index)
+                work.drain(host)
 
     host.set_phase_stamps(True)
-    drain = _PhaseStampDrain(window)         # lives (and goes) with the window, on the GUI thread
+    drain = _NativeFrameDrain(window)        # lives (and goes) with the window, on the GUI thread
     window.frameSwapped.connect(drain.drain, Qt.ConnectionType.QueuedConnection)
 
 

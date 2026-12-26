@@ -1,4 +1,5 @@
 #include "probe_pass.h"
+#include "frame_work.h"
 #include "gl_sampler_state.h"
 
 #include "conventions.h"
@@ -263,9 +264,9 @@ bool ProbePass::ensure(QRhi *rhi, QString *error)
 
     // Written once, at creation (the block's values belong to the target and never change for it).
     res->initialUpdates = rhi->nextResourceUpdateBatch();
-    res->initialUpdates->uploadStaticBuffer(res->vertices.get(), 0, vertexBytes, vertexData.constData());
-    res->initialUpdates->updateDynamicBuffer(res->uniforms.get(), 0, sizeof(ProbeBlock), &probe);
-    res->initialUpdates->updateDynamicBuffer(res->conventions.get(), 0, sizeof(ConventionsBlock), &block);
+    uploadStaticBufferCounted(res->initialUpdates, res->vertices.get(), 0, vertexBytes, vertexData.constData());
+    updateDynamicBufferCounted(res->initialUpdates, res->uniforms.get(), 0, sizeof(ProbeBlock), &probe);
+    updateDynamicBufferCounted(res->initialUpdates, res->conventions.get(), 0, sizeof(ConventionsBlock), &block);
 
     QJsonObject facts;
     facts.insert(QStringLiteral("config"), m_config.toJson());
@@ -309,7 +310,7 @@ bool ProbePass::record(QRhi *rhi, QRhiCommandBuffer *cb, bool readback, qint64 f
     QRhiResourceUpdateBatch *updates = r.initialUpdates;
     r.initialUpdates = nullptr;
     // The target keeps its contents (rule B): the background quad covers it, so nothing of an earlier frame survives.
-    cb->beginPass(r.target.renderTarget.get(), QColor(0, 0, 0, 255), { 1.0f, 0 }, updates);
+    beginPassCounted(cb, r.target.renderTarget.get(), QColor(0, 0, 0, 255), { 1.0f, 0 }, updates);
     const QSize size = r.target.texture->pixelSize();
     const QRhiViewport viewport(0, 0, float(size.width()), float(size.height()));
     const QRhiCommandBuffer::VertexInput input(r.vertices.get(), 0);
@@ -317,12 +318,12 @@ bool ProbePass::record(QRhi *rhi, QRhiCommandBuffer *cb, bool readback, qint64 f
     cb->setViewport(viewport);
     cb->setShaderResources();
     cb->setVertexInput(0, 1, &input);
-    cb->draw(6);
+    drawCounted(cb, 6);
     setGraphicsPipelineAdopting(cb, r.clockwise ? r.cullCw.get() : r.cullCcw.get());
     cb->setViewport(viewport);
     cb->setShaderResources();
     cb->setVertexInput(0, 1, &input);
-    cb->draw(6, 1, 6, 0);
+    drawCounted(cb, 6, 1, 6, 0);
 
     QRhiResourceUpdateBatch *readbacks = nullptr;
     bool started = false;
@@ -348,9 +349,9 @@ bool ProbePass::record(QRhi *rhi, QRhiCommandBuffer *cb, bool readback, qint64 f
             m_pending = false;
         };
         readbacks = rhi->nextResourceUpdateBatch();
-        readbacks->readBackTexture(QRhiReadbackDescription(r.target.texture.get()), &r.readback);
+        readBackTextureCounted(readbacks, QRhiReadbackDescription(r.target.texture.get()), &r.readback);
     }
-    cb->endPass(readbacks);
+    endPassCounted(cb, readbacks);
     return true;
 }
 

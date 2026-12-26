@@ -1,5 +1,6 @@
 // Field recipes (ABI 43, N5.2g): field_recipe.h has the contract.
 #include "field_recipe.h"
+#include "frame_work.h"
 #include "gl_sampler_state.h"
 
 #include "mode_content.h" // ModeTextureFormat
@@ -673,17 +674,17 @@ bool FieldRecorder::record(QRhi *rhi, QRhiCommandBuffer *cb, const FieldRecipe &
     // Everything exists: record. The blocks join the record's uploads; the first pass takes them.
     QRhiResourceUpdateBatch *batch = *pending ? *pending : rhi->nextResourceUpdateBatch();
     for (int i = 0; i < int(recipe.blocks.size()); ++i)
-        batch->uploadStaticBuffer(blocks.get(), offsets.at(i), quint32(recipe.blocks.at(i).size()),
+        uploadStaticBufferCounted(batch, blocks.get(), offsets.at(i), quint32(recipe.blocks.at(i).size()),
                                   recipe.blocks.at(i).constData());
     for (int i = 0; i < int(recipe.dispatches.size()); ++i) {
         const FieldDispatch &d = recipe.dispatches.at(i);
-        cb->beginComputePass(batch);
+        beginComputePassCounted(cb, batch);
         batch = nullptr;
         setComputePipelineAdopting(cb, pipelines.at(i));
         adoptMultisampleSamplerState(sets[size_t(setOf.at(i))].get());
         cb->setShaderResources(sets[size_t(setOf.at(i))].get());
-        cb->dispatch(int(d.groups[0]), int(d.groups[1]), int(d.groups[2]));
-        cb->endComputePass();
+        dispatchCounted(cb, int(d.groups[0]), int(d.groups[1]), int(d.groups[2]));
+        endComputePassCounted(cb);
     }
     *pending = nullptr;                       // taken by the first pass (a recipe has at least one dispatch)
     for (int o = 0; o < int(recipe.outputs.size()); ++o)

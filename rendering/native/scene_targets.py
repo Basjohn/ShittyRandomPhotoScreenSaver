@@ -6,7 +6,7 @@
   bucket, whenever the needed size passes it, and shrinks, to the needed size's bucket, only when the needed size falls
   two or more buckets below it (audit 2, L1: a grow on one axis never re-buckets the other one down); decided at the
   size edge, never by a timer.
-- An anchored scene (``mode_content.cpp sceneAnchor``: a program with a composite step, Python's SceneTarget at the
+- An anchored scene (``mode_program.cpp sceneAnchor``: a program with a composite step, Python's SceneTarget at the
   item's bucket) allocates its surface-sized targets at exactly that bucket, in both directions, as a fresh activation
   does (``anchored_allocation``): its passes place the scene and read their captures over the bucket (``u_target_px``),
   so the shrink rule's larger allocation drew them over rows the composite never shows (operator, 6 Dec: Extruded
@@ -33,7 +33,7 @@ def bucket_pixels(pixels: int) -> int:
 
 def scaled_scene_pixels(width: int, height: int, scale: tuple[int, int]) -> tuple[int, int]:
     """ABI 69: a scaled scene's pixels for a scene of ``width`` x ``height`` at ``scale`` (n, d): round(side * n / d),
-    half up, at least 1 (``mode_content.cpp`` ``scaledSceneCard``: the same integer rule)."""
+    half up, at least 1 (``mode_program.cpp`` ``scaledSceneCard``: the same integer rule)."""
     n, d = int(scale[0]), int(scale[1])
     return (max(1, (2 * int(width) * n + d) // (2 * d)), max(1, (2 * int(height) * n + d) // (2 * d)))
 

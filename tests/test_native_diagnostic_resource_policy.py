@@ -1,15 +1,12 @@
 """CPU source seams for diagnostic preparation v2; actual QRhi readiness/failure proof follows a built ABI57 module."""
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from tools.visualizer_replay.native_stream_adapters import warm_policy
+from tests.native_core_sources import mode_source
 from tests.test_native_diagnostic_warm_all import _body, _no_frame_or_readback_requests
 
-ROOT = Path(__file__).resolve().parents[1]
-CPP = ROOT / "native/core/src/mode_content.cpp"
 
 
 def _condition(body, prefix):
@@ -31,7 +28,7 @@ def _predicate(condition):
 @pytest.mark.parametrize("policy", [False, True])
 def test_new_resource_policy_selects_canonical_in_frame_without_changing_default_or_explicit_path(
         resource, service, explicit, policy):
-    cpp = CPP.read_text(encoding="utf-8")
+    cpp = mode_source()
     texture = _body(cpp, "QString ModeContent::advanceTextures(")
     field = _body(cpp, "bool ModeContent::startField(")
     condition = _condition(texture, "if (service && !drawn.inFrame") if resource == "texture" else _condition(
@@ -58,7 +55,7 @@ def _new_edges_only(cpp):
 
 
 def test_policy_has_no_resting_or_inflight_load_and_keeps_recorded_flags_and_payloads():
-    cpp = CPP.read_text(encoding="utf-8")
+    cpp = mode_source()
     assert _new_edges_only(cpp)
     texture = _body(cpp, "QString ModeContent::advanceTextures(")
     moved = cpp.replace(texture, texture.replace("if (!image)", "if (!image || m_source->diagnosticWarmAll())", 1))
@@ -90,14 +87,14 @@ def _failures_remain_visible(cpp):
 
 
 def test_existing_allocation_field_and_import_failures_are_neither_bypassed_nor_upgraded_by_policy():
-    cpp = CPP.read_text(encoding="utf-8")
+    cpp = mode_source()
     assert _failures_remain_visible(cpp)
     assert not _failures_remain_visible(cpp.replace("m_fieldFailed.insert(gpu.name, generation);", ""))
     assert not _failures_remain_visible(cpp.replace("m_textureFailures.append(failure);", ""))
 
 
 def test_resource_and_field_preparation_precede_readiness_and_pipeline_warming_in_the_same_record():
-    record = _body(CPP.read_text(encoding="utf-8"), "bool ModeContent::record(")
+    record = _body(mode_source(), "bool ModeContent::record(")
     assert (record.index("advanceTextures(") < record.index("recordFieldsInFrame(")
             < record.index("const bool withPasses = texturesReady()") < record.index("Warm warm = warmStep("))
     assert warm_policy("extruded_spectrum") == "diagnostic_warm_all_v2"

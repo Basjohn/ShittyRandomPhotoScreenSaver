@@ -91,6 +91,7 @@ set(_sources
     src/module.cpp
     src/host_adapter.cpp
     src/frame_driver.cpp
+    src/frame_work.cpp
     src/phase_stamps.cpp
     src/probe_pass.cpp
     src/load_pass.cpp
@@ -102,6 +103,7 @@ set(_sources
     src/stream_source.cpp
     src/mode_schema.cpp
     src/mode_content.cpp
+    src/mode_program.cpp
     src/scene_targets.cpp
     src/mip_chain.cpp
     src/cube_prefilter.cpp

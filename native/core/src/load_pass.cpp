@@ -1,4 +1,5 @@
 #include "load_pass.h"
+#include "frame_work.h"
 #include "gl_sampler_state.h"
 
 #include "core_shader_files.h" // shaders/*.{vert,frag}, baked by qsb
@@ -177,16 +178,16 @@ bool LoadPass::record(QRhi *rhi, QRhiCommandBuffer *cb, QString *error)
     if (!r.staticUploaded || r.uploadedIterations != float(m_config.iterations)) {
         updates = rhi->nextResourceUpdateBatch();
         if (!r.staticUploaded) {
-            updates->uploadStaticBuffer(r.vertices.get(), kFullTriangle);
+            uploadStaticBufferCounted(updates, r.vertices.get(), kFullTriangle);
             r.staticUploaded = true;
         }
         LoadBlock block = {};
         block.params[0] = float(m_config.iterations);
-        updates->updateDynamicBuffer(r.uniforms.get(), 0, sizeof(LoadBlock), &block);
+        updateDynamicBufferCounted(updates, r.uniforms.get(), 0, sizeof(LoadBlock), &block);
         r.uploadedIterations = float(m_config.iterations);
     }
     // The target keeps its contents (rule B); the additive draws accumulate over what it holds.
-    cb->beginPass(r.target.renderTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, updates);
+    beginPassCounted(cb, r.target.renderTarget.get(), QColor(0, 0, 0, 0), { 1.0f, 0 }, updates);
     const QSize size = r.target.texture->pixelSize();
     setGraphicsPipelineAdopting(cb, r.pipeline.get());
     cb->setViewport(QRhiViewport(0, 0, float(size.width()), float(size.height())));
@@ -194,8 +195,8 @@ bool LoadPass::record(QRhi *rhi, QRhiCommandBuffer *cb, QString *error)
     const QRhiCommandBuffer::VertexInput input(r.vertices.get(), 0);
     cb->setVertexInput(0, 1, &input);
     for (int i = 0; i < m_config.draws; ++i)
-        cb->draw(3);
-    cb->endPass();
+        drawCounted(cb, 3);
+    endPassCounted(cb);
     m_passes.fetchAndAddRelaxed(1);
     return true;
 }

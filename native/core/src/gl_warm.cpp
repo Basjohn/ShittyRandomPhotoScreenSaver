@@ -1,6 +1,6 @@
 // The OpenGL program warmer: gl_warm.h has the contract.
 #include "gl_warm.h"
-#include "mode_content.h" // fragmentUv: the core's own triangle choice for a fragment
+#include "mode_program.h" // fragmentUv: the core's own triangle choice for a fragment
 #include "rhi_owned.h"
 
 #include "core_shader_files.h" // the core's triangle (mode.vert, v_uv; mode_up.vert, vUv), its built-ins
@@ -280,7 +280,7 @@ int link(Device &d, const GlWarmSet &set, QString *stages)
     QShader fragment;
     if (shaders.size() == 1 && shaders[0].stage() == QShader::FragmentStage) {
         fragment = shaders[0];
-        const bool up = fragmentUv(fragment.description()) == PassUv::Up; // the core's own choice (mode_content.h)
+        const bool up = fragmentUv(fragment.description()) == PassUv::Up; // the core's own choice (mode_program.h)
         vertex = up ? d.vsUp : d.vs;
         *stages = up ? QStringLiteral("triangle_vuv+fragment") : QStringLiteral("triangle+fragment");
     } else if (shaders.size() == 2 && shaders[0].stage() == QShader::VertexStage

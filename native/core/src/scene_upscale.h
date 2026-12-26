@@ -1,5 +1,5 @@
 // The whole-scene upscale's DLSS step in a frame (19 Dec 2026, ABI 70; Docs/Guides/Upscalers_DLSS_FSR.md, Steps 3,
-// P2.1). A program's upscale step ({"upscale": "dlss", ...}, mode_content.h ModePass::upscale) hands the scaled scene's
+// P2.1). A program's upscale step ({"upscale": "dlss", ...}, mode_program.h ModePass::upscale) hands the scaled scene's
 // colour, depth and motion to DLSS Super Resolution at Quality, which writes the card's colour into the out target. One
 // SceneUpscale per mode content: NGX held on the device (upscalers.h upscaleDeviceRequest; P3, ABI 74: its initialisation
 // off the frame, the card lifted bilinearly by a blit until DLSS is ready or where it fails), the feature made at a size
@@ -162,6 +162,11 @@ private:
     // The scaled scene's content blitted onto the card's, bilinearly (no DLSS this frame).
     bool lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QString *error);
     void retireView(View &view, qint64 edge);
+    // Whether DLSS's feature stands for this frame; else it is made in it.
+    bool hasFeature(const QSize &render, const QSize &card, int quality) const
+    {
+        return m_feature && m_render == render && m_card == card && m_quality == quality;
+    }
     // DLSS's frame (the caller holds its call scope); false with the reason, the out untouched or unfinished.
     bool recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, qint64 edge, QString *error);
     // ABI 79: FSR's frame (the caller holds FSR's call scope), and the scratch image it writes

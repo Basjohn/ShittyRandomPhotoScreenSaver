@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.native_core_sources import mode_source
+
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "native" / "core" / "src"
 SHADERS = ROOT / "native" / "core" / "shaders"
@@ -36,7 +38,7 @@ def _lookups(body: str) -> list[str]:
 
 def test_a_frame_is_packed_without_looking_a_name_up():
     """Names are resolved once for a program and a record layout (``planFrame``); a frame only copies values."""
-    cpp = _source("mode_content.cpp")
+    cpp = mode_source()
     assert _lookups(_body(cpp, "bool ModeProgram::packFrame(")) == []
     assert _lookups(_body(cpp, "bool ModeProgram::planFrame("))              # the control: the plan is where they are
     pack = _body(cpp, "void ModeContent::pack(")
@@ -49,13 +51,13 @@ def test_a_frame_is_packed_without_looking_a_name_up():
 # ----------------------------------------------------------------------------------- a run with nothing to draw (finding 6)
 
 def test_a_run_that_would_draw_nothing_is_not_opened_but_its_targets_first_run_always_is():
-    record = _source("mode_content.cpp")
+    record = mode_source()
     record = record[record.index("void ModeContent::recordPasses("):]
     skip = record.index("if (cleared[runTarget] && !depthClearPending[runTarget] && !t.decl.persistent && !t.decl.cube)")
     body = record[skip:record.index("// ABI 60 (8.W): a persistent target's run", skip)]
     assert "drawsNothing(k)" in body and "recordNearest(cb, runTarget, last, readback);" in body
     assert body.index("recordNearest(") < body.index("continue;")
-    nothing = _body(_source("mode_content.cpp"), "bool ModeContent::drawsNothing(")
+    nothing = _body(mode_source(), "bool ModeContent::drawsNothing(")
     # A pass over the whole card, a missing mesh and a refused instance count all still reach drawPass.
     assert "if (!pass.ownVertex() || (p.meshBinding && !m_meshes.find(pass.mesh)))\n        return false;" in nothing
     assert "if (stream && instances != records)\n        return false;" in nothing
@@ -66,7 +68,7 @@ def test_a_run_that_would_draw_nothing_is_not_opened_but_its_targets_first_run_a
 
 def test_a_captures_depth_is_made_for_the_pass_that_reads_it():
     """The copied depth stays the core's to give: a pass naming ``<target>.capture_depth`` is all it takes."""
-    cpp = _source("mode_content.cpp")
+    cpp = mode_source()
     sampler = _body(cpp, "bool checkTargetSampler(")
     assert 't.captureDepthRead = t.captureDepthRead || attachment == "capture_depth";' in sampler
     targets = _source("scene_targets.cpp")
@@ -138,7 +140,7 @@ def test_the_prefilter_step_names_its_deepest_level():
 # --------------------------------------------------------------------------------- a resolve nobody reads (finding 11)
 
 def test_a_run_resolves_what_is_read_before_the_targets_next_run_and_its_last_run_everything():
-    cpp = _source("mode_content.cpp")
+    cpp = mode_source()
     rule = _body(cpp, "quint32 ModeContent::resolvesRead(")
     scan = rule[rule.index("for (int j = last + 1;"):]
     # What a pass reads counts before its own run is taken for the next one, and a run left closed is no next run.
@@ -155,7 +157,7 @@ def test_a_run_resolves_what_is_read_before_the_targets_next_run_and_its_last_ru
 
 
 def test_a_reader_no_pass_names_keeps_every_resolve():
-    parse = _source("mode_content.cpp")
+    parse = mode_source()
     parse = parse[parse.index("bool ModeProgram::fromJson("):]
     named = parse[parse.index("// ABI 82: which colour attachments each pass and step reads"):]
     named = named[:named.index("*out = program;")]

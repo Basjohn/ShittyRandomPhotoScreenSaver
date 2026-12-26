@@ -58,8 +58,11 @@ meets it before the operator does.
 * **Report** (``summary.json`` and a table, steady window only: startup and teardown are reported apart): logical
   tick time and its share of its thread's time, revisions/s, the age chain (publish -> sync -> render -> swap, the
   consumed revision's age at sync and how many newer ones were waiting), render-mode time, swap pacing, the first 2 s
-  after startup, the HUD age, and the native route's take of each published frame (``tools/eb_live_phases.py``). Lines starting
-  ``FLAG`` name a known trap; see ``Docs/Guides/Visualizer_Change_Checklist.md`` "Live-shape performance".
+  after startup, the HUD age, the native route's take of each published frame (``tools/eb_live_phases.py``), and
+  ``core_work``, what the native core recorded on each screen, its usual frame and all of them
+  (``rendering.native.frame_work``; counted, never timed: the usual frame is the same whatever the machine does).
+  Lines starting ``FLAG`` name a known trap; see ``Docs/Guides/Visualizer_Change_Checklist.md`` "Live-shape
+  performance".
   On the engine worker the same age chain is read from the worker's own publish stamps (each frame
   slot's ``publish_ns``, on the clock every process shares; the main side records a frame's publish when it takes
   it), and the tick and main's per-frame work are labelled by process and by what was measured (``tick_shares``):
@@ -209,6 +212,7 @@ def analyse_trace(path: Path, *, steady_stop_ns: int | None = None, worker_path:
     from logical revision IDs and contribute only draw counts, correlated swap counts and cadence."""
     sys.path.insert(0, str(ROOT))
     from core.performance.frame_trace import FrameTraceEvent
+    from rendering.native.frame_work import work_between
     from tools.frame_trace_report import HEADER, RECORD, _read_trace_chain
 
     raw, _segments = _read_trace_chain(path)
@@ -216,6 +220,7 @@ def analyse_trace(path: Path, *, steady_stop_ns: int | None = None, worker_path:
     logical: dict[tuple[int, int], int] = {}          # (ts, revision) of a publish -> its logical timestamp (ns)
     native_draws = {}
     native_swap_events = []
+    native_work = []
     for i in range((len(raw) - HEADER.size) // RECORD.size):
         ts, event, screen, revision, logical_ns, aux = RECORD.unpack_from(raw, HEADER.size + i * RECORD.size)
         events.append((ts, event, revision))
@@ -225,6 +230,8 @@ def analyse_trace(path: Path, *, steady_stop_ns: int | None = None, worker_path:
             native_draws[(screen, aux, revision)] = ts
         elif event == FrameTraceEvent.NATIVE_VISUALIZER_SWAP:
             native_swap_events.append((ts, (screen, aux, revision)))
+        elif event == FrameTraceEvent.NATIVE_FRAME_WORK:
+            native_work.append((ts, screen, revision, aux))
     native_swaps = {}
     for ts, key in sorted(native_swap_events):
         if key in native_draws and native_draws[key] <= ts:
@@ -316,6 +323,7 @@ def analyse_trace(path: Path, *, steady_stop_ns: int | None = None, worker_path:
         "post_startup_frames": len(early) + early_native_count,
         "post_startup_late_pct": round(100.0 * sum(g > LATE_MS for g in early_gaps) / max(len(early_gaps), 1), 1),
         "sync_admissions_per_s": round(sum(1 for _, e, _ in steady if e == 74) / seconds, 1),
+        "core_work": work_between(sorted(native_work), start, stop),
     }
 
 

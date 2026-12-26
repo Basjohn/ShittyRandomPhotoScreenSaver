@@ -1,6 +1,6 @@
 // Scene targets (Current_Plan.md item 8b, N3.1; decision D14 in Docs/Future_Work/Native_Core_P3_Decisions.md): the
 // intermediate targets a generic mode's or a fullscreen pass's passes draw into before what reaches the surface, as
-// data in its program (mode_content.h). The Python oracle is rendering/quick/scene3d/target.py SceneTarget (colour,
+// data in its program (mode_program.h). The Python oracle is rendering/quick/scene3d/target.py SceneTarget (colour,
 // depth, the HDR intermediate, the mid-scope background() capture) and Bubble's ambient target
 // (rendering/quick/visualizer/implementations/bubble_ambient_gl.py: a coverage and a light attachment).
 //
@@ -50,7 +50,7 @@
 // true) is rendering/quick/scene3d/probe.py's SceneProbe: one RGBA16F cube of an explicit square size with its full mip
 // chain, its own clear, and one D32F depth (2D, the face's size) shared by the six faces and cleared per face. Each face
 // is a render target of its own over the cube's level 0 (QRhiColorAttachment::setLayer), drawn by the passes that
-// declare that face (mode_content.h); the faces hold OpenGL's cube-map convention (each face's bottom row at memory
+// declare that face (mode_program.h); the faces hold OpenGL's cube-map convention (each face's bottom row at memory
 // row 0, the rows Python's glFramebufferTextureLayer draws), so the shells' lookups read the same texel on every
 // backend. The chain is the core's prefilter (cube_prefilter.h: probe.py's 32 Gaussian taps over a cone, never
 // generateMips, no geometry-shader gl_Layer): level L of each face is drawn into a per-level stage cube from the cube's

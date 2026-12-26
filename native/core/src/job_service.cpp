@@ -1,5 +1,6 @@
 // The async job service (D9, N3.8): job_service.h has the contract.
 #include "job_service.h"
+#include "frame_work.h"
 #include "rhi_owned.h"
 
 #include "mode_content.h" // TextureImage, rgba8TextureBytes
@@ -1557,8 +1558,8 @@ public:
         }
         QRhiResourceUpdateBatch *updates = m_rhi->nextResourceUpdateBatch();
         const QRhiTextureSubresourceUploadDescription level(pixels->pixels); // implicitly shared, no copy
-        updates->uploadTexture(texture.get(), QRhiTextureUploadDescription(QRhiTextureUploadEntry(0, 0, level)));
-        cb->resourceUpdate(updates); // the staging copy, on this thread
+        uploadTextureCounted(updates, texture.get(), QRhiTextureUploadDescription(QRhiTextureUploadEntry(0, 0, level)));
+        resourceUpdateCounted(cb, updates); // the staging copy, on this thread
         const QRhi::FrameOpResult ended = m_rhi->endOffscreenFrame();
         if (ended != QRhi::FrameOpSuccess) {
             *error = QStringLiteral("endOffscreenFrame failed on the job QRhi");
@@ -1628,7 +1629,8 @@ public:
         QRhiResourceUpdateBatch *updates = m_rhi->nextResourceUpdateBatch();
         if (input) {
             const QRhiTextureSubresourceUploadDescription level(pixels->pixels); // implicitly shared, no copy
-            updates->uploadTexture(input.get(), QRhiTextureUploadDescription(QRhiTextureUploadEntry(0, 0, level)));
+            uploadTextureCounted(updates, input.get(),
+                                 QRhiTextureUploadDescription(QRhiTextureUploadEntry(0, 0, level)));
         }
         FieldOutputs outputs;
         QString why;
@@ -1638,7 +1640,7 @@ public:
             recorded = m_fields.record(m_rhi.get(), cb, recipe, input.get(), &updates, &outputs, &why);
         }
         if (updates)
-            cb->resourceUpdate(updates);      // not recorded: the batch is handed back (nothing reads it)
+            resourceUpdateCounted(cb, updates); // not recorded: the batch is handed back (nothing reads it)
         const QRhi::FrameOpResult ended = m_rhi->endOffscreenFrame();
         if (!recorded || ended != QRhi::FrameOpSuccess) {
             *error = recorded ? QStringLiteral("endOffscreenFrame failed on the job QRhi") : why;

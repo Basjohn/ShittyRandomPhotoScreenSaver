@@ -11,11 +11,16 @@ are kept as history, and a comparison names their cases and judges none. So reco
 commit. A Visualizer mode's cost is `tools/visualizer_replay/native_stream_cost.py` (GPU time per pass on a delivered
 take) or, live, `tools/visualizer_live_check.py`.
 
+What the core records in a frame needs no clock: `Host.work_counts()` (`rendering/native/frame_work.py`, always on)
+counts passes, draws, dispatches, copies, barriers and bytes for the window and each surface's share. The live check
+reports `core_work` (the usual frame and the total), a `--frame-trace` holds the totals, and each row of
+`tools/preflip_pack.py` keeps both.
+
 | Tool | Answers | Typical run |
 |---|---|---|
 | `tools/overhead_baseline.py` | What every showcase transition costs, before and after a change | minutes (all), seconds (`--match`) |
 | `tools/visualizer_replay/native_stream_cost.py` | What one Visualizer mode's take costs on the GPU, by pass, at card size, 1440p or 4K | seconds to minutes a take |
-| `tools/preflip_pack.py` | The live-saver matrix (every mode and transition, two sizes, idle or `--load game60`) stored as a named baseline and compared per row; a thin driver over `visualizer_live_check.py` | `--list` prints rows and minutes; about 64 min a size idle, 79 loaded (lead, real displays) |
+| `tools/preflip_pack.py` | The live-saver matrix (every mode and transition, two sizes, idle or `--load game60`) stored as a named baseline and compared per row, the core's work a frame among the figures; a thin driver over `visualizer_live_check.py` | `--list` prints rows and minutes; about 64 min a size idle, 79 loaded (lead, real displays) |
 | `tools/gl_object_ledger.py` | Which GL objects are alive (usable in any harness) | n/a |
 
 ## Running
