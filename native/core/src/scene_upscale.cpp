@@ -154,6 +154,7 @@ QJsonArray upscaleSteps(const QJsonArray &records)
         UpscaleAsk ask;
         if (o.value(QStringLiteral("method")).toString() == QLatin1String("fsr"))
             ask.method = UpscaleMethod::Fsr;
+        ask.model = o.value(QStringLiteral("model")).toInt(kDlssModelDefault);
         ask.render = sizeOf(o.value(QStringLiteral("render")));
         ask.card = sizeOf(o.value(QStringLiteral("card")));
         const QString hold = o.value(QStringLiteral("hold")).toString();
@@ -330,7 +331,7 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
     m_drewStep = true;
     std::optional<UpscaleCallScope> calls;
     if (m_methodFrame)
-        calls.emplace(f.method, true, !hasFeature(f.render, f.card, f.quality));
+        calls.emplace(f.method, true, !hasFeature(f.render, f.card, f.quality, f.model));
     if (!calls || !calls->held()) {
         m_rule.lifted(m_step);
         return lift(cb, f, error);
@@ -365,7 +366,7 @@ bool SceneUpscale::recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f,
         return false;
     }
     const VkCommandBuffer vcb = native->commandBuffer;
-    if (!hasFeature(f.render, f.card, f.quality)) {
+    if (!hasFeature(f.render, f.card, f.quality, f.model)) {
         if (m_feature) {
             RawVulkanObject object;           // the frames in flight may still evaluate it
             object.device = m_device;
@@ -376,7 +377,7 @@ bool SceneUpscale::recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f,
             m_feature = nullptr;
         }
         unsigned created = 0;
-        m_feature = dlssCreateFeature(m_device, vcb, f.render, f.card, f.quality, &created);
+        m_feature = dlssCreateFeature(m_device, vcb, f.render, f.card, f.quality, f.model, &created);
         if (!m_feature) {
             cb->endExternal();
             *error = QStringLiteral("DLSS made no feature for %1 x %2 to %3 x %4 (NGX 0x%5): %6")
@@ -389,6 +390,7 @@ bool SceneUpscale::recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f,
         m_render = f.render;
         m_card = f.card;
         m_quality = f.quality;
+        m_model = f.model;
         m_reset = true;
     }
     // The inputs fill their images (ABI 85, a scaled target's exact allocation); the out's content sits at its
@@ -484,7 +486,7 @@ bool SceneUpscale::decide(QRhi *rhi, const UpscaleAsk &ask)
         m_clock.start();
     m_step = m_rule.next(ask, hold, upscaleWaitReady(), m_clock.nsecsElapsed());
     m_methodFrame = m_step == UpscaleStep::Method
-        && upscaleCallsIdle(ask.method, !hasFeature(ask.render, ask.card, ask.quality));
+        && upscaleCallsIdle(ask.method, !hasFeature(ask.render, ask.card, ask.quality, ask.model));
     return m_methodFrame;
 }
 

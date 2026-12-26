@@ -548,4 +548,11 @@
 //    its whole allocation (targets.h rule B; scene_targets.h scenePassClearColour; scene_target_pass_clear(program, packs,
 //    samples, opengl) answers Vulkan's rule unless asked for OpenGL's). An upscale step's out may be a target no pass
 //    drew into before it, when the step writes all of it (one attachment, no depth). Backward compatible for a program.
-#define SRPSS_NATIVE_CORE_ABI 96
+// 97 (Docs/Guides/Upscalers_DLSS_FSR.md, "DLSS's models", 27 Dec): an upscale step's "model", the letter of the DLSS model
+//    its feature is made with (NGX's render preset hint; absent: the library's own choice, as before). Another model is
+//    another feature. One the library does not have draws with its own choice; upscale_state()'s "dlss_model" {"asked",
+//    "runs"} says what the last feature was asked for and what the library says it runs. upscaler_benchmark(..., model).
+//    The NGX bridge is version 5. Backward compatible for a program. Beside it two of Vulkan's rules the layer named:
+//    a texture that a run's vertices and fragments both sample is made ready for both (takeSharedReads), and the device
+//    asks for VK_KHR_compute_shader_derivatives, which FSR's shaders use.
+#define SRPSS_NATIVE_CORE_ABI 97

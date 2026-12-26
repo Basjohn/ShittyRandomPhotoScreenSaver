@@ -126,6 +126,19 @@ Context
   - [~] **Found with it and mended:** on a card of odd width Extruded Bubble's last column stayed dark wherever VRS
         shades in blocks of two, one pixel under Native and up to three under an upscaler (`conventions.py`,
         `srpssItemOnly`, by which Waveform's floor is drawn too). Held by `spared_work_check.py --rounds rates`.
+  - [ ] **DLSS with a lighter model, as a choice of the user's** (operator, 26 Dec: "Non-transformer DLSS is much
+        lighter on the system if less visually impressive at times"; at work, 27 Dec). The core never named a model, so
+        Quality ran the library's default, K, a transformer. The library still holds two that are none, E and F, marked
+        deprecated by NVIDIA. The step alone at 4K, Quality, median of two runs (lead, 26 Dec,
+        `.artifacts/evidence/performance/upscalers/20261226_dlss_models_quick/`): K .94 ms, J .93, E .42, F .42; FSR
+        .51.
+    - [ ] The core and its NGX bridge take the model as a value, unset as before; another model is another feature. One
+          the library no longer has draws with the default, and `upscale_state()` says which one runs, in the library's
+          words.
+    - [ ] Whole frames of the four scenes, once; pictures of Native, K, E and F, still and in motion; E or F by the
+          picture.
+    - [ ] 3D Quality: `DLSS Model:` with Transformer (as today, the default) and Light, shown while DLSS is chosen,
+          live. In the System Load bars Light counts as a saving, as FSR does; Transformer does not.
   - [ ] Waveform has no upscaler: ruled out on 19 Dec at 0.9 ms a picture at 4K. With its stones it is at 5 ms, so the
     question is open again, after the stones' own cut.
   - [x] Settings' words on Render Method say what it does and promise no speed (26 Dec).

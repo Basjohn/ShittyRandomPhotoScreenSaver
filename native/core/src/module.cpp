@@ -2540,8 +2540,13 @@ PyObject *upscaler_benchmark(PyObject *, PyObject *args)
     int width = 3840;
     int height = 2160;
     int frames = 96;
-    if (!PyArg_ParseTuple(args, "K|iii", &device, &width, &height, &frames))
+    const char *model = "";
+    if (!PyArg_ParseTuple(args, "K|iiis", &device, &width, &height, &frames, &model))
         return nullptr;
+    if (model[0] && (model[0] < 'a' || model[0] > 'z' || model[1])) {
+        PyErr_SetString(PyExc_ValueError, "upscaler_benchmark: the model is a letter, a to z");
+        return nullptr;
+    }
     const QJsonObject facts = srpss_core::vulkanDeviceFacts(quint64(device));
     const quint64 physical = facts.value(QStringLiteral("physical_device_handle")).toString().toULongLong();
     const auto family = quint32(facts.value(QStringLiteral("queue_family")).toInt(-1));
@@ -2557,7 +2562,8 @@ PyObject *upscaler_benchmark(PyObject *, PyObject *args)
     QJsonObject result;
     Py_BEGIN_ALLOW_THREADS
     result = srpss_core::upscalerBenchmark(vkInstance, physical, quint64(device), gipa, gdpa, family,
-                                           queues > 1 ? 1u : 0u, width, height, frames);
+                                           queues > 1 ? 1u : 0u, width, height, frames,
+                                           model[0] ? model[0] - 'a' + 1 : 0);
     Py_END_ALLOW_THREADS
     return pyJson(result);
 }
@@ -4600,7 +4606,8 @@ PyMethodDef methods[] = {
     { "mesh_buffer_arena_layout", mesh_buffer_arena_layout, METH_VARARGS,
       "([block sizes], alignment) -> ([offsets], size): D15 point 3's block arena layout (GPU-free)." },
     { "upscaler_benchmark", upscaler_benchmark, METH_VARARGS,
-      "(vk_device_handle, width=3840, height=2160, frames=96) -> dict: each upscaler's GPU time (19 Dec)." },
+      "(vk_device_handle, width=3840, height=2160, frames=96, model='') -> dict: each upscaler's GPU time (19 Dec), "
+      "DLSS's with the model of that letter (ABI 97)." },
     { "upscale_prepare", upscale_prepare, METH_VARARGS,
       "(method='dlss') -> None: the method ('dlss' or 'fsr') initialising on every core device, now and as each is made "
       "(ABI 75, 79; a mode drawing with it)." },

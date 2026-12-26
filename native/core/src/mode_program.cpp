@@ -2131,7 +2131,7 @@ bool parseUpscaleStep(const QJsonObject &o, int index, const QByteArray &pack, M
     const QStringList allowed { QStringLiteral("name"), QStringLiteral("upscale"), QStringLiteral("colour"),
                                 QStringLiteral("depth"), QStringLiteral("motion"), QStringLiteral("out"),
                                 QStringLiteral("jitter"), QStringLiteral("jitter_sign"), QStringLiteral("quality"),
-                                QStringLiteral("camera") };
+                                QStringLiteral("camera"), QStringLiteral("model") };
     for (auto it = o.begin(); it != o.end(); ++it) {
         if (!allowed.contains(it.key())) {
             *error = QStringLiteral("upscale step '%1': unknown key '%2'").arg(label, it.key());
@@ -2269,6 +2269,15 @@ bool parseUpscaleStep(const QJsonObject &o, int index, const QByteArray &pack, M
             *error = QStringLiteral("upscale step '%1': \"quality\" is \"quality\" or \"balanced\"").arg(label);
             return false;
         }
+    }
+    if (o.contains(QStringLiteral("model"))) {         // ABI 97: any letter; one the library lacks draws with its default
+        const QString model = o.value(QStringLiteral("model")).toString();
+        if (pass.upscaleMethod != UpscaleMethod::Dlss || model.size() != 1 || model.at(0) < QLatin1Char('a')
+            || model.at(0) > QLatin1Char('z')) {
+            *error = QStringLiteral("upscale step '%1': \"model\" is the letter of a DLSS model, \"a\" to \"z\"").arg(label);
+            return false;
+        }
+        pass.upscaleModel = model.at(0).unicode() - 'a' + 1;
     }
     colour.colour[pass.upscaleColourAttachment].read = true;
     colour.depthRead = true;
@@ -3770,7 +3779,9 @@ QJsonObject ModeProgram::toJson() const
                                                                QString::fromLatin1(pass.upscaleCameraMember)))
                       : QJsonValue() },
                 { QStringLiteral("quality"),
-                  pass.upscaleQuality == 1 ? QStringLiteral("balanced") : QStringLiteral("quality") } });
+                  pass.upscaleQuality == 1 ? QStringLiteral("balanced") : QStringLiteral("quality") },
+                { QStringLiteral("model"), pass.upscaleModel
+                      ? QString(QChar('a' - 1 + pass.upscaleModel)) : QString() } });
         }
         if (pass.depthClear)
             p.insert(QStringLiteral("clear_depth"), true);       // ABI 49

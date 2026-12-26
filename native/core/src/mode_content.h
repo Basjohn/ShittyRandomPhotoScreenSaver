@@ -781,10 +781,11 @@ private:
     bool buildMeshForm(QRhi *rhi, Resources &r, int index, QRhiRenderPassDescriptor *renderPass, int samples,
                        QString *reason);
     void takeMeshReads(int index);
+    void takeSharedReads(int first, int last); // ABI 97
     bool drawsDepthFirst(int index) const;
     void drawMeshForm(QRhi *rhi, QRhiCommandBuffer *cb, int index, bool depth, const QRect &viewport,
                       const QRect &scissor);
-    QList<MeshRead> m_meshReads;             // of the run being recorded (kept for its room)
+    QList<MeshRead> m_meshReads;             // of the run being recorded, and its shared reads (kept for their room)
     PassMask m_skippedPasses;
     quint64 m_skippedGeneration = 0;
     quint64 m_skippedProgram = 0;
