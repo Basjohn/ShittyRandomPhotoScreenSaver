@@ -48,6 +48,9 @@ Every process started with an empty cache folder of ours, so what carries is the
 - **It belongs to the program's file name with its ending.** An update of the app keeps it. The saver (which runs as
   `SRPSS_Screensaver.exe`, unpacked from its `.scr`) and the Dashboard (`SRPSS_Dashboard.exe`) each have their own, and
   what a tool compiled under `python.exe` helps neither.
+- **A program that runs already does not see it** (26 Dec, the same card, salted shaders): 525 ms in the preparer, 9 ms
+  in a program started after it, 525 ms again in one that had started before, also on a new device of that program. The
+  driver reads its store when a program starts.
 - **Not measured:** other makers' drivers, Linux, and a driver whose store is switched off (the switch NVIDIA documents
   for Linux does nothing on Windows).
 
@@ -93,7 +96,9 @@ after each entry that took long, never on the thread that draws or the interface
 **A driver that keeps nothing is noticed by the one who draws.** The core tells how long each pipeline really took, and
 who asked: the window, a compile thread's twin before it, or a list. The window's own time is always short behind its
 twin, so a mark is wrong when either of the two took more than half the listed time, and only entries above 100 ms are
-judged. Then it goes. If that happens to most of a preset, this driver keeps nothing, or somebody emptied its store: the
+judged. Then it goes. A mark made after the judging program started says nothing about it (measured above), so each mark
+holds when it was made, and a program judges only the older ones; what it needs and nobody had ready at its start it
+compiles itself. If that happens to most of a preset, this driver keeps nothing, or somebody emptied its store: the
 preparer starts once more, and if it happens again it stays off for this driver version, with one line in the log.
 
 **Order.** The open mode and preset first, then its other presets, the modes in the cycle, the transitions, the rest. A

@@ -150,7 +150,7 @@ def test_a_shader_is_named_by_the_code_the_driver_gets(core):
 def test_the_core_finds_every_shader_of_its_own(core):
     """They are in no pack, so a list need not bring them; one the table missed would leave its recipes unprepared."""
     names = core.pipelines.core_shader_names()
-    sources = {path.name for path in (CORE / "shaders").iterdir() if path.suffix != ".glsl"}
+    sources = {path.name for path in (CORE / "shaders").iterdir() if path.suffix not in ("", ".glsl")}   # .gitkeep has none
     assert set(names) == sources | {"spectrum.frag"}
     assert all(re.fullmatch("[0-9a-f]{64}", name) for name in names.values())
 
