@@ -12,9 +12,10 @@ half the list's time was not ready, and one that is not on the list nobody could
 The driver keeps what it compiled by the program's file name, and gives two programs of one name that run at once a store
 each. So the whole proof runs in a Python under a name of its own, which no test or tool beside it has.
 
-``--beside PART=WHAT``: no preparer. A saver that shows this compiles the list itself while it plays, as the app does while
-Settings is open, on its window's compile threads; its frames in that time are held against the 15 seconds before. The
-savers after it find everything ready, as after a preparer. A second program of the name, started beside that one, has to
+``--beside PART=WHAT``: no preparer. A saver that shows this compiles the list itself while its Settings is open, on its
+window's compile threads (``tools/shader_beside_settings.py``). Its pages are shown and scrolled meanwhile and have to stick
+no longer than without that, and the Visualizer that comes back in the middle of it is held against one that comes back
+by itself. The savers after it find everything ready, as after a preparer. A second program of the name, started beside that one, has to
 neither judge nor prepare. It makes no difference to ``--control``, which uses the preparer.
 
 ``--control``: the same once more with another salt for the first thing shown, and its longest entry left out of the list.
@@ -42,7 +43,10 @@ from core.shader_preparation.lists import JUDGED_MS, Entries, Entry  # noqa: E40
 from tools import artifact_paths, shader_recipes  # noqa: E402
 
 PLAY_S = 15.0
-QUIET_S = 15.0
+#: Three frames of a slow display. A silence of the interface thread is judged from here on.
+FELT_MS = 33.0
+#: So much one walk through Settings differs from the next.
+ONE_FRAME_MS = 11.0
 OWN_NAME = "SRPSS_PROOF_OWN_NAME"                       # set for the copy: it does not copy itself again
 WHOLE_DISPLAY = {"widgets.spotify_visualizer.expanded_display_requested": True}
 
@@ -97,7 +101,7 @@ def _preparer(folder: str, salt: str) -> int:
 
 def prepare_beside(entries: Mapping[bytes, Entry], shown_: tuple[str, shader_recipes.Cell], salt: int, clip: Path,
                    work: Path) -> dict:
-    """The running app's own compiling, and what it cost the frames."""
+    """The running app's own compiling, and what it cost Settings and the Visualizer that came back."""
     from rendering.quick.shader_notes import FOLDER
     from tools.shader_recipes_session import REPORT_NAME
 
@@ -106,19 +110,49 @@ def prepare_beside(entries: Mapping[bytes, Entry], shown_: tuple[str, shader_rec
     (folder / FOLDER).mkdir(parents=True)
     (folder / FOLDER / "noted.json").write_text(lists.entries_text(entries), encoding="utf-8")
     second = work / "second.json"
-    ahead = {"quiet_s": QUIET_S, "second": [sys.executable, str(Path(__file__).resolve()), "--second", str(folder),
-                                            str(salt), str(second)]}
+    ahead = {"second": [sys.executable, str(Path(__file__).resolve()), "--second", str(folder), str(salt), str(second)]}
     if not shader_recipes.run(part, [cell], clip=clip, salt=salt, core_files=folder, out=work / "run",
                               more=WHOLE_DISPLAY, ahead=ahead):
         raise RuntimeError(f"{cell.label} was not played; see {work}")
     report = json.loads((work / "run" / REPORT_NAME).read_text(encoding="utf-8"))
-    trace = next((work / "run" / "logs").glob("*frame_trace.bin"))
-    windows = report["windows"]
-    row = {"beside": cell.label, **report["prepared"], "seconds": round((windows["compiles"][1] - windows["compiles"][0]) / 1e9, 1),
-           "frames": {name: frames(swaps_of(trace), *window) for name, window in windows.items()},
+    if report["failure"]:
+        raise RuntimeError(report["failure"])
+    beside = report["beside"]
+    swaps = swaps_of(next((work / "run" / "logs").glob("*frame_trace.bin")))
+    row = {"beside": cell.label, **beside["prepared"], "settings": in_settings(beside["beats"], beside["parts"]),
+           "back": {name: coming_back(swaps, closed) for name, closed in beside["closed"].items()},
            "second": json.loads(second.read_text(encoding="utf-8")) if second.is_file() else None}
     print("[PROOF]", json.dumps(row), flush=True)
     return row
+
+
+def in_settings(beats: Sequence[int], parts: Sequence[Sequence]) -> dict:
+    """How long the interface thread was silent, in ms, in the walks without the compile and in the one with it.
+    ``only_with_it``: what was done, when a silence above ``FELT_MS`` came that is not there without it."""
+    walks: dict[str, dict] = {}
+    for name in ("without", "while it compiles"):
+        longest: dict[str, float] = {}
+        every: list[float] = []
+        for walk, what, began, ended in parts:
+            if walk == name:
+                gaps = [(later - earlier) / 1e6 for earlier, later in zip(beats, beats[1:]) if began < later and earlier < ended]
+                longest[what] = max([longest.get(what, 0.0), *gaps])
+                every += gaps
+        every.sort()
+        walks[name] = {"beats": len(every), "p99_ms": round(every[int(len(every) * 0.99)], 1), "longest_ms": round(every[-1], 1),
+                       "above": sum(gap > FELT_MS for gap in every), "each": {k: round(v, 1) for k, v in longest.items()}}
+    without, compiles = walks["without"]["each"], walks["while it compiles"]["each"]
+    walks["only_with_it"] = {what: [without[what], ms] for what, ms in compiles.items()
+                             if ms > FELT_MS and ms > without[what] + ONE_FRAME_MS}
+    return walks
+
+
+def coming_back(swaps: Sequence[int], closed: int) -> dict:
+    """The Visualizer's frames after Settings was closed: when the first one came, and how the first five seconds were."""
+    first = next((ts for ts in swaps if ts >= closed), None)
+    if first is None:
+        return {"after_ms": None}
+    return {"after_ms": round((first - closed) / 1e6, 1), **frames(swaps, first, first + 5_000_000_000)}
 
 
 def swaps_of(trace: Path) -> list[int]:
@@ -139,12 +173,6 @@ def frames(swaps: Sequence[int], began: int, ended: int) -> dict:
             "longest_ms": [round(gap, 1) for gap in gaps[-3:]], "late": sum(gap > 1.5 * usual for gap in gaps)}
 
 
-def no_later(times: Mapping[str, dict]) -> bool:
-    """Whether the frames came as they do without the compiling: no greater share of them late."""
-    quiet, compiles = times["quiet"], times["compiles"]
-    return compiles["late"] * quiet["frames"] <= quiet["late"] * compiles["frames"]
-
-
 def _second(folder: str, salt: str, report: str) -> int:
     """Another program of the name, beside the saver: a window of its own, and the wish to prepare."""
     from PySide6.QtCore import QEventLoop, QTimer
@@ -161,7 +189,7 @@ def _second(folder: str, salt: str, report: str) -> int:
     ThreadManager.set_app_shared(ThreadManager())
     tool_backend.take_the_core(Path(folder), int(salt))
     bootstrap.start_app_backend()
-    bootstrap.native_hidden_host(320, 180)
+    bootstrap._learn_device_abilities(bootstrap.native_hidden_host(320, 180))      # as a hosted window's
     ready = shader_notes.store_of(bootstrap.native_core()).ready_path
     before = ready.read_bytes() if ready.is_file() else b""
     ahead = shaders_ahead.shaders_ahead()
@@ -243,10 +271,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             seconds = prepare(known, salt, work / "prepared")
         else:
             rows.append(prepare_beside(known, options.beside, salt, options.clip, work / "beside"))
-            seconds, second = rows[0]["seconds"], rows[0]["second"]
-            good = (rows[0]["left"] == 0 and no_later(rows[0]["frames"]) and second is not None and second["left_the_marks_alone"]
+            seconds, second = 0.0, rows[0]["second"]
+            good = (rows[0]["left"] == 0 and not rows[0]["settings"]["only_with_it"] and second is not None and second["left_the_marks_alone"]
                     and not (second["holds"] or second["at_work"] or second["handed_over"]))
-        print(f"[PROOF] {len(known)} pipelines prepared in {seconds:.0f} s", flush=True)
+        how = f" in {seconds:.0f} s" if seconds else " beside Settings"
+        print(f"[PROOF] {len(known)} pipelines prepared{how}", flush=True)
         first: Entries = {}
         for number, (part, cell) in enumerate(options.show):
             asked, askers = play(part, cell, salt, options.clip, work / str(number))

@@ -2391,6 +2391,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         if self._worker is not None or self._session_ended and self._renew_on_worker:
             self._activation_fade_started_at = float(self._transition_clock())
             self._started = True
+            self._say_whether_it_runs()
             link = self._worker
             if link is None:
                 return              # the session ended for a park before the start (6B-1): the renewal starts its own
@@ -2413,6 +2414,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
             # thread directly; there is no display-refresh polling pacer here.
             self._activation_fade_started_at = float(self._transition_clock())
             self._started = True
+            self._say_whether_it_runs()
             self._start_logical_runtime(interval_s=interval_s)
             if release_engine_started_parked(engine, display_on=self._unparked,
                                              engine_acquired=self._engine_acquired):
@@ -2422,6 +2424,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 self._engine_released_for_park = True
         except Exception:
             self._started = False
+            self._say_whether_it_runs()
             controller.stop_logical_runtime()
             if self._engine_acquired:
                 release = getattr(engine, "release", None)
@@ -3235,6 +3238,7 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
                 release()
             self._engine_acquired = False
         self._retired = True
+        self._say_whether_it_runs()
         self._controller.close_render_admission()
         # All product/runtime routes have detached, the sole authored logical
         # runtime has joined, and the engine release fence has been applied

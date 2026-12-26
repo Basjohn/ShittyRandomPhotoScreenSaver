@@ -1495,7 +1495,8 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   the lists; nobody who stands at its socket holds an app's start for long; it goes with who started it.
 - `tests/test_shaders_ahead.py` — who compiles while Settings is open: the running app in small helpings, the process
   where no instance is, nobody beside a second program of the name; Pause, another order, the closed Settings and the
-  app's end each take back only what was not handed over; the name is one process's at a time.
+  app's end each take back what no thread has begun; nothing while a Visualizer of the app or a playing Studio runs; the
+  lists are read once; the name is one process's at a time.
 - `tests/test_process_end.py` — a process that must not unload its libraries ends itself last, with its true exit code
   (0 and 1 too); the app does so with a pipeline in flight; the preparer of its lists is
   gone before the app takes its Vulkan instance.

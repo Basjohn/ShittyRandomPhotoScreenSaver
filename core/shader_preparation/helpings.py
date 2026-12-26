@@ -1,9 +1,10 @@
 """A running app compiles its lists itself, on the compile threads of one of its windows (``Pipelines.submit``), where they
 give way to everything the app draws. A second process of its name could not (``holding.py``).
 
-It hands over a small helping and the next one when that is over: one long entry, or a dozen short. So Pause, another order
-and the end of the session take back what was not handed over yet, and nobody waits: a helping that is out ends by itself
-and counts. No Qt in here and no clock: who runs it (``rendering/quick/shaders_ahead.py``) says when.
+It hands over a small helping and the next one when that is over: one long entry, or a dozen short. So Pause, a Visualizer
+that wakes and the end of the session take back what no thread has begun (``take_back``), and nobody waits: what is being
+compiled ends by itself. The files are read when the work is arranged and written once a helping, since a window of the app
+is in use meanwhile. No Qt in here and no clock: who runs it (``rendering/quick/shaders_ahead.py``) says when.
 """
 from __future__ import annotations
 
@@ -38,6 +39,8 @@ class Helpings:
         self._work: list[Entry] = []
         self._out: list[Entry] = []             # the helping a window has
         self._ticket: Any = None
+        self._begun: list[bytes] = []           # what the file says is being compiled here
+        self._suspected: set[bytes] = set()
         self._outcomes = Outcomes(store, self._head)
         self._done, self._done_ms = 0, 0.0
 
@@ -47,6 +50,7 @@ class Helpings:
         entries = lists.drawable(lists.join(self._shipped(), self._store.noted()), index)
         ready = self._store.ready(self._head)
         out = {entry.key for entry in self._out}
+        self._suspected = self._store.suspected(self._head) - set(self._begun)
         self._work = [] if ready.off else [entry for entry in order.arrange(entries)
                                            if entry.key not in out and not ready.settled(entry.key)]
 
@@ -65,20 +69,44 @@ class Helpings:
             if self._outcomes.broken:
                 return "the driver refuses one after the other"
             helping = self._next()
-            admitted = set(self._store.begin(self._head, [entry.key for entry in helping]))
+            admitted = set(self._store.begin(self._head, [entry.key for entry in helping], after=self._begun))
+            self._begun = [entry.key for entry in helping if entry.key in admitted]
             for entry in helping:
                 if entry.key not in admitted:
                     self._outcomes.deadly(entry)
-            self._outcomes.write()
             helping = [entry for entry in helping if entry.key in admitted]
             if not helping:
                 continue
             self._out = helping
             self._ticket, why = self._submit(helping)
             if self._ticket is None:
-                self._take_back(helping)
+                self._out, self._work[:0] = [], helping
                 return why or "no window took it"
         return ""
+
+    def stand(self) -> None:
+        """Nothing is handed over for now: the files say all there is to say."""
+        if self._ticket is None:
+            self._outcomes.write(at_the_end=not self._work)
+            self._forget_begun()
+
+    def take_back(self) -> None:
+        """What no thread has begun goes back to the front of the work. What one is at ends by itself and counts, unless
+        others waited beside it: with them it leaves the window's list, and is a look-up the next time."""
+        if self.over():
+            return
+        recipes = self._ticket.state()["recipes"]
+        if all(recipe["state"] != "waiting" for recipe in recipes):
+            return
+        back = [entry for entry, recipe in zip(self._out, recipes) if not self._count(entry, recipe)]
+        self._ticket.drop()
+        self._ticket, self._out = None, []
+        self._work[:0] = back
+
+    def _forget_begun(self) -> None:
+        begun, self._begun = self._begun, []
+        if begun:
+            self._store.over(self._head, begun)
 
     def _submit(self, helping: list[Entry]) -> tuple[Any, str]:
         from rendering.native.pipelines import Listed
@@ -93,9 +121,8 @@ class Helpings:
     def _next(self) -> list[Entry]:
         """Off the front of the work. What was being compiled when a process of this name ended goes alone, so that only
         the one that ends it is left out."""
-        suspected = self._store.suspected(self._head)
         helping, ms = [self._work.pop(0)], 0.0
-        while self._work and len(helping) < _MOST and not {helping[-1].key, self._work[0].key} & suspected:
+        while self._work and len(helping) < _MOST and not {helping[-1].key, self._work[0].key} & self._suspected:
             ms += helping[-1].ms
             if ms + self._work[0].ms > _MOST_MS:
                 break
@@ -103,7 +130,7 @@ class Helpings:
         return helping
 
     def over(self) -> bool:
-        """Whether no helping is out any more; one that has ended is counted and written down."""
+        """Whether no helping is out any more; one that has ended is counted."""
         if self._ticket is None:
             return True
         recipes = self._ticket.state().get("recipes") or []
@@ -111,26 +138,22 @@ class Helpings:
             return False
         dropped: list[Entry] = []
         for number, entry in enumerate(self._out):
-            recipe = recipes[number] if number < len(recipes) else {"state": "dropped"}
-            if recipe["state"] == "dropped":        # its window went; the next one gets it
-                dropped.append(entry)
-                continue
-            self._outcomes.ended(entry, recipe["state"], float(recipe["ms"]), recipe["why"])
-            self._done, self._done_ms = self._done + 1, self._done_ms + entry.ms
-        self._store.over(self._head, [entry.key for entry in self._out])
+            if not self._count(entry, recipes[number] if number < len(recipes) else {"state": "dropped"}):
+                dropped.append(entry)               # its window went; the next one gets it
         self._ticket.drop()                         # gives the ticket back
         self._ticket, self._out = None, []
         self._work[:0] = dropped
-        self._outcomes.write(at_the_end=not self._work)
+        self._outcomes.write_if_due()
+        return True
+
+    def _count(self, entry: Entry, recipe: Mapping[str, Any]) -> bool:
+        """Whether it has ended, and then what that says."""
+        if recipe["state"] in ("waiting", "running", "dropped"):
+            return False
+        self._outcomes.ended(entry, recipe["state"], float(recipe["ms"]), recipe["why"])
+        self._done, self._done_ms = self._done + 1, self._done_ms + entry.ms
         return True
 
     def left_behind(self) -> None:
         """The app ends: a compile that runs is the driver's and waited for by nobody, and that is not held against it."""
-        out = self._out
-        if out:
-            self._store.over(self._head, [entry.key for entry in out])
-
-    def _take_back(self, helping: list[Entry]) -> None:
-        self._store.over(self._head, [entry.key for entry in helping])
-        self._out = []
-        self._work[:0] = helping
+        self._forget_begun()

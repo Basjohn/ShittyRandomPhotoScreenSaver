@@ -92,6 +92,9 @@ places.
 - *A window of the app runs:* the app itself, on that window's compile threads, as the core's own tickets. They give way
   to every content and never take the last free thread. It hands over small helpings, one long entry or a dozen short,
   so that Pause and another order take back the rest. Pause waits for nobody: what is in flight finishes and counts.
+  **Never while a Visualizer of the app runs** (the lead, 26 Dec, after the [first proof](#proof) of it): the owners say
+  so themselves, the saver's from its start to its end but while it is parked for whatever reason, a Studio while its
+  scene plays. Settings parks the saver's. One that wakes takes back what no thread has begun, at once.
 - *No process of the name has a Vulkan instance* (Settings by itself, Guided Setup, an installation): the preparer.
 - *Neither* (an instance and no window): nobody. It is asked again when Settings says anew what is open.
 
@@ -236,7 +239,9 @@ driver.
 - **The one that chooses** is `rendering/quick/shaders_ahead.py`, one for the process: Settings tells it what is open
   (`prepare`) and that it closes (`rest`), and it has the app or a process compile. The app's own part is `helpings.py`,
   without Qt. A window's list calls nobody ([below](#where-the-core-differs-from-these-words)), so a helping that is out
-  is asked for four times a second, on the pool, and only then.
+  is asked for four times a second, on the pool, and only then. The files are read once an order and written once a
+  helping: a change of helpings takes about 4 ms of Python, 13 at most (it was 40, and 116). Which Visualizers run is
+  `core/shader_preparation/running.py`; whoever draws one tells it, and nobody asks.
 - **An instance is made where the first Qt Quick window is about to be** (`bootstrap.start_app_backend`), and no longer
   at every start: right before the engine, before a Studio's window, and in Theme Studio's preview. So Settings by
   itself has none, nor has the source question before the first run, and the preparer may work beside them; opening a
@@ -319,11 +324,11 @@ Other makers' drivers and Linux are not measured, as [above](#what-was-measured-
 - [~] The preparer ([how](#as-built)), started by hand first, killed at random moments and started again.
 - [~] The saver's call that ends it, and the app's end that waits for nothing ([how](#as-built)).
 - [~] [The first proof](#proof), for three Visualizers and one transition.
-- [~] Who compiles and who judges ([how](#as-built)), with the audit's eleven points on the first part. **Its
-  [proof](#proof) does not hold:** frames come late while the running app compiles. The steps below wait for the lead.
+- [~] Who compiles and who judges ([how](#as-built)), with the audit's eleven points on the first part. Its
+  [first proof](#proof) did not hold, so nothing is compiled while a Visualizer runs; beside Settings it holds.
 - [ ] The strip in Settings and in Guided Setup, and the one setting.
 - [ ] The saver's line and bar on the card.
-- [ ] The next transition's recipes during the photo before it.
+- [x] The next transition's recipes during the photo before it: [not built](#left-out-on-purpose).
 - [ ] OpenGL.
 - [ ] An audit by someone who did not build it, before the merge.
 
@@ -348,8 +353,25 @@ Other makers' drivers and Linux are not measured, as [above](#what-was-measured-
 
     The first try did not hold, and showed [two of one name](#two-of-one-name): another tool's Python ran beside it. The
     proof runs under a name of its own since. Left: the other modes, another display and scale.
-  - *The running app compiles for itself, 26 December: it does not hold.* (The same tool with `--beside`,
-    `.artifacts/evidence/native_core/shader_preparation/20261226_running_app`.) Two runs: a hidden saver shows
+  - *The running app compiles for itself beside its Settings, 26 December: it holds* (the same tool with `--beside`,
+    `.artifacts/evidence/native_core/shader_preparation/20261226_beside_settings`). Settings is open over a hidden saver
+    that shows Spectrum's Organs over the whole display, parked, while 161 pipelines new to the driver compile. Every
+    page is shown and scrolled, twice without the compile and once with it; the interface thread's silences, in ms:
+
+    | | 99 of 100 within | Longest | Above 33 |
+    | --- | --- | --- | --- |
+    | Without, two walks | 13.4 | 79.2 (Guided Setup's page) | 2 |
+    | While it compiles | 14.8 | 45.0 (the same page) | 1 |
+
+    No page is silent for longer than 33 ms that is not so by itself.
+    - *Settings closes in the middle of it:* the Visualizer's first frame comes after 71 ms (148 without), and the hole
+      while its session is renewed is the same (284 and 295 ms). Of its first five seconds' frames 16 are late (5
+      without), nearly all of the difference within the first 0.6 seconds and none above 27 ms: until what was in flight
+      had ended, after 0.7 seconds. **That can be two pipelines, for as long as they take:** the longest of this list is
+      one of Concrete Rain's, 4.7 seconds.
+    - *A second program of the name* beside it neither judged nor prepared, and left the marks alone.
+  - *The running app compiles while a Visualizer plays, 26 December: it did not hold,* and is not done since.
+    (`.artifacts/evidence/native_core/shader_preparation/20261226_running_app`.) Two runs: a hidden saver shows
     Spectrum's Organs over the whole display, 15 seconds without and then some 41 seconds while it compiles a list of
     161 pipelines.
     - What it is for holds: Night Water, Amber Night and Exploding Tiles, each in a new saver after the first run, had
@@ -361,14 +383,12 @@ Other makers' drivers and Linux are not measured, as [above](#what-was-measured-
       | 1 | 0 of 1350 | 13.8 | 83 of 3589 | 63.3 | 12.8, then 23.1 |
       | 2 | 0 of 1349 | 16.2 | 80 of 3709 | 64.1 | 13.0, then 22.4 |
 
-      In run 2, 29 of the 80 lie within 20 ms of the moment one helping is counted and the next handed over, 17 of
-      the 23 above 30 ms among them; chance would put some five there. The other 51 lie elsewhere, 6 of them above 30
-      ms. In most late ones it is the Visualizer's own next step that comes late, not the drawing. Taken alone, without
-      a window and with a stand-in for the core, the Python of a step takes up to 116 ms and keeps other threads out for
-      2.5 ms at most, so what holds them up is not shown yet: the core's `submit` and the compile threads were not in
-      that measurement.
-    - **The control is missing:** the second program of the name ended with an error of the tool's own (it had no hosted
-      window yet when it was asked), so that it neither judges nor prepares is shown by tests only.
+      In run 2, 29 of the 80 lie within 20 ms of the moment one helping is counted and the next handed over, 17 of the
+      23 above 30 ms among them; chance would put some five there. The other 51 lie elsewhere, 6 of them above 30 ms. In
+      most late ones it is the Visualizer's own next step that comes late, not the drawing. The Python of a change of
+      helpings took up to 116 ms; that is mended. The core's `submit` takes 0.2 ms at most. What is left is the compile
+      threads': **the core gives them no lower priority than the ones that draw** (no `SetThreadPriority` in
+      `native/core`; the lead's finding), which is for the core's builder.
 - **The app's list is not stale:** every shader it names exists, every shipped mode and transition is in it. A changed
   preset or a pass's state alters a pipeline without touching a pack, so the list also stores a fingerprint of the
   packs, the core with its built-in shaders, `rendering/native` and the presets, and the release step refuses another.
@@ -386,8 +406,10 @@ proof holds.
 
 - **No large file of our own between processes.** The first idea wrote one at the end and every few minutes. The
   driver's store carries everything, so nothing large is written; the file the core keeps today stays as it is.
-- **No other mode is prepared while the saver plays:** the pictures come first. The next transition is the one
-  exception, on the threads that are there for it.
+- **Nothing is prepared while the saver plays:** the pictures come first.
+- **The next transition's recipes during the photo before it** (planned as a step, given up by the lead on 26 Dec): with
+  the lists ready it gains almost nothing, and it would compile beside a playing Visualizer, which makes its frames late
+  ([proof](#proof)).
 - **The upscalers' own features and Qt Quick's own pipelines** are not ours to note; both keep their own.
 - **No shipped compiles.** They fit one driver and one card.
 - **The saver does not prepare for the Dashboard, nor the other way round.** Whoever uses both opens both Settings. An

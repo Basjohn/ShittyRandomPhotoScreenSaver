@@ -39,19 +39,17 @@ class Outcomes:
         self._head = head
         self._changes: list[Callable[[Ready], None]] = []
         self._doubted: list[Callable[[Ready], None]] = []
+        self._long = False
 
     @property
     def broken(self) -> bool:
         return len(self._doubted) >= SEVERAL
 
-    @property
-    def unwritten(self) -> int:
-        return len(self._changes)
-
     def ended(self, entry: Entry, state: str, ms: float, why: str) -> None:
         if state == "made":
             now = time.time()
             self._believe()
+            self._long = self._long or ms >= JUDGED_MS
             self._changes.append(lambda ready: ready.made(entry.key, ms, now, listed=entry.ms))
             return
         logger.info("[SHADERS] %s was %s: %s", entry.key.hex()[:12], state, why)
@@ -69,6 +67,11 @@ class Outcomes:
         self._changes += self._doubted
         self._doubted.clear()
 
+    def write_if_due(self) -> None:
+        """A long one is worth the write; short ones wait for each other."""
+        if self._long or len(self._changes) >= _TOGETHER or self.broken:
+            self.write()
+
     def write(self, *, at_the_end: bool = False) -> None:
         if at_the_end and not self.broken:
             self._believe()
@@ -81,6 +84,7 @@ class Outcomes:
 
         self._store.change_ready(self._head, change)
         self._changes.clear()
+        self._long = False
 
 
 class Compiler(Protocol):
@@ -109,7 +113,6 @@ class Preparation:
         self._say = say
         self._outcomes = Outcomes(store, self._head)
         self._running = b""
-        self._long = False
         self._ending = threading.Lock()
 
     def told_to_end(self) -> None:
@@ -135,8 +138,10 @@ class Preparation:
             self._one(entry, counts)
             left, done_ms = left - entry.ms, done_ms + entry.ms
             broken = self._outcomes.broken
-            if self._long or self._outcomes.unwritten >= _TOGETHER or number == len(work) or broken:
-                self._outcomes.write(at_the_end=number == len(work))
+            if number == len(work):
+                self._outcomes.write(at_the_end=True)
+            else:
+                self._outcomes.write_if_due()
             if broken:
                 self._store.over(self._head, [self._running])
                 raise RuntimeError(f"the driver refused {SEVERAL} in a row")
@@ -148,7 +153,6 @@ class Preparation:
     def _one(self, entry: Entry, counts: dict[str, int]) -> None:
         from rendering.native.pipelines import Listed
 
-        self._long = False
         with self._ending:
             begun = self._store.begin(self._head, [entry.key], after=[self._running])
             self._running = entry.key if begun else b""
@@ -157,7 +161,6 @@ class Preparation:
             self._outcomes.deadly(entry)
             return
         outcome = self._compiler.prepare(Listed(entry.key, entry.recipe, self._index.read(entry.shaders)))
-        self._long = outcome.ms >= JUDGED_MS
         counts[outcome.state] = counts.get(outcome.state, 0) + 1
         self._outcomes.ended(entry, outcome.state, outcome.ms, outcome.why)
 

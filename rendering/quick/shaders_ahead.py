@@ -2,7 +2,9 @@
 (``shaders_ahead()``; GUI thread).
 
 - **A window of the app runs** and the process has its program's name (``core/shader_preparation/holding.py``): the app
-  itself, in small helpings on that window's compile threads (``helpings.py``), where they give way to all it draws.
+  itself, in small helpings on that window's compile threads (``helpings.py``), where they give way to all it draws. Never
+  while a Visualizer of it runs (``core/shader_preparation/running.py``): Settings parks the saver's, a playing Studio is
+  one.
 - **The process has no Vulkan instance**, which is Settings by itself and Guided Setup before its first run: a process of
   its own (``rendering/native/prepare_shaders.py``), which the app's start ends.
 - **An instance and no window that could take a helping**, another process of the name, or OpenGL: nobody, and nothing is
@@ -23,7 +25,7 @@ from PySide6.QtCore import QCoreApplication, QObject, QProcess, Signal
 
 from core.logging.logger import get_logger
 from core.process.worker_lifetime import WorkerTree
-from core.shader_preparation import ending
+from core.shader_preparation import ending, running
 from core.shader_preparation.helpings import Helpings
 from core.shader_preparation.order import Order
 from core.shader_preparation.preparer import FLAG, LISTENS, Progress
@@ -39,6 +41,7 @@ _ASKED_EVERY_MS = 250
 _MOST_STARTS = 4
 #: Why nothing is compiled though something is left, as ``held_back`` says it.
 PAUSE = "pause"
+A_VISUALIZER_RUNS = "a Visualizer runs"
 _NOTHING = Progress(0, 0, 0.0, 0.0)
 
 
@@ -61,13 +64,16 @@ class ShadersAhead(QObject):
         super().__init__(parent)
         self._command = command
         self._order: Order | None = None            # None: Settings is closed
-        self._reasons: set[str] = set()
+        self._reasons: set[str] = {A_VISUALIZER_RUNS} if running.any_runs() else set()
+        self._hear_no_more = running.on_change(self._visualizers_changed)
         self._progress = _NOTHING
         self._done = False                          # nothing is left for this order
         self._why_not = ""
         self._helpings: Helpings | None = None
         self._arranged: Order | None = None         # the order the helpings go by
         self._stepping = False
+        self._asks_again = False                    # a step is due by itself
+        self._taken_back = False                    # what no thread has begun of the helping that is out
         self._process: QProcess | None = None
         self._listens: Path | None = None           # where the process can be told to end, once it has said so
         self._process_order: Order | None = None
@@ -109,6 +115,9 @@ class ShadersAhead(QObject):
         self._go()
         self.changed.emit()
 
+    def _visualizers_changed(self) -> None:
+        (self.hold_back if running.any_runs() else self.go_on)(A_VISUALIZER_RUNS)
+
     @property
     def progress(self) -> Progress:
         return self._progress
@@ -126,19 +135,27 @@ class ShadersAhead(QObject):
 
     def _go(self) -> None:
         """Brings what runs in line with what is wanted. Called at every change of either."""
-        wanted = self._order is not None and not self._reasons and not self._done
+        wanted = self._wanted
         if self._process is not None:
             if not wanted or self._process_order != self._order:
                 self._tell()                        # its end comes back here
             return
-        if self._stepping or (self._helpings is not None and self._helpings.is_out):
+        if self._stepping:
             return                                  # its end comes back here
+        if self._helpings is not None and self._helpings.is_out:
+            if not wanted:
+                self._step()                        # it takes back what no thread has begun
+            return
         if not wanted:
             return
         self._why_not = self._start()
         if self._why_not:
             logger.info("[SHADERS] Nothing is prepared now: %s", self._why_not)
             self.changed.emit()
+
+    @property
+    def _wanted(self) -> bool:
+        return self._order is not None and not self._reasons and not self._done
 
     def _start(self) -> str:
         """"" or why nobody compiles."""
@@ -168,10 +185,11 @@ class ShadersAhead(QObject):
         if self._stepping:
             return
         self._stepping = True
-        order = None if self._reasons or self._done else self._order
+        order = self._order if self._wanted else None
         anew = order != self._arranged
         try:
             shader_notes.on_the_pool(lambda: self._on_the_pool(order, anew))
+            self._taken_back = order is None
         except Exception as error:
             self._stepping = False
             self._why_not = str(error)
@@ -180,17 +198,24 @@ class ShadersAhead(QObject):
     def _on_the_pool(self, order: Order | None, anew: bool) -> None:
         why, helpings = "", self._helpings
         try:
-            free = helpings.over()
-            if not free:
+            if order is None:
+                helpings.take_back()
+            elif not helpings.over():
                 order = None                        # still asked for later, and arranged then
-            if order is not None:
+            else:
                 if anew:
                     helpings.arrange(order)
                 why = helpings.hand_over()
+            helpings.stand()
         except Exception as error:
             logger.warning("[SHADERS] Nothing more is prepared in this run", exc_info=True)
             why = str(error) or type(error).__name__
         ThreadManager.run_on_ui_thread(self._stepped, order, helpings.progress, why)
+
+    def _ask_again(self) -> None:
+        self._asks_again = False
+        if self._helpings.is_out:
+            self._step()
 
     def _stepped(self, order: Order | None, progress: Progress, why: str) -> None:
         self._stepping = False
@@ -199,8 +224,12 @@ class ShadersAhead(QObject):
             self._arranged = order
         self._set(progress, done=order is not None and progress.left == 0 and self._order is not None
                   and self._covers(self._order, order))
-        if self._helpings.is_out:
-            ThreadManager.single_shot(_ASKED_EVERY_MS, self._step)
+        if self._helpings.is_out and not self._wanted and not self._taken_back:
+            self._step()
+        elif self._helpings.is_out:
+            if not self._asks_again:
+                self._asks_again = True
+                ThreadManager.single_shot(_ASKED_EVERY_MS, self._ask_again)
         elif not why and self._order is not None:
             self._go()                              # another order, or Go On, while this one was at it
 
@@ -282,6 +311,7 @@ class ShadersAhead(QObject):
     # --------------------------------------------------------------------------------------------------- the app's end
 
     def _leave(self) -> None:
+        self._hear_no_more()
         self._order = None
         if self._helpings is not None:
             self._helpings.left_behind()

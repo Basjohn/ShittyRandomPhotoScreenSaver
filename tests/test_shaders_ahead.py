@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from core.shader_preparation import holding
+from core.shader_preparation import holding, running
 from core.shader_preparation.helpings import Helpings
 from core.shader_preparation.lists import Store
 from core.shader_preparation.order import Order
@@ -34,6 +34,7 @@ class _Window:
         self.runs = True
         self.taken: list[list[bytes]] = []
         self.state_of: dict[bytes, dict] = {}
+        self.dropped = 0
 
     def submit(self, recipes):
         if not self.runs:
@@ -55,6 +56,7 @@ class _Ticket:
         return {"recipes": [self._window.state_of.get(recipe, waiting) for recipe in self._recipes]}
 
     def drop(self) -> None:
+        self._window.dropped += 1
         self._recipes = []
 
 
@@ -75,9 +77,40 @@ def test_a_helping_is_one_long_entry_or_a_dozen_short(store):
         assert helpings.over() is False                                          # it is out until the window is through
         window.compiled()
         assert helpings.over() is True
+    helpings.stand()
     assert [len(helping) for helping in window.taken] == [1, 1, 12, 12, 12, 4]
     ready = store.ready(store.head(DEVICE))
     assert len(ready.marks) == 42 and helpings.progress.done == 42 and store.suspected(store.head(DEVICE)) == set()
+
+
+def test_what_no_thread_has_begun_is_taken_back(store):
+    """Three are out: one is made, one is being compiled, one waits."""
+    window, head = _Window(), store.head(DEVICE)
+    helpings = _helpings(window, store, entries(3, ms=30.0))
+    helpings.hand_over()
+    window.state_of[b"recipe 0"] = {"state": "made", "ms": 30.0, "why": ""}
+    window.state_of[b"recipe 2"] = {"state": "waiting", "ms": 0.0, "why": ""}
+    helpings.take_back()
+    helpings.stand()
+    assert not helpings.is_out and window.dropped == 1 and helpings.progress.left == 2 and helpings.progress.done == 1
+    assert len(store.ready(head).marks) == 1 and store.suspected(head) == set()
+    assert helpings.hand_over() == "" and window.taken[-1] == [b"recipe 1", b"recipe 2"]
+
+
+def test_the_lists_are_read_once_and_a_helping_is_two_writes(store, monkeypatch):
+    """Settings is in use meanwhile."""
+    from core.shader_preparation import lists
+
+    window, writes, reads = _Window(), [], []
+    helpings = _helpings(window, store, entries(40, ms=300.0))
+    real, noted = lists.atomic_write_text, Store.noted
+    monkeypatch.setattr(lists, "atomic_write_text", lambda path, text: (writes.append(path.name), real(path, text)))
+    monkeypatch.setattr(Store, "noted", lambda self: (reads.append(1), noted(self))[1])
+    while helpings.progress.left:
+        helpings.hand_over()
+        window.compiled()
+        helpings.over()
+    assert not reads and len(window.taken) > 5 and len(writes) <= 2 * len(window.taken)
 
 
 def test_another_order_leaves_the_helping_that_is_out_alone(store):
@@ -137,6 +170,7 @@ def test_a_driver_that_refuses_everything_is_not_asked_on(store):
         why = helpings.hand_over()
         window.compiled("failed")
         helpings.over()
+    helpings.stand()
     assert "refuses" in why and len(window.taken) < 9
     ready = store.ready(store.head(DEVICE))
     assert ready.left_out == {} and ready.failed == {} and not store.suspected(store.head(DEVICE))
@@ -190,6 +224,55 @@ def _follow(monkeypatch, window, store, work, *, holds=True) -> None:
     monkeypatch.setattr(Helpings.__init__, "__kwdefaults__", {"shipped": lambda: {entry.key: entry for entry in work}})
     followed = shader_notes.Followed(window, store, DEVICE, lambda: ShaderIndex({}), holds)
     monkeypatch.setattr(shader_notes, "followed", lambda: followed)
+
+
+class _Card:
+    """A Visualizer's owner, for ``running``."""
+
+
+def test_while_a_visualizer_of_the_app_runs_nothing_is_handed_over(ahead, monkeypatch, store, qtbot):
+    window, first, second = _Window(), _Card(), _Card()
+    _follow(monkeypatch, window, store, entries(3, ms=2000.0))
+    running.tell(first, True)
+    app = ahead("compile", 1, 1)
+    app.prepare(OPEN)
+    qtbot.wait(100)
+    assert not window.taken and shaders_ahead.A_VISUALIZER_RUNS in app.held_back
+    running.tell(second, True)
+    running.tell(first, False)
+    qtbot.wait(50)
+    assert not window.taken                                                      # the other one runs
+    running.tell(second, False)
+    qtbot.waitUntil(lambda: len(window.taken) == 1)
+    running.tell(first, True)                                                    # it wakes while one is compiled
+    window.compiled()
+    qtbot.waitUntil(lambda: app.progress.done == 1)                              # that one counts
+    qtbot.wait(2 * shaders_ahead._ASKED_EVERY_MS)
+    assert len(window.taken) == 1 and app.progress.left == 2
+    running.tell(first, False)
+    for number in (2, 3):
+        qtbot.waitUntil(lambda: len(window.taken) == number)
+        window.compiled()
+    qtbot.waitUntil(lambda: not app.at_work)
+    assert app.progress.left == 0
+
+
+def test_a_studio_runs_a_visualizer_while_its_scene_plays():
+    from ui.studio.transport import StudioTransport
+
+    now = [0.0]
+    transport = StudioTransport(1.0, clock=lambda: now[0], on_playing=running.tell)
+    transport.loop = False
+    transport.play()
+    assert running.any_runs()
+    for _ in range(12):
+        now[0] += 0.1
+        transport.on_frame()
+    assert not transport.playing and not running.any_runs()                      # it played to its end
+    transport.play()
+    assert running.any_runs()
+    transport.stop()                                                             # the Studio closes
+    assert not running.any_runs()
 
 
 def test_a_running_app_compiles_itself_and_pause_only_stops_the_next_helping(ahead, monkeypatch, store, qtbot):

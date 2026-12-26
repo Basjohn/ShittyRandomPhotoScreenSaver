@@ -83,12 +83,27 @@ def test_a_late_frame_is_seen_in_its_own_time_only():
     assert held["late"] == 1 and held["longest_ms"][-1] == 41.0 and held["usual_ms"] == 11.0
 
 
-def test_late_frames_while_it_compiles_fail_the_proof():
-    from tools.shader_preparation_proof import no_later
+def test_a_silence_that_only_the_compile_brings_is_told_and_no_other():
+    """Each walk: a page that takes 60 ms to show by itself, and one that sticks for 50 ms in the last walk only."""
+    from tools.shader_preparation_proof import in_settings
 
-    assert no_later({"quiet": {"frames": 1000, "late": 0}, "compiles": {"frames": 3000, "late": 0}})
-    assert no_later({"quiet": {"frames": 1000, "late": 1}, "compiles": {"frames": 3000, "late": 3}})
-    assert not no_later({"quiet": {"frames": 1000, "late": 0}, "compiles": {"frames": 3000, "late": 1}})
+    ms, beats, parts = 1_000_000, [0], []
+    for walk, sticks in (("without", 5), ("without", 5), ("while it compiles", 50)):
+        for what, gap in (("slow: shown", 60), ("quick: shown", sticks)):
+            began = beats[-1]
+            beats += [began + gap * ms + n * 5 * ms for n in range(100)]
+            parts.append((walk, what, began, beats[-1]))
+    told = in_settings(beats, parts)
+    assert told["only_with_it"] == {"quick: shown": [5.0, 50.0]}
+    assert told["without"]["above"] == 2 and told["while it compiles"]["above"] == 2
+
+
+def test_a_visualizer_that_comes_back_is_timed_from_the_close():
+    from tools.shader_preparation_proof import coming_back
+
+    swaps = [number * 11_000_000 for number in range(1000) if not 100 <= number < 150]
+    back = coming_back(swaps, 101 * 11_000_000)
+    assert back["after_ms"] == 539.0 and back["late"] == 0
 
 
 def test_a_built_module_beside_the_sources_is_none_of_them(tmp_path):

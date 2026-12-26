@@ -20,6 +20,7 @@ from core.display_power import (
     create_display_power_backend,
     mutter_power_save_mode_is_on,
 )
+from core.shader_preparation import running
 from engine.application_kernel import ApplicationKernel
 
 windows_only = pytest.mark.skipif(sys.platform != "win32", reason="needs the real Windows message pump")
@@ -360,6 +361,8 @@ def _park_and_resume(park, unpark, *, ends_session):
     engine = _Engine()
     owner, controller = _owner(engine)
     steps = []
+    owner._say_whether_it_runs()
+    assert running.any_runs()                                   # the app compiles nothing ahead meanwhile
     runtime = controller.start_logical_runtime(step=steps.append, interval_s=0.005)
     state = controller.logical_tick_state
     try:
@@ -369,7 +372,7 @@ def _park_and_resume(park, unpark, *, ends_session):
         controller.logical_mailbox.publish(object(), generation=0)
         assert park(owner) is True
         assert runtime.is_parked() and controller.logical_mailbox.peek() is None
-        assert engine.refs == 0
+        assert engine.refs == 0 and not running.any_runs()
         assert engine.events[-2:] == (["release", "end_session"] if ends_session else ["acquire", "release"])
         assert owner._session_ended is ends_session
         events = list(engine.events)
@@ -383,8 +386,9 @@ def _park_and_resume(park, unpark, *, ends_session):
         assert state._waiting_for_fresh_engine_frame is True and state._pending_engine_frame_epoch == 77
         assert state._last_update_ts == -1.0                    # rebased while parked
         assert not runtime.park_requested and controller.logical_runtime is runtime
-        assert owner._session_ended is False and owner.is_unparked
+        assert owner._session_ended is False and owner.is_unparked and running.any_runs()
     finally:
+        running.tell(owner, False)
         controller.stop_logical_runtime()
 
 

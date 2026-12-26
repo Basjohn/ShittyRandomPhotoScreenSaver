@@ -19,6 +19,7 @@ import hashlib
 import json
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -280,10 +281,11 @@ class Store:
         """``change`` made to what the file says now, and written. The result."""
         with self._locked():
             ready = self.ready(head)
-            before = ready.text()
+            before = deepcopy(ready)
             change(ready)
-            if ready.text() != before or not self.ready_path.exists():
-                patiently(lambda: atomic_write_text(self.ready_path, ready.text()))
+            if ready != before or not self.ready_path.exists():
+                text = ready.text()
+                patiently(lambda: atomic_write_text(self.ready_path, text))
             return ready
 
     def begin(self, head: Mapping[str, Any], keys: Iterable[bytes], after: Iterable[bytes] = ()) -> list[bytes]:
