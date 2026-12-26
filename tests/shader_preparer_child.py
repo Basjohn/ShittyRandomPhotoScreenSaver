@@ -53,9 +53,11 @@ def main(argv: list[str]) -> int:
     from core.process.worker_lifetime import WorkerTree, die_with_parent
     from core.shader_preparation import holding, lists
     from core.shader_preparation.order import Order
+    from core.shader_preparation.preparer import COUNT
     from rendering.native import prepare_shaders
 
-    folder, what, *rest = argv
+    only_count = COUNT in argv
+    folder, what, *rest = [each for each in argv if each != COUNT]
     if what == "parent":
         child = subprocess.Popen([sys.executable, __file__, folder, "compile", "400", "500"], stdout=subprocess.PIPE,
                                  text=True)
@@ -85,7 +87,7 @@ def main(argv: list[str]) -> int:
 
     lists.shipped = lambda: {entry.key: entry for entry in entries(count)}
     return prepare_shaders.serve(core_of(Path(folder), compile_one, instance), "python.exe", Order(),
-                                 logging.getLogger(__name__))
+                                 logging.getLogger(__name__), only_count=only_count)
 
 
 if __name__ == "__main__":

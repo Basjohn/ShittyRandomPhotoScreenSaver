@@ -342,6 +342,27 @@ def test_pause_ends_the_process_in_the_middle_and_go_on_goes_on(ahead, store, qt
     assert len(store.ready(store.head(DEVICE)).marks) == 2
 
 
+@pytest.mark.parametrize("by", ("a process", "the app"))
+def test_on_a_battery_from_the_start_it_is_only_counted_how_much_is_left(ahead, monkeypatch, store, qtbot, by):
+    """So that Settings can say it waits; without anything left it says nothing."""
+    window = _Window()
+    if by == "the app":
+        _follow(monkeypatch, window, store, entries(3))
+    app = ahead("compile", 20, 3)
+    app.hold_back(shaders_ahead.ON_BATTERY)
+    app.prepare(OPEN)
+    qtbot.waitUntil(lambda: app.at_work and app._process is None, timeout=20_000)
+    qtbot.wait(100)
+    assert (app.progress.done, app.progress.left) == (0, 3) and not window.taken
+    assert app._process is None and not store.ready(store.head(DEVICE)).marks
+    app.go_on(shaders_ahead.ON_BATTERY)                                           # plugged in
+    if by == "the app":
+        qtbot.waitUntil(lambda: bool(window.taken))
+    else:
+        qtbot.waitUntil(lambda: not app.at_work, timeout=20_000)
+        assert len(store.ready(store.head(DEVICE)).marks) == 3
+
+
 def test_the_app_that_starts_is_not_answered_with_another_process(ahead, store, qtbot):
     """Whoever takes the name ends the preparer itself; it is not started again under the app."""
     from core.shader_preparation import ending

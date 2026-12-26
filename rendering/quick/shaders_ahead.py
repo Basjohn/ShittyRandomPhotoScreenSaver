@@ -11,7 +11,8 @@
   shown. It is tried again when Settings says anew what is open.
 
 Whoever opens Settings says what goes first (``prepare``), and ``rest`` when it closes. Nothing here waits: what is being
-compiled ends by itself and counts.
+compiled ends by itself and counts. While a reason holds it back from the start (a battery), it is only counted once how
+much is left, so that Settings can say it.
 """
 from __future__ import annotations
 
@@ -28,7 +29,7 @@ from core.process.worker_lifetime import WorkerTree
 from core.shader_preparation import ending, running
 from core.shader_preparation.helpings import Helpings
 from core.shader_preparation.order import Order
-from core.shader_preparation.preparer import FLAG, LISTENS, Progress
+from core.shader_preparation.preparer import COUNT, FLAG, LISTENS, Progress
 from core.threading.manager import ThreadManager
 from rendering.quick import shader_notes
 
@@ -41,6 +42,7 @@ _ASKED_EVERY_MS = 250
 _MOST_STARTS = 4
 #: Why nothing is compiled though something is left, as ``held_back`` says it.
 PAUSE = "pause"
+ON_BATTERY = "battery"
 A_VISUALIZER_RUNS = "a Visualizer runs"
 _NOTHING = Progress(0, 0, 0.0, 0.0)
 
@@ -60,14 +62,15 @@ class ShadersAhead(QObject):
     changed = Signal()
 
     def __init__(self, parent: QObject | None = None, *,
-                 command: Callable[[], tuple[str, list[str]]] = process_command) -> None:
+                 command: Callable[[], tuple[str, list[str]]] | None = None) -> None:
         super().__init__(parent)
-        self._command = command
+        self._command = command or process_command
         self._order: Order | None = None            # None: Settings is closed
         self._reasons: set[str] = {A_VISUALIZER_RUNS} if running.any_runs() else set()
         self._hear_no_more = running.on_change(self._visualizers_changed)
         self._progress = _NOTHING
         self._done = False                          # nothing is left for this order
+        self._known = False                         # what is left was said since Settings opened
         self._why_not = ""
         self._helpings: Helpings | None = None
         self._arranged: Order | None = None         # the order the helpings go by
@@ -78,6 +81,7 @@ class ShadersAhead(QObject):
         self._listens: Path | None = None           # where the process can be told to end, once it has said so
         self._process_order: Order | None = None
         self._told = False
+        self._counts = False                        # the process says how much is left and compiles nothing
         self._tree: WorkerTree | None = None
         self._starts = 0
         application = QCoreApplication.instance()
@@ -88,10 +92,12 @@ class ShadersAhead(QObject):
 
     def prepare(self, order: Order) -> None:
         """Settings is open and shows ``order``'s mode and preset. Said again whenever that changes."""
+        if order == self._order:
+            return
         if self._order is None:                     # the lists may have grown meanwhile
             self._arranged = None
         if not self._covers(order, self._order):
-            self._done, self._starts = False, 0
+            self._done, self._known, self._starts = False, False, 0
         self._order = order
         self._go()
 
@@ -101,9 +107,10 @@ class ShadersAhead(QObject):
         return former is not None and set(order.off) >= set(former.off)
 
     def rest(self) -> None:
-        """Settings is closed."""
+        """Settings is closed, or the user wants nothing prepared."""
         self._order = None
         self._go()
+        self.changed.emit()
 
     def hold_back(self, reason: str) -> None:
         self._reasons.add(reason)
@@ -135,9 +142,9 @@ class ShadersAhead(QObject):
 
     def _go(self) -> None:
         """Brings what runs in line with what is wanted. Called at every change of either."""
-        wanted = self._wanted
+        wanted, to_count = self._wanted, self._to_count
         if self._process is not None:
-            if not wanted or self._process_order != self._order:
+            if self._process_order != self._order or not (wanted or self._counts):
                 self._tell()                        # its end comes back here
             return
         if self._stepping:
@@ -146,7 +153,7 @@ class ShadersAhead(QObject):
             if not wanted:
                 self._step()                        # it takes back what no thread has begun
             return
-        if not wanted:
+        if not wanted and not to_count:
             return
         self._why_not = self._start()
         if self._why_not:
@@ -156,6 +163,10 @@ class ShadersAhead(QObject):
     @property
     def _wanted(self) -> bool:
         return self._order is not None and not self._reasons and not self._done
+
+    @property
+    def _to_count(self) -> bool:
+        return self._order is not None and bool(self._reasons) and not self._done and not self._known
 
     def _start(self) -> str:
         """"" or why nobody compiles."""
@@ -176,7 +187,7 @@ class ShadersAhead(QObject):
         return self._start_a_process()
 
     def _set(self, progress: Progress, *, done: bool) -> None:
-        self._progress, self._done = progress, done
+        self._progress, self._done, self._known = progress, done, True
         self.changed.emit()
 
     # ------------------------------------------------------------------------------------------------ the app itself
@@ -185,17 +196,18 @@ class ShadersAhead(QObject):
         if self._stepping:
             return
         self._stepping = True
-        order = self._order if self._wanted else None
+        to_count = self._to_count and not self._helpings.is_out
+        order = self._order if self._wanted or to_count else None
         anew = order != self._arranged
         try:
-            shader_notes.on_the_pool(lambda: self._on_the_pool(order, anew))
+            shader_notes.on_the_pool(lambda: self._on_the_pool(order, anew, to_count))
             self._taken_back = order is None
         except Exception as error:
             self._stepping = False
             self._why_not = str(error)
             logger.warning("[SHADERS] No pool took the preparing", exc_info=True)
 
-    def _on_the_pool(self, order: Order | None, anew: bool) -> None:
+    def _on_the_pool(self, order: Order | None, anew: bool, to_count: bool) -> None:
         why, helpings = "", self._helpings
         try:
             if order is None:
@@ -205,7 +217,8 @@ class ShadersAhead(QObject):
             else:
                 if anew:
                     helpings.arrange(order)
-                why = helpings.hand_over()
+                if not to_count:
+                    why = helpings.hand_over()
             helpings.stand()
         except Exception as error:
             logger.warning("[SHADERS] Nothing more is prepared in this run", exc_info=True)
@@ -240,7 +253,10 @@ class ShadersAhead(QObject):
             return "the preparer ended again and again"
         self._starts += 1
         self._told, self._listens, self._process_order = False, None, self._order
+        self._counts = not self._wanted
         program, arguments = self._command()
+        if self._counts:
+            arguments = [*arguments, COUNT]
         process = self._process = QProcess(self)
         process.setWorkingDirectory(str(ROOT))
         process.readyReadStandardOutput.connect(self._read)
@@ -293,8 +309,9 @@ class ShadersAhead(QObject):
             self._tree.close()
             self._tree = None
         logger.info("[SHADERS] The preparer ended with %d%s", code, f": {said.splitlines()[-1]}" if said else "")
-        if self._told:
+        if self._told or self._counts:
             self._starts -= 1
+            self._known = self._known or self._counts           # it had its try
             self._go()
         elif code == 0 and status == QProcess.ExitStatus.NormalExit:
             if not self._done:

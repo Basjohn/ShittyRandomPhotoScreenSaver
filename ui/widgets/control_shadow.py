@@ -974,7 +974,7 @@ def _style_one_widget(
     if isinstance(widget, QPushButton):
         if widget.property("shadowDirectionCell"):
             return
-        if widget.objectName() in ("titleBarButton", "titleBarCloseButton"):
+        if widget.objectName() in ("titleBarButton", "titleBarCloseButton", "shaderStripButton"):
             return
         nav_tab = widget.objectName() == "tabButton"
         if nav_tab or widget.property("settingsNavCast"):

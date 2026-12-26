@@ -1,7 +1,7 @@
 """The preparer's process (``--prepare-shaders``): the core, a device and the lists; it compiles what is on them, one after
 the other below normal priority, before anyone waits for it (``core/shader_preparation/preparer.py``).
 
-    SRPSS_Dashboard.exe --prepare-shaders [--program NAME] [--order JSON]
+    SRPSS_Dashboard.exe --prepare-shaders [--program NAME] [--order JSON] [--count]
     python -m rendering.native.prepare_shaders ...
 
 No window, no Qt Quick, no settings, no sound, no log file of a start. It ends when the lists are done, when it is told to
@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from core.shader_preparation import ending
+from core.shader_preparation.preparer import COUNT
 
 ROOT = Path(__file__).resolve().parents[2]
 #: So long it may take to write down that an end was asked for: another process may hold the lists, or the disk be full.
@@ -32,6 +33,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="--prepare-shaders", description=__doc__)
     parser.add_argument("--program", default="", help="the file name of the program it prepares for")
     parser.add_argument("--order", default="{}", help="what goes first (core.shader_preparation.order.Order), as JSON")
+    parser.add_argument(COUNT, action="store_true", help="only say how much is left")
     options = parser.parse_args(argv)
     from core.process.worker_lifetime import die_with_parent
 
@@ -56,13 +58,13 @@ def main(argv: list[str]) -> int:
     from rendering.quick.bootstrap import load_native_core
 
     try:
-        return serve(load_native_core(), program, Order.from_text(options.order), log)
+        return serve(load_native_core(), program, Order.from_text(options.order), log, only_count=options.count)
     except Exception as error:
         log.error("[SHADERS] Nothing more is prepared: %s", error)
         return 2
 
 
-def serve(core: Any, program: str, order: Any, log: logging.Logger) -> int:
+def serve(core: Any, program: str, order: Any, log: logging.Logger, *, only_count: bool = False) -> int:
     """All of it, once the core is loaded: it can be told to end before it does anything the app would wait for."""
     from core import process_end
     from core.shader_preparation import holding
@@ -98,12 +100,13 @@ def serve(core: Any, program: str, order: Any, log: logging.Logger) -> int:
     if not made.get("ok"):
         raise RuntimeError(made.get("error") or "no Vulkan instance")
     try:
-        return prepare(core, store, order, at_work, log)
+        return prepare(core, store, order, at_work, log, only_count)
     finally:
         core.destroy_vulkan_instance()
 
 
-def prepare(core: Any, store: Any, order: Any, at_work: list[Any], log: logging.Logger) -> int:
+def prepare(core: Any, store: Any, order: Any, at_work: list[Any], log: logging.Logger,
+            only_count: bool = False) -> int:
     from core.shader_preparation import lists
     from core.shader_preparation.preparer import Preparation
     from core.shader_preparation.shader_index import ShaderIndex
@@ -118,7 +121,7 @@ def prepare(core: Any, store: Any, order: Any, at_work: list[Any], log: logging.
         preparation = Preparation(compiler, store, index, say=lambda progress: _say(dataclasses.asdict(progress)))
         at_work.append(preparation)
         entries = lists.drawable(lists.join(lists.shipped(), store.noted()), index)
-        counts = preparation.run(order.arrange(entries))
+        counts = preparation.run(order.arrange(entries), only_count=only_count)
     log.info("[SHADERS] Prepared for %s on %s: %s", store.program, compiler.head.get("device_name"), counts)
     return 0
 

@@ -73,6 +73,12 @@ if not importing_parents_main(__name__):
     logger = get_logger(__name__)
 
 
+def _attach_shader_preparation(dialog) -> None:
+    from ui.settings_preparation import attach
+
+    attach(dialog)
+
+
 def _settings_dialog_class():
     """Resolve QWidget Settings only on an explicit Settings path."""
 
@@ -514,6 +520,7 @@ def _run_missing_sources_onboarding(app: QApplication, settings: SettingsManager
 
     try:
         dialog = _settings_dialog_class()(settings)
+        _attach_shader_preparation(dialog)
         dialog.exec()
     except Exception as exc:
         logger.exception("Failed to open source onboarding Settings: %s", exc)
@@ -729,6 +736,7 @@ def run_config_session(app: QApplication) -> tuple[int, bool]:
     settings = SettingsManager()
     try:
         dialog = _settings_dialog_class()(settings)
+        _attach_shader_preparation(dialog)
         dialog.show()
         logger.info("Configuration dialog opened - entering event loop")
         exit_code = app.exec()

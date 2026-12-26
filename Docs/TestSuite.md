@@ -1496,7 +1496,11 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
 - `tests/test_shaders_ahead.py` — who compiles while Settings is open: the running app in small helpings, the process
   where no instance is, nobody beside a second program of the name; Pause, another order, the closed Settings and the
   app's end each take back what no thread has begun; nothing while a Visualizer of the app or a playing Studio runs; the
-  lists are read once; the name is one process's at a time.
+  lists are read once; the name is one process's at a time; held back from the start, it is only counted what is left.
+- `tests/test_settings_preparation.py` — what Settings tells whoever compiles (the open mode and preset, the cycle, what
+  is off, the close) and the strip in its title bar: Pause, Go On, the battery, the bar by time, its fades, that it
+  moves and covers nothing at the smallest window; the one setting, on its page and off. The battery itself is in
+  `tests/test_display_power.py`, with the mechanism it shares.
 - `tests/test_process_end.py` — a process that must not unload its libraries ends itself last, with its true exit code
   (0 and 1 too); the app does so with a pipeline in flight; the preparer of its lists is
   gone before the app takes its Vulkan instance.

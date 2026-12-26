@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from core.logging.logger import get_logger
 from core.settings.defaults import get_default_settings
+from core.settings.prepare_ahead import PREPARE_AHEAD_KEY, read_prepare_ahead
 from core.settings.settings_manager import SettingsManager
 from core.settings.visualizer_mode_registry import (
     apply_visualizer_mode_disable,
@@ -83,6 +84,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
     """Top-level Settings owner for Visualizer presentation and persistence."""
 
     _SAVE_COALESCE_MS = 200
+    #: The user opened this mode's page.
+    mode_page_opened = Signal(str)
 
     def __init__(
         self,
@@ -320,8 +323,29 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
             modes.setAlignment(pill, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
         layout.addWidget(behavior_group)
+
+        # Not the Visualizer section's: only Settings reads it, and a saver draws the same either way.
+        starting_group = QGroupBox("Starting Quickly")
+        style_group_box(starting_group)
+        starting_layout = shared_styles.fit_group_layout(
+            QVBoxLayout(starting_group), spacing=shared_styles.BUCKET_ROW_SPACING)
+        self.prepare_ahead_checkbox = QCheckBox("Prepare Visualizers Ahead")
+        self.prepare_ahead_checkbox.setProperty("circleIndicator", True)
+        self.prepare_ahead_checkbox.setChecked(read_prepare_ahead(self._settings))
+        self.prepare_ahead_checkbox.toggled.connect(self._on_prepare_ahead_toggled)
+        starting_layout.addWidget(self.prepare_ahead_checkbox)
+        starting_note = QLabel("While Settings is open, gets the Visualizers ready for your graphics card, so that none "
+                               "makes you wait the first time it shows. The one you have chosen goes first.")
+        starting_note.setWordWrap(True)
+        shared_styles.apply_shared_label_style(starting_note, "INFO_LABEL_STYLE")
+        starting_layout.addWidget(starting_note)
+        layout.addWidget(starting_group)
         layout.addStretch()
         return page
+
+    def _on_prepare_ahead_toggled(self, checked: bool) -> None:
+        if not self._loading:
+            self._settings.set(PREPARE_AHEAD_KEY, bool(checked))
 
     def _build_mode_page(self) -> QWidget:
         page = QWidget()
@@ -561,6 +585,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._reset_view_scroll()
         if not self._loading:                       # opened by the user, not a page put back
             self._stand_over_choice()
+            self.mode_page_opened.emit(target)
 
     def _prepare_mode_hydration_config(self, mode_id: str) -> dict[str, Any]:
         # The section alone, never the whole widgets root: the stored section is frozen (``SettingsManager.get``),
@@ -822,6 +847,7 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self._active_visualizer_mode_id = effective
         self._sync_mode_admission_controls()
         self._sync_mode_pills()
+        self.prepare_ahead_checkbox.setChecked(read_prepare_ahead(self._settings))
 
     def load_from_settings(self) -> None:
         """Explicit full reload after preset/import changes without eager bodies."""

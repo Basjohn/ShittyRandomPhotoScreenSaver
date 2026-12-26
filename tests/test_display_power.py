@@ -719,3 +719,56 @@ def test_clock_ticker_stops_while_off_and_ticks_at_once_on_resume(qt_app, monkey
     assert ticker.set_display_power_suspended(False) is True
     assert scheduled == [1000, 1000] and ticks == [1]           # one immediate tick, then the cadence
     ticker.unsubscribe(callback)
+
+
+# -- the power source, by the same mechanism (core/power_source.py) -----------------------------------------------
+
+def test_a_power_source_tells_a_change_once_and_from_the_event_loop(qt_app):
+    from types import SimpleNamespace
+
+    from core.power_source import PowerSource
+
+    told, said = [], []
+    source = PowerSource(backend_factory=lambda deliver, **_: (told.append(deliver), SimpleNamespace(
+        start=lambda: True, close=lambda: said.append("closed")))[1])
+    source.changed.connect(said.append)
+    for on_battery in (False, True, True, False):
+        told[0](on_battery)
+        assert "closed" not in said and (not said or said[-1] is not on_battery or on_battery == source.on_battery)
+        qt_app.processEvents()
+        assert source.on_battery is on_battery
+    source.close()
+    assert said == [True, False, "closed"]
+
+
+def test_where_nobody_can_say_it_counts_as_the_mains(qt_app):
+    from core.power_source import PowerSource
+
+    assert PowerSource(backend_factory=lambda _deliver, **_: None).on_battery is False
+
+
+@windows_only
+def test_windows_power_source_messages_become_the_battery(qt_app):
+    from ctypes import wintypes
+
+    from core.power_source import PowerSource
+    from core.windows.display_power_notifier import (
+        GUID_ACDC_POWER_SOURCE, PBT_POWERSETTINGCHANGE, WM_POWERBROADCAST, display_state_payload,
+    )
+
+    user32 = ctypes.WinDLL("user32")
+    user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    source = PowerSource()
+    hwnd = source._backend.hwnd
+
+    def send(value, **setting):
+        payload = display_state_payload(value, **setting)
+        user32.SendMessageW(hwnd, WM_POWERBROADCAST, PBT_POWERSETTINGCHANGE, ctypes.addressof(payload))
+        qt_app.processEvents()
+        return source.on_battery
+
+    assert send(0, setting=GUID_ACDC_POWER_SOURCE) is False
+    assert send(1) is False                                      # control: the display's state is not the power's
+    assert send(1, setting=GUID_ACDC_POWER_SOURCE) is True
+    assert send(0, setting=GUID_ACDC_POWER_SOURCE) is False
+    source.close()

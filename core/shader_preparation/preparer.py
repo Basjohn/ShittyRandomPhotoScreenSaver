@@ -23,6 +23,8 @@ FLAG = "--prepare-shaders"
 #: The first line it prints says under this where it can be told to end (``ending``): the folder of its lists. Whoever
 #: started it may have loaded no core to ask for that.
 LISTENS = "listens"
+#: With this it says how much is left, once, and compiles nothing.
+COUNT = "--count"
 #: So many short ones are written down together. A kill costs them, which is a look-up each.
 _TOGETHER = 32
 
@@ -122,9 +124,9 @@ class Preparation:
         if self._running:
             self._store.over(self._head, [self._running])
 
-    def run(self, entries: Iterable[Entry]) -> dict[str, int]:
+    def run(self, entries: Iterable[Entry], *, only_count: bool = False) -> dict[str, int]:
         """``entries`` in this order, but for what is ready. How many ended how; RuntimeError where the driver refuses
-        one after the other."""
+        one after the other. ``only_count``: what is left is said, and that is all."""
         self._store.clear_left_behind()
         ready = self._store.ready(self._head)
         counts = {"made": 0, "skipped": 0, "failed": 0}
@@ -134,6 +136,8 @@ class Preparation:
         work = [entry for entry in entries if not ready.settled(entry.key)]
         left, done_ms = sum(entry.ms for entry in work), 0.0
         self._say(Progress(0, len(work), 0.0, left))
+        if only_count:
+            return counts
         for number, entry in enumerate(work, start=1):
             self._one(entry, counts)
             left, done_ms = left - entry.ms, done_ms + entry.ms

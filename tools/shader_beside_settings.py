@@ -90,19 +90,17 @@ class BesideSettings:
             bar.setValue(round(bar.maximum() * (1.0 - abs(1.0 - 2.0 * there))))     # down and up again
 
     def _open(self, ahead: Any) -> Iterator[float]:
-        from core.shader_preparation.order import Order
         from engine import engine_handlers
 
         engine_handlers.request_settings_requested(self._engine)
         yield from self._until(lambda: self._dialog() is not None and self._dialog().isVisible()
                                and self._dialog().windowOpacity() >= 1.0, "Settings did not open")
-        ahead.prepare(Order())
+        yield from self._until(lambda: ahead._order is not None, "Settings asked for nothing")
         yield 0.5
 
     def _close(self, name: str, ahead: Any) -> Iterator[float]:
         self.closed[name] = time.perf_counter_ns()
         self._dialog().close()
-        ahead.rest()
         yield from self._until(lambda: self._dialog() is None, "Settings did not close")
         yield AFTER_CLOSE_S
 

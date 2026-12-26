@@ -131,9 +131,12 @@ today. That is the measure of the proof, not nothing.
 
 **What is seen.**
 
-- *Settings:* a thin strip at the window's foot in the theme's own colours, "Preparing Visualizers", a bar, Pause. It
-  goes when all is ready, comes back only when something is new, and never covers or moves a control. The last page of
-  Guided Setup shows the same strip. On battery it is paused and says so.
+- *Settings:* a strip in the title bar, between the title and the window's buttons, in the theme's own colours:
+  "Preparing Visualizers so they start right away. No need to wait.", a bar, Pause. It goes when all is ready, comes
+  back only when something is new, and never covers or moves a control. On battery it is paused and says so; Go On
+  starts it all the same. The first design had it at the window's foot. There is no free room there: a row would have
+  moved every page, at the smallest window too. The title bar has the room at every size, and Guided Setup keeps that
+  bar, so one strip serves both, on every page of it.
 - *The saver:* if the chosen Visualizer takes longer than about a second, its card shows one line, "Preparing Concrete
   Rain", and a thin bar. Wallpaper, widgets and transitions never wait for it.
 - The bar counts time from the lists, not pipelines, so it does not stand still at the heavy ones. The app's list
@@ -246,6 +249,17 @@ driver.
   at every start: right before the engine, before a Studio's window, and in Theme Studio's preview. So Settings by
   itself has none, nor has the source question before the first run, and the preparer may work beside them; opening a
   Studio there ends it. What is left of "an instance and no window" is a saver whose displays could not be built.
+- **Settings' part** is `ui/settings_preparation.py`, one a dialog, attached by whoever opens Settings for a user (its
+  own launch, the launch without sources, the saver's session), so a dialog of a tool or a test prepares nothing. It
+  begins when the window's opening has ended. What is open now is the chosen mode, or the one whose page the user
+  opened, with its preset; modes that are turned off are left out, and all of them while Visualizers are off. The
+  strip is `ui/widgets/shader_strip.py`, drawn in the mode buttons' surface so that it reads on clear glass, and as wide
+  as its longest line from the start. The setting is `ui.prepare_visualizers` (`core/settings/prepare_ahead.py`):
+  Settings' own, not a leaf of the Visualizer section, since no saver reads it.
+- **The battery** is `core/power_source.py`: Windows' power setting message and UPower on Linux, each by the mechanism
+  that already told the display's power; told, never asked for. Held back from the start, it is only counted once how
+  much is left (`--count`, or the app's lists without a helping), so that the strip says it waits and does not stand
+  there when all is ready. That count makes a Vulkan device for a moment where Settings runs by itself.
 - **The name's lock** is `holding.py`, a file beside the lists, `running-<program>.lock`. The preparer listens before it
   takes the name, and the app calls before it does, so neither can miss the other.
 - **What the app compiled for itself** is ready for its next start like anything a list compiled, and is marked with it.
@@ -326,7 +340,7 @@ Other makers' drivers and Linux are not measured, as [above](#what-was-measured-
 - [~] [The first proof](#proof), for three Visualizers and one transition.
 - [~] Who compiles and who judges ([how](#as-built)), with the audit's eleven points on the first part. Its
   [first proof](#proof) did not hold, so nothing is compiled while a Visualizer runs; beside Settings it holds.
-- [ ] The strip in Settings and in Guided Setup, and the one setting.
+- [~] The strip in Settings and in Guided Setup, and the one setting ([how](#as-built)).
 - [ ] The saver's line and bar on the card.
 - [x] The next transition's recipes during the photo before it: [not built](#left-out-on-purpose).
 - [ ] OpenGL.
@@ -370,6 +384,8 @@ Other makers' drivers and Linux are not measured, as [above](#what-was-measured-
       had ended, after 0.7 seconds. **That can be two pipelines, for as long as they take:** the longest of this list is
       one of Concrete Rain's, 4.7 seconds.
     - *A second program of the name* beside it neither judged nor prepared, and left the marks alone.
+    - *Again once Settings gives the orders itself* (`20261226_settings_itself`): 13.0 and 13.5 ms, the longest 83.4
+      without and 26.5 with it, nothing above 33 ms only with it; the first frame after the close 139 and 74 ms.
   - *The running app compiles while a Visualizer plays, 26 December: it did not hold,* and is not done since.
     (`.artifacts/evidence/native_core/shader_preparation/20261226_running_app`.) Two runs: a hidden saver shows
     Spectrum's Organs over the whole display, 15 seconds without and then some 41 seconds while it compiles a list of
