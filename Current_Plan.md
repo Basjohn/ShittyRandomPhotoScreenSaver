@@ -170,11 +170,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            [closed](Docs/Tasks/Design/N6_8_Frost.md#handover): no change without the operator's word.
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
-       form. The operator sees it at that point.
-       Two rounds built (branch `worktree-agent-ab4dd8d14db3d1e3c`, `a7090e540`, not in main); the second failed both
-       looks on 26 Dec: dark empty water, a ceiling like foil, lumps like jelly, no wakes. Round three goes to a fresh
-       builder as soon as one of the three places is free; verdicts and brief: `AUDIT.md` and `BRIEF_round_three.md` in
-       `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene/`.
+       form. The operator sees it at that point. Three rounds built (branch `worktree-agent-aaf26b65c29e849f1`,
+       `8d0cfccc6`, not in main). The third is the first that reads as one place under ice, from most angles; back on 26
+       Dec for its depth (a third brighter than the mock), ice that looks cut out, objects in a heap and lumps like
+       pebbles. Round four runs. The operator's words to the builder, both verdicts and the brief: `AUDIT.md` and
+       `BRIEF_round_four.md` in
+       `D:/Temp/Scratch/SRPSS/worktrees/agent-aaf26b65c29e849f1/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_three/`.
     3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
        along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
        [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh
@@ -221,7 +222,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        Settings use the same thing later.
     6. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side, once step 7 is
        in main. The next public release waits for it.
-        7. [ ] The Python audit's C5, D3 and B5.
+    7. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
     1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
     2. [ ] The searching job for damaged files (the same page, E1): before the core ships in every product with step 5.
