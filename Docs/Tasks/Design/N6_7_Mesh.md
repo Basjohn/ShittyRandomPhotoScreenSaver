@@ -144,6 +144,15 @@ it.
   of it is making and filling the stones, not shading them. So first fewer triangles and tiles that never start for
   nothing, then the fragment (twelve noise reads and five looks into the mirror for each pixel): the noise from the
   floor's own maps, and one mirror read for the three soft ones.
+  - *Where the time may go (lead, 26 Dec, read in `stones.py`, not timed):* (1) every stone is worked out twice, noise
+    of the ground included: by the task stage to know that it stands, and again by the mesh stage; (2) every corner
+    works through nine cuts, though a corner's place in its stone follows from shape, fineness and number alone and
+    never changes; (3) nothing smaller than a tile of 64 cells is dropped, so stones out of view, stones too small to
+    show (drawn with no size) and the far half of each stone are all made; (4) the tiles are a rectangle round a view
+    that is a wedge, up to 1,600 a grade, and each one starts its 64 threads only to find that it is not seen.
+  - *How it is judged:* first the split of the 1.5 ms, by switching stages off, so that the largest is cut first. A cut
+    that brings under .1 ms does not go in. The picture is the same; where rounding moves single pixels at an outline,
+    the lead looks before it counts. Runs: the lead's, two at most, a few minutes each; the builder prepares them.
 
 ## The ice, its second use
 

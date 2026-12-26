@@ -99,6 +99,13 @@ the general coverage stays close to what it is now.
   moment, and keep it close; no bubble goes bare, small ones least of all. The openings show water between twigs, never
   a thinner film. Only the inside of the bowl changes: its place, its climb on the side opposite the sun, the torn edge
   and the joins stay. Laid beside `orbit_3_12s.png` and `orbit_3_28s.png` of `20261226_ice_clear_nine`, all eight views.
+  - *What closes them (lead, 26 Dec, read in `frostRime`; to be proved first by switching each part off):* from .34 rad
+    inside the bowl on, `mat_ = max(mat_, smoothstep(0.34, 0.60, deep))` closes the mat by depth alone, whatever the map
+    says there. `film` then evens out the height (`here.y`), halves the slope and adds .42 to `dense`. A tall bowl is
+    deep nearly everywhere, so its twigs are painted over; only its upper fringe is shallow and shows them. `frostOver`
+    has the same film on the far wall, so an opening in the near wall alone would show the far wall's sheet.
+  - *Runs:* one bubble and the two orbit moments, about 3 minutes a round; the full orbit once a round, at its end. Two
+    rounds at most, then the lead judges the whole scene again.
 
 **The ice on the bubbles and in their joins is the one of 23 Dec 2026** (`98ae1a2e9`; operator, 26 Dec, before the four
 rounds side by side: "The first image is better than all the work any of you have done"). It is the bar, and it stands:
