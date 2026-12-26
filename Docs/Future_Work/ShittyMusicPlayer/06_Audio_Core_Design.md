@@ -1283,6 +1283,16 @@ the other. The end of the second one was taken for that of the first, so a jump 
 was never played by itself. A recording now ends with the page that says it is the last, whatever number the next one
 has.
 
+**The first long search on GitHub** (26 Dec, 20 minutes for each kind, 1,970,000 files) found nothing in seven kinds,
+two things in FLAC and one in ALAC. After their mends `[~]` the found files are quiet, and six more minutes here for
+both kinds found nothing:
+
+| Where | What | Mended |
+| --- | --- | --- |
+| FLAC cut out of a stream, and behind it another stream without a description that counts from nought | The last frame counted to before the first one, so the length was below nought: a jump back gave nothing | A last frame of that kind belongs to another stream, and the file is read through. A stream's last frame is whole, too, where another one begins behind it |
+| FLAC with a single frame of another kind that nothing proves to be whole, in front of a further stream | The way there called it damage. After a jump the known beginning of that stream proved it, and the song ended elsewhere and without a reason | Once the end of a sound is known, no other one is looked for on the way there |
+| ALAC, a damaged packet of a few kilobytes that claims a million frames | All of them were unpacked out of nothing: some 17 milliseconds for each such packet, and in the search's slow build a stop came 0.3 s late | A packet that is used up ends |
+
 ## 13. The resampler and the filters' memory
 
 **The resampler is ours,** one for every track that is heard, in float64, and it runs only when the track's rate is not

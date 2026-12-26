@@ -35,8 +35,8 @@ mended two faults of the core (E1). What is open has its own box.
 - [~] **E1, the searching job:** a fuzzer in a GitHub workflow of its own, started by hand. Right after (g) (lead, 25
       Dec): when FFmpeg leaves, this core reads files the user picks in every product. Built on 26 December
       ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-search-that-learns)), read by an auditor and
-      mended the same day, with seven more faults of the core beside it; short searches are done, the first long one on
-      GitHub is not.
+      mended the same day, with seven more faults of the core beside it; searched for 20 minutes in each kind on GitHub.
+      Its three finds are mended; the next search has to come out empty.
 - [~] **[F's](#7-f-small-ones) two small ones** (a WAV that claims more than it holds, a jump to the far end of all
       numbers): neither C1 nor B1 had mended them; both are, since 26 December.
 - [ ] **D2, the ring's name:** the Screensaver can find where the sound lies. With the music's own process (plan step

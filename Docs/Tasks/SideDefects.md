@@ -137,6 +137,10 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       two FLACs of one kind and exactly the same length put together, a jump before the first one has been played
       through may land in the second; so it may in two Ogg recordings that carry the same number, when the second is
       over 128 KB.
+- [ ] **A test of the audio core that a busy machine can upset (26 Dec, once).**
+      `volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer` failed at "no longer muted"
+      (`native/audio/tests/device_test.cpp`) while eight test programs ran side by side, and passed five times in a row
+      alone. Whether it waits by the clock was not looked at. Owner: whoever touches that file next.
 - [ ] **An AIFF file whose program never came to fill in its length (26 Dec, read in the code).** A WAV of that kind
       plays to its end since 26 December; an AIFF is called damaged, or plays nothing and counts as played
       (`native/audio/src/containers/pcm_file.cpp`, `AiffFile::open`). Rare: such programs mostly write WAV. Owner:
