@@ -134,9 +134,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
 - **At work now (operator, 26 Dec, evening):** the ice, the core and the player's audio core, one builder each. The
-  player's goes on in its order: the FLAC jump first, then Night Mode. The code-only line waits until the use is back on
-  the week's pace. The operator was offered the player itself earlier and kept the order: Night Mode, the fixed level,
-  FFmpeg out, HE-AAC, then the player.
+  player's goes on in its order: the FLAC jump is mended, Night Mode is at work. The code-only line waits until the use
+  is back on the week's pace. The operator was offered the player itself earlier and kept the order: Night Mode, the
+  fixed level, FFmpeg out, HE-AAC, then the player.
 - **Shown to the operator, no reaction yet (never nag):** Sphere's line gloss and single blocks; the dark themes'
   shadows (`.artifacts/evidence/settings/20261226_dark_shadows_series/`); System Stats over the fullscreen Visualizer;
   Idle or Pause with a real player running; the strip that tells shaders are being prepared, and the line on the card;
@@ -252,8 +252,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [~] The searching job for damaged files (the same page, E1): in main since 26 Dec. Its first long search went
            through 1.97 million files and found three faults in FLAC and ALAC, all mended. The second one (26 Dec) was
            empty in eight kinds and found [one more in FLAC](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), a jump
-           that lands elsewhere: the first job when this line goes on. The next search has to come out empty before the
-           core ships in every product with step 5.
+           that landed elsewhere, mended the same evening. The third one, over FLAC, Vorbis and Opus with the mended
+           code, came out empty. One over all nine kinds has to do so once more before the core ships in every product
+           with step 5.
     3. [ ] Night Mode: loud places down and quiet ones up inside a song, for listening at low volume. Off by default.
        Not the same as ReplayGain, which gives a whole song one level and is built.
     4. [ ] One fixed level of every song for the Visualizers.
