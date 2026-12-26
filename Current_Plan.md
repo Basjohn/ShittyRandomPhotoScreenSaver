@@ -214,9 +214,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones are done (26 Dec: 1.36 ms at 4K, 2.01
        before; [the page](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) has two small faults left), next [the
        candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and after; the picture stays
-       the same. With them [the upscalers that do not save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): DLSS
-       and FSR do not make Extruded Bubble lighter (measured twice, 26 Dec). VRS now reaches Concrete Rain and stays on
-       under both (26 Dec); next, what the upscalers' own passes cost.
+       the same. With them [the upscalers that do not save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): since
+       27 Dec both make Extruded Bubble and Concrete Rain lighter, DLSS with its light model.
     6. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
            ms a frame more (1d), and the one long frame that makes the settled feature (35 to 45 ms with DLSS).
     7. [ ] A transition is seen from its first frame (the audit's 3: its clock with the shaders' lists, then the photos

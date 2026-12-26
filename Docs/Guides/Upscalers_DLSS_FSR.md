@@ -16,18 +16,21 @@ core, `tools/linux_build.py` every file it lists, `frozen_build_audit.py` holds 
 runtime without one (each `.dll` or `.so` it finds in the product's `rendering/native`, the Linux ones placed after
 Nuitka included). Linux ships DLSS's runtime too, and builds FSR from AMD's source (`libamd_fidelityfx_loader_vk.so`,
 `native/core/ffx_loader`; its section below holds its build and proof). This guide records what "current" means, where
-each method goes and how it is proven. It landed Future_Work N6.9 and Performance 8.10c's DLSS and FSR half. The Render
-Method row has no Auto; the 3D Quality tier and feature rows keep theirs (operator, 19 Dec late: "We can leave Auto with
-the current visual design improvements").
+each method goes and how it is proven. It landed Future_Work N6.9 and Performance 8.10c's DLSS and FSR half. DLSS draws
+with its light model since 27 Dec ([DLSS's models](#dlsss-models)). The Render Method row has no Auto; the 3D Quality
+tier and feature rows keep theirs (operator, 19 Dec late: "We can leave Auto with the current visual design
+improvements").
 
 ## Index
 
 - [Current versions (researched 19 Dec)](#current-versions-researched-19-dec)
 - [Placement](#placement)
+- [Break-even with the light model](#break-even-with-the-light-model)
 - [A mode taking the whole-scene upscale](#a-mode-taking-the-whole-scene-upscale)
 - [Steps](#steps)
 - [A scene drawn once and kept: Concrete Rain (22 Dec)](#a-scene-drawn-once-and-kept-concrete-rain-22-dec)
 - [What the upscalers are told of motion (22 Dec)](#what-the-upscalers-are-told-of-motion-22-dec)
+- [DLSS's models](#dlsss-models)
 - [Linux: FSR built from AMD's source](#linux-fsr-built-from-amds-source)
 - [Proof](#proof)
 
@@ -126,6 +129,30 @@ the modes and primitive
   evaluate before the post passes, behind a harness stage control, off reproducing today exactly; (3) the kelp's,
   bubbles' and particles' own motion, or DLSS's bias-current-colour mask where they move apart from the camera; (4)
   proof on that take: 3x frame-by-frame sheets over orbit and beat-flash windows, loss sheets against native, cost.
+
+### Break-even with the light model
+
+(27 Dec.) The 1.67 ms above is the transformer's, at .93 ms a step. The light model DLSS draws with now ([DLSS's
+models](#dlsss-models)) takes .42 ms alone and .44 to .51 in whole frames, so a layer pays from about .76 ms of scaled
+work. The motion pass and the lift add about .15 to .2 ms, so a mode wants to save .6 to .7 ms before it gains.
+
+What drawing at two thirds would save in the other modes at 4K, before that cost (from the takes of 19 and 21 Dec):
+
+| Mode | Saved |
+| --- | --- |
+| Waveform with cloth and a cast shadow | .67 ms |
+| Neon Lake | .52 ms |
+| Waveform, preset 4 | .29 ms |
+| Bubble | .21 ms |
+| Sphere | .07 ms |
+| Extruded Spectrum | .04 ms |
+
+So Neon Lake and Waveform's heaviest look come out about even and the others lose. None gets an upscaler now; look again
+when one of them grows.
+
+Timing them against each other: draw the forms in turn in short rounds of one process, take each round's own difference
+from Native and the middle of those. Another load on the machine then falls on all of them alike. Drop a single round
+that stands out and say how many were dropped, never the run.
 
 ## A mode taking the whole-scene upscale
 
@@ -577,6 +604,58 @@ where the targets start, or a leaf's motion written over a stalk's (a tight dept
 
 Stills, crops and the tools (`upscale_proof.py`):
 `.artifacts/evidence/visualizers/extruded_bubble/canopy_cut/20261222_fourth_stage/`.
+
+**Ice Passage (27 Dec).** The floes and lumps drift by themselves and neither upscaler was told, so moving ice came out
+soft. Now `eb_motion_floes` gives the floes' drift beside the camera's, and `ice_lumps_move` draws the lumps' own, by
+the scene's own text (`lump_texts` in `extruded_bubble_motion.py`), under .02 ms. A light smudge behind a lump had
+another cause: the water's bend there was measured with the card's pixel in the smaller picture, so it reached too far.
+It takes the smaller picture's now (`specks_u_pixel@ice_troughs`). Mean distance to Native on the orbit, before and now:
+.97 to .73 under the transformer, .71 to .61 under the light model. Native's picture is the same to the bit.
+
+**Concrete Rain** is told the view's own motion. Its water keeps no history on purpose, and leaves, splashes and falling
+rain are drawn after the step. What is in the small picture and moves by itself has the view's motion only: the grate's
+steam, the trickles on the walls and the lamps' sparks. They are soft or thin, and no trail was seen behind them on the
+orbit or in a quick drag.
+
+## DLSS's models
+
+DLSS draws with **E**, the light model of the generation before the transformers, in every mode that offers DLSS. There
+is no row for it: `DLSS_MODEL` in `rendering/native/mode.py` names it, and `UpscaleStep.model` lets a tool name another
+(an empty name is the library's own choice). The letters are NVIDIA's.
+
+- **The fallback.** The core sets NVIDIA's hint before it makes the feature (ABI 97). NVIDIA marks E and F deprecated; a
+  library that no longer has the model asked for draws with its own choice, and nothing is refused. `upscale_state()`
+  says which was asked for and which runs, and the log says it once a run, as a warning where the two differ.
+- **What each costs** (the step alone, 4K, Quality, RTX 4090): E .42 ms, F .42, J .93, K .94 (the library's own choice);
+  FSR .51. NVIDIA's guide gives about 198 MB at 4K for E and F and 307 for J and K. Whole frames:
+  [Performance](../Tasks/Performance.md#upscalers-that-do-not-save).
+- **Why E.** Judged beside Native at 3840x2160 in six scenes, at rest, on the orbit at Auto Rotate's pace, in a quick
+  drag and as it stops. No ghosting and no bending of posts, kerbs, cables or stalks. Its edges in motion are as smooth
+  as Native's or smoother. F costs the same, is softer everywhere and drew a doubled line at the picture's edge once.
+
+  | Mean distance to Native, orbit and quick drag | K | E | F |
+  | --- | --- | --- | --- |
+  | Kelp | 1.08, 1.30 | .94, 1.01 | .95, 1.01 |
+  | Canopy Cut | 1.69, 2.04 | 1.48, 1.53 | 1.55, 1.56 |
+  | Ice Passage | .73, 1.03 | .61, .72 | .60, .71 |
+  | Rain, corner | 1.52, 1.44 | 1.46, 1.34 | 1.48, 1.36 |
+  | Rain, alley | 1.90, 1.90 | 1.88, 1.89 | 1.90, 1.90 |
+
+  Without kelp all three lie at .17 to .20.
+- **Why no choice.** The transformer K was better in no scene. In a quick drag it draws stepped outlines into the open
+  water beside stalks, frays a far ridge's edge and puts blocks into the light shafts at the picture's edge. It costs
+  twice as much, and is slower than Native in both streets and in the Bubble without kelp.
+- **What is worse than Native under every model alike:** the finest detail. Glitter on wet stone and rock is drawn as
+  small strokes instead of sharp points, the finest veins in ice and the grain of rock are softer, and a stalk may show
+  a small notch at its side.
+
+- **What the validation layer says** (27 Dec). Under E NVIDIA's library clears an image of its own
+  (`nv.ngx.dlss.resource`) without waiting for the barrier it gave just before (SYNC-HAZARD-WRITE-AFTER-WRITE, called
+  from `nvngx_dlss.dll`); under K it does not. Nothing of ours lies between the two, so there is nothing for us to mend,
+  and no wrong pixel was seen. Under FSR one warning is AMD's own: its shader names the motion image Rg32f while its
+  library makes it R16G16.
+
+Sheets and figures: `.artifacts/evidence/performance/upscalers/20261227_dlss_models/`.
 
 ## Linux: FSR built from AMD's source
 
