@@ -296,42 +296,49 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
 
 ## The scene as built, rough
 
-**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), third round, not accepted: off in every
-preset. The operator during the round: "more ice on surface should be blocking [the sun] and letting the light diffuse
+**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), fourth round, not accepted: off in every
+preset. The operator during the third: "more ice on surface should be blocking [the sun] and letting the light diffuse
 through it"; "Surface ice should be across the whole surface, chunks need more turbulence showing they actually move
 water, bubbles need more size variations and microbubble particles spread throughout the scene at different distances.
 Scene needs to be check from different orbit angles"; and of the version after that: "The light is uneven, it does not
 feel like a real scene, most orbit angles look poor and isolate the light, the objects interfere with each other rather
-than complimenting them. It is messy. The surface ice is low quality and low light diffusion quality." What stands now
-answers that last word.
+than complimenting them. It is messy. The surface ice is low quality and low light diffusion quality."
 
-- **One light for all of it** (`SHEET_LIGHT_COMPUTE` in `extruded_bubble_ice_sheet.py`). What was wrong: the ceiling,
-  the rays and the lumps each had a formula of their own, and all of them fell away from the one place of the sun, so
-  every view that looked elsewhere was dark. Now the day comes down through the whole sheet. How much of it passes each
-  place (all through open water, less through thick or snowed-over ice) is made once from the map and spread at three
-  widths, 512 a side, in the eight steps after the map. The ice's glow, the light on its sides from the water beside
-  them and the rays all read it. The sun only adds to it round its own direction.
-- **The rays** (`iceColumns`) stand under every lead and thin place of the sheet and come from high over the sun's
-  place: near it they fan out, farther off they run side by side, and there are some whichever way one looks.
-- **The sheet** covers all of the water: one map of 48 by 48 units, 2048 a side, that goes on past its edge. Slabs of
-  three sizes with water between them, one of them always before the sun, which is a soft white heart in the ice and
-  never a disc. The sight goes into the ice: clouds, healed cracks and round bubbles hang in it at depths of their own.
-  Its sides are broken ice (`shattered`), white where the water beside them is bright.
+- **One light for all of it** (`SHEET_LIGHT_COMPUTE` in `extruded_bubble_ice_sheet.py`). The day comes down through the
+  whole sheet. How much of it passes each place is made once from the map and spread at three widths, 512 a side, in the
+  eight steps after the map. The ice's glow, the light on its sides and the rays all read it; the sun only adds to it
+  round its own direction.
+- **Depth.** The water is dark and clear, and only the rays and the gaps near the sun are bright. Measured as the median
+  luma of 4 by 3 parts beside the mock, and from six orbit angles.
+- **The rays** (`iceColumns`) stand under every lead and thin place as many fine shafts with dark water between them.
+- **The sheet** covers all of the water: one map of 48 by 48 units, 2048 a side, that goes on past its edge. A few very
+  large slabs, more of a third of their size and whole small pieces of brash between them, one slab always before the
+  sun. Light passes by thickness: thin edges and small pieces are bright, thick middles dark, the open water near the
+  sun the brightest. No two neighbours have the same side, whiteness or breaks (`floeKind`). Far off slabs and water run
+  together into one soft ceiling.
+- **The defects of round three** had three causes. Torn sides (teeth, the notch): a slab's side was steeper than the
+  march through it looked for, so rays stepped over it; now `SHEET_STEEP` bounds both. Slivers: what was left of a small
+  piece between two slabs was drawn; now a piece is there only whole. Ghost outlines: the depth changed inside the ice,
+  where one slab took over from another; now it changes only in open water.
+- **Order** (`led` in the simulation, only with a sheet or lumps and bubbles all through the water). One bubble leads:
+  always of the same size, through the middle of the water, so in the middle distance from every side, about a sixth of
+  the picture's width; the next one is under way before it leaves. A smaller bubble may be seen only so much smaller,
+  also near the eye (`held_small`, `leads`). Bubbles and lumps go on ways of their own round the stream (`own_way`),
+  each at the roomiest place.
+- **The lumps** (`extruded_bubble_ice_lumps.py`), up to 72, are melting ice from a grain to nearly the size of the
+  bubble that leads: dark and blue where thick, bright where thin, pitted, with bites out of them. They turn once in 12
+  to 30 seconds, so that it is seen.
+- **The water a lump moves** (`ice_troughs`) is a trough behind it that winds and closes. It bends what is seen through
+  it and has no colour of its own. It took the place of the white wisps; the dust has half as many grains.
+- **Ice Dust** (0 by default) is the trail of tiny bubbles behind each lump and each bubble, stirred by eddies that stay
+  in the water where they were left, and the microbubbles all through the water (stream `ice_wakes`, schema 14).
 - **Light Veils under ice** are the water's own long currents (`currents`): the open water's net of light costs some 3
-  ms at 4K, moving cells and warps at three depths in every pixel.
-- **The lumps** (`extruded_bubble_ice_lumps.py`), up to 72, are worn blocks with a cloudy white core, lighter than the
-  water. Each has a lane of its own, so no two crowd one another. The far ones fade into the water.
-- **Ice Dust** (new setting, 0 by default) is the trail of tiny bubbles behind each lump and each bubble, stirred by
-  eddies that stay in the water where they were left, and the microbubbles all through the water. A trail keeps its
-  place while its bubble beats, and is drawn smaller with it near the eye (stream `ice_wakes`, schema 14).
-- **The defects of round two.** Stepped outlines: a floe is drawn in the water's own pass, where no sample count smooths
-  it; the smoothing pass now runs with the ice too. The dotted crests, the hard edge of the haze, the notch and the
-  faint copies came of the old sheet's crinkle, its one gap and its edge; all three are gone.
-- **Cost** at 4K, the card at 2595 MHz, scene with and without ice in turn: 4.2 against 2.9 ms, so 1.3 for all of the
-  ice. Only three blocks of that run stood at full clock; at some 750 MHz it is about 4 ms.
-- **Open:** the slab right before the sun bleaches and loses its relief; bubbles before the bright ceiling lose their
-  contrast; a lump can still pass a bubble closely, for their ways do not know of each other. Under the whole-scene
-  upscale the lumps' own motion is not told to it. Break-up and the preset are still to come.
+  ms at 4K.
+- **Cost** at 4K, the card at 2595 MHz, scene with and without ice in turn: 4.1 against 2.9 ms, so 1.2 for all of the
+  ice.
+- **Open:** the ceiling is matt beside the mock's wet, glinting one; the light at the sun is soft and has no hard heart;
+  the wakes are short beside the mock's long diagonal trails. A trough also bends another lump that stands close behind
+  it. Under the whole-scene upscale the lumps' own motion is not told to it. Break-up and the preset are still to come.
 
 ## Demonstration 7 · Ice chunks below the surface
 
@@ -362,7 +369,7 @@ How it is built *(lead, 25 Dec)*:
   round off, hollows and thin places open, it shrinks, and it is gone before the stream ends, each at its own point. So
   no lump ever pops in or out, louder music melts it sooner because the stream runs faster, and nothing else has to
   retire it. Chunk Melt says how early; at its lowest they last to the end of the stream.
-- **Turning.** Each about an axis of its own, once in 20 to 60 seconds, large ones slowest, never on a beat. Chunk
+- **Turning.** Each about an axis of its own, once in 12 to 30 seconds, large ones slowest, never on a beat. Chunk
   Rotation scales it. The angle is summed up step by step, so moving the slider changes the speed and never makes a lump
   jump.
 - **Travel** is the bubbles' own stream, Stream Source to End; turning the stream round turns them round.

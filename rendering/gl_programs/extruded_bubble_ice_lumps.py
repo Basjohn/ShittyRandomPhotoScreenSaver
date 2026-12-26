@@ -115,7 +115,7 @@ float lumpReach(vec3 q, int shape, float worn) {
     // Two bites out of it, and pits all over: no side is like another.
     for (int k = 0; k < 2; ++k) {
         vec4 own = chances(shape, k, 877u);
-        reach *= 1.0 - mix(0.10, 0.40, own.w) * smoothstep(mix(0.45, 0.80, fract(own.w * 5.0)), 1.0, dot(q, normalize(own.xyz * 2.0 - 1.0 + vec3(0.01, 0.02, 0.0))));
+        reach *= 1.0 - mix(0.10, 0.32, own.w) * smoothstep(mix(0.45, 0.80, fract(own.w * 5.0)), 1.0, dot(q, normalize(own.xyz * 2.0 - 1.0 + vec3(0.01, 0.02, 0.0))));
     }
     reach *= 1.0 - mix(0.05, 0.10, worn) * smoothstep(0.52, 0.80, skyNoise3(q * 4.6 + off, 817u)) - 0.022 * smoothstep(0.60, 0.85, skyNoise3(q * 10.0 + off, 818u));
     return max(reach, 0.28);
@@ -202,7 +202,7 @@ void main() {
     if (one.size <= 0.0) return;
     vec3 at = lumpPath(one, come);
     vec4 two = chances(gl_InstanceIndex, one.life, 841u), three = chances(gl_InstanceIndex, one.life, 851u);
-    vec3 halfs = one.size * vec3(1.22, mix(0.55, 0.95, two.y), mix(0.65, 1.05, two.z));
+    vec3 halfs = one.size * vec3(1.15, mix(0.72, 1.0, two.y), mix(0.75, 1.05, two.z));
     // Its own axis, once round in 12 to 30 seconds, the large ones slowest.
     vec3 axis = normalize(three.xyz * 2.0 - 1.0 + vec3(0.01, 0.02, 0.0));
     float pace = 6.2831853 / mix(12.0, 30.0, clamp(sqrt(one.large) + 0.35 * (two.w - 0.5), 0.0, 1.0)), angle = 0.5 * (clockAngle(ice_drift.zw, pace) + 6.2831853 * three.w);
