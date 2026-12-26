@@ -40,7 +40,7 @@ import weakref
 from pathlib import Path
 from typing import Any, Callable, NamedTuple
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QCoreApplication, QObject
 
 from core.logging.logger import get_logger, is_viz_diagnostics_enabled
 from core.performance.frame_trace import FrameTraceEvent, current_frame_trace, logical_timestamp_ns
@@ -1673,7 +1673,7 @@ class NativeVisualizerRoute:
         """Unbind and destroy the native item (before its content host retires). Idempotent."""
         if self.closed:
             return
-        self.unbind()
+        self._guarded(self.unbind)       # an item that went with its window refuses: the rest still goes (R-318)
         self.closed = True
         if self._requested_preparation:
             self._requested_preparation = False
@@ -1682,7 +1682,8 @@ class NativeVisualizerRoute:
         if carried is not None:
             _return_history(carried)
         self._lent = []
-        self._disarm_edges()
+        for edge in self._edges.values():
+            self._guarded(edge.close)
         contents, self._contents = list(self._contents.values()), {}
         for content in contents:
             getattr(content, "release_hold", lambda: None)()
@@ -2580,7 +2581,7 @@ class _WindowEdge:
         from PySide6.QtCore import Qt
 
         if self._receiver is None:
-            self._receiver = _edge_receiver(self._fire)
+            self._receiver = _edge_receiver(weakref.WeakMethod(self._fire))
         getattr(window, self._signal).connect(self._receiver.fired, Qt.ConnectionType.QueuedConnection)
         self._window = window
 
@@ -2592,6 +2593,13 @@ class _WindowEdge:
             except (RuntimeError, TypeError):
                 pass                                # the window went first
 
+    def close(self) -> None:
+        """Disarm for good: the receiver ends at its thread's next turn. Idempotent."""
+        self.disarm()
+        receiver, self._receiver = self._receiver, None
+        if receiver is not None:
+            receiver.deleteLater()
+
     def _fire(self) -> None:
         if self._window is None:
             return
@@ -2599,21 +2607,25 @@ class _WindowEdge:
         self._fired()
 
 
-def _edge_receiver(fire: Callable[[], None]) -> Any:
+def _edge_receiver(fire: weakref.WeakMethod) -> Any:
     """A GUI-thread QObject whose plain method takes the queued signal (a QML-free C++ signal: no @Slot with a result,
     memory note on PySide's slot crash). One class for every edge, the callback on the instance: a class made per edge
     (the callback in its closure) is a Shiboken type the process keeps for good, and it kept the edge and the display
-    generation behind its callback (about 35 MB of RSS per Settings round trip)."""
-    return _EdgeReceiver(fire)
+    generation behind its callback (about 35 MB of RSS per Settings round trip). ``fire`` is weak and the application is
+    the receiver's parent, so an edge that hangs in a cycle never has its receiver destroyed on the collecting thread
+    (R-318); ``_WindowEdge.close`` ends it."""
+    return _EdgeReceiver(fire, QCoreApplication.instance())
 
 
 class _EdgeReceiver(QObject):
-    def __init__(self, fire: Callable[[], None]) -> None:
-        super().__init__()
+    def __init__(self, fire: weakref.WeakMethod, parent: QObject | None) -> None:
+        super().__init__(parent)
         self._fire = fire
 
     def fired(self) -> None:
-        self._fire()
+        fire = self._fire()
+        if fire is not None:
+            fire()
 
 
 class _FrameFailure(Exception):

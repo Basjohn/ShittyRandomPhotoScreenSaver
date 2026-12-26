@@ -311,24 +311,28 @@ def test_closed_studio_sessions_are_released_and_live_counts_stay_flat(qt_app, m
     assert getattr(tab, "_studio_controller", None) is None
 
 
-def test_a_closure_that_holds_the_controller_through_its_own_signal_keeps_it_alive_negative_control(
-        qt_app, mode_dialog, no_gl_checks):
-    """The former leak's shape: a slot Qt holds on the controller's own ``closed`` signal that closes over the
-    controller. The garbage collector cannot see the Qt-side reference, so the closed session never goes."""
+@pytest.mark.parametrize("sender", ["the controller itself", "one that lives on"])
+def test_a_closure_that_holds_the_controller_through_a_signal_negative_control(qt_app, mode_dialog, no_gl_checks, sender):
+    """The former leak's shape: a slot Qt holds that closes over the controller, where the garbage collector cannot see
+    it. On a signal of something that outlives the session it still keeps the closed session for good. On the
+    controller's own signal it did too, until the controller got an end of its own (R-318): its connections end with it."""
     import gc
     import weakref
+
+    from PySide6.QtCore import QObject
     dialog, tab = mode_dialog("spectrum")
     controller, surface = _open(tab, "spectrum")
-    controller.closed.connect(lambda *_a, held=controller: None)
+    signal = controller.closed if sender == "the controller itself" else dialog.windowTitleChanged
+    connection = signal.connect(lambda *_a, held=controller: None)
     _click_close(surface)
     ref = weakref.ref(controller)
     del controller, surface
     gc.collect()
-    assert ref() is not None
-    leaked = ref()
-    leaked.closed.disconnect()                               # release it so later tests start clean
-    del leaked
-    gc.collect()
+    if sender == "one that lives on":
+        assert ref() is not None
+        QObject.disconnect(connection)                       # release it so later tests start clean
+        del connection
+        gc.collect()
     assert ref() is None
 
 

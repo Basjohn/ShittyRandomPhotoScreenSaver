@@ -30,7 +30,10 @@ the ``WM_PAINT`` that a layered window otherwise never gets, and Qt turns it int
 from __future__ import annotations
 
 import sys
+import weakref
 from typing import Callable
+
+from PySide6.QtCore import QAbstractNativeEventFilter, QEvent, QObject
 
 from core.logging.logger import get_logger
 
@@ -168,6 +171,46 @@ def window_state(widget) -> str:
     return " ".join(parts)
 
 
+class _WatchFilter(QObject):
+    """What Qt delivers to Settings, told to a ``RevealWatch`` that is armed. One class for every watch (a class made
+    per watch stays for good, with the watch in its closure), and Settings its parent (R-318). It holds the watch until
+    that disarms: the Studio that made it is gone by then, and nobody else does."""
+
+    INPUTS = frozenset({QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress})
+    SURFACE = {QEvent.Type.Expose: "Expose", QEvent.Type.UpdateRequest: "UpdateRequest", QEvent.Type.Paint: "Paint"}
+    ENDINGS = frozenset({QEvent.Type.Hide, QEvent.Type.Close})
+
+    def __init__(self, watch: "RevealWatch", settings) -> None:
+        super().__init__(settings)
+        self.watch: RevealWatch | None = watch
+
+    def eventFilter(self, obj, event):  # noqa: N802 - Qt override
+        watch = getattr(self, "watch", None)
+        if watch is not None and watch.active:
+            kind = event.type()
+            if kind in self.INPUTS:
+                watch._guarded(watch._qt_input, obj, event)
+            elif kind in self.SURFACE:
+                watch._guarded(watch._surface, self.SURFACE[kind])
+            elif kind in self.ENDINGS and obj is watch._widget:
+                watch._guarded(watch._settings_left, kind.name)
+        return False
+
+
+class _WatchNativeFilter(QAbstractNativeEventFilter):
+    """The native messages of the thread, for the same watch. Not a ``QObject``: Python ends it with the watch."""
+
+    def __init__(self, watch: "RevealWatch") -> None:
+        super().__init__()
+        self._watch = weakref.ref(watch)
+
+    def nativeEventFilter(self, event_type, message):  # noqa: N802 - Qt override
+        watch = self._watch()
+        if watch is not None and watch.active:
+            watch._guarded(watch._native, event_type, message)
+        return False, 0
+
+
 class RevealWatch:
     """One-shot record of what happens to input after a reveal (the 6 Nov 21:56 "frozen after closing the Studio",
     which recovered by itself after ~18 s while the process was idle).
@@ -183,7 +226,6 @@ class RevealWatch:
 
     def __init__(self, widget, *, limit_s: float = 60.0) -> None:
         import time
-        from PySide6.QtCore import QAbstractNativeEventFilter, QEvent, QObject
         from PySide6.QtWidgets import QApplication
         self._widget = widget
         self._armed_at = time.perf_counter()
@@ -196,33 +238,9 @@ class RevealWatch:
         # click into a Settings that never repainted is named outright.
         self._surface_counts: dict[str, int] = {}
         self._input_at_ms: float | None = None
-        watch = self
-        inputs = (QEvent.Type.MouseButtonPress, QEvent.Type.KeyPress)
-        surface_events = {QEvent.Type.Expose: "Expose", QEvent.Type.UpdateRequest: "UpdateRequest",
-                          QEvent.Type.Paint: "Paint"}
-        endings = (QEvent.Type.Hide, QEvent.Type.Close)
-
-        class _Qt(QObject):
-            def eventFilter(self, obj, event):  # noqa: N802 - Qt override
-                if watch.active:
-                    kind = event.type()
-                    if kind in inputs:
-                        watch._guarded(watch._qt_input, obj, event)
-                    elif kind in surface_events:
-                        watch._guarded(watch._surface, surface_events[kind])
-                    elif kind in endings and obj is watch._widget:
-                        watch._guarded(watch._settings_left, event.type().name)
-                return False
-
-        class _Native(QAbstractNativeEventFilter):
-            def nativeEventFilter(self, event_type, message):  # noqa: N802 - Qt override
-                if watch.active:
-                    watch._guarded(watch._native, event_type, message)
-                return False, 0
-
         self._app = QApplication.instance()
-        self._qt_filter = _Qt()
-        self._native_filter = _Native()
+        self._qt_filter = _WatchFilter(self, widget)
+        self._native_filter = _WatchNativeFilter(self)
         # On Settings' own window only, never the application: every input to Settings reaches its QWindow first,
         # and an application-wide Python filter is handed every Qt Quick item an event visits (wrapping items PySide
         # had not wrapped yet deleted a live Studio item in a later test, 7 Nov).
@@ -317,6 +335,7 @@ class RevealWatch:
         if not self.active:
             return
         self.active = False
+        self._qt_filter.watch = None
         try:
             import shiboken6
             if self._window is not None and shiboken6.isValid(self._window):
@@ -325,6 +344,8 @@ class RevealWatch:
                 self._widget.removeEventFilter(self._qt_filter)
             if sys.platform == "win32":
                 self._app.removeNativeEventFilter(self._native_filter)
+            if shiboken6.isValid(self._qt_filter):
+                self._qt_filter.deleteLater()        # never now: this may be its own event
         except RuntimeError:
             pass
 

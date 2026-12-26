@@ -10,6 +10,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import Any, Callable, Iterator, Mapping
 
+import shiboken6
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QImage
 from PySide6.QtQuick import QQuickImageProvider
@@ -89,6 +90,12 @@ class AppearanceController(EditorController):
     def draft(self) -> AppearanceTheme:
         """The draft as it is now, the gesture in hand included."""
         return draft_theme(self.session.values)
+
+    def _go_with_the_bridge(self) -> None:
+        for images in (self.images, self.lights):
+            if shiboken6.isValid(images) and shiboken6.ownedByPython(images):
+                images.setParent(self)              # no shell's engine took it (the opening failed)
+        super()._go_with_the_bridge()
 
     # the session -----------------------------------------------------------------------------------------------------------
     def _build_session(self) -> None:

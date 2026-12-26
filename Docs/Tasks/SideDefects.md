@@ -360,16 +360,12 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   swap`, `image_change_frames_cheaper_than_in_frame`: medians of 5 and 10 frames jump between 0.7 and 3.7 ms with the
   card's clock (ABI 92 and 93 alike, 1 of 17 runs failed). Fix: more frames of each kind in turn. Owner: the next core
   builder.
-- [ ] <a id="qt-ends-on-a-worker"></a>**A Qt object may be ended by a background thread, and the program dies of it (26
-  Dec, seen once, in a test process).** Python's cyclic garbage collection runs on whichever thread allocates at that
-  moment. A `QObject`, `QTimer`, `QQmlEngine`, `QQmlComponent` or `QQuickRenderControl` that hangs in a cycle and that
-  Python owns is then destroyed right there (measured with PySide 6.12.1; `QQuickItem` and `QQuickWindow` wait for the
-  main thread). The dump shows exactly that: `~QQmlEngine` under a collection on a worker, then "heap corruption"
-  (0xC0000374). By a probe of the same tests it was the display factory's engine
-  (`rendering/quick/scene_controller.py`): the test rig lets it go without an end. The app ends its factory with
-  `deleteLater`, but holds nothing until then, and keeps other such objects, so the same can happen there, rarely. Fix:
-  every such object has an owner until it is destroyed on its own thread; a census says which have none. Evidence:
-  `.artifacts/evidence/runtime/gc_thread`. Owner: a builder, since 26 Dec.
+- [~] <a id="qt-ends-on-a-worker"></a>**A Qt object could be ended by a background thread, and the program dies of it
+  (26 Dec, seen once, in a test process; mended the same day).** Python's garbage collection runs on whichever thread
+  allocates, and it destroys a Qt object that has no owner right there. A census of the real owners found such objects
+  in the product at every replaced display generation, every closed Studio, every retired Visualizer route and every
+  ended session of the engine worker; each has an owner now, and a test counts what is left over. What was found and how
+  each was mended: [R-318](../Historical_Bugs/R-318_A_Qt_Object_Could_End_On_A_Background_Thread.md).
 - [ ] **Concrete Rain's Variable Rate Shading switch does nothing (26 Dec).** `config_applier.concrete_rain_parameters`
   never passes it on. Mending it changes the picture and what it costs, so it wants a look and a time at 4K, both ways.
   Owner: the core's third item, which counts what a frame does.

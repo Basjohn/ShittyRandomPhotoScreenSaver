@@ -340,7 +340,7 @@ def test_the_fade_out_ends_once_whatever_comes_during_it(settings_dialog, record
         assert surface._retired and lost == [1] and surface._fade is None
     assert surface not in surface_module._FADING_OUT
     names = [event[0] for event in record.events]
-    assert names.count("studio host retired") == (0 if second == "window lost" else 1)
+    assert names.count("studio host retired") == 1           # a lost window's shell lets its native route go too (R-318)
     record.recording = False
     if controller.presence.watch is not None:
         controller.presence.watch.disarm()

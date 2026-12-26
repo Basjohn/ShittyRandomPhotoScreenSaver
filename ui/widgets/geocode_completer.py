@@ -52,6 +52,8 @@ class GeocodeCompleter(QCompleter):
     def __init__(self, line_edit: QLineEdit, parent: QObject | None = None) -> None:
         self._model = QStringListModel(_FALLBACK_CITIES)
         super().__init__(self._model, parent or line_edit)
+        # A lookup's thread may hold the last reference to this completer: what it made ends with it, on the GUI thread.
+        self._model.setParent(self)
         self.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self.setFilterMode(Qt.MatchFlag.MatchContains)
         # Settings' one themed autocomplete popup (shared with the theme filter), never Qt's default list.
@@ -62,10 +64,15 @@ class GeocodeCompleter(QCompleter):
         self._pending_query: str = ""
         self._lock = threading.Lock()
         # Set when the completer is destroyed; captured by value so the
-        # destroyed-signal lambda never touches the dying object.
+        # destroyed-signal slot never touches the dying object.
         self._closed = threading.Event()
-        self.destroyed.connect(lambda _obj=None, closed=self._closed: closed.set())
-        self._signals = _GeocodeWorkerSignals()
+
+        def end(_obj=None, closed=self._closed, lock=self._lock) -> None:
+            with lock:                       # an emit under way ends before its sender does (``_do_fetch``)
+                closed.set()
+
+        self.destroyed.connect(end)
+        self._signals = _GeocodeWorkerSignals(self)
         self._signals.results_ready.connect(self._on_results)
 
         line_edit.textEdited.connect(self._on_text_edited)
@@ -121,8 +128,11 @@ class GeocodeCompleter(QCompleter):
                 return not closed.is_set() and query == self._pending_query
 
         results = self._fetch_cities(query, should_continue=_still_wanted)
-        if results and _still_wanted():
-            self._signals.results_ready.emit(results)
+        if not results:
+            return
+        with lock:                           # held through the emit, so the completer cannot end meanwhile
+            if not closed.is_set() and query == self._pending_query:
+                self._signals.results_ready.emit(results)
 
     # ------------------------------------------------------------------
     @staticmethod

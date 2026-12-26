@@ -96,7 +96,7 @@ def test_the_studio_window_is_hosted_on_the_native_core(monkeypatch):
     monkeypatch.setattr(bootstrap, "host_or_quit_quick_window", host_or_quit)
     monkeypatch.setattr(bootstrap, "native_core", lambda: hosted["core"])
     monkeypatch.setattr(surface, "StudioShellHost",
-                        lambda *args, **kwargs: shells.append(kwargs) or SimpleNamespace(viewport=None))
+                        SimpleNamespace(build=lambda *args, **kwargs: shells.append(kwargs) or SimpleNamespace(viewport=None)))
     monkeypatch.setattr(surface.logger, "error", lambda message, *args: errors.append(message % args))
     controller = SimpleNamespace(bridge=None, adapter=SimpleNamespace(title="Bubble", mode_id="bubble"))
     windows = []

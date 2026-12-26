@@ -27,9 +27,6 @@ from ui.widget_screen import window_screen
 logger = get_logger(__name__)
 
 QML_DIR = Path(__file__).resolve().parent / "qml"
-# Wrappers of windows/engines awaiting deferred deletion. Python must not drop the last
-# reference first (that would delete the native object synchronously from Python).
-_RETIRING: set[QObject] = set()
 # Studio surfaces fading out at an exit: the controller has let go of them, so they are held here until they retire.
 _FADING_OUT: set[QObject] = set()
 
@@ -55,11 +52,6 @@ def _cut_fading_out_at_quit() -> None:
         return
     app.aboutToQuit.connect(cut_fading_out)
     _QUIT_HOOKED.append(app)
-
-
-def _keep_until_destroyed(obj: QObject) -> None:
-    _RETIRING.add(obj)
-    obj.destroyed.connect(lambda *_args, o=obj: _RETIRING.discard(o))
 
 
 def window_framebuffer_ratio(logical_size: tuple[float, float], dpr: float) -> tuple[float, float]:
@@ -124,6 +116,28 @@ class EditorShellHost:
 
     qml = ""
 
+    @classmethod
+    def build(cls, *args, **kwargs):
+        """The shell, or nothing of it: one that fails half built ends the engine it made (R-318)."""
+        host = cls.__new__(cls)
+        try:
+            host.__init__(*args, **kwargs)
+        except BaseException:
+            host._abandon()
+            raise
+        return host
+
+    def _abandon(self) -> None:
+        import shiboken6
+        root, engine = getattr(self, "root", None), getattr(self, "engine", None)
+        if root is not None:
+            EditorShellHost.retire(self)
+            if shiboken6.isValid(root):
+                root.setParentItem(None)
+                root.deleteLater()                  # before its engine
+        if engine is not None:
+            self.release_engine()
+
     def __init__(self, window: QQuickWindow, bridge: QObject) -> None:
         from ui.studio.chrome import register_chrome_types
         register_chrome_types()
@@ -135,7 +149,7 @@ class EditorShellHost:
         self.engine.addImportPath(str(QML_DIR))
         self.engine.rootContext().setContextProperty("studio", bridge)
         self._engine_made(self.engine)
-        component = QQmlComponent(self.engine, QUrl.fromLocalFile(str(QML_DIR / self.qml)))
+        component = QQmlComponent(self.engine, QUrl.fromLocalFile(str(QML_DIR / self.qml)), self.engine)
         if component.status() != QQmlComponent.Status.Ready:
             errors = "; ".join(error.toString() for error in component.errors())
             raise RuntimeError(f"{self.qml} failed to load: {errors}")
@@ -208,13 +222,13 @@ class EditorShellHost:
     def release_engine(self) -> None:
         """Queue the engine's destruction after the window's. The shell's ``studio`` lives until the engine is gone:
         a mode switch replaces the controller's bridge while this window and engine still wait for the event loop,
-        and a bridge deleted under them re-evaluated every binding of the retiring shell with ``studio`` null."""
+        and a bridge deleted under them re-evaluated every binding of the retiring shell with ``studio`` null. So the
+        bridge becomes the engine's child: Qt destroys it after every context and binding of the engine is gone."""
+        import shiboken6
         engine, bridge = self.engine, self.bridge
         self.bridge = None                  # from here the engine's lifetime alone holds it
-        _keep_until_destroyed(engine)
-        if bridge is not None:
-            _RETIRING.add(bridge)
-            engine.destroyed.connect(lambda *_args, b=bridge: _RETIRING.discard(b))
+        if bridge is not None and shiboken6.isValid(bridge):
+            bridge.setParent(engine)
         engine.deleteLater()
 
 
@@ -434,7 +448,12 @@ class EditorWindowSurface(QObject):
         core = loaded if hosted is not None else None
         if loaded is None:                     # a window the core refused was logged by the host, naming ``degraded``
             logger.error("[STUDIO] Degraded display (no native core for this window): %s", self._without_core())
-        self.host = self._build_host(controller, core)
+        try:
+            self.host = self._build_host(controller, core)
+        except BaseException:
+            window.deleteLater()
+            self.deleteLater()
+            raise
         self.viewport = getattr(self.host, "viewport", None)
         window.afterAnimating.connect(self.frameStarted.emit)
         window.frameSwapped.connect(self._on_swapped, Qt.ConnectionType.QueuedConnection)
@@ -695,7 +714,13 @@ class EditorWindowSurface(QObject):
         if not self._retired:
             self._retired = True
             self._stop_fade()                   # lost mid-fade: no finished will come
-            self.lost.emit()
+            self.lost.emit()                    # Settings is back before anything here can fail
+            try:
+                self.host.retire()              # the items went with the window; the route's stream and edges did not
+            except Exception:
+                logger.exception("[STUDIO] Retiring the shell of a lost window failed")
+            self.host.release_engine()          # the shell went with its window; its engine is Python's
+            self.deleteLater()
 
     def _stop_fade(self) -> None:
         self.fading_in = False
@@ -729,11 +754,11 @@ class EditorWindowSurface(QObject):
         # GIL released (Settings is already revealed by then).
         QMetaObject.invokeMethod(window, "hide", Qt.ConnectionType.QueuedConnection)
         self.hide_deferred = True
-        _keep_until_destroyed(window)
         window.destroyed.connect(lambda *_a, t=time.perf_counter(): logger.info(
             "[STUDIO] window destroyed %.1f ms after retirement", (time.perf_counter() - t) * 1000.0))
         window.deleteLater()
         self.host.release_engine()
+        self.deleteLater()                      # after its window and its engine
         logger.info("[STUDIO] window hide and destruction queued to the event loop")
 
 
@@ -749,7 +774,7 @@ class StudioWindowSurface(EditorWindowSurface):
                 "native core alone")
 
     def _build_host(self, controller, core) -> EditorShellHost:
-        return StudioShellHost(self.window, controller.bridge, native_core=core, mode_id=controller.adapter.mode_id)
+        return StudioShellHost.build(self.window, controller.bridge, native_core=core, mode_id=controller.adapter.mode_id)
 
 
 class HiddenEditorSurface(QObject):
@@ -795,6 +820,7 @@ class HiddenEditorSurface(QObject):
             self.host = self._build_host(controller, bootstrap.native_core())
         except BaseException:
             release_hidden_host(self)          # a surface that never built holds no claim on the process's one host
+            self.deleteLater()
             raise
         self.viewport = getattr(self.host, "viewport", None)
         self._presented = False
@@ -863,11 +889,8 @@ class HiddenEditorSurface(QObject):
         root = self.host.root
         if shiboken6.isValid(root):
             root.setParentItem(None)            # out of the window: its nodes go at the host's next sync
-            _keep_until_destroyed(root)
             root.deleteLater()
-        engine = self.host.engine
-        _keep_until_destroyed(engine)
-        engine.deleteLater()
+        self.host.release_engine()
         # The root and engine go when the event loop runs, as the production window's do (``release_engine``), never
         # forced here: an exit is a QML call into this engine (Escape, the close button), and a destruction sent from
         # inside it freed the engine under the QML call still running, which then wrote into it (20 Dec, glibc's
@@ -875,13 +898,14 @@ class HiddenEditorSurface(QObject):
         if not self.native_host.closed:
             self.native_host.frames(1)          # the native items' nodes go at the host's next sync
         release_hidden_host(self)
+        self.deleteLater()
 
 
 class HiddenStudioSurface(HiddenEditorSurface):
     """The Visualizer Studio's shell and scene in the hidden host."""
 
     def _build_host(self, controller, core) -> EditorShellHost:
-        return StudioShellHost(self.window, controller.bridge, native_core=core, mode_id=controller.adapter.mode_id)
+        return StudioShellHost.build(self.window, controller.bridge, native_core=core, mode_id=controller.adapter.mode_id)
 
 
 __all__ = ["EditorShellHost", "EditorWindowSurface", "HiddenEditorSurface", "HiddenStudioSurface", "StudioShellHost",
