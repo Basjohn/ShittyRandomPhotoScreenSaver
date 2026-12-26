@@ -216,8 +216,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        products](Docs/Future_Work/ShittyMusicPlayer/02_ShittyMusicPlayer_Implementation_Plan.md#ffmpeg-leaves-srpss).
     6. [ ] HE-AAC, last of the formats.
   - *Beside them, now:* [ ] [the GPU on the System Stats card, and a GPU figure for any clock](Docs/Tasks/QoL.md). Moved
-    up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's): it needs no 3D run, no core
-    build and none of the other slots' files.
+    up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's). In main since 26 Dec: the
+    card's row, and the figure in the performance text and the usage log. Left: the fullscreen overlay, AMD and Intel.
   - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's round spots
     ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then [Sphere's stored
     proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all shader packs baked
