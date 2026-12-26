@@ -619,7 +619,9 @@ struct SettingValues
 // shapes (ModeProgram::settingPlaces).
 struct SettingPlaces
 {
-    struct Member { int first; int count; int pass; int member; bool build; }; // numbers [first, first + count)
+    // Numbers [first, first + count) into the pass's member. `overridden`: the pass has a setting of its own for that
+    // member ("<member>@<pass>"), which stands; these are checked as if they were put, and not put.
+    struct Member { int first; int count; int pass; int member; bool overridden; bool build; };
     struct Drawn { int number; QByteArray name; bool build; };                 // a draw's count, a buffer's size
     QList<Member> members;
     QList<Drawn> drawn;

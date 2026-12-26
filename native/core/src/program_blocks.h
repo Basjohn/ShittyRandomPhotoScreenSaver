@@ -93,6 +93,8 @@ public:
     bool set(const QByteArray &name, double value, QString *error) { return set(name, &value, 1, error); }
     // The same for the layout's member `index` (memberIndex): what a frame's plan sets, its names looked up once.
     bool setAt(int index, const double *values, int count, QString *error);
+    // Whether setAt would take them (its reason when not); nothing is written.
+    bool takesAt(int index, const double *values, int count, QString *error) const;
     // Every key of ``values``: a number, or an array of numbers; refused whole on the first bad key (nothing set).
     bool setJson(const QJsonObject &values, QString *error);
     QStringList unfilled() const;

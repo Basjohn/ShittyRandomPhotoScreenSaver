@@ -4597,8 +4597,8 @@ bool ModeProgram::check(const fa::Schema *schema, const SettingValues *settings,
 SettingPlaces ModeProgram::settingPlaces(const SettingValues &settings) const
 {
     const ProgramNames names = programNames(*this);
-    // ABI 37 (N4.i): "<member>@<pass>" fills that member of its one pass, where the unscoped setting then has no place:
-    // each member has one, so numbers can be put one by one and in any order.
+    // ABI 37 (N4.i): "<member>@<pass>" fills that member of its one pass, where the unscoped setting is then only
+    // checked: one setting fills a member, so numbers can be put one by one and in any order.
     QSet<QByteArray> scoped;
     for (const QByteArray &name : settings.names) {
         if (name.contains('@'))
@@ -4615,10 +4615,12 @@ SettingPlaces ModeProgram::settingPlaces(const SettingValues &settings) const
         const QList<int> owners = names.owners.value(name);
         for (int p : owners) {
             const ModePass &pass = passes.at(p);
-            if (at >= 0 ? pass.name != scope : scoped.contains(name + '@' + pass.name))
+            if (at >= 0 && pass.name != scope)
                 continue;
-            const bool build = pass.stage == StageKind::Defocus && name == kDefocusLevelMember;
-            places.members.append(SettingPlaces::Member { first, count, p, pass.block.memberIndex(name), build });
+            const bool overridden = at < 0 && scoped.contains(name + '@' + pass.name);
+            const bool build = !overridden && pass.stage == StageKind::Defocus && name == kDefocusLevelMember;
+            places.members.append(SettingPlaces::Member { first, count, p, pass.block.memberIndex(name), overridden,
+                                                          build });
         }
         if (settings.given.at(i) == SettingValues::kPlain && names.drawn.contains(key)) {
             bool build = false;
@@ -4640,7 +4642,10 @@ bool PackedSettings::put(const double *numbers, const double *before, bool *buil
     for (const SettingPlaces::Member &at : std::as_const(places.members)) {
         if (!differs(at.first, at.count))
             continue;
-        if (!blocks[at.pass].setAt(at.member, numbers + at.first, at.count, error))
+        const double *const values = numbers + at.first;
+        const bool fits = at.overridden ? blocks.at(at.pass).takesAt(at.member, values, at.count, error)
+                                        : blocks[at.pass].setAt(at.member, values, at.count, error);
+        if (!fits)
             return false;
         built = built || at.build;
     }

@@ -56,17 +56,16 @@ class _Core:
     """What the core answers, as far as the face relies on it: a number for each list of names and shapes it takes, and
     numbers taken only under the last one."""
 
-    def __init__(self, *, numbers: bool = True) -> None:
+    def __init__(self) -> None:
         self.calls: list[tuple] = []
-        self.shape = 0 if numbers else None
+        self.shape = 0
         self.refuses = False
 
     def _whole(self, *call):
         if self.refuses:
             raise ValueError("refused")
         self.calls.append(call)
-        if self.shape is not None:
-            self.shape += 1
+        self.shape += 1
         return self.shape
 
     def composite_mode_program(self, _handle, _declared, _packs, *settings):
@@ -124,13 +123,6 @@ def test_a_refused_change_leaves_what_the_face_holds():
         mode.settings({"u_other": 1.0})
     mode.settings(dict(VALUES, u_gain=1.0))
     assert _said(core) == ["program", "numbers"]
-
-
-def test_a_core_that_names_no_shape_is_given_text_every_time():
-    core = _Core(numbers=False)
-    mode = _face(core)
-    mode.settings(dict(VALUES, u_gain=0.75))
-    assert _said(core) == ["program", "settings"]
 
 
 # ------------------------------------------------------------------------------------------------------- the core's text
@@ -222,6 +214,36 @@ def test_a_number_that_fits_no_member_is_refused_with_all_that_came_with_it(stil
     assert _given(mode) == kept
     mode.settings(dict(VALUES, u_gain=0.25))
     assert _given(mode)["u_gain"] == 0.25
+
+
+#: Every pass has a ``u_gain`` of its own: nothing draws the plain one.
+OVERRIDDEN = {**VALUES, "u_gain@band": 0.25}
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("bad", (1e60, float("nan"), float("inf")))
+def test_a_number_every_pass_overrides_is_asked_as_if_it_were_drawn(still, bad):
+    module, mode, _pack = still
+    mode.settings(OVERRIDDEN)
+    held, kept = mode._held, _given(mode)
+    with pytest.raises(ValueError, match="u_gain"):
+        module.composite_mode_numbers(mode._handle(), held.shape, held.numbers(dict(OVERRIDDEN, u_gain=bad)))
+    assert _given(mode) == kept
+    fits = held.numbers(dict(OVERRIDDEN, u_gain=0.75))                     # the control: one that fits is taken
+    assert module.composite_mode_numbers(mode._handle(), held.shape, fits) is True
+    assert _given(mode)["u_gain"] == 0.75 and _given(mode)["u_gain@band"] == 0.25
+
+
+@pytest.mark.qt
+@pytest.mark.parametrize("bad", (1e60, [1.0, 2.0, 3.0]))
+def test_and_so_are_settings_given_whole(still, bad):
+    _module, mode, _pack = still
+    kept = _given(mode)
+    with pytest.raises(ValueError, match="u_gain"):
+        mode.settings(dict(OVERRIDDEN, u_gain=bad))
+    assert _given(mode) == kept
+    mode.settings(OVERRIDDEN)
+    assert _given(mode)["u_gain@band"] == 0.25
 
 
 @pytest.mark.qt

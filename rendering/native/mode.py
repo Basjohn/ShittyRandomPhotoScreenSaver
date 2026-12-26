@@ -1194,10 +1194,10 @@ class NativeMode:
             return
         self._hold(self._module.composite_mode_settings(self._handle(), _settings(values)), values)
 
-    def _hold(self, shape: int | None, values: Mapping[str, Any]) -> None:
+    def _hold(self, shape: int, values: Mapping[str, Any]) -> None:
         from rendering.native.program_values import HeldSettings
 
-        self._held = HeldSettings(shape, values) if shape else None
+        self._held = HeldSettings(shape, values)
 
     def card(self, card: Mapping[str, Any]) -> None:
         """The item as shown (``MODE_CARD_KEYS``; :func:`mode_card`); an unchanged card records nothing."""
