@@ -378,9 +378,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   in the product at every replaced display generation, every closed Studio, every retired Visualizer route and every
   ended session of the engine worker; each has an owner now, and a test counts what is left over. What was found and how
   each was mended: [R-318](../Historical_Bugs/R-318_A_Qt_Object_Could_End_On_A_Background_Thread.md).
-- [ ] **Concrete Rain's Variable Rate Shading switch does nothing (26 Dec).** `config_applier.concrete_rain_parameters`
-  never passes it on. At work since the evening of 26 Dec, with VRS under DLSS and FSR
-  ([box](Performance.md#upscalers-that-do-not-save)).
+- [x] **Concrete Rain's Variable Rate Shading switch did nothing (26 Dec, mended the same day).** `config_applier` never
+      passed it on. Found beside it and mended: a scene that was already drawing ignored a change of VRS or Render
+      Method until it started anew, in both modes ([box](Performance.md#upscalers-that-do-not-save)).
 - [ ] **Light Veils costs about 3 ms at 4K (26 Dec, measured beside the ice).** Owner: the core's item 5, the exact
       cuts.
 - [ ] **Two small losses while a paused Visualizer wakes (26 Dec).** A Save that still waits when another pause comes is

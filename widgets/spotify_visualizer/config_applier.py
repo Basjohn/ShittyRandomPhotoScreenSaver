@@ -369,11 +369,16 @@ def shockwave_grid_parameters(widget: Any, now_ts: float | None = None) -> Dict[
     return values
 
 
-def _carry_render_method(pres: Any, values: Dict[str, object]) -> None:
-    """The mode's Render Method, carried only while it is not Native (a frame without one is what it was before)."""
-    method = getattr(pres, "_scene3d_render_method", "Native")
-    if method != "Native":
-        values["scene3d_render_method"] = method
+def _carry_quality_features(pres: Any, values: Dict[str, object]) -> None:
+    """Every 3D quality feature the presentation holds (``install_scene3d_quality_features``), each carried only while it is
+    not off (a frame without one is what it was before). One rule for the modes whose parameters are made here: Concrete Rain
+    had its own and left VRS behind."""
+    from core.settings.scene3d_quality_features import QUALITY_FEATURES
+
+    for feature_id, feature in QUALITY_FEATURES.items():
+        value = getattr(pres, f"_scene3d_{feature_id}", feature.off)
+        if value != feature.off:
+            values[f"scene3d_{feature_id}"] = value
 
 
 def extruded_bubble_parameters(widget: Any, now_ts: float | None = None) -> Dict[str, object]:
@@ -382,9 +387,7 @@ def extruded_bubble_parameters(widget: Any, now_ts: float | None = None) -> Dict
     pres = _presentation_source(widget)
     values = spec_mode_parameters(pres, "extruded_bubble")
     values["scene3d_detail"] = str(pres._scene3d_detail)
-    if getattr(pres, "_scene3d_vrs", False):
-        values["scene3d_vrs"] = True     # the 3D Quality VRS toggle, carried only while on (box 2.3: L unchanged)
-    _carry_render_method(pres, values)
+    _carry_quality_features(pres, values)
     if now_ts is not None:
         from widgets.spotify_visualizer.view_orbit import apply_view_orbit_motion
 
@@ -398,7 +401,7 @@ def concrete_rain_parameters(widget: Any, now_ts: float | None = None, admission
     pres = _presentation_source(widget)
     values = spec_mode_parameters(pres, "concrete_rain")
     values["scene3d_detail"] = str(pres._scene3d_detail)
-    _carry_render_method(pres, values)
+    _carry_quality_features(pres, values)
     if now_ts is not None:
         from widgets.spotify_visualizer.view_orbit import apply_view_orbit_motion
 

@@ -214,8 +214,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        before; [the page](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) has two small faults left), next [the
        candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and after; the picture stays
        the same. With them [the upscalers that do not save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): DLSS
-       and FSR do not make Extruded Bubble lighter (measured twice, 26 Dec). First at work: VRS reaches Concrete Rain at
-       all and stays on under both; its own figures are then taken anew.
+       and FSR do not make Extruded Bubble lighter (measured twice, 26 Dec). VRS now reaches Concrete Rain and stays on
+       under both (26 Dec); next, what the upscalers' own passes cost.
     6. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
            ms a frame more (1d), and the one long frame that makes the settled feature (35 to 45 ms with DLSS).
     7. [ ] A transition is seen from its first frame (the audit's 3: its clock with the shaders' lists, then the photos

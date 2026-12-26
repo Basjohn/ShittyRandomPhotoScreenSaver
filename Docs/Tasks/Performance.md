@@ -70,9 +70,19 @@ Context
   user gets** (26 Dec): the tool forced VRS on for Native, the program dropped it under an upscaler, and in the product
   the switch never reached this mode at all (`config_applier.concrete_rain_parameters`). Extruded Bubble has VRS under
   all three.
-  - [ ] **First: VRS reaches Concrete Rain in the product, under Native, DLSS and FSR alike** (operator, 26 Dec; at
-        work), and a test holds that no mode can offer the switch and not get it. Then the table above is measured anew,
-        and the passes that only feed the upscaler are made as cheap as they can be.
+  - [x] **VRS reaches Concrete Rain in the product, under Native, DLSS and FSR alike** (26 Dec, in main). Every mode
+        that offers a quality feature is tested to follow it, also while it is drawing. Whole frame at 3840x2160, preset
+        1, 420 drawings each, alone on the machine (`.artifacts/handover/upscale_cost/vrs_proof.py`):
+
+    | Street | Native, VRS off, on | DLSS, off, on | FSR, off, on |
+    | --- | --- | --- | --- |
+    | Corner | 5.27, 3.13 ms | 4.14, 3.23 ms | 3.72, 2.81 ms |
+    | Alley | 4.05, 2.40 ms | 3.58, 2.90 ms | 3.20, 2.52 ms |
+
+    At real size the lead could not tell it from the full rate; at 3x the glitter is softer. Without VRS both upscalers
+    save; with it only FSR does, and only at the corner.
+  - [ ] The passes that only feed the upscaler are timed one by one in both modes and made as cheap as they can be (at
+        work, 26 Dec).
   - [ ] Waveform has no upscaler: ruled out on 19 Dec at 0.9 ms a picture at 4K. With its stones it is at 5 ms, so the
     question is open again, after the stones' own cut.
   - [x] Settings' words on Render Method say what it does and promise no speed (26 Dec).
