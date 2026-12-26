@@ -507,13 +507,14 @@ Guided Setup follow-ups and a theme catalogue release question.
         - Intel on Linux: the clock is in the kernel's files, a cheap load figure was not found.
       - [ ] Tests with a made-up library for each maker: good, absent, failing halfway, nonsense numbers; and one that
         fails for good after a good start.
-      - [ ] **Over the fullscreen Visualizer too, by choice** (operator, 24 Dec: "an optional way for it to appear over
-        the fullscreen visualizer", "Defaults to top right or something if enabled in system stats along with the
-        widget"). One more overlay of the kind that is there (`core/settings/fullscreen_overlays.py`, beside Preset top
-        left and Now Playing bottom left): `system_stats`, **top right**, off until chosen. Its switch stands on the
-        System Stats page and needs the widget on; corner, card and size stand with the others on the Fullscreen page
-        and in Fullscreen Edit. It shows the GPU alone, or the same rows as the card. It takes the card's own snapshot:
-        no second reader. In a layout slot and in Reset it is kept as the other overlays are.
+      - [~] **Over the fullscreen Visualizer too, by choice** (asked for on 24 Dec and again on 26 Dec; built 26 Dec,
+        waits for acceptance): System Stats can appear over the fullscreen Visualizer, top right by default, off until
+        switched on in System Stats and only together with the widget. One more overlay of the kind that is there
+        (`core/settings/fullscreen_overlays.py`, beside Preset top left and Now Playing bottom left): `system_stats`.
+        Its switch stands on the System Stats page; corner, card and size stand with the others on the Fullscreen page
+        and in Fullscreen Edit. It shows the same rows as the card and takes the card's own snapshot: no second reader.
+        In a layout slot and in Reset it is kept as the other overlays are. The contract:
+        [System Stats](../Reference/System_Stats_Widget.md) 9.1.
       - **The lowest cost there is, as a rule** (operator, 24 Dec: "we must use the lowest cost way yes?"): the driver's
         library in our own process, never a started program (`nvidia-smi`) or Windows' counters; a whole GPU reading
         stays under 0.1 ms and its start (23 ms) runs off the GUI thread after the first picture; nothing is loaded or

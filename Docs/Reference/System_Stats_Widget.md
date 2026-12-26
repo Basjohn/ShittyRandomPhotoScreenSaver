@@ -316,6 +316,25 @@ Exact labels/layout are eyes-on work, but principles are binding:
 - the admitted metrics do not collapse into a different card architecture when one value is warming or unavailable; only
   the GPU's row leaves, whole.
 
+### 9.1 Over the fullscreen Visualizer
+
+By choice: a switch on the System Stats page (Show Over Fullscreen Visualizer,
+`widgets.system_stats.show_over_fullscreen`), off by default and only with the widget on. It is the third overlay of
+`core/settings/fullscreen_overlays.py`, `system_stats`, top right; corner, Always Show and Show On Card stand on the
+Fullscreen page, place and size in Fullscreen Edit.
+
+- **The rows are the card's.** `SystemStatsRow.qml` is the one row, drawn by the card and by `SystemStatsRows.qml` in
+  the overlay, without the header. With the card on it has the card's own fill, edge, corners and inks; without it the
+  rows are white on a dark wash.
+- **The reader is the card's.** The covered card's own lease goes on while the rows are on screen
+  (`SystemStatsPresentationModel.set_overlay_shown`) and stops when they are gone, when the saver is paused or the
+  displays are off. No second lease, reader or timer. Another display's card is used when this one has none.
+- **When it shows.** Always Show is on by default, since the card has no event of its own. Off: it comes with entering,
+  a new preset, a new track and playback going on, as its siblings do together, and goes again.
+- **Size.** The overlays' font size and its own scale, no wider than 45 % of the safe width, no taller than what the
+  controls leave, and no smaller than its small print can be read (9 px). Edit stops its scale at the same two bounds.
+- **Edit** has a part for it only while it is shown.
+
 ## 10. Icon contract
 
 System Stats uses the landed **project-owned monochrome gear + spanner icon** through the normal resource/build/package
@@ -399,7 +418,8 @@ Canonical Settings/default state is landed and limited to:
 - Position / Monitor;
 - ordinary font family/size controls consistent with other families;
 - default-on CPU, Memory, Uptime, Network and GPU Load metric checkboxes;
-- one user-facing Update Interval in seconds, canonical default/minimum 10 and maximum one hour.
+- one user-facing Update Interval in seconds, canonical default/minimum 10 and maximum one hour;
+- Show Over Fullscreen Visualizer, off by default (9.1).
 
 Do not expose worker priority, counter backend, diagnostic process fields, history length or rejected hardware-provider
 strategy. The interval control changes the one existing shared fixed-delay owner; it does not create another timer.
