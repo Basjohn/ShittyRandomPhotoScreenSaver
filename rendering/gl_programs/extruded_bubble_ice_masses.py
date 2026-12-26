@@ -111,9 +111,13 @@ float rimAt(int mass, vec2 way, out float round_) {
     r *= 1.0 + 0.34 * (skyNoise2(q * 0.30 / own, 901u) - 0.5) + 0.26 * (skyNoise2(q * 0.85 / own, 902u) - 0.5);
     q = r * way + massOwn(mass);
     round_ = clamp(0.98 * r, 0.35 * wide.y, 1.35 * wide.x);
+    // Where the rim of a long floe runs nearly away from its middle a bite would fold it back on itself: there it takes little.
+    vec2 e = q - massOwn(mass);
+    e = normalize(e / (wide.xy * wide.xy));
+    float square = dot(e, way) * dot(e, way);
     // Bites the water has taken out of it, whose corners stand out: large ones here and there, small ones in some stretches.
-    r -= own * smoothstep(0.45, 0.75, skyNoise2(q * 0.35 / own, 905u)) * 0.75 * (0.9 - cupsAt(q * 0.9 / own, 906u).hangs);
-    r += own * smoothstep(0.35, 0.70, skyNoise2(q * 0.55 / own, 907u)) * 0.24 * (cupsAt(q * 2.6 / own, 909u).hangs - 0.4);
+    r -= own * smoothstep(0.45, 0.75, skyNoise2(q * 0.35 / own, 905u)) * 0.62 * square * smoothstep(0.62, 0.02, cupsAt(q * 0.9 / own, 906u).hangs);
+    r += own * smoothstep(0.35, 0.70, skyNoise2(q * 0.55 / own, 907u)) * 0.24 * square * (smoothstep(0.0, 0.75, cupsAt(q * 2.6 / own, 909u).hangs) * 0.6 - 0.35);
     return clamp(r, 0.35 * wide.y, 1.35 * wide.x);
 }
 // How deep it hangs at a place (its own units along and across; ``in_``: how far inside the rim): a lens, thin at its
@@ -383,7 +387,7 @@ void main() {
     // Far off it is thin to the eye: the day that lies in the water beside it lies in it too, and at last both go into one ceiling.
     float past = max(uSurfaceY - uEye.y, 0.1) / max(ray.y, 0.015);
     vec3 thin_ = 0.50 * medium + 0.40 * basinMedium(ray, 0.0) * smoothstep(0.02, 0.15, ray.y) + farDay(vWorld.xz, lobe) * (1.0 - smoothstep(24.0, 78.0, past));
-    colour = mix(mix(colour + thin_ * smoothstep(12.0, 28.0, far) * (0.44 * facet * grain + 0.24 * pits) * exp(-2.6 * colour.g), thin_, 0.75 * smoothstep(32.0, 52.0, far)), farCeiling(ray, uEye, past, shafts, lobe), 0.92 * smoothstep(24.0, 78.0, past));
+    colour = mix(mix(colour + thin_ * smoothstep(12.0, 28.0, far) * (0.52 * facet * grain + 0.34 * pits) * exp(-2.0 * colour.g), thin_, 0.75 * smoothstep(32.0, 52.0, far)), farCeiling(ray, uEye, past, shafts, lobe), 0.92 * smoothstep(24.0, 78.0, past));
     FragColor = vec4(colour, 1.0);
     vec3 glow = max(colour - 1.2, 0.0) * 0.12;
     Emission = vec4(glow, dot(glow, vec3(0.2126, 0.7152, 0.0722)));

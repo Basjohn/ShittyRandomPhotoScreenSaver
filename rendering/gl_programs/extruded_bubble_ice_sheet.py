@@ -317,10 +317,12 @@ vec3 dayThrough(vec3 ray, vec3 n, vec3 sun, float rough) {
 float sunBlaze(vec2 at, vec2 slope, float footprint) {
     if (uLightPlace.w <= 0.0) return 0.0;
     float off = distance(at, uLightPlace.xz);
-    vec2 q = at + 0.9 * slope;
-    float lit = 0.60 * skyNoise2(q * vec2(0.75, 1.05), vec2(0.11, -0.07), uSurfaceTravel, 981u) + 0.28 * skyNoise2(q * vec2(1.9, 2.5), vec2(-0.13, 0.09), uSurfaceTravel, 983u) + 0.12 * skyNoise2(q * 5.1, vec2(0.17, 0.15), uSurfaceTravel, 985u);
-    float need = 0.40 + 0.32 * (1.0 - exp(-off / 9.0)), soft = 0.040 + 0.40 * footprint;
-    return smoothstep(need - soft, need + soft, lit) * (0.40 + 9.0 * clamp(lit - need, 0.0, 0.16)) * (0.50 + 0.50 * exp(-off * 0.09));
+    vec2 q = at + mix(0.9, 0.45, 1.0 - exp(-off / 9.0)) * slope;
+    // Farther off only the small waves still turn it: small glints, and over the whole surface.
+    float away = 1.0 - exp(-off / 9.0), wide = skyNoise2(q * vec2(0.75, 1.05), vec2(0.11, -0.07), uSurfaceTravel, 981u), small = skyNoise2(q * vec2(1.9, 2.5), vec2(-0.13, 0.09), uSurfaceTravel, 983u), least = skyNoise2(q * 5.1, vec2(0.17, 0.15), uSurfaceTravel, 985u);
+    float lit = mix(0.60 * wide + 0.28 * small + 0.12 * least, 0.24 * wide + 0.38 * small + 0.38 * least, away);
+    float need = 0.40 + 0.275 * away, soft = mix(0.040, 0.085, away) + 0.40 * footprint, turns = smoothstep(need - soft, need + soft, lit);
+    return mix(turns, turns * turns, away) * mix(0.40 + 9.0 * clamp(lit - need, 0.0, 0.16), 0.25 + 9.0 * clamp(lit - need + 0.03, 0.0, 0.16), away);
 }
 // The water before the far ice is not everywhere as clear: banks of haze hang there, so the ice is lost at unlike distances.
 float hazeAt(vec2 at, float s) { return mix(1.0, 0.35 + 3.4 * smoothstep(0.28, 0.75, 0.65 * iceNoise(at, 0.075, 981u) + 0.35 * iceNoise(at, 0.21, 983u)), smoothstep(10.0, 24.0, s)); }
@@ -334,7 +336,7 @@ vec3 dayOver(vec2 at, vec3 lobe) {
     return day * mix(FALLS, 1.0, lobe.x * sqrt(lobe.x)) + mix(uSkyTint, vec3(1.0), 0.85) * (SUN_WIDE * exp(-near_ * near_) + SUN_CORE * exp(-core * core));
 }
 // The day that comes in through the open water between the floes, before its waves turn it.
-vec3 farDay(vec2 at, vec3 lobe) { return uSurfaceGain * (0.085 * mix(uSkyTint, vec3(1.0), 0.55) + mix(0.04, 0.42, lobe.x) * dayOver(at, lobe)) * vec3(0.42, 0.86, 1.0); }
+vec3 farDay(vec2 at, vec3 lobe) { return uSurfaceGain * (0.105 * mix(uSkyTint, vec3(1.0), 0.55) + mix(0.04, 0.42, lobe.x) * dayOver(at, lobe)) * vec3(0.42, 0.86, 1.0); }
 // What slabs and water run together into far off, by how far a way has gone when it meets the surface.
 vec3 farCeiling(vec3 ray, vec3 from, float s, float shafts, vec3 lobe) {
     float wide = sheetLight(from.xz + ray.xz * min(s, 60.0)).b;
@@ -508,7 +510,8 @@ def iced_water(fragment: str) -> str:
         seen += cover * 0.40 * basinMedium(ray, 0.0) * smoothstep(0.02, 0.15, ray.y);
         // An opening is where the day comes in: never darker than the ice round it.
         seen += smoothstep(0.45, 0.95, cover) * farDay(there, lobe) * (1.0 - off) * clamp(0.80 + 1.5 * dot(waveletNormal(there, uSurfaceTravel, wide).xz, normalize(toSun.xz + 1e-4)), 0.45, 2.2);
-        seen += cover * uSurfaceGain * vec3(0.84, 0.97, 1.0) * BLAZE * 1.2 * (0.16 + 0.84 * exp(-dot(there - uLightPlace.xz, there - uLightPlace.xz) / 60.0)) * sunBlaze(there, waveletNormal(there, uSurfaceTravel, wide).xz, wide) * (1.0 - smoothstep(20.0, 60.0, s));
+        float glints = sunBlaze(there, waveletNormal(there, uSurfaceTravel, wide).xz, wide) * (1.0 - smoothstep(20.0, 60.0, s)) * (0.16 + 0.84 * exp(-dot(there - uLightPlace.xz, there - uLightPlace.xz) / 60.0));
+        seen += cover * uSurfaceGain * BLAZE * 1.2 * glints * mix(vec3(0.34, 0.84, 0.96), vec3(0.88, 0.98, 1.0), smoothstep(0.03, 0.13, glints));     // a weak one in the water's colour, only the strong white
     }
     seen += day * vec3(0.72, 0.96, 1.0) * 0.05 * lobe.x * (1.0 - off) * smoothstep(0.02, 0.15, ray.y) * cover;
     seen = mix(seen, farCeiling(ray, rayOrigin, s, shafts, lobe), 0.92 * off * cover);
