@@ -263,8 +263,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     6. [ ] HE-AAC, last of the formats.
   - *Beside them, now:* [ ] [the GPU on the System Stats card, and a GPU figure for any clock](Docs/Tasks/QoL.md). Moved
     up 25 Dec (operator: useful to every user, and to them in place of the Task Manager's). In main since 26 Dec: the
-    card's row, and the figure in the performance text and the usage log. In work: the same rows over a fullscreen
-    Visualizer, fading in at the top right, a user's choice. Left: AMD and Intel.
+    card's row, and the figure in the performance text and the usage log. The same rows over a
+    fullscreen Visualizer, a user's choice, are in main `[~]` and wait for the operator's look. Left: AMD and Intel.
   - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's gloss in lines and its single blocks for tracer
     and voice are in main, to be judged by the operator ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then
     [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all

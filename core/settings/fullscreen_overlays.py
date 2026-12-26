@@ -43,8 +43,8 @@ layout, so a value stored before it reads as it always drew (no bridge). It is p
 
 System Stats (``system_stats``) is the rows of the user's System Stats card. Whether it is shown at all is that widget's
 own setting (``widgets.system_stats.show_over_fullscreen``, on its page, and only with the widget on): one page writes one
-value. Here it has the members the preset toast has. Two defaults differ from the others': it has no event of its own (no
-preset, no track), so it stands (``always_show``), and it is a widget's rows, so it wears that widget's card (``card``).
+value. Here it has the members the preset toast has. One default differs from the others': it has no event of its own (no
+preset, no track), so it stands (``always_show``). Without the card (``card``) each row keeps a dark section of its own.
 
 The Volume OSD's placement over the expanded card (``volume_osd``; Fullscreen Edit, operator 8 Nov) mirrors the
 overlays' model: ``offset_x``/``offset_y`` in fractions of the safe area and ``scale``, both relative to where the OSD's
