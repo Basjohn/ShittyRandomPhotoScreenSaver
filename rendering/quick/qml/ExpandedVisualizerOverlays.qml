@@ -889,7 +889,7 @@ Item {
                         TextHalo {
                             glyphs: artistText.glyphs
                             pixelSize: artistText.glyphs.fontInfo.pixelSize
-                            density: 6
+                            density: 12
                             active: !nowPlayingSlot.cardOn && nowPlayingSlot.contentArtist.length > 0
                         }
                         shadowEnabled: nowPlayingSlot.cardOn
@@ -918,7 +918,7 @@ Item {
                         TextHalo {
                             glyphs: albumText.glyphs
                             pixelSize: albumText.glyphs.fontInfo.pixelSize
-                            density: 6
+                            density: 12
                             active: !nowPlayingSlot.cardOn && nowPlayingSlot.albumShown
                         }
                         shadowEnabled: nowPlayingSlot.cardOn
