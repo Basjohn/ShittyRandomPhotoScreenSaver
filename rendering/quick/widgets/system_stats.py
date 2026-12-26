@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from PySide6.QtCore import QObject, Property, Signal
-from PySide6.QtGui import QColor, QVector4D
+from PySide6.QtGui import QColor
 
 from core.settings.default_contract import require_canonical_default
 from core.settings.shadow_direction import (
@@ -784,22 +784,6 @@ class SystemStatsPresentationModel(CustomChildren, QObject):
     @Property(float, notify=stateChanged)
     def headerBorderWidth(self) -> float:
         return max(1.0, self.style.card_style.border_width - 3.0)
-
-    # The card itself, for its rows' place over the fullscreen Visualizer (the card on the desk gets it from its host).
-    @Property(QColor, notify=stateChanged)
-    def cardFillColor(self) -> QColor:
-        """The card's colour over the Visualizer: opaque there, so that what plays under it never tints it."""
-        color = QColor(self.style.card_style.background_color)
-        color.setAlpha(255)
-        return color
-
-    @Property(QColor, notify=stateChanged)
-    def cardEdgeColor(self) -> QColor:
-        return QColor(self.style.card_style.border_color)
-
-    @Property(QVector4D, notify=stateChanged)
-    def cardCorners(self) -> QVector4D:
-        return self.style.card_style.drawn_corner_radii
 
     @Property(bool, notify=stateChanged)
     def textShadowEnabled(self) -> bool:

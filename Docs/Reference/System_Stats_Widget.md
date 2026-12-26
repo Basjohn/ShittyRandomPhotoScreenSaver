@@ -326,18 +326,19 @@ Exact labels/layout are eyes-on work, but principles are binding:
 
 By choice: a switch on the System Stats page (Show Over Fullscreen Visualizer,
 `widgets.system_stats.show_over_fullscreen`), off by default and only with the widget on. It is the third overlay of
-`core/settings/fullscreen_overlays.py`, `system_stats`, top right; corner, Always Show and Show On Card stand on the
-Fullscreen page, place and size in Fullscreen Edit.
+`core/settings/fullscreen_overlays.py`, `system_stats`, top right; corner, Always Show, Card, Border and Fill
+Opacity stand on the Fullscreen page, place and size in Fullscreen Edit.
 
 - **Rows of their own for this place** (`SystemStatsRows.qml`, `SystemStatsCompactRow.qml`; lead, 26 Dec): the card's
   readings, order and choice of rows, a quarter narrower at the same type size, each a section of its own. The small
   print that never changes stays on the card; memory used stays here, and download and upload are a pair. A row without
   a bar is lower. Bars and sections start and end on whole pixels.
-- **Without the card** (the default) each row is a dark section of its own in every theme, dense enough (0.85 black)
-  that the card's accent colours, names and bars, read at 4.5:1 over pure white. An ink that still falls short there,
-  as a light theme's, gives way to white. The theme's outline stands round each section, a pale one where the theme's
-  is too dark to be seen on black, and none in a theme without outlines. **With the card** the rows stand on its fill,
-  edge, corners and inks, and the fill is opaque, so that a bright picture never tints it.
+- **It wears Now Playing's card** (operator, 26 Dec), and what that card does decides here too: the theme's own fill,
+  as see-through as the theme makes it, never denser for the sake of a contrast figure; the theme's border, round
+  corners and shadow. **Card** off (the default): each section is a small card of its own in that look. Card on: the
+  sections stand together on one such card, in the widget's own section colours. **Border** can be switched off; the
+  corners stay round and, as Now Playing's without a border, the shadow is crisp. **Fill Opacity** makes the fill weaker
+  or stronger, with the card and without it. Text, names and bars keep the widget's own colours.
 - **The reader is the card's.** The covered card's own lease goes on while the rows are on screen
   (`SystemStatsPresentationModel.set_overlay_shown`) and stops when they are gone, when the saver is paused or the
   displays are off. No second lease, reader or timer. Another display's card is used when this one has none.
@@ -347,6 +348,8 @@ Fullscreen page, place and size in Fullscreen Edit.
   controls leave, and no smaller than its small print can be read (9 px). Edit resizes from the frame on screen and
   stops at the same two bounds; a stored scale beyond them stays stored until a resize changes what is seen.
 - **Place.** The sections, not their text, stand on the margin: with the text on it they crowd the display's side.
+  It stands in its corner, level with its siblings. The 3D control hint, seen there once a mode for a few seconds, steps
+  in beside it; the other overlays keep below the hint where System Stats does not stand (`topRightReserve`).
 - **Edit** has a part for it only while it is shown.
 
 ## 10. Icon contract

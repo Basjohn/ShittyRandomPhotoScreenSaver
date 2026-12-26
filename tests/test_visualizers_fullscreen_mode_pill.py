@@ -13,7 +13,7 @@ from copy import deepcopy
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QEvent
-from PySide6.QtWidgets import QApplication, QCheckBox, QToolButton
+from PySide6.QtWidgets import QApplication, QCheckBox, QSlider, QToolButton
 
 from core.settings.capability_activation import set_widget_family_activated
 from core.settings.default_contract import require_canonical_default
@@ -115,7 +115,8 @@ def test_every_control_writes_the_one_canonical_value_and_keeps_what_it_does_not
 
     checks = {
         (overlay, key): getattr(page, f"{overlay}_{key}")
-        for overlay in OVERLAY_IDS for key in ("always_show", "card", "media_controls", "seek_bar", "hover_reveal")
+        for overlay in OVERLAY_IDS
+        for key in ("always_show", "card", "border", "media_controls", "seek_bar", "hover_reveal")
         if hasattr(page, f"{overlay}_{key}")
     }
     assert len(checks) == sum(1 for overlay in OVERLAY_IDS for key, value in canonical[overlay].items()
@@ -125,6 +126,17 @@ def test_every_control_writes_the_one_canonical_value_and_keeps_what_it_does_not
         check.click()
         _flush(tab)
         assert _stored(manager)[overlay][key] is (not canonical[overlay][key]), (overlay, key)
+    # Each fill's slider writes its own value and no other one's.
+    fills = {(overlay, key): value for overlay in OVERLAY_IDS for key, value in canonical[overlay].items()
+             if key.endswith("_fill_opacity_adjust")}
+    sliders = {field: page.findChild(QSlider, "fullscreen_{}_{}".format(*field)) for field in fills}
+    assert len(sliders) == 3 and all(sliders.values())
+    for amount, (field, slider) in enumerate(sliders.items(), start=1):
+        slider.setValue(-10 * amount)
+        fills[field] = -0.1 * amount
+        _flush(tab)
+        stored = _stored(manager)
+        assert {field: stored[field[0]][field[1]] for field in fills} == pytest.approx(fills)
     page.font_size.setValue(page.font_size.value() + 1)
     _flush(tab)
     assert _stored(manager)["font_size"] == canonical["font_size"] + 1

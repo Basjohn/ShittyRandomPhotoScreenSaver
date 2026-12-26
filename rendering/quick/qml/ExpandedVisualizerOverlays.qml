@@ -68,8 +68,17 @@ Item {
     property real cardShadowBlur: 18.0
     property real cardShadowOffsetX: 0.0
     property real cardShadowOffsetY: 4.0
-    // How far down (top right) and up (bottom right) the card's own controls reach from its edges.
-    property real topRightReserve: 0.0
+    // How far down (top right) and up (bottom right) the card's own controls reach from its edges. Above it is only the
+    // 3D control hint, seen once for a few seconds: System Stats, which stands in its corner for good, takes the corner
+    // and the hint steps in beside what is there (``topRightTaken``).
+    property real controlHintReach: 0.0
+    readonly property real topRightReserve: statsWanted && systemStatsSlot.corner === "top_right" ? 0.0
+                                                                                                  : controlHintReach
+    readonly property real topRightTaken: Math.max(takenBy(presetSlot), takenBy(nowPlayingSlot),
+                                                   takenBy(systemStatsSlot))
+    function takenBy(slot) {
+        return slot.visible && slot.reachesControls && slot.y < controlHintReach ? width - slot.x : 0.0
+    }
     // The display's pixels to one of ours.
     property real pixelRatio: 1.0
     property real bottomRightReserve: 0.0
@@ -1061,7 +1070,8 @@ Item {
         defaultCorner: "top_right"
         // Never the wallpaper's backdrop over a live Visualizer, as Now Playing.
         cardSurfaceMode: "normal"
-        cardShadowBlur: overlays.cardBorderWidth > 0.0 ? overlays.cardShadowBlur : 0.0
+        cardShadowBlur: edgeWidth > 0.0 ? overlays.cardShadowBlur : 0.0
+        cardFillOpacityAdjust: Number(options.cardFillOpacityAdjust || 0.0)
         fadeInMs: 1300
         holdMs: 5200
         fadeOutMs: 2000
@@ -1075,10 +1085,6 @@ Item {
         onLiveModelChanged: if (liveModel) rowsModel = liveModel
         onShownChanged: if (!shown) rowsModel = liveModel
         Component.onCompleted: rowsModel = liveModel
-
-        cardFill: rowsModel ? rowsModel.cardFillColor : adjustedCardColor
-        cardEdge: rowsModel ? rowsModel.cardEdgeColor : overlays.borderColor
-        cardCorners: rowsModel ? rowsModel.cardCorners : Qt.vector4d(0, 0, 0, 0)
 
         // The GPU's row comes and goes with its reading, as on the card.
         property real gpuPlace: rowsModel && rowsModel.gpuPlaceKept ? 1.0 : 0.0
@@ -1097,7 +1103,7 @@ Item {
         function px(length) { return Math.round(length * pixelRatio) / pixelRatio }
         readonly property real rowWidth: 0.75 * (rowsModel ? rowsModel.baseAuthoredWidth - 32.0 : 488.0)
         readonly property real margin: cardOn ? 14.0 : 0.0
-        readonly property real edge: cardOn ? overlays.cardBorderWidth : 0.0
+        readonly property real edge: cardOn ? edgeWidth : 0.0
         readonly property real widest: overlays.width / 3.0
         readonly property real clearHeight: Math.max(1.0, overlays.height
             - Math.max(overlays.safeInset, overlays.topRightReserve)
@@ -1126,7 +1132,7 @@ Item {
             active: !!systemStatsSlot.rowsModel
             sourceComponent: SystemStatsRows {
                 systemStatsModel: systemStatsSlot.rowsModel
-                onCard: systemStatsSlot.cardOn
+                slot: systemStatsSlot
                 gpuPlace: systemStatsSlot.gpuPlace
                 gpuPresence: systemStatsSlot.gpuPresence
                 unit: systemStatsSlot.rowScale

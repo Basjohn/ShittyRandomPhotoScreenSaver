@@ -61,7 +61,6 @@ def test_controls_share_one_fullscreen_settings_owner_and_leave_ordinary_media_a
     settings = source("ui/tabs/visualizers_fullscreen_page.py")
     assert '"bar_fill_opacity_adjust"' in settings
     assert '"card_fill_opacity_adjust"' in settings
-    assert 'self._set_value(("now_playing", field), n / 100)' in settings
     assert 'with QSignalBlocker(slider)' in settings
     stage = source("rendering/quick/qml/ExpandedVisualizerOverlays.qml")
     assert 'id: presetSlot' in stage and 'id: nowPlayingSlot' in stage

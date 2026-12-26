@@ -588,7 +588,7 @@ Item {
             cardShadowOffsetY: visualizerPresentationRoot.overlayCardShadowOffsetY
             // The card's own controls: the 3D control hint (top right); the glyph row (the preset steps, Edit's
             // Rotate Widget Content, Reset Camera, the collapse glyph) and their tips (bottom right).
-            topRightReserve: controlHintImage.y + controlHintImage.height + 10.0
+            controlHintReach: controlHintImage.y + controlHintImage.height + 10.0
             bottomRightReserve: visualizerPresentationRoot.height
                 - Math.min(cameraResetTooltip.y, expandTooltip.y) + 10.0
             rightControlsLeft: visualizerPresentationRoot.expandedOverlayControlsLeft
@@ -1279,7 +1279,10 @@ Item {
         anchors.right: parent.right
         readonly property real inset: Math.max(12, visualizerPresentationRoot.cardBorderWidth + 6)
         anchors.margins: inset
-        // The upper-right corner is the hint's alone: the expand glyph sits at the bottom-right glyph row's corner.
+        // The upper-right corner is the hint's: the expand glyph sits at the bottom-right glyph row's corner. Only an
+        // overlay over the expanded display can stand there; the hint then comes beside it.
+        anchors.rightMargin: Math.max(inset, expandedOverlayLoader.item
+            ? expandedOverlayLoader.item.topRightTaken + 10.0 : 0.0)
         width: Math.min(Math.max(0, parent.width - 2 * inset),
                         Math.max(0, parent.height - 2 * inset) * artworkAspect,
                         Math.round(Math.max(48, Math.min(84, Math.min(parent.width, parent.height) * 0.085))))
