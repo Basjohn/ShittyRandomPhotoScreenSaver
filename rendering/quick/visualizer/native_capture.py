@@ -427,7 +427,7 @@ def capture_stage(engine: Any, background: tuple[int, int, int], picture: str | 
     from PySide6.QtGui import QColor
     from PySide6.QtQml import QQmlComponent
 
-    component = QQmlComponent(engine)
+    component = QQmlComponent(engine, engine)            # it ends with its engine (R-318)
     component.setData(_SCENE_QML if picture is None else _PICTURE_SCENE_QML, QUrl())
     root = component.create()
     if root is None:

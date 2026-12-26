@@ -1944,6 +1944,10 @@ docstring before running one. Anything that opens a window is operator-only (pro
 - `native/core/python/select_msvc_toolset.py` (build.cmd's MSVC toolset choice), `vk_validation.py` (the
   validation-message rule every harness shares), `composite_analysis.py`, `probe_analysis.py`, `timer_analysis.py` (pure
   judgements their harnesses and tests import): libraries, no command.
+- `tools/qt_garbage_census.py`: which Qt objects only Python's collector would end, with type, count, where each was
+  made and what holds it (R-318). A pytest plugin: `-p tools.qt_garbage_census` with `--qt-garbage-out FILE.json`, on
+  named test files; it slows a test two to ten times. `--qt-garbage-provoke` really collects on a worker instead. Tests
+  that forbid `gc.collect()` fail under it.
 - `tools/preflip_pack.py`: the pre/after-flip matrix over the invisible live check (`--list` prints rows and time,
   starts nothing; `--name`, `--rows`, `--compare BASELINE`, `--compare-only OLD NEW`); lead only; baselines in
   `tools/baselines/preflip/`.

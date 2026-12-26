@@ -174,8 +174,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        every preset): one place from every side since the fifth, ice with light in it since the sixth. What is missing
        is form (few thick floes that hang down, not a flat cracked field), the mock's fall of light away from the sun
        (the lead's own number flattened it), and pale clear lumps instead of blue stones. The seventh, the same
-       builder's, has the form (great floes laid by hand, 26 Dec) and goes on with calm faces, a sun that blazes, shafts
-       out of the gaps, lumps and trails. Verdicts, numbers and order: `AUDIT.md` and `BRIEF_round_seven.md` in
+       builder's, is one place at last, from every angle (Visual Auditor 5 of 10, before 4), but leaves open water
+       between its floes and nothing before the sun; the eighth closes the ceiling first and stops for the lead's look,
+       then the shafts from its leads, disturbed water round the lumps, currents. Verdicts, numbers and order:
+       `AUDIT.md` and `BRIEF_round_seven.md` in
        `.claude/worktrees/agent-a40fcb30a7cf1f6e4/.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_six`,
        the look at the form in `20261226_whole_scene_seven` beside it; the operator's words to the builder of round
        three: `AUDIT.md` in `20261226_whole_scene_three` in
@@ -197,12 +199,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [x] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
            preparation needs (ABI 92, 26 Dec: a cold first start of Rain Slick holds the window 49 ms, before 335).
            What its audit asked before the first list is in main too (ABI 93, 26 Dec).
-    3. [ ] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
-       6), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut). With it
-       the compile threads' priority, normal today (`JobService`'s `PrimeThread`): beside a playing Visualizer a list
-       that compiles made 80 of 3,700 frames late (26 Dec). A list's recipe wants the lowest that still ends, what a
-       card waits for stays as it is, and a thread that holds a lock of the driver may not starve the render thread:
-       measured both ways.
+    3. [~] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
+       6), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut). Built
+       26 Dec (ABI 94, `worktree-agent-acb7001e9227d3ad9`), its proof is running. The compile threads keep their usual
+       priority: at the lowest one a list made as many frames late beside a playing Visualizer (68 and 68 of some 3,300,
+       before 68 and 85).
     4. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
        every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
        after; the picture stays the same.
@@ -233,11 +234,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            Left before the next public release, in the page's eight steps: the whole list on an idle machine (36
            minutes, the lead's, last of all because every change of the core makes it stale), then `--check` in the
            release build.
-    7. [ ] [A Qt object is never ended by a background thread](Docs/Tasks/SideDefects.md#qt-ends-on-a-worker) (26 Dec).
+    7. [x] [A Qt object is never ended by a background thread](Docs/Tasks/SideDefects.md#qt-ends-on-a-worker) (R-318, in
+           main since 26 Dec): six groups of the app's objects had no owner, and three older ones; a test names the
+           next.
     8. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
     1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
-    2. [ ] The searching job for damaged files (the same page, E1): before the core ships in every product with step 5.
+    2. [ ] The searching job for damaged files (the same page, E1; a builder since 26 Dec): before the core ships in
+           every product with step 5.
     3. [ ] Quiet evenings.
     4. [ ] One fixed level of every song for the Visualizers.
     5. [ ] [FFmpeg leaves all
