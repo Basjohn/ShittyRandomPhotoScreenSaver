@@ -459,12 +459,23 @@ TEST(the_waveform_has_the_lowest_and_the_highest_value_of_every_place)
     for (const Sound &part : { whole(44100, 0, 0.1), whole(96000, 0.1, 5), whole(48000, 5, 9) })
         file = joined(file, makeFlac(part, marks));
     check(measured(file, kPlaces), 9);
-    // Of one that breaks off, the rest is silent: the seek bar is as long as the file says.
-    Bytes broken = wavOf(48000, 2, ramp(48000, 0, 10, 10));
+    // Of a FLAC that breaks off, the rest is silent: the seek bar is as long as its description says.
+    Bytes broken = makeFlac(whole(48000, 0, 9), marks);
+    broken.resize(broken.size() / 2);
+    Reason reason;
+    const auto track = openTrack(broken, reason);
+    CHECK(track != nullptr);
+    const double heard = double(readOn(*track).size() / track->format().frameBytes()) / (9 * 48000);
+    CHECK(heard > 0.2 && heard < 0.8);
+    const Measurement cut = measured(broken, kPlaces);
+    CHECK(cut.trouble.failed());
+    check(cut, 9, heard);
+    // A WAV is as long as the sound in it, whatever it claims, and so is its waveform.
+    broken = wavOf(48000, 2, ramp(48000, 0, 10, 5));
     broken.resize(broken.size() / 2);
     const Measurement found = measured(broken, kPlaces);
     CHECK(found.trouble.fault == Fault::CutShort);
-    check(found, double(found.frames) / 48000, 5.0 * 48000 / double(found.frames));
+    check(found, 5);
 }
 
 TEST(a_damaged_song_is_measured_as_it_is_heard)

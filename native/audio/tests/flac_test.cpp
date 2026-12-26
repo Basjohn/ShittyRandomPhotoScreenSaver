@@ -556,6 +556,61 @@ TEST(flac_a_jump_stays_in_front_of_another_kind_of_sound)
     }
 }
 
+TEST(flac_streams_put_together_without_descriptions_are_parts_too)
+{
+    // The first one was cut out of a longer stream, so it counts higher than the one behind it ever does.
+    const Sound first = makeLoud(44100, 2, 16, 5 * 4096 + 700), second = makeLoud(44100, 2, 16, 3 * 4096, 2);
+    Bytes file;
+    size_t border = 0;
+    for (const auto &[sound, number] : { std::pair { &first, 10000 }, std::pair { &second, 0 } }) {
+        border = file.size();
+        const std::vector<Piece> pieces = framesOf(encode(*sound, { .blockSize = 4096 }));
+        for (size_t i = 0; i < pieces.size(); ++i)
+            append(file, renumbered(pieces[i], uint64_t(number) + i, false));
+    }
+    for (const auto &[sound, place, behind] : { std::tuple { &first, size_t(0), border }, std::tuple { &second, border, size_t(0) } }) {
+        const Case at("the one at byte " + std::to_string(place));
+        Reason reason;
+        const auto track = openTrack(file, reason, place);
+        CHECK(track != nullptr);
+        CHECK_SAME(track->frames(), sound->frames());
+        checkBytes(readOn(*track), sound->stored(), 4, "the stream");
+        CHECK(!track->ending().failed() && track->gaps().empty());
+        CHECK_SAME(track->next(), uint64_t(behind));
+        track->seek(3000);
+        checkBytes(readOn(*track), slice(sound->stored(), 4, 3000, sound->frames()), 4, "after a jump");
+    }
+}
+
+TEST(flac_a_jump_finds_no_other_end_than_the_way_there_did)
+{
+    // A single frame of another kind, and behind it a stream that counts from anywhere. Nothing proves that the frame is
+    // whole, so it is damage. Once the stream behind it is known, its bytes end where that one begins.
+    const Sound first = makeLoud(44100, 2, 16, 8 * 4096), single = makeLoud(48000, 1, 16, 4096), other = makeLoud(32000, 1, 16, 3 * 4096);
+    const Bytes front = makeChangingFlac({ first, single }), whole = makeChangingFlac({ first, single, first });
+    Bytes file = front;
+    const std::vector<Piece> pieces = framesOf(encode(other, { .blockSize = 4096 }));
+    for (size_t i = 0; i < pieces.size(); ++i)
+        append(file, renumbered(pieces[i], 500 + i, false));
+    file.insert(file.end(), whole.begin() + ptrdiff_t(front.size()), whole.end());
+    Reason reason;
+    const auto track = openTrack(file, reason);
+    CHECK(track != nullptr);
+    const Bytes straight = readOn(*track);
+    checkBytes(slice(straight, 4, 0, first.frames() - 441), slice(first.stored(), 4, 0, first.frames() - 441), 4, "the first sound");
+    const int64_t frames = track->frames();
+    const uint64_t next = track->next();
+    CHECK_SAME(next, uint64_t(front.size()));
+    CHECK(track->ending().fault == Fault::Damaged);
+    for (const int64_t jump : { int64_t(9000), int64_t(0) }) {
+        track->seek(jump);
+        checkBytes(readOn(*track), slice(straight, 4, jump, first.frames()), 4, "after a jump");
+        CHECK(track->ending().fault == Fault::Damaged);
+        CHECK_SAME(track->frames(), frames);
+        CHECK_SAME(track->next(), next);
+    }
+}
+
 TEST(flac_damage_in_front_of_another_kind_of_sound_costs_nothing_else)
 {
     const Sound first = makeLoud(44100, 2, 16, 8 * 4096), other = makeLoud(48000, 1, 16, 40000);
