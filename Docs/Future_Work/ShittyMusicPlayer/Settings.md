@@ -198,12 +198,14 @@ the player's side with its first tab in step 7, and the standalone player's Sett
   Position: after Widgets in Dashboard; first in the SMP profile (§9 priority order). The tab is absent (not hidden)
   when unavailable, and the remembered tab index maps through keys, so its absence never shifts another tab.
 - [ ] **Pills (one open editing path, Steam-style buckets inside each, closed by default, one open per level):**
-  `Playback` (device, mode, buffers, fades, crossfade, resume), `Audio` (ReplayGain, EQ, dither, resampler, the
-  audio-path readout), `Library` (roots, scan policy, identity/rescan rules, missing-file handling, duplicates),
-  `Artwork` (precedence per §15, cache size, the opt-in fetch and the opt-in store-to-folder), `Integrations`
-  (Media provider selection for SMP, outbound SMTC, media keys, toasts in the SMP profile only), `Advanced` (DB
-  location/backup/restore/export, diagnostics). The pill persists through `project_settings_bucket_context` like the
-  Widgets tab's `subtab_id`; the registry's single `pill_of` replaces any if/elif.
+  `Playback` (device, mode, buffers, fades, crossfade, resume), `Audio` (ReplayGain, EQ, Night Mode, Vocal Boost,
+  dither, resampler, the audio-path readout; Night Mode and Vocal Boost say here whether they are [offered as a
+  lamp](04_Full_Player_Mock_2026-11-11.md#2-the-operators-annotations-as-requirements) by the controls), `Library`
+  (roots, scan policy, identity/rescan rules, missing-file handling, duplicates), `Artwork` (precedence per §15, cache
+  size, the opt-in fetch and the opt-in store-to-folder), `Integrations` (Media provider selection for SMP, outbound
+  SMTC, media keys, toasts in the SMP profile only), `Advanced` (DB location/backup/restore/export, diagnostics). The
+  pill persists through `project_settings_bucket_context` like the Widgets tab's `subtab_id`; the registry's single
+  `pill_of` replaces any if/elif.
 - [ ] **UX rules (existing patterns, `Docs/Architecture/Settings_Theme_Architecture.md`):** one-sentence intros and
   tooltips for the rest; Title Case controls, ALL CAPS short tags; the theme's material and connector rails; no
   hidden value-owner widgets (values in the section-lazy cache, AC-01); no backend, COM, SQLite or device touched by

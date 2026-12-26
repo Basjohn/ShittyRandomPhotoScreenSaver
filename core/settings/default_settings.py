@@ -1379,6 +1379,8 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
                                     'extruded_bubble_veils': 0.0,
                                     'extruded_bubble_wake_tint': 0.0,
                                     'extruded_bubble_wake_trails': 0.0,
+                                    'extruded_bubble_trail_opacity': 1.0,
+                                    'extruded_bubble_soft_tails': 0.0,
                                     'extruded_bubble_water_colour': [8, 20, 41, 255],
                                     'extruded_spectrum_adaptive_sensitivity': False,
                                     'extruded_spectrum_agc_strength': 0.34,

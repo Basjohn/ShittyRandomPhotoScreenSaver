@@ -242,6 +242,7 @@ uniform float uBeadScatter;    // 0 single-file chains .. 1 loose plumes widenin
 uniform float uStreamWander;   // Stream Wander: how far moving water carries a chain off its line (0: none)
 uniform vec4 uBirthFloor;      // the ground the chains rise from: its height, its rise along x and z, and over what height they come in (0: no ground)
 uniform vec4 uBirthEdge;       // where that ground ends: how far in the world's middle lies from its far edge, how that runs along x right and left of it, how far it goes toward the home view
+uniform vec3 uBeadsUnderIce;   // the ice scene: the height from which a chain fades and that where it is gone; how wide a bead is seen at most, its radius at one unit off (0: no ice scene)
 uniform float uLaneCount;      // how many lanes there are
 uniform float uStreamLanes;    // 0 chains wherever their inlet falls .. 1 gathered into a few lanes near the stream's axis
 uniform float uParticleSpread; // free chains and snow only: 1.0 original physical width
@@ -265,6 +266,12 @@ uint beadHash(uint x) {
 }
 float beadRandom(int index, uint salt) {
     return float(beadHash(uint(index) * 0x9e3779b9u ^ salt * 0x85ebca6bu) & 0xffffffu) / 16777215.0;
+}
+// A bead that comes near the eye is drawn smaller about its middle, the more the nearer, as the scene's bubbles are
+// (``extruded_bubble_shelf.held_small``): it stays a bead and never becomes a faint ring round the eye.
+float beadHeld(vec3 p, float radius) {
+    float much = radius / max(length(p - uEye) * uBeadsUnderIce.z, 1e-4);
+    return radius * pow(1.0 + much * much * much, -1.0 / 3.0);
 }
 // Over the ledge the chains gather into a few columns, near and far from one another, some full and some thin
 // (as many as Lane Count says, up to these).
@@ -420,6 +427,11 @@ void beadInstance() {
             }
             vOpacity *= mix(gap, 1.0, foot);
         }
+        if (uBeadsUnderIce.z > 0.0) {            // gone before it reaches the floes, and before the eye as the lumps are
+            vOpacity *= 1.0 - smoothstep(uBeadsUnderIce.x, uBeadsUnderIce.y, p.y);
+            vOpacity *= smoothstep(3.0, 6.0, -(uWorldToView * (p - uEye)).z);
+            px = beadHeld(p, px);
+        }
         aSphere = vec4(p, px);
         aExtra = vec2(beadRandom(chain * 977 + k, 12u), 3.0); // stable environment-lit micro-glass
         return;
@@ -484,6 +496,7 @@ void beadInstance() {
                    * uBeadSize * (1.0 - 0.5 * along_ / reach);
         // A trail's stream reads as glass beads (the goals' columns): larger, with a few larger still.
         if (shape.x > 0.5) size *= mix(1.6, 2.6, beadRandom(seed, 27u)) * (beadRandom(seed, 28u) > 0.9 ? 1.6 : 1.0);
+        if (uBeadsUnderIce.z > 0.0) size = beadHeld(p, size);
         // Front = near the former source (along_/reach = 0). The dissolve walks down the remaining tail.
         float tail = along_ / reach;
         float ends = trailed ? trailEnds : smoothstep(0.0, 0.08, tail) * (1.0 - smoothstep(0.85, 1.0, tail));
@@ -646,6 +659,7 @@ uniform float uFocus;         // the bubbles' near defocus (shared): a blurred b
 uniform float uAperture;
 uniform float uNearCoc;
 uniform float uNearMax;
+uniform float uTrailOpacity;  // Trail Opacity: how much of each veil shows (its beads have their own)
 """ + SCENE3D_SPHERES_VERTEX_GLSL + _WAKE_PATH_GLSL + """
 const int SEGMENTS = """ + str(TRAIL_SEGMENTS) + """;
 out vec2 vAcross;             // across the veil (-1..1), along it (0 at the bubble .. 1)
@@ -665,7 +679,7 @@ void main() {
     float seed = trailHash(ebWake[base + 4] * 0.618034 + 0.17);
     float fade = retirement < 0.0 ? 1.0 : 1.0 - retirement;
     // A newborn trail grows out of its bubble as the bubble moves away (never popping in at full length).
-    vStrength = trailed * alpha * fade * (0.7 + 0.3 * trailHash(seed * 7.1)) * min(1.0, uTrails * 1.5)
+    vStrength = trailed * alpha * fade * (0.7 + 0.3 * trailHash(seed * 7.1)) * min(1.0, uTrails * 1.5) * uTrailOpacity
               * smoothstep(0.0, 2.0 * nominal, trailLength);
     vec3 bubble = uWorldToView * (vec3(ebWake[base], ebWake[base + 1], ebWake[base + 2]) - uEye);
     vBlur = min(sceneNearCircle(-bubble.z - r, uFocus, uAperture, uNearCoc), uNearMax);

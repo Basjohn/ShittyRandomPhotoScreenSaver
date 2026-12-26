@@ -256,6 +256,7 @@
         ],
         "extruded_bubble_small_size": 0.615071283095723,
         "extruded_bubble_smoothing": 0.4528832630098452,
+        "extruded_bubble_soft_tails": 0.0,
         "extruded_bubble_softness": 0.19093406593406562,
         "extruded_bubble_sparkle": 1.2,
         "extruded_bubble_stream_direction": [
@@ -276,6 +277,7 @@
         "extruded_bubble_surface_style": "Ripples",
         "extruded_bubble_sustained": 0.6,
         "extruded_bubble_sway": 0.25,
+        "extruded_bubble_trail_opacity": 1.0,
         "extruded_bubble_veils": 0.17445054945054936,
         "extruded_bubble_wake_tint": 0.6,
         "extruded_bubble_wake_trails": 0.3740665308893414,

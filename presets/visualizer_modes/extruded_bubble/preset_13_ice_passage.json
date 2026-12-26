@@ -55,17 +55,19 @@
           50
         ],
         "extruded_bubble_bead_chains": [
-          0,
-          0
+          2,
+          3
         ],
         "extruded_bubble_large_size": 1.8,
         "extruded_bubble_small_size": 1.25,
-        "extruded_bubble_bead_size": 0.5,
-        "extruded_bubble_bead_scatter": 0.4,
+        "extruded_bubble_bead_size": 1.3,
+        "extruded_bubble_bead_scatter": 0.08,
         "extruded_bubble_stream_lanes": 0.0,
         "extruded_bubble_lane_count": 12,
-        "extruded_bubble_stream_wander": 0.0,
-        "extruded_bubble_wake_trails": 0.65,
+        "extruded_bubble_stream_wander": 0.4,
+        "extruded_bubble_wake_trails": 0.4,
+        "extruded_bubble_trail_opacity": 0.15,
+        "extruded_bubble_soft_tails": 0.65,
         "extruded_bubble_wake_tint": 1.0,
         "extruded_bubble_doublets": 0.0,
         "extruded_bubble_size_variety": 1.0,

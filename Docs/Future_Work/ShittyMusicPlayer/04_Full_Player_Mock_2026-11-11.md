@@ -13,6 +13,8 @@ owns the order and SMP awaits renewed operator admission.
 - [1. Layout of the mock](#1-layout-of-the-mock)
 - [2. The operator's annotations, as requirements](#2-the-operators-annotations-as-requirements)
 - [3. Where each requirement lands in plan 02](#3-where-each-requirement-lands-in-plan-02)
+  - [3.1 What the app already has for it (the lead's look through the code, 26
+    December)](#31-what-the-app-already-has-for-it-the-leads-look-through-the-code-26-december)
 - [4. The lead's UX adjustments (proposals, kept apart from the operator's
   requirements)](#4-the-leads-ux-adjustments-proposals-kept-apart-from-the-operators-requirements)
 - [5. Material direction (against the example image)](#5-material-direction-against-the-example-image)
@@ -100,6 +102,16 @@ Each line is the annotation's meaning; the quoted words are the operator's.
   experience everywhere."
 
 - Later: two quick clicks on Shuffle open ["Shuffle By"](Library.md#54-shuffle-by) (operator, 24 December).
+- **NM and VB, two small lamps** (operator, 26 December): Night Mode and Vocal Boost are each two letters with a small
+  LED behind them, by the controls, likely near Shuffle. A click switches the effect and the LED lights up in the
+  theme's own colour for "on". Whichever is disabled in the options is not drawn at all: "we like to keep the UI
+  clean".
+  - *The lead's part of it:* off is a hollow ring and on a filled, softly glowing one, so it is never told by colour
+    alone. It fades and never blinks. The tooltip says the whole name, on or off, and what it does; each has a key. The
+    LED answers the click at once, the sound follows within a second. Switching the option off switches the effect off
+    too, so nothing works unseen. The two act on what our own player plays, so with Spotify or a browser as the source
+    they are not drawn. VB comes only if the trial of [Vocal
+    Boost](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#speakers-upmixing-and-headphones) goes well.
 
 **Whole window**
 - R15. All backgrounds inherit the surface material and theme colours.
@@ -118,6 +130,49 @@ Each line is the annotation's meaning; the quoted words are the operator's.
 | R11 Track Information | 5.2 artwork and metadata, 16 | Alignment swap as in Now Playing (side flip and one text group). |
 | R12-R14 transport bar | 4 playback phase, 14 Settings tab with pills | `MediaSeekBar.qml` is already one shared component. |
 | R15-R16 materials and colours | 8.2, 15 icon and artwork rules | The widget material system (Card_Surface_Materials.md) and semantic theme tokens. |
+
+### 3.1 What the app already has for it (the lead's look through the code, 26 December)
+
+The player takes what is there before anything new is drawn. Read in the code, nothing was built or run for it.
+
+**Ready to use as it is**
+
+| For the player | What is there |
+|---|---|
+| Tabs and row actions that come with the pointer (A3, A11) | `HoverGlyphReveal.qml`, the one fade of all cards |
+| Previous, play, next | `MediaTransportBar.qml` and `MediaTransportGlyph.qml`, drawn in two places already |
+| Artwork that changes softly | `ArtworkFadeImage.qml` |
+| Panes in the theme's material | `OverlayCard.qml`, `MaterialSurface.qml`, `ChildMaterialSurface.qml` |
+| Right-click menu | `ContextMenu.qml`; it takes its entries and colours from outside |
+| Snapping while a panel is moved or sized | `rendering/custom_layout_contract.py`; Edit and the Arrange page share it |
+| The desktop window: frame, moving, sizing, Windows snap | `EditorShell.qml` and `EditorWindowSurface`, under both Studios |
+
+**There, but it needs work first**
+
+- **Seek bar** (`MediaSeekBar.qml`): it jumps where the button is let go. Nothing shows while dragging, no time is
+  shown, and the keyboard does not reach it. Our own player also knows its place exactly, so the bar can move smoothly.
+- **Volume:** it is written inside the Media card, upright only. It becomes a part of its own that also lies flat.
+- **Track information** (`MediaMetadataColumn.qml`): title, artist and album, but no format line.
+- **Small controls of the Studios** (button, chip, menu, icon, focus ring): they take only colours from their window, so
+  the player's window can feed them the widget theme. The Studio's slider is tied to its edits and is not taken over.
+  Its search field has the right behaviour (Esc empties it, a cross clears it) but is written inside one panel.
+- **Lists:** Friend Pulse shows one set of rows as a list or a grid, which is what the Library needs. It is made for a
+  few dozen rows; the Library needs rows that are reused and read page by page.
+- **Snapping of the parts inside a card** is written inside `CustomLayoutOverlay.qml`, against section 8's rule that
+  snapping stays reusable. A10 needs it, so it moves out beside the shared snapping, once, for both.
+
+**Missing**
+
+- The track table: columns that are sized, sorted and chosen, with several rows selected at once.
+- Dragging songs: into another order, onto a playlist, from the desktop.
+- The A to Z strip.
+- The section tree itself, with edges that are dragged.
+- **The keyboard.** No control on our cards can be reached with it, which suits a screensaver and not a player on the
+  desktop. It goes into each shared part as the player takes it over, and the cards stay as they are.
+
+**Order that follows from it:** the track table first, since it is the largest piece, everything else stands around it
+and it decides whether a large library feels quick; then the section tree; then the parts above as each panel needs
+them.
 
 ## 4. The lead's UX adjustments (proposals, kept apart from the operator's requirements)
 
@@ -141,15 +196,36 @@ Each is a proposal for the operator to accept or strike; none changes plan 02's 
   designed.
 - A6. **Queue header carries the count and a view menu** ("Playing Queue (12)" with a list-options glyph, as the
   material example shows); the mock's plain "Playing Tracks" loses both.
-- A7. **Edit mode affordance (R3).** Entering SMP Edit shows each section's handles and a swap target on drag,
-  with the same handle sizes and guides as ordinary Edit, and a "Reset Layout" in the Edit bar. The Transport is a
-  section like any other and can go to the top or a side (operator, P4 in section 7); only the order of the
-  buttons inside its transport cluster (previous, play/pause, next) stays fixed, since muscle memory matters more
-  than freedom there. The contract route is section 8.
+- A7. **Edit mode affordance (R3).** Entering SMP Edit shows each section's handles and a swap target on drag, with the
+  same handle sizes and guides as ordinary Edit, and a "Reset Layout" in the Edit bar. The Transport is a section like
+  any other and can go to the top or a side (operator, P4 in section 7); only the order of previous, play/pause and next
+  stays fixed, since muscle memory matters more than freedom there. Everything else in it can be shown, hidden and moved
+  (A10). The contract route is section 8.
 - A8. **Minimum sizes and collapse order.** When the window narrows, panes collapse in a stated order (Track
   Information first, then the left pane to a strip, then the queue to an overlay), never by clipping text.
 - A9. **Keyboard and accessibility.** Every glyph-only control has a tooltip and a key; the Tracks table is fully
   keyboard-navigable (type-ahead jumps, Enter plays, Menu key opens the track menu).
+- A10. **What stands inside a section is the user's choice, too** (operator, 26 December: the interface has to be very
+  customizable, since we are to surpass MusicBee, and "layout/UX is the biggest challenge"). Until then only whole
+  sections could be moved. Now each section names its parts in the registry of 8.4: for the Transport that is Shuffle,
+  Repeat, volume, favourite, queue, time, artwork, NM, VB and what comes later. Every part can be shown or hidden, and
+  moved to another place in its section, by drag in SMP Edit and as a plain list in Arrange. Hidden means not drawn, and
+  the others close up without a gap. The first layout shows few parts; "Reset Layout" brings it back.
+- A11. **Tabs for a panel with several purposes come only with the pointer and fade in gently** (operator, 26 December,
+  from a demo of three looks: "No one wants to read the word visualizer for half their lives"). The first such panel is
+  the mock's Visualizer, Lyrics and Artist Collage.
+  - *They are the hover controls the app already has* (operator, 26 December: "Most of our existing layout follows those
+    principals"), so they behave as those do and use the same part, `rendering/quick/qml/HoverGlyphReveal.qml`: nothing
+    at rest; when the pointer comes onto the panel all names fade in within .8 s, the one that is shown marked; after 3
+    s without the pointer on one of them they fade out in 1.4 s; on one of them they stay. No second timing is made for
+    the player.
+  - They lie over the upper edge of what is shown, so no strip stands empty and nothing moves. The keyboard brings them
+    out as well, and in SMP Edit they are always there.
+  - A panel with one purpose has no tabs. What is not shown does no work: a hidden Visualizer draws nothing, and comes
+    back where the music is.
+  - This makes a section hold one content or several, of which one is shown ([the
+    tree](Hosts.md#16a-smp-fullscreen-arrangement-operator-7-nov-2026-leads-design-proposal)). It is
+    not the wide dock model with floating panels, which stays out.
 
 ## 5. Material direction (against the example image)
 
@@ -250,7 +326,9 @@ its place), Transport, Search / Filter, Status. Each content declares, as data a
   vertical rail (left or right); the Visualizer as a tall pane, a wide strip or any rectangle (it is the real
   Visualizer card, which already renders at any aspect); Track Information stacked or side by side, with its
   alignment swap (R11); Navigation as a row or a rail;
-- its fold priority when the window is too small (plan 02 section 16A's order), and what it folds into.
+- its fold priority when the window is too small (plan 02 section 16A's order), and what it folds into;
+- its parts (A10): each with a name, whether it is shown at first, the places it may stand in, its smallest width, and
+  the option or the source without which it is not drawn.
 
 A section chooses its presentation from the rectangle it is given, by rule, so "controls on top or the side" and
 "the Visualizer thin and wide along the bottom" are ordinary results of moving a section, not special layouts.
@@ -292,9 +370,9 @@ P5 true.
   rule applies, so the same gesture made in SMP Edit and in Arrange's SMP section leaves the same stored tree
   (the parity harness pattern, extended). Arrange's existing sections are unchanged. On the SMP profile build,
   where the compositor's sections have nothing to show, the SMP section is Arrange's main section.
-- *Inside a section, the section's own rules.* The Visualizer section keeps its glyph row and its own view
-  gestures; Track Information keeps its alignment swap. SMP Edit moves and sizes sections; it does not reach
-  inside them.
+- *Inside a section, the section's own rules.* The Visualizer section keeps its glyph row and its own view gestures;
+  Track Information keeps its alignment swap. SMP Edit moves and sizes sections; of what is inside them it shows, hides
+  and moves the parts a section has named (A10), and nothing else.
 - *Proof owed when built:* the existing Edit suites (ordinary Edit, Arrange parity, Fullscreen Edit) run unchanged
   and green with SMP present and with SMP Edit entered; the widget layout record is byte-identical before and
   after any SMP Edit or SMP Arrange session, the section tree is byte-identical after any ordinary Edit or

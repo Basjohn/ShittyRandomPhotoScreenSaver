@@ -352,7 +352,7 @@ SHADING_RATES = {"shafts": "2x2", "backdrop": "2x1", "kelp_rock": "2x1"}
 
 def program(variant: tuple) -> dict:
     """The program for ``variant`` (``variant_of``: the scene's samples, the Kelp Habitat drawn, the bubbles clear;
-    "lanterns" while Abyssal Lanterns swim there, a trailing True while VRS is on, a trailing "upscale" while the
+    "lanterns" while Abyssal Lanterns swim there, "soft_tails" while bubbles have those, a trailing True while VRS is on, a trailing "upscale" while the
     whole-scene upscale is on, and "fsr" after it while FSR draws it, not DLSS)."""
     from rendering.gl_programs.extruded_bubble_program import TRAIL_SEGMENTS
     from rendering.gl_programs.extruded_bubble_shade_glsl import EB_FRAME_EDGE_SIZE
@@ -510,7 +510,12 @@ def program(variant: tuple) -> dict:
                            seen),
                transparent("trails", PassGeometry(qsb("eb_trails.vert"), topology="triangle_strip",
                                                   vertices=2 * (TRAIL_SEGMENTS + 1), instances="trail_instances",
-                                                  storage=(("EbWakes", "wakes"),)), (background,), look="_ice" if "dust" in flags else "")]
+                                                  storage=(("EbWakes", "wakes"),)), (background,), look="")]
+    tailed = "soft_tails" in flags
+    if tailed:
+        passes.append(transparent("soft_tails", PassGeometry(qsb("eb_soft_tails.vert"), topology="triangle_strip",
+                                                             vertices=2 * (TRAIL_SEGMENTS + 1), instances="soft_tail_instances",
+                                                             storage=(("EbWakes", "soft_tails"),)), (background,), look=""))
     if grid:                                                 # last, the nearest, where nothing sorts them
         passes.append(transparent("kelp_near", *kelp_near, look=""))
     passes += [TransparencyResolve("glass_resolve", GLASS),
@@ -569,10 +574,12 @@ def program(variant: tuple) -> dict:
                 # The drift window (``pack_drift_stream``), the record's ``drift_stream`` field.
                 ModeStream("drift_steps", "drift_stream", "storage", used="drift_stream_used")]
     streams += lantern_streams + dust_streams
+    if tailed:
+        streams.append(ModeStream("soft_tails", "soft_tails", "storage", used=used_field("soft_tails")))
     # The window's first serial travels for the route's own checks (``DriftRecordProjector``); no pass reads it.
     return {"passes": passes, "targets": targets, "streams": streams, "buffers": buffers, "images": images,
             "unread": ["drift_first_step"] + ([] if habitat else habitat_fields()) + ([] if lit else lantern_fields()) + _unread_ice(bool(frosted), bool(sheeted), bool(lumps), bool(dust))
-            + (["near_layer"] if clear else []) + ([] if shelf is not None else [SURFACE_FIELD])}
+            + ([] if tailed else ["soft_tails", used_field("soft_tails"), "soft_tail_instances"]) + (["near_layer"] if clear else []) + ([] if shelf is not None else [SURFACE_FIELD])}
 
 
 def variant_of(snapshot: Any) -> tuple:
@@ -593,6 +600,8 @@ def variant_of(snapshot: Any) -> tuple:
         base = (*base, f"shelf:{shelf}")
     if bool(parameter(parameters, "extruded_bubble_lanterns")):
         base = (*base, "lanterns")
+    if float(parameter(parameters, "extruded_bubble_soft_tails")) > 0.0:
+        base = (*base, "soft_tails")
     base = (*base, *ice_parts(parameters))
     # Box 2.3: the 3D Quality VRS toggle appends True only while on, so the full-rate variant is today's exactly (L).
     variant = (*base, True) if bool(parameters.get("scene3d_vrs", False)) else base

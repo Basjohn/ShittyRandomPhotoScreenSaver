@@ -104,6 +104,7 @@ class ExtrudedBubbleControls:
     size_variety: float = 0.6               # 0 all alike .. 1 strongly varied (biased small)
     doublets: float = 0.0                   # chance a birth rises already fused with a smaller companion (or two)
     wake_trails: float = 0.0                # share of bubbles trailing a wake of the water they pass through
+    soft_tails: float = 0.0                 # share of bubbles with a soft tail: their way is kept for its length
     columns: float = 0.0                    # 0..1 share of bubbles that rise in lines along the stream
     stream_lanes: float = 0.0               # SCENE: 0 whole inlet faces .. 1 births gathered toward the stream's axis
     bubble_spread: float = 1.0               # source-patch width; independent from Columns and particle width
@@ -537,8 +538,8 @@ class ExtrudedBubbleSimulation:
         self._wake_live: dict[int, tuple[float, ...]] = {}
         self._wake_retiring: dict[int, tuple[float, ...]] = {}
         self._wake_field = WakeField(2 * MAX_BUBBLES)   # trailing bubbles' wakes (live and retiring), by identity
-        self._wake_share = 0.0
-        self._wake_chosen: dict[int, bool] = {}
+        self._wake_share = (0.0, 0.0)
+        self._wake_chosen: dict[int, int] = {}          # 0 neither, 1 a soft tail alone, 2 a wake trail
 
     @property
     def time(self) -> float:
@@ -1708,17 +1709,18 @@ class ExtrudedBubbleSimulation:
                    amounts=amounts,counts=counts,chain_rows=chain_rows,direction=direction,across=across,
                    depth_axis=depth_axis,origin=origin)
 
-    def _wakes(self, dt: float, share: float) -> tuple[float, ...]:
+    def _wakes(self, dt: float, share: float, tails: float = 0.0) -> tuple[float, ...]:
         """Logical emitter identity survives compaction, fusion, pop and surface exit.
 
         Retiring wakes retain their last *own* physical world source, never rebind to the shell currently occupying
         the old GPU instance slot. The shader wipes each wake from the travel-facing head backwards over its life.
         A trailing bubble's path is the water it has passed through (``WakeField``), drifting on after it is gone.
+        One with only a soft tail (``tails``, the share of those) has its path kept too, and is marked as without a trail.
         """
         field = self._wake_field
         field.flow(dt, self._motion_phase)
-        if share != self._wake_share:                    # the trailing set is chosen once per Wake Trails value
-            self._wake_share, self._wake_chosen = share, {}
+        if (share, tails) != self._wake_share:           # the trailing sets are chosen once per value of the two settings
+            self._wake_share, self._wake_chosen = (share, tails), {}
         current: dict[int, tuple[float, ...]] = {}
         chosen_by_ident, retiring = self._wake_chosen, self._wake_retiring
         for b in self._bubbles:
@@ -1726,7 +1728,7 @@ class ExtrudedBubbleSimulation:
                 ident = b.ident
                 chosen = chosen_by_ident.get(ident)
                 if chosen is None:
-                    chosen = chosen_by_ident[ident] = wake_trails(ident, share)
+                    chosen = chosen_by_ident[ident] = 2 if wake_trails(ident, share) else int(wake_trails(ident, tails))
                 trailing = ident in field                # kept current below rather than asked again
                 if not chosen and not trailing:
                     # Most bubbles trail no wake: the same record the branches below end in, built directly.
@@ -1744,7 +1746,7 @@ class ExtrudedBubbleSimulation:
                 if trailing:
                     field.follow(ident, head, b.visual_radius, dt, max(4.0 * b.radius, 0.1 * WORLD_UNIT))
                     current[ident] = (b.x, b.y, b.z, b.visual_radius, ident, -1.0, b.alpha, b.radius,
-                                      1.0, *field.record(ident, head))
+                                      1.0 if chosen == 2 else 0.0, *field.record(ident, head))
                 else:
                     current[ident] = (b.x, b.y, b.z, b.visual_radius, ident, -1.0, b.alpha, b.radius,
                                       *_NO_WAKE_PATH)
@@ -1787,7 +1789,7 @@ class ExtrudedBubbleSimulation:
                                       self._flash, direction, speed, self._drift_shown, self._emission,
                                       self._breath.sustain,
                                       self._travel, self._rays, self._shimmer, self._motion_phase,
-                                      self._wakes(dt, controls.wake_trails), self._passage, self._chain_activity,
+                                      self._wakes(dt, controls.wake_trails, controls.soft_tails), self._passage, self._chain_activity,
                                       self._drift_log.families, self._drift_log.steps,
                                       chain_drive=self._chain_drive, drift_knots=self._drift_log.knots,
                                       particle_travel=self._particle_travel,

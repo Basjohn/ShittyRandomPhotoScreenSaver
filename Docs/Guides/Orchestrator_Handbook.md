@@ -6,20 +6,22 @@ which two usage cut-offs, a session change and duplicated historical-bug numbers
 
 ## 1. Roles and roster
 
-**Current roster (operator, 23 Dec 2026; supersedes every earlier roster, slot table, cap and provider below until the
-operator changes it).** The lead orchestrates, plans deep and reviews critically: it reads every branch against the
-operator's own words, sends what needs an audit and relays the findings, and decides what merges and when, with the last
-say after the operator. It builds nothing a builder can, but small fixes, debugging and research into errors, problems
-and proposals are its own. Beside it:
-- **Two builders, no more**, each in its own worktree: one for SMP, one for visual and general work. Auditors and runs
-  do not count against the two. **A new task in a slot goes to a fresh successor** with a short brief and the last one's
-  handover page (operator: "For changing tasks though on the same builder we should be using successors as you know");
-  corrections to its own task stay with the builder that did it. A third runs only to end what it holds, or on the
-  operator's word;
-- **a third slot for code only,** for the week after 25 Dec 2026 (operator, 24 Dec: "Yes, keep it"): code and audit
-  work, no 3D tests and no captures ("which is what really eats away in the background of system resources"). What draws
-  in 3D for it, the lead runs, one heavy job at a time as always;
-- **the Workhorse**: mechanical and well-bounded fixes, merges, test runs;
+**Current roster (operator, 23 Dec 2026, the team of three 26 Dec; supersedes every earlier roster, slot table, cap and
+provider below until the operator changes it).** The lead orchestrates, plans deep and reviews critically: it reads
+every branch against the operator's own words, sends what needs an audit and relays the findings, and decides what
+merges and when, with the last say after the operator. It builds nothing a builder can, but small fixes, debugging and
+research into errors, problems and proposals are its own. Beside it:
+- **Three at once, each in its own worktree** (operator, 26 Dec), from when the three helpers at work that evening have
+  ended their tasks:
+  - **one builder on extra effort** for the cores, C++ and complex tasks;
+  - **one builder on high effort** for everything else, visual work included;
+  - **the Workhorse, on high effort**: work with a clear design and a clear end, code included, and mechanical fixes,
+    merges and test runs. Its milestones are audited by another agent, or the lead reads them somewhat more carefully
+    than a builder's.
+- Auditors, captures and runs do not count against the three, and one heavy visualizer job runs at a time. **A new task
+  in a slot goes to a fresh successor** with a short brief and the last one's handover page (operator: "For changing
+  tasks though on the same builder we should be using successors as you know"); corrections to its own task stay with
+  the builder that did it;
 - **the Auditor**: reads diffs against the plan's invariants, never builds;
 - **the Visual Auditor** (it refutes each of its own findings on full-size crops and by measuring before it reports
   them): judges pictures the lead did not
@@ -38,12 +40,12 @@ only the last column changes.
 | Role | What it needs | Today |
 | --- | --- | --- |
 | Lead | the strongest reasoning there is, on extra effort, and a judge of pictures | Claude Opus 5.6 |
-| Builders of the cores | the strongest reasoning, on extra effort: C++ and the two cores, and nothing else (operator, 26 Dec) | Claude Opus 5.6 |
-| Builders of everything else, the visual slot included | the strongest reasoning, on high effort, or medium for a [small task](#4-audit-checklist-every-merge-an-audit-agent-only-where-the-risk-pays) (operator, 24 and 26 Dec) | Claude Opus 5.6 |
+| Builder of the cores and of complex tasks | the strongest reasoning, on extra effort: the two cores, C++ and what is as complex (operator, 26 Dec) | Claude Opus 5.6 |
+| Builder of everything else, visual work included | the strongest reasoning, on high effort, or medium for a [small task](#4-audit-checklist-every-merge-an-audit-agent-only-where-the-risk-pays) (operator, 24 and 26 Dec) | Claude Opus 5.6 |
 | Visual Auditor | a critical second pair of eyes beside the lead's, on high effort (operator, 26 Dec, for visual results of every kind, the Visualizers' included). On 22 Dec the operator found 80 % of a lighter model's report wrong, so it refutes its own findings and the lead checks them in the picture | Claude Sonnet 5.6 |
 | Auditor, the usual one | careful reading, on high effort: sensitive work, once it is built (operator, 26 Dec: they find slips well) | Claude Sonnet 5.6 |
 | Auditor of complex work | the strongest reasoning, on high effort: the cores and what is as complex, nothing else (operator, 26 Dec) | Claude Opus 5.6 |
-| Workhorse | exact work to a finished design, on medium effort | Claude Sonnet 5.6 |
+| Workhorse | strong at code, on high effort; its milestones audited by another agent, or read more carefully by the lead (operator, 26 Dec) | Claude Sonnet 5.6 |
 | One-time audit of the architecture | another strong model than the lead's, only when the operator asks | Claude Fable 5.2 |
 
 - **A changed level takes effect at the next successor,** never by interrupting a helper at work (operator, 25 and 26

@@ -295,7 +295,7 @@ def _drawing(size=_SIZE):
     fixture = evaluator.fixtures()[0].id
     base = {**dict(require_canonical_default("widgets.spotify_visualizer")), _P + "ice": True, _P + "bead_chains": (0, 0), _P + "wake_trails": 0.0}
 
-    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), shells=None, joined=None, turned=0.0, travel=None, **changes):
+    def draw(music: float, identity: int | None = 3, steps: int = clock.FROST_STEPS, sphere=(0.0, 0.0, 6.0, 1.3), shells=None, joined=None, turned=0.0, travel=None, beads=None, wakes=b"", **changes):
         """``shells``: (x, y, z, radius, identity) of several instead of the one; ``joined``: they are one body, and so far have
         its joins frozen."""
         revision = next(counter)
@@ -305,8 +305,10 @@ def _drawing(size=_SIZE):
         held = shells if shells is not None else () if identity is None else ((*sphere, identity),)
         rows = tuple(float(v) for x, y, z, r, who in held for v in (x, y, z, r, 1.0, 0.0, who, -1.0 if joined is None else 1.0))
         clusters = () if joined is None else (float(len(held)), *(float(k) if k < len(held) else -1.0 for k in range(3)))
-        state = replace(shown.logical.mode_state, bubbles=rows, clusters=clusters, wakes=b"", ice=(music, 0.0, 0.0, 1.0, float(steps), turned),
+        state = replace(shown.logical.mode_state, bubbles=rows, clusters=clusters, wakes=wakes, ice=(music, 0.0, 0.0, 1.0, float(steps), turned),
                         ice_ways=(), ice_joins=() if joined is None else (float(joined),) * 3)
+        if beads is not None:                                     # how far the chains of beads have, all of them there
+            state = replace(state, microbubble_travel=float(beads), chain_activity=1.0)
         if travel is not None:                                    # how far the stream has come
             state = replace(state, travel=float(travel))
         shown = replace(shown, logical=replace(shown.logical, mode_state=state))

@@ -454,3 +454,17 @@ host's and still open.
   keeps the music's own dynamics.
 - [~] Each is neutral to the last bit when it is off, warms up as the page on [the filters'
   memory](06_Audio_Core_Design.md#13-the-resampler-and-the-filters-memory) says, and has one row in Settings.
+- [ ] **Vocal Boost, small, off by default** (operator, 26 Dec: "A small boost will be interesting if it is reliable";
+  no AI model). First a trial, then the decision to build.
+  - *What studies say:* listeners like the voice [about 3 to 6 dB
+    louder](https://journals.sagepub.com/doi/full/10.1177/20592043221142712) than pop songs have it (2022, three online
+    tests, not everyone alike). For films, raising only the middle of a stereo sound by 3.8 dB [was judged better in
+    sound than the original](https://new.eurasip.org/Proceedings/Eusipco/Eusipco2015/papers/1570096395.pdf) by 13
+    listeners (2015, no training of any kind). Music was not tested there.
+  - *How:* surround already finds what both channels share, frequency by frequency. The boost lifts that share in the
+    voice's range only. It follows no loudness, stands behind the Visualizers' tap, and changes nothing at 0.
+  - *Where it must miss:* a mono song has no middle, there it can only be a gentle lift of the voice's range; a voice
+    spread wide gets little; a guitar, a snare or a synth in the middle rises with it.
+  - *Trial:* on stereo songs of unlike kinds, how much the voice gains against the rest, how much a wrong instrument
+    does, and what is added to the sound. The recorded songs here are mono, so others are needed, some with the voice
+    as a track of its own, which measures it without a guess. Heard by the operator before it is built.
