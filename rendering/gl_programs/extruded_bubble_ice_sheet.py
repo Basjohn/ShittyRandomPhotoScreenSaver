@@ -262,7 +262,7 @@ vec3 sunward(vec3 way, vec3 toSun) { float off = 1.0 - dot(way, toSun); return e
 _SHEET_SEEN_GLSL = f"""
 layout(binding = {SKIN_BINDING}) uniform sampler2D {SKIN_SAMPLER};
 """ + """
-const float SPREAD = 0.74, LENS = 3.2, THREADS = 7.5;                 // the light that spreads in the ice, that seen through it, its threads
+const float SPREAD = 0.66, LENS = 2.6, THREADS = 7.5;                 // the light that spreads in the ice, that seen through it, its threads
 const float ICE_ROUGH = 0.30, WATER_ROUGH = 0.10;           // how far the slopes of a place lean apart, that no pixel shows
 const vec2 SHEET_FAR = vec2(0.030, 0.005);                  // how much water stands before the ceiling, by the way to it
 const float SHEET_STEEP = 4.0, YOUNG = 0.035, SHEET_NONE = 2.4;             // (its size's own value where there is none: SHEET_INNER)
@@ -397,7 +397,7 @@ float iceColumns(vec3 ray, vec3 rayOrigin, float jitter) {
         if (below <= 0.1) continue;
         vec2 entered = meet.xz + (p.xz - meet.xz) * RISE / (RISE + below);
         vec4 light = sheetLight(entered);
-        float beam = mix(light.r, light.g, 0.75 * smoothstep(2.0, 15.0, below)), over = max(beam - 0.72 * light.b - 0.12, 0.0) * 1.5;
+        float beam = mix(light.r, light.g, 0.75 * smoothstep(2.0, 15.0, below)), over = max(beam - 0.72 * light.b - 0.12, 0.0) * 3.5;
         // The moving water over a lead gathers its light into many fine shafts that wander, with dark water between them: a wide
         // lead is no one beam.
         float fine = skyNoise2(entered * 5.6, vec2(-0.13, 0.11), uTime, 973u), many = skyNoise2(entered * 2.3, vec2(0.10, -0.06), uTime, 971u);
@@ -405,7 +405,7 @@ float iceColumns(vec3 ray, vec3 rayOrigin, float jitter) {
 #ifdef KELP_LIGHT_GRID
         over *= textureLod(uKelpShade, shadeAt(p, uLightPlace.xyz), 0.0).r;
 #endif
-        sum += (over * parts + 0.012 * light.b) * exp(-below * 0.075 - s * 0.045) * smoothstep(0.5, 4.0, s);
+        sum += (over * parts + 0.004 * light.b) * mix(0.10, 1.0, smoothstep(1.0, 11.0, below)) * exp(-below * 0.030 - s * 0.034) * smoothstep(0.5, 4.0, s);
     }
     vec3 toSun = normalize(vec3(uLightPlace.x, uShaftY, uLightPlace.z) - rayOrigin);
     return sum * STEP * (0.42 + 0.26 * exp(-3.2 * (1.0 - dot(ray, toSun))));
@@ -457,13 +457,13 @@ def iced_water(fragment: str) -> str:
     fragment = _put(fragment, "distance_ * (0.17 + 0.034 * distance_)", "distance_ * SHEET_FAR.x + distance_ * distance_ * SHEET_FAR.y")
     fragment = _put(fragment, "// Wavelets under the far sun:", "vec3 waveletSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) { return waveletSurface(hit, vec2(0.0), 1.0, medium, ray, footprint); }\n// Wavelets under the far sun:")
     veils = fragment[fragment.index("    if (uVeils > 0.0) {"):fragment.index("    if (uFloor.x > 0.0")]
-    fragment = _put(fragment, veils, "    if (uVeils > 0.0) colour += currents(ray, rayOrigin, basinMedium(ray, 0.0)) * uVeils * (1.0 - overhead) * uLightStrength;\n")
+    fragment = _put(fragment, veils, "    if (uVeils > 0.0) colour += currents(ray, rayOrigin, basinMedium(ray, 0.0)) * uVeils * (1.0 - overhead) * uLightStrength * (0.55 + 3.0 * min(shafts, 1.2));       // the folds are lit where shafts stand among them\n")
     fragment = _put(fragment, "    vec3 colour = basinWater(ray, rayOrigin, 1.0, shafts);\n",
                     "    vec3 colour = basinWater(ray, rayOrigin, 1.0, shafts);\n    float overhead = smoothstep(0.30, 0.55, ray.y);      // the surface and its ice hide what flows behind them\n")
     fragment = _put(fragment, "vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {",
                     _SHEET_PLACE_GLSL + ICE_BODY_GLSL + _CURRENTS_GLSL + _SHEET_SEEN_GLSL + "vec3 openWater(vec3 ray, vec3 rayOrigin, float detail, float shafts, out vec4 ice) {\n    ice = vec4(0.0);")
     fragment = _put(fragment, "    if (ray.y <= 0.015) return medium;\n",
-                    "    if (ray.y <= 0.015) return medium;\n    // The rays are added before the surface once: what stands between it and the eye is the water alone, and little of them.\n    medium = mix(basinMedium(ray, 0.0), medium, 0.30);\n    ice = sheetSeen(ray, rayOrigin, distance_, footprint, medium);\n    if (ice.a >= 1.0) return ice.rgb;\n")
+                    "    if (ray.y <= 0.015) return medium;\n    // The rays are added before the surface once: what stands between it and the eye is the water alone, and little of them.\n    medium = mix(basinMedium(ray, 0.0), medium, mix(0.30, 1.0, smoothstep(0.12, 0.016, ray.y)));\n    ice = sheetSeen(ray, rayOrigin, distance_, footprint, medium);\n    if (ice.a >= 1.0) return ice.rgb;\n")
     end = "vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65), medium);         // toward grey, as the kelp is seen\n}\n"
     return _put(fragment, end, end + """vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
     vec4 ice;
