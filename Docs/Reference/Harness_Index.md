@@ -495,6 +495,11 @@ the card edge).
   (`visualizer_live_check._prepare_profile`), `--setting DOTTED.KEY=JSON` goes through the copy's real `SettingsManager`
   and is read back. The runner reuses `visualizer_live_check.isolate_profile_paths` / `install_recorded_music` /
   `install_invisible_windows`.
+- **Three things a run does not say aloud** (26 Dec): the Visualizer is left out when its media card belongs to a
+  display that is not there (`visualizer suppressed` in the log; `--setting widgets.media.monitor=1` brings it to the
+  first one); a transition that is switched off in the profile is replaced by one that is on; and a picture asked for
+  while a transition runs is refused (`transition_work_pending`). What really ran is in `screensaver_perf.log`,
+  `stage=transition_resolved`.
 - **Steps** `AT:KIND:ARG`, AT seconds after the first reveal: `grab:LABEL` (the next frame the window renders, read back
   from its swap chain through QRhi on its render thread inside `afterRendering`, at the window's device pixels, on
   OpenGL and Vulkan; the image is made and encoded on a writer thread, and the step records `render_thread_ms`;

@@ -486,6 +486,7 @@ window is operator-only (probes never show visible windows).
 | `tools/default_pin_scan.py` | Lists test assertions that may copy today's canonical defaults. `[--summary]`. | ANY | stdout | `test_default_pin_scan.py` |
 | `tools/check_ui_parity.py` | Static parity checks for Settings UI widgets. `[PATH ...=ui/tabs] [--root DIR] [--skip PATH...]`. See Candidates. | ANY | stdout | |
 | `tools/pytest_qt_noenv.py` | Opt-in `QApplication` fixture: `-p tools.pytest_qt_noenv` for focused GL tests that own their storage. | LIB | none | 3 tests; TestSuite |
+| `tools/qt_garbage_census.py` | Which Qt objects only Python's collector would end, where each was made and what holds it. A pytest plugin: `-p tools.qt_garbage_census --qt-garbage-out FILE.json TESTS`; `--qt-garbage-provoke` collects on a worker instead. | ANY | the named JSON | `test_qt_objects_end_on_their_thread.py`; Harness_Index; R-318 |
 | `tests/studio_worker_probe.py` | Test-only helpers for Studio clip-worker lifetime: `-m tests.studio_worker_probe clip SETTINGS OUTPUT SECONDS \| parent READY_FILE [unbound] \| suspended READY_FILE [unbound]`. | LIB (tests) | `.ready` file | `test_studio_worker_lifetime.py` |
 
 ## 11. Linux (development, Debian WSL2 and CI; software rendering proves correctness, never performance)

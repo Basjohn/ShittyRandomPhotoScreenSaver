@@ -377,3 +377,14 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   `rendering.quick.visualizer.native_route` with 47 modules in one idle slice, some 0.8 s after the window is there: a
   fade that runs then jumps to its middle. Cure: its larger imports as steps of their own before it
   (`rendering.native.extruded_spectrum_values`, 70 to 100 ms, likewise). Owner: the lead.
+- [ ] **The opening transition drops one frame of 80 to 150 ms where the Visualizer joins (26 Dec).** In all four live
+  runs with Extruded Bubble, before and after the core's count alike, 0.9 to 1.0 s into the start's own transition, as
+  the Visualizer publishes its first frames; one of 300 to 480 ms follows at the transition's end, on a still picture.
+  Four runs without a Visualizer have no frame over 21 ms in that transition. Who holds the frame is not known yet.
+  Evidence: `.artifacts/evidence/native_core/core_count/20261226_live_bubble_*`. Fix: find it with the trace and let
+  that work wait for the transition's end. Owner: whoever takes the start next.
+- [ ] **Some tests of the core never run on Linux (26 Dec).** They name the Windows folder and the `.pyd` themselves
+  (`test_neon_*`, `test_waveform_cloth_mirror`, `_puddles`, `_smoke`, `test_extruded_bubble_ice`, `_lanterns` and a few
+  more: search `tests` for `"native_module"`), where `tests/_native_module.py` knows the platform's own.
+  `test_native_gl_warm.py` is mended; its nine live tests pass in Debian at the first try. Owner: the next builder with
+  a Linux run.

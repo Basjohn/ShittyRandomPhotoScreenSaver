@@ -280,8 +280,7 @@ def test_the_warmers_vertex_pairing_is_the_cores_own_answer():
 
 # -- the C++ warmer itself, on the built module (a child process each: the warmer is process-wide, its stop final) ----------
 
-from tests._native_module import MODULE_DIR as _MODULE_DIR  # noqa: E402
-_BUILT = sys.platform == "win32" and (_MODULE_DIR / "_srpss_native_core.pyd").is_file()
+from tests._native_module import BUILT as _BUILT, MODULE_DIR as _MODULE_DIR, NOT_BUILT as _NOT_BUILT  # noqa: E402
 
 
 def _child(scenario: str) -> dict:
@@ -289,7 +288,7 @@ def _child(scenario: str) -> dict:
     import subprocess
 
     if not _BUILT:
-        pytest.skip("no built module in release/native_module (only GitHub builds it)")
+        pytest.skip(_NOT_BUILT)
     done = subprocess.run([sys.executable, str(ROOT / "tests" / "native_gl_warm_child.py"), str(_MODULE_DIR), scenario],
                           cwd=ROOT, capture_output=True, text=True, timeout=600)
     assert done.returncode == 0, done.stderr[-2000:]
