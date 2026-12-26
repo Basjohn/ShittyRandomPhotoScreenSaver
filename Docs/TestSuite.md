@@ -1482,14 +1482,20 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
 - `tests/test_neon_lake_basin_mesh_bytes.py` — R-281: the basin mesh's float64 vertices and float32 upload bytes
   keep the digests the per-element Python build made, for eleven test-owned lattices (plain, band, painted corners,
   an L, scattered tiles at 60x40 and 180x120), and the marks stay every lattice point row after row.
-- `tests/test_native_core_pipelines.py` — ABI 92, GPU-free: one source file makes and creates every pipeline (read from
-  the source, so it runs without the module). On the built module, over Qt's Null backend: each state and binding a
-  driver compiles, changed alone, has a key of its own, and its recipe comes back from the bytes as the same pipeline;
+- `tests/test_native_core_pipelines.py` — ABI 92 and 93, GPU-free. Read from the source, so without the module: one file
+  makes and creates every pipeline; a mesh pass's is handed to the compile threads; only a driver that was asked can
+  have failed; a compile thread looks the device's functions up once, under the lock; a list never reaches a compile
+  thread's file (each with a changed copy as its control). On the built module, over Qt's Null backend: each state and
+  binding a driver compiles and the render pass, changed alone, have a key of their own, and the recipe comes back from
+  the bytes as the same pipeline; recipes from outside go all the way to a pipeline or are skipped with the reason
+  (another key, every word damaged, stages, capabilities, entry points and limits that are not the code's); an entry of
+  another shape is a TypeError; the preparer is its thread's own;
   the keys are the same in another process and are the BLAKE2b-256 of the bytes; bytes that are cut, longer, of another
   form or none are refused with the reason; a shader's name is its SPIR-V's hash; the core knows each of its own
   shaders; what a device does not give is told; notes come once for each who asked, uses by label whoever made the
   pipeline; what failed or has no recipe is only counted; the creates in flight; the salt changes the code and neither
-  the key nor the shader. When a list may compile: `tests/test_native_core_jobs.py`.
+  the key nor the shader. When a list may compile, and what a stop, a failed compile and a dropped list leave:
+  `tests/test_native_core_jobs.py`.
 - `tests/test_neon_lake_brush_reach.py` — Neon Lake's brush over the presented frame of every shipped preset: all land
   on the authored grid is paintable; land drawn past the grid (continuation / far hills) is refused today (strict
   xfail on "every visible land point paintable", 1B.5 open).

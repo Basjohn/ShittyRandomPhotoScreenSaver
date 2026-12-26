@@ -4,12 +4,13 @@ it, and made again from the notes before anyone waits for it (``Docs/Tasks/Desig
 A recipe is bytes, and its key the BLAKE2b-256 of them: the same in every process on every machine. It names its shaders by
 their code (:meth:`Pipelines.code_name`), so whoever keeps a list keeps the packs beside it; the core finds its own shaders
 itself. :class:`Preparer` compiles in a process with nothing but a device, :meth:`Pipelines.submit` on the compile threads
-of a running window.
+of a running window. Both take a :class:`Listed`, and what a file did to it is told, never tried: it is skipped with the
+reason. Nothing here converts what it is given: the core refuses another type with a TypeError.
 """
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from types import ModuleType, TracebackType
 from typing import NamedTuple
 
@@ -19,7 +20,13 @@ ASKERS = ("window", "job", "twin", "list")
 #: How a recipe of a list can end, and before that ``waiting`` or ``running``.
 ENDS = ("made", "skipped", "failed", "dropped")
 
-Listed = tuple[bytes, Sequence[bytes]]
+class Listed(NamedTuple):
+    """One recipe to compile, as it was noted: ``recipe`` must be the bytes that ``key`` was made of. ``packs`` hold its
+    shaders (more do no harm; the core's own are in none)."""
+
+    key: bytes
+    recipe: bytes
+    packs: Sequence[bytes]
 
 
 class PipelineNote(NamedTuple):
@@ -44,15 +51,12 @@ class PipelineNotes(NamedTuple):
 
 
 class Prepared(NamedTuple):
-    """``skipped``: nothing was asked of the driver, and ``why`` says what this card or this core lacks."""
+    """``skipped``: nothing was asked of the driver, and ``why`` says what this card or this core lacks, or what is wrong
+    with the entry."""
 
     state: str
     ms: float
     why: str
-
-
-def _listed(recipes: Iterable[Listed]) -> list[tuple[bytes, list[bytes]]]:
-    return [(bytes(recipe), [bytes(pack) for pack in packs]) for recipe, packs in recipes]
 
 
 class RecipeList:
@@ -76,13 +80,13 @@ class Preparer:
     """A device to compile recipes on, one at a time, in a process without a window: after ``NativeCore.vulkan_instance``,
     on the thread that opens it. It may be killed at any moment; what it has compiled is the driver's."""
 
-    def __init__(self, module: ModuleType) -> None:
+    def __init__(self, module: ModuleType, null: bool = False) -> None:
         self._module = module
-        self.head: dict = json.loads(module.prepare_open())
+        self.head: dict = json.loads(module.prepare_open(null))
 
-    def prepare(self, recipe: bytes, packs: Iterable[bytes]) -> Prepared:
-        """``packs`` hold the recipe's shaders (more do no harm). The GIL is released while the driver works."""
-        return Prepared(*self._module.prepare_recipe(bytes(recipe), [bytes(pack) for pack in packs]))
+    def prepare(self, listed: Listed) -> Prepared:
+        """The GIL is released while the driver works."""
+        return Prepared(*self._module.prepare_recipe(listed))
 
     def close(self) -> None:
         self._module.prepare_close()
@@ -117,12 +121,12 @@ class Pipelines:
     def facts(self, recipe: bytes) -> dict:
         """``key`` (hex), ``kind``, ``backend``, ``shaders`` (``stage`` and ``code``), ``capabilities`` and what else it
         asks of a card; ValueError for bytes this core does not read (another form: the entry falls out of the list)."""
-        return json.loads(self._module.pipeline_recipe_facts(bytes(recipe)))
+        return json.loads(self._module.pipeline_recipe_facts(recipe))
 
     def code_name(self, pack: bytes) -> str:
         """The name recipes give the shader in ``pack``: ``hashlib.blake2b(spirv, digest_size=32)``, hex; ``""`` for bytes
         without one."""
-        return str(self._module.shader_code_name(bytes(pack)))
+        return str(self._module.shader_code_name(pack))
 
     def core_shader_names(self) -> dict[str, str]:
         """The core's own shaders by file; they are in no pack, and no list has to bring them."""
@@ -134,13 +138,14 @@ class Pipelines:
         ready; the recipes stay."""
         return json.loads(self._module.pipeline_head(int(device)))
 
-    def preparer(self) -> Preparer:
-        return Preparer(self._module)
+    def preparer(self, *, null: bool = False) -> Preparer:
+        """``null``: a harness's, on Qt's Null backend, which needs no card and asks no driver."""
+        return Preparer(self._module, null)
 
-    def submit(self, recipes: Iterable[Listed]) -> tuple[RecipeList | None, str]:
-        """``(recipe, packs)`` each, for the compile threads of one running window: they take one only while nothing of a
-        content's waits, and never with the last free thread. ``None`` with the reason where no window has two."""
-        ticket, why = self._module.recipe_list_submit(_listed(recipes))
+    def submit(self, recipes: Sequence[Listed]) -> tuple[RecipeList | None, str]:
+        """For the compile threads of one running window: they take one only while nothing of a content's waits, and never
+        with the last free thread. ``None`` with the reason where no window has two."""
+        ticket, why = self._module.recipe_list_submit(recipes)
         return (RecipeList(self._module, ticket) if ticket else None), str(why)
 
     def salt(self, number: int) -> None:

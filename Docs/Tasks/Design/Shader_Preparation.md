@@ -169,8 +169,9 @@ With these, mesh pipelines are prepared like the others (step 7's first box).
 
 ### Where the core differs from these words
 
-Built on 26 December as ABI 92; what Python calls is in `rendering/native/pipelines.py`. All six are given. These are
-the places where the app's side must not go by the words above:
+Built on 26 December as ABI 92, and changed by its audit as ABI 93; what Python calls is in
+`rendering/native/pipelines.py`. All six are given. These are the places where the app's side must not go by the words
+above:
 
 - **A label belongs to the item, not to the call that hands over a program** (`CompositeItem.label`). A second preset
   often keeps the program that stands and only changes its settings, and a transition's fields go to the core before its
@@ -182,11 +183,16 @@ the places where the app's side must not go by the words above:
   made, and each label's keys, each told once a process.
 - **A shader is hashed at its first use,** once a process and by its code, not when it is unpacked: a program built anew
   at every transition costs a look-up.
-- **The packs come with each recipe,** so a list of a hundred modes is never in memory as a whole, and the app decides
-  what it reads. A pack too many does no harm.
+- **An entry is its key, its bytes and its packs** (`Listed`), so a list of a hundred modes is never in memory as a
+  whole, and the app decides what it reads. A pack too many does no harm. Bytes that are not the key's are refused, so a
+  damaged file costs its entry and nothing else.
+- **The code decides, not the recipe:** what is asked of the card is read from the shaders that were found. A recipe
+  that says anything else of them is skipped, and so is one that no pipeline can be like.
 - **A list on a running app has a ticket** and is asked how far it is; it calls nobody. When its window goes it is
-  dropped, and says so: who still wants it gives it to the next window.
-- **A capability the core does not know is a skip** with its reason, never a try: a driver may crash on it.
+  dropped, and says so: who still wants it gives it to the next window. What it compiles is kept by the driver alone,
+  never in the core's own cache files.
+- **A capability the core does not know is a skip** with its reason, never a try: a driver may crash on it. "Skipped"
+  always means that no driver was asked, "failed" that one refused.
 
 ### What the first audit changed
 
@@ -202,9 +208,9 @@ driver.
 ## Steps
 
 - [x] The core's six, with step 7, each with its control (ABI 92, in main since 26 December).
-- [ ] [What its audit
+- [~] [What its audit
   asks](../NativeCoreOneBuild.md#step-7-mesh-pipelines-are-made-ahead-and-the-core-notes-and-remakes-its-pipelines) of
-  the core before the first list is handed over.
+  the core before the first list is handed over: written as ABI 93, not built yet.
 - [ ] The two lists and their one owner: read, joined, written, a changed head, an entry without its shader, a wrong
   mark. An index from a shader's hash to its pack, made where the packs are baked; what is in no pack the core finds
   itself. No graphics in its tests.

@@ -499,10 +499,8 @@ QRhiComputePipeline *FieldRecorder::pipelineFor(QRhi *rhi, const FieldRecipe &re
     for (const FieldBinding &b : d.bindings)
         key = (key ^ (quint64(b.binding) << 8 | quint64(quint8(bindingKind(b))))) * 1099511628211ull;
     for (int i = 0; i < m_pipeCount; ++i) {
-        if (m_pipes[i].key == key) {
-            pipelineUsed(m_pipes[i].pipeline.get(), &m_pipes[i].toldLabel);
+        if (m_pipes[i].key == key)
             return m_pipes[i].pipeline.get();
-        }
     }
     if (m_pipeCount >= kMaxPipelines)
         releasePipes();                      // bounded: a recorder keeps the shapes of the fields it records
@@ -524,7 +522,6 @@ QRhiComputePipeline *FieldRecorder::pipelineFor(QRhi *rhi, const FieldRecipe &re
     }
     Pipe &pipe = m_pipes[m_pipeCount];
     pipe.key = key;
-    pipe.toldLabel.clear();
     pipe.layout.reset(rhi->newShaderResourceBindings());
     pipe.layout->setBindings(layout.cbegin(), layout.cend());
     pipe.pipeline.reset(doorComputePipeline(rhi));
@@ -605,6 +602,8 @@ bool FieldRecorder::record(QRhi *rhi, QRhiCommandBuffer *cb, const FieldRecipe &
         QRhiComputePipeline *pipeline = pipelineFor(rhi, recipe, d, error);
         if (!pipeline)
             return false;
+        if (!pipelines.contains(pipeline))
+            out->pipelines.append(pipelineKey(pipeline));
         pipelines.append(pipeline);
         QByteArray key;
         key.append(reinterpret_cast<const char *>(&d.pack), sizeof(d.pack));

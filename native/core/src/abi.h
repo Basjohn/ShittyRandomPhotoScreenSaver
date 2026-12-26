@@ -519,4 +519,9 @@
 //    (recipe_list_submit, recipe_list_state, recipe_list_drop; a job service's state has "lists"). A mesh pass's
 //    pipeline is made ahead as every other's. pipeline_salt and pipeline_door_self_test (harness) take
 //    pipeline_prime_probe's place. A device's facts have spirv_capabilities. Backward compatible for a program.
-#define SRPSS_NATIVE_CORE_ABI 92
+// 93 (Docs/Tasks/NativeCoreOneBuild.md step 7's audit, 26 Dec): an entry of a list of recipes is (key, recipe, packs) in
+//    recipe_list_submit and prepare_recipe, refused when its bytes are not its key's; a recipe that is not made like a
+//    pipeline, or says of its shaders what their code does not, is skipped. A list compiles on a QRhi that keeps no
+//    file. A field's pipelines are told under a later label too. prepare_open(null_backend) (harness only). Backward
+//    compatible for a program.
+#define SRPSS_NATIVE_CORE_ABI 93

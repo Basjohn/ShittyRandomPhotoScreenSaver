@@ -26,7 +26,8 @@ namespace {
 constexpr quint32 kRecipeMagic = 0x52505253u; // "SRPR"
 constexpr qsizetype kNameBytes = 32;
 constexpr quint32 kSpirvMagic = 0x07230203u;
-constexpr quint32 kOpCapability = 17;
+constexpr quint32 kOpExtension = 10, kOpExtInstImport = 11, kOpMemoryModel = 14, kOpEntryPoint = 15,
+                  kOpCapability = 17;
 
 // ---------------------------------------------------------------------------------------------- a shader's name
 
@@ -34,6 +35,7 @@ struct ShaderCode
 {
     QByteArray name;                         // BLAKE2b-256
     QList<quint32> capabilities;             // sorted
+    QList<quint32> mains;                    // the execution models of its entry points named main
 };
 
 QMutex &codesMutex()
@@ -59,19 +61,32 @@ bool isSpirv(const QByteArray &bytes)
     return magic == kSpirvMagic;
 }
 
-QList<quint32> capabilitiesOf(const QByteArray &spirv)
+// What the module says at its head, in the order SPIR-V prescribes: its capabilities, its extensions and memory model,
+// its entry points.
+void readHead(const QByteArray &spirv, ShaderCode *out)
 {
-    QList<quint32> out;
-    for (qsizetype at = 20; at + 8 <= spirv.size(); at += 8) { // the module's first instructions, two words each
-        quint32 words[2];
-        std::memcpy(words, spirv.constData() + at, sizeof(words));
-        if (words[0] != ((2u << 16) | kOpCapability))
+    const qsizetype size = spirv.size() / 4;
+    const auto word = [&spirv](qsizetype at) {
+        quint32 value = 0;
+        std::memcpy(&value, spirv.constData() + at * 4, sizeof(value));
+        return value;
+    };
+    for (qsizetype at = 5; at < size;) {
+        const quint32 count = word(at) >> 16, op = word(at) & 0xffffu;
+        if (count < 2 || at + qsizetype(count) > size)
             break;
-        if (!out.contains(words[1]))
-            out.append(words[1]);
+        if (op == kOpCapability) {
+            if (!out->capabilities.contains(word(at + 1)))
+                out->capabilities.append(word(at + 1));
+        } else if (op == kOpEntryPoint) {
+            if (count > 3 && std::strncmp(spirv.constData() + (at + 3) * 4, "main", size_t(count - 3) * 4) == 0)
+                out->mains.append(word(at + 1));
+        } else if (op != kOpExtension && op != kOpExtInstImport && op != kOpMemoryModel) {
+            break;
+        }
+        at += count;
     }
-    std::sort(out.begin(), out.end());
-    return out;
+    std::sort(out->capabilities.begin(), out->capabilities.end());
 }
 
 ShaderCode shaderCode(const QByteArray &spirv)
@@ -87,7 +102,7 @@ ShaderCode shaderCode(const QByteArray &spirv)
     }
     ShaderCode code;
     code.name = QCryptographicHash::hash(spirv, QCryptographicHash::Blake2b_256);
-    code.capabilities = capabilitiesOf(spirv);
+    readHead(spirv, &code);
     QMutexLocker lock(&codesMutex());
     codes().insert(hash, code);
     return code;
@@ -369,6 +384,113 @@ RecipeStage recipeStage(const QRhiShaderStage &stage)
     return out;
 }
 
+// ---------------------------------------------------------------------------------------------- read from the bytes
+
+constexpr quint32 stageBit(int type)
+{
+    return 1u << type;                       // a binding's stages are the same bits (mesh_shader_pass.cpp)
+}
+constexpr quint32 kFragmentBit = stageBit(QRhiShaderStage::Fragment);
+constexpr quint32 kComputeBit = stageBit(QRhiShaderStage::Compute);
+constexpr quint32 kTessellationBits = stageBit(QRhiShaderStage::TessellationControl)
+    | stageBit(QRhiShaderStage::TessellationEvaluation);
+
+// The stages a pipeline of this kind may have, and those it must.
+struct KindStages
+{
+    quint32 may;
+    quint32 must;
+};
+KindStages kindStages(PipelineKind kind)
+{
+    constexpr quint32 vertex = stageBit(QRhiShaderStage::Vertex), mesh = stageBit(kMeshStage);
+    switch (kind) {
+    case PipelineKind::Compute: return { kComputeBit, kComputeBit };
+    case PipelineKind::Mesh: return { stageBit(kTaskStage) | mesh | kFragmentBit, mesh | kFragmentBit };
+    default: break;
+    }
+    return { vertex | kTessellationBits | stageBit(QRhiShaderStage::Geometry) | kFragmentBit, vertex | kFragmentBit };
+}
+
+// Each value alone is one that a pipeline has. Why none is made of them together; empty: one is.
+QString unlikeAPipeline(const PipelineRecipe &r)
+{
+    const KindStages kind = kindStages(r.kind);
+    quint32 stages = 0;
+    for (const RecipeStage &stage : r.stages) {
+        if (!(kind.may & stageBit(stage.type)))
+            return QStringLiteral("stage %1, which its kind has not").arg(stage.type);
+        if (stages & stageBit(stage.type))
+            return QStringLiteral("stage %1 twice").arg(stage.type);
+        stages |= stageBit(stage.type);
+    }
+    if ((stages & kind.must) != kind.must)
+        return QStringLiteral("a stage is missing");
+    int last = -1;
+    for (const RecipeBinding &b : r.bindings) {
+        if (b.binding <= last)
+            return QStringLiteral("binding %1 twice, or out of its order").arg(b.binding);
+        if (b.stages & ~kind.may)
+            return QStringLiteral("binding %1 is for a stage its kind has not").arg(b.binding);
+        last = b.binding;
+    }
+    if (r.kind == PipelineKind::Compute)
+        return {};
+    const quint32 tessellation = stages & kTessellationBits;
+    if ((r.topology == QRhiGraphicsPipeline::Patches) != (tessellation == kTessellationBits)
+        || (tessellation && (tessellation != kTessellationBits || r.patchControlPointCount < 1)))
+        return QStringLiteral("patches without their two stages, or those without patches");
+    if (r.kind == PipelineKind::Mesh && (!r.mesh.valid || r.task.valid != bool(stages & stageBit(kTaskStage))))
+        return QStringLiteral("a mesh or task stage without its limits, or limits without their stage");
+    const qsizetype streams = std::distance(r.input.cbeginBindings(), r.input.cendBindings());
+    quint64 locations = 0;                   // 0 to 63 (recipeFields)
+    for (auto it = r.input.cbeginAttributes(); it != r.input.cendAttributes(); ++it) {
+        const quint64 location = quint64(1) << it->location();
+        if (it->binding() >= streams || (locations & location))
+            return QStringLiteral("a vertex attribute without a stream, or two in one place");
+        locations |= location;
+    }
+    // Qt's serialized form of a Vulkan render pass has the count of its colours second (pipeline_prime.cpp), and Qt
+    // gives a pipeline without a blend one.
+    if (r.backend == int(QRhi::Vulkan) && r.renderPass.size() > 1
+        && r.renderPass.at(1) > quint32(qMax<qsizetype>(1, r.blends.size())))
+        return QStringLiteral("fewer blends than its render pass has colours");
+    return {};
+}
+
+// A stage's number in SPIR-V: the first six are QRhi's.
+quint32 executionModel(int stage)
+{
+    return stage == kTaskStage ? 5364u : stage == kMeshStage ? 5365u : quint32(stage);
+}
+
+// Whether the code found for `stage` is what the recipe says of it: an entry point of its kind, and for a mesh or task
+// stage the limits. False with the difference.
+bool codeAgrees(PipelineRecipe *recipe, const RecipeStage &stage, const ShaderCode &code, const QByteArray &spirv,
+                QString *why)
+{
+    if (!code.mains.contains(executionModel(stage.type))) {
+        *why = QStringLiteral("the code %1 has no entry point main for stage %2")
+                   .arg(QString::fromLatin1(stage.code.toHex())).arg(stage.type);
+        return false;
+    }
+    const bool task = stage.type == kTaskStage;
+    if (!task && stage.type != kMeshStage)
+        return true;
+    MeshStageInfo &said = task ? recipe->task : recipe->mesh;
+    MeshStageInfo read;
+    if (!readMeshStage(spirv, task, &read, why))
+        return false;
+    if (!std::equal(std::begin(read.localSize), std::end(read.localSize), std::begin(said.localSize))
+        || read.maxVertices != said.maxVertices || read.maxPrimitives != said.maxPrimitives) {
+        *why = QStringLiteral("its %1 stage's limits are not those of the code it names")
+                   .arg(task ? QStringLiteral("task") : QStringLiteral("mesh"));
+        return false;
+    }
+    said = read;
+    return true;
+}
+
 QJsonArray capabilitiesJson(const QList<quint32> &capabilities)
 {
     QJsonArray out;
@@ -521,10 +643,9 @@ bool readRecipe(const QByteArray &bytes, PipelineRecipe *out, QString *why)
                    .arg(f.ok() ? QStringLiteral("something follows it") : f.why());
         return false;
     }
-    const bool compute = r.kind == PipelineKind::Compute;
-    if (r.stages.isEmpty() || (compute && r.stages.size() != 1)
-        || (r.kind == PipelineKind::Mesh && !r.mesh.valid)) {
-        *why = QStringLiteral("a recipe that does not read: its stages");
+    const QString unlike = unlikeAPipeline(r);
+    if (!unlike.isEmpty()) {
+        *why = QStringLiteral("a recipe no pipeline is made like: %1").arg(unlike);
         return false;
     }
     r.foreign = true;
@@ -585,6 +706,7 @@ bool supplyRecipe(PipelineRecipe *recipe, const QList<QByteArray> &packs, QStrin
         pack.spirv = packCode(bytes, &pack.shader);
         given.insert(shaderCode(pack.spirv).name, pack);
     }
+    QList<quint32> capabilities;
     for (RecipeStage &stage : recipe->stages) {
         Pack pack = given.value(stage.code);
         if (pack.spirv.isEmpty()) {
@@ -597,6 +719,13 @@ bool supplyRecipe(PipelineRecipe *recipe, const QList<QByteArray> &packs, QStrin
             pack.shader = shaderFrom(kCoreShaderFiles[own].data, kCoreShaderFiles[own].size);
             pack.spirv = spirvOf(pack.shader, QShader::StandardShader);
         }
+        const ShaderCode code = shaderCode(pack.spirv);
+        if (!codeAgrees(recipe, stage, code, pack.spirv, why))
+            return false;
+        for (const quint32 capability : code.capabilities) {
+            if (!capabilities.contains(capability))
+                capabilities.append(capability);
+        }
         if (recipe->kind == PipelineKind::Mesh) {
             stage.spirv = pack.spirv;
         } else if (pack.shader.isValid() && spirvOf(pack.shader, stage.variant) == pack.spirv) {
@@ -605,6 +734,11 @@ bool supplyRecipe(PipelineRecipe *recipe, const QList<QByteArray> &packs, QStrin
             *why = QStringLiteral("the code %1 came without its pack").arg(QString::fromLatin1(stage.code.toHex()));
             return false;
         }
+    }
+    std::sort(capabilities.begin(), capabilities.end());
+    if (capabilities != recipe->capabilities) {
+        *why = QStringLiteral("its shaders ask for other SPIR-V capabilities than it says");
+        return false;
     }
     keyRecipe(recipe);
     return true;

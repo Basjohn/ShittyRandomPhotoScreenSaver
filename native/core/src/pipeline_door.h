@@ -11,7 +11,8 @@
 //   look-up. A pipeline that failed, or that has no recipe (pipeline_recipe.cpp says which), is counted only.
 // - Uses: which labels need which keys. A content tells a new label for every pipeline it holds once what it draws stands
 //   (pipelinesUsedBy): another preset may draw with the program of the one before and make none. The door knows which
-//   pipelines are held, and by whom, because RhiOwned and a mesh pass tell it when one goes.
+//   pipelines are held, and by whom, because RhiOwned and a mesh pass tell it when one goes. A field's belong to its
+//   recorder, the job thread's often: its keys go with the field's pictures, and are told by them (pipelinesUsed).
 // - In flight: how many creates run now in the process, on any thread, the drawing one's included.
 // - The salt (a harness entry; 0: none): a number written into every SPIR-V module on its way to the driver, after the
 //   recipe and its key were taken. The keys and the pictures stay, and no driver has seen the code.
@@ -62,9 +63,10 @@ bool createPipeline(QRhiComputePipeline *pipeline);
 quint64 createMeshPipeline(const PipelineRecipe &recipe, const MeshPipelineLayout &layout,
                            QRhiRenderPassDescriptor *renderPass, const void *owner, QString *why);
 
-// The scope's label uses a pipeline made before (a field's, kept for the next content's). `told`: the label it was last
-// told of, kept beside the pipeline, so a label that stays costs one comparison.
-void pipelineUsed(const void *pipeline, QByteArray *told);
+// The key of a pipeline that is held; empty: it is not, or no recipe holds it.
+QByteArray pipelineKey(const void *pipeline);
+// `label` uses the pipelines of these keys, whoever holds them and whether they still stand.
+void pipelinesUsed(const QList<QByteArray> &keys, const QByteArray &label);
 // `label` uses every pipeline that `user` holds.
 void pipelinesUsedBy(const void *user, const QByteArray &label);
 void pipelineGone(const void *pipeline) noexcept;

@@ -1207,7 +1207,8 @@ python native/core/python/job_service_check.py --module-dir release/native_modul
 # ABI 92, what the core gives of its pipelines (Design/Shader_Preparation.md), each new to the driver by the salt: a mesh
 # pass's pipeline made ahead of the frame and told under its label (ahead), the salted picture and keys (salt), a list on
 # a running window's compile threads (list), the same in a process with nothing but a device, and on a card with one
-# graphics queue (prepare), a card without mesh shaders (absent), the shipped shaders' capabilities (capabilities);
+# graphics queue, looked for by a program started after it (prepare: one that runs already never sees what another process
+# stored), a card without mesh shaders (absent), the shipped shaders' capabilities (capabilities);
 # Vulkan validated. Needs shaderc (tools/mesh_shader_bake.py)
 python native/core/python/pipeline_door_check.py --module-dir release/native_module --require-validation
     --layer-path <layer dir> [--rounds ahead salt list prepare absent capabilities] [--label pipeline_door]

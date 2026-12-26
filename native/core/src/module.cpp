@@ -2099,31 +2099,42 @@ PyObject *pipeline_head(PyObject *, PyObject *args)
     return pyJson(srpss_core::pipelineHeadJson(quint64(device)));
 }
 
-bool listedArgument(PyObject *recipe, PyObject *packs, srpss_core::ListedRecipe *out)
+// One entry of a list, for a running window and for the preparer alike.
+bool listedArgument(PyObject *entry, srpss_core::ListedRecipe *out)
 {
-    if (!PyBytes_Check(recipe)) {
-        PyErr_SetString(PyExc_TypeError, "a recipe is bytes (take_pipeline_notes)");
+    PyObject *key = nullptr;
+    PyObject *recipe = nullptr;
+    PyObject *packs = nullptr;
+    if (PyTuple_Check(entry) && PyTuple_Size(entry) == 3) {
+        key = PyTuple_GetItem(entry, 0);      // borrowed, as the next two
+        recipe = PyTuple_GetItem(entry, 1);
+        packs = PyTuple_GetItem(entry, 2);
+    }
+    if (!key || !recipe || !packs || !PyBytes_Check(key) || !PyBytes_Check(recipe)) {
+        PyErr_SetString(PyExc_TypeError, "a listed pipeline is (key, recipe, packs), the first two bytes as noted");
         return false;
     }
-    return packArgument(recipe, &out->recipe) && packsArgument(packs, &out->packs);
+    return packArgument(key, &out->key) && packArgument(recipe, &out->recipe) && packsArgument(packs, &out->packs);
 }
 
-PyObject *prepare_open(PyObject *, PyObject *)
+PyObject *prepare_open(PyObject *, PyObject *args)
 {
+    int nullBackend = 0;
+    if (!PyArg_ParseTuple(args, "|p", &nullBackend))
+        return nullptr;
     QJsonObject head;
     QString error;
     Py_BEGIN_ALLOW_THREADS
-    head = srpss_core::openPipelinePreparer(&error);
+    head = srpss_core::openPipelinePreparer(nullBackend != 0, &error);
     Py_END_ALLOW_THREADS
     return head.isEmpty() ? runtimeError(error) : pyJson(head);
 }
 
 PyObject *prepare_recipe(PyObject *, PyObject *args)
 {
-    PyObject *recipe = nullptr;
-    PyObject *packs = nullptr;
+    PyObject *entry = nullptr;
     srpss_core::ListedRecipe listed;
-    if (!PyArg_ParseTuple(args, "OO", &recipe, &packs) || !listedArgument(recipe, packs, &listed))
+    if (!PyArg_ParseTuple(args, "O", &entry) || !listedArgument(entry, &listed))
         return nullptr;
     srpss_core::PreparedRecipe prepared;
     QString error;
@@ -2154,7 +2165,7 @@ PyObject *recipe_list_submit(PyObject *, PyObject *args)
     if (!PyArg_ParseTuple(args, "O", &sequence))
         return nullptr;
     if (!PySequence_Check(sequence) || PyBytes_Check(sequence)) {
-        PyErr_SetString(PyExc_TypeError, "a list is a sequence of (recipe, packs)");
+        PyErr_SetString(PyExc_TypeError, "a list is a sequence of (key, recipe, packs)");
         return nullptr;
     }
     QList<srpss_core::ListedRecipe> recipes;
@@ -2163,17 +2174,11 @@ PyObject *recipe_list_submit(PyObject *, PyObject *args)
         PyObject *item = PySequence_GetItem(sequence, i);
         if (!item)
             return nullptr;
-        PyObject *recipe = nullptr;
-        PyObject *packs = nullptr;
         srpss_core::ListedRecipe listed;
-        const bool ok = PyTuple_Check(item) && PyArg_ParseTuple(item, "OO", &recipe, &packs)
-            && listedArgument(recipe, packs, &listed);
+        const bool ok = listedArgument(item, &listed);
         Py_DECREF(item);
-        if (!ok) {
-            if (!PyErr_Occurred())
-                PyErr_SetString(PyExc_TypeError, "a list is a sequence of (recipe, packs)");
+        if (!ok)
             return nullptr;
-        }
         recipes.append(listed);
     }
     if (count < 0)
@@ -4383,17 +4388,20 @@ PyMethodDef methods[] = {
     { "pipeline_head", pipeline_head, METH_VARARGS,
       "(vk_device_handle) -> JSON str: ABI 92, where a list of recipes holds: the card, its driver with the id of its "
       "cache, Qt, the recipes' form ({} for a device the core did not make)." },
-    { "prepare_open", prepare_open, METH_NOARGS,
-      "() -> JSON str: ABI 92, a device to compile recipes on in a process without a window (pipeline_prepare.h; "
-      "vulkan_instance_create first), and its head (pipeline_head); RuntimeError with the reason." },
+    { "prepare_open", prepare_open, METH_VARARGS,
+      "(null_backend=False) -> JSON str: ABI 92, a device to compile recipes on in a process without a window "
+      "(pipeline_prepare.h; vulkan_instance_create first), and its head (pipeline_head); RuntimeError with the reason. "
+      "null_backend (ABI 93, harness): Qt's, which needs no device and asks no driver." },
     { "prepare_recipe", prepare_recipe, METH_VARARGS,
-      "(recipe, packs) -> (state, ms, why): ABI 92, one recipe compiled on it: 'made', 'skipped' or 'failed'. `packs` "
-      "hold its shaders; the core finds its own. RuntimeError where none is open on this thread." },
+      "((key, recipe, packs)) -> (state, ms, why): ABI 92, one recipe compiled on it: 'made', 'skipped' or 'failed'. "
+      "`key`: the recipe's as it was noted, or it is skipped (ABI 93); `packs` hold its shaders, the core finds its own. "
+      "RuntimeError where none is open on this thread." },
     { "prepare_close", prepare_close, METH_NOARGS,
       "() -> None: ABI 92, that device destroyed; nothing where none is open." },
     { "recipe_list_submit", recipe_list_submit, METH_VARARGS,
-      "([(recipe, packs)]) -> (ticket, why): ABI 92, a list for the compile threads of a running window: compiled while "
-      "nothing of a content's waits, never on the last free thread. 0 with the reason where no window can take it." },
+      "([(key, recipe, packs)]) -> (ticket, why): ABI 92, a list (prepare_recipe's entries) for the compile threads of a "
+      "running window: compiled while nothing of a content's waits, never on the last free thread. 0 with the reason "
+      "where no window can take it." },
     { "recipe_list_state", recipe_list_state, METH_VARARGS,
       "(ticket) -> JSON str: ABI 92, {left, recipes: [{state, ms, why}]} in the list's order: 'waiting', 'running', "
       "'made', 'skipped', 'failed', 'dropped' (its window went); {} for no such ticket." },

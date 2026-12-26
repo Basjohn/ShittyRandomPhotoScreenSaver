@@ -158,32 +158,34 @@ const char *primeStateName(PrimeState state)
     return names[int(state)];
 }
 
+bool readListed(const ListedRecipe &listed, PipelineRecipe *out, QString *why)
+{
+    if (recipeKey(listed.recipe) != listed.key) {
+        *why = QStringLiteral("its bytes are not the ones its key was made of");
+        return false;
+    }
+    return readRecipe(listed.recipe, out, why);
+}
+
 RecipeList::RecipeList(const QList<ListedRecipe> &recipes)
 {
     for (const ListedRecipe &listed : recipes) {
-        PipelineRecipe recipe;
-        readRecipe(listed.recipe, &recipe, &recipe.why);
-        append(recipe, listed.packs);
+        Unit unit;
+        if (readListed(listed, &unit.recipe, &unit.why))
+            unit.packs = listed.packs;
+        else
+            unit = over(PrimeState::Skipped, unit.why);
+        m_units.append(unit);
     }
 }
 
-RecipeList::RecipeList(const QList<PipelineRecipe> &recipes)
-{
-    for (const PipelineRecipe &recipe : recipes)
-        append(recipe, {});
-}
-
-void RecipeList::append(const PipelineRecipe &recipe, const QList<QByteArray> &packs)
+RecipeList::Unit RecipeList::over(PrimeState state, const QString &why, qint64 ns)
 {
     Unit unit;
-    if (recipe.usable) {
-        unit.recipe = recipe;
-        unit.packs = packs;
-    } else {
-        unit.state = PrimeState::Skipped;
-        unit.why = recipe.why;
-    }
-    m_units.append(unit);
+    unit.state = state;
+    unit.why = why;
+    unit.ms = double(ns) / 1e6;
+    return unit;
 }
 
 qsizetype RecipeList::pending() const
@@ -203,10 +205,10 @@ ListedUnit RecipeList::takeNext(const QList<size_t> &compiling)
         Unit &unit = m_units[i];
         if (unit.state != PrimeState::Pending || (unit.recipe.key && compiling.contains(unit.recipe.key)))
             continue;
-        unit.state = PrimeState::Running;
         out.index = i;
-        out.recipe = unit.recipe;
-        out.packs = unit.packs;
+        out.recipe = std::exchange(unit.recipe, {});
+        out.packs = std::exchange(unit.packs, {});
+        unit.state = PrimeState::Running;
         break;
     }
     return out;
@@ -214,20 +216,20 @@ ListedUnit RecipeList::takeNext(const QList<size_t> &compiling)
 
 void RecipeList::putBack(const ListedUnit &taken)
 {
+    Unit unit = over(PrimeState::Abandoned);
     QMutexLocker lock(&m_mutex);
-    Unit &unit = m_units[taken.index];
-    unit.recipe = taken.recipe;
-    unit.state = m_dropped ? PrimeState::Abandoned : PrimeState::Pending;
+    if (!m_dropped) {
+        unit.state = PrimeState::Pending;
+        unit.recipe = taken.recipe;
+    }
+    m_units[taken.index] = unit;
 }
 
 void RecipeList::finish(const ListedUnit &taken, PrimeState state, qint64 ns, const QString &why)
 {
-    Unit over;
-    over.state = state;
-    over.ms = double(ns) / 1e6;
-    over.why = why;
+    const Unit unit = over(state, why, ns);
     QMutexLocker lock(&m_mutex);
-    m_units[taken.index] = over;
+    m_units[taken.index] = unit;
 }
 
 void RecipeList::drop()
@@ -236,8 +238,17 @@ void RecipeList::drop()
     m_dropped = true;
     for (Unit &unit : m_units) {
         if (unit.state == PrimeState::Pending)
-            unit.state = PrimeState::Abandoned;
+            unit = over(PrimeState::Abandoned);
     }
+}
+
+qsizetype RecipeList::packsHeld() const
+{
+    QMutexLocker lock(&m_mutex);
+    qsizetype held = 0;
+    for (const Unit &unit : m_units)
+        held += unit.packs.size();
+    return held;
 }
 
 QJsonObject RecipeList::toJson() const
@@ -309,13 +320,12 @@ bool PrimeWorkshop::standIns(QString *error)
     return true;
 }
 
-QRhiRenderPassDescriptor *PrimeWorkshop::renderPass(const QList<quint32> &format, bool *skipped, QString *error)
+QRhiRenderPassDescriptor *PrimeWorkshop::renderPass(const QList<quint32> &format, QString *error)
 {
     const QByteArray key = wordsKey(format);
     const auto found = m_passes.constFind(key);
     if (found != m_passes.cend())
         return found->renderPass;
-    *skipped = true;                          // until the twin is made alike
     const auto refused = m_refusedPasses.constFind(key);
     if (refused != m_refusedPasses.cend()) {
         *error = refused.value();
@@ -423,12 +433,10 @@ QRhiRenderPassDescriptor *PrimeWorkshop::renderPass(const QList<quint32> &format
     }
     if (m_passes.size() >= kMaxTwins)
         clearPasses();                        // no twin pipeline outlives its prime: nothing names them
-    *skipped = false;
     return m_passes.insert(key, pass)->renderPass;
 }
 
-QRhiShaderResourceBindings *PrimeWorkshop::bindingSet(const QList<RecipeBinding> &bindings, bool *skipped,
-                                                      QString *error)
+QRhiShaderResourceBindings *PrimeWorkshop::bindingSet(const QList<RecipeBinding> &bindings, QString *error)
 {
     QList<quint32> words;
     for (const RecipeBinding &b : bindings)
@@ -473,7 +481,6 @@ QRhiShaderResourceBindings *PrimeWorkshop::bindingSet(const QList<RecipeBinding>
         case B::BufferStore: list.append(B::bufferStore(b.binding, stages, m_storage)); break;
         case B::BufferLoadStore: list.append(B::bufferLoadStore(b.binding, stages, m_storage)); break;
         default:
-            *skipped = true;
             *error = QStringLiteral("binding %1: type %2 has no stand-in").arg(b.binding).arg(b.type);
             return nullptr;
         }
@@ -481,7 +488,6 @@ QRhiShaderResourceBindings *PrimeWorkshop::bindingSet(const QList<RecipeBinding>
     RhiOwned<QRhiShaderResourceBindings> set(m_rhi->newShaderResourceBindings());
     set->setBindings(list.cbegin(), list.cend());
     if (!set->create()) {
-        *skipped = true;
         *error = QStringLiteral("the binding set twin could not be created");
         return nullptr;
     }
@@ -492,12 +498,12 @@ QRhiShaderResourceBindings *PrimeWorkshop::bindingSet(const QList<RecipeBinding>
 
 bool PrimeWorkshop::supply(PipelineRecipe *recipe, const QList<QByteArray> &packs, QString *why) const
 {
-    return recipeFits(m_rhi, *recipe, why) && supplyRecipe(recipe, packs, why);
+    return supplyRecipe(recipe, packs, why) && recipeFits(m_rhi, *recipe, why);
 }
 
 bool PrimeWorkshop::prime(const PipelineRecipe &recipe, bool *skipped, QString *error)
 {
-    *skipped = true;
+    *skipped = true;                          // until the driver is asked
     if (!recipe.usable) {
         *error = recipe.why;
         return false;
@@ -506,21 +512,18 @@ bool PrimeWorkshop::prime(const PipelineRecipe &recipe, bool *skipped, QString *
     // Every twin is released here: the driver's store keeps the compile.
     QRhiRenderPassDescriptor *pass = nullptr;
     if (recipe.kind != PipelineKind::Compute) {
-        pass = renderPass(recipe.renderPass, skipped, error);
+        pass = renderPass(recipe.renderPass, error);
         if (!pass)
             return false;
     }
     if (recipe.kind == PipelineKind::Mesh) {
         MeshPipelineLayout layout;
-        const bool laidOut = makeMeshPipelineLayout(m_rhi, recipe, &layout, error);
-        const quint64 pipeline = laidOut ? createMeshPipeline(recipe, layout, pass, nullptr, error) : 0;
-        *skipped = !laidOut;
+        *skipped = !makeMeshPipelineLayout(m_rhi, m_functions, recipe, &layout, error);
+        const quint64 pipeline = *skipped ? 0 : createMeshPipeline(recipe, layout, pass, nullptr, error);
         destroyMeshTwin(layout, pipeline);
         return pipeline != 0;
     }
-    if (!standIns(error))
-        return false;
-    QRhiShaderResourceBindings *set = bindingSet(recipe.bindings, skipped, error);
+    QRhiShaderResourceBindings *set = standIns(error) ? bindingSet(recipe.bindings, error) : nullptr;
     if (!set)
         return false;
     *skipped = false;

@@ -10,11 +10,12 @@ Rounds:
                 the frame finds it compiled. The window's own pipelines are noted under the item's label; under another
                 label the same program makes none, and its keys are told all the same.
   salt          the salted code draws the picture, under the keys, that the shipped code does.
-  list          a running window compiles a list: every recipe is made, its shaders found in the packs and in the core,
-                and the next program finds them. A recipe the card cannot take, one whose shaders are missing and bytes
-                that are none are skipped, each by its reason, and nothing is asked of the driver for them.
-  prepare       the same in a process that has nothing but a device, which this one then finds in the driver's store; and
-                there again on a card with one graphics queue.
+  list          a running window compiles a list: every recipe is made, its shaders found in the packs and in the core, on
+                devices that keep no file, and the next program finds them. A recipe the card cannot take, one that hides
+                what its code asks for, one whose shaders are missing, bytes of another key and bytes that are none are
+                skipped, each by its reason, and nothing is asked of the driver for them.
+  prepare       the same in a process that has nothing but a device, which a program started after it then finds in the
+                driver's store; and there again on a card with one graphics queue.
   absent        a card without mesh shaders skips the mesh recipe and makes the others.
   capabilities  whatever SPIR-V capability a shipped shader asks for is in the core's table of the device's; one that is
                 not would skip its recipes for no reason.
@@ -27,6 +28,9 @@ Evidence: .artifacts/evidence/native_core/pipeline_door/<date>_<label>/summary.j
 from __future__ import annotations
 
 import base64
+import dataclasses
+import functools
+import hashlib
 import json
 import random
 import struct
@@ -45,6 +49,7 @@ if str(HERE) not in sys.path:
 import mesh_shader_check as cells  # noqa: E402
 import round_harness  # noqa: E402
 from round_harness import ROOT, Bench, Run, verdict  # noqa: E402
+from rendering.native.pipelines import Listed  # noqa: E402
 
 DRAWN_TIMEOUT_S = 90.0
 #: A compile the driver has not seen takes at least this, or the round proves nothing.
@@ -54,6 +59,7 @@ CARRIED = 0.25
 ONE_QUEUE = "device_with_one_graphics_queue"
 NO_MESH = "device_without_mesh_shader"
 UNKNOWN_CAPABILITY = 9999
+MESH_STAGE = 7
 
 HEAVY_FRAG = """#version 440
 layout(location = 0) in vec3 vColour;
@@ -137,25 +143,43 @@ def _ensure_recipes(bench: Bench) -> None:
         _notes(bench)
 
 
-def _listed(bench: Bench) -> list[tuple[bytes, list[bytes]]]:
+def _listed(bench: Bench) -> list[Listed]:
     """Every recipe known, each with all the packs (more than it needs do no harm)."""
-    return [(recipe, list(bench.packs.values())) for recipe in _recipes.values()]
+    return [Listed(key, recipe, list(bench.packs.values())) for key, recipe in _recipes.items()]
 
 
-def _asking_what_no_card_gives(recipe: bytes) -> bytes:
-    """``recipe`` with its first capability made one that does not exist (pipeline_recipe.cpp ``recipeFields``)."""
+def _entry(recipe: bytes, packs: list[bytes]) -> Listed:
+    return Listed(hashlib.blake2b(recipe, digest_size=32).digest(), recipe, packs)
+
+
+def _asking_what_no_card_gives(bench: Bench, recipe: bytes, told: bool) -> Listed:
+    """A mesh recipe whose mesh stage asks for a capability that does not exist, and says so (``told``) or not. Its bytes
+    are pipeline_recipe.cpp's ``recipeFields``: 40 for each stage from 24 on, its code's name the last 32 of them, then
+    the capabilities."""
+    packs = list(bench.packs.values())
     stages, = struct.unpack_from("<I", recipe, 20)
-    at = 24 + stages * 40 + 4
-    return recipe[:at] + struct.pack("<I", UNKNOWN_CAPABILITY) + recipe[at + 4:]
+    at = next(24 + 40 * index for index in range(stages)
+              if struct.unpack_from("<I", recipe, 24 + 40 * index)[0] == MESH_STAGE)
+    code = next(pack for pack in packs if bench.core.pipelines.code_name(pack) == recipe[at + 8:at + 40].hex())
+    asking = code[:20] + struct.pack("<2I", 2 << 16 | 17, UNKNOWN_CAPABILITY) + code[20:]
+    recipe = recipe[:at + 8] + hashlib.blake2b(asking, digest_size=32).digest() + recipe[at + 40:]
+    if told:
+        at = 24 + stages * 40
+        count, = struct.unpack_from("<I", recipe, at)
+        held = sorted((*struct.unpack_from(f"<{count}I", recipe, at + 4), UNKNOWN_CAPABILITY))
+        recipe = recipe[:at] + struct.pack(f"<{count + 2}I", count + 1, *held) + recipe[at + 4 + count * 4:]
+    return _entry(recipe, [*packs, asking])
 
 
-def _refused(bench: Bench) -> dict[str, tuple[tuple[bytes, list[bytes]], str]]:
+def _refused(bench: Bench) -> dict[str, tuple[Listed, str]]:
     """What is skipped on any card: name -> the entry and a part of its reason."""
-    mesh = next(_recipes[key] for key, kind in _kinds(bench).items() if kind == "mesh")
-    return {"an_unknown_capability": ((_asking_what_no_card_gives(mesh), list(bench.packs.values())),
+    key, mesh = next((key, _recipes[key]) for key, kind in _kinds(bench).items() if kind == "mesh")
+    return {"an_unknown_capability": (_asking_what_no_card_gives(bench, mesh, True),
                                       f"SPIR-V capability {UNKNOWN_CAPABILITY}"),
-            "shaders_nobody_holds": ((mesh, []), "none of the core's shaders holds the code"),
-            "bytes_cut_short": ((mesh[:-8], []), "ends too early")}
+            "one_it_does_not_tell": (_asking_what_no_card_gives(bench, mesh, False), "other SPIR-V capabilities"),
+            "shaders_nobody_holds": (_entry(mesh, []), "none of the core's shaders holds the code"),
+            "bytes_of_another_key": (Listed(key, mesh[:-4] + bytes(4 * 2), []), "its key was made of"),
+            "bytes_cut_short": (_entry(mesh[:-8], []), "ends too early")}
 
 
 def _judge_skipped(checks: dict, facts: dict, refused: dict, answers: list[dict]) -> None:
@@ -164,16 +188,22 @@ def _judge_skipped(checks: dict, facts: dict, refused: dict, answers: list[dict]
         checks[f"{name}_is_skipped"] = answer["state"] == "skipped" and reason in answer["why"] and answer["ms"] == 0
 
 
-def _found_again(bench: Bench, checks: dict, facts: dict, name: str, salt: int, cold_ms: float) -> None:
-    """The program drawn with ``salt`` after somebody compiled it with that salt: its twins and frames cost little."""
+def _drawn_after(bench: Bench, salt: int) -> dict:
+    """What the program costs its twins and its frames, drawn with ``salt``."""
     before = {asker: _spent(bench, asker) for asker in ("twin", "window")}
-    with _program(bench, f"after {name}", salt) as run:
+    with _program(bench, "after", salt) as run:
         status = _drawn_status(bench, run)
     _notes(bench)
-    spent = {asker: _spent(bench, asker) - before[asker] for asker in before}
-    facts[f"{name}_then"] = {"cold_ms": cold_ms, "spent_ms": spent, "longest_in_a_frame_ms": status.max_create_ns / 1e6}
+    return {"spent_ms": {asker: _spent(bench, asker) - before[asker] for asker in before},
+            "longest_in_a_frame_ms": status.max_create_ns / 1e6}
+
+
+def _judge_found(checks: dict, facts: dict, name: str, cold_ms: float, then: dict) -> None:
+    """The program drawn with a salt after somebody compiled it with that salt: its twins and frames cost little."""
+    facts[f"{name}_then"] = {"cold_ms": cold_ms, **then}
     checks[f"{name}_was_new_to_the_driver"] = cold_ms >= COLD_MS
-    checks[f"{name}_is_found_by_the_next_window"] = sum(spent.values()) <= CARRIED * cold_ms
+    checks[f"{name}_is_found_by_the_next_window"] = bool(then.get("spent_ms")) and (
+        sum(then["spent_ms"].values()) <= CARRIED * cold_ms)
 
 
 # ---------------------------------------------------------------------------------------------------------- the rounds
@@ -255,26 +285,48 @@ def round_list(bench: Bench) -> dict:
         made, rest = state["recipes"][:len(wanted)], state["recipes"][len(wanted):]
         taken.drop()
         checks["and_forgets_it"] = taken.state() == {}
+        services = bench.core.job_services_state()
+        services = services if isinstance(services, list) else services.get("services", [services])
+        threads = [thread.get("backend") or {} for service in services for thread in service["primes"]["threads"]]
+        facts["lists_compiled_on"] = lists = [thread["lists"] for thread in threads if thread.get("lists")]
+        checks["on_devices_that_keep_no_file"] = (bool(lists) and not any("pipeline_cache_load" in own for own in lists)
+                                                  and any("pipeline_cache_load" in thread for thread in threads))
     facts["made"], facts["most_in_flight"] = made, most
     checks["every_recipe_is_made"] = [recipe["state"] for recipe in made] == ["made"] * len(wanted)
     checks["its_compiles_are_seen_in_flight"] = most >= 1 and pipelines.in_flight() == 0
     _judge_skipped(checks, facts, refused, rest)
-    _found_again(bench, checks, facts, "a_list", salt, sum(recipe["ms"] for recipe in made))
+    _judge_found(checks, facts, "a_list", sum(recipe["ms"] for recipe in made), _drawn_after(bench, salt))
     return verdict(checks, facts)
 
 
+def _started_after(bench: Bench, salt: int) -> dict:
+    """``_drawn_after`` of a program started now: one that runs already never sees what another process stored in the
+    driver (measured: 525 ms in the preparer, 9 ms in a program started after it, 525 ms in one that ran before)."""
+    with tempfile.TemporaryDirectory(prefix="srpss_after_") as folder:
+        path = Path(folder) / "after.json"
+        run = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--after", str(salt), "--child", "--api",
+                              "vulkan", "--module-dir", str(bench.core.path.parent), "--child-json", str(path)],
+                             capture_output=True, text=True, timeout=300, cwd=str(ROOT), check=False)
+        record = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    after = record.get("after") or {}
+    validation = record.get("validation") or {}
+    return {**(after.get("facts") or {}), "exit_code": run.returncode,
+            "unexplained": [validation.get("unexplained_errors"), validation.get("unexplained_warnings")],
+            "error": record.get("error") or after.get("error") or (run.stderr[-2000:] if run.returncode else "")}
+
+
 def _prepared(bench: Bench, checks: dict, facts: dict, name: str, control: str | None) -> None:
-    """The list compiled by a process of its own (``_prepare``), then looked for by this one."""
+    """The list compiled by a process of its own (``_prepare``), then looked for by a program started after it."""
     salt, refused = _new_salt(), _refused(bench)
     wanted = [*_listed(bench), *(entry for entry, _reason in refused.values())]
-    packs = sorted({pack for _recipe, held in wanted for pack in held})
+    packs = sorted({pack for listed in wanted for pack in listed.packs})
     with tempfile.TemporaryDirectory(prefix="srpss_prepare_") as folder:
         asked, answered = Path(folder) / "asked.json", Path(folder) / "answered.json"
         asked.write_text(json.dumps({
             "module_dir": str(bench.core.path.parent), "salt": salt, "control": control,
             "packs": [base64.b64encode(pack).decode() for pack in packs],
-            "recipes": [[base64.b64encode(recipe).decode(), [packs.index(pack) for pack in held]]
-                        for recipe, held in wanted]}), encoding="utf-8")
+            "recipes": [[base64.b64encode(key).decode(), base64.b64encode(recipe).decode(),
+                         [packs.index(pack) for pack in held]] for key, recipe, held in wanted]}), encoding="utf-8")
         started = time.monotonic()
         run = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--prepare", str(asked), str(answered)],
                              capture_output=True, text=True, timeout=300, cwd=str(ROOT), check=False)
@@ -295,7 +347,10 @@ def _prepared(bench: Bench, checks: dict, facts: dict, name: str, control: str |
         device = window.host.state()["device"]["vk_device"]
         facts[f"{name}_head"] = bench.core.pipelines.head(device)
     checks[f"{name}_is_told_the_same_head"] = bool(answer.get("head")) and answer["head"] == facts[f"{name}_head"]
-    _found_again(bench, checks, facts, name, salt, sum(recipe["ms"] for recipe in made))
+    then = _started_after(bench, salt)
+    checks[f"{name}_and_the_program_after_it_end_well"] = (then["exit_code"] == 0 and not then["error"]
+                                                           and then["unexplained"] == [0, 0])
+    _judge_found(checks, facts, name, sum(recipe["ms"] for recipe in made), then)
 
 
 def round_prepare(bench: Bench) -> dict:
@@ -306,10 +361,15 @@ def round_prepare(bench: Bench) -> dict:
     return verdict(checks, facts)
 
 
+def _round_after(bench: Bench, salt: int) -> dict:
+    """The one round of the program ``_started_after`` starts."""
+    return verdict({"drawn": True}, _drawn_after(bench, salt))
+
+
 def round_absent(bench: Bench) -> dict:
     checks, facts = {}, {}
     _ensure_recipes(bench)
-    kinds = [bench.core.pipelines.facts(recipe)["kind"] for recipe, _packs in _listed(bench)]
+    kinds = [bench.core.pipelines.facts(listed.recipe)["kind"] for listed in _listed(bench)]
     checks["the_control_is_there"] = bool(bench.core.module.stage_control(NO_MESH, True))
     try:
         with _program(bench, "no mesh shaders", mesh=None) as run:
@@ -387,8 +447,9 @@ def _prepare(asked_path: Path, answered: Path) -> int:
     packs = [base64.b64decode(pack) for pack in asked["packs"]]
     with core.pipelines.preparer() as preparer:
         record["head"] = preparer.head
-        record["recipes"] = [preparer.prepare(base64.b64decode(recipe), [packs[index] for index in held])._asdict()
-                             for recipe, held in asked["recipes"]]
+        record["recipes"] = [preparer.prepare(Listed(base64.b64decode(key), base64.b64decode(recipe),
+                                                     [packs[index] for index in held]))._asdict()
+                             for key, recipe, held in asked["recipes"]]
 
     record["askers"] = core.pipelines.state()["askers"]
     teardown = core.destroy_vulkan_instance()
@@ -414,6 +475,9 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["--prepare"]:
         return _prepare(Path(argv[1]), Path(argv[2]))
+    if argv[:1] == ["--after"]:
+        after = functools.partial(_round_after, salt=int(argv[1]))
+        return round_harness.main(dataclasses.replace(HARNESS, rounds={"after": (after, VULKAN)}), argv[2:])
     return round_harness.main(HARNESS, argv)
 
 

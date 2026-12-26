@@ -34,10 +34,11 @@
 //   recipe's. A twin pipeline is released at once, and the compile still carries (measured 9 Dec); the job QRhi's
 //   pipeline cache keeps it and is saved in srpss_core_vulkan at the orderly teardown. A mesh pass's twin (ABI 92) is
 //   Vulkan's own, over two layouts of its own and the render pass twin; no cache of ours holds it, the driver's does.
-// - A list (RecipeList, ABI 92) is recipes from outside: read from bytes, each with the packs that hold its shaders. A
-//   compile thread checks each against the card, finds its code and makes its twin; it answers made, skipped or failed,
-//   how long, and why. When a list may run is the service's rule (job_service.h). A process with nothing but a device
-//   does the same with a workshop of its own (pipeline_prepare.h).
+// - A list (RecipeList, ABI 92) is recipes from outside: each its key, the bytes the key was made of (others are
+//   refused, ABI 93) and the packs that hold its shaders. A compile thread finds its code, judges by that what it asks of
+//   the card, and makes its twin; it answers made, skipped (no driver was asked) or failed, how long, and why. When a
+//   list may run is the service's rule (job_service.h), and it runs on a QRhi that keeps no file: the threads' files are
+//   the contents'. A process with nothing but a device does the same with a workshop of its own (pipeline_prepare.h).
 // OpenGL has no prime (its program binary cache, R-180), nor a device with one queue in all (no job service).
 #pragma once
 
@@ -54,6 +55,8 @@
 #include <QtCore/QString>
 
 #include <memory>
+
+class QVulkanDeviceFunctions;
 
 namespace srpss_core {
 
@@ -124,21 +127,23 @@ const char *primeStateName(PrimeState state);
 // ABI 92: a list of recipes to compile while nothing of a content's waits (JobService::submitList). Any thread.
 struct ListedRecipe
 {
+    QByteArray key;                          // recipeKey() of the bytes, 32 bytes, as they were noted
     QByteArray recipe;                       // the bytes
     QList<QByteArray> packs;                 // that hold its shaders; one in no pack is found among the core's own
 };
+// Its recipe, still without its shaders. False with the reason: the bytes are not the key's, or do not read.
+bool readListed(const ListedRecipe &listed, PipelineRecipe *out, QString *why);
 struct ListedUnit                            // one of them, with the thread that compiles it
 {
     qsizetype index = -1;                    // -1: none
     PipelineRecipe recipe;                   // without its shaders at first (key 0), with them once they were found
-    QList<QByteArray> packs;
+    QList<QByteArray> packs;                 // until then: the list holds them no more
 };
 class RecipeList
 {
 public:
     // Read on the caller's thread; one that does not read is skipped with its reason.
     explicit RecipeList(const QList<ListedRecipe> &recipes);
-    explicit RecipeList(const QList<PipelineRecipe> &recipes); // the self-test's
     RecipeList(const RecipeList &) = delete;
     RecipeList &operator=(const RecipeList &) = delete;
 
@@ -148,7 +153,8 @@ public:
     // Pending again, its shaders found: they compile elsewhere now, or something of a content's goes first.
     void putBack(const ListedUnit &unit);
     void finish(const ListedUnit &unit, PrimeState state, qint64 ns, const QString &why);
-    void drop();                             // whatever has not begun is Abandoned; one that runs ends
+    void drop();                             // whatever has not begun is Abandoned, its packs let go; one that runs ends
+    qsizetype packsHeld() const;             // the self-test's
     // {"left": n, "recipes": [{"state", "ms", "why"}, ...]} in the list's order.
     QJsonObject toJson() const;
 
@@ -156,12 +162,12 @@ private:
     struct Unit
     {
         PrimeState state = PrimeState::Pending;
-        PipelineRecipe recipe;               // these two go once it is over
+        PipelineRecipe recipe;               // these two are the thread's while it runs, and gone once it is over
         QList<QByteArray> packs;
         double ms = 0.0;
         QString why;
     };
-    void append(const PipelineRecipe &recipe, const QList<QByteArray> &packs);
+    static Unit over(PrimeState state, const QString &why = QString(), qint64 ns = 0);
 
     mutable QMutex m_mutex;                  // guards the members below
     QList<Unit> m_units;
@@ -172,14 +178,15 @@ private:
 class PrimeWorkshop
 {
 public:
-    explicit PrimeWorkshop(QRhi *rhi) : m_rhi(rhi) {}
+    // `functions`: the device's, as createServiceRhi gave them (job_service.h); null on another backend than Vulkan.
+    PrimeWorkshop(QRhi *rhi, QVulkanDeviceFunctions *functions) : m_rhi(rhi), m_functions(functions) {}
     ~PrimeWorkshop();
     PrimeWorkshop(const PrimeWorkshop &) = delete;
     PrimeWorkshop &operator=(const PrimeWorkshop &) = delete;
-    // A recipe read from bytes: checked against this device, then its shaders found. False with the reason.
+    // A recipe read from bytes: its shaders found, then what they ask checked against this device. False with the reason.
     bool supply(PipelineRecipe *recipe, const QList<QByteArray> &packs, QString *why) const;
-    // The twin made and released: true when its create succeeded; false with the reason, `skipped` when no twin alike
-    // could be made (nothing was compiled).
+    // The twin made and released: true when its create succeeded; false with the reason, `skipped` when the driver was
+    // never asked (no twin alike, or what it needs could not be made).
     bool prime(const PipelineRecipe &recipe, bool *skipped, QString *error);
     int renderPasses() const { return int(m_passes.size()); }
     int bindingSets() const { return int(m_sets.size()); }
@@ -191,12 +198,13 @@ private:
         QRhiRenderPassDescriptor *renderPass = nullptr;
     };
     bool standIns(QString *error);
-    QRhiRenderPassDescriptor *renderPass(const QList<quint32> &format, bool *skipped, QString *error);
-    QRhiShaderResourceBindings *bindingSet(const QList<RecipeBinding> &bindings, bool *skipped, QString *error);
+    QRhiRenderPassDescriptor *renderPass(const QList<quint32> &format, QString *error);
+    QRhiShaderResourceBindings *bindingSet(const QList<RecipeBinding> &bindings, QString *error);
     void clearPasses();
     void clearSets();
 
-    QRhi *m_rhi;
+    QRhi *const m_rhi;
+    QVulkanDeviceFunctions *const m_functions;
     QList<QRhiResource *> m_standIns;  // released last, in reverse
     QRhiBuffer *m_uniform = nullptr;
     QRhiBuffer *m_storage = nullptr;
