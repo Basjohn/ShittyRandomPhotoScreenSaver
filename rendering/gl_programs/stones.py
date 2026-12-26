@@ -56,15 +56,10 @@ def _floats(rows) -> str:
     return ",".join("vec4("+",".join(f"{v:.4f}" for v in row)+")" for row in rows)
 
 
-def stone_shape_glsl(cuts: list, each: int) -> str:
-    """The cut ball's text over a table of planes, ``each`` of them a shape: the stones' own, or another mode's lumps."""
-    return f"""
-const int STONE_CUTS={each};
-const vec4 STONE_CUT[{len(cuts)}]=vec4[{len(cuts)}]({_floats(cuts)});
-""" + _STONE_FACE_GLSL
-
-
-_STONE_FACE_GLSL = """
+STONE_SHAPE_GLSL = f"""
+const int STONE_CUTS={CUTS};
+const vec4 STONE_CUT[{SHAPES*CUTS}]=vec4[{SHAPES*CUTS}]({_floats(_cuts())});
+""" + """
 // The cut ball's own measure of the unit direction `q` (one over how far it reaches there) and, in xyz, which way it
 // faces. The higher the power the sharper the edges: at 32 the stones were chips of slate, at 12 water has worn them.
 vec4 stoneFace(vec3 q, int shape) {
@@ -78,7 +73,6 @@ vec4 stoneFace(vec3 q, int shape) {
     return vec4(way,pow(whole,1.0/12.0));
 }
 """
-STONE_SHAPE_GLSL = stone_shape_glsl(_cuts(), CUTS)
 
 STONE_FIELD_GLSL = f"""
 const vec4 STONE_GRADE[3]=vec4[3]({_floats(GRADES)});
@@ -332,4 +326,4 @@ def stone_tiles(mvp, eye, card_height: float, size: float, shares, *, smallest: 
 
 __all__ = ["CUTS", "GRADES", "LEVELS", "LEVEL_ENDS", "MAX_TRIANGLES", "MAX_VERTICES", "PLAIN_VERTICES", "SHAPES", "STONES_MESH_MAIN",
            "STONES_TASK_MAIN", "STONES_VERTEX_MAIN", "STONE_FIELD_GLSL", "STONE_OUTPUTS", "STONE_SHAPE_GLSL", "TILE_CELLS",
-           "stone_shape_glsl", "stone_tiles"]
+           "stone_tiles"]

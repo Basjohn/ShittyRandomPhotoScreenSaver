@@ -186,14 +186,18 @@ def _sheet(pack) -> tuple:
     return entry, StorageImage(name, size, texels), (PassSampler(sheet.SHEET_SAMPLER, name, filter="linear", wrap="repeat"),)
 
 
-def _lumps(pack, body, light, shafts):
-    """The drifting ice's one draw (``rendering.gl_programs.extruded_bubble_ice_lumps``), into the scene after the water."""
-    from rendering.gl_programs.extruded_bubble_ice_lumps import LUMPS, LUMP_VERTICES
+def _lumps(pack, body, light, shafts, card: str) -> tuple:
+    """The drifting ice's two draws (``rendering.gl_programs.extruded_bubble_ice_lumps``): the lumps into the scene after the
+    water, and the dust they leave behind them, drawn on the card with the other specks."""
+    from rendering.gl_programs.extruded_bubble_ice_lumps import DUST_INSTANCES, LUMPS, LUMP_VERTICES
     from rendering.native.mode import ModePass, PassGeometry, PassOutput
 
-    return ModePass("ice_lumps", pack("eb_lumps.frag"), "replace", target=SCENE, samplers=(shafts,),
-                    outputs=(PassOutput(True, body), PassOutput(True, light)), depth_test="less", depth_write=True,
-                    geometry=PassGeometry(pack("eb_lumps.vert"), vertices=LUMP_VERTICES, instances=LUMPS))
+    return (ModePass("ice_lumps", pack("eb_lumps.frag"), "replace", target=SCENE, samplers=(shafts,),
+                     outputs=(PassOutput(True, body), PassOutput(True, light)), depth_test="less", depth_write=True,
+                     geometry=PassGeometry(pack("eb_lumps.vert"), vertices=LUMP_VERTICES, instances=LUMPS)),
+            ModePass("ice_dust", pack("eb_lump_dust.frag"), light, target=card,
+                     outputs=(PassOutput(True, light), PassOutput(True, light)), depth_test="less",
+                     geometry=PassGeometry(pack("eb_lump_dust.vert"), topology="triangle_strip", vertices=4, instances=DUST_INSTANCES)))
 
 
 def _lanterns(pack, light, card: str, habitat: bool) -> tuple:
@@ -408,7 +412,7 @@ def program(variant: tuple) -> dict:
                         samplers=(PassSampler("uSource", f"{SHAFTS_A}.colour", **linear),)),
                ModePass("blur_y", qsb("eb_blur.frag"), "replace", target=SHAFTS_A, geometry=full("blur"),
                         samplers=(PassSampler("uSource", f"{SHAFTS_B}.colour", **linear),))]
-    lumps = [_lumps(qsb, replace, light, shafts)] if "lumps" in flags else []
+    lumps, dust = ([entry] for entry in _lumps(qsb, replace, light, shafts, card)) if "lumps" in flags else ([], [])
     solid = habitat or bool(lumps)                           # what is drawn after it is tested against what stands there
     # The scene: colour replaced and emission added (``SceneTarget.emission_writes``); the scope leaves the depth test
     # off, so neither the backdrop nor the specks write depth. The Kelp Habitat alone does: with it drawn the backdrop
@@ -428,6 +432,7 @@ def program(variant: tuple) -> dict:
                         geometry=PassGeometry(qsb(f"eb_specks{glow}.vert"), topology="triangle_strip", vertices=4,
                                               instances="speck_count",
                                               storage=(("EbMaterialDrift", DRIFT_OUT), *lit))),
+               *dust,
                *lanterns_behind,
                CapturePass("background", card),
                # What the glass sees where its bent view leaves the frame (``_frame_edge_files``).

@@ -477,7 +477,11 @@ def ice_look(parameters) -> dict[str, Any]:
         look.update({"frost_share": (*(float(v) for v in _own(parameters, "frost")), FROST_UNLIKE, float(_own(parameters, "rime_sparkle"))),
                      "frost_colour": (*colour, 0.0)})
     if "sheet" in parts:
-        look["ice_sheet"] = (SHEET_INNER * (1.0 - float(_own(parameters, "ice_sheet"))) ** 1.5, SHEET_DEEP, 0.0, 0.0)
+        from rendering.gl_programs.extruded_bubble_scene import scene_knobs
+
+        below = [float(v) for v in scene_knobs(parameters)["sun_below"]]         # the light's own way, not the eye's to it
+        look["ice_sheet"] = (SHEET_INNER * (1.0 - float(_own(parameters, "ice_sheet"))) ** 1.5, SHEET_DEEP,
+                             below[0] / max(below[1], 0.35), below[2] / max(below[1], 0.35))
     if "lumps" in parts:
         look["ice_chunks"] = (*(float(v) for v in _own(parameters, "ice_chunks")), 0.0, 0.0)
     return look

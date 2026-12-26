@@ -377,17 +377,24 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
 **[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first): the sheet, the rays from its gap and the
 lumps, off in every preset and not yet seen by the operator.
 
-- **One body of light** (`extruded_bubble_ice_body.py`) for the floes and the lumps. The light that comes through the
-  ice carries the look: near white after a short way, cyan after more, dark blue at last. The surface's own shading only
-  helps. The first form, lit from outside, read as limestone.
+- **One body of light** (`extruded_bubble_ice_body.py`) for the floes and the lumps. Ice is clear: in it one sees the
+  dark water behind, and light only where something sends it to the eye, a worn facet turned to the sun, a healed crack,
+  the rim. So the body is darker and bluer than the water and its light is thin and hard. Two earlier forms, lit from
+  outside and glowing all through, read as limestone and as soap.
 - **The sheet** (`extruded_bubble_ice_sheet.py`) is one map of 48 by 48 units, 2048 a side, made once in 32 steps of the
-  frost's trigger: how far inside a floe, relief, threads of light, thickness. Its gap lies round the light's place, and
-  the farther from it the more open water. The backdrop and the bubbles' cube march each ray through it; the shafts ask
-  the same map, so every ray starts at a gap. Ice Sheet moves the floes' edge and nothing is made again. It needs the
-  Sunlit Surface and is not on the shelf.
-- **The lumps** (`extruded_bubble_ice_lumps.py`) are one draw of up to 52, about half of them in the picture, from the
-  stones' shape with planes all round. Nothing is stored: place, size and shape follow from a lump's number and the
-  stream's travel, so no compute entry was needed. `core.extruded_ice` sums how long they have turned.
+  frost's trigger: how far inside a floe, the small worn hollows of its underside, the threads of light between them,
+  how deep the floe lies. The floes are long thin plates with cracks and a few open leads between them, at most .62
+  units deep, so nothing hangs down. Its gap lies round the light's place; on the side away from the light and past the
+  map's edge is open water. The backdrop and the bubbles' cube march each ray through it. Ice Sheet moves the floes'
+  edge and nothing is made again. It needs the Sunlit Surface and is not on the shelf.
+- **The rays** start at the sheet's gaps and lean the way Light Source to End runs. Without the sheet they hang straight
+  down from a fixed light, as they did, and over the kelp they still do: its shade is laid for that.
+- **The lumps** (`extruded_bubble_ice_lumps.py`) are up to 72, about a third of them in the picture: a ball worn uneven
+  by broad lobes and hollows, no flat face and no point. Nothing is stored: place, size and shape follow from a lump's
+  number and the stream's travel. `core.extruded_ice` sums how long they have turned.
+- **Their trail** is a second draw on the card with the other specks: 120 grains a lump, tiny bubbles among them and ten
+  thin streaks. A grain stands where the lump's own path (`lumpPath`) ran when it was shed and stays there while the
+  lump goes on, so the trail is right by construction when the path bends.
 - **Controls:** Ice Sheet, Ice Chunks (quiet and loud), Chunk Rotation. A part at nothing is not in the program, and
   hands the core no value: the core refuses one that no pass reads.
 - **Cost** at 4K, with and without ice in turn in one run, the card at 600 to 855 MHz: sheet and lumps .15 ms, the
@@ -407,13 +414,18 @@ drifts under the sheet: its nine long crystals and its two spiky clumps, at (697
 with its broken floes, stays as the mock shows it. From the mock the lumps keep their light, their glassiness and their
 trails.
 
+**The operator, 26 Dec 2026:** "And the Ice Lumps need a sense of travelling in the water around them, not to simply
+exist."
+
+- [~] In motion one sees where each larger lump came from and where it is going: it goes with the bubbles' stream at a
+      pace of its own by its size, sways a little, turns slowly, and leaves fine bubbles, dust and thin streaks behind
+      it along the way it really went. Built 26 Dec, not yet seen by the operator.
+
 How it is built *(lead, 25 Dec)*:
 
 - **Shape.** An uneven lump with worn edges, no point anywhere, at most about 1.6 times as long as wide; no two
-  neighbours alike. The body exists: `STONE_SHAPE_GLSL` in `rendering/gl_programs/stones.py` is a ball cut by flat
-  planes whose edges are worn by one number, as mesh and in the pixel. It becomes a text of its own that stones and
-  lumps share, never a copy; the lumps bring a table with cuts all round, and Waveform's stones stay the same to the
-  pixel.
+  neighbours alike. The stones' cut ball was tried for it and dropped: its flat faces read as chips of stone, so a lump
+  has a shape of its own and Waveform's stones are untouched.
 - **Size.** Many small ones and few large, between the two ends of Chunk Size. None grows by coming near the eye
   ([no near bubble](#how-the-mock-is-built) holds here too).
 - **Dissolving** goes with the way a lump has come, not with time alone: whole at the stream's source, then its edges
