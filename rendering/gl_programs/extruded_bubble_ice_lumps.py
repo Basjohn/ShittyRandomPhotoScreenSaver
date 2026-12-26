@@ -23,6 +23,7 @@ planes in the light, a healed crack or two, a pale rim.
 """
 from __future__ import annotations
 
+from core.extruded_ice import MIDDLE, WAYS, WINDS
 from rendering.gl_programs.conventions import SRPSS_CONVENTIONS_FRAGMENT_GLSL
 from rendering.gl_programs.extruded_bubble_ice_body import ICE_BODY_GLSL
 from rendering.gl_programs.extruded_bubble_water_glsl import BASIN_MEDIUM_GLSL, SHAFT_SAMPLING_GLSL
@@ -111,7 +112,17 @@ float lumpReach(vec3 q, int shape, float worn) {
 }
 """
 
-_PATH_GLSL = f"""
+#: ``core.extruded_ice.own_way`` for the lumps: beside the bubbles' ways, and never in the middle.
+OWN_WAY_GLSL = f"""
+const float WAYS = {float(WAYS)}, WINDS = {WINDS}, MIDDLE = {MIDDLE};
+""" + """
+vec2 ownWay(vec2 at) {
+    float out_ = sqrt(dot(at, at) + MIDDLE * MIDDLE), turn = ((at.x == 0.0 && at.y == 0.0 ? 0.0 : atan(at.y, at.x)) / 6.2831853 + WINDS * out_) * WAYS;
+    float angle = ((floor(turn) + 0.5 * fract(turn) + 0.5) / WAYS - WINDS * out_) * 6.2831853;
+    return out_ * vec2(cos(angle), sin(angle));
+}
+"""
+_PATH_GLSL = OWN_WAY_GLSL + f"""
 const int LUMPS = {LUMPS}, SIDES = {SIDES}, RINGS = {RINGS}, GRAINS = {GRAINS};
 """ + """
 struct Lump { vec3 entry; vec3 stream; vec3 side; vec3 deep; vec4 sway; float whole; float gone; float pace; float full; float size; float near; float worn; float large; int life; };
@@ -144,7 +155,8 @@ Lump lumpUnderWay(int lump, out float come) {
     // Each has a lane of its own, evenly spread over the water and a little otherwise each time, so no two crowd one another.
     vec3 lane = fract(vec3(0.8191725, 0.6710436, 0.5497005) * float(lump) + 0.37);
     vec3 at = (fract(lane + 0.16 * (where_.xyz - 0.5)) * 2.0 - 1.0) * backdrop_u_world_half;
-    one.entry = backdrop_u_world_center + at - one.stream * (0.5 * one.whole + dot(at, one.stream));
+    vec2 crosses = ownWay(vec2(dot(at, one.side), dot(at, one.deep)));
+    one.entry = backdrop_u_world_center + one.side * crosses.x + one.deep * crosses.y - one.stream * 0.5 * one.whole;
     // It is whole at first, and gone at a place of its own.
     one.gone = mix(0.62, 0.97, where_.w);
     one.worn = smoothstep(0.15, one.gone, along);

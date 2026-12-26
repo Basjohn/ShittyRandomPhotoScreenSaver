@@ -301,7 +301,7 @@ def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, d
 
 
 #: How much of the picture's height a bubble of the ice scene covers at most: its largest are far larger than the rest.
-ICE_WIDEST = 0.30
+ICE_WIDEST = 0.36
 
 
 def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clusters, pale: bool = True) -> tuple:
@@ -314,6 +314,10 @@ def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clu
     turned = pose["uViewToWorld"]
     seen = {"axes": (turned[0:3], turned[3:6], turned[6:9]), "aspect": card_w / card_h}
     seen["widest"] = WIDEST_SEEN if pale else ICE_WIDEST
+    if not pale and ice_leads(parameters):
+        from widgets.spotify_visualizer.extruded_bubble_simulation import LEADS
+
+        seen["leads"] = LEADS * max(0.5, min(2.0, float(_own(parameters, "large_size"))))
     # A fused one by its first body, then what joins its bodies (its blend) by the same.
     shells = held_small(shells, pose["uEye"], tangent, **seen)
     clusters = held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(7, 11, 13, 3), **seen)
@@ -475,6 +479,11 @@ def ice_parts(parameters) -> tuple[str, ...]:
             *(("sheet",) if float(_own(parameters, "ice_sheet")) > 0.0 and water else ()),
             *(("lumps",) if max(float(v) for v in _own(parameters, "ice_chunks")) > 0.0 else ()),
             *(("dust",) if float(_own(parameters, "ice_dust")) > 0.0 else ()))
+
+
+def ice_leads(parameters) -> bool:
+    """Whether the ice scene has its order (the simulation's ``led``): ice on or in the water, and bubbles all through it."""
+    return bool({"sheet", "lumps"} & {*ice_parts(parameters)}) and str(_own(parameters, "emission_geometry")) == "SCENE"
 
 
 def glass_atmosphere(parameters) -> float:

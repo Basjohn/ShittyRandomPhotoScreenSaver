@@ -55,6 +55,7 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
         return float(low) * scale, float(high) * scale
 
     from rendering.native.extruded_bubble_shelf import ledge, open_water
+    from rendering.native.extruded_bubble_values import ice_leads
 
     stream_path = admit_path(parameters["extruded_bubble_stream_direction"], [0., 0.], "stream")
     vector = direction_of(stream_path)
@@ -108,6 +109,7 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
                         max(*pair("extruded_bubble_frost"), *pair("extruded_bubble_ice_chunks"), float(parameters["extruded_bubble_ice_sheet"]),
                             float(parameters["extruded_bubble_ice_dust"])) > 0.0)
         if parameters["extruded_bubble_ice"] else None,
+        led=ice_leads(parameters),
     )
 
 

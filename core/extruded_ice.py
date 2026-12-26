@@ -37,6 +37,22 @@ PAIRS = ((0, 1), (0, 2), (1, 2))
 HIGHS_UP, HIGHS_DOWN = 0.05, 0.40
 RUNS = (0.10, 0.55)
 
+#: The order of the ice scene (``own_way``): how many ways the water round the stream's axis is parted into for the bubbles and
+#: as many between them for the lumps; how far they wind outward (turns a unit); and how much of the middle is left to the one
+#: bubble that leads.
+WAYS, WINDS, MIDDLE = 4, 0.032, 4.4
+
+
+def own_way(across: float, deep: float, lumps: bool) -> tuple[float, float]:
+    """Where a bubble (or a lump) crosses the stream, moved from a place drawn anywhere to the ways its kind has: lumps and
+    bubbles go beside each other and never into each other, and the middle is left free. Even places stay even. The lumps'
+    shader has the same (``OWN_WAY_GLSL`` in ``extruded_bubble_ice_lumps``)."""
+    out = math.sqrt(across * across + deep * deep + MIDDLE * MIDDLE)
+    turn = (math.atan2(deep, across) / math.tau + WINDS * out) * WAYS
+    way = math.floor(turn)
+    angle = ((way + 0.5 * (turn - way) + (0.5 if lumps else 0.0)) / WAYS - WINDS * out) * math.tau
+    return out * math.cos(angle), out * math.sin(angle)
+
 
 @dataclass(frozen=True, slots=True)
 class IceControls:
