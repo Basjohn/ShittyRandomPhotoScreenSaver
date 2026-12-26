@@ -461,7 +461,7 @@ Guided Setup follow-ups and a theme catalogue release question.
 - [ ] **A GPU figure that can be trusted at any clock (operator, 24 Dec).** "Whenever I'm testing the application and I
       see sometimes absurdly high gpu usage I cannot genuinely say "This mode is too heavy" because that usage is
       sometimes at a low clock."
-      - [ ] One more line in the performance text on the picture (`scene_controller.py`, beside `draw … fps`): GPU ms a
+      - [~] One more line in the performance text on the picture (`scene_controller.py`, beside `draw … fps`): GPU ms a
         frame of the mode shown, the clock, the load at full clock (the System Stats card's number, one owner) and the
         watts. The same four go in the log's usage line.
       - The parts exist: the core's timer (`native/core/src/gpu_timer.cpp`), clock, use and power

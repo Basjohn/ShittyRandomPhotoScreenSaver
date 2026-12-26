@@ -356,6 +356,21 @@ def test_gpu_pass_timing_is_switched_on_and_drained_only_when_admitted(admitted,
         qt_app.processEvents()
 
 
+@pytest.mark.parametrize("traced", (False, True))
+def test_the_performance_text_never_takes_the_frame_traces_samples(traced, monkeypatch):
+    from types import SimpleNamespace
+
+    timers: list = []
+    host = SimpleNamespace(handle=73, set_gpu_timer=timers.append, gpu_samples=lambda: ["sample"])
+    monkeypatch.setattr(bootstrap._owner, "text_timed_hosts", set())
+    monkeypatch.setattr(bootstrap, "_existing_window_host", lambda window: window and host)
+    monkeypatch.setattr(bootstrap, "_gpu_pass_timing_sink", lambda: object() if traced else None)
+    for _second in range(3):
+        assert bootstrap.window_gpu_samples("hosted") == (() if traced else ("sample",))
+    assert timers == ([] if traced else [True])                 # set once: each setting begins the core's timer anew
+    assert bootstrap.window_gpu_samples(None) == ()
+
+
 # ------------------------------------------------------------------------------------------ the real process, subprocesses
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows keeps its existing Vulkan error routing")

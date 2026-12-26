@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from types import SimpleNamespace
 from typing import Any
 import math
 import time
@@ -19,6 +20,7 @@ from core.performance.frame_trace import FrameTraceEvent, current_frame_trace
 from core.logging.logger import get_logger, is_perf_metrics_enabled
 from core.settings.surface_borders import borderless_corner_radius
 from core.settings.visualizer_mode_registry import VisualizerShellPolicy
+from core.threading.manager import ThreadManager
 from rendering.custom_layout_session import (
     CustomLayoutSession,
     CustomLayoutSessionItem,
@@ -422,6 +424,31 @@ class QuickSceneFactory(QObject):
         target = component if component is not None else self._component
         details = "; ".join(error.toString() for error in target.errors())
         return f"{prefix}: {details or 'unknown QML component error'}"
+
+
+#: ``--perf`` only: the process's one GPU reader, its last reading, and whether a worker reads. It goes with the process.
+_PERF_GPU = SimpleNamespace(reader=None, reading=None, busy=False)
+
+
+def _read_perf_gpu() -> None:
+    from core.gpu_load import GpuLoadReader
+
+    try:
+        if _PERF_GPU.reader is None:
+            _PERF_GPU.reader = GpuLoadReader()
+        _PERF_GPU.reading = _PERF_GPU.reader.read()
+    finally:
+        _PERF_GPU.busy = False
+
+
+def _perf_gpu_text(mode_ms: float | None, reading: Any) -> str:
+    """The performance text's GPU line: the ms are the mode's alone, the rest is the whole card's and says so. What is
+    not known is left out."""
+    parts = [] if mode_ms is None else [f"gpu {mode_ms:.2f}ms/frame"]
+    if reading is not None:
+        watts = "" if reading.power_w is None else f" {reading.power_w:.0f}W"
+        parts.append(f"all programs {reading.load_pct:.0f}% {reading.clock_mhz}MHz{watts}")
+    return " | ".join(parts)
 
 
 class QuickSceneController(QObject):
@@ -3869,10 +3896,12 @@ class QuickSceneController(QObject):
             else self._visualizer_bridge.presentation_mismatch_count
         )
         age_text = "n/a" if age_ms < 0.0 else f"{age_ms:.0f}ms"
+        gpu_ms, gpu_reading = self._perf_gpu_window() if draw_fps > 0.0 else (None, None)
+        gpu_text = _perf_gpu_text(gpu_ms, gpu_reading)
         self._perf_hud_pending = (
             scene_text,
             f"{drawn_mode_id or '-'} draw {draw_fps:5.1f} fps\n"
-            f"rev {revision_rate:5.1f}/s age {age_text} geom! {mismatch_count}",
+            f"rev {revision_rate:5.1f}/s age {age_text} geom! {mismatch_count}" + (f"\n{gpu_text}" if gpu_text else ""),
         )
         if not presenting:
             self._write_perf_hud_text()
@@ -3882,7 +3911,7 @@ class QuickSceneController(QObject):
             "pacer_target_hz=%.3f pacer_skip_pct=%.2f "
             "pacer_native_tick_hz=%.2f pacer_update_request_hz=%.2f "
             "transition=%s viz_mode=%s viz_draw_fps=%.2f viz_revision_hz=%.2f "
-            "viz_age_ms=%.2f viz_geometry_mismatches=%d",
+            "viz_age_ms=%.2f viz_geometry_mismatches=%d viz_gpu_ms=%s gpu_load_pct=%s gpu_clock_mhz=%s gpu_power_w=%s",
             self._window.screen_index,
             scene_fps,
             self._perf_window_dt_max_ms,
@@ -3896,11 +3925,32 @@ class QuickSceneController(QObject):
             revision_rate,
             age_ms,
             mismatch_count,
+            "na" if gpu_ms is None else f"{gpu_ms:.3f}",
+            "na" if gpu_reading is None else f"{gpu_reading.load_pct:.1f}",
+            "na" if gpu_reading is None else gpu_reading.clock_mhz,
+            "na" if gpu_reading is None or gpu_reading.power_w is None else f"{gpu_reading.power_w:.1f}",
         )
 
         self._perf_window_started_ns = now_ns
         self._perf_window_swaps = 0
         self._perf_window_dt_max_ms = 0.0
+
+    def _perf_gpu_window(self) -> tuple[float | None, Any]:
+        """The HUD second's GPU figures, asked only while a mode is drawn: its GPU ms a frame from the core's own timer,
+        and the whole card's reading of the second before (the driver is read on a worker, never here)."""
+        from core.gpu_load import text_seconds
+        from rendering.native.gpu_timing import mode_ms
+        from rendering.quick.bootstrap import window_gpu_samples
+
+        ms, reading = mode_ms(window_gpu_samples(self._window)), _PERF_GPU.reading
+        text_seconds.append((ms, reading))
+        if not _PERF_GPU.busy:
+            _PERF_GPU.busy = True
+            try:
+                ThreadManager.require_app_shared().submit_io_task(_read_perf_gpu, category="perf_hud.gpu")
+            except RuntimeError:                    # the workers are gone: the run ends
+                _PERF_GPU.busy = False
+        return ms, reading
 
     def _perf_visualizer_window(self, elapsed_s: float) -> tuple[str | None, float, float, float]:
         """The HUD second's Visualizer reading: the drawn mode, draws/s, revisions/s and the drawn frame's logical

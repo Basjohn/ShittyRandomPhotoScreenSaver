@@ -373,6 +373,7 @@ def _hud_scene(item_updates: list):
         _visualizer_item=_Item(), _transition_frames_active=False, _transition_visualizer_frames=0)
     scene._write_perf_hud_text = lambda: QuickSceneController._write_perf_hud_text(scene)
     scene._perf_visualizer_window = lambda elapsed_s: QuickSceneController._perf_visualizer_window(scene, elapsed_s)
+    scene._perf_gpu_window = lambda: QuickSceneController._perf_gpu_window(scene)
     return scene, writes
 
 
@@ -400,6 +401,73 @@ def test_perf_hud_text_rides_the_visualizer_present_request_while_it_presents() 
     idle, idle_writes = _hud_scene(updates2)
     QuickSceneController._update_perf_hud_on_swap(idle)
     assert sorted(idle_writes) == [("scene", 0), ("visualizer", 0)]
+
+
+def _drawing_hud(monkeypatch, *, reading, surfaces):
+    """A HUD whose mode draws between its seconds, over a made-up timer and card. ``surfaces``: the timer's rows."""
+    from collections import deque
+    from types import SimpleNamespace
+
+    from core import gpu_load
+    from core.authored_clock import authored_now
+    from rendering.native.gpu_timing import samples_from
+    from rendering.quick import bootstrap, scene_controller
+    from rendering.quick.visualizer.native_route import NativeHudReading
+
+    asked = SimpleNamespace(timer=0, card=0, seconds=deque())
+    monkeypatch.setattr(bootstrap, "window_gpu_samples",
+                        lambda _window: setattr(asked, "timer", asked.timer + 1) or samples_from(surfaces))
+    monkeypatch.setattr(gpu_load, "text_seconds", asked.seconds)
+    monkeypatch.setattr(scene_controller, "_PERF_GPU", SimpleNamespace(
+        busy=False, reading=None, reader=SimpleNamespace(
+            read=lambda: setattr(asked, "card", asked.card + 1) or reading)))
+    monkeypatch.setattr(scene_controller.ThreadManager, "require_app_shared", classmethod(
+        lambda _cls: SimpleNamespace(submit_io_task=lambda work, **_options: work())))
+    composite, draws = object(), iter(range(100, 10_000, 60))
+    scene, _writes = _hud_scene([])
+    scene._visualizer_item.native_route = SimpleNamespace(
+        hud_reading=lambda: NativeHudReading("spectrum", composite, next(draws), 40, authored_now()))
+    texts: list[str] = []
+    scene._visualizer_root = SimpleNamespace(setProperty=lambda key, value: texts.append(value))
+
+    def second() -> str:
+        scene._perf_window_started_ns = 0
+        scene_controller.QuickSceneController._update_perf_hud_on_swap(scene)
+        return texts[-1]
+
+    return scene, second, asked
+
+
+def test_perf_hud_names_the_modes_own_gpu_time_and_the_whole_cards_figures(monkeypatch) -> None:
+    from core.gpu_load import GpuReading
+
+    card = GpuReading(22.4, 1290, 78.0)
+    # A photo moves: its layer (5 ms) stands before the mode (1.5 ms) in a frame, or alone in one without the mode.
+    rows = [row for frame in range(20) for row in ((2, frame, frame + 2, 5_000_000), (2, frame, frame + 2, 1_500_000))]
+    rows += [(2, frame, frame + 2, 5_000_000) for frame in range(20, 60)] + [(4, 70, 72, 9_000_000)]
+    _scene, second, asked = _drawing_hud(monkeypatch, reading=card, surfaces=rows)
+    assert "gpu" not in second() and (asked.timer, asked.card) == (0, 0)        # nothing seen drawn yet: nothing asked
+    second()
+    own, whole = second().splitlines()[-1].split("|")
+    assert "1.50ms" in own and all(figure in whole for figure in ("all programs", "22%", "1290MHz", "78W"))
+    assert list(asked.seconds) == [(1.5, None), (1.5, card)]                    # what the log's usage line gets
+
+
+def test_perf_hud_leaves_out_what_no_driver_tells(monkeypatch) -> None:
+    rows = [(2, frame, frame + 2, 1_500_000) for frame in range(60)]
+    _scene, second, _asked = _drawing_hud(monkeypatch, reading=None, surfaces=rows)
+    second()
+    second()
+    assert second().splitlines()[-1] == "gpu 1.50ms/frame"
+
+
+def test_with_the_performance_text_off_no_gpu_figure_is_asked_for(monkeypatch) -> None:
+    scene, second, asked = _drawing_hud(monkeypatch, reading=None, surfaces=[])
+    second()
+    scene._perf_hud_enabled = False
+    second()
+    second()
+    assert (asked.timer, asked.card, len(asked.seconds)) == (0, 0, 0)
 
 
 def test_perf_hud_reports_the_native_route_draws() -> None:
