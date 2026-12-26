@@ -95,7 +95,7 @@ class Stage:
             state = replace(state, parameters=freeze_render_fields({**dict(state.parameters), **{P + key: value for key, value in changes.items()}}))
         rows = [row if len(row) == 8 else (*row[:4], 1.0, 0.0, row[4], -1.0) for row in bubbles]
         state = replace(state, bubbles=tuple(float(v) for row in rows for v in row), clusters=tuple(map(float, clusters)), wakes=b"",
-                        ice=tuple(ice or (music, 0.3, 2.0, 1.0, FINISHED)), ice_ways=tuple(ways), ice_joins=tuple(joins))
+                        ice=tuple(ice or (music, 0.3, 2.0, 1.0, FINISHED, 0.0)), ice_ways=tuple(ways), ice_joins=tuple(joins))
         shown = replace(self._base, logical=replace(self._base.logical, mode_state=state))
         return Image.fromarray(np.ascontiguousarray(draw(self._capture, shown, self.size, mode=MODE)[..., :3]))
 

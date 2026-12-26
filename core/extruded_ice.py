@@ -8,6 +8,8 @@ Two things last as long as a bubble does (``IceClock.shells``): **its place on i
 light is settled once, so that no bubble drags its frost round itself as it passes the light; and **how far each join has
 frozen** since two shells met.
 
+The drifting lumps **turn**, for as long as is summed here, so a change of Chunk Rotation never makes one jump.
+
 Nothing here touches Qt or GL, and nothing of the bubbles' own reaction is read or changed.
 """
 from __future__ import annotations
@@ -16,10 +18,12 @@ import math
 from dataclasses import dataclass
 
 #: A frame's numbers: how frozen the passage wants the glass (0 quiet .. 1 loud), how loud the highs are held, how far the
-#: sparkle has run, how far the frost has come into sight since the ice came on, and how many steps of making it are due.
-NUMBERS = 5
-#: The frost's rime, plates and light are made once on the GPU, a part a step, so that no frame does it all
-#: (``rendering.gl_programs.extruded_bubble_frost.FROST_WORK``); the steps a second; how long it then comes into sight (s).
+#: sparkle has run, how far the ice has come into sight since it came on, how many steps of making it are due, and how long
+#: the lumps have turned (s, at Chunk Rotation 1).
+NUMBERS = 6
+#: The frost's rime, plates and light, and the ice sheet's map, are made once on the GPU, a part a step, so that no frame does
+#: it all (``rendering.gl_programs.extruded_bubble_frost.FROST_WORK``, ``extruded_bubble_ice_sheet``); the steps a second; how
+#: long the ice then comes into sight (s).
 FROST_STEPS, STEPS_A_SECOND, COMES = 42, 60.0, 1.2
 #: How long frost takes to cover most of the way a passage opens to it, between hits, and to draw back, at Freeze Speed 1 (s).
 CREEPS, DRAWS_BACK = 5.5, 7.0
@@ -39,7 +43,8 @@ class IceControls:
     """What the Settings decide of the clock."""
 
     freeze_speed: float = 1.0
-    frost: bool = True           # whether there is any: what has to be made for it is made when it comes on
+    rotation: float = 1.0        # how fast the lumps turn
+    drawn: bool = True           # whether there is any ice: what has to be made for it is made when it comes on
 
 
 class IceClock:
@@ -51,12 +56,12 @@ class IceClock:
 
     def reset(self) -> None:
         """Another song: the frost starts over. What was made for it on the GPU stays."""
-        self._frozen = self._highs = self._run = self._surge = self._gained = 0.0
+        self._frozen = self._highs = self._run = self._surge = self._gained = self._turned = 0.0
         self._ways: dict[float, tuple[float, float, float]] = {}
         self._joins: dict[tuple[float, float], float] = {}
 
     def off(self) -> None:
-        """The frost left the scene, and what was made for it with it."""
+        """The ice left the scene, and what was made for it with it."""
         self._made = 0.0
 
     def advance(self, dt: float, controls: IceControls, live: bool, passage: float, bands: tuple[float, float, float],
@@ -76,7 +81,8 @@ class IceClock:
         before = self._highs
         self._highs = high + (self._highs - high) * math.exp(-dt / (HIGHS_UP if high > self._highs else HIGHS_DOWN))
         self._run += dt * (RUNS[0] + (RUNS[1] - RUNS[0]) * 0.5 * (before + self._highs))
-        self._made = self._made + dt if controls.frost else 0.0
+        self._turned += dt * max(0.0, float(controls.rotation))
+        self._made = self._made + dt if controls.drawn else 0.0
         for _kind, weight in onsets if live else ():
             if weight > 0.0:
                 self._surge = min(1.0, self._surge + (1.0 - math.exp(-1.9 * float(weight) ** 1.5)))
@@ -120,7 +126,7 @@ class IceClock:
     def numbers(self) -> tuple[float, ...]:
         steps = min(math.floor(self._made * STEPS_A_SECOND + 1e-6), FROST_STEPS)
         part = max(0.0, min(1.0, (self._made - FROST_STEPS / STEPS_A_SECOND) / COMES))
-        return (self._frozen, self._highs, self._run, part * part * (3.0 - 2.0 * part), float(steps))
+        return (self._frozen, self._highs, self._run, part * part * (3.0 - 2.0 * part), float(steps), self._turned)
 
 
 __all__ = ["COMES", "CREEPS", "DRAWS_BACK", "FROST_STEPS", "IceClock", "IceControls", "JOINS", "NUMBERS", "PAIRS", "STEPS_A_SECOND"]

@@ -57,7 +57,7 @@ STATE_MEMBERS: dict[str, frozenset] = {
 }
 #: Abyssal Lanterns' record fields (``core.abyssal_lanterns``): what of the frame is there, how loud each part is held,
 #: and each part's hits by age and strength, two vec4 a part.
-ICE_FIELDS = ("ice_now",)
+ICE_FIELDS = ("ice_now", "ice_drift")
 LANTERN_FIELDS = ("lantern_counts", "lantern_levels", *(f"lantern_ages_{i}" for i in range(6)),
                   *(f"lantern_hits_{i}" for i in range(6)))
 #: The programs whose block takes a pass of its own per draw (the native passes' names).
@@ -428,10 +428,16 @@ def lantern_look(parameters) -> dict[str, Any]:
 
 
 def ice_parts(parameters) -> tuple[str, ...]:
-    """The parts of the ice this scene draws ("frost"): one at 0 is not in the program at all."""
+    """The parts of the ice this scene draws ("frost", "sheet", "lumps"): one at 0 is not in the program at all."""
+    from rendering.native.extruded_bubble_shelf import on_shelf
+
     if not bool(_own(parameters, "ice")):
         return ()
-    return ("frost",) if max(float(v) for v in _own(parameters, "frost")) > 0.0 else ()
+    # Ice lies on a surface in sight, and not on the sunlit shelf's, whose water is its own.
+    water = _own(parameters, "light_type") == "Sunlit Surface" and not on_shelf(parameters)
+    return (*(("frost",) if max(float(v) for v in _own(parameters, "frost")) > 0.0 else ()),
+            *(("sheet",) if float(_own(parameters, "ice_sheet")) > 0.0 and water else ()),
+            *(("lumps",) if max(float(v) for v in _own(parameters, "ice_chunks")) > 0.0 else ()))
 
 
 def glass_atmosphere(parameters) -> float:
@@ -442,15 +448,18 @@ def glass_atmosphere(parameters) -> float:
     return max(own, float(EB_CLEAR_WHOLE)) if "frost" in ice_parts(parameters) else own
 
 
-def ice_values(numbers: tuple) -> dict[str, Any]:
-    """The record's ice fields from the frame's numbers (none while it is off: all zero): what the drawing reads, and the
-    steps of making the frost that are due (its entries' trigger)."""
+def ice_values(numbers: tuple, travel: float) -> dict[str, Any]:
+    """The record's ice fields from the frame's numbers (none while it is off: all zero): what the drawing reads; how far the
+    stream has come and how long the lumps have turned, each a steady clock; and the steps of making the frost and the
+    sheet that are due (their entries' trigger)."""
     from core.extruded_ice import NUMBERS
+    from rendering.gl_programs.steady_clock import steady
 
     held = tuple(numbers) or (0.0,) * NUMBERS
     if len(held) != NUMBERS:
         raise ValueError(f"the ice's clock gives {NUMBERS} numbers, not {len(held)}")
-    return {"ice_now": held[:4], "frost_step": int(held[4])}
+    drift = (*steady(travel), *steady(held[5])) if numbers else (0.0,) * 4
+    return {"ice_now": held[:4], "ice_drift": drift, "frost_step": int(held[4])}
 
 
 #: How unlike one another the bubbles' frost is: at a middling level some are all but clear and some frozen all round.
@@ -458,10 +467,24 @@ FROST_UNLIKE = 1.0
 
 
 def ice_look(parameters) -> dict[str, Any]:
-    """What the Settings decide of the ice (its programs' members, by name)."""
-    colour = tuple((max(0.0, min(255.0, float(c))) / 255.0) ** 1.6 for c in list(_own(parameters, "rime_colour"))[:3])
-    return {"frost_share": (*(float(v) for v in _own(parameters, "frost")), FROST_UNLIKE, float(_own(parameters, "rime_sparkle"))),
-            "frost_colour": (*colour, 0.0)}
+    """What the Settings decide of the ice (its programs' members, by name): each part's own, for the parts that are drawn (the
+    core refuses a value no pass reads)."""
+    from rendering.gl_programs.extruded_bubble_ice_sheet import SHEET_DEEP, SHEET_INNER
+
+    parts, look = ice_parts(parameters), {}
+    if "frost" in parts:
+        colour = tuple((max(0.0, min(255.0, float(c))) / 255.0) ** 1.6 for c in list(_own(parameters, "rime_colour"))[:3])
+        look.update({"frost_share": (*(float(v) for v in _own(parameters, "frost")), FROST_UNLIKE, float(_own(parameters, "rime_sparkle"))),
+                     "frost_colour": (*colour, 0.0)})
+    if "sheet" in parts:
+        from rendering.gl_programs.extruded_bubble_scene import scene_knobs
+
+        below = [float(v) for v in scene_knobs(parameters)["sun_below"]]         # the light's own way, not the eye's to it
+        look["ice_sheet"] = (SHEET_INNER * (1.0 - float(_own(parameters, "ice_sheet"))) ** 1.5, SHEET_DEEP,
+                             below[0] / max(below[1], 0.35), below[2] / max(below[1], 0.35))
+    if "lumps" in parts:
+        look["ice_chunks"] = (*(float(v) for v in _own(parameters, "ice_chunks")), 0.0, 0.0)
+    return look
 
 
 def away_from_light(state: Any, knobs: dict):
@@ -505,7 +528,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     knobs = scene["knobs"]
     floats = eb._floats
     # Where frost is drawn a row says which way its shells are turned from the light, and how far their joins have frozen.
-    away = away_from_light(state, knobs) if ice_parts(parameters) else None
+    away = away_from_light(state, knobs) if "frost" in ice_parts(parameters) else None
     shells = bubble_instances(state.bubbles, away)
     clusters = cluster_instances(state.bubbles, state.clusters, away, state.ice_joins)
     pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
@@ -583,7 +606,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         "speck_count": int(specks), "bead_instances": int(beads + snow + wake_count * fizz_per),
         "trail_instances": int(wake_count) if scene["trails"] > 0.0 else 0,
         "near_layer": 1 if shell_count or cluster_count else 0, "kelp_layout": kelp_layout(parameters),
-        **lantern_values(state.lanterns, len(rows["lantern_glass"])), **ice_values(state.ice), **surface_fields(parameters, state)}
+        **lantern_values(state.lanterns, len(rows["lantern_glass"])), **ice_values(state.ice, float(state.travel)), **surface_fields(parameters, state)}
     by_name = {family.family: family for family in families}
     from widgets.spotify_visualizer.extruded_bubble_drift_log import FAMILIES
 
