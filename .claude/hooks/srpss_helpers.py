@@ -11,6 +11,10 @@ Modes:
            nothing between them that stops it on a failure. [tests-ok] lets a push through, the reason said beside it.
            The second (operator, 26 Dec: "two 'eyes' catch more"): a picture sent to the operator (SendUserFile) that the
            Visual Auditor has not judged: no AUDIT.md in its folder, or one older than the picture.
+           The third (operator, 26 Dec: "how do I ensure you don't go on a confusing rampage again? ... I don't want to nanny
+           you"): a brief or a message to a builder that asks for what the operator has ruled out (``RULED_OUT``), and a
+           builder's brief without the operator's own words or without what a shape is drawn with (``brief_refusal``).
+           "[operator-ok: <their words>]" in the text lets it through.
   tested   PostToolUse(Bash|PowerShell): notes the test files a pytest run left failed, and clears those that pass.
   digest   rebuild srpss_plan_toc.md (the plan's outline).
   push     PostToolUse(Bash|PowerShell), wired only while the doc keeper is on: silent unless the keeper is
@@ -164,6 +168,8 @@ STANDING_HEADER = "Standing rules (appended by the lead's hook; they bind unless
 CORE_RULES = (
     "No commits, git stash, checkout or reset unless the brief says so; a negative control copies the file aside, "
     "breaks it, runs, copies it back and checks with cmp.",
+    "If this brief goes against Docs/Guardrails.md or against the operator's words it quotes, stop before any work and say "
+    "which line: that is worth more than a finished wrong thing.",
     "Run only named test files (`.venv/Scripts/python.exe -m pytest <files> -q -p no:cacheprovider`), never the whole "
     "suite; long runs in the background; no polling loops, no sleeps. With test changes add "
     "tests/unit/test_policy_compliance.py tests/test_lifecycle_hygiene_guards.py tests/test_plan_index.py "
@@ -201,6 +207,9 @@ TOPIC_RULES = (
     (r"proof preset|uplift",
      "Be very critical: a new proof preset or an older preset's uplift stays open below the mock's detail; only the "
      "operator closes it below the bar."),
+    (r"shader|glsl|primitive|geometry|\bmesh|vulkan|opengl",
+     "Vulkan only and one version of everything: no OpenGL version, proof or run, no thought for cards that lack something, "
+     "and nothing that works today is taken away. A body with edges is mesh shader geometry, never a height map."),
     (r"extruded bubble|\beb\b", "Judge Extruded Bubble on Night Water or Kelp, never the outdated frozen EB."),
     (r"\.md\b|\bdocs?\b",
      "Doc edits: normalise CRLF first, match anchors word by word, run tools/doc_wrap.py --fix on the .md you touched. "
@@ -217,6 +226,98 @@ TOPIC_RULES = (
 def brief_rules(text):
     """The standing rules for a brief: the core, then each topic rule whose words the brief uses."""
     return list(CORE_RULES) + [rule for pattern, rule in TOPIC_RULES if re.search(pattern, text)]
+
+
+#: What the operator has ruled out and the lead's briefs asked for all the same (26 Dec 2026: the rule on OpenGL and lesser
+#: cards had stood in Docs/Guardrails.md since 17 Dec, and the ice went eight rounds without mesh shaders). (what is asked for,
+#: the rule). One sentence is judged at a time, and one that says no to it is no request.
+RULED_OUT = (
+    (re.compile(r"\bboth (?:graphics )?(?:apis|backends)\b|\bopengl (?:twin|version|form|parity|proof|run|port)\b|"
+                r"\b(?:prove|proof|proved|run|test|tests|check|measure|port|build|draw)\b[^.;\n]{0,50}\bopengl\b|"
+                r"\bopengl\b[^.;\n]{0,20}\b(?:too|as well|also)\b"),
+     "New work is Vulkan only: no OpenGL version, proof or run. OpenGL is a static fallback that must not get worse."),
+    (re.compile(r"\b(?:cards|gpus?|devices?|hardware)\b[^.;,\n]{0,20}\b(?:without|lack|lacks|lacking|with no)\b|"
+                r"\b(?:an?|any|every|graphics) card (?:without|that lacks|lacking|with no)\b|"
+                r"\b(?:older|old|weaker|lesser) (?:cards?|gpus?|hardware)\b|"
+                r"\b(?:vertex|simpler|second|lesser|cheaper) (?:form|version)\b"),
+     "One version of everything: nothing is designed, proved or doubled for cards that lack something."),
+)
+#: A shape made as if it were ground. Fine beside mesh shader bodies, never in their place.
+AS_GROUND = re.compile(r"\bheight[ -]?(?:maps?|fields?)\b|\bheight by cells\b|\braymarch\w*|\bray[ -]march\w*|\bmarched\b")
+SAYS_NO = re.compile(r"\b(?:no|not|never|nor|none|neither|nothing|don't|doesn't|without|instead|drop|dropped|cancel\w*|static)\b")
+OPERATOR_OK = re.compile(r"\[operator-ok:[^\]]{8,}\]", re.I)
+AUDITS = re.compile(r"\byou audit\b|\byou judge\b|\byou are (?:the|an?) [\w ]{0,20}(?:auditor|judge)\b|\bmerge as it is\b", re.I)
+DRAWS = re.compile(r"\b(?:shaders?|glsl|primitives?|geometry|preset's picture|whole scene|new mode|ice)\b", re.I)
+SAID = re.compile(r"^[^\w\n]*operator's words\W*?:[\s*]*(.+)$", re.I | re.M)
+QUOTED = re.compile(r"[\"\u201c]([^\"\u201d]{12,})[\"\u201d]")
+
+
+def _letters(text):
+    return re.sub(r"[^a-z0-9]+", "", text.lower())
+
+
+def _said_by_operator(quote, payload):
+    """Whether these words stand in what the operator typed in this session, or in the rules, plans and memory that quote them."""
+    parts = [_letters(part) for part in re.split(r"\.\.\.|\u2026", quote)]
+    parts = [part for part in parts if len(part) > 8]
+    left = set(parts)
+
+    def drop(text):
+        held = _letters(text)
+        left.difference_update([part for part in left if part in held])
+
+    memory = os.path.join(os.path.dirname(str(payload.get("transcript_path") or "")), "memory")
+    places = [os.path.join(REPO, "Current_Plan.md")]
+    for folder in (memory, os.path.join(REPO, "Docs")):
+        for root, _dirs, files in os.walk(folder):
+            places += [os.path.join(root, name) for name in files if name.endswith(".md")]
+    for place in places:
+        if not left:
+            return True
+        try:
+            with open(place, encoding="utf-8", errors="replace") as f:
+                drop(f.read())
+        except OSError:
+            pass
+    try:
+        with open(str(payload.get("transcript_path") or ""), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if left and '"type":"user"' in line and '"tool_result"' not in line:
+                    drop(line.replace("\\n", " "))
+    except OSError:
+        pass
+    return not left
+
+
+def brief_refusal(raw, tool, payload):
+    """Why a brief (Agent) or a message (SendMessage) may not go out, or None."""
+    if OPERATOR_OK.search(raw):
+        return None
+    text = raw.lower()
+    for sentence in re.split(r"(?<=[.;!?])\s|\n", text):
+        for asked, rule in RULED_OUT:
+            found = asked.search(sentence)
+            if found and not SAYS_NO.search(sentence.replace(found.group(0), " ")):
+                return f"The operator has ruled this out: \"{sentence.strip()[:200]}\". {rule} (Docs/Guardrails.md, Non-negotiable boundaries.)"
+    if AS_GROUND.search(text) and "mesh shader" not in text and not AUDITS.search(raw):
+        return ("This has a shape drawn from a height map or by marching and says nothing of mesh shaders. A body with edges is mesh "
+                "shader geometry (Docs/Reference/Primitives.md, \"First: draw it as what it is\"). Say which it is.")
+    if tool != "Agent" or AUDITS.search(raw):
+        return None
+    said = SAID.search(raw)
+    if not said:
+        return ("A builder's brief begins with a line \"Operator's words: ...\" that quotes what they asked for, or says \"none\" and "
+                "why the work is done (Orchestrator_Handbook.md, section 1b).")
+    quotes = QUOTED.findall(said.group(1))
+    if not quotes and not re.match(r"none\b", said.group(1).strip(), re.I):
+        return "\"Operator's words:\" holds a quotation in quotation marks, or \"none\" and why the work is done."
+    invented = [quote for quote in quotes if not _said_by_operator(quote, payload)]
+    if invented:
+        return f"The operator never wrote this in these words: \"{invented[0][:160]}\". Quote them, do not retell them."
+    if DRAWS.search(raw) and not re.search(r"^[^\w\n]*drawn with\W*:\W*\w", raw, re.I | re.M):
+        return ("This work draws something: a line \"Drawn with: ...\" names the primitive (mesh shaders for a body with edges), or says "
+                "\"nothing new is drawn\".")
+    return None
 
 
 CRLF_NOTE = ("Doc edit: normalise \\r\\n to \\n first; match each anchor word by word with \\s+ between words "
@@ -425,6 +526,11 @@ def mode_check(payload):
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                  "permissionDecisionReason": WAIT_NOTE}}))
         return
+    if tool in ("Agent", "SendMessage") and inp.get("subagent_type") not in LOOKUP_TYPES:
+        refusal = brief_refusal(raw, tool, payload)
+        if refusal:
+            _deny(refusal)
+            return
     if "[rules-ok]" in text or "[rules-checker]" in text:
         return
     if tool in ("Bash", "PowerShell"):
