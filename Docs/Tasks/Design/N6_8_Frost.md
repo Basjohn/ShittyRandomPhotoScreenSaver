@@ -602,10 +602,18 @@ was to them not perfect and the right direction.
 The operator (26 Dec, evening) had seen round two: generally good, into main as a checkpoint, and refined from there,
 not danced over. Their list, in the order it is worked:
 
-- [ ] **The hitch:** a step of the simulation costs up to 4 ms when a bubble sets out.
-- [ ] **Two pictures to look at, neither of them a decided direction:** the bubbles with the proper wake tails of the
-      other presets beside none at all (Wake Trails; today's is a tail of its own under the dust), and with our
-      microbubbles thinly placed in the scene (Bead Chains, 0 today).
+- [x] **The hitch** (26 Dec): a step in which a bubble sets out costs no more than with round one's order (*Cost*
+      below). The choice of a place is the same to the bit, written out and held against what a step keeps; the first
+      water is chosen over several steps. Night Water and Kelp make the same bubbles to the bit as before the ice's
+      order.
+- [~] **Two pictures to look at, neither of them a decided direction** (made, not judged; the preset is unchanged): the
+      bubbles with the proper wake tails of the other presets beside none at all (Wake Trails; today's is a tail of its
+      own under the dust), and with our microbubbles thinly placed in the scene (Bead Chains, 0 today). *Pictures and
+      films:* `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_ice_tails_and_microbubbles/`. *Found:* the
+      other presets' tail in this scene needs a choice of its own beside the dust's, for today the dust alone decides
+      which is drawn; at Bead Size .5 the chains cannot be seen, from about 1.2 they read as fine bubbles; Bead Size
+      makes the bubbles in the tails larger too; a bead that passes close to the eye is a large faint ring, for nothing
+      holds the beads small as it does the bubbles.
 - [ ] **Everything follows the drift controls.** *As built:* the lumps go with the stream's speed and direction, but
       their sway is a fixed one of their own (`one.sway`): neither Drift, Drift Direction nor any drift share reaches
       them, and there is no slider for them. The fine free bubbles of Ice Dust and the lumps' trails follow none either.
