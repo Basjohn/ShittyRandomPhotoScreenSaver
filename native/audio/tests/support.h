@@ -666,7 +666,7 @@ int rounds(uint64_t salt, int count, const Round &round, double most = effort() 
 // What a damaged file may cost whoever plays it. Memory is what the core asks for by itself. The memory-checked build does
 // not count it: there the checker has a limit, for the libraries too.
 struct Limits {
-    double seconds = effort() > 100 ? 60 : 10;
+    double seconds = effort() > 100 ? 60.0 : 10.0;
     size_t atOnce = 256 * 1024 * 1024;    // bytes in one piece. The longest packet there is has 80 MB
     size_t together = 1024 * 1024 * 1024; // bytes in all pieces that were asked for, also those given back since
 };
