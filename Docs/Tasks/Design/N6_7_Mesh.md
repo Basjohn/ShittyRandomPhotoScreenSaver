@@ -121,11 +121,11 @@ it.
   slides or pops. A stone is a ball cut by a few random planes, its edges worn round by water. The
   mesh gives the outline; the fragment works out the same cuts, so faces stay crisp on few triangles.
 - **The task stage** starts one group per tile of cells. It drops tiles out of view or under water, and picks one of six
-  finenesses for its stones by their size on screen (`LEVELS`), the largest in wedges, so that every outline stays
-  within about a pixel of round. A stone's sides fall away to the ground as the bank it lies in: straight down, a far
-  one alone stood as a post. Tiles come nearest first, and so do the stones of a tile (26 Dec). The vertex form draws
-  the two larger grades at one fineness: the fallback, and the A/B. Stones shrink to nothing toward the distance, where
-  today's textured ground takes over.
+  finenesses for each stone by that stone's own size on screen (`LEVELS`), the largest in wedges, so that every outline
+  stays within about a pixel of round. A stone's sides fall away to the ground as the bank it lies in: straight down, a
+  far one alone stood as a post. Tiles come nearest first; of a tile's stones the finest come first, and of one fineness
+  the nearest (26 Dec). The vertex form draws the two larger grades at one fineness: the fallback, and the A/B. Stones
+  shrink to nothing toward the distance, where today's textured ground takes over.
 - **Light:** black rock with a wet coat. A face shows the ribbons' picture from where its own mirrored ray points; the
   ribbons' light falls on it from their side; the gaps between stones are dark.
 - **As built, 22 Dec, `[~]`:** Rain Slick. One the water all but covers is left out (its flat top lay there like a

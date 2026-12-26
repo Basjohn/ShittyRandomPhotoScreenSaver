@@ -113,13 +113,13 @@ def told(native_core, tmp_path_factory):
         yield stages
 
 
-def _over(turn: float, grade: int, *, size: float = 1., high: float = 1.3, away: float = 1.):
+def _over(turn: float, grade: int):
     """A camera that looks over the whole patch the list is drawn from, toward ``turn`` degrees (0: along -z)."""
-    wide = GRADES[grade][0]*size*TILE_CELLS*3
+    wide = GRADES[grade][0]*TILE_CELLS*3
     way = np.array((-np.sin(np.radians(turn)), 0., -np.cos(np.radians(turn))))
-    mvp, _eye, height = _looking(-away*wide*way+(0., high*wide, 0.), (0., 0., 0.), 2160.)
+    mvp, _eye, _height = _looking(-wide*way+(0., 1.3*wide, 0.), (0., 0., 0.))
     axis = np.eye(3)[int(np.abs(way).argmax())]*np.sign(way)
-    return grade, size, np.asarray(mvp).reshape(4, 4, order="F"), axis[[0, 2]]
+    return grade, 1., np.asarray(mvp).reshape(4, 4, order="F"), axis[[0, 2]]
 
 
 @pytest.mark.qt
@@ -132,9 +132,32 @@ def test_a_tiles_stones_come_nearest_first_and_each_once_whichever_way_the_camer
         stands = got["each"][..., 0]
         assert 100 < stands.sum() < stands.size-100 and stands.max() == 1              # some cells hold one, some none
         np.testing.assert_array_equal(got["sent"][..., 0], stands)                     # each of them once, no other
-        kept = got["order"][::TILE_CELLS, ::TILE_CELLS, 0]
-        some = stands.reshape(6, TILE_CELLS, 6, TILE_CELLS).any(axis=(1, 3))
-        np.testing.assert_array_equal(kept, some.astype(int))                          # none nearer came after another
+        # A tile's stones of one fineness: none nearer came after another.
+        drawn = got["sent"][..., 1].reshape(6, TILE_CELLS, 6, TILE_CELLS)
+        for level in range(1, len(LEVELS)+1):
+            some = (drawn == level).any(axis=(1, 3))
+            np.testing.assert_array_equal(got["order"][::TILE_CELLS, level-1::TILE_CELLS, 0], some.astype(int))
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not _MODULE.is_file(), reason="the native core module is not built here")
+def test_every_stone_is_drawn_once_at_the_fineness_its_own_size_asks_for(told):
+    """26 Dec: a tile's stones were all as fine as its largest could be; now one tile sends groups of unlike fineness."""
+    seen, mixed = set(), 0
+    for grade, height in ((0, 540.), (0, 2160.), (0, 8640.), (1, 1080.), (1, 4320.), (2, 2160.)):       # the card's, in pixels
+        got = told.read(*_over(20., grade), height=height)
+        stands = got["each"][..., 0]
+        np.testing.assert_array_equal(got["sent"][..., 0], stands)                     # each once, whatever its neighbours are
+        shown = stands > 0.
+        fine, asked, wide = (got["sent"][shown][:, k] for k in (1, 2, 3))
+        np.testing.assert_array_equal(fine, asked)                                     # no coarser, and no finer for nothing
+        for level, (sides, _rings, _stones, parts) in enumerate(LEVELS):
+            flat = .5*wide[(fine == level+1) & (wide < 700.)]*(1.-np.cos(np.pi/(sides*parts)))
+            assert flat.max(initial=0.) < 1.3, (level, flat.max())                     # about a pixel off round, as above
+        seen |= set(fine)
+        tiles = np.where(shown, got["sent"][..., 1], np.nan).reshape(6, TILE_CELLS, 6, TILE_CELLS)
+        mixed += int((np.nanmax(tiles, axis=(1, 3)) > np.nanmin(tiles, axis=(1, 3))).sum())
+    assert seen == set(range(1, len(LEVELS)+1)) and mixed > 40, (seen, mixed)
 
 
 @pytest.mark.qt

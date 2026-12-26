@@ -11,9 +11,9 @@ The mode gives ``stoneGround(xz)``, how high its ground stands over the plane it
 no stone is drawn), its block with the members named here, and the light (``rendering.gl_programs.waveform_stones``).
 
 A workgroup of the task stage takes a tile of 8 by 8 cells: out of view, too far to see or under water it sends
-nothing; else its stones go to mesh workgroups at the fineness their size on screen asks for. The vertex form draws one
-stone an instance at one fineness, for a device without mesh shaders; ``uStoneTiles`` lists the large grades first, so it
-draws those and leaves out the grit.
+nothing; else each of its stones goes to a mesh workgroup of the fineness that stone's own size on screen asks for. The
+vertex form draws one stone an instance at one fineness, for a device without mesh shaders; ``uStoneTiles`` lists the
+large grades first, so it draws those and leaves out the grit.
 
 Members: ``uStones`` (size, how much of each grade stands: large, pebbles, grit), ``uStoneTiles[3]`` (each grade's first
 tile x and z, tiles across and deep), and the mode's ``uMvp``, ``uViewport``."""
@@ -182,15 +182,25 @@ ivec3 stoneTile(int index) {
 #: half widths, how high its widest ring stands).
 STONE_OUTPUTS = (("vec3", "vWorld"), ("vec3", "vLocal"), ("flat vec4", "vStone"), ("flat vec4", "vReach"))
 
-_PAYLOAD = """
-struct StoneTile { ivec2 cell; int grade; int level; uint count; uint cells[16]; };
+_PAYLOAD = f"""
+// `ends`: where each fineness's stones end in the list of the tile's cells. The finest stand first: they are the largest
+// on screen and hide the most.
+struct StoneTile {{ ivec2 cell; int grade; uint ends[{len(LEVELS)}]; uint cells[16]; }};
 taskPayloadSharedEXT StoneTile tile;
+""" + """
+int stonesBefore(int level) { return level+1<STONE_LEVEL.length()?int(tile.ends[level+1]):0; }
+// The workgroups that draw a fineness's stones.
+int stoneGroups(int level) {
+    int each=STONE_LEVEL[level].z;
+    return (int(tile.ends[level])-stonesBefore(level)+each-1)/each*STONE_LEVEL[level].w;
+}
 """
 
 STONES_TASK_MAIN = """
 layout(local_size_x=64) in;
-""" + _PAYLOAD + """
-shared uint standing[2];             // a bit for each place of the tile where a stone stands
+""" + _PAYLOAD + f"""
+shared uint standing[{2*len(LEVELS)}];            // for each fineness a bit for each place of the tile where a stone of it stands
+""" + """
 shared uint list[64];
 bool tileSeen(vec3 middle, float radius) {
     vec4 rows[4];
@@ -203,7 +213,7 @@ bool tileSeen(vec3 middle, float radius) {
 }
 void main() {
     int me=int(gl_LocalInvocationIndex);
-    if(me<2) standing[me]=0u;
+    if(me<standing.length()) standing[me]=0u;
     barrier();
     ivec3 place=stoneTile(int(gl_WorkGroupID.x));
     int grade=place.z;
@@ -212,26 +222,30 @@ void main() {
     float away=max(dot(vec4(uMvp[0][3],uMvp[1][3],uMvp[2][3],uMvp[3][3]),vec4(middle,1.0))-span,1e-2);
     float pixels=2.0*(grade<3?STONE_GRADE[grade].z*wide:0.0)*stonePixels(middle);
     ivec2 at=stoneNearest(me,ivec2(STONE_TILE_CELLS));
-    bool stands=false;
+    int level=-1;
     if(grade<3 && tileSeen(middle,1.6*span+wide) && (pixels>2.0 || away<span)) {
         Stone stone;
-        stands=stoneIn(grade,place.xy+at,stone);
+        if(stoneIn(grade,place.xy+at,stone)) level=stoneLevel(2.0*stone.reach.x*stonePixels(stone.at));
     }
-    if(stands) atomicOr(standing[me>>5],1u<<(me&31));
+    if(level>=0) atomicOr(standing[2*level+(me>>5)],1u<<(me&31));
     barrier();
-    uint kept=uint(bitCount(standing[0])+bitCount(standing[1]));
-    if(stands) list[bitCount(standing[me>>5]&((1u<<(me&31))-1u))+(me<32?0:bitCount(standing[0]))]=uint(at.x+at.y*STONE_TILE_CELLS);
+    uint kept=0u;
+    for(int k=STONE_LEVEL.length()-1;k>=0;k--) {
+        if(k==level) list[int(kept)+bitCount(standing[2*k+(me>>5)]&((1u<<(me&31))-1u))+(me<32?0:bitCount(standing[2*k]))]=uint(at.x+at.y*STONE_TILE_CELLS);
+        kept+=uint(bitCount(standing[2*k])+bitCount(standing[2*k+1]));
+        if(me==0) tile.ends[k]=kept;
+    }
     barrier();
     if(me<16) {
         uint word=0u;
         for(int k=0;k<4;k++) if(uint(4*me+k)<kept) word|=list[4*me+k]<<(8*k);
         tile.cells[me]=word;
     }
-    int level=stoneLevel(pixels);
-    if(me==0) { tile.cell=place.xy; tile.grade=grade; tile.level=level; tile.count=kept; }
+    if(me==0) { tile.cell=place.xy; tile.grade=grade; }
     barrier();
-    uint each=uint(STONE_LEVEL[level].z);
-    EmitMeshTasksEXT((kept+each-1u)/each*uint(STONE_LEVEL[level].w),1,1);
+    int groups=0;
+    for(int k=0;k<STONE_LEVEL.length();k++) groups+=stoneGroups(k);
+    EmitMeshTasksEXT(uint(groups),1,1);
 }
 """
 
@@ -243,8 +257,10 @@ layout(triangles,max_vertices={MAX_VERTICES},max_primitives={MAX_TRIANGLES}) out
 shared Stone stones[{max(level[2] for level in LEVELS)}];
 """ + """
 void main() {
-    int me=int(gl_LocalInvocationIndex), level=tile.level, each=STONE_LEVEL[level].z, parts=STONE_LEVEL[level].w;
-    int part=int(gl_WorkGroupID.x)%parts, first=(int(gl_WorkGroupID.x)/parts)*each, count=min(each,int(tile.count)-first);
+    int me=int(gl_LocalInvocationIndex), group=int(gl_WorkGroupID.x), level=STONE_LEVEL.length()-1;
+    while(level>0 && group>=stoneGroups(level)) group-=stoneGroups(level--);
+    int each=STONE_LEVEL[level].z, parts=STONE_LEVEL[level].w, part=group%parts;
+    int first=stonesBefore(level)+(group/parts)*each, count=min(each,int(tile.ends[level])-first);
     if(me<count) {
         int which=first+me;
         int cell=int((tile.cells[which>>2]>>(8*(which&3)))&255u);

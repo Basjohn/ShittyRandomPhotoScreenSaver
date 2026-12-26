@@ -34,13 +34,14 @@ void stoneVertex(Stone stone, int level, int part, int index, out vec3 world, ou
     ivec2 within=cell%%STONE_TILE_CELLS, tile=cell/STONE_TILE_CELLS;
     int each=stoneRound(level), ring=index==0?0:1+(index-1)/each, side=(index==0?0:(index-1)%%each)+part*STONE_LEVEL[level].x;
     float around=6.2831853*float(side)/float(STONE_LEVEL[level].x*STONE_LEVEL[level].w);
-    local=vec3(float(level+1),float(stoneLevel(2.0*stone.reach.x*stonePixels(stone.at))+1),0.0);
+    local=vec3(float(level+1),float(stoneLevel(2.0*stone.reach.x*stonePixels(stone.at))+1),2.0*stone.reach.x*stonePixels(stone.at));
     world=vec3(vec2(%s)*float(DOTS)+0.5+(ring==0?vec2(0.13,0.07):1.4*vec2(cos(around),sin(around))),%s);
 }
 """
 _SENT = ("cell", "0.5")
-#: A tile's stones on one dot, a row further off a little deeper: drawn in order, only the first is let through.
-_ORDER = ("tile*STONE_TILE_CELLS", "0.1+0.1*(3.5+dot(vec2(within)-3.5,u_axis))")
+#: A tile's stones of one fineness on one dot, a row further off a little deeper: drawn in order, only the first is let
+#: through.
+_ORDER = ("tile*STONE_TILE_CELLS+ivec2(level,0)", "0.1+0.1*(3.5+dot(vec2(within)-3.5,u_axis))")
 _GROUND = "float stoneGround(vec2 xz) { return 0.3+0.5*sin(xz.x*0.9)*cos(xz.y*0.7); }\n"
 
 
@@ -61,13 +62,13 @@ def _texts() -> dict[str, str]:
     return {"sent.mesh": head(_SENT, meshes)+STONES_MESH_MAIN, "sent.task": head(_SENT, meshes)+STONES_TASK_MAIN,
             "order.mesh": head(_ORDER, meshes)+STONES_MESH_MAIN, "each.vert": head(_SENT, whole, "vWorld")+vertex,
             "told.frag": "#version 460\n"+_BLOCK+inputs+"layout(location=0) out vec4 told;\n"
-                         "void main() { told=vec4(1.0,vLocal.xy,0.0)+0.0*(vStone+vReach+vWorld.xyzx+u_wide); }\n"}
+                         "void main() { told=vec4(1.0,vLocal)+0.0*(vStone+vReach+vWorld.xyzx+u_wide); }\n"}
 
 
 class Told:
     """The stages on the process's core. ``each``: every cell's stone once, drawn an instance each by the product's
     vertex form; ``sent``: what the task and mesh stages draw of the same; ``order``: how many stones of each tile (the
-    dot's row and column) were let through (one, in order)."""
+    dot's row and column) and fineness (so many columns on) were let through (one, in order)."""
 
     def __init__(self, core, folder: Path) -> None:
         import sys
@@ -118,7 +119,8 @@ class Told:
                 "draws": float(CELLS**2)}
 
     def read(self, *asked, **more) -> dict[str, np.ndarray]:
-        """Each picture's dots: (count, the fineness drawn at, the fineness the stone's own size asks for), rows by z."""
+        """Each picture's dots, rows by z: (count, the fineness drawn at and the one the stone's own size asks for, both
+        from 1, its width in pixels)."""
         got = self._run.read(self.settings(*asked, **more))
-        return {name: np.rint(got[f"{name}.colour"]["array"][::APART, ::APART, :3].astype(float)).astype(int)
+        return {name: got[f"{name}.colour"]["array"][::APART, ::APART].astype(float)
                 for name in ("each", "sent", "order")}

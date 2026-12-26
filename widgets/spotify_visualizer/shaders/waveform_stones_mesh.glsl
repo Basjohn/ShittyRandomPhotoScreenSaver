@@ -290,8 +290,17 @@ ivec3 stoneTile(int index) {
 layout(local_size_x=32) in;
 layout(triangles,max_vertices=133,max_primitives=230) out;
 
-struct StoneTile { ivec2 cell; int grade; int level; uint count; uint cells[16]; };
+// `ends`: where each fineness's stones end in the list of the tile's cells. The finest stand first: they are the largest
+// on screen and hide the most.
+struct StoneTile { ivec2 cell; int grade; uint ends[6]; uint cells[16]; };
 taskPayloadSharedEXT StoneTile tile;
+
+int stonesBefore(int level) { return level+1<STONE_LEVEL.length()?int(tile.ends[level+1]):0; }
+// The workgroups that draw a fineness's stones.
+int stoneGroups(int level) {
+    int each=STONE_LEVEL[level].z;
+    return (int(tile.ends[level])-stonesBefore(level)+each-1)/each*STONE_LEVEL[level].w;
+}
 layout(location=0) out vec3 vWorld[];
 layout(location=1) out vec3 vLocal[];
 layout(location=2) flat out vec4 vStone[];
@@ -300,8 +309,10 @@ layout(location=3) flat out vec4 vReach[];
 shared Stone stones[12];
 
 void main() {
-    int me=int(gl_LocalInvocationIndex), level=tile.level, each=STONE_LEVEL[level].z, parts=STONE_LEVEL[level].w;
-    int part=int(gl_WorkGroupID.x)%parts, first=(int(gl_WorkGroupID.x)/parts)*each, count=min(each,int(tile.count)-first);
+    int me=int(gl_LocalInvocationIndex), group=int(gl_WorkGroupID.x), level=STONE_LEVEL.length()-1;
+    while(level>0 && group>=stoneGroups(level)) group-=stoneGroups(level--);
+    int each=STONE_LEVEL[level].z, parts=STONE_LEVEL[level].w, part=group%parts;
+    int first=stonesBefore(level)+(group/parts)*each, count=min(each,int(tile.ends[level])-first);
     if(me<count) {
         int which=first+me;
         int cell=int((tile.cells[which>>2]>>(8*(which&3)))&255u);
