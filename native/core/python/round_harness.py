@@ -159,9 +159,15 @@ def _child(harness: Harness, args) -> dict:
 
     keep_pipelines_in_scratch(core)
     if vulkan:
-        record["instance"] = core.vulkan_instance(validation=True)
+        # The layer looks for a barrier missing before a shader's read only when asked; a clean run without that proves
+        # nothing of the barriers, so under the layer it is needed.
+        record["instance"] = core.vulkan_instance(validation=True, shader_accesses=True)
         if not record["instance"].get("ok"):
             return {**record, "error": "the Vulkan instance failed"}
+        told = record["instance"].get("instance") or {}
+        if told.get("validation_layer_loaded") and not told.get("synchronisation_shader_accesses"):
+            return {**record, "error": "the layer's shader-access checks are off: "
+                                       f"{told.get('synchronisation_shader_accesses_note')}"}
         record["instance_created"] = True
     engine = QQmlEngine()
     with tempfile.TemporaryDirectory(prefix=f"srpss_{harness.evidence}_") as scratch:

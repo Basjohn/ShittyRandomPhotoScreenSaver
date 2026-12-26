@@ -420,6 +420,24 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   Only `native_pass_waste.py` asks for them, the product never. Fix (C++): begin and end the queries inside the mesh
   pass's own commands (`MeshShaderPass::draw`), or answer "not counted" for such a run. It wants no build of its own.
   Owner: whoever makes the core's next build.
+- [ ] **Two things of the core have no switch that takes them away, so no check fails without them (26 Dec, audit of ABI
+  95).** The DLSS refusal where the driver lacks an extension: no test on Windows fails if it is taken out. The barrier
+  before what a mesh pass reads (`makeMeshReadsReady`): all rounds of `mesh_shader_check.py` are clean under the layer's
+  shader-access checks, and that the layer sees such reads was shown once by hand, on the core's device (a mesh draw
+  recorded without its barrier is reported for the task and the mesh stage, one with it is not;
+  `.artifacts/evidence/native_core/mesh_shaders/20261226_abi95_layer_control`). Fix (C++): a harness control for each in
+  `stage_control`, as `device_without_mesh_shader`, and a check that must fail under it. Owner: whoever makes the
+  core's next build.
+- [ ] **A texture that an ordinary pass samples too costs a mesh pass a barrier in every record (26 Dec, audit of ABI
+  95).** Qt notes it as read by the fragment stage alone, `noteMeshReads` (`mesh_shader_pass.cpp:877`) leaves it so, and
+  the next record's mesh pass waits for all earlier commands again although nothing wrote to it. Correct, but perhaps
+  a stall. First time it once, with such a texture and without; mend it only if it shows. Owner: whoever makes the
+  core's next build.
+- [ ] **`shadow_map_check.py` fails on a soft edge since 22 Dec (found 26 Dec).** Round `through`,
+  `no_step_in_the_soft_edge`: the largest step from pixel to pixel is 0.062 where 0.06 is allowed. The core is not the
+  cause: the same build with the shadow's text of before `65c8caf98` (the levels read as a smooth curve) gives 0.045,
+  as ABI 84 did. Look at the edge first; then mend the text, or say why this step is right. Owner: whoever holds
+  Shadow Theatre.
 - [ ] **Our runs share NVIDIA's store of compiled shaders with the screensaver (26 Dec).** It is one for all programs
   (`%LOCALAPPDATA%\NVIDIA\GLCache`) and ends at 1 GB here. While it stood there it kept nothing new, and
   `pipeline_door_check.py --rounds prepare` failed three times on a sound core; later that day the driver had made room

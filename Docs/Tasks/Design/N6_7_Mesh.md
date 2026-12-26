@@ -168,10 +168,10 @@ later mesh gets from it.
 
 ### What the core learns next
 
-The list of the ice's builder, weighed by the lead (26 Dec). One job and one build (ABI 95), proved on Windows the
-same day under the validation layer (`mesh_shader_check.py`, 214 checks,
-`.artifacts/evidence/native_core/mesh_shaders/20261226_abi95`), not yet in Debian; [what a mesh pass may ask
-for](#what-a-mesh-pass-may-ask-for) says how each is used.
+The list of the ice's builder, weighed by the lead (26 Dec). One job and one build (ABI 95), proved on Windows the same
+day under the validation layer with its shader-access checks, which see a barrier missing before a mesh or task stage
+(`mesh_shader_check.py`, 214 checks, `.artifacts/evidence/native_core/mesh_shaders/20261226_abi95_barriers`), not yet in
+Debian; [what a mesh pass may ask for](#what-a-mesh-pass-may-ask-for) says how each is used.
 
 - [~] **A mesh pass without a vertex form.** A dead shader and its pipeline go; the stones keep theirs.
 - [~] **The GPU's time for each pass inside a scene run.** The timer named the whole run by its first pass,

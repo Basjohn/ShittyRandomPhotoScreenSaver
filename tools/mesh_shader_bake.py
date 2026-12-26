@@ -123,8 +123,8 @@ def fragment_texts(text: str) -> tuple[str, str]:
 
 
 def owns(path: Path) -> bool:
-    """Whether a shader file's pack is this tool's."""
-    return path.suffix in SUFFIXES or (path.suffix == ".frag" and per_triangle(path.read_text(encoding="utf-8")))
+    """Whether a shader file's pack is this tool's (a fragment's inputs may lie in a file it includes)."""
+    return path.suffix in SUFFIXES or (path.suffix == ".frag" and per_triangle(composed(path)))
 
 
 def pack_of(source: Path) -> Path:

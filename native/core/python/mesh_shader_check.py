@@ -72,6 +72,9 @@ layout(std430, binding = 5) readonly buffer Heights { float heights[]; };
 """
 BEFORE = "layout(binding = 1) uniform sampler2D u_before;\n"
 FIELD = "layout(binding = 3) uniform sampler2D u_field;\n"
+#: The same picture again, for a vertex stage whose fragment reads the first: Qt makes a texture ready for one stage of
+#: the two (targets.h, chainShaderReads), which the layer reports.
+BESIDE = "layout(binding = 4) uniform sampler2D u_beside;\n"
 VERT = """#version 440
 layout(location = 0) out vec3 vColour;
 %(block)s
@@ -225,7 +228,8 @@ def texts() -> tuple[dict[str, str], dict[str, str]]:
     stored, fielded = HEIGHTS + _place(STORED), FIELD + _place(FIELDED)
     packs = {
         "cells.vert": _vert(_place()), "even.vert": _vert(_place(), "(cell & 1) == 0"), "stored.vert": _vert(stored),
-        "tinted.vert": _vert(BEFORE + _place(more=TINTED)), "chosen.vert": _vert(BEFORE + _place(), CHOSEN % "cell"),
+        "tinted.vert": _vert(BEFORE + _place(more=TINTED)), "apart.vert": _vert(BESIDE + _place(more=TINTED.replace("u_before", "u_beside"))),
+        "chosen.vert": _vert(BESIDE + _place(), CHOSEN.replace("u_before", "u_beside") % "cell"),
         "fielded.vert": _vert(fielded), "shaded.vert": SHADED_VERT % {"block": _place()},
         "cells.frag": _frag(), "alone.frag": _frag(declares=BLOCK), "stored.frag": _frag(declares=BLOCK + HEIGHTS),
         "fielded.frag": _frag(declares=BLOCK + FIELD), "shaded.frag": _shaded_frag("flat"),
@@ -315,14 +319,15 @@ def _show(bench: Bench, name: str = "show", target: str | None = None):
     return ModePass(name, bench.packs["show.frag"], "replace", target=target)
 
 
-def _targets(samples: int = 1):
+def _targets(samples: int = 1, beside: bool = False):
     from rendering.native.mode import ModeTarget, TargetAttachment
 
     colour = (TargetAttachment("colour", "rgba8"),)
     return (ModeTarget("before", colour, size=(32, 32), allocation="exact"),
             ModeTarget("cells", colour, size=(128, 128), depth=True, samples=samples, allocation="exact"),
             ModeTarget("after", colour, size=(32, 32), allocation="exact"),
-            ModeTarget("seen", colour, size=(128, 128), allocation="exact"))
+            ModeTarget("seen", colour, size=(128, 128), allocation="exact"),
+            *((ModeTarget("beside", colour, size=(32, 32), allocation="exact"),) if beside else ()))
 
 
 def _passes(bench: Bench, cells, first=()):
@@ -339,10 +344,13 @@ def _counts(bench: Bench) -> dict:
     return json.loads(bench.core.module.mesh_shader_counts())
 
 
-def _drawn(bench: Bench, cells, *, samples: int = 1, settings=(None,), first=(), **resources) -> tuple[list, dict]:
-    """The cells' target at each of ``settings`` (changes to SETTINGS), and what the core counted."""
+def _drawn(bench: Bench, cells, *, samples: int = 1, settings=(None,), first=(), beside: bool = False,
+           **resources) -> tuple[list, dict]:
+    """The cells' target at each of ``settings`` (changes to SETTINGS), and what the core counted. ``beside``: with
+    ``BESIDE``'s picture."""
     before = _counts(bench)
-    with Run(bench, _passes(bench, cells, first), _targets(samples), SETTINGS, **resources) as run:
+    first = (*first, *((_show(bench, "beside", "beside"),) if beside else ()))
+    with Run(bench, _passes(bench, cells, first), _targets(samples, beside), SETTINGS, **resources) as run:
         got = []
         for change in settings:
             read = run.read(dict(SETTINGS, **(change or {})))
@@ -438,18 +446,19 @@ def round_textures(bench: Bench) -> dict:
     written = {"first": (ComputePass("field", bench.packs["field.comp"], trigger="draw", groups=(1, 1, 1),
                                      bindings=(ComputeBinding("uField", "field", "image", "write"),)),),
                "images": (StorageImage("field", (CELLS, 1), "rgba32f"),)}
-    records = (None, {"cells": 37}, None)
-    for name, mesh, vertex, fields in (
-            ("in_the_mesh_stage", _alone(bench, "tinted.mesh"), _cells(bench, mesh=None, vertex="tinted.vert"), {}),
+    records, own = (None, {"cells": 37}, None), {"samplers": (PassSampler("u_beside", "beside.colour", "nearest"),)}
+    for name, mesh, vertex, beside, fields in (
+            ("in_the_mesh_stage", _alone(bench, "tinted.mesh"),
+             _cells(bench, mesh=None, vertex="apart.vert", **own), True, {}),
             ("in_the_task_stage", _alone(bench, "sent.mesh", "chosen.task"),
-             _cells(bench, mesh=None, vertex="chosen.vert"), {}),
+             _cells(bench, mesh=None, vertex="chosen.vert", **own), True, {}),
             ("an_image_written_each_record", _alone(bench, "fielded.mesh", frag="fielded.frag", **field),
-             _cells(bench, mesh=None, vertex="fielded.vert", **field), written)):
+             _cells(bench, mesh=None, vertex="fielded.vert", **field), False, written)):
         drawn, counted = _drawn(bench, mesh, settings=records, **fields)
-        ordinary, _none = _drawn(bench, vertex, settings=records, **fields)
+        ordinary, _none = _drawn(bench, vertex, settings=records, beside=beside, **fields)
         _compare(checks, facts, name, drawn, ordinary, counted)
     beside, counted = _drawn(bench, _cells(bench, mesh="tinted.mesh", vertex="tinted.vert"), settings=records)
-    ordinary, _none = _drawn(bench, _cells(bench, mesh=None, vertex="tinted.vert"), settings=records)
+    ordinary, _none = _drawn(bench, _cells(bench, mesh=None, vertex="apart.vert", **own), settings=records, beside=True)
     _compare(checks, facts, "beside_a_vertex_form", beside, ordinary, counted)
     plain, _none = _drawn(bench, _cells(bench, mesh=None))
     for name in ("in_the_mesh_stage", "in_the_task_stage", "an_image_written_each_record"):

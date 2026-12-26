@@ -107,8 +107,12 @@ def test_a_fragment_with_a_value_for_each_triangle_is_the_mesh_bakers(tmp_path):
     shaded, plain = tmp_path / "stone.frag", tmp_path / "slab.frag"
     shaded.write_text(SHADED, encoding="utf-8")
     plain.write_text(SHADED.replace("PER_TRIANGLE ", ""), encoding="utf-8")
+    kerb, version, body = tmp_path / "kerb.frag", *SHADED.split("\n", 1)      # a mode's body lies in a file beside it
+    kerb.write_text(f'{version}\n#include "kerb_body.glsl"\n', encoding="utf-8")
+    (tmp_path / "kerb_body.glsl").write_text(body, encoding="utf-8")
     assert regen_qrc.quick_shader_sources(tmp_path) == (plain,)              # qsb alone would bake it without the word
-    assert mesh_shader_bake.statuses(tmp_path) == [("stone.frag.qsb", "the pack is missing")]
+    assert mesh_shader_bake.statuses(tmp_path) == [("kerb.frag.qsb", "the pack is missing"),
+                                                   ("stone.frag.qsb", "the pack is missing")]
     for text, version, holds in zip(mesh_shader_bake.fragment_texts(SHADED), ("440", "460"), (False, True)):
         assert text.startswith(f"#version {version}\n") and ("perprimitiveEXT" in text) is holds
         assert text.index("#define PER_TRIANGLE") < text.index("PER_TRIANGLE flat")
