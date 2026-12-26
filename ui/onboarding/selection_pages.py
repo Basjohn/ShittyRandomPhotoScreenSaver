@@ -240,6 +240,7 @@ class VisualizerPage(Page):
         label = text_label("3D Quality"); label.setWordWrap(False)
         self.quality = SegmentedChoice([(name, name) for name in SCENE3D_GENERAL_CHOICES])
         self.quality.setAccessibleName("3D Quality")
+        self.quality.set_item_tip("KAK", "The bare minimum, for a graphics card that struggles.")
         self.quality.value_changed.connect(self._set_quality)
         self.quality_note = text_label("")
         line.addWidget(label); line.addWidget(self.quality, 3); line.addWidget(self.quality_note, 2)
