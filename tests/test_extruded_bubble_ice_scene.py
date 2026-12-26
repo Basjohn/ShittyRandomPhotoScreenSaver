@@ -55,7 +55,7 @@ def test_the_sheet_and_the_lumps_leave_a_scene_without_them_alone():
 
     plain = program((4, False, True))
     for part, own, changed in (("sheet", {"ice_masses", "sheet_map", "sheet_light", "kelp_edges"}, {"backdrop", "shafts", "specks"}), ("lumps", {"ice_lumps", "ice_water", "ice_troughs", "kelp_edges"}, {"specks"}),
-                               ("dust", {"ice_wakes"}, {"trails"})):              # the bubbles' tails as they lie under it
+                               ("dust", {"ice_wakes"}, set())):
         iced = program((4, False, True, part))
         assert {entry.name for entry in iced["passes"]} - {entry.name for entry in plain["passes"]} == own
         before = {entry.name: entry for entry in plain["passes"]}
@@ -146,35 +146,17 @@ def test_a_tail_is_as_narrow_as_its_bubble_is_drawn():
     assert tail[0, (3, 7, WAKE_RADIUS)] == pytest.approx(held[0, 3])
 
 
-def test_a_tail_lies_where_its_bubbles_dust_does_and_keeps_its_length():
-    """The dust is laid straight down the stream; a tail along the bubble's own swaying way pointed elsewhere."""
-    from core.constants.extruded_bubble_world import WAKE_PATH, WAKE_POINTS, WAKE_STRIDE
-    from rendering.native.extruded_bubble_values import tails_along
+def test_only_the_ice_scene_holds_its_beads_and_ends_its_strings_under_the_floes():
+    from rendering.native.extruded_bubble_values import beads_under_ice
 
-    stream, wakes = np.array([0.8, 0.6, 0.0]), np.zeros((2, WAKE_STRIDE), np.float32)
-    wakes[:, :3], wakes[:, 7] = (1.0, 2.0, 3.0), 2.0
-    steps = np.arange(1, WAKE_POINTS + 1)[:, None] * 0.5
-    path = wakes[0, :3] + steps * (-1.0, 0.0, 0.0) + np.sin(steps) * (0.0, 0.4, 0.3)
-    wakes[:, WAKE_PATH:] = path.reshape(-1)
-    length = np.linalg.norm(np.diff(np.concatenate([wakes[:1, :3], path]), axis=0), axis=1).sum()
-    held = wakes.copy()
-    held[1, 7] = 1.0                                                        # drawn half as large, held small before the eye
-    laid = tails_along(wakes, held, stream)[:, WAKE_PATH:].reshape(2, WAKE_POINTS, 3) - wakes[0, :3]
-    assert np.linalg.norm(np.cross(laid, stream), axis=2).max() < 1e-5 and (laid @ stream < 0).all()
-    assert np.linalg.norm(laid[:, -1], axis=1) == pytest.approx([length, 0.5 * length], rel=1e-5)
-
-
-def test_the_tail_under_the_dust_is_the_tails_own_text_without_walls():
-    """Only that scene's pack differs, and a change of the text it is made from is told, never drawn half."""
-    from rendering.gl_programs.extruded_bubble_ice_lumps import tail_under_dust
-    from rendering.gl_programs.extruded_bubble_populations_glsl import TRAIL_FRAGMENT_BODY
-    from rendering.native.extruded_bubble_shaders import shader_files
-
-    files = shader_files()
-    assert files["eb_trails_ice.frag"] != files["eb_trails.frag"] and "eb_trails_ice_sorted.frag" in files and "eb_trails_ice.vert" not in files
-    assert tail_under_dust(TRAIL_FRAGMENT_BODY).count("0.0 * exp(") == 1
-    with pytest.raises(ValueError):
-        tail_under_dust(TRAIL_FRAGMENT_BODY.replace("float rim =", "float wall ="))
+    ice = {"ice": True, "light_type": "Sunlit Surface"}
+    for other in ({}, {**ice, "ice_dust": 0.8, "frost": [0.0, 0.5]}, {**ice, "ice": False, "ice_sheet": 0.9}):
+        assert not any(beads_under_ice(_parameters(**other), 0.5))
+    begins, gone, wide = beads_under_ice(_parameters(**ice, ice_sheet=0.9), 0.5)
+    assert begins < gone < 9.0 and wide > 0.0
+    # Lumps without floes: the beads are held before the eye, and go up as far as the water does.
+    begins, gone, wide = beads_under_ice(_parameters(**ice, ice_chunks=[0.2, 0.5]), 0.5)
+    assert min(begins, gone) > 9.0 and wide > 0.0
 
 
 def test_lumps_and_bubbles_have_ways_of_their_own_and_leave_the_middle_free():
@@ -627,3 +609,79 @@ def test_drawn_the_day_comes_through_the_sheet_whichever_way_one_looks(drawn):
         rows = picture.sum(-1).mean(1)
         above, below = rows[:_SIZE[1] // 8].mean(), rows[-_SIZE[1] // 8:].mean()
         assert above > 1.4 * below, turn
+
+
+def _string(away, **changes):
+    """Chains of beads that all rise on one upright line ``away`` units before the eye, seen level from under the surface; and which
+    row of a picture so many pixels high shows a height there."""
+    from core.constants.extruded_bubble_world import WORLD_HALF
+    from rendering.gl_programs.extruded_bubble_scene import parameter_camera
+
+    z = (15.0 - away) / WORLD_HALF[2]
+    looks = {"frost": (0.0, 0.0), "ice_dust": 0.0, "emission_geometry": "BEAM", "stream_direction": [0.0, -1.0, z, 0.0, 1.0, z], "particle_spread": 0.0, "bead_scatter": 0.0,
+             "turn": 0.0, "tilt": -16.0 / 90.0, "camera_position": [0.0, 0.5, 0.0], "light_type": "Sunlit Surface", "particles": [0.0, 0.0], **changes}
+    to_world, _to_view, eye, tan, _projection = parameter_camera(_parameters(ice=True, **looks), 16.0 / 9.0, 1.0)
+    assert to_world[7] == pytest.approx(0.0, abs=1e-6) and eye[2] == pytest.approx(15.0)       # level, and where the line is laid out from
+    return looks, lambda height, rows: 0.5 * rows * (1.0 - (height - eye[1]) / (away * tan[1]))
+
+
+def _beads_of(draw, looks, chains, come=40.0, **scene):
+    """What the chains add to that scene's picture, at each pixel."""
+    beads, none = (draw(0.0, None, beads=come, bead_chains=(much, much), **{**looks, **scene}) for much in (chains, 0.0))
+    return np.abs(beads - none).sum(-1)
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_a_string_of_beads_has_faded_before_it_reaches_the_floes(drawings):
+    size = (960, 540)
+    looks, row = _string(15.0)
+    free, iced = (_beads_of(drawings(size), looks, 4.0, ice_sheet=sheet) for sheet in (0.0, 0.95))
+
+    def between(picture, low, high):
+        return float(picture[round(row(high, size[1])):round(row(low, size[1]))].sum())
+
+    assert between(free, 6.1, 8.0) > 1000.0 and between(iced, 6.1, 8.0) == 0.0
+    # It fades, over some units: whole below, less and less, still there shortly before its end.
+    left = [between(iced, low, low + 1.0) / between(free, low, low + 1.0) for low in (1.5, 3.5, 4.5)]
+    assert left[0] > 0.6 and left[0] > left[1] > left[2] > 0.0
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_a_bead_that_comes_near_the_eye_stays_a_bead(drawings):
+    """It was a large faint ring there, where the scene's bubbles are held small."""
+    size = (1920, 1080)
+    looks, _row = _string(7.0, bead_size=2.0, particle_spread=0.5)                    # side by side
+    widest = []
+    for sheet in (0.0, 0.95):
+        draw, runs = drawings(size), []
+        for come in (5.0, 22.0, 39.0):                              # each chain is there for some of the time
+            edges = np.diff(np.pad(_beads_of(draw, looks, 1.0, come, ice_sheet=sheet) > 12, ((0, 0), (1, 1))).astype(int), axis=1)
+            runs.extend((np.nonzero(edges == -1)[1] - np.nonzero(edges == 1)[1]).tolist())
+        widest.append(max(runs, default=0))
+    assert widest[0] > 0.03 * size[1] and 0.0 < widest[1] < 0.02 * size[1], widest
+
+
+def _wake(at=(3.0, 0.0, 3.0), radius=0.8, ident=5):
+    """The record of one bubble that has come from the left and leaves a trail."""
+    from widgets.spotify_visualizer.extruded_bubble_wake import WakeField
+
+    field, x = WakeField(2), at[0] - 9.0
+    field.add(ident, radius, (x, *at[1:]))
+    while x < at[0]:
+        x = min(x + 0.05, at[0])
+        field.flow(1.0 / 30.0, 0.0)
+        field.follow(ident, (x, *at[1:]), radius, 1.0 / 30.0, max(4.0 * radius, 0.9))
+    return np.array((*at, radius, ident, -1.0, 1.0, radius, 1.0, *field.record(ident, at)), np.float32).tobytes()
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+@pytest.mark.parametrize("ice", [True, False])
+def test_drawn_trail_opacity_fades_the_trail_and_leaves_its_beads(drawn, ice):
+    looks = {"ice": ice, "frost": (0.0, 0.0), "ice_dust": 0.8, "wake_trails": 0.6, "particles": [0.0, 0.0]}
+    seen = {much: drawn(0.0, None, wakes=_wake(), trail_opacity=much, **looks) for much in (0.0, 0.15, 0.5, 1.0)}
+    trail = [float(np.abs(seen[much] - seen[0.0]).sum()) for much in (0.15, 0.5, 1.0)]
+    assert 0.0 < trail[0] < 0.4 * trail[1] < 0.4 * trail[2]
+    assert np.abs(seen[0.0] - drawn(0.0, None, trail_opacity=0.0, **looks)).sum() > 0         # its beads are there without it

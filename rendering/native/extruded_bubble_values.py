@@ -232,7 +232,7 @@ def _scene_of(parameters) -> dict:
     trails = float(parameter(parameters, "extruded_bubble_wake_trails"))
     scene = {
         "knobs": knobs, "path": path, "source": _floats(world_point(path[:3])), "end": _floats(world_point(path[3:])),
-        "detail": detail, "trails": trails, "trail_fizz": _FIZZ_PER_BUBBLE * detail.particles * trails,
+        "detail": detail, "trails": trails, "trail_opacity": float(parameter(parameters, "extruded_bubble_trail_opacity")), "trail_fizz": _FIZZ_PER_BUBBLE * detail.particles * trails,
         "scene_emission": 1 if parameter(parameters, "extruded_bubble_emission_geometry") == "SCENE" else 0,
     }
     return scene
@@ -370,6 +370,23 @@ ICE_WIDEST = 0.36
 #: And a fused one: the lens lets a bubble go from 0.38 of the picture on, a fused one by the size it is drawn, swelled, where
 #: one alone goes by its size at rest. So with its swell and the widening toward the picture's edge it stays under that.
 ICE_FUSED_WIDEST = 0.30
+#: And a bead: a string's or a trail's keeps the size it has in the middle distance.
+ICE_BEAD_WIDEST = 0.013
+#: A string of beads begins to fade so far under the lowest of the floes (units), and is gone where that hangs.
+ICE_STRINGS_FADE = 3.0
+
+
+def beads_under_ice(parameters, tangent: float) -> tuple[float, float, float]:
+    """``uBeadsUnderIce`` for a picture whose half height is seen at ``tangent``: the ice scene's; nothing in any other, whose beads
+    go to the top of the water and are as wide as they are near."""
+    from core.constants.extruded_bubble_world import WATER_SURFACE_Y
+    from rendering.gl_programs.extruded_bubble_ice_sheet import SHEET_DEEP
+
+    iced = {*ice_parts(parameters)} & {"sheet", "lumps"}
+    if not iced:
+        return (0.0, 0.0, 0.0)
+    gone = WATER_SURFACE_Y - SHEET_DEEP if "sheet" in iced else 1e6      # without floes only the box ends them
+    return (gone - ICE_STRINGS_FADE, gone, ICE_BEAD_WIDEST * tangent)
 
 
 def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clusters, wakes, pale: bool = True) -> tuple:
@@ -403,25 +420,6 @@ def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clu
     if pale:
         return paled(shells, pose["uEye"], (6,)), paled(clusters, pose["uEye"], (16, 17, 18)), wakes
     return shells, clusters, held_small(wakes, pose["uEye"], tangent, radii=(3, WAKE_RADIUS, 7), **seen)
-
-
-def tails_along(wakes, held, stream):
-    """The tails of the ice scene's bubbles where their dust lies: straight down the stream, behind the bubble as it is drawn, and
-    as much shorter as it is drawn smaller. A tail's own path is the water the bubble went through, and there it sways and
-    the water drifts, so of a large slow one tail and dust pointed two ways. ``held``: the same rows, held small."""
-    import numpy as np
-
-    from core.constants.extruded_bubble_world import WAKE_PATH, WAKE_POINTS, WAKE_SPACING
-
-    if not len(held):
-        return held
-    path = held[:, WAKE_PATH:].reshape(len(held), WAKE_POINTS, 3)
-    chain = np.concatenate([held[:, None, :3], path], 1)
-    share = held[:, 7] / np.maximum(wakes[:, 7], 1e-6)
-    behind = np.cumsum(np.linalg.norm(np.diff(chain, axis=1), axis=2), 1) * share[:, None]
-    held[:, WAKE_PATH:] = (held[:, None, :3] - behind[..., None] * np.asarray(stream, np.float32)).reshape(len(held), -1)
-    held[:, WAKE_SPACING] *= share
-    return held
 
 
 def _own(parameters, name: str) -> Any:
@@ -695,8 +693,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     if on_shelf(parameters):
         shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes)
     elif iced & {"sheet", "lumps"}:                          # no bubble of the ice scene fills the view (operator, 23 Dec)
-        shells, clusters, held = _held_small(parameters, geometry, pose, shells, clusters, wakes, pale=False)
-        wakes = tails_along(wakes, held, state.stream) if "dust" in iced else held
+        shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes, pale=False)
     rows = {"shells": shells[:eb._SHELL_CAPACITY],
             "wakes": wakes[:eb.MAX_BUBBLES * 2],
             "clusters": clusters[:eb._CLUSTER_CAPACITY],
@@ -774,7 +771,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
                                 eb._near_spread(eb._optical_height(parameters, geometry["aperture"], *card)))
     counts: dict[str, Any] = {
         "speck_count": int(specks), "bead_instances": int(beads + snow + wake_count * fizz_per),
-        "trail_instances": int(wake_count) if scene["trails"] > 0.0 else 0,
+        "trail_instances": int(wake_count) if scene["trails"] > 0.0 and scene["trail_opacity"] > 0.0 else 0,
         "near_layer": int(near), "kelp_layout": kelp_layout(parameters),
         **lantern_values(state.lanterns, len(rows["lantern_glass"])), **ice_values(state.ice, float(state.travel)),
         "ice_wake_grains": (FREE_BUBBLES + len(rows["ice_wakes"]) * WAKE_GRAINS) if "dust" in iced else 0, **surface_fields(parameters, state)}
@@ -892,7 +889,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
         put(program, {**view, **eb._glass(knobs, program in ("near", "near_clusters")), "uNearCoc": near_coc,
                       "uNearMax": near_max,
                       "uAtmosphere": glass_atmosphere(parameters), "uOpenSun": float(shelf)})
-    put("trails", {**view, "uFocus": float(knobs.get("focus", 4.2)), "uAperture": float(knobs.get("aperture", 3.0)),
+    put("trails", {**view, "uTrailOpacity": scene["trail_opacity"], "uFocus": float(knobs.get("focus", 4.2)), "uAperture": float(knobs.get("aperture", 3.0)),
                    "uNearCoc": near_coc, "uNearMax": near_max})
     spread = float(parameter(parameters, "extruded_bubble_particle_spread"))
     put("beads", {"uWorldCenter": WORLD_CENTER, "uWorldHalf": WORLD_HALF, "uStreamSource": scene["source"],
@@ -901,7 +898,7 @@ def settings_values(parameters, geometry: dict) -> dict[str, Any]:
                   "uBeadScatter": float(parameter(parameters, "extruded_bubble_bead_scatter")),
                   "uStreamWander": float(_own(parameters, "stream_wander")),
                   "uBirthFloor": (*ledge(parameters), CHAINS_RISE_IN) if shelf else (0.0, 0.0, 0.0, 0.0),
-                  "uBirthEdge": ledge_edge(parameters),
+                  "uBirthEdge": ledge_edge(parameters), "uBeadsUnderIce": beads_under_ice(parameters, tan[1]),
                   "uStreamLanes": float(knobs.get("stream_lanes", 0.0)),
                   "uLaneCount": float(_own(parameters, "lane_count")), "uTrailFizz": scene["trail_fizz"]})
     for program in ("trails", "beads"):

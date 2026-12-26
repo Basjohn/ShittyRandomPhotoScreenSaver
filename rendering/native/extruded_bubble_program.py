@@ -509,7 +509,7 @@ def program(variant: tuple) -> dict:
                            seen),
                transparent("trails", PassGeometry(qsb("eb_trails.vert"), topology="triangle_strip",
                                                   vertices=2 * (TRAIL_SEGMENTS + 1), instances="trail_instances",
-                                                  storage=(("EbWakes", "wakes"),)), (background,), look="_ice" if "dust" in flags else "")]
+                                                  storage=(("EbWakes", "wakes"),)), (background,), look="")]
     if grid:                                                 # last, the nearest, where nothing sorts them
         passes.append(transparent("kelp_near", *kelp_near, look=""))
     passes += [TransparencyResolve("glass_resolve", GLASS),
