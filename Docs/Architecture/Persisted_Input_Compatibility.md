@@ -239,18 +239,17 @@ without the safe path below.
   *Blocked:* mapping old edges onto origins (they carry no origin meaning) or
   letting the renderer admit an edge direction as a fallback.
 
-- **Retired transitions** (`core/settings/transition_retired.py`, run by
-  `SettingsManager._ensure_transitions_defaults` before the defaults merge).
-  Diffuse, Block Puzzle Flip, Ink Bloom, Relief Rise and Accordion Fold (retired
-  2026-10-10) leave the activation, pool and duration maps and lose their own
-  sections; a retired current type becomes Crossfade. It replaced the Block
-  Puzzle Flip `columns` → `cols` rename, which retired with its transition.
-  The never-read root `transitions.direction` (retired 2026-10-31, SC1; each
-  directional transition keeps its own `<section>.direction`) is dropped the
-  same way, and SST import strips it before coercion; it is also in
-  `RETIRED_SETTING_KEYS` and `SettingsManager` refuses it as a key.
-  *Blocked:* resurrecting a retired transition's settings to satisfy an old
+- **Retired transitions** (`core/settings/transition_retired.py`, run by `SettingsManager._ensure_transitions_defaults`
+  before the defaults merge). Diffuse, Block Puzzle Flip, Ink Bloom, Relief Rise and Accordion Fold (retired 2026-10-10)
+  leave the activation, pool and duration maps and lose their own sections; a retired current type becomes Crossfade. It
+  replaced the Block Puzzle Flip `columns` → `cols` rename, which retired with its transition. The never-read root
+  `transitions.direction` (retired 2026-10-31, SC1; each directional transition keeps its own `<section>.direction`) is
+  dropped the same way, and SST import strips it before coercion; it is also in `RETIRED_SETTING_KEYS` and
+  `SettingsManager` refuses it as a key. *Blocked:* resurrecting a retired transition's settings to satisfy an old
   profile, or keeping its section "just in case".
+- **Hide Guided Setup** (`sources.guided_setup_silenced`, retired 2026-12-26: with no picture source Settings always
+  opens it). `RETIRED_SETTING_KEYS` drops it at load and at SST import; nothing takes its place. Fixture:
+  `test_a_hidden_guided_setup_leaves_saved_profiles_and_imports` (`tests/test_settings_manager.py`).
 
 - **Retired visualizer keys** (`core/settings/visualizer_retired_modes.py`,
   `strip_retired_visualizer_settings`, run by the load migrations of `core/settings/visualizer_migrations.py`: a

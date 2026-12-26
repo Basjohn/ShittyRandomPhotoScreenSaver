@@ -234,8 +234,7 @@ FLAT_APPEARANCE_KEYS: dict[str, str] = {
         "rss_rotating_cache_size",
         "rss_save_directory", "rss_save_to_disk", "rss_stale_minutes", "wallpaper_pools", "wallpaper_pools.enabled",
         "wallpaper_pools.selected", "wallpaper_pools.discovery_order")},
-    # ``guided_setup_silenced``: the dialog's no-source decision and onboarding only; ``mode``: no runtime reader.
-    "sources.guided_setup_silenced": DIALOG_READ,
+    # No runtime reader.
     "sources.mode": DIALOG_READ,
     **{key: NEXT_START for key in NEXT_START_KEYS},
 }

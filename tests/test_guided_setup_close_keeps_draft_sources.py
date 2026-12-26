@@ -24,7 +24,6 @@ def manager(tmp_path):
     manager.set("sources.folders", [])
     manager.set("sources.rss_feeds", [])
     manager.set("sources.wallpaper_pools.enabled", False)
-    manager.set("sources.guided_setup_silenced", False)
     yield manager
     assert manager.flush(timeout=5.0)
 

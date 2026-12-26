@@ -1,11 +1,11 @@
 # Guided Setup and Quick Start
 
 Guided Setup is a lazy panel shown inside the Settings window (it replaces the sidebar and tabs while it runs, so it
-shares Settings' theme and backdrop). With no folders or wallpaper feeds, Settings makes one deferred decision after its
-shell is shown: open Guided Setup, or show the existing No Image Sources popup when `sources.guided_setup_silenced` is
-true. Sources present means no automatic prompt. The Settings close guard still requires an image source. QUICK START
-always allows a manual rerun, regardless of Hide This From Now On (Quick Start: Hide Guided Setup From Now On); there is
-no completion flag.
+shares Settings' theme and backdrop). With no folders or wallpaper feeds, Settings opens Guided Setup once its shell is
+shown; with a source it never opens by itself. Nothing switches that off (operator, 26 Dec: "we really do want them to
+use it when needed"; the older choice is dropped at load). Leaving it without a source is allowed, but closing Settings
+without one is not: the No Image Sources popup asks. QUICK START always allows a manual rerun; there is no completion
+flag.
 
 ## Owners and choices
 
@@ -285,7 +285,6 @@ Setup/Quick Start concern or when requesting fresh installed proof:
 - [ ] Sources buckets, a custom feed address, clicking displays in the diagram, Interaction greyed on Dashboard;
 - [ ] Widget Setup: Clocks face/timezones, Weather location and Show 5-Day Forecast, Steam shows a saved connection,
   Gmail notification sound + Test;
-- [ ] Hide This From Now On (wizard) / Hide Guided Setup From Now On (Quick Start) → old no-source popup;
 - [ ] live Theme switch; monitor selection; Interaction demo; Pause choices and their strip;
 - [ ] widget previews and selections;
 - [ ] one Steam/Gmail/Weather/Reddit/FEEDS setup path, including the D1 message when started by Windows as the

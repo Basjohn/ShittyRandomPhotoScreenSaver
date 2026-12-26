@@ -15,7 +15,7 @@ from core.settings.surface_borders import (
 from core.sources.folder_paths import contains_folder, display_folder_path, without_folder
 from core.sources.readiness import has_image_sources
 from sources.rss.pools import read_pool_selection, write_pool_selection, WallpaperPoolSelection, online_source_count
-from ui.onboarding.common import Page, ImagePanel, action, asset_path, checkbox, silence_check, text_label, SILENCE_TEXT, font_with_point_delta
+from ui.onboarding.common import Page, ImagePanel, action, asset_path, checkbox, text_label, font_with_point_delta
 from ui.tabs.online_source_rows import (
     LIST_HEADING, LIST_TOOLTIP, NAME_ROLE, bind_to_choice, build_online_source_list, refresh_online_source_list, remove_source,
     selected_source,
@@ -53,8 +53,6 @@ class WelcomePage(Page):
         copy.addStretch()
         row.addLayout(copy, 3)
         self.body.addLayout(row, 1)
-        self.body.addWidget(silence_check(settings))
-        self.body.addWidget(text_label(SILENCE_TEXT))
 
     def import_settings(self):
         """Import is an explicit save; success finishes Guided Setup."""

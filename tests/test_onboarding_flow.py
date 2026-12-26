@@ -128,11 +128,11 @@ def test_enabled_feeds_setup_publisher_custom_and_layout_stays_staged(qapp, sett
         page.retire(); page.deleteLater()
 
 
-@pytest.mark.parametrize("sources,silenced,expected", [(False,False,"wizard"),(False,True,"popup"),(True,False,None),(True,True,None)])
-def test_one_settings_no_source_decision(settings, sources, silenced, expected):
+@pytest.mark.parametrize("sources,expected", [(False, "wizard"), (True, None)])
+def test_one_settings_no_source_decision(settings, sources, expected):
     from ui.settings_dialog import SettingsDialog
     settings.set("sources.folders", ["C:/Pictures"] if sources else [])
-    settings.set("sources.guided_setup_silenced", silenced)
+    settings.set("sources.guided_setup_silenced", True)     # an older profile's choice no longer keeps it away
     calls = []
     host = SimpleNamespace(_closing=False, _settings=settings, isVisible=lambda: True,
                            _has_image_sources=lambda: has_image_sources(settings),
@@ -583,9 +583,20 @@ def test_widget_setup_weather_section_offers_the_five_day_forecast(qapp, setting
         page.retire(); page.deleteLater()
 
 
-def test_wizard_lazy_rerun_and_manual_launch_ignores_silence(qapp, settings):
+def test_nothing_offers_to_keep_guided_setup_away(qapp, settings):
+    """Its first page and Quick Start had a switch that hid it for good; they ask nothing now."""
+    from PySide6.QtWidgets import QCheckBox
+    from ui.onboarding.basic_pages import WelcomePage
+    from ui.onboarding.quick_start import QuickStartPage
+    for page in (WelcomePage(settings), QuickStartPage(settings, lambda: None)):
+        try:
+            assert page.findChildren(QCheckBox) == []
+        finally:
+            page.deleteLater()
+
+
+def test_wizard_lazy_rerun(qapp, settings):
     from ui.onboarding.wizard import GuidedSetupPanel
-    settings.set("sources.guided_setup_silenced", True)
     settings.set("sources.folders", ["C:/Current"])
     settings.writes.clear()
     wizard = GuidedSetupPanel(settings)

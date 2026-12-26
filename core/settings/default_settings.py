@@ -79,7 +79,6 @@ DEFAULT_SETTINGS = {'accessibility': {'dimming': {'enabled': True, 'opacity': 15
              'visualizers_detail': 'General',
              'waveform_ribbon_vrs': 'Auto'},
  'sources': {'folders': [],
-             'guided_setup_silenced': False,
              'local_ratio': 55,
              'mode': 'folders',
              'online_order': [],
