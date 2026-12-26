@@ -3,6 +3,7 @@
     python tools/run_turn.py -- python tests/run_chunked.py --chunks 8 --jobs 1 --log tests/test_x.py
     python tools/run_turn.py --ahead -- python ...      (only the run the operator waits for; the lead says which)
     python tools/run_turn.py --alone -- python ...      (what times the card or the processor: nothing runs beside it)
+    python tools/run_turn.py --until "ice: tests"       (returns when the run of that --what is over; see ``until``)
     python tools/run_turn.py --show
 
 The agents of one session run in their own worktrees and cannot see each other's work. On 23 Dec six of them left
@@ -215,6 +216,36 @@ class Turns:
                 return lock, ""
         return None, "a turn was just taken"
 
+    def until(self, what: str, seconds: float, *, appear: float = 15.0, pause: float = 1.0) -> bool:
+        """True once no run with ``what`` in its note waits or runs, False after ``seconds``. One just started in the
+        background has ``appear`` seconds to come into the queue, unless one of that name is over already."""
+        start, seen = time.monotonic(), False
+        while time.monotonic() - start < seconds:
+            notes = self.under_way()
+            for path in self.waiting():
+                try:
+                    notes.append(_note_of(path))
+                except OSError:         # it got its turn, or gave up, in between
+                    seen = True
+            here = any(what in note for note in notes)
+            seen = seen or here
+            if not here and (seen or time.monotonic() - start >= appear or self.last(what, 60.0)):
+                return True
+            time.sleep(pause)
+        return False
+
+    def last(self, what: str, within: float = float("inf")) -> str:
+        """The newest line of the history whose run was called ``what`` and ended no more than ``within`` seconds ago."""
+        path, name = self._folder / "history.csv", " ".join(what.replace(",", ";").split())
+        if not path.exists() or time.time() - path.stat().st_mtime > within:
+            return ""
+        found = [line for line in path.read_text(encoding="utf-8").splitlines()[1:] if name in line]
+        for line in reversed(found[-1:]):
+            asked, waited, ran = line.split(",")[:3]
+            if time.time() - time.mktime(time.strptime(asked, "%Y-%m-%d %H:%M:%S")) - float(waited) - float(ran) <= within:
+                return line
+        return ""
+
     def wait(self, what: str, minutes: float, *, ahead: bool = False, alone: bool = False, pause: float = 2.0) -> _Lock | None:
         """The next free turn, first come first served: a numbered ticket each, the lowest one asks."""
         deadline = time.monotonic() + minutes * 60
@@ -284,6 +315,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--wait-minutes", type=float, default=120.0)
     parser.add_argument("--ahead", action="store_true", help="before all who wait without it; the lead says who may")
     parser.add_argument("--alone", action="store_true", help="nothing runs beside it: only for what measures time")
+    parser.add_argument("--until", metavar="WHAT", help="wait here, at most 9.5 minutes, until the run with these words in "
+                        "its --what is over; exit 3 when it is not. Several calls in one message wait longer for one wake")
     parser.add_argument("--show", action="store_true", help="who runs now, who waits, and the free memory")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
@@ -293,6 +326,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         for place, path in enumerate(turns.waiting(), 1):
             print(f"waits, {place}: {_note_of(path)}")
         return 0
+    if args.until:
+        over = turns.until(args.until, 570.0)
+        print(f"[RUN_TURN] over: {turns.last(args.until) or 'no run of that name'}" if over else
+              f"[RUN_TURN] still waiting or running: {args.until}", flush=True)
+        return 0 if over else 3
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         parser.error("no command after --")
