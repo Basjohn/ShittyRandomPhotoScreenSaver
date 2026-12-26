@@ -107,8 +107,10 @@ ceiling of [Extruded Bubble's ice](N6_8_Frost.md#whole-scene-first) is judged on
 later mesh gets from it.
 
 - [~] **The ceiling's plates and ridges are mesh shader bodies.** The height map stays as the thin ice behind them. The
-  form is accepted (26 Dec, round nine): every plate and block is a body cut by 22 planes with worn edges, all made once
-  into a buffer that the map, the stages and the pixels read. Its light is in work.
+      means hold (26 Dec, round nine): every plate and block is a body cut by 22 planes with worn edges, all made once
+      into a buffer that the map, the stages and the pixels read. Planes give knife edges, so they stay for broken
+      blocks; the great masses become finely divided bodies whose underside and rim are moved in the mesh stage, divided
+      by size on screen. Then the light.
 - [ ] **One shared body.** Cutting by planes, worn edges, tiles with their culling, fineness by size on screen and
   nearest-first order become one text without a mode's name. Stones and ice both use it; the stones' picture stays.
 - [ ] **The core learns what the ice asks for.** Its builder lists what a mesh pass cannot do today with what each would

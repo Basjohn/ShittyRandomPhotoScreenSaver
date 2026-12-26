@@ -176,11 +176,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        behind it, from every angle, but it reads as rock or silk (Visual Auditor 5 of 10, the lead 7). The ninth draws
        the plates and ridges as real bodies with mesh shaders and [makes the shared mesh work better on the
        way](Docs/Tasks/Design/N6_7_Mesh.md#the-ice-its-second-use), core changes included (operator, 26 Dec: it was
-       always meant so; the height map gave folds and stays only as the thin ice behind them), first in a small study,
-       whose form is accepted (26 Dec, the first round that reads as sea ice; its slabs look painted). Now clear ice by
-       the light bent through each body, a few great sheets instead of one size, gaps that glow, and a ceiling that goes
-       on into the haze. Then the shafts from the leads, disturbed water round the lumps, currents. Verdicts, numbers
-       and order: `AUDIT.md` and `BRIEF_round_seven.md` in
+       always meant so; the height map gave folds and stays only as the thin ice behind them), first in a small study
+       (26 Dec: the first round that reads as sea ice; lead 6, Visual Auditor 3.5, who is right: flat cards with
+       knife-cut edges). Now a few great, thick, overlapping masses with melted rims, their relief made in the mesh
+       stage and looked at before any light; then clear ice by the light bent through each body, gaps that glow, and a
+       ceiling that goes on into the haze. Then the shafts from the leads, disturbed water round the lumps, currents.
+       Verdicts, numbers and order: `AUDIT.md` and `BRIEF_round_seven.md` in
        `.claude/worktrees/agent-a40fcb30a7cf1f6e4/.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_six`,
        the look at the form in `20261226_whole_scene_seven` beside it; the operator's words to the builder of round
        three: `AUDIT.md` in `20261226_whole_scene_three` in
