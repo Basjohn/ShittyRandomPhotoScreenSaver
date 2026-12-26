@@ -254,6 +254,21 @@ def _lattice2(cx: int, cy: int, seed: int) -> float:
     return scene3d_random(_u32(cx * _X) ^ _u32(cy * _Y), 0, seed)
 
 
+def sky_lattice2(cx, cy, seed):
+    """``skyLattice2`` of many whole cells and seeds at once (arrays), to the bit."""
+    import numpy as np
+
+    def mixed(x):
+        for shift, times in ((16, 0x7FEB352D), (15, 0x846CA68B)):
+            x = ((x ^ (x >> np.uint64(shift))) * np.uint64(times)) & np.uint64(_MASK32)
+        return x ^ (x >> np.uint64(16))
+
+    whole = lambda v, times: (np.asarray(v, np.int64).astype(np.uint64) & np.uint64(_MASK32)) * np.uint64(times) & np.uint64(_MASK32)
+    key = whole(cx, _X) ^ whole(cy, _Y)
+    inner = mixed(whole(seed, 0x85EBCA6B))
+    return mixed((key * np.uint64(0x9E3779B9) & np.uint64(_MASK32)) ^ inner) / 4294967295.0
+
+
 def _lattice3(cx: int, cy: int, cz: int, seed: int) -> float:
     return scene3d_random(_u32(cx * _X) ^ _u32(cy * _Y) ^ _u32(cz * _Z), 1, seed)
 
@@ -313,4 +328,4 @@ def sky_fbm3(x: float, y: float, z: float, octaves: int, seed: int) -> float:
     return total / amplitude_sum
 
 
-__all__ = ["SCENE3D_SKY_GLSL", "sky_fbm2", "sky_fbm3", "sky_noise2", "sky_noise3"]
+__all__ = ["SCENE3D_SKY_GLSL", "sky_fbm2", "sky_fbm3", "sky_lattice2", "sky_noise2", "sky_noise3"]

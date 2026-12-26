@@ -146,6 +146,24 @@ def test_a_tail_is_as_narrow_as_its_bubble_is_drawn():
     assert tail[0, (3, 7, WAKE_RADIUS)] == pytest.approx(held[0, 3])
 
 
+def test_a_tail_lies_where_its_bubbles_dust_does_and_keeps_its_length():
+    """The dust is laid straight down the stream; a tail along the bubble's own swaying way pointed elsewhere."""
+    from core.constants.extruded_bubble_world import WAKE_PATH, WAKE_POINTS, WAKE_STRIDE
+    from rendering.native.extruded_bubble_values import tails_along
+
+    stream, wakes = np.array([0.8, 0.6, 0.0]), np.zeros((2, WAKE_STRIDE), np.float32)
+    wakes[:, :3], wakes[:, 7] = (1.0, 2.0, 3.0), 2.0
+    steps = np.arange(1, WAKE_POINTS + 1)[:, None] * 0.5
+    path = wakes[0, :3] + steps * (-1.0, 0.0, 0.0) + np.sin(steps) * (0.0, 0.4, 0.3)
+    wakes[:, WAKE_PATH:] = path.reshape(-1)
+    length = np.linalg.norm(np.diff(np.concatenate([wakes[:1, :3], path]), axis=0), axis=1).sum()
+    held = wakes.copy()
+    held[1, 7] = 1.0                                                        # drawn half as large, held small before the eye
+    laid = tails_along(wakes, held, stream)[:, WAKE_PATH:].reshape(2, WAKE_POINTS, 3) - wakes[0, :3]
+    assert np.linalg.norm(np.cross(laid, stream), axis=2).max() < 1e-5 and (laid @ stream < 0).all()
+    assert np.linalg.norm(laid[:, -1], axis=1) == pytest.approx([length, 0.5 * length], rel=1e-5)
+
+
 def test_the_tail_under_the_dust_is_the_tails_own_text_without_walls():
     """Only that scene's pack differs, and a change of the text it is made from is told, never drawn half."""
     from rendering.gl_programs.extruded_bubble_ice_lumps import tail_under_dust
@@ -174,8 +192,9 @@ def test_lumps_and_bubbles_have_ways_of_their_own_and_leave_the_middle_free():
     assert np.median(apart) > 1.0
 
 
-def _voyage(seconds=90.0, seed=11, **changes):
-    """The simulation of a scene with an order, step by step after it has begun: its bubbles at each quarter of a second."""
+def _voyage(seconds=90.0, seed=11, see=None, **changes):
+    """The simulation of a scene with an order, step by step after it has begun: its bubbles at each quarter of a second, or
+    what ``see`` makes of it."""
     from widgets.spotify_visualizer.extruded_bubble_simulation import ExtrudedBubbleControls, ExtrudedBubbleSimulation, MusicInput
 
     controls = ExtrudedBubbleControls(**{**dict(large_count=(6.0, 9.0), mid_count=(30.0, 40.0), large_size=1.75, small_size=0.75, size_variety=1.0, collision_scope="off",
@@ -186,7 +205,8 @@ def _voyage(seconds=90.0, seed=11, **changes):
         beat = 0.5 + 0.4 * math.sin(step / 30.0)
         made.advance(MusicInput(1.0 / 30.0, True, beat, body_bands=(beat, 0.5 * beat, 0.4 * beat)), controls)
         if step % 8 == 0:
-            seen.append([(b.ident, b.large, b.x, b.y, b.z, b.radius) for b in made._bubbles if b.popping < 0 and not b.leaving])
+            there = [(b.ident, b.large, b.x, b.y, b.z, b.radius) for b in made._bubbles if b.popping < 0 and not b.leaving]
+            seen.append(there if see is None else see(made, there))
     return seen
 
 
@@ -204,6 +224,42 @@ def test_one_bubble_leads_through_the_middle_distance_and_there_is_always_a_next
         alone += any(abs(place @ along) < 9.0 for place in leads)
         sizes.append(large[0][0])
     assert np.ptp(sizes) < 1e-6 and alone > 0.85 * len(sizes)                 # the same size at any time, and nearly always in sight
+
+
+def _covers(made, there):
+    """How many bubbles of a like size, or a bubble and a lump, stand before one another as the scene's home view sees them."""
+    from rendering.gl_programs.extruded_bubble_ice_lumps import lumps_under_way
+
+    places, half, _most = lumps_under_way(made._travel, (18.0, 0.78 * 8.0, 0.0), 0.42)
+    bodies = [(np.array(b[2:5]), b[5], True) for b in there] + [(at, r, False) for at, r in zip(places[0], half[0])]
+    seen = []
+    for at, radius, bubble in bodies:
+        off = at - (0.0, -0.18, 15.0)
+        far = -off[2]
+        if far > 3.0 and abs(off[0]) < 0.985 * far and abs(off[1]) < 0.554 * far and radius > 0.03 * far:
+            seen.append((off / np.linalg.norm(off), radius / far, bubble))
+    return sum(np.linalg.norm(a[0] - b[0]) < 0.8 * (a[1] + b[1]) for i, a in enumerate(seen) for b in seen[:i]
+               if (a[2] or b[2]) and min(a[1], b[1]) > 0.4 * max(a[1], b[1]))
+
+
+def test_bubbles_of_the_ice_scene_keep_clear_of_each_other_and_of_the_lumps_in_the_picture(monkeypatch):
+    """Ice is not clear: two large ones one before the other are a seam, and a lump behind a bubble travelled with it."""
+    from widgets.spotify_visualizer.extruded_bubble_simulation import ExtrudedBubbleSimulation
+
+    asked = {"lumps": 0.42, "small_size": 1.3, "see": _covers}
+    kept = [sum(_voyage(seed=seed, **asked)) for seed in (11, 12)]
+    monkeypatch.setattr(ExtrudedBubbleSimulation, "_led_rooms", lambda self, places, *_: (np.full(len(places), 9.0), np.zeros(len(places)), np.ones(len(places), bool)))
+    anyhow = [sum(_voyage(seed=seed, **asked)) for seed in (11, 12)]
+    assert sum(kept) < 0.35 * sum(anyhow), (kept, anyhow)
+
+
+def test_large_bubbles_of_the_ice_scene_never_set_out_where_a_loud_song_makes_them_one():
+    """Side by side at rest, they were one body at the first loud beat, and stayed it."""
+    def nearest(_made, there):
+        large = [(np.array(b[2:5]), b[5]) for b in there if b[1]]
+        return min((np.linalg.norm(a[0] - b[0]) / (a[1] + b[1]) for i, a in enumerate(large) for b in large[:i]), default=9.0)
+
+    assert min(_voyage(seconds=1.0, seed=seed, see=nearest)[0] for seed in range(24)) > 1.0
 
 
 def test_the_order_of_the_ice_scene_is_only_the_ice_scenes():
@@ -267,6 +323,32 @@ def test_drawn_the_sheet_draws_no_line_across_the_water_at_the_horizon(drawn):
     step = np.diff(rows)
     alone = np.abs(step[1:-1] - 0.5 * (step[:-2] + step[2:]))
     assert alone.max() < 3.0, alone
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_the_lumps_are_where_the_bubbles_take_them_to_be(drawn):
+    """The bubbles set out clear of the lumps by ``lumps_under_way``: the same places and sizes as the shader's."""
+    from rendering.gl_programs.extruded_bubble_ice_lumps import lumps_under_way
+    from rendering.gl_programs.extruded_bubble_scene import parameter_camera
+
+    scene = {"frost": (0.0, 0.0), "ice_dust": 0.0, "stream_direction": [-1.0, 0.0, 0.0, 1.0, 0.0, 0.0], "emission_geometry": "SCENE"}
+    to_world, _to_view, eye, tan, _projection = parameter_camera(_parameters(ice=True, **scene), _SIZE[0] / _SIZE[1], 1.0)
+    here = []
+    for travel in (3.0, 40.0, 95.0):
+        there, none = (drawn(1.0, None, ice_chunks=(much, much), travel=travel, **scene) for much in (1.0, 0.0))
+        lumps = np.abs(there - none).sum(-1) > 24
+        places, half, most = lumps_under_way(travel, (1.0, 0.0, 0.0), 1.0)
+        seen = (places[0] - np.asarray(eye, float)) @ np.asarray(to_world, float).reshape(3, 3).T
+        below = places[0][:, 1] < 6.0                              # close under the surface the shader has none
+        for (x, y, back), wide, widest in zip(seen[below], half[0][below], most[below]):
+            unit = 0.5 * _SIZE[1] / (max(-back, 0.1) * tan[1])
+            column, row, across = 0.5 * _SIZE[0] + x * unit, 0.5 * _SIZE[1] - y * unit, min(wide, -widest * back) * unit
+            if back > -7.0 or across < 5.0 or not (across < column < _SIZE[0] - across and across < row < _SIZE[1] - across):
+                continue
+            r, c, w = round(row), round(column), round(0.4 * across)
+            here.append(lumps[r - w:r + w + 1, c - w:c + w + 1].mean())
+    assert len(here) >= 6 and np.median(here) > 0.95 and np.mean(np.array(here) > 0.4) > 0.9, here     # none is round
 
 
 @pytest.mark.qt

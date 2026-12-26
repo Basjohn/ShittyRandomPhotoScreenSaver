@@ -142,6 +142,7 @@ class ExtrudedBubbleControls:
     lanterns: LanternControls | None = None  # Abyssal Lanterns' clock (the frame runtime's); None: off
     ice: IceControls | None = None           # the ice's, the same way
     led: bool = False                        # the ice scene's order: one bubble leads, the rest keep ways of their own
+    lumps: float = 0.0                       # with that order, the loud handle of Ice Chunks: the bubbles set out clear of the lumps
 
 
 @dataclass(frozen=True, slots=True)
@@ -256,10 +257,20 @@ _FLOCK_FROM, _FLOCK, _FLOCK_STEP, _FLOCK_EVERY = 0.45, (4, 6), (0.03, 0.13), 1.1
 
 
 # The ice scene's order (``led``). One bubble leads: its radius (world units, at Large Size 1), its way through the middle of
-# the water, so it is in the middle distance from every side, and how far along the next one may set out behind it. The other
-# large ones are at most a share of it and go within so far of it; each takes the roomiest of a few places.
+# the water, so it is in the middle distance from every side, how far along the next one may set out behind it, and how far it
+# waits for a way that is free. The other
+# large ones are at most a share of it and go so far beside its way, near enough to be seen and never in it.
 LEADS = 0.216 * WORLD_UNIT
-_LED_MIDDLE, _LED_PAST, _LED_NEXT, _LED_WITHIN, _LED_PLACES = (1.2, 1.8), -2.0, 0.52, 11.0, 6
+_LED_MIDDLE, _LED_PAST, _LED_LATE, _LED_NEXT, _LED_WITHIN = (1.8, 2.2), -2.0, 1.0, 0.46, (6.4, 12.0)
+# Ice is not clear as glass is, so no two of a like size cover each other, a bubble and a lump no more than two bubbles, as the
+# scene's home view sees them (its eye) and at their fullest, now and on their way: each new one takes the roomiest of a few
+# places, seen at so many steps so far apart, and waits where even that is less than so much room (1: they touch). What is less
+# than a share of the other's size may pass before it, and two that are both seen narrower than so much of their distance pass
+# as they like. None is seen wider than the last (the hold near the eye). At their fullest is as a loud song swells them (the
+# drive it reaches), and what is wider than so much then passes the eye no nearer than so far: the middle sizes stand in the
+# middle distance too.
+_LED_EYE, _LED_PLACES, _LED_STEPS, _LED_ROOM = (0.0, -0.18, 15.0), 14, (7, 5.5), 0.95
+_LED_LIKE, _LED_FREE, _LED_SEEN, _LED_DRIVE, _LED_NEAR = 0.30, 0.028, 0.20, 0.75, (0.40, 8.0)
 
 
 def under_floor(point, radius: float, floor) -> float:
@@ -453,6 +464,7 @@ class ExtrudedBubbleSimulation:
         self._contacts: dict[tuple[int, int], str] = {}
         self._next_ident = 1
         self._leader = 0              # which bubble leads (``led``); 0: none yet
+        self._led_lumps = (None, ())  # and where the lumps are from now on, as long as the stream has come no farther
         self._time = 0.0
         self._level = 0.0
         self._chain_activity = 0.0
@@ -560,14 +572,51 @@ class ExtrudedBubbleSimulation:
         source = world_point(controls.stream_path[:3], WORLD_HALF)
         return source[0] + (x - source[0]) * share, source[2] + (z - source[2]) * share, max(0.0, min(0.95, up))
 
-    def _led_on(self, direction) -> bool:
-        """Whether the bubble that leads is still on its way through the picture."""
+    def _led_on(self, direction, past: float = _LED_PAST) -> bool:
+        """Whether the bubble that leads is still on its way through the picture (``past``: so far along the stream)."""
         return any(b.ident == self._leader and b.popping < 0 and not b.leaving
-                   and sum((p - c) * d for p, c, d in zip((b.x, b.y, b.z), WORLD_CENTER, direction)) < _LED_PAST for b in self._bubbles)
+                   and sum((p - c) * d for p, c, d in zip((b.x, b.y, b.z), WORLD_CENTER, direction)) < past for b in self._bubbles)
 
-    def _led_place(self, large: bool, leads: bool, controls, direction, faces, anywhere: bool):
+    def _led_rooms(self, places, fullest: float, controls, direction, full):
+        """Of each place, how much room a bubble that sets out there has to all of a like size, in the picture and on its way,
+        in the two's own radii; how far off as it is seen the next one is; and whether it comes into the picture at all."""
+        import numpy as np
+
+        eye, leader = np.asarray(_LED_EYE), LEADS * self._applied_sizes[True]
+        steps = np.arange(_LED_STEPS[0]) * _LED_STEPS[1]
+        way = steps[:, None, None] * np.asarray(direction)
+
+        def seen(at, radius):
+            """The way to each from the eye, and how wide it is seen."""
+            off = at - eye
+            far = np.sqrt(np.maximum((off * off).sum(-1), 1e-6))
+            return off / far[..., None], np.minimum(radius / far, _LED_SEEN * np.minimum(radius / leader, 1.0) ** 0.8)
+
+        own, width = seen(np.asarray(places)[None] + way, np.full((1, len(places)), fullest))
+        shown = (own[..., 2] < -0.5) & (np.abs(own[..., 0]) < -1.15 * own[..., 2]) & (np.abs(own[..., 1]) < -0.75 * own[..., 2])
+        rows = [(b.x, b.y, b.z, b.radius * full[b.large]) for b in self._bubbles if b.popping < 0]
+        others = np.asarray(rows, float).reshape(-1, 4)
+        to, wide = seen(others[None, :, :3] + way, np.broadcast_to(others[:, 3], (len(steps), len(others))))
+        bubbles = len(others)
+        if controls.lumps > 0.0:
+            from rendering.gl_programs.extruded_bubble_ice_lumps import lumps_under_way
+
+            asked = (self._travel, direction, controls.lumps)
+            if self._led_lumps[0] != asked:
+                at, half, most = lumps_under_way(self._travel + steps, direction, controls.lumps)
+                ice, ice_wide = seen(at, half)
+                self._led_lumps = asked, (ice, np.minimum(ice_wide, most))
+            to, wide = (np.concatenate(pair, 1) for pair in zip((to, wide), self._led_lumps[1]))
+        apart = np.sqrt(np.maximum(2.0 - 2.0 * own @ to.swapaxes(1, 2), 0.0))
+        mine, theirs = width[:, :, None], wide[:, None]
+        like = ((mine > _LED_LIKE * theirs) & (theirs > _LED_LIKE * mine) & ((mine > _LED_FREE) | (theirs > _LED_FREE)) & shown[:, :, None])
+        room = np.where(like, apart / (mine + theirs), 9.0)
+        return room.min((0, 2), initial=9.0), apart[..., :bubbles].min((0, 2), initial=9.0), shown.any(0)
+
+    def _led_place(self, large: bool, leads: bool, radius: float, controls, direction, faces, anywhere: bool, full):
         """Where the next bubble of an ordered scene comes in (or, at activation, is under way): the one that leads through
-        the middle, every other on the ways of its kind (``own_way``), at the roomiest of a few places."""
+        the middle, every other on the ways of its kind (``own_way``), at the roomiest of a few places as they are seen; None
+        where all of them are taken. ``full``: how much of its radius a bubble of each kind swells to at its fullest."""
         rng = self._rng
         across, deep = stream_basis(direction)
 
@@ -575,15 +624,16 @@ class ExtrudedBubbleSimulation:
             rel = tuple(p - c for p, c in zip(point, WORLD_CENTER))
             return tuple(sum(r * a for r, a in zip(rel, axis)) for axis in (across, deep, direction))
 
-        taken = [lies((b.x, b.y, b.z)) for b in self._bubbles if b.large is large]
-        best, most = None, -1.0
-        for _ in range(1 if leads else _LED_PLACES):
+        places, (eye_u, eye_v, _s) = [], lies(_LED_EYE)
+        for _ in range(_LED_PLACES):
             u, v, _s = lies(upstream_source(rng, direction, faces))
             if leads:
                 u, v = (rng.uniform(-half, half) for half in _LED_MIDDLE)
             else:
                 u, v = own_way(u, v, False)
-                if large and math.hypot(u, v) > _LED_WITHIN:
+                if large and not _LED_WITHIN[0] < math.hypot(u, v) < _LED_WITHIN[1]:
+                    continue
+                if radius * full[large] > _LED_NEAR[0] and math.hypot(u - eye_u, v - eye_v) < _LED_NEAR[1]:
                     continue
             point = box_entry(tuple(c + a * u + e * v for c, a, e in zip(WORLD_CENTER, across, deep)), direction)
             if point is None:
@@ -591,11 +641,14 @@ class ExtrudedBubbleSimulation:
             if anywhere:
                 on = scene_track_length(point, direction) * (rng.uniform(0.35, 0.55) if leads else rng.uniform(0.025, 0.965))
                 point = tuple(p + d * on for p, d in zip(point, direction))
-            here = lies(point)
-            room = min((math.hypot(here[0] - o[0], here[1] - o[1], 0.6 * (here[2] - o[2])) for o in taken), default=99.0)
-            if room > most:
-                best, most = point, room
-        return best
+            places.append(point)
+        if not places:
+            return None
+        rooms, spread, shown = self._led_rooms(places, radius * full[large], controls, direction, full)
+        # As many go where the home view never looks as were drawn there: the water is as full from every other side.
+        best = max((i for i in range(len(places)) if shown[i] == shown[0]), key=lambda i: (min(rooms[i], 1.3), spread[i]))
+        late = leads and (anywhere or not self._led_on(direction, _LED_LATE))
+        return places[best] if late or rooms[best] >= _LED_ROOM else None
 
     def _spawn(self, large: bool, controls: ExtrudedBubbleControls, direction, *, anywhere: bool) -> None:
         rng = self._rng
@@ -624,20 +677,21 @@ class ExtrudedBubbleSimulation:
         # Resample in the world domain. A crowded inlet MUST defer admission,
         # never force a mid-volume birth or manufacture a hidden backlog.
         ledge = _rises_from_all_of_it(controls, direction)
+        if ledge or led:
+            fullest = {kind: (_PER_ID_LARGE if kind else _PER_ID_SMALL)[0] * _reaction_scale(
+                controls.breathing if kind else controls.small_pulse, _LED_DRIVE if led else 1.0, *(_LARGE_REACTION if kind else _SMALL_REACTION))
+                for kind in (True, False)}
         if ledge:
             eye = (0.0, 0.0, controls.open_water.eye)
-            fullest = {kind: (_PER_ID_LARGE if kind else _PER_ID_SMALL)[0] * _reaction_scale(
-                controls.breathing if kind else controls.small_pulse, 1.0, *(_LARGE_REACTION if kind else _SMALL_REACTION))
-                for kind in (True, False)}
             drawn, swell = radius, prospective / radius
-        for _ in range(32):
+        for _ in range((3 if anywhere or leads else 1) if led else 32):
             if ledge:
                 x, z, up = self._over_floor(large, controls, direction)
                 point = (x, controls.floor[0] + controls.floor[1] * x + controls.floor[2] * z, z)
                 radius = min(drawn, _LARGEST_SEEN * math.dist(point, eye) / fullest[large])
                 prospective = radius * swell
             elif led:
-                point = self._led_place(large, leads, controls, direction, face_weights, anywhere)
+                point = self._led_place(large, leads, radius, controls, direction, face_weights, anywhere, fullest)
                 if point is None:
                     continue
             elif scene:
@@ -688,8 +742,11 @@ class ExtrudedBubbleSimulation:
                 # Existing BEAM legacy startup distribution is unchanged.
                 # Use the physical radius and the displayed shell's current size;
                 # downstream Smoothing must not affect the musical admission rate.
+                # An ordered scene's large ones keep apart from all others at their fullest: at rest side by side, they were one at
+                # the first loud beat.
                 if any(sum((p-q)**2 for p, q in zip(point, (b.x, b.y, b.z))) <
-                       (prospective + max(b.current_radius, b.radius * 0.35) + WORLD_UNIT * .08)**2
+                       (radius * fullest[large] + b.radius * fullest[b.large] if led and (large or b.large) else
+                        prospective + max(b.current_radius, b.radius * 0.35) + WORLD_UNIT * .08)**2
                        for b in self._bubbles if b.popping < 0 and not b.leaving):
                     continue
             if ledge and any(_crosses(point, radius * fullest[large], (b.x, b.y, b.z), b.radius * fullest[b.large], eye, direction)

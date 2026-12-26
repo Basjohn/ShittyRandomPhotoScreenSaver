@@ -340,6 +340,25 @@ def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clu
     return shells, clusters, held_small(wakes, pose["uEye"], tangent, radii=(3, WAKE_RADIUS, 7), **seen)
 
 
+def tails_along(wakes, held, stream):
+    """The tails of the ice scene's bubbles where their dust lies: straight down the stream, behind the bubble as it is drawn, and
+    as much shorter as it is drawn smaller. A tail's own path is the water the bubble went through, and there it sways and
+    the water drifts, so of a large slow one tail and dust pointed two ways. ``held``: the same rows, held small."""
+    import numpy as np
+
+    from core.constants.extruded_bubble_world import WAKE_PATH, WAKE_POINTS, WAKE_SPACING
+
+    if not len(held):
+        return held
+    path = held[:, WAKE_PATH:].reshape(len(held), WAKE_POINTS, 3)
+    chain = np.concatenate([held[:, None, :3], path], 1)
+    share = held[:, 7] / np.maximum(wakes[:, 7], 1e-6)
+    behind = np.cumsum(np.linalg.norm(np.diff(chain, axis=1), axis=2), 1) * share[:, None]
+    held[:, WAKE_PATH:] = (held[:, None, :3] - behind[..., None] * np.asarray(stream, np.float32)).reshape(len(held), -1)
+    held[:, WAKE_SPACING] *= share
+    return held
+
+
 def _own(parameters, name: str) -> Any:
     """One of the mode's settings. A frame without it is a fault, never a default of this file's (``parameter``)."""
     from rendering.quick.visualizer.implementation_values import parameter
@@ -611,7 +630,8 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     if on_shelf(parameters):
         shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes)
     elif iced & {"sheet", "lumps"}:                          # no bubble of the ice scene fills the view (operator, 23 Dec)
-        shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes, pale=False)
+        shells, clusters, held = _held_small(parameters, geometry, pose, shells, clusters, wakes, pale=False)
+        wakes = tails_along(wakes, held, state.stream) if "dust" in iced else held
     rows = {"shells": shells[:eb._SHELL_CAPACITY],
             "wakes": wakes[:eb.MAX_BUBBLES * 2],
             "clusters": clusters[:eb._CLUSTER_CAPACITY],
