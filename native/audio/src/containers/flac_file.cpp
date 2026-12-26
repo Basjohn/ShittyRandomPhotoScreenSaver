@@ -82,7 +82,7 @@ public:
             reason = cannotRead();
             return Step::Failed;
         }
-        if (isWhole(extent) && isOther(frame)) {
+        if (isWhole(extent) && isOther(frame) && !next_) { // where this sound's end is known, the way there has been seen
             frames_ = endBefore(position(frame), reached_);
             next_ = end_ = at_;
             return Step::End;
@@ -249,8 +249,9 @@ private:
                 continue;
             }
             FlacFrame next;
-            if (readFlacFrame(bytes.data() + i, bytes.size() - i, info_, next) && next.variable == frame.variable
-                && next.number == frame.number + (frame.variable ? frame.samples : 1)) {
+            if (readFlacFrame(bytes.data() + i, bytes.size() - i, info_, next)
+                && ((next.variable == frame.variable && next.number == frame.number + (frame.variable ? frame.samples : 1))
+                    || next.number == 0)) { // or somebody has put another stream behind this one
                 sum = crc16(sum, bytes.data() + summed, i - summed);
                 summed = i;
                 if (sum == 0) {
@@ -343,9 +344,10 @@ private:
         const bool isClean = behind == end_, isAlike = last.rate == first_.rate && last.channels == first_.channels;
         if (isAlike)
             width_ = std::max(width_, last.bits);
-        // Where the file is cut off or damaged at its end, only the description may know how much is missing there.
-        const int64_t known = isClean ? ends : told_ >= ends ? told_ : -1;
-        const bool isOdd = part_ || !isAlike || (isClean && told_ >= 0 && told_ != ends);
+        // Where the file is cut off or damaged at its end, only the description may know how much is missing there. A frame
+        // that counts to before the first one is not of this sound.
+        const int64_t known = isClean && ends > 0 ? ends : told_ >= ends ? told_ : -1;
+        const bool isOdd = part_ || !isAlike || ends <= 0 || (isClean && told_ >= 0 && told_ != ends);
         frames_ = isOdd ? readThrough(known) : known;
     }
 

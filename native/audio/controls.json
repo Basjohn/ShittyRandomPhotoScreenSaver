@@ -38,8 +38,8 @@
     "name": "track: a cut-off file says so",
     "file": "src/track.cpp",
     "code": "return finish(trouble_.failed() ? trouble_ : all ? contents_.missing : cutShort());",
-    "without": "return finish(all ? Reason {} : Reason {});",
-    "test": "wav_every_storage_gives_every_sample_and_every_jump"
+    "without": "return finish(trouble_.failed() ? trouble_ : contents_.missing);",
+    "test": "wavpack_a_damaged_place_is_silent_as_long_as_it_was_and_the_song_goes_on"
   },
   {
     "name": "track: a jump drops what lies before its frame",
@@ -483,6 +483,13 @@
     "test": "alac_damaged_packets_are_damaged_and_never_silent"
   },
   {
+    "name": "alac: a packet that is used up ends",
+    "file": "src/codecs/alac/alac_codec.cpp",
+    "code": "            if (in.past())\n                return false;\n",
+    "without": "",
+    "test": "alac_a_packet_that_claims_more_than_it_holds_costs_no_time"
+  },
+  {
     "name": "mp4: the last packet says how long it is",
     "file": "src/containers/mp4_file.cpp",
     "code": "int64_t last = spanOf(codec, there - 1);",
@@ -681,7 +688,7 @@
   {
     "name": "flac: the last frame says how long the sound is, not the description",
     "file": "src/containers/flac_file.cpp",
-    "code": "const int64_t known = isClean ? ends : told_ >= ends ? told_ : -1;",
+    "code": "const int64_t known = isClean && ends > 0 ? ends : told_ >= ends ? told_ : -1;",
     "without": "const int64_t known = told_ >= 0 ? told_ : ends;",
     "test": "flac_the_last_frame_knows_the_length_and_not_the_description"
   },
@@ -737,7 +744,7 @@
   {
     "name": "flac: or on the way, where nothing had looked odd",
     "file": "src/containers/flac_file.cpp",
-    "code": "if (isWhole(extent) && isOther(frame)) {",
+    "code": "if (isWhole(extent) && isOther(frame) && !next_) {",
     "without": "if (isWhole(extent) && at_ == 0 && isOther(frame)) {",
     "test": "flac_a_change_of_rate_or_channels_begins_a_further_part"
   },
@@ -768,6 +775,27 @@
     "code": "return isOther(found) ? std::numeric_limits<int64_t>::max() : position(found);",
     "without": "return position(found);",
     "test": "flac_a_jump_stays_in_front_of_another_kind_of_sound"
+  },
+  {
+    "name": "flac: a last frame that counts to before the first one is another stream's",
+    "file": "src/containers/flac_file.cpp",
+    "code": "!isAlike || ends <= 0 || (",
+    "without": "!isAlike || (",
+    "test": "flac_streams_put_together_without_descriptions_are_parts_too"
+  },
+  {
+    "name": "flac: a stream that begins ends the frame before it",
+    "file": "src/containers/flac_file.cpp",
+    "code": "                    || next.number == 0)) {",
+    "without": "                    )) {",
+    "test": "flac_streams_put_together_without_descriptions_are_parts_too"
+  },
+  {
+    "name": "flac: a known end is not looked for again",
+    "file": "src/containers/flac_file.cpp",
+    "code": "isOther(frame) && !next_) {",
+    "without": "isOther(frame)) {",
+    "test": "flac_a_jump_finds_no_other_end_than_the_way_there_did"
   },
   {
     "name": "wavpack: the next packet behind damage is looked for",
