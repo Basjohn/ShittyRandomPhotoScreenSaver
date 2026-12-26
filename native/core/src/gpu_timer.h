@@ -104,15 +104,24 @@ bool timeSceneRunParts();
 // run's parts are never counted (a query begun in one secondary command buffer cannot end in another): split_scene_runs
 // gives a pass's counts. Off (the default) there is no such pool and no command. Never with an upscale step in the
 // program: its commands are the SDK's.
+// ABI 98: a run that draws a mesh form is recorded into command buffers of its own, over which no query may stay open.
+// Its mesh draws hold a pair each in their own commands (gpuDrawCounted), and the unit has their sum: without the
+// vertices, which a mesh draw has none of, and without the target's clearing draw. A run that draws both kinds has no
+// counts: split_scene_runs tells its passes apart.
 void setCountScenePasses(bool on);
 bool countScenePasses();
+enum class GpuUnitCounts : int { Whole = 0, MeshDraws = 1, None = 2 };
 
 // N5.2h: the render thread's unit brackets for the record in progress (null: no unit is timed, one pointer read per unit).
 struct GpuUnitBrackets
 {
     void *owner = nullptr;
-    int (*begin)(void *owner, QRhi *rhi, QRhiCommandBuffer *cb, int pass, int part) = nullptr;
+    int (*begin)(void *owner, QRhi *rhi, QRhiCommandBuffer *cb, int pass, int part, GpuUnitCounts counts) = nullptr;
     void (*end)(void *owner, QRhi *rhi, QRhiCommandBuffer *cb, int scope) = nullptr;
+    // Between beginExternal and endExternal, round one mesh draw of a MeshDraws unit: `commandBuffer` the VkCommandBuffer
+    // the draw goes into. The first returns the draw's query, or -1 when nothing counts it.
+    int (*beginDraw)(void *owner, void *commandBuffer) = nullptr;
+    void (*endDraw)(void *owner, void *commandBuffer, int query) = nullptr;
 };
 const GpuUnitBrackets *gpuUnitBrackets();
 void setGpuUnitBrackets(const GpuUnitBrackets *brackets);
@@ -134,7 +143,8 @@ quint64 skippedScenePassesGeneration();
 class GpuUnitScope
 {
 public:
-    GpuUnitScope(const GpuUnitBrackets *brackets, QRhi *rhi, QRhiCommandBuffer *cb, int pass, GpuUnitPart part);
+    GpuUnitScope(const GpuUnitBrackets *brackets, QRhi *rhi, QRhiCommandBuffer *cb, int pass, GpuUnitPart part,
+                 GpuUnitCounts counts = GpuUnitCounts::Whole);
     ~GpuUnitScope();
     GpuUnitScope(const GpuUnitScope &) = delete;
     GpuUnitScope &operator=(const GpuUnitScope &) = delete;
@@ -246,8 +256,12 @@ public:
     // Render thread, inside the frame, outside any pass but for a run's parts (insideRun): a bracket around one pass.
     // begin returns its scope, or -1 when nothing is timed (no per-pass form on this backend, the timer stopped, the
     // frame's slot busy or full, an error).
-    int begin(QRhi *rhi, QRhiCommandBuffer *cb, GpuPassKind kind, int pass = -1, int part = 0);
+    int begin(QRhi *rhi, QRhiCommandBuffer *cb, GpuPassKind kind, int pass = -1, int part = 0,
+              GpuUnitCounts counts = GpuUnitCounts::Whole);
     void end(QRhi *rhi, QRhiCommandBuffer *cb, int scope);
+    // Render thread, inside that scope's render pass: one mesh draw counted (GpuUnitBrackets).
+    int beginDraw(void *commandBuffer);
+    void endDraw(void *commandBuffer, int query);
 
     // Render thread: no more recording (the timer switched off). Its objects stay until released.
     void stop(qint64 edge);
@@ -277,11 +291,14 @@ private:
         int part = 0;
         bool closed = false;
         bool counted = false; // its statistics and occlusion queries were begun
+        int firstDraw = -1;   // a MeshDraws unit: its first query in the draws' pools (-1: no such unit), and how many
+        int draws = 0;
     };
     struct Slot
     {
         qint64 edge = -1;
         int scopes = 0;
+        int draws = 0;        // the mesh draws counted, of all its scopes
         bool pending = false; // written and submitted, results not yet read
         Scope scope[kMaxScopes];
     };

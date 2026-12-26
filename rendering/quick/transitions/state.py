@@ -153,6 +153,11 @@ class TransitionRequest:
         return dict(self.parameters)
 
 
+#: Where in its course a run is first seen: one millisecond in. At exactly 0 the renderers draw the plain old picture,
+#: so a run held there would never give the program it waits for.
+FIRST_PLACE_NS = 1_000_000
+
+
 @dataclass(frozen=True, slots=True)
 class TransitionSample:
     run_id: int
@@ -164,12 +169,17 @@ class TransitionSample:
 
 @dataclass(frozen=True, slots=True)
 class TransitionRun:
-    """One immutable, generation-fenced monotonic transition timeline."""
+    """One immutable, generation-fenced monotonic transition timeline.
+
+    ``waiting``: nothing of the run was drawn yet. Until its first frame is, it stands at its first place
+    (``FIRST_PLACE_NS``) whatever the clock says, and it is never complete; ``begin`` then puts that frame there and
+    the end the whole duration after it. A course that ran while its program was still made would be joined late."""
 
     run_id: int
     request: TransitionRequest
     start_ns: int
     end_ns: int
+    waiting: bool = False
 
     def __post_init__(self) -> None:
         run_id = int(self.run_id)
@@ -187,6 +197,7 @@ class TransitionRun:
         object.__setattr__(self, "run_id", run_id)
         object.__setattr__(self, "start_ns", start_ns)
         object.__setattr__(self, "end_ns", end_ns)
+        object.__setattr__(self, "waiting", bool(self.waiting))
 
     @classmethod
     def start(
@@ -195,6 +206,7 @@ class TransitionRun:
         run_id: int,
         request: TransitionRequest,
         start_ns: int,
+        waiting: bool = False,
     ) -> "TransitionRun":
         start = int(start_ns)
         return cls(
@@ -202,10 +214,30 @@ class TransitionRun:
             request=request,
             start_ns=start,
             end_ns=start + (request.duration_ms * 1_000_000),
+            waiting=waiting,
         )
 
+    @property
+    def first_place_ns(self) -> int:
+        """How far into its course the run is first seen (never past the middle of a very short one)."""
+        return min(FIRST_PLACE_NS, (self.end_ns - self.start_ns) // 2)
+
+    def begin(self, first_frame_ns: int) -> "TransitionRun":
+        """This run once its first frame was drawn, given at ``first_frame_ns``: that frame's place is the first place,
+        and the run ends its whole duration after it."""
+        return TransitionRun.start(
+            run_id=self.run_id,
+            request=self.request,
+            start_ns=max(0, int(first_frame_ns) - self.first_place_ns),
+        )
+
+    def begun_from(self, earlier: "TransitionRun | None") -> bool:
+        """Whether this is ``earlier``, which waited for its first frame, once it had begun."""
+        return (earlier is not None and earlier.waiting and not self.waiting and self.run_id == earlier.run_id
+                and self.request is earlier.request)
+
     def sample(self, now_ns: int) -> TransitionSample:
-        now = int(now_ns)
+        now = self.start_ns + self.first_place_ns if self.waiting else int(now_ns)
         duration_ns = self.end_ns - self.start_ns
         linear = max(0.0, min(1.0, (now - self.start_ns) / duration_ns))
         return TransitionSample(

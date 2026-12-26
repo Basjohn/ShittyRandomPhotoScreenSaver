@@ -7,10 +7,11 @@ draws the photo with N4.a's fullscreen pass as a still (``native/core/src/mode_c
 keeps. On OpenGL nothing here is created: production keeps the Python presenter (the retained ``QSGImageNode``,
 07486d83) until the background family switches as one unit (N5.2h).
 
-- The photo's textures are the core's: the pixels (the item's ``PresentationImage``, which it keeps) are copied once
-  into the core and uploaded by N3.8's job service on a Vulkan device with a second queue (in the frame elsewhere); the
-  photo drawn changes at the frame edge its job is published at, and until then the previous photo stays (never a
-  blank between two photos). The wrapped-texture bridge of the Python presenter (PR-04) is OpenGL only and is not used.
+- The photo's textures are the core's: it reads the pixels where they are (the item's ``PresentationImage``, which it
+  keeps; ABI 98) and uploads them by N3.8's job service on a Vulkan device with a second queue (in the frame
+  elsewhere); the photo drawn changes at the frame edge its job is published at, and until then the previous photo
+  stays (never a blank between two photos). The wrapped-texture bridge of the Python presenter (PR-04) is OpenGL only
+  and is not used.
 - The fit and crop is the presenter's one owner, ``rendering.quick.background_placement`` (the Python presenter's
   ``QSGImageNode`` reads it too): the pass's ``u_source_uv``, over the item's own rect.
 - At rest nothing is drawn again: the layer's target is retained and the core records only when the photo, the placement
@@ -466,21 +467,9 @@ def _flat(value: Any) -> Any:
     return [number for item in value for number in (_flat(item) if isinstance(item, (tuple, list)) else (item,))]
 
 
-def field_deadline_ms(run: Any, settled: float) -> int:
-    """N5.2g (D9 point 2): how long a run's field jobs may take before the core makes them in the frame: half the run's
-    settled margin (the duration past the linear time at which its eased progress reaches ``settled``, the frame from
-    which the Python renderer draws the new picture), so the run, its effect clock started at the fields' commit, still
-    reaches its settled frame before the controller ends it."""
-    duration_ns = max(1, int(run.end_ns) - int(run.start_ns))
-    low, high = 0.0, 1.0
-    for _ in range(40):
-        middle = 0.5 * (low + high)
-        if run.sample(int(run.start_ns) + int(middle * duration_ns)).eased_progress >= settled:
-            high = middle
-        else:
-            low = middle
-    margin_ms = (1.0 - high) * duration_ns / 1e6
-    return max(1, min(60000, int(0.5 * margin_ms)))
+#: N5.2g (D9 point 2): how long a run's field jobs may take before the core makes them in the frame. The run waits for
+#: its first frame, so a slow job costs none of its course; the bound is for a job that never comes.
+FIELD_DEADLINE_MS = 1000
 
 
 #: The modules a run's start and first scene frames import lazily (``native_transition_renderer``, ``scene_program``,
@@ -539,6 +528,9 @@ class NativeBackgroundLayer:
     """One display's background layer: a native composite item in ``item`` (the ``BackgroundRenderItem``) drawing the
     photo the item hands it."""
 
+    #: The frame driver's order for the item (``layer``): the display's background, recorded before every other surface.
+    LAYER = "background"
+
     def __init__(self, core: Any, item: Any, clock_ns: Callable[[], int] = time.monotonic_ns) -> None:
         self._core = core
         self._item = item
@@ -559,12 +551,15 @@ class NativeBackgroundLayer:
         self._meshes: list[str] = []
         self._run_textures: list[str] = []   # N5.2d: a scene run's own textures (Crumble's motion table)
         # N5.2g: a fragment run's fields (field recipes, ABI 43): their outputs, those not yet committed (the effect
-        # waits for the ready edge naming them), the run's effect clock offset (its start moved to the commit) and its
-        # program once the fields are in.
+        # waits for the ready edge naming them) and its program once the fields are in.
         self._field_textures: list[str] = []
         self._fields_pending: set[str] = set()
-        self._clock_offset_ns = 0
         self._field_program: Any = None
+        # A waiting run (``TransitionRun.waiting``): the clock's nanoseconds its newest frame was given at, who is told
+        # when its first frame was drawn, and the run that could not be drawn (its owner still ends it).
+        self._given_ns = 0
+        self._on_first_frame: Callable[[Any, int], None] | None = None
+        self._undrawn_run: int | None = None
         # The hitch rows (22 Nov): the transitions the warm-up resolved, each with the packs of its run still to be read.
         self._resolved: dict[str, list[tuple[Path, ...]]] = {}
         self._gl_warmed: set[str] = set()    # N5.2h Fix 7: transition ids whose programs went to the OpenGL warmer
@@ -605,7 +600,7 @@ class NativeBackgroundLayer:
             mode = self._core.mode(self._item)
             # Hidden until its first photo, then faded in; a background layer, opaque, never clipped (it is the display).
             mode.composite.set(rect=[0.0, 0.0, 0.0, 0.0], coverage=None, quarters=0, visible=False, opacity=1.0,
-                               layer="background", opaque=True)
+                               layer=self.LAYER, opaque=True)
             mode.still(True)
             mode.composite.label(PHOTO)
             mode.program(background_layer_program())
@@ -693,22 +688,59 @@ class NativeBackgroundLayer:
         """The item's transition run changed (N5.2a; ``None``: it ended). A run is drawn by the core from its own
         fragment over the photo drawn, its destination in the other slot, its progress given every frame by the
         window's ``afterAnimating`` (the run's clock, ``tick``). At its end the destination is the photo drawn (the
-        slots swap; nothing is uploaded again). Never raises: a failure ends the run at once (the photo stays, then
-        the destination follows as the item hands it over)."""
+        slots swap; nothing is uploaded again). The same run once it has begun (``TransitionRun.begin``) only moves its
+        clock. Never raises: a failure ends the run at once (the photo stays, then the destination follows as the item
+        hands it over)."""
         if self.closed:
             return
         try:
             if run is None:
+                self._undrawn_run = None
                 self._end_run()
-            elif self._run is None or run.run_id != self._run.run_id:
+            elif self._run is not None and run.run_id == self._run.run_id:
+                self._run = run
+            elif run.run_id != self._undrawn_run:
+                self._undrawn_run = None
                 self._start_run(run)
         except Exception as exc:
-            logger.error("[BACKGROUND][NATIVE] The transition could not be drawn natively; it ends as a cut",
-                         exc_info=exc)
-            try:
-                self._end_run(failed=True)
-            except Exception:
-                logger.debug("[BACKGROUND][NATIVE] ending the failed transition failed", exc_info=True)
+            self._give_up(run, "The transition could not be drawn natively", exc)
+
+    def _give_up(self, run: Any, message: str, exc: BaseException) -> None:
+        """``run`` cannot be drawn: here it ends as a cut, and its owner's clock goes on without it. Never raises."""
+        logger.error("[BACKGROUND][NATIVE] %s; it ends as a cut", message, exc_info=exc)
+        try:
+            self._end_run(failed=True)
+        except Exception:
+            logger.debug("[BACKGROUND][NATIVE] ending the failed transition failed", exc_info=True)
+        if run is None:
+            return
+        self._undrawn_run = run.run_id
+        if run.waiting:
+            self._begin(run, int(self._clock_ns()))
+
+    def on_first_frame(self, callback: Callable[[Any, int], None] | None) -> None:
+        """Called once a waiting run's first frame was drawn, with the run and the clock's nanoseconds that frame was
+        given at, or when the run can no longer be drawn: whoever owns the run lets it begin and hands it over again
+        (``transition``). Without one the layer lets it begin itself."""
+        self._on_first_frame = callback
+
+    def _begin(self, run: Any, first_frame_ns: int) -> None:
+        if self._on_first_frame is not None:
+            self._on_first_frame(run, first_frame_ns)
+        elif self._run is run:
+            self._run = run.begin(first_frame_ns)
+
+    def _begin_once_drawn(self, now: int) -> None:
+        """A waiting run begins with the frame that first drew its program, given at the tick before this one: until its
+        pictures are in and its pipelines stand the core keeps the old photo's frame. One whose program the core cannot
+        build waits for nothing."""
+        status = self._mode.composite.content_status()
+        if status is None:
+            return
+        if status.failing or self._failure is not None:
+            self._begin(self._run, now)
+        elif status.program_drawn and not self._fields_pending:
+            self._begin(self._run, self._given_ns)
 
     def _start_run(self, run: Any) -> None:
         if self._run is not None:
@@ -736,9 +768,9 @@ class NativeBackgroundLayer:
         mode.texture(other, destination.rgba8, destination.pixel_size)
         self.sent += 1
         self._run, self._renderer, self._next_image = run, renderer, destination
+        self._given_ns = int(self._clock_ns())
         mode.composite.label(transition_label(transition_id))    # before its fields, which go before its program
         self._trace_draws_seen = 0
-        self._clock_offset_ns = 0
         if scene_run:
             self._start_scene(mode, run, renderer)
         else:
@@ -746,7 +778,7 @@ class NativeBackgroundLayer:
             fields = renderer.native_fields(run, self._item_pixels()) if hasattr(renderer, "native_fields") else ()
             if fields:
                 # N5.2g: the fields first (by their job, or in the frame past its deadline); the old picture stays
-                # drawn and the effect's clock starts at their commit (the ready edge, D9 point 2).
+                # drawn and the effect is given at their commit (the ready edge, D9 point 2).
                 self._field_program = (transition_id, other, instanced, samplers)
                 self._start_fields(mode, run, renderer, fields, other)
             else:
@@ -763,10 +795,8 @@ class NativeBackgroundLayer:
 
     def _start_fields(self, mode: Any, run: Any, renderer: Any, fields: tuple, other: str) -> None:
         """N5.2g: each of the run's fields (``NativeFieldRequest``) sent as a field recipe over its picture's slot, the
-        picture's pixels for its job (the job owns its input, D9 as built point 2); its deadline half the run's settled
-        margin (``field_deadline_ms``)."""
+        picture's pixels for its job (the job owns its input, D9 as built point 2)."""
         folder = transition_pack_path(renderer.transition_id).parent
-        deadline = field_deadline_ms(run, float(getattr(renderer, "native_settled", 1.0)))
         held = {"old": (self._slot, self._image), "new": (other, self._next_image)}
         names: list[str] = []
         for request in fields:
@@ -774,30 +804,27 @@ class NativeBackgroundLayer:
             recipe = request.recipe.with_input(slot)
             mode.field(recipe.recipe, recipe.pack_bytes(folder), list(recipe.blocks),
                        pixels=None if image is None else bytes(image.rgba8),
-                       size=(0, 0) if image is None else tuple(image.pixel_size), deadline_ms=deadline)
+                       size=(0, 0) if image is None else tuple(image.pixel_size), deadline_ms=FIELD_DEADLINE_MS)
             names += list(recipe.outputs)
         self._field_textures = names
         self._fields_pending = set(names)
 
     def _textures_ready(self, names: list[str]) -> None:
-        """N5.2g: the core committed textures (the ready edge, GUI thread). Once every field of the run is in, the effect
-        starts: its program drawn, its clock started at this edge (the run sampled ``_clock_offset_ns`` late). Never
-        raises."""
+        """N5.2g: the core committed textures (the ready edge, GUI thread). Once every field of the run is in, the
+        effect's program is given. Never raises."""
         if self.closed or self._run is None or not self._fields_pending or self._mode is None:
             return
         self._fields_pending.difference_update(names)
         if self._fields_pending:
             return
         try:
-            self._clock_offset_ns = max(0, int(self._clock_ns()) - int(self._run.start_ns))
+            self._given_ns = int(self._clock_ns())
             transition_id, other, instanced, samplers = self._field_program
             self._mode.program(transition_program(transition_id, self._slot, other, instanced=instanced,
                                                   samplers=samplers), self._frame_settings())
             self._mode.update()
         except Exception as exc:
-            logger.error("[BACKGROUND][NATIVE] The transition's effect could not start; it ends as a cut",
-                         exc_info=exc)
-            self._end_run(failed=True)
+            self._give_up(self._run, "The transition's effect could not start", exc)
 
     def _start_scene(self, mode: Any, run: Any, renderer: Any) -> None:
         """N5.2c: a scene run (``NativeScenePasses``): its meshes sent once, then its first frame. The layer draws the
@@ -814,16 +841,15 @@ class NativeBackgroundLayer:
             self._run_textures.append(SCENE_MOTION_TABLE)
         self._scene = scene
         self._show = SHOW_OLD
-        self._scene_frame()
+        self._scene_frame(self._sample())
 
-    def _scene_frame(self) -> None:
+    def _scene_frame(self, sample: Any) -> None:
         """N5.2c: this frame of a scene run: the effect's program with this frame's values (only its settings once it
         is drawn), or one of the two photographs exactly by the background's own program (the frames the Python
         renderer draws as the plain picture), switched only when what is shown changes."""
         from rendering.quick.transitions.native_scene import SHOW_EFFECT, SHOW_OLD
 
         run, renderer, mode = self._run, self._renderer, self._mode
-        sample = run.sample(self._clock_ns())
         show = renderer.scene_show(run, sample)
         logical = self._logical()
         if show == SHOW_EFFECT:
@@ -854,8 +880,7 @@ class NativeBackgroundLayer:
         return max(1, round(width * ratio[0])), max(1, round(height * ratio[1]))
 
     def _sample(self) -> Any:
-        # N5.2g: a run whose fields committed late samples its effect from their commit (the clock offset; 0 else).
-        return self._run.sample(self._clock_ns() - self._clock_offset_ns)
+        return self._run.sample(self._clock_ns())
 
     def _frame_settings(self, sample: Any = None) -> dict:
         if sample is None:
@@ -868,16 +893,24 @@ class NativeBackgroundLayer:
 
     def tick(self) -> None:
         """The run's clock (the window's ``afterAnimating``, GUI thread, once per frame while a run is drawn): this
-        frame's progress and time, as the Python renderer samples the run at its render. Never raises."""
+        frame's progress and time, as the Python renderer samples the run at its render. A waiting run begins at the
+        first frame after the one that drew it: that one was given a frame before, so the course goes on from it by one
+        frame's step. Never raises."""
         if self.closed or self._run is None or self._mode is None:
             return
         try:
+            now = int(self._clock_ns())
+            if self._run.waiting:
+                self._begin_once_drawn(now)
+                if self._run is None:
+                    return
+            self._given_ns = now
             if self._scene is not None:
-                self._scene_frame()                               # N5.2c
+                self._scene_frame(self._run.sample(now))          # N5.2c
             elif not self._fields_pending:
-                sample = self._sample()
+                sample = self._run.sample(now)
                 step = self._run.request.frame_step
-                if (step > 0.0 and not sample.complete
+                if (step > 0.0 and not sample.complete and not self._run.waiting
                         and abs(float(sample.eased_progress) - self._given_progress) < step):
                     return    # the imposed Crossfade moved under half a level: this frame would look the same
                 self._mode.settings(self._frame_settings(sample))
@@ -894,9 +927,7 @@ class NativeBackgroundLayer:
                 except Exception:
                     pass
         except Exception as exc:
-            logger.error("[BACKGROUND][NATIVE] The transition's frame could not be given; it ends as a cut",
-                         exc_info=exc)
-            self._end_run(failed=True)
+            self._give_up(self._run, "The transition's frame could not be given", exc)
 
     def _trace_run(self, event: int, run: Any) -> None:
         """One record of the run's window in the frame trace (``--frame-trace`` only); never raises."""
@@ -936,8 +967,7 @@ class NativeBackgroundLayer:
         self._trace_run(_TRACE_END, run)
         if self._trace is not None and run is not None:
             try:
-                complete = (not failed and self._failure is None
-                            and run.sample(self._clock_ns() - self._clock_offset_ns).complete)
+                complete = not failed and self._failure is None and run.sample(self._clock_ns()).complete
                 self._trace.record(_TRACE_OUTCOME, screen_index=self._trace_screen,
                                    revision=int(complete), auxiliary=int(run.run_id))
             except Exception:
@@ -949,7 +979,6 @@ class NativeBackgroundLayer:
         run_textures, self._run_textures = self._run_textures, []  # N5.2d: likewise
         run_textures += self._field_textures                       # N5.2g: the run's fields, likewise
         self._field_textures, self._fields_pending, self._field_program = [], set(), None
-        self._clock_offset_ns = 0
         self._scene = self._show = None
         if run is None or self._mode is None:
             self._next_image = None
@@ -1132,7 +1161,7 @@ class NativeBackgroundLayer:
                     or int(status.draws) <= self._trace_draws_seen):
                 return
             self._trace_draws_seen = int(status.draws)
-            sample = self._run.sample(self._clock_ns() - self._clock_offset_ns)
+            sample = self._sample()
             from rendering.quick.transitions.native_scene import SHOW_EFFECT
             if (0.05 < sample.linear_progress < 0.95
                     and (self._scene is None or self._show == SHOW_EFFECT)):
@@ -1196,9 +1225,7 @@ class NativeBackgroundLayer:
                 self.resent += 1
             self._mode.update()
         except Exception as exc:
-            logger.error("[BACKGROUND][NATIVE] The transition's meshes could not be sent again; it ends as a cut",
-                         exc_info=exc)
-            self._end_run(failed=True)
+            self._give_up(self._run, "The transition's meshes could not be sent again", exc)
 
     # ---------------------------------------------------------------------------------------------------- the edges
 

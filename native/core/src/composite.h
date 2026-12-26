@@ -139,12 +139,13 @@ public:
     // ABI 33: `halfFloat`, the pixels are RGBA16F half floats (8 bytes a texel; mode_content.h ModeTextureFormat).
     // ABI 37: `fullFloat`, RGBA32F floats (16 bytes a texel, no mips). ABI 48 (N5.5): `redFloat`, R32F floats (4 bytes
     // a texel, no mips). At most one of the three.
-    bool textureMode(const QByteArray &name, const QByteArray &pixels, const QSize &size, bool mips, QString *error,
+    // ABI 98: the pixels may stay their owner's (mode_content.h PixelBytes).
+    bool textureMode(const QByteArray &name, const PixelBytes &pixels, const QSize &size, bool mips, QString *error,
                      bool inFrame = false, bool halfFloat = false, bool fullFloat = false, bool redFloat = false);
     bool removeTextureMode(const QByteArray &name, QString *error);
     // ABI 43 (N5.2g): a field's outputs (mode_content.h ModeSource::setField), made from its recipe; they are removed
     // like any texture (removeTextureMode, by output name).
-    bool fieldMode(const std::shared_ptr<const FieldRecipe> &recipe, const QByteArray &pixels, const QSize &size,
+    bool fieldMode(const std::shared_ptr<const FieldRecipe> &recipe, const PixelBytes &pixels, const QSize &size,
                    bool inFrame, int deadlineMs, QString *error);
     // N3.2 (D15 point 2): the item's meshes (mode_content.h): a mesh by name from its declaration and bytes, or its
     // removal.

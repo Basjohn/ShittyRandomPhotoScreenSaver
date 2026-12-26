@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import weakref
 
+from PySide6.QtCore import Signal
 from PySide6.QtQuick import QQuickItem, QSGNode
 
 from ..image_state import PresentationImage
@@ -24,6 +25,9 @@ def _native_background_wanted() -> bool:
 
 class BackgroundRenderItem(QQuickItem):
     """Full-scene background: the image and run owner over the native background layer."""
+
+    #: The waiting run's first frame was drawn, or it cannot be: (the run, the clock's nanoseconds it was given at).
+    transition_first_frame = Signal(object, object)
 
     def __init__(
         self,
@@ -123,6 +127,7 @@ class BackgroundRenderItem(QQuickItem):
             self.widthChanged.connect(self._native_geometry_changed)
             self.heightChanged.connect(self._native_geometry_changed)
             self._native_layer.on_failure(self._native_layer_failed)
+            self._native_layer.on_first_frame(self._run_seen)
             self._native_layer.on_recovered(self._native_layer_recovered)
         elif self._degraded and image is not None and self._native_layer.opaque:
             # The layer draws again and has finished fading in over the degraded photo (never while it still fades:
@@ -164,6 +169,17 @@ class BackgroundRenderItem(QQuickItem):
         self._native_layer_wanted = False
         if layer is not None:
             layer.close()
+
+    @property
+    def tells_first_frame(self) -> bool:
+        """Whether the layer draws a run started now, so that its first frame is told (``transition_first_frame``).
+        Not on the degraded display, and not in a window that shows nothing: a run there keeps to the clock."""
+        window = self.window()
+        return (self._native_layer is not None and self._native_layer.drawing
+                and window is not None and window.isExposed())
+
+    def _run_seen(self, run: TransitionRun, first_frame_ns: int) -> None:
+        self.transition_first_frame.emit(run, first_frame_ns)
 
     def set_transition_run(self, run: TransitionRun | None) -> None:
         """Publish one immutable run for render-thread monotonic sampling."""
