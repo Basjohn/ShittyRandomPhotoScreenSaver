@@ -1,4 +1,4 @@
-"""Sphere's native record (Current_Plan.md N5.3, "Sphere's port"), version 5.
+"""Sphere's native record (Current_Plan.md N5.3, "Sphere's port"), version 6.
 
 A generic mode's runtime schema (D12, ``native_schema._RUNTIME_SCHEMA_MODULES``). The record carries what follows the
 frame: the frame block's state members (``rendering.native.sphere_values.STATE_MEMBERS``, named for the program,
@@ -16,7 +16,8 @@ history; the route's item holds its own: ``encode_held``). The Settings and the 
 A change to the fields or the layout is a new version. Version 2 (21 Dec): the section drives are the shell's zones
 (``sphere_zones.ZONE_COUNT``), eight octants before. Version 3 (22 Dec): the voice's places (``voice_places``) in, the five
 aggregate ``incoming`` fields no shader read out. Version 4 (22 Dec): each patch's own light (``hit_lights``) in. Version 5 (22 Dec):
-every place's, the voice's too (``zone_lights``, all ``ZONE_COUNT``).
+every place's, the voice's too (``zone_lights``, all ``ZONE_COUNT``). Version 6 (26 Dec): the single blocks the voice and the
+tracer stand on (``voice_blocks``, ``tracer_blocks``) in, the tracer's phase, which no shader reads any more, out.
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ from core.visualizer_engine.native_schema import (
 from core.visualizer_engine.packet_abi import MODE_CODES
 
 MODE_ID = "sphere"
-VERSION = 5
+VERSION = 6
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 
 
