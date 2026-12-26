@@ -28,6 +28,9 @@ Admitted 23 Dec 2026, waits for its
 Start from the [M2 repository](Workspace.md). [Mock R2 and R7–R11](04_Full_Player_Mock_2026-11-11.md) supplies the
 visual requirements. This M4 is independent of the earlier current-product Appearance Theme milestone.
 
+[Sorting lessons and tools](Library_Sorting/Library_Sorting_Lessons.md) hold what the operator's own library taught
+about names, duplicates and artwork lookup (26 Dec 2026). Research only: the boxes here own the requirements.
+
 **M4 | Full Library UX / metadata / art / favorites / three-group contract**
 
 - [ ] All/Artists/Genres/Favorites/Groups, list and artwork grid; cached deterministic collages; manual tag edits; local

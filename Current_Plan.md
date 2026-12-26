@@ -158,19 +158,20 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   the lead's, agreed with the operator on 25 Dec. If the week's usage runs ahead, the player's slot pauses first, for it
   is the last step of this plan.
   - *Visual and general,* one heavy visualizer job at a time:
-    1. [ ] The ice film's correction round, from branch `worktree-agent-aeed89f1f1092a800` (`63363ec71`) and
-       `.artifacts/handover/JOURNAL_ice.md` ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
-    2. [ ] [Concrete Rain's small controls](Docs/Tasks/Design/Concrete_Rain.md) and its darker pipe (6h; operator, 25
-       Dec).
-    3. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
+    1. [ ] The ice film gets its frozen joins back (operator, 26 Dec: "The fuse point looks worse than it did a week
+       ago, the rest looks decent", "It used to come out a bit like proper ice"), then it is merged, off in every preset
+       ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
+    2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
+       rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
+       form. The operator sees it at that point.
+    3. [ ] The ice, the part that spoils the whole most first, until the preset stands; [standing
+       crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh pipelines
+       ahead, [step 7](Docs/Tasks/NativeCoreOneBuild.md)), the break-up last.
+    4. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
        [bubble before the lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat: one glass, one
        film.
-    4. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
-    5. [ ] [Standing ice crystals](Docs/Tasks/Design/N6_8_Crystals.md): the four proofs, then a stop for the lead. Not
-       in main before the core prepares mesh pipelines ahead ([step 7](Docs/Tasks/NativeCoreOneBuild.md)).
-    6. [ ] The ice's sheet, chunks ([dissolving lumps, not the mock's
-           shards](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards)), break-up and preset; then, only once the ice is
-           finished, Smoke Signals' new design.
+    5. [ ] [Border Studio's Showcase page](Docs/Tasks/QoL.md).
+    6. [ ] Smoke Signals' new design, only once the ice is finished.
   - *The native core, a job always in it* (operator, 26 Dec: core builds are always fine when they are a real gain; the
     core is to be improved and refined, "the whole reason we built the native cores"). Each change is built when it is
     ready and waits for no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
@@ -198,9 +199,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     1. [ ] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it.
     2. [ ] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
        Dec).
-    3. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side, once step 7 is
+    3. [ ] [Concrete Rain's small controls](Docs/Tasks/Design/Concrete_Rain.md) and its darker pipe (6h; operator, 25
+       Dec). Moved here from the visual slot (26 Dec), so that it neither waits for the ice nor holds it up; the lead
+       takes its pictures.
+    4. [ ] The dark themes' [shadows that cannot be seen](Docs/Tasks/SideDefects.md) (operator, 26 Dec: "Why is there no
+       shadow in the dark version there?"): before and after as pictures to the operator first.
+    5. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side, once step 7 is
        in main. The next public release waits for it.
-    4. [ ] The Python audit's C5, D3 and B5.
+    6. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
     1. [ ] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), branch
        `worktree-agent-a3066dd13e6bf2f6e` (`1b222798f`).

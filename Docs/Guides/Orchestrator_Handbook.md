@@ -78,6 +78,10 @@ real work that week):
 - After a landing that changes shader packs, run `tools/regen_qrc.py` in the main checkout too. After a core or audio
   build, copy the modules into the main checkout's `release/` and into your worktree's in the same step: the loader
   refuses old ones. Nothing lands in the main checkout while a product build reads it.
+- **A scene is built whole and rough before any part of it is polished** (26 Dec, the ice). Its film took some ten drawn
+  rounds in three days while the parts that make the picture had none, and a page of ours had already said the film
+  could not reach the mock. After two drawn rounds on one part the whole is judged again; the full proof is taken once a
+  part, at its merge, not once a round; the operator sees the rough whole, not only the finished part.
 - **A cure is asked one question before it is built: does the cause still exist afterwards?** The first cure for motion
   that grows coarse started the clock over; the operator asked "Is that really a root cause solution?", and it was not.
   The brief names the cause and says what will no longer be possible.
@@ -185,8 +189,8 @@ section records why. The rules check and the compaction line spend no model toke
   - PreToolUse on Agent|SendMessage|Bash|PowerShell runs `check`; PostToolUse on Bash|PowerShell runs `tested`.
   - PostToolUse on Bash|PowerShell runs `push`, only while the doc keeper is on: that block is the separate
     `.claude/hooks/doc_keeper.hooks.settings.json`, merged when the keeper is enabled and removed when it is not.
-  - SubagentStop runs `substop` (a helper that ends its turn only to wait on a run is told once to wait in the
-    foreground instead: every helper stop wakes the lead's far larger context).
+  - SubagentStop runs `substop` (a helper that ends its turn only to wait on a run is told once to [wait once for the
+    whole run](../Guardrails/Agent_Worktree_Rules.md) instead: every helper stop wakes the lead's far larger context).
 
   The script's docstring lists its commands: `digest`, `enable doc_keeper` / `disable doc_keeper`, `set doc_keeper
   <agent id>`, `clear doc_keeper`, `init` (re-arm at `origin/main` after a gap) and `show`. An edit to the script is
@@ -279,9 +283,15 @@ section records why. The rules check and the compaction line spend no model toke
    the worktrees).
 4. **While it runs:** do not poll. If it seems stuck, `tools/agent_handover.py <worktree>` shows its journal,
    commits and live processes.
+   **What it uses** (operator, 26 Dec: "keep a better eye on subagents for this sort of bad behaviour"):
+   `tools/agent_cost.py --hours 5` whenever one reports. It names each helper's share and how much of it was waking up
+   only to look whether a run is done; above 5 % of its own, or a share out of proportion to its work, it is told once
+   and the cause (a hook, a brief, a slow tool) is mended here. The lead's own line counts first: it is the largest.
 5. **Report.** It answers box by box. Check it against the diff, never on trust (section 4).
    - **The lead's look comes first** for anything visible: a 3x contact sheet of the named area, judged before any
-     audit is spent. A failed look goes back to the same builder with what it must show.
+     audit is spent. A failed look goes back to the same builder with what it must show. **Beside the last versions, not
+     only the one before:** a sheet of the same place from every stored round (26 Dec: a round had swapped the ice in a
+     fused bubble's join for a thin line and called it progress; the lead accepted it unseen, and the operator saw it).
    - **Then the independent audit** (section 4): the diff, numbered questions, "read, do not run". Its findings go back
      to the same builder by SendMessage (it holds the context; a fresh agent would rebuild it). A fix round that adds
      substantial new logic (new geometry, a new owner, a new lifecycle) gets a delta audit of that range only (12 Dec:
