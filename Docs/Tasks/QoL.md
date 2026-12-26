@@ -406,12 +406,11 @@ Guided Setup follow-ups and a theme catalogue release question.
     guess: the column Load of [what each Visualizer costs](../Reference/Benchmarks.md#what-each-visualizer-costs),
     measured by the lead 25 and 26 Dec. A new mode without a value fails a test; a preset swapped by the operator does
     not.
-  - [x] *One value a mode, whatever 3D Quality says* (lead, 26 Dec, after measuring): High, Balanced and Performance lie
-        within a fifth of each other in the heavy modes, less than a capsule, and [by
-        intent](../Guardrails/Performance_Optimization_Contract.md). A pill that follows the choice would move for
-        nothing. Asked again by the operator on 26 Dec for VRS, DLSS and FSR: VRS is in the measured value already; DLSS
-        and FSR had not been measured then, and [do not lower it either](Performance.md#upscalers-that-do-not-save).
-        Once they save a capsule, the pill follows Render Method.
+  - [x] *It follows the savings that are on* (operator, 26 Dec): one capsule less with Variable Rate Shading, one less
+        with DLSS or FSR, where this run draws with them; so a five shows four or three. An estimate for people who
+        choose, by the operator's word without further measuring. `estimated_system_load`; the pills change the moment a
+        switch is turned. The quality tier does not move it: High, Balanced and Performance lie within a fifth of each
+        other in the heavy modes, less than a capsule.
   - [x] *The same pill where Settings lets one choose a Visualizer* (lead, 25 Dec), the same component and field: the
     question comes up there too, and long after setup. It stands beside each mode on the Visualizers page's Setup and on
     the mode's own page.

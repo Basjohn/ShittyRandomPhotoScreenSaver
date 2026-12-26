@@ -1,19 +1,24 @@
 """The pill that says how hard a Visualizer works the computer: five small capsules, filled from the left.
 
-One component for Guided Setup and Settings; its value is the mode's own ``system_load`` in the mode registry, measured
-and never guessed (``Docs/Reference/Benchmarks.md``, "What each Visualizer costs"). It is drawn like the Settings switch
+One component for Guided Setup and Settings. Its value is ``scene3d_quality_features.estimated_system_load``: what the mode
+was measured at (``Docs/Reference/Benchmarks.md``, "What each Visualizer costs"), one capsule less for each saving that is
+on for it. It is drawn like the Settings switch
 (``ui/widgets/toggle_switch.py``): the mode controls' surface and border, a filled capsule in the switch's On colour, an
 empty one hollow, so the count reads by shape without any colour. The words are its tooltip and what a screen reader
 says.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QRectF, QSize, Qt
+from collections.abc import Mapping
+from typing import Any
+
+from PySide6.QtCore import QEvent, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
+from core.settings.scene3d_quality_features import estimated_system_load
 from core.settings.surface_borders import settings_corner_radius
-from core.settings.visualizer_mode_registry import MAX_SYSTEM_LOAD, get_visualizer_mode_descriptor
+from core.settings.visualizer_mode_registry import MAX_SYSTEM_LOAD
 from ui.widgets.continuous_border import rounded_border_path, theme_color
 
 #: What each value says, from 1 to ``MAX_SYSTEM_LOAD``.
@@ -37,26 +42,34 @@ _HOLLOW_ALPHA = 0.6
 _DISABLED_ALPHA = 0.45
 
 
-def load_words(mode_id: str) -> str:
-    """How heavy ``mode_id`` is, in words."""
-    return LOAD_WORDS[get_visualizer_mode_descriptor(mode_id).system_load - 1]
+def load_words(mode_id: str, scene3d: Mapping[str, Any]) -> str:
+    """How heavy ``mode_id`` is with the ``scene3d`` section's choices, in words."""
+    return LOAD_WORDS[estimated_system_load(scene3d, mode_id) - 1]
 
 
 class LoadPill(QWidget):
     """How heavy the mode it was last given is; a click on it goes to what lies under it."""
 
+    words_changed = Signal(str)
+
     WIDTH = round(2 * _PAD + MAX_SYSTEM_LOAD * _CAPSULE[0] + (MAX_SYSTEM_LOAD - 1) * _GAP)
 
-    def __init__(self, mode_id: str, parent: QWidget | None = None) -> None:
+    def __init__(self, mode_id: str, scene3d: Mapping[str, Any], parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self.set_mode(mode_id)
+        self.set_mode(mode_id, scene3d)
 
-    def set_mode(self, mode_id: str) -> None:
-        self._load = get_visualizer_mode_descriptor(mode_id).system_load
-        words = load_words(mode_id)
+    def set_mode(self, mode_id: str, scene3d: Mapping[str, Any]) -> None:
+        self._mode_id = mode_id
+        self.set_scene3d(scene3d)
+
+    def set_scene3d(self, scene3d: Mapping[str, Any]) -> None:
+        """The same mode after a change of the ``scene3d`` section."""
+        self._load = estimated_system_load(scene3d, self._mode_id)
+        words = LOAD_WORDS[self._load - 1]
         self.setToolTip(f"{words} ({self._load} of {MAX_SYSTEM_LOAD})")
         self.setAccessibleName(words)
+        self.words_changed.emit(words)
         self.update()
 
     def load(self) -> int:

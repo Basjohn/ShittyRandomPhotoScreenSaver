@@ -1,4 +1,5 @@
-"""How heavy a Visualizer is: one measured value a mode in the registry, one pill that shows it by shape and in words.
+"""How heavy a Visualizer is: one measured value a mode in the registry, less one for each saving that is on, and one pill
+that shows it by shape and in words.
 
 The values themselves are measurements (``Docs/Reference/Benchmarks.md``, "What each Visualizer costs") and are not
 pinned here.
@@ -9,6 +10,13 @@ from dataclasses import MISSING, fields
 
 import pytest
 
+from core.settings import graphics_abilities
+from core.settings.scene3d_quality_features import (
+    QUALITY_FEATURES,
+    estimated_system_load,
+    mode_quality_features,
+    scene3d_feature_key,
+)
 from core.settings.visualizer_mode_registry import (
     MAX_SYSTEM_LOAD,
     VisualizerModeDescriptor,
@@ -17,8 +25,33 @@ from core.settings.visualizer_mode_registry import (
 from ui.widgets.load_pill import _CAPSULE, _GAP, _PAD, LOAD_WORDS, LoadPill, load_words
 
 
+def _set(mode: str, *on: str) -> dict:
+    """The ``scene3d`` section with ``mode``'s features named in ``on`` turned on, its others off."""
+    return {scene3d_feature_key(mode, feature): ("On" if feature in on else "Off") if QUALITY_FEATURES[feature].kind == "toggle"
+            else QUALITY_FEATURES[feature].choices[feature in on] for feature, _recipe in mode_quality_features(mode)}
+
+
 def _one_mode_for_each_load() -> dict[int, str]:
     return {descriptor.system_load: descriptor.mode_id for descriptor in iter_all_visualizer_mode_descriptors()}
+
+
+@pytest.fixture
+def vulkan(monkeypatch):
+    monkeypatch.setattr(graphics_abilities, "_run_abilities",
+                        lambda: frozenset((graphics_abilities.VULKAN, *graphics_abilities.UPSCALERS)))
+
+
+@pytest.mark.parametrize("mode", [d.mode_id for d in iter_all_visualizer_mode_descriptors() if d.quality_features])
+def test_each_saving_that_is_on_takes_one_capsule_away(vulkan, monkeypatch, mode) -> None:
+    features = [feature for feature, _recipe in mode_quality_features(mode)]
+    plain = estimated_system_load(_set(mode), mode)
+    assert plain == next(d.system_load for d in iter_all_visualizer_mode_descriptors() if d.mode_id == mode)
+    for feature in features:
+        assert estimated_system_load(_set(mode, feature), mode) == plain - 1, feature
+    assert estimated_system_load(_set(mode, *features), mode) == plain - len(features)
+    # Where the run cannot draw with them nothing is saved.
+    monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((graphics_abilities.OPENGL,)))
+    assert estimated_system_load(_set(mode, *features), mode) == plain
 
 
 def test_every_mode_says_how_heavy_it_is_and_a_new_one_cannot_forget() -> None:
@@ -38,7 +71,7 @@ def test_the_pill_fills_from_the_left_and_reads_without_colour(qt_app, load) -> 
     mode = _one_mode_for_each_load().get(load)
     if mode is None:
         pytest.skip("no mode has this load now")
-    pill = LoadPill(mode)
+    pill = LoadPill(mode, _set(mode))
     try:
         pill.resize(pill.sizeHint())
         image = pill.grab().toImage()
@@ -58,11 +91,14 @@ def test_the_pill_fills_from_the_left_and_reads_without_colour(qt_app, load) -> 
 def test_the_pill_says_it_in_words_and_follows_the_mode_it_is_given(qt_app) -> None:
     modes = _one_mode_for_each_load()
     light, heavy = modes[min(modes)], modes[max(modes)]
-    pill = LoadPill(light)
+    pill = LoadPill(light, _set(light))
+    said = []
+    pill.words_changed.connect(said.append)
     try:
-        assert load_words(light) in pill.toolTip() and pill.accessibleName() == load_words(light)
-        pill.set_mode(heavy)
-        assert load_words(heavy) in pill.toolTip() and pill.accessibleName() == load_words(heavy)
+        assert load_words(light, _set(light)) in pill.toolTip() and pill.accessibleName() == load_words(light, _set(light))
+        pill.set_mode(heavy, _set(heavy))
+        words = load_words(heavy, _set(heavy))
+        assert words in pill.toolTip() and pill.accessibleName() == words and said == [words]
         assert pill.load() == max(modes)
     finally:
         pill.deleteLater()

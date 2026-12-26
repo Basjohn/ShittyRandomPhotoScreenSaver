@@ -20,6 +20,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel
 
 from core.settings.framed_camera import spec_for_mode
+from core.settings.scene3d_quality import read_scene3d_section
 from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 from core.settings.visualizer_mode_settings import Colour, Custom, read_control_value, require_mode_settings
 from ui.tabs.media import framed_camera_editor as fce
@@ -102,8 +103,10 @@ def build_studio_owned_mode_ui(tab, parent_layout, mode_id: str) -> None:
     line = QHBoxLayout()                    # what the page is for, and how heavy the mode is
     line.setSpacing(12)
     line.addWidget(text, 1)
-    words = QLabel(load_words(mode_id))
-    for widget in (LoadPill(mode_id), words):
+    scene3d = read_scene3d_section(tab._settings.get)
+    pill, words = LoadPill(mode_id, scene3d), QLabel(load_words(mode_id, scene3d))
+    pill.words_changed.connect(words.setText)       # the tab tells its pills of a change (_on_store_changed)
+    for widget in (pill, words):
         line.addWidget(widget, 0, Qt.AlignmentFlag.AlignVCenter)
     body.layout.addLayout(line)
     _add_studio_launcher(tab, mode_id)

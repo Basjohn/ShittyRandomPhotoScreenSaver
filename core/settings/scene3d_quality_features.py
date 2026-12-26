@@ -81,8 +81,7 @@ def _render_method() -> QualityFeature:
     return QualityFeature(
         "render_method", "Render Method", "Render Method",
         "Native draws the 3D scene at full size. DLSS and FSR draw it at two thirds and upscale it, with NVIDIA DLSS or "
-        "AMD FSR (Quality), on Vulkan where the graphics card supports it. Not always lighter: Native with Variable "
-        "Rate Shading can cost less.",
+        "AMD FSR (Quality), on Vulkan where the graphics card supports it.",
         False, kind="method", choices=("Native", "DLSS", "FSR"), choice_needs=(("DLSS", DLSS), ("FSR", FSR)),
         backend="vulkan")
 
@@ -160,6 +159,19 @@ def resolved_quality_features(section: Mapping[str, Any] | None, mode: str) -> d
             for feature_id, _recipe in mode_quality_features(mode)}
 
 
+def estimated_system_load(section: Mapping[str, Any] | None, mode: str) -> int:
+    """How heavy ``mode`` is as it is set, 1 to ``MAX_SYSTEM_LOAD``: its descriptor's ``system_load``, one less for each
+    saving it draws with in this run (Variable Rate Shading; DLSS or FSR). An estimate (operator, 26 Dec 2026)."""
+    from core.settings.graphics_abilities import backend_unmet_reason
+    from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
+
+    values = resolved_quality_features(section, mode)
+    savings = sum(values[f"{SCENE3D_SECTION}_{feature_id}"] != QUALITY_FEATURES[feature_id].off
+                  and not backend_unmet_reason((QUALITY_FEATURES[feature_id].backend,))
+                  for feature_id, _recipe in mode_quality_features(mode))
+    return max(1, get_visualizer_mode_descriptor(mode).system_load - savings)
+
+
 __all__ = [
     "FEATURE_CHOICES",
     "FEATURE_KINDS",
@@ -168,6 +180,7 @@ __all__ = [
     "QualityFeature",
     "RENDER_METHOD",
     "VRS",
+    "estimated_system_load",
     "method_choice_unmet_reason",
     "resolve_method_feature",
     "mode_quality_features",
