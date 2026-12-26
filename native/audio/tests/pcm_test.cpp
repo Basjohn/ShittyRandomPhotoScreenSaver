@@ -357,7 +357,8 @@ TEST(a_wav_file_that_was_never_finished_plays_to_its_end)
     }
     // One that is finished and has no sound in it: what stands behind that is none either.
     Bytes empty(whole.begin(), whole.begin() + ptrdiff_t(begins));
-    std::fill_n(empty.end() - 4, 4, uint8_t(0));
+    for (size_t at = begins - 4; at < begins; ++at)
+        empty[at] = 0;
     const Bytes note = Writer().text("LIST").le(400, 4).bytes(Bytes(400, 0x55)).data;
     empty.insert(empty.end(), note.begin(), note.end());
     const Bytes length = Writer().le(empty.size() - 8, 4).data;
