@@ -219,6 +219,35 @@ def test_the_speakers_list_changes_what_is_heard_and_keeps_the_curve(player, tmp
 
 
 @needs_module
+def test_night_mode_lifts_what_is_soft_and_comes_and_goes_without_a_jump(player, tmp_path):
+    window, sound, rate = player.window, player.engine.sound, smp_player.MEMORY_RATE
+    assert [window.night.itemText(i) for i in range(window.night.count())] == list(smp_player.NIGHTS)
+    assert window.night.currentText() == "Off" and not player.wait(0.1)["sound"]["night"]
+    file = tmp_path / "soft.wav"
+    # A square wave, so that every number is as large: loud for five seconds, and soft from there on.
+    turns = [1 if i // (rate // 1000) % 2 else -1 for i in range(30 * rate)]
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(1)
+        song.setsampwidth(2)
+        song.setframerate(rate)
+        song.writeframes(array.array("h", (turn * (8000 if i < 5 * rate else 500) for i, turn in enumerate(turns))).tobytes())
+    window.open([file])
+    window.play_button.click()
+    player.wait(8)                                              # the loud place is over
+    soft = abs(sound[-1])
+    window.night.setCurrentText("On")
+    begins = len(sound)
+    state = player.wait(4)
+    heard = [abs(value) for value in sound[begins:]]
+    assert state["sound"]["night"] and heard[-1] > 1.5 * soft
+    assert max(heard) / heard[-1] < 1.05 and max(abs(b / a - 1.0) for a, b in zip(heard, heard[1:])) < 0.01
+    window.night.setCurrentText("Off")
+    state = player.wait(2)
+    assert not state["sound"]["night"] and abs(abs(sound[-1]) / soft - 1.0) < 1e-3
+    assert not [result for result in state["results"] if result["kind"] == "refused"]
+
+
+@needs_module
 def test_songs_follow_each_other_as_the_list_says(player, tmp_path):
     """Two steady values. Without a gap nobody hears the join; a fade ends in silence; over each other they are stronger than one."""
     window, sound = player.window, player.engine.sound

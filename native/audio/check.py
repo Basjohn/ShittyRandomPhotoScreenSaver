@@ -172,7 +172,7 @@ def followed(core, folder: Path) -> dict[str, bool]:
         and [r["of"] for r in after["results"] if r["kind"] == "track_ended"] == [1, 2],
         "a song at the wished loudness": quieter[:30000] == whole[:30000]
         and all(abs(is_ - was * 10 ** (-14 / 20)) < 2 for is_, was in zip(second, samples[20001:]))
-        and gained["sound"] == dict(gain="track", preamp=6.0, join="gapless", seconds=0.0)
+        and gained["sound"] == dict(gain="track", preamp=6.0, join="gapless", seconds=0.0, night=False)
         and (gained["gain"]["source"], gained["gain"]["limit"]) == ("replaygain", "")
         and abs(gained["gain"]["given"] + 14) < 1e-9,
     }
@@ -232,6 +232,32 @@ def equalized(core, folder: Path) -> bool:
             and own == tone[3 * rate // 2:2 * rate].tobytes() and flat["pure"]
             and flat["equalizer"] == dict(on=False, highest=0.0, pregain=0.0)
             and (answer["kind"], answer["of"]) == ("refused", 5) and answer["reason"].startswith("A band lies between"))
+
+
+def at_night(core, folder: Path) -> bool:
+    """A soft tone is lifted by Night Mode, and a second after that has gone it is the file's own again."""
+    rate, file = 48000, folder / "audio_check_night.wav"
+    tone = array.array("h", (round(800 * math.sin(i * math.tau / 48)) for i in range(6 * rate)))
+    with wave.open(str(file), "wb") as song:
+        song.setnchannels(1)
+        song.setsampwidth(2)
+        song.setframerate(rate)
+        song.writeframes(tone.tobytes())
+    engine = core.module.Engine()
+    try:
+        engine.command(1, "sound", night=True)
+        engine.command(2, "track", track=4, path=str(file))
+        engine.command(3, "play")
+        lifted, on = array.array("h", engine.advance(2 * rate)), engine.state()
+        engine.command(4, "sound")
+        engine.advance(rate * 11 // 10)
+        own, off = array.array("h", engine.advance(rate)), engine.state()
+    finally:
+        engine.close()
+        file.unlink()
+    begins = 2 * rate + rate * 11 // 10
+    return (on["sound"]["night"] and not on["pure"] and 2 * 800 < max(lifted[rate:]) < 4 * 800
+            and off["pure"] and not off["sound"]["night"] and own == tone[begins:begins + rate])
 
 
 def for_speakers(core, folder: Path) -> bool:
@@ -496,6 +522,7 @@ def check(module_dir: Path, folder: Path, name: str) -> dict:
     checks.update(followed(core, folder))
     checks["nothing passes full scale"] = too_loud(core, folder)
     checks["the sound follows the equalizer's curve"] = equalized(core, folder)
+    checks["Night Mode lifts what is soft and leaves nothing behind"] = at_night(core, folder)
     checks["the sound is on the speakers that are wished for"] = for_speakers(core, folder)
     checks.update(seen(core, folder))
     checks.update(measured(core, folder))

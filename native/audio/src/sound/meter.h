@@ -7,6 +7,7 @@
 
 #include "../base/format.h"
 #include "speakers.h"
+#include "weighing.h"
 
 namespace srpss_audio {
 
@@ -40,8 +41,6 @@ private:
 
 // Measures a whole song in one go: its loudness by ITU-R BS.1770 and EBU R 128, how high it goes, and how high its mixture
 // goes when it has more channels than a pair of speakers. The numbers do not depend on how the sound is cut into pieces.
-//
-// A song in one channel counts as it is played, from both sides: 3 LU more than the channel alone.
 class Meter {
 public:
     static constexpr int64_t kMostFed = TruePeak::kMostFed; // frames at once
@@ -57,16 +56,6 @@ public:
     double mixture() const { return mixture_; } // on two speakers, with every channel at its full weight
 
 private:
-    // One of the two filters that hear about as an ear does.
-    struct Section {
-        double b0, b1, b2, a1, a2;
-
-        Section at(uint32_t rate) const;
-    };
-    static const Section kShelf, kFloor; // at 48 kHz
-
-    template <bool Both>
-    void weigh(uint32_t channel, const double *frames, int64_t count);
     void closeTenth(int64_t frames);
 
     Format format_;
@@ -75,10 +64,9 @@ private:
     TruePeak own_, both_;
     double peak_ = 0.0, mixture_ = 0.0;
 
-    Section shelf_ {}, floor_ {};
-    std::vector<double> memory_;  // of the filters, eight numbers for each pair of channels
-    std::vector<double> sums_;    // of each channel's squares in this tenth of a second
-    std::vector<double> weights_; // of the channels
+    Weighing ear_;
+    std::vector<double> memory_; // of its filters
+    std::vector<double> sums_;   // of each channel's squares in this tenth of a second
     int64_t frame_ = 0, tenth_ = 0; // since the format began
     int64_t begins_ = 0, ends_ = 0; // the frames of this tenth
 

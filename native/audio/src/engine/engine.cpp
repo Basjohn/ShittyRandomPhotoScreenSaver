@@ -622,12 +622,18 @@ Cue Engine::cue(const std::shared_ptr<Deck> &deck, bool together)
     // The Visualizers get the whole song at -18 LUFS, and one that nobody knows as the ear does. Whatever the listener wishes
     // for, and however little room there is: their numbers may pass full scale. But a song that is nearly silent stays soft.
     cue.seen.level = cue.level;
-    if (const Loudness said = filled(deck->loudness(), deck->song()->measured); said.own().source != Loudness::Source::None)
+    const Loudness said = filled(deck->loudness(), deck->song()->measured);
+    if (said.own().source != Loudness::Source::None)
         cue.seen = { std::pow(10.0, std::min(said.own().gain, kMostRaised) / 20.0) * map.quieter(), float(-18.0 - said.own().gain) };
+    // Night Mode leaves the songs of an album as unlike as they are, unless every song is to be equally loud.
+    const bool ofAlbum = wishes_.leveling != Leveling::Track && said.album.source != Loudness::Source::None;
+    if (const Loudness::Level &all = ofAlbum ? said.album : said.own(); all.source != Loudness::Source::None)
+        cue.whole = -18.0 - all.gain;
+    cue.goesOn = together;
     return cue;
 }
 
-// The curve's and the room's filters for the stream. None: the sound does not go through anything there.
+// The curve's and the room's filters for the stream, and Night Mode. None: the sound does not go through anything there.
 Treatment Engine::treatment()
 {
     if (curve_.flat())
@@ -636,7 +642,9 @@ Treatment Engine::treatment()
         equalizer_ = std::make_shared<const Equalizer>(curve_, format_.rate);
     if (!staging_ || staging_->room != wishes_.room || !fits(staging_->stream))
         staging_ = std::make_shared<const Staging>(wishes_.room, format_);
-    return { equalizer_, staging_->nothing() ? nullptr : staging_ };
+    if (wishes_.night && (!night_ || !fits(night_->stream)))
+        night_ = std::make_shared<const Night>(format_);
+    return { equalizer_, staging_->nothing() ? nullptr : staging_, wishes_.night ? night_ : nullptr };
 }
 
 // The track that is heard and those behind it that are there and can use the same stream. The next one is opened when it

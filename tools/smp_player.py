@@ -8,9 +8,9 @@ its own until it is played again.
 
 It opens the sound device on Play and on nothing else, shares it with every other program and lets go of it three seconds
 after a Pause. The volume begins at -40 dB every time, and the core lets it rise slowly, however fast the hand. A curve
-of the equalizer never makes a song's loudest place louder: it makes everything else quieter. The module that can do
-this is the window's own (``_srpss_audio_listener``); it comes with every build of the audio core (``python
-tools/github_remote_build.py run --target audio_module``).
+of the equalizer never makes a song's loudest place louder: it makes everything else quieter. Night Mode turns loud
+places down and quiet ones up. The module that can do this is the window's own (``_srpss_audio_listener``); it comes with
+every build of the audio core (``python tools/github_remote_build.py run --target audio_module``).
 
     python tools/smp_player.py --memory       no device and no sound: for tests and pictures
 """
@@ -73,6 +73,8 @@ SPEAKERS: dict[str, dict[str, Any] | None] = {
     "Surround": {"upmix": "surround"},
     "Headphones": {"kind": "headphones", "crossfeed": 0.6},
 }
+# For listening at low volume: loud places are turned down and quiet ones up.
+NIGHTS: dict[str, dict[str, Any]] = {"Off": {}, "On": {"night": True}}
 # How a song follows the one before it.
 JOINS: dict[str, dict[str, Any]] = {
     "Gapless": {},
@@ -101,12 +103,12 @@ class Songs:
         self._answered = True
         self._over: set[int] = set()
         self._number = self._track = self._seen = 0
-        self.sound(*(next(iter(names)) for names in (CURVES, SPEAKERS, JOINS)))
+        self.sound(*(next(iter(names)) for names in (CURVES, SPEAKERS, NIGHTS, JOINS)))
         self.send("volume", level=level_of(FIRST_DB))
         self.state = engine.state()
 
-    def sound(self, curve: str, speakers: str, join: str) -> None:
-        self.send("sound", gain="track", equalizer=CURVES[curve], speakers=SPEAKERS[speakers], **JOINS[join])
+    def sound(self, curve: str, speakers: str, night: str, join: str) -> None:
+        self.send("sound", gain="track", equalizer=CURVES[curve], speakers=SPEAKERS[speakers], **NIGHTS[night], **JOINS[join])
 
     def send(self, kind: str, **wish: Any) -> int:
         self._number += 1
@@ -276,9 +278,9 @@ class PlayerWindow(QWidget):
         self.volume_text.setObjectName("secondary")
         self.volume_text.setMinimumWidth(52)
         self.volume_text.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.curve, self.speakers, self.join = (StyledComboBox(size_variant="compact") for _ in range(3))
+        self.curve, self.speakers, self.night, self.join = (StyledComboBox(size_variant="compact") for _ in range(4))
         for box, names, said in ((self.curve, CURVES, "Curve of the equalizer"), (self.speakers, SPEAKERS, "Speakers"),
-                                 (self.join, JOINS, "How songs follow each other")):
+                                 (self.night, NIGHTS, "Night Mode"), (self.join, JOINS, "How songs follow each other")):
             bind_shared_styles(box, "COMBOBOX_STYLE")
             box.addItems(list(names))
             box.setAccessibleName(said)
@@ -286,7 +288,8 @@ class PlayerWindow(QWidget):
         for widget in (self.open_button, self.play_button, QLabel("Volume")):
             row.addWidget(widget)
         row.addWidget(self.volume, 1)
-        for widget in (self.volume_text, QLabel("Curve"), self.curve, QLabel("Speakers"), self.speakers, QLabel("Songs"), self.join):
+        for widget in (self.volume_text, QLabel("Curve"), self.curve, QLabel("Speakers"), self.speakers, QLabel("Night Mode"),
+                       self.night, QLabel("Songs"), self.join):
             row.addWidget(widget)
         layout.addLayout(row)
         self.open_button.clicked.connect(self._choose)
@@ -298,7 +301,7 @@ class PlayerWindow(QWidget):
         self._show()
 
     def _sound(self) -> None:
-        self.songs.sound(self.curve.currentText(), self.speakers.currentText(), self.join.currentText())
+        self.songs.sound(self.curve.currentText(), self.speakers.currentText(), self.night.currentText(), self.join.currentText())
 
     def _louder(self, decibels: int) -> None:
         self.songs.send("volume", level=level_of(decibels))
