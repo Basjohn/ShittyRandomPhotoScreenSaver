@@ -356,3 +356,22 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   swap`, `image_change_frames_cheaper_than_in_frame`: medians of 5 and 10 frames jump between 0.7 and 3.7 ms with the
   card's clock (ABI 92 and 93 alike, 1 of 17 runs failed). Fix: more frames of each kind in turn. Owner: the next core
   builder.
+- [ ] <a id="qt-ends-on-a-worker"></a>**A Qt object may be ended by a background thread, and the program dies of it (26
+  Dec, seen once, in a test process).** Python's cyclic garbage collection runs on whichever thread allocates at that
+  moment. A `QObject`, `QTimer`, `QQmlEngine`, `QQmlComponent` or `QQuickRenderControl` that hangs in a cycle and that
+  Python owns is then destroyed right there (measured with PySide 6.12.1; `QQuickItem` and `QQuickWindow` wait for the
+  main thread). The dump shows exactly that: `~QQmlEngine` under a collection on a worker, then "heap corruption"
+  (0xC0000374). By a probe of the same tests it was the display factory's engine
+  (`rendering/quick/scene_controller.py`): the test rig lets it go without an end. The app ends its factory with
+  `deleteLater`, but holds nothing until then, and keeps other such objects, so the same can happen there, rarely. Fix:
+  every such object has an owner until it is destroyed on its own thread; a census says which have none. Evidence:
+  `.artifacts/evidence/runtime/gc_thread`. Owner: a builder, since 26 Dec.
+- [ ] **Concrete Rain's Variable Rate Shading switch does nothing (26 Dec).** `config_applier.concrete_rain_parameters`
+  never passes it on. Mending it changes the picture and what it costs, so it wants a look and a time at 4K, both ways.
+  Owner: the core's third item, which counts what a frame does.
+- [ ] **Light Veils costs about 3 ms at 4K (26 Dec, measured beside the ice).** Owner: the core's fourth item.
+- [ ] **Two small losses while a paused Visualizer wakes (26 Dec).** A Save that still waits when another pause comes is
+  dropped, because that pause cancels Edit; and a layout slot saved from an open Edit in the first second answers "Not
+  saved". Fix: the Save is done before the pause takes the card, and the slot waits for the card. Owner: the lead.
+- [ ] **Letters show through Guided Setup's picture of Spectrum (26 Dec, Visual Auditor).** The preview has another
+  text's lettering behind it. Owner: whoever takes those pictures next.

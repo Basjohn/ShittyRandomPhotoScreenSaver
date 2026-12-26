@@ -217,12 +217,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     4. [x] The dark themes' [shadows that could not be seen](Docs/Tasks/SideDefects.md) (26 Dec): every one is clear
        now, eight near-black themes got lighter panels for it, and closed buckets and group titles keep their whole
        edge.
-    5. [ ] [Idle or Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) for a Visualizer
-       while nothing plays (operator, 26 Dec; decision 22), with its one question in Guided Setup. The player's open
-       Settings use the same thing later.
-    6. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side, once step 7 is
-       in main. The next public release waits for it.
-    7. [ ] The Python audit's C5, D3 and B5.
+    5. [~] [Idle or Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) for a Visualizer
+           while nothing plays (operator, 26 Dec; decision 22), with its one question in Guided Setup: in main since 26
+           Dec, the operator has yet to see it. The player's open Settings use the same thing later.
+    6. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side: the first part
+           holds (26 Dec: 6.5 and 12.4 seconds of compiles became 0.3 and 0.4), the second is being built. The next
+           public release waits for it.
+    7. [ ] [A Qt object is never ended by a background thread](Docs/Tasks/SideDefects.md#qt-ends-on-a-worker) (26 Dec).
+    8. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
     1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
     2. [ ] The searching job for damaged files (the same page, E1): before the core ships in every product with step 5.
