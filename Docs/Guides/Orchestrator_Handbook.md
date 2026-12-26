@@ -292,10 +292,15 @@ section records why. The rules check and the compaction line spend no model toke
    only to look whether a run is done; above 5 % of its own, or a share out of proportion to its work, it is told once
    and the cause (a hook, a brief, a slow tool) is mended here. The lead's own line counts first: it is the largest.
 5. **Report.** It answers box by box. Check it against the diff, never on trust (section 4).
-   - **The lead's look comes first** for anything visible: a 3x contact sheet of the named area, judged before any
-     audit is spent. A failed look goes back to the same builder with what it must show. **Beside the last versions, not
-     only the one before:** a sheet of the same place from every stored round (26 Dec: a round had swapped the ice in a
-     fused bubble's join for a thin line and called it progress; the lead accepted it unseen, and the operator saw it).
+   - **The lead's look comes first** for anything visible: a 3x contact sheet of the named area, judged before any audit
+     is spent. A failed look goes back to the same builder with what it must show. **Beside the last versions, not only
+     the one before:** a sheet of the same place from every stored round (26 Dec: a round had swapped the ice in a fused
+     bubble's join for a thin line and called it progress; the lead accepted it unseen, and the operator saw it). **The
+     best stored round is the bar, not the last one:** a new round that is not plainly better than it does not replace
+     it, and once two rounds fall short of it, go back to it. (26 Dec: the ice of 23 Dec was right, a round on the 24th
+     smoothed it into a milky sheet, and eight rounds, four of them the lead's own, polished that. The operator: "The
+     first image is better than all the work any of you have done".) What the operator calls good is written down as the
+     bar the same hour, with its commit and pictures, and its look is then closed.
    - **Then the independent audit** (section 4): the diff, numbered questions, "read, do not run". Its findings go back
      to the same builder by SendMessage (it holds the context; a fresh agent would rebuild it). A fix round that adds
      substantial new logic (new geometry, a new owner, a new lifecycle) gets a delta audit of that range only (12 Dec:

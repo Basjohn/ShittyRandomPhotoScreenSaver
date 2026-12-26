@@ -34,8 +34,6 @@ from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL
 MAP_SIDE = 2048
 CAP = 2.0
 CAP_FLAT = 2.0 * math.sin(CAP / 2.0)
-#: How far from the nearest stem the map still counts (radians).
-GAP = 0.11
 #: The map's smaller copies, one image: (left, top, side) of each, every one half the one before.
 SMALL_COPIES = ((0, 0, 1024), (1024, 0, 512), (1024, 512, 256), (1024, 768, 128), (1152, 768, 64))
 PLATES_SIDE = 768
@@ -78,7 +76,7 @@ ivec2 dueParts() {{
 
 
 _PLACE_GLSL = f"""
-const float CAP = {CAP}, CAP_FLAT = {CAP_FLAT:.6f}, GAP = {GAP};
+const float CAP = {CAP}, CAP_FLAT = {CAP_FLAT:.6f};
 """ + """
 // The cap round +z laid flat, equal areas, and back.
 vec2 capPlace(vec3 m) { return m.xy * sqrt(2.0 / max(1.0 + m.z, 1e-3)); }
@@ -220,8 +218,7 @@ layout(local_size_x = 8, local_size_y = 8) in;
 layout(std430, binding = 9) readonly buffer FrostTwigs { vec4 twigs[]; };
 layout(rgba16f, binding = 10) uniform writeonly image2D uFrostMapOut;
 """ + _work("frost_map") + _TWIG_GLSL + """
-// Half a twig's width where it springs and half its crest's (radians of the glass), how high it stands, how finely its bend is walked.
-const float CREST = 0.0032;
+// Half a twig's width where it springs (radians of the glass), how high it stands, how finely its bend is walked.
 const float WIDE[LEVELS] = float[LEVELS](0.0095, 0.0075, 0.0052, 0.0032, 0.0022), HIGH[LEVELS] = float[LEVELS](0.86, 0.80, 0.70, 0.58, 0.48);
 const int WALK[LEVELS] = int[LEVELS](7, 6, 5, 4, 3);
 // How near a place is to a hair that lies at a cell's own spot: long, thin, bent, mostly along the stream; and which hair.
@@ -274,7 +271,7 @@ vec2 leaning(vec2 way, float a) { return mat2(cos(a), sin(a), -sin(a), cos(a)) *
 void place(ivec2 texel) {
     vec2 p = ((vec2(texel) + 0.5) / vec2(imageSize(uFrostMapOut)) * 2.0 - 1.0) * CAP_FLAT;
     float far = length(p);
-    if (far > 1.02 * CAP_FLAT) { imageStore(uFrostMapOut, texel, vec4(9.0, 0.0, 9.0, GAP)); return; }
+    if (far > 1.02 * CAP_FLAT) { imageStore(uFrostMapOut, texel, vec4(9.0, 0.0, 9.0, 0.0)); return; }
     // The plane draws the ball longer round it and shorter outward: distances are taken on the ball.
     float draws = sqrt(max(1.0 - 0.25 * far * far, 0.05));
     vec2 out_ = p / max(far, 1e-4), round_ = vec2(-out_.y, out_.x);
@@ -283,7 +280,7 @@ void place(ivec2 texel) {
     vec2 w = p + 0.0060 * (vec2(skyNoise3(n * 34.0, 411u), skyNoise3(n * 34.0, 413u)) - 0.5) + 0.0018 * (vec2(skyNoise3(n * 120.0, 415u), skyNoise3(n * 120.0, 417u)) - 0.5);
     float when = 9.0, bare = 1.0, gap = 1.0;
     // A frond is thick here and thin there, and stands up only a piece at a time: no vein runs from the rim to the edge.
-    float thick = mix(0.30, 1.25, smoothstep(0.26, 0.74, skyNoise3(n * 15.0, 435u))), piece = smoothstep(0.36, 0.60, 0.6 * skyNoise3(n * 7.5 + 40.0, 437u) + 0.4 * skyNoise3(n * 19.0 + 60.0, 439u)), grainy = mix(0.20, 0.86, smoothstep(0.34, 0.62, skyNoise3(n * 5.2 + 80.0, 453u)));
+    float thick = mix(0.30, 1.75, smoothstep(0.26, 0.74, skyNoise3(n * 15.0, 435u))), piece = smoothstep(0.36, 0.60, 0.6 * skyNoise3(n * 7.5 + 40.0, 437u) + 0.4 * skyNoise3(n * 19.0 + 60.0, 439u)), grainy = mix(0.20, 0.86, smoothstep(0.34, 0.62, skyNoise3(n * 5.2 + 80.0, 453u)));
     for (int l = 0; l < LEVELS; ++l) {
         ivec2 home = ivec2(floor((w - ORIGIN) / stepOf(l)));
         for (int j = -2; j <= 2; ++j) for (int i = -2; i <= 2; ++i) {
@@ -303,9 +300,7 @@ void place(ivec2 texel) {
                 float d = length(vec2(dot(off, out_) / draws, dot(off, round_) * draws)), wide = WIDE[l] * mix(1.0, 0.42, along) * (l <= 2 ? thick : 1.0), across = d / wide;
                 // Its middle first, its sides after: a young twig is thin.
                 when = min(when, mix(ways.z, ways.w, along) + 0.110 * across * across);
-                // A stem is a low, broad ridge with a crest as fine as a hair on it.
-                float round_top = max(1.0 - across * across / 2.6, 0.0);
-                high = max(high, l <= 2 ? 0.46 * round_top + 0.54 * exp(-d * d / (CREST * CREST)) * mix(1.0, 0.70, along) : round_top);
+                high = max(high, 1.0 - across * across / 2.6);
                 if (l <= 2) gap = min(gap, d);
                 before = next;
             }
@@ -316,15 +311,13 @@ void place(ivec2 texel) {
     float turns = 0.45 + 0.5 * (skyNoise3(n * 7.0, 425u) - 0.5), broad = silk(w, stream, 11.0, 0.0170, 443u), middle = silk(w, leaning(stream, 0.8 * turns), 27.0, 0.0090, 447u),
           one = silk(w, leaning(stream, turns), 68.0, 0.0085, 427u), two = silk(w, leaning(stream, -turns), 150.0, 0.0085, 429u);
     bare *= (1.0 - 0.36 * broad) * (1.0 - 0.30 * middle) * (1.0 - 0.20 * grainy * one) * (1.0 - 0.18 * grainy * two);
-    // The sheet between the twigs hangs from the stems as a skin does from its ribs: it is there first along them and last midway,
-    // and leaves no water open behind it. How far the twigs stand out before it changes round the ball and hardly on the way out
-    // (else islands of water would stay behind): here a bare edge, there a tuft.
-    float front = frontAt(p), tufts = smoothstep(0.28, 0.70, skyNoise3(vec3(out_ * 4.4, 0.9 * far) + 71.0, 449u)), sheet = front + mix(0.030, 0.240, tufts) + 1.40 * min(gap, 0.06) - 0.012 * one, runs = atan(stream.y, stream.x);
+    // It closes from the ridges into the hollows: far behind the edge there is still water between them.
+    float front = frontAt(p), solid = smoothstep(0.10, 0.85, 0.60 * broad + 0.40 * middle), mat_ = front + 0.060 + 0.90 * min(gap, 0.11) + 0.34 * (1.0 - solid) - 0.030 * one - 0.015 * two, runs = atan(stream.y, stream.x);
     vec2 long_ = hairs(w, runs, 0.052, 0.46, 441u), short_ = hairs(w + 3.0, runs + 0.5, 0.024, 0.36, 446u), fine = hairs(w + 5.0, runs - 0.4, 0.013, 0.30, 461u);
     bare *= (1.0 - 0.80 * long_.x) * (1.0 - 0.66 * short_.x) * (1.0 - 0.46 * fine.x);
-    if (long_.x > 0.0) when = min(when, sheet - 0.030 + 0.3 * long_.y + 0.05 * (1.0 - long_.x));
-    if (short_.x > 0.0) when = min(when, sheet - 0.015 + 0.3 * short_.y + 0.05 * (1.0 - short_.x));
-    // Stars: each starts at the front and outruns it by half, so they stand before the sheet's edge until it takes them in.
+    if (long_.x > 0.0) when = min(when, mat_ - 0.030 + 0.3 * long_.y + 0.05 * (1.0 - long_.x));
+    if (short_.x > 0.0) when = min(when, mat_ - 0.015 + 0.3 * short_.y + 0.05 * (1.0 - short_.x));
+    // Stars: each starts on the rime and outruns the front by half, so they stand at its edge until it takes them in.
     for (int j = -1; j <= 1; ++j) for (int i = -1; i <= 1; ++i) {
         ivec2 c = ivec2(floor(p / 0.20)) + ivec2(i, j);
         float is = skyLattice2(c, 451u);
@@ -335,10 +328,10 @@ void place(ivec2 texel) {
         vec2 star = starAt(vec2(dot(off, out_) / draws, dot(off, round_) * draws), big, 6.2831853 * skyLattice2(c, 454u), c);
         if (star.x <= 0.0) continue;
         bare *= 1.0 - (0.95 - 0.40 * skyLattice2(c, 457u)) * star.x;
-        when = min(when, frontAt(at) + 0.070 + 0.55 * star.y + 0.05 * (1.0 - star.x));
+        when = min(when, frontAt(at) + 0.250 + 0.55 * star.y + 0.05 * (1.0 - star.x));
     }
-    sheet -= 0.020 * (1.0 - bare);
-    imageStore(uFrostMapOut, texel, vec4(min(when, sheet), 1.0 - bare, sheet, min(gap, GAP)));
+    mat_ -= 0.110 * (1.0 - bare);
+    imageStore(uFrostMapOut, texel, vec4(min(when, mat_), 1.0 - bare, mat_, 0.35 * solid + 0.65 * smoothstep(0.30, 0.68, skyNoise3(n * 3.1 + 71.0, 449u))));
 }
 void main() {
     ivec2 due = dueParts();
@@ -347,16 +340,15 @@ void main() {
 """
 
 #: The smaller copies, each texel the mean of all it stands for.
-FROST_COPY_COMPUTE = f"""#version 460 core
-const float GAP = {GAP};
-""" + """layout(local_size_x = 8, local_size_y = 8) in;
+FROST_COPY_COMPUTE = """#version 460 core
+layout(local_size_x = 8, local_size_y = 8) in;
 layout(rgba16f, binding = 9) uniform readonly image2D uFrostMapIn;
 layout(rgba16f, binding = 10) uniform writeonly image2D uFrostSmallOut;
 """ + _work("frost_copies") + f"const ivec3 COPIES[{len(SMALL_COPIES)}] = ivec3[]({', '.join(f'ivec3({x}, {y}, {side})' for x, y, side in SMALL_COPIES)});\n" + """
 void main() {
     ivec2 texel = ivec2(gl_GlobalInvocationID.xy), due = dueParts();
     if (due.x >= due.y) return;
-    vec4 sum = vec4(9.0, 0.0, 9.0, GAP);
+    vec4 sum = vec4(9.0, 0.0, 9.0, 0.0);
     for (int i = 0; i < COPIES.length(); ++i) {
         ivec2 own = texel - COPIES[i].xy;
         if (any(lessThan(own, ivec2(0))) || any(greaterThanEqual(own, ivec2(COPIES[i].z)))) continue;
@@ -542,11 +534,9 @@ float frostReach(FrostOwn own, vec3 world) {
     float inside = own.front - acos(clamp(dot(world, own.side), -1.0, 1.0)), half_ = asin(clamp(dot(world, own.away), -1.0, 1.0)) - 0.20, least = min(inside + 0.62, half_);
     if (least < -0.40) return least;
     vec2 swells = frostSwells(world, own.salt) - 0.5;
-    // Bays run in from the middle as well: a cap that fills its half would end on a plane, level under a high sun like water in a glass.
-    float bays = 0.42 * smoothstep(0.0, 0.30, 0.7 * swells.y - 0.5 * swells.x);
-    inside = frostLeast(inside + 0.86 * swells.x + 0.36 * swells.y, half_ - bays, 0.12);
-    if (abs(inside) < 0.60) inside += 0.13 * (skyNoise3(world * 8.5 + own.salt, 305u) - 0.55) * (1.0 - smoothstep(0.40, 0.60, abs(inside)));
-    return inside;
+    inside += 0.86 * swells.x + 0.36 * swells.y;
+    if (abs(inside) < 0.60) inside += 0.11 * (skyNoise3(world * 8.5 + own.salt, 305u) - 0.5) * (1.0 - smoothstep(0.40, 0.60, abs(inside)));
+    return frostLeast(inside, half_, 0.24);
 }
 """
 
@@ -555,15 +545,12 @@ FROST_GLSL = (_PLACE_GLSL + FROST_OWN_GLSL + f"const float ICE_WHOLE = {ICE_WHOL
               + f"const vec3 SMALL[{len(SMALL_COPIES)}] = vec3[]({', '.join(f'vec3({x}.0, {y}.0, {side}.0)' for x, y, side in SMALL_COPIES)});\n" + """
 // Rime from its hollows to its ridges, and the light that gathers in ice.
 const vec3 RIME_DEEP = vec3(0.140, 0.240, 0.320), RIME_MID = vec3(0.680, 0.820, 0.930), RIME_PALE = vec3(1.780, 1.890, 1.980);
-// Ice keeps the red of a light that goes far through it, less than water does: dim rime is a grey blue, never the water's own.
-const vec3 RIME_KEEPS = vec3(1.70, 1.44, 1.20);
 const vec3 RIME_CYAN = vec3(0.13, 0.64, 0.90), RIME_TEAL = vec3(0.13, 0.70, 0.86), RIME_WARM = vec3(1.0, 0.955, 0.885);
 // A shell as its ice sees it: who it is (a 256th of its seed); the way it is turned from the light (world), which it keeps for
 // life; the way from its middle to this place (view) and how many pixels that is; and up to two joins with other shells: the way
 // to the other (world) and how far round this shell the groove runs from there (radians), how far the ice has grown out of it
 // (0 none, 1 whole), how wide a collar it makes and how far it is from there to the cap (radians).
-// ``grown``'s last: what tells this join from another, the same for both its shells.
-struct FrostShell { float who; vec3 away; vec3 from; float span; vec4 join[2]; vec4 grown[2]; };
+struct FrostShell { float who; vec3 away; vec3 from; float span; vec4 join[2]; vec3 grown[2]; };
 const vec4 NO_JOIN = vec4(0.0);
 // This place's shell, and near a groove the shell beyond it: ``frostShare`` is how much of the place is the first one's.
 FrostShell frostMine, frostNext;
@@ -573,13 +560,11 @@ float frostShare = 1.0;
 float frostGroove = 0.0;
 // The same for what has grown out of a join: a collar round the groove, wide here and narrow there, and out of it a tongue to the
 // cap where that lies near, round the side turned from the light.
-float frostJoin(FrostOwn own, vec3 world, vec4 join, vec4 grown) {
+float frostJoin(FrostOwn own, vec3 world, vec4 join, vec3 grown) {
     float past = acos(clamp(dot(world, join.xyz), -1.0, 1.0)) - join.w;
     if (past > 1.9) return -9.0;
     float grows = min(grown.x / 0.80, 1.0), reach = -9.0;
-    vec3 beside = world - join.xyz * dot(world, join.xyz);
-    beside /= max(length(beside), 1e-3);
-    if (past < 0.75) reach = mix(-0.03, 0.25 + grown.y * mix(0.0, 0.50, smoothstep(0.28, 0.72, frostSwells(beside * 1.25, grown.w).y)) * mix(0.60, 1.0, smoothstep(-0.55, 0.15, dot(beside, own.away))), 1.0 - (1.0 - grows) * (1.0 - grows)) - past;
+    if (past < 0.75) reach = mix(-0.16, 0.16 + grown.y * mix(0.40, 1.60, smoothstep(0.28, 0.72, frostSwells(world * 1.15, own.salt + 3.0).y)) * mix(0.60, 1.0, smoothstep(-0.55, 0.15, dot(world, own.away))), 1.0 - (1.0 - grows) * (1.0 - grows)) - past;
     vec3 to = own.side - join.xyz * dot(own.side, join.xyz);
     float aside = dot(world, cross(join.xyz, own.side)) / max(0.42 * length(to), 1e-3);
     if (grown.z < 1.75 && aside * aside < 1.0 && dot(world, to) > 0.0)
@@ -598,7 +583,7 @@ vec4 smallCopy(vec2 flat_, int i) {
     vec3 at = SMALL[i];
     return textureLod(uFrostSmall, (at.xy + clamp(flat_ * at.z, vec2(0.5), vec2(at.z - 0.5))) / vec2(SMALL_WIDE, SMALL_HIGH), 0.0);
 }
-// The map at a place: (when it freezes, how high it stands, when the sheet closes over it, how far the nearest stem is).
+// The map at a place: (when it freezes, how high it stands, when the mat reaches it, how thick that is).
 vec4 frostMap(vec3 m, float level) {
     vec2 flat_ = capPlace(m) / (2.0 * CAP_FLAT) + 0.5;
     int i = int(level);
@@ -607,15 +592,15 @@ vec4 frostMap(vec3 m, float level) {
     return part > 0.0 ? mix(finer, smallCopy(flat_, min(i, 4)), part) : finer;
 }
 float frostLevel(float foot) { return clamp(log2(max(foot * FROST_TEXELS, 1.0)) + 0.05, 0.0, 4.99); }
-// The ice at a place from all that has grown there: how long since a twig reached it, how high it stands, how long since the sheet
-// closed over it (radians the front has gone on since), how near a stem is (1 on it). A smaller copy is a mean of heights: its
-// ridges and hollows are drawn apart again.
+// The ice at a place from all that has grown there: how long since a twig reached it, how high it stands, how long since the mat
+// closed over it (radians the front has gone on since), how thick that is. A smaller copy is a mean of heights: its ridges and
+// hollows are drawn apart again.
 vec4 frostHere(vec3 world, float level) {
     vec4 here = vec4(-9.0, 0.0, -9.0, 0.0);
     for (int i = 0; i < frostLays; ++i) {
         vec3 m = frostTurn[i] * world;
         if (m.z <= cos(CAP)) continue;
-        vec4 map_ = frostMap(m, level), own = vec4(frostLevels[i] - map_.x, clamp(0.52 + (map_.y - 0.52) * (1.0 + 0.14 * level), 0.0, 1.0), frostLevels[i] - map_.z, 1.0 - min(map_.w / 0.050, 1.0));
+        vec4 map_ = frostMap(m, level), own = vec4(frostLevels[i] - map_.x, clamp(0.52 + (map_.y - 0.52) * (1.0 + 0.14 * level), 0.0, 1.0), frostLevels[i] - map_.z, map_.w);
         if (here.x < -8.0) { here = own; continue; }
         // One piece of ice: what is frozen by either is frozen, and either's fibres stand on it.
         float a = smoothstep(0.0, 0.10, here.x), b = smoothstep(0.0, 0.10, own.x);
@@ -726,19 +711,15 @@ vec3 iceBehind(float pixels) {
     }
     return sum.rgb / sum.w;
 }
-// Where the water itself is light, more light hangs in the ice.
-float frostLift(vec3 there) { return 0.36 * smoothstep(0.03, 0.18, dot(there, LIGHT_OF)); }
 // The ice of one shell at this place: its colour, how much of the glass it covers, how it breaks the glare up. ``light``: how
-// strong the light is, and where from (view); ``hot``: where on the ball it gathers; ``foot``: a pixel's width in radians of the
-// glass; ``there``: the water behind.
+// strong the light is, and where from (view); ``foot``: a pixel's width in radians of the glass; ``there``: how light the water is.
 void frostRime(FrostShell shell, FrostOwn own, float level, float foot, float facing, float r, float pixels, vec3 rayView, vec3 normalView,
-               vec3 toLight, vec3 hot, vec3 light, vec3 power, vec3 there, out vec3 body, out float cover, out float grain) {
+               vec3 toLight, vec3 light, vec3 power, float there, out vec3 body, out float cover, out float grain) {
     vec3 world = uViewToWorld * shell.from;
     float round_ = dot(normalView, toLight), reach = frostReach(own, world), collar = -9.0;
-    // It hangs on the side turned from the light, which comes to it through the clear glass, and the ball gathers that light: one
-    // large light lies over the whole cap, white at the rim where it gathers (``hot``), and falls to the water's deep blue toward
-    // the front.
-    float gathers = exp(-1.9 * (1.0 - dot(shell.from, hot))), glow = 0.10 + 1.12 * gathers + 0.30 * r * r * r * smoothstep(0.45, 1.0, r) + frostLift(there);
+    // It hangs on the side turned from the light, which comes to it through the clear glass: it glows from within, lightest up
+    // where the light arrives, falling from the rim across the whole cap to a middling blue, and is nowhere darker than that.
+    float glow = 0.56 + 0.34 * smoothstep(-1.0, 0.10, round_) + 0.92 * r * r * smoothstep(0.30, 1.0, r) + 0.42 * smoothstep(0.10, 0.42, there);
     vec3 lights = toLight - normalView * round_;
     lights /= length(lights) + 0.10;
     body = vec3(0.0); cover = 0.0; grain = 1.0;
@@ -757,29 +738,30 @@ void frostRime(FrostShell shell, FrostOwn own, float level, float foot, float fa
     }
     if (frostLays == 0) return;
     vec4 here = frostHere(world, level);
-    // A join is the same ice, only young: thin, thinnest where it ends, and a little light reaches it through both balls.
-    float welds = smoothstep(-0.10, 0.14, collar) * smoothstep(-0.02, 0.16, collar - reach), thins = mix(1.0, 0.34 + 0.42 * smoothstep(0.0, 0.24, collar), welds);
-    here.z += 0.14 * welds;
     if (here.x < -0.02) return;
-    glow += 0.20 * welds * (1.0 - gathers);
     float step_ = max(1.40 * foot, 1.0 / FROST_TEXELS), a_pixel = foot / step_, edge = max(0.060, 1.9 * foot);
     vec3 one, two;
     frostAxes(shell.from, one, two);
     vec4 beside = frostHere(uViewToWorld * normalize(shell.from + one * step_), level), above = frostHere(uViewToWorld * normalize(shell.from + two * step_), level);
-    beside.z += 0.14 * welds; above.z += 0.14 * welds;
+    // A join closes soon: what it reaches across is a ribbon of ice and not a line.
+    float welds = smoothstep(-0.10, 0.14, collar);
+    here.z += 0.26 * welds; beside.z += 0.26 * welds; above.z += 0.26 * welds;
     // A branch is a thin, faint needle at its tip and thickens behind it. Seen from farther off, where one is finer than a
     // pixel, the same place fades in over as long a way as its branches are uneven.
     float soft = clamp(1.10 * a_pixel * length(vec2(beside.x, above.x) - here.x), 0.010, 0.30) + 0.012 * level * level;
-    float young = here.x, old = here.z, twig = smoothstep(0.0, 2.0 * soft, young) * smoothstep(0.08, 0.42, here.y), aged = smoothstep(0.02, 0.62, old);
-    // The sheet's edge: how many pixels a place lies behind it. In places it is a thin crisp line, in others it melts away.
-    float crisp = smoothstep(0.40, 0.56, skyNoise3(world * 8.0 + own.salt, 309u)), behind = old / max(a_pixel * length(vec2(beside.z, above.z) - here.z), 0.5 * foot), deep = max(reach, 1.6 * collar) + more;
-    float sheet = mix(smoothstep(0.0, 0.10 + 2.0 * foot, old), smoothstep(-0.6, 0.6, behind), crisp), line = (behind - 1.0) / max(1.0, 0.0065 / foot);
-    line = exp(-1.2 * line * line) * crisp * smoothstep(0.75, 0.30, deep) * (0.40 + 0.75 * here.y) * (1.0 - 0.55 * welds);
-    // Before it, between the twigs of a tuft, a breath of it lies already.
-    float breath = 0.26 * smoothstep(-0.18, 0.02, old) * smoothstep(0.0, 0.10, deep), milky = max(sheet, 1.0 - twig);
+    float young = here.x, old = here.z, twig = smoothstep(0.0, 2.0 * soft, young) * smoothstep(0.08, 0.50, here.y);
+    float mat_ = smoothstep(0.0, max(0.045, 2.4 * a_pixel * length(vec2(beside.z, above.z) - here.z)), old), aged = smoothstep(0.02, 0.62, old), verge = exp(-max(old, 0.0) / 0.13);
     // Its relief: a ridge stands up from the hollow beside it and is lit on the side the light comes from.
     float high = frostHigh(here, edge);
-    vec3 slope = (one * (frostHigh(beside, edge) - high) + two * (frostHigh(above, edge) - high)) * (0.0170 * (1.0 + 0.30 * level) * (1.0 - 0.75 * frostGroove) * (1.0 - 0.66 * sheet) / step_), pattern = vec3(0.0);
+    // The body of the rime: a pale film, thickest where it froze first and out at the rim, where the ridges all but drown in it,
+    // thinner toward the front, where the water shows through and the ridges stand out.
+    float deep = max(reach, 1.6 * collar) + more, film = max(smoothstep(0.12, 0.80, deep), 0.85 * smoothstep(0.66, 0.97, r) * smoothstep(0.02, 0.34, deep));
+    mat_ = max(mat_, smoothstep(0.34, 0.60, deep));
+    here.y = mix(here.y, 0.60, 0.50 * film);
+    // Where it ends a thin line of it stands up, broken; the twigs leave from there.
+    float ends = old / max(a_pixel * length(vec2(beside.z, above.z) - here.z), 0.004) - 0.9;
+    ends = exp(-ends * ends * 1.4) * smoothstep(0.52, 0.28, deep) * smoothstep(0.30, 0.55, here.w);
+    vec3 slope = (one * (frostHigh(beside, edge) - high) + two * (frostHigh(above, edge) - high)) * (0.0170 * (1.0 + 0.30 * level) * (1.0 - 0.75 * frostGroove) * (1.0 - 0.50 * film) / step_), pattern = vec3(0.0);
     float seams = 0.0;
     if (own.plates > 0.0) {
         // The odd one froze in plates: their seams and the way each leans show faintly through its rime.
@@ -791,57 +773,22 @@ void frostRime(FrostShell shell, FrostOwn own, float level, float foot, float fa
     }
     vec3 rough = normalize(normalView - slope + pattern), key = normalize(lights + 0.42 * normalView);
     float day = max(dot(rough, key), 0.0), ridge = smoothstep(0.56, 0.96, here.y), sinks = smoothstep(0.10, 0.70, here.y);
-    // The sheet is milk: cloudy in large patches, thicker where the rime is older. A vein in it is what stands over the rime round
-    // it and only a little lighter; the strongest are fine bright threads. Before it the twigs stand alone in the water.
-    float mean_ = frostMap(frostTurn[0] * world, min(level + 3.2, 4.99)).y, clouds = dot(frostSwells(1.6 * world, own.salt + 11.0), vec2(0.65, 0.35)) - 0.5, stands = here.y - mean_, thread = smoothstep(0.72, 0.99, here.y);
-    float milk = 0.50 + 1.15 * clouds * (1.0 - 0.4 * gathers) + 0.40 * (mean_ - 0.45) + mix(0.20, 0.46, gathers) * stands + 0.17 * thread + 0.06 * here.w + 0.26 * seams, needle = 0.14 + 0.82 * here.y * here.y;
-    float tone = 1.0 - exp(-1.76 * mix(0.35 + glow, glow * mix(0.62, 1.0, aged), milky) * max(mix(needle, milk, milky), 0.08) * mix(0.36 + 1.55 * day, 0.70 + 0.75 * day, milky));
-    // Ice keeps the red of the light that has a long way through it: white where much comes back, the water's blue where little does,
-    // and over the water behind it always lighter than that.
-    body = RIME_PALE * pow(vec3(tone), RIME_KEEPS) * light + 0.95 * there * (1.0 - tone);
+    // From the water's own blue in its hollows to white along a ridge that meets the light.
+    float tone = 1.0 - exp(-1.15 * glow * (0.08 + (0.46 + 0.22 * here.w) * here.y * here.y + 0.20 * here.w * here.w + 0.26 * film + 0.22 * verge * sinks + 0.42 * ends + 0.26 * seams + 0.10 * welds) * (0.36 + 1.55 * day));
+    body = (tone < 0.5 ? mix(RIME_DEEP, RIME_MID, tone * 2.0) : mix(RIME_MID, RIME_PALE, tone * 2.0 - 1.0)) * light;
     float gloss = pow(max(dot(rough, normalize(toLight - rayView)), 0.0), 30.0);
-    // Where the light gathers it is white, in strokes: what stands up takes it, the hollows beside it stay blue.
-    float strokes = smoothstep(-0.10, 0.36, stands + 0.50 * clouds + 0.20 * (day - 0.4));
-    body += power * (mix(0.60, 0.26 * glow, milky) * ridge * smoothstep(0.42, 0.95, day) + 0.22 * gloss * sinks + (0.42 + 0.60 * glow) * line + 1.45 * sheet * gathers * gathers * gathers * strokes) * vec3(0.93, 0.98, 1.0);
+    body += power * (0.95 * ridge * smoothstep(0.42, 0.95, day) * mix(0.55, 1.0, here.w) * glow + 0.22 * gloss * sinks) * vec3(0.93, 0.98, 1.0);
     // Grains that catch the light, a few at a time; the highs wake more of them.
     vec2 cell = capPlace(frostTurn[0] * world) * FROST_TEXELS * 0.62;
     float speck_ = skyLattice2(ivec2(floor(cell)), 331u), own_ = skyLattice2(ivec2(floor(cell)), 337u);
     vec2 off = fract(cell) - 0.5;
     float wakes = 0.5 + 0.5 * sin(6.2831853 * (own_ * 7.0 + ice_now.z * (0.5 + own_)));
     body += power * step(0.988, speck_) * exp(-dot(off, off) * 14.0) * here.y * (1.0 - smoothstep(0.0, 1.2, level)) * frost_share.w * wakes * wakes * (0.25 + 1.4 * ice_now.y);
-    // Near its edge it lets the water through; farther in and out at the rim it is thick.
-    float dense = clamp(0.46 + 0.42 * aged + 0.50 * (milk - 0.5) + 0.60 * line, 0.0, 0.97) * thins, covers = 1.0 - (1.0 - mix(0.50, 0.95, smoothstep(0.0, 0.14, young)) * twig) * (1.0 - max(sheet * dense, breath));
+    // Its hollows let the water through, the more the younger they are; out at the rim it is thick.
+    float dense = clamp(mix(0.20 + 0.46 * aged, 0.96, sinks) * mix(0.70, 1.0, here.w) + 0.42 * film + 0.55 * ends + 0.20 * welds + 0.30 * seams, 0.0, 0.97);
+    float covers = 1.0 - (1.0 - mix(0.30, 0.92, smoothstep(0.0, 0.26, young)) * twig) * (1.0 - mat_ * dense);
     cover = 1.0 - pow(1.0 - min(covers, 0.995), 1.0 / max(facing, 0.60));
     grain = mix(1.0, 0.22 + 1.25 * here.y, cover);
-}
-// The rime on the far wall, seen through the clear glass, and how much of what lies behind it covers: most bubbles hang between the
-// eye and the light, and there is their cap. ``from``: the way from the ball's middle to that place (view).
-vec4 frostFar(FrostShell shell, FrostOwn own, vec3 from, float level, float foot, float r, vec3 toLight, vec3 light, vec3 there) {
-    float fine = smoothstep(40.0, 210.0, shell.span);
-    level = min(level + mix(0.75, 0.10, fine), 4.99);
-    foot *= mix(1.5, 1.0, fine);
-    vec3 world = uViewToWorld * from, m = own.turn * world;
-    if (m.z <= cos(CAP)) return vec4(0.0);
-    float reach = frostReach(own, world);
-    if (reach < -0.35) return vec4(0.0);
-    vec4 map_ = frostMap(m, level);
-    float front = reach + acos(clamp(dot(world, own.side), -1.0, 1.0)), young = front - map_.x, old = front - map_.z;
-    if (young < -0.02) return vec4(0.0);
-    // Where another shell has met this one there is no wall: the rime ends before it, uneven as any of its edges.
-    float walls = 1.0;
-    for (int i = 0; i < 2; ++i) if (shell.join[i].w > 0.0) walls *= smoothstep(0.0, 0.09 + 2.0 * foot, acos(clamp(dot(world, shell.join[i].xyz), -1.0, 1.0)) - shell.join[i].w - 0.22 * (1.0 - map_.y));
-    // The light falls straight on it, through the clear half: whitest across from the light and out at the rim, the water's blue
-    // at the front. What leans toward the light is lit.
-    vec3 lights = toLight - from * dot(toLight, from);
-    float step_ = max(1.6 * foot, 1.5 / FROST_TEXELS), toward = frostMap(own.turn * (uViewToWorld * normalize(from + lights * (step_ / max(length(lights), 0.05)))), level).y;
-    float keen = mix(0.72, 1.0, fine) * (1.0 + 0.14 * level), high = clamp(0.52 + (map_.y - 0.52) * keen, 0.0, 1.0), mean_ = frostMap(m, min(level + 3.2, 4.99)).y, stands = high - mean_;
-    float day = clamp((map_.y - toward) * keen * mix(0.7, 1.4, fine) * smoothstep(1.0, 0.80, r), -0.40, 0.60), clouds = dot(frostSwells(1.6 * world, own.salt + 11.0), vec2(0.65, 0.35)) - 0.5, thread = smoothstep(0.72, 0.99, high);
-    float gathers = exp(-2.6 * (1.0 + dot(from, toLight))), aged = smoothstep(0.02, 0.62, old), glow = 0.10 + (0.62 + 0.38 * aged) * gathers + 0.62 * r * r * r * smoothstep(0.45, 1.0, r) + frostLift(there);
-    float milk = 0.52 + 0.95 * clouds + 0.40 * (mean_ - 0.45) + 0.55 * stands + 0.42 * day + 0.20 * thread, tone = 1.0 - exp(-2.1 * glow * max(milk, 0.10));
-    float twig = smoothstep(0.0, 0.02 + 2.0 * foot, young) * smoothstep(0.12, 0.46, high), sheet = smoothstep(0.0, 0.06 + 2.0 * foot, old), edge = (old - 0.012) / (0.010 + 1.2 * foot);
-    float line = exp(-edge * edge) * smoothstep(0.40, 0.56, skyNoise3(world * 8.0 + own.salt, 309u));
-    float cover = max(sheet * clamp(0.36 + 0.44 * aged + 0.60 * (milk - 0.46) + 0.40 * line, 0.24, 0.94), 0.55 * twig) * walls;
-    return vec4(RIME_PALE * pow(vec3(tone), RIME_KEEPS) * light + 0.95 * there * (1.0 - tone) + (0.40 * line * (0.4 + glow) + 0.55 * gathers * gathers * max(day, 0.0) + 0.30 * thread * glow) * light, cover);
 }
 float frostDulls = 0.0;          // how much of Lit Glass's own rim and points the ice takes: ``frostOver`` says it
 // The ice over the glass: darker clear glass, the light in it, the rime over that, and the glass's own lights over all. ``glow`` and
@@ -854,13 +801,9 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
     float level = frostLevel(foot), reaches = mix(0.45, 1.0, glassLight), whole = smoothstep(5.0, ICE_WHOLE, pixels);
     vec3 across = normalize(cross(vec3(0.0, 1.0, 0.0), -rayView)), upward = cross(-rayView, across);
     vec2 at = vec2(dot(normalView, across), dot(normalView, upward)), sunny = vec2(dot(toLight, across), dot(toLight, upward));
-    float aside = smoothstep(0.0, 0.35, length(sunny));
     sunny /= max(length(sunny), 1e-3);
     float turned = 1.0 + 0.5 * (frostChance(seed, 10.0) - 0.5);
     vec2 lead = mat2(cos(turned), sin(turned), -sin(turned), cos(turned)) * -sunny;
-    // Where the ball gathers the light that comes through it: on its wall across from the light, seen from here.
-    vec2 gathers = normalize(0.9 * lead - sunny);
-    vec3 hot = mix(-rayView, across * gathers.x + upward * gathers.y, aside);
     vec3 sun = mix(uLightColour, vec3(1.0), 0.45 * glassPale(uLightColour)) * uLightStrength * reaches;
     vec3 water = mix(uSkyTint, uShaftColour, 0.75) * reaches, white = frost_colour.rgb;
     float lit = dot(sun + 0.55 * water, vec3(0.30, 0.50, 0.20));
@@ -872,21 +815,26 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
     vec3 teal = mix(there, water * (wants / max(dot(water, LIGHT_OF), 1e-4)), 0.12);
     teal *= wants / max(dot(teal, LIGHT_OF), 1e-4);
     colour = mix(colour, mix(teal, colour * clamp(wants / max(dot(colour, LIGHT_OF), 1e-4), 0.85, 6.0), 0.35), whole);
-    // The far wall's rime, seen through the clear glass, which takes a little of it.
-    vec4 far_ = frostFar(frostMine, own, normalize(frostMine.from + 2.0 * max(dot(frostMine.from, -rayView), 0.0) * rayView), level, foot, r, toLight, white * lit, there);
-    far_.w *= 0.86 * whole * smoothstep(0.03, 0.30, facing);
-    colour = mix(colour, glassHaze(far_.rgb, pointView), far_.w);
+    // The far wall's rime, seen through the glass: paler than the water behind it, as whatever scatters light is.
+    vec3 across_ = normalize(frostMine.from + 2.0 * max(dot(frostMine.from, -rayView), 0.0) * rayView), world = uViewToWorld * across_, m = own.turn * world;
+    if (m.z > cos(CAP)) {
+        vec4 far_ = frostMap(m, min(level + 0.9, 4.99));
+        float front = frostReach(own, world) + acos(clamp(dot(world, own.side), -1.0, 1.0)) - far_.z;
+        float there_ = smoothstep(0.0, 0.10 + 2.5 * foot, front) * (0.04 + 0.42 * smoothstep(0.35, 0.85, far_.y));
+        vec3 pale = glassHaze(mix(RIME_DEEP, RIME_MID, 0.45 + 0.45 * far_.y) * white * lit, pointView);
+        colour += 0.38 * there_ * whole * smoothstep(0.10, 0.5, facing) * max(pale - colour, 0.22 * colour);
+    }
     colour = mix(colour, 1.05 * there, 1.5 * (1.0 - frostShare) * whole);
     // Where the cap begins, seen from here: as far as the clear glass goes toward the side turned from the light.
     float past = sin(clamp(acos(clamp(dot(own.side * uViewToWorld, -rayView), -1.0, 1.0)) - max(own.front, 0.0), -1.5, 1.5));
     vec3 ours = iceThreads(own, at, r, lead, sunny, power, water, pixels, past), body;
     float cover, grain;
-    frostRime(frostMine, own, level, foot, facing, r, pixels, rayView, normalView, toLight, hot, white * lit, power, there, body, cover, grain);
+    frostRime(frostMine, own, level, foot, facing, r, pixels, rayView, normalView, toLight, white * lit, power, dot(there, LIGHT_OF), body, cover, grain);
     if (frostShare < 1.0) {
         // Across a groove the one shell's ice passes into the other's.
         vec3 body_;
         float cover_, grain_;
-        frostRime(frostNext, frostSettle(frostNext.who, frostNext.away), level, foot, facing, r, pixels, rayView, normalView, toLight, hot, white * lit, power, there, body_, cover_, grain_);
+        frostRime(frostNext, frostSettle(frostNext.who, frostNext.away), level, foot, facing, r, pixels, rayView, normalView, toLight, white * lit, power, dot(there, LIGHT_OF), body_, cover_, grain_);
         float all_ = mix(cover_, cover, frostShare);
         body = mix(body_ * cover_, body * cover, frostShare) / max(all_, 1e-3);
         cover = all_;
@@ -899,7 +847,7 @@ void frostOver(inout vec3 colour, inout float alpha, inout vec3 glow, inout vec3
     colour = (colour * kept + body * cover) / max(all_, 1e-3);
     alpha = all_;
     // Under the rime the threads are gone; the glass's outline, its streaks and its glint lie over it, but none in a groove.
-    ours = ours * pow(1.0 - cover, 3.0) * (1.0 - 0.80 * far_.w) + iceGlass(at, r, lead, sunny, power, pixels, seed, grain) * mix(1.0, 0.72, cover);
+    ours = ours * pow(1.0 - cover, 3.0) + iceGlass(at, r, lead, sunny, power, pixels, seed, grain) * mix(1.0, 0.72, cover);
     ours *= 1.0 - frostGroove;
     glow = mix(glow, vec3(0.0), whole);
     spark = mix(spark, ours, whole);
@@ -918,7 +866,7 @@ def _put(text: str, old: str, new: str) -> str:
 #: for life. For every pair that has met, where the groove runs round this shell and how far the ice has grown out of it.
 _FUSED_SHELL = """// Shell ``i`` of a formation as its frost sees it, from ``point``.
 FrostShell frostOf(int i, vec4 s[4], vec3 point, float depth_) {
-    FrostShell shell = FrostShell(float(int(vInfo.w) >> 8 * i & 255), vAway[i], normalize(point - s[i].xyz), s[i].w / depth_, vec4[2](NO_JOIN, NO_JOIN), vec4[2](NO_JOIN, NO_JOIN));
+    FrostShell shell = FrostShell(float(int(vInfo.w) >> 8 * i & 255), vAway[i], normalize(point - s[i].xyz), s[i].w / depth_, vec4[2](NO_JOIN, NO_JOIN), vec3[2](vec3(0.0), vec3(0.0)));
     // Where there is no frost at all there is none in a join either; with little there is little.
     float much = smoothstep(0.0, 0.30, mix(frost_share.x, frost_share.y, ice_now.x)) * ice_now.w;
     for (int j = 0, n = 0; j < 3; ++j) {
@@ -926,7 +874,7 @@ FrostShell frostOf(int i, vec4 s[4], vec3 point, float depth_) {
         vec3 to = s[j].xyz - s[i].xyz;
         float far = max(length(to), 1e-4), meets = far / (s[i].w + s[j].w), grew = vJoins[i + j - 1] * much * smoothstep(1.03, 0.97, meets);
         shell.join[n] = vec4(uViewToWorld * (to / far), acos(clamp((far * far + s[i].w * s[i].w - s[j].w * s[j].w) / (2.0 * far * s[i].w), -1.0, 1.0)));
-        shell.grown[n] = vec4(grew, 0.22 * min(s[i].w, s[j].w) / s[i].w, vGaps[n][i], 0.41 * float((int(vInfo.w) >> 8 * i & 255) + (int(vInfo.w) >> 8 * j & 255)));
+        shell.grown[n] = vec3(grew, 0.22 * min(s[i].w, s[j].w) / s[i].w, vGaps[n][i]);
         ++n;
     }
     return shell;
@@ -1014,7 +962,7 @@ def frosted_glass(fragment: str) -> str:
     else:
         alone = "    glassStandsAt(vSphere.xyz, vExtra.x);\n"
         fragment = _put(fragment, alone, alone + "    vec3 place_ = normalize(front - vSphere.xyz);\n    frostMine = FrostShell(floor(vExtra.x * 256.0), vAway, place_, pixels, "
-                        "vec4[2](NO_JOIN, NO_JOIN), vec4[2](NO_JOIN, NO_JOIN));\n")
+                        "vec4[2](NO_JOIN, NO_JOIN), vec3[2](vec3(0.0), vec3(0.0)));\n")
         fragment = _put(fragment, "flat in vec3 vExtra;\n", "flat in vec3 vExtra;\nflat in vec3 vAway;\n")
     if "(1.0 - frostDulls) * coverage" not in fragment:
         raise ValueError("Lit Glass is held back where the glass is iced")
