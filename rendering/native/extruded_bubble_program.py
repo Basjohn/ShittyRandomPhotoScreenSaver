@@ -454,8 +454,8 @@ def program(variant: tuple) -> dict:
                         geometry=full("frame_edge"), samplers=(background,)),
                ModePass("glow_behind", qsb("eb_glow_behind.frag"), "replace", target=GLOW, viewport="allocation",
                         samplers=(PassSampler("uGlow", f"{card}.emission", filter="nearest"),))]
-    if habitat and not upscale:                              # its outlines smoothed, from the copy just taken (DLSS
-        # antialiases them under the upscale)
+    if (habitat or sheeted or lumps) and not upscale:        # the kelp's and the ice's outlines smoothed, from the copy
+        # just taken (a floe is drawn in the water's own pass, so no sample count smooths it; DLSS does under the upscale)
         passes.append(ModePass("kelp_edges", qsb("eb_kelp_edges.frag"), "replace", target=SCENE, geometry=full("kelp_edges"),
                                outputs=(PassOutput(True, replace), PassOutput(False)), samplers=(background,)))
     # Its own glow is added. What it covers of the scene it covers of the glow behind it too: the glow's alpha is

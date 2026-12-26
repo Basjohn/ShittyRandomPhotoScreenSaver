@@ -300,15 +300,20 @@ def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, d
     return common, view, {**common, "uWorldToView": _floats(world_to_view)}
 
 
+#: How much of the picture's height a bubble of the ice scene covers at most: its largest are far larger than the rest.
+ICE_WIDEST = 0.30
+
+
 def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clusters, pale: bool = True) -> tuple:
     """The shelf's bubbles as near as they may come (``extruded_bubble_shelf.held_small``), and as pale as they are far; the ice
     scene's (without ``pale``) only the first."""
-    from rendering.native.extruded_bubble_shelf import held_small, paled
+    from rendering.native.extruded_bubble_shelf import WIDEST_SEEN, held_small, paled
 
     tangent = math.tan(math.radians(0.5 * float(_own(parameters, "camera_fov")))) * float(geometry["aperture"])
     card_w, card_h = geometry.get("card_size", geometry["size"])
     turned = pose["uViewToWorld"]
     seen = {"axes": (turned[0:3], turned[3:6], turned[6:9]), "aspect": card_w / card_h}
+    seen["widest"] = WIDEST_SEEN if pale else ICE_WIDEST
     # A fused one by its first body, then what joins its bodies (its blend) by the same.
     shells = held_small(shells, pose["uEye"], tangent, **seen)
     clusters = held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(7, 11, 13, 3), **seen)
@@ -549,7 +554,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     from rendering.gl_programs.extruded_bubble_scene import (
         SPECKS_FULL, bubble_instances, cluster_instances, glint_proxies, ray_motion, ray_strength, screen_streak,
         speck_amount, wake_instances)
-    from rendering.gl_programs.extruded_bubble_ice_lumps import WAKE_GRAINS
+    from rendering.gl_programs.extruded_bubble_ice_lumps import FREE_BUBBLES, WAKE_GRAINS
     from rendering.gl_programs.steady_clock import steady
     from rendering.quick.visualizer.implementation_values import parameter
     from rendering.quick.visualizer.implementations import extruded_bubble as eb
@@ -646,7 +651,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
         "trail_instances": int(wake_count) if scene["trails"] > 0.0 else 0,
         "near_layer": 1 if shell_count or cluster_count else 0, "kelp_layout": kelp_layout(parameters),
         **lantern_values(state.lanterns, len(rows["lantern_glass"])), **ice_values(state.ice, float(state.travel)),
-        "ice_wake_grains": len(rows["ice_wakes"]) * WAKE_GRAINS, **surface_fields(parameters, state)}
+        "ice_wake_grains": (FREE_BUBBLES + len(rows["ice_wakes"]) * WAKE_GRAINS) if "dust" in iced else 0, **surface_fields(parameters, state)}
     by_name = {family.family: family for family in families}
     from widgets.spotify_visualizer.extruded_bubble_drift_log import FAMILIES
 
