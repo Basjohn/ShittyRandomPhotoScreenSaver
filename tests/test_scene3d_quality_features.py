@@ -168,6 +168,23 @@ def test_a_mode_that_declares_vrs_draws_with_it_whatever_its_render_method_is(qt
         assert str(state.parameters.get("scene3d_render_method", "Native")) == method
 
 
+@pytest.mark.parametrize("mode, feature", _members())
+def test_a_scene_that_is_drawing_follows_its_quality_features(qt_app, tmp_path, monkeypatch, mode, feature):
+    """The route builds the mode's other program when what the scene chose of it changes, though no setting of the mode does. A
+    mode it is not asked for keeps the old one until its next activation, as Concrete Rain and Extruded Bubble did."""
+    from core.settings import graphics_abilities
+    from rendering.quick.visualizer.native_route import GENERIC_MODE_SCENE_VARIANTS
+
+    monkeypatch.setattr(graphics_abilities, "ability_unmet_reason", lambda *_args, **_kwargs: "")
+    manager = _manager(tmp_path, "followed")
+    chosen = {}
+    for value in QUALITY_FEATURES[feature].choices if QUALITY_FEATURES[feature].kind == "method" else ("Off", "On"):
+        manager.set(f"scene3d.{scene3d_feature_key(mode, feature)}", value)
+        snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=_drawn_in_the_studio(mode, manager)))
+        chosen[value] = GENERIC_MODE_SCENE_VARIANTS.get(mode, lambda _snapshot: None)(snapshot)
+    assert len(set(chosen.values())) == len(chosen), chosen
+
+
 def test_a_features_default_lives_in_the_registry_and_no_tier_reads_custom():
     """Retired (Q-page): a feature never rewrites or relabels the tier, and a stored Auto reads as the default."""
     import core.settings.scene3d_quality_features as features
