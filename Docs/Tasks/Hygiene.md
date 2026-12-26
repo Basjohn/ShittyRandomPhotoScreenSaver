@@ -45,12 +45,13 @@ load session. The boxes own the status.
 
 #### Other hygiene
 
-- [ ] Cleaning, when the machine is idle (list of 25 Dec; look first, then delete). *Agents to retire* with
-  `tools/agent_handover.py --retire`, all merged (two of the four went on 26 Dec): after the operator has seen the
-  pictures `ad35516ec85ae3774` (keep `evidence/settings/alignment` of 23 Dec) and `affbda190cfe16bdf` (keep
-  `.artifacts/evidence/display/slot_preview/20261223_last`). *Remote branches:* the eight `origin/worktree-agent-*` of
-  24 Dec hold nothing main lacks (counted 25 Dec); deleting them waits for the operator's word. *Kept:*
-  `smoke-signals-sheets-draft`, `worktree-agent-ac1e7ff3132d7c9ce` and its `-smoke`. *Folders:*
+- [ ] Cleaning, when the machine is idle (list of 25 Dec; look first, then delete). *Agents' worktrees:* all merged ones
+  are gone (26 Dec); the pictures the operator has not seen lie in main's `.artifacts/evidence/settings/alignment` and
+  `.artifacts/evidence/display/slot_preview/20261223_last`. Left: the two of the dropped ice, `aa33b6eefd6bf4bb4` and
+  `a895027f0e4436cca` with `aeed89f1f1092a800`, until the ice stands, and `ab4dd8d14db3d1e3c` until the scene is in
+  main. *Remote branches:* the eight `origin/worktree-agent-*` of 24 Dec hold nothing main lacks (counted 25 Dec);
+  deleting them waits for the operator's word. *Kept:* `smoke-signals-sheets-draft`, `worktree-agent-ac1e7ff3132d7c9ce`
+  and its `-smoke`. *Folders:*
   `D:/Temp/Scratch/SRPSS/worktrees/{oldtree,lanterns,agent-a12b4da89f70dccd8,agent-a20ea0d05e62b460b,agent-ac48b7722e77ba154}`,
   `D:/Temp/Scratch/SRPSS/audio_core`, `release/native_spike`, on Debian `~/SRPSS-testing/{health,vulkan}-20261220`. What
   went on 25 Dec, 323 GB, stands in `.artifacts/cleanup/20261225_receipt.json` and `20261225_fast_proof_receipt.json`: a
