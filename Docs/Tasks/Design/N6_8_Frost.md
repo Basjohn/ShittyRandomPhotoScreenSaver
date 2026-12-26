@@ -436,8 +436,10 @@ deep water between them. The far floes under the sun are flat, faint patches. Th
 thinner edges that glow. The strongest glints on the water are still flat, like scraps of paper. Some floes' lines are a
 little like a web, and one end at the left at 28 s has upright stripes. Edges are ragged by a pixel at 1080. The shafts
 begin under the ceiling and not at the openings by the sun. The lumps carry their net at one strength all over; a trail
-that passes before another lump lies on that one's face. Under the whole-scene upscale the lumps' own motion is not told
-to it. Break-up and the preset are still to come.
+that passes before another lump lies on that one's face. Under the whole-scene upscale neither the lumps' nor the floes'
+own motion is told to it, so both may smear with DLSS or FSR (read by the code's auditor, not seen). One lump grows a
+stretched, glassy neck (back view at 28 s, 1470-1540 x 760-835). Two values go to the card and nobody reads them:
+`SHEET_DEEP` in `ice_sheet` and the snow in the light map's last channel. Break-up and the preset are still to come.
 
 ## Demonstration 7 · Ice chunks below the surface
 
