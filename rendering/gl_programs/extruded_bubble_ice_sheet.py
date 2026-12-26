@@ -348,8 +348,10 @@ float iceColumns(vec3 ray, vec3 rayOrigin, float jitter) {
         vec2 entered = meet.xz + (p.xz - meet.xz) * RISE / (RISE + below);
         vec4 light = sheetLight(entered);
         float beam = mix(light.r, light.g, 0.75 * smoothstep(2.0, 15.0, below)), over = max(beam - 0.72 * light.b - 0.12, 0.0) * 1.5;
-        // The moving water over a lead breaks its light into parts that wander.
-        float parts = 0.45 + 1.1 * skyNoise2(entered * 1.5, vec2(0.10, -0.06), uTime, 971u) * skyNoise2(entered * 4.3, vec2(-0.13, 0.11), uTime, 973u) * 2.0;
+        // The moving water over a lead gathers its light into many fine shafts that wander, with dark water between them: a wide
+        // lead is no one beam.
+        float fine = skyNoise2(entered * 5.6, vec2(-0.13, 0.11), uTime, 973u), many = skyNoise2(entered * 2.3, vec2(0.10, -0.06), uTime, 971u);
+        float parts = 0.10 + 2.6 * smoothstep(0.42, 0.86, 0.55 * many + 0.45 * fine) + 0.35 * many * many;
 #ifdef KELP_LIGHT_GRID
         over *= textureLod(uKelpShade, shadeAt(p, uLightPlace.xyz), 0.0).r;
 #endif
@@ -426,7 +428,7 @@ def iced_water(fragment: str) -> str:
 
 def iced_shafts(fragment: str) -> str:
     """The shafts' text with the light let through by the sheet, under a light with a place and the far sun."""
-    fragment = _put(fragment, "        FragColor = vec4(placedShafts(ray, rayOrigin) * murk *", "        FragColor = vec4((0.17 * placedShafts(ray, rayOrigin) + 0.30 * iceColumns(ray, rayOrigin, jitter)) * murk *")
+    fragment = _put(fragment, "        FragColor = vec4(placedShafts(ray, rayOrigin) * murk *", "        FragColor = vec4((0.26 * placedShafts(ray, rayOrigin) + 0.30 * iceColumns(ray, rayOrigin, jitter)) * murk *")
     fragment = _put(fragment, "const float SCENE_SIDE_SCATTER", _COLUMNS_GLSL + "const float SCENE_SIDE_SCATTER")
     placed = "sheetOpen(raysMeet().xz + (p.xz - raysMeet().xz) * (uLightPlace.y - uShaftY) / max(uLightPlace.y - p.y, 0.5), uShaftY - p.y)"
     fragment = _put(fragment, "const int PLACED_LINES = 72;", _SHEET_PLACE_GLSL + _SHEET_OPEN_GLSL + "const int PLACED_LINES = 72;")
