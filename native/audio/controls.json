@@ -1554,6 +1554,20 @@
     "test": "a_computer_without_a_device_says_why_and_takes_the_first_that_comes"
   },
   {
+    "name": "search that learns: a jump has to give what was there before",
+    "file": "tests/support.h",
+    "code": "trial.wrong = unlike(*track, straight, isAll, got, first);",
+    "without": "unlike(*track, straight, isAll, got, first);",
+    "test": "a_jump_that_gives_another_sound_than_the_straight_way_is_told"
+  },
+  {
+    "name": "search that learns: whoever is stopped has to stop",
+    "file": "tests/search/stopped.h",
+    "code": "if (late > most)",
+    "without": "if (late > most + 1e9)",
+    "test": "a_song_that_goes_on_when_nobody_wants_it_any_more_is_told"
+  },
+  {
     "name": "listing: only a workflow starts it",
     "file": "tests/listing/guard.h",
     "code": "if (computer.actions != \"true\")",

@@ -10,7 +10,7 @@
 using namespace srpss_audio;
 using namespace test;
 
-#ifdef __SANITIZE_ADDRESS__
+#ifdef SRPSS_AUDIO_CHECKER
 // libvorbis's encoder loses one description of itself when it is set up for six channels (vorbisenc.c writes a second one
 // over it). It is only in the tests, so the memory checker is told to let this one function pass.
 extern "C" __attribute__((visibility("default"))) const char *__lsan_default_suppressions()
@@ -25,6 +25,7 @@ struct VorbisOptions {
     float quality = 0.4f;
     int64_t moved = 0; // added to every page's count: below 0, the beginning is to be dropped
     std::vector<std::string> notes = {};
+    size_t title = 70000; // letters: longer than a page
 };
 
 Bytes encode(const Sound &sound, const VorbisOptions &options = {})
@@ -36,7 +37,7 @@ Bytes encode(const Sound &sound, const VorbisOptions &options = {})
     vorbis_info_init(&info);
     CHECK_SAME(vorbis_encode_init_vbr(&info, long(sound.channels), long(sound.rate), options.quality), 0);
     vorbis_comment_init(&comment);
-    vorbis_comment_add_tag(&comment, "TITLE", std::string(70000, 't').c_str()); // longer than a page
+    vorbis_comment_add_tag(&comment, "TITLE", std::string(options.title, 't').c_str());
     for (const std::string &note : options.notes)
         vorbis_comment_add(&comment, note.c_str());
     CHECK_SAME(vorbis_analysis_init(&dsp, &info), 0);
@@ -85,7 +86,7 @@ Bytes encode(const Sound &sound, const VorbisOptions &options = {})
 }
 
 const AddFileKind vorbisFiles({ "Vorbis", [](const Sound &sound, const std::vector<std::string> &notes) {
-    return encode(sound, { .notes = notes });
+    return encode(sound, { .notes = notes, .title = 10 });
 }, false });
 
 struct Source {
@@ -232,5 +233,5 @@ TEST(ogg_a_page_that_counts_to_where_no_recording_is_counts_nothing)
 TEST(vorbis_broken_files_harm_nobody)
 {
     survive(encode(makeSound(44100, 2, 16, 9000)), 12000, mendPages);
-    survive(encode(makeSound(48000, 6, 16, 5000), { .quality = 0.1f }), 8000, mendPages);
+    survive(encode(makeSound(48000, 6, 16, 5000), { .quality = 0.1f, .title = 10 }), 8000, mendPages);
 }

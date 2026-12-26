@@ -3,8 +3,7 @@
 #include <FLAC/stream_encoder.h>
 
 #include "../src/containers/flac_header.h"
-#include "flac_frames.h"
-#include "ogg.h"
+#include "mend.h"
 #include "tags.h"
 
 using namespace srpss_audio;
@@ -175,10 +174,39 @@ std::vector<Mark> frameMarks(const Bytes &file)
     return marks;
 }
 
+// The same frames in Ogg, each on a page of its own.
+Bytes inOgg(const Bytes &plain)
+{
+    Writer head;
+    head.le(0x7F, 1).text("FLAC").le(1, 1).le(0, 1).be(1, 2).text("fLaC").be(0x00000022, 4);
+    head.bytes(Bytes(plain.begin() + 8, plain.begin() + 8 + ptrdiff_t(kFlacInfoBytes)));
+    OggWriter ogg(3);
+    ogg.packet(head.data);
+    Bytes file = ogg.pages(true);
+    ogg.packet({ 0x84, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0 }); // empty comments, the last block
+    append(file, ogg.pages(true));
+    const std::vector<Piece> pieces = framesOf(plain);
+    int64_t place = 0;
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        place += pieces[i].head.samples;
+        ogg.packet(pieces[i].data, place, i + 1 == pieces.size());
+        append(file, ogg.pages(true));
+    }
+    return file;
+}
+
 const AddFileKind flacFiles({ "FLAC", [](const Sound &sound, const std::vector<std::string> &notes) {
     Bytes file = encode(sound);
-    const Bytes text = vorbisComments(notes), block = Writer().be(4, 1).be(text.size(), 3).bytes(text).data;
-    file.insert(file.begin() + 42, block.begin(), block.end()); // behind the first one, which every file has
+    Notes others;
+    Writer blocks;
+    for (const std::string &note : notes)
+        if (const auto [name, picture] = halves(note); name == kCover)
+            blocks.be(6, 1).be(pictureBlock(picture).size(), 3).bytes(pictureBlock(picture));
+        else
+            others.push_back(note);
+    const Bytes text = vorbisComments(others);
+    blocks.be(4, 1).be(text.size(), 3).bytes(text);
+    file.insert(file.begin() + 42, blocks.data.begin(), blocks.data.end()); // behind the first one, which every file has
     return file;
 } });
 
@@ -603,22 +631,7 @@ TEST(flac_inside_ogg)
     for (const uint32_t bits : { 16u, 24u }) {
         const Case at(std::to_string(bits) + " bit");
         const Sound sound = makeSound(bits == 16 ? 44100 : 192000, bits == 16 ? 2 : 6, bits, 70000);
-        const Bytes plain = encode(sound);
-        Writer head;
-        head.le(0x7F, 1).text("FLAC").le(1, 1).le(0, 1).be(1, 2).text("fLaC").be(0x00000022, 4);
-        head.bytes(Bytes(plain.begin() + 8, plain.begin() + 8 + ptrdiff_t(kFlacInfoBytes)));
-        OggWriter ogg(3);
-        ogg.packet(head.data);
-        Bytes file = ogg.pages(true);
-        ogg.packet({ 0x84, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0 }); // empty comments, the last block
-        append(file, ogg.pages(true));
-        const std::vector<Piece> pieces = framesOf(plain);
-        int64_t place = 0;
-        for (size_t i = 0; i < pieces.size(); ++i) {
-            place += pieces[i].head.samples;
-            ogg.packet(pieces[i].data, place, i + 1 == pieces.size());
-            append(file, ogg.pages(true));
-        }
+        const Bytes file = inOgg(encode(sound));
         proveExact(file, sound.format(), sound.stored());
         proveCuts(file, sound.stored(), 20);
         const std::vector<Mark> marks = marksOf(file);
@@ -632,4 +645,6 @@ TEST(flac_broken_files_harm_nobody)
     const Sound sound = makeSound(44100, 2, 16, 12000);
     survive(encode(sound, { .blockSize = 1152, .seekEvery = 2000 }), 14000, mendFlac);
     survive(encode(makeSound(48000, 3, 24, 9000)), 10000, mendFlac);
+    survive(inOgg(encode(makeSound(44100, 2, 16, 5000), { .blockSize = 1152 })), 7000, mendFlacInPages);
+    survive(makeChangingFlac({ makeSound(44100, 2, 16, 3000), makeSound(48000, 1, 16, 3000, 2) }), 7000, mendFlac);
 }

@@ -6,8 +6,9 @@
 
 namespace test {
 
-// Notes are written NAME=text everywhere here.
+// Notes are written NAME=text everywhere here. The one called COVER is a picture, which every format keeps in its own way.
 using Notes = std::vector<std::string>;
+constexpr const char *kCover = "COVER";
 
 inline std::pair<std::string, std::string> halves(const std::string &note)
 {
@@ -15,13 +16,22 @@ inline std::pair<std::string, std::string> halves(const std::string &note)
     return { note.substr(0, sign), note.substr(sign + 1) };
 }
 
-// Vorbis' comments, as FLAC, Opus and Vorbis have them.
+// A picture as FLAC has it: what it shows (3: the front), its kind, a word about it, its size, colours, itself.
+inline Bytes pictureBlock(const std::string &picture)
+{
+    return Writer().be(3, 4).be(10, 4).text("image/jpeg").be(0, 4).be(8, 4).be(8, 4).be(24, 4).be(0, 4).be(picture.size(), 4).text(picture).data;
+}
+
+// Vorbis' comments, as FLAC, Opus and Vorbis have them. A picture is written in letters here; which ones does not matter.
 inline Bytes vorbisComments(const Notes &notes)
 {
     Writer out;
     out.le(4, 4).text("test").le(notes.size(), 4);
-    for (const std::string &note : notes)
-        out.le(note.size(), 4).text(note);
+    for (const std::string &note : notes) {
+        const auto [name, text] = halves(note);
+        const std::string whole = name == kCover ? "METADATA_BLOCK_PICTURE=" + text : note;
+        out.le(whole.size(), 4).text(whole);
+    }
     return out.data;
 }
 
@@ -33,7 +43,10 @@ inline Bytes apeTag(const Notes &notes)
     Writer items;
     for (const std::string &note : notes) {
         const auto [name, text] = halves(note);
-        items.le(text.size(), 4).le(0, 4).text(name).le(0, 1).text(text);
+        if (name == kCover) // no text but bytes, with a file's name in front
+            items.le(text.size() + 10, 4).le(2, 4).text("Cover Art (Front)").le(0, 1).text("cover.jpg").le(0, 1).text(text);
+        else
+            items.le(text.size(), 4).le(0, 4).text(name).le(0, 1).text(text);
     }
     const auto edge = [&](uint32_t flags) {
         Writer out;
@@ -61,6 +74,8 @@ inline Bytes safe32(uint64_t value) // four times seven bits
 inline Id3Frame textFrame(const std::string &note, const std::string &name = "TXXX")
 {
     const auto [called, text] = halves(note);
+    if (called == kCover)
+        return { "APIC", Writer().le(0, 1).text("image/jpeg").le(0, 1).le(3, 1).le(0, 1).text(text).data };
     return { name, Writer().le(0, 1).text(called).le(0, 1).text(text).data };
 }
 

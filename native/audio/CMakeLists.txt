@@ -11,6 +11,7 @@ endif()
 
 set(SRPSS_AUDIO_LIBRARIES "" CACHE PATH "The folder libraries.py has filled")
 option(SRPSS_AUDIO_MEMORY_CHECKED "Tests only, stopping at the first bad memory access (gcc)" OFF)
+option(SRPSS_AUDIO_SEARCH "The search that learns as well, with SRPSS_AUDIO_MEMORY_CHECKED (clang, Linux)" OFF)
 option(SRPSS_AUDIO_NULL_SINK "The null-sink program as well. For the workflow on GitHub's own Linux machines only" OFF)
 option(SRPSS_AUDIO_LISTING "The listing program as well. For the workflow on GitHub's own Windows machines only" OFF)
 option(SRPSS_AUDIO_LISTENER "The test player's own module as well. For the workflow only" OFF)
@@ -36,6 +37,9 @@ else()
     if(SRPSS_AUDIO_MEMORY_CHECKED)
         list(APPEND _options -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
         add_link_options(-fsanitize=address,undefined)
+    endif()
+    if(SRPSS_AUDIO_SEARCH)
+        list(APPEND _options -fsanitize=fuzzer-no-link -gline-tables-only) # it is told which code a file has reached
     endif()
 endif()
 
@@ -237,6 +241,20 @@ target_link_libraries(srpss_audio_tests PRIVATE srpss_audio alac ape lame mpg123
 # A recorded sound of the program's own, next to all the computed ones.
 target_compile_definitions(srpss_audio_tests PRIVATE
     SRPSS_AUDIO_RECORDED="${CMAKE_CURRENT_SOURCE_DIR}/../../resources/jedimodeyall.mp3")
+
+# The search that learns: libFuzzer asks this program of file after file (tests/search/main.cpp, search.py).
+if(SRPSS_AUDIO_SEARCH)
+    if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR NOT SRPSS_AUDIO_MEMORY_CHECKED)
+        message(FATAL_ERROR "The search is built by clang and with SRPSS_AUDIO_MEMORY_CHECKED")
+    endif()
+    add_executable(srpss_audio_search
+        tests/harness.cpp
+        tests/search/main.cpp
+        tests/unpack.cpp)
+    target_compile_options(srpss_audio_search PRIVATE ${_options})
+    target_link_options(srpss_audio_search PRIVATE -fsanitize=fuzzer)
+    target_link_libraries(srpss_audio_search PRIVATE srpss_audio ogg)
+endif()
 
 # The whole player on a sound server that leads nowhere. It refuses to run anywhere but on GitHub's own Linux machines
 # (tests/null_sink/guard.h), and here it is not even built anywhere else.
