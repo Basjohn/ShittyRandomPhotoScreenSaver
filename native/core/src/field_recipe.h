@@ -149,6 +149,7 @@ private:
         RhiOwned<QRhiShaderResourceBindings> layout;
     };
     bool ensurePlaceholders(QRhi *rhi, QString *error);
+    QRhiComputePipeline *held(quint64 shape) const;
     QRhiComputePipeline *pipelineFor(QRhi *rhi, const FieldRecipe &recipe, const FieldDispatch &d, QString *error);
     void releasePipes();
 
