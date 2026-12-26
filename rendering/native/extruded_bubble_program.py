@@ -139,6 +139,12 @@ def ice_fields() -> list[str]:
     return [*ICE_FIELDS, "frost_step"]
 
 
+def _unread_ice(frost: bool, sheet: bool, lumps: bool) -> list[str]:
+    """Those of them no part of the ice that is drawn reads."""
+    read = ({"ice_now"} if frost or sheet or lumps else set()) | ({"frost_step"} if frost or sheet else set()) | ({"ice_drift"} if lumps else set())
+    return [name for name in ice_fields() if name not in read]
+
+
 def _frost(pack) -> tuple[list, list, list, tuple]:
     """Shell frost (``rendering.gl_programs.extruded_bubble_frost``): the entries that grow it and lay out its maps, in this
     order, each a part at the record's step (``FROST_WORK``) and none after the last; their buffers and images, and what the
@@ -178,6 +184,16 @@ def _sheet(pack) -> tuple:
     entry = ComputePass("sheet_map", pack("eb_sheet_map.comp"), groups=(size[0] // 8, size[1] // 8 // sheet.SHEET_PARTS, 1), trigger="frost_step",
                         bindings=(ComputeBinding("uSheetOut", name, "image", "write"),))
     return entry, StorageImage(name, size, texels), (PassSampler(sheet.SHEET_SAMPLER, name, filter="linear", wrap="repeat"),)
+
+
+def _lumps(pack, replace, light, shafts):
+    """The drifting ice's one draw (``rendering.gl_programs.extruded_bubble_ice_lumps``), into the scene after the water."""
+    from rendering.gl_programs.extruded_bubble_ice_lumps import LUMPS, LUMP_VERTICES
+    from rendering.native.mode import ModePass, PassGeometry, PassOutput
+
+    return ModePass("ice_lumps", pack("eb_lumps.frag"), "replace", target=SCENE, samplers=(shafts,),
+                    outputs=(PassOutput(True, replace), PassOutput(True, light)), depth_test="less", depth_write=True,
+                    geometry=PassGeometry(pack("eb_lumps.vert"), vertices=LUMP_VERTICES, instances=LUMPS))
 
 
 def _lanterns(pack, light, card: str, habitat: bool) -> tuple:
@@ -392,6 +408,8 @@ def program(variant: tuple) -> dict:
                         samplers=(PassSampler("uSource", f"{SHAFTS_A}.colour", **linear),)),
                ModePass("blur_y", qsb("eb_blur.frag"), "replace", target=SHAFTS_A, geometry=full("blur"),
                         samplers=(PassSampler("uSource", f"{SHAFTS_B}.colour", **linear),))]
+    lumps = [_lumps(qsb, replace, light, shafts)] if "lumps" in flags else []
+    solid = habitat or bool(lumps)                           # what is drawn after it is tested against what stands there
     # The scene: colour replaced and emission added (``SceneTarget.emission_writes``); the scope leaves the depth test
     # off, so neither the backdrop nor the specks write depth. The Kelp Habitat alone does: with it drawn the backdrop
     # and the specks are tested against it, as the glass always is.
@@ -401,11 +419,12 @@ def program(variant: tuple) -> dict:
                         outputs=(PassOutput(True, replace), PassOutput(True, light)),
                         geometry=full(f"{ice}backdrop" if shelf is None else "shelf_backdrop"),
                         samplers=(shafts, *sheeted), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
+               *lumps,
                *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss",
                                  None if not habitat else "kelp" if shelf is None else "shelf") if upscale else ()),
                ModePass("specks", qsb("eb_specks.frag"), light, target=card,
                         outputs=(PassOutput(True, light), PassOutput(True, light)),
-                        depth_test="less" if habitat else None,
+                        depth_test="less" if solid else None,
                         geometry=PassGeometry(qsb(f"eb_specks{glow}.vert"), topology="triangle_strip", vertices=4,
                                               instances="speck_count",
                                               storage=(("EbMaterialDrift", DRIFT_OUT), *lit))),
@@ -503,7 +522,7 @@ def program(variant: tuple) -> dict:
     streams += lantern_streams
     # The window's first serial travels for the route's own checks (``DriftRecordProjector``); no pass reads it.
     return {"passes": passes, "targets": targets, "streams": streams, "buffers": buffers, "images": images,
-            "unread": ["drift_first_step"] + ([] if habitat else habitat_fields()) + ([] if lit else lantern_fields()) + ([] if frosted or sheeted else ice_fields())
+            "unread": ["drift_first_step"] + ([] if habitat else habitat_fields()) + ([] if lit else lantern_fields()) + _unread_ice(bool(frosted), bool(sheeted), bool(lumps))
             + (["near_layer"] if clear else []) + ([] if shelf is not None else [SURFACE_FIELD])}
 
 

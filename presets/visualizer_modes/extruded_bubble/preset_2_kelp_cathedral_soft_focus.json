@@ -163,6 +163,11 @@
                     255
                 ],
                 "extruded_bubble_ice_sheet": 0.0,
+                "extruded_bubble_ice_chunks": [
+                    0.0,
+                    0.0
+                ],
+                "extruded_bubble_chunk_rotation": 1.0,
                 "extruded_bubble_kelp_leaf_size": 1.0,
                 "extruded_bubble_kelp_slopes": 1.0,
                 "extruded_bubble_large_bubbles": [

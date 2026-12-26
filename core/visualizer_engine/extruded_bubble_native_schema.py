@@ -419,15 +419,15 @@ class DriftStream:
 # frost is drawn the bubbles' rows say which way each is turned from the light and how far its joins have frozen. Version 9:
 # how far the beads, the snow and the specks have come is a ``steady_clock``'s two numbers. Version 10: so is how far the
 # surface has gone and the kelp's sway, whose phase is a field of its own. Version 11: so are the scene's time, the
-# wakes' and the shimmer. Version 12: so is how far the lanterns' chains have swum. A change to the fields or the layout
-# is a new version.
+# wakes' and the shimmer. Version 12: so is how far the lanterns' chains have swum. Version 13 (N6.8): how far the drifting ice
+# has come and turned. A change to the fields or the layout is a new version.
 
 from core.visualizer_engine.native_schema import (  # noqa: E402
     NativeLayout, NativeSchema, native_schema_id, validate_record_head)
 from core.visualizer_engine.packet_abi import MODE_CODES  # noqa: E402
 
 MODE_ID = "extruded_bubble"
-VERSION = 12
+VERSION = 13
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647

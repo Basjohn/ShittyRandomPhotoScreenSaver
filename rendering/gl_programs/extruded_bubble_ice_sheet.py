@@ -14,6 +14,7 @@ Ice Sheet moves where a floe ends, so the floes grow out of the water and shrink
 from __future__ import annotations
 
 from core.extruded_ice import FROST_STEPS
+from rendering.gl_programs.extruded_bubble_ice_body import ICE_BODY_GLSL
 from rendering.gl_programs.scene3d_sky import SCENE3D_SKY_GLSL
 
 SHEET_SIDE, SHEET_SPAN = 2048, 48.0
@@ -71,7 +72,8 @@ vec2 floes(vec2 at) {
         vec2 off = points[k] - 0.5 * SPAN;
         off -= SPAN * round(off / SPAN);
         cells[k] = ((c % PLATES) + PLATES) % PLATES;
-        here[k] = length(off) > 6.4 && chance(c, PLATES, 613u) > 0.12;
+        // The farther from the gap, the more open water.
+        here[k] = length(off) > 6.0 && chance(c, PLATES, 613u) > 0.05 + 0.80 * smoothstep(9.0, 19.0, length(off));
     }
     vec2 best = vec2(-9.0, 0.0);
     for (int i = 0; i < 25; ++i) {
@@ -91,18 +93,13 @@ vec2 floes(vec2 at) {
 }
 void place(ivec2 texel) {
     vec2 uv = (vec2(texel) + 0.5) / vec2(imageSize(uSheetOut)), at = uv * SPAN;
-    vec2 torn = at + 1.5 * swayed(uv, 11, 631u) + 0.6 * swayed(uv, 27, 633u);
+    vec2 torn = at + 2.0 * swayed(uv, 11, 631u) + 0.9 * swayed(uv, 27, 633u);
     vec2 floe = floes(torn);
     ivec2 whose;
     // Melt has hollowed the underside: dimples with worn cusps between them, small ones in large ones.
     vec2 bent = uv + (0.55 * swayed(uv, 37, 641u) + 0.20 * swayed(uv, 90, 643u)) / SPAN;
     vec2 large = strewn(bent, 30, 645u, whose), small = strewn(bent + 0.11, 72, 647u, whose), least = strewn(bent + 0.23, 160, 649u, whose);
     float field = floe.x + 0.75 * (0.45 - large.x) + 0.26 * (0.45 - small.x), thick = mix(0.45, 1.0, floe.y);
-    // What broke off drifts in the gaps, thin; the open heart of the large gap stays open.
-    vec2 off = at - 0.5 * SPAN;
-    vec2 brash = strewn(uv + 0.6 * swayed(uv, 60, 651u) / SPAN, 34, 653u, whose);
-    float bit = chance(whose, 34, 655u) > 0.84 && length(off) > 4.6 ? 0.16 + 0.42 * chance(whose, 34, 656u) - brash.x * SPAN / 34.0 : -9.0;
-    if (bit > field) { field = bit; thick = 0.42; }
     float relief = 0.50 * large.x * large.x * 1.6 + 0.34 * small.x * small.x * 1.6 + 0.16 * least.x * least.x * 1.6;
     relief = clamp(mix(relief, sway(uv, 17, 661u), 0.22), 0.0, 1.0);
     // The light that waves have gathered, caught under the skin: a net of fine threads.
@@ -169,23 +166,32 @@ vec4 sheetSeen(vec3 ray, vec3 from, float whole, float footprint, vec3 medium) {
     float dz = sheetHangs(sheetAt(at + vec2(0.0, e))) - sheetHangs(sheetAt(at - vec2(0.0, e)));
     vec3 n = normalize(vec3(-dx, -2.0 * e, -dz));
     vec2 toGap = sheetMiddle() - at;
-    float away = length(toGap), lies = exp(-away * away / 190.0);
-    vec3 white = mix(uSkyTint, vec3(1.0), 0.80), blue = mix(uSkyTint, uShaftColour, 0.6) * vec3(0.22, 0.80, 1.05);
-    // Daylight that comes down through the floe: white where it is thin, deep blue-green where it is thick, more of it in
-    // the worn cusps than in the hollows between them.
-    float through = exp(-1.5 * hangs), cusp = mix(0.45, 1.5, smoothstep(0.10, 0.75, map.y));
-    vec3 light = mix(blue * 0.22, white, through * through) * (0.10 + 1.30 * through) * cusp * (0.12 + 0.95 * lies);
-    // The gap's light on what faces it: the walls and the cusps' own sides, not the flat of the underside.
-    float faces = clamp(dot(n, normalize(vec3(toGap.x, -0.10 * away, toGap.y))), 0.0, 1.0);
-    light += mix(blue, white, 0.65) * faces * (0.10 + 1.60 * exp(-away / 7.5));
-    // The threads of light under its skin, at two depths, stronger in a loud passage.
-    vec3 inside = refract(ray, n, 1.0 / 1.12);
-    vec2 slip = inside.xz / max(abs(inside.y), 0.35);
-    float net = sheetAt(at + slip * 0.10).z + 0.6 * sheetAt(at + slip * 0.42 + 3.1).z;
-    light += mix(white, blue, 0.30) * net * (0.05 + 1.75 * lies * lies) * (0.60 + 0.30 * ice_now.x + 0.10 * ice_now.y);
-    // Its skin mirrors the water where it is seen along it.
-    light += medium * (0.12 + 0.8 * pow(1.0 - clamp(-dot(ray, n), 0.0, 1.0), 3.0));
-    float distance_ = uLightPlace.w > 0.0 ? s * (0.12 + 0.026 * s) : s;
+    float away = length(toGap);
+    vec2 gapWay = toGap / max(away, 1e-3);
+    // The sun over the ice, the most round the gap; and how far it is from here to open water on the gap's side.
+    float sunlit = uLightPlace.w > 0.0 ? 0.03 + 1.10 * exp(-away * away / 85.0) + 0.42 * exp(-away / 8.0) : 0.55;
+    float slope = map.x - sheetAt(at + gapWay * 0.25).x, aside = map.x / clamp(slope * 4.0, 0.12, 1.0);
+    vec3 sun = mix(uSkyTint, vec3(1.0), 0.86) * sunlit;
+    // Along the ray inside: light come down from above, or in by the side, met by milk and by the bright threads.
+    vec3 inside = refract(ray, n, 1.0 / 1.10), light = vec3(0.0);
+    float rest = hangs / max(inside.y, 0.30), kept = 1.0;
+    for (int i = 0; i < 4; ++i) {
+        float gone = (float(i) + 0.4) / 4.0 * min(rest, 2.6), over = max(hangs - inside.y * gone, 0.0);
+        vec4 there = sheetAt(at + inside.xz * gone);
+        float held = 1.0 - exp(-(0.30 + 0.75 * there.y + 9.0 * there.z * there.z * (0.65 + 0.25 * ice_now.x + 0.10 * ice_now.y)) * min(rest, 2.6) * 0.25);
+        light += (iceGlows(sun, over * 1.15, gone * 0.8, kept * held) + 0.8 * iceGlows(sun, max(aside, 0.0) * 1.0 + 0.1, gone * 0.8, kept * held)) * 1.30;
+        kept *= 1.0 - held;
+    }
+    // What is thin lets the bright sky itself through.
+    light += sun * 1.5 * iceThrough(rest * 0.85) * kept * smoothstep(-0.05, 0.4, ray.y);
+    // Worn cusps stand in the light, the hollows between them in their own dark; and the threads the waves have gathered.
+    light *= mix(0.42, 1.45, smoothstep(0.08, 0.70, map.y));
+    float threads = sheetAt(at + inside.xz * 0.12).z;
+    light += sun * iceThrough(0.35 + 0.35 * hangs) * threads * threads * (0.50 + 0.25 * ice_now.x + 0.10 * ice_now.y);
+    // Its skin only helps: what faces the gap, and the water mirrored where it is seen along it.
+    light += sun * iceThrough(0.25) * 0.42 * clamp(dot(n, normalize(vec3(gapWay.x, -0.10, gapWay.y))), 0.0, 1.0);
+    light += medium * (0.10 + 0.6 * pow(1.0 - clamp(-dot(ray, n), 0.0, 1.0), 4.0));
+    float distance_ = uLightPlace.w > 0.0 ? s * (0.09 + 0.024 * s) : s;
     return vec4(waterMedium(light * uSurfaceGain, distance_, mix(uAbsorb, vec3(dot(uAbsorb, vec3(1.0 / 3.0))), uLightPlace.w > 0.0 ? 0.65 : 0.0), medium), clamp(map.x / (1.5 * footprint), 0.0, 1.0));
 }
 """
@@ -208,7 +214,7 @@ def _put(text: str, old: str, new: str) -> str:
 def iced_water(fragment: str) -> str:
     """A water text (the backdrop's, or the bubbles' cube's) with the sheet over it."""
     fragment = _put(fragment, "vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {",
-                    _SHEET_PLACE_GLSL + _SHEET_SEEN_GLSL + "vec3 openWater(vec3 ray, vec3 rayOrigin, float detail, float shafts, out vec4 ice) {\n    ice = vec4(0.0);")
+                    _SHEET_PLACE_GLSL + ICE_BODY_GLSL + _SHEET_SEEN_GLSL + "vec3 openWater(vec3 ray, vec3 rayOrigin, float detail, float shafts, out vec4 ice) {\n    ice = vec4(0.0);")
     fragment = _put(fragment, "    if (ray.y <= 0.015) return medium;\n",
                     "    if (ray.y <= 0.015) return medium;\n    ice = sheetSeen(ray, rayOrigin, distance_, footprint, medium);\n    if (ice.a >= 1.0) return ice.rgb;\n")
     end = "vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65), medium);         // toward grey, as the kelp is seen\n}\n"
