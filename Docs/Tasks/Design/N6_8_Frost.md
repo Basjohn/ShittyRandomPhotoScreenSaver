@@ -44,7 +44,7 @@ between; idle is slow.
 ## Handover
 
 For a builder who has never seen this work. The first part, frost on the bubbles, is built and sits behind the Ice
-switch, off in every preset. How it works: [as built](#shell-frost-as-built). The sheet, the lumps and their dust stand
+switch, on in Ice Passage alone. How it works: [as built](#shell-frost-as-built). The sheet, the lumps and their dust stand
 as a candidate: [the scene as built](#the-scene-as-built-rough).
 
 **The ice ceiling, where it stands (26 Dec, ninth round).** It is floes drawn with mesh shaders, no longer a closed
@@ -52,7 +52,7 @@ cover in the water's own text. How it works: [the scene as built](#the-scene-as-
 there: "Ice lacks translucency and proper light diffusion, is not broken up in any areas, is too patterned and does not
 feel like genuine geometry floating on the surface"; then "Yes the sun does not just suddenly stop existing, it exists
 on the whole surface, just brighter at points"; then of a later look "is already a positive improvement". Not accepted
-yet: `[~]`, off in every preset. The operator on this round's pictures: generally the right direction; the light on the
+yet: `[~]`, on in Ice Passage alone. The operator on this round's pictures: generally the right direction; the light on the
 surface and the floating pieces are good and stay as they are; the film on the bubbles lay on wrong sides, mended since
 (the side that freezes, below).
 
@@ -596,14 +596,39 @@ was to them not perfect and the right direction.
   everything drifts slowly and nothing stands still. The floes' light is closed and does not take part.
 - **Not in it:** the chunks' break-up and standing crystals; they may follow when the preset stands.
 
-- [ ] **There is no ice preset yet** (26 Dec): none of the twelve shipped ones uses the ice. Every picture so far is a
-  test look, `.artifacts/handover/ice_tools/ice_passage.json` (local). The preset starts from its values.
-- [ ] **A bubble's trail has no tail.** The operator noticed it (26 Dec): behind the bubbles lies Ice Dust alone, for
-  the test look has Wake Trails, which draws the usual tail with its fine strands, at 0. Both can be on together and
-  nobody has looked at that yet. Try a faint tail under the dust, beside the mock.
-- [ ] Fill the picture by number and by spread in the middle distance. No value of this preset may bring a bubble near
+- [~] **The preset: Ice Passage, slot 13** (26 Dec, round one, not yet judged), made of values. It began from the test
+  look (`.artifacts/handover/ice_tools/ice_passage.json`, local). More and smaller bubbles in the middle distance, a
+  slower stream, softer beats, thin tails. Haze stays 0 and Light Rays at .05 to .25: more of either whitens the
+  surface.
+  - *The surface is the test look's:* floes without bubbles in five views at 12 and 28 s, no fifth of it more than .9 of
+    255 apart, the share over 235 within .01 %.
+  - *What the music shows,* on recorded songs, rest to loud: the stream .23 to 1.71 of its pace; a large bubble .54 to
+    1.39 of its size, a small one .67 to 1.63; the shafts .05 to .18; the ice from bare to about two thirds of its range
+    within some 8 s, and slowly back after the player stops. *Not to be seen:* Particles (.03 to .12), and the number of
+    bubbles, which follows the passage only over tens of seconds since they live long. Once it plays, a soft song and a
+    loud one lie close together (passage about .56 and .64), for the level is evened out: the plain steps are silence,
+    the song's start and the stop.
+  - *Strobe,* the loudest 10 s at 30 pictures a second: no area of a hundredth turns by more than a fifth more than
+    once; the ceiling changes by at most 10 % and none of its points turns more than twice a second. A song that sets in
+    after silence changes one area by 79 %, once: the large bubble's swell.
+  - *Cost* at 4K, 2,775 MHz: 6.1 ms with ice, 3.9 without, so all ice 2.2 (limit 2.5); the tails about .1.
+  - *Short, worst first:* two large bubbles can lie over one another before the sun, and then neither leads; behind some
+    large bubbles the dust runs along the stream and the tail along the bubble's own past way, a little apart; the water
+    is paler and the shafts softer than the mock's.
+  - *Pictures:* `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_ice_passage_one/`, `1_beside.png` first.
+- [~] **A bubble's trail has its tail under the dust.** Wake Trails sets both how many bubbles have one and how strong
+  it is, so no value gives many faint ones, and the usual tail is a sheet of glass with hard walls. In a scene with Ice
+  Dust it is drawn from the same text without walls (`tail_under_dust`, packs `eb_trails_ice`): brightest at the bubble,
+  soon gone. Two in five of a trail's grains are the finest and stay in its first third, so it is finer and denser at
+  the head.
+- [~] **A bubble that comes near is held small whole,** in the ice scene: its tail and beads with it, and a fused one by
+  its largest body. By a small first body the large one outgrew the hold on a beat, and the lens let it vanish until the
+  next.
+  - [ ] The [shelf](N6_7_Mesh.md)'s presets still hold a fused one by its first body and leave tails at full width (read
+    in `_held_small`, not seen there). Look at Kelp near the eye before taking the ice's rule over.
+- [~] Fill the picture by number and by spread in the middle distance. No value of this preset may bring a bubble near
   the eye; the mock's corner bubble is an example of one bubble's look, never of its place or size (operator, 23 Dec).
-- [ ] Match the [operator target](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png)
+- [~] Match the [operator target](../../../references/EB%20Ice%20Primitives%20Goal%20Preset%20Mock.png)
   first with Camera Position, Sunlit Surface, Depth Colour, Haze, Light Rays and the existing diagonal
   Stream Source → End. Tune Clarity, Rim Glow, Bead/Wake Size and Wake Trails before adding ice.
 - [ ] In `extruded_bubble_program.py` align the new sheet openings to the underwater light, grade shell-local
