@@ -314,9 +314,9 @@ than complimenting them. It is messy. The surface ice is low quality and low lig
   laid on twice in two sizes). What a face lets through is averaged over many slopes (`iceOpens`), so at the critical
   angle nothing switches: with one smooth face everything under that angle was black and every cup across it a paper
   cut-out (fifth round). A net of light that is uneven in width and strength and old healed cracks hang in it.
-- **The sun has a heart** again: the open water's own hot light, broken up by the cups, and its glare in the water
-  before it, over ice and gaps alike. Between the eye and the ceiling stands less water than before (`SHEET_FAR`), for
-  gaps and ice alike.
+- **The sun stands behind ice**: a soft round light, as uneven as the ice before it, with its own sharp disc only while
+  a lead goes by. The plates near it lie as close as everywhere. Between the eye and the ceiling stands less water than
+  without ice (`SHEET_FAR`), for gaps and ice alike.
 - **One light for all of it** (`SHEET_LIGHT_COMPUTE` in `extruded_bubble_ice_sheet.py`). The day comes down through the
   whole sheet. How much of it passes each place is made once from the map and spread at three widths, 512 a side, in the
   eight steps after the map. The ice's glow, the light on its edges and the rays all read it; the sun only adds to it
@@ -327,7 +327,7 @@ than complimenting them. It is messy. The surface ice is low quality and low lig
 - **The sheet** is one cover over all of the water: a map of 48 by 48 units, 2048 a side, that goes on past its edge
   (`SHEET_COMPUTE`). Large crooked plates of about six units lie close together, a third of them broken again into
   smaller ones. The leads between them are a tenth to a third of a unit wide, and young ice, thin and clear, has closed
-  most of them. Only near the sun have some plates melted back, so there the leads are wide. The ice hangs a fifth to a
+  most of them. The ice hangs a fifth to a
   third of a unit deep, with narrow worn sides; plates that lie tilted push one side deeper. Some are white with trapped
   air and pitted, most are clear. Far off all of it runs together into one soft ceiling.
 - **It travels** with the stream at half its pace (`SHEET_PACE`, member `ice_sheet_way`): map, skin and light go

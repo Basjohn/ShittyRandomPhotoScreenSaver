@@ -3,7 +3,7 @@
 **The map** is a square of the surface, ``SHEET_SPAN`` units a side and the same again beyond it, made once on the GPU, a part a
 step (``core.extruded_ice``): how far inside a plate a place is (below 0: how far out between two), how the plate leans, the young
 clear ice that joins it to its neighbours, how deep it lies. The plates are of two sizes, close together, with narrow leads
-between them and a few wide ones, and some are tilted or pushed up. The cover goes slowly with the stream (``SHEET_PACE``) and
+between them, and some are tilted or pushed up. The cover goes slowly with the stream (``SHEET_PACE``) and
 comes round after a span; the sun keeps its place, and the ice passes under it.
 
 **The skin** (``SKIN_COMPUTE``) is the wet, worn surface of the ice, a second map that repeats every ``SKIN_SPAN`` units: cups of
@@ -243,10 +243,8 @@ vec2 sheetPlace(vec2 place) {
 vec3 floeKind(float deep) { return fract(floor(deep * 1024.0 + 0.5) * vec3(0.6180340, 0.7548777, 0.5698403)); }
 vec4 sheetAt(vec2 place) {
     vec4 map = textureLod(uSheetMap, sheetPlace(place), 0.0);
-    // Near the sun some plates have melted back, and there the leads are wide.
-    vec2 off = place - sheetMiddle();
     float back = ice_sheet.x + 5.0 * (1.0 - ice_now.w);
-    map.x -= back + 0.75 * smoothstep(11.0, 4.0, length(off)) * smoothstep(0.50, 0.75, floeKind(map.w).y);
+    map.x -= back;
     map.z -= back;
     return map;
 }
@@ -484,8 +482,9 @@ def iced_water(fragment: str) -> str:
     // One sun: its light in the water before it, over ice and gap alike; its heart is what the surface and the ice let through.
     if (uLightPlace.w > 0.0) {
         float off = 1.0 - dot(ray, normalize(vec3(uLightPlace.x, uSurfaceY, uLightPlace.z) - rayOrigin));
-        float through = smoothstep(0.25, 1.6, seen.g);                       // what the cups let through there, so it is no disc
-        seen += uSurfaceGain * (mix(uSkyTint, vec3(1.0), 0.75) * (3.2 * through * exp(-off * 420.0) + 0.9 * exp(-off * 2600.0)) + uShaftColour * (0.30 * exp(-off * 420.0) + 0.04 * exp(-off * 60.0)));
+        // Through ice a soft round light, as uneven as the ice; its own sharp disc only where a lead goes by before it.
+        float through = mix(1.0, 0.25 + 0.95 * smoothstep(0.25, 1.8, seen.g), ice.a);
+        seen += uSurfaceGain * (mix(uSkyTint, vec3(1.0), 0.75) * (through * (1.0 * exp(-off * 260.0) + 2.2 * exp(-off * 1100.0)) + 6.0 * (1.0 - ice.a) * exp(-off * 9000.0)) + uShaftColour * (0.30 * exp(-off * 420.0) + 0.04 * exp(-off * 60.0)));
     }
     if (ray.y <= 0.0) return mix(seen, water, 0.92 * cover);                 // as the far ceiling ends, so no line lies between them
     // Near the sun the open water between the slabs is the brightest there is. Farther and farther off slabs and water run
