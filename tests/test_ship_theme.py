@@ -85,6 +85,22 @@ def _weak_card(shipped):
     return _painted(theme, cards={"card.text": theme.widgets.colors["card.background"]})
 
 
+def _shadow(theme, token, colour):
+    shadows = theme.settings.shadows
+    return _painted(theme, shadows={**shadows, token: replace(shadows[token], color=colour)})
+
+
+def _pale_shadow(shipped):
+    """As strong as it was, in the colour of what it falls on: drawn, and not to be seen."""
+    theme = _on(shipped, "mica")
+    panel, strength = theme.settings.colors["panel.group.surface"], theme.settings.shadows["button.pill"].color.a
+    return _shadow(theme, "button.pill", replace(panel, a=strength))
+
+
+def _faint_shadow(shipped):
+    return _shadow(_on(shipped, "mica"), "bucket.open", Rgba(0, 0, 0, 2))
+
+
 def _material(theme, window, cards):
     return replace(theme, settings=replace(theme.settings, backdrop=replace(theme.settings.backdrop, mode=window)),
                    widgets=replace(theme.widgets, roles={**theme.widgets.roles, "card.material": cards}))
@@ -100,6 +116,7 @@ def _light_on_clear_glass(shipped):
 
 @pytest.mark.parametrize("damage, says", [
     (_unreadable, "does not read"), (_weak_window, "window text"), (_weak_card, "card text"),
+    (_pale_shadow, "shadow button.pill"), (_faint_shadow, "shadow bucket.open"),
     (_two_materials, "one material"), (_light_on_clear_glass, "tinted material"),
 ])
 def test_a_theme_that_is_not_fit_is_refused_and_nothing_is_written(shipped, tmp_path, capsys, damage, says):

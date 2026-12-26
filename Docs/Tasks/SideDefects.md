@@ -245,7 +245,7 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   than it).** Its frame takes the theme's accent fill and its two figures keep the page's text colour: 2.6 to 1 in
   Alpine Observatory, where text needs 4.5. The frame also stays as bright while the control is off. Fix: the figures
   take a text role checked on the frame's own fill (`ui/tabs/sources_tab.py`, `ratioFrame`). Owner: the lead.
-- [ ] **In half the dark themes the pills, fields and buckets cast no shadow one can see (operator, 26 Dec, on the
+- [~] **In half the dark themes the pills, fields and buckets cast no shadow one can see (operator, 26 Dec, on the
   Visualizers' pills in Alpine Observatory: "Why is there no shadow in the dark version there?").** It is drawn, but the
   theme gives it a colour as pale as the panel it falls on: 25, 41, 58 on 19, 35, 53 there, so a shade lighter. Of the
   104 dark themes shipped 47 stay under 1.10 to 1 and 37 of them cast a paler patch instead; the 14 light ones are all
@@ -254,7 +254,11 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   than the pills' dot. Cure: those documents get a shadow darker than their own panel, in the theme's own hue, at the
   strength they have (black would give 1.19 to 1 in the middle), and the check of the shipped themes refuses a shadow
   that is not darker than its panel, so no new one comes in. Not a patch in the renderer: the theme owns the colour. It
-  changes how half the themes look, so pictures first. Owner: the lead.
+  changes how half the themes look, so pictures first. Owner: the lead. **Built 26 Dec, waits for the operator's yes on
+  the pictures:** the first try changed only the colour in 47 documents and stayed invisible in half of them. Now all
+  103 dark documents have every shadow as many steps of L* darker than its panel as the light themes have in the median,
+  or what a very dark panel allows at a strength of 235 (then 1 or 2 px more offset), and `tools/ship_theme.py`
+  (`shadow_faults`) refuses less. Left: the compiled Default Dark (`ui/settings_theme_spec.py`) keeps its old shadows.
 - [~] **The lowest 10 px of a Studio panel took no clicks (23 Dec, found and mended with the alignment).** The scroll
   view's horizontal bar, unseen and with nothing to scroll, lay over them; a row scrolled to the panel's lower edge
   could be missed. `C.ScrollBar.horizontal.policy` is off in every scroll view of the Studio (`StudioShell.qml`,
