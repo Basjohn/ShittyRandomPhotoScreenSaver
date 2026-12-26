@@ -2676,7 +2676,7 @@ _CONCRETE_RAIN = ModeSettings(
     mode_id="concrete_rain",
     buckets=(
         Bucket("rain", "Rain", "How hard it rains, and what the music does to the water."),
-        Bucket("light", "Light", "The colour of each lamp, how much it sparks with the highest notes, and how the beat turns up the lit windows. No light ever gives less than its own."),
+        Bucket("light", "Light", "The colour and brightness of the lamps, how strongly they pulse with the highest notes, and how the beat turns up the lit windows."),
         Bucket("street", "Street", "Which street it is, how wet its ground is and how thick the night air."),
         Bucket("camera", "Camera", "The camera's lens and place; fly the view itself with the keyboard and mouse.",
                advanced=True),
@@ -2695,15 +2695,20 @@ _CONCRETE_RAIN = ModeSettings(
                tooltip="How large the splash and its rings are where a kick lands on the water. 0 leaves them out."),
         Slider("concrete_rain_snare_size", "Snare Splashes:", 0.0, 2.0, bucket="rain",
                tooltip="How large the row of small splashes is that a snare or a clap throws up. 0 leaves them out."),
+        Slider("concrete_rain_splashes", "Rain Splashes:", 0.0, 2.0, bucket="rain",
+               tooltip="How large the small splashes are that the falling rain makes by itself, with or without music. 0 leaves them out."),
         Slider("concrete_rain_voice_ripples", "Voice Bends:", 0.0, 2.0, bucket="rain",
                tooltip="How far a voice bends the lamps' reflections to the side, each syllable the other way. 0 keeps them straight."),
         Slider("concrete_rain_glitter", "Hi-Hat Glitter:", 0.0, 2.0, bucket="rain",
                tooltip="How much the falling rain glitters with the hi-hats and the top of the music. 0 leaves it out."),
         Slider("concrete_rain_surge", "Pipe Surge:", 0.0, 2.0, bucket="rain", when=("concrete_rain_street", ("Corner",)),
                tooltip="How far a kick swells the water that pours from the corner's pipe. 0 keeps it even."),
-        Slider("concrete_rain_flares", "Lamp Sparks:", 0.0, 1.0, bucket="light", percent=True,
-               tooltip="How brightly the lamps spark with the highest notes, each lamp with notes of its own. 0% leaves only "
-                       "their steady light."),
+        Slider("concrete_rain_flares", "Lamp Pulse:", 0.0, 2.0, bucket="light", percent=True,
+               tooltip="How strongly the lamps flare up with the highest notes, each lamp with notes of its own. 0% leaves only "
+                       "their steady light. The right end of Lamp Brightness is the most a pulse may reach."),
+        Range("concrete_rain_lamp_brightness", "Lamp Brightness:", 0.2, 3.0, bucket="light", percent=True,
+              tooltip="Left: how bright the lamps are between pulses. Right: the brightest a pulse may make them. "
+                      "Put both together for lamps that never pulse."),
         Slider("concrete_rain_window_beat", "Window Beat:", 0.0, 1.0, bucket="light", percent=True,
                tooltip="How much the drums turn up the light in the windows: up to 40% in the street's own lit window, up to 20% in "
                        "every other one, up with the beat and gently down again. They never give less than their own light. 0% keeps "

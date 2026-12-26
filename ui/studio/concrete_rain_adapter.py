@@ -29,15 +29,15 @@ VIEW_GROUP = "View"
 LAYOUT = Layout(PREFIX, (
     Page("rain", "Rain", "flow",
          "How hard it rains, how the water answers the music, and the audio analysis feeding both.", (
-        Panel("Rain", "flow", "The rain and what the passage adds", ("rain", "rain_reactivity")),
+        Panel("Rain", "flow", "The rain and what the passage adds", ("rain", "rain_reactivity", "splashes")),
         Panel("Water", "wave", "The water's skin, and what the music throws up from it",
               ("stir", "waves", "voice_ripples", "kick_size", "snare_size", "glitter", "surge")),
         Panel(TECHNICAL_GROUP, "bars", "Live analysis feeding the street"))),
     Page("street", "Street & Light", "sun",
-         "The lamps and their sparks, the wet ground and the night air.", (
-        Panel("Lamps", "colour", "The colour of each lamp",
-              ("street_lamp_color", "side_lamp_color", "far_lamp_color", "signal_light_color")),
-        Panel("Sparks", "sun", "What the highest notes add to them", ("flares",)),
+         "The lamps and their pulse, the wet ground and the night air.", (
+        Panel("Lamps", "colour", "How bright they are, and the colour of each",
+              ("lamp_brightness", "street_lamp_color", "side_lamp_color", "far_lamp_color", "signal_light_color")),
+        Panel("Pulse", "sun", "What the highest notes add to them", ("flares",)),
         Panel("Street", "floor", "Which street, its ground and its air", ("street", "wetness", "haze", "leaves", "leaf_drift", "grass")),
         Panel("Window", "view", "How the beat turns up the lit windows, and whose shadow stands in one",
               ("window_beat", "silhouette", "silhouette_rock")))),
@@ -47,7 +47,7 @@ LAYOUT = Layout(PREFIX, (
         Panel(VIEW_GROUP, "view", "What dragging the preview sets"))),
 ), fallback="street")
 _ROW_ICONS = {"rain": "flow", "rain_reactivity": "bolt", "stir": "wave", "kick_size": "bolt", "snare_size": "bolt",
-              "waves": "wave", "voice_ripples": "wave", "glitter": "bolt", "surge": "flow", "flares": "sun", "street": "view", "wetness": "floor", "haze": "gradient", "leaves": "flow", "leaf_drift": "flow", "grass": "floor",
+              "waves": "wave", "voice_ripples": "wave", "glitter": "bolt", "surge": "flow", "flares": "sun", "lamp_brightness": "sun", "splashes": "flow", "street": "view", "wetness": "floor", "haze": "gradient", "leaves": "flow", "leaf_drift": "flow", "grass": "floor",
               "window_beat": "sun", "silhouette": "view", "silhouette_rock": "wave", "camera_fov": "camera"}
 
 
@@ -85,7 +85,7 @@ def build_schema() -> StudioSchema:
 
     return StudioSchema(MODE, studio_title(MODE), LAYOUT.workspaces(props), tuple(props), admit,
                         group_traces=(("Rain", ("Loud", "Pour", "Glitter")), ("Water", ("Waves", "Voice", "Strikes")),
-                                      ("Sparks", ("Sparks",)), ("Window", ("Windows",))),
+                                      ("Pulse", ("Pulse",)), ("Window", ("Windows",))),
                         group_icons=tuple(LAYOUT.group_icons.items()), object_noun="Street")
 
 
@@ -100,7 +100,7 @@ class ConcreteRainStudioEvaluator(EngineAnswerEvaluator):
 
     def measurements(self) -> dict[str, dict[str, float]]:
         """Studio-only reads of the frame on screen: what the street hears, the newest of the road's waves, the freshest
-        strike's fading rings, the brightest lamp's spark and how far the beat turns the windows up."""
+        strike's fading rings, the brightest lamp's pulse and how far the beat turns the windows up."""
         frame = self._last
         if frame is None:
             return {"sources": {}, "targets": {}, "signals": {}}
@@ -109,7 +109,7 @@ class ConcreteRainStudioEvaluator(EngineAnswerEvaluator):
                  for size, age in zip(map(abs, state.strikes[2::4]), state.strikes[3::4])]
         return {"sources": {}, "targets": {}, "signals": {
             "Loud": min(1.0, float(state.loud)), "Stir": float(state.stir), "Voice": float(state.voice), "Windows": float(state.window),
-            "Glitter": float(state.glitter), "Waves": float(next(iter(state.past), 0.0)), "Sparks": max(state.flares, default=0.0),
+            "Glitter": float(state.glitter), "Waves": float(next(iter(state.past), 0.0)), "Pulse": max(state.flares, default=0.0),
             "Pour": min(1.0, float(state.runoff) + float(state.surge)), "Strikes": min(1.0, max(rings, default=0.0))}}
 
 

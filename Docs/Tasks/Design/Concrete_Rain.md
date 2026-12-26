@@ -329,22 +329,27 @@ Each step ends in pictures beside the plate, past the Visual Auditor, before the
   - **Every reaction has its own row in Studio** (22 Dec): Rain Reactivity, Stir, Kick and Snare Splashes, Voice
     Ripples, Hi-Hat Glitter, Pipe Surge (the corner), Voice, Kick and Snare Light. Strike Size and Hit Light, which
     moved kicks and snares together, hand their value to both (`SPLIT_VISUALIZER_KEYS`).
-- [ ] 6h. **A few more controls, nothing else changes** (operator, 25 Dec: "Nothing needs to change in them just those
+- [~] 6h. **A few more controls, nothing else changes** (operator, 25 Dec: "Nothing needs to change in them just those
   small added controls with base values set to what we have now"). At their base values every picture is the same to the
   bit, but for the pipe. Kept small on purpose: "Concrete rain tasks take up an exceptional amount of time."
-  - [ ] *Lamp Pulse:* how strongly the street's lamps answer. Lamp Sparks ends at 100 %, which is today's strength; it
+  - [~] *Lamp Pulse:* how strongly the street's lamps answer. Lamp Sparks ends at 100 %, which is today's strength; it
     goes on to 200 % and keeps its stored value.
-  - [ ] *Lamp Brightness, lowest and highest:* one range control: what a lamp gives while it rests (100 % is today's),
+  - [~] *Lamp Brightness, lowest and highest:* one range control: what a lamp gives while it rests (100 % is today's),
     and the most it may reach at its strongest pulse (its base is today's strongest). The light reaches the shaders
     through `u_lamp_light` and `u_flare`, which `concrete_rain_values.py` works out each frame, so the street is neither
     marched nor baked again. The rest between two pulses of a lamp (`FLARE_RESTS`) stays: at any setting no lamp and no
     street may flash faster than today.
-  - [ ] *Rain Splashes:* the size of the splashes the falling rain itself makes, 0 to 2, base 1. Kick and Snare Splashes
+  - [~] *Rain Splashes:* the size of the splashes the falling rain itself makes, 0 to 2, base 1. Kick and Snare Splashes
     exist already and stay. It needs one number in the splashes' vertex stage (`gl_programs/concrete_rain.py`), a light
     text.
-  - [ ] *The gutter pipe in Preset 1 is 20 % darker* (operator): the material `ZINC` of the corner's street, colour and
+  - [~] *The gutter pipe in Preset 1 is 20 % darker* (operator): the material `ZINC` of the corner's street, colour and
     glow alike. The one change that bakes and compiles the street's text again, so it is made once, last, and judged by
     one picture beside the old one.
+  - *Built 26 Dec:* one scale for Lamp Brightness, 100 % today's rest and 200 % today's strongest pulse, 20 to 300 %;
+    Lamp Pulse over 100 % shows its whole strength only with the highest raised too. The pipe's material gives 0.56 of
+    its light, which the picture shows as a fifth darker. At base values Preset 2 is the same to the bit; in Preset 1
+    some pixels beside the pipe differ by 1 or 2 of 255, the newly compiled text's rounding. The presets do not hold the
+    new keys and take the defaults. Evidence `.artifacts/evidence/visualizers/concrete_rain/20261226_small_controls/`.
   - *Before it is sent off* (the lead's gate): one bake; proof by one frame of each preset before and after at base
     values, no recordings replayed, no new captures. The likeliest waste is a look at the whole street again.
 - [~] 6b. **Back to the plate** (operator, 22 Dec: the plate is still better in everything but its splashes). Rebuilt:

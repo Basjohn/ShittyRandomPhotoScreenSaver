@@ -193,7 +193,7 @@ float mapGround(vec3 p, out int id) {
     }
     return d;
 }
-const vec3 PIPE = vec3(-0.66, 0.03, 2.97);
+const vec3 PIPE = vec3(-0.66, 0.03, 2.97); const float PIPE_LIGHT = 0.56;      // of what the pipe was built with: a fifth darker as the picture shows it
 // The pier's skin: sand and small stones bared by the weather, pits, places where it has come away.
 const mat3 ASKEW = mat3(0.36, 0.48, -0.80, -0.80, 0.60, 0.0, 0.48, 0.64, 0.60);      // each size of grain turned from the last, so none shows the noise's own grid
 float bare(vec3 p) { return smoothstep(0.525, 0.56, fbm3(ASKEW * p * vec3(3.4, 3.0, 3.4) + 11.0) + 0.07 * (fbm3(p * 37.0) - 0.5)); }
@@ -527,6 +527,7 @@ Stuff stuffAt(vec3 p, inout int id, float t) {
         s.colour = mix(vec3(0.020), vec3(0.075, 0.034, 0.016) * (0.5 + 0.9 * vnoise3(p * 60.0)), rust); s.f0 = mix(0.30, 0.07, 0.85 * rust) * (0.45 + 0.60 * smoothstep(0.32, 0.62, streak)) * (0.80 + 0.35 * fine) * (1.0 - 0.35 * smoothstep(0.50, 0.66, run)) + 0.03;
         s.rough = mix(0.58, 0.80, smoothstep(0.35, 0.62, streak)) + 0.15 * rust; s.rough = mix(s.rough, 0.22, bead); 
         s.normal = normalize(s.normal + 0.05 * (vec3(vnoise3(p * 7.0), 0.5, vnoise3(p * 7.0 + 31.0)) - 0.5) + 0.07 * vec3(rim.y, 0.0, -rim.x) * (fine - 0.5) + 0.14 * (vec3(vnoise3(p * 23.0), 0.5, vnoise3(p * 23.0 + 31.0)) - 0.5));
+        s.colour *= PIPE_LIGHT; s.glow *= PIPE_LIGHT;
     } else if (id == WALL) {
         float g = fbm3(p * 17.0), fine = vnoise3(p * 130.0), pit = 0.28 * smoothstep(0.84, 0.95, vnoise3(p * 110.0)), cloud = fbm3(p * vec3(2.6, 1.5, 2.6) + 3.0);
         float stain = smoothstep(0.56, 0.72, fbm3(vec3(p.x * 24.0, p.y * 0.8, p.z * 24.0) + 6.0)) * smoothstep(0.40, 0.62, fbm3(vec3(p.x * 6.0, p.y * 1.3, p.z * 6.0) + 21.0));
