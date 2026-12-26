@@ -151,12 +151,12 @@ vec3 dayThrough(vec3 ray, vec3 n, vec3 sun, float rough) {
 float sunBlaze(vec2 at, vec2 slope, float footprint) {
     if (uLightPlace.w <= 0.0) return 0.0;
     float off = distance(at, uLightPlace.xz);
-    vec2 q = at + mix(0.9, 0.45, 1.0 - exp(-off / 9.0)) * slope;
+    vec2 q = at + mix(0.60, 0.30, 1.0 - exp(-off / 9.0)) * slope;                   // more, and the glints' edges flicker as the waves run
     // Farther off only the small waves still turn it: small glints, and over the whole surface.
     float away = 1.0 - exp(-off / 9.0), wide = skyNoise2(q * vec2(0.75, 1.05), vec2(0.11, -0.07), uSurfaceTravel, 981u), small = skyNoise2(q * vec2(1.9, 2.5), vec2(-0.13, 0.09), uSurfaceTravel, 983u), least = skyNoise2(q * 5.1, vec2(0.17, 0.15), uSurfaceTravel, 985u);
     float lit = mix(0.60 * wide + 0.28 * small + 0.12 * least, 0.24 * wide + 0.38 * small + 0.38 * least, away);
-    float need = 0.40 + 0.275 * away, soft = mix(0.040, 0.085, away) + 0.40 * footprint, turns = smoothstep(need - soft, need + soft, lit);
-    return mix(turns, turns * turns, away) * mix(0.40 + 9.0 * clamp(lit - need, 0.0, 0.16), 0.25 + 9.0 * clamp(lit - need + 0.03, 0.0, 0.16), away);
+    float need = 0.40 + 0.275 * away, soft = mix(0.050, 0.125, away) + 0.40 * footprint, turns = smoothstep(need - soft, need + soft, lit);
+    return mix(turns, turns * turns, away) * mix(0.40 + 9.0 * clamp(lit - need, 0.0, 0.16), 0.16 + 9.0 * clamp(lit - need + 0.05, 0.0, 0.18), away);
 }
 // The water before the far ice is not everywhere as clear: banks of haze hang there, so the ice is lost at unlike distances.
 float hazeAt(vec2 at, float s) { return mix(1.0, 0.35 + 3.4 * smoothstep(0.28, 0.75, 0.65 * iceNoise(at, 0.075, 981u) + 0.35 * iceNoise(at, 0.21, 983u)), smoothstep(10.0, 24.0, s)); }
