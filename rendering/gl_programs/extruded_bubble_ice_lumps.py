@@ -210,7 +210,7 @@ void main() {
     colour += sun * iceThrough(0.55) * 0.17 * lit * lit;
     // Cracks that have healed: sheets right through it. Each is faint, and bright in the threads where others cross it.
     vec4 lies[5];
-    for (int k = 0; k < 5; ++k) { vec4 one = chances(shape, k, 881u) * 2.0 - 1.0; lies[k] = vec4(normalize(one.xyz + 0.01), sign(one.w) * mix(0.10, 0.62, abs(one.w))); }
+    for (int k = 0; k < 5; ++k) { vec4 one = chances(shape, k, 881u) * 2.0 - 1.0; lies[k] = vec4(normalize(one.xyz + 0.01), sign(one.w) * mix(0.24, 0.64, abs(one.w))); }
     for (int k = 0; k < 5; ++k) {
         float meets = dot(through, lies[k].xyz), gone = (lies[k].w - dot(here, lies[k].xyz)) / (abs(meets) < 0.05 ? (meets < 0.0 ? -0.05 : 0.05) : meets);
         if (gone < 0.02 || gone > chord) continue;
@@ -254,12 +254,13 @@ void main() {
     // How far behind the lump: a grain stays where it was left while the lump goes on, and is shed anew past the trail's end.
     float reach = 1.8 + 5.2 * one.full, behind = fract(a.x + clockFract(ice_drift.xy, one.pace / reach)) * reach, s = come - behind - (streak ? -0.5 : 0.45) * one.full;
     if (s < 0.2) return;
-    float age = behind / reach, angle = 6.2831853 * a.y, wide = streak ? one.full * mix(0.75, 1.25, a.z) : one.full * (0.25 + 0.75 * age) * sqrt(-2.0 * log(max(a.z, 1e-4))) * 0.62;
+    float age = behind / reach, angle = 6.2831853 * a.y, wide = streak ? one.full * mix(0.65, 1.15, a.z) : one.full * (0.30 + 0.70 * age) * sqrt(-2.0 * log(max(a.z, 1e-4))) * 0.50;
     vec3 at = lumpPath(one, s) + (one.side * cos(angle) + one.deep * sin(angle)) * wide + vec3(0.0, 0.05 * behind, 0.0);
     vec3 seen = specks_u_world_to_view * (at - specks_u_eye);
     float far = -seen.z, pixel = specks_u_pixel * max(far, 0.1);
     if (far < 0.5 || at.y > backdrop_u_surface_y - 0.1) return;
-    float bubble = !streak && b.x > 0.90 ? 1.0 : 0.0, radius = streak ? 0.008 : bubble > 0.5 ? mix(0.022, 0.044, b.y) : mix(0.006, 0.018, b.y * b.y);
+    float bubble = !streak && b.x > 0.90 ? 1.0 : 0.0, radius = (streak ? 0.012 : bubble > 0.5 ? mix(0.018, 0.040, b.y) : mix(0.006, 0.018, b.y * b.y)) * mix(0.8, 1.7, one.large);     // a large lump's trail is the coarser
+    radius = min(radius, (bubble > 0.5 ? 0.0038 : 0.0013) * far);          // near the eye a grain stays a grain
     float drawn = max(radius, 0.75 * pixel), kept = min(radius * radius / (drawn * drawn), 1.0);
     vec2 across = vCorner * drawn * (bubble > 0.5 ? 1.0 : 2.0);
     vec3 place = seen + vec3(across, 0.0);
@@ -273,7 +274,7 @@ void main() {
     // Shed as the lump passes, gone toward the trail's end; a lump all but melted sheds little.
     float shown = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.35, 1.0, age)) * smoothstep(0.0, 0.35, one.size / one.full) * smoothstep(3.0, 6.0, far);
     vec3 dim = exp(-backdrop_u_absorb * far * (0.03 + 0.005 * far));
-    vLook = vec4(lumpSun(at) * dim * shown * kept * (streak ? 0.16 : bubble > 0.5 ? 0.9 : mix(0.8, 2.2, b.w)) * uLightStrength, bubble);
+    vLook = vec4(lumpSun(at) * dim * shown * kept * (streak ? 0.30 : bubble > 0.5 ? 0.75 : mix(1.0, 2.8, b.w)) * uLightStrength, bubble);
     gl_Position = specks_u_projection * vec4(place, 1.0);
 }
 """

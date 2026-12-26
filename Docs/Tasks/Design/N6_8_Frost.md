@@ -294,9 +294,12 @@ lumps, off in every preset and not yet seen by the operator.
   lump goes on, so the trail is right by construction when the path bends.
 - **Controls:** Ice Sheet, Ice Chunks (quiet and loud), Chunk Rotation. A part at nothing is not in the program, and
   hands the core no value: the core refuses one that no pass reads.
-- **Cost** at 4K, with and without ice in turn in one run, the card at 600 to 855 MHz: sheet and lumps .15 ms, the
-  shafts through it .15, the bubbles' cube .12. The frost has no figure of its own here: a scene with it draws the clear
-  glass, which is cheaper than the glass it replaces.
+- **Cost** at 4K, with and without ice in turn in one run, the card at 585 to 795 MHz: sheet, lumps and dust .2 ms, the
+  shafts through the sheet .4, the bubbles' cube under .1. The shells are 1 ms cheaper with ice, because frosted bubbles
+  draw the clear glass.
+- **Light Veils is dear**, with ice or without: at .1 it added about 3 ms to the backdrop at 4K, the card near 1200 MHz
+  (three sheets of warped caustics at every pixel). The scene does without it. Particles cannot give bubbles their fizz
+  without also strewing free specks through the water: one control says both.
 - **Open:** the lumps' and floes' edges are not smoothed; under the whole-scene upscale the lumps' own motion is not
   told to it; break-up, dust and the preset are still to come.
 
