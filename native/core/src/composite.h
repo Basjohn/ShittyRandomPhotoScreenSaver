@@ -51,6 +51,7 @@ class TexturesLostListener;
 struct CompositeStats;
 struct FieldRecipe; // ABI 43 (field_recipe.h)
 struct ModeCard;
+struct PixelBytes; // ABI 98 (mode_content.h)
 struct ModeProgram;
 struct SettingValues;
 struct PacketReaderConfig;

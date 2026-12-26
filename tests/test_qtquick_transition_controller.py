@@ -270,3 +270,73 @@ def test_full_runtime_teardown_never_uses_live_clear_transition_contract():
     cleanup_source = manager_source[cleanup_start:cleanup_end]
     assert "unit.clear()" not in cleanup_source
     assert "self._begin_quick_unit_retirement(unit)" in cleanup_source
+
+
+# ------------------------------------------------------------------------------------ a run that waits for its first frame
+
+
+def test_a_waiting_run_ends_its_whole_duration_after_its_first_frame(qt_app):
+    controller, timer, _pacer, clock = _controller(qt_app)
+    changes, completions = [], []
+    controller.run_changed.connect(changes.append)
+    started = clock.now_ns
+    run = controller.start(_request(duration_ms=100), waiting=True, on_finalized=completions.append)
+    assert run.waiting and controller.describe()["active_run_waiting"] is True
+    clock.now_ns = started + 150_000_000                       # past the time it would have ended by the clock
+    timer.fire()
+    assert completions == [] and controller.active_run is run
+    assert controller.begin_if_current(run_id=run.run_id, runtime_generation=7, first_frame_ns=started + 140_000_000)
+    begun = controller.active_run
+    assert not begun.waiting and changes == [run, begun] and controller.describe()["active_run_waiting"] is False
+    clock.now_ns = started + 238_000_000
+    timer.fire()
+    assert completions == [] and controller.is_active          # 98 ms after its first frame
+    clock.now_ns = started + 240_000_000
+    timer.fire()
+    assert [c.reason for c in completions] == ["deadline"] and not controller.is_active
+
+
+def test_only_the_current_waiting_run_can_begin(qt_app):
+    controller, _timer, _pacer, clock = _controller(qt_app)
+    assert not controller.begin_if_current(run_id=1, runtime_generation=7, first_frame_ns=clock.now_ns)   # none runs
+    run = controller.start(_request(), waiting=True)
+    assert not controller.begin_if_current(run_id=run.run_id + 1, runtime_generation=7, first_frame_ns=clock.now_ns)
+    assert not controller.begin_if_current(run_id=run.run_id, runtime_generation=8, first_frame_ns=clock.now_ns)
+    assert controller.active_run is run
+    assert controller.begin_if_current(run_id=run.run_id, runtime_generation=7, first_frame_ns=clock.now_ns)
+    begun = controller.active_run
+    assert not controller.begin_if_current(run_id=run.run_id, runtime_generation=7,
+                                           first_frame_ns=clock.now_ns + 50_000_000)            # it moves once
+    assert controller.active_run is begun
+    controller.cancel_current(reason="test")
+    clocked = controller.start(_request())                     # one that never waited keeps its clock
+    assert not controller.begin_if_current(run_id=clocked.run_id, runtime_generation=7, first_frame_ns=clock.now_ns)
+
+
+def test_a_run_whose_first_frame_never_comes_begins_by_the_clock_and_ends(qt_app):
+    from rendering.quick.transitions import controller as module
+
+    controller, timer, pacer, clock = _controller(qt_app)
+    completions = []
+    controller.start(_request(duration_ms=100), waiting=True, on_finalized=completions.append)
+    clock.now_ns += module.FIRST_FRAME_LIMIT_MS * 1_000_000
+    timer.fire()
+    assert completions == [] and controller.active_run is not None and not controller.active_run.waiting
+    clock.now_ns += 100_000_000
+    timer.fire()
+    assert len(completions) == 1 and not controller.is_active and pacer.transition_demands == [True, False]
+
+
+def test_a_run_that_could_not_be_drawn_is_told_begun_to_whoever_started_it(qt_app):
+    """Its layer fails as it is handed the run, so it begins while ``start`` still runs."""
+    controller, _timer, _pacer, clock = _controller(qt_app)
+
+    def undrawable(run) -> None:
+        if run is not None and run.waiting:
+            controller.begin_if_current(run_id=run.run_id, runtime_generation=7, first_frame_ns=clock.now_ns)
+
+    controller.run_changed.connect(undrawable)
+    told = []
+    controller.run_started.connect(told.append)
+    run = controller.start(_request(), waiting=True)
+    assert not run.waiting and run is controller.active_run and told == [run]
