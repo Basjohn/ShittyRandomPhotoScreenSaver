@@ -3,6 +3,7 @@
 #include "gl_sampler_state.h"
 
 #include "mode_content.h" // ModeTextureFormat
+#include "pipeline_door.h"
 
 #include <QtCore/QAtomicInteger>
 #include <QtCore/QJsonArray>
@@ -498,8 +499,10 @@ QRhiComputePipeline *FieldRecorder::pipelineFor(QRhi *rhi, const FieldRecipe &re
     for (const FieldBinding &b : d.bindings)
         key = (key ^ (quint64(b.binding) << 8 | quint64(quint8(bindingKind(b))))) * 1099511628211ull;
     for (int i = 0; i < m_pipeCount; ++i) {
-        if (m_pipes[i].key == key)
+        if (m_pipes[i].key == key) {
+            pipelineUsed(m_pipes[i].pipeline.get(), &m_pipes[i].toldLabel);
             return m_pipes[i].pipeline.get();
+        }
     }
     if (m_pipeCount >= kMaxPipelines)
         releasePipes();                      // bounded: a recorder keeps the shapes of the fields it records
@@ -521,13 +524,14 @@ QRhiComputePipeline *FieldRecorder::pipelineFor(QRhi *rhi, const FieldRecipe &re
     }
     Pipe &pipe = m_pipes[m_pipeCount];
     pipe.key = key;
+    pipe.toldLabel.clear();
     pipe.layout.reset(rhi->newShaderResourceBindings());
     pipe.layout->setBindings(layout.cbegin(), layout.cend());
-    pipe.pipeline.reset(rhi->newComputePipeline());
+    pipe.pipeline.reset(doorComputePipeline(rhi));
     pipe.pipeline->setName(QByteArrayLiteral("srpss core field pipeline"));
     pipe.pipeline->setShaderStage({ QRhiShaderStage::Compute, recipe.packs.at(d.pack) });
     pipe.pipeline->setShaderResourceBindings(pipe.layout.get());
-    if (!pipe.layout->create() || !pipe.pipeline->create()) {
+    if (!pipe.layout->create() || !createPipeline(pipe.pipeline.get())) {
         pipe.pipeline.reset();
         pipe.layout.reset();
         pipe.key = 0;

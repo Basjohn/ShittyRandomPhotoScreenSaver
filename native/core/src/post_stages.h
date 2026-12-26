@@ -41,6 +41,7 @@
 
 #include "scene_targets.h"
 #include "mip_chain.h"
+#include "pipeline_door.h"
 #include "rhi_owned.h"
 
 #include <QtCore/QByteArray>
@@ -69,7 +70,7 @@ struct WarmUnit
 {
     QRhiGraphicsPipeline *graphics = nullptr;   // one of the three is set
     QRhiComputePipeline *compute = nullptr;
-    MeshShaderPass *mesh = nullptr;             // ABI 86: a pass's mesh pipeline (the core's own, never primed)
+    MeshShaderPass *mesh = nullptr;             // ABI 86: a pass's mesh pipeline (the core's own)
     PostStages *post = nullptr;                 // a post stage's pipeline: created through its build fault ordinal
     QString what;
     bool create() const;
@@ -449,7 +450,10 @@ private:
             noteBuildFailure();
             return false;
         }
-        return resource->create();
+        if constexpr (std::is_same_v<Resource, QRhiGraphicsPipeline> || std::is_same_v<Resource, QRhiComputePipeline>)
+            return createPipeline(resource);
+        else
+            return resource->create();
     }
     // ABI 53: a pipeline's create now (no `warm`), or queued on `warm` as one warm-up unit (the same fault ordinal,
     // counted as a build's failure whatever rebind ran between). Graphics or compute (the defocus sprites' cull).

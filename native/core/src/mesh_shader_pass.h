@@ -9,9 +9,13 @@
 // never a texture (QRhi readies a texture for the fragment stage only). The pass's ordinary pipeline and bindings are set
 // first, so QRhi moves every texture the fragment samples to its layout before the render pass. Storage is made visible
 // to the mesh stages by one barrier before the run (recordStorageBarrier).
-// Render thread only, but for readMeshStage (a pure function, called at the program's parse on the GUI thread). Every
-// Vulkan object goes through vulkan_context.h's deferred release.
+// Its pipeline is a recipe (pipeline_recipe.h), so the compile threads make its twin ahead as they do any other's (ABI
+// 92), over the same two layouts (makeMeshPipelineLayout) and through the same door (pipeline_door.h).
+// Render thread only, but for the free functions before MeshBinding (any thread). Every Vulkan object of a pass goes
+// through vulkan_context.h's deferred release.
 #pragma once
+
+#include "pipeline_recipe.h"
 
 #include <rhi/qrhi.h>
 
@@ -26,25 +30,26 @@ class QVulkanDeviceFunctions;
 
 namespace srpss_core {
 
-// What a stage's SPIR-V says of itself.
-struct MeshStageInfo
-{
-    bool valid = false;
-    bool task = false;
-    quint32 localSize[3] = { 1, 1, 1 };
-    quint32 maxVertices = 0;                 // a mesh stage's declared outputs
-    quint32 maxPrimitives = 0;
-    QList<int> uniforms;                     // the bindings it reads, by kind
-    QList<int> storage;
-    QList<int> outputs;                      // the locations a mesh stage writes
-    QJsonObject toJson() const;
-};
 // False with the reason: no SPIR-V, another stage than `task` says, no triangles, a texture, a push constant or a set
 // other than 0.
 bool readMeshStage(const QByteArray &spirv, bool task, MeshStageInfo *out, QString *error);
 
 // Whether the device draws mesh shaders (its facts, vulkan_context.h: enabled and its command resolved), and why not.
 bool meshShadersAvailable(QRhi *rhi, QString *why);
+// Whether it draws these stages: what they ask against its limits. `task` may be none (not valid).
+bool meshStagesFit(QRhi *rhi, const MeshStageInfo &mesh, const MeshStageInfo &task, QString *why);
+// The two layouts a mesh recipe's pipeline is made with. False with the reason; what stands then is the caller's to
+// destroy, as it is after true.
+struct MeshPipelineLayout
+{
+    quint64 device = 0;
+    QVulkanDeviceFunctions *functions = nullptr;
+    quint64 setLayout = 0;
+    quint64 layout = 0;
+};
+bool makeMeshPipelineLayout(QRhi *rhi, const PipelineRecipe &recipe, MeshPipelineLayout *out, QString *why);
+// A twin's layouts and its pipeline (0: none): nothing was ever recorded with them, so they go at once.
+void destroyMeshTwin(const MeshPipelineLayout &layout, quint64 pipeline);
 // The process's counts: draws, workgroups started, pipelines made, passes that drew their vertex form instead.
 QJsonObject meshShaderCountsJson();
 void countMeshVertexForm();
@@ -70,23 +75,12 @@ struct MeshValue
     QRhiTexture *texture = nullptr;
 };
 
+// What a content hands over: its own part of the recipe (the stages' code and what they ask, the blends, culling, depth
+// and samples), the render pass and the bindings. prepare() writes these two into the recipe.
 struct MeshPipelineState
 {
-    QByteArray mesh;
-    QByteArray task;                         // empty: none
-    MeshStageInfo meshInfo;
-    MeshStageInfo taskInfo;
-    QByteArray fragment;                     // the fragment pack's own SPIR-V
+    PipelineRecipe recipe;
     QRhiRenderPassDescriptor *renderPass = nullptr;
-    int samples = 1;
-    QList<QRhiGraphicsPipeline::TargetBlend> blends;
-    QRhiGraphicsPipeline::CullMode cull = QRhiGraphicsPipeline::None;
-    QRhiGraphicsPipeline::FrontFace front = QRhiGraphicsPipeline::CCW;
-    bool depthTest = false;
-    bool depthWrite = false;
-    QRhiGraphicsPipeline::CompareOp depthOp = QRhiGraphicsPipeline::Less;
-    int depthBias = 0;
-    float depthSlopeBias = 0.0f;
     QList<MeshBinding> bindings;
 };
 
@@ -105,8 +99,12 @@ public:
     bool ready() const { return m_pipeline != 0; }
     // Why create() failed, for the build's reason.
     QString failure() const { return m_failure; }
+    const PipelineRecipe &recipe() const { return m_state.recipe; } // whole after prepare()
     const QList<MeshBinding> &bindings() const { return m_state.bindings; }
-    bool readsStorage() const { return !m_state.meshInfo.storage.isEmpty() || !m_state.taskInfo.storage.isEmpty(); }
+    bool readsStorage() const
+    {
+        return !m_state.recipe.mesh.storage.isEmpty() || !m_state.recipe.task.storage.isEmpty();
+    }
     // 0 where the groups fit the device, else the count that does not and (`held`) the limit.
     quint64 groupsOverLimit(const quint32 groups[3], quint64 *held) const;
     // Inside a pass begun with ExternalContent, after the pass's ordinary pipeline and bindings were set. `values` in
@@ -117,7 +115,7 @@ public:
               QString *error);
     // Outside any pass, the record's uploads flushed: what was written to storage is visible to the mesh stages.
     static bool recordStorageBarrier(QRhi *rhi, QRhiCommandBuffer *cb, bool task);
-    bool hasTask() const { return !m_state.task.isEmpty(); }
+    bool hasTask() const { return m_state.recipe.task.valid; }
     void release(qint64 edge);
 
 private:
@@ -139,11 +137,8 @@ private:
     void retire(int kind, quint64 handle, qint64 edge) const;
 
     MeshPipelineState m_state;
-    quint64 m_device = 0;
-    QVulkanDeviceFunctions *m_functions = nullptr;
+    MeshPipelineLayout m_made;
     void *m_drawMeshTasks = nullptr;
-    quint64 m_setLayout = 0;
-    quint64 m_layout = 0;
     quint64 m_pool = 0;
     quint64 m_pipeline = 0;
     QList<quint64> m_samplers;               // in bindings()' order, 0 where the binding is no texture

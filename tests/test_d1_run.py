@@ -70,6 +70,32 @@ def test_the_runner_command_forwards_every_option(tmp_path):
         assert getattr(forwarded, name) == getattr(args, name), name
 
 
+def test_one_salt_is_drawn_in_the_parent_and_given_to_the_core_before_it_makes_a_device(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from rendering.native import loader
+
+    drawn = d1_run.parse_args(["--display", "1", "--salt"])
+    assert 0 < drawn.salt <= 0xFFFFFFFF and d1_run.parse_args(["--display", "1"]).salt is None
+    with artifact_paths.use_root(tmp_path / ".artifacts"):
+        command = d1_run.runner_command(d1_run.parse_args(["--display", "1", "--salt=0x1234"]),
+                                        artifact_paths.scratch_root("d1_run") / "run" / "out")
+        assert d1_run.parse_args(command[2:]).salt == 0x1234
+    for bad in ("0", "0x100000000", "pepper"):
+        with pytest.raises(SystemExit):
+            d1_run.parse_args(["--display", "1", f"--salt={bad}"])
+
+    given: list[int] = []
+    core = SimpleNamespace(pipelines=SimpleNamespace(salt=given.append))
+    monkeypatch.setattr(loader, "checked", lambda *_args, **_kwargs: core)
+    salted: list = []
+    d1_run.salt_the_core(0x1234, salted)
+    assert given == []                                                       # the app loads the core, not the harness
+    assert loader.checked(None, "6.x") is core and given == [0x1234] and salted == [core]
+    loader.checked(None, "6.x")
+    assert given == [0x1234] and salted == [core]
+
+
 def test_a_run_that_names_no_recording_hears_silence_and_opens_no_sound_device(monkeypatch):
     import contextlib
 

@@ -1,5 +1,6 @@
 #include "mesh_shader_pass.h"
 
+#include "pipeline_door.h"
 #include "vulkan_context.h"
 
 #include <rhi/qrhi_platform.h>
@@ -65,42 +66,13 @@ VkFormat viewFormat(QRhiTexture *texture)
     }
 }
 
-VkBlendFactor blendFactor(QRhiGraphicsPipeline::BlendFactor f)
-{
-    switch (f) {
-    case QRhiGraphicsPipeline::Zero: return VK_BLEND_FACTOR_ZERO;
-    case QRhiGraphicsPipeline::One: return VK_BLEND_FACTOR_ONE;
-    case QRhiGraphicsPipeline::SrcColor: return VK_BLEND_FACTOR_SRC_COLOR;
-    case QRhiGraphicsPipeline::OneMinusSrcColor: return VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR;
-    case QRhiGraphicsPipeline::DstColor: return VK_BLEND_FACTOR_DST_COLOR;
-    case QRhiGraphicsPipeline::OneMinusDstColor: return VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR;
-    case QRhiGraphicsPipeline::SrcAlpha: return VK_BLEND_FACTOR_SRC_ALPHA;
-    case QRhiGraphicsPipeline::OneMinusSrcAlpha: return VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
-    case QRhiGraphicsPipeline::DstAlpha: return VK_BLEND_FACTOR_DST_ALPHA;
-    case QRhiGraphicsPipeline::OneMinusDstAlpha: return VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA;
-    case QRhiGraphicsPipeline::SrcAlphaSaturate: return VK_BLEND_FACTOR_SRC_ALPHA_SATURATE;
-    default: return VK_BLEND_FACTOR_MAX_ENUM; // a constant or a second source: no pass declares one
-    }
-}
-
-VkBlendOp blendOp(QRhiGraphicsPipeline::BlendOp op)
-{
-    switch (op) {
-    case QRhiGraphicsPipeline::Subtract: return VK_BLEND_OP_SUBTRACT;
-    case QRhiGraphicsPipeline::ReverseSubtract: return VK_BLEND_OP_REVERSE_SUBTRACT;
-    case QRhiGraphicsPipeline::Min: return VK_BLEND_OP_MIN;
-    case QRhiGraphicsPipeline::Max: return VK_BLEND_OP_MAX;
-    default: return VK_BLEND_OP_ADD;
-    }
-}
-
-VkCompareOp compareOp(int op) // QRhi's pipeline and sampler comparisons are listed in the same order
-{
-    static const VkCompareOp ops[] = { VK_COMPARE_OP_NEVER, VK_COMPARE_OP_LESS, VK_COMPARE_OP_EQUAL,
-                                       VK_COMPARE_OP_LESS_OR_EQUAL, VK_COMPARE_OP_GREATER, VK_COMPARE_OP_NOT_EQUAL,
-                                       VK_COMPARE_OP_GREATER_OR_EQUAL, VK_COMPARE_OP_ALWAYS };
-    return op >= 0 && op < 8 ? ops[op] : VK_COMPARE_OP_ALWAYS;
-}
+// QRhi's stage bits, and the core's two after them, are Vulkan's; so is the order of a sampler's comparisons.
+static_assert(int(QRhiShaderResourceBinding::FragmentStage) == int(VK_SHADER_STAGE_FRAGMENT_BIT));
+static_assert(1 << kTaskStage == int(VK_SHADER_STAGE_TASK_BIT_EXT) && 1 << kMeshStage == int(VK_SHADER_STAGE_MESH_BIT_EXT));
+static_assert(int(QRhiSampler::Never) == int(VK_COMPARE_OP_NEVER) && int(QRhiSampler::Less) == int(VK_COMPARE_OP_LESS)
+              && int(QRhiSampler::LessOrEqual) == int(VK_COMPARE_OP_LESS_OR_EQUAL)
+              && int(QRhiSampler::GreaterOrEqual) == int(VK_COMPARE_OP_GREATER_OR_EQUAL)
+              && int(QRhiSampler::Always) == int(VK_COMPARE_OP_ALWAYS));
 
 VkFilter filterOf(QRhiSampler::Filter filter)
 {
@@ -254,6 +226,104 @@ bool meshShadersAvailable(QRhi *rhi, QString *why)
     return false;
 }
 
+bool meshStagesFit(QRhi *rhi, const MeshStageInfo &mesh, const MeshStageInfo &task, QString *why)
+{
+    if (!meshShadersAvailable(rhi, why))
+        return false;
+    const QJsonObject limits = meshFacts(rhi).value(QLatin1String("limits")).toObject();
+    const auto limit = [&limits](const char *name) { return quint64(limits.value(QLatin1String(name)).toDouble()); };
+    const auto over = [why](const char *what, quint64 asked, quint64 held) {
+        if (asked <= held)
+            return false;
+        *why = QStringLiteral("its %1 is %2 and the device's limit %3").arg(QLatin1String(what)).arg(asked).arg(held);
+        return true;
+    };
+    const auto stageOver = [&](const MeshStageInfo &info, const char *stage) {
+        const QJsonArray size = limits.value(QStringLiteral("max_%1_work_group_size").arg(QLatin1String(stage))).toArray();
+        quint64 all = 1;
+        for (int a = 0; a < 3; ++a) {
+            if (over("workgroup size", info.localSize[a], quint64(size.at(a).toDouble())))
+                return true;
+            all *= info.localSize[a];
+        }
+        const QByteArray invocations = QByteArrayLiteral("max_") + stage + QByteArrayLiteral("_work_group_invocations");
+        return over("workgroup", all, limit(invocations.constData()));
+    };
+    return !stageOver(mesh, "mesh") && !(task.valid && stageOver(task, "task"))
+        && !over("mesh's vertices", mesh.maxVertices, limit("max_mesh_output_vertices"))
+        && !over("mesh's triangles", mesh.maxPrimitives, limit("max_mesh_output_primitives"));
+}
+
+bool makeMeshPipelineLayout(QRhi *rhi, const PipelineRecipe &recipe, MeshPipelineLayout *out, QString *why)
+{
+    const QRhiVulkanNativeHandles *handles = handlesOf(rhi);
+    *out = MeshPipelineLayout();
+    out->device = handles ? raw(handles->dev) : 0;
+    out->functions = handles && handles->inst ? handles->inst->deviceFunctions(handles->dev) : nullptr;
+    if (!out->functions) {
+        *why = QStringLiteral("mesh shaders need the Vulkan backend");
+        return false;
+    }
+    QVarLengthArray<VkDescriptorSetLayoutBinding, 24> entries;
+    for (const RecipeBinding &b : recipe.bindings) {
+        VkDescriptorSetLayoutBinding entry = {};
+        entry.binding = quint32(b.binding);
+        entry.descriptorCount = quint32(b.count);
+        entry.stageFlags = VkShaderStageFlags(b.stages);
+        switch (QRhiShaderResourceBinding::Type(b.type)) {
+        case QRhiShaderResourceBinding::UniformBuffer:
+            entry.descriptorType = b.dynamicOffset ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC
+                                                   : VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+            break;
+        case QRhiShaderResourceBinding::BufferLoad:
+        case QRhiShaderResourceBinding::BufferStore:
+        case QRhiShaderResourceBinding::BufferLoadStore:
+            entry.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            break;
+        case QRhiShaderResourceBinding::SampledTexture:
+            entry.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            break;
+        default:
+            *why = QStringLiteral("binding %1: type %2 is none of a mesh pass's").arg(b.binding).arg(b.type);
+            return false;
+        }
+        entries.append(entry);
+    }
+    const auto failed = [why](VkResult result, const char *what) {
+        if (result == VK_SUCCESS)
+            return false;
+        *why = QStringLiteral("its %1 could not be made (VkResult %2)").arg(QLatin1String(what)).arg(int(result));
+        return true;
+    };
+    VkDescriptorSetLayoutCreateInfo setInfo = {};
+    setInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+    setInfo.bindingCount = quint32(entries.size());
+    setInfo.pBindings = entries.constData();
+    VkDescriptorSetLayout setLayout = VK_NULL_HANDLE;
+    if (failed(out->functions->vkCreateDescriptorSetLayout(handles->dev, &setInfo, nullptr, &setLayout), "set layout"))
+        return false;
+    out->setLayout = raw(setLayout);
+    VkPipelineLayoutCreateInfo layoutInfo = {};
+    layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    layoutInfo.setLayoutCount = 1;
+    layoutInfo.pSetLayouts = &setLayout;
+    VkPipelineLayout layout = VK_NULL_HANDLE;
+    if (failed(out->functions->vkCreatePipelineLayout(handles->dev, &layoutInfo, nullptr, &layout), "pipeline layout"))
+        return false;
+    out->layout = raw(layout);
+    return true;
+}
+
+void destroyMeshTwin(const MeshPipelineLayout &layout, quint64 pipeline)
+{
+    if (!layout.functions)
+        return;
+    const VkDevice device = deviceOf(layout.device);
+    layout.functions->vkDestroyPipeline(device, vk<VkPipeline>(pipeline), nullptr);
+    layout.functions->vkDestroyPipelineLayout(device, vk<VkPipelineLayout>(layout.layout), nullptr);
+    layout.functions->vkDestroyDescriptorSetLayout(device, vk<VkDescriptorSetLayout>(layout.setLayout), nullptr);
+}
+
 QJsonObject meshShaderCountsJson()
 {
     return { { QStringLiteral("draws"), double(g_draws.loadAcquire()) },
@@ -274,11 +344,11 @@ MeshShaderPass::~MeshShaderPass()
 
 void MeshShaderPass::retire(int kind, quint64 handle, qint64 edge) const
 {
-    if (!handle || !m_functions || !m_device)
+    if (!handle || !m_made.functions || !m_made.device)
         return;
     RawVulkanObject object;
-    object.device = m_device;
-    object.functions = m_functions;
+    object.device = m_made.device;
+    object.functions = m_made.functions;
     object.kind = RawVulkanKind(kind);
     object.handle = handle;
     deferRawVulkanDestroy(object, edge);
@@ -286,15 +356,17 @@ void MeshShaderPass::retire(int kind, quint64 handle, qint64 edge) const
 
 void MeshShaderPass::release(qint64 edge)
 {
+    if (m_pipeline)
+        pipelineGone(this);
     retire(int(RawVulkanKind::Pipeline), m_pipeline, edge);
-    retire(int(RawVulkanKind::PipelineLayout), m_layout, edge);
+    retire(int(RawVulkanKind::PipelineLayout), m_made.layout, edge);
     retire(int(RawVulkanKind::DescriptorPool), m_pool, edge); // its sets go with it
-    retire(int(RawVulkanKind::DescriptorSetLayout), m_setLayout, edge);
+    retire(int(RawVulkanKind::DescriptorSetLayout), m_made.setLayout, edge);
     for (const View &view : m_views)
         retire(int(RawVulkanKind::ImageView), view.view, edge);
     for (const quint64 sampler : m_samplers)
         retire(int(RawVulkanKind::Sampler), sampler, edge);
-    m_pipeline = m_layout = m_pool = m_setLayout = 0;
+    m_pipeline = m_made.layout = m_pool = m_made.setLayout = 0;
     m_views.clear();
     m_samplers.clear();
     m_slots.clear();
@@ -303,43 +375,19 @@ void MeshShaderPass::release(qint64 edge)
 bool MeshShaderPass::prepare(QRhi *rhi, const MeshPipelineState &state, QString *error)
 {
     release(0);
-    const QRhiVulkanNativeHandles *handles = handlesOf(rhi);
-    if (!meshShadersAvailable(rhi, error))
+    // What the stages ask against what the device gives, before any pipeline exists.
+    if (!meshStagesFit(rhi, state.recipe.mesh, state.recipe.task, error))
         return false;
+    const QRhiVulkanNativeHandles *handles = handlesOf(rhi);
     m_state = state;
-    m_device = raw(handles->dev);
-    m_functions = handles->inst->deviceFunctions(handles->dev);
     const auto deviceProc = reinterpret_cast<PFN_vkGetDeviceProcAddr>(handles->inst->getInstanceProcAddr("vkGetDeviceProcAddr"));
     m_drawMeshTasks = deviceProc ? reinterpret_cast<void *>(deviceProc(handles->dev, "vkCmdDrawMeshTasksEXT")) : nullptr;
-    if (!m_functions || !m_drawMeshTasks) {
+    if (!m_drawMeshTasks) {
         *error = QStringLiteral("the device's mesh draw command does not resolve");
         return false;
     }
-    // What the stages ask against what the device gives, before any pipeline exists.
+    const QString first = hasTask() ? QStringLiteral("task") : QStringLiteral("mesh");
     const QJsonObject limits = meshFacts(rhi).value(QLatin1String("limits")).toObject();
-    const auto limit = [&limits](const char *name) { return quint64(limits.value(QLatin1String(name)).toDouble()); };
-    const auto over = [error](const char *what, quint64 asked, quint64 held) {
-        if (asked <= held)
-            return false;
-        *error = QStringLiteral("its %1 is %2 and the device's limit %3").arg(QLatin1String(what)).arg(asked).arg(held);
-        return true;
-    };
-    const auto stageOver = [&](const MeshStageInfo &info, const char *stage) {
-        const QJsonArray size = limits.value(QStringLiteral("max_%1_work_group_size").arg(QLatin1String(stage))).toArray();
-        quint64 all = 1;
-        for (int a = 0; a < 3; ++a) {
-            if (over("workgroup size", info.localSize[a], quint64(size.at(a).toDouble())))
-                return true;
-            all *= info.localSize[a];
-        }
-        const QByteArray invocations = QByteArrayLiteral("max_") + stage + QByteArrayLiteral("_work_group_invocations");
-        return over("workgroup", all, limit(invocations.constData()));
-    };
-    if (stageOver(m_state.meshInfo, "mesh") || (!m_state.task.isEmpty() && stageOver(m_state.taskInfo, "task"))
-        || over("mesh's vertices", m_state.meshInfo.maxVertices, limit("max_mesh_output_vertices"))
-        || over("mesh's triangles", m_state.meshInfo.maxPrimitives, limit("max_mesh_output_primitives")))
-        return false;
-    const QString first = m_state.task.isEmpty() ? QStringLiteral("mesh") : QStringLiteral("task");
     const QJsonArray groups = limits.value(QStringLiteral("max_%1_work_group_count").arg(first)).toArray();
     for (int a = 0; a < 3; ++a)
         m_maxGroups[a] = quint64(groups.at(a).toDouble());
@@ -349,23 +397,29 @@ bool MeshShaderPass::prepare(QRhi *rhi, const MeshPipelineState &state, QString 
     // their bindings, so the bindings stand in it.
     std::sort(m_state.bindings.begin(), m_state.bindings.end(),
               [](const MeshBinding &a, const MeshBinding &b) { return a.binding < b.binding; });
-    const VkDevice device = deviceOf(m_device);
+    const VkDevice device = handles->dev;
     const int slotCount = qMax(1, rhi->resourceLimit(QRhi::FramesInFlight));
-    QVarLengthArray<VkDescriptorSetLayoutBinding, 24> entries;
+    PipelineRecipe &recipe = m_state.recipe;
+    recipe.kind = PipelineKind::Mesh;
+    recipe.backend = int(rhi->backend());
+    recipe.renderPass = m_state.renderPass->serializedFormat();
+    recipe.bindings.clear();
     quint32 perKind[3] = {};
     for (const MeshBinding &b : std::as_const(m_state.bindings)) {
-        VkDescriptorSetLayoutBinding entry = {};
-        entry.binding = quint32(b.binding);
-        entry.descriptorCount = 1;
-        entry.descriptorType = b.kind == MeshBinding::Kind::UniformDynamic ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC
-            : b.kind == MeshBinding::Kind::Storage                        ? VK_DESCRIPTOR_TYPE_STORAGE_BUFFER
-                                                                          : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
-        entry.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+        RecipeBinding entry;
+        entry.binding = b.binding;
+        entry.type = b.kind == MeshBinding::Kind::UniformDynamic ? int(QRhiShaderResourceBinding::UniformBuffer)
+            : b.kind == MeshBinding::Kind::Storage               ? int(QRhiShaderResourceBinding::BufferLoadStore)
+                                                                 : int(QRhiShaderResourceBinding::SampledTexture);
+        entry.dynamicOffset = b.kind == MeshBinding::Kind::UniformDynamic;
+        entry.stages = quint32(QRhiShaderResourceBinding::FragmentStage);
         if (b.kind != MeshBinding::Kind::Texture)
-            entry.stageFlags |= VK_SHADER_STAGE_MESH_BIT_EXT | (m_state.task.isEmpty() ? 0 : VK_SHADER_STAGE_TASK_BIT_EXT);
-        entries.append(entry);
+            entry.stages |= 1u << kMeshStage | (hasTask() ? 1u << kTaskStage : 0u);
+        recipe.bindings.append(entry);
         ++perKind[int(b.kind)];
     }
+    keyRecipe(&recipe);
+    recipe.usable = true;
     const auto failed = [this, error](VkResult result, const char *what) {
         if (result == VK_SUCCESS)
             return false;
@@ -373,22 +427,12 @@ bool MeshShaderPass::prepare(QRhi *rhi, const MeshPipelineState &state, QString 
         release(0);
         return true;
     };
-    VkDescriptorSetLayoutCreateInfo setInfo = {};
-    setInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-    setInfo.bindingCount = quint32(entries.size());
-    setInfo.pBindings = entries.constData();
-    VkDescriptorSetLayout setLayout = VK_NULL_HANDLE;
-    if (failed(m_functions->vkCreateDescriptorSetLayout(device, &setInfo, nullptr, &setLayout), "set layout"))
+    if (!makeMeshPipelineLayout(rhi, recipe, &m_made, error)) {
+        release(0);
         return false;
-    m_setLayout = raw(setLayout);
-    VkPipelineLayoutCreateInfo layoutInfo = {};
-    layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    layoutInfo.setLayoutCount = 1;
-    layoutInfo.pSetLayouts = &setLayout;
-    VkPipelineLayout layout = VK_NULL_HANDLE;
-    if (failed(m_functions->vkCreatePipelineLayout(device, &layoutInfo, nullptr, &layout), "pipeline layout"))
-        return false;
-    m_layout = raw(layout);
+    }
+    QVulkanDeviceFunctions *const functions = m_made.functions;
+    const VkDescriptorSetLayout setLayout = vk<VkDescriptorSetLayout>(m_made.setLayout);
     QVarLengthArray<VkDescriptorPoolSize, 3> sizes;
     const VkDescriptorType types[3] = { VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
                                         VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER };
@@ -397,14 +441,14 @@ bool MeshShaderPass::prepare(QRhi *rhi, const MeshPipelineState &state, QString 
             sizes.append({ types[k], perKind[k] * quint32(slotCount) });
     }
     m_slots.resize(slotCount);
-    if (!entries.isEmpty()) {
+    if (!recipe.bindings.isEmpty()) {
         VkDescriptorPoolCreateInfo poolInfo = {};
         poolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
         poolInfo.maxSets = quint32(slotCount);
         poolInfo.poolSizeCount = quint32(sizes.size());
         poolInfo.pPoolSizes = sizes.constData();
         VkDescriptorPool pool = VK_NULL_HANDLE;
-        if (failed(m_functions->vkCreateDescriptorPool(device, &poolInfo, nullptr, &pool), "descriptor pool"))
+        if (failed(functions->vkCreateDescriptorPool(device, &poolInfo, nullptr, &pool), "descriptor pool"))
             return false;
         m_pool = raw(pool);
         for (Slot &slot : m_slots) {
@@ -414,7 +458,7 @@ bool MeshShaderPass::prepare(QRhi *rhi, const MeshPipelineState &state, QString 
             allocate.descriptorSetCount = 1;
             allocate.pSetLayouts = &setLayout;
             VkDescriptorSet set = VK_NULL_HANDLE;
-            if (failed(m_functions->vkAllocateDescriptorSets(device, &allocate, &set), "descriptor set"))
+            if (failed(functions->vkAllocateDescriptorSets(device, &allocate, &set), "descriptor set"))
                 return false;
             slot.set = raw(set);
         }
@@ -432,10 +476,10 @@ bool MeshShaderPass::prepare(QRhi *rhi, const MeshPipelineState &state, QString 
         info.addressModeU = info.addressModeV = info.addressModeW = wrapOf(b.wrap);
         info.maxAnisotropy = 1.0f;
         info.compareEnable = b.compare != QRhiSampler::Never;
-        info.compareOp = compareOp(int(b.compare));
+        info.compareOp = VkCompareOp(int(b.compare));
         info.maxLod = b.mipFilter == QRhiSampler::None ? 0.25f : 1000.0f; // QRhi's own
         VkSampler sampler = VK_NULL_HANDLE;
-        if (failed(m_functions->vkCreateSampler(device, &info, nullptr, &sampler), "sampler"))
+        if (failed(functions->vkCreateSampler(device, &info, nullptr, &sampler), "sampler"))
             return false;
         m_samplers[i] = raw(sampler);
     }
@@ -445,115 +489,13 @@ bool MeshShaderPass::prepare(QRhi *rhi, const MeshPipelineState &state, QString 
 bool MeshShaderPass::create()
 {
     m_failure.clear();
-    if (!m_layout || !m_state.renderPass) {
+    if (!m_made.layout || !m_state.renderPass) {
         m_failure = QStringLiteral("nothing was prepared");
         return false;
     }
-    const auto *renderPass = static_cast<const QRhiVulkanRenderPassNativeHandles *>(m_state.renderPass->nativeHandles());
-    if (!renderPass || !renderPass->renderPass) {
-        m_failure = QStringLiteral("its target has no Vulkan render pass");
+    m_pipeline = createMeshPipeline(m_state.recipe, m_made, m_state.renderPass, this, &m_failure);
+    if (!m_pipeline)
         return false;
-    }
-    const VkDevice device = deviceOf(m_device);
-    VkShaderModule modules[3] = {};
-    QVarLengthArray<VkPipelineShaderStageCreateInfo, 3> stages;
-    VkResult result = VK_SUCCESS;
-    const auto stage = [&](const QByteArray &spirv, VkShaderStageFlagBits flag) {
-        QList<quint32> code(spirv.size() / 4);
-        std::memcpy(code.data(), spirv.constData(), size_t(code.size()) * 4);
-        VkShaderModuleCreateInfo info = {};
-        info.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
-        info.codeSize = size_t(code.size()) * 4;
-        info.pCode = code.constData();
-        VkShaderModule module = VK_NULL_HANDLE;
-        if (result == VK_SUCCESS)
-            result = m_functions->vkCreateShaderModule(device, &info, nullptr, &module);
-        modules[stages.size()] = module;
-        VkPipelineShaderStageCreateInfo s = {};
-        s.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-        s.stage = flag;
-        s.module = module;
-        s.pName = "main";
-        stages.append(s);
-    };
-    if (!m_state.task.isEmpty())
-        stage(m_state.task, VK_SHADER_STAGE_TASK_BIT_EXT);
-    stage(m_state.mesh, VK_SHADER_STAGE_MESH_BIT_EXT);
-    stage(m_state.fragment, VK_SHADER_STAGE_FRAGMENT_BIT);
-
-    VkPipelineViewportStateCreateInfo viewport = {};
-    viewport.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
-    viewport.viewportCount = viewport.scissorCount = 1;
-    const VkDynamicState dynamicStates[] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR };
-    VkPipelineDynamicStateCreateInfo dynamic = {};
-    dynamic.sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO;
-    dynamic.dynamicStateCount = 2;
-    dynamic.pDynamicStates = dynamicStates;
-    VkPipelineRasterizationStateCreateInfo raster = {};
-    raster.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO;
-    raster.polygonMode = VK_POLYGON_MODE_FILL;
-    raster.cullMode = m_state.cull == QRhiGraphicsPipeline::Back    ? VK_CULL_MODE_BACK_BIT
-                      : m_state.cull == QRhiGraphicsPipeline::Front ? VK_CULL_MODE_FRONT_BIT
-                                                                    : VK_CULL_MODE_NONE;
-    raster.frontFace = m_state.front == QRhiGraphicsPipeline::CCW ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
-    raster.depthBiasEnable = m_state.depthBias != 0 || m_state.depthSlopeBias != 0.0f;
-    raster.depthBiasConstantFactor = float(m_state.depthBias);
-    raster.depthBiasSlopeFactor = m_state.depthSlopeBias;
-    raster.lineWidth = 1.0f;
-    VkPipelineMultisampleStateCreateInfo multisample = {};
-    multisample.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
-    multisample.rasterizationSamples = VkSampleCountFlagBits(qMax(1, m_state.samples));
-    VkPipelineDepthStencilStateCreateInfo depth = {};
-    depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-    depth.depthTestEnable = m_state.depthTest;
-    depth.depthWriteEnable = m_state.depthWrite;
-    depth.depthCompareOp = compareOp(int(m_state.depthOp));
-    QVarLengthArray<VkPipelineColorBlendAttachmentState, 4> blends;
-    bool blendsKnown = true;
-    for (const QRhiGraphicsPipeline::TargetBlend &b : std::as_const(m_state.blends)) {
-        VkPipelineColorBlendAttachmentState a = {};
-        a.blendEnable = b.enable;
-        a.srcColorBlendFactor = blendFactor(b.srcColor);
-        a.dstColorBlendFactor = blendFactor(b.dstColor);
-        a.colorBlendOp = blendOp(b.opColor);
-        a.srcAlphaBlendFactor = blendFactor(b.srcAlpha);
-        a.dstAlphaBlendFactor = blendFactor(b.dstAlpha);
-        a.alphaBlendOp = blendOp(b.opAlpha);
-        a.colorWriteMask = VkColorComponentFlags(b.colorWrite.toInt());
-        blendsKnown = blendsKnown && a.srcColorBlendFactor != VK_BLEND_FACTOR_MAX_ENUM
-            && a.dstColorBlendFactor != VK_BLEND_FACTOR_MAX_ENUM && a.srcAlphaBlendFactor != VK_BLEND_FACTOR_MAX_ENUM
-            && a.dstAlphaBlendFactor != VK_BLEND_FACTOR_MAX_ENUM;
-        blends.append(a);
-    }
-    VkPipelineColorBlendStateCreateInfo blend = {};
-    blend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-    blend.attachmentCount = quint32(blends.size());
-    blend.pAttachments = blends.constData();
-    VkGraphicsPipelineCreateInfo info = {};
-    info.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
-    info.stageCount = quint32(stages.size());
-    info.pStages = stages.constData();
-    info.pViewportState = &viewport;
-    info.pRasterizationState = &raster;
-    info.pMultisampleState = &multisample;
-    info.pDepthStencilState = &depth;
-    info.pColorBlendState = &blend;
-    info.pDynamicState = &dynamic;
-    info.layout = vk<VkPipelineLayout>(m_layout);
-    info.renderPass = renderPass->renderPass;
-    VkPipeline pipeline = VK_NULL_HANDLE;
-    if (result == VK_SUCCESS && blendsKnown)
-        result = m_functions->vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
-    for (const VkShaderModule module : modules) {
-        if (module)
-            m_functions->vkDestroyShaderModule(device, module, nullptr); // a made pipeline needs them no more
-    }
-    if (result != VK_SUCCESS || !pipeline) {
-        m_failure = blendsKnown ? QStringLiteral("VkResult %1").arg(int(result))
-                                : QStringLiteral("a blend factor no pass declares");
-        return false;
-    }
-    m_pipeline = raw(pipeline);
     g_pipelines.fetchAndAddRelaxed(1);
     return true;
 }
@@ -595,7 +537,7 @@ bool MeshShaderPass::ensureView(int index, QRhiTexture *texture, quint64 objects
     VkImageView made = VK_NULL_HANDLE;
     const VkResult result = info.format == VK_FORMAT_UNDEFINED
         ? VK_ERROR_FORMAT_NOT_SUPPORTED
-        : m_functions->vkCreateImageView(deviceOf(m_device), &info, nullptr, &made);
+        : m_made.functions->vkCreateImageView(deviceOf(m_made.device), &info, nullptr, &made);
     if (result != VK_SUCCESS || !made) {
         *error = QStringLiteral("could not make a view of '%1' (VkResult %2)")
                      .arg(QString::fromLatin1(texture->name())).arg(int(result));
@@ -665,7 +607,8 @@ bool MeshShaderPass::draw(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshValu
             }
             writes.append(write);
         }
-        m_functions->vkUpdateDescriptorSets(deviceOf(m_device), quint32(writes.size()), writes.constData(), 0, nullptr);
+        m_made.functions->vkUpdateDescriptorSets(deviceOf(m_made.device), quint32(writes.size()), writes.constData(), 0,
+                                                 nullptr);
         slot.holds = QList<quint64>(now.cbegin(), now.cend());
         slot.objects = objects;
     }
@@ -677,19 +620,20 @@ bool MeshShaderPass::draw(QRhi *rhi, QRhiCommandBuffer *cb, const QList<MeshValu
         return false;
     }
     const VkCommandBuffer vcb = native->commandBuffer;
-    m_functions->vkCmdBindPipeline(vcb, VK_PIPELINE_BIND_POINT_GRAPHICS, vk<VkPipeline>(m_pipeline));
+    QVulkanDeviceFunctions *const functions = m_made.functions;
+    functions->vkCmdBindPipeline(vcb, VK_PIPELINE_BIND_POINT_GRAPHICS, vk<VkPipeline>(m_pipeline));
     if (slot.set) {
         const VkDescriptorSet set = vk<VkDescriptorSet>(slot.set);
-        m_functions->vkCmdBindDescriptorSets(vcb, VK_PIPELINE_BIND_POINT_GRAPHICS, vk<VkPipelineLayout>(m_layout), 0, 1,
-                                             &set, quint32(offsets.size()), offsets.constData());
+        functions->vkCmdBindDescriptorSets(vcb, VK_PIPELINE_BIND_POINT_GRAPHICS, vk<VkPipelineLayout>(m_made.layout), 0,
+                                           1, &set, quint32(offsets.size()), offsets.constData());
     }
     // QRhi's rectangles count rows from the bottom, Vulkan's from the top.
     const VkViewport view = { float(viewport.x()), float(target.height() - viewport.y() - viewport.height()),
                               float(viewport.width()), float(viewport.height()), 0.0f, 1.0f };
     const VkRect2D cut = { { scissor.x(), target.height() - scissor.y() - scissor.height() },
                            { quint32(scissor.width()), quint32(scissor.height()) } };
-    m_functions->vkCmdSetViewport(vcb, 0, 1, &view);
-    m_functions->vkCmdSetScissor(vcb, 0, 1, &cut);
+    functions->vkCmdSetViewport(vcb, 0, 1, &view);
+    functions->vkCmdSetScissor(vcb, 0, 1, &cut);
     reinterpret_cast<PFN_vkCmdDrawMeshTasksEXT>(m_drawMeshTasks)(vcb, groups[0], groups[1], groups[2]);
     cb->endExternal();
     g_draws.fetchAndAddRelaxed(1);

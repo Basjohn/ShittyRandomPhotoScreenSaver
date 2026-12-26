@@ -512,4 +512,11 @@
 //    A storage that could not be made is latched as every other failure, and what lasts is tried once a minute after
 //    the first retries (content_latch_simulation). upscale_state()'s "view_generations" and "view_same_image".
 //    Backward compatible for a program.
-#define SRPSS_NATIVE_CORE_ABI 91
+// 92 (Docs/Tasks/NativeCoreOneBuild.md step 7, 26 Dec): every pipeline goes through one door and is noted as a recipe:
+//    take_pipeline_notes, pipelines_in_flight, pipelines_state, pipeline_recipe_facts, shader_code_name,
+//    core_shader_names, pipeline_head; composite_label names what an item draws. A list of recipes is compiled in a
+//    process with only a device (prepare_open, prepare_recipe, prepare_close) or by a running window's compile threads
+//    (recipe_list_submit, recipe_list_state, recipe_list_drop; a job service's state has "lists"). A mesh pass's
+//    pipeline is made ahead as every other's. pipeline_salt and pipeline_door_self_test (harness) take
+//    pipeline_prime_probe's place. A device's facts have spirv_capabilities. Backward compatible for a program.
+#define SRPSS_NATIVE_CORE_ABI 92

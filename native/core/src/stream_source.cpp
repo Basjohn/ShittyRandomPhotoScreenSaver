@@ -146,6 +146,12 @@ void StreamSource::releaseRetired()
     }
 }
 
+void StreamSource::setLabel(const QByteArray &label)
+{
+    QMutexLocker lock(&m_mutex);
+    m_label = label;
+}
+
 bool StreamSource::syncStream()
 {
     m_syncProbe.hit(); // D5.4: the read's thread, and whether it held a Python thread state
@@ -156,6 +162,7 @@ bool StreamSource::syncStream()
         QMutexLocker lock(&m_mutex);
         current = m_current;
         bind = m_binds;
+        m_drawnLabel = m_label;
     }
     bool accepted = false;
     bool rejected = false;
@@ -357,6 +364,7 @@ QJsonObject StreamSource::stateJson() const
             o.insert(QStringLiteral("reader"), ofCurrent ? QJsonValue(m_current->stateJson(snapshot)) : QJsonValue());
         }
         o.insert(QStringLiteral("mapping"), m_mapping);
+        o.insert(QStringLiteral("label"), QString::fromUtf8(m_label));
         o.insert(QStringLiteral("binds"), double(m_binds));
         o.insert(QStringLiteral("retired"), double(m_retired));
         o.insert(QStringLiteral("released"), double(m_released));
