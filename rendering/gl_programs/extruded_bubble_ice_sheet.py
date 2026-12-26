@@ -473,7 +473,7 @@ vec2 iceLean() { return ice_sheet.zw; }
 #: gap and is born and dies with it only. No two are of a width, a strength or a reach. They come from high over the light's
 #: place, so near it they fan out and farther off they run side by side. Each is measured exactly along the ray, not marched.
 _COLUMNS_GLSL = """
-const float SHAFTS_SHOW = 0.90, SHAFTS_MIST = 0.024;
+const float SHAFTS_SHOW = 1.05, SHAFTS_MIST = 0.024;
 const float SHAFT_EACH = 2.3;                    // the grid's cells (units)
 const int SHAFT_CELLS = 7;                       // how many of them lie to every side of the middle
 float shaftFibres(float x, float down, float seed, float foot) {

@@ -221,6 +221,19 @@ def test_drawn_the_sheet_draws_no_line_across_the_water_at_the_horizon(drawn):
 
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_a_lump_is_pale_and_lighter_than_the_water_behind_it(drawn):
+    scene = {"identity": None, "frost": (0.0, 0.0), "light_type": "Sunlit Surface", "light_fixed": True, "tilt": 0.1, "ice_dust": 0.0}
+    with_, water = drawn(1.0, ice_chunks=(1.0, 1.0), **scene).astype(float), drawn(1.0, ice_chunks=(0.0, 0.0), **scene).astype(float)
+    lumps = np.abs(with_ - water).sum(-1) > 40
+    lumps[: lumps.shape[0] // 3] = False                     # before the water, not before the ceiling
+    assert lumps.sum() > 300
+    assert np.median(with_[lumps].sum(-1) / np.maximum(water[lumps].sum(-1), 1.0)) > 1.5
+    ice, sea = np.median(with_[lumps], axis=0), np.median(water[lumps], axis=0)
+    assert ice[0] / max(ice[2], 1.0) > 2.0 * sea[0] / max(sea[2], 1.0)          # pale, not a blue stone
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_a_lump_is_lit_on_the_side_toward_the_sun(drawn):
     scene = {"identity": None, "frost": (0.0, 0.0), "light_type": "Sunlit Surface", "light_fixed": True, "tilt": 0.1}
     light = (drawn(1.0, ice_chunks=(1.0, 1.0), **scene) - drawn(1.0, ice_chunks=(0.0, 0.0), **scene)).sum(-1)
