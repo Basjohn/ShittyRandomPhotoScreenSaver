@@ -315,24 +315,24 @@ service and device-loss checks pass, and each of the ten modes draws.
 sound. Before the app hands over its first list, in one small change of the core (ABI 93, written on 26 December; its
 module is not built yet, so nothing of it has run):
 
-- [~] **A recipe from outside was believed about its own shaders:** any kind with any stage, also twice, and the
+- [x] **A recipe from outside was believed about its own shaders:** any kind with any stage, also twice, and the
       capabilities and mesh limits as the bytes said, so one changed word let a shader the card cannot do reach the
       driver. Now each kind has only its own stages, each once, and what goes with them; the entry points, capabilities
       and limits are read from the code that is found, and any difference is a skip with its reason. A list's entry
       carries its key and is refused when the bytes hash to another.
-- [~] **Lists filled the compile threads' cache files,** and the next start throws away a file over 32 MB, with what
+- [x] **Lists filled the compile threads' cache files,** and the next start throws away a file over 32 MB, with what
       the modes had in it. A list compiles on a device object of its own that keeps no file, and which goes when no list
       waits. The other way, not writing what is over the limit, would have lost the modes' own entries of that run. What
       a list compiles is in the driver's store, where the next program looks.
-- [~] A label is told of its field's keys, whoever made the field and whenever the label comes. A dropped list lets go
+- [x] A label is told of its field's keys, whoever made the field and whenever the label comes. A dropped list lets go
       of its packs at once, and each entry's go once its shaders are found. What fails before the driver was asked says
       "skipped". `rendering/native/pipelines.py` hands a list on as it is, and the core refuses a wrong type.
-- [~] The device's function table is fetched once when a compile thread is set up, under the lock of the instance that
+- [x] The device's function table is fetched once when a compile thread is set up, under the lock of the instance that
       all windows share.
-- [~] **Tests that fail if it is wrong, without a card:** the render pass in the key, a mesh pass handed to the compile
+- [x] **Tests that fail if it is wrong, without a card:** the render pass in the key, a mesh pass handed to the compile
       threads, damaged and lying recipes all the way (the preparer runs on Qt's Null backend for them), a stop with a
       list in flight, a listed compile that fails, the preparer's thread.
-- [~] `pipeline_door_check.py --rounds prepare` looked for the prepared pipelines in a program that ran before them,
+- [x] `pipeline_door_check.py --rounds prepare` looked for the prepared pipelines in a program that ran before them,
       which no driver answers ([measured](Design/Shader_Preparation.md#what-was-measured-first)). It starts a new one.
 - [ ] The app's end must not wait for a list's compile: it is the app's part of the design (its end by
       `pipelines_in_flight`), and comes before the first list too.
