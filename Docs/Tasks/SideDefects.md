@@ -410,6 +410,12 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   before a run, one barrier of the core's own into both stages for a storage image that both sample, as
   `makeMeshReadsReady` does for mesh stages; proof with the layer over the real program. Owner: whoever makes the core's
   next build.
+- [ ] **FSR's shaders use an extension the core does not switch on (26 Dec, before ABI 96 too).** AMD's library makes
+  shader modules with compute derivatives (`VK_KHR_compute_shader_derivatives`), and the core's device never asks for
+  it, so the layer gives two errors a module (VUID-VkShaderModuleCreateInfo-pCode-08740, -08742). The lead's card draws
+  right all the same; another driver may refuse the module. Fix (C++): ask for the extension and its feature where the
+  device offers them, as for the shading rate in `vulkan_context.cpp`. One warning stays that is AMD's own: its shader
+  names the motion image Rg32f while its library makes it R16G16. Owner: whoever makes the core's next build.
 - [ ] **Counting a mesh pass's fragments breaks Vulkan's rules (26 Dec, a tool's control only).** `count_scene_passes`
   holds two queries open around a whole scene run (`gpu_timer.cpp:726` begins them). A run with a mesh pass is recorded
   into a command buffer of its own that Qt makes without saying that it inherits them, so the validation layer gives
