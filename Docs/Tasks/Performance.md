@@ -54,22 +54,24 @@ Context
 
 ## Upscalers that do not save
 
-- [ ] **DLSS and FSR make Extruded Bubble and Concrete Rain no lighter today (lead, 26 Dec, after the operator asked why
-  the load pill stays at five).** Preset 1 at 3840x2160, the card's own time of a whole picture, three seconds of one
-  song, clocks within a tenth of each other:
+- [ ] **DLSS and FSR do not make Extruded Bubble or Concrete Rain lighter today (lead, 26 Dec, after the operator asked
+  why the load pill stays at five).** Preset 1 at 3840x2160, the card's own time of a whole picture brought to one clock
+  (2.5 GHz), three seconds of one song, two runs in opposite order:
 
   | Visualizer | Native with VRS | DLSS | FSR |
   | --- | --- | --- | --- |
-  | Concrete Rain | 5.6 ms | 7.4 ms | 6.7 ms |
-  | Extruded Bubble | 9.4 ms | 10.4 ms | 10.9 ms |
+  | Concrete Rain | 3.4, 3.2 ms | 4.5, 4.5 ms | 3.8, 4.0 ms |
+  | Extruded Bubble | 6.2, 6.9 ms | 6.8, 8.3 ms | 6.5, 5.8 ms |
 
-  At 2560x1440 they lose more. What explains Concrete Rain: VRS shades the street two pixels wide, so half of its cost
-  is gone before; under an upscaler VRS is off, and the upscaler asks 0.5 to 0.9 ms of its own and what moves for it.
+  So both cost Concrete Rain more, DLSS costs Extruded Bubble a little more, and FSR there is even (two runs of one kind
+  lie up to a fifth apart). At 2560x1440, one run, both lose in both modes. What explains Concrete Rain: VRS shades the
+  street two pixels wide, so half of its cost is gone before; under an upscaler VRS is off, and the upscaler asks 0.5 to
+  0.9 ms of its own and what moves for it.
   - [ ] Measure where each passage lies: near glass (there an upscale was worth 4 ms on 19 Dec), quiet water, busy rain.
   - [ ] VRS under an upscaler too, judged by eye; the passes that only feed the upscaler made as cheap as they can be.
   - [ ] Waveform has no upscaler: ruled out on 19 Dec at 0.9 ms a picture at 4K. With its stones it is at 5 ms, so the
     question is open again, after the stones' own cut.
-  - [ ] Until one saves, Settings' words on Render Method promise no speed.
+  - [x] Settings' words on Render Method promise no speed any more (26 Dec); they may again once one saves.
 
 ## 8.W Waveform reference
 

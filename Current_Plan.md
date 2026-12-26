@@ -216,8 +216,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
        every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
        after; the picture stays the same. With them [the upscalers that do not
-       save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): DLSS and FSR cost Extruded Bubble and Concrete Rain
-       more than they spare (measured 26 Dec).
+       save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): DLSS and FSR do not make Extruded Bubble or Concrete
+       Rain lighter, DLSS makes them heavier (measured twice, 26 Dec).
     6. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
            ms a frame more (1d), and the one long frame that makes the settled feature (35 to 45 ms with DLSS).
     7. [ ] A transition is seen from its first frame (the audit's 3: its clock with the shaders' lists, then the photos
