@@ -494,12 +494,12 @@ def _ice_files() -> dict[str, str]:
 
 
 def _sheet_files() -> dict[str, str]:
-    """The ice sheet's packs: its map, and the water in the picture, in the bubbles' cube and in the light shafts with the
+    """The ice sheet's packs: its map and the light under it, and the water in the picture, in the bubbles' cube and in the light shafts with the
     sheet over it, over open water and over the kelp's. Their blocks have more members, so their vertex stages are their own."""
     from rendering.gl_programs import extruded_bubble_ice_sheet as sheet
     from rendering.gl_programs.extruded_bubble_water_glsl import current_surface
 
-    files = {"eb_sheet_map.comp": sheet.SHEET_COMPUTE}
+    files = {"eb_sheet_map.comp": sheet.SHEET_COMPUTE, "eb_sheet_light.comp": sheet.SHEET_LIGHT_COMPUTE}
     for program, iced in (("backdrop", sheet.iced_water), ("probe_backdrop", sheet.iced_water), ("shafts", sheet.iced_shafts)):
         vertex, water, _layout = _texts()[program]
         vertex = _with_members(vertex, sheet.SHEET_MEMBERS)

@@ -53,7 +53,7 @@ def test_the_sheet_and_the_lumps_leave_a_scene_without_them_alone():
     from rendering.native.extruded_bubble_program import program
 
     plain = program((4, False, True))
-    for part, own, changed in (("sheet", {"sheet_map", "kelp_edges"}, {"backdrop", "shafts"}), ("lumps", {"ice_lumps", "kelp_edges"}, {"specks"}),
+    for part, own, changed in (("sheet", {"sheet_map", "sheet_light", "kelp_edges"}, {"backdrop", "shafts"}), ("lumps", {"ice_lumps", "kelp_edges"}, {"specks"}),
                                ("dust", {"ice_wakes"}, set())):
         iced = program((4, False, True, part))
         assert {entry.name for entry in iced["passes"]} - {entry.name for entry in plain["passes"]} == own
@@ -147,3 +147,14 @@ def test_drawn_a_bubble_leaves_its_dust_on_the_side_it_came_from(drawn):
     assert free.min() > 0
     behind, before = all_ - free
     assert behind > 0.1 * free[0] and behind > 3.0 * before
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_the_day_comes_through_the_sheet_whichever_way_one_looks(drawn):
+    """The light belongs to the whole ceiling: away from the sun too the ice is the bright part of the picture and the deep the dark."""
+    for turn in (0.0, 0.5, 1.0):
+        picture = drawn(1.0, None, frost=(0.0, 0.0), ice_sheet=1.0, light_fixed=True, surface_style="Wavelets", tilt=-0.17, turn=turn, rays_enabled=False)
+        rows = picture.sum(-1).mean(1)
+        above, below = rows[:_SIZE[1] // 8].mean(), rows[-_SIZE[1] // 8:].mean()
+        assert above > 1.4 * below, turn

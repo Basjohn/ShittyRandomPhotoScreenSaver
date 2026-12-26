@@ -176,15 +176,18 @@ def _frost(pack) -> tuple[list, list, list, tuple]:
 
 
 def _sheet(pack) -> tuple:
-    """The ice sheet (``rendering.gl_programs.extruded_bubble_ice_sheet``): the entry that lays out its map, a part a step
-    with the frost's; the map; and what every water text with the sheet over it reads it by."""
+    """The ice sheet (``rendering.gl_programs.extruded_bubble_ice_sheet``): the entries that lay out its map and then the light
+    that comes through it, a part a step with the frost's; both images; and what every water text with the sheet reads them by."""
     from rendering.gl_programs import extruded_bubble_ice_sheet as sheet
     from rendering.native.mode import ComputeBinding, ComputePass, PassSampler, StorageImage
 
-    name, size, texels = sheet.SHEET_IMAGE
-    entry = ComputePass("sheet_map", pack("eb_sheet_map.comp"), groups=(size[0] // 8, size[1] // 8 // sheet.SHEET_PARTS, 1), trigger="frost_step",
-                        bindings=(ComputeBinding("uSheetOut", name, "image", "write"),))
-    return entry, StorageImage(name, size, texels), (PassSampler(sheet.SHEET_SAMPLER, name, filter="linear", wrap="repeat"),)
+    (name, size, texels), (light, light_size, light_texels) = sheet.SHEET_IMAGE, sheet.LIGHT_IMAGE
+    entries = [ComputePass("sheet_map", pack("eb_sheet_map.comp"), groups=(size[0] // 8, size[1] // 8 // sheet.SHEET_PARTS, 1), trigger="frost_step",
+                           bindings=(ComputeBinding("uSheetOut", name, "image", "write"),)),
+               ComputePass("sheet_light", pack("eb_sheet_light.comp"), groups=(light_size[0] // 8, light_size[1] // 8 // sheet.LIGHT_PARTS, 1), trigger="frost_step",
+                           bindings=(ComputeBinding("uSheetIn", name, "image", "read"), ComputeBinding("uSheetLightOut", light, "image", "write")))]
+    return (entries, [StorageImage(name, size, texels), StorageImage(light, light_size, light_texels)],
+            tuple(PassSampler(sampler, image, filter="linear", wrap="repeat") for sampler, image in ((sheet.SHEET_SAMPLER, name), (sheet.LIGHT_SAMPLER, light))))
 
 
 def _lumps(pack, body, light, shafts):
@@ -407,8 +410,8 @@ def program(variant: tuple) -> dict:
     sheeted: tuple = ()
     ice = ""                                                 # the packs that have the ice sheet over their water
     if "sheet" in flags:
-        entry, sheet_map, sheeted = _sheet(qsb)
-        passes, images, ice = passes + [entry], images + [sheet_map], "sheet_"
+        entries, own_images, sheeted = _sheet(qsb)
+        passes, images, ice = passes + entries, images + own_images, "sheet_"
     for face in range(6):
         passes += [ModePass(f"probe_backdrop_f{face}", qsb(f"eb_{ice}{water}probe_backdrop.frag"),
                             "replace", target=PROBE, samplers=sheeted,

@@ -81,10 +81,10 @@ layout(std140, binding = 14) uniform EbLumps {
 """
 
 _LIGHT_GLSL = """
-// The sun in the water round a place: the most under the gap.
+// The day in the water round a place: it comes down through the whole sheet, less of it the deeper, and more toward the sun.
 vec3 iceSun(vec3 at) {
     vec3 off = at - vec3(uLightPlace.x, backdrop_u_surface_y, uLightPlace.z);
-    return mix(backdrop_u_sky_tint, vec3(1.0), 0.86) * (uLightPlace.w > 0.0 ? 0.34 + 0.95 * exp(-dot(off, off) / 260.0) : 0.80);
+    return mix(backdrop_u_sky_tint, vec3(1.0), 0.80) * exp(-0.035 * max(backdrop_u_surface_y - at.y, 0.0)) * (uLightPlace.w > 0.0 ? 0.62 + 0.55 * exp(-dot(off, off) / 420.0) : 0.80);
 }
 """
 
@@ -141,7 +141,9 @@ Lump lumpUnderWay(int lump, out float come) {
     come = along * one.whole;
     vec4 where_ = chances(lump, one.life, 831u);
     // Where it crosses the middle of the water; from there back to where the stream comes in.
-    vec3 at = (where_.xyz * 2.0 - 1.0) * backdrop_u_world_half;
+    // Each has a lane of its own, evenly spread over the water and a little otherwise each time, so no two crowd one another.
+    vec3 lane = fract(vec3(0.8191725, 0.6710436, 0.5497005) * float(lump) + 0.37);
+    vec3 at = (fract(lane + 0.16 * (where_.xyz - 0.5)) * 2.0 - 1.0) * backdrop_u_world_half;
     one.entry = backdrop_u_world_center + at - one.stream * (0.5 * one.whole + dot(at, one.stream));
     // It is whole at first, and gone at a place of its own.
     one.gone = mix(0.62, 0.97, where_.w);
@@ -220,10 +222,10 @@ void main() {
     vec3 nearest = here - dot(here, through) * through;
     float deepIn = exp(-3.0 * dot(nearest, nearest)) * smoothstep(0.1, 1.1, chord), cloud = 0.45 + 1.1 * smoothstep(0.25, 0.80, 0.65 * skyNoise3(nearest * 2.7 + float(shape), 815u) + 0.35 * skyNoise3(nearest * 7.0 + float(shape), 816u));
     float lit = clamp(0.5 + 0.5 * dot(n, toLight), 0.0, 1.0);
-    colour += sun * mix(pale, vec3(1.0), 0.7) * 0.72 * deepIn * cloud * (0.55 + 0.45 * lit);
+    colour += sun * mix(pale, vec3(1.0), 0.7) * 1.10 * deepIn * cloud * (0.60 + 0.40 * lit);
     // Its planes, each in the light that falls on it, and the light that came through to the far side.
     float gathered = pow(max(dot(normalize(here + chord * through), -light), 0.0), 3.0);
-    colour += sun * pale * (0.10 + 0.62 * lit * lit * lit) + sun * iceThrough(0.4 + 0.4 * chord) * 0.60 * gathered;
+    colour += sun * pale * (0.26 + 0.70 * lit * lit * lit) + sun * iceThrough(0.4 + 0.4 * chord) * 0.60 * gathered;
     // Two cracks that have healed, right through it: a faint sheet, bright in threads.
     for (int k = 0; k < 2; ++k) {
         vec4 one = chances(shape, k, 881u) * 2.0 - 1.0;
@@ -246,7 +248,7 @@ void main() {
     float s = texture(uShafts, shaftSampleUv(pixel / backdrop_u_frame_size, allocation, backdrop_u_shaft_content_px)).r;
     float shafts = backdrop_u_rays * (backdrop_u_ray_cut > 0.0 ? s * smoothstep(backdrop_u_ray_cut * 0.6, backdrop_u_ray_cut * 1.6, s) * 1.2 + s * 0.3 : s * 1.4);
     float far = distance(vWorld, uEye);
-    colour = waterMedium(colour, far * (0.05 + 0.011 * far), mix(backdrop_u_absorb, vec3(dot(backdrop_u_absorb, vec3(1.0 / 3.0))), 0.65), basinMedium(ray, shafts));
+    colour = waterMedium(colour, far * (0.07 + 0.017 * far), mix(backdrop_u_absorb, vec3(dot(backdrop_u_absorb, vec3(1.0 / 3.0))), 0.65), basinMedium(ray, shafts));
     FragColor = vec4(colour, 1.0);
     vec3 glow = max(colour - 1.1, 0.0) * 0.4;
     Emission = vec4(glow, dot(glow, vec3(0.2126, 0.7152, 0.0722)));
@@ -259,13 +261,13 @@ layout(location = 0) out vec2 vCorner;
 layout(location = 1) flat out vec4 vLook;           // its light, how much of a bubble it is (0: a grain)
 // A grain at ``at``, ``age`` down its trail (0 .. 1), of a body as large as ``large`` (units), so much of it there. ``next``: where its trail
 // goes on from it.
-bool isWisp(vec4 own) { return own.x < 0.30; }
+bool isWisp(vec4 own) { return own.x < 0.16; }
 void grainDrawn(vec3 at, vec3 next, vec4 own, float age, float large, float there) {
     vec3 seen = specks_u_world_to_view * (at - specks_u_eye);
     float far = -seen.z, pixel = specks_u_pixel * max(far, 0.1);
     if (far < 0.5 || at.y > backdrop_u_surface_y - 0.1 || there <= 0.0) return;
     // Mostly grains a pixel or two wide; one in sixteen a tiny bubble, larger beside a larger body, smaller down the trail.
-    // Three in ten are no grain but a soft wisp of the water itself, white with bubbles too small to see, drawn out along its trail.
+    // One in six is no grain but a soft wisp of the water itself, white with bubbles too small to see, drawn out along its trail.
     float puff = isWisp(own) ? 1.0 : 0.0, bubble = own.x > 0.94 ? 1.0 : 0.0, coarse = mix(0.75, 1.5, clamp(large, 0.0, 1.0));
     float radius = (bubble > 0.5 ? mix(0.016, 0.046, own.y * own.y) : mix(0.007, 0.022, own.y * own.y)) * coarse * mix(1.15, 0.7, age);
     radius = min(radius, (bubble > 0.5 ? 0.0030 : 0.0010) * far);           // near the eye a grain stays a grain
@@ -294,7 +296,7 @@ vec3 stirred(vec3 off, float s, float behind, float large, vec3 along, vec3 side
             float roll = stirRoll(who) + (scale == 0 ? 0.9 : 3.0) * (skyLattice2(ivec2(k & 65535, who), 951u + uint(scale)) - 0.5), hand = (k & 1) == 0 ? 1.0 : -1.0;
             vec3 aside = side * cos(roll) + deep * sin(roll);
             vec2 v = vec2(s - (float(k) + 0.5) * apart, dot(off, aside) - 0.55 * size * hand);
-            float turn = hand * (scale == 0 ? 5.2 : 4.6) * (1.0 - exp(-behind / (1.6 * large))) * exp(-dot(v, v) / (0.55 * size * size));
+            float turn = hand * (scale == 0 ? 3.4 : 2.6) * (1.0 - exp(-behind / (1.6 * large))) * exp(-dot(v, v) / (0.55 * size * size));
             vec2 went = vec2(cos(turn) * v.x - sin(turn) * v.y, sin(turn) * v.x + cos(turn) * v.y) - v;
             moved += along * went.x + aside * went.y;
         }
@@ -322,11 +324,11 @@ void main() {
     float reach = 1.6 + 5.6 * one.full, behind = fract(a.x + clockFract(ice_drift.xy, one.pace / reach)) * reach, s = come - behind - 0.55 * one.size;
     float age = behind / reach / mix(0.12, 1.0, a.w * a.w);
     if (s < 0.2 || age >= 1.0) return;
-    float angle = 6.2831853 * a.y, wide = one.full * mix(0.66, 0.30, smoothstep(0.0, 0.7, behind / reach)) * sqrt(-2.0 * log(max(a.z, 1e-4))) * 0.62;
+    float angle = 6.2831853 * a.y, wide = one.full * mix(0.56, 0.14, smoothstep(0.0, 0.8, behind / reach)) * sqrt(-2.0 * log(max(a.z, 1e-4))) * 0.62;
     // Most of it leaves the lump along two lines, one on either side, and the eddies roll those up.
     if (b.z < 0.68) {
         angle = stirRoll(lump) + (a.y < 0.5 ? 0.0 : 3.14159265) + 1.1 * (fract(a.y * 2.0) - 0.5);
-        wide = one.full * mix(0.60, 0.42, smoothstep(0.0, 0.5, behind / reach)) * mix(0.85, 1.1, a.z);
+        wide = one.full * mix(0.58, 0.20, smoothstep(0.0, 0.8, behind / reach)) * mix(0.85, 1.1, a.z);
     }
     vec3 off = (one.side * cos(angle) + one.deep * sin(angle)) * wide, at = lumpPath(one, s) + off + vec3(0.0, 0.03 * behind, 0.0), next = at;
     at += stirred(off, s, behind, one.full, one.stream, one.side, one.deep, lump);
@@ -365,7 +367,7 @@ void freeBubble(int who) {
     vec3 seen = specks_u_world_to_view * (at - specks_u_eye);
     float far = -seen.z, pixel = specks_u_pixel * max(far, 0.1);
     if (far < 0.8 || at.y > backdrop_u_surface_y - 0.1) return;
-    float radius = min(mix(0.010, 0.085, pow(b.y, 5.0)), 0.0060 * far), drawn = max(radius, 0.9 * pixel), kept = min(radius * radius / (drawn * drawn), 1.0);
+    float radius = min(mix(0.009, 0.075, pow(b.y, 11.0)), 0.0050 * far), drawn = max(radius, 0.9 * pixel), kept = min(radius * radius / (drawn * drawn), 1.0);
     float ring = smoothstep(1.6, 3.0, radius / pixel);         // too small to show a rim: a point of light
     vCorner = vec2(float(gl_VertexIndex & 1), float((gl_VertexIndex >> 1) & 1)) * 2.0 - 1.0;
     vLook = vec4(iceSun(at) * exp(-backdrop_u_absorb * far * (0.03 + 0.005 * far)) * edge.x * edge.y * edge.z * kept * smoothstep(0.8, 2.5, far) * mix(mix(0.7, 1.8, b.z), 0.55, ring) * ice_now.w * backdrop_u_light_strength, ring);

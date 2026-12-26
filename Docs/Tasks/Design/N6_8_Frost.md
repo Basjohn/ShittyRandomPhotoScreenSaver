@@ -44,7 +44,8 @@ between; idle is slow.
 ## Handover
 
 For a builder who has never seen this work. The first part, frost on the bubbles, is built and sits behind the Ice
-switch, off in every preset; nothing else of the ice exists. How it works: [as built](#shell-frost-as-built).
+switch, off in every preset. How it works: [as built](#shell-frost-as-built). The sheet, the lumps and their dust stand
+as a candidate: [the scene as built](#the-scene-as-built-rough).
 
 **The ice on the bubbles and in their joins is the one of 23 Dec 2026** (`98ae1a2e9`; operator, 26 Dec, before the four
 rounds side by side: "The first image is better than all the work any of you have done"). It is the bar, and it stands:
@@ -184,8 +185,8 @@ rime. The voice moves the light in the sheet, up from its rest and never under i
 **Settings**, in one Ice group under its own switch: Frost (quiet to loud), Freeze Speed, Rime Sparkle, Rime Colour
 *(lead)*; Ice Sheet, Sheet Openings, Sheet Thickness, Trapped Light (quiet to loud, *lead*); Ice Chunks (quiet to loud),
 Chunk Size (smallest to largest), Chunk Speed (quiet to loud), Chunk Melt, Chunk Rotation (0: they do not turn), Chunk
-Break-up, Chill Glow, Ice Dust; Ice Colour. At 0 (Frost, Ice Sheet, Ice Chunks) a part is not in the program. Each joins
-the settings with its part.
+Break-up, Chill Glow, Ice Dust; Ice Colour. At 0 (Frost, Ice Sheet, Ice Chunks, Ice Dust) a part is not in the program.
+Each joins the settings with its part.
 
 **Judged** *(lead)*: each part still and in 40 consecutive frames, from the side, below and above.
 
@@ -295,37 +296,42 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
 
 ## The scene as built, rough
 
-**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first): the sheet, the rays from its gap and the
-lumps, off in every preset and not yet seen by the operator.
+**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), third round, not accepted: off in every
+preset. The operator during the round: "more ice on surface should be blocking [the sun] and letting the light diffuse
+through it"; "Surface ice should be across the whole surface, chunks need more turbulence showing they actually move
+water, bubbles need more size variations and microbubble particles spread throughout the scene at different distances.
+Scene needs to be check from different orbit angles"; and of the version after that: "The light is uneven, it does not
+feel like a real scene, most orbit angles look poor and isolate the light, the objects interfere with each other rather
+than complimenting them. It is messy. The surface ice is low quality and low light diffusion quality." What stands now
+answers that last word.
 
-- **One body of light** (`extruded_bubble_ice_body.py`) for the floes and the lumps. Ice is clear: in it one sees the
-  dark water behind, and light only where something sends it to the eye, a worn facet turned to the sun, a healed crack,
-  the rim. So the body is darker and bluer than the water and its light is thin and hard. Two earlier forms, lit from
-  outside and glowing all through, read as limestone and as soap.
-- **The sheet** (`extruded_bubble_ice_sheet.py`) is one map of 48 by 48 units, 2048 a side, made once in 32 steps of the
-  frost's trigger: how far inside a floe, the small worn hollows of its underside, the threads of light between them,
-  how deep the floe lies. The floes are long thin plates with cracks and a few open leads between them, at most .62
-  units deep, so nothing hangs down. Its gap lies round the light's place; on the side away from the light and past the
-  map's edge is open water. The backdrop and the bubbles' cube march each ray through it. Ice Sheet moves the floes'
-  edge and nothing is made again. It needs the Sunlit Surface and is not on the shelf.
-- **The rays** start at the sheet's gaps and lean the way Light Source to End runs. Without the sheet they hang straight
-  down from a fixed light, as they did, and over the kelp they still do: its shade is laid for that.
-- **The lumps** (`extruded_bubble_ice_lumps.py`) are up to 72, about a third of them in the picture: a ball worn uneven
-  by broad lobes and hollows, no flat face and no point. Nothing is stored: place, size and shape follow from a lump's
-  number and the stream's travel. `core.extruded_ice` sums how long they have turned.
-- **Their trail** is a second draw on the card with the other specks: 120 grains a lump, tiny bubbles among them and ten
-  thin streaks. A grain stands where the lump's own path (`lumpPath`) ran when it was shed and stays there while the
-  lump goes on, so the trail is right by construction when the path bends.
-- **Controls:** Ice Sheet, Ice Chunks (quiet and loud), Chunk Rotation. A part at nothing is not in the program, and
-  hands the core no value: the core refuses one that no pass reads.
-- **Cost** at 4K, with and without ice in turn in one run, the card at 585 to 795 MHz: sheet, lumps and dust .2 ms, the
-  shafts through the sheet .4, the bubbles' cube under .1. The shells are 1 ms cheaper with ice, because frosted bubbles
-  draw the clear glass.
-- **Light Veils is dear**, with ice or without: at .1 it added about 3 ms to the backdrop at 4K, the card near 1200 MHz
-  (three sheets of warped caustics at every pixel). The scene does without it. Particles cannot give bubbles their fizz
-  without also strewing free specks through the water: one control says both.
-- **Open:** the lumps' and floes' edges are not smoothed; under the whole-scene upscale the lumps' own motion is not
-  told to it; break-up, dust and the preset are still to come.
+- **One light for all of it** (`SHEET_LIGHT_COMPUTE` in `extruded_bubble_ice_sheet.py`). What was wrong: the ceiling,
+  the rays and the lumps each had a formula of their own, and all of them fell away from the one place of the sun, so
+  every view that looked elsewhere was dark. Now the day comes down through the whole sheet. How much of it passes each
+  place (all through open water, less through thick or snowed-over ice) is made once from the map and spread at three
+  widths, 512 a side, in the eight steps after the map. The ice's glow, the light on its sides from the water beside
+  them and the rays all read it. The sun only adds to it round its own direction.
+- **The rays** (`iceColumns`) stand under every lead and thin place of the sheet and come from high over the sun's
+  place: near it they fan out, farther off they run side by side, and there are some whichever way one looks.
+- **The sheet** covers all of the water: one map of 48 by 48 units, 2048 a side, that goes on past its edge. Slabs of
+  three sizes with water between them, one of them always before the sun, which is a soft white heart in the ice and
+  never a disc. The sight goes into the ice: clouds, healed cracks and round bubbles hang in it at depths of their own.
+  Its sides are broken ice (`shattered`), white where the water beside them is bright.
+- **Light Veils under ice** are the water's own long currents (`currents`): the open water's net of light costs some 3
+  ms at 4K, moving cells and warps at three depths in every pixel.
+- **The lumps** (`extruded_bubble_ice_lumps.py`), up to 72, are worn blocks with a cloudy white core, lighter than the
+  water. Each has a lane of its own, so no two crowd one another. The far ones fade into the water.
+- **Ice Dust** (new setting, 0 by default) is the trail of tiny bubbles behind each lump and each bubble, stirred by
+  eddies that stay in the water where they were left, and the microbubbles all through the water. A trail keeps its
+  place while its bubble beats, and is drawn smaller with it near the eye (stream `ice_wakes`, schema 14).
+- **The defects of round two.** Stepped outlines: a floe is drawn in the water's own pass, where no sample count smooths
+  it; the smoothing pass now runs with the ice too. The dotted crests, the hard edge of the haze, the notch and the
+  faint copies came of the old sheet's crinkle, its one gap and its edge; all three are gone.
+- **Cost** at 4K, the card at 2595 MHz, scene with and without ice in turn: 4.2 against 2.9 ms, so 1.3 for all of the
+  ice. Only three blocks of that run stood at full clock; at some 750 MHz it is about 4 ms.
+- **Open:** the slab right before the sun bleaches and loses its relief; bubbles before the bright ceiling lose their
+  contrast; a lump can still pass a bubble closely, for their ways do not know of each other. Under the whole-scene
+  upscale the lumps' own motion is not told to it. Break-up and the preset are still to come.
 
 ## Demonstration 7 · Ice chunks below the surface
 
