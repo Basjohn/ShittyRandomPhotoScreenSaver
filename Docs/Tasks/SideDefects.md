@@ -359,3 +359,7 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   off: seen in the noted pipelines, where neither street has one with a shading rate. One line, but the switch is on by
   default and the picture changes with it (street and water two pixels wide), so it wants the auditor's eye. Owner: the
   lead.
+- [ ] **One step of the Studio's warm-up holds Settings for 0.15 to 0.2 s (26 Dec).** `ui/studio/warm_up.py` imports
+  `rendering.quick.visualizer.native_route` with 47 modules in one idle slice, some 0.8 s after the window is there: a
+  fade that runs then jumps to its middle. Cure: its larger imports as steps of their own before it
+  (`rendering.native.extruded_spectrum_values`, 70 to 100 ms, likewise). Owner: the lead.

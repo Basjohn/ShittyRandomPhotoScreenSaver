@@ -217,6 +217,7 @@ def ahead(qapp, app_shared_thread_manager, monkeypatch, store):
     yield make
     for each in made:
         each._leave()
+        each._hear_no_more()                                                     # the product's one listens to its process's end
 
 
 def _follow(monkeypatch, window, store, work, *, holds=True) -> None:
@@ -255,6 +256,48 @@ def test_while_a_visualizer_of_the_app_runs_nothing_is_handed_over(ahead, monkey
         window.compiled()
     qtbot.waitUntil(lambda: not app.at_work)
     assert app.progress.left == 0
+
+
+def test_after_one_event_loop_the_same_owner_still_hears_the_next_ones_visualizers(ahead, monkeypatch, store, qtbot):
+    """Finish & Run (/c): Settings' loop ends with ``aboutToQuit``, and the same process runs the saver."""
+    window, card = _Window(), _Card()
+    _follow(monkeypatch, window, store, entries(2, ms=2000.0))
+    app = ahead("compile", 1, 1)
+    app._leave()
+    running.tell(card, True)
+    app.prepare(OPEN)
+    qtbot.wait(100)
+    assert not window.taken and shaders_ahead.A_VISUALIZER_RUNS in app.held_back
+    running.tell(card, False)
+    qtbot.waitUntil(lambda: len(window.taken) == 1)
+
+
+def test_a_visualizer_that_starts_while_a_step_is_queued_keeps_it_from_handing_over(ahead, monkeypatch, store, qtbot):
+    window, card, queued = _Window(), _Card(), []
+    _follow(monkeypatch, window, store, entries(2, ms=2000.0))
+    monkeypatch.setattr(shader_notes, "on_the_pool", queued.append)
+    app = ahead("compile", 1, 1)
+    app.prepare(OPEN)
+    running.tell(card, True)
+    queued.pop()()                                                               # the pool comes to it only now
+    qtbot.waitUntil(lambda: not app._stepping)
+    assert not window.taken and not queued and app.progress.left == 2
+    assert store.suspected(store.head(DEVICE)) == set()                          # and nothing stands as begun
+    running.tell(card, False)
+    queued.pop()()
+    assert window.taken == [[b"recipe 0"]]
+
+
+def test_while_a_themes_preview_lives_nobody_compiles(ahead, store, qtbot):
+    """Its process draws under this program's name: beside it another one's compiles land in a store nobody reads."""
+    app, preview = ahead("compile", 1500, 2), _Card()
+    app.prepare(OPEN)
+    qtbot.waitUntil(lambda: app.at_work, timeout=20_000)
+    running.tell(preview, True, running.A_THEME_PREVIEW)
+    qtbot.waitUntil(lambda: app._process is None, timeout=5_000)
+    assert app.held_back == {running.A_THEME_PREVIEW} and not running.any_runs()
+    running.tell(preview, False, running.A_THEME_PREVIEW)
+    qtbot.waitUntil(lambda: app._process is not None, timeout=5_000)
 
 
 def test_a_studio_runs_a_visualizer_while_its_scene_plays():

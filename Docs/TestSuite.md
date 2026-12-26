@@ -1316,11 +1316,11 @@ window shows.
   from an inherited value, goes back unchanged and refuses what a theme file refuses;
 - `tests/test_theme_studio_lifecycle.py` — opening from the real Themes page and coming back to it: Settings away only
   after the reveal, the same page, scroll and focus, failure before the first frame, a second press, quit;
-- `tests/test_theme_studio_preview.py` — the real preview process: pages fill the stage and come to rest, a theme edit
-  reaches the pixels (with a control), the newest request wins, the other view is ready ahead, a view looks the same
-  whichever was opened first, a map names the part that paints a pixel, a part is found on the page that shows it, a
-  request in the middle of a search comes first, a death is said once, nothing is left after close, quit or a killed
-  Studio;
+- `tests/test_theme_studio_preview.py` — the real preview process (it takes no program's name, and the Studio's process
+  knows how long it lives): pages fill the stage and come to rest, a theme edit reaches the pixels (with a control), the
+  newest request wins, the other view is ready ahead, a view looks the same whichever was opened first, a map names the
+  part that paints a pixel, a part is found on the page that shows it, a request in the middle of a search comes first,
+  a death is said once, nothing is left after close, quit or a killed Studio;
 - `tests/test_theme_studio_editing.py` — the draft's parts and where a value comes from, one gesture as one step, whole
   colour sets, the user's own overrides told and never taken; the side panel with real mouse events;
 - `tests/test_theme_studio_saving.py` — Save, Close, Export and Import from the real Themes page, questions and file
@@ -1495,18 +1495,19 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   the lists; nobody who stands at its socket holds an app's start for long; it goes with who started it.
 - `tests/test_shaders_ahead.py` — who compiles while Settings is open: the running app in small helpings, the process
   where no instance is, nobody beside a second program of the name; Pause, another order, the closed Settings and the
-  app's end each take back what no thread has begun; nothing while a Visualizer of the app or a playing Studio runs; the
-  lists are read once; the name is one process's at a time; held back from the start, it is only counted what is left.
+  app's end each take back what no thread has begun; nothing while a Visualizer of the app, a playing Studio or Theme
+  Studio's preview runs, not even a step that was queued before, and after Settings' own event loop as well; the lists
+  are read once; the name is one process's at a time; held back from the start, it is only counted what is left.
 - `tests/test_settings_preparation.py` — what Settings tells whoever compiles (the open mode and preset, the cycle, what
   is off, the close) and the strip in its title bar: Pause, Go On, the battery, the bar by time, its fades, that it
-  moves and covers nothing at the smallest window; the one setting, on its page and off. The battery itself is in
-  `tests/test_display_power.py`, with the mechanism it shares.
+  moves and covers nothing at the smallest window and that nothing in it moves from state to state; the one setting, on
+  its page and off. The battery itself is in `tests/test_display_power.py`, with the mechanism it shares.
 - `tests/test_visualizer_preparing_notice.py` — the line and bar on a Visualizer's card: only past a second, only for
-  pipelines, until the first drawn frame, gone with a park; its fades, its place at every size, and that nothing of it
-  stays.
+  pipelines, until the first drawn frame, gone with a park, the presentation that parks included; its fades, its place
+  at every size, and that nothing of it stays.
 - `tests/test_process_end.py` — a process that must not unload its libraries ends itself last, with its true exit code
-  (0 and 1 too); the app does so with a pipeline in flight; the preparer of its lists is
-  gone before the app takes its Vulkan instance.
+  (0 and 1 too); the app does so with a pipeline in flight; the preparer of its lists is gone before the app takes its
+  Vulkan instance, one that was only starting too.
 - `tests/test_shader_recipes.py` — the tool that makes the app's own list, without graphics: every pack belongs to one
   part, what is played at which 3D Quality, what a part played again replaces, what makes a list stale (a shared file, a
   part's own, a missing entry, a shader that is gone); its session in the saver; the proof's judgement.

@@ -63,8 +63,9 @@ class Helpings:
     def is_out(self) -> bool:
         return self._ticket is not None
 
-    def hand_over(self) -> str:
-        """The next helping, to whichever window takes it. "" where one is out or nothing is left, else why none took it."""
+    def hand_over(self, still_wanted: Callable[[], bool] = lambda: True) -> str:
+        """The next helping, to whichever window takes it. "" where one is out or nothing is left, else why none took it.
+        ``still_wanted`` is asked last of all: files are read and written before."""
         while self._ticket is None and self._work:
             if self._outcomes.broken:
                 return "the driver refuses one after the other"
@@ -78,10 +79,10 @@ class Helpings:
             if not helping:
                 continue
             self._out = helping
-            self._ticket, why = self._submit(helping)
+            self._ticket, why = self._submit(helping, still_wanted)
             if self._ticket is None:
                 self._out, self._work[:0] = [], helping
-                return why or "no window took it"
+                return why
         return ""
 
     def stand(self) -> None:
@@ -108,12 +109,16 @@ class Helpings:
         if begun:
             self._store.over(self._head, begun)
 
-    def _submit(self, helping: list[Entry]) -> tuple[Any, str]:
+    def _submit(self, helping: list[Entry], still_wanted: Callable[[], bool]) -> tuple[Any, str]:
+        """(None, "") where it is not wanted any more."""
         from rendering.native.pipelines import Listed
 
         try:
-            return self._pipelines.submit([Listed(entry.key, entry.recipe, self._index.read(entry.shaders))
-                                           for entry in helping])
+            listed = [Listed(entry.key, entry.recipe, self._index.read(entry.shaders)) for entry in helping]
+            if not still_wanted():
+                return None, ""
+            ticket, why = self._pipelines.submit(listed)
+            return ticket, why if ticket is not None else why or "no window took it"
         except Exception as error:
             logger.warning("[SHADERS] A helping could not be handed over", exc_info=True)
             return None, str(error)

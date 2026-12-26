@@ -13,7 +13,7 @@ from core.settings.visualizer_mode_registry import VISUALIZER_MODE_IDS, get_pres
 from core.settings.visualizer_presets import get_preset_names
 from core.shader_preparation.order import Order
 from core.shader_preparation.preparer import Progress
-from rendering.quick.shaders_ahead import A_VISUALIZER_RUNS, ON_BATTERY, PAUSE
+from rendering.quick.shaders_ahead import A_THEME_PREVIEW_RUNS, A_VISUALIZER_RUNS, ON_BATTERY, PAUSE
 from ui.settings_dialog import CustomTitleBar
 from ui.settings_preparation import SettingsPreparation
 
@@ -216,6 +216,7 @@ def test_on_a_battery_it_waits_and_says_so_until_the_user_or_the_mains_say_go_on
     ahead.say(0.0, 1000.0)
     power.switch(True)
     assert ahead.reasons == {ON_BATTERY} and "battery" in _words(preparation)
+    assert preparation.strip.button.text() == "Prepare Now"                             # nobody paused anything
     preparation.strip.button.click()
     assert not ahead.reasons and "battery" not in _words(preparation)
     power.switch(False)
@@ -229,12 +230,32 @@ def test_while_a_visualizer_plays_there_is_nothing_to_choose(opened):
     preparation, ahead, _power, _dialog = opened
     ahead.hold_back(A_VISUALIZER_RUNS)
     ahead.say(0.0, 1000.0)
-    assert preparation.strip.button.isHidden() and "plays" in _words(preparation)
+    assert preparation.strip.button.isHidden() and "a visualizer" in _words(preparation)
+    ahead.go_on(A_VISUALIZER_RUNS)
+    ahead.hold_back(A_THEME_PREVIEW_RUNS)
+    assert preparation.strip.button.isHidden() and "theme studio" in _words(preparation)
+
+
+def test_nothing_in_the_strip_moves_or_grows_from_state_to_state(opened):
+    """Else the same progress jumps. And no word is cut."""
+    preparation, ahead, _power, _dialog = opened
+    strip, seen = preparation.strip, set()
+    ahead.say(0.0, 1000.0)
+    for reason in (None, PAUSE, ON_BATTERY, A_VISUALIZER_RUNS, A_THEME_PREVIEW_RUNS):
+        if reason:
+            ahead.hold_back(reason)
+        strip.layout().activate()
+        seen.add((strip.width(), strip.bar.geometry().getRect(), strip.button.geometry().getRect()))
+        for widget, room in ((strip.text, strip.text.width()), (strip.button, strip.button.width())):
+            assert widget.fontMetrics().horizontalAdvance(widget.text()) <= room
+        ahead.reasons.clear()
+    assert len(seen) == 1
 
 
 def test_the_strip_moves_and_covers_nothing_at_the_smallest_window(opened, qtbot):
     preparation, ahead, power, dialog = opened
     bar = dialog.title_bar
+    bar.setFixedHeight(52)                                            # as Settings has it
     dialog.ensurePolished()
 
     def places():
@@ -251,6 +272,9 @@ def test_the_strip_moves_and_covers_nothing_at_the_smallest_window(opened, qtbot
         strip = preparation.strip.geometry()
         assert strip.left() >= bar.title_label.geometry().right() and strip.right() <= bar.minimize_btn.geometry().left()
         assert preparation.strip.width() >= preparation.strip.sizeHint().width()        # every word fits
+        plate = preparation.strip.plate.translated(strip.topLeft())
+        assert abs(plate.center().y() - bar.close_btn.geometry().center().y()) <= 2     # level with the window's buttons
+        assert bar.rect().contains(strip)                                               # its cast included
 
 
 def test_it_fades_in_and_out(opened, qtbot):

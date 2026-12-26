@@ -141,6 +141,21 @@ def test_a_park_takes_the_line_away_with_the_presentations_that_would_end_it(car
     assert card.host.said == [("", 0.0)]
 
 
+def test_the_presentation_that_gives_an_owed_frame_up_and_parks_says_nothing_more(card):
+    """Nothing presents after it, so a line it brought back would stand on the paused card."""
+    card.host.units = (4, 8)
+    card.present(0.0)
+    assert card.present(2.0)
+
+    def gives_up() -> bool:
+        card.owner._unparked = False
+        card.owner._stop_saying_preparing()
+        return True
+
+    card.owner._sync = SimpleNamespace(sync_latest=gives_up)
+    assert card.present(1.0) == [("", 0.0)]
+
+
 # ------------------------------------------------------------------------------------------------ the card
 
 @pytest.fixture

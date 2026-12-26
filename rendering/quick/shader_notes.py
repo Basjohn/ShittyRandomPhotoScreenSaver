@@ -14,6 +14,8 @@ logger = get_logger(__name__)
 
 #: Where the lists lie, in the folder of the core's own cache files.
 FOLDER = "prepared"
+#: How long after its process a preparer's lock may still stand.
+_LOCK_GONE_WITHIN_S = 0.25
 
 _keeper: Any = None
 _followed: Followed | None = None
@@ -44,14 +46,21 @@ def folder_of(core: Any) -> Path:
 def take_the_name(core: Any) -> None:
     """Before the app's Vulkan instance, from which on the driver has a store for it: the app goes first, so whatever
     compiles for it ahead ends now, and what is still missing the app compiles itself. Then it takes its program's name
-    (``holding.py``). Where another process has that, this one draws the same, and neither judges nor prepares."""
+    (``holding.py``). A preparer that was only starting did not hear the call and may have the name by then; it listens
+    before it takes it, so a second call reaches it. Where another process has the name, this one draws the same, and
+    neither judges nor prepares."""
     from core.shader_preparation import ending, holding
 
     try:
-        if ending.end_preparer(folder_of(core)):
-            logger.info("[SHADERS] The preparer was told to end: the app starts")
         store = store_of(core)
-        if not holding.hold(store.folder, store.program):
+
+        def take() -> bool:
+            ended = ending.end_preparer(store.folder)
+            if ended:
+                logger.info("[SHADERS] The preparer was told to end: the app starts")
+            return holding.hold(store.folder, store.program, wait=_LOCK_GONE_WITHIN_S if ended else 0.0)
+
+        if not take() and not take():
             logger.info("[SHADERS] Another %s runs: this one neither judges what is ready nor prepares", store.program)
     except Exception:
         logger.warning("[SHADERS] The program's name could not be taken: nothing is judged or prepared", exc_info=True)

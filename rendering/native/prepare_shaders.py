@@ -88,7 +88,8 @@ def serve(core: Any, program: str, order: Any, log: logging.Logger, *, only_coun
         finally:
             process_end.end_now(0)
 
-    # It listens before it takes the name, and the app calls before it does: none of them can miss the other.
+    # It listens before it takes the name, and the app calls before it does and again where it does not get it
+    # (``shader_notes.take_the_name``): so none of them misses the other.
     if not ending.listen(store.folder, told):
         log.info("[SHADERS] Another preparer is at these lists")
         return 0

@@ -334,8 +334,8 @@ class VisualizersTab(VisualizerSettingsContextMixin, QWidget):
         self.prepare_ahead_checkbox.setChecked(read_prepare_ahead(self._settings))
         self.prepare_ahead_checkbox.toggled.connect(self._on_prepare_ahead_toggled)
         starting_layout.addWidget(self.prepare_ahead_checkbox)
-        starting_note = QLabel("While Settings is open, gets the Visualizers ready for your graphics card, so that none "
-                               "makes you wait the first time it shows. The one you have chosen goes first.")
+        starting_note = QLabel("While Settings is open, your Visualizers are made ready, so each starts right away the "
+                               "first time. The one you chose goes first.")
         starting_note.setWordWrap(True)
         shared_styles.apply_shared_label_style(starting_note, "INFO_LABEL_STYLE")
         starting_layout.addWidget(starting_note)

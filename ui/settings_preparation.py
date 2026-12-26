@@ -31,8 +31,10 @@ _WHY = ("The first time a Visualizer is drawn, your graphics driver has to build
 _WORKING = "Preparing Visualizers so they start right away. No need to wait."
 _PAUSED = "Paused. The first start of some Visualizers will be slow."
 _BATTERY = "On battery. Visualizers are prepared once you plug in."
-_WAITING = "Waits while a Visualizer plays."
-_ALL = (_WORKING, _PAUSED, _BATTERY, _WAITING)
+_WAITING = "Preparing waits while a Visualizer is playing."
+_STUDIO = "Preparing waits while Theme Studio is open."
+_ALL = (_WORKING, _PAUSED, _BATTERY, _WAITING, _STUDIO)
+_PAUSE_IT, _GO_ON, _NOW = _BUTTONS = ("Pause", "Go On", "Prepare Now")
 
 
 def attach(dialog: Any) -> None:
@@ -75,15 +77,17 @@ def _order_of(now: _Open) -> Order:
 
 def words(held_back: frozenset[str]) -> tuple[str, str]:
     """(what the strip says, its button) while something is left."""
-    from rendering.quick.shaders_ahead import A_VISUALIZER_RUNS, ON_BATTERY, PAUSE
+    from rendering.quick.shaders_ahead import A_THEME_PREVIEW_RUNS, A_VISUALIZER_RUNS, ON_BATTERY, PAUSE
 
     if PAUSE in held_back:
-        return _PAUSED, "Go On"
+        return _PAUSED, _GO_ON
     if ON_BATTERY in held_back:
-        return _BATTERY, "Go On"
+        return _BATTERY, _NOW                           # nobody paused anything
     if A_VISUALIZER_RUNS in held_back:
         return _WAITING, ""
-    return _WORKING, "Pause"
+    if A_THEME_PREVIEW_RUNS in held_back:
+        return _STUDIO, ""
+    return _WORKING, _PAUSE_IT
 
 
 class SettingsPreparation(QObject):
@@ -101,7 +105,7 @@ class SettingsPreparation(QObject):
         self._open: _Open | None = None         # None: closed, or the user does not want it
         self._began = False
         self._shown_mode = ""
-        self.strip = ShaderStrip(dialog.title_bar, _ALL)
+        self.strip = ShaderStrip(dialog.title_bar, _ALL, _BUTTONS)
         dialog.title_bar.add_status(self.strip)
         self.strip.button_clicked.connect(self._pause_or_go_on)
         ahead.changed.connect(self._show)

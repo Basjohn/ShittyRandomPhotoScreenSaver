@@ -16,13 +16,14 @@ from core.utils.file_locks import path_key, system_lock
 _held: dict[str, Any] = {}
 
 
-def hold(folder: Path, program: str) -> bool:
-    """One try, answered at once. Whether this process has the name, now or already."""
+def hold(folder: Path, program: str, *, wait: float = 0.0) -> bool:
+    """Whether this process has the name, now or already. One try, answered at once; ``wait`` (seconds) is for whoever saw
+    the one that had it end: the system may close its line before its lock."""
     path = _path(folder, program)
     key = path_key(path)
     if key not in _held:
         path.parent.mkdir(parents=True, exist_ok=True)
-        lock = system_lock(path, wait=0.0)
+        lock = system_lock(path, wait=wait)
         try:
             lock.__enter__()                    # never left: the process's end does it
         except TimeoutError:

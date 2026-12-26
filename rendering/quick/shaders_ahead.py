@@ -4,7 +4,7 @@
 - **A window of the app runs** and the process has its program's name (``core/shader_preparation/holding.py``): the app
   itself, in small helpings on that window's compile threads (``helpings.py``), where they give way to all it draws. Never
   while a Visualizer of it runs (``core/shader_preparation/running.py``): Settings parks the saver's, a playing Studio is
-  one.
+  one. Nor while Theme Studio's preview lives.
 - **The process has no Vulkan instance**, which is Settings by itself and Guided Setup before its first run: a process of
   its own (``rendering/native/prepare_shaders.py``), which the app's start ends.
 - **An instance and no window that could take a helping**, another process of the name, or OpenGL: nobody, and nothing is
@@ -43,7 +43,8 @@ _MOST_STARTS = 4
 #: Why nothing is compiled though something is left, as ``held_back`` says it.
 PAUSE = "pause"
 ON_BATTERY = "battery"
-A_VISUALIZER_RUNS = "a Visualizer runs"
+A_VISUALIZER_RUNS = running.A_VISUALIZER
+A_THEME_PREVIEW_RUNS = running.A_THEME_PREVIEW
 _NOTHING = Progress(0, 0, 0.0, 0.0)
 
 
@@ -66,8 +67,10 @@ class ShadersAhead(QObject):
         super().__init__(parent)
         self._command = command or process_command
         self._order: Order | None = None            # None: Settings is closed
-        self._reasons: set[str] = {A_VISUALIZER_RUNS} if running.any_runs() else set()
-        self._hear_no_more = running.on_change(self._visualizers_changed)
+        self._reasons: set[str] = running.all_that_run()
+        #: For a test's own: the product's one listens to its process's end, also after Settings' event loop, whose
+        #: ``aboutToQuit`` Guided Setup's Finish & Run follows with the saver's.
+        self._hear_no_more = running.on_change(lambda what, runs: (self.hold_back if runs else self.go_on)(what))
         self._progress = _NOTHING
         self._done = False                          # nothing is left for this order
         self._known = False                         # what is left was said since Settings opened
@@ -121,9 +124,6 @@ class ShadersAhead(QObject):
         self._reasons.discard(reason)
         self._go()
         self.changed.emit()
-
-    def _visualizers_changed(self) -> None:
-        (self.hold_back if running.any_runs() else self.go_on)(A_VISUALIZER_RUNS)
 
     @property
     def progress(self) -> Progress:
@@ -218,7 +218,7 @@ class ShadersAhead(QObject):
                 if anew:
                     helpings.arrange(order)
                 if not to_count:
-                    why = helpings.hand_over()
+                    why = helpings.hand_over(lambda: self._wanted)
             helpings.stand()
         except Exception as error:
             logger.warning("[SHADERS] Nothing more is prepared in this run", exc_info=True)
@@ -328,7 +328,6 @@ class ShadersAhead(QObject):
     # --------------------------------------------------------------------------------------------------- the app's end
 
     def _leave(self) -> None:
-        self._hear_no_more()
         self._order = None
         if self._helpings is not None:
             self._helpings.left_behind()

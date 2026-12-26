@@ -1,6 +1,6 @@
 """Lab tool (not imported by product code): pictures of what Settings says while Visualizers are prepared ahead.
 
-    PY tools/settings_preparation_capture.py --label NAME [--themes FRAGMENT ...]
+    PY tools/settings_preparation_capture.py --label NAME [--themes FRAGMENT ...] [--sizes smallest wide]
 
 The real ``SettingsDialog`` rendered offscreen (never on a screen), with its strip (``ui/widgets/shader_strip.py``) fed by
 a stand-in for whoever compiles: preparing, paused, on battery, waiting for a playing Visualizer, and faded half-way in.
@@ -22,7 +22,7 @@ WALLPAPER_SET = Path(r"C:\Users\Basjohn\Documents\[4] WALLPAPERS\PERSONALSET")
 DEFAULT_WALLPAPERS = (WALLPAPER_SET / "Usu_Underwater_Lab_1440p.png", WALLPAPER_SET / "656207.jpg")
 DEFAULT_THEMES = ("Matte Graphite", "Polished Chrome", "Ghost")          # dark and opaque, light, clear glass
 SIZES = {"smallest": (1280, 760), "wide": (2100, 1100)}
-BAR_HEIGHT = 58
+BAR_HEIGHT = 68                                                         # with the edge of the panel below
 
 
 def main(argv=None) -> int:
@@ -30,6 +30,7 @@ def main(argv=None) -> int:
     parser.add_argument("--label", default="run")
     parser.add_argument("--themes", nargs="+", default=list(DEFAULT_THEMES))
     parser.add_argument("--wallpapers", type=Path, nargs="+", default=list(DEFAULT_WALLPAPERS))
+    parser.add_argument("--sizes", nargs="+", choices=tuple(SIZES), default=list(SIZES))
     args = parser.parse_args(argv)
     sys.path.insert(0, str(ROOT))
     from tools import artifact_paths, evidence_media
@@ -89,6 +90,14 @@ def capture(parser: argparse.ArgumentParser, args: argparse.Namespace, out: Path
         while time.monotonic() < end:
             QCoreApplication.processEvents()
 
+    def half_way(strip) -> None:
+        """By the fade itself: a time would miss it where the first turn of the loop takes long (a strip's first show)."""
+        end = time.monotonic() + 5.0
+        while strip.graphicsEffect().opacity() < 0.5:
+            if time.monotonic() > end:
+                raise RuntimeError("the strip does not fade in")
+            QCoreApplication.processEvents()
+
     def over(image: QImage, wallpaper: QImage, theme) -> QImage:
         size = image.size()
         scaled = wallpaper.scaled(size, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
@@ -134,8 +143,8 @@ def capture(parser: argparse.ArgumentParser, args: argparse.Namespace, out: Path
                     bars.append(flat.copy(QRect(0, 0, flat.width(), BAR_HEIGHT)))
 
         try:
-            for size_name, size in SIZES.items():
-                dialog.resize(*size)
+            for size_name in args.sizes:
+                dialog.resize(*SIZES[size_name])
                 dialog.show()
                 pump(0.8)
                 dialog._switch_tab(dialog._tab_index_for_key("visualizers"))
@@ -151,7 +160,7 @@ def capture(parser: argparse.ArgumentParser, args: argparse.Namespace, out: Path
                     ahead.at_work = True
                     ahead.say(0.0, held_back)
                     if state == "preparing" and size_name == "smallest":
-                        pump(0.2)
+                        half_way(dialog._preparation.strip)
                         save("half_way_in__smallest")
                     pump(0.6)
                     ahead.say(share, held_back)

@@ -51,7 +51,7 @@ def test_the_preparer_is_gone_before_the_app_takes_its_instance(monkeypatch, tmp
 
     order: list = []
     monkeypatch.setattr(ending, "end_preparer", lambda folder: order.append(folder) or True)
-    monkeypatch.setattr(holding, "hold", lambda folder, program: order.append("name") or True)
+    monkeypatch.setattr(holding, "hold", lambda folder, program, **_how: order.append("name") or True)
 
     def vulkan_instance():
         order.append("instance")
@@ -65,6 +65,38 @@ def test_the_preparer_is_gone_before_the_app_takes_its_instance(monkeypatch, tmp
     monkeypatch.setattr(bootstrap, "_refuse_linux_start", lambda *args: None)
     bootstrap.start_quick_backend(load_core=lambda: core, before_instance=shader_notes.take_the_name)
     assert order == [tmp_path / shader_notes.FOLDER, "name", "instance"]
+
+
+def test_a_preparer_that_was_not_listening_yet_and_took_the_name_first_is_ended_after_all(monkeypatch, tmp_path):
+    """The app calls a moment before it listens, and it takes the name a moment before the app does."""
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from core.shader_preparation import ending, holding
+    from rendering.quick import shader_notes
+
+    root, folder = Path(__file__).resolve().parents[1], tmp_path / shader_notes.FOLDER
+    monkeypatch.setattr("core.shader_preparation.program.program_name", lambda: "python.exe")
+    preparers: list = []
+    end_preparer = ending.end_preparer
+
+    def too_early(where):
+        if preparers:
+            return end_preparer(where)
+        preparers.append(subprocess.Popen(
+            [sys.executable, str(root / "tests" / "shader_preparer_child.py"), str(folder), "compile", "60000", "1"],
+            cwd=root, stdout=subprocess.PIPE, text=True))
+        while "recipe" not in preparers[0].stdout.readline():                    # it has the name and compiles
+            assert preparers[0].poll() is None
+        return False
+
+    monkeypatch.setattr(ending, "end_preparer", too_early)
+    try:
+        shader_notes.take_the_name(SimpleNamespace(pipeline_cache_directory=lambda: str(tmp_path)))
+        assert holding.holds(folder, "python.exe") and preparers[0].wait(5.0) is not None
+    finally:
+        preparers[0].kill()
 
 
 def test_a_preparer_that_cannot_be_told_never_costs_the_start(monkeypatch, tmp_path):

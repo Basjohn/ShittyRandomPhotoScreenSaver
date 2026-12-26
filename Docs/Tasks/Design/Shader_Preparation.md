@@ -94,9 +94,12 @@ places.
   so that Pause and another order take back the rest. Pause waits for nobody: what is in flight finishes and counts.
   **Never while a Visualizer of the app runs** (the lead, 26 Dec, after the [first proof](#proof) of it): the owners say
   so themselves, the saver's from its start to its end but while it is parked for whatever reason, a Studio while its
-  scene plays. Settings parks the saver's. One that wakes takes back what no thread has begun, at once.
+  scene plays. Settings parks the saver's. One that wakes takes back what no thread has begun, at once, and a step that
+  was only queued hands nothing over.
 - *No process of the name has a Vulkan instance* (Settings by itself, Guided Setup, an installation): the preparer.
 - *Neither* (an instance and no window): nobody. It is asked again when Settings says anew what is open.
+- *Theme Studio's preview lives:* nobody. It is a process that draws under this program's name, so whoever compiled
+  beside it would do it in a store nobody reads ([two of one name](#two-of-one-name)).
 
 **Who judges and prepares:** only the process that has the driver's store of its name. It takes a lock of the system's
 for the name before its instance; who does not get it does neither, and draws the same.
@@ -133,7 +136,7 @@ today. That is the measure of the proof, not nothing.
 
 - *Settings:* a strip in the title bar, between the title and the window's buttons, in the theme's own colours:
   "Preparing Visualizers so they start right away. No need to wait.", a bar, Pause. It goes when all is ready, comes
-  back only when something is new, and never covers or moves a control. On battery it is paused and says so; Go On
+  back only when something is new, and never covers or moves a control. On battery it waits and says so; Prepare Now
   starts it all the same. The first design had it at the window's foot. There is no free room there: a row would have
   moved every page, at the smallest window too. The title bar has the room at every size, and Guided Setup keeps that
   bar, so one strip serves both, on every page of it.
@@ -245,19 +248,28 @@ driver.
   (`prepare`) and that it closes (`rest`), and it has the app or a process compile. The app's own part is `helpings.py`,
   without Qt. A window's list calls nobody ([below](#where-the-core-differs-from-these-words)), so a helping that is out
   is asked for four times a second, on the pool, and only then. The files are read once an order and written once a
-  helping: a change of helpings takes about 4 ms of Python, 13 at most (it was 40, and 116). Which Visualizers run is
-  `core/shader_preparation/running.py`; whoever draws one tells it, and nobody asks.
+  helping: a change of helpings takes about 4 ms of Python, 13 at most (it was 40, and 116). Which Visualizers run, and
+  whether a theme's preview lives, is `core/shader_preparation/running.py`; whoever draws one tells it, and nobody asks.
+  The owner hears it for the whole process, also past Settings' own event loop: after Guided Setup's Finish & Run the
+  same process runs the saver.
 - **An instance is made where the first Qt Quick window is about to be** (`bootstrap.start_app_backend`), and no longer
-  at every start: right before the engine, before a Studio's window, and in Theme Studio's preview. So Settings by
-  itself has none, nor has the source question before the first run, and the preparer may work beside them; opening a
-  Studio there ends it. What is left of "an instance and no window" is a saver whose displays could not be built.
+  at every start: right before the engine and before a Studio's window. So Settings by itself has none, nor has the
+  source question before the first run, and the preparer may work beside them; opening a Studio there ends it. **After
+  that Studio is closed the app compiles for itself:** the core keeps the device of a closed window, and a kept device
+  takes lists, drawing, at rest or closed (measured,
+  `.artifacts/evidence/native_core/shader_preparation/20261226_after_a_studio`). What is left of "an instance and no
+  window" is a saver whose displays could not be built. Theme Studio's preview starts its backend without the app's
+  part: it takes no name, judges nothing and prepares nothing, for its lists' folder is not known yet when its instance
+  is made.
 - **Settings' part** is `ui/settings_preparation.py`, one a dialog, attached by whoever opens Settings for a user (its
   own launch, the launch without sources, the saver's session), so a dialog of a tool or a test prepares nothing. It
   begins when the window's opening has ended. What is open now is the chosen mode, or the one whose page the user
-  opened, with its preset; modes that are turned off are left out, and all of them while Visualizers are off. The
-  strip is `ui/widgets/shader_strip.py`, drawn in the mode buttons' surface so that it reads on clear glass, and as wide
-  as its longest line from the start. The setting is `ui.prepare_visualizers` (`core/settings/prepare_ahead.py`):
-  Settings' own, not a leaf of the Visualizer section, since no saver reads it.
+  opened, with its preset; modes that are turned off are left out, and all of them while Visualizers are off. The strip
+  is `ui/widgets/shader_strip.py`, drawn in the mode buttons' surface, outline and cast so that it reads on clear glass,
+  36 pixels high and level with the window's buttons. It is as wide as its longest line and its longest button from the
+  start, and its bar keeps its width in a state without a button. What reading the order costs has its lines in the
+  settings' cost contracts. The setting is `ui.prepare_visualizers` (`core/settings/prepare_ahead.py`): Settings' own,
+  not a leaf of the Visualizer section, since no saver reads it.
 - **The battery** is `core/power_source.py`: Windows' power setting message and UPower on Linux, each by the mechanism
   that already told the display's power; told, never asked for. Held back from the start, it is only counted once how
   much is left (`--count`, or the app's lists without a helping), so that the strip says it waits and does not stand
@@ -271,7 +283,8 @@ driver.
   switch, and drew after 2.6 and 4.4 seconds
   (`.artifacts/evidence/visualizers/shared/preparing_on_the_card/20261226_card`, with the pictures).
 - **The name's lock** is `holding.py`, a file beside the lists, `running-<program>.lock`. The preparer listens before it
-  takes the name, and the app calls before it does, so neither can miss the other.
+  takes the name, and the app calls before it takes it. A preparer that was only starting misses that call and may have
+  the name first; the app then calls once more, and that one reaches it.
 - **What the app compiled for itself** is ready for its next start like anything a list compiled, and is marked with it.
 - **An app that draws on two different cards** neither judges nor prepares: no note says which card it was
   made on, and no ticket which window took it. That is what the core would have to give (a device in both).

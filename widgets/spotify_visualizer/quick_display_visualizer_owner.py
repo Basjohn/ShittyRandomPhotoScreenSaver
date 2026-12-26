@@ -1904,6 +1904,8 @@ class QuickDisplayVisualizerOwner(VisualizerPark):
         identity = self._render_identity
         if identity is None or identity == self._drawn_identity:
             return
+        if not self._unparked:
+            return                                    # this presentation parked it: none follows that would end the line
         host = self._host
         if host is None or self._controller.render_identity is None:
             return                                    # retired, or admission is closed: the place may be gone already
