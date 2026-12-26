@@ -219,6 +219,16 @@ driver.
 - **The notes are taken** (`rendering/quick/shader_notes.py`) at a Visualizer's first drawn frame, at a transition's end
   and at the end of the run. The interface only hands the work to the pool; a start that asked for nothing new writes
   nothing. What the app's own list already says is not repeated in the user's.
+- **The preparer** is `rendering/native/prepare_shaders.py` (the process) around `preparer.py` (what it does, without
+  graphics): `--prepare-shaders [--program NAME] [--order JSON]`, or `python -m rendering.native.prepare_shaders` from
+  source. The order comes from whoever starts it, since it reads no settings. It writes the key it is about to compile
+  into a small file, `begun-<program>.json`, and what is ready after each compile above 100 ms, shorter ones in dozens.
+  One it did not need to compile (the driver had it) gets the list's time, so that a later loss is still noticed. The
+  user's list names the card each program draws on; on another card it prepares nothing.
+- **It is told to end** (`ending.py`) by a connection to a local socket whose name goes by the folder of the lists; the
+  connection is the whole message. So one preparer runs at a time, whichever program it is for, and nothing is left to
+  clear: the name is a pipe on Windows and an abstract socket on Linux, and both go with the process. An end that was
+  asked for is not held against the compile it broke off. A kill is, so Settings asks before it lets the process go.
 - **The index** (`shader_index.json`, beside the packs) is written and checked by `tools/regen_qrc.py --shaders`.
 
 ## Steps
@@ -232,7 +242,7 @@ driver.
   the core finds itself. No graphics in its tests.
 - [ ] The tool that makes the app's list. It says beforehand how many runs and minutes; by default only the modes whose
   packs changed. The lead runs it before a release.
-- [ ] The preparer, started by hand first, killed at random moments and started again.
+- [~] The preparer ([how](#as-built)), started by hand first, killed at random moments and started again.
 - [ ] The saver's call that ends it, and the app's end that waits for nothing.
 - [ ] The strip in Settings and in Guided Setup, and the one setting.
 - [ ] The saver's line and bar on the card.

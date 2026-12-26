@@ -1,4 +1,4 @@
-"""Studio clip workers fail fast and never outlive what started them (``ui/studio/worker_lifetime.py``).
+"""Studio clip workers fail fast and never outlive what started them (``core/process/worker_lifetime.py``).
 
 Proven on the real ``ClipLoadJob`` and the real worker modules, with the same interpreter (a venv's ``python.exe``
 is a launcher that starts the real interpreter suspended): a missing or unreadable clip makes every worker exit
@@ -194,7 +194,7 @@ def test_a_cancel_ends_a_suspended_child_only_when_it_was_adopted(adopt):
     """The cancel path (``WorkerTree.terminate``) on the same never-run child; the control leaves it alive."""
     from tests.studio_worker_probe import start_suspended
     from ui.studio.waveform_recorded_inputs import worker_tag
-    from ui.studio.worker_lifetime import WorkerTree
+    from core.process.worker_lifetime import WorkerTree
     child = start_suspended(worker_tag() + "cancel")
     tree = WorkerTree()
     try:

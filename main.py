@@ -765,6 +765,7 @@ def default_diagnostic_launch_to_run() -> None:
 
 STUDIO_CLIP_WORKER_FLAG = "--studio-clip-worker"      # ui.studio.waveform_recorded_inputs.WORKER_FLAG
 THEME_PREVIEW_HOST_FLAG = "--theme-preview-host"      # ui.studio.appearance.preview_link.PREVIEW_HOST_FLAG
+PREPARE_SHADERS_FLAG = "--prepare-shaders"            # core.shader_preparation.preparer.FLAG
 
 
 def main(*, entrypoint: str = "main"):
@@ -786,6 +787,11 @@ def main(*, entrypoint: str = "main"):
         from ui.studio.appearance.preview_host import main as preview_host_main
 
         return preview_host_main(sys.argv[2:3])
+    # And its own preparer of the shaders: the driver keeps them for a program of this file name.
+    if len(sys.argv) > 1 and sys.argv[1] == PREPARE_SHADERS_FLAG:
+        from rendering.native.prepare_shaders import main as prepare_shaders_main
+
+        return prepare_shaders_main(sys.argv[2:])
     entrypoint_token = str(entrypoint).strip().lower()
     if entrypoint_token == "main_diagnostic":
         activate_diagnostic_build()

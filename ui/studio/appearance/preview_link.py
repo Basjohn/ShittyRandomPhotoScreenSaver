@@ -124,7 +124,7 @@ class PreviewLink(QObject):
         self._search: Search | None = None                  # asked and not yet answered
         self._searches = 0
         self._last_words: list[str] = []
-        from ui.studio.worker_lifetime import WorkerTree
+        from core.process.worker_lifetime import WorkerTree
 
         self._tree = WorkerTree()
         self._server = QLocalServer(self)

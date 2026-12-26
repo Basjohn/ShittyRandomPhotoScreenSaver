@@ -325,7 +325,7 @@ size, ratio, theme) with a picture. The rules that keep it honest and cheap:
   `QWidget.render()` alone, which places a control that carries a graphics effect at twice its offset.
 - The preview's window is parked out of the pointer's reach, or the operator's pointer would hover its rows.
 - A preview that cannot start is a failed opening: Settings stays, with a popup. One that dies later says so on the
-  stage, keeps the draft and can be started again. It never outlives the Studio (`ui/studio/worker_lifetime.py`).
+  stage, keeps the draft and can be started again. It never outlives the Studio (`core/process/worker_lifetime.py`).
 
 **What Windows shows behind the Settings window is drawn, not blurred by Windows** (`preview_material.py`): a hidden
 window has no desktop behind it. Every material asks Windows for the same untinted blur, so one recipe serves them all,

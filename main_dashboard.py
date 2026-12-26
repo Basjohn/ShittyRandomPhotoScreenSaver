@@ -13,7 +13,7 @@ Usage:
 from __future__ import annotations
 
 import sys
-from main import main as core_main, parse_screensaver_args
+from main import PREPARE_SHADERS_FLAG, main as core_main, parse_screensaver_args
 
 
 def _inject_run_mode_arg() -> None:
@@ -32,7 +32,7 @@ def _inject_run_mode_arg() -> None:
 
 
 def main() -> int:
-    if len(sys.argv) > 1 and sys.argv[1] == "--native-core-probe":
+    if len(sys.argv) > 1 and sys.argv[1] in ("--native-core-probe", PREPARE_SHADERS_FLAG):
         return core_main(entrypoint="main_dashboard")
     _inject_run_mode_arg()
     parse_screensaver_args()

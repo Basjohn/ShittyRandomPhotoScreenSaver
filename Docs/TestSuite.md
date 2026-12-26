@@ -1482,6 +1482,15 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
 - `tests/test_neon_lake_basin_mesh_bytes.py` — R-281: the basin mesh's float64 vertices and float32 upload bytes
   keep the digests the per-element Python build made, for eleven test-owned lattices (plain, band, painted corners,
   an L, scattered tiles at 60x40 and 180x120), and the marks stay every lattice point row after row.
+- `tests/test_shader_lists.py` — the lists of what the app asks a driver for (`core/shader_preparation`), without
+  graphics: read, joined and written, by two programs at once too; damaged, half-written and outdated ones; what is
+  ready under which head; when a mark is wrong and who may say so; the order; what a run's quiet moments write; the
+  index against the packs and the core's own names. The labels are in `tests/test_native_visualizer_route.py`,
+  `tests/test_native_background_layer.py` and `tests/test_qtquick_visualizer_render_bridge.py`.
+- `tests/test_shader_preparer.py` — the process that compiles what is on them, as real processes with a driver that only
+  takes time (`tests/shader_preparer_child.py`): killed at random moments it repeats at most the compile in flight, one
+  that takes the process with it is left out after two, one call ends it in the middle of a compile, and it goes with
+  who started it.
 - `tests/test_native_core_pipelines.py` — ABI 92 and 93, GPU-free. Read from the source, so without the module: one file
   makes and creates every pipeline; a mesh pass's is handed to the compile threads; only a driver that was asked can
   have failed; a compile thread looks the device's functions up once, under the lock; a list never reaches a compile

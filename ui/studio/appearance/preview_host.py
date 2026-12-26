@@ -377,7 +377,7 @@ def _build_host(start: Mapping[str, Any]) -> Any:
 def main(argv: list[str]) -> int:
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    from ui.studio.worker_lifetime import die_with_parent
+    from core.process.worker_lifetime import die_with_parent
 
     die_with_parent()
     start = json.loads(Path(argv[0]).read_text(encoding="utf-8"))

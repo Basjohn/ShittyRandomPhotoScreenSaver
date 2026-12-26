@@ -75,7 +75,7 @@ def start_suspended(tag: str):
 def _worker(argv: list[str]) -> int:
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    from ui.studio.worker_lifetime import die_with_parent
+    from core.process.worker_lifetime import die_with_parent
     die_with_parent()
     _clip, _settings, output, *_rest = argv
     Path(output + ".ready").write_text(str(os.getpid()), encoding="utf-8")
@@ -89,7 +89,7 @@ def _parent(argv: list[str]) -> int:
         sys.path.insert(0, str(ROOT))
     from PySide6.QtCore import QCoreApplication
     app = QCoreApplication.instance() or QCoreApplication([])
-    from ui.studio import worker_lifetime
+    from core.process import worker_lifetime
     from ui.studio.adapter import RECORDED, StudioFixture
     from ui.studio.waveform_recorded_inputs import ClipLoadJob, worker_tag
     if "unbound" in flags:
@@ -111,7 +111,7 @@ def _suspended_parent(argv: list[str]) -> int:
         sys.path.insert(0, str(ROOT))
     import psutil
     from ui.studio.waveform_recorded_inputs import worker_tag
-    from ui.studio.worker_lifetime import WorkerTree
+    from core.process.worker_lifetime import WorkerTree
     tag = worker_tag() + "suspended"
     child = start_suspended(tag)
     tree = WorkerTree()                                # the production adoption, as ClipLoadJob calls it
