@@ -511,6 +511,7 @@ class _BackendOwner:
         self.record: Path | None = None          # this process's Vulkan start record while it is pending
         self.core: Any = None                    # rendering.native.NativeCore, once loaded
         self.window_hosts: dict[int, Any] = {}   # host handle -> rendering.native.WindowHost
+        self.text_timed_hosts: set[int] = set()  # the host handles whose GPU timer the performance text switched on
         self.window_host_handles: dict[int, int] = {}   # the hosted QQuickWindow's C++ address -> its host handle
         self.completion: Any = None              # the QObject receiving the first presented frame
         self.completion_windows: list[weakref.ReferenceType[Any]] = []
@@ -1089,6 +1090,7 @@ def _close_window_host(handle: int, address: int | None = None) -> None:
     if address is not None and _owner.window_host_handles.get(address) == handle:
         del _owner.window_host_handles[address]
     host = _owner.window_hosts.pop(handle, None)
+    _owner.text_timed_hosts.discard(handle)
     if host is not None:
         host.close()
 
@@ -1184,6 +1186,18 @@ def _gpu_pass_timing_sink() -> Any:
 
     sink = current_frame_trace()
     return sink if gpu_pass_timing_wanted(active_experiment_flags(), sink) else None
+
+
+def window_gpu_samples(window: Any) -> tuple[Any, ...]:
+    """What the core's timer measured on ``window`` since the last call, for the performance text, which asks once a
+    second; the first call switches the timer on. Empty while ``--gpu-pass-timing`` takes the samples into the trace."""
+    host = _existing_window_host(window)
+    if host is None or _gpu_pass_timing_sink() is not None:
+        return ()
+    if host.handle not in _owner.text_timed_hosts:      # once: each setting makes the core begin its timer anew
+        _owner.text_timed_hosts.add(host.handle)
+        host.set_gpu_timer(True)
+    return tuple(host.gpu_samples())
 
 
 def _time_whole_frames(window: Any) -> None:

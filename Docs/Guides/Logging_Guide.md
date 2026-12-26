@@ -106,7 +106,12 @@ Existing sidecars remain the first destinations for their domains:
   per 300 s rebuild). The clock is the field to trust: read a % at its clock, since a low clock inflates it. Both PDH
   figures, the saver's and the system's, under-read OpenGL work by about half against `nvidia-smi` on the RTX 4090
   machine (30 Nov), so compare them only within one API; a `gpu_busy_pct` far under the PDH 3D share means another
-  process shares the GPU (`Docs/Historical_Work/Native_Core_Vulkan_Audit.md`, G2).
+  process shares the GPU (`Docs/Historical_Work/Native_Core_Vulkan_Audit.md`, G2). With the performance text on
+  (`--perf` beside `--usage`), the means of what it showed since the last line follow after the VRAM: `gpu_mode_ms` (the
+  shown mode's own GPU ms a frame, from the core's timer) and, for the whole card with other programs included,
+  `gpu_load_pct` (the share of what the card can do, as on the System Stats card: it reads the same at every clock, so
+  judge by it), `gpu_load_clock_mhz` and `gpu_load_power_w`. All `na` with the text off, when nothing of it is read or
+  timed. Each `[PERF] [PERF_HUD]` row of the perf log ends with the same four.
 - The main log's `[UPSCALER]` lines (always on): an upscaler's start once it settles (ready, or a WARNING with the
   reason, after which its modes draw Native), a card size it refused (a WARNING, once a size; other sizes keep it),
   and at the displays' end how many frames it drew and how many were enlarged plainly while it started or a card's size

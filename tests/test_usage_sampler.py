@@ -314,6 +314,10 @@ class _GpuCollector:
 
 
 def test_usage_service_logs_complete_sample_off_submitted_task(caplog):
+    from core.gpu_load import GpuReading, text_seconds
+
+    text_seconds.clear()
+    text_seconds.extend(((1.0, GpuReading(20.0, 300, 60.0)), (2.0, GpuReading(40.0, 2700, None)), (None, None)))
     manager = _Manager()
     gpu = _GpuCollector()
     service = UsageTelemetryService(
@@ -376,6 +380,8 @@ def test_usage_service_logs_complete_sample_off_submitted_task(caplog):
     assert "uss_children_mb=60.0" in sample
     assert "gpu_busy_pct=67.0" in sample
     assert "gpu_engine_sum_pct=71.0 gpu_clock_mhz=1950 gpu_pdh_3d_system_pct=88.5 gpu_nvidia_pct=38 gpu_power_w=197.5 vram_supported=1" in sample
+    assert "gpu_mode_ms=1.500 gpu_load_pct=30.0 gpu_load_clock_mhz=1500 gpu_load_power_w=60.0" in sample
+    assert not text_seconds                                             # the next line has its own seconds
     assert "gpu_query_generation=7" in sample
     assert "gpu_engine_counters=12" in sample
     assert "gpu_dedicated_counters=2" in sample

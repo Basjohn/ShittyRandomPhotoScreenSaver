@@ -19,6 +19,7 @@ timestamps before its first show (step 8.0), so the frame figure (Qt's whole com
 from __future__ import annotations
 
 from dataclasses import dataclass
+from statistics import median
 from typing import Any, Iterable
 
 #: The figure kinds (``GpuPassKind`` in ``gpu_timer.h``); the frame trace's ``logical_timestamp_ns`` field carries them.
@@ -92,6 +93,19 @@ def samples_from(raw: Iterable[Any]) -> tuple[GpuSample, ...]:
     return tuple(out)
 
 
+def mode_ms(samples: Iterable[GpuSample]) -> float | None:
+    """The shown mode's GPU ms a frame: the middle frame of ``samples``, as ``mode_load`` measures it.
+
+    The core records a frame's photo layer first and the mode after it, both as "surface". So while frames with two are
+    there (a photo moves) only those count, each with its last one; otherwise a frame's one surface is the mode."""
+    frames: dict[int, list[float]] = {}
+    for sample in samples:
+        if sample.kind_name == "surface":
+            frames.setdefault(sample.frame, []).append(sample.milliseconds)
+    both = [times[-1] for times in frames.values() if len(times) > 1]
+    return median(both or [times[-1] for times in frames.values()]) if frames else None
+
+
 def gpu_pass_timing_wanted(flags: Any, sink: Any) -> bool:
     """Whether a host's timer is switched on: admitted by ``--gpu-pass-timing`` and a frame trace exists to write into.
     Either missing, the timer stays off and the core holds no query object."""
@@ -118,4 +132,4 @@ def write_to_frame_trace(sink: Any, samples: Iterable[GpuSample], *, screen_inde
 
 
 __all__ = ["GPU_PASS_KINDS", "GPU_UNIT_PARTS", "GpuCounts", "GpuSample", "LOAD_OPTIONS", "LOAD_TIMINGS", "TIMER_OPTIONS",
-           "gpu_pass_timing_wanted", "samples_from", "write_to_frame_trace"]
+           "gpu_pass_timing_wanted", "mode_ms", "samples_from", "write_to_frame_trace"]

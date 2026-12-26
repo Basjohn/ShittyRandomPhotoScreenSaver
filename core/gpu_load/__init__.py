@@ -6,6 +6,7 @@ hundreds of times as much (the design and its measurements: ``Docs/Reference/Sys
 """
 from __future__ import annotations
 
+from collections import deque
 from functools import lru_cache
 
 from core.gpu_load import nvml
@@ -17,6 +18,10 @@ GPU_LOAD_EXPLAINED = (
     "it was busy, and a card that slows down to save power is busy for longer with the same work."
 )
 
+
+#: What the performance text (``--perf``) showed, one ``(the mode's GPU ms a frame, GpuReading)`` a second, either
+#: ``None`` where unknown. The log's next usage line takes them all.
+text_seconds: deque[tuple[float | None, GpuReading | None]] = deque(maxlen=60)
 
 _installed = lru_cache(maxsize=1)(nvml.installed)
 

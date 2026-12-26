@@ -307,3 +307,16 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       (`ui/widgets/segmented_choice.py`) is one painted widget without a value for assistive tools: every quality row in
       Settings, and Guided Setup's picture fit and 3D Quality since. Cure: an accessible interface with one radio button
       per segment. Owner: the lead.
+- [ ] **A System Stats card with nothing to show is an empty card (26 Dec).** With CPU, memory, uptime and network off
+  and the GPU's row off too, or on where no card can be read, the header stands over an empty box of full height
+  (`SystemStatsPresentation.qml`, `rowsHeight` holds four rows whatever is shown). Older than the GPU row, which only
+  adds the second way there. Cure to choose: the page keeps the last box ticked, or the card says in one line that
+  nothing is chosen. Owner: the lead.
+- [x] **One test file spoiled a class for the next one (26 Dec, cured the same day).**
+  `tests/test_settings_live_apply_l2b_coverage.py` before `tests/test_light_theme_text_shadows.py` failed the Feed's
+  and the System Stats card's question there ("Internal C++ object (QMetaObject) already deleted"). In PySide, the
+  answer of `model.metaObject()` ends with a model that its C++ parent deletes, and the class's own `staticMetaObject`
+  with it, for the rest of the process. The two helpers ask the class now. No product code does this.
+- [x] **Preparing a worktree again kept the native module of an older core (26 Dec, mended the same day).** After a
+  merge that brought another `native/core`, `tools/worktree_prepare.py` said "native module present" and every test
+  that opens the core failed on its number. It compares the module's own manifest now and replaces what does not fit.

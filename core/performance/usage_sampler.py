@@ -10,6 +10,7 @@ from typing import Any, Callable, Iterable, Mapping
 
 import psutil
 
+from core.gpu_load import text_seconds
 from core.logging.logger import get_logger
 from core.threading.manager import TaskPriority, ThreadManager, ThreadPoolType
 
@@ -36,6 +37,10 @@ _DEFAULT_CLOCK_READER = object()
 
 def _mb(value: int | float) -> float:
     return max(0.0, float(value)) / _MB
+
+
+def _mean(values: list[float]) -> float | None:
+    return sum(values) / len(values) if values else None
 
 
 def _fmt(value: float | int | None, decimals: int = 1) -> str:
@@ -987,6 +992,10 @@ class UsageTelemetryService:
             self._worker_pid_named = visualizer_pid is not None
             process = self._process_collector.collect()
             gpu = self._gpu_collector.collect(process.pids)
+            # What the performance text showed since the last line, one entry a second; none with that text off. The mean
+            # is of the loads, each weighed at its own moment's clock.
+            shown = [text_seconds.popleft() for _ in range(len(text_seconds))]
+            cards = [reading for _ms, reading in shown if reading is not None]
             threads = self._thread_snapshot()
             breakdown = getattr(self._process_collector, "last_process_breakdown", None) or {}
             visualizer = breakdown.get(int(visualizer_pid), {}) if visualizer_pid is not None else {}
@@ -1032,6 +1041,7 @@ class UsageTelemetryService:
                 "gpu_pdh_counters_total=%d gpu_busy_pct=%s gpu_engine_sum_pct=%s "
                 "gpu_clock_mhz=%s gpu_pdh_3d_system_pct=%s gpu_nvidia_pct=%s gpu_power_w=%s "
                 "vram_supported=%d vram_dedicated_mb=%s vram_shared_mb=%s "
+                "gpu_mode_ms=%s gpu_load_pct=%s gpu_load_clock_mhz=%s gpu_load_power_w=%s "
                 "tracked_resources=%s tracked_known_bytes=%s "
                 "cpu_cache_resources=%s cpu_cache_bytes=%s "
                 "cpu_display_resources=%s cpu_display_bytes=%s "
@@ -1099,6 +1109,10 @@ class UsageTelemetryService:
                 int(gpu.vram_supported),
                 _fmt(gpu.vram_dedicated_mb),
                 _fmt(gpu.vram_shared_mb),
+                _fmt(_mean([ms for ms, _reading in shown if ms is not None]), 3),
+                _fmt(_mean([card.load_pct for card in cards])),
+                _fmt(_mean([float(card.clock_mhz) for card in cards]), 0),
+                _fmt(_mean([card.power_w for card in cards if card.power_w is not None])),
                 _fmt(resources.get("tracked_resources")),
                 _fmt(resources.get("tracked_known_bytes")),
                 _fmt(resources.get("cpu_cache_resources")),
