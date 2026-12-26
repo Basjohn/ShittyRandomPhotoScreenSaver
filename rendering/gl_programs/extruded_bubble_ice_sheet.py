@@ -302,6 +302,7 @@ const float SHEET_STEEP = 3.2;
 float iceNoise(vec2 at, float each, uint seed) { return skyNoise2(at * each, -ice_sheet_way.xy * each, ice_drift.xy, seed); }
 // How far the ice hangs down at a place: it thins out to nothing toward an opening, never steeper than the march below looks for.
 float sheetHangs(vec4 map) {
+    map.y = min(map.y, 0.07);                                // what hangs deeper is a body of its own
     float in_ = 1.0 - clamp(map.x / (0.30 + 0.90 * map.y), 0.0, 1.0);
     return map.y * (1.0 - in_ * in_);
 }

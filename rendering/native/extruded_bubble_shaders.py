@@ -501,6 +501,7 @@ def _sheet_files() -> dict[str, str]:
     from rendering.gl_programs.extruded_bubble_water_glsl import current_surface
 
     files = {"eb_sheet_map.comp": sheet.SHEET_COMPUTE, "eb_sheet_light.comp": sheet.SHEET_LIGHT_COMPUTE, "eb_sheet_skin.comp": sheet.SKIN_COMPUTE}
+    files.update(_plate_files(files))
     for program, iced in (("backdrop", sheet.iced_water), ("probe_backdrop", sheet.iced_water), ("shafts", sheet.iced_shafts)):
         vertex, water, _layout = _texts()[program]
         vertex = _with_members(vertex, sheet.SHEET_MEMBERS)
@@ -515,6 +516,21 @@ def _sheet_files() -> dict[str, str]:
             files[f"eb_sheet_{program}.vert"] = _instanced(_renamed(stage, program), program)
             files[f"eb_sheet_{ground}{program}.frag"] = _instanced(_renamed(fragment, program), program)
     return files
+
+
+def _plate_files(files: dict[str, str]) -> dict[str, str]:
+    """The bodies of the ice ceiling, drawn with mesh shaders, and the sheet's map that lies behind them."""
+    from rendering.gl_programs import extruded_bubble_ice_plates as plates
+
+    text = files["eb_sheet_map.comp"]
+    for old, new in (("// All of it goes round with the square", plates.BODIES_DEPTH_GLSL + "// All of it goes round with the square"),
+                     ("    float clouds = 0.55 * sway", "    lead = 6.9; thick = max(platesHang(at), 0.06);\n    float clouds = 0.55 * sway")):
+        if text.count(old) != 1:
+            raise ValueError(old)
+        text = text.replace(old, new)
+    return {"eb_ice_bodies.comp": plates.BODIES_COMPUTE, "eb_sheet_map.comp": text,
+            "eb_ice_plates.vert": _instanced(placed_vertex(plates.PLATES_VERTEX), HABITAT), "eb_ice_plates.frag": _instanced(placed_fragment(plates.PLATES_FRAGMENT), HABITAT),
+            "eb_ice_plates.task": _instanced(plates.PLATES_TASK, HABITAT), "eb_ice_plates.mesh": _instanced(plates.PLATES_MESH, HABITAT)}
 
 
 def _lantern_files() -> dict[str, str]:
@@ -694,6 +710,13 @@ def pack(name: str) -> bytes:
     from rendering.native.shader_packs import folder_pack
 
     return folder_pack(PACK_FOLDER, name, "run tools/eb_native_shaders.py --write")
+
+
+def stage(name: str) -> bytes:
+    """A mesh or task stage's SPIR-V beside the packs."""
+    from rendering.native.shader_packs import ROOT, read_pack
+
+    return read_pack(ROOT.joinpath(*PACK_FOLDER, f"{name}.spv"), "run tools/eb_native_shaders.py --write")
 
 
 __all__ = ["CUBE", "HABITAT", "HABITAT_DRAWS", "LANTERN_LIT", "PACK_FOLDER", "PLACED", "PLACEMENT_MEMBERS", "PROBE_DEEPEST",

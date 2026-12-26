@@ -178,12 +178,14 @@ def _frost(pack) -> tuple[list, list, list, tuple]:
 def _sheet(pack) -> tuple:
     """The ice sheet (``rendering.gl_programs.extruded_bubble_ice_sheet``): the entries that lay out its map, its skin and then the
     light that comes through it, a part a step with the frost's; their images; and what every water text with the sheet reads them by."""
-    from rendering.gl_programs import extruded_bubble_ice_sheet as sheet
+    from rendering.gl_programs import extruded_bubble_ice_plates as plates, extruded_bubble_ice_sheet as sheet
     from rendering.native.mode import ComputeBinding, ComputePass, PassSampler, StorageImage
 
     (name, size, texels), (light, light_size, light_texels), (skin, skin_size, skin_texels) = sheet.SHEET_IMAGE, sheet.LIGHT_IMAGE, sheet.SKIN_IMAGE
-    entries = [ComputePass("sheet_map", pack("eb_sheet_map.comp"), groups=(size[0] // 8, size[1] // 8 // sheet.SHEET_PARTS, 1), trigger="frost_step",
-                           bindings=(ComputeBinding("uSheetOut", name, "image", "write"),)),
+    entries = [ComputePass("ice_bodies", pack("eb_ice_bodies.comp"), groups=(plates.CELLS * plates.CELLS, 1, 1), trigger="frost_step",
+                           bindings=(ComputeBinding("EbIceBodies", plates.BODIES, "buffer", "write"),)),
+               ComputePass("sheet_map", pack("eb_sheet_map.comp"), groups=(size[0] // 8, size[1] // 8 // sheet.SHEET_PARTS, 1), trigger="frost_step",
+                           bindings=(ComputeBinding("EbIceBodies", plates.BODIES, "buffer", "read"), ComputeBinding("uSheetOut", name, "image", "write"))),
                ComputePass("sheet_skin", pack("eb_sheet_skin.comp"), groups=(skin_size[0] // 8, skin_size[1] // 8 // sheet.SKIN_PARTS, 1), trigger="frost_step",
                            bindings=(ComputeBinding("uSheetSkinOut", skin, "image", "write"),)),
                ComputePass("sheet_light", pack("eb_sheet_light.comp"), groups=(light_size[0] // 8, light_size[1] // 8 // sheet.LIGHT_PARTS, 1), trigger="frost_step",
@@ -422,10 +424,20 @@ def program(variant: tuple) -> dict:
         entries, own_buffers, own_images, frosted = _frost(qsb)
         passes, buffers, images = passes + entries, buffers + own_buffers, images + own_images
     sheeted: tuple = ()
+    bodies: list = []
     ice = ""                                                 # the packs that have the ice sheet over their water
     if "sheet" in flags:
         entries, own_images, sheeted = _sheet(qsb)
+        from rendering.gl_programs import extruded_bubble_ice_plates as plates
+        from rendering.native.extruded_bubble_shaders import stage
+        from rendering.native.mode import MeshShader, StorageBuffer
+
         passes, images, ice = passes + entries, images + own_images, "sheet_"
+        buffers = buffers + [StorageBuffer(plates.BODIES, plates.BODIES_BYTES)]
+        bodies = [ModePass("ice_plates", qsb("eb_ice_plates.frag"), "replace", target=SCENE, samplers=(shafts, *sheeted),
+                           outputs=(PassOutput(True, replace), PassOutput(True, light)), depth_test="less", depth_write=True,
+                           geometry=PassGeometry(qsb("eb_ice_plates.vert"), vertices=3, instances=1, storage=(("EbIceBodies", plates.BODIES),), cull="back",
+                                                 mesh_shader=MeshShader(stage("eb_ice_plates.mesh"), (plates.GROUPS, 1, 1), stage("eb_ice_plates.task"))))]
     for face in range(6):
         passes += [ModePass(f"probe_backdrop_f{face}", qsb(f"eb_{ice}{water}probe_backdrop.frag"),
                             "replace", target=PROBE, samplers=sheeted,
@@ -449,11 +461,11 @@ def program(variant: tuple) -> dict:
     # off, so neither the backdrop nor the specks write depth. The Kelp Habitat alone does: with it drawn the backdrop
     # and the specks are tested against it, as the glass always is.
     # The glow's light alone is added: its alpha is the share the glass lets through (``_glow_files``), 1 until then.
-    passes += [*kelp_draws,
+    passes += [*kelp_draws, *bodies,
                ModePass("backdrop", qsb(f"eb_{ice}{water}backdrop.frag"), "replace", target=SCENE,
                         outputs=(PassOutput(True, replace), PassOutput(True, light)),
                         geometry=full(f"{ice}backdrop" if shelf is None else "shelf_backdrop"),
-                        samplers=(shafts, *sheeted), depth_test="less" if habitat else None, shading_rate=rate("backdrop")),
+                        samplers=(shafts, *sheeted), depth_test="less" if habitat or bodies else None, shading_rate=rate("backdrop")),
                *lumps,
                *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss",
                                  None if not habitat else "kelp" if shelf is None else "shelf") if upscale else ()),
