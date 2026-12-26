@@ -18,6 +18,21 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [ ] Before reusing `tools/labs/waveform_ribbon_recorded_input.py`, compare it with current production inputs; the
   historical lab mismatch has no demonstrated product effect and admits no reactivity work. Investigated 18 Dec: a check
   owed at reuse, not a live defect (no product path reads the lab); it stays until someone reuses the lab.
+- [ ] **DLSS starting on one device while another is being made can stop both for good (26 Dec, once, in a test run on
+      the RTX card).** The thread that starts NGX (`UpscaleInitThread`, `native/core/src/upscalers.cpp`) held a lock of
+      NVIDIA's CUDA library and wanted one of its Vulkan driver; the GUI thread, in `vkCreateDevice`
+      (`vulkan_context.cpp`, `VulkanDevice::create`), held that one and wanted the first. Neither ever let go. It is the
+      driver's own fault, but the product does the same two things at once: DLSS starts on a window's device the moment
+      it exists, while the next display's window makes its own (two displays, or a Studio preview beside the
+      Dashboard). Seen once, never yet in the product; there it would be a saver that never appears. Cure to weigh: a
+      lock of ours that NGX's calls (start, probe, end) and the making of a device share, with the start of NGX put off
+      until the windows of a start have their devices, so that no window waits its two seconds. Stacks and dump:
+      `.artifacts/evidence/native_core/driver_hang/20261226_ngx_beside_device_creation`. Owner: the core's builder.
+- [ ] **A list given for a draw's number draws nothing, without a word (26 Dec, beside the audit of the core's count).**
+      A setting that a draw names as its count, a selector or a buffer's size takes one number; given a list, it counts
+      as given (`ModeProgram::check`) but has no value (`settingPlaces`, `mode_program.cpp`), so the draw has no
+      instances. As old as the settings themselves; nothing in the product does it. Cure: `check` refuses it by name.
+      Owner: the core's builder, with the next change there.
 - [ ] **Onboarding media disagree with their generator (20 Dec, box 4 batch 4).** The committed source PNGs are smaller
       than what the generator makes (weather 828x515 against 1324x624; the old GL generator made 1324x624 too), and
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
