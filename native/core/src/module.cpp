@@ -23,16 +23,20 @@
 #include "abi.h"
 #include "backdrop.h"
 #include "composite.h"
+#include "compute_passes.h"
+#include "geometry_arena.h"
 #include "gl_warm.h"
 #include "gpu_timer.h"
 #include "host_adapter.h"
 #include "item_notifier.h"
 #include "job_service.h"
+#include "mesh_buffers.h"
 #include "mode_content.h"
 #include "mode_schema.h"
 #include "packet_reader.h"
 #include "pipeline_cache.h"
 #include "pipeline_prime.h"
+#include "post_stages.h"
 #include "process_counters.h"
 #include "rhi_owned.h"
 #include "scene_targets.h"
@@ -251,6 +255,46 @@ QString ownModulePath()
 
 // ---------------------------------------------------------------- info
 
+// The limits both sides name, under Python's names: rendering/native/mode.py and scene_targets.py,
+// core/visualizer_engine/native_schema.py and geometry_arena.py. tests/test_native_core_module.py holds the two equal in
+// both directions, so a limit named on one side alone fails there too.
+PyObject *namedLimits()
+{
+    using namespace srpss_core;
+    const struct
+    {
+        const char *name;
+        qint64 value;
+    } limits[] = {
+        { "MAX_PASSES", kMaxModePasses },
+        { "MAX_UNREAD", kMaxModeUnread },
+        { "MAX_TARGETS", kMaxSceneTargets },
+        { "MAX_TARGET_COLOUR", kMaxTargetColour },
+        { "MAX_TARGET_SAMPLES", kMaxSceneSamples },
+        { "SCENE_BUCKET", kSceneBucket },
+        { "MAX_BATCHES", kMaxBatches },
+        { "MAX_MESH_ATTRIBUTES", kMaxMeshAttributes },
+        { "MAX_PASS_INPUTS", kMaxPassInputs },
+        { "MAX_STORAGE_BUFFERS", kMaxStorageBuffers },
+        { "MAX_STORAGE_IMAGES", kMaxStorageImages },
+        { "MAX_COMPUTE_BINDINGS", kMaxComputeBindings },
+        { "MAX_BLOOM_STEPS", kMaxBloomStages },
+        { "MAX_DEFOCUS_STEPS", kMaxDefocusStages },
+        { "MAX_ENVIRONMENT_STEPS", kMaxEnvironmentStages },
+        { "MAX_ENVIRONMENT_SIDE", kMaxEnvironmentSide },
+        { "MAX_RECORD_BYTES", kMaxRecordBytes },
+        { "MAX_FIELDS", kMaxRecordFields },
+        { "MAX_FIELD_COUNT", kMaxFieldCount },
+        { "MAX_STREAM_FIELD_COUNT", kMaxStreamFieldCount },
+        { "MAX_FAMILIES", kMaxGeometryFamilies },
+        { "MAX_BANK_BYTES", qint64(kMaxGeometryBankBytes) },
+    };
+    PyObject *d = PyDict_New();
+    for (const auto &limit : limits)
+        put(d, limit.name, PyLong_FromLongLong(limit.value));
+    return d;
+}
+
 PyObject *runtime_info(PyObject *, PyObject *)
 {
     PyObject *d = PyDict_New();
@@ -264,6 +308,7 @@ PyObject *runtime_info(PyObject *, PyObject *)
 #endif
     put(d, "py_limited_api", PyLong_FromLong(Py_LIMITED_API));
     put(d, "with_quick", PyBool_FromLong(1));
+    put(d, "limits", namedLimits());
 #ifdef Q_OS_WIN
     put(d, "module_path", pyStr(ownModulePath()));
     PyObject *paths = PyDict_New();
@@ -1856,20 +1901,31 @@ PyObject *job_counts(PyObject *, PyObject *)
 }
 
 // R-223, GPU-free: the GPU timer's ring over `frames` edges whose results arrive `lag` edges late (< 0: never), with or
-// without abandoning a slot unread for longer than the ring.
+// without abandoning a slot unread for longer than the ring; ABI 91: with Vulkan's fence, and read from any edge.
 PyObject *gpu_timer_ring_simulation(PyObject *, PyObject *args)
 {
-    int ring = 0, frames = 0, lag = 0, abandon = 1;
-    if (!PyArg_ParseTuple(args, "iiip", &ring, &frames, &lag, &abandon))
+    int ring = 0, frames = 0, lag = 0, abandon = 1, framesInFlight = 0, readEdges = 0;
+    if (!PyArg_ParseTuple(args, "iiip|ii", &ring, &frames, &lag, &abandon, &framesInFlight, &readEdges))
         return nullptr;
-    const srpss_core::GpuRingSimulation s = srpss_core::simulateGpuRing(ring, frames, lag, abandon != 0);
+    const srpss_core::GpuRingSimulation s =
+        srpss_core::simulateGpuRing(ring, frames, lag, abandon != 0, framesInFlight, readEdges);
     QJsonObject o;
     o.insert(QStringLiteral("timed"), s.timed);
     o.insert(QStringLiteral("results"), s.results);
+    o.insert(QStringLiteral("stale"), s.stale);
     o.insert(QStringLiteral("busy"), s.busy);
     o.insert(QStringLiteral("abandoned"), s.abandoned);
     o.insert(QStringLiteral("ring_frames"), srpss_core::GpuTimer::kRingFrames);
     return pyJson(o);
+}
+
+PyObject *content_latch_simulation(PyObject *, PyObject *args)
+{
+    int recordsPerSecond = 0, seconds = 0;
+    double failsFor = -1.0;
+    if (!PyArg_ParseTuple(args, "iid", &recordsPerSecond, &seconds, &failsFor))
+        return nullptr;
+    return pyJson(srpss_core::latchSimulationJson(recordsPerSecond, seconds, failsFor));
 }
 
 PyObject *job_services_state(PyObject *, PyObject *args)
@@ -2193,6 +2249,15 @@ PyObject *upscale_prepare(PyObject *, PyObject *args)
 PyObject *upscale_state(PyObject *, PyObject *)
 {
     return pyJson(srpss_core::upscaleStateJson());
+}
+
+// ABI 91: the probe's answer alone, kept for the process.
+PyObject *upscale_availability(PyObject *, PyObject *args)
+{
+    unsigned long long physicalDevice = 0;
+    if (!PyArg_ParseTuple(args, "K", &physicalDevice))
+        return nullptr;
+    return pyJson(srpss_core::upscaleAvailability(quint64(physicalDevice)));
 }
 
 // ABI 89, harness: the upscale step's rule alone (scene_upscale.h UpscaleRule), no GPU and no device.
@@ -4068,9 +4133,14 @@ PyMethodDef methods[] = {
       "() -> JSON str: audit N38 M1, GPU-free: a window's frame count with two drivers' edges in each of two frames "
       "(edges seen, total): one per frame." },
     { "gpu_timer_ring_simulation", gpu_timer_ring_simulation, METH_VARARGS,
-      "(ring, frames, lag, abandon) -> JSON str: R-223, GPU-free: the GPU timer's ring over frames whose results "
-      "arrive lag edges late (< 0: never), with or without abandoning a slot unread longer than the ring "
-      "({timed, results, busy, abandoned, ring_frames})." },
+      "(ring, frames, lag, abandon, frames_in_flight=0, read_edges=0) -> JSON str: R-223, GPU-free: the GPU timer's "
+      "ring over frames whose results arrive lag edges late (< 0: never), with or without abandoning a slot unread "
+      "longer than the ring; ABI 91: frames_in_flight > 0 with Vulkan's fence, read_edges > 0 in place of the timer's "
+      "own rule ({timed, results, stale, busy, abandoned, ring_frames})." },
+    { "content_latch_simulation", content_latch_simulation, METH_VARARGS,
+      "(records_per_second, seconds, fails_for_seconds) -> JSON str: ABI 91, GPU-free: when a content whose every build "
+      "fails for that long (< 0: for good) is tried again with the same inputs, and when it stands ({tries, stands_at, "
+      "retry_every, retries, slow_retry_s})." },
     { "job_counts", job_counts, METH_NOARGS,
       "() -> JSON str: N3.8, the job services' process-wide counts (services, threads, jobs queued and running, images "
       "held and their bytes, releases pending, wake-ups) and the windows' retiring images." },
@@ -4199,6 +4269,9 @@ PyMethodDef methods[] = {
     { "upscale_state", upscale_state, METH_NOARGS,
       "() -> dict: each device's NGX hold and the upscale steps' lifted and evaluated frames (ABI 74); the features made "
       "and the last refused ones, each with its method, sizes and reason (ABI 89)." },
+    { "upscale_availability", upscale_availability, METH_VARARGS,
+      "(physical_device) -> JSON str: ABI 91; DLSS and FSR on a graphics card the core made a device on (a host's "
+      "device names it, physical_device), each {available, why} and pending until the core's probe has answered." },
     { "upscale_steps", upscale_steps, METH_VARARGS,
       "(records_json) -> str: ABI 89, harness: what an upscaled card shows over a list of records, by the core's rule "
       "alone (scene_upscale.h upscaleSteps)." },

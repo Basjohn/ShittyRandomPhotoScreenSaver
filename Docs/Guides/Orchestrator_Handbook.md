@@ -289,7 +289,9 @@ section records why. The rules check and the compaction line spend no model toke
    and the cause (a hook, a brief, a slow tool) is mended here. The lead's own line counts first: it is the largest.
 5. **Report.** It answers box by box. Check it against the diff, never on trust (section 4).
    - **The lead's look comes first** for anything visible: a 3x contact sheet of the named area, judged before any
-     audit is spent. A failed look goes back to the same builder with what it must show.
+     audit is spent. A failed look goes back to the same builder with what it must show. **Beside the last versions, not
+     only the one before:** a sheet of the same place from every stored round (26 Dec: a round had swapped the ice in a
+     fused bubble's join for a thin line and called it progress; the lead accepted it unseen, and the operator saw it).
    - **Then the independent audit** (section 4): the diff, numbered questions, "read, do not run". Its findings go back
      to the same builder by SendMessage (it holds the context; a fresh agent would rebuild it). A fix round that adds
      substantial new logic (new geometry, a new owner, a new lifecycle) gets a delta audit of that range only (12 Dec:
@@ -344,6 +346,17 @@ The operator caught five of these. Prose rules did not hold, so these are gates 
 
 An audit agent is scaled to risk: core, lifecycle and concurrency changes get one; small slices are batched into
 one audit; docs, tests and tooling merges get none (the lead's own check below suffices).
+
+**The effort fits the job (operator, 26 Dec: "The GPU system stats task was tiny. All of these small tasks taking
+mammoth effort").** A row on a card had a builder, an audit with nine findings, a round of repairs, sixteen controls and
+hours in the queue. Before a dispatch the lead writes down what the task is worth in time and holds to it:
+- **A small task** (one card, one page, one control, one line) is one builder and one commit, the tests of its own
+  behaviour and the files it touches, one picture, and the lead's own read before the merge. No audit, no wide run, no
+  second round for what a user would never meet; that becomes a line on the list.
+- **The brief says the few things that can really go wrong** (a saved size, a slow start, a machine without the part),
+  so they are built right at once and not found by an audit afterwards.
+- **An audit is for what can lose settings, crash, or cost every frame:** the core, lifecycle, stored settings.
+- **What is finished lands before anything new starts,** and its runs go to the front of the queue (`--ahead`).
 
 - The report against the owning checklist named in the brief, bullet by bullet (each layer, each reaction mode,
   each tool the list names): a bullet with no figure in the report is not done, whatever the verdict line says.

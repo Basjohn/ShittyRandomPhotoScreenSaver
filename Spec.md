@@ -1319,6 +1319,9 @@ replaces only `widgets.spotify_visualizer` plus the canonical `visualizer_custom
 transaction; it must not refresh the whole widgets map or disturb Media. A same-mode preset activation reuses the one
 Visualizer owner, controller, BeatEngine/source, logical-runtime slot, retained presentation and display frame pacer.
 
+In Settings one looks at and edits any mode's page without choosing that mode. Closing Settings on a mode's page makes
+it the one the saver shows; closing anywhere else leaves the chosen one.
+
 A mode request (double-click, context menu) takes the target's canonical activation and settings model from the
 Settings owner, `SettingsManager.resolve_visualizer_mode_activation`. It keeps each mode's result while the stored
 slices that mode reads are the same (the shared one, apart from `mode` and the Rainbow mirrors, its own and its

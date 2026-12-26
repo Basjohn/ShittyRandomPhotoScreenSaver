@@ -242,6 +242,8 @@ void SceneUpscale::release(qint64 edge)
     m_card = QSize();
     m_reset = true;
     m_rule.restart();
+    m_device = 0;                           // nothing of it is held: its end frees the table, and its number may return
+    m_functions = nullptr;
 }
 
 void SceneUpscale::releaseFade()
@@ -260,10 +262,12 @@ void SceneUpscale::refuse(const SceneUpscaleFrame &f, const QString &why)
     noteUpscaleRefusal(f.method, f.render, f.card, why);
 }
 
-bool SceneUpscale::ensureView(View &view, QRhiTexture *texture, bool depth, qint64 edge, QString *error)
+bool SceneUpscale::ensureView(int index, QRhiTexture *texture, quint64 objects, qint64 edge, QString *error)
 {
+    View &view = m_views[index];
     const quint64 image = quint64(texture->nativeTexture().object);
-    if (view.view && view.image == image)
+    const bool sameImage = view.view && view.image == image;
+    if (sameImage && view.objects == objects)
         return true;
     retireView(view, edge); // the target was made again (a resize): its old image's view goes with the frames using it
     VkImageViewCreateInfo info = {};
@@ -271,7 +275,8 @@ bool SceneUpscale::ensureView(View &view, QRhiTexture *texture, bool depth, qint
     info.image = reinterpret_cast<VkImage>(quintptr(image));
     info.viewType = VK_IMAGE_VIEW_TYPE_2D;
     info.format = vulkanFormat(texture);
-    info.subresourceRange.aspectMask = depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
+    info.subresourceRange.aspectMask = texture->format() == QRhiTexture::D32F ? VK_IMAGE_ASPECT_DEPTH_BIT
+                                                                              : VK_IMAGE_ASPECT_COLOR_BIT;
     info.subresourceRange.levelCount = 1;
     info.subresourceRange.layerCount = 1;
     VkImageView made = VK_NULL_HANDLE;
@@ -284,6 +289,8 @@ bool SceneUpscale::ensureView(View &view, QRhiTexture *texture, bool depth, qint
     }
     view.image = image;
     view.view = quint64(reinterpret_cast<quintptr>(made));
+    view.objects = objects;
+    noteUpscaleView(index, objects, sameImage);
     return true;
 }
 
@@ -304,18 +311,17 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
     }
     QVulkanInstance *instance = handles->inst;
     const quint64 device = quint64(reinterpret_cast<quintptr>(handles->dev));
-    if (m_device != device) {
-        release(edge);                        // another device (after a loss): nothing of the old one is reused
+    // Another device (after a loss) or method (ABI 79: a program change): nothing of the old one is reused.
+    if (m_device && (m_device != device || f.method != m_method))
+        release(edge);
+    if (!m_device) {
         m_device = device;
         m_functions = instance->deviceFunctions(handles->dev);
+        m_method = f.method;
     }
     if (!m_functions) {
         *error = QStringLiteral("the upscale step found no device functions");
         return false;
-    }
-    if (f.method != m_method) {               // ABI 79: another method (a program change): nothing of the old one is reused
-        release(edge);
-        m_method = f.method;
     }
     // P3: the frame decide() chose: the method only where it is ready on the device and its lock is free now (taken
     // since by another thread: this frame is lifted, its jitter half a render pixel at most, the history restarting).
@@ -343,9 +349,11 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
 
 bool SceneUpscale::recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, qint64 edge, QString *error)
 {
-    if (!ensureView(m_views[0], f.colour, false, edge, error) || !ensureView(m_views[1], f.depth, true, edge, error)
-        || !ensureView(m_views[2], f.motion, false, edge, error) || !ensureView(m_views[3], f.out, false, edge, error))
-        return false;
+    QRhiTexture *const images[kUpscaleViews] = { f.colour, f.depth, f.motion, f.out };
+    for (int i = 0; i < kUpscaleViews; ++i) {
+        if (!ensureView(i, images[i], f.objects, edge, error))
+            return false;
+    }
 
     cb->beginExternal();
     const auto *native = static_cast<const QRhiVulkanCommandBufferNativeHandles *>(cb->nativeHandles());

@@ -81,7 +81,7 @@ def test_off_is_judged_by_the_counts_and_each_count_can_fail_it():
 
 
 def test_latched_reads_pass_and_a_same_frame_or_waiting_read_fails():
-    timer = {"blocking_reads": 0, "resolve_ns_max": 40_000, "not_ready_reads": 3}
+    timer = {"blocking_reads": 0, "resolve_ns_max": 40_000, "not_ready_reads": 3, "read_edges": 1}
     assert ta.latched_verdict(timer, [1, 1, 2], require_late_read=True)["pass"] is True
     assert ta.latched_verdict(timer, [0, 1], require_late_read=False)["pass"] is False
     assert ta.latched_verdict(dict(timer, blocking_reads=5), [1], require_late_read=False)["pass"] is False
@@ -91,10 +91,23 @@ def test_latched_reads_pass_and_a_same_frame_or_waiting_read_fails():
     assert ta.latched_verdict(timer, [], require_late_read=False)["pass"] is False
 
 
+def test_a_fenced_timers_reads_wait_for_the_fence_and_all_find_their_result():
+    """Vulkan: a slot is read once QRhi has waited for its frame (``read_edges``), so an earlier read, one that found
+    nothing, or a timer that no longer says its rule fails."""
+    timer = {"blocking_reads": 0, "resolve_ns_max": 40_000, "not_ready_reads": 0, "read_edges": 2,
+             "backend": "Vulkan", "frames_in_flight": 2}
+    assert ta.latched_verdict(timer, [2, 2, 3], require_late_read=True)["pass"] is True
+    assert ta.latched_verdict(timer, [1, 2], require_late_read=True)["pass"] is False
+    assert ta.latched_verdict(dict(timer, not_ready_reads=1), [2, 3], require_late_read=False)["pass"] is False
+    assert ta.latched_verdict(dict(timer, read_edges=1), [2, 2], require_late_read=False)["pass"] is False
+    del timer["read_edges"]
+    assert ta.latched_verdict(timer, [2, 2], require_late_read=False)["pass"] is False
+
+
 def test_a_read_cost_that_stops_being_reported_fails():
     """``reads_cost_little`` needs the module's ``resolve_ns_max``, as ``no_read_waited`` needs ``blocking_reads``
     (audit 13 Nov, low 3: a missing figure read as 0 and passed)."""
-    timer = {"blocking_reads": 0, "resolve_ns_max": 40_000}
+    timer = {"blocking_reads": 0, "resolve_ns_max": 40_000, "read_edges": 1}
     assert ta.latched_verdict(timer, [1], require_late_read=False)["checks"]["reads_cost_little"] is True
     unreported = {key: value for key, value in timer.items() if key != "resolve_ns_max"}
     verdict = ta.latched_verdict(unreported, [1], require_late_read=False)
@@ -438,9 +451,9 @@ def _ring_module():
     return core.module
 
 
-def _ring(module, frames: int, lag: int, abandon: bool = True) -> dict:
+def _ring(module, frames: int, lag: int, abandon: bool = True, *, in_flight: int = 0, read_edges: int = 0) -> dict:
     ring = json.loads(module.gpu_timer_ring_simulation(0, 0, 0, True))["ring_frames"]
-    return json.loads(module.gpu_timer_ring_simulation(ring, frames, lag, abandon))
+    return json.loads(module.gpu_timer_ring_simulation(ring, frames, lag, abandon, in_flight, read_edges))
 
 
 def test_the_ring_times_every_frame_whose_results_keep_up():
@@ -468,6 +481,20 @@ def test_a_ring_whose_results_never_arrive_keeps_timing_by_abandoning():
     assert stuck["timed"] == ring and stuck["busy"] == 400 - ring and stuck["results"] == 0
     net = _ring(module, 400, -1)
     assert net["timed"] > 400 // 3 and net["abandoned"] == net["timed"] - ring and net["results"] == 0
+
+
+@pytest.mark.parametrize("in_flight", (1, 2, 3))
+def test_a_fenced_slot_never_answers_with_its_round_before(in_flight):
+    """Vulkan (audit 24 Dec, finding 18): a slot in use again still answers with the round before until the GPU has
+    reached its frame. Read once QRhi has waited for the frame's fence, no lag gives a stale result, and none costs a
+    frame. The control reads at the next edge, as the timer did: right while the card keeps up, wrong when it is late."""
+    module = _ring_module()
+    for lag in (-1, 0, 1, 2, 3, 9):
+        s = _ring(module, 240, lag, in_flight=in_flight)
+        assert s["stale"] == 0 and s["busy"] == 0 and s["abandoned"] == 0
+        assert s["timed"] == 240 and s["results"] == 240 - in_flight
+    assert _ring(module, 240, 1, in_flight=in_flight, read_edges=1)["stale"] == 0
+    assert (_ring(module, 240, in_flight, in_flight=in_flight, read_edges=1)["stale"] > 0) is (in_flight > 1)
 
 
 def test_the_opengl_hidden_host_finishes_every_frame():

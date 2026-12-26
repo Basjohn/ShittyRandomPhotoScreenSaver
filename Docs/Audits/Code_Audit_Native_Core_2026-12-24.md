@@ -358,6 +358,9 @@ deleted rather than taught to import `tools/gl_reference`.
   users are held by tests; of the core's limits in `rendering/native/mode.py`, seven are held by no test that runs
   without a card (`MAX_BATCHES`, `MAX_STORAGE_BUFFERS`, `MAX_COMPUTE_BINDINGS`, `MAX_TARGET_COLOUR`,
   `MAX_TARGET_SAMPLES`, `MAX_ENVIRONMENT_SIDE`, `SCENE_BUCKET`). `runtime_info()` could name them and one test compare.
+  **Built, 26 Dec,** all 22 of them, [step
+  4](../Tasks/NativeCoreOneBuild.md#step-4-the-core-names-the-limits-python-repeats) of the small changes, proved on 26
+  December (ABI 91).
 - **Size:** M for the cut, S for the constants. **Risk:** low. **Collides:** any core change under way.
 
 ### 15. The stones' pipeline is compiled in the frame and never kept
@@ -396,6 +399,8 @@ deleted rather than taught to import `tools/gl_reference`.
 - **What changes:** a small entry with the probe's answer alone. And if every display goes before the answer came, the
   next one should be asked; now a card without DLSS counts as having it for that run. **Gain:** a little GUI time in the
   start's busiest seconds. **Risk:** very low. **Size:** S. **Collides:** nothing.
+- **Built, 26 Dec,** [step 5](../Tasks/NativeCoreOneBuild.md#step-5-the-upscaler-probes-own-answer-finding-17) of the
+  small changes, proved on 26 December (ABI 91): the card itself is asked, so no display has to live for the answer.
 - **Built in part, 24 Dec:** the next display is asked. The small entry needs a build of the core: no entry of today's
   gives the answer alone (`vulkan_device_facts` has none, `upscale_state` knows only devices asked to start,
   `upscaler_facts` runs the whole probe while the caller waits), so it is a step of [order
@@ -403,10 +408,15 @@ deleted rather than taught to import `tools/gl_reference`.
 
 ### 18. Small ones, for when the file is open
 
+**Built, 26 Dec,** but for the barriers, [step 6](../Tasks/NativeCoreOneBuild.md#step-6-the-small-ones-finding-18) of
+the small changes, proved on 26 December (ABI 91).
+
 - **A view kept under a number.** `SceneUpscale::ensureView` (`:104`) keeps an image view while the image's handle is
   the same number. A target made again while frames are lifted can get an old number back, and the old image's view
-  would be used. Compare the texture's `globalResourceId()` as well, as `MeshShaderPass::ensureView` (`:575`) does
-  (corrected 24 Dec: that one is right already). Very rare.
+  would be used. `MeshShaderPass::ensureView` (`:575`) has the same fault, though it compares the texture's
+  `globalResourceId()` as well: a resize makes the image again inside the same texture, whose id stays (corrected
+  26 Dec; on 24 Dec it was called right). Compare a number that changes when the owner makes its objects again. Very
+  rare.
 - **A timer's slot read too early.** `GpuTimer::resolve` (`:536`) reads each slot of an earlier edge. With the card
   behind, a slot may still hold the results of the round before. Diagnostics only, and exactly at a hitch.
 - **A storage buffer that could not be made** (`mode_content.cpp:8302`) is noted as a failure, but the note is asked

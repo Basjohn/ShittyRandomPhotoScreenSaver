@@ -158,20 +158,20 @@ def _native_tree(repo: Path, commit: str = "HEAD") -> str:
     return hashlib.sha256("\n".join(row for row, name in names if name != "python" and not name.endswith(".md")).encode()).hexdigest()
 
 
-def _built_tree(main: Path) -> str:
-    """The ``native/core`` tree the main checkout's module was built from: its GitHub build manifest's commit when it
+def _built_tree(checkout: Path) -> str:
+    """The ``native/core`` tree the module in ``checkout`` was built from: its GitHub build manifest's commit when it
     names one this clone has, else the checkout's own commit."""
     try:
-        commit = str(json.loads((main / NATIVE_MODULE / "remote_build_manifest.json").read_text(encoding="utf-8"))
+        commit = str(json.loads((checkout / NATIVE_MODULE / "remote_build_manifest.json").read_text(encoding="utf-8"))
                      .get("commit") or "")
     except (OSError, ValueError):
         commit = ""
     if commit:
         try:
-            return _native_tree(main, commit)
+            return _native_tree(checkout, commit)
         except subprocess.CalledProcessError:
             pass
-    return _native_tree(main)
+    return _native_tree(checkout)
 
 
 def link_native_module(root: Path, main: Path) -> str:
@@ -179,30 +179,23 @@ def link_native_module(root: Path, main: Path) -> str:
     ``root`` while ``root``'s committed ``native/core`` tree is the one the module was built from: the module's ABI
     follows that tree, and a worktree cut from an older commit met ``NativeCoreUnavailable`` (67 against 66, 19 Dec).
     Otherwise nothing is copied and the answer names the way: the GitHub build of the worktree's own commit, which the
-    lead runs (no local build, ever). A module already in ``root`` stays while its manifest fits ``root``'s tree; one from
-    before a merge of another ``native/core`` is replaced under the same condition. Never raises."""
-    present = root / NATIVE_MODULE
-    if present.is_dir():
-        try:
-            if _built_tree(root) == _native_tree(root):
-                return "native module present"
-        except (subprocess.CalledProcessError, OSError):
-            return "native module present"
-    source = main / NATIVE_MODULE
-    if not source.is_dir():
-        return f"no native module in the main checkout ({source}); the lead fetches the GitHub build of its commit"
+    lead runs (no local build, ever). A module already in ``root`` stays while it was built from ``root``'s tree; after a
+    merge that changed the core it is an older one, called present until 26 Dec, and is replaced the same way. Never
+    raises."""
+    source, own = main / NATIVE_MODULE, root / NATIVE_MODULE
     try:
-        mine, built = _native_tree(root), _built_tree(main)
+        mine = _native_tree(root)
+        if own.is_dir() and _built_tree(root) == mine:
+            return "native module present"
+        if not source.is_dir():
+            return f"no native module in the main checkout ({source}); the lead fetches the GitHub build of its commit"
+        built = _built_tree(main)
         if mine != built:
             return (f"native module NOT copied: this worktree's {NATIVE_TREE} ({mine[:12]}) is not the one the main "
                     f"checkout's module was built from ({built[:12]}), so it speaks another ABI; the way is the GitHub "
                     f"build of this worktree's own commit {_git(root, 'rev-parse', 'HEAD')[:12]} (the lead runs "
                     "builds; agents start none), until then the Studio-opening tests cannot run here")
-        if present.is_dir():
-            old = present.with_name(present.name + ".old")
-            present.rename(old)                     # refused as a whole while a process has the module loaded
-            shutil.rmtree(old, ignore_errors=True)
-        shutil.copytree(source, present)
+        shutil.copytree(source, own, dirs_exist_ok=True)
     except (subprocess.CalledProcessError, OSError) as exc:
         return f"native module not copied ({exc.__class__.__name__}: {exc})"
     return f"native module copied from {source} (the same {NATIVE_TREE} tree {mine[:12]})"

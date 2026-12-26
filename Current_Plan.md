@@ -158,7 +158,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   the lead's, agreed with the operator on 25 Dec. If the week's usage runs ahead, the player's slot pauses first, for it
   is the last step of this plan.
   - *Visual and general,* one heavy visualizer job at a time:
-    1. [ ] The ice film's correction round is handed in as it stands, looked at and merged, off in every preset
+    1. [ ] The ice film gets its frozen joins back (operator, 26 Dec: "The fuse point looks worse than it did a week
+       ago, the rest looks decent", "It used to come out a bit like proper ice"), then it is merged, off in every preset
        ([N6.8](Docs/Tasks/Design/N6_8_Frost.md#handover)).
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
@@ -174,8 +175,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - *The native core, a job always in it* (operator, 26 Dec: core builds are always fine when they are a real gain; the
     core is to be improved and refined, "the whole reason we built the native cores"). Each change is built when it is
     ready and waits for no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
-    1. [ ] [Steps 2 to 6](Docs/Tasks/NativeCoreOneBuild.md): the core's own limits and the small faults (4 to 6). Steps
-           2 and 3, reports nobody reads and one admission on both systems, are in main since 26 Dec (ABI 90).
+    1. [x] [Steps 2 to 6](Docs/Tasks/NativeCoreOneBuild.md): in main since 26 Dec (ABI 90 and 91).
     2. [ ] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
            preparation needs. The design's second audit is answered (26 Dec).
     3. [ ] The count of what a frame does (the [drawing core's
@@ -195,7 +195,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        `reactivity_store.py`, layer P in `recordings.json` and `record.py`, their tests, and the
        [guide's](Docs/Guides/Fast_Reactivity_Baselines.md) sections 10, 14.2, 17 D and 18.
   - *Code only, interface and Python:*
-    1. [ ] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it.
+    1. [x] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it (26 Dec).
     2. [ ] [Guided Setup says how heavy each Visualizer is](Docs/Tasks/QoL.md), and what it asks besides (operator, 25
        Dec).
     3. [ ] [Concrete Rain's small controls](Docs/Tasks/Design/Concrete_Rain.md) and its darker pipe (6h; operator, 25

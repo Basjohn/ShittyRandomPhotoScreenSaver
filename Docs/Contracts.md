@@ -244,6 +244,7 @@ Product details and maintenance: `Docs/Reference/Guided_Setup.md`.
 | which mode owns a key | `visualizer_mode_registry.visualizer_setting_slice` |
 | apply a preset or Custom snapshot | `select_visualizer_preset`; `restore_visualizer_snapshot` (replace, never merge) |
 | write a preset file | `core/settings/visualizer_preset_file.py` |
+| the Visualizer the saver shows | the stored `mode`; a page of Settings never moves it, its close does (`VisualizersTab.choose_shown_visualizer`) |
 | migrate old Visualizer input | `core/settings/visualizer_migrations.py`, at load only |
 | read or write a settings or preset file from a dialog | `core/settings/disk_owner.py` (`run_file_action`) |
 | know what a write changed | `SettingsManager.observe_store_changes`; `sliced_roots.keys_of_changed_slices` |

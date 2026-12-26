@@ -373,6 +373,44 @@ def test_a_mode_only_session_keeps_the_generation_and_admits_a_fresh_owner_runni
     _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)
 
 
+def _close_the_real_settings_on_the_targets_page(m, tmp_path):
+    """The real Settings dialog over the session's store, closed on the target's own page; the session then ends."""
+    from tests.test_settings_bucket_reopen_real_dialog import _close as _retire
+    from tests.test_settings_bucket_reopen_real_dialog import _dialog, _page
+    from ui.appearance_selection import activate_persisted_appearance
+    store = m.rig.manager
+    activate_persisted_appearance(store)                     # as the application's start does: the dialog changes no theme
+    store.set("sources.folders", [str(tmp_path)])            # before the session: the dialog closes without a question
+
+    def close_on_the_page():
+        dialog = _dialog(store)
+        _page(dialog, "visualizers")
+        dialog.visualizers_tab._mode_pills[m.target].click()
+        _deliver()
+        assert store.get(_MODE) == m.running and _MODE not in m.rig.engine._settings_session.journal
+        _retire(dialog)
+    _renewal_close(m, close_on_the_page)
+
+
+def test_closing_settings_on_another_visualizers_page_takes_the_same_route(rrig, tmp_path):
+    """Operator, 24 Dec: Settings chooses a Visualizer by closing on its page. The choice is in the store before the
+    session works out its changes, so the close carries it as it carried a pill's click."""
+    m = rrig
+    _close_the_real_settings_on_the_targets_page(m, tmp_path)
+    assert m.rig.manager.get(_MODE) == m.target
+    _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)
+
+
+def test_negative_control_a_close_that_chooses_nothing_keeps_the_running_mode(rrig, tmp_path, monkeypatch):
+    from ui.tabs.visualizers_tab import VisualizersTab
+    m = rrig
+    monkeypatch.setattr(VisualizersTab, "choose_shown_visualizer", lambda self: False)
+    _close_the_real_settings_on_the_targets_page(m, tmp_path)
+    assert m.rig.manager.get(_MODE) == m.running == m.manager._quick_visualizer_owner.controller.mode_id
+    with pytest.raises(AssertionError):
+        _assert_the_renewed_owner_runs_a_fresh_start(m, m.target)
+
+
 def test_negative_control_mode_only_without_the_table_entry_rebuilds(rrig, monkeypatch):
     m = rrig
     monkeypatch.setitem(live.APPEARANCE_TABLE, _SECTION, {"fullscreen_overlays": live.VISUALIZER_HUD})

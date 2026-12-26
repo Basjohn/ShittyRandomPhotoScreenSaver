@@ -50,6 +50,8 @@ def test_the_helper_is_refused_and_told_what_to_do(hook, capsys, agent, refused)
 @pytest.mark.parametrize("said, sent_back", [
     ("The run is still running.", True),
     ("Six controls are caught. " * 40 + "A run is queued; its completion notice wakes me.", True),
+    ("The run is going now, and I'm waiting for its completion notice.\n\n" + "The cause was a page read twice. " * 40, True),
+    ("Done: committed as abc1234. The dialog no longer hangs waiting for the worker. " * 12, False),
     ("Done: committed as abc1234, 351 tests passed. " * 20, False),
 ])
 def test_a_helper_that_stops_only_to_wait_is_sent_back(hook, capsys, monkeypatch, said, sent_back):

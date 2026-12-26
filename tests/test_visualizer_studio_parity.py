@@ -395,7 +395,7 @@ def test_move_to_custom_and_the_camera_view_choice_work_from_the_studio(studio_o
     curated = bridge.presetLabel
     assert any(p["current"] and not p["custom"] for p in bridge.presets)
     key = next(k for k in sorted(settings_keys(mode)) if k in _stored(settings_manager))
-    before = _stored(settings_manager)[key]
+    before = controller.store.snapshot()[key]                            # what the page shows: the curated value
     bridge.moveToCustom()
     custom = get_custom_preset_index(mode)
     assert slider.preset_index() == custom and _stored(settings_manager)[f"preset_{mode}"] == custom
