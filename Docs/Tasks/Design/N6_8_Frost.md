@@ -66,9 +66,10 @@ yet: `[~]`, off in every preset.
   light (plastic); one repeated lobe or cup size (a pattern at once); white ice without pits (porcelain); glints that
   the small waves bend strongly (their edges flicker); a daylight that ends away from the sun (refused).
 - **Tools**, local, in `.artifacts/handover/ice_tools/`: `lay_masses.py` lays the floes (its output is `MASSES`);
-  `study.py LABEL AT` draws home, left and back; `page.py LABEL OUT` makes the page with the mock and f6; `ice_rig.py`
-  is under both, `--steady S` gives the cost by pass, `--birth N` what making the maps takes, `--film S` the film that
-  `strobe.py` reads; `ice_off.py` and `same.py` compare everything without ice with another checkout. Pictures:
+  `study.py LABEL AT` draws home, left and back; `beside_f6.py LABEL` compares its light with f6; `page.py LABEL OUT`
+  makes the page with the mock and f6; `ice_rig.py` is under both, `--steady S` gives the cost by pass, `--birth N` what
+  making the maps takes, `--film S` the film that `strobe.py` reads; `ice_off.py` and `same.py` compare everything
+  without ice with another checkout. Pictures:
   `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_ice_clear_nine/`.
 
 **Next, in this order.** Nothing of the second point begins before the lead says so.
