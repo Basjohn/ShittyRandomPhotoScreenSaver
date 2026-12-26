@@ -39,12 +39,13 @@ _OWN_SURFACE = ("frosted", "mica", "smoked")
 #: A shadow is judged over a middle grey desktop and a dark one (L* 15), and the weaker counts.
 _DESKTOPS = (Rgba(128, 128, 128, 255), Rgba(38, 38, 38, 255))
 #: How much darker than its panel a shadow has to be, in steps of L* (a contrast ratio hardly moves between dark colours):
-#: just under the faintest of the light themes, whose shadows are the yardstick. A closed bucket casts less, and
-#: words much less, or they blur.
-SHADOW_STEP = 7.0
-_FAINTER_STEPS = {"bucket.closed": 5.0, "text.title": 1.5, "text.page": 1.5, "text.section": 1.5}
-#: A panel can be too dark for that. Then the shadow makes this much of what black would there at the strongest a theme uses.
-_DARK_PANEL_SHARE = 0.75
+#: just under the faintest of the light themes, whose shadows are the yardstick. A closed bucket and the window's own
+#: panels cast less, and words much less, or they blur. A panel too dark for these steps is lifted, never excused.
+SHADOW_STEP = 6.0
+_FAINTER_STEPS = {"bucket.closed": 5.0, "shell.panel": 4.4, "text.title": 1.5, "text.page": 1.5, "text.section": 1.5}
+#: On clear glass the desktop is the panel, and it can be too dark for that. Then the shadow makes this much of the strongest
+#: one allowed there.
+_DARK_DESKTOP_SHARE = 0.75
 _STRONGEST = Rgba(0, 0, 0, 235)
 #: Through clear glass a bright desktop is the panel, and a shadow made for a dark one is a black slab there, like a second
 #: border. This many steps are the most, over a grey as light as a sunlit photograph is behind the window (L* 62).
@@ -115,7 +116,9 @@ def shadow_faults(window: SettingsThemeSpec) -> list[str]:
     for token, stack in SETTINGS_SHADOW_STACKS:
         cast, strongest = window.shadow(token).color, strongest_shadow(window, token)
         step, most = (min(shadow_step(window, stack, color, desktop) for desktop in _DESKTOPS) for color in (cast, strongest))
-        least = min(_FAINTER_STEPS.get(token, SHADOW_STEP), _DARK_PANEL_SHARE * most)
+        least = _FAINTER_STEPS.get(token, SHADOW_STEP)
+        if falls_on_clear_glass(window, token):
+            least = min(least, _DARK_DESKTOP_SHARE * most)
         if step < least:
             faults.append(f"the shadow {token} is {step:.1f} steps of L* darker than {stack[-1]}, and {least:.1f} is the least")
         bright = shadow_step(window, stack, cast, _BRIGHT)

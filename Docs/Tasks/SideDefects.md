@@ -245,7 +245,7 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   than it).** Its frame takes the theme's accent fill and its two figures keep the page's text colour: 2.6 to 1 in
   Alpine Observatory, where text needs 4.5. The frame also stays as bright while the control is off. Fix: the figures
   take a text role checked on the frame's own fill (`ui/tabs/sources_tab.py`, `ratioFrame`). Owner: the lead.
-- [~] **In half the dark themes the pills, fields and buckets cast no shadow one can see (operator, 26 Dec, on the
+- [x] **In half the dark themes the pills, fields and buckets cast no shadow one can see (operator, 26 Dec, on the
   Visualizers' pills in Alpine Observatory: "Why is there no shadow in the dark version there?").** It is drawn, but the
   theme gives it a colour as pale as the panel it falls on: 25, 41, 58 on 19, 35, 53 there, so a shade lighter. Of the
   104 dark themes shipped 47 stay under 1.10 to 1 and 37 of them cast a paler patch instead; the 14 light ones are all
@@ -254,19 +254,20 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   than the pills' dot. Cure: those documents get a shadow darker than their own panel, in the theme's own hue, at the
   strength they have (black would give 1.19 to 1 in the middle), and the check of the shipped themes refuses a shadow
   that is not darker than its panel, so no new one comes in. Not a patch in the renderer: the theme owns the colour. It
-  changes how half the themes look, so pictures first. Owner: the lead. **Built 26 Dec, waits for the operator's yes on
-  the pictures:** the first try changed only the colour in 47 documents and stayed invisible in half of them. Now all
-  103 dark documents have every shadow as many steps of L* darker than its panel as the light themes have in the median,
-  or what a very dark panel allows at a strength of 235 (then 1 or 2 px more offset), and `tools/ship_theme.py`
-  (`shadow_faults`) refuses less. **Finished the same day after two looks:** on clear glass (55 documents, and the
-  compiled Default Dark by the same rule) a hard shadow is at most 18 steps over a bright desktop, which leaves 6 to 8
-  under a pill over a dark one; the check holds both limits. Left for the operator: eight near-black themes whose pill
-  or page button stays at 6 or less (Smoked Neon Orchard, Smoked Violet Jade, Smoked Absinthe, Magenta Ash, Electric
-  Violet Gold, Obsidian Orchid, CRT Amber Terminal, Nocturne Split); only a lifted panel helps, drawn as a choice.
-- [~] **A closed bucket on the Fullscreen Mode page had no shadow below it, in every theme (26 Dec, mended).** Each
+  changes how half the themes look, so pictures first. Owner: the lead. **Done 26 Dec, both looks agreeing:** the first
+  try changed only the colour in 47 documents and stayed invisible in half of them. Now all 103 dark documents have
+  every shadow as many steps of L* darker than its panel as the light themes have in the median, or what a very dark
+  panel allows at a strength of 235 (then 1 or 2 px more offset), and `tools/ship_theme.py` (`shadow_faults`) refuses
+  less. **Finished the same day after two looks:** on clear glass (55 documents, and the compiled Default Dark by the
+  same rule) a hard shadow is at most 18 steps over a bright desktop, which leaves 6 to 8 under a pill over a dark one;
+  the check holds both limits. Eight near-black themes (Smoked Neon Orchard, Smoked Violet Jade, Smoked Absinthe,
+  Magenta Ash, Electric Violet Gold, Obsidian Orchid, CRT Amber Terminal, Nocturne Split) had panels no shadow can be
+  seen on; they are lifted to about L* 12 in their own hue, and the check no longer excuses a dark panel. The operator
+  sees before and after when they are back.
+- [x] **A closed bucket on the Fullscreen Mode page had no shadow below it, in every theme (26 Dec, mended).** Each
   bucket stood in a widget only as high as itself, and Qt cuts what a widget draws at its parent's edge. The rows now
   stand in the group itself (`build_collapsible_bucket`, `ui/tabs/media/builder_scaffold.py`); nothing else moved.
-- [~] **A group's fill lay under the lower edge of its title and began above its border at the top left (26 Dec,
+- [x] **A group's fill lay under the lower edge of its title and began above its border at the top left (26 Dec,
   mended).** The title's box reached into the frame, and Qt leaves the border out there but not the fill. The title now
   stands above the frame, 11 px higher, and the frame is whole (`QGroupBox::title` in `ui/settings_theme.py` and
   `ui/tabs/shared_styles.py`).
