@@ -37,13 +37,14 @@ mended two faults of the core (E1). What is open has its own box.
       ([how](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-search-that-learns)), read by an auditor and
       mended the same day, with seven more faults of the core beside it; searched for 20 minutes in each kind on GitHub.
       Its three finds are mended. The second search (26 Dec, run 51961532690, the state `64c1e75c1`) found nothing in
-      eight kinds and one fault in FLAC, box below; the next one has to come out empty.
+      eight kinds and one fault in FLAC, box below; after its mend FLAC came out empty.
   - [~] **In a damaged FLAC a jump to a frame gave another one than playing on gave.** Found in a jump of a file of 53
         KB whose bytes the search had changed ("behind a jump to frame 1 frame 1 is another one"). Mended the same day:
         several streams stood behind each other in it, each counting from nought, and a jump halved the file by those
         numbers while playing on takes the frames as they lie. A jump now goes the way playing on has gone ([what was
         found](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-search-that-learns)). The same in Ogg, where
-        a page may be wrong about its place, is mended with it.
+        a page may be wrong about its place, is mended with it. The search once more, in the state `1b732c502`: nothing
+        in FLAC in 20 minutes (run 51990780426), nothing in Vorbis and Opus in 10 each (51990811563, 51990815041).
 - [~] **[F's](#7-f-small-ones) two small ones** (a WAV that claims more than it holds, a jump to the far end of all
       numbers): neither C1 nor B1 had mended them; both are, since 26 December.
 - [ ] **D2, the ring's name:** the Screensaver can find where the sound lies. With the music's own process (plan step

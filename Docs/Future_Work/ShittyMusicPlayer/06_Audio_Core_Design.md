@@ -1307,6 +1307,9 @@ such a page it lands beside the wanted place, and in a FLAC whose numbers begin 
 where nothing it meets on the way contradicts (4 of 18,000 such jumps in files made of pieces, 91 before). Once the song
 has been played as far from its beginning, a jump gives what was heard.
 
+The search after that, the same evening, found nothing: 20 minutes for FLAC (89,000 files), and 10 minutes each for
+Vorbis and Opus (170,000 and 145,000), which are read by the same Ogg reader.
+
 ## 13. The resampler and the filters' memory
 
 **The resampler is ours,** one for every track that is heard, in float64, and it runs only when the track's rate is not

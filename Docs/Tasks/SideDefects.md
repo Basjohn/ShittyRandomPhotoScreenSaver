@@ -140,6 +140,9 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       two Ogg recordings that carry the same number, when the second is over 128 KB, a jump before the first one has
       been played through may land in the second. That it could in two FLACs of one kind and exactly the same length is
       mended `[~]` since 26 December, but for a second one that fills more than twice as many bytes as the first.
+      WavPack halves a file by its blocks' numbers without asking whether they only rise
+      (`src/containers/wavpack_file.cpp`, `seek`): of two such files put together only the first one plays, and a jump
+      may land in the second (26 Dec, read in the code, not tried).
 - [ ] **A test of the audio core that a busy machine can upset (26 Dec, once).**
       `volume_mute_and_pause_act_at_once_however_long_the_system_takes_to_answer` failed at "no longer muted"
       (`native/audio/tests/device_test.cpp`) while eight test programs ran side by side, and passed five times in a row
