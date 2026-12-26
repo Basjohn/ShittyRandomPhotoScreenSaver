@@ -222,30 +222,36 @@ def shelf_values(parameters: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def held_small(rows, eye, tangent: float, places: tuple[int, ...] = (0,), radii: tuple[int, ...] = (3, 7), axes=None,
-               aspect: float = 1.0, widest: float = WIDEST_SEEN, leads: float = 0.0):
+               aspect: float = 1.0, widest: float = WIDEST_SEEN, leads: float = 0.0, largest: bool = False):
     """Instance rows whose bubbles never cover more of the picture than ``widest`` of its height: one that comes
     nearer is drawn smaller about its middle, the more the nearer, so it stays a whole bright bubble and never becomes a
     ring round the eye. By its steady radius (the last of ``radii``), its distance and where its middle is in the picture
     (``axes``: the camera's right, up and back; ``aspect``: the picture's), so its breathing keeps its own share. ``places``: where its bodies' places stand in a row (a fused one is drawn in about its first).
     ``leads``: the steady radius from which one may be seen that wide, a smaller one so much less (0: all alike): what
-    leads a picture leads it from every side, and a small one that comes near is no larger than it."""
+    leads a picture leads it from every side, and a small one that comes near is no larger than it. ``largest``: a fused
+    one goes by the largest of its bodies (``places`` and ``radii`` in the same order), wherever it stands in the row: by a
+    small first one the large beside it outgrew the hold on every beat, and was gone at the lens until the next."""
     import numpy as np
 
     if not len(rows):
         return rows
     rows = np.array(rows, dtype=np.float32)
-    toward = rows[:, :3] - np.asarray(eye, dtype=np.float32)
+    middle, own = rows[:, :3].copy(), rows[:, radii[-1]].copy()
+    if largest:
+        which, every = rows[:, list(radii)].argmax(1), np.arange(len(rows))
+        middle = np.stack([rows[:, at:at + 3] for at in places], 1)[every, which]
+        own = rows[:, list(radii)][every, which]
+    toward = middle - np.asarray(eye, dtype=np.float32)
     away = np.linalg.norm(toward, axis=1)
     if leads > 0.0:
-        widest = widest * np.clip((rows[:, radii[-1]] / leads) ** 0.8, 0.1, 1.0)
+        widest = widest * np.clip((own / leads) ** 0.8, 0.1, 1.0)
     if axes is not None:
         right, up, back = (toward @ np.asarray(axis, dtype=np.float32) for axis in axes)
         out = np.maximum(np.abs(right) / aspect, np.abs(up)) / (np.maximum(-back, 0.05) * tangent)
         t = np.clip((out - EASED_FROM) / (EASED_TO - EASED_FROM), 0.0, 1.0)
         widest = widest * (1.0 - (1.0 - EASED) * t * t * (3.0 - 2.0 * t))
-    much = rows[:, radii[-1]] / np.maximum(away * tangent * widest, 1e-3)
+    much = own / np.maximum(away * tangent * widest, 1e-3)
     share = (1.0 + much ** 3) ** (-1.0 / 3.0)
-    middle = rows[:, :3].copy()
     for at in places:
         rows[:, at:at + 3] = middle + (rows[:, at:at + 3] - middle) * share[:, None]
     for at in radii:

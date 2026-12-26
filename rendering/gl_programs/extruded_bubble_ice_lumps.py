@@ -470,8 +470,11 @@ void main() {
     if (body.w <= 0.0 || float(grain) > float(WAKE_GRAINS) * many) return;
     int who = int(more.x);
     vec4 a = chances(who, grain, 921u), b = chances(who, grain, 931u);
-    float reach = 1.8 + 8.5 * body.w, behind = fract(a.x + clockFract(ice_drift.xy, 1.0 / reach)) * reach, age = behind / reach / grainLasts(a.w);
+    // Two in five are the finest, and go no farther than the trail's first third: it is dense and fine at the bubble and thins out.
+    bool close = b.y < 0.4;
+    float reach = 1.8 + 8.5 * body.w, goes = close ? 0.35 * reach : reach, behind = fract(a.x + clockFract(ice_drift.xy, 1.0 / goes)) * goes, age = behind / goes / (close ? 1.0 : grainLasts(a.w));
     if (age >= 1.0) return;
+    if (close) b.x *= 0.80;
     vec3 along = normalize(specks_u_stream_world), side = normalize(cross(along, abs(along.z) < 0.9 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0))), deep = cross(along, side);
     float angle = 6.2831853 * a.y, spread = sqrt(-2.0 * log(max(a.z, 1e-4)));
     vec2 stands = vec2(cos(angle), sin(angle)) * spread * 0.62 * trailWide(behind / reach);
@@ -557,4 +560,26 @@ void main() {
 }
 """
 
-__all__ = ["DUST_FRAGMENT", "DUST_INSTANCES", "DUST_VERTEX", "FREE_BUBBLES", "LUMPS", "LUMP_FRAGMENT", "LUMP_VERTEX", "LUMP_VERTICES", "TROUGH_FRAGMENT", "TROUGH_PIECES", "TROUGH_VERTEX", "WAKE_GRAINS", "WAKE_VERTEX"]
+#: A bubble's usual tail (Wake Trails) as it lies under its dust: the water it moved, not a sheet of glass. No walls, no edge,
+#: its threads faint, brightest at the bubble and gone sooner than the sheet. (what the tail's text says, what is drawn here)
+_TAIL_UNDER_DUST = (
+    ("    float body = 1.0 - smoothstep(1.0 - 1.5 * pixel - blur, 1.0, abs(x));\n", "    float body = 1.0 - smoothstep(0.05, 0.95, abs(x));\n"),
+    ("    float rim = exp(", "    float rim = 0.0 * exp("),
+    ("    fine *= body * smoothstep(0.85, 0.55, abs(x)) * sharp;\n", "    fine *= 0.55 * body * sharp * (1.0 - 0.8 * s) * mix(1.0, 0.25, smoothstep(0.02, 0.08, vWidthPx / max(uTargetSize.y, 1.0)));\n"),   # a wide one's are lines
+    ("(1.0 - smoothstep(TRAIL_FADE, 1.0, s));\n", "pow(1.0 - s, 1.6);\n"),
+    ("smoothstep(0.06, 0.16, vWidthPx / ", "smoothstep(0.14, 0.26, vWidthPx / "),                     # as wide as the bubble that leads
+    ("    float fill = body * (0.03 + 0.14 * ", "    float fill = body * (0.05 + 0.10 * "),
+    ("    vec3 glow = light * tint * (", "    vec3 glow = 0.7 * light * tint * ("),
+)
+
+
+def tail_under_dust(fragment: str) -> str:
+    """The wake trail's own fragment for a scene with Ice Dust (``eb_trails_ice``): every other scene runs the text as it is."""
+    for says, drawn in _TAIL_UNDER_DUST:
+        if fragment.count(says) != 1:
+            raise ValueError(f"the wake trail's text has changed where the dust's tail takes it up: {says.strip()[:60]}")
+        fragment = fragment.replace(says, drawn)
+    return fragment
+
+
+__all__ = ["DUST_FRAGMENT", "DUST_INSTANCES", "DUST_VERTEX", "FREE_BUBBLES", "LUMPS", "LUMP_FRAGMENT", "LUMP_VERTEX", "LUMP_VERTICES", "TROUGH_FRAGMENT", "TROUGH_PIECES", "TROUGH_VERTEX", "WAKE_GRAINS", "WAKE_VERTEX", "tail_under_dust"]

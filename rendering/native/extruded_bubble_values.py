@@ -302,11 +302,17 @@ def _pose_values(parameters, scene: dict, geometry: dict) -> tuple[dict, dict, d
 
 #: How much of the picture's height a bubble of the ice scene covers at most: its largest are far larger than the rest.
 ICE_WIDEST = 0.36
+#: And a fused one: the lens lets a bubble go from 0.38 of the picture on, a fused one by the size it is drawn, swelled, where
+#: one alone goes by its size at rest. So with its swell and the widening toward the picture's edge it stays under that.
+ICE_FUSED_WIDEST = 0.30
 
 
-def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clusters, pale: bool = True) -> tuple:
+def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clusters, wakes, pale: bool = True) -> tuple:
     """The shelf's bubbles as near as they may come (``extruded_bubble_shelf.held_small``), and as pale as they are far; the ice
-    scene's (without ``pale``) only the first."""
+    scene's (without ``pale``) only the first, and each one's tail with its beads as small as it is."""
+    import numpy as np
+
+    from core.constants.extruded_bubble_world import WAKE_RADIUS
     from rendering.native.extruded_bubble_shelf import WIDEST_SEEN, held_small, paled
 
     tangent = math.tan(math.radians(0.5 * float(_own(parameters, "camera_fov")))) * float(geometry["aperture"])
@@ -318,10 +324,20 @@ def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clu
         from widgets.spotify_visualizer.extruded_bubble_simulation import LEADS
 
         seen["leads"] = LEADS * max(0.5, min(2.0, float(_own(parameters, "large_size"))))
-    # A fused one by its first body, then what joins its bodies (its blend) by the same.
+    # A fused one by one of its bodies, then what joins them (its blend) by the same: the shelf's by its first, the ice scene's
+    # by its largest.
     shells = held_small(shells, pose["uEye"], tangent, **seen)
-    clusters = held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(7, 11, 13, 3), **seen)
-    return (paled(shells, pose["uEye"], (6,)), paled(clusters, pose["uEye"], (16, 17, 18))) if pale else (shells, clusters)
+    if not pale:
+        blend = clusters[:, 13] / np.maximum(clusters[:, 3], 1e-6) if len(clusters) else None
+        clusters = held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(3, 7, 11), largest=True,
+                              **{**seen, "widest": ICE_FUSED_WIDEST})
+        if blend is not None:
+            clusters[:, 13] = blend * clusters[:, 3]
+    else:
+        clusters = held_small(clusters, pose["uEye"], tangent, places=(0, 4, 8), radii=(7, 11, 13, 3), **seen)
+    if pale:
+        return paled(shells, pose["uEye"], (6,)), paled(clusters, pose["uEye"], (16, 17, 18)), wakes
+    return shells, clusters, held_small(wakes, pose["uEye"], tangent, radii=(3, WAKE_RADIUS, 7), **seen)
 
 
 def _own(parameters, name: str) -> Any:
@@ -591,12 +607,13 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     shells = bubble_instances(state.bubbles, away)
     clusters = cluster_instances(state.bubbles, state.clusters, away, state.ice_joins)
     pose, view_pose, speck_pose = _pose_values(parameters, scene, geometry)
+    wakes = wake_instances(state.wakes)
     if on_shelf(parameters):
-        shells, clusters = _held_small(parameters, geometry, pose, shells, clusters)
+        shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes)
     elif iced & {"sheet", "lumps"}:                          # no bubble of the ice scene fills the view (operator, 23 Dec)
-        shells, clusters = _held_small(parameters, geometry, pose, shells, clusters, pale=False)
+        shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes, pale=False)
     rows = {"shells": shells[:eb._SHELL_CAPACITY],
-            "wakes": wake_instances(state.wakes)[:eb.MAX_BUBBLES * 2],
+            "wakes": wakes[:eb.MAX_BUBBLES * 2],
             "clusters": clusters[:eb._CLUSTER_CAPACITY],
             "proxies": glint_proxies(shells, knobs["sun_below"], float(knobs["proxy_power"]),
                                      light_source=(knobs["light_source"] if _positional(knobs) else None)

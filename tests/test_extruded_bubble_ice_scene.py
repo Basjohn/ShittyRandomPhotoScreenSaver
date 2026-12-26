@@ -55,7 +55,7 @@ def test_the_sheet_and_the_lumps_leave_a_scene_without_them_alone():
 
     plain = program((4, False, True))
     for part, own, changed in (("sheet", {"ice_masses", "sheet_map", "sheet_light", "kelp_edges"}, {"backdrop", "shafts", "specks"}), ("lumps", {"ice_lumps", "ice_water", "ice_troughs", "kelp_edges"}, {"specks"}),
-                               ("dust", {"ice_wakes"}, set())):
+                               ("dust", {"ice_wakes"}, {"trails"})):              # the bubbles' tails as they lie under it
         iced = program((4, False, True, part))
         assert {entry.name for entry in iced["passes"]} - {entry.name for entry in plain["passes"]} == own
         before = {entry.name: entry for entry in plain["passes"]}
@@ -115,6 +115,48 @@ def test_where_one_leads_a_small_bubble_near_the_eye_is_never_larger_than_it():
     rows[:, 2], rows[:, 3], rows[:, 7] = (-15.0, -3.0), (3.0, 1.0), (3.0, 1.0)
     alike, led = (held_small(rows, (0.0, 0.0, 0.0), 0.55, widest=0.36, **more)[:, 3] / -rows[:, 2] for more in ({}, {"leads": 3.0}))
     assert alike[1] > alike[0] and led[1] < 0.6 * led[0] and led[0] == pytest.approx(alike[0])
+
+
+def test_a_fused_bubble_is_held_by_its_largest_body_wherever_it_stands_in_the_row():
+    """By a small first body the large one beside it outgrew the hold on a beat, and the lens let it go until the next."""
+    from rendering.gl_programs.extruded_bubble_scene import CLUSTER_FLOATS
+    from rendering.native.extruded_bubble_shelf import held_small
+
+    small, large = (0.0, 0.0, -10.0, 0.5), (1.0, 0.0, -10.0, 5.0)
+    rows = np.zeros((2, CLUSTER_FLOATS), np.float32)
+    rows[0, :8], rows[1, :8] = (*large, *small), (*small, *large)
+    held = held_small(rows, (0.0, 0.0, 0.0), 0.5, places=(0, 4, 8), radii=(3, 7, 11), widest=0.3, largest=True)
+    assert held[0, 3] == pytest.approx(held[1, 7]) and held[0, 7] == pytest.approx(held[1, 3])
+    assert held[1, 7] <= 0.3 * np.linalg.norm(held[1, 4:7]) * 0.5 * 1.001
+    assert held[1, 4:7] == pytest.approx(large[:3])                        # and the large one stays where it is
+
+
+def test_a_tail_is_as_narrow_as_its_bubble_is_drawn():
+    from core.constants.extruded_bubble_world import WAKE_RADIUS, WAKE_STRIDE
+    from rendering.gl_programs.extruded_bubble_scene import CLUSTER_FLOATS, bubble_instances
+    from rendering.native.extruded_bubble_values import _held_small
+
+    looks = _parameters(ice=True, light_type="Sunlit Surface", ice_sheet=0.5, emission_geometry="SCENE")
+    shells = bubble_instances(tuple(float(v) for v in (0.0, 0.0, -4.0, 2.0, 1.0, 0.0, 7, -1)))
+    wakes = np.zeros((1, WAKE_STRIDE), np.float32)
+    wakes[0, 2], wakes[0, (3, 7, WAKE_RADIUS)] = -4.0, 2.0
+    pose = {"uEye": (0.0, 0.0, 0.0), "uViewToWorld": (1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0)}
+    held, _none, tail = _held_small(looks, {"aperture": 1.0, "size": (1920, 1080)}, pose, shells, np.zeros((0, CLUSTER_FLOATS), np.float32), wakes, pale=False)
+    assert held[0, 3] < 0.9 * shells[0, 3]
+    assert tail[0, (3, 7, WAKE_RADIUS)] == pytest.approx(held[0, 3])
+
+
+def test_the_tail_under_the_dust_is_the_tails_own_text_without_walls():
+    """Only that scene's pack differs, and a change of the text it is made from is told, never drawn half."""
+    from rendering.gl_programs.extruded_bubble_ice_lumps import tail_under_dust
+    from rendering.gl_programs.extruded_bubble_populations_glsl import TRAIL_FRAGMENT_BODY
+    from rendering.native.extruded_bubble_shaders import shader_files
+
+    files = shader_files()
+    assert files["eb_trails_ice.frag"] != files["eb_trails.frag"] and "eb_trails_ice_sorted.frag" in files and "eb_trails_ice.vert" not in files
+    assert tail_under_dust(TRAIL_FRAGMENT_BODY).count("0.0 * exp(") == 1
+    with pytest.raises(ValueError):
+        tail_under_dust(TRAIL_FRAGMENT_BODY.replace("float rim =", "float wall ="))
 
 
 def test_lumps_and_bubbles_have_ways_of_their_own_and_leave_the_middle_free():
