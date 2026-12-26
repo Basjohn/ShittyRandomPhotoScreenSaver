@@ -23,6 +23,13 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       `borderless_on` differs at 0.06 % of its edge pixels between the GL and native hosts. The shipped `manifest.json`
       generation labels name the old host. Owner: the next onboarding media regeneration, proposed to the operator
       first.
+- [ ] **Back Alley's cables stand in steps while the view is turned (26 Dec, the lead, seen beside DLSS's pictures).**
+      The thin cable breaks off and the lit window behind them becomes a blot, by Native as by DLSS and FSR; a quarter
+      of a second after a quick drag both are still there in part. At rest all is clean. Cause, read and not tried: a
+      moving view is carried over from a copy of the finished street, and what is one or two pixels wide falls between
+      its places. Not the "comb" at the corner's lit wall, which is known. Evidence
+      `.artifacts/evidence/visualizers/concrete_rain/native/20261226_turning_cables/`. Owner: the next work on Concrete
+      Rain's moving view.
 - [ ] **Porcelain Cobalt shows two chosen things too faintly (24 Dec, seen on the wallpaper sources' page).** The dot of
       a combo box is nearly invisible, and the chosen tab of the pool window is only a shade lighter than the others.
       Both come from the theme's own colour roles, not from the page. Cure: measure the two roles against their ground
