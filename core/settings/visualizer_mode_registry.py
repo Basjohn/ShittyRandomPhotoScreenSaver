@@ -487,7 +487,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         ),
         frame_runtime_module="widgets.spotify_visualizer.extruded_bubble_frame_runtime",
         first_step_modules=("rendering.native.extruded_bubble_shelf", "rendering.gl_programs.extruded_bubble_shelf",
-                            "rendering.quick.visualizer.implementation_values"),
+                            "rendering.gl_programs.extruded_bubble_ice_lumps", "rendering.quick.visualizer.implementation_values"),
         frame_runtime_class="ExtrudedBubbleFrameRuntime",
         system_load=5,
         animates_while_paused=True,

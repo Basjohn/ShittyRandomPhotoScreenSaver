@@ -614,8 +614,11 @@ was to them not perfect and the right direction.
   - *Strobe,* the loudest 10 s at 30 pictures a second, home and toward the sun: an area of a hundredth turns by more
     than a fifth at most four times in the ten seconds, always where the bubble that leads swells on a beat; the ceiling
     changes by at most 10 %.
-  - *Cost* at 4K, 2,775 MHz: 6.05 ms with ice, 4.37 without, so all ice 1.7 (limit 2.5). A step of the simulation costs
-    .1 ms more on average and at most some 4 ms (steps in which a bubble sets out), its first one 32 ms instead of 15.
+  - *Cost* at 4K, 2,775 MHz: 6.05 ms with ice, 4.37 without, so all ice 1.7 (limit 2.5). A step of the simulation, over
+    one song in the app's own tick: .9 ms in the middle, 2.2 at the 99th of a hundred, 3.6 at the most, and 4.8 the
+    first one; with round one's order 1.3, 1.7, 3.6 and 13. Round two had it at 7.6 and 32 before. The step runs on the
+    engine worker's own logical thread, so no picture waits for it, but one that takes long is a step the bubbles stand
+    still.
   - *Short, worst first:* toward the sun bubbles and lumps still pass before one another for some seconds, since places
     are chosen for the home view alone; there two that lead can be in sight at once; for a few seconds between two
     leaders (home, 12 s) none is much larger than the rest. The water is paler and the shafts softer than the mock's.
@@ -626,9 +629,10 @@ was to them not perfect and the right direction.
   water, and went on together at nearly one pace. Night Water does nothing about it (clear glass may overlap); the shelf
   refuses such places. The ice scene now does its own (`_led_place`, `_led_rooms`): each bubble takes the roomiest of
   fourteen places, by how large it and all others, lumps too, are seen on their whole way at their fullest, or waits.
-  `lumps_under_way` is the lumps' path on the CPU, held to the shader's by a drawn test. What is much smaller may still
-  pass before or behind a large one. Fused pairs of large ones: none in 153 moments (.24 a moment before); a bubble and
-  a lump before one another .12 a moment, by a stricter measure than round one's .88.
+  `LumpsUnderWay` is the lumps' path on the CPU, held to the shader's by a drawn test. The first water, a hundred
+  choices, is chosen over some fifteen steps (a sixth of a second, `_LED_FILL`), the one that leads first. What is much
+  smaller may still pass before or behind a large one. Fused pairs of large ones: none in 153 moments (.24 a moment
+  before); a bubble and a lump before one another .12 a moment, by a stricter measure than round one's .88.
 - [~] **A bubble's trail has its tail under the dust.** Wake Trails sets both how many bubbles have one and how strong
   it is, so no value gives many faint ones, and the usual tail is a sheet of glass with hard walls. In a scene with Ice
   Dust it is drawn from the same text without walls (`tail_under_dust`, packs `eb_trails_ice`): brightest at the bubble,
