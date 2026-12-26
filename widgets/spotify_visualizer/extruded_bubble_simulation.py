@@ -259,7 +259,7 @@ _FLOCK_FROM, _FLOCK, _FLOCK_STEP, _FLOCK_EVERY = 0.45, (4, 6), (0.03, 0.13), 1.1
 # the water, so it is in the middle distance from every side, and how far along the next one may set out behind it. The other
 # large ones are at most a share of it and go within so far of it; each takes the roomiest of a few places.
 LEADS = 0.216 * WORLD_UNIT
-_LED_MIDDLE, _LED_PAST, _LED_NEXT, _LED_WITHIN, _LED_PLACES = (1.2, 1.8), 2.0, 0.52, 11.0, 6
+_LED_MIDDLE, _LED_PAST, _LED_NEXT, _LED_WITHIN, _LED_PLACES = (1.2, 1.8), -2.0, 0.52, 11.0, 6
 
 
 def under_floor(point, radius: float, floor) -> float:

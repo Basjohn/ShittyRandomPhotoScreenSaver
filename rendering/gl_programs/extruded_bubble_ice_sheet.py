@@ -233,7 +233,7 @@ vec3 sunward(vec3 way, vec3 toSun) { float off = 1.0 - dot(way, toSun); return e
 """
 
 _SHEET_SEEN_GLSL = """
-const float SHEET_STEEP = 2.6;
+const float SHEET_STEEP = 2.6, SHEET_NONE = 2.4;             // (its size's own value where there is none: SHEET_INNER)
 // What a floe is like, by its depth, which no other has: how wide its side is worn, how white it is, how broken.
 vec3 floeKind(float deep) { return fract(floor(deep * 1024.0 + 0.5) * vec3(0.6180340, 0.7548777, 0.5698403)); }
 // How far the ice hangs down at a place: a slab as deep as it lies, its side worn round.
@@ -446,11 +446,13 @@ def iced_water(fragment: str) -> str:
     // together into one soft ceiling, lit as the sheet is over a wide place there, and that goes over into the water.
     float s = (uSurfaceY - rayOrigin.y) / max(ray.y, 0.015), off = smoothstep(15.0, 62.0, s);
     vec3 toSun = uLightPlace.w > 0.0 ? normalize(vec3(uLightPlace.x, uSurfaceY, uLightPlace.z) - rayOrigin) : uSunBelow, lobe = sunward(ray, toSun), day = mix(uSkyTint, vec3(1.0), 0.55) * uSurfaceGain;
-    seen += (1.0 - ice.a) * day * vec3(0.72, 0.96, 1.0) * (0.12 * lobe.x + 0.95 * lobe.y) * (1.0 - off) * smoothstep(0.02, 0.15, ray.y) * ice_now.w;
+    // The less ice there is, the less of a ceiling: the water's own surface again.
+    float cover = ice_now.w * (1.0 - clamp(ice_sheet.x / SHEET_NONE, 0.0, 1.0));
+    seen += (1.0 - ice.a) * day * vec3(0.72, 0.96, 1.0) * (0.12 * lobe.x + 0.95 * lobe.y) * (1.0 - off) * smoothstep(0.02, 0.15, ray.y) * cover;
     if (off > 0.0) {
         float wide = sheetLight(rayOrigin.xz + ray.xz * min(s, 60.0)).b;
         vec3 medium = basinMedium(ray, shafts), far = day * vec3(0.30, 0.62, 0.72) * wide * wide * (0.42 + 1.2 * lobe.x + 1.1 * lobe.y);
-        seen = mix(seen, medium + far * exp(-0.045 * s), 0.92 * off * ice_now.w);
+        seen = mix(seen, medium + far * exp(-0.045 * s), 0.92 * off * cover);
     }
     return seen;
 }

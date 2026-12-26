@@ -3,6 +3,7 @@ leave, each only where it is switched on, and what is drawn of them.
 """
 from __future__ import annotations
 
+import math
 import os
 
 import numpy as np
@@ -53,7 +54,7 @@ def test_the_sheet_and_the_lumps_leave_a_scene_without_them_alone():
     from rendering.native.extruded_bubble_program import program
 
     plain = program((4, False, True))
-    for part, own, changed in (("sheet", {"sheet_map", "sheet_light", "kelp_edges"}, {"backdrop", "shafts"}), ("lumps", {"ice_lumps", "kelp_edges"}, {"specks"}),
+    for part, own, changed in (("sheet", {"sheet_map", "sheet_light", "kelp_edges"}, {"backdrop", "shafts"}), ("lumps", {"ice_lumps", "ice_troughs", "kelp_edges"}, {"specks"}),
                                ("dust", {"ice_wakes"}, set())):
         iced = program((4, False, True, part))
         assert {entry.name for entry in iced["passes"]} - {entry.name for entry in plain["passes"]} == own
@@ -107,6 +108,70 @@ def test_a_bubble_is_held_as_small_as_its_scene_says():
     assert wide[0] < wide[1] <= 0.3 * 2.0 * 0.5 * 1.001
 
 
+def test_where_one_leads_a_small_bubble_near_the_eye_is_never_larger_than_it():
+    from rendering.native.extruded_bubble_shelf import held_small
+
+    rows = np.zeros((2, 8), np.float32)
+    rows[:, 2], rows[:, 3], rows[:, 7] = (-15.0, -3.0), (3.0, 1.0), (3.0, 1.0)
+    alike, led = (held_small(rows, (0.0, 0.0, 0.0), 0.55, widest=0.36, **more)[:, 3] / -rows[:, 2] for more in ({}, {"leads": 3.0}))
+    assert alike[1] > alike[0] and led[1] < 0.6 * led[0] and led[0] == pytest.approx(alike[0])
+
+
+def test_lumps_and_bubbles_have_ways_of_their_own_and_leave_the_middle_free():
+    """Each kind keeps to every other of the ways round the stream, as evenly spread over it as it was drawn."""
+    drawn_ = np.random.default_rng(7).uniform(-14.0, 14.0, (4000, 2))
+    drawn_ = drawn_[np.hypot(*drawn_.T) < 14.0]
+    kinds = [np.array([clock.own_way(u, v, lumps) for u, v in drawn_]) for lumps in (False, True)]
+    for kind in kinds:
+        out = np.hypot(*kind.T)
+        assert out.min() >= clock.MIDDLE - 1e-9
+        inner = (out < math.sqrt(0.5 * 14.0 ** 2 + clock.MIDDLE ** 2)).mean()
+        assert inner == pytest.approx(0.5, abs=0.05)
+    # A body half a unit wide that goes where one kind goes meets hardly one of the other's lanes.
+    apart = np.array([np.hypot(*(kinds[1] - place).T).min() for place in kinds[0]])
+    assert np.median(apart) > 1.0
+
+
+def _voyage(seconds=90.0, seed=11, **changes):
+    """The simulation of a scene with an order, step by step after it has begun: its bubbles at each quarter of a second."""
+    from widgets.spotify_visualizer.extruded_bubble_simulation import ExtrudedBubbleControls, ExtrudedBubbleSimulation, MusicInput
+
+    controls = ExtrudedBubbleControls(**{**dict(large_count=(6.0, 9.0), mid_count=(30.0, 40.0), large_size=1.75, small_size=0.75, size_variety=1.0, collision_scope="off",
+                                                stream_path=(-1.0, -0.78, 0.0, 1.0, 0.78, 0.0), emission_geometry="SCENE", surface_scene=True,
+                                                stream_speed=(0.1, 0.2), led=True), **changes})
+    made, seen = ExtrudedBubbleSimulation(seed), []
+    for step in range(round(seconds * 30)):
+        beat = 0.5 + 0.4 * math.sin(step / 30.0)
+        made.advance(MusicInput(1.0 / 30.0, True, beat, body_bands=(beat, 0.5 * beat, 0.4 * beat)), controls)
+        if step % 8 == 0:
+            seen.append([(b.ident, b.large, b.x, b.y, b.z, b.radius) for b in made._bubbles if b.popping < 0 and not b.leaving])
+    return seen
+
+
+def test_one_bubble_leads_through_the_middle_distance_and_there_is_always_a_next():
+    along = np.array([1.0 * 18.0, 0.78 * 8.0, 0.0])
+    along /= np.linalg.norm(along)
+    alone, sizes = 0, []
+    for bubbles in _voyage():
+        large = sorted(((r, np.array([x, y, z])) for _who, is_large, x, y, z, r in bubbles if is_large), key=lambda b: -b[0])
+        leads = [place for r, place in large if r == pytest.approx(large[0][0])]
+        others = [r for r, _place in large[len(leads):]]
+        assert not others or max(others) <= 0.6 * large[0][0]
+        assert all(np.linalg.norm(place - along * (place @ along)) < 4.0 for place in leads)
+        assert sum(abs(place @ along) < 10.0 for place in leads) <= 2
+        alone += any(abs(place @ along) < 9.0 for place in leads)
+        sizes.append(large[0][0])
+    assert np.ptp(sizes) < 1e-6 and alone > 0.85 * len(sizes)                 # the same size at any time, and nearly always in sight
+
+
+def test_the_order_of_the_ice_scene_is_only_the_ice_scenes():
+    from rendering.native.extruded_bubble_values import ice_leads
+
+    ice = {"ice": True, "light_type": "Sunlit Surface", "emission_geometry": "SCENE", "ice_sheet": 0.5}
+    assert ice_leads(_parameters(**ice))
+    assert not any(ice_leads(_parameters(**{**ice, **off})) for off in ({"ice": False}, {"ice_sheet": 0.0, "ice_chunks": [0.0, 0.0]}, {"emission_geometry": "BEAM"}))
+
+
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_the_lumps_drift_in_the_water_turn_and_are_gone_at_nothing(drawn):
@@ -124,10 +189,32 @@ def test_drawn_the_lumps_drift_in_the_water_turn_and_are_gone_at_nothing(drawn):
 
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_a_lump_bends_the_water_behind_it_and_adds_no_light(drawings, monkeypatch):
+    from rendering.native import extruded_bubble_program as programs
+
+    scene = {"identity": None, "frost": (0.0, 0.0), "ice_chunks": (1.0, 1.0), "ice_sheet": 1.0, "light_type": "Sunlit Surface", "light_fixed": True, "tilt": 0.1}
+    moved = drawings()(1.0, **scene)
+    whole = programs.program
+
+    def still(variant):
+        made = whole(variant)
+        return {**made, "passes": [entry for entry in made["passes"] if entry.name != "ice_troughs"]}
+
+    monkeypatch.setattr(programs, "program", still)
+    change = moved - drawings()(1.0, **scene)
+    # What stands behind a trough stands elsewhere: some of the picture lighter and as much of it darker.
+    assert (np.abs(change).sum(-1) > 12).mean() > 0.002
+    assert abs(change.sum()) < 0.5 * np.abs(change).sum()
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_the_sheet_lies_on_the_water_and_its_size_is_the_settings(drawn):
     alone = {"identity": None, "frost": (0.0, 0.0), "light_type": "Sunlit Surface", "light_fixed": True, "tilt": 0.1, "rays_enabled": False}
-    bare = drawn(1.0, ice_sheet=0.0, **alone)
-    little, much = (np.abs(drawn(1.0, ice_sheet=size, **alone) - bare).sum(-1) > 45 for size in (0.4, 1.0))
+    # By its outlines, which the light that falls between the slabs has none of.
+    outlines = lambda size: np.abs(np.diff(drawn(1.0, ice_sheet=size, **alone), n=1, axis=0, prepend=0)[1:]).sum(-1)
+    bare = outlines(0.0)
+    little, much = (np.abs(outlines(size) - bare) > 45 for size in (0.4, 1.0))
     assert much.sum() > 1.3 * little.sum() > 0
     # It is over the water, never below the eye's own level.
     assert much[-_SIZE[1] // 8:].mean() < 0.02 < much[:_SIZE[1] // 2].mean()
