@@ -427,9 +427,24 @@ Other makers' drivers and Linux are not measured, as [above](#what-was-measured-
       In run 2, 29 of the 80 lie within 20 ms of the moment one helping is counted and the next handed over, 17 of the
       23 above 30 ms among them; chance would put some five there. The other 51 lie elsewhere, 6 of them above 30 ms. In
       most late ones it is the Visualizer's own next step that comes late, not the drawing. The Python of a change of
-      helpings took up to 116 ms; that is mended. The core's `submit` takes 0.2 ms at most. What is left is the compile
-      threads': **the core gives them no lower priority than the ones that draw** (no `SetThreadPriority` in
-      `native/core`; the lead's finding), which is for the core's builder.
+      helpings took up to 116 ms; that is mended. The core's `submit` takes 0.2 ms at most.
+    - **It is not the compile threads' priority, so they keep the usual one** (26 December,
+      `.artifacts/evidence/native_core/shader_preparation/20261226_priority`). Four runs one after the other, no other
+      run beside them: the same saver, 15 seconds without, then the same list with its three compile threads at
+      the usual or at the lowest priority.
+
+      | Run | Priority | Late without | Late while it compiles | Longest, ms | 99 of 100 within, ms | List, s |
+      | --- | --- | --- | --- | --- | --- | --- |
+      | 1 | usual | 0 of 1350 | 68 of 3451 | 72.0 | 13.5, then 23.0 | 39.1 |
+      | 2 | lowest | 0 of 1350 | 68 of 3141 | 62.1 | 13.4, then 25.6 | 35.7 |
+      | 3 | lowest | 1 of 1350 | 68 of 3106 | 59.2 | 13.6, then 27.6 | 35.3 |
+      | 4 | usual | 0 of 1351 | 85 of 3119 | 58.5 | 13.2, then 28.0 | 35.5 |
+
+      Two runs of one priority lie as far apart as the two priorities. The processor is not what is short: the three
+      threads together used about one of its 24. A low thread that holds a lock of the driver did not show either, but
+      there is nothing to win by the risk. On Linux it could not be taken back: a program without rights may lower a
+      thread and never raise it, so a pipeline somebody begins to wait for would stay slow. What makes the frames late
+      is not found; it does not press, for the app does not compile beside a playing Visualizer.
 - **The app's list is not stale:** every shader it names exists, every shipped mode and transition is in it. A changed
   preset or a pass's state alters a pipeline without touching a pack, so the list also stores a fingerprint of the
   packs, the core with its built-in shaders, `rendering/native` and the presets, and the release step refuses another.
