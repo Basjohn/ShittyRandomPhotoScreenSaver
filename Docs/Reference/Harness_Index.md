@@ -1395,6 +1395,11 @@ python native/core/python/spared_work_check.py --module-dir release/native_modul
 # frame and in no total, alone and beside an item that draws). A few seconds, both APIs side by side.
 python native/core/python/frame_work_check.py --module-dir release/native_module --require-validation --layer-path <layer dir>
     [--apis vulkan opengl] [--rounds known alone kept] [--label frame_work]
+# Devices made and ended while NVIDIA's NGX starts on another one (ABI 94; an RTX card, Vulkan): apart (at every point of
+# NGX's starts, in processes of their own under a watchdog: one that stands still is ended and named), second (how long a
+# start takes until its second window has its device: held against another module's figure by hand) and running (DLSS
+# draws on while another thread makes devices). A minute and a half.
+python native/core/python/device_start_check.py [--rounds apart second running] [--label device_start]
 # Shadow maps (N4.h, ABI 83; Vulkan, and OpenGL's refusals): compare (the four comparisons a texel), runs (a depth-only
 # target cleared a frame and kept between two runs), persistent, bias, refusals (each by its reason), solid (a depth map
 # against rays cast at the same shapes: no speckle, no light at a contact, still as the bounds breathe) and through (a

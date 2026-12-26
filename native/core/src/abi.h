@@ -532,5 +532,7 @@
 //    composite_mode_settings return the number of the held names and shapes, and composite_mode_numbers(handle, shape,
 //    doubles) gives new numbers under them: no text, no check of the program, and only what changed is written. A build
 //    that failed is tried again for a number only when a build reads it (a storage buffer's size, a defocus step's
-//    level). Backward compatible for a program.
+//    level). A list given for a draw's number is refused (it drew nothing). Backward compatible for a program.
+//    And a device is made and ended under a lock with NGX's start, questions, features and end, and no upscaler starts
+//    before the windows of a start have their devices (upscalers.h UpscaleDriverScope; Docs/Guides/Upscalers_DLSS_FSR.md).
 #define SRPSS_NATIVE_CORE_ABI 94

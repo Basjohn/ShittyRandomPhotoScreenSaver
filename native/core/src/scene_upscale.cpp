@@ -330,7 +330,7 @@ bool SceneUpscale::record(QRhi *rhi, QRhiCommandBuffer *cb, const SceneUpscaleFr
     m_drewStep = true;
     std::optional<UpscaleCallScope> calls;
     if (m_methodFrame)
-        calls.emplace(f.method, true);
+        calls.emplace(f.method, true, !hasFeature(f.render, f.card, f.quality));
     if (!calls || !calls->held()) {
         m_rule.lifted(m_step);
         return lift(cb, f, error);
@@ -365,7 +365,7 @@ bool SceneUpscale::recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f,
         return false;
     }
     const VkCommandBuffer vcb = native->commandBuffer;
-    if (!m_feature || m_render != f.render || m_card != f.card || m_quality != f.quality) {
+    if (!hasFeature(f.render, f.card, f.quality)) {
         if (m_feature) {
             RawVulkanObject object;           // the frames in flight may still evaluate it
             object.device = m_device;
@@ -483,7 +483,8 @@ bool SceneUpscale::decide(QRhi *rhi, const UpscaleAsk &ask)
     if (!m_clock.isValid())
         m_clock.start();
     m_step = m_rule.next(ask, hold, upscaleWaitReady(), m_clock.nsecsElapsed());
-    m_methodFrame = m_step == UpscaleStep::Method && upscaleCallsIdle(ask.method);
+    m_methodFrame = m_step == UpscaleStep::Method
+        && upscaleCallsIdle(ask.method, !hasFeature(ask.render, ask.card, ask.quality));
     return m_methodFrame;
 }
 

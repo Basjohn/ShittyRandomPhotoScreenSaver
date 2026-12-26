@@ -162,6 +162,11 @@ private:
     // The scaled scene's content blitted onto the card's, bilinearly (no DLSS this frame).
     bool lift(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, QString *error);
     void retireView(View &view, qint64 edge);
+    // Whether DLSS's feature stands for this frame; else it is made in it.
+    bool hasFeature(const QSize &render, const QSize &card, int quality) const
+    {
+        return m_feature && m_render == render && m_card == card && m_quality == quality;
+    }
     // DLSS's frame (the caller holds its call scope); false with the reason, the out untouched or unfinished.
     bool recordDlss(QRhiCommandBuffer *cb, const SceneUpscaleFrame &f, qint64 edge, QString *error);
     // ABI 79: FSR's frame (the caller holds FSR's call scope), and the scratch image it writes

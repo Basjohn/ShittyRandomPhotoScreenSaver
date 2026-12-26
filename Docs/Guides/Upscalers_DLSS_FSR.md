@@ -419,6 +419,16 @@ Extruded Bubble's P1-P2.3 found:
         changes is lifted until it has kept its size for 250 ms, then one feature is made; the method takes over in a
         fade of 12 records, after its own start too. A size the method refuses is lifted and asked for once;
         `report_upscalers` logs it. A paused card records by itself until its picture is whole.
+        *Beside a device's making* (ABI 94, 26 Dec). NVIDIA's driver can stand still for good where NGX starts on one
+        device while another is made: each side holds the lock the other wants, one in the driver's Vulkan part, one in
+        its CUDA part (seen once, in a test run; stacks in
+        `.artifacts/evidence/native_core/driver_hang/20261226_ngx_beside_device_creation`). So a device's making and end
+        never run beside NGX's start, questions, features and end (`UpscaleDriverScope`, `upscalers.h`). It is a lock of
+        its own, taken before NGX's: a device takes about 130 ms, and under NGX's lock a picture DLSS draws on another
+        display would be lifted for as long. And no window waits for NGX's first two seconds: neither a start nor the
+        probe begins before the GUI thread is back in its event loop, by when every window of a start has its device
+        (`DisplayManager.initialize_displays` makes them in one turn). A display plugged in while NGX starts waits for
+        that start. `native/core/python/device_start_check.py`.
      3. *The row* (built, ABI 77, accepted). The 3D Quality card's per-mode Render Method (Native, DLSS; FSR when built:
         a third choice) replaces the hidden toggle (`render_method`, a `method` feature stored explicitly, `Native` by
         default; the run carries `scene3d_render_method`). Availability is the graphics ability `dlss`: NGX's
