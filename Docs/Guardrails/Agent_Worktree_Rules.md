@@ -136,8 +136,10 @@ again from its transcript.)
   choose; do it at once if it is small and in your files. Two rules or owners that contradict each other are reported
   with which should win and why, never worked round.
 - Report: for each box of your plan item, "done" with the commit and the evidence path, or "not done" and why; then what
-  you did not verify; then side defects. Be plain; the lead checks the report against the boxes and the diff, and
-  renders are reviewed pixel by pixel.
+  you did not verify; then **what you decided without being asked**: everything you switched off, limited, left out,
+  replaced or added on your own judgment, one line each, or "nothing" (26 Dec: VRS had been switched off under DLSS in
+  one mode and no report said so; the operator found it four days later); then side defects. Be plain; the lead checks
+  the report against the boxes and the diff, and renders are reviewed pixel by pixel.
 
 ## Commands and tool calls that fail, and what to do instead (measured on 12 Nov 2026: 19 of 1,466 calls)
 

@@ -290,8 +290,12 @@ section records why. The rules check and the compaction line spend no model toke
    - **Scope by cause, not by file:** fix the cause at its owner wherever it lives; never "if it is X's". Stop only
      for `native/core` C++ the brief does not cover or files another agent holds.
    **Before sending, check the brief for contradictions** against `Docs/Guardrails/Agent_Worktree_Rules.md` and the
-   proof guide's load and run rules. An agent that meets two rules that disagree follows the stricter one and stops,
-   which is how the N5.2f hitch was left attributed but unfixed.
+   proof guide's load and run rules. **Of two rules that disagree, the operator's newest word wins, never the stricter
+   one** (26 Dec: a rule of ours from 4 Dec beat their order of 18 Dec, and VRS went off under DLSS). A rule nobody can
+   trace to the operator, a measurement or a plain technical reason limits nothing. An agent that cannot tell asks the
+   lead in one line and goes on with the rest. **"Asked for" holds only what the operator asked for.** The lead's own
+   ideas stand apart, under "Lead's own:", so a builder can tell them from an order (26 Dec: an invented table of
+   reactions had gone out as the operator's wish).
 3. **Dispatch** with `isolation: "worktree"`, the slot's `model` and `effort`, after the rules check (section 1b).
    The brief's first step is `F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe
    tools/worktree_prepare.py` from the worktree: the harness makes the worktree without git's `post-checkout` hook, so
