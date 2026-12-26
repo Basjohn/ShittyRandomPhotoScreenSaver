@@ -13,15 +13,74 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from core.logging.logger import get_logger
-from core.shader_preparation.lists import JUDGED_MS, Entry, Ready, Store
+from core.shader_preparation.lists import JUDGED_MS, SEVERAL, Entry, Ready, Store
 from core.shader_preparation.shader_index import ShaderIndex
 
 logger = get_logger(__name__)
 
 #: The app's own executable with this first is the preparer; from source ``main.py`` takes it as well.
 FLAG = "--prepare-shaders"
+#: The first line it prints says under this where it can be told to end (``ending``): the folder of its lists. Whoever
+#: started it may have loaded no core to ask for that.
+LISTENS = "listens"
 #: So many short ones are written down together. A kill costs them, which is a look-up each.
 _TOGETHER = 32
+
+
+class Outcomes:
+    """What the ends of a run's compiles say about what is ready, until ``write`` puts it down.
+
+    A failure can be the driver's passing trouble, a lost device or no memory. So it is put down only when a compile after
+    it was made or the run came to its end, and its recipe is left out when two runs have (``Ready.refused``). Several in
+    a row are the driver's: ``broken``, the run is over, and nothing is held against any of them."""
+
+    def __init__(self, store: Store, head: dict) -> None:
+        self._store = store
+        self._head = head
+        self._changes: list[Callable[[Ready], None]] = []
+        self._doubted: list[Callable[[Ready], None]] = []
+
+    @property
+    def broken(self) -> bool:
+        return len(self._doubted) >= SEVERAL
+
+    @property
+    def unwritten(self) -> int:
+        return len(self._changes)
+
+    def ended(self, entry: Entry, state: str, ms: float, why: str) -> None:
+        if state == "made":
+            now = time.time()
+            self._believe()
+            self._changes.append(lambda ready: ready.made(entry.key, ms, now, listed=entry.ms))
+            return
+        logger.info("[SHADERS] %s was %s: %s", entry.key.hex()[:12], state, why)
+        if state == "failed":
+            self._doubted.append(lambda ready: ready.refused(entry.key, f"{state}: {why}"))
+        else:
+            self._changes.append(lambda ready: ready.leave_out(entry.key, f"{state}: {why}"))
+
+    def deadly(self, entry: Entry) -> None:
+        why = "its compile ended the process, twice"
+        logger.warning("[SHADERS] %s is left out: %s", entry.key.hex()[:12], why)
+        self._changes.append(lambda ready: ready.leave_out(entry.key, why))
+
+    def _believe(self) -> None:
+        self._changes += self._doubted
+        self._doubted.clear()
+
+    def write(self, *, at_the_end: bool = False) -> None:
+        if at_the_end and not self.broken:
+            self._believe()
+        if not self._changes:
+            return
+
+        def change(ready: Ready) -> None:
+            for each in self._changes:
+                each(ready)
+
+        self._store.change_ready(self._head, change)
+        self._changes.clear()
 
 
 class Compiler(Protocol):
@@ -48,18 +107,21 @@ class Preparation:
         self._head = store.head(compiler.head)
         self._index = index
         self._say = say
+        self._outcomes = Outcomes(store, self._head)
         self._running = b""
         self._long = False
         self._ending = threading.Lock()
 
     def told_to_end(self) -> None:
-        """On any thread: the compile that runs is not held against its recipe, and no other begins."""
+        """On any thread: the compile that runs is not held against its recipe, and no other begins. It may have to wait
+        for a lock or a disk: who calls it waits for it no longer than it wants to."""
         self._ending.acquire()                          # never given back
         if self._running:
-            self._store.over(self._head, self._running)
+            self._store.over(self._head, [self._running])
 
     def run(self, entries: Iterable[Entry]) -> dict[str, int]:
-        """``entries`` in this order, but for what is ready. How many ended how."""
+        """``entries`` in this order, but for what is ready. How many ended how; RuntimeError where the driver refuses
+        one after the other."""
         self._store.clear_left_behind()
         ready = self._store.ready(self._head)
         counts = {"made": 0, "skipped": 0, "failed": 0}
@@ -69,45 +131,33 @@ class Preparation:
         work = [entry for entry in entries if not ready.settled(entry.key)]
         left, done_ms = sum(entry.ms for entry in work), 0.0
         self._say(Progress(0, len(work), 0.0, left))
-        unwritten: list[Callable[[Ready], None]] = []
         for number, entry in enumerate(work, start=1):
-            unwritten.append(self._one(entry, counts))
+            self._one(entry, counts)
             left, done_ms = left - entry.ms, done_ms + entry.ms
-            if self._long or len(unwritten) >= _TOGETHER or number == len(work):
-                self._write(unwritten)
+            broken = self._outcomes.broken
+            if self._long or self._outcomes.unwritten >= _TOGETHER or number == len(work) or broken:
+                self._outcomes.write(at_the_end=number == len(work))
+            if broken:
+                self._store.over(self._head, [self._running])
+                raise RuntimeError(f"the driver refused {SEVERAL} in a row")
             self._say(Progress(number, len(work) - number, done_ms, max(0.0, left)))
         if self._running:
-            self._store.over(self._head, self._running)
+            self._store.over(self._head, [self._running])
         return counts
 
-    def _write(self, unwritten: list[Callable[[Ready], None]]) -> None:
-        def change(ready: Ready) -> None:
-            for each in unwritten:
-                each(ready)
-
-        self._store.change_ready(self._head, change)
-        unwritten.clear()
-
-    def _one(self, entry: Entry, counts: dict[str, int]) -> Callable[[Ready], None]:
-        """Compiles it. What that says about what is ready."""
+    def _one(self, entry: Entry, counts: dict[str, int]) -> None:
         from rendering.native.pipelines import Listed
 
         self._long = False
         with self._ending:
-            begun = self._store.begin(self._head, entry.key, after=self._running)
+            begun = self._store.begin(self._head, [entry.key], after=[self._running])
             self._running = entry.key if begun else b""
         if not begun:
             counts["failed"] += 1
-            why = "its compile ended the process, twice"
-            logger.warning("[SHADERS] %s is left out: %s", entry.key.hex()[:12], why)
-            return lambda ready: ready.leave_out(entry.key, why)
+            self._outcomes.deadly(entry)
+            return
         outcome = self._compiler.prepare(Listed(entry.key, entry.recipe, self._index.read(entry.shaders)))
         self._long = outcome.ms >= JUDGED_MS
         counts[outcome.state] = counts.get(outcome.state, 0) + 1
-        if outcome.state != "made":
-            logger.info("[SHADERS] %s was %s: %s", entry.key.hex()[:12], outcome.state, outcome.why)
-            return lambda ready: ready.leave_out(entry.key, f"{outcome.state}: {outcome.why}")
-        # The list's time where the driver had it already: this one says nothing of what a compile takes.
-        ms, now = max(outcome.ms, entry.ms), time.time()
-        return lambda ready: ready.made(entry.key, ms, now)
+        self._outcomes.ended(entry, outcome.state, outcome.ms, outcome.why)
 

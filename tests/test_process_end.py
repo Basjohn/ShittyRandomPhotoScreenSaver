@@ -28,27 +28,30 @@ def test_it_ends_with_its_true_exit_code_after_everything_else(code):
     assert ended.returncode == code and ended.stdout.strip() == "the last thing it had to do", ended.stderr
 
 
-@pytest.mark.parametrize("in_flight", (2, 0))
-def test_the_app_waits_for_no_compile_at_its_end(monkeypatch, in_flight):
+@pytest.mark.parametrize("in_flight, waiting", ((2, 0), (0, 1), (0, 0)))
+def test_the_app_waits_for_no_compile_at_its_end(monkeypatch, in_flight, waiting):
+    """One that waits counts as well: between two of them a compile thread has none."""
     from core import process_end
     from rendering.quick import bootstrap
 
     ends: list = []
     pipelines = SimpleNamespace(in_flight=lambda: in_flight)
-    monkeypatch.setattr(bootstrap._owner, "core", SimpleNamespace(pipelines=pipelines))
+    monkeypatch.setattr(bootstrap._owner, "core", SimpleNamespace(pipelines=pipelines,
+                                                                  compiles_waiting=lambda: waiting))
     monkeypatch.setattr(process_end, "end_without_unloading", lambda why, code: ends.append(code))
     bootstrap.leave_compiles_behind(0)
-    assert ends == ([0] if in_flight else [])
+    assert ends == ([0] if in_flight or waiting else [])
 
 
 def test_the_preparer_is_gone_before_the_app_takes_its_instance(monkeypatch, tmp_path, qapp):
     """The driver's store is one process's at a time, from its Vulkan instance on: a later end leaves the whole run without
     what was prepared."""
-    from core.shader_preparation import ending
+    from core.shader_preparation import ending, holding
     from rendering.quick import bootstrap, shader_notes
 
     order: list = []
     monkeypatch.setattr(ending, "end_preparer", lambda folder: order.append(folder) or True)
+    monkeypatch.setattr(holding, "hold", lambda folder, program: order.append("name") or True)
 
     def vulkan_instance():
         order.append("instance")
@@ -60,8 +63,8 @@ def test_the_preparer_is_gone_before_the_app_takes_its_instance(monkeypatch, tmp
     monkeypatch.setattr(bootstrap, "_owner", owner)
     monkeypatch.setattr(bootstrap, "_fall_back_before_any_window", lambda reason: None)
     monkeypatch.setattr(bootstrap, "_refuse_linux_start", lambda *args: None)
-    bootstrap.start_quick_backend(load_core=lambda: core, before_instance=shader_notes.end_the_preparer)
-    assert order == [tmp_path / shader_notes.FOLDER, "instance"]
+    bootstrap.start_quick_backend(load_core=lambda: core, before_instance=shader_notes.take_the_name)
+    assert order == [tmp_path / shader_notes.FOLDER, "name", "instance"]
 
 
 def test_a_preparer_that_cannot_be_told_never_costs_the_start(monkeypatch, tmp_path):
@@ -72,4 +75,4 @@ def test_a_preparer_that_cannot_be_told_never_costs_the_start(monkeypatch, tmp_p
         raise PermissionError
 
     monkeypatch.setattr(ending, "end_preparer", refuses)
-    shader_notes.end_the_preparer(SimpleNamespace(pipeline_cache_directory=lambda: str(tmp_path)))
+    shader_notes.take_the_name(SimpleNamespace(pipeline_cache_directory=lambda: str(tmp_path)))

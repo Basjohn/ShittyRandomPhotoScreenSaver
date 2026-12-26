@@ -5,6 +5,9 @@ One ``NoteKeeper`` a process, made by whoever hosts its first window (``renderin
 ``quiet_moment`` at moments of its own when nothing it draws is in the making: a Visualizer's first drawn frame, a
 transition's end, the end of the run. The call only hands the work to a pool thread, so neither the drawing thread nor the
 interface waits for a file.
+
+What is ready is judged and marked by the one process that has the program's store (``holding.py``). What such an app
+compiled for itself is ready for its next start like anything a list compiled, and is marked with it.
 """
 from __future__ import annotations
 
@@ -36,17 +39,19 @@ def process_started() -> float:
 
 
 class NoteKeeper:
-    """``submit`` hands a call to a pool thread; it may refuse with an exception, and the notes wait for the next moment.
+    """``holds``: this process has the program's store. ``submit`` hands a call to a pool thread; it may refuse with an exception, and the notes wait for the next moment.
     ``index``, ``shipped`` and ``started`` are asked on that thread, once each is needed."""
 
     def __init__(self, pipelines: PipelineSource, store: Store, head: Mapping[str, Any],
-                 index: Callable[[], ShaderIndex], *,
+                 index: Callable[[], ShaderIndex], *, holds: bool,
                  submit: Callable[[Callable[[], None]], Any], shipped: Callable[[], Entries] = lists.shipped,
                  started: Callable[[], float] = process_started) -> None:
         self._pipelines = pipelines
         self._store = store
         self._head = store.head(head)
         self._index = index
+        self._holds = holds
+        self._warned = False
         self._submit = submit
         self._shipped = shipped
         self._started = started
@@ -58,6 +63,11 @@ class NoteKeeper:
         self._found: ShaderIndex | None = None
         self._known: Entries = {}               # every recipe this process was told, for the labels that come later
         self._unwritten: Entries = {}
+
+    def draws_on_two_cards(self) -> None:
+        """From now on a note may be of another card than the head's, and no note says of which: nothing is judged or
+        marked any more."""
+        self._holds = False
 
     def quiet_moment(self) -> None:
         with self._asking:
@@ -75,9 +85,13 @@ class NoteKeeper:
         with self._keeping:
             try:
                 self.keep()
-            except Exception:
-                logger.warning("[SHADERS] What the driver was asked for could not be written; it is tried again at the "
-                               "next quiet moment", exc_info=True)
+            except Exception as error:
+                if self._warned:                    # a read-only folder: it is said once
+                    logger.debug("[SHADERS] Not written again: %s", error)
+                else:
+                    logger.warning("[SHADERS] What the driver was asked for could not be written; it is tried again at "
+                                   "each quiet moment", exc_info=True)
+                self._warned = True
 
     def keep(self) -> None:
         """Takes the notes and writes what is new: on a start that asks for nothing new, nothing. The card is
@@ -96,12 +110,16 @@ class NoteKeeper:
         if new or not self._card_told:
             began = time.perf_counter()
             index = self._found = self._found or self._index()
-            if self._store.note(new, lambda entries: lists.drawable(entries, index), self._head):
+            if self._store.note(new, lambda entries: self._of_use(entries, index), self._head):
                 logger.info("[SHADERS] The list of what this app draws with was written (%d new to it, %.0f ms)", len(new),
                             (time.perf_counter() - began) * 1000.0)
+            if self._holds and not self._card_told:
+                self._store.change_ready(self._head,
+                                         lambda ready: ready.only({*(self._shipped_entries or {}), *self._store.noted()}))
             self._card_told = True
         self._unwritten.clear()
-        self._judge(took)
+        if took and self._holds:
+            self._settle(took)
 
     def _remember(self, note: Any) -> None:
         entry = self._known.get(note.key)
@@ -110,6 +128,16 @@ class NoteKeeper:
             entry = Entry(note.key, note.recipe, shaders)
         self._known[note.key] = self._unwritten[note.key] = entry.with_((), note.ms)
 
+    def _of_use(self, entries: Entries, index: ShaderIndex) -> Entries:
+        """Without what this build has no shader for, and what this core reads no more."""
+        kept = lists.drawable(entries, index)
+        for key in kept.keys() - self._known.keys():
+            try:
+                self._pipelines.facts(kept[key].recipe)
+            except ValueError:
+                del kept[key]
+        return kept
+
     def _ships(self, entry: Entry) -> bool:
         """Whether the app's own list says all of it that matters: the recipe, and everyone who asked."""
         if self._shipped_entries is None:
@@ -117,14 +145,16 @@ class NoteKeeper:
         shipped = self._shipped_entries.get(entry.key)
         return shipped is not None and set(entry.labels) <= set(shipped.labels)
 
-    def _judge(self, took: Mapping[bytes, float]) -> None:
-        if not took or not self._store.ready(self._head).marks:
-            return
-        labels = {key: self._known[key].labels for key in took}
+    def _settle(self, took: Mapping[bytes, float]) -> None:
+        shipped = self._shipped_entries or {}
         wrong: list[str] = []
 
         def change(ready: Ready) -> None:
-            wrong.extend(ready.judge(took, labels, self._started()))
+            wrong.extend(ready.judge(took, self._started()))
+            now = time.time()
+            for key, ms in took.items():
+                if not ready.settled(key):
+                    ready.made(key, ms, now, listed=max(entry.ms for entry in (self._known[key], shipped.get(key)) if entry))
 
         ready = self._store.change_ready(self._head, change)
         if wrong:

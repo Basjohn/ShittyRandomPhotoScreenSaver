@@ -325,6 +325,11 @@ class NativeCore:
         """Every device's job service: its QRhi's facts, its counts and (``with_log``) the last jobs' times."""
         return json.loads(self.module.job_services_state(bool(with_log)))
 
+    def compiles_waiting(self) -> int:
+        """How many batches and recipes wait for a compile thread: between two of them ``pipelines.in_flight`` is 0."""
+        return sum(int(service["primes"]["queued_batches"]) + int(service["lists"]["waiting"])
+                   for service in self.job_services_state().get("services", ()))
+
     def wait_jobs_idle(self, timeout_ms: int = 5000) -> bool:
         """A harness's wait (never the product's): until no job is queued, running or waiting for its release."""
         return bool(self.module.job_services_wait_idle(int(timeout_ms)))

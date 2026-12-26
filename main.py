@@ -35,7 +35,7 @@ if not importing_parents_main(__name__):
     from rendering.quick.bootstrap import (
         configure_quick_environment,
         configure_quick_graphics,
-        start_quick_backend,
+        start_app_backend,
     )
 
     # The render loop and QML import root must be fixed before importing Qt.
@@ -583,6 +583,10 @@ def run_screensaver(
         logger.debug("[MAIN] Exception suppressed: %s", e)
         interaction_mode_enabled = False
 
+    # The backend owner's second step, before any Qt Quick window (D6 point 1): on Vulkan the native core's instance
+    # (or the OpenGL fallback with the reason logged); on OpenGL the core alone (N5.2h). Settings by itself has none.
+    start_app_backend()
+
     # Create and start screensaver engine
     try:
         # One settings manager a run: a second would migrate and repair the same store.
@@ -1027,13 +1031,8 @@ def main(*, entrypoint: str = "main"):
     from core.screen_labels import follow_screens
 
     follow_screens(app)         # before anything else listens to the screens: they ask it whose monitor each one is
-    # The backend owner's second step, before any Qt Quick window (D6 point 1): on Vulkan the native core's instance
-    # (or the OpenGL fallback with the reason logged); on OpenGL the core alone (N5.2h).
     app.setApplicationName(APP_EXE_NAME)                    # the two name the folder of the core's files
     app.setOrganizationName("ShittyRandomPhotoScreenSaver")
-    from rendering.quick.shader_notes import end_the_preparer
-
-    start_quick_backend(before_instance=end_the_preparer)
     try:
         app.setApplicationVersion(APP_VERSION)
     except Exception:

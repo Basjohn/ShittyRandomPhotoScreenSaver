@@ -566,7 +566,7 @@ def quick_backend_abilities() -> frozenset[str]:
 
 def _learn_device_abilities(host: Any) -> None:
     """What the device under ``host`` lacks, read from the core's own probe once a process (Vulkan only)."""
-    if _owner.backend.api != "vulkan" or _owner.missing_abilities is not None:
+    if _owner.backend.api != "vulkan":
         return
     from core.settings.graphics_abilities import MESH_SHADERS, UPSCALERS
 
@@ -575,6 +575,8 @@ def _learn_device_abilities(host: Any) -> None:
         from rendering.quick import shader_notes
 
         shader_notes.follow(_owner.core, int(device["vk_device"]))
+    if _owner.missing_abilities is not None:
+        return
     mesh = device.get("mesh_shader") or {}
     if "available" not in mesh:
         return
@@ -1013,6 +1015,19 @@ def start_quick_backend(*, load_core: Any = None, before_instance: Any = None) -
     return _owner.backend
 
 
+def start_app_backend() -> QuickBackend:
+    """``start_quick_backend`` for a program of ours, called where its first Qt Quick window is about to be made and never
+    earlier: from the instance on the driver has a store for this process, and a process that shows no such window
+    (Settings by itself) leaves it to the one that compiles ahead (``shader_notes.take_the_name``)."""
+    from rendering.quick.shader_notes import take_the_name
+
+    return start_quick_backend(before_instance=take_the_name)
+
+
+def backend_started() -> bool:
+    return _owner.started
+
+
 def _connect_quit_edge(app: Any) -> None:
     if not _owner.quit_edge_connected:
         _owner.quit_edge_connected = True
@@ -1033,11 +1048,11 @@ def close_native_hidden_host() -> None:
 def leave_compiles_behind(exit_code: int) -> None:
     """At the process's end: a compile that still runs is the driver's, for as long as it takes, and nobody waits for it.
     The process then ends itself with ``exit_code``, the driver still loaded (``core/process_end.py``)."""
-    running = 0 if _owner.core is None else _owner.core.pipelines.in_flight()
+    running = 0 if _owner.core is None else _owner.core.pipelines.in_flight() + _owner.core.compiles_waiting()
     if running:
         from core import process_end
 
-        _logger().info("[QUICK_BACKEND] %d pipelines are still being compiled: the process ends without them", running)
+        _logger().info("[QUICK_BACKEND] %d pipelines are still being compiled or wait for it: the process ends without them", running)
         process_end.end_without_unloading("pipelines were still being compiled", exit_code)
 
 

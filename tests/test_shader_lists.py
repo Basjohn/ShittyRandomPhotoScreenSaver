@@ -70,7 +70,7 @@ def test_a_damaged_entry_costs_itself_and_a_damaged_file_the_file(store):
     assert store.noted() == _entries(two)
     store.noted_path.write_text(json.dumps(document)[:-40], encoding="utf-8")
     assert store.noted() == {}
-    store.noted_path.write_text(json.dumps({**document, "form": lists.FORM + 1}), encoding="utf-8")
+    store.noted_path.write_text(json.dumps({**document, "form": lists.FORM - 1}), encoding="utf-8")
     assert store.noted() == {}
 
 
@@ -121,18 +121,18 @@ def test_ready_holds_under_its_head_alone(store):
 def test_a_key_whose_compile_ended_the_process_twice_is_not_tried_again(store):
     key, other, head = _entry("one").key, _entry("two").key, store.head(DEVICE)
     for _time in range(lists.MOST_ENDS):
-        assert store.begin(head, other) is True
-        assert store.begin(head, key, after=other) is True                              # and the process is gone
-    assert store.begin(head, key) is False
-    assert store.begin(head, other) is True                                    # it came back each time
-    assert store.begin(store.head({**DEVICE, "driver_version": 2}), key) is True       # another driver may do better
+        assert store.begin(head, [other]) == [other]
+        assert store.begin(head, [key], after=[other]) == [key]                         # and the process is gone
+    assert store.suspected(head) == {key}
+    assert store.begin(head, [key, other]) == [other]                          # it came back each time
+    assert store.begin(store.head({**DEVICE, "driver_version": 2}), [key]) == [key]    # another driver may do better
 
 
 def test_an_end_on_purpose_says_nothing_against_the_key(store):
     key, head = _entry("one").key, store.head(DEVICE)
     for _time in range(5):
-        assert store.begin(head, key) is True
-        store.over(head, key)
+        assert store.begin(head, [key]) == [key]
+        store.over(head, [key])
 
 
 def test_a_program_that_draws_on_another_card_is_told(store):
@@ -144,11 +144,13 @@ def test_a_program_that_draws_on_another_card_is_told(store):
     assert Store(store.folder, "SRPSS_Dashboard.exe").draws_elsewhere({**DEVICE, "device_name": "x"}) == ""
 
 
-def _judged(store, took_ms: float, *, mark_ms: float = 2000.0, made: float = 10.0, started: float = 20.0):
-    key, head = _entry("one").key, store.head(DEVICE)
-    ready = store.ready(head)
-    ready.made(key, mark_ms, now=made)
-    return ready, ready.judge({key: took_ms}, {key: ("visualizer/sphere/First",)}, started)
+def _judged(store, *took_ms: float, mark_ms: float = 2000.0, made: float = 10.0, started: float = 20.0, ready=None):
+    """One mark for each time that was measured again; the ready ones and those found wrong."""
+    ready = ready or store.ready(store.head(DEVICE))
+    took = {_entry(f"judged {number}").key: ms for number, ms in enumerate(took_ms)}
+    for key in took:
+        ready.made(key, mark_ms, now=made)
+    return ready, ready.judge(took, started)
 
 
 def test_a_mark_is_wrong_when_it_took_more_than_half_its_time_again(store):
@@ -169,32 +171,79 @@ def test_a_short_compile_is_no_evidence(store):
     assert wrong == [] and len(ready.marks) == 1
 
 
+def test_a_look_up_that_was_slow_under_load_is_never_a_compile(store):
+    """Listed with 110 ms and there after 56: more than half, and still far too fast for one."""
+    ready, wrong = _judged(store, 56.0, 60.0, 90.0, mark_ms=110.0)
+    assert wrong == [] and len(ready.marks) == 3 and ready.forgotten == 0
+
+
 def test_a_driver_that_forgets_is_given_one_more_chance(store):
-    ready, _wrong = _judged(store, 1500.0)
-    assert ready.forgotten == 1 and not ready.off
-    key = _entry("one").key
-    ready.made(key, 2000.0, now=30.0)
-    ready.judge({key: 1900.0}, {key: ("visualizer/sphere/First",)}, 40.0)
+    ready, _wrong = _judged(store, 1500.0, 1500.0, 1500.0, 20.0)
+    assert ready.marks == {} and ready.forgotten == 1 and not ready.off
+    _judged(store, 1900.0, 1900.0, 1900.0, made=30.0, started=40.0, ready=ready)
     assert ready.off
     assert not ready.under({**ready.head, "driver_version": 2}).off                # another driver begins anew
 
 
 def test_a_driver_that_kept_it_the_second_time_is_trusted_again(store):
-    ready, _wrong = _judged(store, 1500.0)
-    key = _entry("one").key
-    ready.made(key, 2000.0, now=30.0)
-    ready.judge({key: 20.0}, {key: ("visualizer/sphere/First",)}, 40.0)
+    ready, _wrong = _judged(store, 1500.0, 1500.0, 1500.0)
+    _judged(store, 20.0, made=30.0, started=40.0, ready=ready)
     assert ready.forgotten == 0
 
 
-def test_one_wrong_mark_of_many_costs_only_itself(store):
-    ready = store.ready(store.head(DEVICE))
-    keys = [_entry(str(n)).key for n in range(4)]
-    for key in keys:
-        ready.made(key, 2000.0, now=10.0)
-    took = {key: 20.0 for key in keys} | {keys[0]: 1900.0}
-    ready.judge(took, {key: ("visualizer/sphere/First",) for key in keys}, 20.0)
-    assert len(ready.marks) == 3 and ready.forgotten == 0
+@pytest.mark.parametrize("took", ([1900.0, 1900.0], [1900.0] * 3 + [20.0] * 4))
+def test_a_few_wrong_marks_cost_only_themselves(store, took):
+    """Few in number, or few of all that were judged: the driver's store is still there."""
+    ready, wrong = _judged(store, *took)
+    assert len(wrong) == took.count(1900.0) and len(ready.marks) == len(took) - len(wrong) and ready.forgotten == 0
+
+
+def test_a_mark_has_the_time_it_took_here_and_not_the_lists(store):
+    """On a machine twice as fast as the one the list was made on, a lost store would go unnoticed for good."""
+    ready, key = store.ready(store.head(DEVICE)), _entry("one").key
+    ready.made(key, 450.0, now=10.0, listed=1000.0)
+    assert ready.marks[key.hex()][0] == 450.0 and ready.judge({key: 450.0}, 20.0) == [key.hex()]
+    ready.made(key, 12.0, now=10.0, listed=1000.0)                                 # a look-up says nothing of a compile
+    assert ready.marks[key.hex()][0] == 1000.0
+
+
+# --------------------------------------------------------------------------------------- a file that cannot be read
+
+def _is_kept(store, path) -> None:
+    before = path.read_bytes()
+    with pytest.raises(lists.Unreadable):
+        store.note(_entries(_entry("new")), _everything, DEVICE)
+    with pytest.raises(lists.Unreadable):
+        store.change_ready(store.head(DEVICE), lambda ready: ready.made(_entry("new").key, 500.0, 1.0))
+    assert path.read_bytes() == before
+
+
+def _filled(store) -> None:
+    store.note(_entries(*(_entry(str(number)) for number in range(5))), _everything, DEVICE)
+    store.change_ready(store.head(DEVICE), lambda ready: ready.made(_entry("1").key, 500.0, 1.0))
+
+
+def test_what_a_newer_app_has_written_is_left_as_it_is(store):
+    _filled(store)
+    for path in (store.noted_path, store.ready_path):
+        path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "form": lists.FORM + 1}),
+                        encoding="utf-8")
+    _is_kept(store, store.noted_path)
+    _is_kept(store, store.ready_path)
+
+
+def test_a_list_that_is_there_and_cannot_be_read_is_not_an_empty_one(store, monkeypatch):
+    _filled(store)
+    read = Path.read_text
+
+    def refused(self, *args, **kwargs):
+        if self.name.startswith(("noted", "ready")):
+            raise PermissionError(13, "in use")
+        return read(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", refused)
+    _is_kept(store, store.noted_path)
+    _is_kept(store, store.ready_path)
 
 
 # ---------------------------------------------------------------------------------------------------------- the order
@@ -234,11 +283,14 @@ class _Core:
         return notes
 
     def facts(self, recipe: bytes) -> dict:
+        if recipe not in self.shaders:
+            raise ValueError("a recipe of form 1, and this core reads form 2")
         return {"shaders": [{"code": name} for name in self.shaders[recipe]]}
 
 
-def _keeper(core, store, *, submit=lambda work: work(), shipped=lambda: {}, started=100.0) -> NoteKeeper:
-    return NoteKeeper(core, store, DEVICE, lambda: INDEX, submit=submit, shipped=shipped, started=lambda: started)
+def _keeper(core, store, *, submit=lambda work: work(), shipped=lambda: {}, started=100.0, holds=True) -> NoteKeeper:
+    return NoteKeeper(core, store, DEVICE, lambda: INDEX, holds=holds, submit=submit, shipped=shipped,
+                      started=lambda: started)
 
 
 def test_a_quiet_moment_writes_what_was_new_with_who_asked(store):
@@ -308,12 +360,64 @@ def test_a_run_judges_what_was_called_ready_before_it(store):
     core.draws(one, asker="twin", ms=1900.0)
     core.draws(one, asker="window", ms=20.0)
     keeper.quiet_moment()
-    assert store.ready(head).marks == {}
+    ms, when = store.ready(head).marks[one.key.hex()]
+    assert ms == 1900.0 and when > 100.0                                    # it was gone, and this run compiled it again
     # Control: a list compiled it. Nobody waited, and it says nothing.
     store.change_ready(head, lambda ready: ready.made(one.key, 2000.0, now=50.0))
     core.draws(one, asker="list", ms=1900.0)
     keeper.quiet_moment()
-    assert one.key.hex() in store.ready(head).marks
+    assert store.ready(head).marks[one.key.hex()] == (2000.0, 50.0)
+
+
+def test_who_has_not_the_programs_name_neither_judges_nor_marks(store):
+    """The second of two that run at once has another store of the driver's, in which nothing is ready."""
+    core, one, two, head = _Core(), _entry("one"), _entry("two"), store.head(DEVICE)
+    store.change_ready(head, lambda ready: ready.made(one.key, 2000.0, now=50.0))
+    written = store.ready_path.read_bytes()
+    second = _keeper(core, store, holds=False)
+    core.draws(one, ms=1900.0)
+    core.draws(two, ms=1900.0)
+    second.quiet_moment()
+    assert store.ready_path.read_bytes() == written and set(store.noted()) == {one.key, two.key}
+
+
+def test_an_app_that_draws_on_two_cards_judges_nothing(store):
+    """A note does not say on which: a cold compile on the second card is nothing against the first one's marks."""
+    core, one, head = _Core(), _entry("one"), store.head(DEVICE)
+    store.change_ready(head, lambda ready: ready.made(one.key, 2000.0, now=50.0))
+    keeper = _keeper(core, store)
+    keeper.draws_on_two_cards()
+    core.draws(one, ms=1900.0)
+    keeper.quiet_moment()
+    assert store.ready(head).marks[one.key.hex()] == (2000.0, 50.0)
+
+
+def test_what_no_core_reads_and_no_list_has_is_cleared_away(store):
+    core, old, mine, head = _Core(), _entry("of an earlier form"), _entry("mine"), store.head(DEVICE)
+    store.note(_entries(old), _everything, DEVICE)
+    store.change_ready(head, lambda ready: ready.made(_entry("on no list").key, 500.0, now=50.0))
+    core.draws(mine)
+    _keeper(core, store).quiet_moment()
+    assert set(store.noted()) == {mine.key} and set(store.ready(head).marks) == {mine.key.hex()}
+
+
+def test_a_folder_nobody_may_write_to_is_said_once(store, monkeypatch, caplog):
+    monkeypatch.setattr(lists, "atomic_write_text", lambda *_args: (_ for _ in ()).throw(PermissionError("read-only")))
+    core = _Core()
+    keeper = _keeper(core, store)
+    for number in range(3):
+        core.draws(_entry(str(number)))
+        keeper.quiet_moment()
+    assert [record.levelname for record in caplog.records if "written" in record.message].count("WARNING") == 1
+
+
+def test_what_the_app_compiled_for_itself_is_ready_for_its_next_start(store):
+    core, one = _Core(), _entry("one")
+    listed = Entry(one.key, one.recipe, one.shaders, ("photo",), 3000.0)
+    keeper = _keeper(core, store, shipped=lambda: _entries(listed))
+    core.draws(one, ms=12.0)                                                       # the driver had it already
+    keeper.quiet_moment()
+    assert store.ready(store.head(DEVICE)).marks[one.key.hex()][0] == 3000.0
 
 
 # ---------------------------------------------------------------------------------------------------------- the index

@@ -73,6 +73,15 @@ def test_a_part_that_was_played_again_replaces_all_it_had_asked_for():
                     "other": ("visualizer/spectrum/Two", "visualizer/sphere/One")}
 
 
+def test_a_built_module_beside_the_sources_is_none_of_them(tmp_path):
+    """It is another file on every machine, and would make a good list stale."""
+    folder = tmp_path / recipes.NATIVE
+    folder.mkdir(parents=True)
+    for name in ("route.py", "srpss_core.pyd", "srpss_core.abi3.so", "Qt6Core.dll", "srpss_core.pdb"):
+        (folder / name).write_bytes(name.encode())
+    assert recipes.shared_files(tmp_path) == [folder / "route.py"]
+
+
 # --------------------------------------------------------------------------------------------------------------- is it stale
 
 @pytest.fixture

@@ -366,6 +366,9 @@ class EditorWindowSurface(QObject):
 
     def __init__(self, controller, *, anchor: QRect | None = None, theme=None) -> None:
         super().__init__()
+        from rendering.quick import bootstrap
+
+        bootstrap.start_app_backend()               # Settings by itself has none until here; a saver's runs already
         window = _StudioQuickWindow()
         window.setTitle(self._title(controller) or "Studio")
         # The QML titlebar's icon is artwork, not the native HWND/taskbar icon: this standalone window carries the
@@ -425,7 +428,6 @@ class EditorWindowSurface(QObject):
         # The window is handed to the native core before its first show (N5.8), as every product window: what the core
         # draws in it is then drawn by the screensaver's own route. A window the core refuses (or a process without a
         # core: the degraded display) has none of that.
-        from rendering.quick import bootstrap
         self._controller_title = self._title(controller)
         hosted = bootstrap.host_or_quit_quick_window(window, reason="studio_window", degraded=self._without_core())
         loaded = bootstrap.native_core()

@@ -6,16 +6,19 @@ import os
 import sys
 
 
-def program_name() -> str:
-    """The running file's: ``SRPSS_Screensaver.exe`` for the unpacked saver, never its ``.scr``; ``python.exe`` from
-    source. Asked of the system, because a virtual environment's launcher and an unpacked build both name another."""
+def program_path() -> str:
+    """The running file. Asked of the system, because a virtual environment's launcher and an unpacked build both name
+    another."""
     if sys.platform == "win32":
         import ctypes
 
         buffer = ctypes.create_unicode_buffer(32768)
         if ctypes.windll.kernel32.GetModuleFileNameW(None, buffer, len(buffer)):
-            return os.path.basename(buffer.value)
+            return buffer.value
         raise ctypes.WinError()
-    if sys.platform.startswith("linux"):
-        return os.path.basename(os.readlink("/proc/self/exe"))
-    return os.path.basename(sys.executable)
+    return os.readlink("/proc/self/exe") if sys.platform.startswith("linux") else sys.executable
+
+
+def program_name() -> str:
+    """``SRPSS_Screensaver.exe`` for the unpacked saver, never its ``.scr``; ``python.exe`` from source."""
+    return os.path.basename(program_path())

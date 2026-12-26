@@ -9,7 +9,8 @@
 
 Every file is written whole through a temporary one. Who changes one reads it, changes it and writes it back while holding
 the folder's lock (``Store``), which the system drops with the process: the app and the preparer may both be at it, and
-either may be killed. A file nobody can read is an empty one; a damaged entry costs itself.
+either may be killed. A damaged file is an empty one, and a damaged entry costs itself. A file that is there and cannot be
+read, or that a newer app has written, is ``Unreadable`` and stays as it is: whoever wanted to change it writes nothing.
 """
 from __future__ import annotations
 
@@ -35,7 +36,15 @@ SHIPPED_PATH = ROOT / "rendering" / "quick" / "qml" / "shaders" / "shader_recipe
 JUDGED_MS = 100.0
 #: A key that was being compiled this often when its process ended without a word is left out.
 MOST_ENDS = 2
+#: So many marks have to be wrong before the driver's whole store is called lost.
+SEVERAL = 3
+#: A recipe the driver refused in so many runs is left out.
+MOST_FAILURES = 2
 _LOCK_WAIT_S = 5.0
+
+
+class Unreadable(OSError):
+    """The file is there, and what it says is not known."""
 
 
 # -------------------------------------------------------------------------------------------------- a list of recipes
@@ -91,15 +100,20 @@ def entries_text(entries: Mapping[bytes, Entry], **facts: Any) -> str:
 
 
 def _document(path: Path) -> dict[str, Any]:
-    """The file's, or {}: it is not there, of another form, or damaged."""
+    """The file's, or {}: it is not there, of an earlier form, or damaged. ``Unreadable`` where nobody can say."""
     try:
         document = json.loads(patiently(lambda: path.read_text(encoding="utf-8")))
     except FileNotFoundError:
         return {}
-    except (OSError, ValueError) as error:
-        logger.warning("[SHADERS] %s cannot be read and starts anew: %s", path.name, error)
+    except OSError as error:
+        raise Unreadable(f"{path.name} cannot be read: {error}") from error
+    except ValueError as error:
+        logger.warning("[SHADERS] %s is damaged and starts anew: %s", path.name, error)
         return {}
-    return document if isinstance(document, dict) and document.get("form") == FORM else {}
+    form = document.get("form") if isinstance(document, dict) else None
+    if isinstance(form, int) and form > FORM:
+        raise Unreadable(f"{path.name} is of form {form}, which a newer app wrote")
+    return document if form == FORM else {}
 
 
 def read_entries(path: Path) -> Entries:
@@ -129,6 +143,7 @@ class Ready:
     head: dict[str, Any]
     marks: dict[str, tuple[float, float]] = field(default_factory=dict)   # key (hex) -> (ms it took, when: epoch s)
     left_out: dict[str, str] = field(default_factory=dict)               # key -> why nobody tries it again here
+    failed: dict[str, int] = field(default_factory=dict)                 # key -> in how many runs the driver refused it
     forgotten: int = 0                                                   # how often the driver had lost what was ready
 
     @property
@@ -144,16 +159,35 @@ class Ready:
         name = key.hex()
         return name in self.marks or name in self.left_out
 
-    def made(self, key: bytes, ms: float, now: float) -> None:
-        self.marks[key.hex()] = (round(float(ms), 1), float(now))
+    def made(self, key: bytes, ms: float, now: float, listed: float = 0.0) -> None:
+        """``ms`` is what it took. Under ``JUDGED_MS`` that was a look-up and says nothing of a compile: then it is what
+        the list says."""
+        self.marks[key.hex()] = (round(float(ms if ms >= JUDGED_MS else max(ms, listed)), 1), float(now))
+        self.failed.pop(key.hex(), None)
+
+    def refused(self, key: bytes, why: str) -> None:
+        """The driver failed at it, in one more run."""
+        name = key.hex()
+        self.failed[name] = self.failed.get(name, 0) + 1
+        if self.failed[name] >= MOST_FAILURES:
+            del self.failed[name]
+            self.leave_out(key, why)
+
+    def only(self, keys: Iterable[bytes]) -> None:
+        """Without what is on no list any more."""
+        names = {key.hex() for key in keys}
+        for held in (self.marks, self.left_out, self.failed):
+            for name in held.keys() - names:
+                del held[name]
 
     def leave_out(self, key: bytes, why: str) -> None:
         self.left_out[key.hex()] = str(why)
 
-    def judge(self, took: Mapping[bytes, float], labels: Mapping[bytes, Iterable[str]], started: float) -> list[str]:
+    def judge(self, took: Mapping[bytes, float], started: float) -> list[str]:
         """What a program that began at ``started`` really waited for each key, against what was ready then. A program
-        reads the driver's store when it begins, so a mark made later says nothing about it. A wrong mark goes. Where
-        most of one label's were wrong, the store is gone: every mark goes, and ``forgotten`` counts it. The wrong ones."""
+        reads the driver's store when it begins, so a mark made later says nothing about it. What was fast in itself is
+        never wrong; a wrong mark goes. Where ``SEVERAL`` were wrong, and they are most of all that were judged, the store
+        is gone: every mark goes, and ``forgotten`` counts it. The wrong ones."""
         wrong: set[bytes] = set()
         judged: set[bytes] = set()
         for key, ms in took.items():
@@ -161,15 +195,11 @@ class Ready:
             if mark is None or mark[0] < JUDGED_MS or mark[1] >= started:
                 continue
             judged.add(key)
-            if ms > mark[0] / 2:
+            if ms >= JUDGED_MS and ms > mark[0] / 2:
                 wrong.add(key)
-        by_label: dict[str, list[bool]] = {}
-        for key in judged:
-            for label in labels.get(key, ()):
-                by_label.setdefault(label, []).append(key in wrong)
         for key in wrong:
             del self.marks[key.hex()]
-        if any(2 * sum(answers) > len(answers) for answers in by_label.values()):
+        if len(wrong) >= SEVERAL and 2 * len(wrong) > len(judged):
             self.marks.clear()
             self.forgotten += 1
         elif judged and not wrong:
@@ -178,7 +208,7 @@ class Ready:
 
     def text(self) -> str:
         return json.dumps({"form": FORM, "head": self.head, "forgotten": self.forgotten,
-                           "left_out": self.left_out, "ready": self.marks}, indent=0) + "\n"
+                           "failed": self.failed, "left_out": self.left_out, "ready": self.marks}, indent=0) + "\n"
 
     @classmethod
     def from_document(cls, document: Mapping[str, Any]) -> Ready:
@@ -186,7 +216,8 @@ class Ready:
         try:
             return cls(dict(document["head"]),
                        {_key(name): (float(ms), float(when)) for name, (ms, when) in document["ready"].items()},
-                       {_key(name): str(why) for name, why in document["left_out"].items()}, int(document["forgotten"]))
+                       {_key(name): str(why) for name, why in document["left_out"].items()},
+                       {_key(name): int(times) for name, times in document["failed"].items()}, int(document["forgotten"]))
         except (AttributeError, KeyError, TypeError, ValueError):
             return cls({})
 
@@ -255,25 +286,30 @@ class Store:
                 patiently(lambda: atomic_write_text(self.ready_path, ready.text()))
             return ready
 
-    def begin(self, head: Mapping[str, Any], key: bytes, after: bytes = b"") -> bool:
-        """Written before ``key`` is compiled, since the driver may take the process with it; ``after`` is the one before
-        it, which came back. False: its compile has ended the process ``MOST_ENDS`` times, and nobody tries it again. A
-        small file of its own, so a list of short ones does not write the large one again and again."""
+    def begin(self, head: Mapping[str, Any], keys: Iterable[bytes], after: Iterable[bytes] = ()) -> list[bytes]:
+        """Written before ``keys`` are compiled, since the driver may take the process with it; ``after`` are those before
+        them, which came back. Which of them may be: one whose compile has ended the process ``MOST_ENDS`` times nobody
+        tries again. A small file of its own, so a list of short ones does not write the large one again and again."""
         with self._locked():
             begun = self._begun(head)
-            begun.pop(after.hex(), None)
-            deadly = begun.get(key.hex(), 0) >= MOST_ENDS
-            if not deadly:
+            for key in after:
+                begun.pop(key.hex(), None)
+            admitted = [key for key in keys if begun.get(key.hex(), 0) < MOST_ENDS]
+            for key in admitted:
                 begun[key.hex()] = begun.get(key.hex(), 0) + 1
             self._write_begun(head, begun)
-            return not deadly
+            return admitted
 
-    def over(self, head: Mapping[str, Any], key: bytes) -> None:
-        """Its compile came back, or was ended on purpose: that says nothing against it."""
+    def over(self, head: Mapping[str, Any], keys: Iterable[bytes]) -> None:
+        """Their compiles came back, or were ended on purpose: that says nothing against them."""
         with self._locked():
             begun = self._begun(head)
-            if begun.pop(key.hex(), None) is not None:
+            if [key for key in keys if begun.pop(key.hex(), None) is not None]:
                 self._write_begun(head, begun)
+
+    def suspected(self, head: Mapping[str, Any]) -> set[bytes]:
+        """What was being compiled when a process ended without a word: one of them may have ended it."""
+        return {bytes.fromhex(name) for name in self._begun(head)}
 
     def _begun(self, head: Mapping[str, Any]) -> dict[str, int]:
         document = _document(self.begun_path)

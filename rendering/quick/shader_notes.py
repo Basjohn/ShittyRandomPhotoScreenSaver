@@ -1,11 +1,12 @@
-"""The running app's side of the prepared shaders: its one ``NoteKeeper`` (``core/shader_preparation/notes.py``), made with
-the first window the native core hosts on Vulkan and told of the app's quiet moments, and its word to a running preparer. On
-OpenGL there is no keeper yet: a recipe is Vulkan's.
+"""The running app's side of the prepared shaders: it takes its program's name before its Vulkan instance, and has one
+``NoteKeeper`` (``core/shader_preparation/notes.py``), made with the first window the native core hosts on Vulkan and told
+of the app's quiet moments. On OpenGL there is no keeper yet: a recipe is Vulkan's. Who prepares while Settings is open is
+``shaders_ahead.py``'s.
 """
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from core.logging.logger import get_logger
 
@@ -15,6 +16,17 @@ logger = get_logger(__name__)
 FOLDER = "prepared"
 
 _keeper: Any = None
+_followed: Followed | None = None
+
+
+class Followed(NamedTuple):
+    """What this process draws with, from its first hosted window on."""
+
+    pipelines: Any
+    store: Any
+    device: dict
+    index: Any                  # () -> ShaderIndex, read on a pool thread
+    holds: bool                 # it has the program's store (``holding.py``) and draws on one card: it may judge and prepare
 
 
 def store_of(core: Any) -> Any:
@@ -22,45 +34,70 @@ def store_of(core: Any) -> Any:
     from core.shader_preparation.lists import Store
     from core.shader_preparation.program import program_name
 
-    return Store(_folder(core), program_name())
+    return Store(folder_of(core), program_name())
 
 
-def _folder(core: Any) -> Path:
+def folder_of(core: Any) -> Path:
     return Path(core.pipeline_cache_directory()) / FOLDER
 
 
-def end_the_preparer(core: Any) -> None:
-    """The app goes first: whatever compiles for it ahead ends now, and what is still missing the app compiles itself.
-    Before the app's Vulkan instance: NVIDIA's driver gives a program's store to one process at a time, and a second one of
-    its name another, in which nothing is ready (Shader_Preparation.md, "Two of one name")."""
-    from core.shader_preparation import ending
+def take_the_name(core: Any) -> None:
+    """Before the app's Vulkan instance, from which on the driver has a store for it: the app goes first, so whatever
+    compiles for it ahead ends now, and what is still missing the app compiles itself. Then it takes its program's name
+    (``holding.py``). Where another process has that, this one draws the same, and neither judges nor prepares."""
+    from core.shader_preparation import ending, holding
 
     try:
-        if ending.end_preparer(_folder(core)):
+        if ending.end_preparer(folder_of(core)):
             logger.info("[SHADERS] The preparer was told to end: the app starts")
+        store = store_of(core)
+        if not holding.hold(store.folder, store.program):
+            logger.info("[SHADERS] Another %s runs: this one neither judges what is ready nor prepares", store.program)
     except Exception:
-        logger.warning("[SHADERS] A preparer could not be told to end", exc_info=True)
+        logger.warning("[SHADERS] The program's name could not be taken: nothing is judged or prepared", exc_info=True)
 
 
 def follow(core: Any, device: int) -> None:
-    """From the first hosted window on (its VkDevice): once a process. The app draws the same without it."""
-    global _keeper
+    """Every hosted window's VkDevice: from the first one on the app is followed. It draws the same without it."""
+    global _keeper, _followed
     if _keeper is not None:
+        if _followed.holds and not _is_the_same_card(core, device):
+            logger.info("[SHADERS] The app draws on two cards: it neither judges what is ready nor prepares")
+            _keeper.draws_on_two_cards()
+            _followed = _followed._replace(holds=False)
         return
     try:
+        from core.shader_preparation import holding
         from core.shader_preparation.notes import NoteKeeper
         from core.shader_preparation.shader_index import ShaderIndex
 
         head = core.pipelines.head(device)
         if not head:
             raise RuntimeError("the core does not know this device")
-        _keeper = NoteKeeper(core.pipelines, store_of(core), head,
-                             lambda: ShaderIndex.shipped(core.pipelines.core_shader_names().values()), submit=_submit)
+        store = store_of(core)
+        followed = Followed(core.pipelines, store, head,
+                            lambda: ShaderIndex.shipped(core.pipelines.core_shader_names().values()),
+                            holding.holds(store.folder, store.program))
+        _keeper = NoteKeeper(core.pipelines, store, head, followed.index, holds=followed.holds, submit=on_the_pool)
+        _followed = followed
     except Exception:
         logger.warning("[SHADERS] What this run draws with is not noted", exc_info=True)
 
 
-def _submit(work: Any) -> None:
+def _is_the_same_card(core: Any, device: int) -> bool:
+    try:
+        return core.pipelines.head(device) == _followed.device
+    except Exception:
+        logger.warning("[SHADERS] A window's card could not be asked for", exc_info=True)
+        return False
+
+
+def followed() -> Followed | None:
+    """None before the first hosted window, and on OpenGL."""
+    return _followed
+
+
+def on_the_pool(work: Any) -> None:
     from core.threading.manager import ThreadManager
 
     manager = ThreadManager.get_app_shared()

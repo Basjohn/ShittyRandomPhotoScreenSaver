@@ -1483,14 +1483,19 @@ shell renders through `HiddenStudioSurface` and Settings dialogs are never shown
   keep the digests the per-element Python build made, for eleven test-owned lattices (plain, band, painted corners,
   an L, scattered tiles at 60x40 and 180x120), and the marks stay every lattice point row after row.
 - `tests/test_shader_lists.py` — the lists of what the app asks a driver for (`core/shader_preparation`), without
-  graphics: read, joined and written, by two programs at once too; damaged, half-written and outdated ones; what is
-  ready under which head; when a mark is wrong and who may say so; the order; what a run's quiet moments write; the
-  index against the packs and the core's own names. The labels are in `tests/test_native_visualizer_route.py`,
+  graphics: read, joined and written, by two programs at once too; damaged, half-written and outdated ones; one that
+  cannot be read or that a newer app wrote stays as it is; what is ready under which head; when a mark is wrong and who
+  may say so (not the second program of a name, not an app on two cards); the order; what a run's quiet moments write;
+  the index against the packs and the core's own names. The labels are in `tests/test_native_visualizer_route.py`,
   `tests/test_native_background_layer.py` and `tests/test_qtquick_visualizer_render_bridge.py`.
-- `tests/test_shader_preparer.py` — the process that compiles what is on them, as real processes with a driver that only
-  takes time (`tests/shader_preparer_child.py`): killed at random moments it repeats at most the compile in flight, one
-  that takes the process with it is left out after two, one call ends it in the middle of a compile, and it goes with
-  who started it.
+- `tests/test_shader_preparer.py` — the process that compiles what is on them: the product's own, in real processes,
+  over a core that only takes time (`tests/shader_preparer_child.py`). Killed at random moments it repeats at most the
+  compile in flight; one that takes the process with it is left out after two; a passing fault of the driver is held
+  against none; one call ends it, in the middle of a compile, before it has an instance, and while another process has
+  the lists; nobody who stands at its socket holds an app's start for long; it goes with who started it.
+- `tests/test_shaders_ahead.py` — who compiles while Settings is open: the running app in small helpings, the process
+  where no instance is, nobody beside a second program of the name; Pause, another order, the closed Settings and the
+  app's end each take back only what was not handed over; the name is one process's at a time.
 - `tests/test_process_end.py` — a process that must not unload its libraries ends itself last, with its true exit code
   (0 and 1 too); the app does so with a pipeline in flight; the preparer of its lists is
   gone before the app takes its Vulkan instance.

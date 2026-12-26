@@ -394,7 +394,7 @@ def main(argv: list[str]) -> int:
     # Windows' unrolling effect draws a popup in a second window, which shows although the popup itself is kept off screen.
     for effect in (Qt.UIEffect.UI_AnimateTooltip, Qt.UIEffect.UI_FadeTooltip, Qt.UIEffect.UI_AnimateCombo):
         app.setEffectEnabled(effect, False)
-    bootstrap.start_quick_backend()
+    bootstrap.start_app_backend()
     core = bootstrap.native_core()
     if core is not None:
         core.pipeline_cache_directory(str(start["pipeline_cache"]))

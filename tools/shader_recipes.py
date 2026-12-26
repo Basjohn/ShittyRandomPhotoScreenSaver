@@ -60,6 +60,8 @@ TRANSITION_PACKS = "rendering/quick/qml/shaders/transitions"
 MODE_PACKS = "widgets/spotify_visualizer/shaders"             # a mode's folder, or files that begin with its first word
 NATIVE = "rendering/native"
 IMPLEMENTATIONS = "rendering/quick/visualizer/implementations"
+#: What a program is written in. A built module may lie beside the sources, and is another file on every machine.
+SOURCES = frozenset((*PACK_SUFFIXES, ".py", ".cpp", ".h", ".vert", ".frag", ".comp", ".glsl"))
 #: What every pipeline depends on, whoever asks for it.
 SHARED_FOLDERS = ("native/core/src", "native/core/shaders", NATIVE)
 SHARED_FILES = ("rendering/quick/visualizer/native_route.py", "rendering/quick/render/native_background.py",
@@ -113,7 +115,7 @@ def shared_files(root: Path = ROOT) -> list[Path]:
     owned = {path for mode in modes() for path in _programs(mode, root)}
     found = [*(path for folder in SHARED_FOLDERS for path in (root / folder).rglob("*")),
              *(root / name for name in SHARED_FILES)]
-    return sorted(path for path in found if path.is_file() and path not in owned and "__pycache__" not in path.parts)
+    return sorted(path for path in found if path.suffix in SOURCES and path.is_file() and path not in owned)
 
 
 def digest(files: Iterable[Path], root: Path = ROOT, more: str = "") -> str:

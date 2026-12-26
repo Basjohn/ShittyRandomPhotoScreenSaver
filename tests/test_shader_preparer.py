@@ -16,7 +16,8 @@ from core.shader_preparation import ending, lists
 from core.shader_preparation.lists import Store
 from core.shader_preparation.preparer import Preparation
 from core.shader_preparation.shader_index import ShaderIndex
-from tests.shader_preparer_child import DEVICE, entries
+from core.utils.file_locks import system_lock
+from tests.shader_preparer_child import DEVICE, entries, said
 
 ROOT = Path(__file__).resolve().parents[1]
 CHILD = ROOT / "tests" / "shader_preparer_child.py"
@@ -42,19 +43,53 @@ class _Driver:
         return SimpleNamespace(state=state, ms=self.ms if state == "made" else 0.0, why=why)
 
 
+def _twice(store, entries_, **answers):
+    """Two starts of the preparer over them; what is ready then."""
+    for _start_number in range(2):
+        driver = _Driver(**answers)
+        try:
+            _run(driver, store, entries_)
+        except RuntimeError as error:
+            assert "in a row" in str(error)
+    return store.ready(store.head(DEVICE))
+
+
 def _run(driver, store, work, **more):
     return Preparation(driver, store, ShaderIndex({}), **more).run(work)
 
 
 def test_what_is_ready_or_impossible_here_is_not_asked_for_again(store):
-    driver = _Driver(recipe_1=("skipped", "this card has no mesh stages"), recipe_2=("failed", "refused"))
-    assert _run(driver, store, entries(4)) == {"made": 2, "skipped": 1, "failed": 1}
+    driver = _Driver(recipe_1=("skipped", "this card has no mesh stages"))
+    assert _run(driver, store, entries(4)) == {"made": 3, "skipped": 1, "failed": 0}
     ready = store.ready(store.head(DEVICE))
-    assert len(ready.marks) == 2 and sorted(ready.left_out.values()) == [
-        "failed: refused", "skipped: this card has no mesh stages"]
+    assert len(ready.marks) == 3 and list(ready.left_out.values()) == ["skipped: this card has no mesh stages"]
     again = _Driver()
     assert _run(again, store, entries(6)) == {"made": 2, "skipped": 0, "failed": 0}
     assert again.asked == [b"recipe 4", b"recipe 5"]
+
+
+@pytest.mark.parametrize("which", ("recipe_1", "recipe_3"))
+def test_a_refused_recipe_is_left_out_after_the_second_run_that_refused_it(store, which):
+    answers = {which: ("failed", "refused")}
+    _run(_Driver(**answers), store, entries(4))
+    once = store.ready(store.head(DEVICE))
+    assert once.left_out == {} and len(once.marks) == 3
+    _run(_Driver(**answers), store, entries(4))
+    assert list(store.ready(store.head(DEVICE)).left_out.values()) == ["failed: refused"]
+
+
+def test_a_driver_that_refuses_one_after_the_other_is_held_against_none_of_them(store):
+    """A lost device or no memory: everything after it fails as well."""
+    lost = {f"recipe_{number}": ("failed", "the device was lost") for number in range(2, 40)}
+    first = _Driver(**lost)
+    with pytest.raises(RuntimeError, match="in a row"):
+        _run(first, store, entries(40))
+    assert len(first.asked) == 2 + lists.SEVERAL
+    ready = _twice(store, entries(40), **lost)
+    assert len(ready.marks) == 2 and ready.left_out == {} and ready.failed == {}
+    driver = _Driver()
+    _run(driver, store, entries(40))
+    assert len(driver.asked) == 38                                                # the next run has all of it to do
 
 
 def test_what_the_driver_had_already_is_marked_with_the_lists_time(store):
@@ -87,9 +122,9 @@ def _start(store, *what) -> subprocess.Popen:
                             text=True, cwd=ROOT)
 
 
-def _compiled(line: str) -> tuple[int, str]:
-    pid, _, recipe = line.strip().partition(" ")
-    return int(pid), recipe
+def _next_compile(run: subprocess.Popen) -> tuple[int, str] | None:
+    """The PID and the recipe of the next compile that begins; None when it has ended."""
+    return next(filter(None, map(said, run.stdout)), None)
 
 
 def test_killed_at_any_moment_it_goes_on_and_repeats_at_most_the_one_in_flight(store):
@@ -98,16 +133,15 @@ def test_killed_at_any_moment_it_goes_on_and_repeats_at_most_the_one_in_flight(s
     count = 14
     for _start_number in range(60):
         run = _start(store, "compile", 130, count)
-        first = run.stdout.readline()
-        if not first:
+        first = _next_compile(run)
+        if first is None:
             assert run.wait(timeout=60) == 0
             break
-        pid, recipe = _compiled(first)
+        pid, recipe = first
         times[recipe] = times.get(recipe, 0) + 1
         time.sleep(chance.uniform(0.0, 0.6))
         psutil.Process(pid).kill()                                              # the interpreter, not its launcher
-        for line in run.stdout.read().splitlines():
-            recipe = _compiled(line)[1]
+        for _pid, recipe in filter(None, map(said, run.stdout.read().splitlines())):
             times[recipe] = times.get(recipe, 0) + 1
         run.wait(timeout=60)
     else:
@@ -129,18 +163,48 @@ def test_a_compile_that_takes_the_process_with_it_is_left_out_after_two(store):
 def test_one_call_ends_it_in_the_middle_of_a_compile_and_is_not_held_against_it(store):
     for _time in range(3):                                          # more often than a kill would be forgiven
         run = _start(store, "compile", 60_000, 2)
-        pid, recipe = _compiled(run.stdout.readline())
+        pid, recipe = _next_compile(run)
         assert recipe == "recipe 0"
         second = _start(store, "compile", 10, 2)                    # one preparer at a time for these lists
-        assert second.wait(timeout=60) == 7
+        assert second.communicate(timeout=60)[0] == "" and second.returncode == 0
         began = time.perf_counter()
         assert ending.end_preparer(store.folder) is True
         told = time.perf_counter() - began
         # Gone by now: who asked opens the driver's store next, and it is one process's at a time.
         assert not psutil.pid_exists(pid) or psutil.Process(pid).wait(timeout=0.2) is not None or run.poll() == 0
         assert run.wait(timeout=20) == 0 and told < 1.0
-    assert store.begin(store.head(DEVICE), entries(1)[0].key) is True
+    assert store.suspected(store.head(DEVICE)) == set()
     assert store.ready(store.head(DEVICE)).marks == {}
+
+
+def test_it_can_be_told_before_it_has_an_instance(store):
+    """The app that starts takes its own next, and the driver's store is one process's at a time."""
+    run = _start(store, "slow")
+    assert "listens" in run.stdout.readline()
+    assert ending.end_preparer(store.folder) is True and run.wait(timeout=5) == 0
+
+
+def test_it_ends_though_it_cannot_write_that_down(store):
+    """Another process has the lists, for longer than the app that starts would wait."""
+    run = _start(store, "compile", 60_000, 1)
+    pid, _recipe = _next_compile(run)
+    with system_lock(store.folder / "lock"):
+        began = time.perf_counter()
+        assert ending.end_preparer(store.folder) is True and time.perf_counter() - began < ending.GONE_WITHIN_S
+        psutil.wait_procs([psutil.Process(pid)] if psutil.pid_exists(pid) else [], timeout=0.5)
+        assert not psutil.pid_exists(pid) and run.wait(timeout=5) == 0
+
+
+def test_whoever_stands_there_and_does_nothing_holds_no_start_for_long(store):
+    from multiprocessing.connection import Client, Listener
+
+    listener = Listener(ending.address(store.folder), family=ending._FAMILY)
+    caller = Client(ending.address(store.folder), family=ending._FAMILY)            # the one place is taken
+    began = time.perf_counter()
+    ending.end_preparer(store.folder)
+    assert time.perf_counter() - began < 1.5 * ending.GONE_WITHIN_S
+    caller.close()
+    listener.close()
 
 
 def test_the_call_is_answered_at_once_when_nobody_listens(store):
