@@ -336,7 +336,7 @@ void main() {
     }
     // Near the eye the lump is drawn smaller, and its trail with it: about the lump, so no eddy moves on its own.
     vec3 now = lumpPath(one, come);
-    grainDrawn(now + one.near * (at - now), now + one.near * (next - now), b, behind / reach, one.full * one.near, (1.0 - smoothstep(0.55, 1.0, age)) * smoothstep(0.0, 0.35, one.size / one.full) * ice_now.w);
+    grainDrawn(now + one.near * (at - now), now + one.near * (next - now), b, behind / reach, one.full * one.near, (1.0 - smoothstep(0.55, 1.0, age)) * smoothstep(0.12, 0.50, one.size / (one.full * one.near)) * ice_now.w);
 }
 """
 

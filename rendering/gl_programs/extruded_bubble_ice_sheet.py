@@ -103,12 +103,13 @@ void place(ivec2 texel) {
     vec2 torn = at + vec2(1.10, 0.80) * swayed(uv, 9, 631u) + 0.42 * swayed(uv, 27, 633u) + 0.20 * swayed(uv, 78, 635u) + 0.07 * swayed(uv, 200, 637u);
     // A few very large slabs, more of a third of their size, and brash in the water between.
     vec2 great = slabs(torn, 7, 0.24, vec2(0.15, 0.80), 611u), middling = slabs(torn + 3.1, 18, 0.22, vec2(0.10, 0.50), 621u), brash = slabs(torn + 7.7, 46, 0.30, vec2(0.05, 0.20), 641u);
-    // The ice lies over the sun too: one narrow lead runs beside it, and the smaller slabs drift into that.
-    vec2 from = torn - 0.5 * SPAN - vec2(0.9, 1.35);
-    float gap = (length(from / vec2(3.4, 0.95)) - 1.0) * 0.95;
+    // A slab lies right before the sun, with a narrow lead round it: its light comes through that slab and past its edges.
+    vec2 from = torn - 0.5 * SPAN;
+    float over = 3.1 - max(length(from * vec2(0.62, 1.0)), 1.12 * abs(dot(from, vec2(0.35, 0.80)))), gap = (length((from - vec2(0.5, 0.2)) / vec2(5.6, 3.8)) - 1.0) * 3.8;
     great.x = min(great.x, gap);
     middling.x = min(min(middling.x, -great.x - 0.30), gap + 0.75);
     brash.x = min(min(brash.x, -max(great.x, middling.x) - 0.12), gap + 1.0);
+    if (over > middling.x) middling = vec2(over, 1.0);
     float broken = 0.46 * bite(uv, 23, 661u) + 0.12 * bite(uv, 71, 663u) + 0.07 * bite(uv, 210, 665u);
     vec2 floe = great.x - broken > -0.02 ? vec2(great.x - broken, mix(0.62, 1.0, great.y)) : middling.x - 0.8 * broken > -0.02 ? vec2(middling.x - 0.8 * broken, mix(0.30, 0.62, middling.y))
               : vec2(brash.x - 0.25 * broken, mix(0.12, 0.26, brash.y));
@@ -205,8 +206,11 @@ vec4 sheetSeen(vec3 ray, vec3 from, float whole, float footprint, vec3 medium) {
     // places; light creeps in from the edges. Its swells stand a little apart by how they are turned to the sun.
     float cloudy = smoothstep(0.25, 0.80, map.y), edge = exp(-map.x * 1.5), lean = 0.5 + 0.5 * clamp(dot(slope, toward.xz) * 1.6, -1.0, 1.0);
     vec3 under = medium * 0.35 + sun * vec3(0.90, 1.08, 0.94) * iceThrough(0.35 + 2.6 * hangs * (1.0 - 0.45 * edge)) * (0.14 + 0.30 * cloudy + 0.30 * edge) * mix(0.72, 1.35, lean);
-    under += sun * iceThread(1.0 - map.z, 0.80) * (0.16 + 0.85 * smoothstep(0.35, 1.2, sunlit)) * music;
-    under += sun * iceThrough(0.25) * iceGlint(ray, 0.80 * vec3(slope.x, 0.0, slope.y), toSun) * music * 0.8;
+    under += sun * iceThread(1.0 - map.z, 0.80) * (0.24 + 0.95 * smoothstep(0.35, 1.2, sunlit)) * music;
+    // Right before the sun no swell sends it to the eye: what comes through there is the spread light below.
+    float before_ = uLightPlace.w > 0.0 ? smoothstep(0.93, 0.985, dot(ray, toSun)) : 0.0;
+    under += sun * iceThrough(0.25) * iceGlint(ray, 0.80 * vec3(slope.x, 0.0, slope.y), toSun) * music * 0.8 * (1.0 - before_);
+    under *= 1.0 - 0.30 * before_;
     // The side: pale broken ice, lit from the gap where it is turned to it, light through its thin upper part elsewhere.
     float turned_ = clamp(dot(vec3(n.x, 0.25, n.z), toward) * 0.35 + 0.35, 0.0, 1.0), up = 1.0 - clamp(hangs / max(deep, 0.05), 0.0, 1.0);
     vec3 wall = medium * 0.40 + sun * mix(vec3(0.20, 0.62, 0.86), vec3(0.86, 0.97, 1.0), smoothstep(0.35, 0.95, turned_ * 0.6 + rough * 0.6)) * (0.02 + 0.46 * turned_ + 0.22 * up) * mix(0.45, 1.40, rough);
@@ -216,7 +220,10 @@ vec4 sheetSeen(vec3 ray, vec3 from, float whole, float footprint, vec3 medium) {
     float aim = uLightPlace.w > 0.0 ? max(dot(ray, toSun), 0.0) : 0.0, a4 = aim * aim * aim * aim, a32 = a4 * a4;
     a32 *= a32; a32 *= a32;
     float a128 = a32 * a32 * a32 * a32;
-    light += mix(uSkyTint, vec3(1.0), 0.7) * iceThrough(0.10 + 1.5 * hangs) * (0.18 * a32 + 0.22 * a128 + 0.20 * a128 * a128 * a128 * a128) * mix(0.30, 1.45, mix(cloudy, rough, side));
+    light += mix(uSkyTint, vec3(1.0), 0.7) * iceThrough(0.10 + 1.9 * hangs) * (0.12 * a32 + 0.26 * a128 + 0.55 * a128 * a128 * a128 * a128) * mix(0.22, 1.35, mix(cloudy, rough, side));
+    // Its heart, right before the disc: nearly white, softened by the ice and uneven with its clouds.
+    float heart = a128 * a128 * a128 * a128; heart *= heart;
+    light += mix(uSkyTint, vec3(1.0), 0.85) * uSurfaceGain * (0.62 * heart * heart + 0.30 * heart) * mix(0.70, 1.15, cloudy);
     // The broken rim, where the side turns under: bright, here and there more.
     float rim = 4.0 * side * (1.0 - side);
     light += sun * vec3(0.85, 0.96, 1.0) * rim * mix(0.10, 0.75, rough * rough) * music;
