@@ -267,8 +267,8 @@ def drawings(native_core):
     brought it, what is made for its frost made as far as ``steps``."""
     opened = []
 
-    def opens():
-        draw, close = _drawing()
+    def opens(size=_SIZE):
+        draw, close = _drawing(size)
         opened.append(close)
         return draw
 
@@ -282,15 +282,15 @@ def drawn(drawings):
     return drawings()
 
 
-def _drawing():
+def _drawing(size=_SIZE):
     from core.settings.default_contract import require_canonical_default
     from rendering.quick.visualizer.native_capture import CaptureIdentity
     from tools._native_snapshot_capture import open_capture
     from ui.studio.extruded_bubble_adapter import ExtrudedBubbleStudioEvaluator
     from ui.studio.native_viewport import studio_presentation, studio_snapshot
 
-    extent = tuple(map(float, _SIZE))
-    capture, presentation = open_capture(*_SIZE), studio_presentation("extruded_bubble", extent, extent, (), dpr=1.0)
+    extent = tuple(map(float, size))
+    capture, presentation = open_capture(*size), studio_presentation("extruded_bubble", extent, extent, (), dpr=1.0)
     evaluator, counter = ExtrudedBubbleStudioEvaluator(), iter(range(1, 1000))
     fixture = evaluator.fixtures()[0].id
     base = {**dict(require_canonical_default("widgets.spotify_visualizer")), _P + "ice": True, _P + "bead_chains": (0, 0), _P + "wake_trails": 0.0}
@@ -310,7 +310,7 @@ def _drawing():
         if travel is not None:                                    # how far the stream has come
             state = replace(state, travel=float(travel))
         shown = replace(shown, logical=replace(shown.logical, mode_state=state))
-        return np.asarray(capture.capture(shown, CaptureIdentity("extruded_bubble"), _SIZE, dpr=1.0))[..., :3].astype(int)
+        return np.asarray(capture.capture(shown, CaptureIdentity("extruded_bubble"), size, dpr=1.0))[..., :3].astype(int)
 
     return draw, capture.close
 
@@ -360,6 +360,31 @@ def test_drawn_the_rime_keeps_to_the_glass_and_no_two_bubbles_show_the_same(draw
     # Two that differ in the thickness of their rime alone, its crystals and its edge the same, differ on less than a third.
     other = drawn(1.0, 4, frost=(0.0, 1.0))
     assert (np.abs(frozen - other).sum(-1)[away < 0.8] > 24).mean() > 0.45
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_deep_in_a_large_balls_bowl_water_still_shows_between_the_twigs(drawings):
+    """Far behind its edge a tall bowl is twigs with water between them, not one sheet; a small ball's is closed as ever, and
+    neither is bare."""
+    draw, light = drawings((1280, 720)), [0.0, 0.7, -1.0, 0.0, -0.7, 1.0]                  # the sun behind it: the bowl is turned to the eye
+    scene = {"frost": (0.0, 1.0), "light_type": "Sunlit Surface", "light_fixed": True, "light_direction": light}
+
+    def water(sphere, who):
+        """The share of the deep of the bowl that is the same whatever the rime's colour: no ice stands there."""
+        x, y, _radius = _disc(draw(0.0, who, sphere=sphere, **scene), draw(0.0, None, **scene))
+        ball = np.stack([x, -y, np.sqrt(np.maximum(1.0 - x * x - y * y, 0.0))], -1)
+        side = _turned(sphere, light_direction=light)
+        assert side[2] > 0.5
+        deep = (np.hypot(x, y) < 0.75) & (np.maximum(ball @ side, ball @ (0.0, -1.0, 0.0)) > math.cos(0.60))
+        pale, dark = (draw(1.0, who, sphere=sphere, rime_colour=[level] * 3 + [255], **scene).sum(-1) for level in (255, 0))
+        ice = (pale - dark)[deep]
+        assert deep.sum() > 100 and np.median(ice) > 60
+        return (ice < 0.25 * np.median(ice)).mean()
+
+    for who in (3, 4, 11):
+        opened, closed = (water((0.0, -0.3, 6.0, radius), who) for radius in (1.3, 0.25))
+        assert 0.02 < opened < 0.40 and closed < 0.01, (who, opened, closed)
 
 
 def _reached(mask, start):
