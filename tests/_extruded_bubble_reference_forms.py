@@ -136,11 +136,11 @@ def advance_clusters(self, steering, meander, group_drift, t, direction, across,
         self._place_cluster(c, members)
 
 
-def wakes(self, dt, share):
+def wakes(self, dt, share, tails=0.0):
     field = self._wake_field
     field.flow(dt, self._motion_phase)
-    if share != self._wake_share:
-        self._wake_share, self._wake_chosen = share, {}
+    if (share, tails) != self._wake_share:
+        self._wake_share, self._wake_chosen = (share, tails), {}
     current = {}
     chosen_by_ident, retiring = self._wake_chosen, self._wake_retiring
     for b in self._bubbles:
@@ -148,7 +148,7 @@ def wakes(self, dt, share):
             ident, head = b.ident, (b.x, b.y, b.z)
             chosen = chosen_by_ident.get(ident)
             if chosen is None:
-                chosen = chosen_by_ident[ident] = wake_trails(ident, share)
+                chosen = chosen_by_ident[ident] = wake_trails(ident, max(share, tails))
             trailing = ident in field
             if chosen and trailing and ident in retiring:
                 field.remove(ident)
@@ -161,7 +161,7 @@ def wakes(self, dt, share):
             if trailing:
                 field.follow(ident, head, b.visual_radius, dt, max(4.0 * b.radius, 0.1 * sim.WORLD_UNIT))
                 current[ident] = (b.x, b.y, b.z, b.visual_radius, ident, -1.0, b.alpha, b.radius,
-                                  1.0, *field.record(ident, head))
+                                  float(wake_trails(ident, share)), *field.record(ident, head))
             else:
                 current[ident] = (b.x, b.y, b.z, b.visual_radius, ident, -1.0, b.alpha, b.radius,
                                   *sim._NO_WAKE_PATH)
@@ -201,7 +201,7 @@ def snapshot(self, direction, speed, controls, dt):
                                       self._flash, direction, speed, self._drift_shown, self._emission,
                                       self._breath.sustain,
                                       self._travel, self._rays, self._shimmer, self._motion_phase,
-                                      self._wakes(dt, controls.wake_trails), self._passage, self._chain_activity,
+                                      self._wakes(dt, controls.wake_trails, controls.soft_tails), self._passage, self._chain_activity,
                                       self._drift_log.families, self._drift_log.steps,
                                       chain_drive=self._chain_drive, particle_travel=self._particle_travel,
                                       microbubble_travel=self._microbubble_travel)

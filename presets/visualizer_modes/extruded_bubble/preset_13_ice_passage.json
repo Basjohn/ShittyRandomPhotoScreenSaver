@@ -67,6 +67,7 @@
         "extruded_bubble_stream_wander": 0.4,
         "extruded_bubble_wake_trails": 0.4,
         "extruded_bubble_trail_opacity": 0.15,
+        "extruded_bubble_soft_tails": 0.65,
         "extruded_bubble_wake_tint": 1.0,
         "extruded_bubble_doublets": 0.0,
         "extruded_bubble_size_variety": 1.0,

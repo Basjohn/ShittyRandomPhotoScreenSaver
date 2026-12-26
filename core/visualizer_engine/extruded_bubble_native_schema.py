@@ -427,7 +427,7 @@ from core.visualizer_engine.native_schema import (  # noqa: E402
 from core.visualizer_engine.packet_abi import MODE_CODES  # noqa: E402
 
 MODE_ID = "extruded_bubble"
-VERSION = 14
+VERSION = 15
 SCHEMA_ID = native_schema_id(MODE_CODES[MODE_ID], VERSION)
 #: The most an int member's u32 field holds (the core fills an int only under a range rule within int32).
 INT_LIMIT = 2147483647
@@ -448,13 +448,13 @@ def _capacities() -> dict[str, int]:
 
     return {"shells": _rows_of_either(MAX_BUBBLES, SHELL_FLOATS, SHELL_ICE), "clusters": _rows_of_either(MAX_BUBBLES // 2, CLUSTER_FLOATS, CLUSTER_ICE),
             "proxies": MAX_BUBBLES * PROXY_FLOATS, "wakes": MAX_BUBBLES * 2 * WAKE_STRIDE, "lantern_glass": 4 * LANTERN_GLASS,
-            "ice_wakes": MAX_BUBBLES * ICE_WAKE_FLOATS}
+            "ice_wakes": MAX_BUBBLES * ICE_WAKE_FLOATS, "soft_tails": MAX_BUBBLES * 2 * WAKE_STRIDE}
 
 
 CAPACITIES = _capacities()
 #: The float streams, in the program's order (``extruded_bubble_program.INSTANCE_STREAMS``, ``wakes``, the bubbles the
-#: lanterns go round and those that leave ice dust).
-INSTANCE_STREAM_NAMES = ("shells", "clusters", "proxies", "wakes", "lantern_glass", "ice_wakes")
+#: lanterns go round, those that leave ice dust and those with a soft tail).
+INSTANCE_STREAM_NAMES = ("shells", "clusters", "proxies", "wakes", "lantern_glass", "ice_wakes", "soft_tails")
 
 
 def field_kind(glsl_type: str, numbers: int) -> tuple[str, int]:
@@ -490,7 +490,7 @@ STREAM_ENTRIES: tuple[tuple[str, str, int], ...] = tuple(
     (name, "f32", CAPACITIES[name]) for name in INSTANCE_STREAM_NAMES)
 COUNT_ENTRIES: tuple[tuple[str, str, int], ...] = (
     *((f"{name}_floats", "u32", 1) for name in INSTANCE_STREAM_NAMES),
-    ("speck_count", "u32", 1), ("bead_instances", "u32", 1), ("trail_instances", "u32", 1), ("near_layer", "u32", 1),
+    ("speck_count", "u32", 1), ("bead_instances", "u32", 1), ("trail_instances", "u32", 1), ("soft_tail_instances", "u32", 1), ("near_layer", "u32", 1),
     ("kelp_layout", "u32", 1), ("frost_step", "u32", 1), ("ice_wake_grains", "u32", 1), *((name, "f64x4", 1) for name in _scene_fields()),
     *((f"{family}_{member}", kind, 1) for family in FAMILIES
       for member, kind in (("capacity", "u32"), ("out_offset", "u32"), ("carry", "f64"), ("groups", "u32"))),

@@ -256,6 +256,7 @@
                 ],
                 "extruded_bubble_small_size": 0.95,
                 "extruded_bubble_smoothing": 0.5,
+                "extruded_bubble_soft_tails": 0.0,
                 "extruded_bubble_softness": 0.1,
                 "extruded_bubble_sparkle": 1.5,
                 "extruded_bubble_stream_direction": [

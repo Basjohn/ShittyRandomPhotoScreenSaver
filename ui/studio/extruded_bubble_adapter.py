@@ -55,7 +55,7 @@ LAYOUT = Layout(PREFIX, (
             "large_bubbles", "mid_bubbles", "large_size", "small_size", "size_variety", "doublets", "bubble_spread")),
         Panel("Beads & Wakes", "strand", "Chains and trails", (
             "bead_chains", "bead_size", "bead_scatter", "wake_trails", "trail_opacity",
-            "wake_tint")),
+            "soft_tails", "wake_tint")),
         Panel("Collision", "grid", "Fuse, pop, bounce", ("collision", "collision_scope")))),
     Page("stream", "Stream", "flow",
          "The stream that carries the bubbles: its speed, the particles' and microbubbles', its lanes, and how each "
@@ -102,9 +102,9 @@ LAYOUT = Layout(PREFIX, (
             "lanterns_on_glass", "lanterns_reach", "lanterns_in_water")),
         Panel("Colours", "colour", "Voice, bass and highs", (
             "lanterns_voice_colour", "lanterns_bass_colour", "lanterns_highs_colour", "lanterns_hold_colours")))),
-    Page("ice", "Ice", "sparkle",
+    Page("ice", "Ice", "snowflake",
          "Frost on the bubbles, on the side away from the light, growing with the music; the ice on the water above, and the lumps that drift by.", (
-        Panel("Frost", "sparkle", "Rime on the glass", (
+        Panel("Frost", "snowflake", "Rime on the glass", (
             "ice", "frost", "freeze_speed", "rime_sparkle", "rime_colour")),
         Panel("Floating Ice", "cloud", "Floes on the surface, lumps in the water", (
             "ice_sheet", "ice_chunks", "chunk_rotation", "ice_dust")))),
