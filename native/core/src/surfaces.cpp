@@ -1,4 +1,5 @@
 #include "surfaces.h"
+#include "backdrop.h"
 #include "frame_work.h"
 #include "gl_sampler_state.h"
 
