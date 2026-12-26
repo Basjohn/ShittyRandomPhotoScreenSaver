@@ -178,55 +178,11 @@ def test_a_scene_that_is_drawing_follows_its_quality_features(qt_app, tmp_path, 
     monkeypatch.setattr(graphics_abilities, "ability_unmet_reason", lambda *_args, **_kwargs: "")
     manager = _manager(tmp_path, "followed")
     chosen = {}
-    if within := QUALITY_FEATURES[feature].within:                 # one that stands within another's choice needs that choice
-        manager.set(f"scene3d.{scene3d_feature_key(mode, within[0])}", within[1])
     for value in QUALITY_FEATURES[feature].choices if QUALITY_FEATURES[feature].kind == "method" else ("Off", "On"):
         manager.set(f"scene3d.{scene3d_feature_key(mode, feature)}", value)
         snapshot = SimpleNamespace(logical=SimpleNamespace(mode_state=_drawn_in_the_studio(mode, manager)))
         chosen[value] = GENERIC_MODE_SCENE_VARIANTS.get(mode, lambda _snapshot: None)(snapshot)
     assert len(set(chosen.values())) == len(chosen), chosen
-
-
-def test_a_feature_within_anothers_choice_counts_only_there_and_keeps_its_own(monkeypatch):
-    """DLSS's model stands within Render Method's DLSS: under another method it resolves to its default, whatever is stored, and
-    the stored choice draws again when DLSS does."""
-    from core.settings import graphics_abilities
-
-    monkeypatch.setattr(graphics_abilities, "ability_unmet_reason", lambda *_args, **_kwargs: "")
-    within = [(mode, feature) for mode, feature in _members() if QUALITY_FEATURES[feature].within]
-    assert within
-    for mode, feature in within:
-        (parent, wanted), choices = QUALITY_FEATURES[feature].within, QUALITY_FEATURES[feature].choices
-        assert (mode, parent) in _members() and wanted in QUALITY_FEATURES[parent].choices
-        for other in QUALITY_FEATURES[parent].choices:
-            section = {scene3d_feature_key(mode, parent): other, scene3d_feature_key(mode, feature): choices[-1]}
-            assert resolve_method_feature(section, mode, feature) == (choices[-1] if other == wanted else choices[0])
-        assert resolve_method_feature({scene3d_feature_key(mode, parent): wanted}, mode, feature) == choices[0]      # nothing stored yet
-
-
-@pytest.mark.parametrize("drawn", (_drawn_live, _drawn_in_the_studio))
-@pytest.mark.parametrize("mode", [mode for mode, feature in _members() if feature == "dlss_model"])
-def test_the_stored_dlss_model_reaches_the_step_that_is_drawn_live(qt_app, tmp_path, monkeypatch, mode, drawn):
-    from core.settings import graphics_abilities
-    from core.settings.scene3d_quality_features import DLSS_MODEL_LETTERS
-    from engine import display_manager
-    from rendering.quick.visualizer.native_route import GENERIC_MODE_PROGRAM_VARIANTS
-
-    monkeypatch.setattr(graphics_abilities, "ability_unmet_reason", lambda *_args, **_kwargs: "")
-    monkeypatch.setattr(display_manager, "_prepare_upscalers", lambda _section: None)
-    manager, (choose, build) = _manager(tmp_path, "model"), GENERIC_MODE_PROGRAM_VARIANTS[mode]
-
-    def step(method, model=None):
-        manager.set(f"scene3d.{scene3d_feature_key(mode, 'render_method')}", method)
-        if model:
-            manager.set(f"scene3d.{scene3d_feature_key(mode, 'dlss_model')}", model)
-        passes = build(choose(SimpleNamespace(logical=SimpleNamespace(mode_state=drawn(mode, manager)))))["passes"]
-        return next((one.declaration() for one in passes if hasattr(one, "jitter_sign")), None)
-
-    assert step("DLSS")["model"] == DLSS_MODEL_LETTERS[QUALITY_FEATURES["dlss_model"].choices[0]] != ""        # nobody chose one
-    for model, letter in DLSS_MODEL_LETTERS.items():
-        assert step("DLSS", model).get("model", "") == letter, model                                       # unnamed: the library's own
-    assert step("FSR")["upscale"] == "fsr" and "model" not in step("FSR") and step("Native") is None
 
 
 def test_a_features_default_lives_in_the_registry_and_no_tier_reads_custom():
@@ -554,41 +510,6 @@ def test_the_model_dlss_draws_with_is_said_once_and_a_missing_one_by_name(monkey
     assert level == "INFO" and "model K" in line
     (level, line), = said("e", "k")                               # one it no longer has
     assert level == "WARNING" and "model K" in line and "model E" in line
-
-
-@pytest.mark.parametrize("mode", [mode for mode, feature in _members() if feature == "dlss_model"])
-def test_the_card_shows_dlss_model_while_dlss_draws_and_keeps_the_choice(qt_app, tmp_path, monkeypatch, mode):
-    from core.settings import graphics_abilities
-    from ui.tabs.scene3d_quality_card import mode_card
-
-    monkeypatch.setattr(graphics_abilities, "_run_abilities",
-                        lambda: frozenset((graphics_abilities.VULKAN, *graphics_abilities.UPSCALERS)))
-    manager = _manager(tmp_path, "model_card")
-    card = mode_card(manager, mode)
-    method, model = (scene3d_feature_key(mode, feature) for feature in ("render_method", "dlss_model"))
-    row, methods = card._feature_controls[model], card._feature_controls[method]
-    label = card._feature_rows[model][0]
-
-    def shown():
-        assert row.isHidden() is label.isHidden()
-        return not row.isHidden()
-
-    try:
-        assert label.text() == "DLSS Model:" and row.labels() == QUALITY_FEATURES["dlss_model"].choices
-        assert not shown()                                          # Native
-        methods._choose(methods.values().index("DLSS"))
-        assert shown() and row.value() == "Light"
-        row._choose(row.values().index("Transformer"))
-        assert manager.get(f"scene3d.{model}") == "Transformer"
-        methods._choose(methods.values().index("FSR"))
-        assert not shown() and manager.get(f"scene3d.{model}") == "Transformer"
-        methods._choose(methods.values().index("DLSS"))
-        assert shown() and row.value() == "Transformer"
-        monkeypatch.setattr(graphics_abilities, "_run_abilities", lambda: frozenset((graphics_abilities.VULKAN,)))
-        card.load_from_settings()
-        assert not shown()                                          # a run that draws Native in DLSS's place
-    finally:
-        card.deleteLater()
 
 
 def test_the_card_disables_dlss_with_its_reason_where_the_run_lacks_it(qt_app, tmp_path, monkeypatch):

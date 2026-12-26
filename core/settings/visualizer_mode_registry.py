@@ -508,8 +508,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         quality_features=(('vrs', 'the light shafts shaded in 2x2 blocks, the backdrop and the rock two pixels'
                                   ' wide; the glass, kelp leaves and stems, specks and trails at full rate'),
                           ('render_method', 'DLSS or FSR: the opaque scene (kelp, backdrop, terrain) drawn at two thirds'
-                                            ' and upscaled; the specks, glass and near layer at full size'),
-                          ('dlss_model', 'what brings the opaque scene to the full size')),
+                                            ' and upscaled; the specks, glass and near layer at full size')),
         # A volume, not a landscape: pan keeps its centre in view at every zoom.
         scene_pan_envelope=(0.50, 0.50, 0.50, 0.15, 0.85),
         scene_transform_settings=("extruded_bubble_scene_scale", "extruded_bubble_scene_pan_x",
@@ -589,8 +588,7 @@ _ALL_DESCRIPTORS: tuple[VisualizerModeDescriptor, ...] = (
         quality_features=(('vrs', 'the street and its water shaded two pixels wide; what is near and dry, leaves, falling'
                                   ' and thrown water at full rate'),
                           ('render_method', 'DLSS or FSR: the street with the water on it drawn at two thirds and'
-                                            ' upscaled; leaves, falling and thrown water at full size'),
-                          ('dlss_model', 'what brings the street and its water to the full size')),
+                                            ' upscaled; leaves, falling and thrown water at full size'),),
         # The pan's envelope is ``concrete_rain_camera.PAN_LIMIT`` to each side.
         scene_pan_envelope=(0.5, 0.5, 0.5, 0.4, 0.6),
         scene_transform_settings=("concrete_rain_scene_scale", "concrete_rain_scene_pan_x", "concrete_rain_scene_pan_y"),

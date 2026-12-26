@@ -617,10 +617,10 @@ def test_the_render_method_reaches_the_program_from_the_presentation_and_changes
 
     native = _snapshot(parameters("Native"))
     assert "scene3d_render_method" not in parameters("Native")
-    assert variant_of(native) == (NAMES[0], None, False, "") and settings(native, {}) == {}
+    assert variant_of(native) == (NAMES[0], None, False) and settings(native, {}) == {}
     for method, step in (("DLSS", "dlss"), ("FSR", "fsr")):
         seen = _snapshot(parameters(method))
-        assert variant_of(seen)[:3] == (NAMES[0], step, False) and bool(variant_of(seen)[3]) is (step == "dlss")
+        assert variant_of(seen) == (NAMES[0], step, False)
         lens = settings(seen, {})["u_street_lens"]
         assert len(lens) == 16 and lens[15] == 0.0 and lens[5] > 0.0                       # a perspective, rows up
         assert record_values(seen, KeptStreet()) == record_values(native, KeptStreet())
@@ -691,7 +691,7 @@ def test_a_street_is_a_program_of_its_own_and_only_the_same_texts_share_a_pack()
     from rendering.native.concrete_rain_shaders import packs, shader_files, source_name
     from rendering.native.concrete_rain_values import variant_of
 
-    assert [variant_of(_snapshot(_parameters(concrete_rain_street=name))) for name in NAMES] == [(name, None, False, "") for name in NAMES]
+    assert [variant_of(_snapshot(_parameters(concrete_rain_street=name))) for name in NAMES] == [(name, None, False) for name in NAMES]
     texts = {name: program.texts(name) for name in NAMES}
     for pack in program.PACKS:
         drawn = [name for name in NAMES if pack in program.pack_names(name)]

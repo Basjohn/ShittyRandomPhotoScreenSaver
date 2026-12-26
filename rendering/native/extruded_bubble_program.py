@@ -353,7 +353,7 @@ SHADING_RATES = {"shafts": "2x2", "backdrop": "2x1", "kelp_rock": "2x1"}
 def program(variant: tuple) -> dict:
     """The program for ``variant`` (``variant_of``: the scene's samples, the Kelp Habitat drawn, the bubbles clear;
     "lanterns" while Abyssal Lanterns swim there, a trailing True while VRS is on, a trailing "upscale" while the
-    whole-scene upscale is on, and after it "fsr" while FSR draws it, or "model:<letter>" while DLSS does with a named model)."""
+    whole-scene upscale is on, and "fsr" after it while FSR draws it, not DLSS)."""
     from rendering.gl_programs.extruded_bubble_program import TRAIL_SEGMENTS
     from rendering.gl_programs.extruded_bubble_shade_glsl import EB_FRAME_EDGE_SIZE
     from rendering.native.extruded_bubble_shaders import PROBE_DEEPEST, pack
@@ -365,10 +365,7 @@ def program(variant: tuple) -> dict:
 
     samples, habitat, clear, *flags = variant
     # The sunlit shelf (N4.h): its shadow ("map" or "none"), None on any other ground.
-    def named(what: str) -> str | None:
-        return next((flag.partition(":")[2] for flag in flags if isinstance(flag, str) and flag.startswith(what)), None)
-
-    shelf = named("shelf:")
+    shelf = next((flag.partition(":")[2] for flag in flags if isinstance(flag, str) and flag.startswith("shelf:")), None)
     grid = habitat and shelf is None
     water = "" if not habitat else "kelp_" if shelf is None else "shelf_"      # whose way its surface goes
     vrs = any(flag is True for flag in flags)
@@ -468,7 +465,7 @@ def program(variant: tuple) -> dict:
                         samplers=(shafts, *sheeted), depth_test="less" if habitat or bodies else None, shading_rate=rate("backdrop")),
                *lumps,
                *(_upscale_passes(qsb, replace, linear, "fsr" if "fsr" in flags else "dlss",
-                                 None if not habitat else "kelp" if shelf is None else "shelf", named("model:") or "",
+                                 None if not habitat else "kelp" if shelf is None else "shelf",
                                  floes=bool(bodies), lumps=bool(lumps)) if upscale else ()),
                ModePass("specks", qsb("eb_specks.frag"), light, target=card,
                         outputs=(PassOutput(True, light), PassOutput(True, light)),
@@ -600,14 +597,13 @@ def variant_of(snapshot: Any) -> tuple:
     # Box 2.3: the 3D Quality VRS toggle appends True only while on, so the full-rate variant is today's exactly (L).
     variant = (*base, True) if bool(parameters.get("scene3d_vrs", False)) else base
     # The whole-scene upscale (extruded_bubble_upscale) appends "upscale" only while on, and "fsr" after it while FSR
-    # draws it, or the model DLSS is to draw with: the same rule.
-    from rendering.native.extruded_bubble_upscale import upscale_method, upscale_model
+    # draws it (DLSS's program is the one before FSR, to the byte): the same rule.
+    from rendering.native.extruded_bubble_upscale import upscale_method
 
     method = upscale_method(parameters)
     if method is None:
         return variant
-    model = upscale_model(parameters)
-    return (*variant, "upscale", *(("fsr",) if method == "fsr" else (f"model:{model}",) if model else ()))
+    return (*variant, "upscale", "fsr") if method == "fsr" else (*variant, "upscale")
 
 
 def target_sizes(snapshot: Any, settings: dict | None = None) -> dict:
@@ -655,13 +651,13 @@ def _lump_motion(qsb, replace, target: str) -> ModePass:
                     geometry=PassGeometry(qsb("eb_lumps_move.vert"), topology="triangle_strip", vertices=4, instances=LUMPS))
 
 
-def _upscale_passes(qsb, replace, linear, method: str, ground: str | None = None, model: str = "", *, floes: bool = False, lumps: bool = False) -> tuple:
+def _upscale_passes(qsb, replace, linear, method: str, ground: str | None = None, *, floes: bool = False, lumps: bool = False) -> tuple:
     """The whole-scene upscale's steps after the opaque scene (P2.2, P2.3): the camera's motion from the scene's depth,
     the lift (the glow's emission bilinearly, it is soft, and the card's depth from the scene's at its unjittered
     places, so the specks and the glass test against the kelp), then DLSS Quality (or FSR Quality, P4: ``method``)
     writes the card's colour. ``ground``: the kelp that stands in the scene ("kelp", "shelf"), whose own motion goes over
     the camera's; None without it. ``floes``, ``lumps``: whether ice hangs under the surface and drifts in the water, each
-    with a motion of its own. ``model``: DLSS's, by its letter."""
+    with a motion of its own."""
     from rendering.native.extruded_bubble_upscale import CAMERA, MOTION, UPSCALED, jitter_members
     from rendering.native.mode import ModePass, PassGeometry, PassOutput, PassSampler, UpscaleStep
 
@@ -679,4 +675,4 @@ def _upscale_passes(qsb, replace, linear, method: str, ground: str | None = None
                                PassSampler("uEmission", f"{SCENE}.emission", **linear), depth)),
             UpscaleStep(f"scene_{method}", f"{SCENE}.colour", f"{SCENE}.depth", f"{MOTION}.colour",
                         f"{UPSCALED}.colour", jitter=jitter_members(), method=method,
-                        camera=CAMERA if method == "fsr" else "", model=model))
+                        camera=CAMERA if method == "fsr" else ""))

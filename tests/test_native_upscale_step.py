@@ -105,10 +105,13 @@ def test_the_fsr_variant_parses_with_its_camera(core):
 def test_a_model_is_named_by_its_letter_and_another_one_is_made_at_once(core, on_variant):
     """Any letter is admitted: whether the library still has that model is its own matter, and one it lacks refuses nothing. A
     change of it waits for no settling, as a resize's does: the card's size is what it was."""
+    from rendering.native.mode import DLSS_MODEL
+
     declared, packs = on_variant
-    assert "model" not in _step(declared)
+    assert _step(declared)["model"] == DLSS_MODEL                              # every program names the one the app draws with
     for letter in ("", "a", "e", "k", "z"):
         copy = json.loads(json.dumps(declared))
+        _step(copy).pop("model")
         _step(copy).update({"model": letter} if letter else {})
         layout = _layout(core, copy, packs)
         assert next(p for p in layout["passes"] if p["name"] == "scene_dlss")["upscale"]["model"] == letter
@@ -150,7 +153,7 @@ def test_a_step_may_be_the_first_to_write_its_out_only_where_it_writes_all_of_it
     from rendering.native.concrete_rain_values import program
     from rendering.native.mode import program_json
 
-    built = program((NAMES[0], "dlss", True, "e"))
+    built = program((NAMES[0], "dlss", True))
     text, packs = program_json(built["passes"], built["targets"], images=built["images"])
     declared = json.loads(text)
     step = _step(declared)

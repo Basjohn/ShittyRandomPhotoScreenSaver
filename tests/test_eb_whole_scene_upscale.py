@@ -517,32 +517,22 @@ def test_after_a_resize_the_method_reads_the_targets_that_stand(resized_card, na
     assert state["view_generations"] == [stand] * 4, state["view_same_image"]
 
 
-def test_dlss_draws_with_the_model_it_is_asked_for_or_with_its_own(resized_card, native_core, monkeypatch):
-    """The library names the model it made a feature with. Another choice makes another feature at once, with no frame enlarged
-    plainly beyond those while it is made; a model the library has no more (A left it) draws with its own choice."""
-    from core.settings import scene3d_quality_features as features
+def test_dlss_draws_with_the_light_model_or_with_its_own(resized_card, native_core, monkeypatch):
+    """The library names the model it made a feature with: the one the app asks for, and its own choice for a model it has no
+    more (A left it), which refuses nothing and shows the same scene."""
+    from rendering.native import mode
 
-    player, level = resized_card("DLSS")
+    def drawn():
+        _player, level = resized_card("DLSS")
+        state = json.loads(native_core.module.upscale_state())
+        assert not state.get("refused"), state
+        return state["dlss_model"], level(size=CARD)
 
-    def state():
-        return json.loads(native_core.module.upscale_state())
-
-    def chosen(model):
-        before, refused = player.counts(), state().get("refused")
-        player.values["scene3d_dlss_model"] = model
-        _hold(player, CARD, 6)
-        after = player.counts()
-        assert after["made"] == before["made"] + 1 and state().get("refused") == refused, model
-        return state()["dlss_model"], level(size=CARD)
-
-    light = features.DLSS_MODEL_LETTERS["Light"]
-    assert state()["dlss_model"] == {"asked": light, "runs": light}           # nobody chose: the default
-    bright = level(size=CARD)
-    own, shown = chosen("Transformer")
-    assert own["asked"] == "" and own["runs"] not in ("", light) and abs(shown - bright) < 0.1 * bright
-    monkeypatch.setitem(features.DLSS_MODEL_LETTERS, "Light", "a")
-    gone, shown = chosen("Light")
-    assert gone == {"asked": "a", "runs": own["runs"]} and abs(shown - bright) < 0.1 * bright
+    light, bright = drawn()
+    assert light == {"asked": mode.DLSS_MODEL, "runs": mode.DLSS_MODEL}
+    monkeypatch.setattr(mode, "DLSS_MODEL", "a")
+    gone, shown = drawn()
+    assert gone["asked"] == "a" and gone["runs"] not in ("", "a", light["runs"]) and abs(shown - bright) < 0.1 * bright
 
 
 @pytest.mark.parametrize("method", ["DLSS", "FSR"])

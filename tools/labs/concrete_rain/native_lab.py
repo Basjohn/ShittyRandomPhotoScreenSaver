@@ -46,7 +46,6 @@ def main() -> int:
     evidence_media.redirect_output(args, "out", "concrete_rain_lab")
     size = tuple(int(v) for v in args.size.split("x"))
     from core.settings.concrete_rain_streets import HEARD_SAMPLES, HEARD_STEP, STREETS
-    from core.settings.scene3d_quality_features import DLSS_MODEL, DLSS_MODEL_LETTERS
     street = args.place.capitalize()
     HOME = {"u_street_eye": [*STREETS[street].eye, FOCAL[street]], "u_street_aim": [STREETS[street].yaw, STREETS[street].pitch, 0.0, 0.0]}
 
@@ -93,7 +92,7 @@ def main() -> int:
         yaw, pitch, *moved = (float(v) for v in args.view.split(","))
         record["u_street_aim"] = [HOME["u_street_aim"][0] + math.radians(yaw), HOME["u_street_aim"][1] + math.radians(pitch), 0.0, 0.0]
         record["u_street_eye"] = [a + b for a, b in zip(HOME["u_street_eye"], moved)] + [HOME["u_street_eye"][3]]
-    made = rain.program(packs, size, rows, args.method or None, model=DLSS_MODEL_LETTERS[DLSS_MODEL.off] if args.method == "dlss" else "")
+    made = rain.program(packs, size, rows, args.method or None)
     rates = dict(one.split("=") for one in args.rate)
     if rates.keys() - {one.name for one in made["passes"]}:
         ask.error(f"no such pass: {sorted(rates)}")

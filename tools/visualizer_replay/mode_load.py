@@ -68,8 +68,7 @@ def child(args) -> dict:
             resolve_quality_feature({}, mode, "vrs"))
         method = args.render_methods[0]
         quality = {"scene3d_detail": args.details[0], **({"scene3d_vrs": True} if coarse else {}),
-                   **({"scene3d_render_method": method} if method != "Native" else {}),
-                   **({"scene3d_dlss_model": args.dlss_model} if method == "DLSS" else {})}
+                   **({"scene3d_render_method": method} if method != "Native" else {})}
         clip = load_jsonl(ROOT / "logs" / "visualizer_recordings" / f"{args.recording}.jsonl")
         samples, clocks, count, upscaled, stop = [], [], [0], [0], threading.Event()
         eyes = threading.Thread(target=watch_clock, args=(stop, clocks), daemon=True)
@@ -107,7 +106,6 @@ def child(args) -> dict:
 
 
 def main(argv=None) -> int:
-    from core.settings.scene3d_quality_features import DLSS_MODEL
     from rendering.gl_programs.scene3d import SCENE3D_DETAIL_NAMES
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -116,7 +114,6 @@ def main(argv=None) -> int:
     parser.add_argument("--size", default="2560x1440")
     parser.add_argument("--details", nargs="+", default=["High"], choices=SCENE3D_DETAIL_NAMES)
     parser.add_argument("--render-methods", nargs="+", default=["Native"], choices=("Native", "DLSS", "FSR"))
-    parser.add_argument("--dlss-model", default=DLSS_MODEL.off, choices=DLSS_MODEL.choices)
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="a stored setting of the mode, the value as JSON")
     parser.add_argument("--full-rate", action="store_true", help="without Variable Rate Shading")
     parser.add_argument("--seconds", type=float, default=5.0)
@@ -131,7 +128,7 @@ def main(argv=None) -> int:
 
     rows, failed = [], 0
     passed = ["--preset", str(args.preset), "--size", args.size, "--seconds", str(args.seconds),
-              "--recording", args.recording, "--dlss-model", args.dlss_model, *(["--full-rate"] if args.full_rate else []),
+              "--recording", args.recording, *(["--full-rate"] if args.full_rate else []),
               *(part for item in args.set for part in ("--set", item))]
     modes = args.modes or [d.mode_id for d in iter_all_visualizer_mode_descriptors()]
     for mode, detail, method in ((mode, detail, method) for mode in modes for detail in args.details

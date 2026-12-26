@@ -8,8 +8,7 @@ A card holds its **Quality** (a segmented row: the first entry is the level it i
 ``General`` relabelled "Same as All" / "Same as General", then High, Balanced, Performance and KAK, the level this
 graphics card is recommended marked) and, for a mode, **each feature its descriptor admits, drawn by the feature's
 kind** from ``core/settings/scene3d_quality_features.py``: an on/off feature is a switch, a method a segmented row.
-Adding a feature is a registry entry with its kind; the card needs no new code. A feature that stands within another's
-choice (DLSS's model within Render Method's DLSS) has its row only while that choice draws.
+Adding a feature is a registry entry with its kind; the card needs no new code.
 
 A feature never changes the tier, a feature's control shows its own value (a stored ``Auto`` reads as the feature's
 default) and a stored tier that is not a choice (the retired ``Custom``) reads as the inherited level: nothing is
@@ -36,7 +35,6 @@ from core.settings.scene3d_quality import (
 )
 from core.settings.scene3d_quality_features import (
     QUALITY_FEATURES,
-    feature_applies,
     method_choice_unmet_reason,
     resolve_quality_feature,
     scene3d_feature_key,
@@ -85,7 +83,6 @@ class Scene3DQualityCard(QFrame):
         self._features = tuple(features)
         self._feature_controls: dict[str, QWidget] = {}       # scene3d key -> its switch / segmented row
         self._feature_notes: dict[str, QLabel] = {}
-        self._feature_rows: dict[str, tuple[QWidget, ...]] = {}       # scene3d key -> its row's widgets
         self.setFrameShape(QFrame.Shape.NoFrame)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*_MARGINS)
@@ -120,8 +117,8 @@ class Scene3DQualityCard(QFrame):
 
     # ---- construction ---------------------------------------------------------------------
 
-    def _add_row(self, layout: QVBoxLayout, text: str, control: QWidget) -> QLabel:
-        """``text`` in the label column, its control behind it: one line a choice. Returns the label."""
+    def _add_row(self, layout: QVBoxLayout, text: str, control: QWidget) -> None:
+        """``text`` in the label column, its control behind it: one line a choice."""
         row = QHBoxLayout()
         row.setSpacing(0)
         label = QLabel(f"{text}:", self)
@@ -130,7 +127,6 @@ class Scene3DQualityCard(QFrame):
         row.addWidget(label)
         row.addWidget(control, 1)
         layout.addLayout(row)
-        return label
 
     @staticmethod
     def _add_note(layout: QVBoxLayout, note: QLabel) -> None:
@@ -149,17 +145,15 @@ class Scene3DQualityCard(QFrame):
         if feature.kind == "method":
             control: QWidget = SegmentedChoice([(choice, choice) for choice in feature.choices])
             control.value_changed.connect(lambda value, k=key: self._write(k, value))
-            row = (self._add_row(layout, feature.label, control), control)
+            self._add_row(layout, feature.label, control)
         else:
             control = ToggleSwitch(f"{feature.label}:", label_width=_COLUMN)
             control.setAccessibleName(feature.label)
             control.changed.connect(lambda on, k=key: self._write(k, "On" if on else "Off"))
             layout.addWidget(control, 0, Qt.AlignmentFlag.AlignLeft)
-            row = (control,)
         control.setToolTip(tip)
         control.setObjectName(f"scene3d_feature_{key}")
         self._feature_controls[key] = control
-        self._feature_rows[key] = row
         note = QLabel("", self)
         note.setWordWrap(True)
         shared_styles.apply_shared_label_style(note, "INFO_LABEL_STYLE")
@@ -204,8 +198,6 @@ class Scene3DQualityCard(QFrame):
             feature = QUALITY_FEATURES[feature_id]
             control = self._feature_controls[key]
             note = self._feature_notes[key]
-            for widget in self._feature_rows[key] if feature.within else ():
-                widget.setVisible(feature_applies(section, mode, feature_id))
             if feature.kind == "method":
                 stored = section.get(key)
                 shown = stored if stored in feature.choices else feature.choices[0]
