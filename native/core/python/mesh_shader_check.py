@@ -228,7 +228,8 @@ def texts() -> tuple[dict[str, str], dict[str, str]]:
     stored, fielded = HEIGHTS + _place(STORED), FIELD + _place(FIELDED)
     packs = {
         "cells.vert": _vert(_place()), "even.vert": _vert(_place(), "(cell & 1) == 0"), "stored.vert": _vert(stored),
-        "tinted.vert": _vert(BEFORE + _place(more=TINTED)), "apart.vert": _vert(BESIDE + _place(more=TINTED.replace("u_before", "u_beside"))),
+        "tinted.vert": _vert(BEFORE + _place(more=TINTED)),
+        "apart.vert": _vert(BESIDE + _place(more=TINTED.replace("u_before", "u_beside"))),
         "chosen.vert": _vert(BESIDE + _place(), CHOSEN.replace("u_before", "u_beside") % "cell"),
         "fielded.vert": _vert(fielded), "shaded.vert": SHADED_VERT % {"block": _place()},
         "cells.frag": _frag(), "alone.frag": _frag(declares=BLOCK), "stored.frag": _frag(declares=BLOCK + HEIGHTS),
