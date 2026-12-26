@@ -40,6 +40,7 @@ do.
 - [11. Both systems](#11-both-systems)
 - [12. Proof and licences](#12-proof-and-licences)
   - [Damaged files made by chance](#damaged-files-made-by-chance)
+  - [The search that learns](#the-search-that-learns)
 - [13. The resampler and the filters' memory](#13-the-resampler-and-the-filters-memory)
   - [The equalizer](#the-equalizer)
   - [The speakers: one stage, behind the ring](#the-speakers-one-stage-behind-the-ring)
@@ -1203,9 +1204,55 @@ What no file may do, however it is damaged:
 | Loudness where a file holds floats | 256 times, or it is told as a gap at just that frame. Not asked of Monkey's Audio: there they are what went in, and the mixer makes silent what is no sound | |
 | A refusal | says why | |
 
-- [ ] **The search that learns** is the audit's next box: a fuzzer in a workflow of its own, started by hand. The pieces
-  for it stand in `tests/`. `endure` (`support.h`) is the trial of one file: it takes a reader and four places and says
-  in words what was wrong. `mendFlac`, `mendPages` and `withoutChecksums` make checksums right again or take them away.
+### The search that learns
+
+Built `[~]` (audit,
+[E1](../../Audits/Code_Audit_Audio_Core_2026-12-24.md#e1-the-damaged-files-are-the-same-ones-at-every-build), its second
+step). Damage made by chance does not know what it has reached. libFuzzer, a part of clang, does: it keeps every file
+that reaches code no other one has reached, and makes the next ones from those. It searches on GitHub's Linux machines
+only, started by hand ([how](../../Guides/GitHub_Remote_Build.md#the-search-in-damaged-files)); no module build waits
+for it, and no product knows of it.
+
+- **One program for all nine kinds of files** (`tests/search/main.cpp`). In front of a file stand eleven bytes that say
+  where four jumps go and when nobody wants the song any more. The file is opened, 24,000 frames of it are played, after
+  each jump 5,000 more, and then it is measured. The core and every library in it are watched by the memory checker and
+  by the one for what C++ leaves undefined.
+- **It asks for more than "no crash".** All that the table above says, and beside it: a jump gives the sound that was
+  there without it; no more than 512 MB are held at one time; what is measured is a number; and whoever stops the
+  measuring is heard within 100 ms of the program's own time. The jumps of two kinds of songs are not compared: Opus,
+  whose decoder never quite forgets what came before, and one with a gap, because what fades beside a gap depends on the
+  way to it.
+- **It knows where files are easily hurt.** Mostly they are packed sound, in which a change reaches nothing new. So
+  every second change is of one number near a four-letter name or a packet's first byte, to one that is easily
+  forgotten: nought, the highest one, twice as much, the file's own length. Seven of eight times the checksums are made
+  right again behind it (`tests/mend.h`).
+- **It begins with files of our own.** `srpss_audio_tests --starts DIR` writes the good files that `survive` would
+  damage: small ones, of sounds the tests compute, with notes and a picture. No music and nothing of the operator's
+  machine goes to GitHub, not even a name.
+- **What it has learnt stays:** the smallest set of files that reaches everything, some MB for each kind, in GitHub's
+  cache. The next search goes on from there.
+- **Only a file that fails is handed out,** one for each cause, the smallest, with what was wrong in words
+  (`native/audio/search.py` sorts them). `search.py again FILE` asks it once more. When it is mended, the smallest thing
+  that shows the fault is made by a test's generator, and the file itself is thrown away.
+- **Numbers that run over their end inside a library.** Damage makes decoders add and multiply past what a number
+  holds, and their authors let it: the sound is wrong and nothing else. C calls that undefined, so on Linux the
+  libraries are compiled with `-fwrapv`, in the module too, and it means what they think. In our own code it is a fault.
+- **What it does not see:** the engine (joins, devices, the ring), a song's later parts, and what comes behind the first
+  half second of sound that is only reached by reading on.
+
+**The damage by chance stays beside it.** `survive` runs at every build, on Windows too, within seconds and for each
+kind of file the tests can make; it lets the drive fail, which the search does not; and it counts every piece of memory
+that is asked for. The search takes hours of machines and runs on one system.
+
+What the first short searches found (26 December 2026, on our own Linux, three to six minutes for each kind of file,
+600,000 files in all), each mended `[~]` with a test that fails without it. After that nothing more was found. Before
+them faults were planted on purpose in the code of six places, and within a minute each it found five of them.
+
+| Where | What | Mended |
+| --- | --- | --- |
+| FLAC, damaged just in front of sound of another kind (two rips put together) | The song was then as long as the other sound's own count said, often nothing: after a jump back nothing was heard | The length never falls below what has been played |
+| FLAC, a jump in such a file before its end was known | It could land in the other sound | Sound of another kind always lies behind the wanted place |
+| Every format: a song that ends in damage | A second time it ended as if nothing had been wrong, with a click instead of a fade | The reason of the end is kept |
 
 ## 13. The resampler and the filters' memory
 
@@ -1428,7 +1475,7 @@ half used up, raise the number of parts in the workflow; nothing else has to cha
 | 3. The codec | a folder in `src/codecs/`, its maker in `makeCodec` of `src/track.cpp`. Delay, run-up, padding, gaps and fades are the track's work, never the codec's |
 | 4. Outside code | pinned in `libraries.json` with its hash and that of its licence; `"ships": false` if only the tests use it. Its headers stay in the codec's folder (`LIBRARY_HEADERS` in `tests/test_audio_module_build.py`) |
 | 5. The build | the new files in `CMakeLists.txt`; libraries of the tests beside `alac` and `lame` there |
-| 6. Its own tests | `tests/<format>_test.cpp`; `alac_test.cpp` and `wavpack_test.cpp` are the pattern. An encoder makes the file from `makeSound`, then `proveExact` (every sample, the length, forty jumps), `proveGaps`, `proveDamage`, `proveCuts`, `proveLimit` and [`survive`](#damaged-files-made-by-chance) from `tests/support.h`; a container with checksums gives `survive` a function that makes them right again. `AddFileKind` puts the format into every test that holds for all of them; how many there are stands in `join_test.cpp`. The end of `makeSound` is silence in 8 bit, so a last packet of it is hardly longer than its head: where a packet must have a body, take `makeLoud` |
+| 6. Its own tests | `tests/<format>_test.cpp`; `alac_test.cpp` and `wavpack_test.cpp` are the pattern. An encoder makes the file from `makeSound`, then `proveExact` (every sample, the length, forty jumps), `proveGaps`, `proveDamage`, `proveCuts`, `proveLimit` and [`survive`](#damaged-files-made-by-chance) from `tests/support.h`; a container with checksums gives `survive` a function that makes them right again, and `mend` in `tests/mend.h` calls it. For [the search](#the-search-that-learns) the format's name goes into `keepStart` there, into `FORMATS` of `native/audio/search.py` and into the choices of `audio-search.yml`, the test that damages it into `TESTS`. `AddFileKind` puts the format into every test that holds for all of them; how many there are stands in `join_test.cpp`. The end of `makeSound` is silence in 8 bit, so a last packet of it is hardly longer than its head: where a packet must have a body, take `makeLoud` |
 | 7. The second judge | a file per encoder and kind in `judge_files.py`: `"same"` (as FFmpeg and as the original), `"like"` (as FFmpeg, the original is not known), `"cut"` (as FFmpeg up to where the file breaks off), `"published"` (the hash that FFmpeg's project gives, where the pinned FFmpeg is older than what is known), `"frames"` and `"vectors"` (`judge_outside.py`), `"refused"` with the sentence word for word, or a lossy format with its figure in `TOLERANCES`. Files of others are pinned in `tests/outside.json`. `judge.py` unpacks each with the core and with FFmpeg and first proves that it would notice a spoiled one |
 | 8. Controls | one in `controls.json` for each piece whose loss should be noticed: the code word for word, once in its file, and the test that must fail |
 | 9. The pages | the tables in [2](#2-the-decoder-interface) and [12](#12-proof-and-licences), the format table on [page 03](03_PCM_Source_and_Native_Core_Seams_2026-11-09.md#who-does-what-ours-and-the-guest) |

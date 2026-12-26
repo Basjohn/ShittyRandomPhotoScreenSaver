@@ -135,7 +135,14 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       is refused although its frames could say all of it (the lead's decision, 23 Dec). A change of rate inside one song
       leaves a small tick (22 dB below the music from 44.1 to 48 kHz, louder where the rate halves or triples). Read in
       the code, not met in a file: a FLAC cut off exactly behind a whole frame ends without a word; two FLACs without
-      lengths put together, the longer one first, end too early; an odd FLAC is read through once when it is opened.
+      lengths put together, the longer one first, end too early; an odd FLAC is read through once when it is opened; in
+      two FLACs of one kind and exactly the same length put together, a jump before the first one has been played
+      through may land in the second.
+- [ ] **The audio core's tests do not compile with GCC 13 and newer (26 Dec, found in WSL).** Two of its new warnings
+      are wrong about older lines (`Writer::text` in `native/audio/tests/support.h`, called by `makeWav`: "writing 1
+      byte into a region of size 0"; `loudness_test.cpp` 94 and 198: "possibly dangling reference"), and warnings are
+      errors there. The runner has Ubuntu 22.04 with GCC 11, so nothing is broken today. Owner: whoever moves the audio
+      module to a newer Ubuntu.
 - [ ] **The bars hear other frequencies on a device that does not run at 48 kHz (23 Dec, SMP audio core, read in the
       code, not measured).** The capture opens at the device's own rate (`utils/audio_capture.py`), but
       `widgets/spotify_visualizer/bar_computation.py` spreads the bars over the transform's bins by number, so for one

@@ -452,6 +452,26 @@ python tools/github_remote_build.py run --target audio_module --target audio_mod
   (`frozen_build_audit.refuse_player`, both Windows products and the Linux Dashboard) and by name on disk
   (`build_layout.ps1`, both Dashboards).
 
+### The search in damaged files
+
+`.github/workflows/audio-search.yml` lets a fuzzer look for files that the core cannot bear
+([design](../Future_Work/ShittyMusicPlayer/06_Audio_Core_Design.md#the-search-that-learns)). It builds nothing that is
+shipped, belongs to no target of `github_remote_build.py`, and is started by hand, best before the ABI of the core is
+built for a product. GitHub starts it only once the workflow's file is on `main`:
+
+```text
+gh workflow run audio-search.yml --ref main -f commit=FULL_SHA -f kind=all -f minutes=20
+```
+
+- **`kind`** is `all` or one of `pcm`, `flac`, `mp3`, `opus`, `vorbis`, `alac`, `wavpack`, `aac` and `ape`; `minutes` (1
+  to 45) counts for each. One machine builds, then one searches in each kind: about four hours of machine time for all
+  of them at 20 minutes, which cost nothing for a public repository, and half an hour by the clock.
+- **Red means that a file was found.** Its machine's log names the cause, and the artifact `failing-KIND` (30 days) has
+  a folder for each cause: `file`, and `what.txt` with the words and the way there. In a searched build on a Linux with
+  clang `python native/audio/search.py again FILE --build-dir DIR` asks it again.
+- **What was learnt** stays in GitHub's cache under `audio-search-KIND-…`, and the next run goes on from the newest. A
+  cache that nobody asks for in seven days is thrown away; then the search begins anew with the tests' own files.
+
 ## Limitations
 
 - GitHub builds pushed commits only. Uncommitted work needs a commit and push first (the operator's local build covers
