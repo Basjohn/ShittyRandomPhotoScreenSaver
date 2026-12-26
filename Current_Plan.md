@@ -180,7 +180,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
        preset 13 and in main as a checkpoint** (operator, 26 Dec: generally good). **The ice ends with what is at work
        now** (operator, 27 Dec: "let it finish what it's done now, merge it in and correct any real problems or blatant
        performance issues, otherwise cap it"): [drift, ice that grows on the way, the
-       dissolve](Docs/Tasks/Design/N6_8_Frost.md#what-comes-next-on-top-of-the-checkpoint), then the merge and its real
+       dissolve](Docs/Tasks/Design/N6_8_Frost.md#what-comes-next-on-top-of-the-checkpoint) and a switch for the leading
+       bubble (operator, 27 Dec), then the merge and its real
        faults. The floes' light is closed. The rest is
        [deferred](Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026). The least it may look like is
        `f6_own_12`, in `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_light_everywhere`; pictures and
