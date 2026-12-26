@@ -188,8 +188,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     core is to be improved and refined, "the whole reason we built the native cores"). Each change is built when it is
     ready and waits for no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
     1. [x] [Steps 2 to 6](Docs/Tasks/NativeCoreOneBuild.md): in main since 26 Dec (ABI 90 and 91).
-    2. [ ] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
-           preparation needs. The design's second audit is answered (26 Dec).
+    2. [x] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
+           preparation needs (ABI 92, 26 Dec: a cold first start of Rain Slick holds the window 49 ms, before 335).
+           First in line now: [ ] what its audit asks before the first list, one small change of the core, on the same
+           page.
     3. [ ] The count of what a frame does (the [drawing core's
        audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), 6), and what it proves: a transition's frame no longer
        checks its whole program (7, with 14's first cut).

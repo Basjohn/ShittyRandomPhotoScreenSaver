@@ -288,16 +288,16 @@ round is a core before this step with its own tree, `compute_pass_check.py` copi
 
 Built as ABI 92 on 26 December and read, audited and proved on the card the same day.
 
-- [~] **Mesh pipelines are made ahead, for any mesh pass.** The Waveform's stones were compiled in the window's frame:
+- [x] **Mesh pipelines are made ahead, for any mesh pass.** The Waveform's stones were compiled in the window's frame:
   no recipe for them reached the compile threads. One frame of 378 ms with a shader new to the driver, 1.5 ms with a
   known one ([found with R-314](SideDefects.md)). A mesh pass's state is now a recipe like any other's
   (`pipeline_recipe.h`), so it is primed beside the others. (The core's cache stays out: QRhi has no public way to share
   its own, and a driver that knows the shader answers in 1.5 ms.) The [ice crystals](Design/N6_8_Crystals.md) are its
   next user.
-- [~] **The six points of the [design of shaders that prepare
+- [x] **The six points of the [design of shaders that prepare
   themselves](Design/Shader_Preparation.md#what-the-core-gives),** each with its control. Where the core differs from
   the design's words, [the design says so](Design/Shader_Preparation.md#where-the-core-differs-from-these-words).
-- [~] **What it replaces is gone:** the test probe in the core with its check script, and `tools/pack_salt.py`, whose
+- [x] **What it replaces is gone:** the test probe in the core with its check script, and `tools/pack_salt.py`, whose
   salt changed the shaders' names and did not reach the core's own. `tools/d1_run.py --salt` asks the door instead.
 
 **Proof without a card:** `tests/test_native_core_pipelines.py` and the lists in `tests/test_native_core_jobs.py`.

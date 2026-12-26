@@ -201,7 +201,10 @@ driver.
 
 ## Steps
 
-- [~] The core's six, with step 7, each with its control. Built, ABI 92; open until the lead has proved it on a card.
+- [x] The core's six, with step 7, each with its control (ABI 92, in main since 26 December).
+- [ ] [What its audit
+  asks](../NativeCoreOneBuild.md#step-7-mesh-pipelines-are-made-ahead-and-the-core-notes-and-remakes-its-pipelines) of
+  the core before the first list is handed over.
 - [ ] The two lists and their one owner: read, joined, written, a changed head, an entry without its shader, a wrong
   mark. An index from a shader's hash to its pack, made where the packs are baked; what is in no pack the core finds
   itself. No graphics in its tests.
