@@ -99,6 +99,7 @@ private:
     bool releaseAll(QRhi *rhi, bool outsideFrame, const QString &reason);
     void releaseLoadAndTimer(QRhi *rhi, bool outsideFrame);
     void disconnectEdges();
+    void dropPhaseConnections();
     void setError(const QString &error);
     // N3.6: the window's frame edge now (the stamp of a raw object retired at it); -1 before connectTo.
     qint64 windowEdge() const;
@@ -117,8 +118,9 @@ private:
     std::shared_ptr<WindowSurfaces> m_surfaces; // the window's composited surfaces (set once, at connectTo)
     QMetaObject::Connection m_beforeRendering;
     QMetaObject::Connection m_invalidated;
-    // ABI 81: the window (set at connectTo) and the phase stamps' connections while stamping is on; beforeRendering's
-    // stamp is taken by onBeforeRendering itself (its connection is the first on that signal).
+    // ABI 81: the window (set at connectTo) and the phase stamps' connections while stamping is on (under m_mutex: the
+    // GUI thread makes them, the render thread's detach may drop them); beforeRendering's stamp is taken by
+    // onBeforeRendering itself (its connection is the first on that signal).
     QPointer<QQuickWindow> m_window;
     QList<QMetaObject::Connection> m_phaseConnections;
     QAtomicInteger<int> m_stampPhases { 0 };

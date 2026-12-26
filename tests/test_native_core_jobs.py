@@ -381,6 +381,24 @@ def test_a_job_thread_that_cannot_start_fails_the_service_closed(core):
 
 
 @needs_module
+def test_a_job_thread_that_cannot_start_gives_the_waiting_units_back(core):
+    """The failed start closes the service for the prime threads too: a unit none of them has taken yet goes back to its
+    content, which creates it in the frame at once. It stayed pending before, and the content waited 15 s for it."""
+    result = _run(core, [
+        {"op": "prime_threads", "count": 2},
+        {"op": "hold_primes"},
+        {"op": "submit_primes", "name": "scene", "units": 4},
+        {"op": "wait_entered", "count": 2},
+        {"op": "fail_thread_start"},
+        {"op": "submit", "name": "photo"},
+    ])
+    assert _step(result, 3)["primes"]["scene"] == [RUNNING, RUNNING, PENDING, PENDING]
+    assert _final(result)["submitted"] is False
+    assert _final(result)["primes"]["scene"] == [RUNNING, RUNNING, ABANDONED, ABANDONED]
+    assert result["final_stop"]["thread_started"] is True      # it was tried; the two units under way end with the stop
+
+
+@needs_module
 def test_the_state_reads_only_the_running_jobs_constant_fields(core):
     # Audit N38 L2: while the job thread may be writing a job's error, times and output, another thread's state reads
     # its constant fields and its atomic state only.

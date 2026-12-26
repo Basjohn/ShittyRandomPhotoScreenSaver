@@ -11,6 +11,7 @@ import weakref
 import pytest
 
 from tests.test_live_check_settings_session import MS, _cycle, _events
+from tests.test_settings_chosen_visualizer_two_owners import opened, profile  # noqa: F401  (fixtures)
 from tools import live_check_settings_edits as edits
 from tools.live_check_settings_session import (
     SettingsSessionDriver, analyse_settings_session, parse_settings_session,
@@ -488,14 +489,15 @@ def test_a_mode_edit_passes_only_when_the_renewed_owner_runs_the_new_mode(runnin
     assert _statuses(_analyse([cycle], "close-apply", edit="mode"))["close"] == status
 
 
-def _pill_cycle(index, *, stored, chosen, view=None, preset_row=1, stored_preset=1, running=None,
+def _pill_cycle(index, *, stored, chosen, view=None, preset_row=1, stored_preset=1, running=None, looked=True, outstanding=(),
                 before=(1, [10.0, 20.0, 300.0, 60.0]), after=(1, [10.0, 20.0, 300.0, 60.0])):
-    """A ``modepill`` cycle: the visit's entry view over the stored mode, the pill's choice, the renewed owner and the
-    Visualizer's display and card geometry before the session and after the close."""
-    pill = _made("modepill", "widgets.spotify_visualizer.mode", "widgets.spotify_visualizer", old=stored, new=chosen,
-                 mode=chosen, entry={"stored_mode": stored, "stored_preset": stored_preset, "preset_row": preset_row,
-                                     "view": view if view is not None else {"page": "mode", "mode_id": stored}})
-    cycle = _edit_cycle(index, [pill], drain=_view(outstanding=["widgets.spotify_visualizer"]))
+    """A ``modepill`` cycle: the visit's entry view over the stored mode, the page the pill showed (nothing written until
+    the close), the renewed owner and the Visualizer's display and card geometry before the session and after the close."""
+    pill = {"name": "modepill", "key": "widgets.spotify_visualizer.mode", "old": stored, "new": chosen, "mode": chosen,
+            "looked": looked, "stored_after": stored, "observed_keys": [], "view_after": {"page": "mode", "mode_id": chosen},
+            "entry": {"stored_mode": stored, "stored_preset": stored_preset, "preset_row": preset_row,
+                      "view": view if view is not None else {"page": "mode", "mode_id": stored}}}
+    cycle = _edit_cycle(index, [pill], drain=_view(outstanding=outstanding))
     for side, (screen, geometry) in (("before", before), ("after", after)):
         row = cycle[side]["displays"][0]
         row["screen_index"], row["visualizer_card"] = screen, {"geometry": geometry}
@@ -509,7 +511,7 @@ def test_a_pill_choice_passes_with_the_entry_view_the_renewed_mode_and_the_place
     cycles = [_pill_cycle(0, stored="shockwave_grid", chosen="waveform_ribbon"),
               _pill_cycle(1, stored="waveform_ribbon", chosen="bubble")]
     statuses = _statuses(_analyse(cycles, "close-apply", edit="modepill"))
-    assert {statuses[g] for g in ("entry_view", "placement", "close", "edits_made")} == {"pass"}
+    assert {statuses[g] for g in ("entry_view", "placement", "close", "edits_made", "while_open")} == {"pass"}
 
 
 @pytest.mark.parametrize("change, gate", [
@@ -518,10 +520,22 @@ def test_a_pill_choice_passes_with_the_entry_view_the_renewed_mode_and_the_place
     ({"running": "shockwave_grid"}, "close"),                               # the renewal kept the old mode
     ({"after": (0, [10.0, 20.0, 300.0, 60.0])}, "placement"),               # another display
     ({"after": (1, [0.0, 20.0, 300.0, 60.0])}, "placement"),                # another rect
+    ({"looked": False}, "edits_made"),                                      # the click itself chose the mode
+    ({"outstanding": ["widgets.spotify_visualizer"]}, "while_open"),        # the session holds a mode nobody chose yet
 ])
 def test_a_pill_cycle_fails_its_gate_on_each_fault(change, gate):
     cycle = _pill_cycle(0, stored="shockwave_grid", chosen="waveform_ribbon", **change)
     assert _statuses(_analyse([cycle], "close-apply", edit="modepill"))[gate] == "fail"
+
+
+def test_the_pill_edit_looks_at_a_page_and_leaves_the_store_to_the_close(opened):  # noqa: F811
+    """Over the real dialog; the control clicks a pill that stores the mode at once, as it did until 26 December."""
+    dialog, tab, manager = opened("bubble")
+    looked = edits.make_pill_edit(dialog, manager, "spectrum")
+    assert looked["looked"] and looked["stored_after"] == "bubble" and looked["entry"]["view"]["mode_id"] == "bubble"
+    tab._mode_pills["shockwave_grid"].clicked.connect(
+        lambda: manager.set("widgets.spotify_visualizer.mode", "shockwave_grid"))
+    assert not edits.make_pill_edit(dialog, manager, "shockwave_grid")["looked"]
 
 
 def test_a_later_visit_must_find_the_previous_choice_stored():

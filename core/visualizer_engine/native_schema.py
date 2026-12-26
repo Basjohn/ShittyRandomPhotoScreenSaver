@@ -106,13 +106,14 @@ _KINDS = {
     "f64x4": ("4d", 32, NATIVE_ALIGNMENT),
     "f32": ("f", 4, 4),
 }
-#: The most fields a record names, the two header words not counted (the C++ reader's ``kMaxFields``).
+#: The most fields a record names, the two header words not counted. The C++ reader names these four too
+#: (``mode_schema.h``; ``runtime_info()``'s ``limits``).
 MAX_FIELDS = 1024
 #: The most elements a field holds: 4096, or 262,144 for an ``f32`` stream (1 MiB, Waveform's packet and cohorts with
-#: room); the C++ reader's ``mode_schema.cpp`` holds the same.
+#: room).
 MAX_FIELD_COUNT = 4096
 MAX_STREAM_FIELD_COUNT = 262144
-#: The largest record (the C++ reader's ``kMaxRecordBytes``).
+#: The largest record.
 MAX_RECORD_BYTES = 1 << 21
 
 

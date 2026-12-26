@@ -198,13 +198,11 @@ def test_an_rgba32f_item_texture_is_sixteen_bytes_a_texel_without_mips():
 
 
 def test_a_mesh_layout_holds_the_glass_shards_sixteen_attributes():
+    from rendering.native.mode import MAX_MESH_ATTRIBUTES, MAX_PASS_INPUTS
     from rendering.quick.transitions.run_geometry import CRUMBLE_CHUNK_ATTRIBUTES, GLASS_ATTRIBUTES
 
-    header = _source("mesh_buffers.h")
-    limit = int(re.search(r"constexpr int kMaxMeshAttributes = (\d+);", header).group(1))
-    inputs = int(re.search(r"constexpr int kMaxPassInputs = (\d+);", header).group(1))
-    assert len(GLASS_ATTRIBUTES) <= limit and len(CRUMBLE_CHUNK_ATTRIBUTES) <= limit
-    assert inputs == 16                                       # GL_MAX_VERTEX_ATTRIBS' guaranteed floor, as before
+    assert max(len(GLASS_ATTRIBUTES), len(CRUMBLE_CHUNK_ATTRIBUTES)) <= MAX_MESH_ATTRIBUTES
+    assert MAX_PASS_INPUTS == 16                              # GL_MAX_VERTEX_ATTRIBS' guaranteed floor, as before
     assert 4 * sum(GLASS_ATTRIBUTES) <= 256                   # the layout's stride bound (mesh_buffers.cpp)
     assert "pass.inputs.size() > kMaxPassInputs" in _source("mode_content.cpp")
     # Negative control: the ABI 36 bound (8) refuses both meshes.

@@ -153,6 +153,15 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       frame took 378 ms; with a known one, 1.5 ms. So the first start of the Waveform with stones after a new driver or
       a new version may hold its window that long once. Cure in C++: prime it beside the others and hand it the core's
       cache. Owner: the core's next build ([its plan](NativeCoreOneBuild.md)).
+- [~] **A pipeline the driver refuses was tried again every four seconds for the rest of the run (26 Dec, found in the
+      code).** The user sees the mode's card faded out, as after any failure, and a hitch at each try. A failed build is
+      tried three times and then once a minute, but a build counted as good before its pipelines were made
+      (`native/core/src/mode_content.cpp`, `ensure`, `warmStep`), which began the count anew. Mended with [step
+      6](NativeCoreOneBuild.md#step-6-the-small-ones-finding-18) of the core's small changes; closed when that module is
+      in main.
+- [~] **Where Windows gives the core no thread for its uploads, a card stayed empty for 15 s a shader (26 Dec, found in
+      the code, never seen).** The compile threads stop with the service, but what waited for them was given back to
+      nobody (`native/core/src/job_service.cpp`, `startedLocked`). Mended with the same step.
 - [ ] **The replay tools still ask for a whole build in one record (24 Dec, found with R-314).** They want it, so that
       their hashes do not follow the cache (`tools/visualizer_replay/native_stream_adapters.py`, `prepare`;
       `owner_render_parity.py`, `_ParityRoute`), but with shaders new to the driver that one frame compiles all of them
@@ -236,6 +245,16 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   than it).** Its frame takes the theme's accent fill and its two figures keep the page's text colour: 2.6 to 1 in
   Alpine Observatory, where text needs 4.5. The frame also stays as bright while the control is off. Fix: the figures
   take a text role checked on the frame's own fill (`ui/tabs/sources_tab.py`, `ratioFrame`). Owner: the lead.
+- [ ] **In half the dark themes the pills, fields and buckets cast no shadow one can see (operator, 26 Dec, on the
+  Visualizers' pills in Alpine Observatory: "Why is there no shadow in the dark version there?").** It is drawn, but the
+  theme gives it a colour as pale as the panel it falls on: 25, 41, 58 on 19, 35, 53 there, so a shade lighter. Of the
+  104 dark themes shipped 47 stay under 1.10 to 1 and 37 of them cast a paler patch instead; the 14 light ones are all
+  sound (at least 1.27 to 1 in the middle, every token). The colours stand in the documents (`shadows` in
+  `themes/*.srappearance`: `button.pill`, `input.spin_combo`, `navigation.tab`, `bucket.closed`, `bucket.open`), older
+  than the pills' dot. Cure: those documents get a shadow darker than their own panel, in the theme's own hue, at the
+  strength they have (black would give 1.19 to 1 in the middle), and the check of the shipped themes refuses a shadow
+  that is not darker than its panel, so no new one comes in. Not a patch in the renderer: the theme owns the colour. It
+  changes how half the themes look, so pictures first. Owner: the lead.
 - [~] **The lowest 10 px of a Studio panel took no clicks (23 Dec, found and mended with the alignment).** The scroll
   view's horizontal bar, unseen and with nothing to scroll, lay over them; a row scrolled to the panel's lower edge
   could be missed. `C.ScrollBar.horizontal.policy` is off in every scroll view of the Studio (`StudioShell.qml`,
@@ -284,3 +303,20 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
       like the two profile folders, so a process that a test starts keeps to it too; each test process has one of its
       own that begins empty and goes with it, so nothing carries over; and no test starts a helper (bar:
       `tests/test_storage_root_isolation.py`).
+- [ ] **A screen reader hears a segmented choice's name and never which one is chosen (26 Dec).** `SegmentedChoice`
+      (`ui/widgets/segmented_choice.py`) is one painted widget without a value for assistive tools: every quality row in
+      Settings, and Guided Setup's picture fit and 3D Quality since. Cure: an accessible interface with one radio button
+      per segment. Owner: the lead.
+- [ ] **A System Stats card with nothing to show is an empty card (26 Dec).** With CPU, memory, uptime and network off
+  and the GPU's row off too, or on where no card can be read, the header stands over an empty box of full height
+  (`SystemStatsPresentation.qml`, `rowsHeight` holds four rows whatever is shown). Older than the GPU row, which only
+  adds the second way there. Cure to choose: the page keeps the last box ticked, or the card says in one line that
+  nothing is chosen. Owner: the lead.
+- [x] **One test file spoiled a class for the next one (26 Dec, cured the same day).**
+  `tests/test_settings_live_apply_l2b_coverage.py` before `tests/test_light_theme_text_shadows.py` failed the Feed's
+  and the System Stats card's question there ("Internal C++ object (QMetaObject) already deleted"). In PySide, the
+  answer of `model.metaObject()` ends with a model that its C++ parent deletes, and the class's own `staticMetaObject`
+  with it, for the rest of the process. The two helpers ask the class now. No product code does this.
+- [x] **Preparing a worktree again kept the native module of an older core (26 Dec, mended the same day).** After a
+  merge that brought another `native/core`, `tools/worktree_prepare.py` said "native module present" and every test
+  that opens the core failed on its number. It compares the module's own manifest now and replaces what does not fit.

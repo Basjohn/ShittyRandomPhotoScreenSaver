@@ -1,6 +1,7 @@
 // The native Spectrum (N2.5): spectrum.h has the contract.
 #include "spectrum.h"
 #include "gl_sampler_state.h"
+#include "job_service.h" // jobClockNs
 
 #include "conventions.h"
 #include "rhi_owned.h"
@@ -688,8 +689,8 @@ void SpectrumContent::pack()
 bool SpectrumContent::keepsTarget(QRhi *rhi, ColorTarget &target)
 {
     // A latched failure (audit 14 Nov M2, N29 L10): nothing is built or recorded again for the same inputs, and no
-    // error is raised per frame; the state says why (a held record may be the latch's bounded retry: round 2, L4).
-    if (!m_res && !m_latch.admit(latchKey(rhi, target)))
+    // error is raised per frame; the state says why (a held record may be the latch's own retry: round 2, L4).
+    if (!m_res && !m_latch.admit(latchKey(rhi, target), jobClockNs()))
         return true;
     // No stream (an unbind): the frame in the target stays for the card's fade-out (round 2, L3).
     if (!m_source->streamBound() && holdsFrame(target))
@@ -722,7 +723,7 @@ bool SpectrumContent::ensure(QRhi *rhi, ColorTarget &target, QString *error)
     }
     releaseObjects();                         // the frame in the target stays (M4): the route fades the card over it
     // The failure edge: recorded once, reported through the source's state and status; re-armed by a changed input
-    // (L10) or the latch's bounded retry (round 2, L4).
+    // (L10) or the latch's own retry (round 2, L4).
     const qint64 failures = m_latch.failed(key, *error);
     m_source->noteFailure(*error, failures);
     return false;

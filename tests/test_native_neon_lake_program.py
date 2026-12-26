@@ -11,16 +11,15 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from rendering.native import loader
+from rendering.native.mode import MAX_UNREAD
+from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR
 
-ROOT = Path(__file__).resolve().parents[1]
-from tests._native_module import BUILT as MODULE_BUILT, MODULE_DIR  # noqa: E402
 BUILT = MODULE_BUILT
 WINDOW = (1920.0, 1080.0)
 
@@ -184,21 +183,13 @@ def test_control_a_prepass_on_another_passes_vertex_stage_is_seen():
             _check_prepass_depth(other)
 
 
-def _max_unread() -> int:
-    """The core's limit (``kMaxModeUnread`` in ``mode_content.h``), read from its header."""
-    import re
-
-    text = (ROOT / "native" / "core" / "src" / "mode_content.h").read_text(encoding="utf-8")
-    return int(re.search(r"constexpr int kMaxModeUnread = (\d+);", text).group(1))
-
-
 def _check_unread_fit(unread) -> None:
     import itertools
 
     from rendering.native.shockwave_grid_program import _VARIANT_FIELDS
 
     widest = max(len(unread((4, *flags))) for flags in itertools.product((False, True), repeat=len(_VARIANT_FIELDS) - 1))
-    assert widest <= _max_unread(), f"a variant leaves {widest} record fields unread, past the core's limit"
+    assert widest <= MAX_UNREAD, f"a variant leaves {widest} record fields unread, past the core's limit"
 
 
 def test_the_unread_fields_fit_the_cores_limit_in_every_variant():
@@ -216,7 +207,7 @@ def test_control_one_more_unread_field_is_past_the_limit():
 
     widest = max(len(unread(variant)) for variant in ((4, *flags) for flags in itertools.product((False, True), repeat=10)))
     with pytest.raises(AssertionError, match="past the core's limit"):
-        _check_unread_fit(lambda variant: unread(variant) + ["more"] * (_max_unread() + 1 - widest))
+        _check_unread_fit(lambda variant: unread(variant) + ["more"] * (MAX_UNREAD + 1 - widest))
 
 
 # ------------------------------------------------------------------------------------ the route's resources

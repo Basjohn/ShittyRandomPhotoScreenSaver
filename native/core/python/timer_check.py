@@ -187,6 +187,7 @@ def round_off(core, engine, app, api: str, out: Path) -> dict:
         checks["switched_off_holds_nothing"] = again["pass"]
         checks["switched_off_without_a_wait"] = int(last.get("release_waits", -1)) == 0
         if per_pass:
+            checks["a_released_timer_still_names_its_rule"] = ta.reads_by_its_backends_rule(last)
             # Switched off, the objects go only once every bracket's result was read: none is lost.
             checks["every_timed_pass_read_before_release"] = (
                 int(last.get("results", -1)) == int(last.get("timed_passes", -2))

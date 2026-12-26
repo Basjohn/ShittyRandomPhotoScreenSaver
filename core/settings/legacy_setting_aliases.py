@@ -23,6 +23,7 @@ RETIRED_SETTING_KEYS = frozenset({
     "workers.rss.enabled",
     "workers.fft.enabled",
     "accessibility.pause.opacity",       # folded into the text and border opacities first (fold_paused_opacity)
+    "sources.guided_setup_silenced",     # with no picture source Settings always opens Guided Setup (26 Dec)
 }) | frozenset(RETIRED_ROOT_SETTING_KEYS)  # transitions.direction (SC1)
 
 #: The overall Paused Opacity, retired 12 Dec (operator: "The overall is a silly overcomplication"): the text and border

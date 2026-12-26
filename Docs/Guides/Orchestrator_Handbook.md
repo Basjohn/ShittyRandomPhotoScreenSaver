@@ -37,13 +37,17 @@ only the last column changes.
 
 | Role | What it needs | Today |
 | --- | --- | --- |
-| Lead | the strongest reasoning there is, and a judge of pictures | Claude Opus 5.6 |
-| Builders | the strongest reasoning, on extra effort; in the visual slot on high effort from its next successor on (operator, 24 Dec: "slightly more lean") | Claude Opus 5.6 |
+| Lead | the strongest reasoning there is, on extra effort, and a judge of pictures | Claude Opus 5.6 |
+| Builders of the cores | the strongest reasoning, on extra effort: C++ and the two cores, and nothing else (operator, 26 Dec: "Extra is for you and extremely complex work like C++ and Cores") | Claude Opus 5.6 |
+| Builders of everything else, the visual slot included | the strongest reasoning, on high effort, or medium for a [small task](#4-audit-checklist-every-merge-an-audit-agent-only-where-the-risk-pays) (operator, 24 and 26 Dec) | Claude Opus 5.6 |
 | Visual Auditor | the strongest at judging pictures, on high effort. A lighter model was tried: the operator found 80 % of its report wrong (22 Dec) | Claude Opus 5.6 |
-| Auditor | careful reading, on high effort | Claude Sonnet 5.6 |
+| Auditor, the usual one | careful reading, on high effort: sensitive work, once it is built (operator, 26 Dec: such audits "tend to find slip ups well") | Claude Sonnet 5.6 |
+| Auditor of complex work | the strongest reasoning, on high effort: the cores and what is as complex, nothing else (operator, 26 Dec) | Claude Opus 5.6 |
 | Workhorse | exact work to a finished design, on medium effort | Claude Sonnet 5.6 |
 | One-time audit of the architecture | another strong model than the lead's, only when the operator asks | Claude Fable 5.2 |
 
+- **A changed level takes effect at the next successor,** never by interrupting a helper at work (operator, 25 and 26
+  Dec).
 - **Always the newest release** (operator, 21 Dec). A tool that takes only a family's name gives the newest one it
   knows, so each brief asks the helper to name its model in its first journal line.
 - **A model of another provider can take any role** once the operator says so. It must be able to work in its own
@@ -288,8 +292,15 @@ section records why. The rules check and the compaction line spend no model toke
    only to look whether a run is done; above 5 % of its own, or a share out of proportion to its work, it is told once
    and the cause (a hook, a brief, a slow tool) is mended here. The lead's own line counts first: it is the largest.
 5. **Report.** It answers box by box. Check it against the diff, never on trust (section 4).
-   - **The lead's look comes first** for anything visible: a 3x contact sheet of the named area, judged before any
-     audit is spent. A failed look goes back to the same builder with what it must show.
+   - **The lead's look comes first** for anything visible: a 3x contact sheet of the named area, judged before any audit
+     is spent. A failed look goes back to the same builder with what it must show. **Beside the last versions, not only
+     the one before:** a sheet of the same place from every stored round (26 Dec: a round had swapped the ice in a fused
+     bubble's join for a thin line and called it progress; the lead accepted it unseen, and the operator saw it). **The
+     best stored round is the bar, not the last one:** a new round that is not plainly better than it does not replace
+     it, and once two rounds fall short of it, go back to it. (26 Dec: the ice of 23 Dec was right, a round on the 24th
+     smoothed it into a milky sheet, and eight rounds, four of them the lead's own, polished that. The operator: "The
+     first image is better than all the work any of you have done".) What the operator calls good is written down as the
+     bar the same hour, with its commit and pictures, and its look is then closed.
    - **Then the independent audit** (section 4): the diff, numbered questions, "read, do not run". Its findings go back
      to the same builder by SendMessage (it holds the context; a fresh agent would rebuild it). A fix round that adds
      substantial new logic (new geometry, a new owner, a new lifecycle) gets a delta audit of that range only (12 Dec:
@@ -344,6 +355,18 @@ The operator caught five of these. Prose rules did not hold, so these are gates 
 
 An audit agent is scaled to risk: core, lifecycle and concurrency changes get one; small slices are batched into
 one audit; docs, tests and tooling merges get none (the lead's own check below suffices).
+
+**The effort fits the job (operator, 26 Dec: "The GPU system stats task was tiny. All of these small tasks taking
+mammoth effort").** A row on a card had a builder, an audit with nine findings, a round of repairs, sixteen controls and
+hours in the queue. Before a dispatch the lead writes down what the task is worth in time and holds to it:
+- **A small task** (one card, one page, one control, one line) is one builder and one commit, the tests of its own
+  behaviour and the files it touches, one picture, and the lead's own read before the merge. No audit, no wide run, no
+  second round for what a user would never meet; that becomes a line on the list.
+- **The brief says the few things that can really go wrong** (a saved size, a slow start, a machine without the part),
+  so they are built right at once and not found by an audit afterwards.
+- **An audit is for sensitive work,** what can lose settings, crash, or cost every frame: the usual Auditor, once, after
+  it is built. The Auditor of complex work reads only the cores and what is as complex.
+- **What is finished lands before anything new starts,** and its runs go to the front of the queue (`--ahead`).
 
 - The report against the owning checklist named in the brief, bullet by bullet (each layer, each reaction mode,
   each tool the list names): a bullet with no figure in the report is not done, whatever the verdict line says.

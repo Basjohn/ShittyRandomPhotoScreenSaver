@@ -119,7 +119,7 @@ jobs:
       - name: Test the core
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         run: |
-          "build/$TARGET/srpss_audio_tests" --scratch build --json "logs/${TARGET}_tests_${RUN_TOKEN}.json"
+          "build/$TARGET/srpss_audio_tests" --scratch build --seed "$RUN_TOKEN" --json "logs/${TARGET}_tests_${RUN_TOKEN}.json"
 
       # FFmpeg judges in the tests only: nothing of it is linked or shipped. The other encoders are the formats' usual
       # programs in the versions of Ubuntu 22.04.
@@ -162,7 +162,8 @@ jobs:
         if: ${{ !cancelled() && steps.compile.outcome == 'success' && inputs.target == 'audio_module_linux' }}
         run: |
           python native/audio/build.py --build-dir build/checked --libraries build/libraries_checked --memory-checked
-          build/checked/srpss_audio_tests --scratch build --effort 1500 --json "logs/${TARGET}_tests_checked_${RUN_TOKEN}.json"
+          ASAN_OPTIONS=max_allocation_size_mb=512 build/checked/srpss_audio_tests --scratch build --effort 1500 --seed "$RUN_TOKEN" \
+            --json "logs/${TARGET}_tests_checked_${RUN_TOKEN}.json"
 
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         if: >-

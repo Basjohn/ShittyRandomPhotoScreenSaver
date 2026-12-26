@@ -18,7 +18,7 @@ def get_visualizer_mode_fallback() -> str:
 
 
 def load_visualizer_mode_selection(tab, spotify_vis_config: Mapping[str, Any] | None) -> None:
-    """Load the active visualizer mode into the shared Settings context state.
+    """Take the mode of ``spotify_vis_config`` as the page's (the mode Settings shows and edits).
 
     V7 mode pills are the presentation; there is no second combo selection
     authority.
@@ -32,7 +32,7 @@ def load_visualizer_mode_selection(tab, spotify_vis_config: Mapping[str, Any] | 
 
 
 def collect_visualizer_mode_selection(tab) -> str:
-    """Return the context-owned active mode using the canonical fallback."""
+    """The page's mode (the one Settings shows and edits), never the chosen Visualizer's stored one."""
     getter = getattr(tab, "_get_active_visualizer_mode", None)
     if callable(getter):
         current = getter()
@@ -103,9 +103,9 @@ def load_visualizer_family_values(tab, spotify_vis_config: Mapping[str, Any] | N
 
 
 def collect_visualizer_family_values(tab, spotify_vis_config: dict[str, Any], current_mode: str) -> None:
-    """Write the held family values: every owning mode's Rainbow, and the current mode's Bar Appearance (an
-    unselected mode's bar values stay as stored through the save merge). The unprefixed active-mode rainbow
-    mirror follows the current mode when it owns Rainbow."""
+    """Write the held family values: every owning mode's Rainbow, and the page's mode's Bar Appearance (an
+    unselected mode's bar values stay as stored through the save merge). The unprefixed Rainbow keys mirror the chosen
+    Visualizer's and are derived where the section is normalised, never written here."""
     from core.settings.visualizer_mode_settings import RAINBOW_BUCKET, BAR_APPEARANCE_BUCKET
     cache = getattr(tab, FAMILY_CACHE_ATTR, None)
     if not isinstance(cache, dict):
@@ -117,7 +117,3 @@ def collect_visualizer_family_values(tab, spotify_vis_config: dict[str, Any], cu
     for control in family_controls(current_mode, BAR_APPEARANCE_BUCKET):
         if control.key in cache:
             spotify_vis_config[control.key] = deepcopy(cache[control.key])
-    for control in family_controls(current_mode, RAINBOW_BUCKET):
-        suffix = control.key.removeprefix(f"{current_mode}_")
-        if suffix in ("rainbow_enabled", "rainbow_speed") and control.key in cache:
-            spotify_vis_config[suffix] = deepcopy(cache[control.key])

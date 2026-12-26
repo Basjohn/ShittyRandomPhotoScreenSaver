@@ -31,8 +31,18 @@ _MARKER_RADIUS = 2.5
 _MARKER_GAP = 7.0
 
 
-def _ink(state: str) -> QColor:
+def mode_ink(state: str) -> QColor:
+    """The mode control's ink of ``state`` (``hover`` or ``checked``) in the active Settings theme."""
     return QColor(*get_active_settings_theme().mode_state_ink(state).as_tuple())
+
+
+def paint_marker_dot(painter: QPainter, label_end: float, middle: float, ink: QColor) -> None:
+    """The house's marker of one among several: a dot after the label, in the label's own ink."""
+    dot = QColor(ink)
+    dot.setAlphaF(dot.alphaF() * 0.9)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(dot)
+    painter.drawEllipse(QPointF(label_end + _MARKER_GAP, middle), _MARKER_RADIUS, _MARKER_RADIUS)
 
 
 class SegmentedChoice(QWidget):
@@ -238,7 +248,7 @@ class SegmentedChoice(QWidget):
                 divider.setAlphaF(divider.alphaF() * 0.4)
                 painter.setPen(QPen(divider, 1.0))
                 painter.drawLine(QPointF(rect.left(), rect.top() + 7), QPointF(rect.left(), rect.bottom() - 7))
-            ink = _ink("checked") if selected else _ink("hover") if hovered else theme_color("control.mode.text")
+            ink = mode_ink("checked") if selected else mode_ink("hover") if hovered else theme_color("control.mode.text")
             ink.setAlphaF(ink.alphaF() * fade)
             painter.setFont(bold if selected else self.font())
             painter.setPen(ink)
@@ -248,12 +258,7 @@ class SegmentedChoice(QWidget):
             painter.drawText(rect, int(Qt.AlignmentFlag.AlignCenter), shown)
             if marked:
                 text_width = QFontMetrics(painter.font()).horizontalAdvance(shown)
-                dot = QColor(ink)
-                dot.setAlphaF(dot.alphaF() * 0.9)
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(dot)
-                painter.drawEllipse(QPointF(rect.center().x() + text_width / 2.0 + _MARKER_GAP, rect.center().y()),
-                                    _MARKER_RADIUS, _MARKER_RADIUS)
+                paint_marker_dot(painter, rect.center().x() + text_width / 2.0, rect.center().y(), ink)
         outline = theme_color("control.mode.border")
         if not whole:
             outline.setAlphaF(outline.alphaF() * _DISABLED_ALPHA)
@@ -266,4 +271,4 @@ class SegmentedChoice(QWidget):
         painter.end()
 
 
-__all__ = ["HEIGHT", "SegmentedChoice"]
+__all__ = ["HEIGHT", "SegmentedChoice", "mode_ink", "paint_marker_dot"]

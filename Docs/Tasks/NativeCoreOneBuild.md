@@ -203,47 +203,84 @@ that they grew.
 
 ## Step 4. The core names the limits Python repeats
 
-- [ ] `runtime_info()` (`module.cpp:254`) gains `"limits"`: `MAX_BATCHES`, `MAX_STORAGE_BUFFERS`,
-  `MAX_COMPUTE_BINDINGS`, `MAX_TARGET_COLOUR`, `MAX_TARGET_SAMPLES`, `MAX_ENVIRONMENT_SIDE`, `SCENE_BUCKET`, from
-  `kMaxBatches` (`mesh_buffers.h:66`), `kMaxStorageBuffers` and `kMaxComputeBindings` (`compute_passes.h:61`, `:65`),
-  `kMaxTargetColour` and `kSceneBucket` (`scene_targets.h:96`, `:97`) and `kMaxEnvironmentSide` (`post_stages.h:88`).
-  The samples' limit is a bare 8 in the core's parse of a target: name it `kMaxTargetSamples` first.
-- [ ] With them, as they cost nothing more: `MAX_TARGETS`, `MAX_PASSES` and `MAX_STORAGE_IMAGES`, which two tests read
-  out of the C++ text today (`tests/test_native_eb_port_core.py:531`, `tests/test_native_waveform_primitives.py:60`).
-  Those tests ask the module instead.
+**Done, 26 December (ABI 91).** Proved on the operator's card and in Debian: the core's 622 tests, device loss, the
+latch, the job service, the mesh and composite checks, and 91 frames of each of the ten modes are the same bytes on
+ABI 90 and 91.
 
-**Proof:** one test over the whole dictionary: each name exists in `rendering/native/mode.py` or `scene_targets.py` with
-the same value. Control: one of them changed in Python.
+- [x] `runtime_info()` carries `"limits"`, every limit both sides name, under Python's name. More than planned: 22, not
+  ten. `core/visualizer_engine/native_schema.py` and `geometry_arena.py` repeated the core's numbers as `mode.py` and
+  `scene_targets.py` did, and a list of some of them would have left the next one out unseen.
+- [x] The core's record limits have a name in `mode_schema.h`, and one bit a pass is held by the compiler
+  (`static_assert` in `mode_content.h`). The samples' limit had its name already, `kMaxSceneSamples`.
+- [x] Eight test files read limits out of the C++ text. That is gone: the numbers are compared once, by the module, and
+  what a program needs is held against Python's name, without a card.
+
+**Proof:** `tests/test_native_core_module.py::test_every_limit_python_names_is_the_cores_own` compares the two
+dictionaries whole, so a limit named on one side alone fails too. Its controls: a number changed, and a name only Python
+has.
 
 ## Step 5. The upscaler probe's own answer (finding 17)
 
-- [ ] `host_upscalers(handle) -> JSON str`: `upscaleAvailabilityOf(device)` (`upscalers.cpp:1411`) for the host's
-  device, nothing else. `Host.upscalers()` in `rendering/native/hosts.py`.
-- [ ] `rendering/quick/bootstrap.py::_learn_upscalers` asks it instead of `host.state()`. The mesh shaders' answer stays
-  in the state, which is read once.
+**Done, 26 December (ABI 91).**
 
-**Proof:** `tests/test_run_drawable.py`'s two tests of a pending probe with a host whose `state()` may be asked once.
-**Measured by:** the time of one `quick_backend_abilities()` while the probe is pending, before and after.
+- [x] `upscale_availability(physical_device) -> JSON str`, the probe's answer and nothing else;
+  `NativeCore.upscale_availability()` in `rendering/native/loader.py`.
+- **Asked of the card, not of a host as planned.** The core asks each graphics card once and keeps the answer for the
+  process. Bound to a host, the question had to be handed to the next display when one closed, and with none left nobody
+  could ask it. Both are gone: the answer is learned with no display at all.
+- [x] `rendering/quick/bootstrap.py` asks it instead of `host.state()`. A host's device names its card
+  (`physical_device`) and no longer carries `dlss` and `fsr`. The mesh shaders' answer stays in the state, which is read
+  once.
+
+**Proof:** `tests/test_run_drawable.py`: two displays whose `state()` may be asked once, the first gone before the
+answer came; a pending probe that answers later and is then never asked again. Control: the old `bootstrap.py` fails
+them. On the module `tests/test_quick_backend_owner.py` asks a real card. **Measured by:** the time of one
+`quick_backend_abilities()` while the probe is pending, before and after.
 
 ## Step 6. The small ones (finding 18)
 
-- [ ] **A view kept under a number.** `SceneUpscale::View` gains `quint64 resource`, and `ensureView` (`:104`) compares
-  `texture->globalResourceId()` as well, as `MeshShaderPass::ensureView` (`mesh_shader_pass.cpp:575`) already does. The
-  audit named both; only this one is wrong.
-- [ ] **A timer's slot read too early.** `GpuTimer::resolve` (`gpu_timer.cpp:536`) reads a slot on Vulkan only from
-  `rhi->resourceLimit(QRhi::FramesInFlight)` edges after its own: QRhi's `beginFrame` has then waited for that frame's
-  fence. Before, a slot taken again may still answer with the round before, whose availability is still set.
-  `simulateGpuRing` counts a `stale` read, which the test asserts to be none at every lag. The reads never become later
-  than they are now where the card keeps up: they came at the next edge and were not ready.
-- [ ] **A storage buffer that could not be made** (`mode_content.cpp:8302`) is noted in the latch, but the latch is
-  asked only in `ensure()` (`:7136`). `syncStorage` asks `m_latch.mayBuild(latchKey(rhi, target))` before
-  `m_storage.sync` and fails with the kept reason. Proof: a program whose image is larger than the device allows;
-  `failures` stays 1 over 30 records, and a new program tries again.
-- [ ] **The phase stamps' connections** (`frame_driver.cpp:98` to `:120`, `:189`) are taken out of the list under
-  `m_mutex` and disconnected outside it.
-- [ ] **Three wrong comments:** `job_service.cpp:529` and `:998`, `job_service.h:393`. Qt 6.12's `finish()` waits for
-  its own queue only. `m_primerEndMutex` guards nothing then and goes, if the primers' end is still in order without it:
-  `native/core/python/pipeline_prime_check.py`.
+**Done, 26 December (ABI 91).**
+
+- [x] **A view kept under a number. Not as planned:** `globalResourceId()` does not help. A resize makes a target again
+  inside the same `QRhiTexture`, which keeps its id, so the mesh pass, which the audit called right, had the fault too.
+  Each view keeps the number of its owner's objects now: the targets' `objectGeneration()` for the upscaler, and for a
+  mesh pass the content's `m_textureObjects`, which also counts what stages, storage and the mode's own pictures make
+  again. A mesh pass's descriptor sets keep it too, since a view's or a buffer's number may come back as well.
+- [x] **The upscaler let go of its device's functions, found by the audit of ABI 91.** `release()` kept the pointer,
+  which the device's end frees; a new device under the old number would have been drawn on through it.
+- [x] **A timer's slot read too early.** On Vulkan a slot is read from `FramesInFlight` edges after its own on, when
+  QRhi has waited for that frame's fence. Before that, a slot in use again may still answer with its round before. The
+  rule is one function (`gpuReadEdges`) for the timer and its simulation, which counts such a `stale` read; the timer's
+  state names the rule's number (`read_edges`, once released too), and `timer_analysis.py` judges the reads by it: on
+  Vulkan every read finds its result, on OpenGL a late one is read again.
+- [x] **The timer's own control could no longer fail, found by `timer_check.py`.** It switches a running timer to
+  waiting reads, and the edge from which one reads was settled only when the queries were made: 0.02 ms where ABI 90
+  waits 33 ms. Both settle it in one function now (`settleReadEdges`).
+- [x] **A storage buffer that could not be made. Not as planned.** `syncStorage` asking the latch would have held a
+  failure for ever: the tries are counted in `keepsTarget`, which asked the latch only while no pipelines stood, and a
+  failed storage leaves the last program's standing. So `keepsTarget` asks it whatever failed.
+- [x] **When a failure is tried again (the lead, 26 Dec),** the same for a build, a refused pipeline, the targets and a
+  storage: at once with other inputs, else three times some four seconds apart, then once a minute by the clock. So a
+  passing lack of memory heals by itself, and a lasting one costs one try a minute. The rule stands at `ContentLatch`
+  in `stream_source.h`.
+- [x] **A failure's tries had no end, found beside it.** A build cleared the latch before its pipelines were made, so
+  one that a driver refuses was tried every four seconds for the rest of the run. The latch is cleared now by a record
+  whose storage, targets and pipelines all stand.
+- [x] **The phase stamps' connections** are taken out of the list under the mutex and disconnected outside it, in one
+  function for both threads.
+- [x] **The prime threads end beside the job thread and each other.** Qt 6.12's QRhi waits for its own queue only, at
+  `finish()` and at its end, so the mutex, the second flag and the three comments that said otherwise are gone.
+- [x] **A job thread that cannot start, found beside it:** the units its service still had waiting were given back to
+  nobody, and their card waited 15 s for each. They go back at once.
+
+**Proof:** `tests/test_native_core_timer.py` (no stale read at any lag; its control reads at the next edge, as the timer
+did), `tests/test_native_core_jobs.py` (the units given back) and `tests/test_native_core_mode.py` (when a failure is
+tried again) on the module. For the lead, on a card: `tests/test_eb_whole_scene_upscale.py`, where after 25 resizes
+with the frames lifted each view must be of the targets that stand;
+`compute_pass_check.py --rounds latch`, new, where a buffer no device can make fails once in 30 records, not 30 times;
+`timer_check.py`; `pipeline_prime_check.py` and `job_service_check.py` for the threads' end. The control of the latch's
+round is a core before this step with its own tree, `compute_pass_check.py` copied into it.
+
 - **Left out on purpose:** a kept `QVulkanDeviceFunctions` for the barriers of our own (`targets.cpp`). The lookup is a
   lock and a hash, some 10 to 30 times a frame, a few microseconds together; a pointer kept past its device is a crash.
 
@@ -266,10 +303,8 @@ it. Control: the core before the change. The lead runs what draws.
 
 **Before it is sent off** (the lead's gate, 25 Dec). *Runs:* the named test files, minutes each; module builds on
 GitHub, some four minutes each, as many as the work needs; the lead's pictures. *The results* are used once, at the
-merge. *What cannot judge:* the stored compare of Extruded Bubble, until [its store](SideDefects.md#stored-proofs) is
-taken again after the ice film's merge, and any of Sphere and Concrete Rain, which have none; the other seven modes' can
-(layer L, 26 Dec). *Everyday check:* the GPU-free tests of the step in hand. *Debt:* none of the limits bends the
-design.
+merge. *What cannot judge:* a compare against stored pixels; there are none any more (26 Dec). *Everyday check:* the
+GPU-free tests of the step in hand. *Debt:* none of the limits bends the design.
 
 - [ ] `tests/test_native_core_build.py`, `test_native_module_build.py`, `test_native_core_host.py`,
   `test_native_core_timer.py`, `test_native_upscale_step.py`, `test_run_drawable.py` and the guard files, on the module

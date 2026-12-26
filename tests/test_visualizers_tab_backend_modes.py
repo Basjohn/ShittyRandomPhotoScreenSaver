@@ -91,7 +91,8 @@ def test_a_mode_without_a_renderer_on_the_running_backend_is_greyed_with_its_rea
             greyed = mode in without
             assert not pill.isHidden()                               # still listed: the choice is persisted
             assert pill.isEnabled() is not greyed and checkbox.isEnabled() is not greyed
-            assert bool(pill.toolTip()) is greyed and bool(checkbox.toolTip()) is greyed
+            assert bool(pill.toolTip()) is (greyed or pill.marked())     # the chosen one's says what its dot means
+            assert bool(checkbox.toolTip()) is greyed
             if greyed:
                 assert "\n" not in pill.toolTip() and pill.toolTip() == checkbox.toolTip()
         line = tab.findChild(QLabel, "visualizerModesWithoutRenderer")

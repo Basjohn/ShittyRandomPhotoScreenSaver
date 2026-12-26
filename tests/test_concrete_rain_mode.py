@@ -715,7 +715,13 @@ def test_each_setting_moves_its_own_part_of_the_water(street):
     for (waves, voice, stirred), row in road.items():
         assert row[:2] == (0.8 * waves, -0.5 * voice) and (row[2] > 0.0) == (stirred > 0.0) and row[3] == 0.6
     assert set(values()["u_heard"][20:]) == {0.0}                                             # nothing heard yet, nothing on the road
-    assert values(flares=0.0)["u_flare"] == (0.0,) * LAMPS and values(flares=1.0)["u_flare"] == (0.6,) * LAMPS
+    wide = dict(lamp_brightness=[1.0, 3.0])
+    assert values(flares=0.0, **wide)["u_flare"] == (0.0,) * LAMPS and values(flares=1.0, **wide)["u_flare"] == (0.6,) * LAMPS
+    assert values(flares=2.0, **wide)["u_flare"] == (1.2,) * LAMPS
+    assert values(flares=2.0, lamp_brightness=[1.0, 1.5])["u_flare"] == (0.5,) * LAMPS          # no brighter than the highest
+    assert values(flares=2.0, lamp_brightness=[1.5, 1.5])["u_flare"] == (0.0,) * LAMPS
+    assert [values(splashes=size)["u_lamp_light"][15] for size in (0.0, 0.5, 2.0)] == [0.0, 0.5, 2.0]
+    assert values(splashes=2.0)["u_strikes"] == values(splashes=0.0)["u_strikes"]                # the rain's own, never a hit's
     own, others = values(window_beat=1.0)["u_windows"][:2]
     assert own > others > 0.0 and values(window_beat=0.5)["u_windows"][:2] == pytest.approx((0.5 * own, 0.5 * others))
     assert values(window_beat=0.0)["u_windows"] == (0.0,) * 4
@@ -726,6 +732,8 @@ def test_each_setting_moves_its_own_part_of_the_water(street):
         light = values(**changed)["u_lamp_light"]
         return [light[4 * n:4 * n + 3] for n in range(len(street_lamps))]
 
+    whole, dim = lamps(lamp_brightness=[1.0, 2.0]), lamps(lamp_brightness=[0.5, 2.0])
+    assert all(b == pytest.approx([0.5 * v for v in a]) for a, b in zip(whole, dim))
     still = lamps()
     for name in {lamp.colour for lamp in street_lamps}:
         other = lamps(**{f"{name}_color": [90, 255, 90, 255]})
@@ -742,6 +750,27 @@ def _window(silhouette, rock, seconds):
     from rendering.native.concrete_rain_values import window_values
 
     return window_values(SimpleNamespace(time=seconds, parameters={"concrete_rain_silhouette": silhouette, "concrete_rain_silhouette_rock": rock}))
+
+
+def test_the_lamps_lowest_never_stands_above_their_highest_and_older_settings_keep_what_they_held():
+    """A saved pair in the wrong order is put right, and settings from before the new rows give a lamp the light it had."""
+    from core.settings.visualizer_migrations import migrate_preset_section
+    from core.settings.visualizer_mode_settings import require_mode_settings
+    from core.settings.visualizer_presets import resolve_preset_payload_settings
+    from rendering.native.concrete_rain_values import water_values
+
+    row = next(one for one in require_mode_settings(MODE).controls if one.key == f"{MODE}_lamp_brightness")
+    low, high = row.admit([2.5, 0.5], [1.0, 2.0])
+    assert low == 0.5 and high == 2.5
+    old = {key: value for key, value in _parameters().items() if key.startswith(MODE) and key not in (row.key, f"{MODE}_splashes")}
+    old[f"{MODE}_flares"] = 0.7
+    assert migrate_preset_section(MODE, {"mode": MODE, **old})[f"{MODE}_flares"] == 0.7
+    payload = {"name": "Preset 1 (Old)", "preset_index": 0, "snapshot": {"widgets": {"spotify_visualizer": {"mode": MODE, **old}}}}
+    read = {**resolve_preset_payload_settings(MODE, payload), "scene3d_detail": "High"}
+    flares = (0.0, 0.3, 1.0, 0.0, 0.0, 0.0, 0.5, 0.0)
+    got = water_values(_state(read, flares=flares))
+    rests, most = read[row.key]                                                             # the default's, whatever it is
+    assert got["u_flare"] == tuple(min(most - rests, 0.7 * v) for v in flares) and max(got["u_flare"]) > 0.0
 
 
 def test_the_shadow_in_the_window_rocks_slowly_by_the_clock_alone():
@@ -1288,6 +1317,27 @@ def test_a_spark_is_small_bright_soft_and_at_its_lamp_and_takes_no_light_away(na
     assert more.max() > 60.0                                                                # it is seen
     assert more[near].sum() > 0.9 * more.clip(0.0).sum() and (more > 0.3 * more.max()).sum() < 0.002 * size[0] * size[1]      # at the lamp, and small
     assert dark.mean() <= lit.mean() < 1.05 * dark.mean()
+
+
+@pytest.mark.parametrize("street", NAMES)
+def test_the_rains_own_splashes_grow_with_their_setting_and_go_at_none(native_core, street):
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    size, capture = (960, 540), NativeFrameCapture()
+
+    def shown(splashes):
+        snapshot = _snapshot(_parameters(scene3d_detail="Performance", concrete_rain_street=street, concrete_rain_splashes=splashes),
+                             tuple(map(float, size)), time=5.0, weather=5.0, fall=5.0, heard=1.0, loud=1.0)
+        return capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3].astype(np.int16)
+
+    try:
+        none, one, two = (shown(splashes) for splashes in (0.0, 1.0, 2.0))
+    finally:
+        capture.close()
+    small, large = (int((np.abs(picture - none).max(axis=2) > 6).sum()) for picture in (one, two))
+    assert 0 < 1.5 * small < large
 
 
 @pytest.mark.parametrize("street", NAMES)

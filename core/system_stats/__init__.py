@@ -1,6 +1,5 @@
-"""Neutral System Stats S0 measurement sources.
+"""What the System Stats card reads: cheap whole-system figures, on one pulse.
 
-This package deliberately contains no product scheduler, Settings, Qt, or
-presentation code.  It exists solely to establish whether cheap system-wide
-sources are suitable for a later feature.
+No scheduler, Settings, Qt or presentation code: the pulse is ``widgets.system_stats_runtime``'s, the card
+``rendering.quick.widgets.system_stats``'s.
 """

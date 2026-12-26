@@ -38,39 +38,20 @@ def _source(name: str) -> str:
     return (SRC / name).read_text(encoding="utf-8")
 
 
-def _constant(text: str, name: str) -> int:
-    match = re.search(rf"constexpr int {name} = (\d+);", text)
-    assert match, name
-    return int(match.group(1))
-
-
 def _function(text: str, start: str, end: str) -> str:
     return text[text.index(start):text.index(end, text.index(start))]
 
 
 # ------------------------------------------------------------------------------------------- the limits (box 4)
 
-def limits_hold_waveform(mode_h: str, compute_h: str, targets_h: str) -> bool:
-    """The core's limits are the face's and hold Waveform's shape (the reading's counts)."""
+def test_the_limits_hold_waveforms_shape():
+    """The face's limits, which are the core's own (test_native_core_module.py), hold the reading's counts; ABI 31's
+    (16 passes, 8 images) did not."""
     import waveform_primitives as wp
     from rendering.native import mode
 
-    passes = _constant(mode_h, "kMaxModePasses")
-    images = _constant(compute_h, "kMaxStorageImages")
-    targets = _constant(targets_h, "kMaxSceneTargets")
-    return (passes == mode.MAX_PASSES and images == mode.MAX_STORAGE_IMAGES and targets == mode.MAX_TARGETS
-            and passes >= wp.SHAPE_PASSES and images >= wp.SHAPE_IMAGE_COUNT and targets >= 4)
-
-
-def test_the_limits_are_the_faces_and_hold_waveforms_shape():
-    assert limits_hold_waveform(_source("mode_content.h"), _source("compute_passes.h"), _source("scene_targets.h"))
-    # Negative control: the ABI 31 limits (16 passes, 8 images) do not hold Waveform's shape.
-    old_mode = re.sub(r"constexpr int kMaxModePasses = \d+;", "constexpr int kMaxModePasses = 16;",
-                      _source("mode_content.h"))
-    old_compute = re.sub(r"constexpr int kMaxStorageImages = \d+;", "constexpr int kMaxStorageImages = 8;",
-                         _source("compute_passes.h"))
-    assert not limits_hold_waveform(old_mode, _source("compute_passes.h"), _source("scene_targets.h"))
-    assert not limits_hold_waveform(_source("mode_content.h"), old_compute, _source("scene_targets.h"))
+    assert mode.MAX_PASSES >= wp.SHAPE_PASSES > 16 and mode.MAX_STORAGE_IMAGES >= wp.SHAPE_IMAGE_COUNT > 8
+    assert mode.MAX_TARGETS >= 4
 
 
 def test_the_shape_program_is_waveforms_count_and_one_past_each_limit():

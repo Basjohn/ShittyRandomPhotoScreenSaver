@@ -365,6 +365,7 @@ private:
     // ABI 88, under m_mutex: as many prime threads as units wait for one, up to the backend's; whether any serves (else
     // the job thread primes); whether one still has a file to write that no compile holds back.
     void startPrimersLocked();
+    void giveBackPrimesLocked();
     bool primersServeLocked() const;
     bool primersSavingLocked() const;
     QJsonArray primersJsonLocked() const;
@@ -389,8 +390,6 @@ private:
     std::shared_ptr<PrimeBatch> m_primeRunning;  // the job thread's own (no prime thread serves)
     QList<std::shared_ptr<Primer>> m_primers;    // ABI 88: the prime threads started, for the service's life
     QWaitCondition m_primeWake;                  // their park
-    bool m_primersQuit = false;                  // stop(), once the job thread is gone: they tear down and end
-    QMutex m_primerEndMutex;                     // one tears down at a time (QRhi waits for the whole device)
     QAtomicInteger<int> m_priming { 0 };         // ABI 88: the units compiling now (idlePrimeNs, read without the lock)
     QAtomicInteger<qint64> m_primeEndedNs { 0 }; // and when the last one ended (written before m_priming falls)
     qint64 m_primed = 0;

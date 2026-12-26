@@ -21,6 +21,7 @@ constexpr uint64_t kMostHeader = 8u << 20;         // of the stored WAV file, lo
 constexpr uint64_t kTurn = uint64_t(1) << 32;      // the table's places have 32 bits
 constexpr uint64_t kNowhere = std::numeric_limits<uint64_t>::max();
 constexpr uint32_t kIs8 = 1, kPeak = 4, kIs24 = 8, kCounted = 16, kNoHeader = 32, kFloat = 4096;
+constexpr uint32_t kWhole = 1, kFloating = 3; // numbers, in a WAV file's head
 
 class ApeFile final : public Container {
 public:
@@ -46,7 +47,11 @@ public:
             return unsupported("The file's rate or number of channels is not supported.");
         if (head.perPacket == 0 || head.perPacket > kMostFrames || head.last > head.perPacket)
             return damaged("The description of the sound is damaged.");
-        format.layout = layoutOf(head.headerAt, head.headerBytes, head.channels);
+        const WavHead wav = readWavHead(head.headerAt, head.headerBytes, head.channels);
+        format.layout = wav.layout;
+        // A packet's checksum knows its numbers and not what they mean. Taken for the other kind they are loud noise.
+        if (head.bits == 32 && wav.kind == (head.isFloat ? kWhole : kFloating))
+            return unsupported("This file says two things about how its sound is stored.");
 
         perPacket_ = head.perPacket, count_ = head.count;
         frames_ = (count_ - 1) * perPacket_ + head.last;
@@ -95,6 +100,12 @@ private:
         uint64_t soundAt = 0, soundBytes = 0;        // 0: it does not say
     };
 
+    // What the stored head of a WAV file says of the sound.
+    struct WavHead {
+        uint32_t layout = 0; // the usual one if it names no speakers
+        uint32_t kind = 0;   // of number, as WAV files count them. 0: there is no such head
+    };
+
     // Since 3.98: a list of how long every part is, then what the sound is like.
     bool readHead(Head &head)
     {
@@ -141,23 +152,24 @@ private:
         return true;
     }
 
-    // The speakers, if the stored head of a WAV file names them.
-    uint32_t layoutOf(uint64_t at, uint64_t bytes, uint32_t channels)
+    WavHead readWavHead(uint64_t at, uint64_t bytes, uint32_t channels)
     {
+        WavHead wav { usualLayout(channels) };
         const uint64_t end = at + std::min(bytes, kMostHeader);
         const uint8_t *p = bytes >= 12 ? window_.at(at, 12) : nullptr;
         if (p && (isTag(p, "RIFF") || isTag(p, "RF64") || isTag(p, "BW64")) && isTag(p + 8, "WAVE"))
             for (at += 12; at + 8 <= end && (p = window_.at(at, 8)) != nullptr;) {
                 const uint64_t size = le32(p + 4);
                 if (isTag(p, "fmt ")) {
-                    p = size >= 40 ? window_.at(at + 8, 40) : nullptr;
-                    if (p && le16(p) == 0xFFFE)
-                        return le32(p + 20);
+                    p = size >= 16 ? window_.at(at + 8, size >= 40 ? 40 : 16) : nullptr;
+                    wav.kind = p ? le16(p) : 0;
+                    if (size >= 40 && wav.kind == 0xFFFE)
+                        wav = { le32(p + 20), le16(p + 24) };
                     break;
                 }
                 at += 8 + size + (size & 1);
             }
-        return usualLayout(channels);
+        return wav;
     }
 
     // Where the sound begins and ends. What stands behind it but is no tag is left with the last packet, which the codec

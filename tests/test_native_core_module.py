@@ -50,6 +50,33 @@ def test_the_built_module_loads_for_this_processes_qt_and_abi(core):
         assert Path(loaded[dll]).resolve().parent == Path(PySide6.__file__).resolve().parent, dll
 
 
+def _python_limits() -> dict[str, int]:
+    """Every limit Python names: the ``MAX_*`` numbers of the modules a program and a record are declared with, and the
+    scene's bucket."""
+    from core.visualizer_engine import geometry_arena, native_schema
+    from rendering.native import mode, scene_targets
+
+    return {name: value for module in (mode, scene_targets, native_schema, geometry_arena)
+            for name, value in vars(module).items()
+            if isinstance(value, int) and (name.startswith("MAX_") or name == "SCENE_BUCKET")}
+
+
+def test_every_limit_python_names_is_the_cores_own(core, monkeypatch):
+    from rendering.native import mode
+
+    limits = core.info["limits"]
+    assert {"MAX_PASSES", "SCENE_BUCKET", "MAX_FIELDS", "MAX_FAMILIES"} <= set(limits)
+    assert _python_limits() == limits
+    # Controls: one changed in Python, and one that Python alone names, are both seen.
+    with monkeypatch.context() as patch:
+        patch.setattr(mode, "MAX_BATCHES", mode.MAX_BATCHES + 1)
+        assert _python_limits() != limits
+    with monkeypatch.context() as patch:
+        patch.setattr(mode, "MAX_NAMED_HERE_ALONE", 3, raising=False)
+        assert _python_limits() != limits
+    assert _python_limits() == limits
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="the MSVC runtime rule reads a PE image; Linux's ELF rule is "
                                                     "tests/test_linux_native_core_loader.py")
 def test_the_built_module_imports_no_stl_dll_and_a_runtime_new_enough(core):

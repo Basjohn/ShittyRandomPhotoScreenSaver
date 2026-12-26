@@ -356,6 +356,21 @@ def test_gpu_pass_timing_is_switched_on_and_drained_only_when_admitted(admitted,
         qt_app.processEvents()
 
 
+@pytest.mark.parametrize("traced", (False, True))
+def test_the_performance_text_never_takes_the_frame_traces_samples(traced, monkeypatch):
+    from types import SimpleNamespace
+
+    timers: list = []
+    host = SimpleNamespace(handle=73, set_gpu_timer=timers.append, gpu_samples=lambda: ["sample"])
+    monkeypatch.setattr(bootstrap._owner, "text_timed_hosts", set())
+    monkeypatch.setattr(bootstrap, "_existing_window_host", lambda window: window and host)
+    monkeypatch.setattr(bootstrap, "_gpu_pass_timing_sink", lambda: object() if traced else None)
+    for _second in range(3):
+        assert bootstrap.window_gpu_samples("hosted") == (() if traced else ("sample",))
+    assert timers == ([] if traced else [True])                 # set once: each setting begins the core's timer anew
+    assert bootstrap.window_gpu_samples(None) == ()
+
+
 # ------------------------------------------------------------------------------------------ the real process, subprocesses
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows keeps its existing Vulkan error routing")
@@ -442,6 +457,8 @@ class Presented(QObject):
         report["api"] = QQuickWindow.graphicsApi().name
         report["records_after_first_frame"] = records()
         report["host"] = hosts[0].state() if hosts else None
+        card = ((report["host"] or {}).get("device") or {}).get("physical_device")
+        report["upscalers"] = bootstrap.native_core().upscale_availability(int(card)) if card else None
         report["gl_validations"] = list(gl_validations)      # at the first frame, before the teardown
         report["quits"] = quits
         report["binding_lost"] = window.binding_loss is not None
@@ -513,7 +530,7 @@ def test_the_rehearsal_window_renders_on_the_native_core_device_and_completes_it
     assert host["graphics_api"] == "vulkan" and host["attached"] and host["device_alive"]
     assert int(host["device"]["vk_device"]) != 0                    # the module's VkDevice, given before the show
     for method in ("dlss", "fsr"):            # ABI 76, 79: each upscaler asked off the GUI thread from the device's start
-        answer = host["device"][method]
+        answer = report["upscalers"][method]
         assert {"available", "why"} <= set(answer) <= {"available", "why", "pending"}
         assert isinstance(answer["available"], bool)
         assert answer.get("pending") or (answer["why"] == "") == answer["available"]   # answered: a reason where missing

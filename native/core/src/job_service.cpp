@@ -376,10 +376,22 @@ bool JobService::startedLocked()
             m_failed.storeRelease(1);
             m_quit = true;
             m_setUpError = QStringLiteral("the job thread could not be started");
+            giveBackPrimesLocked();
             return false;
         }
     }
     return true;
+}
+
+// Every unit still waiting goes back to its content, which creates it in the frame if it records again, and the prime
+// threads wake (to save, or to end once the service quits).
+void JobService::giveBackPrimesLocked()
+{
+    for (const std::shared_ptr<PrimeBatch> &batch : std::as_const(m_primes))
+        batch->abandonRest();
+    m_primes.clear();
+    m_primeWake.wakeAll();
+    m_idle.wakeAll();
 }
 
 bool JobService::submitPrimes(const std::shared_ptr<PrimeBatch> &batch)
@@ -480,21 +492,17 @@ void JobService::primeThreadMain(Primer *primer)
         primer->error = error.isEmpty() ? QStringLiteral("the prime backend could not be set up") : error;
         qWarning("[NATIVE_JOBS] a prime thread could not be set up (%s)", qPrintable(primer->error));
         if (!primersServeLocked() && primeWorkLocked()) {
-            if (startedLocked()) {
+            if (startedLocked())
                 m_wake.wakeOne();
-            } else {
-                for (const std::shared_ptr<PrimeBatch> &batch : std::as_const(m_primes))
-                    batch->abandonRest();     // ABI 88: no job thread either, so their contents create them in-frame
-                m_primes.clear();
-                m_idle.wakeAll();
-            }
+            else
+                giveBackPrimesLocked();            // ABI 88: no job thread either
         }
     }
-    while (!m_primersQuit && !primer->ended) {
+    while (!m_quit && !primer->ended) {
         qsizetype unit = -1;
         std::shared_ptr<PrimeBatch> batch;
         const bool save = primer->save;
-        if (!save && !m_quit)
+        if (!save)
             batch = takePrimeLocked(&unit);
         if (!save && !batch) {
             m_idle.wakeAll();
@@ -525,10 +533,7 @@ void JobService::primeThreadMain(Primer *primer)
     lock.unlock();
     if (setUp && !m_backend->deviceLost())
         primer->backend->save();
-    {
-        QMutexLocker end(&m_primerEndMutex);  // QRhi's end waits for every queue of the device
-        primer->backend->tearDown();
-    }
+    primer->backend->tearDown();              // beside the others': a QRhi's end waits for its own queue only
     g_threads.fetchAndAddRelaxed(-1);
 }
 
@@ -588,9 +593,7 @@ bool JobService::windowGone(int waitMs)
         queued.swap(m_queue);
         g_queued.fetchAndAddRelaxed(-int(queued.size()));
         m_abandoned += queued.size();
-        for (const std::shared_ptr<PrimeBatch> &batch : m_primes)
-            batch->abandonRest();
-        m_primes.clear();
+        giveBackPrimesLocked();
         running = m_running;
         // Its QRhi is gone, so nothing samples an output: they all go, uncounted (a destruction barrier waits for the
         // counted releases, and these may wait behind a compile).
@@ -724,11 +727,8 @@ void JobService::threadMain()
         }
         m_primeRunning.reset();
     }
-    // Quiesce (stop()): queued jobs are abandoned, pending releases are covered by the teardown below; every unit still
-    // pending is abandoned (its content creates it in-frame, if it records again).
-    for (const std::shared_ptr<PrimeBatch> &batch : m_primes)
-        batch->abandonRest();
-    m_primes.clear();
+    // Quiesce (stop()): queued jobs are abandoned, pending releases are covered by the teardown below; the units went
+    // back as the service quit (giveBackPrimesLocked).
     QList<std::shared_ptr<UploadJob>> queued;
     queued.swap(m_queue);
     g_queued.fetchAndAddRelaxed(-int(queued.size()));
@@ -978,6 +978,7 @@ QJsonObject JobService::stop()
     timer.start();
     QJsonObject o;
     bool started = false;
+    QList<std::shared_ptr<Primer>> primers;
     {
         QMutexLocker lock(&m_mutex);
         o.insert(QStringLiteral("queued_at_stop"), int(m_queue.size()));
@@ -987,23 +988,15 @@ QJsonObject JobService::stop()
         m_abandon.storeRelease(1);
         started = m_started;
         m_wake.wakeAll();
-        // Here too: the job thread does it at its end, and a device that only compiled never started one.
-        for (const std::shared_ptr<PrimeBatch> &batch : std::as_const(m_primes))
-            batch->abandonRest();
-        m_primes.clear();
+        giveBackPrimesLocked();
+        primers = m_primers;
     }
     m_backend->stopping();
+    // The join (D1's barrier, in the device's destruction). ABI 88: the prime threads' too; they end beside the job
+    // thread and each other (Qt 6.12: QRhi's finish() and its end wait for their own queue only), one that compiles
+    // once its unit is done.
     if (started)
-        m_thread->wait(); // the join (D1's barrier, in the device's destruction)
-    // ABI 88: the prime threads after it, one at a time: a QRhi's end waits for every queue of the device, so none may
-    // be in use. One that compiles ends its unit first.
-    QList<std::shared_ptr<Primer>> primers;
-    {
-        QMutexLocker lock(&m_mutex);
-        m_primersQuit = true;
-        primers = m_primers;
-        m_primeWake.wakeAll();
-    }
+        m_thread->wait();
     for (const std::shared_ptr<Primer> &primer : std::as_const(primers))
         primer->thread->wait();
     QMutexLocker lock(&m_mutex);

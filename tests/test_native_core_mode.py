@@ -79,6 +79,29 @@ def _members(facts: dict) -> dict:
 
 
 @pytest.mark.qt
+def _latch(core, rate: int, fails_for: float) -> dict:
+    return json.loads(core.module.content_latch_simulation(rate, 600, fails_for))
+
+
+@pytest.mark.parametrize("rate", (60, 90, 240))
+def test_what_keeps_failing_is_tried_a_few_times_and_then_once_a_minute_by_the_clock(core, rate):
+    """A build, a pipeline the driver refuses, the targets or a storage, with nothing changed: after the third retry it
+    was never tried again."""
+    s = _latch(core, rate, -1.0)
+    first, later = s["tries"][:s["retries"] + 1], s["tries"][s["retries"]:]
+    assert [round((b - a) * rate) for a, b in zip(first, first[1:])] == [s["retry_every"]] * s["retries"]
+    gaps = [b - a for a, b in zip(later, later[1:])]
+    assert len(gaps) >= 8 and all(s["slow_retry_s"] <= gap <= s["slow_retry_s"] + 3.0 / rate for gap in gaps)
+    assert s["stands_at"] == -1
+
+
+def test_what_fails_for_a_while_stands_again_with_no_input_changed(core):
+    late = _latch(core, 60, 100.0)
+    assert 100.0 <= late["stands_at"] <= 100.0 + late["slow_retry_s"] + 1.0
+    soon = _latch(core, 60, 1.0)
+    assert 1.0 <= soon["stands_at"] <= soon["retry_every"] / 60.0 + 0.1
+
+
 def test_matrix_packing_and_unpackable_members(core, probe_pack, qt_app):
     values = {"m": list(range(16)), "n": list(range(1, 10)), "matrices": list(range(11, 29)),
               "i": -3, "u": 4_000_000_000, "f": [1.0, 2.0, 3.0, 4.0],

@@ -213,9 +213,8 @@ class VisualizerSettingsStore:
             position = camera.key("camera_position")
             view[position] = list(fce.admit_offset(self._tab, self._mode, view[position]))
         lens_keys = [key for key in view if key not in pose]
-        cache = settings.get(VISUALIZER_CUSTOM_STORAGE_KEY) if lens_keys else None
-        snapshot = cache.get(self._mode) if isinstance(cache, dict) else None
-        if lens_keys and not isinstance(snapshot, dict):
+        snapshot = self._tab._custom_entry_of(self._mode) if lens_keys else None
+        if lens_keys and snapshot is None:
             return False
         with settings.change_set():                  # the view and the cache snapshot: one revision
             stored = settings.write_visualizer_view(self._mode, view)
@@ -223,7 +222,9 @@ class VisualizerSettingsStore:
                 return False
             lens = {key: stored[key] for key in lens_keys if key in stored and snapshot.get(key) != stored[key]}
             if lens:
-                settings.set(VISUALIZER_CUSTOM_STORAGE_KEY, {**cache, self._mode: {**snapshot, **lens}})
+                cache = settings.get(VISUALIZER_CUSTOM_STORAGE_KEY)
+                settings.set(VISUALIZER_CUSTOM_STORAGE_KEY, {**(cache if isinstance(cache, dict) else {}),
+                                                             self._mode: {**snapshot, **lens}})
             if not all(key.endswith("_camera_fov") for key in changed):
                 # The camera was placed: Custom's home. A lens edit alone never takes the view that happens to be live.
                 self._tab._store_custom_home(self._mode, stored)

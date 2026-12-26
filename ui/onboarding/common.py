@@ -11,11 +11,6 @@ from ui.widgets.continuous_border import OutlinedListWidget
 from ui.widgets.dpr_pixmap import scale_pixmap_for_dpr
 from utils.text_utils import title_case  # noqa: F401  (the one SRPSS Title Case rule, re-exported)
 
-SILENCE_TEXT = (
-    "When SRPSS has no image sources, show the simple No Image Sources popup "
-    "instead of opening Guided Setup automatically."
-)
-
 # The running saver's number keys, for the pages that save and load slots.
 SLOT_KEYS_HELP = (
     "On the saver, 1–9 and 0 show a slot; the same number again loads it. "
@@ -169,14 +164,6 @@ class CheckList(OutlinedListWidget):
             event.accept()
         else:
             super().keyPressEvent(event)
-
-
-def silence_check(settings, label: str = "Hide This From Now On") -> QCheckBox:
-    check = checkbox(label)
-    check.setToolTip(SILENCE_TEXT)
-    check.setChecked(bool(settings.get("sources.guided_setup_silenced")))
-    check.toggled.connect(lambda checked: settings.set("sources.guided_setup_silenced", checked))
-    return check
 
 
 class ImagePanel(QLabel):

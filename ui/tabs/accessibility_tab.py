@@ -184,7 +184,7 @@ class AccessibilityTab(SectionPills, QWidget):
         self.pixel_shift_enabled.setProperty("circleIndicator", True)
         self.pixel_shift_enabled.setToolTip(
             "Periodically shifts all overlay widgets by 1 pixel in a random direction "
-            "to prevent static elements from causing burn-in on older LCD displays."
+            "so that nothing burns into an OLED screen."
         )
         self.pixel_shift_enabled.stateChanged.connect(self._on_pixel_shift_enabled_changed)
         layout.addWidget(self.pixel_shift_enabled)

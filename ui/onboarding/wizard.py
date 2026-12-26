@@ -45,7 +45,7 @@ class GuidedSetupPanel(QWidget):
         top.addWidget(text_label("GUIDED SETUP", heading=True))
         top.addStretch()
         self.skip = action("Skip", self.request_close)
-        self.skip.setToolTip("Leave Guided Setup now. Everything you have already chosen is kept; nothing else changes.")
+        self.skip.setToolTip("Leave Guided Setup now. You are asked whether to keep what you have chosen so far.")
         top.addWidget(self.skip)
         layout.addLayout(top)
         self.progress = text_label("")

@@ -7082,8 +7082,10 @@ bool ModeContent::keepsTarget(QRhi *rhi, ColorTarget &target)
 {
     retireTextures();                         // the retire path runs whatever is recorded next
     reportTextures();
-    if (!m_res && !m_latch.admit(latchKey(rhi, target)))
-        return true;                          // latched (M2): nothing built or recorded again for the same inputs
+    // Latched (M2): nothing built or recorded again for the same inputs, whatever failed: a build, whose pipelines went
+    // with it, or the storage (26 Dec), beside which the last program's pipelines stand.
+    if (m_latch.latched() && !m_latch.admit(latchKey(rhi, target), jobClockNs()))
+        return true;
     // No stream (an unbind): the frame in the target stays for the card's fade-out (round 2, L3). A still has none by
     // design (N5.7a): it records whenever its inputs changed.
     if (!m_source->streamBound() && !m_source->drawnStill() && holdsFrame(target))
@@ -7147,7 +7149,6 @@ bool ModeContent::ensure(QRhi *rhi, ColorTarget &target, bool withPasses, QStrin
         return false;
     }
     if (build(rhi, target, withPasses, error)) {
-        m_latch.succeeded();
         ++m_report.builds;                    // ABI 48 (N5.5): published with the next texture report
         noteWarm();                           // ABI 53: the build's queued creates (run from the next records)
         return true;
@@ -7866,8 +7867,8 @@ bool ModeContent::drawMeshForm(QRhi *rhi, QRhiCommandBuffer *cb, int index, cons
         values.append(value);
     }
     QString why;
-    if (!p.mesh->draw(rhi, cb, values, groups, viewport, scissor, target->allocation, m_registry ? m_registry->edges() : 0,
-                      &why)) {
+    if (!p.mesh->draw(rhi, cb, values, groups, viewport, scissor, target->allocation, m_textureObjects,
+                      m_registry ? m_registry->edges() : 0, &why)) {
         ++m_drawsMissed;                      // ABI 60: a persistent run holds nothing
         m_reason = QStringLiteral("pass '%1' %2").arg(QString::fromLatin1(pass.name), why);
     }
@@ -9648,6 +9649,7 @@ void ModeContent::recordPasses(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &ta
                 frame.motion = motion->colour[pass.upscaleMotionAttachment].get();
                 frame.out = out->colour[pass.upscaleOutAttachment].get();
             }
+            frame.objects = m_targets.objectGeneration();
             frame.render = m_upscaleRender;
             frame.card = m_upscaleCard;
             frame.jitter = m_jitterPixels;
@@ -10168,6 +10170,10 @@ bool ModeContent::record(QRhi *rhi, QRhiCommandBuffer *cb, ColorTarget &target, 
     }
     // Never drawn with a create still queued; use the same warm-all decision that ran the units in this record.
     const bool warming = m_warmNext < m_warmUnits.size() || (warm == Warm::Ran && !warmAll);
+    // M2: the storage, the targets and every pipeline stand. Not at the build: a pipeline the driver refuses fails
+    // after it, and each try would begin the count of tries anew.
+    if (!warming)
+        m_latch.succeeded();
     const bool draw = m_draw && withPasses && !warming; // packed by keepsTarget for this record
     if (warming && warm != Warm::Waiting
         && warmAsksNextRecord(m_source->drawnStill(), freshFrame, m_source->framePlaying())) {

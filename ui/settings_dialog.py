@@ -10,6 +10,7 @@ import sys
 import time
 import os
 import weakref
+from functools import partial
 from typing import Dict, Optional, Any
 from pathlib import Path
 from PySide6.QtWidgets import (
@@ -717,6 +718,11 @@ class SettingsDialog(QDialog):
         self._window_motion = SettingsWindowMotion(self, settings_manager)
         self._window_motion.settled.connect(self._on_window_motion_settled)
         self._close_interactively = False
+        # The application ends around Settings (``close_for_exit``, a logoff): the close saves edits, but it is not the
+        # user's, so it chooses no Visualizer.
+        self._application_ending = False
+        # Tabs entered in this visit to Settings: a tab's entry rule picks its page once, then the page one left stands.
+        self._entered_tabs: set[str] = set()
         self._backdrop_applied = False
         # Native backdrop state is dialog-owned. Acrylic and Glass both use one
         # AccentPolicy owner; the target state replaces the previous one directly,
@@ -1255,6 +1261,7 @@ class SettingsDialog(QDialog):
         from ui.onboarding.layout_page import LayoutPage
         page = LayoutPage(self._settings, parent=self.content_stack)
         page.widgetsWritten.connect(self._reload_widgets_tab_after_write)
+        page.widgetsWritten.connect(self._reload_visualizers_tab_after_layout_write)
         return page
 
     def _create_themes_tab(self) -> QWidget:
@@ -1270,7 +1277,16 @@ class SettingsDialog(QDialog):
         Without this the built page kept its old position combo (a moved widget never read CUSTOM, a reset one
         kept reading it) and the page's next save wrote that stale position back over the Layout tab's.
         """
-        tab = self.__dict__.get("widgets_tab")  # the built tab only; never construct it here
+        self._reload_built_tab("widgets")
+
+    def _reload_visualizers_tab_after_layout_write(self) -> None:
+        """Layout wrote whether the Visualizer shows (a slot, or a card taken off or put on in Arrange): a tab built
+        earlier follows it, or its next save wrote its old Enable Beat Visualizer back. Its next entry comes back to the
+        page one left."""
+        self._reload_built_tab("visualizers")
+
+    def _reload_built_tab(self, key: str) -> None:
+        tab = self.__dict__.get(f"{key}_tab")  # the built tab only; never construct it here
         reload = getattr(tab, "load_from_settings", None)
         if callable(reload):
             reload()
@@ -1327,7 +1343,8 @@ class SettingsDialog(QDialog):
         # The built tab, never its construction placeholder in _tab_widgets.
         tab = self.__dict__.get(f"{key}_tab") if key in ("widgets", "visualizers") else None
         resolve = getattr(tab, "resolve_leave_display_routes", None)
-        return resolve(on_switched=self._reload_all_tab_settings) if callable(resolve) else True
+        # A switched display changes no page: closing here still counts as closing on it.
+        return resolve(on_switched=partial(self._reload_all_tab_settings, keep_pages=True)) if callable(resolve) else True
 
     def _end_guided_setup(self, _completed: bool = False) -> None:
         host = self._guided_setup_host
@@ -1348,7 +1365,7 @@ class SettingsDialog(QDialog):
             self._wallpaper_seed.schedule()
 
     def _schedule_no_sources_decision(self) -> None:
-        """The show's no-sources decision (Guided Setup or its prompt), once, after the open's motion (Spec.md
+        """The show's no-sources decision (whether Guided Setup opens), once, after the open's motion (Spec.md
         "Window Motion": the open's popups run once its motion ends)."""
         if not self._no_sources_decision_pending or self._window_motion.opening:
             return
@@ -1365,10 +1382,7 @@ class SettingsDialog(QDialog):
         self._show_visualizer_quarantine_notice()
         if self._closing or not self.isVisible() or self._has_image_sources():
             return
-        if self._settings.get('sources.guided_setup_silenced'):
-            self._show_no_sources_popup()
-        else:
-            self.run_guided_setup()
+        self.run_guided_setup()
 
     def _create_about_tab(self) -> QWidget:
         """Create about tab. Delegates to ui.settings_about_tab."""
@@ -1593,6 +1607,10 @@ class SettingsDialog(QDialog):
             index = self._tab_index_for_key(key)
             btn.clicked.connect(lambda _checked=False, idx=index: self._switch_tab(idx))
         self._settings.settings_changed.connect(self._on_settings_capability_changed)
+        # Qt sends this before it closes the windows of a session that ends (a logoff, a shutdown).
+        app = QGuiApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(self._on_application_ending)
         
 
     def _switch_tab(self, index: int, *, remember: bool = True) -> None:
@@ -1730,21 +1748,28 @@ class SettingsDialog(QDialog):
         self._save_tab_state_cache()
 
     def _restore_tab_view_state(self, index: int, widget: Optional[QWidget], *, entering: bool = False) -> None:
-        """Restore a tab's remembered page. On a visit (``entering``: a tab switch, or Settings opening on the tab) the
-        tab's entry rule may choose another (the Visualizers tab: the active mode); a build alone never asks it."""
+        """Restore a tab's remembered page. On the tab's first entry of this visit to Settings (``entering``: a tab
+        switch, or Settings opening on the tab) its entry rule may choose another (the Visualizers tab: the chosen
+        mode's); a build alone never asks it, and a later entry comes back to the page one left, unless the tab says
+        that page is outdated (``entry_outdated``). A launch target's page stands at the first entry."""
         if widget is None or index < 0:
             return
         key = self._tab_key_for_index(index)
-        if self._launch_target is not None and self._launch_target.tab_key == key:
-            return
+        visited = key in self._entered_tabs
+        outdated = getattr(widget, "entry_outdated", None) if entering and visited else None
+        first_entry = entering and (not visited or (callable(outdated) and outdated()))
+        if entering:
+            self._entered_tabs.add(key)
         entry = self._tab_state_cache.get(key, {})
         view_state = entry.get('view_state')
-        chooser = getattr(widget, "entry_view_state", None) if entering else None
+        chooser = getattr(widget, "entry_view_state", None) if first_entry else None
         if callable(chooser):
             try:
                 view_state = chooser(dict(view_state) if isinstance(view_state, dict) else None)
             except Exception:
                 logger.debug("Failed to choose the entry view for tab %s", key, exc_info=True)
+        if not visited and self._launch_target is not None and self._launch_target.tab_key == key:
+            return
         if not view_state:
             return
         restorer = getattr(widget, "restore_view_state", None)
@@ -1920,6 +1945,15 @@ class SettingsDialog(QDialog):
         finally:
             self._close_interactively = False
 
+    def close_for_exit(self) -> bool:
+        """The application's own end (the engine's terminal exit) closes Settings: edits are saved as at any close, but
+        no Visualizer is chosen, since nobody closed Settings on its page."""
+        self._on_application_ending()
+        return self.close()
+
+    def _on_application_ending(self) -> None:
+        self._application_ending = True
+
     def settle_window_motion(self) -> None:
         """The open's motion ends now, at full opacity on the settled rect (the Studio's presence calls this before it
         conceals Settings, so the geometry and opacity it saves and restores are the final ones)."""
@@ -2010,6 +2044,8 @@ class SettingsDialog(QDialog):
         
         # First let already-built tabs commit any tab-local coalesced edits.
         self.settle_pending_tab_saves()
+        # Then the Visualizer whose page is showing, before the flush and before a session works out its changes.
+        self._choose_shown_visualizer()
 
         # Settings completion is an explicit durability boundary.  Routine
         # control changes only enqueue persistence; one bounded close flush
@@ -2035,6 +2071,21 @@ class SettingsDialog(QDialog):
             # Closed, faded or cut: every motion stops, the hidden dialog is back at full opacity on its settled rect,
             # and a later show of this dialog runs its motion again.
             self._window_motion.reset_after_close()
+
+    def _choose_shown_visualizer(self) -> None:
+        """Settings closing on a Visualizer's own page chooses that one (operator, 24 Dec); closing anywhere else, or
+        because the application ends, leaves the chosen one, and so does a choice made elsewhere since the page was
+        opened. A close in Guided Setup has ended it by now, and its reload left no Visualizer's page showing
+        (``_end_guided_setup``)."""
+        if self._application_ending or self._tab_key_for_index(self.content_stack.currentIndex()) != "visualizers":
+            return
+        choose = getattr(self.__dict__.get("visualizers_tab"), "choose_shown_visualizer", None)
+        if not callable(choose):
+            return
+        try:
+            choose()
+        except Exception:
+            logger.exception("[SETTINGS_PERSIST] The shown Visualizer could not be stored at the close")
 
     def settle_pending_tab_saves(self, *, cancel: bool = False) -> list:
         """Every built tab's coalesced edit still waiting for the store: written now (close, the durability boundary)
@@ -2280,11 +2331,13 @@ class SettingsDialog(QDialog):
         elif popup.result_value == "exit":
             self._on_exit_without_sources()
     
-    def _reload_all_tab_settings(self) -> None:
+    def _reload_all_tab_settings(self, *, keep_pages: bool = False) -> None:
         """Reload settings in already-built tabs after preset change/reset/import.
 
         This is the reset/import edge: the active Settings and Widget themes are re-derived from persistence first
-        (AC-19), so the window, the reloaded tabs and the runtime rebuilt after close all see the stored choice.
+        (AC-19), so the window, the reloaded tabs and the runtime rebuilt after close all see the stored choice. The
+        reloaded tabs begin anew: their next entry is a first one. ``keep_pages``: the store changed under the pages
+        only (a widget moved to a display that is on), so the page in front comes back and no other begins anew.
         """
         try:
             from ui.appearance_selection import rederive_active_appearance
@@ -2315,6 +2368,10 @@ class SettingsDialog(QDialog):
                     tab.refresh()
                 except Exception as e:
                     logger.debug("[SETTINGS] Failed to refresh tab %s: %s", key, e)
+            if key != tab_key and not keep_pages:
+                self._entered_tabs.discard(key)
+        if keep_pages and callable(view_getter) and view_getter() != view:
+            current.restore_view_state(view)
 
         self._refresh_visualizers_tab_eligibility()
         logger.debug("[SETTINGS] Reloaded tab settings after preset change")

@@ -16,14 +16,6 @@ namespace fa = frame_abi;
 
 namespace {
 
-// D15 choice B: a record may carry f32 streams (Waveform's packet and cohorts, 288 KiB): 2 MiB at most; a slot must
-// hold it anyway. native_schema.py holds the same: MAX_RECORD_BYTES, MAX_FIELDS (kMaxFields, how many fields a record
-// names), MAX_FIELD_COUNT (kMaxCount, one field's elements) and MAX_STREAM_FIELD_COUNT.
-constexpr quint32 kMaxRecordBytes = 1u << 21;
-constexpr int kMaxFields = 1024;
-constexpr quint32 kMaxCount = 4096;
-constexpr quint32 kMaxStreamCount = 262144;
-
 const char *kindName(fa::FieldKind kind)
 {
     switch (kind) {
@@ -184,8 +176,8 @@ QSharedPointer<const RuntimeSchema> RuntimeSchema::fromJson(const QJsonObject &o
         return {};
     }
     const QJsonArray rows = o.value(QStringLiteral("fields")).toArray();
-    if (rows.isEmpty() || rows.size() > kMaxFields) {
-        *error = QStringLiteral("a schema names 1 to %1 fields").arg(kMaxFields);
+    if (rows.isEmpty() || rows.size() > kMaxRecordFields) {
+        *error = QStringLiteral("a schema names 1 to %1 fields").arg(kMaxRecordFields);
         return {};
     }
     // Names first (the fields point into them, and nothing is appended after).
@@ -221,7 +213,7 @@ QSharedPointer<const RuntimeSchema> RuntimeSchema::fromJson(const QJsonObject &o
             *error = QStringLiteral("field '%1': kind '%2' is not u32, f64, f64x4 or f32").arg(name, kind);
             return {};
         }
-        const quint32 maxCount = field.kind == fa::FieldKind::F32 ? kMaxStreamCount : kMaxCount;
+        const quint32 maxCount = field.kind == fa::FieldKind::F32 ? kMaxStreamFieldCount : kMaxFieldCount;
         if (!u32Value(row.at(2), &field.count) || field.count < 1 || field.count > maxCount
             || !u32Value(row.at(3), &field.offset) || !u32Value(row.at(5), &field.limit)) {
             *error = QStringLiteral("field '%1': count (1 to %2), offset and limit are u32 numbers").arg(name)
