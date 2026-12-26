@@ -251,7 +251,7 @@ public:
     void release(QRhi *rhi, bool outsideFrame, qint64 windowEdge = -1);
     bool hasObjects() const { return m_queryObjects > 0; }
 
-    void setWaitForResults(bool wait) { m_config.waitForResults = wait; }
+    void setWaitForResults(bool wait);
     const GpuTimerConfig &config() const { return m_config; }
     QJsonObject stateJson() const;
 
@@ -300,6 +300,7 @@ private:
     qint64 m_lastWriteEdge = -1;
     int m_framesInFlight = 0;
     int m_readEdges = 0;           // gpuReadEdges for the queries made (none yet: 0); a released timer still says it
+    void settleReadEdges();        // when the queries are made and when the waiting control is switched
     int m_pools = 0;
     int m_queryObjects = 0;
     double m_lastFrameSeconds = 0.0;

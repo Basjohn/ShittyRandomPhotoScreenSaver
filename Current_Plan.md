@@ -174,8 +174,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   - *The native core, a job always in it* (operator, 26 Dec: core builds are always fine when they are a real gain; the
     core is to be improved and refined, "the whole reason we built the native cores"). Each change is built when it is
     ready and waits for no other; [what a change of the core owes](Docs/Guides/Orchestrator_Handbook.md#core-changes):
-    1. [ ] [Steps 2 to 6](Docs/Tasks/NativeCoreOneBuild.md): the core's own limits and the small faults (4 to 6). Steps
-           2 and 3, reports nobody reads and one admission on both systems, are in main since 26 Dec (ABI 90).
+    1. [x] [Steps 2 to 6](Docs/Tasks/NativeCoreOneBuild.md): in main since 26 Dec (ABI 90 and 91).
     2. [ ] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
            preparation needs. The design's second audit is answered (26 Dec).
     3. [ ] The count of what a frame does (the [drawing core's

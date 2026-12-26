@@ -368,6 +368,18 @@ QJsonObject GpuTimer::liveJson()
     return o;
 }
 
+void GpuTimer::settleReadEdges()
+{
+    if (m_vk || m_gl)
+        m_readEdges = gpuReadEdges(m_vk && !m_config.waitForResults ? m_framesInFlight : 0); // the control: the next edge
+}
+
+void GpuTimer::setWaitForResults(bool wait)
+{
+    m_config.waitForResults = wait;
+    settleReadEdges();
+}
+
 bool GpuTimer::ensure(QRhi *rhi)
 {
     m_created = true;
@@ -422,7 +434,7 @@ bool GpuTimer::ensure(QRhi *rhi)
             return false;
         }
         m_vk = std::move(vk);
-        m_readEdges = gpuReadEdges(m_config.waitForResults ? 0 : m_framesInFlight); // the waiting control: the next edge
+        settleReadEdges();
         m_perPass = QStringLiteral("vulkan timestamps");
         setQueryObjects(1, kVulkanQueries);
         return true;
@@ -462,7 +474,7 @@ bool GpuTimer::ensure(QRhi *rhi)
         gl->genQueries(kGlQueries, gl->names);
         gl->generated = true;
         m_gl = std::move(gl);
-        m_readEdges = gpuReadEdges(0);
+        settleReadEdges();
         m_perPass = QStringLiteral("opengl GL_TIME_ELAPSED");
         setQueryObjects(0, kGlQueries);
         return true;
