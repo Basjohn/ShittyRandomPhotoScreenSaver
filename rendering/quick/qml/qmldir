@@ -19,6 +19,7 @@ SystemStatsRow 1.0 SystemStatsRow.qml
 SystemStatsCompactRow 1.0 SystemStatsCompactRow.qml
 SystemStatsRows 1.0 SystemStatsRows.qml
 TextHalo 1.0 TextHalo.qml
+RateMark 1.0 RateMark.qml
 MediaMetadataColumn 1.0 MediaMetadataColumn.qml
 MediaMetadataText 1.0 MediaMetadataText.qml
 MediaSeekBar 1.0 MediaSeekBar.qml

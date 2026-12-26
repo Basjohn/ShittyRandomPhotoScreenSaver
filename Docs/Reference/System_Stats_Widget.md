@@ -304,7 +304,8 @@ shares its height anew. A box of its own (CUSTOM) keeps its place, size and scal
 CPU, GPU, Memory and Uptime on a machine with a GPU reading, and Network again without one or in a taller box. A CUSTOM
 size saved without a logical box (corner, wheel, a moved part) holds the height of its saved shape, in the saver, in
 Edit and in Arrange (`entry_with_its_box`), so it is drawn at the scale it was given. The tooltip stands under the GPU's
-row, or over it where there is no room, in the theme's tooltip colours.
+row, or over it where there is no room, in the theme's tooltip colours. UPTIME and NETWORK have no bar: their text
+stands in the middle of the row.
 
 No cadence/rejection/architecture commentary belongs on the user-facing card.
 
@@ -332,9 +333,11 @@ Fullscreen page, place and size in Fullscreen Edit.
   readings, order and choice of rows, a quarter narrower at the same type size, each a section of its own. The small
   print that never changes stays on the card; memory used stays here, and download and upload are a pair. A row without
   a bar is lower. Bars and sections start and end on whole pixels.
-- **Without the card** (the default) the sections are white on a dark wash. **With it** they stand on the card's fill,
-  edge, corners and inks, and the fill is opaque, so that a bright picture never tints it. Every text is at least 4.5:1,
-  on a white ground too; an accent that falls short on its row gives way to the body ink.
+- **Without the card** (the default) each row is a dark section of its own in every theme, dense enough (0.85 black)
+  that the card's accent colours, names and bars, read at 4.5:1 over pure white. An ink that still falls short there,
+  as a light theme's, gives way to white. The theme's outline stands round each section, a pale one where the theme's
+  is too dark to be seen on black, and none in a theme without outlines. **With the card** the rows stand on its fill,
+  edge, corners and inks, and the fill is opaque, so that a bright picture never tints it.
 - **The reader is the card's.** The covered card's own lease goes on while the rows are on screen
   (`SystemStatsPresentationModel.set_overlay_shown`) and stops when they are gone, when the saver is paused or the
   displays are off. No second lease, reader or timer. Another display's card is used when this one has none.

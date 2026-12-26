@@ -161,11 +161,14 @@ def test_the_rows_fade_in_with_the_cards_own_numbers_and_stay(display, card):
     texts, model = _texts(display), card.model
     for prefix, value in (("Cpu", "cpuValue"), ("Memory", "ramValue"), ("Uptime", "uptimeValue"),
                           ("Network", "networkValue"), ("Gpu", "gpuValue")):
-        assert texts[f"expandedOverlayStats{prefix}Value"] == getattr(model, value)
+        shown = texts[f"expandedOverlayStats{prefix}Value"]
+        assert shown == getattr(model, value).removeprefix("\u2193 ") and shown
     # Small print only where it says something of the moment; download and upload are a pair of one size.
     assert texts["expandedOverlayStatsMemoryDetail"] == model.ramDetail
-    assert texts["expandedOverlayStatsNetworkPairedValue"] == model.networkUpValue
+    assert "\u2191 " + texts["expandedOverlayStatsNetworkPairedValue"] == model.networkUpValue
     assert not {model.cpuDetail, model.gpuDetail, model.uptimeDetail} & set(texts.values())
+    marks = [item for item in _visual(_slot(display, STATS)) if item.objectName() == "rateMark" and item.isVisible()]
+    assert sorted(mark.property("text") for mark in marks) == ["\u2191", "\u2193"]
     pair = [_item(display, "expandedOverlayStatsNetwork" + name) for name in ("Value", "PairedValue")]
     assert pair[0].property("font").pixelSize() == pair[1].property("font").pixelSize()
     # The default is to stand: well past a passing overlay's whole stay the rows are still up.
@@ -508,6 +511,72 @@ def test_edit_resizes_from_the_frame_on_screen_at_any_font(display, card, tmp_pa
     edit.owner.cancel()
 
 
+def test_a_row_that_leaves_during_edit_changes_what_can_be_drawn_and_never_the_stored_scale(
+        qt_app, native_core, card, tmp_path, monkeypatch):
+    """On a low display the rows' height bounds their scale, so one row less lets them grow. The scale stored beyond both
+    bounds is the user's: neither a move after that nor an undo to the state before it may write what was drawn."""
+    import tests.test_visualizer_expansion_fullscreen_edit as edit_tests
+    import tests.test_visualizer_expansion_overlays as overlay_tests
+    from tools.expanded_visualizer_evidence import HiddenDisplayHost
+
+    for module in (edit_tests, overlay_tests):
+        monkeypatch.setattr(module, "WIDTH", 1600)
+        monkeypatch.setattr(module, "HEIGHT", 480)
+    low = HiddenDisplayHost(1600, 480, dpr=1.0)
+    try:
+        settings = _manager(tmp_path)
+        _shown_with(low, card, _projection(_seed(settings, system_stats={"scale": 2.0})), _Media())
+        edit = _Fullscreen(low, settings)
+        assert edit.start()
+        _settle(low, lambda: _presence(low) >= 1.0)
+        item = edit.item("system_stats")
+
+        def largest() -> float:
+            return low.scene.expanded_overlay_edit_geometry()["slots"]["system_stats"]["scale_range"][1]
+
+        before = largest()
+        edit.drag("system_stats", -60, 0)
+        card.sources[-1].gpu = "unavailable"
+        card.pulse()
+        _run(low, 1100)
+        assert before + 0.05 < largest() < 2.0
+        edit.drag("system_stats", -60, 0)
+        assert item.current_size_payload["scale"] == 2.0
+        assert edit.owner.undo_last_change() and edit.owner.undo_last_change()
+        assert item.current_size_payload["scale"] == 2.0      # back to before the first move, before the row left
+        # So it is too when the rows are the first to hear of an undo, not after an overlay whose turn mends them.
+        edit.drag("system_stats", -60, 0)
+        session = edit.owner._session
+        monkeypatch.setattr(session, "notify_all_items_changed", lambda: session.notify_item_changed(item))
+        card.sources[-1].gpu = "ok"
+        card.pulse()
+        _run(low, 1100)
+        assert largest() < before + 0.05
+        edit.drag("system_stats", 30, 0)
+        card.sources[-1].gpu = "unavailable"
+        card.pulse()
+        _run(low, 1100)
+        assert edit.owner.undo_last_change()
+        assert item.current_size_payload["scale"] == 2.0
+        assert item.resize_scale == pytest.approx(largest(), abs=1e-3)
+
+        card.sources[-1].gpu = "ok"                           # and back: less can be drawn again
+        card.pulse()
+        _run(low, 1100)
+        assert largest() < before + 0.05
+        edit.drag("system_stats", 30, 0)
+        assert item.current_size_payload["scale"] == 2.0
+        # A real resize is stored, and its undo gives the stored scale back.
+        edit.wheel("system_stats", -2)
+        assert item.current_size_payload["scale"] < before
+        assert edit.owner.undo_last_change()
+        assert item.current_size_payload["scale"] == 2.0
+        edit.owner.cancel()
+    finally:
+        low.scene.set_visualizer_overlay_stats_model(None)
+        low.close()
+
+
 def test_rows_that_leave_during_an_open_edit_leave_its_gestures_harmless(display, card, tmp_path):
     settings = _manager(tmp_path)
     _shown_with(display, card, _projection(_seed(settings)), _Media())
@@ -602,11 +671,11 @@ def test_every_text_reads_on_a_white_ground_in_every_shipped_theme(display, card
     from rendering.quick.widgets.sample_content import system_stats_snapshot
     from tests.test_qtquick_system_stats_presentation import _RuntimeService
     from tools.shipped_themes import THEMES, shipped_themes
-    from tools.surface_material_capture import activate_theme
+    from tools.surface_material_capture import DARK_THEME, activate_theme
 
     _shown_with(display, None, _config(system_stats={"card": on_card}))
-    for theme in shipped_themes(THEMES):
-        activate_theme(theme.source_path)
+    for theme in (DARK_THEME, *(shipped.source_path for shipped in shipped_themes(THEMES))):
+        activate_theme(theme)
         model = _model(_RuntimeService())
         model.activate(object())
         model.on_system_stats_runtime_snapshot(system_stats_snapshot())
@@ -623,8 +692,15 @@ def test_every_text_reads_on_a_white_ground_in_every_shipped_theme(display, card
                 continue
             rows += 1
             section = _over(row.property("color"), ground)
+            if theme == DARK_THEME:              # the card's own colours stand on the row, not white
+                assert row.property("labelColor").rgb() == row.property("accentColor").rgb(), row.objectName()
             for name in ("textColor", "smallTextColor", "labelColor"):
                 assert _contrast(_over(row.property(name), section), section) >= 4.5, (theme, row.objectName(), name)
+            # A bar is seen on its row, and on a black picture the outline shows where a row stands.
+            assert _contrast(_over(row.property("trackFillColor"), section), section) >= 3.0, (theme, row.objectName())
+            if not on_card and model.headerBorderColor.alpha() > 0:
+                dark = _over(row.property("color"), (0.0, 0.0, 0.0))
+                assert _contrast(_over(row.parentItem().property("outline"), dark), dark) >= 2.5, theme
         assert rows == 5
         display.scene.set_visualizer_overlay_stats_model(None)
         _settle(display, lambda: _slot(display, STATS).property("shown") is False)

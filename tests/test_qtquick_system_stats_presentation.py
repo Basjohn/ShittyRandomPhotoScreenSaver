@@ -1015,6 +1015,20 @@ def test_the_gpu_row_comes_second_and_the_rows_after_it_make_room(card) -> None:
     assert last.mapToItem(stats.item, 0.0, last.height()).y() <= float(stats.item.property("metricPaintBottom")) + 0.02
 
 
+@pytest.mark.qt
+def test_a_row_without_a_bar_has_its_text_in_its_middle(card) -> None:
+    stats = card()
+    stats.feed(_gpu_sample())
+    stats.until(lambda: stats.item.property("gpuPlace") == 1.0)
+    for name in ("Uptime", "Network"):
+        panel = stats.panel(name)
+        found = {item.objectName(): item for item in panel.childItems()}
+        prefix = panel.property("objectPrefix")
+        label, detail, value = (found[prefix + part] for part in ("Label", "Detail", "Value"))
+        assert (label.y() + detail.y() + detail.height()) / 2.0 == pytest.approx(panel.height() / 2.0, abs=0.5)
+        assert value.y() + value.height() / 2.0 == pytest.approx(panel.height() / 2.0, abs=0.5)
+
+
 def test_one_order_for_the_card_and_the_rows_over_the_visualizer() -> None:
     """The model says it, and neither QML file places a row by a count of its own."""
     def order(**settings):

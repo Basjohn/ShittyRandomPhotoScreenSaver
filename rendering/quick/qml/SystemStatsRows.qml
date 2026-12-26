@@ -29,22 +29,37 @@ Item {
     function rowHeight(id) { return Math.floor((px(RowOrder.compactSizes[id]) + given) * pixelRatio) / pixelRatio }
     implicitHeight: Math.max(1.0, ownHeight)
 
-    // Text reads at 4.5:1 or better on any ground (Docs/Reference/System_Stats_Widget.md 9.1): bare, white on a wash
-    // that is dark enough over white; on the card, whose fill is opaque there, the theme's inks, and the body ink where
-    // an accent would fall short on the row's own fill.
-    readonly property color fill: onCard ? systemStatsModel.tileColor : "#b3000000"
-    readonly property color text: onCard ? systemStatsModel.textColor : "#ffffffff"
-    readonly property color smallText: Qt.rgba(text.r, text.g, text.b, 0.88)
+    // The card's own colours, on a ground they read on at 4.5:1 or better over any picture (Docs/Reference/
+    // System_Stats_Widget.md 9.1). On the card that is its opaque fill. Bare, each row is a dark section of its own in
+    // every theme, dark enough over pure white; an ink that still falls short there (a light theme's) gives way to white.
+    readonly property color fill: onCard ? systemStatsModel.tileColor : "#d9000000"
+    readonly property color plain: onCard ? systemStatsModel.textColor : "#ffffffff"
+    readonly property color text: readable(systemStatsModel.textColor)
+    readonly property color smallText: {
+        const paler = Qt.rgba(text.r, text.g, text.b, 0.88)
+        return contrast(paler) >= 4.5 ? paler : text
+    }
+    // The brightest the row can come out as: over white, or on the card's fill.
     readonly property var ground: {
-        const base = systemStatsModel.cardFillColor, tile = systemStatsModel.tileColor
-        return [base.r + (tile.r - base.r) * tile.a, base.g + (tile.g - base.g) * tile.a,
-                base.b + (tile.b - base.b) * tile.a]
+        const base = onCard ? systemStatsModel.cardFillColor : Qt.rgba(1.0, 1.0, 1.0, 1.0)
+        return [base.r + (fill.r - base.r) * fill.a, base.g + (fill.g - base.g) * fill.a,
+                base.b + (fill.b - base.b) * fill.a]
+    }
+    function contrast(ink) {
+        const a = SurfaceContrast.luminance(ground[0] + (ink.r - ground[0]) * ink.a, ground[1] + (ink.g - ground[1]) * ink.a,
+                                            ground[2] + (ink.b - ground[2]) * ink.a)
+        const b = SurfaceContrast.luminance(ground[0], ground[1], ground[2])
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
     }
     function readable(ink) {
-        const a = SurfaceContrast.luminance(ink.r, ink.g, ink.b)
-        const b = SurfaceContrast.luminance(ground[0], ground[1], ground[2])
-        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5 ? Qt.rgba(ink.r, ink.g, ink.b, 1.0)
-                                                                        : systemStatsModel.textColor
+        const full = Qt.rgba(ink.r, ink.g, ink.b, 1.0)
+        return contrast(full) >= 4.5 ? full : plain
+    }
+    // The outline is what shows a bare row on a black picture: the theme's, or where that is too dark to be seen a pale
+    // one. A theme without outlines has none here either.
+    readonly property color outline: {
+        const own = systemStatsModel.headerBorderColor
+        return onCard || own.a <= 0.0 || contrast(own) >= 3.0 ? own : Qt.rgba(1.0, 1.0, 1.0, 0.5)
     }
 
     component StatsRow: SystemStatsCompactRow {
@@ -62,14 +77,14 @@ Item {
         pixelRatio: rows.pixelRatio
         fontFamily: rows.systemStatsModel.fontFamily
         color: rows.fill
-        border.color: rows.onCard ? rows.systemStatsModel.headerBorderColor : "transparent"
-        border.width: rows.onCard ? 1.8 : 0.0
+        border.color: rows.outline
+        border.width: rows.outline.a > 0.0 ? Math.max(1.0 / rows.pixelRatio, rows.px(1.8)) : 0.0
         textColor: rows.text
         smallTextColor: rows.smallText
-        labelColor: rows.onCard ? rows.readable(accentColor) : "#ffffffff"
+        labelColor: rows.readable(accentColor)
         trackColor: rows.onCard ? rows.systemStatsModel.trackColor : "#40ffffff"
         trackEdgeColor: rows.onCard ? rows.systemStatsModel.metricBorderColor : "transparent"
-        trackFillColor: rows.onCard ? accentColor : "#ffffffff"
+        trackFillColor: rows.onCard ? accentColor : rows.readable(accentColor)
         // A dark shadow helps light text only; dark text is read without one.
         shadowEnabled: SurfaceContrast.luminance(rows.text.r, rows.text.g, rows.text.b) > 0.3
     }

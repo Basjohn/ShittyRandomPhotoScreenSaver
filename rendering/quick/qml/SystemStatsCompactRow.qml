@@ -60,6 +60,10 @@ Rectangle {
         x: row.flipped ? row.sidePadding : row.width - row.sidePadding - width
         horizontalAlignment: row.flipped ? Text.AlignLeft : Text.AlignRight
         fontSizeMode: Text.HorizontalFit
+        // An arrow before the figure is a mark of its own (RateMark).
+        property string figure: ""
+        text: figure.replace(/^[\u2191\u2193] /, "")
+        RateMark { figure: parent.figure; toTheRight: row.flipped }
     }
 
     Run {
@@ -91,7 +95,7 @@ Rectangle {
         readonly property bool paired: row.pairedValue.length > 0
         y: Math.round((row.textHeight - height - (paired ? pairText.height : 0.0)) / 2.0)
         width: Math.min(Math.ceil(implicitWidth), row.width - 3.0 * row.sidePadding - nameText.width)
-        text: row.value
+        figure: row.value
         font.pixelSize: Math.max(1, Math.round((paired ? 18.0 : 29.0) * row.unit))
     }
     Figure {
@@ -100,7 +104,7 @@ Rectangle {
         visible: valueText.paired
         y: valueText.y + valueText.height
         width: Math.min(Math.ceil(implicitWidth), row.width - 3.0 * row.sidePadding - nameText.width)
-        text: row.pairedValue
+        figure: row.pairedValue
         font.pixelSize: valueText.font.pixelSize
     }
     Rectangle {

@@ -65,6 +65,7 @@ Rectangle {
     }
 
     ShadowedText {
+        id: nameText
         objectName: panel.objectPrefix + "Label"
         readonly property real baseY: Math.min(
             18.0, 9.0 + Math.max(0.0, panel.height - 72.0) * 0.10
@@ -73,7 +74,7 @@ Rectangle {
             180.0, parent.width - panel.valueLaneWidth - 54.0
         )
         x: panel.metricRoleX("metric_labels", panel.width, width)
-        y: baseY
+        y: baseY + panel.nameShift
         width: Math.max(1.0, baseWidth)
         height: Math.max(1.0, 22.0)
         text: panel.metricLabel
@@ -92,6 +93,9 @@ Rectangle {
         shadowOffsetY: panel.systemStatsModel.textShadowOffsetY
     }
 
+    // A row without a bar has its text in the middle of its height.
+    readonly property real nameShift: showTrack ? 0.0 : Math.max(0.0, (rowHeight - nameText.baseY - 22.0
+        - detailText.baseY) / 2.0)
     // Where the name, the detail and the value end.
     readonly property real textBottom: detailText.y + detailText.height
 
@@ -106,7 +110,7 @@ Rectangle {
             100.0, parent.width - panel.valueLaneWidth - 54.0
         )
         x: panel.metricRoleX("metric_details", panel.width, width)
-        y: baseY
+        y: baseY + panel.nameShift
         width: Math.max(1.0, baseWidth)
         height: Math.max(1.0, 22.0)
         text: panel.metricDetail
@@ -130,10 +134,11 @@ Rectangle {
             17.0, 8.0 + Math.max(0.0, panel.height - 72.0) * 0.10
         )
         x: panel.metricRoleX("metric_values", panel.width, width)
-        y: baseY
+        y: panel.showTrack ? baseY : (panel.rowHeight - height) / 2.0
         width: Math.max(1.0, panel.valueLaneWidth)
         height: Math.max(1.0, 37.0)
-        text: panel.metricValue
+        text: panel.metricValue.replace(/^[\u2191\u2193] /, "")
+        RateMark { figure: panel.metricValue; toTheRight: panel.flipped }
         color: panel.systemStatsModel.textColor
         font.family: panel.systemStatsModel.fontFamily
         font.pointSize: panel.systemStatsModel.fontSize * 1.58
