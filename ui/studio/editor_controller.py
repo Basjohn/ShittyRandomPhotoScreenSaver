@@ -155,12 +155,12 @@ class EditorController(QObject):
         logger.info("[STUDIO] open %s", self.subject())
         try:
             self._build_session()
+            self._shell_ends_bridge = False          # its bridge is new: no shell has taken it yet
             if self._theme_provider is not None:
                 self.bridge.set_theme(self._theme_provider())
             self._unsubscribe = self.session.subscribe(self._on_session_changed)
             self.bridge.closeRequested.connect(self._on_bridge_close)
             self._start_work()
-            self._shell_ends_bridge = False
             self.surface = self._surface_factory(self)
             self._shell_ends_bridge = callable(
                 getattr(getattr(self.surface, "host", None), "release_engine", None))

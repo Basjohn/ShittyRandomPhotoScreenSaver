@@ -364,9 +364,8 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
   (26 Dec, seen once, in a test process; mended the same day).** Python's garbage collection runs on whichever thread
   allocates, and it destroys a Qt object that has no owner right there. A census of the real owners found such objects
   in the product at every replaced display generation, every closed Studio, every retired Visualizer route and every
-  ended session of the engine worker; each has an owner now, and a test counts what is left over. What was found, how
-  each was mended, and a proposal with numbers that would make the whole kind impossible:
-  [R-318](../Historical_Bugs/R-318_A_Qt_Object_Could_End_On_A_Background_Thread.md).
+  ended session of the engine worker; each has an owner now, and a test counts what is left over. What was found and how
+  each was mended: [R-318](../Historical_Bugs/R-318_A_Qt_Object_Could_End_On_A_Background_Thread.md).
 - [ ] **Concrete Rain's Variable Rate Shading switch does nothing (26 Dec).** `config_applier.concrete_rain_parameters`
   never passes it on. Mending it changes the picture and what it costs, so it wants a look and a time at 4K, both ways.
   Owner: the core's third item, which counts what a frame does.

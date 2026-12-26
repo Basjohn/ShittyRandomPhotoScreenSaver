@@ -1673,7 +1673,7 @@ class NativeVisualizerRoute:
         """Unbind and destroy the native item (before its content host retires). Idempotent."""
         if self.closed:
             return
-        self.unbind()
+        self._guarded(self.unbind)       # an item that went with its window refuses: the rest still goes (R-318)
         self.closed = True
         if self._requested_preparation:
             self._requested_preparation = False

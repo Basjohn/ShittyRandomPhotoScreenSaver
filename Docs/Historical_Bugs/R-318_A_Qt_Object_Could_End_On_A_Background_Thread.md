@@ -46,28 +46,38 @@ end.
 Guided Setup, popups and feed cards left nothing. In the tools, the replay rig's factory and beat engines got an end as
 well. What the census still names after the mends are stand-ins that tests make and never retire.
 
+## The rule
+
+`deleteLater()` called from Python is an owner: it hands the object to Qt at once, on whatever thread Python collects
+next. A signal connected to `obj.deleteLater` is none. An object that no such call ends gets a C++ parent that lives as
+long. A child of the application is owned but stays until the program ends, so whoever makes one closes it.
+
+## What the audit found after the first mend (26 Dec)
+
+- The first mend made a leak: a window edge's receiver is the application's child, and the background item only disarmed
+  its own, so one stayed for every display and generation. It closes it with its layer. The census passes such an
+  object, so a test counts them and another reads that every `_WindowEdge` has an owner that closes it.
+- A Studio whose shell failed half built left its engine; and one that failed at a mode switch left its bridge, because
+  the controller still believed that the shell before would end it.
+- A Studio window destroyed by somebody else never let its viewport's native route go: its stream, its shared memory and
+  its window edges stayed. The route's own close stopped half way besides, once its item was gone.
+- Older ones of the kind: `RevealWatch` made a new class for every reveal, which Python keeps for good; the city
+  lookup's signals and model ended on the lookup's thread when the page closed meanwhile; a capture scene's component.
+
 ## Lesson
 
 A connection to `deleteLater` and a call of it are not the same thing. And one leak's old shape went with the mend: a
 closure on the Studio controller's own signal kept the closed session for good until the controller itself had an end.
 
-## Proposal, not built: collect on the main thread only
+## Decided: no collection policy of our own (lead, 26 Dec)
 
-It would make the whole kind impossible instead of guarding against it. `RuntimeGCPolicy` would switch automatic
-collection off and, at each turn of the main event loop, compare `gc.get_count()` with the same thresholds and collect
-there. Measured:
+Collecting on the main thread only would make the whole kind impossible: `RuntimeGCPolicy` would switch automatic
+collection off and compare `gc.get_count()` with its thresholds at each turn of the main event loop. It is not wanted:
+in the app's main process the case is rare now and guarded, and the change would lie in the code that has the frame-time
+contracts. What was measured, for whoever asks again:
 
 - The question costs 85 ns a turn.
 - In four real runs (24 and 18 Dec, 48 to 122 s) a young collection came every 0.5 to 1.9 s and took 0.2 to 0.4 ms (1.1
   at most), a middle one 2 to 5 ms (7 at most), a full one 50 to 125 ms, once or never.
-- The few that run on another thread (4 of the main process's 1,309 above) would move onto the GUI thread. A collection
-  holds the interpreter's lock either way, so other threads' Python waits as long as today.
-- What it holds back: while the GUI thread is busy nothing is collected. At the rate above ten seconds are at most
-  40,000 objects, and the collection after them takes about 1 ms (from a bench: 0.5 ms for 20,000 small objects, 2.6 ms
-  for 100,000).
-
-Against it: it changes who decides when a collection runs, in the code that has the frame-time contracts, for a case
-that is now rare and guarded; and a GUI thread that sits long in one native call keeps its garbage that long. Not
-measured: a real saver run with it, since it was not built. The engine worker's process would keep today's way: it has
-no Qt event loop, and its one Qt object now has an end. The page that decides is
-`Docs/Guardrails/Performance_Optimization_Contract.md` (GC work is admitted only for a clear mechanism).
+- Ten seconds of a busy GUI thread would hold back at most 40,000 objects, and the collection after them takes about 1
+  ms (from a bench).

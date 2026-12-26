@@ -18,8 +18,9 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
 - **Every QObject has an owner that ends it (R-318):** one that Python made without a C++ parent is ended by Python's
   collector as soon as it hangs in a cycle, on whichever thread collects, and that corrupts the heap. Give it a parent
   that lives as long, or end it with a Python call of `deleteLater()` (never a signal connected to `obj.deleteLater`,
-  which leaves it Python's). `tests/test_qt_objects_end_on_their_thread.py` counts what is left over;
-  `tools/qt_garbage_census.py` does so for any test.
+  which leaves it Python's). A child of the application stays until the program ends: whoever makes one closes it.
+  `tests/test_qt_objects_end_on_their_thread.py` counts what is left over; `tools/qt_garbage_census.py` does so for any
+  test.
 - **PySide tree walks and delayed callbacks (R-270, AC-10):** `findChildren`/`findChild` are not read-only: they
   re-parent every wrapper they return under the walked one, so never walk a whole tree with them from a long-lived root
   or while a child awaits `deleteLater`; use `engine.runtime_destruction.qobject_descendants`. Likewise `.screen()`
