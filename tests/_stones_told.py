@@ -12,7 +12,8 @@ from rendering.gl_programs.stones import (GRADES, PLAIN_VERTICES, STONE_FIELD_GL
                                           STONES_MESH_MAIN, STONES_TASK_MAIN, STONES_VERTEX_MAIN, TILE_CELLS)
 from rendering.gl_programs.wet_ground import WET_GROUND_GLSL
 
-TILES = 6                                       # so many a side
+TILES = 6                                       # the picture has room for so many a side
+SET = (4, TILES)                                # tiles across and deep: unlike, as the product's sets are
 CELLS, APART = TILES*TILE_CELLS, 4              # a dot each cell, so many pixels apart
 SIDE = CELLS*APART
 
@@ -111,12 +112,11 @@ class Told:
 
     @staticmethod
     def settings(grade: int, size: float, mvp, axis, height: float = 2160.) -> dict:
-        first = -TILES//2
-        tiles = [v for k in range(3) for v in ((first, first, TILES, TILES) if k == grade else (0,)*4)]
+        tiles = [v for k in range(3) for v in ((-SET[0]//2, -SET[1]//2, *SET) if k == grade else (0,)*4)]
         return {"u_mvp": np.asarray(mvp, float).flatten(order="F").tolist(), "u_stones": [size, 1., 1., 1.],
                 "u_stone_tiles": [float(v) for v in tiles], "u_viewport": [height*16./9., height],
-                "u_axis": [float(v) for v in axis], "u_wide": GRADES[grade][0]*size, "groups": float(TILES**2),
-                "draws": float(CELLS**2)}
+                "u_axis": [float(v) for v in axis], "u_wide": GRADES[grade][0]*size, "groups": float(SET[0]*SET[1]),
+                "draws": float(SET[0]*SET[1]*TILE_CELLS**2)}
 
     def read(self, *asked, **more) -> dict[str, np.ndarray]:
         """Each picture's dots, rows by z: (count, the fineness drawn at and the one the stone's own size asks for, both

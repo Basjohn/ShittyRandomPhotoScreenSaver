@@ -152,19 +152,30 @@ it.
 | The nearest stone of a tile first: 6.8 million pixels, not 12.7 | 1.70 | the same but for 1,046 ties in depth, looked at and accepted |
 | No grain read where a pixel is all ground | 1.92 | the same |
 | The mist read once, not twice | 1.94 | the same |
-| Those three together (to be timed once more) | 1.55 | as the first |
 | Each stone as fine as its own size asks for, not as its tile's largest could: half the triangles | 1.54 | outlines move a little |
 
-- **Built in:** the first three. The last is a commit of its own and goes in only if an auditor cannot see it.
+- **Built in, all four** (timed as built, 26 Dec, by the least drawings): 2.01 ms before, 1.68 with the nearest first,
+  1.60 with less shading, **1.36** with each stone's own fineness. Blind, an auditor could not tell the last from the
+  one before in any of three moments; motion was only counted (as many stones change fineness a frame as before).
 - **Tried, and it brings nothing, so not again:** handing the ground or the whole stone from the task to the mesh
   stage; the corners from a table made once; dropping single stones out of the picture; workgroups of at most 64
   corners; corners that carry less; grit whose feet end sooner; asking only the ribbons that are there for their
   light; no look into the mirror where the coat shows nothing. Dropping triangles that are turned away, out of the
   picture or between two samples **costs .4 ms**: the card does that faster by itself. Depths first cost .75 (above).
-- **What the remaining 1.55 ms are:** .5 the stones and their triangles, about 1 the 6.8 million pixels still shaded,
-  each with five looks into the mirror and the noise of its grain or its ground. With the last cut the triangles are
-  3.5 million and their share about half. Under 1 ms leads only through the pixel: the noise from the floor's own
-  maps, one look into the mirror for the three soft ones. Both change the picture, so they need an eye.
+- **What the remaining 1.36 ms are:** about .35 the stones and their triangles, about 1 the 7.3 million pixels still
+  shaded, each with five looks into the mirror and the noise of its grain or its ground. Under 1 ms leads only through
+  the pixel: the noise from the floor's own maps, one look into the mirror for the three soft ones. Both change the
+  picture, so they need an eye.
+
+- [ ] **Two small faults of the own fineness**, for whoever next works on the stones (audit of 26 Dec; not seen at real
+  size). *Shade:* a coarse stone takes its height straight across the triangle (`vLocal.y`), so `open` is too small:
+  changed pixels are up to 5 % darker, the stony ground .1 to .4 %, the brightest specks 8 to 9 % fewer. Take the height
+  from the cut ball (`stoneFace`, already worked out there). *Foot:* a stone's bank can be far wider than the stone, and
+  the fineness goes by the stone; choose by the wider of the two where the grit is gone. Both need a look and one
+  timing.
+- [ ] **Seen in the stones before and after alike** (Visual Auditor, 26 Dec, at 3x): bright dashes in steps at the
+  water's edge; large stones like cones with pointed tops and hard creases where they cut into each other; a checkered
+  weave on the ground near the ribbon. Places in `.artifacts/evidence/performance/stones/20261226_after/AUDIT.md`.
 
 ## The ice, its second use
 
