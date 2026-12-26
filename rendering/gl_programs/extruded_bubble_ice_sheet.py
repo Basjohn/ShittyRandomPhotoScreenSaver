@@ -107,6 +107,10 @@ const float SHEET_NONE = {SHEET_INNER:.1f};                   // how far the edg
 vec2 sheetMiddle() {
     return uLightPlace.w > 0.0 ? uLightPlace.xz : uWorldCenter.xz + uSunBelow.xz / max(uSunBelow.y, 0.35) * (uSurfaceY - uWorldCenter.y);
 }
+// How much of a ceiling there is (0: none, 1: all of it), by the setting and while the ice comes or goes; and how far the water
+// under it has gone over from what it is without ice: it goes softly, so nothing jumps in with the first floe.
+float iceCover() { return ice_now.w * (1.0 - clamp(ice_sheet.x / SHEET_NONE, 0.0, 1.0)); }
+float iceComes() { return smoothstep(0.0, 0.90, iceCover()); }
 vec2 sheetPlace(vec2 place) {
     vec2 from = (place - sheetMiddle()) / SHEET_SPAN, way = ice_sheet_way.xy / SHEET_SPAN;
     // The map repeats, so it goes round without a jump however far the stream has come.
@@ -303,7 +307,7 @@ def iced_water(fragment: str) -> str:
     water's own surface: its waves are bent the more by the ice's ``lens``, and it is one sky and one sun."""
     fragment = _put(fragment, "vec3 waveletSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) {\n", "vec3 waveletSurface(vec2 hit, vec2 lens, float waves, vec3 medium, vec3 ray, float footprint) {\n")
     fragment = _put(fragment, "    float near_ = dot(off, off) / area,", "    rise = rise * waves + lens; swell *= waves; curve *= waves;\n    float near_ = dot(off, off) / area,")
-    fragment = _put(fragment, "distance_ * (0.17 + 0.034 * distance_)", "distance_ * SHEET_FAR.x + distance_ * distance_ * SHEET_FAR.y")
+    fragment = _put(fragment, "distance_ * (0.17 + 0.034 * distance_)", "distance_ * mix(0.17 + 0.034 * distance_, SHEET_FAR.x + distance_ * SHEET_FAR.y, iceComes())")
     fragment = _put(fragment, "// Wavelets under the far sun:", "vec3 waveletSurface(vec2 hit, vec3 medium, vec3 ray, float footprint) { return waveletSurface(hit, vec2(0.0), 1.0, medium, ray, footprint); }\n// Wavelets under the far sun:")
     veils = fragment[fragment.index("    if (uVeils > 0.0) {"):fragment.index("    if (uFloor.x > 0.0")]
     fragment = _put(fragment, veils, "    if (uVeils > 0.0) colour += currents(ray, rayOrigin, basinMedium(ray, 0.0)) * uVeils * (1.0 - overhead) * uLightStrength * (0.55 + 3.0 * min(shafts, 1.2));       // the folds are lit where shafts stand among them\n")
@@ -312,12 +316,12 @@ def iced_water(fragment: str) -> str:
     fragment = _put(fragment, "vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {",
                     _SHEET_PLACE_GLSL + ICE_BODY_GLSL + _CURRENTS_GLSL + _SHEET_SEEN_GLSL + "vec3 openWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {")
     fragment = _put(fragment, "    if (ray.y <= 0.015) return medium;\n",
-                    "    if (ray.y <= 0.015) return medium;\n    // The rays are added before the surface once: what stands between it and the eye is the water alone, and little of them.\n    medium = mix((0.90 - 0.55 * sunward(ray, uLightPlace.w > 0.0 ? normalize(vec3(uLightPlace.x, uSurfaceY, uLightPlace.z) - rayOrigin) : uSunBelow).y) * basinMedium(ray, 0.0), medium, mix(0.10, 1.0, smoothstep(0.24, 0.0, ray.y)));\n")
+                    "    if (ray.y <= 0.015) return medium;\n    // The rays are added before the surface once: what stands between it and the eye is the water alone, and little of them.\n    medium = mix((0.90 - 0.55 * sunward(ray, uLightPlace.w > 0.0 ? normalize(vec3(uLightPlace.x, uSurfaceY, uLightPlace.z) - rayOrigin) : uSunBelow).y) * basinMedium(ray, 0.0), medium, mix(1.0, mix(0.10, 1.0, smoothstep(0.24, 0.0, ray.y)), iceComes()));\n")
     end = "vec3(dot(uAbsorb, vec3(1.0 / 3.0))), 0.65), medium);         // toward grey, as the kelp is seen\n}\n"
     return _put(fragment, end, end + """vec3 basinWater(vec3 ray, vec3 rayOrigin, float detail, float shafts) {
     vec3 water = openWater(ray, rayOrigin, detail, shafts);
     // The less ice there is, the less of a ceiling: the water's own surface again.
-    float cover = ice_now.w * (1.0 - clamp(ice_sheet.x / SHEET_NONE, 0.0, 1.0));
+    float cover = iceCover(), comes = iceComes();
     // Straight up one sees the sky through a gap, broken by the waves in it.
     if (cover > 0.0 && ray.y > 0.40 && uLightPlace.w > 0.0) {
         float away = (uSurfaceY - rayOrigin.y) / ray.y;
@@ -331,7 +335,7 @@ def iced_water(fragment: str) -> str:
     if (uLightPlace.w > 0.0) {
         float off = 1.0 - dot(ray, normalize(vec3(uLightPlace.x, uSurfaceY, uLightPlace.z) - rayOrigin));
         // Its own sharp disc only where an opening goes by before it.
-        seen += uSurfaceGain * (mix(uSkyTint, vec3(1.0), 0.75) * (0.18 * exp(-off * 260.0) + 1.5 * exp(-off * 1500.0) + 6.0 * exp(-off * 9000.0)) + uShaftColour * (0.05 * exp(-off * 420.0) + 0.04 * exp(-off * 60.0)));
+        seen += comes * uSurfaceGain * (mix(uSkyTint, vec3(1.0), 0.75) * (0.18 * exp(-off * 260.0) + 1.5 * exp(-off * 1500.0) + 6.0 * exp(-off * 9000.0)) + uShaftColour * (0.05 * exp(-off * 420.0) + 0.04 * exp(-off * 60.0)));
     }
     if (ray.y <= 0.0) return mix(seen, water, 0.92 * cover);                 // as the far ceiling ends, so no line lies between them
     // Near the sun the open water between the slabs is the brightest there is. Farther and farther off slabs and water run
@@ -343,7 +347,7 @@ def iced_water(fragment: str) -> str:
         float wide = s * 0.0012 / max(ray.y, 0.05);
         seen += cover * 0.40 * basinMedium(ray, 0.0) * smoothstep(0.02, 0.15, ray.y);
         // An opening is where the day comes in: never darker than the ice round it.
-        seen += smoothstep(0.0, 0.30, cover) * farDay(there, lobe) * (1.0 - off) * clamp(0.80 + 1.5 * dot(waveletNormal(there, uSurfaceTravel, wide).xz, normalize(toSun.xz + 1e-4)), 0.45, 2.2);
+        seen += comes * farDay(there, lobe) * (1.0 - off) * clamp(0.80 + 1.5 * dot(waveletNormal(there, uSurfaceTravel, wide).xz, normalize(toSun.xz + 1e-4)), 0.45, 2.2);
         float glints = sunBlaze(there, waveletNormal(there, uSurfaceTravel, wide).xz, wide) * (1.0 - smoothstep(20.0, 60.0, s)) * (0.16 + 0.84 * exp(-dot(there - uLightPlace.xz, there - uLightPlace.xz) / 60.0));
         seen += cover * uSurfaceGain * BLAZE * 1.2 * glints * mix(vec3(0.34, 0.84, 0.96), vec3(0.88, 0.98, 1.0), smoothstep(0.03, 0.13, glints));     // a weak one in the water's colour, only the strong white
     }

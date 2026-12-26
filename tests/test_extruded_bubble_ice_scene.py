@@ -54,7 +54,7 @@ def test_the_sheet_and_the_lumps_leave_a_scene_without_them_alone():
     from rendering.native.extruded_bubble_program import program
 
     plain = program((4, False, True))
-    for part, own, changed in (("sheet", {"sheet_map", "sheet_skin", "sheet_light", "kelp_edges"}, {"backdrop", "shafts"}), ("lumps", {"ice_lumps", "ice_water", "ice_troughs", "kelp_edges"}, {"specks"}),
+    for part, own, changed in (("sheet", {"ice_masses", "sheet_map", "sheet_light", "kelp_edges"}, {"backdrop", "shafts"}), ("lumps", {"ice_lumps", "ice_water", "ice_troughs", "kelp_edges"}, {"specks"}),
                                ("dust", {"ice_wakes"}, set())):
         iced = program((4, False, True, part))
         assert {entry.name for entry in iced["passes"]} - {entry.name for entry in plain["passes"]} == own
@@ -199,12 +199,20 @@ def test_drawn_light_spreads_in_the_ice_so_no_plate_is_dark_where_one_looks_away
 
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
-def test_drawn_the_ceiling_falls_off_from_the_sun(drawn):
-    picture = drawn(1.0, ice_sheet=1.0, identity=None, frost=(0.0, 0.0), light_type="Sunlit Surface", light_fixed=True, rays_enabled=False, tilt=-0.17,
-                    light_direction=[1.0, 1.0, -0.4, -0.2, -1.0, 0.2], light_width=1.25).sum(-1)
-    ceiling, wide = picture[:picture.shape[0] // 6], picture.shape[1]
-    parts = [float(np.median(ceiling[:, round(a * wide):round(b * wide)])) for a, b in ((0.0, 0.30), (0.40, 0.65), (0.75, 0.95))]
-    assert parts[1] > 1.25 * parts[0] and parts[2] > 1.25 * parts[1] and parts[2] > 2.5 * parts[0]
+def test_drawn_the_sun_lights_the_whole_ceiling_and_is_only_brighter_where_it_stands(drawn):
+    def fifths(**view):
+        picture = drawn(1.0, identity=None, frost=(0.0, 0.0), light_type="Sunlit Surface", light_fixed=True, rays_enabled=False, tilt=-0.17,
+                        light_direction=[1.0, 1.0, -0.4, -0.2, -1.0, 0.2], light_width=1.25, **view).sum(-1)
+        ceiling, high = picture[:picture.shape[0] // 6], picture.shape[0]
+        return np.array_split(ceiling, 5, axis=1), float(np.median(picture[round(0.55 * high):round(0.65 * high)]))
+
+    at_home = [float(np.median(part)) for part in fifths(ice_sheet=1.0, turn=0.0)[0]]
+    assert at_home[4] == max(at_home) and at_home[4] > 1.3 * np.median(at_home[:3])      # the sun stands to the right
+    for turn in (0.0, 0.25, 0.5, 0.75, 1.0):                                    # toward it, beside it and with it behind one
+        parts, water = fifths(ice_sheet=1.0, turn=turn)
+        lit = [float(np.median(part)) for part in parts]
+        assert min(lit) > 0.45 * max(lit) and min(lit) > 3.0 * water, (turn, lit, water)    # nowhere does the day end
+        assert min(float(np.percentile(part, 10)) for part in parts) > 1.5 * water, turn     # nor in the dark between the floes
 
 
 @pytest.mark.qt
@@ -274,13 +282,15 @@ def test_drawn_a_lump_bends_the_water_behind_it_never_a_lump_and_adds_no_light(d
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_the_sheet_lies_on_the_water_and_its_size_is_the_settings(drawn):
     alone = {"identity": None, "frost": (0.0, 0.0), "light_type": "Sunlit Surface", "light_fixed": True, "tilt": 0.1, "rays_enabled": False}
-    # By the water it covers: a closed cover has fewer outlines than loose floes.
+    # By how much of the water it changes: the day on the open water comes with the ice, so a count of places would say nothing.
     bare = drawn(1.0, ice_sheet=0.0, **alone)
-    little, much = (np.abs(drawn(1.0, ice_sheet=size, **alone) - bare).sum(-1) > 45 for size in (0.2, 1.0))
+    none, little, half, much = (np.abs(drawn(1.0, ice_sheet=size, **alone) - bare).sum(-1) for size in (0.0001, 0.2, 0.5, 1.0))
     ceiling = slice(0, _SIZE[1] // 3)
-    assert much[ceiling].sum() > 1.3 * little[ceiling].sum() > 0
+    amounts = [part[ceiling].mean() for part in (none, little, half, much)]
+    assert amounts[0] < 0.02 * amounts[3], amounts                             # it grows out of the open water: no sun and no floe jumps in
+    assert amounts[0] < amounts[1] < amounts[2] < amounts[3] and amounts[3] > 1.3 * amounts[1], amounts
     # It is over the water, never below the eye's own level.
-    assert much[-_SIZE[1] // 8:].mean() < 0.02
+    assert (much[-_SIZE[1] // 8:] > 45).mean() < 0.02
 
 
 _CEILING = {"identity": None, "frost": (0.0, 0.0), "ice_sheet": 1.0, "light_type": "Sunlit Surface", "light_fixed": True, "surface_style": "Wavelets",
@@ -297,7 +307,7 @@ def test_drawn_the_sun_is_seen_through_the_ice_and_keeps_its_place_while_the_ice
         pictures = [drawn(1.0, tilt=0.0, travel=travel, **_CEILING, **view).sum(-1)[:high, :_SIZE[0] // patch * patch] for travel in travels]
         light = np.mean([np.median(p.reshape(high // patch, patch, -1, patch), axis=(1, 3)) for p in pictures], axis=0)
         rows, columns = np.nonzero(light >= np.percentile(light, 92))
-        assert light.max() > 1.5 * np.median(light)                         # ice dims it and never puts it out
+        assert light.max() > 1.3 * np.median(light)                         # brighter where it stands, over a ceiling that is lit everywhere
         return patch * np.average(columns + 0.5, weights=light[rows, columns]), pictures[0].astype(float)
 
     (one, before), (other, after) = heart(range(0, 48, 6)), heart(range(48, 96, 6))    # the two halves of the sheet's round

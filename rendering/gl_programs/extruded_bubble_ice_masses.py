@@ -253,7 +253,7 @@ void main() {
     int level = 0;
     while (level < LEVEL_END.length() && pixels >= LEVEL_END[level]) ++level;
     // The less ice the setting leaves (and while the ice comes or goes), the smaller a floe, one after the other; at last there is none.
-    float left = ice_now.w * (1.0 - clamp(ice_sheet.x / SHEET_NONE, 0.0, 1.0));
+    float left = iceCover();
     told.whole = smoothstep(0.0, 1.0, 1.7 * left - 0.7 * fract(float(mass) * 0.618034 + 0.31));
     told.at = place; told.mass = mass; told.level = level;
     EmitMeshTasksEXT(told.whole > 0.02 && far < 90.0 && seen(view, reach) ? uint(LEVEL[level].x * LEVEL[level].y) : 0u, 1, 1);
