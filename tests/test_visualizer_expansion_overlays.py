@@ -736,6 +736,40 @@ def _qml_type(item) -> str:
 
 
 @pytest.mark.qt
+def test_the_song_is_never_smaller_than_the_artist_and_the_block_stays_in_its_half(display):
+    """At the largest size the song is fitted to its column: the artist keeps its proportion to the size the song is
+    drawn at and stands right under it, and the artwork leaves the text its half."""
+    from core.settings.fullscreen_overlays import FONT_SIZE_MAX, FONT_SIZE_MIN, SCALE_MAX
+
+    media = _Media(title="A Song With A Fairly Long Title", artist="An Artist")
+    for font, scale in ((FONT_SIZE_MIN, 1.0), (30, 1.0), (FONT_SIZE_MAX, 1.0), (FONT_SIZE_MAX, SCALE_MAX)):
+        config = {**_config(now_playing={"always_show": True, "scale": scale}), "fontSize": font}
+        _draw(display, media=media, config=config, gate_closed=False)
+        _settle(display, lambda: _shown(display, "expandedOverlayNowPlaying"))
+        root = display.scene._visualizer_root
+        slot = _slot(display, "expandedOverlayNowPlaying")
+        song, artist = (_slot(display, "expandedOverlay" + name) for name in ("Title", "Artist"))
+        # What each line is drawn at: a halo is handed the fitted size.
+        sizes = [next(child.property("pixelSize") for child in item.childItems()
+                      if child.property("reach") is not None) for item in (song, artist)]
+        assert sizes[0] >= sizes[1] > 0, (font, scale, sizes)
+        assert _rect(slot, root).right() <= root.width() / 2.0, (font, scale)
+        under = _rect(artist, root).top() - _rect(song, root).bottom()
+        assert -1.0 <= under <= sizes[0], (font, scale, under)
+
+
+@pytest.mark.qt
+def test_the_names_have_a_halo_on_the_bare_visualizer_and_not_on_a_card(display):
+    for card in (False, True):
+        shown = {"always_show": True, "card": card}
+        _draw(display, media=_Media(), config=_config(preset=shown, now_playing=shown), gate_closed=False)
+        _settle(display, lambda: all(_shown(display, name) for name in SLOTS))
+        for name in ("expandedOverlayPresetText", "expandedOverlayTitle", "expandedOverlayArtist"):
+            halo = next(item for item in _slot(display, name).childItems() if item.property("reach") is not None)
+            assert halo.isVisible() is not card, name
+
+
+@pytest.mark.qt
 def test_long_metadata_uses_media_fitting_and_allotted_lines_for_every_row(display):
     from PySide6.QtQml import QQmlEngine, QQmlExpression
 

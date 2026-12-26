@@ -17,6 +17,7 @@ FriendPulsePresentation 1.0 FriendPulsePresentation.qml
 SystemStatsPresentation 1.0 SystemStatsPresentation.qml
 SystemStatsRow 1.0 SystemStatsRow.qml
 SystemStatsRows 1.0 SystemStatsRows.qml
+TextHalo 1.0 TextHalo.qml
 MediaMetadataColumn 1.0 MediaMetadataColumn.qml
 MediaMetadataText 1.0 MediaMetadataText.qml
 MediaSeekBar 1.0 MediaSeekBar.qml

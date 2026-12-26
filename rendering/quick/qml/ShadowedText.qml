@@ -19,6 +19,18 @@ Item {
     // supply one generation-scoped semantic typography adapter.
     readonly property font effectiveFont: typeof widgetThemeTypography !== "undefined" && widgetThemeTypography.light
         ? widgetThemeTypography.adjustedFont(shadowedText.font) : shadowedText.font
+    // No larger than this is it drawn (0: no bound); ``effectiveFont`` stays the font it was given, for its caller's
+    // measures.
+    property real largestPixelSize: 0.0
+    readonly property font drawnFont: {
+        if (largestPixelSize <= 0.0 || effectiveFont.pixelSize <= largestPixelSize)
+            return effectiveFont
+        return Qt.font({"family": effectiveFont.family, "weight": effectiveFont.weight, "italic": effectiveFont.italic,
+                        "letterSpacing": effectiveFont.letterSpacing,
+                        "pixelSize": Math.max(1, Math.floor(largestPixelSize))})
+    }
+    // The letters alone: their shape, and in ``fontInfo`` the size they are drawn at once fitted.
+    property alias glyphs: mainText
     property color color: "#ffffffff"
     property int horizontalAlignment: Text.AlignLeft
     property int verticalAlignment: Text.AlignTop
@@ -143,7 +155,7 @@ Item {
         layer.smooth: true
         text: shadowedText.text
         textFormat: shadowedText.textFormat
-        font: shadowedText.effectiveFont
+        font: shadowedText.drawnFont
         color: shadowedText.shadowColor
         horizontalAlignment: shadowedText.horizontalAlignment
         verticalAlignment: shadowedText.verticalAlignment
@@ -206,7 +218,7 @@ Item {
         height: shadowedText.height
         text: shadowedText.text
         textFormat: shadowedText.textFormat
-        font: shadowedText.effectiveFont
+        font: shadowedText.drawnFont
         color: shadowedText.inkColor
         horizontalAlignment: shadowedText.horizontalAlignment
         verticalAlignment: shadowedText.verticalAlignment

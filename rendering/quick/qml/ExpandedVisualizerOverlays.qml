@@ -323,6 +323,8 @@ Item {
             maximumLineCount: presetSlot.lineCount
             verticalAlignment: Text.AlignVCenter
             horizontalAlignment: presetSlot.rightSide ? Text.AlignRight : Text.AlignLeft
+            TextHalo { glyphs: presetText.glyphs; pixelSize: presetSlot.fontSize; active: !presetSlot.cardOn }
+            shadowEnabled: presetSlot.cardOn
             shadowSoft: true
             shadowColor: overlays.textShadowColor
             shadowOffsetX: 0.0
@@ -409,17 +411,22 @@ Item {
         readonly property bool seekShown: options.seekBar === true
         readonly property real seekHeight: Math.max(2.0, Math.round(Number(overlays.seekLook("height", 6.0))
                                                                      * controlsFactor))
-        // The natural artwork: a square as tall as the natural block (at least 3.1 ems, at least the text stack).
-        readonly property real artBase: Math.max(Math.round(fontSize * 3.1), Math.ceil(stackHeight))
-        readonly property real gap: Math.round(fontSize * 0.55)
+        // The natural artwork: a square as tall as the natural block (at least 3.1 ems, at least the text stack), and at
+        // most half of what an overlay may take of the display's width: the text beside it has the other half, so at
+        // the largest sizes the block never reaches the other side.
+        readonly property real artBase: Math.min(Math.max(Math.round(fontSize * 3.1), Math.ceil(stackHeight)),
+                                                 Math.floor(Math.max(48.0, (maxContentWidth - gap) / 2.0)))
+        readonly property real gap: Math.round(Math.min(fontSize * 0.55, Math.max(24.0, maxContentWidth * 0.05)))
         // The natural metadata width: the half-screen cap applies to the unedited layout; the screen's capacity is the
         // final constraint, so long titles fit instead of crossing the edge.
         // (Whole pixels, so a block stored at its first edit draws exactly the natural block it was.)
         readonly property real textWidthLimit: Math.max(48.0, Math.floor(
             Math.min(maxBoxWidth - artBase - gap, maxContentWidth - artBase - gap)))
         readonly property real naturalTextWidth: Math.min(textWidthLimit,
-            Math.ceil(Math.max(titleText.implicitWidth, artistText.implicitWidth,
-                              albumShown ? albumText.implicitWidth : 0.0, controlsShown ? controlsWidth : 0.0)))
+            Math.ceil(Math.max(titleText.implicitWidth, artistWidth, albumWidth, controlsShown ? controlsWidth : 0.0)))
+        // As wide as the lines under the song are at their own size, not at the one the song's fit leaves them.
+        readonly property real artistWidth: Math.ceil(artistMetrics.advanceWidth(contentArtist))
+        readonly property real albumWidth: albumShown ? Math.ceil(albumMetrics.advanceWidth(contentAlbum)) : 0.0
         // ---- The block's content box (plan 1C.3; the operator: "X/Y artwork should adjust, media does this well").
         // Its side handles are ordinary Edit's content box, as the Media card's content extent: they give or take the
         // block's width and height, and the artwork reflows inside it by the Media card's one artwork rule
@@ -454,7 +461,7 @@ Item {
             : 0.0
         readonly property real boxHeight: setTextHeight > 0.0
             ? Math.round(Math.min(maxBoxHeight, Math.max(stackHeight, setTextHeight))) : 0.0
-        readonly property real blockHeight: boxHeight > 0.0 ? boxHeight : artBase
+        readonly property real blockHeight: boxHeight > 0.0 ? boxHeight : Math.max(artBase, Math.ceil(stackHeight))
         // The width given since the base (none without a stored width and base).
         readonly property real artExtraWidth: boxWidth > 0.0 && setBaseWidth > 0.0
             ? boxWidth - (setBaseWidth + artBase + gap) : 0.0
@@ -463,7 +470,7 @@ Item {
                                          (boxWidth > 0.0 ? boxWidth : artBase + gap + artRoom) - gap, artRoom, artFloor,
                                          blockHeight, 1.0, artTextKeep),
             blockHeight, artMaxAspect))
-        readonly property real artHeight: Math.round(blockHeight)
+        readonly property real artHeight: Math.round(boxHeight > 0.0 ? blockHeight : artBase)
         readonly property real naturalBlockWidth: artWidth + gap + naturalTextWidth
         readonly property real blockWidth: boxWidth > 0.0 ? boxWidth : naturalBlockWidth
         // The text group's column: the block's width beside the artwork.
@@ -690,8 +697,10 @@ Item {
                 y: (parent.height - height) / 2.0
                 width: textBlock.width
                 readonly property real spacing: Math.round(nowPlayingSlot.fontSize * 0.12)
-                readonly property real naturalHeight: titleText.height + spacing + artistText.height
-                    + (nowPlayingSlot.albumShown ? spacing + albumText.height : 0.0)
+                // Between the lines, in proportion to the size they are drawn at.
+                readonly property real lineSpacing: Math.round(spacing * titleText.fitted)
+                readonly property real naturalHeight: titleText.height + lineSpacing + artistText.height
+                    + (nowPlayingSlot.albumShown ? lineSpacing + albumText.height : 0.0)
                     + (nowPlayingSlot.seekShown ? 2.0 * spacing + nowPlayingSlot.seekHeight : 0.0)
                     + (nowPlayingSlot.controlsShown ? 2.0 * spacing + controlsSpacer.height + nowPlayingSlot.controlsHeight
                        : 0.0)
@@ -717,8 +726,7 @@ Item {
                     id: textGroup
                     objectName: "expandedOverlayNowPlayingMetadata"
                     width: Math.min(textColumn.width, Math.ceil(Math.max(
-                        titleText.implicitWidth, artistText.implicitWidth,
-                        nowPlayingSlot.albumShown ? albumText.implicitWidth : 0.0, 1.0)))
+                        titleText.implicitWidth, nowPlayingSlot.artistWidth, nowPlayingSlot.albumWidth, 1.0)))
                     height: textColumn.metadataBottom
                     x: nowPlayingSlot.contentRightSide ? textColumn.width - width : 0.0
                     // Where the group's origin sits in the block's coordinates before its own record moves it.
@@ -792,6 +800,10 @@ Item {
                         objectName: "expandedOverlayTitle"
                         // As wide as its text draws (up to the column, where it elides or wraps), on the group's side.
                         width: Math.min(Math.ceil(implicitWidth), textGroup.width)
+                        // A line fitted to the column is as high as it is drawn, so the artist stays close under it.
+                        readonly property real fitted: maximumLineCount > 1 ? 1.0
+                            : Math.min(1.0, glyphs.fontInfo.pixelSize / Math.max(1.0, effectiveFont.pixelSize))
+                        height: Math.ceil(implicitHeight * fitted)
                         x: nowPlayingSlot.textRight("metadata") ? textGroup.width - width : 0.0
                         text: nowPlayingSlot.contentTitle
                         font.family: overlays.fontFamily
@@ -800,6 +812,12 @@ Item {
                         color: nowPlayingSlot.textColor
                         maximumLineCount: nowPlayingSlot.titleLines
                         horizontalAlignment: nowPlayingSlot.textRight("metadata") ? Text.AlignRight : Text.AlignLeft
+                        TextHalo {
+                            glyphs: titleText.glyphs
+                            pixelSize: titleText.glyphs.fontInfo.pixelSize
+                            active: !nowPlayingSlot.cardOn
+                        }
+                        shadowEnabled: nowPlayingSlot.cardOn
                         shadowSoft: true
                         shadowColor: overlays.textShadowColor
                         shadowOffsetX: 0.0
@@ -808,7 +826,7 @@ Item {
                     MediaMetadataText {
                         id: artistText
                         objectName: "expandedOverlayArtist"
-                        y: titleText.height + textColumn.spacing
+                        y: titleText.height + textColumn.lineSpacing
                         // A part inside the group (``artist``, the Media card's role): scaled whole and moved from its
                         // row, on top of the group's own transform; kept inside the block.
                         readonly property real partScale: nowPlayingSlot.childWidthScale("artist")
@@ -834,10 +852,20 @@ Item {
                         maximumLineCount: nowPlayingSlot.metadataLines
                         font.family: overlays.fontFamily
                         font.pixelSize: Math.max(1, Math.round(nowPlayingSlot.fontSize * 0.74))
+                        // The song is fitted to the column; the lines under it keep their proportion to it, so it is
+                        // never the smaller one.
+                        largestPixelSize: Math.round(titleText.glyphs.fontInfo.pixelSize * 0.74)
                         color: nowPlayingSlot.textColor
                         opacity: 0.88
                         elide: Text.ElideRight
                         horizontalAlignment: nowPlayingSlot.textRight("artist") ? Text.AlignRight : Text.AlignLeft
+                        TextHalo {
+                            glyphs: artistText.glyphs
+                            pixelSize: artistText.glyphs.fontInfo.pixelSize
+                            density: 24
+                            active: !nowPlayingSlot.cardOn
+                        }
+                        shadowEnabled: nowPlayingSlot.cardOn
                         shadowSoft: true
                         shadowColor: overlays.textShadowColor
                         shadowOffsetX: 0.0
@@ -848,17 +876,25 @@ Item {
                         objectName: "expandedOverlayAlbum"
                         visible: nowPlayingSlot.albumShown
                         x: nowPlayingSlot.textRight("metadata") ? textGroup.width - width : 0.0
-                        y: artistText.y + artistText.height + textColumn.spacing
+                        y: artistText.y + artistText.height + textColumn.lineSpacing
                         width: Math.min(Math.ceil(implicitWidth), textGroup.width)
                         height: visible ? implicitHeight : 0.0
                         text: nowPlayingSlot.contentAlbum
                         font.family: overlays.fontFamily
                         font.pixelSize: Math.max(1, Math.round(nowPlayingSlot.fontSize * 0.74 * 0.82))
+                        largestPixelSize: Math.round(titleText.glyphs.fontInfo.pixelSize * 0.74 * 0.82)
                         font.italic: true
                         maximumLineCount: nowPlayingSlot.metadataLines
                         color: nowPlayingSlot.textColor
                         opacity: 0.75
                         horizontalAlignment: nowPlayingSlot.textRight("metadata") ? Text.AlignRight : Text.AlignLeft
+                        TextHalo {
+                            glyphs: albumText.glyphs
+                            pixelSize: albumText.glyphs.fontInfo.pixelSize
+                            density: 24
+                            active: !nowPlayingSlot.cardOn
+                        }
+                        shadowEnabled: nowPlayingSlot.cardOn
                         shadowSoft: true
                         shadowColor: overlays.textShadowColor
                         shadowOffsetX: 0.0
