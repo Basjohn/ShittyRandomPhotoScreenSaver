@@ -428,6 +428,10 @@ def shader_files() -> dict[str, str]:
               for program, name, vertex, fragment in texts if program in FROSTED and name == f"{program}_clear"]
     texts += [(program, f"{name}_lanterns", *_lantern_lit(program, vertex, fragment))
               for program, name, vertex, fragment in texts if program in LANTERN_LIT]
+    from rendering.gl_programs.extruded_bubble_soft_tail import soft_tail
+
+    # The soft tails: the wake trails' text and block, other packs.
+    texts += [(program, "soft_tails", *soft_tail(vertex, fragment)) for program, name, vertex, fragment in texts if name == "trails"]
     for program, name, vertex, fragment in texts:
         if program in PLACED:
             vertex, fragment = placed_vertex(vertex), placed_fragment(fragment)

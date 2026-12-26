@@ -17,6 +17,7 @@ renderer's own (its module's helpers are called, never copied).
 """
 from __future__ import annotations
 
+import functools
 import math
 import zlib
 from collections.abc import Mapping
@@ -232,7 +233,8 @@ def _scene_of(parameters) -> dict:
     trails = float(parameter(parameters, "extruded_bubble_wake_trails"))
     scene = {
         "knobs": knobs, "path": path, "source": _floats(world_point(path[:3])), "end": _floats(world_point(path[3:])),
-        "detail": detail, "trails": trails, "trail_opacity": float(parameter(parameters, "extruded_bubble_trail_opacity")), "trail_fizz": _FIZZ_PER_BUBBLE * detail.particles * trails,
+        "detail": detail, "trails": trails, "trail_opacity": float(parameter(parameters, "extruded_bubble_trail_opacity")),
+        "soft_tails": float(parameter(parameters, "extruded_bubble_soft_tails")), "trail_fizz": _FIZZ_PER_BUBBLE * detail.particles * trails,
         "scene_emission": 1 if parameter(parameters, "extruded_bubble_emission_geometry") == "SCENE" else 0,
     }
     return scene
@@ -420,6 +422,37 @@ def _held_small(parameters, geometry: dict, pose: Mapping[str, Any], shells, clu
     if pale:
         return paled(shells, pose["uEye"], (6,)), paled(clusters, pose["uEye"], (16, 17, 18)), wakes
     return shells, clusters, held_small(wakes, pose["uEye"], tangent, radii=(3, WAKE_RADIUS, 7), **seen)
+
+
+@functools.lru_cache(maxsize=1024)
+def _has_tail(ident: int, share: float) -> bool:
+    from widgets.spotify_visualizer.extruded_bubble_wake import trails
+
+    return trails(ident, share)
+
+
+def soft_tails(wakes, held, share: float, stream):
+    """The rows of the bubbles with a soft tail at Soft Tails ``share``, laid straight down the stream behind the bubble as it is
+    drawn, and as much shorter as it is drawn smaller. ``held``: ``wakes``, held small. A row says how strong its tail is where a
+    trail's says that there is one. The simulation keeps these bubbles' way for the length alone: a trail's path sways and the
+    water drifts, so of a large slow bubble tail and dust pointed two ways."""
+    import numpy as np
+
+    from core.constants.extruded_bubble_world import WAKE_PATH, WAKE_POINTS, WAKE_SPACING, WAKE_STRIDE
+
+    those = [row for row, who in enumerate(wakes[:, 4].tolist()) if _has_tail(int(who), share)] if share > 0.0 else []
+    those = [row for row in those if wakes[row, WAKE_SPACING] > 0.0]          # its way is kept only since it has had a tail
+    if not those:
+        return np.empty((0, WAKE_STRIDE), np.float32)
+    wakes, rows = wakes[those], held[those]
+    path = rows[:, WAKE_PATH:].reshape(len(rows), WAKE_POINTS, 3)
+    chain = np.concatenate([rows[:, None, :3], path], 1)
+    smaller = rows[:, 7] / np.maximum(wakes[:, 7], 1e-6)
+    behind = np.cumsum(np.linalg.norm(np.diff(chain, axis=1), axis=2), 1) * smaller[:, None]
+    rows[:, WAKE_PATH:] = (rows[:, None, :3] - behind[..., None] * np.asarray(stream, np.float32)).reshape(len(rows), -1)
+    rows[:, WAKE_SPACING] *= smaller
+    rows[:, 8] = min(1.0, 1.5 * share)
+    return rows
 
 
 def _own(parameters, name: str) -> Any:
@@ -689,13 +722,14 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     shells = bubble_instances(state.bubbles, away)
     clusters = cluster_instances(state.bubbles, state.clusters, away, state.ice_joins)
     pose, view_pose, speck_pose, tan = _pose_values(parameters, scene, geometry)
-    wakes = wake_instances(state.wakes)
+    wakes = came = wake_instances(state.wakes)
     if on_shelf(parameters):
         shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes)
     elif iced & {"sheet", "lumps"}:                          # no bubble of the ice scene fills the view (operator, 23 Dec)
         shells, clusters, wakes = _held_small(parameters, geometry, pose, shells, clusters, wakes, pale=False)
     rows = {"shells": shells[:eb._SHELL_CAPACITY],
             "wakes": wakes[:eb.MAX_BUBBLES * 2],
+            "soft_tails": soft_tails(came, wakes, scene["soft_tails"], state.stream)[:eb.MAX_BUBBLES * 2],
             "clusters": clusters[:eb._CLUSTER_CAPACITY],
             "proxies": glint_proxies(shells, knobs["sun_below"], float(knobs["proxy_power"]),
                                      light_source=(knobs["light_source"] if _positional(knobs) else None)
@@ -772,7 +806,7 @@ def state_values(state: Any, geometry: dict) -> tuple[dict[str, dict[str, Any]],
     counts: dict[str, Any] = {
         "speck_count": int(specks), "bead_instances": int(beads + snow + wake_count * fizz_per),
         "trail_instances": int(wake_count) if scene["trails"] > 0.0 and scene["trail_opacity"] > 0.0 else 0,
-        "near_layer": int(near), "kelp_layout": kelp_layout(parameters),
+        "soft_tail_instances": len(rows["soft_tails"]), "near_layer": int(near), "kelp_layout": kelp_layout(parameters),
         **lantern_values(state.lanterns, len(rows["lantern_glass"])), **ice_values(state.ice, float(state.travel)),
         "ice_wake_grains": (FREE_BUBBLES + len(rows["ice_wakes"]) * WAKE_GRAINS) if "dust" in iced else 0, **surface_fields(parameters, state)}
     by_name = {family.family: family for family in families}

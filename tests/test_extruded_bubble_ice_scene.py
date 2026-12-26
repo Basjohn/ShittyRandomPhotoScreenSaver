@@ -67,6 +67,16 @@ def test_the_sheet_and_the_lumps_leave_a_scene_without_them_alone():
     assert "ice_dust" in {entry.name for entry in program((4, False, True, "lumps", "dust"))["passes"]}
 
 
+@pytest.mark.parametrize("iced", [(), ("dust",), ("sheet", "lumps", "dust")])
+def test_the_soft_tails_are_a_draw_of_their_own_beside_the_wake_trails(iced):
+    from rendering.native.extruded_bubble_program import program
+
+    plain, tailed = (program((4, False, True, *own, *iced)) for own in ((), ("soft_tails",)))
+    assert [entry for entry in tailed["passes"] if entry.name != "soft_tails"] == plain["passes"]
+    assert len(tailed["passes"]) == len(plain["passes"]) + 1 and "soft_tails" in plain["unread"]
+    assert not {"soft_tails", "soft_tails_floats", "soft_tail_instances"} & set(tailed["unread"])
+
+
 def _leaving(*bubbles, clusters=(), breathing=(0.2, 0.6)):
     """The rows of the bubbles that leave dust, (x, y, z, radius drawn, swell, who, cluster) each."""
     from types import SimpleNamespace
@@ -685,3 +695,60 @@ def test_drawn_trail_opacity_fades_the_trail_and_leaves_its_beads(drawn, ice):
     trail = [float(np.abs(seen[much] - seen[0.0]).sum()) for much in (0.15, 0.5, 1.0)]
     assert 0.0 < trail[0] < 0.4 * trail[1] < 0.4 * trail[2]
     assert np.abs(seen[0.0] - drawn(0.0, None, trail_opacity=0.0, **looks)).sum() > 0         # its beads are there without it
+
+
+def test_a_soft_tail_lies_straight_down_the_stream_and_is_as_long_as_the_way_its_bubble_came():
+    from core.constants.extruded_bubble_world import WAKE_PATH, WAKE_POINTS, WAKE_STRIDE
+    from rendering.native.extruded_bubble_values import soft_tails
+
+    came = np.frombuffer(_wake(), np.float32).reshape(-1, WAKE_STRIDE)
+    kept, stream = came.copy(), np.array((0.0, 0.6, 0.8), np.float32)
+    held = came.copy()
+    held[:, (3, 7)] *= 0.5                                          # drawn half as large
+    lengths = {}
+    for name, drawn_as in (("whole", came), ("held", held)):
+        (row,) = soft_tails(came, drawn_as, 1.0, stream)
+        behind = row[WAKE_PATH:].reshape(WAKE_POINTS, 3) - row[:3]
+        assert np.allclose(np.cross(behind, stream), 0.0, atol=1e-4) and (behind @ stream <= 1e-5).all()
+        lengths[name] = -float((behind @ stream).min())
+    path = came[0, WAKE_PATH:].reshape(WAKE_POINTS, 3)
+    assert lengths["whole"] == pytest.approx(float(np.linalg.norm(np.diff(np.concatenate([came[:, :3], path]), axis=0), axis=1).sum()), rel=1e-3)
+    assert lengths["held"] == pytest.approx(0.5 * lengths["whole"], rel=1e-3)
+    assert (came == kept).all()                                     # the wake trail keeps the way its bubble came
+    assert len(soft_tails(came, came, 0.0, stream)) == 0
+
+
+def test_the_soft_tails_leave_the_wake_trails_and_their_beads_as_they_are():
+    """Each has bubbles of its own: a bubble with a tail alone has its way kept and no trail, and a trail is the same with and without."""
+    from core.constants.extruded_bubble_world import WAKE_PATH, WAKE_STRIDE
+    from widgets.spotify_visualizer import extruded_bubble_simulation as simulation
+
+    def run(**shares):
+        sim = simulation.ExtrudedBubbleSimulation(711)
+        controls = simulation.ExtrudedBubbleControls(large_count=(6, 6), mid_count=(30, 30), collision_scope="off", **shares)
+        for _ in range(400):
+            shown = sim.advance(simulation.MusicInput(1 / 60, True, 1.0, (), (0.8, 0.7, 0.6)), controls)
+        return np.asarray(shown.wakes).reshape(-1, WAKE_STRIDE)
+
+    alone, both, tails = run(wake_trails=0.4), run(wake_trails=0.4, soft_tails=0.8), run(soft_tails=0.8)
+    trailed = alone[:, 8] > 0.0
+    assert 0 < trailed.sum() < len(alone) and (both[:, :9] == alone[:, :9]).all() and (both[trailed] == alone[trailed]).all()
+    ways = [np.abs(rows[:, WAKE_PATH:]).sum(1) > 0.0 for rows in (alone, both, tails)]
+    assert (ways[0] == trailed).all() and ways[1].sum() > ways[0].sum()
+    assert (ways[2] == ways[1]).all() and not tails[:, 8].any()     # as many without a wake trail in the scene
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+@pytest.mark.parametrize("scene", [{"ice": False}, {"ice_dust": 0.0}, {"ice_dust": 0.8}])
+def test_drawn_a_soft_tail_shows_with_and_without_the_wake_trails_and_the_dust(drawn, scene):
+    looks = {"frost": (0.0, 0.0), "particles": [0.0, 0.0], **scene}
+
+    def added(**trails):
+        tail, none = (drawn(0.0, None, wakes=_wake(), soft_tails=much, **{**looks, **trails}) for much in (1.0, 0.0))
+        return np.abs(tail - none).sum(-1)
+
+    alone = added(wake_trails=0.0)
+    assert (alone > 12).sum() > 200
+    beside = added(wake_trails=0.6, trail_opacity=0.15)
+    assert float(beside.sum()) == pytest.approx(float(alone.sum()), rel=0.35)

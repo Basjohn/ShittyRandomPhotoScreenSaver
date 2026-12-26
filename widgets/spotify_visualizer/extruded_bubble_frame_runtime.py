@@ -69,6 +69,7 @@ def controls_from_parameters(parameters) -> ExtrudedBubbleControls:
         size_variety=float(parameters["extruded_bubble_size_variety"]),
         doublets=float(parameters["extruded_bubble_doublets"]),
         wake_trails=float(parameters["extruded_bubble_wake_trails"]),
+        soft_tails=float(parameters["extruded_bubble_soft_tails"]),
         columns=float(parameters["extruded_bubble_columns"]),
         stream_lanes=float(parameters["extruded_bubble_stream_lanes"]),
         bubble_spread=float(parameters["extruded_bubble_bubble_spread"]),

@@ -619,17 +619,23 @@ gets its control, works live and in every preset, and the preset only holds the 
         Wander .4).
       - *Trails:* the usual ones, Wake Trails .4, with a setting of their own, Trail Opacity (`trail_opacity`, 1 by
         default, .15 here), under Wake Trails in the Studio. It acts on the sheet of water and its strands, never on the
-        beads in them. Wake Trails keeps its part in the strength. The dust's own tail is gone. *To be seen:* at .15
-        only the leader's trail and a long one now and then show, as fine lines; a small bubble's shows from about .35
-        (the picture beside it). The value is the operator's.
+        beads in them. Wake Trails keeps its part in the strength.
+      - *Soft tails, beside them:* the scene's soft tail had been taken out for the wake trails; nobody had asked for
+        that, and it is back, a draw of its own (`soft_tails`, packs `eb_soft_tails`) with a slider of its own, Soft
+        Tails, under Trail Opacity: 0 in every other preset and then not in the program, .65 here, which gives as many
+        bubbles a tail, and as strong a one, as before. It hangs neither on Wake Trails nor on Ice Dust. Pictures and
+        film of each alone and both:
+        `.artifacts/evidence/visualizers/extruded_bubble/ice/20261227_soft_tail_beside_trails/`.
+      - *The trails at .15, to be seen:* only the leader's and a long one now and then show, as fine lines; a small
+        bubble's shows from about .35 (the picture beside it). The value is the operator's.
       - *Strings and floes:* two causes. The string that crossed the floes in the picture was not among them: it passed
         three units before the eye, its beads up to 80 pixels wide. Eight far ones did rise into the ice. In a scene
         with floes a string now fades from height 3 and is gone at 6, where the floes end; in the whole ice scene it
         also fades from 6 units before the eye to 3, as the lumps do.
       - *Beads near the eye* are held small in the ice scene (`uBeadsUnderIce`, `beadHeld`), a string's and a trail's.
         The ring left of the leader was a bead in its own trail, so that also settles Bead Size 1.3 inside the trails.
-      - *Cost at 4K:* 6.65 to 6.69 ms (6.63 to 6.66 before), and 6.6 with main's cuts of ABI 96. Every other preset is
-        the same to the bit.
+      - *Cost at 4K:* 6.65 to 6.69 ms (6.63 to 6.66 before), and 6.6 with main's cuts of ABI 96; the soft tails beside
+        them take .06 ms more. Every other preset is the same to the bit.
 - [ ] **Everything follows the drift controls.** *As built:* the lumps go with the stream's speed and direction, but
       their sway is a fixed one of their own (`one.sway`): neither Drift, Drift Direction nor any drift share reaches
       them, and there is no slider for them. The fine free bubbles of Ice Dust and the lumps' trails follow none either.
@@ -697,10 +703,12 @@ gets its control, works live and in every preset, and the preset only holds the 
   choices, is chosen over some fifteen steps (a sixth of a second, `_LED_FILL`), the one that leads first. What is much
   smaller may still pass before or behind a large one. Fused pairs of large ones: none in 153 moments (.24 a moment
   before); a bubble and a lump before one another .12 a moment, by a stricter measure than round one's .88.
-- [~] **A bubble's trail is its dust over the usual wake trail.** Two in five of a trail's grains are the finest and
-  stay in its first third, so it is finer and denser at the head. The dust lies straight down the stream; the wake
-  follows the way its bubble came, sway and drifting water with it, so the two may part a little behind a bubble that
-  swayed. A soft tail made for the dust took the wake's place until 26 Dec; the operator chose the usual one, faint.
+- [~] **A bubble's trail is its dust over a soft tail, with the usual wake trail faintly beside them.** The soft tail is
+  drawn from the wake trail's text without walls (`extruded_bubble_soft_tail`): brightest at the bubble, soon gone. Two
+  in five of a trail's grains are the finest and stay in its first third, so it is finer and denser at the head. Dust
+  and soft tail lie straight down the stream; the wake trail follows the way its bubble came, sway and drifting water
+  with it. The soft tail's fine lines are a pixel wide at any size, so behind a large bubble they were scratches: only
+  narrow tails keep them.
 - [~] **A trail is as long as its lump is large:** 9.2 of its half widths. Before, every lump had 2.4 units of trail and
   some more for its size, so a tiny one dragged a loose worm of dust. As a lump wears away its trail ends sooner and is
   gone before it is. A tiny bubble's trail is shorter in the same way.
