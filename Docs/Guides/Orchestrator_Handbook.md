@@ -289,7 +289,9 @@ section records why. The rules check and the compaction line spend no model toke
    and the cause (a hook, a brief, a slow tool) is mended here. The lead's own line counts first: it is the largest.
 5. **Report.** It answers box by box. Check it against the diff, never on trust (section 4).
    - **The lead's look comes first** for anything visible: a 3x contact sheet of the named area, judged before any
-     audit is spent. A failed look goes back to the same builder with what it must show.
+     audit is spent. A failed look goes back to the same builder with what it must show. **Beside the last versions, not
+     only the one before:** a sheet of the same place from every stored round (26 Dec: a round had swapped the ice in a
+     fused bubble's join for a thin line and called it progress; the lead accepted it unseen, and the operator saw it).
    - **Then the independent audit** (section 4): the diff, numbered questions, "read, do not run". Its findings go back
      to the same builder by SendMessage (it holds the context; a fresh agent would rebuild it). A fix round that adds
      substantial new logic (new geometry, a new owner, a new lifecycle) gets a delta audit of that range only (12 Dec:
