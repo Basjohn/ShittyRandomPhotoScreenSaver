@@ -143,7 +143,8 @@ APPEARANCE_TABLE: dict[str, dict[str, str]] = {
                        **{leaf: VISUALIZER_MODE for leaf in ACTIVE_MODE_MIRROR_VISUALIZER_SETTINGS},
                        PRESET_REFERENCES_KEY: VISUALIZER_LOOK,
                        "mode_activation": VISUALIZER_ADMISSION_READ,
-                       "expanded_display_requested": VISUALIZER_ADMISSION_READ},
+                       "expanded_display_requested": VISUALIZER_ADMISSION_READ,
+                       "when_nothing_plays": VISUALIZER_ADMISSION_READ},
 }
 
 

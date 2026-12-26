@@ -211,7 +211,7 @@ Canonical names are leaves of `core/settings/default_settings.py`; family keys r
 | HUD and input glow | `input.widget_glow_*`, `input.always_show_glyphs`, `input.show_3d_control_hints`, `input.halo_shape`, `accessibility.dimming.*`, `accessibility.pixel_shift.*` | `_configure_quick_auxiliary` (`display_manager.py:1582-1632`) | once per generation | Plain controller setters (`auxiliary.set_dimming`, `configure_widget_glow`); only that caller. Re-callable: SUSPECTED |
 | Visualizer card chrome | derived from Widget theme and `widgets.global.card_border_width_px` | `visualizer_host_binding.py:95-130` builds the card style dict at construct; pushed through `apply_visualizer_presentation` (`scene_controller.py:2621`, owner `quick_display_visualizer_owner.py:1303, 1688`) | at construct and at each activation | Material entry above; style dict has no re-call path found |
 | Visualizer per-mode look | `widgets.spotify_visualizer.<mode>_*` (waveform 141, extruded 139, shockwave 129, bubble 83, devcurve 73, spectrum 60, sphere 52, osc 17, oscilloscope 7, rainbow 2: L0 sec. 2), `scene3d.*_detail` | each mode renderer reads activation parameters (`asdict(settings_model)` plus `scene3d_detail`, `display_manager.py:2063-2064, 2187-2188`); the model is built by `resolve_visualizer_mode_activation` (`settings_manager.py:1619-1645`, memoised) | once per mode or preset activation | Mode and preset cycle: `request_mode_change` (`quick_display_visualizer_owner.py:2029`), `request_preset_change` (`:2053`), caller `_request_quick_visualizer_preset_change` (`display_manager.py:2126-2165`, preset-cycle only). Camera view keys: `_write_quick_visualizer_view` (`display_manager.py:1364`), per leaf |
-| Visualizer common | `enabled`, `monitor`, `position`, `visualizers_enabled`, `expanded_display_requested` | L0 sec. 2 | on notice for overlay and expanded keys, else per generation | partial, as above |
+| Visualizer common | `enabled`, `monitor`, `position`, `visualizers_enabled`, `expanded_display_requested`, `when_nothing_plays` | L0 sec. 2 | on notice for overlay and expanded keys, else per generation | partial, as above |
 
 Other routes you named. Edit and Arrange: apply geometry and enable state only (`commit_custom_session`,
 `rendering/custom_layout_commit.py:246-308`), never appearance; PROVED by reading both callers (sec. 9). Theme Studio
@@ -1181,8 +1181,9 @@ drops a real entry is named).
 - The Visualizer's `mode_activation` and `expanded_display_requested` are `VISUALIZER_ADMISSION_READ`: read by its
   admission (`construct` resolves a disabled stored mode to its substitute and builds the owner's settings model, whose
   activation the double-click cycle and the menu's mode rows read; the takeover's readiness edge reads the stored
-  request and the capability from the store), so the renewal's new owner carries both. Held while the dialog is open,
-  and carried by the presence with a Visualizer switch flip (they were L3-b audit M1's real unnamed leaves). Tests:
+  request and the capability from the store), so the renewal's new owner carries both. `when_nothing_plays` (26 Dec) is
+  a third: `construct` tells the new owner before it follows playback. Held while the dialog is open, and carried by the
+  presence with a Visualizer switch flip (they were L3-b audit M1's real unnamed leaves). Tests:
   `tests/test_settings_live_visualizer_keys_l7a.py` (the running mode disabled: the renewed owner is what `construct`
   builds over the store, the menu offers the stored activation, the cycle skips the disabled modes; the request both
   ways equals a fresh start's readiness; controls: the session-start snapshot's owner, an owner holding the start's

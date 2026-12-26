@@ -568,6 +568,10 @@ class QuickDisplayRuntime(QObject):
         if self._scene is not None:
             self._scene.set_visualizer_expanded_overlays_drawn(drawn)
 
+    def set_visualizer_quiet(self, quiet: bool, fade_s: float) -> None:
+        if self._scene is not None:
+            self._scene.set_visualizer_quiet(quiet, fade_s)
+
     def discard_unowned_visualizer_admission(self) -> None:
         if self._scene is not None:
             self._scene.discard_unowned_visualizer_admission()

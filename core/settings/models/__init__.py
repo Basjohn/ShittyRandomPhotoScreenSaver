@@ -50,8 +50,11 @@ from core.settings.models._visualizer_helpers import (  # noqa: F401
 
 from core.settings.models.visualizer import (  # noqa: F401
     VisualizerSettings,
+    WHEN_NOTHING_PLAYS_IDLE,
+    WHEN_NOTHING_PLAYS_PAUSE,
     VisualizerSharedModel,
     normalize_expanded_display_requested,
+    normalize_when_nothing_plays,
 )
 
 from core.settings.models._widget_settings import (  # noqa: F401

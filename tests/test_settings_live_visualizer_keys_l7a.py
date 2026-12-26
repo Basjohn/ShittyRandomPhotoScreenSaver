@@ -100,8 +100,8 @@ def _menu_modes(m) -> list[tuple[str, ...]]:
 
 # --- classification ----------------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("leaf", ["mode_activation", "expanded_display_requested"])
-def test_the_two_leaves_are_read_by_the_visualizers_admission_and_held_for_the_close(leaf):
+@pytest.mark.parametrize("leaf", ["mode_activation", "expanded_display_requested", "when_nothing_plays"])
+def test_the_leaves_are_read_by_the_visualizers_admission_and_held_for_the_close(leaf):
     assert live._group_of_leaf(_SECTION, leaf) == live.VISUALIZER_ADMISSION_READ
     assert live.VISUALIZER_ADMISSION_READ in live.HELD_FOR_CLOSE_GROUPS
     assert live.VISUALIZER_ADMISSION_READ in live.RENEWED_GROUPS
