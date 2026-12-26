@@ -26,6 +26,7 @@ struct Wishes {
     double seconds = 0.0;              // of a fade
     Equalizing equalizer {};
     Room room {};
+    bool night = false;                // loud places are turned down and quiet ones up
 
     bool operator==(const Wishes &) const = default;
 };
@@ -189,6 +190,7 @@ private:
     Treatment through_;
     std::shared_ptr<const Equalizer> equalizer_; // the newest curve's, for the stream it was last asked for
     std::shared_ptr<const Staging> staging_;     // and so for the room
+    std::shared_ptr<const Night> night_;         // and for Night Mode
     Curve curve_;
     std::vector<std::shared_ptr<const RateFilter>> filters_; // the last ones that were needed
     std::shared_ptr<Ring> ring_; // null: nobody wants to see the sound

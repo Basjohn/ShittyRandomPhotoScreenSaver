@@ -1,7 +1,7 @@
 // Ogg: pages with a checksum each, holding the packets of one or more streams. The first stream of a kind the core knows
 // is played: Opus, Vorbis or FLAC. A page tells where the sound stands at its end (its granule), never where a packet
 // begins, so lengths come from the packets themselves, counted by their codec.
-#include "container.h"
+#include "way.h"
 
 #include <algorithm>
 #include <utility>
@@ -77,7 +77,7 @@ public:
         contents.delay += std::max<int64_t>(-origin_, 0);
         contents.frames = std::max<int64_t>(page.granule - origin_ - contents.delay, 0);
         start(firstPage_, 0);
-        isOnWay_ = true;
+        way_.begin();
         return {};
     }
 
@@ -101,8 +101,7 @@ public:
             packet.fresh = false;
             packet.guessed = std::exchange(guessed_, false);
             position_ += span;
-            if (isOnWay_)
-                remember();
+            remember();
             return Step::Packet;
         }
     }
@@ -123,7 +122,7 @@ public:
         if (!lost_)
             return true; // only the last packet was no good
         const int64_t before = position_;
-        const bool wasOnWay = std::exchange(isOnWay_, false); // what is only looked at is not heard
+        const bool wasOnWay = way_.leave(); // what is only looked at is not heard
         const uint64_t limit = std::min(end_, at_ + reach);
         Page page;
         for (uint64_t at = at_; searchPage(at, limit, page); at = page.at + page.size()) {
@@ -132,7 +131,7 @@ public:
             if (page.serial != serial_ || !placeOf(page.at, begins, last))
                 continue;
             start(page.at, begins - origin_);
-            isOnWay_ = wasOnWay;
+            way_.rejoin(wasOnWay);
             if (last && trims_) { // it may hold more than it counts, and then its sound begins later than that
                 position_ = std::max(position_, before);
                 guessed_ = true;
@@ -148,12 +147,13 @@ public:
     Reason seek(int64_t frame) override
     {
         const int64_t target = frame - codec_->runUp();
-        isOnWay_ = frame < heard_;
+        const bool isKnown = way_.leads(frame);
         for (int64_t before = target;;) {
             Page page;
             int64_t end = 0;
-            if (!(isOnWay_ ? findPassed(before, page, end) : findPage(before, page, end))) {
+            if (!(isKnown ? findPassed(before, page, end) : findPage(before, page, end))) {
                 start(firstPage_, 0);
+                way_.rejoin(true); // it begins there
                 break;
             }
             size_t from = 0;
@@ -180,11 +180,6 @@ public:
 private:
     static constexpr uint8_t kContinued = 1, kFirst = 2, kLast = 4;
     static constexpr uint64_t kApart = 1024; // bytes between two pages that are remembered
-
-    struct Place {
-        int64_t ends; // where the sound stood at the end of the page at `at`
-        uint64_t at;
-    };
 
     struct Page {
         std::vector<uint8_t> bytes; // the whole page
@@ -478,23 +473,21 @@ private:
         return found;
     }
 
-    // A packet was handed out on the way from the beginning.
+    // A packet was handed out. A page is kept with where the sound stood at its end.
     void remember()
     {
         size_t from = 0;
-        if (position_ > heard_ && segment_ >= whole_ && (way_.empty() || page_.at >= way_.back().at + kApart) && lastPacket(page_, from))
-            way_.push_back({ position_, page_.at });
-        heard_ = std::max(heard_, position_);
+        if (segment_ >= whole_ && lastPacket(page_, from))
+            way_.pass({ position_, page_.at });
+        way_.hear(position_);
     }
 
-    // The last one of the pages that were passed on that way and ended at or before `frame`.
+    // The last one of the pages that playing on has passed and that ended at or before `frame`.
     bool findPassed(int64_t frame, Page &best, int64_t &end)
     {
-        const auto behind = std::upper_bound(way_.begin(), way_.end(), frame, [](int64_t one, const Place &place) { return one < place.ends; });
-        if (behind == way_.begin())
-            return false;
-        end = std::prev(behind)->ends;
-        return readPage(std::prev(behind)->at, best);
+        const Way::Place *const place = way_.before(frame);
+        end = place ? place->reached : 0;
+        return place && readPage(place->at, best);
     }
 
     // The last page on which a packet ends at or before `frame`.
@@ -567,9 +560,7 @@ private:
     bool lost_ = false;    // the way to the next packet is not known
     bool guessed_ = false; // nor is the exact place of the one it goes on with
     int64_t position_ = 0, memory_ = 0;
-    std::vector<Place> way_; // pages that playing on from the beginning has passed
-    int64_t heard_ = 0;      // how far it was heard there
-    bool isOnWay_ = false;   // and whether it goes on from there now, and not behind a jump beyond it
+    Way way_ { kApart };
 };
 
 } // namespace

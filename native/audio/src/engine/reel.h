@@ -42,15 +42,18 @@ struct Cue {
     double level = 1.0;                       // what the map's numbers are multiplied by
     Join join {};                             // to the track before it
     Seen seen {};
+    double whole = -14.0;                     // how loud all of the music is that it belongs to, in LUFS and as its file has
+                                              // it: an album, or the track. If nobody knows, it is as loud as most
+    bool goesOn = false;                      // the music of the track before it goes on in it
 
     double gain() const { return level / map.quieter(); } // what is done to the song itself
 
-    // For one stream: the filter follows from the deck.
+    // For one stream: the filter follows from the deck, and so does whether the music goes on.
     bool soundsAs(const Cue &other) const
     {
         return deck == other.deck && map == other.map && level == other.level && join == other.join;
     }
-    bool operator==(const Cue &other) const { return soundsAs(other) && seen == other.seen; }
+    bool operator==(const Cue &other) const { return soundsAs(other) && seen == other.seen && whole == other.whole; }
 };
 
 // Tracks one behind the other as one signal at the stream's rate and for its speakers. Tracks of one rate that are joined
@@ -83,6 +86,8 @@ public:
         uint64_t deck = 0;
         Seen seen {};
         double quieter = 1.0; // what its map has divided by
+        double gain = 1.0, whole = -14.0; // the other two are its cue's, too
+        bool goesOn = false;
     };
     Name nameOf(int64_t place) const;
     bool enough(int64_t wanted); // that many frames are there, or all that will come of the track that is read
@@ -91,8 +96,8 @@ public:
     size_t holds() const;        // so many tracks have begun and may be gone back to
 
     // Another row. It begins with a track of the old one that is heard now. True: it changes what has come out already, and
-    // back() has to follow. Otherwise it is simply gone on with. For another Seen alone nothing is mixed again: the next
-    // frames go over to it.
+    // back() has to follow. Otherwise it is simply gone on with. For another Seen alone, or for how loud all of it is, nothing
+    // is mixed again: the next frames go over to it.
     bool change(std::vector<Cue> row);
     // The next frame is this one again, at most a second back, and from there on it is as the newest row says.
     void back(int64_t place);

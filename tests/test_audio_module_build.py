@@ -3,9 +3,14 @@ keeps the music player out of every Screensaver and Dashboard. No build, no impo
 from __future__ import annotations
 
 import hashlib
+import importlib.util
+import io
 import json
 import re
 import sys
+import types
+import urllib.error
+import urllib.parse
 from pathlib import Path
 
 import pytest
@@ -132,6 +137,37 @@ def test_a_build_whose_tests_judge_or_controls_did_not_all_pass_is_refused(built
                 built()
         _rewrite(built, reports={kind: good})
     built()                                                                 # the control: all put back, it passes again
+
+
+def test_a_file_the_judge_cannot_fetch_is_asked_for_again_and_another_one_is_refused(monkeypatch, tmp_path):
+    """The server of such files is sometimes too busy for minutes. Without them a build is red although nothing is wrong."""
+    monkeypatch.setitem(sys.modules, "av", types.ModuleType("av"))      # GitHub's runner has it, this machine does not
+    spec = importlib.util.spec_from_file_location("judge_files_here", ROOT / "native" / "audio" / "judge_files.py")
+    judge_files = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, judge_files)
+    spec.loader.exec_module(judge_files)
+    pinned = {name: {"sha256": hashlib.sha256(name.encode()).hexdigest(), "judge": "same"} for name in ("busy", "changed", "gone", "there")}
+    pinned["there"]["references"] = {"its sound": hashlib.sha256(b"its sound").hexdigest()}
+    outside = tmp_path / "outside.json"
+    outside.write_text(json.dumps({"sources": [{"from": "https://example.test/", "files": pinned}]}), encoding="utf-8")
+    asked: list[str] = []
+
+    def answer(request, timeout):
+        name = urllib.parse.unquote(request.full_url.rsplit("/", 1)[1])
+        asked.append(name)
+        if name == "gone" or (name == "busy" and asked.count(name) < 5):
+            raise urllib.error.HTTPError(request.full_url, 503, "too busy", None, None)
+        return io.BytesIO(b"something else" if name == "changed" else name.encode())
+
+    monkeypatch.setattr(judge_files, "OUTSIDE", outside)
+    monkeypatch.setattr(judge_files.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(judge_files.urllib.request, "urlopen", answer)
+    maker = types.SimpleNamespace(folder=tmp_path, only="", files=[], problems=[])
+    judge_files.fetch_outside(maker)
+    assert sorted(file.name for file in maker.files) == ["busy", "there"]
+    assert [file.references for file in maker.files if file.name == "there"] == [[tmp_path / "its sound"]]
+    assert sorted(problem.split(":")[0] for problem in maker.problems) == ["changed", "gone"]
+    assert (asked.count("there"), asked.count("changed"), asked.count("busy")) == (1, 1, 5)
 
 
 def test_both_systems_bring_the_judges_report_and_each_its_own():

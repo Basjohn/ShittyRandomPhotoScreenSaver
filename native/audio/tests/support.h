@@ -351,6 +351,27 @@ inline void proveJumps(const Bytes &file, const Bytes &whole, int jumps = 40)
     }
 }
 
+// Jumps to all over the song give what playing on gives there, before it was played and afterwards, and leave its length alone.
+inline void proveSameFrames(const Bytes &file, const Bytes &wanted, size_t frameBytes)
+{
+    const auto frames = int64_t(wanted.size() / frameBytes);
+    for (const bool isPlayed : { false, true }) {
+        srpss_audio::Reason reason;
+        const auto track = openTrack(file, reason);
+        CHECK(track != nullptr);
+        CHECK_SAME(track->frames(), frames);
+        if (isPlayed)
+            checkBytes(readOn(*track), wanted, frameBytes, "from the beginning");
+        for (int64_t i = 0; i < 40; ++i) {
+            const int64_t jump = frames * (i * 27 % 40) / 40 + 100;
+            const Case at((isPlayed ? "played, to frame " : "to frame ") + std::to_string(jump));
+            track->seek(jump);
+            checkBytes(readOn(*track, 7, 5000), slice(wanted, frameBytes, jump, 5000), frameBytes, "after a jump");
+        }
+        CHECK_SAME(track->frames(), frames);
+    }
+}
+
 // A lossless file: every sample, the length from the beginning on, the format and every jump.
 inline void proveExact(const Bytes &file, const srpss_audio::Format &format, const Bytes &wanted)
 {

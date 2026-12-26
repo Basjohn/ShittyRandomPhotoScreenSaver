@@ -5,6 +5,7 @@
 
 #include "../sound/equalizer.h"
 #include "../sound/limiter.h"
+#include "../sound/night.h"
 #include "../sound/staging.h"
 #include "reel.h"
 
@@ -14,16 +15,21 @@ namespace srpss_audio {
 struct Treatment {
     std::shared_ptr<const Equalizer> equalizer {};
     std::shared_ptr<const Staging> staging {}; // for the speakers
+    std::shared_ptr<const Night> night {};
 
     bool operator==(const Treatment &) const = default;
 };
 
 // What the joined tracks go through as one signal before they are finished: a reel, behind it the equalizer, then what is
-// done for the speakers, if there is anything of either, and behind that the limiter. All of them remember what was before,
-// and the last two look at what comes. So the reel's sound is kept, and what they remembered on the way: after a step back
-// the same frames come out as the same numbers. Another treatment first hears, and nobody else does, the last second before
-// the place where it takes over: from there on it is as if it had always been so. The frames are the reel's, each in its
-// place: looking ahead moves nothing. Used by the mixer's thread alone.
+// done for the speakers, then Night Mode, if there is anything of these, and behind that the limiter. All of them remember
+// what was before, and the last three look at what comes. So the reel's sound is kept, and what they remembered on the way:
+// after a step back the same frames come out as the same numbers. Another treatment first hears, and nobody else does, the
+// last second before the place where it takes over: from there on it is as if it had always been so. Only Night Mode comes
+// and goes in a second, because it changes how loud the music is. The frames are the reel's, each in its place: looking ahead
+// moves nothing. Used by the mixer's thread alone.
+//
+// Night Mode listens to the reel itself, before the equalizer and the speakers. There it is known how loud the whole song is,
+// so the wishes for those two change nothing for it.
 class Finish {
 public:
     // `ahead`: how many frames the mixer may be ahead of a place that it goes back to.
@@ -61,11 +67,22 @@ public:
     void back(int64_t place);
 
 private:
-    int64_t looks() const { return limiter_.ahead() + (treatment_.staging ? treatment_.staging->ahead() : 0); }
+    // How loud all of the music is that a frame belongs to, in LUFS and as its file has it, and what is done to it.
+    struct Whole {
+        uint64_t track = 0;
+        double loudness = 0.0, gain = 1.0;
+    };
+
+    int64_t staged() const { return treatment_.staging ? treatment_.staging->ahead() : 0; }
+    int64_t looks() const { return limiter_.ahead() + staged() + night_.ahead(); }
     int64_t warmth() const;
     void start(int64_t place);
     double *noted(int64_t place);
     void pull(int64_t until);
+    Whole &whole(int64_t place);
+    void weigh(int64_t count);
+    void copy(double *to, int64_t place, int64_t count) const;
+    void listen(int64_t until);
     int64_t feed(int64_t most, bool first); // first: not once more
     void curve(int64_t at, int64_t count);
     size_t ofCurves() const { return ofEqualizer_ > 0 ? 2 * ofEqualizer_ + 1 : 0; }
@@ -81,6 +98,8 @@ private:
     std::vector<double> shares_; // what that is multiplied by: a song's own, so the curve must not carry it into the next one
     std::vector<uint8_t> depths_, own_;
     std::vector<Limiter::Levels> levels_; // of what lay behind the limiter when that frame went in
+    std::vector<Whole> wholes_; // of every kWeighed-th frame
+    NightLevels night_;
     size_t ofEqualizer_ = 0;
     // What is remembered, and what it was at every kNoted-th frame: by the equalizer for the ear, by the same one for the
     // Visualizers, for how many frames that still counts, and by the stage.
@@ -89,9 +108,11 @@ private:
     int64_t fed_ = 0;              // and gone on towards the limiter
     int64_t place_ = 0;            // the next one that comes out of it
     bool anew_ = false;            // the reel has another row, and has not gone back yet
-    bool cold_ = false;            // the treatment is another one, and has heard nothing yet
+    bool cold_ = false;            // the equalizer or the speakers are others, and nothing has gone through them yet
+    bool turns_ = false;           // Night Mode was switched, and has not begun or ended yet
     std::vector<double> work_;     // frames under way
     std::vector<double> shown_;    // and for the Visualizers
+    std::vector<double> heard_;    // and for Night Mode
     std::vector<uint8_t> changed_;
 };
 
