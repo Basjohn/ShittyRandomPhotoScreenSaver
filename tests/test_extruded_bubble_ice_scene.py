@@ -189,6 +189,30 @@ def test_drawn_the_lumps_drift_in_the_water_turn_and_are_gone_at_nothing(drawn):
 
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_the_sheet_draws_no_line_across_the_water_at_the_horizon(drawn):
+    # Seen from here the horizon lies about the middle, with nothing but far water above it.
+    picture = drawn(1.0, ice_sheet=1.0, identity=None, frost=(0.0, 0.0), light_type="Sunlit Surface", light_fixed=True, rays_enabled=False, tilt=-0.17, exposure=3.0)
+    # A line is one step from row to row that its neighbours do not share.
+    rows = np.median(picture[round(0.46 * picture.shape[0]):round(0.56 * picture.shape[0])].sum(-1), axis=1)
+    step = np.diff(rows)
+    alone = np.abs(step[1:-1] - 0.5 * (step[:-2] + step[2:]))
+    assert alone.max() < 3.0, alone
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
+def test_drawn_a_lump_is_lit_on_the_side_toward_the_sun(drawn):
+    scene = {"identity": None, "frost": (0.0, 0.0), "light_type": "Sunlit Surface", "light_fixed": True, "tilt": 0.1}
+    light = (drawn(1.0, ice_chunks=(1.0, 1.0), **scene) - drawn(1.0, ice_chunks=(0.0, 0.0), **scene)).sum(-1)
+    lumps = np.abs(light) > 40
+    # The sun stands over the water: the upper edges of the lumps beside their lower ones, a few pixels in.
+    into = lambda step: lumps & ~np.roll(lumps, step, 0) & np.roll(lumps, -step, 0) & np.roll(lumps, -2 * step, 0)
+    upper, lower = into(3), into(-3)
+    assert upper.sum() > 100 and light[upper].mean() > 1.2 * light[lower].mean()
+
+
+@pytest.mark.qt
+@pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_a_lump_bends_the_water_behind_it_never_a_lump_and_adds_no_light(drawings, monkeypatch):
     from rendering.native import extruded_bubble_program as programs
 

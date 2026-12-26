@@ -340,8 +340,10 @@ than complimenting them. It is messy. The surface ice is low quality and low lig
   also near the eye (`held_small`, `leads`). Bubbles and lumps go on ways of their own round the stream (`own_way`),
   each at the roomiest place.
 - **The lumps** (`extruded_bubble_ice_lumps.py`), up to 72, are melting ice from a grain to nearly the size of the
-  bubble that leads: dark and blue where thick, bright where thin, pitted, with bites out of them. They turn once in 12
-  to 30 seconds, so that it is seen.
+  bubble that leads, worn round, with no straight facets. They are drawn as the sheet is: cups in the skin bend the
+  sight in and out of the far side, into the same water, day and sun, dimmed and made blue by the way through. The side
+  toward the sun is milky and lit, and a thin net of light hangs in them. They turn once in 12 to 30 seconds, so that
+  it is seen.
 - **The water a lump moves** (`ice_troughs`) is a trough behind it that winds and closes. It bends the water, its rays
   and its surface, read from a copy taken before any lump or dust is drawn (`ice_water`), so it never shows a lump or a
   grain a second time, and it darkens nothing.
@@ -351,11 +353,16 @@ than complimenting them. It is messy. The surface ice is low quality and low lig
   water come with it (stream `ice_wakes`, schema 14).
 - **Light Veils under ice** are the water's own long currents (`currents`): the open water's net of light costs some 3
   ms at 4K.
-- **Cost** at 4K, the card at 2595 MHz, scene with and without ice in turn: 4.1 against 2.9 ms, so 1.2 for all of the
-  ice.
-- **Open:** away from the sun the ice shows hard bright facets on dark; the water in the gaps near the sun is grey;
-  the wakes are short beside the mock's long diagonal trails. A trough also bends another lump that stands close behind
-  it. Under the whole-scene upscale the lumps' own motion is not told to it. Break-up and the preset are still to come.
+- **Gaps** straight overhead show the sky, broken by the waves in them, as far as Ice Sheet closes the water. Their
+  tint ends well above the horizon: below it the water is as it is without ice.
+- **Cost** at 4K, the card held at 2775 MHz, scene with and without ice in turn: 4.8 against 4.7 ms. Ice also makes some
+  passes cheaper, so by itself: the rays .7, the water the lumps move .4, their edges and the copy of the water .2.
+- **Measured** (26 Dec, home view at 20, 24, 28 and 32 s): 1.6 to 1.7 % of the pixels over 235, nearly all in the
+  ceiling (the mock: 1.8), mean 65 to 68. Without bubbles no area changes by more than 5 % in a tenth of a second;
+  with them one in front of an area changes it far more, being a body that passes and no flash.
+- **Open:** away from the sun the ceiling is darker and flatter than the mock's and still has something of slate; lumps
+  low in the picture are dull; the trails are thinner than the mock's, and behind the smallest lumps a string of dots.
+  Under the whole-scene upscale the lumps' own motion is not told to it. Break-up and the preset are still to come.
 
 ## Demonstration 7 · Ice chunks below the surface
 

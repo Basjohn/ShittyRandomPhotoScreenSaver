@@ -16,14 +16,15 @@ through all of the water, near and far.
 its own is drawn. It bends the water, the rays and the surface seen through it, never a lump or the dust, and gathers their light
 at its sides.
 
-**The shape** is a broken block whose planes have worn into one another, no edge sharp and no point (``lumpReach``). It is whole
-where it sets out. On its way the hollows deepen and it shrinks, and it is gone before the stream ends, each at a place of its own. It
-turns about one axis of its own, so that it is seen within a few seconds, the large ones slowest, by an angle that is summed step by step (Chunk Rotation), so a
-change of the setting never makes one jump.
+**The shape** is a broken block whose planes have worn away into one another, no edge sharp, no face flat and no point
+(``lumpReach``). It is whole where it sets out. On its way the hollows deepen and it shrinks, and it is gone before the stream
+ends, each at a place of its own. It turns about one axis of its own, so that it is seen within a few seconds, the large ones
+slowest, by an angle that is summed step by step (Chunk Rotation), so a change of the setting never makes one jump.
 
 They are drawn into the scene before the glass, so the bubbles bend them, and they hide and are hidden as solid things are.
-Light goes through the body by its thickness (``extruded_bubble_ice_body``): a dark blue heart where it is thick, white and
-bright where it is thin, pits and bites in its skin, a healed crack or two.
+They are drawn as the sheet is: wet and clear, worn into cups, each of which bends the sight its own way through the lump and
+out of its far side, into the water, the day above it or the sun. The way through dims it (``extruded_bubble_ice_body``), blue
+where it is thick. The side toward the sun is milky and lit.
 """
 from __future__ import annotations
 
@@ -102,7 +103,7 @@ vec4 chances(int lump, int life, uint salt) {
 // it has come. The planes stand all round it, each a little out of its place, so it is never long and never comes to a point.
 const int PLANES = 10;
 float lumpReach(vec3 q, int shape, float worn) {
-    float hard = mix(24.0, 9.0, worn), sum = 0.0;
+    float hard = mix(7.0, 5.0, worn), sum = 0.0;
     for (int k = 0; k < PLANES; ++k) {
         vec4 own = chances(shape, k, 871u);
         float up = 1.0 - (2.0 * float(k) + 1.0) / float(PLANES), round_ = 2.3999632 * float(k) + 1.1 * own.x;
@@ -112,7 +113,7 @@ float lumpReach(vec3 q, int shape, float worn) {
     vec3 off = vec3(float(shape) * 3.7, float(shape) * 1.9, 5.3);
     float reach = min(pow(max(sum, 1e-6), -1.0 / hard), 1.16);
     // Hollows melt into it on its way, and its skin is never quite even.
-    reach *= 1.0 - mix(0.05, 0.30, worn) * smoothstep(0.50, 0.85, skyNoise3(q * 1.5 + off, 811u)) + 0.09 * (skyNoise3(q * 3.4 + off, 813u) - 0.5) + 0.014 * (skyNoise3(q * 11.0 + off, 814u) - 0.5);
+    reach *= 1.0 - mix(0.05, 0.30, worn) * smoothstep(0.50, 0.85, skyNoise3(q * 1.5 + off, 811u)) + 0.20 * (skyNoise3(q * 1.9 + off, 812u) - 0.5) + 0.12 * (skyNoise3(q * 3.7 + off, 813u) - 0.5) + 0.014 * (skyNoise3(q * 11.0 + off, 814u) - 0.5);
     // Two bites out of it, and pits all over: no side is like another.
     for (int k = 0; k < 2; ++k) {
         vec4 own = chances(shape, k, 877u);
@@ -219,6 +220,30 @@ void main() {
 }
 """
 
+_SKIN_GLSL = """
+// Cups worn into the skin, each a bowl round its own middle, that meet in ridges (how the skin rises, how near a ridge is; cells).
+vec4 cups(vec3 p, uint seed) {
+    ivec3 home = ivec3(floor(p));
+    float best = 9.0, next = 9.0;
+    vec3 rise = vec3(0.0);
+    for (int k = 0; k < 27; ++k) {
+        ivec3 c = home + ivec3(k % 3, (k / 3) % 3, k / 9) - 1;
+        float wide = mix(0.72, 1.25, skyLattice3(c, seed + 3u));
+        vec3 off = p - vec3(c) - 0.5 - 0.40 * (vec3(skyLattice3(c, seed), skyLattice3(c, seed + 1u), skyLattice3(c, seed + 2u)) * 2.0 - 1.0);
+        float d = length(off) / wide;
+        if (d < best) { next = best; best = d; rise = 2.0 * off / (wide * wide); } else next = min(next, d);
+    }
+    return vec4(rise, next - best);
+}
+// The skin turned by its cups: ``n`` the lump's own (world), ``rise`` theirs (world).
+vec3 cupped(vec3 n, vec3 rise, float deep) { return normalize(n - deep * (rise - n * dot(n, rise))); }
+// What is seen past the ice along a way: the water, the day over it, and the sun, one and the same for all of the scene.
+vec3 seenPast(vec3 way, vec3 toSun, vec3 sun) {
+    vec3 lobe = exp(-(1.0 - dot(way, toSun)) * vec3(5.0, 38.0, 330.0));
+    return basinMedium(way, 0.0) + sun * (0.05 + 0.42 * smoothstep(-0.5, 0.8, way.y) + 0.45 * lobe.x + 1.3 * lobe.y + 4.0 * lobe.z);
+}
+"""
+
 LUMP_FRAGMENT = "#version 460 core\nlayout(location = 0) out vec4 FragColor;\nlayout(location = 1) out vec4 Emission;\n" + _BLOCK + """
 layout(binding = 4) uniform sampler2D uShafts;
 layout(location = 0) in vec3 vWorld;
@@ -226,7 +251,7 @@ layout(location = 1) in vec3 vWay;
 layout(location = 2) flat in vec4 vTurn;
 layout(location = 3) flat in vec4 vLump;
 layout(location = 4) flat in vec4 vKind;
-""" + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SHAFT_SAMPLING_GLSL + BASIN_MEDIUM_GLSL + ICE_BODY_GLSL + _LIGHT_GLSL + _SHAPE_GLSL + """
+""" + SCENE3D_OPTICS_GLSL + SCENE3D_WATER_GLSL + SRPSS_CONVENTIONS_FRAGMENT_GLSL + SHAFT_SAMPLING_GLSL + BASIN_MEDIUM_GLSL + ICE_BODY_GLSL + _LIGHT_GLSL + _SHAPE_GLSL + _SKIN_GLSL + """
 vec3 turned(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 void main() {
     int shape = int(vKind.w + 0.5);
@@ -240,39 +265,36 @@ void main() {
     vec3 here = q * lumpReach(q, shape, worn), own = cross(qt * lumpReach(qt, shape, worn) - here, qb * lumpReach(qb, shape, worn) - here);
     if (dot(own, q) < 0.0) own = -own;
     vec3 n = normalize(turned(vTurn, own / vLump.xyz)), ray = normalize(vWorld - uEye);
-    // The ray's way through the ice, in the lump, and the light's way in to it.
-    vec3 bent = refract(ray, n, 1.0 / 1.12), through = normalize(turned(back, bent) / vLump.xyz);
+    vec3 toLight = uLightPlace.w > 0.0 ? normalize(uLightPlace.xyz - vKind.xyz) : uSunBelow, toSun = uLightPlace.w > 0.0 ? normalize(vec3(uLightPlace.x, backdrop_u_surface_y, uLightPlace.z) - uEye) : uSunBelow, sun = iceSun(vKind.xyz);
+    // Wet, and worn into cups of about a third of a unit; what a pixel cannot hold is let go.
+    float each = clamp(vLump.x / 0.30, 2.2, 7.0), keep = 1.0 - smoothstep(0.30, 0.95, length(fwidth(here)) * each);
+    vec4 near_ = cups(here * each + float(shape), 821u), fine = cups(here * each * 2.3 + float(shape), 825u);
+    vec3 wet = cupped(n, turned(vTurn, near_.xyz + 0.45 * fine.xyz), 0.34 * keep);
+    // The sight goes in, through and out of the far side, bent by the cups of both.
+    vec3 bent = refract(ray, wet, 1.0 / 1.12), through = normalize(turned(back, bent) / vLump.xyz);
     float chord = clamp(-2.0 * dot(here, through), 0.0, 2.2), thick = mix(0.75, 1.55, clamp(vLump.x / 1.4, 0.0, 1.0)), way = chord * thick;
-    vec3 toLight = uLightPlace.w > 0.0 ? normalize(uLightPlace.xyz - vKind.xyz) : uSunBelow, light = normalize(turned(back, toLight) / vLump.xyz);
-    vec3 toSun = uLightPlace.w > 0.0 ? normalize(vec3(uLightPlace.x, backdrop_u_surface_y, uLightPlace.z) - uEye) : uSunBelow, sun = iceSun(vKind.xyz);
-    // What light is left on the way through: much where it is thin, so its edges and its thin side are the brightest of it, and
-    // hardly any, and that blue, through its heart.
-    vec3 left = exp(-vec3(1.45, 0.72, 0.52) * 1.25 * way), pale = vec3(0.62, 0.90, 1.0);
-    float lit = clamp(0.5 + 0.5 * dot(n, toLight), 0.0, 1.0), ahead = max(dot(bent, toLight), 0.0);
-    vec3 colour = basinMedium(bent, 0.0) * (0.45 + 0.50 * left) + sun * left * (0.40 + 0.75 * ahead * ahead + 0.35 * lit) + sun * pale * 0.95 * exp(-2.8 * chord);
-    // Air frozen into it here and there, in clouds: white where they lie near the skin, lost in the blue deeper in.
-    vec3 nearest = here - dot(here, through) * through, half_ = here + 0.30 * chord * through;
-    float cloud = smoothstep(0.52, 0.78, 0.65 * skyNoise3(half_ * 2.3 + float(shape), 815u) + 0.35 * skyNoise3(half_ * 7.0 + float(shape), 816u));
-    colour += sun * mix(pale, vec3(1.0), 0.6) * exp(-vec3(1.0, 0.5, 0.4) * 0.5 * way) * 0.50 * cloud * smoothstep(0.1, 0.7, chord) * (0.35 + 0.65 * lit);
-    // Its planes, each in the light that falls on it, darker down in the pits, and the light that came through to the far side.
-    float gathered = pow(max(dot(normalize(here + chord * through), -light), 0.0), 3.0), stands = smoothstep(0.45, 0.95, length(here));
-    colour += sun * pale * 0.55 * lit * lit * lit * mix(0.45, 1.0, stands) + sun * left * 0.75 * gathered;
-    // Two cracks that have healed, right through it: a faint sheet, bright in threads.
-    for (int k = 0; k < 2; ++k) {
-        vec4 one = chances(shape, k, 881u) * 2.0 - 1.0;
-        vec3 lies = normalize(one.xyz + 0.01);
-        float meets = dot(through, lies), gone = (one.w * 0.45 - dot(here, lies)) / (abs(meets) < 0.05 ? (meets < 0.0 ? -0.05 : 0.05) : meets);
-        if (gone < 0.02 || gone > chord) continue;
-        vec3 at = here + gone * through;
-        float torn = skyNoise3(at * 3.4 + float(shape), 819u), shown = smoothstep(0.42, 0.66, skyNoise3(at * 1.9 + float(shape), 820u)) * smoothstep(0.10, 0.35, abs(meets));
-        colour += sun * iceThrough(0.5 * gone * thick) * shown * (0.10 + 0.5 * exp(-pow((torn - 0.5) / 0.035, 2.0)));
-    }
-    // The skin, wet: the sun sent on by what is turned to it, and a thin rim, the brightest toward the light.
-    float facing = clamp(-dot(ray, n), 0.0, 1.0);
-    vec3 aside = n + ray * facing;
-    colour += sun * iceThrough(0.15) * iceGlint(ray, 0.95 * aside, toSun) * 1.6;
-    float rim = pow(1.0 - facing, 3.0), toward = 0.5 + 0.5 * dot(aside, toLight) / max(length(aside), 1e-3);
-    colour += (sun * iceThrough(0.12) * (0.18 + 0.95 * toward * toward) + basinMedium(reflect(ray, n), 0.0) * 0.5) * rim;
+    vec3 exit_ = here + chord * through;
+    vec4 far_ = cups(exit_ * each + float(shape), 821u);
+    vec3 leaves = cupped(normalize(turned(vTurn, exit_ / vLump.xyz)), turned(vTurn, far_.xyz), 0.42 * keep), out_ = refract(bent, -leaves, 1.12);
+    if (dot(out_, out_) < 1e-6) out_ = reflect(bent, -leaves);
+    // What it lets through: nearly clear where it is thin, deep blue through its heart.
+    vec3 left = exp(-vec3(1.45, 0.48, 0.28) * 0.95 * way), pale = vec3(0.62, 0.90, 1.0);
+    vec3 colour = seenPast(out_, toSun, sun) * left * (1.0 + 0.8 * exp(-3.0 * chord));
+    // Milky with trapped air: lit on the side toward the sun, and white where thin; the light goes a way round in it.
+    float faces = dot(n, toLight), lit = smoothstep(-0.55, 0.95, 0.88 * faces + 0.12 * dot(wet, toLight)), pit = smoothstep(0.0, 0.35, near_.w) * keep;
+    vec3 half_ = here + 0.30 * chord * through;
+    float milk = mix(0.35, 1.0, smoothstep(0.32, 0.72, 0.65 * skyNoise3(half_ * 2.3 + float(shape), 815u) + 0.35 * skyNoise3(half_ * 7.0 + float(shape), 816u)));
+    colour += sun * mix(vec3(0.34, 0.76, 0.96), vec3(0.92, 0.99, 1.0), lit * lit) * milk * (0.07 + 0.95 * lit * lit) * mix(1.0, 0.80, pit);
+    colour += sun * exp(-vec3(1.9, 0.50, 0.28) * (0.35 + 0.55 * way)) * (0.22 + 0.24 * milk) * mix(0.7, 1.25, lit);
+    // The net the cups of its far side gather, seen in the ice, brightest where the sun stands behind it.
+    float ahead = 0.25 + 0.75 * smoothstep(-0.2, 0.9, dot(bent, toLight)), gathers = keep * exp(-far_.w / 0.05) + 0.35 * keep * exp(-far_.w / 0.16);
+    colour += sun * left * mix(pale, vec3(1.0), 0.4) * gathers * ahead * 0.95;
+    // The sun on its wet skin, and a thin rim, the brightest toward the light.
+    float facing = clamp(-dot(ray, wet), 0.0, 1.0);
+    vec3 aside = wet + ray * facing;
+    colour += sun * iceThrough(0.15) * iceGlint(ray, 0.95 * aside, toSun) * 1.3;
+    float rim = pow(1.0 - clamp(-dot(ray, n), 0.0, 1.0), 3.0), toward = 0.5 + 0.5 * faces;
+    colour += (sun * iceThrough(0.12) * (0.15 + 1.05 * toward * toward) + basinMedium(reflect(ray, n), 0.0) * 0.5) * rim;
     colour *= uLightStrength;
     // The water before it, with the light that stands in it.
     vec2 pixel = fragPixel(u_target_px) - shaftContentOrigin(u_target_px, backdrop_u_frame_size), allocation = vec2(textureSize(uShafts, 0));
@@ -297,7 +319,7 @@ void grainDrawn(vec3 at, vec4 own, float age, float large, float there) {
     if (far < 0.5 || at.y > backdrop_u_surface_y - 0.1 || there <= 0.0) return;
     // Of every size: most are hardly there, fewer and fewer are larger, and the largest are little bubbles with a rim. Larger
     // beside a larger body, finer down the trail.
-    float radius = 0.0044 * pow(1.0 - 0.997 * own.x, -0.40) * mix(0.8, 1.35, clamp(large, 0.0, 1.0)) * mix(1.15, 0.65, age);
+    float radius = 0.0044 * pow(1.0 - 0.997 * own.x, -0.40) * mix(0.55, 1.35, clamp(large, 0.0, 1.0)) * mix(1.15, 0.65, age);
     radius = min(radius, 0.0040 * far);                                     // near the eye a grain stays a grain
     float bubble = smoothstep(2.2, 4.0, radius / pixel);                     // too small to show a rim: a point of light
     float drawn = max(radius, 0.75 * pixel), kept = min(radius * radius / (drawn * drawn), 1.0);
@@ -339,7 +361,7 @@ void main() {
     vCorner = vec2(0.0); vLook = vec4(0.0);
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     // A small lump leaves a thin trail.
-    if (float(grain) > float(GRAINS) * ice_dust.x * mix(0.50, 1.0, lumpLarge(lump))) return;
+    if (float(grain) > float(GRAINS) * ice_dust.x * mix(0.36, 1.0, lumpLarge(lump))) return;
     float come;
     Lump one = lumpUnderWay(lump, come);
     if (one.size <= 0.0) return;
@@ -445,7 +467,7 @@ void main() {
     float come;
     Lump one = lumpUnderWay(gl_InstanceIndex, come);
     if (one.size <= 0.0) return;
-    float body = one.size / one.near, age = float(gl_VertexIndex >> 1) / PIECES, behind = lumpTrail(one) * age - 0.4 * body, s = come - behind;
+    float body = one.size / one.near, age = float(gl_VertexIndex >> 1) / PIECES, behind = 0.62 * lumpTrail(one) * age - 0.4 * body, s = come - behind;
     float hand = (gl_VertexIndex & 1) == 0 ? -1.0 : 1.0, wide = body * mix(1.55, 0.95, age);
     vec3 now = lumpPath(one, come), at = now + one.near * (lumpPath(one, s) - now), on = now + one.near * (lumpPath(one, s + 0.1) - now);
     vec3 seen = specks_u_world_to_view * (at - specks_u_eye), way = specks_u_world_to_view * (on - at), across = cross(way, seen);
