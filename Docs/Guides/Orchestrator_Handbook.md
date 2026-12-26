@@ -57,7 +57,7 @@ only the last column changes.
 **Agreed with the operator on 22 Dec 2026:**
 - **Successors, not marathons.** An agent hands over at a stage's end in writing (what stands, what is open, what it
   learnt) and a fresh one goes on; the lead's own record is kept so that a compaction loses nothing.
-- **Commit at every working stage,** and nothing is done until the auditor has compared it.
+- **Commit at every working stage.**
 - **Motion and the 4K cost are planned from the first draft,** and the cost is measured with real music's load (Concrete
   Rain's figures were low until all 32 strikes a real song keeps were in them), with clock, power and what the helpers
   run beside every figure.
@@ -113,9 +113,11 @@ real work that week):
   many compactions the summary alone, with every message quoted, was read again in every turn. What must last goes into
   the plan the day it is decided, so that the handoff only has to point there.
 
-Primitive work runs without long pauses: the builder builds, the Visual Auditor judges, the builder fixes, round after
-round. The operator sees milestones and accepts an older preset's change from before and after WebPs; nothing waits
-on the operator between those.
+Primitive work runs without long pauses: the builder builds, the lead looks, the builder fixes, and the Visual Auditor
+judges the stage. The operator sees milestones and accepts an older preset's change from before and after WebPs; nothing
+waits on the operator between those. **It is good to show the rough whole early,** after about two rounds, with its
+faults said, also when the auditor would wait: the ice preset was accepted after two rounds, where days on its film
+alone had not got there (26 Dec).
 
 No orchestration beyond this unless the operator says so: no second provider beside this one, no builders beyond those
 above. An audit where a missed defect loses data or where owner/lifecycle code
@@ -322,9 +324,9 @@ section records why. The rules check and the compaction line spend no model toke
      critical visual auditor; the lead judges as well, because two see more than one): the Visual Auditor gets the
      pictures, the goal or yardstick and the best round so far, and neither the builder's words nor the lead's. The lead
      writes down its own look first and only then reads the auditor's. What either sees counts until the picture refutes
-     it; both verdicts go into `AUDIT.md` beside the pictures, and a page that fails goes back to the builder, not to
-     the operator. The hook refuses to send a picture without that file. The rule is from 21 Dec; on 26 Dec the lead
-     skipped it twice and was wrong twice (the ice's joins, the dark themes' shadows).
+     it; both verdicts go into `AUDIT.md` beside the pictures. What fails usually goes back to the builder first; where
+     the operator's eye would settle the direction sooner, it is shown with its faults said. The hook reminds of that
+     file and holds nothing back.
    - **Then the independent audit** (section 4): the diff, numbered questions, "read, do not run". Its findings go back
      to the same builder by SendMessage (it holds the context; a fresh agent would rebuild it). A fix round that adds
      substantial new logic (new geometry, a new owner, a new lifecycle) gets a delta audit of that range only (12 Dec:
@@ -381,8 +383,11 @@ The operator caught five of these. Prose rules did not hold, so these are gates 
 
 ## 4. Audit checklist (every merge; an audit agent only where the risk pays)
 
-An audit agent is scaled to risk: core, lifecycle and concurrency changes get one; small slices are batched into
-one audit; docs, tests and tooling merges get none (the lead's own check below suffices).
+**Audits belong to milestones and to what is risky** (operator, 26 Dec). As a rule that is a finished stage of visible
+work before the operator sees it, and changes that could lose settings, crash, get loud or cost every frame. Between
+those the lead's own look is usually enough, and where a machine already proves the change harder than a reader could,
+as the search in damaged files does, nobody need read it too. This is a guideline and no gate: the lead may leave one
+out or add one, with a reason in a line.
 
 **The effort fits the job (operator, 26 Dec: tiny tasks took enormous effort).** A row on a card had a builder, an audit
 with nine findings, a round of repairs, sixteen controls and hours in the queue. Before a dispatch the lead writes down

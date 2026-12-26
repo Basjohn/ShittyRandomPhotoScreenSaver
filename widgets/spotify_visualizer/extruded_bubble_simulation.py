@@ -272,6 +272,32 @@ _LED_MIDDLE, _LED_PAST, _LED_LATE, _LED_NEXT, _LED_WITHIN = (2.4, 2.6), -4.0, 4.
 # middle distance too.
 _LED_EYE, _LED_PLACES, _LED_STEPS, _LED_ROOM = (0.0, -0.18, 15.0), 14, (7, 5.5), 0.95
 _LED_LIKE, _LED_FREE, _LED_SEEN, _LED_DRIVE, _LED_NEAR = (0.30, 0.12), 0.028, 0.20, 0.75, (0.40, 8.0)
+# At activation every bubble of the water has its place chosen, a hundred choices and more: so many in the first step, the one that
+# leads and the large ones before the others, and so many in each step after it (a sixth of a second), so that none is long.
+_LED_FILL = (18, 5)
+
+
+class _LedSeen:
+    """What an ordered scene's places are held against, as the home view sees it now and on its way: of each body, by step (the
+    last axis is the body, the lumps first), the way to it from the eye, how wide it is seen, and how wide one must be seen to
+    be held against it (``least``) and it to be against one, in that one's widths (``like``)."""
+
+    __slots__ = ("way", "to", "wide", "least", "like", "many", "lumps", "read")
+
+    def __init__(self, way, to, wide, least, like) -> None:
+        self.way, self.to, self.wide, self.least, self.like = way, to, wide, least, like
+        self.many = self.lumps = self.read = 0       # bodies there, how many of them lumps, and bubbles of the simulation's read
+
+    def add(self, off, radius, most, like: float) -> None:
+        """``off``: from the eye, by step and body; ``most``: none is seen wider than this (the hold near the eye)."""
+        import numpy as np
+
+        far = np.sqrt(np.maximum(np.einsum("sbk,sbk->sb", off, off), 1e-6))
+        wide = np.minimum(radius / far, most)
+        new = slice(self.many, self.many + wide.shape[1])
+        self.to[:, :, new], self.wide[:, new], self.like[new] = (off / far[..., None]).swapaxes(1, 2), wide, like
+        self.least[:, new] = np.where(wide > _LED_FREE, like * wide, np.maximum(like * wide, _LED_FREE))
+        self.many = new.stop
 
 
 def under_floor(point, radius: float, floor) -> float:
@@ -465,7 +491,10 @@ class ExtrudedBubbleSimulation:
         self._contacts: dict[tuple[int, int], str] = {}
         self._next_ident = 1
         self._leader = 0              # which bubble leads (``led``); 0: none yet
-        self._led_lumps = (None, ())  # and where the lumps are from now on, as long as the stream has come no farther
+        self._led_lumps = None        # the ice scene's lumps, and what its places are held against within a step (``_led_all``)
+        self._led_seen: _LedSeen | None = None
+        self._led_asked = 0           # how many places have been chosen for it in this step
+        self._led_fill = {}           # what of its first water is still to come, by kind
         self._time = 0.0
         self._level = 0.0
         self._chain_activity = 0.0
@@ -578,74 +607,119 @@ class ExtrudedBubbleSimulation:
         return any(b.ident == self._leader and b.popping < 0 and not b.leaving
                    and sum((p - c) * d for p, c, d in zip((b.x, b.y, b.z), WORLD_CENTER, direction)) < past for b in self._bubbles)
 
-    def _led_rooms(self, places, fullest: float, controls, direction, full):
-        """Of each place, how much room a bubble that sets out there has to all of a like size, in the picture and on its way,
-        in the two's own radii; how far off as it is seen the next one is; and whether it comes into the picture at all."""
+    def _led_all(self, controls, direction, full):
+        """The bubbles and the lumps an ordered scene's places are held against, kept for as long as a step of the simulation
+        lasts: what sets out in it is added."""
         import numpy as np
 
-        eye, leader = np.asarray(_LED_EYE), LEADS * self._applied_sizes[True]
-        steps = np.arange(_LED_STEPS[0]) * _LED_STEPS[1]
-        way = steps[:, None, None] * np.asarray(direction)
+        seen, leader = self._led_seen, LEADS * self._applied_sizes[True]
+        if seen is None:
+            steps = np.arange(_LED_STEPS[0]) * _LED_STEPS[1]
+            many = (_LED_STEPS[0], len(self._bubbles) + MAX_BUBBLES + 80)
+            seen = self._led_seen = _LedSeen(steps[:, None, None] * np.array(direction) - _LED_EYE, np.empty((many[0], 3, many[1])), np.empty(many), np.empty(many), np.empty(many[1]))
+            if controls.lumps > 0.0:
+                if self._led_lumps is None or self._led_lumps.asked != (tuple(direction), controls.lumps):
+                    from rendering.gl_programs.extruded_bubble_ice_lumps import LumpsUnderWay
 
-        def seen(at, radius):
-            """The way to each from the eye, and how wide it is seen."""
-            off = at - eye
-            far = np.sqrt(np.maximum((off * off).sum(-1), 1e-6))
-            return off / far[..., None], np.minimum(radius / far, _LED_SEEN * np.minimum(radius / leader, 1.0) ** 0.8)
+                    self._led_lumps = LumpsUnderWay(direction, controls.lumps)
+                at, half = self._led_lumps.at(self._travel + steps)
+                seen.add(at - _LED_EYE, half, np.minimum(_LED_SEEN * np.minimum(half / leader, 1.0) ** 0.8, self._led_lumps.most), _LED_LIKE[1])
+                seen.lumps = seen.many
+        rows = [(b.x, b.y, b.z, b.radius * full[b.large]) for b in self._bubbles[seen.read:] if b.popping < 0]
+        seen.read = len(self._bubbles)
+        if rows:
+            others = np.array(rows)
+            seen.add(others[:, :3] + seen.way, others[:, 3], _LED_SEEN * np.minimum(others[:, 3] / leader, 1.0) ** 0.8, _LED_LIKE[0])
+        return seen
 
-        own, width = seen(np.asarray(places)[None] + way, np.full((1, len(places)), fullest))
-        shown = (own[..., 2] < -0.5) & (np.abs(own[..., 0]) < -1.15 * own[..., 2]) & (np.abs(own[..., 1]) < -0.75 * own[..., 2])
-        rows = [(b.x, b.y, b.z, b.radius * full[b.large]) for b in self._bubbles if b.popping < 0]
-        others = np.asarray(rows, float).reshape(-1, 4)
-        to, wide = seen(others[None, :, :3] + way, np.broadcast_to(others[:, 3], (len(steps), len(others))))
-        bubbles = len(others)
-        if controls.lumps > 0.0:
-            from rendering.gl_programs.extruded_bubble_ice_lumps import lumps_under_way
+    def _led_rooms(self, places, fullest: float, controls, direction, full):
+        """Of each place, how much room a bubble that sets out there has to all of a like size, in the picture and on its way,
+        in the two's own radii; how far off as it is seen the next one is; and whether it comes into the picture at all. Of
+        places that are not in it as the first is, only that is asked."""
+        import numpy as np
 
-            asked = (self._travel, direction, controls.lumps)
-            if self._led_lumps[0] != asked:
-                at, half, most = lumps_under_way(self._travel + steps, direction, controls.lumps)
-                ice, ice_wide = seen(at, half)
-                self._led_lumps = asked, (ice, np.minimum(ice_wide, most))
-            to, wide = (np.concatenate(pair, 1) for pair in zip((to, wide), self._led_lumps[1]))
-        apart = np.sqrt(np.maximum(2.0 - 2.0 * own @ to.swapaxes(1, 2), 0.0))
-        mine, theirs, least = width[:, :, None], wide[:, None], np.where(np.arange(wide.shape[1]) < bubbles, *_LED_LIKE)
-        like = ((mine > least * theirs) & (theirs > least * mine) & ((mine > _LED_FREE) | (theirs > _LED_FREE)) & shown[:, :, None])
-        room = np.where(like, apart / (mine + theirs), 9.0)
-        return room.min((0, 2), initial=9.0), apart[..., :bubbles].min((0, 2), initial=9.0), shown.any(0)
+        seen = self._led_all(controls, direction, full)
+        off = np.array(places) + seen.way
+        far = np.sqrt(np.einsum("spk,spk->sp", off, off))
+        ahead = -off[..., 2]
+        shown = (np.abs(off[..., 0]) < 1.15 * ahead) & (np.abs(off[..., 1]) < 0.75 * ahead) & (ahead > 0.5 * far)
+        comes, rooms, spread = shown.any(0), np.full(len(places), 9.0), np.full(len(places), 9.0)
+        first = 0 if comes[0] else seen.lumps            # the lumps are asked for the room alone, and out of the picture there is room
+        if seen.many == first:
+            return rooms, spread, comes
+        like = comes == comes[0]
+        if not like.all():
+            off, far, shown = off[:, like], far[:, like], shown[:, like]
+        away = 1.0 - (off / far[..., None]) @ seen.to[:, :, first:seen.many]           # half the square of how far apart
+        if seen.many > seen.lumps:
+            spread[like] = np.sqrt(np.maximum(2.0 * away[..., seen.lumps - first:].min((0, 2)), 0.0))
+        if comes[0]:
+            wide = np.minimum(fullest / far, _LED_SEEN * min(fullest / (LEADS * self._applied_sizes[True]), 1.0) ** 0.8)
+            mine, theirs = np.where(shown, wide, 0.0)[..., None], seen.wide[:, None, :seen.many]     # out of the picture it is held against none
+            counts = (mine > seen.least[:, None, :seen.many]) & (theirs > seen.like[:seen.many] * mine)
+            both = mine + theirs
+            both *= both
+            least = np.min(np.divide(away, both, where=counts, out=np.full(away.shape, 40.5)), (0, 2))
+            rooms[like] = np.sqrt(np.maximum(2.0 * least, 0.0))
+        return rooms, spread, comes
 
     def _led_place(self, large: bool, leads: bool, radius: float, controls, direction, faces, anywhere: bool, full):
         """Where the next bubble of an ordered scene comes in (or, at activation, is under way): the one that leads through
         the middle, every other on the ways of its kind (``own_way``), at the roomiest of a few places as they are seen; None
-        where all of them are taken. ``full``: how much of its radius a bubble of each kind swells to at its fullest."""
-        rng = self._rng
+        where all of them are taken. ``full``: how much of its radius a bubble of each kind swells to at its fullest.
+
+        Each place is ``upstream_source``, ``box_entry`` and ``scene_track_length`` written out, the same draws and the same
+        numbers: a choice makes many, and at activation every bubble chooses."""
+        self._led_asked += 1
+        draw, hypot = self._rng.random, math.hypot
         across, deep = stream_basis(direction)
-
-        def lies(point):
-            rel = tuple(p - c for p, c in zip(point, WORLD_CENTER))
-            return tuple(sum(r * a for r, a in zip(rel, axis)) for axis in (across, deep, direction))
-
-        places, (eye_u, eye_v, _s) = [], lies(_LED_EYE)
+        (ax, ay, az), (ex, ey, ez), (dx, dy, dz) = across, deep, direction
+        (cx, cy, cz), (hx, hy, hz) = WORLD_CENTER, WORLD_HALF
+        weights = [max(0.0, float(weight)) for weight in faces]
+        whole = sum(weights)
+        # Of each axis: the face a line comes in by, the one it goes out by, and how much of the way goes along it (a line that
+        # goes along none of it is between the two or never in the water).
+        still = [abs(d) < 1e-12 for d in direction]
+        inlets = tuple(c - math.copysign(h, d) for c, h, d in zip(WORLD_CENTER, WORLD_HALF, direction))
+        (ix, ox, sx), (iy, oy, sy), (iz, oz, sz) = (((-math.inf, math.inf, 1.0) if at_rest else (inlet, c + math.copysign(h, d), d))
+                                                    for at_rest, inlet, c, h, d in zip(still, inlets, WORLD_CENTER, WORLD_HALF, direction))
+        still = [axis for axis in range(3) if still[axis]]
+        eye = tuple(p - c for p, c in zip(_LED_EYE, WORLD_CENTER))
+        eye_u, eye_v = (sum([r * a for r, a in zip(eye, axis)]) for axis in (across, deep))
+        close = radius * full[large] > _LED_NEAR[0]
+        places = []
         for _ in range(_LED_PLACES):
-            u, v, _s = lies(upstream_source(rng, direction, faces))
+            choice, face = draw() * whole, 2
+            for axis, weight in enumerate(weights):
+                choice -= weight
+                if choice <= 0.0 and weight > 0.0:
+                    face = axis
+                    break
+            point = [cx + (-hx + 2.0 * hx * draw()), cy + (-hy + 2.0 * hy * draw()), cz + (-hz + 2.0 * hz * draw())]
             if leads:
-                u, v = (rng.uniform(-half, half) for half in _LED_MIDDLE)
+                u, v = -_LED_MIDDLE[0] + 2.0 * _LED_MIDDLE[0] * draw(), -_LED_MIDDLE[1] + 2.0 * _LED_MIDDLE[1] * draw()
             else:
-                u, v = own_way(u, v, False)
-                if large and not _LED_WITHIN[0] < math.hypot(u, v) < _LED_WITHIN[1]:
+                point[face] = inlets[face]
+                x, y, z = point
+                x, y, z = x - cx, y - cy, z - cz
+                u, v = own_way(sum((x * ax, y * ay, z * az)), sum((x * ex, y * ey, z * ez)), False)
+                if large and not _LED_WITHIN[0] < hypot(u, v) < _LED_WITHIN[1]:
                     continue
-                if radius * full[large] > _LED_NEAR[0] and math.hypot(u - eye_u, v - eye_v) < _LED_NEAR[1]:
+                if close and hypot(u - eye_u, v - eye_v) < _LED_NEAR[1]:
                     continue
-            point = box_entry(tuple(c + a * u + e * v for c, a, e in zip(WORLD_CENTER, across, deep)), direction)
-            if point is None:
+            x, y, z = point = cx + ax * u + ex * v, cy + ay * u + ey * v, cz + az * u + ez * v
+            enter = max((ix - x) / sx, (iy - y) / sy, (iz - z) / sz)
+            if enter > min((ox - x) / sx, (oy - y) / sy, (oz - z) / sz) or any([abs(point[axis] - WORLD_CENTER[axis]) > WORLD_HALF[axis] for axis in still]):
                 continue
+            x, y, z = x + dx * enter, y + dy * enter, z + dz * enter
             if anywhere:
-                on = scene_track_length(point, direction) * (rng.uniform(0.35, 0.55) if leads else rng.uniform(0.025, 0.965))
-                point = tuple(p + d * on for p, d in zip(point, direction))
-            places.append(point)
+                near, by = (0.35, 0.55) if leads else (0.025, 0.965)
+                on = max(0.0, min((ox - x) / sx, (oy - y) / sy, (oz - z) / sz)) * (near + (by - near) * draw())
+                x, y, z = x + dx * on, y + dy * on, z + dz * on
+            places.append((x, y, z))
         if not places:
             return None
-        rooms, spread, shown = self._led_rooms(places, radius * full[large], controls, direction, full)
+        rooms, spread, shown = (v.tolist() for v in self._led_rooms(places, radius * full[large], controls, direction, full))
         # As many go where the home view never looks as were drawn there: the water is as full from every other side.
         best = max((i for i in range(len(places)) if shown[i] == shown[0]), key=lambda i: (min(rooms[i], 1.3), spread[i]))
         late = leads and (anywhere or not self._led_on(direction, _LED_LATE))
@@ -1027,10 +1101,21 @@ class ExtrudedBubbleSimulation:
         limits = {True: min(MAX_BUBBLES, round(max(controls.large_count))),
                   False: min(MAX_BUBBLES, round(max(controls.mid_count)))}
         ledge = _rises_from_all_of_it(controls, direction)
+        self._led_seen, self._led_asked = None, 0
+        if controls.led and not self._filled and controls.emission_geometry == "SCENE":
+            self._led_fill = dict(targets)
         if ledge and accent > _FLOCK_FROM and self._flock <= 0 and self._time >= self._flock_next:
             self._flock, self._flock_next, self._flock_at, self._group = (
                 self._rng.randint(*_FLOCK), self._time + _FLOCK_EVERY, self._time, None)
         for large in (True, False):
+            if self._led_fill.get(large):
+                while self._led_fill[large] and self._led_asked < _LED_FILL[self._filled]:
+                    self._led_fill[large] -= 1
+                    if present[large] >= targets[large]:
+                        self._led_fill[large] = 0
+                    elif len(self._bubbles) < MAX_BUBBLES:
+                        present[large] += bool(self._spawn(large, controls, direction, anywhere=True))
+                continue
             if not self._filled:
                 # A physical Source node does not imply a mature population has
                 # magically appeared halfway through its journey on startup.

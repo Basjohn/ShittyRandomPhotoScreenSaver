@@ -63,19 +63,21 @@ def test_a_helper_that_stops_only_to_wait_is_sent_back(hook, capsys, monkeypatch
     assert not capsys.readouterr().out
 
 
-def test_a_picture_reaches_the_operator_only_with_a_verdict_no_older_than_it(hook, tmp_path, capsys):
-    """Two pairs of eyes judge a picture before the operator's do (26 Dec 2026)."""
+def test_a_picture_without_a_note_goes_out_with_a_reminder(hook, tmp_path, capsys):
+    """A second pair of eyes is a guideline: the hook reminds of it and holds nothing back (operator, 26 Dec 2026)."""
     import os
     picture, audit, words = tmp_path / "round.png", tmp_path / "AUDIT.md", tmp_path / "notes.md"
     picture.write_bytes(b"x"), words.write_text("x")
 
-    def refused(*files):
+    def reminded(*files):
         hook.mode_check({"tool_name": "SendUserFile", "tool_input": {"files": [str(name) for name in files]}})
         said = capsys.readouterr().out
-        return bool(said) and json.loads(said)["hookSpecificOutput"]["permissionDecision"] == "deny"
+        if said:
+            assert "permissionDecision" not in json.loads(said)["hookSpecificOutput"]
+        return bool(said)
 
-    assert refused(picture) and refused(words, picture) and not refused(words)
-    audit.write_text("both verdicts")
-    assert not refused(picture)
+    assert reminded(picture) and reminded(words, picture) and not reminded(words)
+    audit.write_text("what was seen")
+    assert not reminded(picture)
     os.utime(picture, (audit.stat().st_mtime + 60,) * 2)      # drawn anew since
-    assert refused(picture)
+    assert reminded(picture)

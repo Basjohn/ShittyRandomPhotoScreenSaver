@@ -192,9 +192,9 @@ def test_lumps_and_bubbles_have_ways_of_their_own_and_leave_the_middle_free():
     assert np.median(apart) > 1.0
 
 
-def _voyage(seconds=90.0, seed=11, see=None, **changes):
-    """The simulation of a scene with an order, step by step after it has begun: its bubbles at each quarter of a second, or
-    what ``see`` makes of it."""
+def _voyage(seconds=90.0, seed=11, see=None, every=8, **changes):
+    """The simulation of a scene with an order, step by step after it has begun: its bubbles at each quarter of a second (``every``
+    so many steps), or what ``see`` makes of it."""
     from widgets.spotify_visualizer.extruded_bubble_simulation import ExtrudedBubbleControls, ExtrudedBubbleSimulation, MusicInput
 
     controls = ExtrudedBubbleControls(**{**dict(large_count=(6.0, 9.0), mid_count=(30.0, 40.0), large_size=1.75, small_size=0.75, size_variety=1.0, collision_scope="off",
@@ -204,7 +204,7 @@ def _voyage(seconds=90.0, seed=11, see=None, **changes):
     for step in range(round(seconds * 30)):
         beat = 0.5 + 0.4 * math.sin(step / 30.0)
         made.advance(MusicInput(1.0 / 30.0, True, beat, body_bands=(beat, 0.5 * beat, 0.4 * beat)), controls)
-        if step % 8 == 0:
+        if step % every == 0:
             there = [(b.ident, b.large, b.x, b.y, b.z, b.radius) for b in made._bubbles if b.popping < 0 and not b.leaving]
             seen.append(there if see is None else see(made, there))
     return seen
@@ -219,7 +219,7 @@ def test_one_bubble_leads_through_the_middle_distance_and_there_is_always_a_next
         leads = [place for r, place in large if r == pytest.approx(large[0][0])]
         others = [r for r, _place in large[len(leads):]]
         assert not others or max(others) <= 0.6 * large[0][0]
-        assert all(np.linalg.norm(place - along * (place @ along)) < 4.0 for place in leads)
+        assert all(np.linalg.norm(place - along * (place @ along)) < 5.5 for place in leads)     # the other large ones set out 6.4 beside it and more
         assert sum(abs(place @ along) < 10.0 for place in leads) <= 2
         alone += any(abs(place @ along) < 9.0 for place in leads)
         sizes.append(large[0][0])
@@ -228,9 +228,9 @@ def test_one_bubble_leads_through_the_middle_distance_and_there_is_always_a_next
 
 def _covers(made, there):
     """How many bubbles of a like size, or a bubble and a lump, stand before one another as the scene's home view sees them."""
-    from rendering.gl_programs.extruded_bubble_ice_lumps import lumps_under_way
+    from rendering.gl_programs.extruded_bubble_ice_lumps import LumpsUnderWay
 
-    places, half, _most = lumps_under_way(made._travel, (18.0, 0.78 * 8.0, 0.0), 0.42)
+    places, half = LumpsUnderWay((18.0, 0.78 * 8.0, 0.0), 0.42).at(made._travel)
     bodies = [(np.array(b[2:5]), b[5], True) for b in there] + [(at, r, False) for at, r in zip(places[0], half[0])]
     seen = []
     for at, radius, bubble in bodies:
@@ -251,6 +251,116 @@ def test_bubbles_of_the_ice_scene_keep_clear_of_each_other_and_of_the_lumps_in_t
     monkeypatch.setattr(ExtrudedBubbleSimulation, "_led_rooms", lambda self, places, *_: (np.full(len(places), 9.0), np.zeros(len(places)), np.ones(len(places), bool)))
     anyhow = [sum(_voyage(seed=seed, **asked)) for seed in (11, 12)]
     assert sum(kept) < 0.35 * sum(anyhow), (kept, anyhow)
+
+
+def _place_by_the_plain_forms(self, large, leads, radius, controls, direction, faces, anywhere, full):
+    """``_led_place`` in its plain form: every place by the geometry's own functions, each held against every bubble and lump anew."""
+    from core.constants.extruded_bubble_world import WORLD_CENTER
+    from core.extruded_ice import own_way
+    from rendering.gl_programs.extruded_bubble_ice_lumps import LumpsUnderWay
+    from widgets.spotify_visualizer import extruded_bubble_simulation as sim
+    from widgets.spotify_visualizer.extruded_bubble_geometry import box_entry, scene_track_length, stream_basis, upstream_source
+
+    rng, basis, eye, leader = self._rng, stream_basis(direction), np.array(sim._LED_EYE), sim.LEADS * self._applied_sizes[True]
+    lies = lambda point: [sum((p - c) * a for p, c, a in zip(point, WORLD_CENTER, axis)) for axis in basis]
+    places, size = [], radius * full[large]
+    for _ in range(sim._LED_PLACES):
+        u, v = lies(upstream_source(rng, direction, faces))
+        if leads:
+            u, v = (rng.uniform(-half, half) for half in sim._LED_MIDDLE)
+        else:
+            u, v = own_way(u, v, False)
+            if large and not sim._LED_WITHIN[0] < math.hypot(u, v) < sim._LED_WITHIN[1]:
+                continue
+            if size > sim._LED_NEAR[0] and math.dist((u, v), lies(sim._LED_EYE)) < sim._LED_NEAR[1]:
+                continue
+        point = box_entry(tuple(c + a * u + e * v for c, a, e in zip(WORLD_CENTER, *basis)), direction)
+        if point is None:
+            continue
+        if anywhere:
+            on = scene_track_length(point, direction) * rng.uniform(*((0.35, 0.55) if leads else (0.025, 0.965)))
+            point = tuple(p + d * on for p, d in zip(point, direction))
+        places.append(point)
+    if not places:
+        return None
+    lumps = LumpsUnderWay(direction, controls.lumps, all_of_them=True)
+    rooms, spread, shown = [], [], []
+    ways = np.arange(sim._LED_STEPS[0]) * sim._LED_STEPS[1]
+    at, half = lumps.at(self._travel + ways)
+    hold = lambda r: sim._LED_SEEN * min(r / leader, 1.0) ** 0.8
+    others = [(b.x, b.y, b.z, b.radius * full[b.large]) for b in self._bubbles if b.popping < 0]
+    for place in places:
+        room, near, comes = 9.0, 9.0, False
+        for step, way in enumerate(ways):
+            def seen(point, r, most=9.0):
+                off = np.asarray(point) - eye
+                far = np.sqrt((off * off).sum(-1))
+                return off / far[..., None], np.minimum(np.minimum(r / far, [hold(v) for v in r]), most)
+
+            (own,), (mine,) = seen(np.array([place]) + way * np.array(direction), np.array([size]))
+            there = own[2] < -0.5 and abs(own[0]) < -1.15 * own[2] and abs(own[1]) < -0.75 * own[2]
+            comes |= bool(there)
+            for bodies, sizes, most, least, bubbles in ((np.array(others).reshape(-1, 4)[:, :3] + way * np.array(direction), np.array(others).reshape(-1, 4)[:, 3], 9.0, sim._LED_LIKE[0], True),
+                                                        (at[step], half[step], lumps.most, sim._LED_LIKE[1], False)):
+                if not len(bodies):
+                    continue
+                to, wide = seen(bodies, sizes, most)
+                apart = np.linalg.norm(to - own, axis=1)
+                near = min(near, apart.min()) if bubbles else near
+                like = there & (mine > least * wide) & (wide > least * mine) & (np.maximum(mine, wide) > sim._LED_FREE)
+                room = min(room, (apart[like] / (mine + wide[like])).min(initial=9.0))
+        rooms.append(room), spread.append(near), shown.append(comes)
+    best = max((i for i in range(len(places)) if shown[i] == shown[0]), key=lambda i: (min(rooms[i], 1.3), spread[i]))
+    late = leads and (anywhere or not self._led_on(direction, sim._LED_LATE))
+    return places[best] if late or rooms[best] >= sim._LED_ROOM else None
+
+
+@pytest.mark.parametrize("stream", [(-1.0, -0.78, 0.0, 1.0, 0.78, 0.0), (0.7, 0.2, 0.9, -0.7, -0.1, -0.9), (0.0, -1.0, 0.0, 0.0, 1.0, 0.0)])
+def test_a_bubble_of_the_ice_scene_sets_out_where_the_plain_forms_choose(monkeypatch, stream):
+    """The choice is written out and held against what it kept, so that no step is long: the same places all the same, in a filled water, for
+    each kind, to the bit."""
+    from widgets.spotify_visualizer.extruded_bubble_simulation import ExtrudedBubbleSimulation
+
+    cheap, chosen = ExtrudedBubbleSimulation._led_place, []
+
+    def both(self, *asked):
+        before = self._rng.getstate()
+        place, after = cheap(self, *asked), self._rng.getstate()
+        self._rng.setstate(before)
+        chosen.append((place, _place_by_the_plain_forms(self, *asked)))
+        assert self._rng.getstate() == after
+        return place
+
+    monkeypatch.setattr(ExtrudedBubbleSimulation, "_led_place", both)
+    _voyage(seconds=14.0, seed=5, lumps=0.42, stream_path=stream)
+    assert len(chosen) > 60 and sum(place is not None for place, _plain in chosen) > 40
+    assert [place for place, _plain in chosen] == [plain for _place, plain in chosen]
+
+
+def test_no_step_of_the_ice_scene_chooses_more_than_a_few_places():
+    """The first water is chosen over several steps, the one that leads in the first of them, and no step makes a frame late."""
+    from widgets.spotify_visualizer.extruded_bubble_simulation import ExtrudedBubbleSimulation
+
+    asked = _voyage(seconds=3.0, seed=5, every=1, lumps=0.42, see=lambda made, there: (made._led_asked, len(there), any(b[0] == made._leader for b in there)))
+    assert asked[0][0] <= 20 and max(n for n, _many, _leads in asked[1:]) <= 8 and asked[0][2]
+    assert asked[30][1] > 0.8 * asked[-1][1]                       # a second on the water is full
+    assert ExtrudedBubbleSimulation(5)._led_fill == {}
+
+
+@pytest.mark.parametrize("scene", [{"emission_geometry": "SCENE"}, {"emission_geometry": "SCENE", "stream_lanes": 0.6, "doublets": 0.4}, {"emission_geometry": "BEAM"}, {"stream_path": None}])
+def test_no_other_scene_ever_chooses_its_places(monkeypatch, scene):
+    """The order is the ice scene's: another's step is as cheap as it was and draws no other number, whatever its ice handles say."""
+    from widgets.spotify_visualizer.extruded_bubble_simulation import ExtrudedBubbleSimulation
+
+    def never(*_asked, **_more):
+        raise AssertionError("a scene without the order chose a place")
+
+    for name in ("_led_place", "_led_rooms", "_led_all", "_led_on"):
+        monkeypatch.setattr(ExtrudedBubbleSimulation, name, never)
+    with pytest.raises(AssertionError, match="chose a place"):
+        _voyage(seconds=0.1, seed=5)
+    plain, handles = (_voyage(seconds=4.0, seed=5, led=False, lumps=lumps, **scene) for lumps in (0.0, 0.42))
+    assert plain == handles and len(plain[-1]) > 5
 
 
 def test_large_bubbles_of_the_ice_scene_never_set_out_where_a_loud_song_makes_them_one():
@@ -331,7 +441,7 @@ _LUMPS_SCENE = {"frost": (0.0, 0.0), "stream_direction": [-1.0, 0.0, 0.0, 1.0, 0
 def _lumps_seen(travel, much, size=_SIZE):
     """Each lump of that scene in the picture: column, row, half width (pixels), how far behind the eye it is (units) and how much
     of its full width is left of it."""
-    from rendering.gl_programs.extruded_bubble_ice_lumps import lumps_under_way
+    from rendering.gl_programs.extruded_bubble_ice_lumps import LumpsUnderWay
     from rendering.gl_programs.extruded_bubble_scene import parameter_camera
     from rendering.native.extruded_bubble_values import card_geometry
     from ui.studio.native_viewport import studio_presentation
@@ -339,7 +449,8 @@ def _lumps_seen(travel, much, size=_SIZE):
     extent = tuple(map(float, size))
     aperture = card_geometry(studio_presentation("extruded_bubble", extent, extent, (), dpr=1.0))["aperture"]
     to_world, _to_view, eye, tan, _projection = parameter_camera(_parameters(ice=True, ice_dust=0.0, **_LUMPS_SCENE), size[0] / size[1], aperture)
-    places, half, most = lumps_under_way(travel, (1.0, 0.0, 0.0), much)
+    lumps = LumpsUnderWay((1.0, 0.0, 0.0), much, all_of_them=True)
+    (places, half), most = lumps.at(travel), lumps.most
     below = places[0][:, 1] < 6.0                                  # close under the surface the shader has none
     seen = (places[0][below] - np.asarray(eye, float)) @ np.asarray(to_world, float).reshape(3, 3).T
     unit = 0.5 * size[1] / (np.maximum(-seen[:, 2], 0.1) * tan[1])
@@ -350,7 +461,7 @@ def _lumps_seen(travel, much, size=_SIZE):
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_the_lumps_are_where_the_bubbles_take_them_to_be(drawn):
-    """The bubbles set out clear of the lumps by ``lumps_under_way``: the same places and sizes as the shader's."""
+    """The bubbles set out clear of the lumps by ``LumpsUnderWay``: the same places and sizes as the shader's."""
     here = []
     for travel in (3.0, 40.0, 95.0):
         there, none = (drawn(1.0, None, ice_chunks=(much, much), ice_dust=0.0, travel=travel, **_LUMPS_SCENE) for much in (1.0, 0.0))
