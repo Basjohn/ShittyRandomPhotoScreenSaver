@@ -75,6 +75,7 @@ def test_system_stats_settings_roundtrip_preserves_canonical_product_scope(
         tab.system_stats_show_network.setChecked(False)
         assert tab.system_stats_show_gpu.isChecked() is defaults["show_gpu"]
         tab.system_stats_show_gpu.setChecked(not defaults["show_gpu"])
+        tab.system_stats_show_over_fullscreen.setChecked(True)
 
         payload = collect_widget_section_save_result(tab, "system_stats")
         assert payload["enabled"] is True
@@ -89,10 +90,29 @@ def test_system_stats_settings_roundtrip_preserves_canonical_product_scope(
         assert payload["show_uptime"] is True
         assert payload["show_network"] is False
         assert payload["show_gpu"] is not defaults["show_gpu"]
+        assert payload["show_over_fullscreen"] is True
         assert "cadence" not in payload
         assert "gpu" not in payload
         assert "process" not in payload
         assert "widgets.system_stats_runtime" not in sys.modules
+    finally:
+        tab.deleteLater()
+        qt_app.processEvents()
+
+
+def test_the_rows_over_the_fullscreen_visualizer_are_offered_only_with_the_widget_on(qt_app, settings_manager) -> None:
+    """Without the widget the switch is there, greyed, and its reason beside it; the choice itself is kept."""
+    tab = WidgetsTab(settings_manager, lazy_sections=True, initial_view_state={"subtab_id": "system_stats"})
+    try:
+        switch, reason = tab.system_stats_show_over_fullscreen, tab.system_stats_over_fullscreen_reason
+        assert not switch.isChecked() and not switch.isHidden()
+        for enabled in (False, True, False):
+            tab.system_stats_enabled.setChecked(enabled)
+            assert switch.isEnabled() is enabled and reason.isHidden() is enabled
+            if enabled:
+                switch.setChecked(True)
+        assert switch.isChecked()
+        assert collect_widget_section_save_result(tab, "system_stats")["show_over_fullscreen"] is True
     finally:
         tab.deleteLater()
         qt_app.processEvents()

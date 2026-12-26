@@ -133,6 +133,8 @@ APPEARANCE_TABLE: dict[str, dict[str, str]] = {
         "stacking_enabled": STACKING,
         "opacity_base_version": STORE_MARKER,
     },
+    # its rows over the fullscreen Visualizer; its other leaves: ``RENEWED_FAMILY_LEAVES``
+    "widgets.system_stats": {"show_over_fullscreen": VISUALIZER_HUD},
     "widgets.steam": {"switch_version": STORE_MARKER},      # its other leaves: ``RENEWED_FAMILY_LEAVES``
     "widgets.shadows": {"*": SHADOW},
     **{f"widgets.{widget_id}": {leaf: FAMILY for leaf in FAMILY_LEAVES | FAMILY_RUNTIME_LEAVES.get(widget_id, frozenset())}
