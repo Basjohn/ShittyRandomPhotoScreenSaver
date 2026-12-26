@@ -648,6 +648,18 @@ def test_a_page_put_back_right_after_an_edit_saves_the_edit_first(opened):
     assert _custom(manager, "spectrum")[key] == value == _slice(manager, "spectrum")[key]
 
 
+def test_a_visualizer_a_slot_switched_off_stays_off_at_the_tabs_next_save(opened):
+    """The tab's Enable Beat Visualizer was read before the slot; a save writes what it shows."""
+    dialog, tab, manager = opened("bubble", slot={"enabled": False})
+    assert tab.vis_enabled_checkbox.isChecked()
+    _slot_applied(dialog, manager)
+    assert manager.get(f"{SECTION}.enabled") is False
+    _page(dialog, "visualizers")
+    assert not tab.vis_enabled_checkbox.isChecked()
+    tab._save_settings_now()
+    assert manager.get(f"{SECTION}.enabled") is False
+
+
 # --------------------------------------------------------------------------- the page a visit opens on
 
 @pytest.mark.parametrize("leave", [None, _to_setup, _to_fullscreen])

@@ -1261,6 +1261,7 @@ class SettingsDialog(QDialog):
         from ui.onboarding.layout_page import LayoutPage
         page = LayoutPage(self._settings, parent=self.content_stack)
         page.widgetsWritten.connect(self._reload_widgets_tab_after_write)
+        page.widgetsWritten.connect(self._reload_visualizers_tab_after_layout_write)
         return page
 
     def _create_themes_tab(self) -> QWidget:
@@ -1276,7 +1277,16 @@ class SettingsDialog(QDialog):
         Without this the built page kept its old position combo (a moved widget never read CUSTOM, a reset one
         kept reading it) and the page's next save wrote that stale position back over the Layout tab's.
         """
-        tab = self.__dict__.get("widgets_tab")  # the built tab only; never construct it here
+        self._reload_built_tab("widgets")
+
+    def _reload_visualizers_tab_after_layout_write(self) -> None:
+        """Layout wrote whether the Visualizer shows (a slot, or a card taken off or put on in Arrange): a tab built
+        earlier follows it, or its next save wrote its old Enable Beat Visualizer back. Its next entry comes back to the
+        page one left."""
+        self._reload_built_tab("visualizers")
+
+    def _reload_built_tab(self, key: str) -> None:
+        tab = self.__dict__.get(f"{key}_tab")  # the built tab only; never construct it here
         reload = getattr(tab, "load_from_settings", None)
         if callable(reload):
             reload()
