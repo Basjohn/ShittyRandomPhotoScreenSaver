@@ -55,7 +55,8 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 ### Rules
 
 - One Settings/capability/CUSTOM/render/lifecycle owner and the sole Visualizer logical clock.
-- No new floor, capture/DSP, renderer-side simulation, timers/polling or camera-following replacement populations.
+- No new floor, capture/DSP, second logical clock, timers/polling or camera-following replacement populations. What is
+  only drawn (water, smoke, drifting pieces) may be simulated in the core.
 - Preserve authored presets and the operator's changes to defaults (accepted as made, mutable, never test-pinned), the
   stored Bubble references, accepted timings, parallel work and strict retirement barriers.
 - Native core first, Vulkan first: new features, controls, primitives, modes and optimisations put their drawing and
@@ -132,16 +133,15 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 - **Finished work goes to main the same hour** (operator, 23 Dec: "we've been holding too much back from merging
   lately"), after the lead's look and its narrow tests. Only a change to an approved look is shown to the operator
   first.
-- **At work now (operator, 26 Dec, evening):** the ice and the core, one builder each. The player's Night Mode and the
-  code-only line wait: 27 % of the week was used 18 hours into it, and the player's slot pauses first. They go on, in
-  their order, once the use is back on the week's pace. The operator was offered the player itself earlier and kept the
-  order: Night Mode, the fixed level, FFmpeg out, HE-AAC, then the player.
+- **At work now (operator, 26 Dec, evening):** the ice, the core and the player's audio core, one builder each. The
+  player's goes on in its order: the FLAC jump is mended, Night Mode is at work. The code-only line waits until the use
+  is back on the week's pace. The operator was offered the player itself earlier and kept the order: Night Mode, the
+  fixed level, FFmpeg out, HE-AAC, then the player.
 - **Shown to the operator, no reaction yet (never nag):** Sphere's line gloss and single blocks; the dark themes'
   shadows (`.artifacts/evidence/settings/20261226_dark_shadows_series/`); System Stats over the fullscreen Visualizer;
   Idle or Pause with a real player running; the strip that tells shaders are being prepared, and the line on the card;
   the ice as it is in main.
-- **What waits for an answer from the operator (never nag):** whether each bubble also starts clear and freezes as it
-  rises (on a yes: an own Studio setting, old ice never regrown); a page of general lessons from Concrete Rain, offered;
+- **What waits for an answer from the operator (never nag):** a page of general lessons from Concrete Rain, offered;
   pictures without a reaction yet (Crescent Gap, the slots' previews, the Settings pages' alignment, the alley's smooth
   edges, the new sources page, the two opaque Neon Lake looks); whether lamp glints and rain glitter move to a fixed
   scale; crisper wall lettering in Concrete Rain's Preset 2 under VRS; a friend's name on a public page; the silent
@@ -149,7 +149,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   them. Each measured run on their real sound device needs a yes of its own, at -40 dB or less.
 - **The lead's own work now (order agreed with the operator, 25 Dec):**
   - [ ] [The stored reactivity proofs](Docs/Tasks/SideDefects.md#stored-proofs): seven of eight judge again (26 Dec).
-        Extruded Bubble's is taken once, right after the ice film's merge.
+        Extruded Bubble's is taken once, when the ice preset is in main.
   - [x] [What each Visualizer costs](Docs/Reference/Benchmarks.md#what-each-visualizer-costs), for Guided Setup's pill
         (26 Dec).
   - [x] The [design of shaders that prepare themselves](Docs/Tasks/Design/Shader_Preparation.md): audited against the
@@ -170,23 +170,24 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     1. [x] The ice on the bubbles and in their joins is the one of 23 Dec again, off in every preset (operator, 26 Dec:
            "The first image is better than all the work any of you have done"). Its look is
            [closed](Docs/Tasks/Design/N6_8_Frost.md#handover): no change without the operator's word.
-    2. [~] [The ice's whole scene](Docs/Tasks/Design/N6_8_Frost.md#handover), about 60 % done: in main since 26 Dec as a
-       candidate, off in every preset. It has a ceiling of ice floes drawn with mesh shaders, lit by the whole surface,
-       lumps that travel and dissolve below it, their dust, and the film on the bubbles in its right place (over the
-       whole bottom, up the side opposite the sun). The operator (26 Dec): the surface light is good now, better than in
-       a long time, and so are the floating pieces; both stay. Visual Auditor: ceiling 5, scene 6.5, film 7 of 10. The
-       tall bowls on the large bubbles open into twigs since 26 Dec, evening (the operator: not perfect, the right
-       direction). **At work: the ice as one finished preset** (operator, 26 Dec, evening: [Ice
-       Passage](Docs/Tasks/Design/N6_8_Frost.md#ice-passage-composition), judged whole and in motion, no more rounds on
-       single parts; the floes' light is closed). Behind it, only where the preset asks for it: the ceiling's faults,
-       then the water (shafts from the open places, disturbed water round the lumps, currents), then what is owed with
-       the merge (one text for floes and stones, the mode's proofs, Ice Sheet's step at 0). The least it may look like
-       is `f6_own_12`, in `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_light_everywhere`; pictures and
-       verdicts of this round in `20261226_ice_clear_nine` beside it.
+    2. [~] [The ice's whole scene](Docs/Tasks/Design/N6_8_Frost.md#handover), about 60 % done: in main since 26 Dec. It
+       has a ceiling of ice floes drawn with mesh shaders, lit by the whole surface, lumps that travel and dissolve
+       below it, their dust, and the film on the bubbles in its right place (over the whole bottom, up the side opposite
+       the sun). The operator (26 Dec): the surface light is good now, better than in a long time, and so are the
+       floating pieces; both stay. Visual Auditor: ceiling 5, scene 6.5, film 7 of 10. The tall bowls on the large
+       bubbles open into twigs since 26 Dec, evening (the operator: not perfect, the right direction). **Ice Passage is
+       preset 13 and in main as a checkpoint** (operator, 26 Dec: generally good). **At work: [their list on top of
+       it](Docs/Tasks/Design/N6_8_Frost.md#what-comes-next-on-top-of-the-checkpoint)** (the hitch, two pictures, drift,
+       ice that grows, the dissolve, lumps that fall apart); the floes' light is closed. Behind it, only where the
+       preset asks for it: the ceiling's faults, then the water (shafts from the open places, disturbed water round the
+       lumps, currents), then what is owed with the merge (one text for floes and stones, the mode's proofs, Ice Sheet's
+       step at 0). The least it may look like is `f6_own_12`, in
+       `.artifacts/evidence/visualizers/extruded_bubble/ice/20261226_light_everywhere`; pictures and verdicts of this
+       round in `20261226_ice_clear_nine` beside it.
     3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
        along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
-       [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh
-       pipelines ahead, [step 7](Docs/Tasks/NativeCoreOneBuild.md)), the break-up last.
+       [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (nothing holds them any more), the break-up
+       last.
     4. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
        [bubble before the lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat: one glass, one
        film.
@@ -210,20 +211,20 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            main since 26 Dec (ABI 95), read by an auditor. With it DLSS is no longer on offer where the driver lacks
            what it needs.
     5. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones are done (26 Dec: 1.36 ms at 4K, 2.01
-       before; [the page](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) has two small faults left), next
-       [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
-       after; the picture stays the same. With them [the upscalers that do not
-       save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): DLSS and FSR do not make Extruded Bubble or Concrete
-       Rain lighter, DLSS makes them heavier (measured twice, 26 Dec).
+       before; [the page](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use) has two small faults left), next [the
+       candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and after; the picture stays
+       the same. With them [the upscalers that do not save](Docs/Tasks/Performance.md#upscalers-that-do-not-save): DLSS
+       and FSR do not make Extruded Bubble lighter (measured twice, 26 Dec). VRS now reaches Concrete Rain and stays on
+       under both (26 Dec); next, what the upscalers' own passes cost.
     6. [ ] What is left of a [resize](Docs/Tasks/NativeCoreOneBuild.md#beside-step-1): a slow drag that costs 1.1 to 1.6
            ms a frame more (1d), and the one long frame that makes the settled feature (35 to 45 ms with DLSS).
     7. [ ] A transition is seen from its first frame (the audit's 3: its clock with the shaders' lists, then the photos
        that are copied whole).
     8. [ ] The native checks' halves that compare with the old stage (12, about 1,500 lines), with `tools/gl_reference/`
-       (27 files, 5,700 lines) and their tests, after the ice is merged, because two labs are its builder's (the [Python
-       audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). With them the code that stored pixels:
-       `--store` in `native_stream_player.py`, `--layers P` in `native_record_identity.py`, `reactivity_plan.py` and
-       `reactivity_store.py`, layer P in `recordings.json` and `record.py`, their tests, and the
+       (27 files, 5,700 lines) and their tests, once the ice preset is in main, because two labs are its builder's (the
+       [Python audit](Docs/Audits/Code_Audit_Python_2026-12-24.md), C2 steps 3 and 4). With them the code that stored
+       pixels: `--store` in `native_stream_player.py`, `--layers P` in `native_record_identity.py`, `reactivity_plan.py`
+       and `reactivity_store.py`, layer P in `recordings.json` and `record.py`, their tests, and the
        [guide's](Docs/Guides/Fast_Reactivity_Baselines.md) sections 10, 14.2, 17 D and 18.
   - *Code only, interface and Python:*
     1. [x] [Looking at a Visualizer's page in Settings](Docs/Tasks/QoL.md) does not choose it (26 Dec).
@@ -251,8 +252,9 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [~] The searching job for damaged files (the same page, E1): in main since 26 Dec. Its first long search went
            through 1.97 million files and found three faults in FLAC and ALAC, all mended. The second one (26 Dec) was
            empty in eight kinds and found [one more in FLAC](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), a jump
-           that lands elsewhere: the first job when this line goes on. The next search has to come out empty before the
-           core ships in every product with step 5.
+           that landed elsewhere, mended the same evening. The third one, over FLAC, Vorbis and Opus with the mended
+           code, came out empty. One over all nine kinds has to do so once more before the core ships in every product
+           with step 5.
     3. [ ] Night Mode: loud places down and quiet ones up inside a song, for listening at low volume. Off by default.
        Not the same as ReplayGain, which gives a whole song one level and is built.
     4. [ ] One fixed level of every song for the Visualizers.
@@ -265,7 +267,7 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     fullscreen Visualizer, a user's choice, are in main `[~]` and wait for the operator's look. Left: AMD and Intel.
   - *Workhorse, between the visual slot's heavy runs:* Voxel Sphere's gloss in lines and its single blocks for tracer
     and voice are in main, to be judged by the operator ([box 14](Docs/Tasks/VisualImprovements.md#the-boxes)); then
-    [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. After the ice film is merged: all
+    [Sphere's stored proof](Docs/Tasks/NativeModes.md#sphere-proof), some night. Once the ice preset is in main: all
     shader packs baked without Direct3D and Metal (`PACKS_BY_BACKEND` in `tools/regen_qrc.py`).
 
 - Live checklist: every open step is its own box; landed boxes are deleted at merge; keep `[~]` validation steps and
@@ -280,18 +282,18 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
 
 ### Run order
 
-Use the sequence below. Independent checks may run alongside their parent step. Prioritise proven faults.
-Keep visible sessions and frozen builds under their existing holds. Measure under available load and record
-workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together.
-Use the system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
+Use the sequence below. Independent checks may run alongside their parent step. Prioritise proven faults. Bounded runs
+on Display 1 are the lead's; frozen builds wait for the operator's word. Measure under available load and record
+workload, GPU and CPU clocks in MHz where available, utilisation, frame times and delivered frames together. Use the
+system as it is. When simulated load is needed, use the game60 harness. Disclose missing counters.
 
 
 - [ ] **10 — Primitives, each with its proof preset** (operator, 16 Dec: every planned primitive comes before another
   new mode). Built and in main `[~]`, each with what is left on its own page: the wet ground of real stones in
-  Waveform's Rain Slick (N4.d with [N6.7's mesh shaders](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use); its cost
-  at 4K is owed), Neon Lake's [Rainfall Echo](Docs/Tasks/Design/N6_1_Surface.md) and [Crescent
+  Waveform's Rain Slick (N4.d with [N6.7's mesh shaders](Docs/Tasks/Design/N6_7_Mesh.md#stones-its-first-use)), Neon
+  Lake's [Rainfall Echo](Docs/Tasks/Design/N6_1_Surface.md) and [Crescent
   Gap](Docs/Tasks/Design/N4_k_Shafts.md#two-light-sources), Extruded Bubble's [Abyssal
-  Lanterns](Docs/Tasks/Design/N4_m_Lights.md) (4K cost owed), and Shadow Theatre and Canopy Cut ([N4.h's open
+  Lanterns](Docs/Tasks/Design/N4_m_Lights.md), and Shadow Theatre and Canopy Cut ([N4.h's open
   steps](Docs/Tasks/Design/N4_h_Shadows.md#open-steps-in-order)). Kelp Cathedral (N6.2) is done. **Under way: Extruded
   Bubble's ice (N6.8)** (operator, 23 Dec: "a very valuable goal"), to its mock; then [Smoke
   Signals](Docs/Tasks/Design/N6_3_Smoke.md) anew (N6.3). Then the rest: [the dependency map and each primitive's
@@ -342,7 +344,7 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
     one condition of the operator: no 3D tests and no captures in it, because those are what loads the computer; what
     draws in 3D the lead runs. Batch 2 is in main: the old Python and OpenGL stage is out of the product (what the
     native checks still read of it is `tools/gl_reference/`), the members nobody calls are gone, and nine sets of copies
-    have one owner each. The older theme pairs are being taken out there now. A3 (the Visualizer hears from the media
+    have one owner each. The older theme pairs are gone. A3 (the Visualizer hears from the media
     runtime itself, with or without a Media card) and A5 (each product described once, `core/product.py`) and A4 (the
     Visualizer's own host interface) are audited and in main. **The native side was read on 24 Dec** (operator: "let's
     get that C++ Audit done and documented, Audits don't use many system resources and it could expose more valuable
@@ -351,7 +353,7 @@ Use the system as it is. When simulated load is needed, use the game60 harness. 
       lead's order of building. Nothing in it crashes or loses data for a user. In main: the resize with DLSS and FSR,
       the transitions' files through one reader, the capture's cold compile, the start's upscaler probe, the old spike
       gone. What is next stands in the core's line of section 1; the shader packs without the third for Direct3D and
-      Metal follow once the ice is merged (the switch stands ready).
+      Metal follow once the ice preset is in main (the switch stands ready).
     - the audio core: [read, 24 Dec](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md), sixteen findings. What could be
       loud, hang, or ask for too much memory is mended and in main (ABI 12); what is left stands there as boxes, most of
       it with the player's own process.
@@ -404,13 +406,12 @@ Use remaining capacity after the work above. Follow the order inside each checkl
 leftovers are in [NativeCore](Docs/Tasks/NativeCore.md); N4 and N6 follow step 10's [dependency
 map](Docs/Tasks/Design/README.md).
 
-- [~] **The operator's visual improvements of 22 December** ([list, words and
-  boxes](Docs/Tasks/VisualImprovements.md)): all built but Smoke Signals' new design, one size for the context menu's
-  glyphs and the digital clock's distance from its frame.
+- [~] **The operator's visual improvements of 22 December** ([list, words and boxes](Docs/Tasks/VisualImprovements.md)):
+  all built but Smoke Signals' new design and the digital clock's distance from its frame.
 - [~] Voxel Sphere's musical zones (operator, 22 Dec): small places all over the ball answer their own part of the
   music, the voice has places of its own ([how, and its known costs](Docs/Reference/Sphere_Visualizer.md)). Audited 7
-  for looks and 7 for reaction after eleven rounds. Next: less of the ball may brighten in one frame, no stub at the
-  lower outline, the voice clearer in Voxel Bloom and Glass Current.
+  for looks and 7 for reaction after eleven rounds. Next: no stub at the lower outline, the voice clearer in Voxel Bloom
+  and Glass Current.
 - [ ] [Resolve reported defects and expanded display gaps](Docs/Tasks/Product.md).
 - [ ] [Verify live display moves and Neon Lake editing](Docs/Tasks/Lake.md).
 - [ ] [Verify display editing, cursor and media geometry](Docs/Tasks/Display.md).

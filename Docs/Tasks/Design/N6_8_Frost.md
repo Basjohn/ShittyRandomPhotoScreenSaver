@@ -36,8 +36,7 @@ just realised we never did the ice primitive and preset for EB! That is a very v
 [Canopy Cut's ninth round](N4_h_Shadows.md#canopy-cut-ninth-round). Order: the mock marked up part by part, then shell
 frost, then the sheet, then chunks and their break-up, then the preset. What the live runs of 23 Dec taught holds here
 too: every part is judged in motion; light has its minimum and is never dimmed to be brightened again; the ice carries
-the music (frost creeps and recedes with the passage, a hit cracks a chunk, high notes sparkle in the rime), with calm
-between; idle is slow.
+the music by the mode's own ranges, with calm between; idle is slow.
 
 [Ice Passage proof preset](ProofPresets.md) · [Visual brief](Mockups.md#frost-and-ice)
 
@@ -273,17 +272,13 @@ part. Two born joined come with it grown; with Frost at 0 there is none. This ri
 lightest at the rim and toward the light, its hollows a middling blue of the water's, never black. A white film is the
 likely failure.
 
-**Music.** Always from fixed scales, nothing learned from the song. The passage moves the frost's edge (seconds out,
-slower back). A drum hit past a fixed strength cracks one chunk, a harder one a larger; at most one in about a second
-and a half, so it stays an event, and the first strong hit is never delayed. Hits between two breaks light a few chunks
-from within for a moment, small and soft, so the beat stays readable *(lead)*. High notes light single grains of the
-rime. The voice moves the light in the sheet, up from its rest and never under it. The bubbles keep their own reactions.
+**Music:** as built, in [Ice Passage composition](#ice-passage-composition). The plan of 23 Dec that stood here gave
+each effect an instrument of its own. It was never built, contradicts how the mode reacts, and is withdrawn (26 Dec).
 
-**Settings**, in one Ice group under its own switch: Frost (quiet to loud), Freeze Speed, Rime Sparkle, Rime Colour
-*(lead)*; Ice Sheet, Sheet Openings, Sheet Thickness, Trapped Light (quiet to loud, *lead*); Ice Chunks (quiet to loud),
-Chunk Size (smallest to largest), Chunk Speed (quiet to loud), Chunk Melt, Chunk Rotation (0: they do not turn), Chunk
-Break-up, Chill Glow, Ice Dust; Ice Colour. At 0 (Frost, Ice Sheet, Ice Chunks, Ice Dust) a part is not in the program.
-Each joins the settings with its part.
+**Settings, as built** (26 Dec, read from the defaults): Frost, Freeze Speed, Rime Sparkle, Rime Colour, Ice Sheet, Ice
+Chunks, Chunk Rotation, Ice Dust. At 0 Frost, Ice Sheet, Ice Chunks and Ice Dust are not in the program. Planned once
+and not built: Sheet Openings, Sheet Thickness, Trapped Light, Chunk Size, Speed, Melt and Break-up, Chill Glow, Ice
+Colour.
 
 **Judged** *(lead)*: each part still and in 40 consecutive frames, from the side, below and above.
 
@@ -524,20 +519,21 @@ How it is built *(lead, 25 Dec)*:
 - **Shape.** An uneven lump with worn edges, no point anywhere, at most about 1.6 times as long as wide; no two
   neighbours alike. The stones' cut ball was tried for it and dropped: its flat faces read as chips of stone, so a lump
   has a shape of its own and Waveform's stones are untouched.
-- **Size.** Many small ones and few large, between the two ends of Chunk Size. None grows by coming near the eye
-  ([no near bubble](#how-the-mock-is-built) holds here too).
+- **Size.** Many small ones and few large, fixed by the lump's number (`lumpLarge`); there is no setting for it. None
+  grows by coming near the eye ([no near bubble](#how-the-mock-is-built) holds here too).
 - **Dissolving** goes with the way a lump has come, not with time alone: whole at the stream's source, then its edges
   round off, hollows and thin places open, it shrinks, and it is gone before the stream ends, each at its own point. So
   no lump ever pops in or out, louder music melts it sooner because the stream runs faster, and nothing else has to
-  retire it. Chunk Melt says how early; at its lowest they last to the end of the stream.
+  retire it. Each is gone at 62 to 97 % of its way; there is no setting for it.
 - **Turning.** Each about an axis of its own, once in 12 to 30 seconds, large ones slowest, never on a beat. Chunk
   Rotation scales it. The angle is summed up step by step, so moving the slider changes the speed and never makes a lump
   jump.
 - **Travel** is the bubbles' own stream, Stream Source to End; turning the stream round turns them round.
 - **Material.** Milky in the middle, clear where it is thin, brightest at the side toward the sun, light through the
   thin places. Broad soft sheen only: a turning lump must not glint on and off.
-- **The music** still loosens one with a strong hit ([Music](#how-the-mock-is-built)), into smaller lumps. The
-  operator's words do not touch the break-up; the pieces follow the same rule and are never splinters.
+- **The music** changes how many lumps there are (Ice Chunks, by the frost's level) and how fast the stream carries
+  them, nothing else. A hit that loosens one into smaller lumps is planned, not built; its pieces would follow the same
+  rule and never be splinters.
 
 Proved in this order, each alone before the next:
 
@@ -590,19 +586,53 @@ was to them not perfect and the right direction.
 - **Judged whole, never by parts:** each round is one look at the scene, still and in motion with music, loud and quiet,
   beside the round before and the target. A change that helps one thing and hurts another goes out. Two rounds without a
   clear win end it.
+- **The music: Extruded Bubble's own reaction, nothing beside it** (operator, 26 Dec: a table of one instrument for each
+  effect was not how this mode works). No new reaction is built and none is changed.
 - **Where the music shows,** as built and as `3_reactions.png` has it (from fixed scales, up from a rest and never under
   it). *Each beat:* the bubbles swell and fall back, the large ones by their own, slower way, the small ones quicker and
   further. *The passage:* the stream runs faster and sways a little more, the shafts in the water grow stronger, the ice
   in the bubbles climbs and draws back over seconds. *Idle:* everything drifts slowly and nothing stands still. The
   floes brighten a little with the music, and that is as built; their light is closed. There is no burst of dust and no
   glint on high notes: neither is built, and none is to be added.
-- **Not in it:** the chunks' break-up and standing crystals; they may follow when the preset stands.
+- **Not in it yet:** standing crystals; the chunks' break-up is in [what comes
+  next](#what-comes-next-on-top-of-the-checkpoint).
 
-- [~] **The preset: Ice Passage, slot 13** (26 Dec, round two, by plan the last; not yet judged), made of values. It
-  began from the test look (`.artifacts/handover/ice_tools/ice_passage.json`, local). Haze stays 0 and Light Rays at .05
-  to .25: more of either whitens the surface. Round two changed only how many bubbles there are and how large (Large
-  Bubbles 14 to 19, Mid Bubbles 28 to 50, Large Size 1.8, Small Size 1.25, Size Variety 1); every strength of a reaction
-  is round one's.
+#### What comes next, on top of the checkpoint
+
+The operator (26 Dec, evening) had seen round two: generally good, into main as a checkpoint, and refined from there,
+not danced over. Their list, in the order it is worked:
+
+- [ ] **The hitch:** a step of the simulation costs up to 4 ms when a bubble sets out.
+- [ ] **Two pictures to look at, neither of them a decided direction:** the bubbles with the proper wake tails of the
+      other presets beside none at all (Wake Trails; today's is a tail of its own under the dust), and with our
+      microbubbles thinly placed in the scene (Bead Chains, 0 today).
+- [ ] **Everything follows the drift controls.** *As built:* the lumps go with the stream's speed and direction, but
+      their sway is a fixed one of their own (`one.sway`): neither Drift, Drift Direction nor any drift share reaches
+      them, and there is no slider for them. The fine free bubbles of Ice Dust and the lumps' trails follow none either.
+      *Wanted:* each hears Drift, and the lumps get their share as the other families have theirs.
+- [ ] **The ice grows as a bubble travels.** *As built:* all bubbles share one level that follows the passage
+      (`IceClock`): it climbs in the first eight seconds or so of a song and then hardly moves, and a new bubble arrives
+      as frozen as the old ones, so nobody sees it grow. *Wanted:* a bubble sets out nearly clear and freezes on its
+      way, with a setting of its own; the music's part stays. The look of the ice stays; only when it is there changes.
+- [ ] **A bubble dissolves from its least frozen point when it meets the surface.** *As built:* the whole bubble fades
+      evenly in 0.9 s once its middle is at the surface. [Box 13](../VisualImprovements.md#the-boxes) has the way; where
+      there is ice, the start is the least frozen point, and the most frozen goes last.
+- [ ] **Lumps fall apart as they travel,** with settings in the Studio for how much and how often. *As built:* they wear
+      away and shrink, none breaks, and there is no setting. Pieces are lumps by the same rule, never splinters; they
+      inherit the travel and shed dust.
+- [ ] **Bubbles that turn as they move, optional** (the operator asked on 26 Dec whether they should, and at what cost;
+      behind all of the above, which it must not hold up). *As built:* each bubble has a turn of its own for its ice,
+      drawn once and kept for life (`frostSettle`), and its ice stays over the bottom and up the side opposite the sun
+      (`away_from_light`). So a turn that changes with time asks for one more angle a bubble and no new pass; the cost
+      is to be measured. *Lead's proposal, to be shown first:* a slow turn about the upright axis with a little rocking,
+      so that the ice stays low; beside it a full tumble like the lumps', which carries the ice off the bottom. A
+      setting of its own, 0 in every other preset, where clear glass hardly shows it.
+
+- [~] **The preset: Ice Passage, slot 13** (26 Dec, round two; in main as a checkpoint the operator calls generally
+  good), made of values. It began from the test look (`.artifacts/handover/ice_tools/ice_passage.json`, local). Haze
+  stays 0 and Light Rays at .05 to .25: more of either whitens the surface. Round two changed only how many bubbles
+  there are and how large (Large Bubbles 14 to 19, Mid Bubbles 28 to 50, Large Size 1.8, Small Size 1.25, Size Variety
+  1); every strength of a reaction is round one's.
   - *One bubble leads* in 89 % of 153 moments of three songs (round one 73 %), the next one 2.9 times smaller (median).
     Between the leader and the tiny ones there are now middle sizes: 3.9 of 30 to 55 pixels in the picture (2.3).
   - *What the music shows,* on recorded songs, rest to loud: the stream .23 to 1.71 of its pace; a large bubble .54 to

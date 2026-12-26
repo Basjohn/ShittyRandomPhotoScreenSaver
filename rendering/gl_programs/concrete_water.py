@@ -55,6 +55,13 @@ vec4 stream(vec2 p) {
 float brings(vec2 p) { return smoothstep(-0.020, 0.050, stream(p).x); }      // how much of it is here (0..1)
 vec2 lipAt(float z) { return vec2(0.457 + 0.176 * z, z); }
 """
+#: A dry, near place shaded as one of a pair says beside its light what colour the lamps' breath has there, and the pass that
+#: gives each pixel its own light back lays that on in it: in white, what is gold got grey and red seams. The number after the
+#: rain's light holds it: red and green in 174ths of the three together, as a half float's own bits.
+TINT_GLSL = """
+float keptTint(vec3 c) { vec2 part = clamp(c.rg / max(c.r + c.g + c.b, 1e-6), 0.0, 1.0); uvec2 n = uvec2(part * 174.0 + 0.5); return unpackHalf2x16(1024u + n.x * 175u + n.y).x; }
+vec3 tintOf(float kept_) { uint n = packHalf2x16(vec2(kept_, 0.0)) - 1024u; vec2 part = vec2(n / 175u, n % 175u) / 58.0; return vec3(part, max(3.0 - part.x - part.y, 0.0)); }
+"""
 BREATH_GLSL = """
 // The kept light holds every lamp at its full strength; this is what it becomes at the lamps' levels, each weighed by how
 // much of the light here is its own. Light that came round a corner follows the lamps nearby.
@@ -395,12 +402,26 @@ def lens(focal: float, aspect: float) -> tuple[float, ...]:
             0.0, 0.0, -(FARTHEST + NEAREST) / span, -1.0, 0.0, 0.0, -2.0 * FARTHEST * NEAREST / span, 0.0)
 
 
+#: What an upscaler's picture reads otherwise: no pixel of it is one of a pair of the card's, and only where it is shaded two
+#: wide does its last number say so: 2, or for what is dry how much of its own light is not in it.
+_SMALL = (("bool pair_ = dFdx(v_uv.x) * size.x > 1.5;", "bool pair_ = false, wide_ = dFdx(v_uv.x) * size.x > 2.25;"),
+          ("float whole_own = pair_ && ", "float whole_own = wide_ && "),
+          ("colour = vec4(c * in_, 1.0 - whole_own * in_);", "colour = vec4(c * in_, wide_ && whole_own <= 0.0 ? 2.0 : 1.0 - whole_own * in_);"))
+#: Light as it will be seen, and back: what lies between two pixels is found there, or one glint spreads over its neighbours.
+_SEEN = """
+vec3 seen(vec3 c) { c = max(c, vec3(0.0)); return c / (0.4 + max(c.r, max(c.g, c.b))); }
+vec3 unseen(vec3 c) { return c * 0.4 / max(1.0 - max(c.r, max(c.g, c.b)), 1e-4); }
+"""
+
+
 def water_text(small: bool = False) -> str:
-    """The fragment of the one full pass: the scene's light in linear HDR. ``small``: drawn for an upscaler, its depth with it."""
-    return ("#version 440\n#define STREET_VOLUME\n#define SPRAY(pace) clockRuns(WEATHER, pace)\nfloat gThrown = 0.0;      // what a voice adds to the light the lit window throws, where that is a lamp of its own (the alley's third)\n#define LEVEL(i) (u_lamp_light[i].xyz * ((i) == 2 ? 1.0 + gThrown : 1.0))\n#define LIT(i) (LAMP[i].light * LEVEL(i))\n#define FLARED(i) (1.0 + gGlint * u_flare[(i) / 4][(i) % 4])\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 colour;\nlayout(location = 1) out vec4 rain;\n"
+    """The fragment of the one full pass: the scene's light in linear HDR. ``small``: drawn for an upscaler, each pixel three
+    halves of the kept street's wide, or three where it is shaded two wide: the place in its middle is read either way, and the
+    pass after it (``motion_text``) gives each pixel its own."""
+    text = ("#version 440\n#define STREET_VOLUME\n#define SPRAY(pace) clockRuns(WEATHER, pace)\nfloat gThrown = 0.0;      // what a voice adds to the light the lit window throws, where that is a lamp of its own (the alley's third)\n#define LEVEL(i) (u_lamp_light[i].xyz * ((i) == 2 ? 1.0 + gThrown : 1.0))\n#define LIT(i) (LAMP[i].light * LEVEL(i))\n#define FLARED(i) (1.0 + gGlint * u_flare[(i) / 4][(i) % 4])\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 colour;\nlayout(location = 1) out vec4 rain;\n"
             "layout(std140, binding = 0) uniform ConcreteWater { " + VIEW_MEMBERS + " " + WATER_MEMBERS + " vec2 u_upscale_jitter; };\n" + CLOCKS_GLSL + "float gGlint = 0.0;      // where water stands deep a lamp's light in it is spread: a spark brightens some of its places\n" + SHOWN_GLSL
             + "".join(f"layout(binding = {n + 1}) uniform sampler{3 if name == NOISE_SAMPLERS[1] else 2}D {name};\n" for n, name in enumerate(SAMPLERS)) + NOISE_GLSL
-            + f"const int STRIKES = {STRIKES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + STRIKE_GLSL + PLAYS_GLSL + VIEW_GLSL + LIVE_GLSL + STREET_GLSL + BREATH_GLSL + RINGS_GLSL + WINDOW_GLSL + SWIMS_GLSL + """
+            + f"const int STRIKES = {STRIKES};\nconst float WIDER = {MIRROR_WIDER!r};\n" + STRIKE_GLSL + PLAYS_GLSL + VIEW_GLSL + LIVE_GLSL + STREET_GLSL + TINT_GLSL + BREATH_GLSL + RINGS_GLSL + WINDOW_GLSL + SWIMS_GLSL + """
 // What the water and what stands about take of the voice's light in the street's own window: more than its glass can show.
 const float COLUMN = 0.55, COLUMN_GLOW = STANDING > 0.0 ? 6.0 : 1.4, THROWS = 12.0;
 float panes(vec4 skin) { return 1.0 + u_windows.y * max(-skin.z, 0.0); }      // a lit window other than the street's own, and how much of the voice it takes: the street says it where it keeps the ground's film
@@ -441,7 +462,7 @@ void main() {
         if (min(other.w, beside) > 10.0) { from = clamp(to, ivec2(0), most - 1); skin = other; } else between = 0.0;
     }
     vec4 done = texelFetch(uProgress, ivec2(0), 0); kept(from, skin, street, reachA, reachB); street.rgb *= panes(skin);
-    float whole_own = pair_ && street.a <= 0.0 && skin.w < 16.0 ? panes(skin) * smoothstep(4.0, FULL, worthOf(texelFetch(uStreet, at, 0).a)) : 0.0;      // how much of a dry place's own light ends in the picture
+    float whole_own = pair_ && street.a <= 0.0 && skin.w < 16.0 ? panes(skin) * smoothstep(4.0, FULL, worthOf(texelFetch(uStreet, at, 0).a)) : 0.0; vec3 tint_ = vec3(1.0);      // how much of a dry place's own light ends in the picture, and in what colour
     if (skin.w > 16.0) {      // wet air smears what is far, the more the farther, drawn down as the rain falls; only a lamp's own core comes through
         float sc = size.x / 2560.0, wide = sc * SMEAR * (3.9 * smoothstep(15.0, 23.0, skin.w) + 3.0 * smoothstep(30.0, 50.0, skin.w) + 8.0 * smoothstep(42.0, 90.0, skin.w)); float all = 1.0, few = 1.0, still_ = skin.w > 58.0 ? 57.0 : 0.93 * skin.w; ivec2 most = ivec2(size) - 1;
         #define NEAR(to) min(least(textureGather(uSkin, vec2(to) / whole_, 3)), least(textureGather(uSkin, (vec2(to) + 1.0) / whole_, 3)))
@@ -458,7 +479,7 @@ void main() {
     vec3 aired = vec3(0.0), airs = vec3(0.0); { vec3 v_ = viewRay(px); float held_ = airHeld(v_, skin.w); for (int i = 0; i < 5; ++i) { vec3 one = LAMP[i].light * airOf(i, u_street_eye.xyz, v_, skin.w) * held_ * AIR_TINT; aired += one; airs += one * LEVEL(i); } }
     vec3 share = min(aired, c) / max(aired, vec3(1e-9)); c -= share * aired;
 #endif
-    if (skin.w < 119.0) { vec3 breath_ = breath(u_street_eye.xyz + viewRay(px) * skin.w, vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y), reachA, reachB); c *= breath_; whole_own *= dot(breath_, vec3(1.0 / 3.0)) * (1.0 - own_glass_); }
+    if (skin.w < 119.0) { vec3 breath_ = breath(u_street_eye.xyz + viewRay(px) * skin.w, vec3(skin.x, sqrt(max(1.0 - dot(skin.xy, skin.xy), 0.0)), skin.y), reachA, reachB); c *= breath_; tint_ = breath_; whole_own *= dot(breath_, vec3(1.0 / 3.0)) * (1.0 - own_glass_); }
 #ifdef AIR_OWN
     c += share * airs;
 #endif
@@ -555,20 +576,29 @@ void main() {
         float t = min(skin.w, 9.0); vec3 p = o + v * t; vec2 q = p.xz * 0.55, blows = vec2(0.10, 0.03); float bank = smoothstep(0.30, 0.75, 0.6 * vnoise3(vec3(q + clockRuns(WEATHER, blows), clockRuns(WEATHER, 0.10) + p.y * 0.8)) + 0.4 * vnoise3(vec3(q * 2.6 + 7.0 + clockRuns(WEATHER, blows * 2.6), clockRuns(WEATHER, 0.17) + p.y * 1.9)));
         c += GREY * mix(vec3(0.0110, 0.0108, 0.0100), vec3(0.0085, 0.0135, 0.0170), smoothstep(-0.25, 0.35, px.x)) * (0.12 + 0.95 * bank) * exp(-1.1 * max(p.y, 0.0)) * (1.0 - exp(-0.22 * t)) * (0.35 + 0.65 * HARD) * smoothstep(0.0, 0.3, haze + 0.15) * smoothstep(60.0, 9.0, skin.w); }
     c += steam(u_street_eye.xyz, viewRay(px), min(skin.w, 60.0), vec2(at));
-    float in_ = smoothstep(0.0, 1.0, done.w); colour = vec4(c * in_, 1.0 - whole_own * in_); rain *= in_;      // the first picture of all fades in; no other ever goes
+    float in_ = smoothstep(0.0, 1.0, done.w); colour = vec4(c * in_, 1.0 - whole_own * in_); rain = vec4(rain.rgb * in_, whole_own > 0.0 ? keptTint(tint_) : 1.0);      // the first picture of all fades in; no other ever goes
 DEPTH}
-""").replace("DEPTH}", "    colour.rgb = max(colour.rgb, vec3(0.0)); { float top = max(colour.r, max(colour.g, colour.b)); colour.rgb *= min(1.0, 60.0 / max(top, 60.0)); }      // a glint past what the image holds is no number to an upscaler: a black speck\n    gl_FragDepth = depthOf(skin.w * dot(viewRay(px), viewRay(vec2(0.0))));\n}" if small else "}")
+""").replace("DEPTH}", "    colour.rgb = max(colour.rgb, vec3(0.0)); { float top = max(colour.r, max(colour.g, colour.b)); colour.rgb *= min(1.0, 60.0 / max(top, 60.0)); }      // a glint past what the image holds is no number to an upscaler: a black speck\n}" if small else "}")
+    for old, new in _SMALL if small else ():
+        if text.count(old) != 1:
+            raise ValueError(f"the water's text has {old!r} {text.count(old)} times")
+        text = text.replace(old, new)
+    return text
 
 
 def motion_text() -> str:
-    """How far each place of the kept street moved since the last frame, in the small picture's pixels, rows down (what an
-    upscaler follows). The street stands still: it is the view's own motion, and none while nobody turns it."""
+    """What an upscaler reads of the small picture, pixel by pixel whatever rate that was shaded at. How far each place of the
+    kept street moved since the last frame, in the small picture's pixels, rows down (the street stands still: it is the view's
+    own motion, and none while nobody turns it); its depth; and its light. Of a pair shaded as one, what is dry and near gets
+    its own light for that of the place in their middle, as ``concrete_liquid`` does it at the card's size, so that a thin
+    bright line keeps its slant; a pixel beyond an edge that runs through its pair takes the next pair's; and all else lies on
+    the curve between the pairs, or their sides stood in columns."""
     before = VIEW_GLSL.replace("u_street_", "prev_u_street_")
     for name in ("viewTip", "viewRay", "viewPlace"):
         before = before.replace(name, f"{name}Before")
-    return ("#version 440\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 moved;\n"
+    return ("#version 440\nlayout(location = 0) in vec2 v_uv;\nlayout(location = 0) out vec4 moved;\nlayout(location = 1) out vec4 lit;\n"
             "layout(std140, binding = 0) uniform ConcreteMotion { " + VIEW_MEMBERS + " vec4 prev_u_street_eye; vec4 prev_u_street_aim; mat4 u_street_lens; vec2 u_target_px; vec2 u_upscale_jitter; };\n"
-            "layout(binding = 1) uniform sampler2D uSkin;\n" + SHOWN_GLSL + VIEW_GLSL + before + """
+            "layout(binding = 1) uniform sampler2D uSkin;\nlayout(binding = 2) uniform sampler2D uWet;\nlayout(binding = 3) uniform sampler2D uStreet;\nlayout(binding = 4) uniform sampler2D uRain;\n" + SHOWN_GLSL + LIVE_GLSL + TINT_GLSL + _SEEN + VIEW_GLSL + before + """
 // Water on flat ground never shows the same glint twice: what an upscaler kept of it washed the rings out and dulled the
 // sparkle. So it is said to come from outside the picture, and each frame's is its own. Not beside an edge, which is smoothed
 // over frames from both its sides.
@@ -580,10 +610,23 @@ bool openWater(ivec2 at) {
     }
     return steep < 4;
 }
+// ``its``: the light of the pair the pixel ``to`` belongs to; ``wide``: a pixel's share of the picture's width.
+vec3 apart(ivec2 to, ivec2 own_, float far_, vec4 its, float wide) {
+    int side = (to.x & 1) == 0 ? -1 : 1, last = int(u_target_px.x) - 1; ivec2 at = to, end_ = ivec2(u_street_size.xy) - 1;
+    ivec2 place = clamp(ivec2(shownAt(v_uv - vec2(0.5 * float(side) * wide, 0.0)) * u_street_size.xy), ivec2(0), end_), beside = clamp(ivec2(shownAt(v_uv + vec2(1.5 * float(side) * wide, 0.0)) * u_street_size.xy), ivec2(0), end_);
+    vec4 next = texelFetch(uWet, ivec2(clamp(to.x + side, 0, last), to.y), 0); float same = 0.04 * far_; bool here = abs(texelFetch(uSkin, place, 0).w - far_) < same, there = abs(texelFetch(uSkin, beside, 0).w - far_) < same;
+    if (!here && there) { its = next; place = beside; at.x = clamp(to.x + side, 0, last); }
+    if (its.a < 1.0 && far_ < 16.0) { vec4 mine = texelFetch(uStreet, own_, 0); if (liveOf(mine.a) <= 0.0) return max(its.rgb + (1.0 - its.a) * tintOf(texelFetch(uRain, at, 0).a) * (mine.rgb - texelFetch(uStreet, place, 0).rgb), vec3(0.0)); }
+    if (!here || !there) return its.rgb;
+    vec3 a = seen(texelFetch(uWet, ivec2(clamp(to.x - 2 * side, 0, last), to.y), 0).rgb), b = seen(its.rgb), c = seen(next.rgb), d = seen(texelFetch(uWet, ivec2(clamp(to.x + 3 * side, 0, last), to.y), 0).rgb);
+    return unseen(clamp(-0.0703 * a + 0.8672 * b + 0.2266 * c - 0.0235 * d, min(b, c), max(b, c)));      // a quarter of the way from this pair's middle to the next one's
+}
 void main() {
-    vec2 size = u_street_size.xy, uv = shownAt(v_uv), px = (uv * size - 0.5 * size) / size.x;
-    if (openWater(ivec2(uv * size))) { moved = vec4(4.0 * u_target_px, 0.0, u_street_lens[3][3]); return; }
-    vec3 at = u_street_eye.xyz + viewRay(px) * texelFetch(uSkin, ivec2(uv * size), 0).w - prev_u_street_eye.xyz;
+    vec2 size = u_street_size.xy, uv = shownAt(v_uv), px = (uv * size - 0.5 * size) / size.x; ivec2 to = ivec2(gl_FragCoord.xy), own_ = ivec2(uv * size); vec4 skin = texelFetch(uSkin, own_, 0);
+    lit = texelFetch(uWet, to, 0); gl_FragDepth = depthOf(skin.w * dot(viewRay(px), viewRay(vec2(0.0)))); float wide = dFdx(v_uv.x);
+    if (lit.a != 1.0) lit = vec4(apart(to, own_, skin.w, lit, wide), 1.0);
+    if (openWater(own_)) { moved = vec4(4.0 * u_target_px, 0.0, u_street_lens[3][3]); return; }
+    vec3 at = u_street_eye.xyz + viewRay(px) * skin.w - prev_u_street_eye.xyz;
     moved = vec4((viewPlaceBefore(at) * size.x / size + 0.5 - uv) * u_target_px, 0.0, u_street_lens[3][3]);      // its last number is 0: the lens is read by the core
 }
 """)
@@ -611,19 +654,17 @@ layout(location = 0) out vec4 colour;
 layout(std140, binding = 0) uniform ConcreteOpen { vec2 u_target_px; vec2 u_upscale_jitter; };
 layout(binding = 1) uniform sampler2D uWet;
 layout(binding = 2) uniform sampler2D uMotion;
-""" + SHOWN_GLSL + """
-vec3 seen(ivec2 at) { vec3 c = max(texelFetch(uWet, at, 0).rgb, 0.0); return c / (0.4 + max(c.r, max(c.g, c.b))); }
+""" + SHOWN_GLSL + _SEEN + """
 vec4 cubic(float t) { float u = t * t, v = u * t; return vec4(-0.5 * v + u - 0.5 * t, 1.5 * v - 2.5 * u + 1.0, -1.5 * v + 2.0 * u + 0.5 * t, 0.5 * v - 0.5 * u); }
 void main() {
     vec2 small = vec2(textureSize(uWet, 0)); if (textureLod(uMotion, v_uv, 0.0).x < 2.0 * u_target_px.x) discard;
     vec2 at = (2.0 * v_uv - shownAt(v_uv)) * small - 0.5, part = fract(at); ivec2 from = ivec2(floor(at)), last = ivec2(small) - 1;
     vec4 across = cubic(part.x), down = cubic(part.y); vec3 sum = vec3(0.0), low = vec3(1e9), high = vec3(0.0);
     for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) {
-        vec3 c = seen(clamp(from + ivec2(x, y) - 1, ivec2(0), last)); sum += c * across[x] * down[y];
+        vec3 c = seen(texelFetch(uWet, clamp(from + ivec2(x, y) - 1, ivec2(0), last), 0).rgb); sum += c * across[x] * down[y];
         if ((x == 1 || x == 2) && (y == 1 || y == 2)) { low = min(low, c); high = max(high, c); }
     }
-    sum = clamp(sum, low, high); float top = max(sum.r, max(sum.g, sum.b));
-    colour = vec4(sum * 0.4 / max(1.0 - top, 1e-4), 1.0);
+    colour = vec4(unseen(clamp(sum, low, high)), 1.0);
 }
 """
 
@@ -652,5 +693,5 @@ void main() {
 """
 
 
-__all__ = ["BREATH_GLSL", "CLOCKS_GLSL", "FALL_GLSL", "PLACES_GLSL", "RINGS_GLSL", "SAMPLERS", "STRIKES", "WATER_MEMBERS", "lens", "lift_text", "motion_text",
+__all__ = ["BREATH_GLSL", "CLOCKS_GLSL", "FALL_GLSL", "PLACES_GLSL", "RINGS_GLSL", "SAMPLERS", "STRIKES", "TINT_GLSL", "WATER_MEMBERS", "lens", "lift_text", "motion_text",
            "open_text", "show_text", "water_text"]

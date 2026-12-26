@@ -4,8 +4,8 @@
 
 The admitted design for 3D Quality: keep the inherited tier from General down to each mode, and add a typed
 quality-feature registry with descriptor-driven controls instead of growing the existing detail struct. It defines the
-resolution order, the VRS and Render Method contracts (native MSAA first, no frame generation), the Settings UX, an
-implementation order Q0 to Q5, tests and non-goals. The plan owns the live sequencing.
+resolution order, the VRS and Render Method contracts (one method for a scene at a time, VRS beside any), the Settings
+UX, an implementation order Q0 to Q5, tests and non-goals. The plan owns the live sequencing.
 
 ## Index
 
@@ -33,8 +33,8 @@ implementation order Q0 to Q5, tests and non-goals. The plan owns the live seque
   path](#6-render-method-one-mutually-exclusive-reconstructionaa-path)
   - [6.1 Native MSAA is the first implementation](#61-native-msaa-is-the-first-implementation)
   - [6.2 Reconstruction owns anti-aliasing for that path](#62-reconstruction-owns-anti-aliasing-for-that-path)
-  - [6.3 VRS interaction is admitted per combination](#63-vrs-interaction-is-admitted-per-combination)
-  - [6.4 Frame Generation is not part of 3D Quality](#64-frame-generation-is-not-part-of-3d-quality)
+  - [6.3 VRS works with every Render Method](#63-vrs-works-with-every-render-method)
+  - [6.4 Frame Generation: open, as an option only](#64-frame-generation-open-as-an-option-only)
 - [7. Other granular features: admit only with a real
   consumer](#7-other-granular-features-admit-only-with-a-real-consumer)
 - [8. Settings → 3D Quality target UX](#8-settings--3d-quality-target-ux)
@@ -390,7 +390,11 @@ MSAA, DLAA/native temporal AA, DLSS Super Resolution and FSR Super Resolution ar
 checkboxes**. For one scene input they are competing ways of producing the final anti-aliased/reconstructed image.
 The UI and resolver must make that exclusivity obvious instead of allowing a graphics-driver-control-panel pile-up.
 
-For a mode that has admitted reconstruction support, expose one primary row:
+**As built (19 Dec), and it outranks the sketch below:** the row is `Native | DLSS | FSR`, without Auto and at Quality
+only (`core/settings/scene3d_quality_features.py`). Open is one row under Native, anti-aliasing Off or 2x; 2x is the
+visualizers' most (operator, 8 Dec; `SCENE_SAMPLES_MAX`).
+
+The sketch of 4 Dec: for a mode that has admitted reconstruction support, expose one primary row:
 
 `Render Method: Auto / Native / NVIDIA DLSS / AMD FSR`
 
@@ -440,34 +444,25 @@ When DLSS/FSR reconstruction is active for a scene input:
 This is an architecture rule, not a UI convenience. A future specialized renderer may challenge it only with new
 measured evidence and an explicit operator decision.
 
-### 6.3 VRS interaction is admitted per combination
+### 6.3 VRS works with every Render Method
 
-VRS attacks fragment shading density and is therefore not inherently the same job as reconstruction. It may coexist
-with Native, DLSS or FSR **only when that exact combination has been admitted for that mode**.
+VRS shades fewer fragments, which is another job than reconstruction, so the two add up. **Where a mode has VRS and it
+is on, it is on under Native, DLSS and FSR alike** (operator, 26 Dec). The operator set it on for every level on 18 and
+19 Dec. The rule that stood here from 4 Dec, no VRS under an upscaler until each pair had its own proof, was never asked
+for and is withdrawn; an agent had built it into Concrete Rain without a word in Settings.
 
-A mode's quality-feature declaration therefore needs combination policy, not three independent booleans:
+A switch that is on is never ignored in silence: a mode that cannot do what a switch says shows that at the switch. A
+pair that visibly harms a picture is reported with pictures, and the operator decides.
 
-- Native + admitted VRS recipe: allowed when tested;
-- DLSS + VRS: unavailable until that exact combination passes visual/performance proof;
-- FSR + VRS: same;
-- reduced-resolution soft layer + VRS: same;
-- any other pair of lossy mechanisms: no Auto stacking without combination proof.
+### 6.4 Frame Generation: open, as an option only
 
-The UI remains simple. It does not expose a matrix. If the current Render Method has no admitted VRS combination,
-the mode's VRS row is temporarily unavailable with a concise reason such as `Unavailable with DLSS for this mode`.
-Its stored VRS choice is preserved and returns when a compatible Render Method is selected.
+Not built. The operator's word of 7 Nov stands: no door is closed on what DLSS 4 and FSR 3 can give, and where ([the
+note](Graphics_Backend_Decision_2026-11-05.md)). At most a choice of the user's for slow, ambient scenes on a full
+display at high refresh, with its added delay measured; never on by default, because interpolated frames blur what the
+hits do. The ban that stood here from 4 Dec named no request and no measurement and is withdrawn (26 Dec).
 
-### 6.4 Frame Generation is not part of 3D Quality
-
-Do not add DLSS Frame Generation, FSR Frame Generation or equivalent interpolation to this architecture.
-
-The current product problem is render cost of continuously reactive Visualizers. Frame interpolation would create
-presentation-only frames around a renderer whose authored logical/audio response already has its own cadence and
-latency contract. That is a poor fit unless future evidence materially changes the problem.
-
-Transitions are also **not a reconstruction target by default**. They are short-lived and currently cheap relative
-to the expensive Visualizers; do not add DLSS/FSR/Frame Generation controls to 3D Transitions without a newly
-measured transition-specific performance problem and operator approval.
+Transitions have no upscaler: they are short and cheap, and reconstruction smears the lines and particles they are made
+of (the lead's judgement; a measurement reopens it).
 
 ## 7. Other granular features: admit only with a real consumer
 
@@ -481,7 +476,7 @@ Likely future feature IDs include, but are not pre-admitted merely by this docum
 - per-mode reconstruction support, represented through the single Render Method path above and only if separately
   admitted later.
 
-Frame Generation is intentionally excluded.
+Frame Generation: [6.4](#64-frame-generation-open-as-an-option-only).
 
 For each candidate ask:
 
@@ -524,14 +519,14 @@ Illustrative mature result, not a list of pre-approved features:
 Extruded Bubble
   Detail                 Auto        Now: High
   Render Method          Native
-  Anti-aliasing          Auto        Now: 4x MSAA
-  Variable Rate Shading  Auto        Now: Off (High)
+  Anti-aliasing          2x
+  Variable Rate Shading  On
 
 Neon Lake
   Detail                 Auto        Now: High
   Render Method          NVIDIA DLSS
   DLSS Quality           Quality
-  Variable Rate Shading  Auto        Now: Unavailable with DLSS for this mode
+  Variable Rate Shading  On
 
 Sphere
   Detail                 Auto        Now: High
@@ -620,6 +615,10 @@ profile holds none), so dropping them needs no box of its own.
 
 ## 9. Implementation order: do the god-struct avoidance first
 
+**Where it stands (26 Dec):** Q1 to Q5 are built: the registry, the page (as 8.1 has it, without `Now:` on every row),
+Render Method and VRS. Left: the inventory of `Scene3DDetail` (Q0), the anti-aliasing row under Native, and later
+features. The steps below are kept for the rules they carry, not as work ahead.
+
 ### Q0 — inventory and freeze current behaviour
 
 Before changing storage or UI:
@@ -679,9 +678,8 @@ Only after a mode passes the VRS experiment in
 ### Q5 — reconstruction providers and later quality features
 
 If a Visualizer later earns DLSS or FSR, add that provider to the mode's Render Method membership and its subordinate
-quality choices. Native/MSAA remains a sibling method, never a simultaneously active layer. VRS combinations require
-their own admission as above. Frame Generation stays excluded unless the operator deliberately reopens it from new
-evidence.
+quality choices. Native/MSAA remains a sibling method, never a simultaneously active layer. VRS, where it is on, stays
+on beside either ([6.3](#63-vrs-works-with-every-render-method)). Frame Generation: 6.4.
 
 Each later feature uses the same registry/resolution/UI path. A new feature does not justify adding fields to the
 tier object, a one-off Settings builder or a mode-specific persistence island.
@@ -711,7 +709,8 @@ Minimum durable proof:
 - Render Method exposes only the subordinate controls for the selected method;
 - Native/MSAA and DLSS/FSR reconstruction cannot become simultaneously effective for the same scene input;
 - switching Render Method preserves each method's stored subordinate preference and restores it when selected again;
-- VRS is unavailable, not silently stacked, when the chosen Render Method lacks an admitted VRS combination;
+- VRS that is on is drawn under Native, DLSS and FSR alike, in every mode that offers it, proved through the product's
+  path;
 - the effective `Now:` status changes correctly for tier, explicit override, backend and device capability;
 - OpenGL/Vulkan selection does not rewrite the stored user choice;
 - reset/import/restart preserve canonical values;

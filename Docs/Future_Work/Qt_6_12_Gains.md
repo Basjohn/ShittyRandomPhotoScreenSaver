@@ -98,51 +98,82 @@ decoding and output. The Qt API inventory below confers no SMP implementation de
 | Device selection / formats | No 6.12 entries. | S1 | Nothing new |
 
 ### Qt Quick 3D (project uses framed 3D; only listed because they exist)
-`SkyMaterial`, `QuadTextureProvider` (QtQuick3D.Helpers, custom fragment shader quad), `Model.instancingLodFactor`, `ExtendedSceneEnvironment.ssrThickness`/`ssrMaxSteps`, `RuntimeLoader.query()/queryAll()`, physics joints, XR mono view. Source S1. Directly relevant: none found (project renders its own scene, not Quick 3D). `Model.instancingLodFactor` only if a Quick 3D path exists (unconfirmed).
+`SkyMaterial`, `QuadTextureProvider` (QtQuick3D.Helpers, custom fragment shader quad), `Model.instancingLodFactor`,
+`ExtendedSceneEnvironment.ssrThickness`/`ssrMaxSteps`, `RuntimeLoader.query()/queryAll()`, physics joints, XR mono view.
+Source S1. Directly relevant: none found (project renders its own scene, not Quick 3D). `Model.instancingLodFactor` only
+if a Quick 3D path exists (unconfirmed).
 
 ### PySide6 6.12 (S2)
-- No entry mentions `@Slot(result=...)`, QML signals to slots, or startup time. The recorded native crash (QML signal connected to a `@Slot(..., result=...)`, see `Docs/Reference/Visualizer_Studio.md` line 29 and the TestSuite note) has NO fix or mention in the 6.12.0 changelog: treat it as still live. Re-verify on 6.12 only with the existing negative-control test, not by assumption.
-- New: `QtQmlFeatures` module (reactive properties `@auto_properties`, `@watch`, `@effect`, `@computed`, PYSIDE-3302): possible tidy alternative to hand-written property bridges; new and unproven.
-- `QMetaObject::className()` returns dot-separated names for nested classes (PYSIDE-3294): Watch (code that matches class names).
+- No entry mentions `@Slot(result=...)`, QML signals to slots, or startup time. The recorded native crash (QML signal
+  connected to a `@Slot(..., result=...)`, see `Docs/Reference/Visualizer_Studio.md` line 29 and the TestSuite note) has
+  NO fix or mention in the 6.12.0 changelog: treat it as still live. Re-verify on 6.12 only with the existing
+  negative-control test, not by assumption.
+- New: `QtQmlFeatures` module (reactive properties `@auto_properties`, `@watch`, `@effect`, `@computed`, PYSIDE-3302):
+  possible tidy alternative to hand-written property bridges; new and unproven.
+- `QMetaObject::className()` returns dot-separated names for nested classes (PYSIDE-3294): Watch (code that matches
+  class names).
 - New warning for unknown signal parameters (PYSIDE-3364): Watch (log noise or a real typo).
-- Bug fixes: private-method connections from derived classes (PYSIDE-3376), `QAbstractItemModel.data()` crash (PYSIDE-3423), `QStandardItemModel.clear()` leak (PYSIDE-3365), `QLayoutItem` stale pointer (PYSIDE-3409).
-- Shiboken: free-threaded GIL type-system attribute (PYSIDE-2221); blocking functions such as `QEventLoop.exec()` markable (PYSIDE-3356); recursive `shibokenmodule.dump()` parent/child view (PYSIDE-3469, a debug aid for the detached-QML-item ownership work).
-- Python: initial 3.15 support (PYSIDE-3221); 3.14 appears only as an Android host bound. 3.14 support itself is not stated in this changelog: unconfirmed (it was added in an earlier release, not verified).
-- Deploy: `pyside6-deploy` defaults to standalone, `--onefile` restores old default (PYSIDE-3459), `[tool.pyside6.deploy]` in `pyproject.toml` (PYSIDE-1612); security fixes in deploy and `pyside6-qml` import warning (PYSIDE-3319). Relevant only if the project's packaging uses these tools (unconfirmed).
+- Bug fixes: private-method connections from derived classes (PYSIDE-3376), `QAbstractItemModel.data()` crash
+  (PYSIDE-3423), `QStandardItemModel.clear()` leak (PYSIDE-3365), `QLayoutItem` stale pointer (PYSIDE-3409).
+- Shiboken: free-threaded GIL type-system attribute (PYSIDE-2221); blocking functions such as `QEventLoop.exec()`
+  markable (PYSIDE-3356); recursive `shibokenmodule.dump()` parent/child view (PYSIDE-3469, a debug aid for the
+  detached-QML-item ownership work).
+- Python: initial 3.15 support (PYSIDE-3221); 3.14 appears only as an Android host bound. 3.14 support itself is not
+  stated in this changelog: unconfirmed (it was added in an earlier release, not verified).
+- Deploy: `pyside6-deploy` defaults to standalone, `--onefile` restores old default (PYSIDE-3459),
+  `[tool.pyside6.deploy]` in `pyproject.toml` (PYSIDE-1612); security fixes in deploy and `pyside6-qml` import warning
+  (PYSIDE-3319). Relevant only if the project's packaging uses these tools (unconfirmed).
 
 ### Behaviour changes and deprecations summary (all from S1 unless noted)
-Missing required QML properties now error; `QSoundEffect.sourceChanged` always emitted; `QMediaMetaData::ThumbnailImage` deprecated; Windows screen colour space from ICC; DirectWrite GASP; `qt_add_shaders()` messages moved to DEBUG; rcc content de-duplication (S10). OpenGL in Qt Quick: S1 has no OpenGL-specific entry.
+Missing required QML properties now error; `QSoundEffect.sourceChanged` always emitted; `QMediaMetaData::ThumbnailImage`
+deprecated; Windows screen colour space from ICC; DirectWrite GASP; `qt_add_shaders()` messages moved to DEBUG; rcc
+content de-duplication (S10). OpenGL in Qt Quick: S1 has no OpenGL-specific entry.
 
 ## Box 2: recommendation
 
 ### Worth using (ranked)
 
 **Later performance promotion (4 Dec 2026):** Variable Rate Shading was only inventoried above when this Qt-upgrade
-research was written. It is now an admitted *investigation* for the native Vulkan path, with its actual order,
-suitability/DO-NOT-TRY matrix and proof packet owned by
-`Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6 and `Docs/Tasks/Performance.md` 8.9. Do not duplicate or
-reinterpret that policy here.
+research was written. It is built since 18 Dec for the native Vulkan path, with its order, suitability/DO-NOT-TRY matrix
+and proof packet owned by `Docs/Future_Work/Native_Core_Vulkan_Performance_Research.md` §6 and
+`Docs/Tasks/Performance.md` 8.9. Do not duplicate or reinterpret that policy here.
 
-1. Indirect draws: `QRhiCommandBuffer::drawIndirect`/`drawIndexedIndirect` gated by `QRhi::DrawIndirect`, multi-draw gated by `DrawIndirectMulti`, `gl_DrawID` via `ShaderDrawParameters`. Plan item: 8b N-steps (native QRhi core, Vulkan front face). Design the draw-submission layer with a CPU-emulated fallback, because D3D11 and old GL report no native multi-draw. Sources S3, S4.
-2. `VK_EXT_device_fault` reporting on the Vulkan backend: wire the device-lost log into the native core's diagnostics (opt-in only, no per-frame cost). Plan item: 8b Vulkan steps. Source S1.
-3. `QQuickWindow::devicePixelRatio` (6.11) / `devicePixelRatioChanged` for mixed-DPR logic; and `QQuickGraphicsConfiguration::setTimestamps` + `QRhi::EnableTimestamps` for the benchmark tooling (older, but confirmed available). Plan items: 1B/1C perf harnesses. Sources S7, S8.
-4. `ShapePath.strokeGradient` as an optional Studio/Settings border technique (must still pass the project's seam/zoom check). Source S1. Low priority.
+1. Indirect draws: `QRhiCommandBuffer::drawIndirect`/`drawIndexedIndirect` gated by `QRhi::DrawIndirect`, multi-draw
+   gated by `DrawIndirectMulti`, `gl_DrawID` via `ShaderDrawParameters`. Plan item: 8b N-steps (native QRhi core, Vulkan
+   front face). No fallback: the core draws on Vulkan, and nothing is built twice (operator, 26 Dec). Sources S3, S4.
+2. `VK_EXT_device_fault` reporting on the Vulkan backend: wire the device-lost log into the native core's diagnostics
+   (opt-in only, no per-frame cost). Plan item: 8b Vulkan steps. Source S1.
+3. `QQuickWindow::devicePixelRatio` (6.11) / `devicePixelRatioChanged` for mixed-DPR logic; and
+   `QQuickGraphicsConfiguration::setTimestamps` + `QRhi::EnableTimestamps` for the benchmark tooling (older, but
+   confirmed available). Plan items: 1B/1C perf harnesses. Sources S7, S8.
+4. `ShapePath.strokeGradient` as an optional Studio/Settings border technique (must still pass the project's seam/zoom
+   check). Source S1. Low priority.
 5. QML hot reload for Studio QML iteration (developer tooling only). Source S10. Low.
 
 ### Watch
-- QSGRenderNode GL state: the 6.12 scene graph sync changes `GL_ARRAY_BUFFER` binding (observed locally); S6 documents "assume no state" and has no 6.12 note, so keep restoring/measuring inherited state (as commit ccc19ef0 does). Cause unconfirmed.
+- QSGRenderNode GL state: the 6.12 scene graph sync changes `GL_ARRAY_BUFFER` binding (observed locally); S6 documents
+  "assume no state" and has no 6.12 note, so keep restoring/measuring inherited state (as commit ccc19ef0 does). Cause
+  unconfirmed.
 - `@Slot(result=...)` from QML signals: no PySide 6.12 fix mentioned; the crash rule stays in force.
-- Windows screen colour space from ICC profile: wide-gamut monitors may render image colours differently (screenshot/pixel oracles).
+- Windows screen colour space from ICC profile: wide-gamut monitors may render image colours differently
+  (screenshot/pixel oracles).
 - DirectWrite GASP antialiasing: text pixels in Settings/Studio and pixel-compared captures may shift.
 - Required-property errors in QML (previously silent).
 - PySide6 `QMetaObject::className()` format change for nested classes; new unknown-signal-parameter warning.
 - `QRhi::DrawIndirect` is "expected" everywhere but OpenGL ES < 3.1: still query the flag at runtime on every backend.
-- Backdrop/Mica: no Qt API; any SMP desktop-through-material window is a project-owned `DwmSetWindowAttribute` plus window-attribute combination, with a known "phantom white box" class of problems in Qt Quick (see the Qt Centre thread). Prototype early.
+- Backdrop/Mica: no Qt API; any SMP desktop-through-material window is a project-owned `DwmSetWindowAttribute` plus
+  window-attribute combination, with a known "phantom white box" class of problems in Qt Quick (see the Qt Centre
+  thread). Prototype early.
 
 ### Could not confirm
-- Full `dist/changes-6.12.0` files for qtbase and qtdeclarative (code.qt.io returned 404 for both tried URLs): so threaded render loop, layers, ShaderEffect, QQuickRenderControl, D3D12, Windows platform-plugin, DPI and DWM changelog items are unread. Only What's New, class pages, the PySide changelog and the release post were read.
+- Full `dist/changes-6.12.0` files for qtbase and qtdeclarative (code.qt.io returned 404 for both tried URLs): so
+  threaded render loop, layers, ShaderEffect, QQuickRenderControl, D3D12, Windows platform-plugin, DPI and DWM changelog
+  items are unread. Only What's New, class pages, the PySide changelog and the release post were read.
 - Why the GL array-buffer binding changed in 6.12.
-- The `IndirectDrawBuffer` enum/usage flag exact location and `QRhiIndirectDrawCommand` field layout (S3/S4 link but did not show them).
-- Python 3.14 status for PySide6 6.12 (resolved 12 Nov 2026, commit 655b04bf: the repo venv on CPython 3.14 imports PySide6/Qt 6.12.0), startup-time changes, and per-backend `DrawIndirectMulti` actual support on this hardware.
-- Any 6.12 change to HDR swapchains, translucent/alpha swapchains, DirectComposition, mipmap/readback, compute, formats or multiview (none tagged 6.12 on the pages read).
+- The `IndirectDrawBuffer` enum/usage flag exact location and `QRhiIndirectDrawCommand` field layout (S3/S4 link but did
+  not show them).
+- Python 3.14 status for PySide6 6.12 (resolved 12 Nov 2026, commit 655b04bf: the repo venv on CPython 3.14 imports
+  PySide6/Qt 6.12.0), startup-time changes, and per-backend `DrawIndirectMulti` actual support on this hardware.
+- Any 6.12 change to HDR swapchains, translucent/alpha swapchains, DirectComposition, mipmap/readback, compute, formats
+  or multiview (none tagged 6.12 on the pages read).
 - The Phoronix beta article (403) and Qt 6.9 vblank-thread note (secondary source only).

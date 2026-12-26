@@ -81,11 +81,11 @@ N6.7 governs explicitly Vulkan-only new content. Their contracts: `Docs/Future_W
 `Docs/Future_Work/Melt_Pool.md`, `Docs/Future_Work/Concrete_Rain.md`, `Docs/Future_Work/Usu_Moonscape.md` (with
 `Usu_Blender_Work.md`). **23 Nov 2026 implementation refinement:** existing modes retain OpenGL/native-Vulkan port
 parity; *new* modes after the Vulkan-default flip, Concrete Rain first, may be Vulkan-only and use the N6.7 mesh-shader
-route without a forced OpenGL twin. N6.7 itself is proved first in a focused native harness. Concrete Rain is its
-preferred production/artistic consumer; optional Kelp Cathedral in accepted Extruded Bubble may consume the same service
-later or opportunistically earlier if independently scheduled, but it is not the mesh-shader foundation or a
-prerequisite for a new mode. Other mode concepts were dropped on 2026-10-25; the architecture they called for is the
-shared step in `Docs/Tasks/Design/README.md`.
+route without a forced OpenGL twin. N6.7 is built and first used by Waveform's Rain Slick stones (24 to 26 Dec), then by
+Extruded Bubble's ice; optional Kelp Cathedral in accepted Extruded Bubble may consume the same service later or
+opportunistically earlier if independently scheduled, but it is not the mesh-shader foundation or a prerequisite for a
+new mode. Other mode concepts were dropped on 2026-10-25; the architecture they called for is the shared step in
+`Docs/Tasks/Design/README.md`.
 
 ### Usu Moonscape: character/world foundations (deferred)
 

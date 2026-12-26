@@ -138,7 +138,7 @@ below.
 <a id="beside-step-1"></a>
 
 **Beside it, not in this build.** 1d and the settled feature's frame have their own place in the core's order
-(`Current_Plan.md`, 5); the comments go with the next change that touches the file:
+(`Current_Plan.md`, 6); the comments go with the next change that touches the file:
 
 - [ ] **1d, a drag of small steps.** At 6 x 3 pixels a step a frame costs 1.1 to 1.6 ms more than Native's with DLSS and
   FSR, 1.4 to 1.6 times (R-315). Likely the scaled targets, made again at each step because their allocation is exact,
@@ -312,8 +312,7 @@ compiles (11.3 s together) ran on the compile threads, none in the window's fram
 service and device-loss checks pass, and each of the ten modes draws.
 
 **Its audit (26 Dec): nothing breaks what the product does.** Threads, lifetimes, twins, the key, parity and debt are
-sound. Before the app hands over its first list, in one small change of the core (ABI 93, written on 26 December; its
-module is not built yet, so nothing of it has run):
+sound. Before the app hands over its first list, in one small change of the core (ABI 93, in main since 26 December):
 
 - [x] **A recipe from outside was believed about its own shaders:** any kind with any stage, also twice, and the
       capabilities and mesh limits as the bytes said, so one changed word let a shader the card cannot do reach the

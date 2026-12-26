@@ -467,15 +467,15 @@ def _smooth_gate(value: float, low: float, high: float) -> float:
 
 
 def _ramp_interval(quiet_s: float, loud_s: float, intensity: float) -> float:
-    """The minimum gap between two firings at passage ``intensity``: ``quiet_s`` in the track's
-    quietest passage, ``loud_s`` (the accepted loud-passage cadence) in its loudest."""
+    """The minimum gap between two firings at passage ``intensity``: ``quiet_s`` at 0,
+    ``loud_s`` (the accepted loud-passage cadence) at 1 of the fixed scale."""
     return quiet_s + (loud_s - quiet_s) * _clamp01(intensity)
 
 
 def _ramp_reward(intensity: float, gate: float, standout: float) -> float:
     """What a firing earns, 0..1: the near-silence ``gate`` (``musical_weight``) times the passage
-    ramp (``_RAMP_QUIET_REWARD`` in the quietest passage, 1 in the loudest, convex) times how far
-    the event stands above the track's usual level (``standout``, 0.6..1.4)."""
+    ramp (``_RAMP_QUIET_REWARD`` in the quietest passage, 1 in the loudest, convex) times the
+    event's own loudness on the fixed scale (``standout``, 0.6..1.4)."""
     ramp = passage_ramp(intensity, _RAMP_QUIET_REWARD)
     return _clamp01(_clamp01(gate) * ramp * max(0.6, min(1.4, float(standout))))
 

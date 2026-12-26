@@ -491,18 +491,18 @@ Every curated preset is operator-authored, independently editable and mutable wi
 and all experiments. The current Preset 1 serves as the present visual comparison **only**, never a locked baseline or a
 golden sequence of colours, heights, values, images or bytes. Presets 1 to 3 are the goal pictures' scenes; 4 to 6 (17
 Dec 2026) are gently sloping lands in two or three colours that show what the others leave off: Growth and Spire Glow
-(4), Vertex Trace (5), Volumetric Clouds with Growth's mounds and Indents (6). A starting view is judged on several card
-shapes, never one: the standard 420 x 280 card shows only the middle of what a tall one does (`framed_aperture_scale`),
-and a very wide one less of its height. 420 x 280, 979 x 409, 2285 x 409 and 1300 x 750 cover them; the body sits at
-infinity, so pulling back never brings it into view, turning or moving it does. The active authored directory owns the
-catalog; the source shipping manifest lists packaging assets without overriding user additions or deletions. Runtime
-positions compact those sparse authored ordinals, with Custom always trailing. Schema 12 moves the historical schema-11
-Custom index 1 to the current trailing Custom before default/lender/preset resolution; older retired nonzero selections
-also retain live art as Custom. The independent Custom snapshot and current authored values survive. No runtime
-heuristic reinterprets a new experiment as historical Custom. Preset creation never overwrites another slot; an
-explicitly authorized schema migration may update files while retaining current artistic intent. Camera pose remains
-excluded from art presets. Behavioral and visual regression tests use independent, test-owned settings, never mutable
-curated art.
+(4), Vertex Trace (5), Volumetric Clouds (6; its Growth and Indents are 0 today). A starting view is judged on several
+card shapes, never one: the standard 420 x 280 card shows only the middle of what a tall one does
+(`framed_aperture_scale`), and a very wide one less of its height. 420 x 280, 979 x 409, 2285 x 409 and 1300 x 750 cover
+them; the body sits at infinity, so pulling back never brings it into view, turning or moving it does. The active
+authored directory owns the catalog; the source shipping manifest lists packaging assets without overriding user
+additions or deletions. Runtime positions compact those sparse authored ordinals, with Custom always trailing. Schema 12
+moves the historical schema-11 Custom index 1 to the current trailing Custom before default/lender/preset resolution;
+older retired nonzero selections also retain live art as Custom. The independent Custom snapshot and current authored
+values survive. No runtime heuristic reinterprets a new experiment as historical Custom. Preset creation never
+overwrites another slot; an explicitly authorized schema migration may update files while retaining current artistic
+intent. Camera pose remains excluded from art presets. Behavioral and visual regression tests use independent,
+test-owned settings, never mutable curated art.
 
 Focused regression inventory lives in `Docs/TestSuite.md`. The pre-replacement render-cost baseline is
 `tools/baselines/overhead/2026-10-13_000e222e.json`; current comparative cost and visual acceptance remain in the live
@@ -638,8 +638,8 @@ Beat-star admissions use the existing onset ring, sample panoramic stars within 
 select three spaced star cells per admitted event, and decay on the single logical frame clock. The current onset floor
 is **0.224** (another 20% easier than the prior 0.28 floor; canonical source authority). Selection spans upper, middle
 and lower sky bands with event-driven horizontal/vertical strata, rather than a shallow row near the card's top. Up to
-four recent beats keep their three stars (twelve cells); once three newer beats have theirs, an older beat's stars fade
-over 0.6 s instead of vanishing. Release uses the original curve at a third of its first fade rate (`1.75/0.3` seconds,
+eight recent beats keep their three stars (24 cells); once six newer beats have theirs, an older beat's stars fade over
+0.6 s instead of vanishing. Release uses the original curve at a third of its first fade rate (`1.75/0.3` seconds,
 halved again 2026-10-17). The onset ring remembers events for `SHOCKWAVE_EVENT_MEMORY` (6 s, up to 48) so the stars'
 tail is never cut; the water and the land draw only events younger than `SHOCKWAVE_LIFETIME` (3.8 s), each eased to zero
 strength from `SHOCKWAVE_FADE_OUT` (3.2 s), and every one the admission gap lets live (`SHOCKWAVE_CAPACITY`), so a wave

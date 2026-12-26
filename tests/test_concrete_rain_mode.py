@@ -599,8 +599,8 @@ def test_an_upscaler_gets_the_street_alone_and_what_moves_by_itself_is_drawn_aft
         assert [n for n in order if n not in ("motion", "lift", "upscale", "open")] == names
         step = passes["upscale"]
         assert (step.method, step.camera) == (method, "motion.u_street_lens")
-        assert targets["wet"].scale == targets["motion"].scale == program.SCALE and targets["wet"].depth
-        assert passes["water"].depth_write and targets["under"].scale is None
+        assert targets["wet"].scale == targets["motion"].scale == program.SCALE and targets["under"].scale is None
+        assert (step.colour, step.depth, step.motion) == ("motion.colour", "motion.depth", "motion.motion") and passes["motion"].depth_write
         for own in ("leaves", "liquid", "body", "pour", "splashes", "streaks"):
             assert order.index(own) > order.index("upscale") and targets[passes[own].target].scale is None, own
 
@@ -626,16 +626,31 @@ def test_the_render_method_reaches_the_program_from_the_presentation_and_changes
         assert record_values(seen, KeptStreet()) == record_values(native, KeptStreet())
 
 
-def test_only_the_street_and_its_water_are_shaded_coarser_and_only_at_full_size_with_vrs_on():
+@pytest.mark.parametrize("method", ("Native", "DLSS", "FSR"))
+def test_vrs_on_shades_the_street_and_its_water_coarser_whatever_the_render_method_is(method):
+    """From the switch as the display hands it over to the program that is drawn: the water has its rate and nothing else has
+    one, so what an upscaler reads (its colour, depth and motion) is still written pixel by pixel."""
+    from rendering.native.concrete_rain_program import WATER_SHADING_RATE
     from rendering.native.concrete_rain_values import program, variant_of
+    from widgets.spotify_visualizer import config_applier
 
-    def coarse(**changed):
-        made = program(variant_of(_snapshot(_parameters(**changed))))
-        return {one.name: one.shading_rate for one in made["passes"] if getattr(one, "shading_rate", None)}
+    def drawn(vrs):
+        host = SimpleNamespace(_scene3d_detail="High", _scene3d_render_method=method, _scene3d_vrs=vrs)
+        config_applier._apply_spec_controls(host, frozen_visualizer_settings(MODE), logical=False)
+        return program(variant_of(_snapshot(config_applier.concrete_rain_parameters(host))))["passes"]
 
-    assert coarse() == coarse(scene3d_vrs=False) == {}
-    assert coarse(scene3d_vrs=True) == {"water": "2x1"}
-    assert coarse(scene3d_vrs=True, scene3d_render_method="FSR") == {}
+    def coarse(passes):
+        return {one.name: one.shading_rate for one in passes if getattr(one, "shading_rate", None)}
+
+    assert coarse(drawn(False)) == {}
+    passes = {one.name: one for one in drawn(True)}
+    assert coarse(passes.values()) == {"water": WATER_SHADING_RATE}
+    if method != "Native":
+        step, wrote = passes["upscale"], {}
+        for one in list(passes.values())[:list(passes).index("upscale")]:
+            wrote.setdefault(getattr(one, "target", None), []).append(one)
+        for read in (step.colour, step.depth, step.motion):
+            assert not coarse(wrote[read.split(".")[0]]), read
 
 
 def test_a_record_with_a_member_missing_or_of_the_wrong_size_is_refused():
@@ -1259,10 +1274,12 @@ def test_a_leaf_the_wind_keeps_crosses_the_picture_and_never_lands_and_about_eve
     assert lands + passes > 1000 and 0.27 < passes / (lands + passes) < 0.43, (lands, passes)
 
 
-@pytest.mark.parametrize("street, walls", (("Alley", (0.02, 0.44, 0.45, 0.88)), ("Corner", (0.0, 0.05, 0.14, 0.75))))
-def test_vrs_leaves_what_is_dry_and_near_its_own_light_pixel_by_pixel(native_core, street, walls):
+@pytest.mark.parametrize("method", ("Native", "DLSS", "FSR"))
+@pytest.mark.parametrize("street, walls", (("Alley", (0.02, 0.44, 0.235, 0.80)), ("Corner", (0.0, 0.05, 0.14, 0.75))))
+def test_vrs_leaves_what_is_dry_and_near_its_own_light_pixel_by_pixel(native_core, street, walls, method):
     """The street and its water are shaded two pixels wide, and a thin bright line on a bag or a lid became a staircase. The
-    pass after it gives each second pixel its own light back: beside its neighbour it is as at full width."""
+    pass after it gives each pixel its own light back, at the card's size and in the picture an upscaler reads: beside its
+    neighbour it is as at full width, in each colour (laid on in white, what is gold got grey and red seams)."""
     import numpy as np
 
     from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
@@ -1271,19 +1288,56 @@ def test_vrs_leaves_what_is_dry_and_near_its_own_light_pixel_by_pixel(native_cor
     left, top, right, foot = (int(v * n) for v, n in zip(walls, (*size, *size)))
 
     def steps(vrs):
-        """From the left to the right pixel of every pair, near and dry."""
-        snapshot = _snapshot(_parameters(scene3d_detail="Performance", concrete_rain_street=street, scene3d_vrs=vrs), tuple(map(float, size)), time=5.0)
-        rows = np.asarray(capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)[..., :3], np.float32).mean(2)[top:foot]
+        """From the left to the right pixel of every pair, near and dry, in each colour."""
+        for step in range(1 if method == "Native" else 18):                                 # an upscaler gathers a picture from its frames
+            snapshot = _snapshot(_parameters(scene3d_detail="Performance", concrete_rain_street=street, scene3d_vrs=vrs, scene3d_render_method=method),
+                                 tuple(map(float, size)), time=5.0 + step / 90.0)
+            drawn = capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)
+        state = capture.route._content.item.state()
+        assert not state.get("last_reason") and ("motion" in {t["name"] for t in state["scene_targets"]["targets"]}) is (method != "Native"), state.get("last_reason")
+        rows = np.asarray(drawn[..., :3], np.float32)[top:foot]
         return (rows[:, 1::2] - rows[:, ::2])[:, left // 2:right // 2]
 
+    native_core.module.stage_control("upscale_wait_ready", True)
     try:
         full, coarse = steps(False), steps(True)
     finally:
+        native_core.module.stage_control("upscale_wait_ready", False)
         capture.close()
     lines = np.abs(full) > 6.0
     assert lines.sum() > 60, lines.sum()                                                    # there are lines to lose
     lost = float(np.abs(coarse - full)[lines].mean() / np.abs(full)[lines].mean())
-    assert lost < 0.35, lost                                                                # without it: near 1
+    assert 0.0 < lost < 0.35, lost                                                          # 0: the item that stood never took the switch; in white half and more, without it .8
+
+
+@pytest.mark.parametrize("method", ("DLSS", "FSR"))
+def test_no_pair_an_upscaler_was_fed_stands_as_a_column_in_the_water(native_core, method):
+    """Two pixels shaded as one are three of the card's: their sides stood one under the other as a grid in the glitter. What
+    lies between the pairs is on a curve, so what changes there is not all in one column of three."""
+    import numpy as np
+
+    from rendering.quick.visualizer.native_capture import CaptureIdentity, NativeFrameCapture
+
+    size, capture = (960, 540), NativeFrameCapture()
+
+    def grid(vrs):
+        """How much more the picture changes across one of three columns than across another, in the open water."""
+        for step in range(6):
+            snapshot = _snapshot(_parameters(scene3d_detail="Performance", concrete_rain_street="Corner", scene3d_vrs=vrs, scene3d_render_method=method),
+                                 tuple(map(float, size)), time=5.0 + step / 90.0, loud=0.5)
+            drawn = capture.capture(snapshot, CaptureIdentity(MODE), size, dpr=1.0)
+        water = np.asarray(drawn[..., :3], np.float32).mean(2)[290:520, 540:930]
+        steps = np.abs(np.diff(water, axis=1)).mean(0)
+        columns = [float(steps[n::3].mean()) for n in range(3)]
+        return max(columns) / min(columns)
+
+    native_core.module.stage_control("upscale_wait_ready", True)
+    try:
+        full, coarse = grid(False), grid(True)
+    finally:
+        native_core.module.stage_control("upscale_wait_ready", False)
+        capture.close()
+    assert coarse != full and coarse < 2.2, (full, coarse)                                       # as blocks it is 3
 
 
 @pytest.mark.parametrize("street", NAMES)

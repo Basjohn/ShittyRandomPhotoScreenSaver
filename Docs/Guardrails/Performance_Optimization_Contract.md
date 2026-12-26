@@ -45,12 +45,12 @@ and is judged as before.
 
 For one scene input, **Native/MSAA and DLSS/FSR reconstruction are mutually exclusive render methods**, not additive
 quality switches. Do not feed a conventional resolved MSAA scene into DLSS/FSR merely because both features are
-available. VRS may coexist with a render method only after that exact combination is separately admitted for the mode.
+available. VRS is another matter: where it is on, it stays on under every render method (operator, 26 Dec).
 No two lossy mechanisms are stacked by a default without combination proof. Placement and proof live in the [Upscalers
 guide](../Guides/Upscalers_DLSS_FSR.md); the user-facing design in `Docs/Future_Work/Scene3D_Quality_Architecture.md`.
 
-**Frame Generation is out of scope** for the current quality architecture: do not propose it for continuously reactive
-Visualizers or cheap short-lived transitions without a newly measured problem and explicit operator reopening.
+**Frame Generation is not built and stays open as an option** (operator, 7 Nov): at most a user's choice for slow scenes
+on a full display at high refresh, its delay measured, never on by default (`Scene3D_Quality_Architecture.md` 6.4).
 
 Keep the earlier thin-line, particle, transparency and temporal-response concerns as risks to measure on affected
 content rather than categorical bans on all future techniques. Any VRS, reduced-resolution, sample-count or

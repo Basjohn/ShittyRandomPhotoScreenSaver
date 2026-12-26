@@ -163,7 +163,7 @@ class DevCurveFrameRuntime:
         """Integrate one authored step and detach all renderer-visible state.
 
         ``musical_level`` is (loudness, presence) (``BeatEngine.get_musical_level``) and
-        ``musical_intensity`` where the music sits in the track's own range
+        ``musical_intensity`` how loud the passage is on the fixed scale
         (``BeatEngine.get_musical_intensity``): together they ramp the transients layer."""
 
         with self._lock:

@@ -47,8 +47,6 @@ is the only global order.
   their own harness, high and low potential, no new 3D primitive in the Python renderer, the preset test ban, dormancy
   at rest, the OpenGL-twin rule, the old S3D ids) and `Docs/Guides/Native_Port_Playbook.md` (the port checklist and the
   standard proof).
-- The protected clip and background commits (ce07b991, 07486d83, 985b9d53) are not retuned while the Python path
-  lives; the native background must measure no worse than them before it replaces them.
 - The native module is compiled only by the GitHub workflow (operator, 12 Nov; handbook section 8; N0.9): an agent
   commits, the lead pushes its branch and runs the build, the agent never starts one. Frozen builds stay the lead's.
 - The shared 3D architecture is decided and built inside this item, never afterwards and never twice (operator,
@@ -78,11 +76,11 @@ is the only global order.
 - [ ] L4 residual: a blocked cadence thread fails its session closed at the worker's heartbeat, but the thread
   itself stays in the worker until it returns.
 - [ ] **"Visualizer swaps are pretty bad into 3D modes (they fade back in long before they are ready to show frames)"**
-  (operator, 22 Nov). Obey the fade: the incoming mode's fade-in starts on its first drawn frame (a completion edge from
-  the renderer, Python and native alike), never on the swap; until then the outgoing mode holds (fade, never vanish).
-  Proof on Display 1, no load: one frame-by-frame capture of a swap into the worst 3D mode (Neon Lake), no
-  faded-in empty or partial frame; control: the old start-on-swap. Later helper:
-  N5.2g's field-job machinery (off-frame preparation with a ready edge) to warm the incoming mode before the swap.
+  (operator, 22 Nov). Built since 30 Nov: the fade-in starts on the incoming mode's first drawn frame
+  (`_reveal_waits_for_renderer`). Left: until then the outgoing mode holds (fade, never vanish); today it is hidden
+  before the wait. Proof on Display 1, no load: one frame-by-frame capture of a swap into the worst 3D mode (Neon Lake),
+  no faded-in empty or partial frame; control: the old start-on-swap. Later helper: N5.2g's field-job machinery
+  (off-frame preparation with a ready edge) to warm the incoming mode before the swap.
 
 #### N0. Decisions, contracts and proofs (design and harness only; can start now)
 
@@ -132,15 +130,11 @@ is the only global order.
 #### N1. Every shader portable: done; what is left of the old stage
 
 **Closed as a stage (23 Dec).** Every shader the product draws is the native core's. What the open boxes here were
-about, the Python OpenGL stage (`rendering/quick/scene3d/` with its composites, per-sample reads, loose uniforms and
-depth range, and the tools that count its objects), is drawn by no product path: labs, reference tools and tests still
-read it. The boxes are in git at `491ebdec6`.
+about, the Python OpenGL stage, now `tools/gl_reference/`, is drawn by no product path: labs, reference tools and tests
+still read it. **`rendering/quick/scene3d/` is not that stage any more:** since 24 Dec it holds values and shader texts
+the product imports, and nothing in it is to be deleted as old. The boxes are in git at `491ebdec6`.
 
-- [ ] Decide with the full code audit (step 14b of the live plan) what of that stage still earns its keep: which lab,
-  oracle or test needs which file, and delete the rest with its tests.
-- [ ] Side defect (low): `tests/test_qrhi_texture_formats.py` scans `rendering/` only, by the enum's text, so a format
-  QRhi lacks under `widgets/` (its shaders included) or reached through an alias passes. Scan `widgets/` too, with a
-  control that plants an `rg16f` image layout there.
+- [ ] The end of `tools/gl_reference/` is item 8 of the core's line in the live plan.
 
 #### N2. The substrate's 2D half and Spectrum (C++)
 

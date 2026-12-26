@@ -702,7 +702,7 @@ def solve_devcurve_frame(
     swell_strength: float = 1.0,
     swell_speed: float = 1.2,
 ) -> Dict[str, object]:
-    """``passage_intensity`` is where the music sits in the track's own range
+    """``passage_intensity`` is how loud the passage is on the fixed scale
     (``BeatEngine.get_musical_intensity``); it is eased into the slow passage drive.
     ``loudness`` is the bus loudness on the fixed real-music scale (``get_musical_level()[0]``):
     with the control lanes' band shares it gives each layer a real level (0 when not ready).

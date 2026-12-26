@@ -64,9 +64,11 @@ only the last column changes.
 - **A mock is matched object by object:** one close-up pair for each object and each light, beside the mock's, before
   the whole picture is judged.
 - **A fault is isolated by switching layers off** before anything is changed.
-- **The operator's requests are written down in our own words, with every detail** (operator, 25 Dec). Nothing asks for
-  a quotation. Quote only where the exact wording decides something: a limit on sound, health or the machine, an
-  approval, or a judgement of a picture whose words are the measure.
+- **The operator's requests are written down with every detail,** in our own words as a rule (operator, 25 Dec). A
+  quotation is neither demanded nor forbidden.
+- **A rule the operator drops is gone; its opposite does not take its place** (26 Dec: they dropped the rule that they
+  must be quoted, and we made one that forbade it, with a hook that refused commits). A correction is as large as what
+  it corrects: one remark on one thing makes no general rule, no gate and no refusal.
 - **Whoever finds a defect records it,** in the same turn, where the next one will look.
 
 **Learnt from the first review of the helpers (23 Dec 2026):**
@@ -218,13 +220,10 @@ section records why. The rules check and the compaction line spend no model toke
     a height map with no word of mesh shaders; a builder's brief without a line `Asked for: ...` (what the operator
     wants, retold with every detail they gave, or `none` and why the work is done) or, when it draws, without a line
     `Drawn with: ...`. `[operator-ok: <what they allowed>]` lets one through. Every builder is also told to stop, before
-    any work, at a brief that goes against Guardrails or against what it says was asked for. A ruling the lead breaks
-    once becomes a refusal here, the same day.
+    any work, at a brief that goes against Guardrails or against what it says was asked for.
   - **A third round on one thing needs its reason.** Two rounds that fall short put the way in question, not only the
     result (26 Dec: eight on the ice's height map). The brief says `New way: ...`, or `Same way because: ...` with what
     the last two gained against the goal.
-  - **A commit that quotes the operator in a page is refused** (their order of 25 Dec, broken in 20 places by the next
-    day). `[quote-ok]` where the wording itself decides: a limit, an approval, a verdict on a picture.
   - An Agent work brief gets the standing rules appended (`CORE_RULES` for every brief, then each `TOPIC_RULES` line
     whose words the brief uses: presets, cadence, reactivity, saver runs, windows, pictures, proof presets and uplift,
     Extruded Bubble, docs, media, worktrees, Linux, `--isolated`), through the hook's `updatedInput`. The helper reads
@@ -290,8 +289,12 @@ section records why. The rules check and the compaction line spend no model toke
    - **Scope by cause, not by file:** fix the cause at its owner wherever it lives; never "if it is X's". Stop only
      for `native/core` C++ the brief does not cover or files another agent holds.
    **Before sending, check the brief for contradictions** against `Docs/Guardrails/Agent_Worktree_Rules.md` and the
-   proof guide's load and run rules. An agent that meets two rules that disagree follows the stricter one and stops,
-   which is how the N5.2f hitch was left attributed but unfixed.
+   proof guide's load and run rules. **Of two rules that disagree, the operator's newest word wins, never the stricter
+   one** (26 Dec: a rule of ours from 4 Dec beat their order of 18 Dec, and VRS went off under DLSS). A rule nobody can
+   trace to the operator, a measurement or a plain technical reason limits nothing. An agent that cannot tell asks the
+   lead in one line and goes on with the rest. **"Asked for" holds only what the operator asked for.** The lead's own
+   ideas stand apart, under "Lead's own:", so a builder can tell them from an order (26 Dec: an invented table of
+   reactions had gone out as the operator's wish).
 3. **Dispatch** with `isolation: "worktree"`, the slot's `model` and `effort`, after the rules check (section 1b).
    The brief's first step is `F:/Programming/Apps/ShittyRandomPhotoScreenSaver/.venv/Scripts/python.exe
    tools/worktree_prepare.py` from the worktree: the harness makes the worktree without git's `post-checkout` hook, so
@@ -364,11 +367,15 @@ The operator caught five of these. Prose rules did not hold, so these are gates 
 3. **Stop-loss at every notice.** Each agent notice or operator message asks of every running job: is its remaining
    output still needed? If not, stop it now. A finished fraction is no reason to continue, and stopping never waits
    for a run to end.
-4. **Check before asserting.** A claim about what a tool or a proof covers (the hashes, a cache, a guard) is read
+4. **Behaviour is read in the code** (26 Dec: a plan of the ice's music and settings, never built, stood in the present
+   tense, passed the audits, and the lead briefed from it). A page says "planned, not built" where that is so. An audit
+   of documents holds what a page says a mode does against the code, not only links, dates and form; and the lead reads
+   the code before briefing from such a page.
+5. **Check before asserting.** A claim about what a tool or a proof covers (the hashes, a cache, a guard) is read
    from the tool's help or source before it goes into a plan, a brief or a reply. "I believe" is said as such.
-5. **Open items either get done or get closed.** A lead "open" line that survives one summary gets a box or a ruling
+6. **Open items either get done or get closed.** A lead "open" line that survives one summary gets a box or a ruling
    ("not pursued", and why). It is never carried a second time.
-6. **Pre-mortem line in each brief:** "the likeliest waste here is ...", with the guard against it. Specification
+7. **Pre-mortem line in each brief:** "the likeliest waste here is ...", with the guard against it. Specification
    gaps cause most multi-agent failures, and they need structural fixes, not more prompt text (Cemri et al., "Why Do
    Multi-Agent LLM Systems Fail?", MAST, 2025).
 

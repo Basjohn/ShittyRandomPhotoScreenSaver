@@ -44,6 +44,7 @@ from PySide6.QtCore import QCoreApplication, QObject
 
 from core.logging.logger import get_logger, is_viz_diagnostics_enabled
 from core.performance.frame_trace import FrameTraceEvent, current_frame_trace, logical_timestamp_ns
+from core.settings.scene3d_quality_features import QUALITY_FEATURES
 from rendering.quick import shader_notes
 from widgets.spotify_visualizer.quick_display_visualizer_owner import ACTIVATION_SCENE_FADE_DURATION_S
 
@@ -985,9 +986,23 @@ GENERIC_MODE_SETTINGS: dict[str, Callable[[Any, dict], dict]] = {
     "bubble": _bubble_settings,
     "oscilloscope": _oscilloscope_settings,
 }
-#: The modes whose variant may change while none of their settings members does, so the route asks for it at each update
-#: (a comparison of a few values): Waveform's Key Light is the scene's, and turning it on or off is another program.
-GENERIC_MODE_SCENE_VARIANTS = frozenset({"waveform_ribbon"})
+_QUALITY_KEYS = tuple(f"scene3d_{feature}" for feature in QUALITY_FEATURES)
+
+
+def quality_choices(snapshot: Any) -> tuple:
+    """The 3D quality features the drawn snapshot carries (None: off): VRS and the Render Method each choose a program."""
+    parameters = snapshot.logical.mode_state.parameters
+    return tuple(parameters.get(key) for key in _QUALITY_KEYS)
+
+
+#: The modes whose variant may change while none of their settings members does -> what of the snapshot changes it. The route
+#: compares that at each update, so it is a few values and not the whole variant (Extruded Bubble's takes 49 us): Waveform's
+#: Key Light is the scene's, and turning it on or off is another program; so is a 3D quality feature in the modes that carry it.
+GENERIC_MODE_SCENE_VARIANTS: dict[str, Callable[[Any], Any]] = {
+    "waveform_ribbon": lambda snapshot: GENERIC_MODE_PROGRAM_VARIANTS["waveform_ribbon"][0](snapshot),
+    "extruded_bubble": quality_choices,
+    "concrete_rain": quality_choices,
+}
 #: Bubble's settings function by name (its diagnostics and tests call it directly).
 BUBBLE_SETTINGS = _bubble_settings
 #: A generic mode with more than its one fragment pass (N5.1, Bubble): mode id -> ``(fragment pack, target sizes) ->
@@ -2214,6 +2229,7 @@ class _ModeContent:
         self._pack: tuple[str, bytes] | None = None       # the bound mode's fragment pack, read at its bind
         self._program_mode: str | None = None             # the mode whose program the item holds
         self._program_variant: Any = None                   # and its variant (GENERIC_MODE_PROGRAM_VARIANTS)
+        self._program_scene: Any = None                     # what the scene chose of it (GENERIC_MODE_SCENE_VARIANTS)
         self._pending: tuple[str, str, dict] | None = None   # (mode, mapping name, expect): bound at its first settings
         self._bound = False
         self._sizes: dict | None = None                     # the explicit targets' sizes sent since the program
@@ -2294,6 +2310,11 @@ class _ModeContent:
         variants = GENERIC_MODE_PROGRAM_VARIANTS.get(mode_id)
         return None if variants is None or snapshot is None else variants[0](snapshot)
 
+    def _scene(self, mode_id: str, snapshot: Any) -> Any:
+        """What of the drawn snapshot chooses ``mode_id``'s program beside its settings (None: nothing does)."""
+        choice = GENERIC_MODE_SCENE_VARIANTS.get(mode_id)
+        return None if choice is None or snapshot is None else choice(snapshot)
+
     def _program(self, mode_id: str, values: dict, snapshot: Any, variant: Any) -> None:
         """``mode_id``'s program with ``values`` (its variant's when it has variants)."""
         from rendering.native.mode import ModePass
@@ -2339,7 +2360,7 @@ class _ModeContent:
             # Spectrum's program at its bind, never tried again at every update.
             raise _ProgramRefused(exc) from exc
         self._release_resources(mode_id)
-        self._program_mode, self._program_variant = mode_id, variant
+        self._program_mode, self._program_variant, self._program_scene = mode_id, variant, self._scene(mode_id, snapshot)
 
     def _resources_for(self, mode_id: str, snapshot: Any) -> bool:
         """The mode's meshes and textures (``GENERIC_MODE_RESOURCES``) when their key changed; a texture the core finds
@@ -2502,6 +2523,7 @@ class _ModeContent:
                 self._program(str(self._program_mode), values, snapshot, variant)
             else:
                 self.item.settings(values)
+                self._program_scene = self._scene(str(self._program_mode), snapshot)
             return
         mode_id, mapping_name, expect = pending
         variant = self._variant(mode_id, snapshot)
@@ -2509,6 +2531,7 @@ class _ModeContent:
             self._program(mode_id, values, snapshot, variant)
         else:
             self.item.settings(values)
+            self._program_scene = self._scene(mode_id, snapshot)
         from core.visualizer_engine.native_schema import schema_for_mode
 
         self.item.bind(mapping_name, schema_for_mode(mode_id), expect=expect)
@@ -2524,7 +2547,7 @@ class _ModeContent:
         (``GENERIC_MODE_SCENE_VARIANTS``): ``settings`` builds it, before anything is sized for it."""
         mode_id = str(self._program_mode)
         return (mode_id in GENERIC_MODE_SCENE_VARIANTS and self._pending is None
-                and self._variant(mode_id, snapshot) != self._program_variant)
+                and self._scene(mode_id, snapshot) != self._program_scene)
 
     def target_sizes(self, snapshot: Any, settings: dict) -> bool:
         """The bound mode's explicit-size targets follow its card and Settings (Bubble's ambient target, N5.1): sent

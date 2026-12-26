@@ -65,17 +65,17 @@ it.
   and the Settings. `u_heard` is `past` times Beat Waves, Voice Bends and Stir, with `waves` as its fourth number;
   `u_waves` counts the lines a front may take (`WAVE_LINES`); `u_water` holds the weather's clock, the rain, the stir at
   rest and the haze; `u_clock` the real clock, the drops' clock, `past_age` and how hard it rains; `u_pour` the pipe,
-  the steam, the glitter; `u_flare` the sparks; `u_windows` what the beat
-  adds to the street's own lit window
+  the steam, the glitter; `u_flare` the sparks; `u_windows` what the beat adds to the street's own lit window
   (`Street.window`) and to every other one. The others are marked in the kept street, by a number below 0 where the
   ground has its film (`gPane`). The first is done in the water's text, with `concrete_window.py`: `windowShare` says
-  how much of what a place shows is its glass, `sung` adds the voice to that and stops at `PANE_MOST`, before the
-  picture's curve turns it white, and `windowGlow` is the light in the wet air round it. Its column and what stands
-  about take more than the glass can show (`COLUMN`, `COLUMN_GLOW`, `THROWS`). In the picture under the road, the far
-  road shows itself first and mirrors on: such a place counts as far off as the window, or the column ends in a hard
-  line. All of it is 0 without a voice. `u_lamp_light[n]` is lamp n's colour times `Lamp.gives`, a constant: **nothing
-  heard may reach it**. Its spare fourth numbers carry the kick's and the snare's size settings and `heard` (`PLAYS` in
-  the shaders). The members are declared once, in `core/visualizer_engine/concrete_rain_native_schema.py`.
+  how much of what a place shows is its glass, `sung` adds the beat's light to that (a voice's, weaker, where no drum
+  plays) and stops at `PANE_MOST`, before the picture's curve turns it white, and `windowGlow` is the light in the wet
+  air round it. Its column and what stands about take more than the glass can show (`COLUMN`, `COLUMN_GLOW`, `THROWS`).
+  In the picture under the road, the far road shows itself first and mirrors on: such a place counts as far off as the
+  window, or the column ends in a hard line. All of it is 0 while neither a drum nor a voice has turned the windows up.
+  `u_lamp_light[n]` is lamp n's colour times `Lamp.gives`, a constant: **nothing heard may reach it**. Its spare fourth
+  numbers carry the kick's and the snare's size settings and `heard` (`PLAYS` in the shaders). The members are declared
+  once, in `core/visualizer_engine/concrete_rain_native_schema.py`.
 - **Streets**, `core/settings/concrete_rain_streets.py`: all that differs between them outside their drawing. Constants
   of their drawing stand at the top of `CORNER_GLSL` in `concrete_street.py` and in `concrete_alley.py`. `STANDING` (0
   corner, 1 alley) is the one the water's text asks most: the alley's ground is one deep water without a kerb.
