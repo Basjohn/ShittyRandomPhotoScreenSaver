@@ -221,12 +221,13 @@ class Turns:
         background has ``appear`` seconds to come into the queue, unless one of that name is over already."""
         start, seen = time.monotonic(), False
         while time.monotonic() - start < seconds:
-            notes = self.under_way()
+            notes = []
             for path in self.waiting():
                 try:
                     notes.append(_note_of(path))
                 except OSError:         # it got its turn, or gave up, in between
                     seen = True
+            notes += self.under_way()   # after the queue: a run holds its turn before it leaves that, so one of the two sees it
             here = any(what in note for note in notes)
             seen = seen or here
             if not here and (seen or time.monotonic() - start >= appear or self.last(what, 60.0)):
