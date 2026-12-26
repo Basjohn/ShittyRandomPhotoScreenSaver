@@ -67,8 +67,12 @@ their code. Active tasks and acceptance states belong only in `Current_Plan.md`.
     transition names its backends (Vulkan alone unless it says otherwise); a control names what it needs. A mode or
     preset that needs more than this run has is stepped over, shown greyed with its reason, and the stored choice is
     never rewritten. Owner: [What this run can draw](Contracts.md#what-this-run-can-draw).
-  - **A Vulkan card may lack an ability too** (mesh shaders): the same declaration covers it, and a declared limit is
-    read from the device, never assumed from this machine's card.
+  - **One version of everything (operator, 26 Dec 2026: "You need to stop being obsessed with gpus that don't exist ...
+    We do not cover every possible gpu weakness or make 2 versions of every effect/mode ... stop limiting us from
+    growing properly forward").** Mesh shaders, variable rate shading and whatever else the core uses count as present:
+    every card that matters has them. No effect or mode gets a second, simpler form; no design, brief, proof or report
+    weighs a card that lacks one. A missing ability is only declared, as above, so that the feature is greyed and never
+    crashes.
   - A Python-driven Vulkan or D3D renderer stays forbidden. Variable rate shading, DLSS and FSR, and what counts as a
     loss, follow the [performance contract](Guardrails/Performance_Optimization_Contract.md).
 - **Native core first (operator, 16 Dec 2026: "We moved to the core for a reason, we built it for a reason, to avoid

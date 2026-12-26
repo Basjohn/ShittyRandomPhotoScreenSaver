@@ -956,18 +956,15 @@ and travelled positions, judged on stills from each.
 
 **N6.7 Dense procedural geometry route** (operator, 13 and 23 Nov: `VK_EXT_mesh_shader` for fidelity, not
 merely speed). **Two distinct consumers, with different compatibility contracts:**
-- **Existing Visualizers during their original port:** preserve Python OpenGL -> native OpenGL ->
-  native Vulkan parity and all accepted rendering. If mesh shaders subsequently **accelerate/rewrite
-  that original accepted rendering**, the route drawn today stays, unchanged, for OpenGL and for Vulkan cards without
-  them; no new twin is built (operator, 17 Dec). Candidates
-  remain existing EB beads/bubbles, Neon Lake terrain/culling and Waveform ribbons.
-  Proof: the same picture as the route it replaces, N2.6 GPU median/p90, clean validation.
-  A **new** optional artistic effect ADDED after native port acceptance (approved N6 Kelp
-  Cathedral, for example) is Vulkan only, with no OpenGL
-  reproduction of its *new art*, and disabled without perturbing the base mode.
-  Neither class changes existing presets or holds up the native Studio or NF flip.
-  N6.2 scene geometry and N6.3 smoke remain shared primitive candidates; their
-  new artistic consumers are in the N4/N6 approved integration box below.
+- **Existing Visualizers during their original port:** preserve Python OpenGL -> native OpenGL -> native Vulkan parity
+  and all accepted rendering. If mesh shaders subsequently **accelerate/rewrite that original accepted rendering**,
+  OpenGL keeps the route it draws today, unchanged; no twin is built (operator, 17 and 26 Dec). Candidates remain
+  existing EB beads/bubbles, Neon Lake terrain/culling and Waveform ribbons. Proof: the same picture as the route it
+  replaces, N2.6 GPU median/p90, clean validation. A **new** optional artistic effect ADDED after native port acceptance
+  (approved N6 Kelp Cathedral, for example) is Vulkan only, with no OpenGL reproduction of its *new art*, and disabled
+  without perturbing the base mode. Neither class changes existing presets or holds up the native Studio or NF flip.
+  N6.2 scene geometry and N6.3 smoke remain shared primitive candidates; their new artistic consumers are in the N4/N6
+  approved integration box below.
 - **New modes authored only after the Vulkan-default flip:** may explicitly require Vulkan and `VK_EXT_mesh_shader` when
   it enables their intended geometry and fidelity; **no OpenGL or non-mesh twin and no pixel-parity obligation to an
   implementation that never existed.** Selectable OpenGL remains for existing modes, not as a mandated renderer for new
