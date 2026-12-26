@@ -37,8 +37,8 @@ Usage (repository venv, from the checkout holding the built module):
   python native/core/python/host_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan d3d11 d3d12] [--rounds hidden window lifecycle] [--cycles 16] [--label n22_hosts]
-Evidence: .artifacts/evidence/native_core/n2_2/<date>_<label>/ (summary.json, the probe readbacks as PNG). Exit 0 whenever
-the harness ran; the verdict is the last printed line ("N22 VERDICT PASS" or "N22 VERDICT FAIL: ...").
+Evidence: .artifacts/evidence/native_core/n2_2/<date>_<label>/ (summary.json, the probe readbacks as PNG). Exit 0 for
+PASS, 1 for FAIL; the verdict is the last printed line ("N22 VERDICT PASS" or "N22 VERDICT FAIL: ...").
 """
 from __future__ import annotations
 
@@ -1398,7 +1398,7 @@ def main(argv: list[str] | None = None) -> int:
                   f"warnings {v.get('unexplained_warnings')}")
     print(f"evidence: {out / 'summary.json'}")
     print("N22 VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

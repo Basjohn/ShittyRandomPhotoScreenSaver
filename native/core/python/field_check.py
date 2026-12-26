@@ -554,7 +554,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{api}: {'PASS' if ok else 'FAIL'}" + ("" if ok else " (" + "; ".join(reasons)[:2000] + ")"))
     print(f"evidence: {out / 'summary.json'}")
     print("N52G FIELDS VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

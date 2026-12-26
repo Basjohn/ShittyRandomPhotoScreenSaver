@@ -83,8 +83,8 @@ Usage (repository venv, from the checkout holding the built module):
   python native/core/python/scene_target_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds parity msaa rest resize retire cost] [--label n31_scene_targets]
-Evidence: .artifacts/evidence/native_core/n3_1/<date>_<label>/ (summary.json; sheet_<api>.png). Exit 0 whenever the
-harness ran; the verdict is the last printed line ("N31 VERDICT PASS" or "N31 VERDICT FAIL: ...").
+Evidence: .artifacts/evidence/native_core/n3_1/<date>_<label>/ (summary.json; sheet_<api>.png). Exit 0 for PASS,
+1 for FAIL; the verdict is the last printed line ("N31 VERDICT PASS" or "N31 VERDICT FAIL: ...").
 """
 from __future__ import annotations
 
@@ -2638,7 +2638,7 @@ def main(argv: list[str] | None = None) -> int:
                                       for rule, v in cross.items()}))
     print(f"evidence: {out / 'summary.json'} (the work folder holds the frames: delete it once judged)")
     print("N31 VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

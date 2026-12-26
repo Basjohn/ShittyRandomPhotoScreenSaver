@@ -32,8 +32,8 @@ Usage (repository venv, from the checkout holding the built module):
   python native/core/python/job_service_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds swap lifetime one_queue] [--photos A.jpg B.jpg ...] [--label n38_job_service]
-Evidence: .artifacts/evidence/native_core/n3_8/<date>_<label>/ (summary.json; one PNG sheet per API). Exit 0 whenever
-the harness ran; the verdict is the last printed line ("N38 VERDICT PASS" or "N38 VERDICT FAIL: ...").
+Evidence: .artifacts/evidence/native_core/n3_8/<date>_<label>/ (summary.json; one PNG sheet per API). Exit 0 for
+PASS, 1 for FAIL; the verdict is the last printed line ("N38 VERDICT PASS" or "N38 VERDICT FAIL: ...").
 """
 from __future__ import annotations
 
@@ -617,7 +617,7 @@ def main(argv: list[str] | None = None) -> int:
     missing = [p for p in args.photos if not Path(p).is_file()]
     if missing or len(args.photos) < 4:
         print(f"N38 VERDICT FAIL: four or more photos are needed ({', '.join(missing) or len(args.photos)})")
-        return 0
+        return 1
     vk_validation.use_layer_path(args.layer_path, _ALLOWED_ENV)
     root = host_check._root(args.repo)
     from tools import artifact_paths
@@ -665,7 +665,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{api} {route} frame time: plain {frames['plain']}, image change {frames['image_change']}")
     print(f"evidence: {out / 'summary.json'}")
     print("N38 VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

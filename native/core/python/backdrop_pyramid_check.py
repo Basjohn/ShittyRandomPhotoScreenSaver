@@ -42,7 +42,7 @@ Usage (repository venv, from the checkout holding the built module):
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds levels cards cost rest route lifetime] [--label n57b_backdrop_pyramid]
 Evidence: .artifacts/evidence/native_core/n5_7b/<date>_<label>/ (summary.json; level and card sheets; the OpenGL arrays
-for Vulkan's comparison in work/). Exit 0 whenever the harness ran; the verdict is the last printed line
+for Vulkan's comparison in work/). Exit 0 for PASS, 1 for FAIL; the verdict is the last printed line
 ("N57B VERDICT PASS" or "N57B VERDICT FAIL: ...").
 """
 from __future__ import annotations
@@ -1410,7 +1410,7 @@ def main(argv: list[str] | None = None) -> int:
         missing.append(str(PHOTO_FOLDER / CHANGE_PHOTO))
     if missing:
         print(f"N57B VERDICT FAIL: photos missing ({', '.join(missing)})")
-        return 0
+        return 1
     vk_validation.use_layer_path(args.layer_path, _ALLOWED_ENV)
     root = host_check._root(args.repo)
     from tools import artifact_paths
@@ -1495,7 +1495,7 @@ def main(argv: list[str] | None = None) -> int:
                   f"{levels.get('dimmed_against_python_worst')} levels")
     print(f"evidence: {out / 'summary.json'}")
     print("N57B VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":
