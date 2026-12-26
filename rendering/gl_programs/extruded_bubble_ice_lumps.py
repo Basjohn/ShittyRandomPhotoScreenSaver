@@ -280,7 +280,7 @@ void main() {
     vec4 far_ = cups(exit_ * each + float(shape), 821u);
     vec3 leaves = cupped(normalize(turned(vTurn, exit_ / vLump.xyz)), turned(vTurn, far_.xyz), 0.42 * keep), out_ = refract(bent, -leaves, 1.12);
     if (dot(out_, out_) < 1e-6) out_ = reflect(bent, -leaves);
-    // The day that has spread in it, as in the ceiling (``iceSpreads``): the most of its light, more on the side toward the sun and
+    // The day that has spread in it: the most of its light, more on the side toward the sun and
     // from above, in clouds that turn with it. Over that what one sees through it, the clearer it is the more.
     float faces = dot(n, toLight), lit = smoothstep(-0.75, 0.95, 0.70 * faces + 0.20 * n.y + 0.14 * dot(wet, toLight));
     vec3 half_ = here + 0.30 * chord * through, lobe = exp(-(1.0 - dot(ray, toSun)) * vec3(5.0, 38.0, 330.0));

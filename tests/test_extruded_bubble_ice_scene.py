@@ -274,13 +274,13 @@ def test_drawn_a_lump_bends_the_water_behind_it_never_a_lump_and_adds_no_light(d
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_the_sheet_lies_on_the_water_and_its_size_is_the_settings(drawn):
     alone = {"identity": None, "frost": (0.0, 0.0), "light_type": "Sunlit Surface", "light_fixed": True, "tilt": 0.1, "rays_enabled": False}
-    # By its outlines, which the light that falls between the slabs has none of.
-    outlines = lambda size: np.abs(np.diff(drawn(1.0, ice_sheet=size, **alone), n=1, axis=0, prepend=0)[1:]).sum(-1)
-    bare = outlines(0.0)
-    little, much = (np.abs(outlines(size) - bare) > 45 for size in (0.4, 1.0))
-    assert much.sum() > 1.3 * little.sum() > 0
+    # By the water it covers: a closed cover has fewer outlines than loose floes.
+    bare = drawn(1.0, ice_sheet=0.0, **alone)
+    little, much = (np.abs(drawn(1.0, ice_sheet=size, **alone) - bare).sum(-1) > 45 for size in (0.2, 1.0))
+    ceiling = slice(0, _SIZE[1] // 3)
+    assert much[ceiling].sum() > 1.3 * little[ceiling].sum() > 0
     # It is over the water, never below the eye's own level.
-    assert much[-_SIZE[1] // 8:].mean() < 0.02 < much[:_SIZE[1] // 2].mean()
+    assert much[-_SIZE[1] // 8:].mean() < 0.02
 
 
 _CEILING = {"identity": None, "frost": (0.0, 0.0), "ice_sheet": 1.0, "light_type": "Sunlit Surface", "light_fixed": True, "surface_style": "Wavelets",
@@ -290,15 +290,20 @@ _CEILING = {"identity": None, "frost": (0.0, 0.0), "ice_sheet": 1.0, "light_type
 @pytest.mark.qt
 @pytest.mark.skipif(not (os.name == "nt" and _MODULE.is_dir()), reason="the native core module is not built here")
 def test_drawn_the_sun_is_seen_through_the_ice_and_keeps_its_place_while_the_ice_goes_by(drawn):
-    hearts, pictures = [], []
-    for travel in (0.0, 1.0, 9.0):
-        picture = drawn(1.0, tilt=0.0, travel=travel, **_CEILING).sum(-1).astype(float)
-        rows, columns = np.nonzero(picture >= np.percentile(picture, 99.8))
-        hearts.append((np.median(columns), np.median(rows)))
-        pictures.append(picture)
-        assert picture.max() > 700                                          # white: no slab stands before it
-    assert np.ptp(np.array(hearts), axis=0).max() < 0.10 * _SIZE[0]
-    assert (np.abs(pictures[1] - pictures[0])[:_SIZE[1] // 3] > 24).mean() > 0.10
+    """Now thin ice stands before the sun and now thick, so its light leans to one side or the other from moment to moment; over many
+    of them it gathers where the sun is, whichever ice went by."""
+    def heart(travels, **view):
+        patch, high = 24, _SIZE[1] // 2 // 24 * 24                           # by the medians of patches: no mote that drifts by counts
+        pictures = [drawn(1.0, tilt=0.0, travel=travel, **_CEILING, **view).sum(-1)[:high, :_SIZE[0] // patch * patch] for travel in travels]
+        light = np.mean([np.median(p.reshape(high // patch, patch, -1, patch), axis=(1, 3)) for p in pictures], axis=0)
+        rows, columns = np.nonzero(light >= np.percentile(light, 92))
+        assert light.max() > 1.5 * np.median(light)                         # ice dims it and never puts it out
+        return patch * np.average(columns + 0.5, weights=light[rows, columns]), pictures[0].astype(float)
+
+    (one, before), (other, after) = heart(range(0, 48, 6)), heart(range(48, 96, 6))    # the two halves of the sheet's round
+    assert abs(one - other) < 0.10 * _SIZE[0]
+    assert (np.abs(after - before)[:_SIZE[1] // 3] > 24).mean() > 0.10        # while the ice itself has gone on
+    assert abs(heart(range(0, 48, 6), turn=0.35)[0] - one) > 0.10 * _SIZE[0]   # and it is the sun: it goes when the eye turns
 
 
 @pytest.mark.qt

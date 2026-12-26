@@ -296,33 +296,32 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
 
 ## The scene as built, rough
 
-**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), seventh round, whole, not accepted: off in
-every preset. The operator during the third: "more ice on surface should be blocking [the sun] and
-letting the light diffuse through it"; "Surface ice should be across the whole surface, chunks need more turbulence
-showing they actually move water, bubbles need more size variations and microbubble particles spread throughout the
-scene at different distances. Scene needs to be check from different orbit angles"; and of the version after that: "The
-light is uneven, it does not feel like a real scene, most orbit angles look poor and isolate the light, the objects
-interfere with each other rather than complimenting them. It is messy. The surface ice is low quality and low light
-diffusion quality."
+**[~] 26 Dec 2026**, step 2 of [the whole scene first](#whole-scene-first), eighth round, part A (the ceiling; the
+shafts, the water round the lumps and the trails follow), not accepted: off in every preset. The operator during the
+third: "more ice on surface should be blocking [the sun] and letting the light diffuse through it"; "Surface ice should
+be across the whole surface, chunks need more turbulence showing they actually move water, bubbles need more size
+variations and microbubble particles spread throughout the scene at different distances. Scene needs to be check from
+different orbit angles"; and of the version after that: "The light is uneven, it does not feel like a real scene, most
+orbit angles look poor and isolate the light, the objects interfere with each other rather than complimenting them. It
+is messy. The surface ice is low quality and low light diffusion quality."
 
-- **Light spreads in the ice** (`iceSpreads` in `extruded_bubble_ice_body.py`). It is the main part of the ceiling and
-  does not depend on where one looks: day from above, coloured by the thickness, more of it where the ice is milky, thin
-  ice pale cyan and thick ice blue. Toward the sun a part goes straight on, narrow through thin ice and wide through
-  thick.
-- **What one sees through it** lies over that, the more the clearer the ice is (`sheetSeen`): the day over the water
-  (`dayThrough`), bent by the cups of its skin and of its upper side (`SKIN_COMPUTE`: a square of 12 units, 1024 a side,
-  laid on twice in two sizes). What a face lets through is averaged over many slopes (`iceOpens`), so at the critical
-  angle nothing switches: with one smooth face everything under that angle was black and every cup across it a paper
-  cut-out (fifth round). Under thin ice the water's own waves turn the light to the eye or away from it. A few threads
-  of light hang in the thin ice near the sun, and old healed cracks.
-- **Its form is lit** (`form` in `sheetSeen`): what leans to the sun is bright, what leans from it lies in shade, a side
-  is lit through the water beside it, ridges and lips are pale. Thick ice is deep and dark, edges and thin ice bright.
-- **The light falls off from the sun** (`FALLS`, and the same for the day over thin ice and gaps). Far off a gap is as
-  dark as the water.
-- **The sun blazes** (`sunBlaze`): white beside dark, from the gaps and the thin ice round it, broken by the waves and
-  the cells of the ice, never one oval. 1.5 to 1.7 % of the picture is over 235, nearly all of it in the ceiling.
-  Between the eye and the ceiling stands less water than without ice (`SHEET_FAR`), for gaps and ice alike, and the ice
-  ends softly in the water far off, not at a line.
+- **One closed ceiling** (`SHEET_COMPUTE` in `extruded_bubble_ice_sheet.py`): a map of 48 by 48 units, 2048 a side, that
+  goes on past its edge. It holds one thickness for each place. Ten floes, laid by hand (`FLOES`), no two of a size or
+  direction, are the thick places and rise out of thin ice by wide slopes. Between them lies thin ice with a relief of
+  its own: swells, pits in patches, keels where it was pressed together. Open are only narrow leads and a few small
+  holes.
+- **The ice is a body** (`iceLit`): nothing is seen through it. The day goes in above and spreads, so thin ice glows and
+  thick ice is deep blue and dark (`iceGlows`). Through the edge on the sun's side light comes in from the thinner ice
+  there, and a place that turns away from the eye glows softly. Clouds at three depths and grain, unlike from place to
+  place. The net of light lies only in thin ice near the sun.
+- **The sun behind it** (`dayOver`): one core that thick ice puts out, and round it bare places in the snow above that
+  blaze, each fading into the ice within its own width. 0.3 to 1.4 % of the picture is over 235: least at 20 s, when
+  thick ice stands before the sun. An opening glows by the same light.
+- **The light falls off from the sun** (`FALLS`) as in the mock. The far end is no level row: banks of haze stand before
+  the ice at unlike distances (`hazeAt`).
+- **An edge keeps the light of the ice before it.** In the last row of pixels of a face that turns away lies all of its
+  far, sunlit flank. Drawn as it is, that is a row of bright dots; so the light is read a step nearer to the eye there
+  (`edge` in `iceLit`). Where a sight only just passes a thick place, the same light covers a part of the pixel (`lip`).
 - **One light for all of it** (`SHEET_LIGHT_COMPUTE` in `extruded_bubble_ice_sheet.py`). The day comes down through the
   whole sheet. How much of it passes each place is made once from the map and spread at three widths, 512 a side, in the
   eight steps after the map. The ice's glow, the light on its edges and the rays all read it; the sun only adds to it
@@ -332,19 +331,10 @@ diffusion quality."
   and it loses itself in the depth. Each is measured exactly along the sight, not marched, so there is no weave (its
   strongest single wave .006 of 255; the march had .18). Where many overlap they do not add up to a wall. A faint mist
   from the wide light lies between them.
-- **The sheet** is one cover over all of the water: a map of 48 by 48 units, 2048 a side, that goes on past its edge
-  (`SHEET_COMPUTE`). Ten floes carry it, laid by hand (`FLOES`), no two of a
-  size or direction, some end on: eight great ones that hang 1.9 to 3 units deep, and two small ones. Each is broken to
-  seven sides, its edge torn into bays and round noses; how its side slopes changes along the edge, here steep, there a
-  thin lip, the deepest never steep. Its underside swells wide and smooth, with pits in patches. Small pieces lie along
-  their edges only. Thin clear young ice in patches, with holes, closes the rest.
 - **It travels** with the stream at half its pace (`SHEET_PACE`, member `ice_sheet_way`): map, skin and light go
-  together, the sun keeps its place, and the map goes round without a jump. Measured over 8 s without bubbles: no area
-  of a hundredth of the picture changes by more than 5 % in a tenth of a second, and no point goes dark and light again
-  more than 0.6 times a second.
-- **What a side must hold to.** A plate's side is never steeper than the march through it looks for (`SHEET_STEEP`
-  bounds both), and in open water the march goes less than half as far as the map says the next edge is, for the map's
-  edges are bent. How deep a plate lies changes only in open water.
+  together, the sun keeps its place, and the map goes round without a jump. 
+- **What a side must hold to.** The march looks for sides up to `SHEET_STEEP`; the ice thins out to nothing toward an
+  opening (`sheetHangs`), never by a wall.
 - **Order** (`led` in the simulation, only with a sheet or lumps and bubbles all through the water). One bubble leads:
   always of the same size, through the middle of the water, so in the middle distance from every side, about a sixth of
   the picture's width; the next one is under way before it leaves. A smaller bubble may be seen only so much smaller,
@@ -368,28 +358,21 @@ diffusion quality."
   ms at 4K.
 - **Gaps** straight overhead show the sky, broken by the waves in them, as far as Ice Sheet closes the water. Their
   tint ends well above the horizon: below it the water is as it is without ice.
-- **Cost** at 4K, the card held at 2780 MHz, scene with and without ice in turn: 4.8 to 5.3 against 4.7 to 5.2 ms. Ice
-  also makes some passes cheaper, so by itself: the rays .7, the water the lumps move .4, their edges and the copy of
-  the water .2.
-- **Measured** (26 Dec, seventh round part A, home view without bubbles at 20, 24, 28 and 32 s, 1920 wide): the luma's
-  median by distance from the sun, rings to 120, 300, 500, 750, 1050 and 1400 pixels: 195 to 207, 134 to 147, 88 to
-  127, 52 to 84, 30 to 39, 25 to 32; the mock 198, 145, 111, 86, 41, 30. The brightest twentieth is under the mock's
-  from 300 to 750 (148 to 208 against 208 to 237). Cost and strobing are the sixth round's and not measured again yet.
-- **Open:** too little blazes near the sun (0.4 to 0.7 % of the pixels over 235); the great floes' faces are busier than
-  the mock's calm ice; seen from the side a floe's near edge shows soft upright folds, for the map gives a side one
-  height a place. Trails are thinner than the mock's; a lump's trail shows on another lump behind it. Under the
-  whole-scene upscale the lumps' own motion is not told to it. Break-up and the preset are still to come.
+**Measured** (26 Dec, eighth round part A, the card at 2,775 MHz). At 4K the scene costs 5.6 to 5.7 ms with ice and 4.5
+to 4.8 without: 1.0 ms whole, against a limit of 2.5. The backdrop with the closed ceiling is cheaper than open water
+(1.9 against 2.2). The luma's median by distance from the sun, home view without bubbles at 20, 24, 28 and 32 s, 1920
+wide, rings to 120, 300, 500, 750, 1050 and 1400 pixels: 167 to 198, 116 to 143, 85 to 103, 52 to 100, 35 to 51, 26 to
+28; the mock 198, 145, 111, 86, 41, 30. Film of 10 s without bubbles: an area of a hundredth changes by at most 5 % in a
+tenth of a second, and no point of the ceiling turns more than .25 times a second. With bubbles the beat at 28.4 s, on
+which they swell, goes over a fifth (79 % at one place).
 
-**Measured** (seventh round, 4K, the card at 2,775 MHz): the scene 6.2 ms with ice, 4.7 without; the ice's own part 1.5
-ms whole, 1.9 added up by pass, for the glass costs less beside it (limit 2.5). Film of 8 s without bubbles: an area of
-a hundredth changes by at most 14 % in a tenth of a second, in the ceiling 3 %. With bubbles one area goes over a fifth,
-the frosted bubble that grows on the beat, and by the same amount without lumps. No point of the ceiling turns more than
-1.75 times a second.
-
-**Open, worst first.** The great floes' faces are still ribbed like leaves where the pits are, and the small thin pieces
-are flat and even, like cut glass. The water at the right and far from the sun is empty and dark, and a shaft can end
-there with a hard side. The lumps carry their net at one strength all over, so some look like crumpled foil, and a trail
-that passes before another lump lies on that one's face.
+**Open, worst first.** The sun's core is one broad white patch at 28 and 32 s and hardly there at 20 s. The ceiling
+hangs in great folds and reads a little like rock; the mock's ice is flatter, with finer and harder light in it. Steep
+sides far from the sun still show soft upright folds, for the map gives a side one height a place. The shafts begin
+under the ceiling and not at the openings by the sun, and follow the light that comes through, so they are not the
+seventh round's one by one. The lumps carry their net at one strength all over; a trail that passes before another lump
+lies on that one's face. Under the whole-scene upscale the lumps' own motion is not told to it. Break-up and the preset
+are still to come.
 
 ## Demonstration 7 · Ice chunks below the surface
 
