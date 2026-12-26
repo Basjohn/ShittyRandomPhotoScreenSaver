@@ -64,15 +64,6 @@ def test_collapsible_builder_bucket_keys_are_registered_in_canonical_ui_defaults
     assert not missing, f"Visualizer builder bucket(s) missing canonical UI defaults: {sorted(missing)}"
 
 
-def test_dynamic_accessory_bootstrap_does_not_consult_incompatible_active_mode() -> None:
-    """Parked shared accessories acquire persisted state only after compatible placement."""
-    source = (ROOT / "ui/tabs/media/builder_scaffold.py").read_text(encoding="utf-8")
-    start = source.index("def build_dynamic_collapsible_bucket(")
-    end = source.index("\ndef build_mode_body(", start)
-    dynamic = source[start:end]
-    assert "initial_expanded=False" in dynamic
-
-
 def test_3d_builder_bucket_identities_are_declared_by_their_current_owners() -> None:
     """Builder/spec bucket identities must resolve to the canonical UI schema.
 

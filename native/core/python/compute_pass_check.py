@@ -61,7 +61,7 @@ Usage (repository venv, from the checkout holding the built module):
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds facts parity trigger war copy rest steady retire latch barriers cost]
   [--label n33_compute]
-Evidence: .artifacts/evidence/native_core/n3_3/<date>_<label>/ (summary.json). Exit 0 whenever the harness ran; the
+Evidence: .artifacts/evidence/native_core/n3_3/<date>_<label>/ (summary.json). Exit 0 for PASS, 1 for FAIL; the
 verdict is the last printed line ("N33 VERDICT PASS" or "N33 VERDICT FAIL: ...").
 """
 from __future__ import annotations
@@ -1494,7 +1494,7 @@ def main(argv: list[str] | None = None) -> int:
         print("cross: " + json.dumps({rule: v.get("pass") for rule, v in cross.items() if isinstance(v, dict)}))
     print(f"evidence: {out / 'summary.json'} (the work folder holds the packs and readbacks: delete it once judged)")
     print("N33 VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

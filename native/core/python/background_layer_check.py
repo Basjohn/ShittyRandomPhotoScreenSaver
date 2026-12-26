@@ -43,7 +43,7 @@ Usage (repository venv, from the checkout holding the built module):
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds draw change rest edges cost fail lifetime] [--label n57a_background_layer]
 Evidence: .artifacts/evidence/native_core/n5_7a/<date>_<label>/ (summary.json; one PNG sheet per API; the OpenGL frames
-for Vulkan's comparison in work/). Exit 0 whenever the harness ran; the verdict is the last printed line
+for Vulkan's comparison in work/). Exit 0 for PASS, 1 for FAIL; the verdict is the last printed line
 ("N57A VERDICT PASS" or "N57A VERDICT FAIL: ...").
 """
 from __future__ import annotations
@@ -933,7 +933,7 @@ def main(argv: list[str] | None = None) -> int:
     missing += [str(p) for p in CHANGE_PHOTOS if not p.is_file()]
     if missing:
         print(f"N57A VERDICT FAIL: photos missing ({', '.join(missing)})")
-        return 0
+        return 1
     vk_validation.use_layer_path(args.layer_path, _ALLOWED_ENV)
     root = host_check._root(args.repo)
     from tools import artifact_paths
@@ -995,7 +995,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{api} rest {kind}: QRhi frame GPU {cost[kind]['qrhi_frame_gpu']}, wall {cost[kind]['frame_wall']}")
     print(f"evidence: {out / 'summary.json'}")
     print("N57A VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

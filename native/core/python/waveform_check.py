@@ -32,7 +32,7 @@ Usage (repository venv, from the checkout holding the built module):
   python native/core/python/waveform_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers [--label n54_waveform]
 Evidence: .artifacts/evidence/native_core/n5_4_waveform/<date>_<label>/ (summary.json, summary_control_<name>.json).
-Exit 0 whenever the harness ran; the verdict is the last printed line.
+Exit 0 for PASS, 1 for FAIL; the verdict is the last printed line.
 """
 from __future__ import annotations
 

@@ -256,7 +256,7 @@ def main(harness: Harness, argv: list[str] | None = None) -> int:
     (out / "summary.json").write_text(json.dumps({"results": results, "failed": failed}, indent=2, default=str),
                                       encoding="utf-8")
     print(f"{harness.title} VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(f[:600] for f in failed)))
-    return 0
+    return 1 if failed else 0
 
 
 __all__ = ["APIS", "Bench", "CARD", "Harness", "ROOT", "Run", "drawn_reason", "equal", "forced", "main", "same",

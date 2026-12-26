@@ -112,3 +112,68 @@ def test_the_cast_is_still_there_outside_the_body() -> None:
     effect = field.graphicsEffect()
     bounds = effect.boundingRectFor(field.rect().toRectF())
     assert bounds.right() > field.width() and bounds.bottom() > field.height()
+
+
+def test_a_closed_bucket_casts_its_whole_shadow(qt_app):
+    """It was cut off below the button: the bucket stood in a widget that was only as high as itself."""
+    from ui.tabs.media.builder_scaffold import build_collapsible_bucket
+    from ui.widgets.continuous_border import BucketToggle
+    from ui.widgets.control_shadow import attach_control_shadow
+
+    class Tab(QWidget):
+        def get_visualizer_bucket_state(self, _mode, _bucket):
+            return False
+
+    tab, page = Tab(), QWidget()
+    page.setStyleSheet("background-color: white;")
+    layout = QVBoxLayout(page)
+    for title in ("First", "Second"):
+        build_collapsible_bucket(tab, layout, mode_key="x", bucket_key=title, title=title, helper_text="What it holds.")
+    layout.addStretch()
+    page.resize(400, 160)
+    keep_off_screen(page)
+    page.show()
+    try:
+        toggles = page.findChildren(BucketToggle)
+        for toggle in toggles:
+            attach_control_shadow(toggle, _config())
+        qt_app.processEvents()
+        image = page.grab().toImage()
+        for toggle in toggles:
+            right, bottom = (corner := toggle.mapTo(page, toggle.rect().bottomRight())).x() + 1, corner.y() + 1
+
+            def light(x, y):
+                return image.pixelColor(round(x * image.devicePixelRatio()), round(y * image.devicePixelRatio())).lightness()
+
+            middle = right - toggle.width() // 2
+            bare = light(middle, bottom + 8)
+            assert light(right + 2, bottom - toggle.height() // 2) < bare / 2, toggle.text()
+            assert light(middle, bottom + 2) < bare / 2, toggle.text()
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize("styled", [False, True])
+def test_a_groups_title_stands_above_its_frame_and_leaves_it_whole(qt_app, styled):
+    """The frame's border was left out behind the title, corner included, and the fill ran up under its lower edge."""
+    from PySide6.QtWidgets import QGroupBox
+
+    from ui.settings_theme import _build_custom_styles
+    from ui.settings_theme_runtime import get_active_settings_theme
+    from ui.tabs.shared_styles import style_group_box
+
+    host = QWidget()
+    host.setStyleSheet(_build_custom_styles(get_active_settings_theme()))
+    pictures = []
+    for title in ("Jumping quickly", ""):
+        box = QGroupBox(title, host)
+        box.resize(300, 120)
+        if styled:
+            style_group_box(box)
+        pictures.append(box.grab().toImage())
+    titled, bare = pictures
+    # The frame begins at the box's margin-top, where the untitled one draws its first line.
+    top = next(y for y in range(bare.height()) if bare.pixel(150, y) != bare.pixel(150, 0))
+    below = titled.rect().adjusted(0, top, 0, 0)
+    assert top > 0 and titled.copy(below) == bare.copy(below)
+    assert titled != bare

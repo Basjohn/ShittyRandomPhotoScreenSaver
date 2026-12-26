@@ -45,7 +45,7 @@ Usage (repository venv, from the checkout holding the built module):
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan d3d11 d3d12] [--rounds texels contract overflow window] [--label n24_composite]
 Evidence: .artifacts/evidence/native_core/n2_4/<date>_<label>/ (summary.json; one PNG sheet per API of the contract's reads
-at 125 %). Exit 0 whenever the harness ran; the verdict is the last printed line ("N24 VERDICT PASS" or
+at 125 %). Exit 0 for PASS, 1 for FAIL; the verdict is the last printed line ("N24 VERDICT PASS" or
 "N24 VERDICT FAIL: ...").
 """
 from __future__ import annotations
@@ -767,7 +767,7 @@ def main(argv: list[str] | None = None) -> int:
                   f"warnings {v.get('unexplained_warnings')}")
     print(f"evidence: {out / 'summary.json'}")
     print("N24 VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

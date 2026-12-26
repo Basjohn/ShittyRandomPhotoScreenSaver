@@ -29,7 +29,7 @@ Usage (repository venv, from the checkout holding the built module):
   python native/core/python/devcurve_check.py --module-dir release/native_module --require-validation
       --layer-path D:\\SRPSS_Keep\\vulkan_validation_layers
   [--apis opengl vulkan] [--rounds item] [--label n51_devcurve]
-Evidence: .artifacts/evidence/native_core/n5_1_devcurve/<date>_<label>/ (summary.json). Exit 0 whenever the harness ran;
+Evidence: .artifacts/evidence/native_core/n5_1_devcurve/<date>_<label>/ (summary.json). Exit 0 for PASS, 1 for FAIL;
 the verdict is the last printed line ("N51 VERDICT PASS" or "N51 VERDICT FAIL: ...").
 """
 from __future__ import annotations
@@ -676,7 +676,7 @@ def main(argv: list[str] | None = None) -> int:
                                                 else "PASSED: the control is blind"))
         return 0
     print("N51 VERDICT " + ("PASS" if not failed else "FAIL: " + "; ".join(failed)[:4000]))
-    return 0
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

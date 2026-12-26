@@ -276,11 +276,13 @@ def _build_custom_styles(theme: SettingsThemeSpec) -> str:
                     font-weight: 800;
                 }
 
+                /* The title and the box it is drawn in end above the frame, which begins at QGroupBox's margin-top. Qt
+                   leaves the border out wherever that box reaches, and the fill ran on there without it. */
                 QGroupBox::title {
                     subcontrol-origin: margin;
                     subcontrol-position: top left;
-                    padding: 2px 10px;
-                    margin-top: 5px;
+                    padding: 0px 10px;
+                    top: -4px;
                     color: %(group_title_text)s;
                     font-family: 'Jost', 'Segoe UI', 'Arial', 'Sans Serif';
                     font-weight: 800;

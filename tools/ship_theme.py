@@ -25,16 +25,35 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from tools.theme_legibility import theme_legibility  # noqa: E402
+from tools.theme_legibility import settings_material_base, theme_legibility  # noqa: E402
 from ui.appearance_catalog import SHIPPED_ID_PREFIX, appearance_filename, plain_name, shipped_appearance_id  # noqa: E402
 from ui.appearance_projection import project_appearance  # noqa: E402
 from ui.appearance_theme import AppearanceTheme, ThemeFileError, load_appearance_file, save_appearance_file  # noqa: E402
-from ui.settings_theme_spec import material_tag, strip_material_tag  # noqa: E402
-from ui.theme_semantics import settings_theme_is_light  # noqa: E402
+from ui.settings_surface_composition import SETTINGS_SHADOW_STACKS  # noqa: E402
+from ui.settings_theme_spec import Rgba, SettingsThemeSpec, material_tag, strip_material_tag  # noqa: E402
+from ui.theme_semantics import composite_over, relative_luminance, settings_theme_is_light  # noqa: E402
 
 STYLE_TAG = re.compile(r"\S \[(Single|Two-Tone|Three-Tone|Complex)\]$")
 #: Windows whose material decides what their text is read against, whatever the desktop shows.
 _OWN_SURFACE = ("frosted", "mica", "smoked")
+#: A shadow is judged over a middle grey desktop and a dark one (L* 15), and the weaker counts.
+_DESKTOPS = (Rgba(128, 128, 128, 255), Rgba(38, 38, 38, 255))
+#: How much darker than its panel a shadow has to be, in steps of L* (a contrast ratio hardly moves between dark colours):
+#: just under the faintest of the light themes, whose shadows are the yardstick. A closed bucket and the window's own
+#: panels cast less, and words much less, or they blur. A panel too dark for these steps is lifted, never excused.
+SHADOW_STEP = 6.0
+_FAINTER_STEPS = {"bucket.closed": 5.0, "shell.panel": 4.4, "text.title": 1.5, "text.page": 1.5, "text.section": 1.5}
+#: On clear glass the desktop is the panel, and it can be too dark for that. Then the shadow makes this much of the strongest
+#: one allowed there.
+_DARK_DESKTOP_SHARE = 0.75
+_STRONGEST = Rgba(0, 0, 0, 235)
+#: Through clear glass a bright desktop is the panel, and a shadow made for a dark one is a black slab there, like a second
+#: border. This many steps are the most, over a grey as light as a sunlit photograph is behind the window (L* 62).
+BRIGHT_SHADOW_STEP = 18.0
+_BRIGHT = Rgba(150, 150, 150, 255)
+#: The hard shadows, of controls and panels; words and the blurred one of a popup are thinner than their strength says.
+_HARD_SHADOWS = ("button.pill", "input.spin_combo", "navigation.tab", "bucket.closed", "bucket.open", "panel.group", "shell.panel")
+_PAGE = ("window.dialog_glass", "content.surface")
 
 
 class ShipRefusal(ValueError):
@@ -56,11 +75,64 @@ def legibility_faults(theme: AppearanceTheme) -> tuple[list[str], list[str]]:
     return faults, notes
 
 
+def _lightness(color: Rgba) -> float:
+    """CIE L* of an opaque colour."""
+    light = relative_luminance(color)
+    return 116.0 * light ** (1 / 3) - 16.0 if light > 0.008856 else 903.3 * light
+
+
+def _surface(window: SettingsThemeSpec, stack: tuple[str, ...], desktop: Rgba) -> Rgba:
+    surface = settings_material_base(window, desktop)
+    for layer in stack:
+        surface = composite_over(window.color(layer), surface)
+    return surface
+
+
+def shadow_step(window: SettingsThemeSpec, stack: tuple[str, ...], cast: Rgba, desktop: Rgba) -> float:
+    """How many steps of L* ``cast`` darkens the surface it falls on over ``desktop``."""
+    surface = _surface(window, stack, desktop)
+    return _lightness(surface) - _lightness(composite_over(cast, surface))
+
+
+def falls_on_clear_glass(window: SettingsThemeSpec, token: str) -> bool:
+    """Whether the page, or what this shadow falls on, lets more than half of the desktop through."""
+    stacks = [_PAGE, *(stack for name, stack in SETTINGS_SHADOW_STACKS if name == token)]
+    return any(_surface(window, stack, Rgba(255, 255, 255, 255)).g - _surface(window, stack, Rgba(0, 0, 0, 255)).g > 255 / 2
+               for stack in stacks)
+
+
+def strongest_shadow(window: SettingsThemeSpec, token: str) -> Rgba:
+    """The strongest black this shadow may be: on clear glass a bright desktop sets the limit."""
+    if token not in _HARD_SHADOWS or not falls_on_clear_glass(window, token):
+        return _STRONGEST
+    stacks = [stack for name, stack in SETTINGS_SHADOW_STACKS if name == token]
+    return next(cast for cast in (Rgba(0, 0, 0, alpha) for alpha in range(_STRONGEST.a, -1, -1))
+                if all(shadow_step(window, stack, cast, _BRIGHT) <= BRIGHT_SHADOW_STEP for stack in stacks))
+
+
+def shadow_faults(window: SettingsThemeSpec) -> list[str]:
+    """The shadows that are not clearly darker than what they fall on, and those too heavy on clear glass."""
+    faults = []
+    for token, stack in SETTINGS_SHADOW_STACKS:
+        cast, strongest = window.shadow(token).color, strongest_shadow(window, token)
+        step, most = (min(shadow_step(window, stack, color, desktop) for desktop in _DESKTOPS) for color in (cast, strongest))
+        least = _FAINTER_STEPS.get(token, SHADOW_STEP)
+        if falls_on_clear_glass(window, token):
+            least = min(least, _DARK_DESKTOP_SHARE * most)
+        if step < least:
+            faults.append(f"the shadow {token} is {step:.1f} steps of L* darker than {stack[-1]}, and {least:.1f} is the least")
+        bright = shadow_step(window, stack, cast, _BRIGHT)
+        if token in _HARD_SHADOWS and bright > BRIGHT_SHADOW_STEP and falls_on_clear_glass(window, token):
+            faults.append(f"the shadow {token} is {bright:.1f} steps of L* darker than {stack[-1]} over a bright desktop, and "
+                          f"{BRIGHT_SHADOW_STEP:.0f} is the most on clear glass")
+    return faults
+
+
 def pack_faults(theme: AppearanceTheme) -> list[str]:
     """What every shipped theme holds and this one does not."""
     window, cards = project_appearance(theme)
     mode = window.backdrop.mode
-    faults = legibility_faults(theme)[0]
+    faults = legibility_faults(theme)[0] + shadow_faults(window)
     if (cards.surface_material or "off") != mode:
         faults.append(f"the window is {mode} and the cards are {cards.surface_material or 'normal'}: a shipped theme has "
                       "one material")

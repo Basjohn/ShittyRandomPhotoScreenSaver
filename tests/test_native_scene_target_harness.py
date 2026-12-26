@@ -44,7 +44,7 @@ def test_the_parent_removes_stale_child_proof_before_launch(tmp_path, monkeypatc
     monkeypatch.setattr(artifact_paths, "evidence_dir", lambda *args: tmp_path)
     monkeypatch.setattr(check.subprocess, "run", run)
     monkeypatch.setattr(check.vk_validation, "environment_record", lambda *args: {"clean": True})
-    assert check.main(["--apis", "opengl", "--rounds", "rest"]) == 0
+    assert check.main(["--apis", "opengl", "--rounds", "rest"]) == 1
     result = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
     assert removed_at_launch == [True]
     assert not result["pass"]
