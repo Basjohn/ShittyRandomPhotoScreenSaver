@@ -16,6 +16,7 @@ from core.settings.capability_activation import (
     set_transition_activated, set_widget_family_activated, set_widget_switched_on,
 )
 from core.settings.context_menu_rows import CONTEXT_MENU_SECTIONS
+from core.settings.models import normalize_when_nothing_plays
 from core.settings.scene3d_quality import (
     SCENE3D_GENERAL_CHOICES, SCENE3D_SECTION, follows_general_tier, has_own_tier, read_scene3d_section, resolve_visualizer_tier,
 )
@@ -32,6 +33,8 @@ from ui.appearance_catalog import get_current_appearance_catalog
 from ui.appearance_selection import read_appearance_state, select_appearance
 from ui.widgets.dpr_pixmap import scale_pixmap_for_dpr
 from ui.widgets.load_pill import LoadPill, load_words
+from ui.widgets.nothing_plays_choice import (
+    LABEL as NOTHING_PLAYS_LABEL, PAUSE_NOTE, PAUSE_SUMMARY, nothing_plays_choice)
 from ui.widgets.segmented_choice import SegmentedChoice
 
 
@@ -208,10 +211,17 @@ class VisualizerPage(Page):
         self.body.addWidget(text_label("Bring your music to life", heading=True))
         self.body.addWidget(text_label("Choose which Visualizer modes are available. Select a mode to see it. Detailed tuning and presets remain in full Settings."))
         self.enabled = _check("Enable Visualizer", False, self._enable)
-        self.body.addWidget(self.enabled)
-        row = QHBoxLayout(); row.setSpacing(0)
+        self.nothing_plays = nothing_plays_choice()
+        self.nothing_plays.value_changed.connect(self._set_nothing_plays)
+        # Both are about every mode, so they share the line above the modes (a line of its own would make the page scroll
+        # at the window's smallest size), each at the start of its column: the tick over the list, the choice over the
+        # previewed mode's name.
+        columns = QGridLayout(); columns.setHorizontalSpacing(0); columns.setVerticalSpacing(self.body.spacing())
+        columns.setColumnStretch(1, 1); columns.setRowStretch(1, 1)
+        columns.addWidget(self.enabled, 0, 0)
+        columns.addWidget(self._nothing_plays_row(), 0, 1)
         self.rows = CheckList(); self.rows.setMinimumHeight(290)
-        row.addWidget(self.rows, 0, Qt.AlignmentFlag.AlignTop)
+        columns.addWidget(self.rows, 1, 0, Qt.AlignmentFlag.AlignTop)
         panel = QWidget()
         self._preview_holder = _preview_grid(panel)
         self.preview_title = text_label("", heading=True); self.preview_title.setWordWrap(False)
@@ -225,13 +235,23 @@ class VisualizerPage(Page):
         self.preview = None
         self.quality_row = self._quality_row()
         _fill_preview_grid(self._preview_holder, (self._title_line,), None, (self.make_default, self.quality_row))
-        row.addWidget(panel, 1)
-        self.body.addLayout(row, 1)
+        columns.addWidget(panel, 1, 1)
+        self.body.addLayout(columns, 1)
         self.status = text_label(""); self.body.addWidget(self.status)
         self.rows.itemChanged.connect(self._toggle)
         self.rows.currentItemChanged.connect(self._show)
         self._offered_modes = None
         self._default_tags = {}
+
+    def _nothing_plays_row(self):
+        """When Nothing Plays, and in a few quiet words what Pause does."""
+        row = QWidget()
+        line = QHBoxLayout(row); line.setContentsMargins(PREVIEW_GAP, 0, 0, 0); line.setSpacing(14)
+        self.nothing_plays_label = text_label(NOTHING_PLAYS_LABEL); self.nothing_plays_label.setWordWrap(False)
+        self.nothing_plays_note = text_label(PAUSE_NOTE)
+        line.addWidget(self.nothing_plays_label); line.addWidget(self.nothing_plays)
+        line.addWidget(self.nothing_plays_note, 1)
+        return row
 
     def _quality_row(self):
         """The General 3D quality (the 3D Quality page's "All 3D"), shown with a mode that has one."""
@@ -272,6 +292,8 @@ class VisualizerPage(Page):
         with QSignalBlocker(self.enabled): self.enabled.setChecked(bool(section["enabled"]))
         effective = is_widget_family_effective(widgets, "visualizers")
         self.enabled.setEnabled(effective)
+        self.nothing_plays.set_value(normalize_when_nothing_plays(section.get("when_nothing_plays")))
+        self.nothing_plays.setEnabled(effective)
         self._update_status(effective, active)
         selected = self.rows.currentRow()
         self._default_tags = {}
@@ -377,6 +399,9 @@ class VisualizerPage(Page):
 
     def _enable(self, enabled):
         self.settings.set("widgets.spotify_visualizer.enabled", enabled)
+
+    def _set_nothing_plays(self, value):
+        self.settings.set("widgets.spotify_visualizer.when_nothing_plays", value)
 
     def _toggle(self, item):
         if item is None or not is_mode_active(item.data(Qt.ItemDataRole.UserRole)):
@@ -760,5 +785,5 @@ class ReadyPage(Page):
                  f"Widget families: {state['families']} · Transitions: {state['transitions']} · 3D quality: {state['quality_3d']}",
                  "Steam: " + ("Saved connection" if accounts['steam'] else "Needs setup"),
                  "Gmail: " + ("Saved connection" if accounts['gmail'] else "Needs setup"),
-                 "Visualizer: " + (modes or "Off")]
+                 "Visualizer: " + (modes or "Off") + (f" · {PAUSE_SUMMARY}" if modes and state["visualizer_pauses"] else "")]
         self.summary.setText("\n".join(lines))

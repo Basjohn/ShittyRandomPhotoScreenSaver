@@ -135,6 +135,7 @@ def test_an_activation_request_for_a_mode_without_a_renderer_is_refused(on_vulka
         _retired=False, _started=True, _controller=SimpleNamespace(mode_id=current), _mode_transition_phase="idle",
         _pending_mode_activation=None, _mode_transition_fade=1.0, _transition_clock=lambda: 0.0,
         _transition_request_serial=0, _transition_recovery_issued=False, _arm_transition_deadline=lambda: None,
+        _prepare_requested_mode=lambda _target, _current: None,
     )
 
     def request() -> bool:

@@ -31,9 +31,10 @@ def _parked(owner) -> bool:
 
 def test_the_reasons_are_exactly_the_ruled_ones_and_the_pauses_and_power_end_the_session():
     # 6B-1 (Pause_Controls_and_Hidden_Work.md decision 2): a pause and the displays' power end the session; the Settings
-    # session parks warm (its close renews the Visualizer with everything else) and so does a covered display.
-    assert set(PARK_REASONS) == {"paused", "display_power", "covered", "settings_session"}
-    assert SESSION_ENDING_PARK_REASONS == {"paused", "display_power"}
+    # session parks warm (its close renews the Visualizer with everything else) and so does a covered display. With
+    # "When Nothing Plays: Pause" (decision 22, 26 Dec) silence ends it as a pause does.
+    assert set(PARK_REASONS) == {"paused", "display_power", "covered", "settings_session", "nothing_plays"}
+    assert SESSION_ENDING_PARK_REASONS == {"paused", "display_power", "nothing_plays"}
 
 
 @pytest.mark.parametrize("order", list(itertools.permutations(REASONS)))

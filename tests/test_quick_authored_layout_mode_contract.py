@@ -118,7 +118,7 @@ def test_number_key_slot_load_ends_edit_and_asks_for_the_layout_exactly_once() -
     manager = bare_display_manager()
     steps: list[object] = []
     manager._request_custom_layout_runtime_reload = lambda kind, *, shown=None: steps.append((kind, shown))
-    manager.cancel_custom_layout_session = lambda: steps.append("cancel") or True
+    manager.cancel_custom_layout_session = lambda **_kw: steps.append("cancel") or True
 
     owner = Mock()
     owner.is_active = True

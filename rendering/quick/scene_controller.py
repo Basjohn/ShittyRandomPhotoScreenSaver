@@ -556,6 +556,7 @@ class QuickSceneController(QObject):
         self._visualizer_overlay_preset: tuple[str, int] = ("", 0)
         self._visualizer_overlay_media_model: QObject | None = None
         self._visualizer_overlay_editing = False
+        self._visualizer_quiet = False
         self._visualizer_control_hints_available = False
         # Plan 1D.12 C: the modes whose control hint has played this saver session (DisplayManager hands every
         # display the session's one set) and this display's current mode.
@@ -3212,6 +3213,17 @@ class QuickSceneController(QObject):
         self._visualizer_overlays_drawn = drawn
         self._project_visualizer_root_property("expandedOverlaysDrawn", drawn)
 
+    def set_visualizer_quiet(self, quiet: bool, fade_s: float) -> None:
+        """The quiet paused state (Pause_Controls_and_Hidden_Work.md decisions 14 and 22): the Visualizer alone dims, as
+        strong as PAUSED does, over ``fade_s`` seconds, or comes back. The card draws it (``quietShade``)."""
+
+        quiet = bool(quiet)
+        if quiet == self._visualizer_quiet:
+            return
+        self._visualizer_quiet = quiet
+        self._project_visualizer_root_property("quietFadeMs", round(max(0.0, float(fade_s)) * 1000.0))
+        self._project_visualizer_root_property("quiet", quiet)
+
     @property
     def visualizer_expanded_overlays_drawn(self) -> bool:
         return self._visualizer_overlays_drawn
@@ -3607,6 +3619,7 @@ class QuickSceneController(QObject):
         root.setProperty("expandedOverlayMediaModel", self._visualizer_overlay_media_model)
         root.setProperty("expandedOverlaysDrawn", self._visualizer_overlays_drawn)
         root.setProperty("expandedOverlayEditing", self._visualizer_overlay_editing)
+        root.setProperty("quiet", self._visualizer_quiet)
         if self._input_state is not None:
             self._apply_visualizer_input_state(self._input_state)
         hover_glyph = getattr(root, "hoverEditGlyphRequested", None)
@@ -4191,6 +4204,7 @@ class QuickSceneController(QObject):
         self._visualizer_loader = None
         # The full-display overlays' retained inputs die with the scene (never pin another generation's Media model).
         self._visualizer_overlays_drawn = False
+        self._visualizer_quiet = False
         self._visualizer_overlay_media_model = None
         self._visualizer_overlay_config = {}
         self._context = None

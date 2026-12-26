@@ -170,12 +170,13 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
            [closed](Docs/Tasks/Design/N6_8_Frost.md#handover): no change without the operator's word.
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
-       form. The operator sees it at that point. Three rounds built (branch `worktree-agent-aaf26b65c29e849f1`,
-       `8d0cfccc6`, not in main). The third is the first that reads as one place under ice, from most angles; back on 26
-       Dec for its depth (a third brighter than the mock), ice that looks cut out, objects in a heap and lumps like
-       pebbles. Round four runs. The operator's words to the builder, both verdicts and the brief: `AUDIT.md` and
-       `BRIEF_round_four.md` in
-       `D:/Temp/Scratch/SRPSS/worktrees/agent-aaf26b65c29e849f1/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_three/`.
+       form. The operator sees it at that point. Four rounds built (branch `worktree-agent-aaf26b65c29e849f1`, off in
+       every preset): depth, one light from every side, order and lumps stand; the ceiling stays stone and has no sun in
+       it, because nothing is ever seen through the ice. Round five, a fresh builder, draws it as a wet lens before the
+       day, and stops after its first two looks if that fails. Both verdicts, the cause and the order: `AUDIT.md` and
+       `BRIEF_round_five.md` in
+       `D:/Temp/Scratch/SRPSS/worktrees/agent-aaf26b65c29e849f1/evidence/visualizers/extruded_bubble/ice/20261226_whole_scene_four`;
+       the operator's words to the builder of round three: `AUDIT.md` in `20261226_whole_scene_three` beside it.
     3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
        along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
        [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh
@@ -192,9 +193,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [x] [Step 7](Docs/Tasks/NativeCoreOneBuild.md): mesh pipelines made ahead, and the six things the shaders'
            preparation needs (ABI 92, 26 Dec: a cold first start of Rain Slick holds the window 49 ms, before 335).
            What its audit asked before the first list is in main too (ABI 93, 26 Dec).
-    3. [ ] The count of what a frame does (the [drawing core's
-       audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md), 6), and what it proves: a transition's frame no longer
-       checks its whole program (7, with 14's first cut).
+    3. [ ] The count of what a frame does (the [drawing core's audit](Docs/Audits/Code_Audit_Native_Core_2026-12-24.md),
+       6), and what it proves: a transition's frame no longer checks its whole program (7, with 14's first cut). With it
+       the compile threads' priority, normal today (`JobService`'s `PrimeThread`): beside a playing Visualizer a list
+       that compiles made 80 of 3,700 frames late (26 Dec). A list's recipe wants the lowest that still ends, what a
+       card waits for stays as it is, and a thread that holds a lock of the driver may not starve the render thread:
+       measured both ways.
     4. [ ] Exact cuts where the heavy modes spend most: Rain Slick's stones first (2.1 of 5 ms at 4K, worked out anew in
        every frame), then [the candidates](Docs/Tasks/Performance.md#8v-vulkan-path). The lead times each before and
        after; the picture stays the same.
@@ -216,12 +220,14 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     4. [x] The dark themes' [shadows that could not be seen](Docs/Tasks/SideDefects.md) (26 Dec): every one is clear
        now, eight near-black themes got lighter panels for it, and closed buckets and group titles keep their whole
        edge.
-    5. [ ] [Idle or Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) for a Visualizer
-       while nothing plays (operator, 26 Dec; decision 22), with its one question in Guided Setup. The player's open
-       Settings use the same thing later.
-    6. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side, once step 7 is
-       in main. The next public release waits for it.
-    7. [ ] The Python audit's C5, D3 and B5.
+    5. [~] [Idle or Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) for a Visualizer
+           while nothing plays (operator, 26 Dec; decision 22), with its one question in Guided Setup: in main since 26
+           Dec, the operator has yet to see it. The player's open Settings use the same thing later.
+    6. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side: the first part
+           holds (26 Dec: 6.5 and 12.4 seconds of compiles became 0.3 and 0.4), the second is being built. The next
+           public release waits for it.
+    7. [ ] [A Qt object is never ended by a background thread](Docs/Tasks/SideDefects.md#qt-ends-on-a-worker) (26 Dec).
+    8. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
     1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
     2. [ ] The searching job for damaged files (the same page, E1): before the core ships in every product with step 5.

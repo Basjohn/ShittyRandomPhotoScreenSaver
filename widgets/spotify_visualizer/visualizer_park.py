@@ -9,6 +9,7 @@ The renewal hands over as a failed session's replacement does, through the owner
 
 from __future__ import annotations
 
+import time
 from enum import Enum
 from typing import Any, Callable
 
@@ -19,18 +20,28 @@ logger = get_logger(__name__)
 
 #: Why the Visualizer's logical side may be parked (``set_park_reason``): the console displays are off, the saver is
 #: paused by the user, AUTO-PAUSE or Minimize (``paused``: the pause owner's reasons other than the Settings session's,
-#: ``engine.pause_owner``), a Settings session is open (``settings_session``), or the display is covered (named for the
-#: design's third reason; nothing sets it yet). It is parked while any is present.
+#: ``engine.pause_owner``), a Settings session is open (``settings_session``), nothing plays and the user chose Pause for
+#: that (``nothing_plays``, decision 22: this owner's own, ``VisualizerPark._judge_silence``; the pause owner never hears
+#: of it), or the display is covered (named for the design's third reason; nothing sets it yet). It is parked while any
+#: is present.
 PARK_REASON_DISPLAY_POWER = "display_power"
 PARK_REASON_PAUSED = "paused"
 PARK_REASON_SETTINGS_SESSION = "settings_session"
 PARK_REASON_COVERED = "covered"
-PARK_REASONS = (PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED, PARK_REASON_SETTINGS_SESSION, PARK_REASON_COVERED)
+PARK_REASON_NOTHING_PLAYS = "nothing_plays"
+PARK_REASONS = (PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED, PARK_REASON_SETTINGS_SESSION, PARK_REASON_COVERED,
+                PARK_REASON_NOTHING_PLAYS)
 #: The park reasons that also end the Visualizer's session (Pause_Controls_and_Hidden_Work.md decision 2, 6B-1, operator
 #: 14 Dec): its frame stays on screen, frozen, and its session ends (``_end_session_for_park``), so it holds no capture,
 #: analysis or helper process while parked; the last one's end renews it with a gentle handover (``_renew_session``).
 #: The Settings session's park stays warm: the session's close renews the Visualizer with everything else.
-SESSION_ENDING_PARK_REASONS = frozenset({PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED})
+SESSION_ENDING_PARK_REASONS = frozenset({PARK_REASON_DISPLAY_POWER, PARK_REASON_PAUSED, PARK_REASON_NOTHING_PLAYS})
+#: How long nothing plays before ``nothing_plays`` is there, so a change of song or a seek never freezes. Over 41 logs of
+#: everyday use (10,409 states a second apart, 111 changes of song) no player said "not playing" between two songs, and
+#: the shortest stop that went on with the same song was one second.
+NOTHING_PLAYS_HOLD_MS = 2000
+#: How long the quiet dim takes to come (decision 22); it leaves with the held frame's own fade-out.
+QUIET_DIM_S = 0.6
 
 
 class ParkState(Enum):
@@ -99,6 +110,13 @@ class VisualizerPark:
     _park_frame_owed: "OwedFrame | None" = None
     _on_renewed: "Callable[[], None] | None" = None     # ``call_when_renewed``
     _park_edges = 0                                     # the newest warm park edge sent to the engine worker
+    # Decision 22, "When Nothing Plays": Pause chosen, and the one deadline running while the hold lasts.
+    _pauses_in_silence = False
+    _silence_deadline: Any = None
+    _stirred_at = float("-inf")                         # the newest ``stir``
+    _kept_awake: frozenset = frozenset()                # who holds it awake (``keep_awake``)
+    _awaits_waking: tuple = ()                          # ``when_awake``: (who, do, given up), in the order asked
+    _quiet_drawn = False                                # the host draws the quiet dim (``_project_quiet``)
 
     @property
     def park_state(self) -> ParkState:
@@ -150,7 +168,9 @@ class VisualizerPark:
         A paused card is visible, never empty (decision 2; C2, 16 Dec): a ``paused`` reason that finds nothing of this
         Visualizer on screen (built under the pause, or still fading in) and the displays' return under any reason let
         it run until one frame is fully shown (``OwedFrame``); it parks then, for the reasons it has. Dark displays
-        cancel that.
+        cancel that. ``nothing_plays`` finds a Visualizer at work besides (a mode or preset on its way, a move to
+        fullscreen): that is never cut short either, it freezes on the finished picture (``_at_work``). Settings opening
+        ends the wait: nothing completes, or is stored, behind an open Settings.
         """
         if reason not in PARK_REASONS:
             raise ValueError(f"unknown Visualizer parking reason {reason!r}; known: {PARK_REASONS}")
@@ -162,9 +182,19 @@ class VisualizerPark:
         reasons = frozenset(reasons)
         if reasons == before:
             return False
+        try:
+            return self._take_park_reasons(reasons, settings_open=(
+                active and reason == PARK_REASON_SETTINGS_SESSION and PARK_REASON_PAUSED not in reasons))
+        finally:
+            self._project_quiet()
+            if reasons - {PARK_REASON_NOTHING_PLAYS}:
+                self._give_up_waking()                # a waking cut short: nothing of it is done at a later one
+
+    def _take_park_reasons(self, reasons: frozenset, *, settings_open: bool) -> bool:
+        """``set_park_reason``'s change of state. ``settings_open``: Settings opened just now, under no pause."""
         self._park_reasons = reasons
         dark = PARK_REASON_DISPLAY_POWER in reasons
-        if self._park_frame_owed and reasons and not dark:
+        if self._park_frame_owed and reasons and not dark and not settings_open:
             return False                              # running: it parks for all of them at its first shown frame
         self._park_frame_owed = None
         if self._session_ended:
@@ -180,12 +210,124 @@ class VisualizerPark:
                 self._project_expanded_overlays()     # the displays' power may have moved under the ended session
                 return False
             return self._renew_session()
-        if PARK_REASON_PAUSED in reasons and not dark and self._owes_paused_frame():
+        if not dark and (PARK_REASON_PAUSED in reasons and self._owes_paused_frame()
+                         or PARK_REASON_NOTHING_PLAYS in reasons and PARK_REASON_SETTINGS_SESSION not in reasons
+                         and self._at_work()):
             self._park_frame_owed = OwedFrame()
             return self._apply_park(True)             # under a warm park it runs again; else it runs already
         if reasons & SESSION_ENDING_PARK_REASONS:
             return self._end_session_for_park()
         return self._apply_park(not reasons)
+
+    # When nothing plays (decision 22) ---------------------------------------------------------------------------
+
+    def pause_when_nothing_plays(self, on: bool) -> None:
+        """What the user chose for "When Nothing Plays": Pause (``on``) or Idle. Said before the owner follows playback;
+        Idle leaves everything here untouched."""
+        self._pauses_in_silence = bool(on)
+        self._judge_silence()
+
+    def _judge_silence(self) -> None:
+        """After every word from Media (``set_playing``, ``follow_playback``): playing takes ``nothing_plays`` away at
+        once, silence adds it when it has lasted ``NOTHING_PLAYS_HOLD_MS``. One single-shot while that hold runs, and
+        nothing at all while music plays or the reason is there."""
+        if self._retired or self._controller.playing or not self._pauses_in_silence:
+            self._drop_silence_deadline()
+            self.set_park_reason(PARK_REASON_NOTHING_PLAYS, False)
+        elif self._kept_awake:
+            self._drop_silence_deadline()
+        elif self._silence_deadline is None and PARK_REASON_NOTHING_PLAYS not in self._park_reasons:
+            self._arm_silence_deadline(NOTHING_PLAYS_HOLD_MS)
+
+    def _arm_silence_deadline(self, delay_ms: int) -> None:
+        from core.threading.manager import ThreadManager
+
+        self._silence_deadline = ThreadManager.single_shot(delay_ms, self._on_silence)
+
+    def _on_silence(self) -> None:
+        self._silence_deadline = None
+        if (self._retired or self._retiring or self._controller.playing or self._kept_awake
+                or not self._pauses_in_silence):
+            return
+        left_ms = NOTHING_PLAYS_HOLD_MS - (time.monotonic() - self._stirred_at) * 1000.0
+        if left_ms > 1.0:
+            self._arm_silence_deadline(int(left_ms) + 1)          # touched meanwhile: the hold runs from the touch
+        else:
+            self.set_park_reason(PARK_REASON_NOTHING_PLAYS, True)
+
+    def _drop_silence_deadline(self) -> None:
+        deadline, self._silence_deadline = self._silence_deadline, None
+        if deadline is not None:
+            deadline.cancel()
+
+    def stir(self) -> None:
+        """Somebody is changing what the Visualizer shows (its mode, preset, view or place). Standing still only because
+        nothing plays, it runs again as after a pause, and stands still again once the change is shown and the hold has
+        passed. Under any other reason, and with Idle, nothing happens."""
+        if self._retired or not self._pauses_in_silence:
+            return
+        self._stirred_at = time.monotonic()
+        if self._park_reasons == {PARK_REASON_NOTHING_PLAYS}:
+            self.set_park_reason(PARK_REASON_NOTHING_PLAYS, False)
+        self._judge_silence()
+
+    def keep_awake(self, who: str, on: bool) -> None:
+        """``stir`` for as long as ``who`` is at it (an open Edit, a camera key held down)."""
+        kept = self._kept_awake | {who} if on else self._kept_awake - {who}
+        if kept != self._kept_awake:
+            self._kept_awake = kept
+            self.stir()
+
+    @property
+    def returning(self) -> bool:
+        """Between ``stir`` (or the music) waking it and the picture fully shown again."""
+        return (self._pauses_in_silence and self._unparked and self._renewing and self._recovery_stage > 0
+                and self._mode_transition_phase in ("recovering", "waiting_target", "fading_in"))
+
+    # What waits for the waking: one way in (``when_awake``), two ways out, done (``_tell_awake``) or given up with its
+    # asker told (``_give_up_waking``: another reason parks it, or it retires). It never freezes while something waits.
+
+    def when_awake(self, do: Callable[[], object], *, given_up: Callable[[], object] | None = None,
+                   who: str = "") -> bool:
+        """``stir``, and ``do`` once the picture is fully shown again: for what only a resting Visualizer admits. False,
+        and nothing kept, when it is awake already: the caller goes on at once. What waits is done in the order asked,
+        as it would have been awake; ``given_up`` runs instead when the waking is cut short."""
+        self.stir()
+        if not self.returning or self._park_reasons - {PARK_REASON_NOTHING_PLAYS}:
+            return False
+        self._awaits_waking += ((who, do, given_up),)
+        return True
+
+    def _tell_awake(self) -> None:
+        while self._awaits_waking and self._mode_transition_phase == "idle" and self._unparked:
+            (_who, do, _given_up), *rest = self._awaits_waking
+            self._awaits_waking = tuple(rest)
+            self._answer_waking(do)
+
+    def _give_up_waking(self, who: str | None = None) -> None:
+        """Nothing that waits (or nothing of ``who``'s) will be done: each asker is told."""
+        dropped = [entry for entry in self._awaits_waking if who is None or entry[0] == who]
+        self._awaits_waking = tuple(entry for entry in self._awaits_waking if entry not in dropped)
+        for _who, _do, given_up in dropped:
+            if given_up is not None:
+                self._answer_waking(given_up)
+
+    @staticmethod
+    def _answer_waking(answer: Callable[[], object]) -> None:
+        try:
+            answer()
+        except Exception:
+            logger.exception("[SPOTIFY_VIS][PAUSE] What waited for the Visualizer to wake failed")
+
+    def _project_quiet(self) -> None:
+        """The dim of a Visualizer that stands still by itself (decisions 14 and 22): from the freeze until the renewed
+        session paces the held frame's fade-out, and never on dark displays. The host draws it."""
+        quiet = (self._session_ended and PARK_REASON_NOTHING_PLAYS in self._park_reasons
+                 and PARK_REASON_DISPLAY_POWER not in self._park_reasons
+                 or self._quiet_drawn and self._renewal_waits())
+        if quiet != self._quiet_drawn and self._host is not None:
+            self._quiet_drawn = quiet
+            self._host.set_visualizer_quiet(quiet, QUIET_DIM_S if quiet else self._transition_half_duration_s)
 
     def call_when_renewed(self, callback: Callable[[], None]) -> bool:
         """Run ``callback`` once at the first presentation the renewed session paces (its held frame begins to fade out,
@@ -217,6 +359,11 @@ class VisualizerPark:
                 or getattr(self._controller.logical_mailbox, "last_taken", None) is None
                 or self._activation_scene_fade() < 1.0)
 
+    def _at_work(self) -> bool:
+        """Whether ``nothing_plays`` finds the picture unfinished: not shown in full yet, or changing."""
+        return (self._owes_paused_frame() or self._mode_transition_phase in ("fading_out", "recovering")
+                or self._takeover is not None)
+
     def _park_on_shown_frame(self) -> None:
         """The frame a pause was owed is on screen: the park it put off, for the reasons present now."""
         self._park_frame_owed = None
@@ -226,6 +373,7 @@ class VisualizerPark:
             self._end_session_for_park()
         elif self._park_reasons:
             self._apply_park(False)
+        self._project_quiet()
 
     def _apply_park(self, on: bool) -> bool:
         """Park (``on`` False) or resume the logical side from the composed reasons; its session is kept
