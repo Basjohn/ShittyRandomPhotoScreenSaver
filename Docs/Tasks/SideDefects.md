@@ -343,6 +343,10 @@ closed leaves this page; watches with no work owed are in the [Watchlist](Watchl
 - [x] **Preparing a worktree again kept the native module of an older core (26 Dec, mended the same day).** After a
   merge that brought another `native/core`, `tools/worktree_prepare.py` said "native module present" and every test
   that opens the core failed on its number. It compares the module's own manifest now and replaces what does not fit.
-- [ ] **A 33rd shape of a field in the middle of its record frees pipelines the record still uses (26 Dec, read, never
-  seen).** `FieldRecorder::pipelineFor` (`field_recipe.cpp`, `releasePipes()` at `kMaxPipelines`) drops all 32 while
-  `record` holds pointers to those of its earlier dispatches. Cure: make room before the record. Owner: the lead.
+- [x] **A 33rd shape of a field in the middle of its record freed pipelines the record still used (26 Dec, read, never
+  seen).** `FieldRecorder::pipelineFor` dropped all 32 while `record` held pointers to those of its earlier dispatches.
+  Room is made before a record now, never inside it (ABI 93, in main since 26 Dec).
+- [ ] **One timing check of the job thread fails now and then on an idle card (26 Dec).** `job_service_check.py --rounds
+  swap`, `image_change_frames_cheaper_than_in_frame`: medians of 5 and 10 frames jump between 0.7 and 3.7 ms with the
+  card's clock (ABI 92 and 93 alike, 1 of 17 runs failed). Fix: more frames of each kind in turn. Owner: the next core
+  builder.
