@@ -624,8 +624,8 @@ not danced over. Their list, in the order it is worked:
       behind all of the above, which it must not hold up). *As built:* each bubble has a turn of its own for its ice,
       drawn once and kept for life (`frostSettle`), and its ice stays over the bottom and up the side opposite the sun
       (`away_from_light`). So a turn that changes with time asks for one more angle a bubble and no new pass; the cost
-      is to be measured. *Lead's proposal, to be shown first:* a slow turn about the upright axis with a little rocking,
-      so that the ice stays low; beside it a full tumble like the lumps', which carries the ice off the bottom. A
+      is to be measured. *Decided (operator, 26 Dec):* a slight, slow turn about the upright axis, without rocking. They
+      would like a full tumble, but doubt that the ice could thaw and freeze in time to be believed, so not for now. A
       setting of its own, 0 in every other preset, where clear glass hardly shows it.
 
 - [~] **The preset: Ice Passage, slot 13** (26 Dec, round two; in main as a checkpoint the operator calls generally
