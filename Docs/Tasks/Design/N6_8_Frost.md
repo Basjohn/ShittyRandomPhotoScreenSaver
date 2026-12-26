@@ -62,6 +62,29 @@ touch it (cost, a defect) is shown beside the pictures of 23 Dec at the same pla
 does not go in. Checked when it came back (26 Dec, on core ABI 91): the four joins and the song's scene at 9.5 s are the
 pictures of 23 Dec again, .03 to .15 of 255 apart on average.
 
+**What went out with the milky ice** (checked change by change, 26 Dec, on the operator's word: "Your blanket reversion
+is dangerous if you don't make sure we don't lose planned work"). Only the frost's shader text went back. How the ice
+grows, draws back, keeps its side for life, is kept when bubbles fuse and freezes at a join is in `core/extruded_ice.py`
+and was never touched; its tests pass. The scene's whole-tick clocks, the sheet and the lumps are untouched too. Still
+wanted, each shown beside the pictures of 23 Dec before it goes in:
+
+- [ ] **Bubbles between the eye and the light look bare.** Their cap is on the far wall, where the ice of 23 Dec is a
+  stain of at most .17; at 9.5 s of the song that is nearly half of them. The milky version drew it as rime
+  (`frostFar`, `3507b1363`). Wanted: the rime of 23 Dec itself, the same crystals and gaps, seen through the clear
+  glass. Nothing on the near wall changes.
+- [ ] **A full cap under a high sun ends level,** like water in a glass, because it ends on the plane that keeps the lit
+  half clear. The milky version's bays hardly helped (.53 of the cap's width to .42). Look first how often the ice of
+  23 Dec shows it in the song's scene; no work if it does not.
+- [ ] **The ice takes the lanterns' light.** The frost, the joins, the sheet and the lumps are lit by the scene's own
+  sun and water, each by its bubble's share of it. Beside Abyssal Lanterns only the glass mirrors them: the light is
+  laid over the picture as if no ice were there, and the rime itself stays unlit. Wanted: rime, joins, sheet and lumps
+  take the [soft lights](N4_m_Lights.md) as kelp and rock do (`IRRADIANCE_GLSL`), and the mirror image on the glass is
+  dulled where rime covers it. Only in the packs with lanterns, so without them every picture stays the same.
+
+Not wanted back: the greyer dim rime, the narrow join, the light gathered at the rim, the line at the edge. They were
+the milky look. The film branch's cure for strokes that changed when a beat swelled a small bubble belongs to strokes
+the ice of 23 Dec does not have.
+
 **Tried, and what came of it.**
 
 | Tried | Outcome |
@@ -190,7 +213,7 @@ holds how the music moves it, `rendering/gl_programs/extruded_bubble_frost.py` t
   when the ice goes on, from coarse to fine in five steps (`FROST_GROW`): each twig springs from the nearest one a step
   coarser and carries the time it froze, so nothing is iterated. The map (2048 square over the frozen side, laid flat
   with equal areas, with five smaller copies) keeps for each place when a twig freezes it, how high the rime stands,
-  when the sheet closes over it (first along the stems, last midway between them) and how far the nearest stem is. The
+  when the mat between the twigs reaches it and how thick that is. The
   music's level is only a threshold on those times: every edge at every moment is made of branch tips.
 - **Made a part a frame.** All of it at once was one late frame of about 16 ms. `FROST_WORK` shares it out over 42 steps
   (0.7 s), which `IceClock` counts and the record carries as `frost_step`; the frost then comes into sight over 1.2 s. A
@@ -264,8 +287,9 @@ In `rendering/gl_programs/extruded_bubble_frost.py` unless another file is named
   `clusterNormal` says which way is up (`extruded_bubble_glass_glsl.py`). Start on the shell's own ball and step along
   the normal by that distance three or four times; in the groove the skin stands outside both balls. Drop a foot whose
   nearest shell is another: the union has swallowed it. This way is worked out, not yet tried.
-- **Two traps.** The map's fourth channel is the distance to the nearest stem again, in radians and capped at `GAP`
-  (.11). And the film is read with a wobble of up to .004 radians, so its line lies that much beside its twig.
+- **Two traps.** Since the ice of 23 Dec is back (26 Dec) the map's fourth channel says how thick the mat is, no longer
+  how far the nearest stem is: what needs that distance works it out for itself, in a map of its own, and leaves the
+  film's map as it is. And the film is read with a small wobble, so its line lies that much beside its twig.
 - **The rig** is `tools/labs/extruded_bubble_ice_stage.py`: bubbles where one wants them in a real song's water.
 
 ## Demonstration 7 · Ice chunks below the surface

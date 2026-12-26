@@ -54,7 +54,8 @@ limit, and no shading of the film gives an outline.
   narrower than about 1.2 pixels is drawn that wide and fainter by the same share. Without this the frost crawls.
 - **Light:** each side has its own way it faces. The sun reaches it through the clear half of the glass: near white on
   the lit side, the water's dark blue on the other, a little light through thin tips. The foot is darker where splinters
-  stand close, from the film's own distance to the nearest stem. High notes light single splinters (Rime Sparkle).
+  stand close, from the distance to the nearest stem, which their own map works out (the film's holds it no more since
+  26 Dec). High notes light single splinters (Rime Sparkle).
 - **A fused pair:** the foot has to lie on the joined skin, groove included, and the join's own branches (`frostJoin`)
   become splinters too, so the collar gets a body.
 - **Cost:** .3 ms at 3840 x 2160 in the song's scene, inside the ice's 2.5 ms. The film uses .11 of its .6 there.

@@ -153,10 +153,11 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
   rules](Docs/Reference/Primitives.md#what-keeps-a-primitive-cheap-and-rich) gate every new shape.
 - **Who works on what:** two builders, one for the player and one for visual and general work (operator, 23 Dec), and in
   the week after 25 Dec a third for code only, without 3D tests or captures (operator, 24 Dec; the lead runs those for
-  it). Since 26 Dec the native core has a line of its own beside it, under the same condition. Auditors and runs do not
-  count. Each new task in a slot goes to a fresh successor with the last one's handover page. The order in each slot is
-  the lead's, agreed with the operator on 25 Dec. If the week's usage runs ahead, the player's slot pauses first, for it
-  is the last step of this plan.
+  it). Since 26 Dec the native core has a line of its own beside it, under the same condition. At most three do real
+  work at any time (operator, 26 Dec), so the free line that stands higher in this list starts first and the rest wait.
+  Auditors, captures and runs do not count. Each new task in a slot goes to a fresh successor with the last one's
+  handover page. The order in each slot is the lead's, agreed with the operator on 25 Dec. If the week's usage runs
+  ahead, the player's slot pauses first, for it is the last step of this plan.
   - *Visual and general,* one heavy visualizer job at a time:
     1. [x] The ice on the bubbles and in their joins is the one of 23 Dec again, off in every preset (operator, 26 Dec:
            "The first image is better than all the work any of you have done"). Its look is
@@ -164,9 +165,10 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     2. [ ] [The ice's whole scene, rough](Docs/Tasks/Design/N6_8_Frost.md#whole-scene-first): the sheet with its gap and
        rays, the [lumps](Docs/Tasks/Design/N6_8_Frost.md#lumps-not-shards) and the preset's water, each in its simplest
        form. The operator sees it at that point.
-    3. [ ] The ice, the part that spoils the whole most first, until the preset stands; [standing
-       crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh pipelines
-       ahead, [step 7](Docs/Tasks/NativeCoreOneBuild.md)), the break-up last.
+    3. [ ] The ice, the part that spoils the whole most first, until the preset stands, with [what the milky ice took
+       along](Docs/Tasks/Design/N6_8_Frost.md#handover) (bubbles that look bare, the lanterns' light on the ice);
+       [standing crystals](Docs/Tasks/Design/N6_8_Crystals.md) among them (not in main before the core prepares mesh
+       pipelines ahead, [step 7](Docs/Tasks/NativeCoreOneBuild.md)), the break-up last.
     4. [ ] A bubble's [dissolve into the surface](Docs/Tasks/VisualImprovements.md#the-boxes) (box 13), and with it the
        [bubble before the lens](Docs/Tasks/SideDefects.md) that covers half the view on a loud beat: one glass, one
        film.
@@ -201,9 +203,12 @@ Read only the assigned checklist and relevant prerequisites. Section numbers in 
     3. [x] [Concrete Rain's small controls](Docs/Tasks/Design/Concrete_Rain.md) and its darker pipe (26 Dec).
     4. [ ] The dark themes' [shadows that cannot be seen](Docs/Tasks/SideDefects.md) (operator, 26 Dec: "Why is there no
        shadow in the dark version there?"): before and after as pictures to the operator first.
-    5. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side, once step 7 is
+    5. [ ] [Idle or Pause](Docs/Future_Work/Pause_Controls_and_Hidden_Work.md#3-decisions-lead-11-dec) for a Visualizer
+       while nothing plays (operator, 26 Dec; decision 22), with its one question in Guided Setup. The player's open
+       Settings use the same thing later.
+    6. [ ] [Shaders prepare themselves ahead](Docs/Tasks/Design/Shader_Preparation.md), the app's side, once step 7 is
        in main. The next public release waits for it.
-    6. [ ] The Python audit's C5, D3 and B5.
+        7. [ ] The Python audit's C5, D3 and B5.
   - *The player's audio core:*
     1. [x] The audit's [last step (g)](Docs/Audits/Code_Audit_Audio_Core_2026-12-24.md): in main since 26 Dec.
     2. [ ] The searching job for damaged files (the same page, E1): before the core ships in every product with step 5.
