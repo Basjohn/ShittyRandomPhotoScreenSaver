@@ -120,6 +120,35 @@ def test_a_second_step_and_a_step_before_its_inputs_are_refused(core, on_variant
         _layout(core, early, [b""] + packs)
 
 
+@pytest.mark.parametrize("change, admitted", [
+    ({}, True),
+    ({"depth": True}, False),                             # the step writes no depth
+    ({"mips": True}, False),                              # nor any level under the first
+    ({"colour": "two"}, False),                           # nor a second attachment
+])
+def test_a_step_may_be_the_first_to_write_its_out_only_where_it_writes_all_of_it(core, change, admitted):
+    """ABI 96: Concrete Rain's upscaled picture has no pass before the step (the core clears it all the same)."""
+    from core.settings.concrete_rain_streets import NAMES
+    from rendering.native.concrete_rain_values import program
+    from rendering.native.mode import program_json
+
+    built = program((NAMES[0], "dlss", True))
+    text, packs = program_json(built["passes"], built["targets"], images=built["images"])
+    declared = json.loads(text)
+    step = _step(declared)
+    name = step["out"].partition(".")[0]
+    assert not any(p.get("target") == name for p in declared["passes"][:declared["passes"].index(step)])
+    out = next(t for t in declared["targets"] if t["name"] == name)
+    if "colour" in change:
+        change = {"colour": [*out["colour"], dict(out["colour"][0], name="more")]}
+    out.update(change)
+    if admitted:
+        assert _layout(core, declared, packs)["passes"]
+    else:
+        with pytest.raises(Exception, match="before any pass drew"):
+            _layout(core, declared, packs)
+
+
 def test_the_upscale_state_and_its_harness_controls(core):
     """ABI 74 (P3): NGX initialises off the frame; upscale_state reports each device's hold and the lifted and evaluated
     frames, and the two harness controls (a take waits for DLSS; DLSS treated as unavailable) are the module's."""

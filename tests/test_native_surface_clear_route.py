@@ -1,10 +1,10 @@
 """N5.2h, the native route's cost at its owner (Current_Plan.md N5.2h), GPU-free.
 
-- The mode surface's first run on OpenGL is cleared by its render pass's own clear (``targets.h``
-  ``clearingRenderTarget``: the same texture's render target without PreserveColorContents) instead of the
-  full-triangle clearing draw, the draw's share of every record (about 0.02 ms per frame at 4K). Vulkan keeps the draw
-  (rule B: a non-preserving pass there loads UNDEFINED with no external dependency), and so does ``stage_control``'s
-  ``surface_clear_draw`` (the negative control); the clears are counted by route in ``composite_live``.
+- The mode surface's first run is cleared by its render pass's own clear (``targets.h`` ``clearingRenderTarget``: the same
+  texture's render target without PreserveColorContents) instead of the full-triangle clearing draw, the draw's share of
+  every record; on Vulkan since ABI 96, behind a barrier of its own (rule B). ``stage_control``'s ``surface_clear_draw``
+  takes the draw again (the negative control); the clears are counted by route in ``composite_live``. A multisampled scene
+  target is still drawn clear on Vulkan.
 - ``transition_route_check.py --cost`` times the Python presenter on the product route on the same frames as the native
   layer (``python_product_frame_gpu``), and Crossfade's clear-route control judges pixels and counts.
 
@@ -30,15 +30,15 @@ if str(HARNESS) not in sys.path:
 class _Stand:
     """A stand-in core, scene and host for ``_clear_control``: counts per route and a frame that is the progress."""
 
-    def __init__(self, *, known=True, by_pass_on_opengl=True, same_pixels=True, share_returns=True, route="surface",
+    def __init__(self, *, known=True, by_pass=True, same_pixels=True, share_returns=True, route="surface",
                  stray_draws=0):
         import transition_route_check as trc
 
-        # stray_draws: targets still cleared by the draw on OpenGL's pass route (a negative: none since 121087442).
+        # stray_draws: targets still cleared by the draw on the pass's route (a negative: none since 121087442).
         self.stray_draws = stray_draws
         self.control = False
         self.known = known
-        self.by_pass = by_pass_on_opengl
+        self.by_pass = by_pass
         self.same = same_pixels
         self.share = share_returns
         self.name, self.prefix = trc.CLEAR_ROUTES[route]
@@ -77,31 +77,31 @@ class _Stand:
         return [SimpleNamespace(kind=2, nanoseconds=record), SimpleNamespace(kind=0, nanoseconds=80_000)]
 
 
-def _run(stand, api="opengl", route="surface"):
+def _run(stand, by_pass=True, route="surface"):
     import transition_route_check as trc
 
     clock = SimpleNamespace(at=lambda run, progress: setattr(stand, "progress", progress))
     scene = SimpleNamespace(layer=stand.layer, frames=stand.frames, read=stand.read)
-    return trc._clear_control(stand, api, scene, stand, clock, object(), route=route)
+    return trc._clear_control(stand, by_pass, scene, stand, clock, object(), route=route)
 
 
 def test_the_scene_clear_control_judges_the_scene_route_by_its_own_control_and_counts():
     record, checks = _run(_Stand(route="scene"), route="scene")
     assert record["available"] and all(checks.values()), checks
     # The scene route asks for its own control and reads its own counts: a module with only the surface's control
-    # judges nothing for scenes, and a scene still cleared by the draw on OpenGL, or a share that did not return, fails.
+    # judges nothing for scenes, and a scene still cleared by the draw, or a share that did not return, fails.
     assert _run(_Stand(route="surface"), route="scene") == ({"available": False}, {})
-    assert not _run(_Stand(route="scene", by_pass_on_opengl=False), route="scene")[1]["clear_route_counted"]
+    assert not _run(_Stand(route="scene", by_pass=False), route="scene")[1]["clear_route_counted"]
     assert not _run(_Stand(route="scene", share_returns=False), route="scene")[1]["clear_route_share_returns"]
 
 
-def test_a_scene_target_still_cleared_by_the_draw_on_opengl_fails_the_count():
+def test_a_scene_target_still_cleared_by_the_draw_beside_the_pass_fails_the_count():
     # Since 121087442 every scene target the control variants declare clears by its pass on OpenGL (crumble_both_4x:
     # [n, 0] pass and [0, m] draw clears, run 20261128_n52h_pass_clear), so a draw clear beside the pass's on the
-    # default route is a regression on either route; Vulkan still draws on both phases.
+    # default route is a regression on either route; a multisampled scene on Vulkan is drawn clear in both phases.
     assert not _run(_Stand(route="scene", stray_draws=1), route="scene")[1]["clear_route_counted"]
     assert not _run(_Stand(stray_draws=1))[1]["clear_route_counted"]
-    record, checks = _run(_Stand(route="scene", stray_draws=1, by_pass_on_opengl=False), api="vulkan", route="scene")
+    record, checks = _run(_Stand(route="scene", stray_draws=1, by_pass=False), by_pass=False, route="scene")
     assert checks["clear_route_counted"], record
 
 
@@ -109,20 +109,20 @@ def test_the_clear_control_passes_on_the_pass_route_and_fails_on_its_negatives()
     record, checks = _run(_Stand())
     assert record["available"] and all(checks.values()), checks
     assert record["pass_clears"][1] == 0 and record["draw_clears"][0] == 0
-    # Vulkan: the draw in both phases is the expected route there.
-    record, checks = _run(_Stand(by_pass_on_opengl=False), api="vulkan")
+    # What the pass cannot clear: the draw in both phases is the expected route there.
+    record, checks = _run(_Stand(by_pass=False), by_pass=False)
     assert all(checks.values()), checks
-    # Negative controls: the pre-change module (no control: nothing judged), a module still clearing by the draw on
-    # OpenGL, and a pass clear that changed the pixels.
+    # Negative controls: the pre-change module (no control: nothing judged), a module still clearing by the draw, and a
+    # pass clear that changed the pixels.
     assert _run(_Stand(known=False)) == ({"available": False}, {})
-    assert not _run(_Stand(by_pass_on_opengl=False))[1]["clear_route_counted"]
+    assert not _run(_Stand(by_pass=False))[1]["clear_route_counted"]
     assert not _run(_Stand(same_pixels=False))[1]["clear_route_pixels_equal"]
-    # Both routes are timed in the control's own alternating blocks, and on OpenGL the draw's share must come back
-    # with the draw (a control that timed the same route twice, or a share that did not return, fails).
+    # Both routes are timed in the control's own alternating blocks, and the draw's share must come back with the
+    # draw (a control that timed the same route twice, or a share that did not return, fails).
     record, _checks = _run(_Stand())
     assert record["core_record_gpu_clear_draw"]["median_ms"] > record["core_record_gpu_clear_pass"]["median_ms"]
     assert not _run(_Stand(share_returns=False))[1]["clear_route_share_returns"]
-    assert _run(_Stand(share_returns=False, by_pass_on_opengl=False), api="vulkan")[1]["clear_route_share_returns"]
+    assert _run(_Stand(share_returns=False, by_pass=False), by_pass=False)[1]["clear_route_share_returns"]
 
 
 # ------------------------------------------------------------------------------------ the scene-pass round

@@ -169,9 +169,13 @@ int targetFormatBytes(TargetFormat format)
 
 // ------------------------------------------------------------------------------------------------- the declaration
 
-bool scenePassClearColour(const TargetDeclaration &decl, int samples, QColor *colour)
+bool scenePassClearColour(const TargetDeclaration &decl, int samples, bool vulkan, QColor *colour)
 {
     if (decl.cube || decl.transparency() || decl.colour.isEmpty())
+        return false;
+    // ABI 96: QRhi's Vulkan pass does not store the samples of an attachment with a resolve unless it keeps the
+    // contents (a later run then loads undefined ones: NaN, 15 Nov), and nothing was won where it was tried (30 Nov).
+    if (vulkan && samples > 1)
         return false;
     float value[4] = {};
     bool known[4] = {};
@@ -1336,13 +1340,12 @@ bool SceneTargets::step(Target &t, int index, QString *error)
             t.renderTarget->setName(label);
             t.renderPass.reset(t.renderTarget->newCompatibleRenderPassDescriptor());
             t.renderTarget->setRenderPassDescriptor(t.renderPass.get());
-            // N5.2h: on OpenGL, the same description without the preserving flags: a pass begun on it clears (glClear)
-            // what the clearing draw cleared. Vulkan keeps the draw (rule B, targets.h).
-            // ABI 83: a depth-only target's first run always begins so, on Vulkan too (its load ordered by
-            // primeDepthForClear), so its depth is cleared by the pass and nothing is loaded.
+            // N5.2h, on Vulkan since ABI 96: the same description without the preserving flags: a pass begun on it
+            // clears what the clearing draw cleared, and loads nothing (rule B, targets.h). A depth-only target's first
+            // run always begins so (ABI 83).
             QColor passColour(0, 0, 0, 0);
             if (t.decl.depthOnly()
-                || (rhi->backend() == QRhi::OpenGLES2 && scenePassClearColour(t.decl, t.samples, &passColour))) {
+                || scenePassClearColour(t.decl, t.samples, rhi->backend() == QRhi::Vulkan, &passColour)) {
                 t.clearingTarget.reset(rhi->newTextureRenderTarget(description));
                 t.clearingTarget->setName(label + QByteArrayLiteral(" clearing"));
                 t.clearingRenderPass.reset(t.clearingTarget->newCompatibleRenderPassDescriptor());

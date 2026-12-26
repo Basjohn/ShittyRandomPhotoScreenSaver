@@ -2122,7 +2122,8 @@ bool checkSortedPack(ModePass &pass, const QShader &sorted, const QList<TargetDe
 
 // D17: a resolve step, a bloom step or a defocus step ({"name", <kind>: ..., ...}, an empty pack; post_stages.h).
 // ABI 70 (the whole-scene upscale, P2.1): an upscale step (ModePass::upscale's form) with an empty pack, after the passes
-// that drew its inputs and its out target. Marks the inputs read and the out's attachment load/store.
+// that drew its inputs. Its out is a target a pass drew into before, or (ABI 96) one the step writes whole: one
+// attachment, no depth, no levels. Marks the inputs read and the out's attachment load/store.
 bool parseUpscaleStep(const QJsonObject &o, int index, const QByteArray &pack, ModeProgram &program, const bool *drawn,
                       ModePass &pass, QString *error)
 {
@@ -2171,7 +2172,10 @@ bool parseUpscaleStep(const QJsonObject &o, int index, const QByteArray &pack, M
                          .arg(label, QString::fromLatin1(program.targets.at(*target).name), QString::fromLatin1(a));
             return false;
         }
-        if (!drawn[*target]) {
+        const TargetDeclaration &named = program.targets.at(*target);
+        const bool writtenWhole = QLatin1String(key) == QLatin1String("out") && named.colour.size() == 1
+            && !named.depth && !named.mips;
+        if (!drawn[*target] && !writtenWhole) {
             *error = QStringLiteral("upscale step '%1' reads or writes target '%2' before any pass drew into it")
                          .arg(label, QString::fromLatin1(program.targets.at(*target).name));
             return false;
@@ -3130,6 +3134,7 @@ bool ModeProgram::fromJson(const QByteArray &json, const QList<QByteArray> &pack
             // ABI 70 (the whole-scene upscale, P2.1): DLSS from the scaled scene into its out, an empty pack.
             if (!parseUpscaleStep(o, i, fragmentPack, program, drawn, pass, error))
                 return false;
+            drawn[pass.target] = true;        // ABI 96: what follows may read what the step wrote
         } else if (o.contains(QStringLiteral("prefilter"))) {
             // ABI 42 (N5.6): a cube target's prefilter step (cube_prefilter.h) with an empty pack: every level of every
             // face from the level above, after the passes that drew its faces this record.

@@ -24,9 +24,9 @@ STEP, STREET_GROUPS, MIRROR_GROUPS, BOTH_GROUPS = "street_step", "street_groups"
 #: The packs' names, in the order of ``texts``.
 PACKS = ("near.comp", "far.comp", "noise.comp", "noise_deep.comp", "progress.comp", "keep.comp", "rays.comp", "rays_mirror.comp", "stuff.comp", "street.comp", "mirror.comp", "carry_mirror.comp", "carry.comp", "water.frag", "show.frag", "streaks.vert", "splashes.vert", "falling.frag", "splashes.frag",
          "pour.vert", "leaves.vert", "leaves.frag", "liquid.vert", "liquid.frag", "body.frag",
-         "small.frag", "motion.frag", "lift.frag", "open.frag", "sparks.vert", "sparks.frag")
+         "small.frag", "motion.frag", "open.frag", "sparks.vert", "sparks.frag")
 #: The packs that know no street: every street draws with the same ones.
-SHARED = ("noise.comp", "noise_deep.comp", "progress.comp", "keep.comp", "carry_mirror.comp", "show.frag", "falling.frag", "splashes.frag", "motion.frag", "lift.frag", "open.frag", "sparks.frag")
+SHARED = ("noise.comp", "noise_deep.comp", "progress.comp", "keep.comp", "carry_mirror.comp", "show.frag", "falling.frag", "splashes.frag", "motion.frag", "open.frag", "sparks.frag")
 #: The packs of thick water, which a street without a pipe has not.
 POURING = ("pour.vert", "liquid.vert", "liquid.frag")
 #: Samples a place gets.
@@ -50,7 +50,7 @@ def texts(street: str = "Corner") -> dict[str, str]:
                             corner.mirror_text(), past.carry_mirror_text(), past.carry_text(corner.LAMPS_GLSL + corner.HUNG_GLSL), water.water_text(), water.show_text(), rain.vertex_text("streaks"),
                             rain.vertex_text("splashes"), rain.light_text(), splash.fragment_text(), thrown.vertex_text("pour"),
                             leaves.vertex_text(), leaves.fragment_text(), liquid.vertex_text(), liquid.piece_text(), liquid.surface_text(),
-                            water.water_text(small=True), water.motion_text(), water.lift_text(), water.open_text(),
+                            water.water_text(small=True), water.motion_text(), water.open_text(),
                             sparks.vertex_text(), sparks.fragment_text())))
     if street == "Corner":
         return made
@@ -135,7 +135,6 @@ def program(packs: dict[str, bytes], size: tuple[int, int], rows: int, upscaler:
         lit, own = UNDER, f"{MOTION}.colour"
         raised = [ModePass("motion", packs["motion.frag"], "replace", target=MOTION, depth_test="always", depth_write=True,
                            samplers=(PassSampler("uSkin", "skin"), PassSampler("uWet", wet), PassSampler("uStreet", "street"), PassSampler("uRain", f"{WET}.rain"))),
-                  ModePass("lift", packs["lift.frag"], "replace", target=UNDER, samplers=(PassSampler("uWet", own),)),
                   UpscaleStep("upscale", own, f"{MOTION}.depth", f"{MOTION}.motion", f"{UNDER}.colour", method=upscaler, camera="motion.u_street_lens"),
                   ModePass("open", packs["open.frag"], "replace", target=UNDER, samplers=(PassSampler("uWet", own), PassSampler("uMotion", f"{MOTION}.motion")))]
     read = {"uUnder": f"{lit}.colour", "uLiquid": f"{FIELD}.field", "uRain": f"{WET}.rain", "uSkin": "skin", "uStreet": "street"}

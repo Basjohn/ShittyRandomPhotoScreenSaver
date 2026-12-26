@@ -49,6 +49,7 @@ class QualityFeature:
     choice_needs: tuple[tuple[str, str], ...] = ()   # (choice, graphics ability) a ``method``'s choice draws only with
     backend: str = ""          # the graphics backend the feature draws on ("vulkan"); "" = any
     note: str = ""             # what the page says while the feature is on but the active backend is not ``backend``
+    saving_choices: tuple[str, ...] = ()   # the ``method``'s choices that spare the card enough to count as a saving
 
     def __post_init__(self) -> None:
         if self.kind not in FEATURE_KINDS:
@@ -63,6 +64,10 @@ class QualityFeature:
         """The feature's value while no activation has passed one: a toggle off, a method at its first choice (a frame
         drawn without it, as the reference and replay harnesses draw, is at full rate and size)."""
         return self.choices[0] if self.kind == "method" else False
+
+    def saves(self, value: Any) -> bool:
+        """Whether drawing with this value lightens the load: a toggle that is on, a method's ``saving_choices``."""
+        return value in self.saving_choices if self.kind == "method" else bool(value)
 
     def host_value(self, value: Any) -> Any:
         """A resolved value as the renderer's host holds it: a toggle as a bool, a method's choice as a str."""
@@ -83,7 +88,7 @@ def _render_method() -> QualityFeature:
         "Native draws the 3D scene at full size. DLSS and FSR draw it at two thirds and upscale it, with NVIDIA DLSS or "
         "AMD FSR (Quality), on Vulkan where the graphics card supports it.",
         False, kind="method", choices=("Native", "DLSS", "FSR"), choice_needs=(("DLSS", DLSS), ("FSR", FSR)),
-        backend="vulkan")
+        backend="vulkan", saving_choices=("FSR",))
 
 
 RENDER_METHOD = _render_method()
@@ -161,12 +166,13 @@ def resolved_quality_features(section: Mapping[str, Any] | None, mode: str) -> d
 
 def estimated_system_load(section: Mapping[str, Any] | None, mode: str) -> int:
     """How heavy ``mode`` is as it is set, 1 to ``MAX_SYSTEM_LOAD``: its descriptor's ``system_load``, one less for each
-    saving it draws with in this run (Variable Rate Shading; DLSS or FSR). An estimate (operator, 26 Dec 2026)."""
+    saving it draws with in this run (Variable Rate Shading; FSR). DLSS is none: its transformer model takes as long as the
+    smaller picture spares in most scenes (Docs/Tasks/Performance.md). An estimate (operator, 26 Dec 2026)."""
     from core.settings.graphics_abilities import backend_unmet_reason
     from core.settings.visualizer_mode_registry import get_visualizer_mode_descriptor
 
     values = resolved_quality_features(section, mode)
-    savings = sum(values[f"{SCENE3D_SECTION}_{feature_id}"] != QUALITY_FEATURES[feature_id].off
+    savings = sum(QUALITY_FEATURES[feature_id].saves(values[f"{SCENE3D_SECTION}_{feature_id}"])
                   and not backend_unmet_reason((QUALITY_FEATURES[feature_id].backend,))
                   for feature_id, _recipe in mode_quality_features(mode))
     return max(1, get_visualizer_mode_descriptor(mode).system_load - savings)
