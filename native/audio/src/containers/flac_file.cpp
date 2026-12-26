@@ -42,6 +42,7 @@ public:
         if (inside)
             firstFrame_ = part_;
         at_ = firstFrame_;
+        way_ = { { 0, firstFrame_ } };
         // What the frames say counts, not what the description says.
         if (uint64_t at = firstFrame_; !readHead(at, first_) && !findFrame(at, std::min(end_, at + kMostTail), first_, bytes)) {
             if (!info_.usable())
@@ -69,6 +70,7 @@ public:
 
     Step next(Packet &packet, Reason &reason) override
     {
+        settle();
         if (lost_) {
             reason = damagedHere();
             return Step::Failed;
@@ -93,10 +95,12 @@ public:
             reason = damagedHere();
             return Step::Failed;
         }
+        if (isOnWay_ && at_ >= way_.back().at + kReadThrough)
+            way_.push_back({ reached_, at_ });
         packet.frame = position(frame);
         packet.frames = frame.samples;
         packet.fresh = packet.guessed = false;
-        reached_ = packet.frame + packet.frames;
+        given_ = packet.frame + packet.frames;
         at_ += packet.data.size();
         lost_ = extent == Extent::Open;
         return Step::Packet;
@@ -104,8 +108,9 @@ public:
 
     void correct(Contents &contents) override
     {
-        if (!next_ && at_ < end_ && isMark(at_)) // as long as this one, or it would have been seen before
-            frames_ = reached_, next_ = end_ = at_;
+        settle();
+        if (!next_ && at_ < end_ && reached_ >= frames_ && isMark(at_)) // as long as this one, or it would have been seen before
+            next_ = end_ = at_;
         if (next_)
             contents.frames = frames_, contents.next = next_;
     }
@@ -117,6 +122,7 @@ public:
         FlacFrame frame;
         std::vector<uint8_t> bytes;
         lost_ = false;
+        given_ = 0; // the codec could make nothing of it
         at_ = tried_ + 1;
         for (const uint64_t limit = std::min(end_, at_ + reach); findHead(at_, limit, frame); ++at_)
             if (!isOther(frame) || isWhole(readFrame(at_, frame, bytes)))
@@ -124,34 +130,24 @@ public:
         return false;
     }
 
+    // Where several frames count to the same place, as in files put together or a piece that is there twice, the first one in
+    // the file is heard. A jump keeps to that: where playing on has been, it goes the same way once more.
     Reason seek(int64_t frame) override
     {
-        uint64_t low = firstFrame_, high = end_;
-        std::vector<uint8_t> bytes;
-        FlacFrame found;
-        // Sound of another kind lies behind all of this one, wherever its own count has come to.
-        const auto begins = [&] { return isOther(found) ? std::numeric_limits<int64_t>::max() : position(found); };
-        // The file's own seek point shortens the search, but only if the frame it promises is really there.
-        SeekPoint best { 0, 0 };
-        for (const SeekPoint &point : points_)
-            if (point.frame <= frame && point.frame > best.frame)
-                best = point;
-        if (const uint64_t at = low + best.offset; best.offset < high - low && best.offset
-            && isWhole(readFrame(at, found, bytes)) && begins() == best.frame)
-            low = at;
-        while (high - low > kReadThrough) {
-            const uint64_t middle = low + (high - low) / 2;
-            uint64_t at = middle;
-            if (!findFrame(at, high, found, bytes) || begins() > frame)
-                high = middle;
-            else
-                low = at;
-        }
+        settle();
         lost_ = false;
-        for (at_ = low; readFrame(at_, found, bytes) == Extent::Whole && begins() <= frame - int64_t(found.samples);) {
+        given_ = 0;
+        isOnWay_ = frame < heard_;
+        const Place from = isOnWay_ ? *std::prev(std::upper_bound(way_.begin(), way_.end(), frame, isBefore)) : ahead(frame);
+        reached_ = from.reached, at_ = from.at;
+        std::vector<uint8_t> bytes;
+        for (FlacFrame found; !isOnWay_ && readFrame(at_, found, bytes) == Extent::Whole && !isOther(found);) {
+            const int64_t ends = position(found) + int64_t(found.samples);
+            if (ends > frame)
+                break;
             reader_.anew();
             at_ += bytes.size();
-            reached_ = position(found) + int64_t(found.samples);
+            reached_ = std::max(reached_, ends);
         }
         return reader_.failed() ? cannotRead() : Reason {};
     }
@@ -167,6 +163,11 @@ private:
         int64_t frame;
         uint64_t offset;
     };
+    struct Place {
+        int64_t reached; // how far the sound has come, by all that lies in front of `at`
+        uint64_t at;
+    };
+    static bool isBefore(int64_t frame, const Place &place) { return frame < place.reached; }
     enum class Extent : uint8_t {
         Whole,    // it ends where the next frame begins, and its checksum is right
         ToTheEnd, // it is the last one: its checksum is right, or the count says so and something else may follow
@@ -191,6 +192,54 @@ private:
     // Where this sound ends if another one begins at `begins`: there. But if that one counts anew, it ends where it had come
     // to, or where the description says, for then something is missing.
     int64_t endBefore(int64_t begins, int64_t reached) const { return begins < reached ? std::max(reached, told_) : begins; }
+
+    // What was handed out last is heard, or skip() would have said otherwise.
+    void settle()
+    {
+        reached_ = std::max(reached_, given_);
+        if (isOnWay_)
+            heard_ = std::max(heard_, reached_);
+    }
+
+    // Where to read on from to come to a frame that playing on has not come to yet. The frames' numbers show the way there as
+    // long as they rise from one end of the file to the other. Once two of them say that they do not, or that more bytes lie
+    // between them than their sound can have, none is a guide: everything behind the known way is gone through.
+    Place ahead(int64_t frame)
+    {
+        const Place known = way_.back();
+        Place low = known;
+        uint64_t high = end_;
+        int64_t above = std::numeric_limits<int64_t>::max(); // where the frame begins that was found at `high`
+        std::vector<uint8_t> bytes;
+        FlacFrame found;
+        const auto rises = [&](uint64_t at) {
+            const int64_t more = position(found) - low.reached;
+            return more > 0 && position(found) < above
+                && (at - low.at) / (uint64_t(first_.channels) * ((width_ + 7) / 8 + 1)) <= uint64_t(more);
+        };
+        // The file's own seek point shortens the search, but only if the frame it promises is really there.
+        SeekPoint best { known.reached, 0 };
+        for (const SeekPoint &point : points_)
+            if (point.frame <= frame && point.frame > best.frame)
+                best = point;
+        if (const uint64_t at = firstFrame_ + best.offset; best.offset < high - firstFrame_ && at > low.at
+            && isWhole(readFrame(at, found, bytes)) && !isOther(found) && position(found) == best.frame && rises(at))
+            low = { best.frame, at };
+        while (high - low.at > kReadThrough) {
+            const uint64_t middle = low.at + (high - low.at) / 2;
+            uint64_t at = middle;
+            // Sound of another kind lies behind all of this one, wherever its own count has come to.
+            if (!findFrame(at, high, found, bytes) || isOther(found))
+                high = middle;
+            else if (!rises(at))
+                return known;
+            else if (position(found) > frame)
+                high = middle, above = position(found);
+            else
+                low = { position(found), at };
+        }
+        return low;
+    }
 
     bool isMark(uint64_t at)
     {
@@ -347,7 +396,7 @@ private:
         // Where the file is cut off or damaged at its end, only the description may know how much is missing there. A frame
         // that counts to before the first one is not of this sound.
         const int64_t known = isClean && ends > 0 ? ends : told_ >= ends ? told_ : -1;
-        const bool isOdd = part_ || !isAlike || ends <= 0 || (isClean && told_ >= 0 && told_ != ends);
+        const bool isOdd = part_ || !isAlike || position(last) < 0 || (isClean && told_ >= 0 && told_ != ends);
         frames_ = isOdd ? readThrough(known) : known;
     }
 
@@ -421,8 +470,12 @@ private:
     uint64_t start_, part_; // where the file begins, and the part of it that is wanted. 0: the first
     uint64_t end_ = 0, firstFrame_ = 0, at_ = 0;
     uint64_t next_ = 0;  // where the song goes on with sound of another kind. 0: nowhere, as far as that is known
-    int64_t reached_ = 0; // the end of what was handed out last
+    int64_t reached_ = 0; // how far the sound has come
+    int64_t given_ = 0;   // the end of what was handed out last, as long as nobody knows what became of it
     uint64_t tried_ = 0; // where the frame handed out last begins
+    std::vector<Place> way_; // the places that playing on from the beginning has come to, one for so many bytes
+    int64_t heard_ = 0;      // how far it was heard there
+    bool isOnWay_ = true;    // and whether it goes on from there now, and not behind a jump beyond it
     bool lost_ = false; // the last frame handed out had no visible end
     FlacInfo info_;
     FlacFrame first_;    // in a stream that numbers its frames, all but the last are as long as this one
