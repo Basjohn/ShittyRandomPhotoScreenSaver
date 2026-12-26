@@ -31,6 +31,9 @@ editable treatment per primitive and host. Completed transitions are outside thi
 
 ## Dependency order
 
+**After the ice, new primitives are [deferred](../../../Future_Work.md#primitives-after-the-ice-deferred-27-dec-2026)**
+(operator, 27 Dec): of the chains below only the ice, and corrections of what is built, are at work.
+
 Require native parity and accepted native Studio for each **host** before
 its artistic integration. Never make an earlier port or the flip depend on this work.
 
