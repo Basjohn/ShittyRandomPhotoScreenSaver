@@ -34,7 +34,7 @@ from widgets.spotify_visualizer.feature_frame import FeatureClip
 # three-member clusters, wakes, and both a swirl and a fixed-heading Drift Direction.
 _CASES = {
     "scene_swirl": {"extruded_bubble_large_bubbles": (10, 14), "extruded_bubble_mid_bubbles": (30, 48),
-                    "extruded_bubble_doublets": 0.4, "extruded_bubble_wake_trails": 0.5,
+                    "extruded_bubble_doublets": 0.4, "extruded_bubble_wake_trails": 0.5, "extruded_bubble_soft_tails": 0.8,
                     "extruded_bubble_collision_scope": "All", "extruded_bubble_large_size": 1.6,
                     "extruded_bubble_small_size": 1.6, "extruded_bubble_drift_direction": "Clockwise",
                     "extruded_bubble_emission_geometry": "SCENE"},
